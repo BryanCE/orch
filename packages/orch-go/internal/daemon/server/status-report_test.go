@@ -218,17 +218,18 @@ func TestResultRecordAndRunFromResult(t *testing.T) {
 
 func TestReportsAboutAnAgentTheStoreDoesNotHoldAreRefused(t *testing.T) {
 	ctx, orchDir, db := statusReportStore(t)
+	state := &DaemonState{Wake: CreateWakeSignal(), Events: NewEvents(), StatusLog: NewStatusLog()}
 	publish := func(orchd.NotifyEvent) { t.Fatal("a refused report published") }
-	if _, err := AcceptStatusReport(ctx, orchDir, db, control.NewPrompts(), "ghost", types.StatusPatch{}, publish, 1); err == nil || err.Error() != "agent ghost does not exist" {
+	if _, err := AcceptStatusReport(state, ctx, orchDir, db, control.NewPrompts(), "ghost", types.StatusPatch{}, publish, 1); err == nil || err.Error() != "agent ghost does not exist" {
 		t.Fatalf("status: %v", err)
 	}
-	if _, err := AcceptResultReport(ctx, orchDir, db, "ghost", types.ResultReport{Text: "x", FinishedAt: 1}, 1); err == nil || err.Error() != "agent ghost does not exist" {
+	if _, err := AcceptResultReport(state, ctx, orchDir, db, "ghost", types.ResultReport{Text: "x", FinishedAt: 1}, 1); err == nil || err.Error() != "agent ghost does not exist" {
 		t.Fatalf("result: %v", err)
 	}
-	if _, err := AcceptPromptReport(ctx, orchDir, db, control.NewPrompts(), "ghost", "p", &PromptDeliveryValue{Action: "dispatch", Id: "d1"}, publish, 1); err == nil || err.Error() != "delivery d1 is not a dispatch for ghost" {
+	if _, err := AcceptPromptReport(state, ctx, orchDir, db, control.NewPrompts(), "ghost", "p", &PromptDeliveryValue{Action: "dispatch", Id: "d1"}, publish, 1); err == nil || err.Error() != "delivery d1 is not a dispatch for ghost" {
 		t.Fatalf("prompt: %v", err)
 	}
-	if err := OpenLaunchRun(ctx, db, "ghost", "p", 1); err == nil {
+	if err := OpenLaunchRun(state, ctx, db, "ghost", "p", 1); err == nil {
 		t.Fatal("a launch run was opened for an agent the store does not hold")
 	}
 }
@@ -236,7 +237,7 @@ func TestReportsAboutAnAgentTheStoreDoesNotHoldAreRefused(t *testing.T) {
 func TestLivenessTickStopsWhenAsked(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	tick := StartLivenessTick(ctx, "", nil, nil, control.NewPrompts(), func() int64 { return 3600000 }, func(orchd.NotifyEvent) {}, nil, func() int64 { return 0 })
+	tick := StartLivenessTick(&DaemonState{Wake: CreateWakeSignal(), Events: NewEvents(), StatusLog: NewStatusLog()}, ctx, "", nil, nil, control.NewPrompts(), func() int64 { return 3600000 }, func(orchd.NotifyEvent) {}, nil, func() int64 { return 0 })
 	tick.Stop()
 	tick.Stop()
 }

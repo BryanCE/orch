@@ -13,7 +13,7 @@ func TestCreatePanePainterParity(t *testing.T) {
 	dir := t.TempDir()
 	calls := parity.Calls(t, "scripts/parity/daemon/server/pane-painter.ts", dir)
 	ctx, state := servertest.IdleState(t, dir)
-	paint := server.CreatePanePainter(ctx, types.OrchDir(dir), state.Store.Get())
+	paint := server.CreatePanePainter(ctx, state.Backends, types.OrchDir(dir), state.Store.Get())
 	for _, call := range calls {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {

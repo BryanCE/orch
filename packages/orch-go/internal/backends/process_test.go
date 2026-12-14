@@ -29,7 +29,7 @@ func TestOwnProcessAndSignalGuard(t *testing.T) {
 	if !isOwnProcess(int64(os.Getpid())) {
 		t.Fatal("current process must be own")
 	}
-	if err := SignalOtherProcess(types.LocalProcess{ProcessInstance: types.ProcessInstance{Pid: int64(os.Getpid())}}, "SIGTERM", nil); err == nil {
+	if err := SignalOtherProcess(types.LocalProcess{ProcessInstance: types.ProcessInstance{Pid: int64(os.Getpid())}}, "SIGTERM", SignalOsProcess); err == nil {
 		t.Fatal("expected own-process signal rejection")
 	}
 }

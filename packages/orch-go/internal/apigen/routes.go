@@ -58,8 +58,14 @@ type operation struct {
 	} `json:"responses"`
 }
 
-// operationVerbs are the keys under a path item that name an operation. Every other key is skipped.
-var operationVerbs = map[string]bool{"get": true, "post": true, "put": true, "patch": true, "delete": true}
+// isOperationVerb reports whether key, a key under a path item, names an operation. Every other key is skipped.
+func isOperationVerb(key string) bool {
+	switch key {
+	case "get", "post", "put", "patch", "delete":
+		return true
+	}
+	return false
+}
 
 // members calls each for every member of the JSON object data, in the order the object lists them.
 func members(data []byte, each func(key string, value json.RawMessage) error) error {
@@ -110,7 +116,7 @@ func routesOf(data []byte) ([]route, error) {
 	var routes []route
 	err := members(document.Paths, func(path string, item json.RawMessage) error {
 		return members(item, func(verb string, raw json.RawMessage) error {
-			if !operationVerbs[verb] {
+			if !isOperationVerb(verb) {
 				return nil
 			}
 			var op operation

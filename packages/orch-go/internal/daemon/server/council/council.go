@@ -363,7 +363,7 @@ func CouncilRound(ctx context.Context, state *server.DaemonState, params wire.Co
 		return none, refusal.Die("a council's round names its convener, and this request carried no caller")
 	}
 	callerParams := selfhandler.CallerSelfParams{Caller: *params.Caller}
-	self, err := selfhandler.CallerSelf(ctx, db, callerParams)
+	self, err := selfhandler.CallerSelf(ctx, db, state.Presence, callerParams)
 	if err != nil {
 		return none, err
 	}

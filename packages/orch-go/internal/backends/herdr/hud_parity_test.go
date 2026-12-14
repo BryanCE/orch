@@ -4,12 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"testing"
+	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 )
 
 func TestHerdrHudParity(t *testing.T) {
-	hud := createHerdrHud(nil, herdrHudDeps{})
+	hud := createHerdrHud(nil, herdrHudDeps{Now: time.Now, Request: func(context.Context, string, any, int64) (string, error) { return "", nil }})
 	for _, call := range parity.Calls(t, "scripts/parity/backends/herdr/hud.ts") {
 		t.Run(call.Fn+"/"+string(call.Args[0]), func(t *testing.T) {
 			var id *string

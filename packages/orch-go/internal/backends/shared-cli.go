@@ -105,14 +105,6 @@ func ParsePlexerJSON[T any](command string, args []string, read func() (any, err
 	return parsed, nil
 }
 
-// DefaultCliNow returns the supplied clock or the system clock.
-func DefaultCliNow(now func() time.Time) func() time.Time {
-	if now == nil {
-		return time.Now
-	}
-	return now
-}
-
 // BuildCommandFailure formats a failed command and its detail.
 func BuildCommandFailure(command string, args []string, detail string) string {
 	return fmt.Sprintf("%s %s failed: %s", command, strings.Join(args, " "), detail)

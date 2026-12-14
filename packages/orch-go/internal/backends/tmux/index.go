@@ -9,6 +9,7 @@ import (
 	"math"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
 	"github.com/BryanCE/orch/packages/orch-go/internal/host"
@@ -28,15 +29,15 @@ type tmuxHandle = types.PlacedHandle
 // installDocsURL is where tmux's install instructions are.
 const installDocsURL = "https://github.com/tmux/tmux/wiki/Installing"
 
-// tmuxBackendDeps are the dependencies a TmuxBackend is composed from. Runner runs tmux and Getenv
-// reads the caller's environment.
-// HomeExec, when set, runs the home commands in place of tmux: the hermetic provider tests inject it.
+// tmuxBackendDeps are the dependencies a TmuxBackend is composed from, every one required. Runner runs
+// tmux, Getenv reads the caller's environment, HomeExec runs the home commands, Now is the clock a tool
+// run is timed by, and Observe is told of every attempt to run tmux.
 type tmuxBackendDeps struct {
 	Runner   run.Runner
 	Getenv   func(string) string
 	HomeExec func(ctx context.Context, args []string) (string, error)
-	// Observe is told of every attempt to run tmux. Nil observes nothing.
-	Observe func(types.ToolExecRecord)
+	Observe  func(types.ToolExecRecord)
+	Now      func() time.Time
 }
 
 // TmuxBackend is the backend for panes managed by a tmux session.
@@ -46,16 +47,23 @@ type TmuxBackend struct {
 
 var _ types.Backend[tmuxHandle] = (*TmuxBackend)(nil)
 
-// newTmuxBackend composes the tmux backend from its dependencies.
-func newTmuxBackend(deps tmuxBackendDeps) *TmuxBackend {
+// tmuxBackendOf composes the tmux backend from its dependencies.
+func tmuxBackendOf(deps tmuxBackendDeps) *TmuxBackend {
 	b := &TmuxBackend{deps: deps}
 	return b
 }
 
-// DefaultTmuxBackend is the tmux backend over the real runner and the environment given, with observe
-// told of every attempt to run tmux.
-func DefaultTmuxBackend(getenv func(string) string, observe func(types.ToolExecRecord)) *TmuxBackend {
-	return newTmuxBackend(tmuxBackendDeps{Runner: run.Exec, Getenv: getenv, Observe: observe})
+// tmuxDepsOf is the dependencies of a backend that runs its home commands through tmux itself.
+func tmuxDepsOf(runner run.Runner, getenv func(string) string, now func() time.Time, observe func(types.ToolExecRecord)) tmuxBackendDeps {
+	deps := tmuxBackendDeps{Runner: runner, Getenv: getenv, Now: now, Observe: observe}
+	deps.HomeExec = func(ctx context.Context, args []string) (string, error) { return execTmux(ctx, deps, args) }
+	return deps
+}
+
+// NewTmuxBackend is the tmux backend over the real runner and the environment given, timed by now, with
+// observe told of every attempt to run tmux.
+func NewTmuxBackend(getenv func(string) string, now func() time.Time, observe func(types.ToolExecRecord)) *TmuxBackend {
+	return tmuxBackendOf(tmuxDepsOf(run.Exec, getenv, now, observe))
 }
 
 // ID is the backend's id.
@@ -221,22 +229,19 @@ func (b *TmuxBackend) env() map[string]string {
 	return env
 }
 
-// home runs a home command, which is HomeExec when the backend was given one and tmux otherwise.
+// home runs a home command through the backend's HomeExec.
 func (b *TmuxBackend) home(ctx context.Context, args []string) (string, error) {
-	if b.deps.HomeExec != nil {
-		return b.deps.HomeExec(ctx, args)
-	}
-	return execTmux(ctx, b.deps.Runner, b.deps.Observe, args)
+	return b.deps.HomeExec(ctx, args)
 }
 
 // exec runs tmux and lets a failure return as an error.
 func (b *TmuxBackend) exec(ctx context.Context, args []string) (string, error) {
-	return execTmux(ctx, b.deps.Runner, b.deps.Observe, args)
+	return execTmux(ctx, b.deps, args)
 }
 
 // best runs tmux and returns nil on any failure.
 func (b *TmuxBackend) best(ctx context.Context, args []string) *string {
-	return bestEffortTmux(ctx, b.deps.Runner, b.deps.Observe, args)
+	return bestEffortTmux(ctx, b.deps, args)
 }
 
 // sessionOf resolves the session owning a pane, or "" when tmux does not answer.
@@ -440,7 +445,7 @@ func (r tmuxPlacementInventory) Current(ctx context.Context) (*types.PlacementCo
 
 // List is every orch pane with its workspace, group and name.
 func (r tmuxPlacementInventory) List(ctx context.Context) ([]types.BackendTarget[tmuxHandle], error) {
-	panes := orchPanes(ctx, r.tmux.deps.Runner, r.tmux.deps.Observe)
+	panes := orchPanes(ctx, r.tmux.deps)
 	targets := make([]types.BackendTarget[tmuxHandle], 0, len(panes))
 	for _, pane := range panes {
 		name := pane.AgentName
@@ -500,7 +505,7 @@ type tmuxGroupHome struct{ tmux *TmuxBackend }
 
 // List is every window that holds an orch pane.
 func (r tmuxGroupHome) List(ctx context.Context) ([]orchd.BackendGroup, error) {
-	order, byWindow := groupPanesBy(orchPanes(ctx, r.tmux.deps.Runner, r.tmux.deps.Observe), func(pane tmuxPane) string { return pane.WindowID })
+	order, byWindow := groupPanesBy(orchPanes(ctx, r.tmux.deps), func(pane tmuxPane) string { return pane.WindowID })
 	groups := make([]orchd.BackendGroup, 0, len(order))
 	for _, windowID := range order {
 		groups = append(groups, groupFromWindowPanes(windowID, byWindow[windowID]))
@@ -579,7 +584,7 @@ type tmuxGroupLayout struct{ tmux *TmuxBackend }
 
 // Read returns every pane of the window with its geometry. A window with no panes is an error.
 func (r tmuxGroupLayout) Read(ctx context.Context, coordinate string) (types.BackendGroupLayout[tmuxHandle], error) {
-	panes, err := windowPaneRects(ctx, r.tmux.deps.Runner, r.tmux.deps.Observe, coordinate)
+	panes, err := windowPaneRects(ctx, r.tmux.deps, coordinate)
 	return types.NonEmptyLayout(coordinate, panes, err, "no panes on window", func(_ int, pane tmuxPaneRect) (tmuxHandle, types.BackendRect) {
 		return tmuxHandle(pane.PaneID), types.BackendRect{
 			Width: float64(pane.Rect.Width), Height: float64(pane.Rect.Height),

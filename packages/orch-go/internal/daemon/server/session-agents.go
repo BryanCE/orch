@@ -21,26 +21,23 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
-// sessionDrivers is the driver each form whose session orchd holds runs on, from the role the harness declares.
-var sessionDrivers = map[types.FormId]func(adapter types.AgentAdapter) types.HeldSessionDriver{
-	types.FormIdTui:     func(types.AgentAdapter) types.HeldSessionDriver { return nil },
-	types.FormIdOneshot: func(types.AgentAdapter) types.HeldSessionDriver { return nil },
-	types.FormIdAcp: func(adapter types.AgentAdapter) types.HeldSessionDriver {
-		if adapter.Acp == nil {
-			return nil
-		}
-		return AcpDriver(adapter.Acp)
-	},
-	types.FormIdServer: func(adapter types.AgentAdapter) types.HeldSessionDriver { return adapter.Server },
-}
-
 // SessionDriver is the driver a harness runs on in form, or nil when the form's session is not orchd's or
 // the harness declares no role for it.
 func SessionDriver(adapter types.AgentAdapter, form types.FormId) types.HeldSessionDriver {
 	if types.FormSessionOwner(form) != "orchd" {
 		return nil
 	}
-	return sessionDrivers[form](adapter)
+	var driver types.HeldSessionDriver
+	switch form {
+	case types.FormIdTui, types.FormIdOneshot:
+	case types.FormIdAcp:
+		if adapter.Acp != nil {
+			driver = AcpDriver(adapter.Acp)
+		}
+	case types.FormIdServer:
+		driver = adapter.Server
+	}
+	return driver
 }
 
 // RequireSessionDriver is the driver a harness runs on in form; it fails when the harness has none.

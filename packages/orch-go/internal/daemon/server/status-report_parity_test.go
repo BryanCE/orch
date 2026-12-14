@@ -63,14 +63,14 @@ func TestStatusReportParity(t *testing.T) {
 				patch := parity.Arg[types.PlaceFreeStatusPatch](t, call, 1)
 				now := parity.Arg[int64](t, call, 2)
 				var written any
-				written, err = server.WriteAgentState(ctx, db, key, patch, now)
+				written, err = server.WriteAgentState(state, ctx, db, key, patch, now)
 				if err == nil {
 					got = map[string]any{"written": written, "read": statusReportEffects(t, ctx, db, key)["status"]}
 				}
 			case "openLaunchRun":
 				prompt := parity.Arg[string](t, call, 1)
 				now := parity.Arg[int64](t, call, 2)
-				err = server.OpenLaunchRun(ctx, db, key, prompt, now)
+				err = server.OpenLaunchRun(state, ctx, db, key, prompt, now)
 				if err == nil {
 					got = statusReportEffects(t, ctx, db, key)
 				}
@@ -78,7 +78,7 @@ func TestStatusReportParity(t *testing.T) {
 				prompt := parity.Arg[string](t, call, 1)
 				now := parity.Arg[int64](t, call, 2)
 				var accepted server.ReportAccepted
-				accepted, err = server.AcceptPromptReport(ctx, state.Directory, db, state.Control, key, prompt, nil, publish, now)
+				accepted, err = server.AcceptPromptReport(state, ctx, state.Directory, db, state.Control, key, prompt, nil, publish, now)
 				if err == nil {
 					got = statusReportWithAccepted(accepted, statusReportEffects(t, ctx, db, key))
 				}
@@ -86,7 +86,7 @@ func TestStatusReportParity(t *testing.T) {
 				patch := parity.Arg[orchd.StatusPatch](t, call, 1)
 				now := parity.Arg[int64](t, call, 2)
 				var accepted server.ReportAccepted
-				accepted, err = server.AcceptStatusReport(ctx, state.Directory, db, state.Control, key, patch, publish, now)
+				accepted, err = server.AcceptStatusReport(state, ctx, state.Directory, db, state.Control, key, patch, publish, now)
 				if err == nil {
 					got = statusReportWithAccepted(accepted, statusReportEffects(t, ctx, db, key))
 				}
@@ -94,7 +94,7 @@ func TestStatusReportParity(t *testing.T) {
 				result := parity.Arg[types.ResultReport](t, call, 1)
 				now := parity.Arg[int64](t, call, 2)
 				var accepted server.ReportAccepted
-				accepted, err = server.AcceptResultReport(ctx, state.Directory, db, key, result, now)
+				accepted, err = server.AcceptResultReport(state, ctx, state.Directory, db, key, result, now)
 				if err == nil {
 					got = statusReportWithAccepted(accepted, statusReportEffects(t, ctx, db, key))
 				}

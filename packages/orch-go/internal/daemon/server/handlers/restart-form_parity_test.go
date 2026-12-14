@@ -19,7 +19,7 @@ func TestRestartPipesParity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	adapter, found := adapters.GetAdapter(types.AdapterId("pi"), state.PackageRoot(), db)
+	adapter, found := adapters.GetAdapter(types.AdapterId("pi"), state.PackageRoot(), db, state.Presence)
 	if !found {
 		t.Fatal("pi adapter is not registered")
 	}

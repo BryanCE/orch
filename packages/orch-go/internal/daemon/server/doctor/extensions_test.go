@@ -8,6 +8,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/buildstamp"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -42,7 +43,7 @@ func TestCheckExtensionStalenessParity(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		got, checkErr := CheckExtensionStaleness(context.Background(), types.OrchDir(orchDir), db, packageRoot, bundlePath)
+		got, checkErr := CheckExtensionStaleness(context.Background(), types.OrchDir(orchDir), db, presence.NewBook(func(error) {}), packageRoot, bundlePath)
 		if closeErr := db.Close(); closeErr != nil {
 			t.Fatal(closeErr)
 		}

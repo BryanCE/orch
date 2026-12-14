@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"net"
 	"os"
@@ -225,14 +224,7 @@ func SubscribeEvents(ctx context.Context, orchDir string, options SubscribeOptio
 			}
 			seq := sub.lastSeq
 			sub.mu.Unlock()
-			func() {
-				defer func() {
-					if recovered := recover(); recovered != nil {
-						logFailure("events.handler-failed", fmt.Errorf("%v", recovered))
-					}
-				}()
-				onEvent(event, seq)
-			}()
+			onEvent(event, seq)
 		case wire.ErrorLine:
 			if held.Id != nil && *held.Id != id {
 				return false

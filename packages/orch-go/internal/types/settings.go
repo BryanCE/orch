@@ -217,13 +217,21 @@ type EditorAction struct {
 	Value     json.RawMessage `json:"value,omitempty"`
 }
 
+// SettingScope says where a setting may live: only in the global file, or in the global file or a project file.
+type SettingScope string
+
+const (
+	SettingScopeGlobal SettingScope = "global"
+	SettingScopeAny    SettingScope = "any"
+)
+
 // SettingSpec is one setting declared in the settings catalogue.
 type SettingSpec struct {
 	Key   string                                    `json:"key"`
 	Group string                                    `json:"group"`
 	Help  string                                    `json:"help"`
 	Type  SettingKind                               `json:"type"`
-	Scope string                                    `json:"scope"`
+	Scope SettingScope                              `json:"scope"`
 	Read  func(OrchSettings) SettingValue           `json:"-"`
 	Write func(SettingsManager, SettingValue) error `json:"-"`
 	Clear func(SettingsManager) error               `json:"-"`

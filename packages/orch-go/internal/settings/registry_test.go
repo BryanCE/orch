@@ -90,9 +90,9 @@ func TestRegistryParity(t *testing.T) {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {
 			case "settingsHelp":
-				helps := make([][2]string, len(settingHelps))
-				for i, help := range settingHelps {
-					helps[i] = [2]string{help.key, help.help}
+				helps := make([][2]string, len(SETTINGS_REGISTRY))
+				for i, spec := range SETTINGS_REGISTRY {
+					helps[i] = [2]string{spec.Key, spec.Help}
 				}
 				parity.Same(t, call, helps)
 			case "registeredSetting":

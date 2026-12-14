@@ -109,7 +109,6 @@ func TestHeldCensusListsOncePerPlexerInUse(t *testing.T) {
 }
 
 func TestHeldCensusAsksAPlexerALiveAgentSitsIn(t *testing.T) {
-	clearHeld()
 	sitting := &censusBackend{unexpectedBackend: unexpectedBackend{t: t}, id: "census-sitting"}
 	gone := &censusBackend{unexpectedBackend: unexpectedBackend{t: t}, id: "census-gone"}
 	registry.RegisterBackend(sitting)
@@ -118,7 +117,7 @@ func TestHeldCensusAsksAPlexerALiveAgentSitsIn(t *testing.T) {
 		"live":  censusView(t, `{"endedAt":null,"environment":{"plexer":"census-sitting"}}`),
 		"ended": censusView(t, `{"endedAt":5,"environment":{"plexer":"census-gone"}}`),
 	}
-	census, err := HeldCensus(context.Background(), nil, censusSettings("census-sitting", "census-gone"), views)
+	census, err := NewCensus().HeldCensus(context.Background(), nil, censusSettings("census-sitting", "census-gone"), views)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,13 +130,12 @@ func TestHeldCensusAsksAPlexerALiveAgentSitsIn(t *testing.T) {
 }
 
 func TestHeldCensusNamesAPlexerThatCannotList(t *testing.T) {
-	clearHeld()
 	broken := &censusBackend{unexpectedBackend: unexpectedBackend{t: t}, id: "census-broken", failure: errors.New("boom")}
 	registry.RegisterBackend(broken)
 	settings := censusSettings("census-broken")
 	defaultBackend := types.BackendId("census-broken")
 	settings.Defaults.Backend = &defaultBackend
-	_, err := HeldCensus(context.Background(), nil, settings, nil)
+	_, err := NewCensus().HeldCensus(context.Background(), nil, settings, nil)
 	if err == nil || err.Error() != "census-broken did not list its panes: boom. Run: orch doctor" {
 		t.Fatalf("error = %v", err)
 	}

@@ -67,8 +67,8 @@ func TestRpcCallOfAnAbsentDaemonIsAbsent(t *testing.T) {
 
 func TestReceiveResponseGoesSilentAtTheTimeout(t *testing.T) {
 	server, peer := net.Pipe()
-	defer server.Close()
-	defer peer.Close()
+	t.Cleanup(func() { _ = server.Close() })
+	t.Cleanup(func() { _ = peer.Close() })
 	err := receiveResponse(peer, 50, func(line wire.Line) bool { return false })
 	if err == nil {
 		t.Fatal("a silent daemon answered")
@@ -81,7 +81,7 @@ func TestReceiveResponseGoesSilentAtTheTimeout(t *testing.T) {
 
 func TestReceiveResponseReportsAClosedConnection(t *testing.T) {
 	server, peer := net.Pipe()
-	defer peer.Close()
+	t.Cleanup(func() { _ = peer.Close() })
 	go func() { _ = server.Close() }()
 	err := receiveResponse(peer, 2000, func(line wire.Line) bool { return false })
 	if err == nil || err.Error() != "RPC connection closed" {

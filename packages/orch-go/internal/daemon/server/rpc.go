@@ -587,7 +587,7 @@ func (s *rpcServer) attachRequest(w *socketWriter, state *connectionState, reque
 // monitorEntry is the monitor line an event renders for this watcher, or false when its scope or monitor
 // states leave it out. Scope is resolved anew for every event, including replay: a caller can register or move while watching.
 func (s *rpcServer) monitorEntry(caller orchd.Caller, buffered types.BufferedEvent) (orchd.MonitorEntry, bool) {
-	callerSelf, err := selfhandler.CallerSelf(s.ctx, s.database(), struct {
+	callerSelf, err := selfhandler.CallerSelf(s.ctx, s.database(), s.state.Presence, struct {
 		Caller orchd.Caller `json:"caller"`
 	}{Caller: caller})
 	if err != nil {
@@ -1361,7 +1361,7 @@ func (s *rpcServer) Watching(agentID string) bool {
 	}
 	s.shared.mu.Unlock()
 	for _, watch := range watches {
-		callerSelf, err := selfhandler.CallerSelf(s.ctx, s.database(), struct {
+		callerSelf, err := selfhandler.CallerSelf(s.ctx, s.database(), s.state.Presence, struct {
 			Caller orchd.Caller `json:"caller"`
 		}{Caller: watch.caller})
 		if err == nil && callerSelf.Id != nil && *callerSelf.Id == agentID {

@@ -57,16 +57,12 @@ var keyBytes = map[string]string{
 
 var controlKey = regexp.MustCompile(`^C-([a-z])$`)
 
-// orcaBackendDeps are the dependencies an orcaBackend is composed from. Executor, when set, runs the
-// Orca commands in place of Runner: the hermetic provider tests inject it. Runner runs Orca and
-// Getenv reads the caller's environment. Now is the clock the Orca CLI's cache reads; nil means the system clock.
+// orcaBackendDeps are the dependencies an orcaBackend is composed from, every one required. Executor runs
+// the Orca commands, Getenv reads the caller's environment, and Now is the clock the Orca CLI's cache reads.
 type orcaBackendDeps struct {
 	Executor orcaExecutor
-	Runner   run.Runner
 	Getenv   func(string) string
 	Now      func() time.Time
-	// Observe is told of every attempt to run Orca. Nil observes nothing.
-	Observe func(types.ToolExecRecord)
 }
 
 // orcaBackend is the backend for terminals managed by Orca.
@@ -77,21 +73,15 @@ type orcaBackend struct {
 
 var _ types.Backend[orcaHandle] = (*orcaBackend)(nil)
 
-// newOrcaBackend composes the Orca backend from its dependencies.
-func newOrcaBackend(deps orcaBackendDeps) *orcaBackend {
-	b := &orcaBackend{deps: deps}
-	if deps.Executor != nil {
-		b.cli = newOrcaCli(context.Background(), deps.Executor, deps.Now)
-	} else {
-		b.cli = createOrcaCli(context.Background(), deps.Runner, deps.Now, deps.Observe)
-	}
-	return b
+// orcaBackendOf composes the Orca backend from its dependencies.
+func orcaBackendOf(deps orcaBackendDeps) *orcaBackend {
+	return &orcaBackend{deps: deps, cli: newOrcaCli(context.Background(), deps.Executor, deps.Now)}
 }
 
-// DefaultOrcaBackend is the Orca backend over the real runner and the environment given, with observe
-// told of every attempt to run Orca.
-func DefaultOrcaBackend(getenv func(string) string, observe func(types.ToolExecRecord)) *orcaBackend {
-	return newOrcaBackend(orcaBackendDeps{Runner: run.Exec, Getenv: getenv, Observe: observe})
+// NewOrcaBackend is the Orca backend over the real runner and the environment given, timed by now, with
+// observe told of every attempt to run Orca.
+func NewOrcaBackend(getenv func(string) string, now func() time.Time, observe func(types.ToolExecRecord)) *orcaBackend {
+	return orcaBackendOf(orcaBackendDeps{Executor: backends.RunnerPlexerExecutor(run.Exec, now, observe), Getenv: getenv, Now: now})
 }
 
 // Cli is the Orca CLI the backend drives.
@@ -116,7 +106,7 @@ func (b *orcaBackend) IsAvailable(ctx context.Context) (bool, error) {
 	if err := ctx.Err(); err != nil {
 		return false, err
 	}
-	return util.BinaryOnPath(b.getenv(), OrcaBinary(), string(host.HostOsCurrent())), nil
+	return util.BinaryOnPath(b.deps.Getenv, OrcaBinary(), string(host.HostOsCurrent())), nil
 }
 
 // IsInsideSession reports whether the caller runs inside an Orca pane.
@@ -250,18 +240,10 @@ func (b *orcaBackend) GroupLayout() *types.GroupLayoutRole[orcaHandle] {
 // SpaceHome is nil: Orca has no folder-workspace verb on its CLI, so a space has no Orca home.
 func (b *orcaBackend) SpaceHome() *types.SpaceHomeRole[orcaHandle] { return nil }
 
-// getenv reads the caller's environment, or nothing when the backend was given no reader.
-func (b *orcaBackend) getenv() func(string) string {
-	if b.deps.Getenv == nil {
-		return func(string) string { return "" }
-	}
-	return b.deps.Getenv
-}
-
 // env is the caller's environment as the Orca helpers read it: ORCA_PANE_KEY, when set.
 func (b *orcaBackend) env() shared.PlexerEnv {
 	env := shared.PlexerEnv{}
-	if value := b.getenv()(orcaPaneKey); value != "" {
+	if value := b.deps.Getenv(orcaPaneKey); value != "" {
 		env[orcaPaneKey] = value
 	}
 	return env

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/headless"
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/held"
@@ -133,20 +134,21 @@ func NewRegistryOf(backends ...Backend) *Registry {
 	return r
 }
 
-// NewRegistry composes herdr, headless, tmux, orca and held, in that order. records is what orchd keeps
-// about its agents: headless records its agents through it. ptys is the PTYs orchd holds, headlessExit
-// runs when a headless child exits, and observeToolExec is told of every attempt to run a plexer CLI.
-func NewRegistry(ctx context.Context, getenv func(string) string, records types.AgentRecords, ptys types.HeldPtysByPid, headlessExit func(), observeToolExec func(types.ToolExecRecord)) *Registry {
-	herdrBackend := herdr.DefaultHerdrBackend(ctx, getenv, observeToolExec)
-	orcaBackend := orca.DefaultOrcaBackend(getenv, observeToolExec)
+// NewRegistry composes herdr, headless, tmux, orca and held, in that order. getenv reads the environment
+// and now is the clock. records is what orchd keeps about its agents: headless records its agents through
+// it. ptys is the PTYs orchd holds, headlessExit runs when a headless child exits, and observeToolExec is
+// told of every attempt to run a plexer CLI. Every function is required.
+func NewRegistry(ctx context.Context, getenv func(string) string, now func() time.Time, records types.AgentRecords, ptys types.HeldPtysByPid, headlessExit func(), observeToolExec func(types.ToolExecRecord)) *Registry {
+	herdrBackend := herdr.NewHerdrBackend(ctx, getenv, now, observeToolExec)
+	orcaBackend := orca.NewOrcaBackend(getenv, now, observeToolExec)
 	r := NewRegistryOf(
 		Wrap(herdrBackend),
-		Wrap(headless.NewHeadlessBackend(headless.HeadlessBackendDeps{Records: records, OnExit: headlessExit})),
-		Wrap(tmux.DefaultTmuxBackend(getenv, observeToolExec)),
+		Wrap(headless.NewHeadlessBackend(headless.SystemHeadlessDeps(records, headlessExit))),
+		Wrap(tmux.NewTmuxBackend(getenv, now, observeToolExec)),
 		Wrap(orcaBackend),
 		Wrap(held.NewHeldBackend(ptys)),
 	)
-	r.huds = paneHudProviders(herdr.DefaultHerdrHud(observeToolExec), orca.NewOrcaHud(orcaBackend))
+	r.huds = paneHudProviders(herdr.NewHerdrHud(now, observeToolExec), orca.NewOrcaHud(orcaBackend))
 	r.observe = observeToolExec
 	r.notifier = herdrBackend.Notifier()
 	return r

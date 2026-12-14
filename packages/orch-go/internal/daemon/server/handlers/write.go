@@ -200,7 +200,7 @@ func deliverWrite(ctx context.Context, state *server.DaemonState, agent types.He
 		if err != nil {
 			return "", err
 		}
-		landing, err := server.MessageLanding(ctx, db, settings.Mail, write.From, agent, watched)
+		landing, err := server.MessageLanding(ctx, state.Backends, db, settings.Mail, write.From, agent, watched)
 		if err != nil {
 			return "", err
 		}
@@ -212,7 +212,7 @@ func deliverWrite(ctx context.Context, state *server.DaemonState, agent types.He
 	if write.Action == "dispatch" {
 		kind = "run"
 	}
-	route, err := dispatch.ResolveTargetRoute(ctx, db, agent)
+	route, err := dispatch.ResolveTargetRoute(ctx, state.Backends, db, agent)
 	if err != nil {
 		return "", err
 	}
@@ -275,7 +275,7 @@ func deliverControlledWrite(ctx context.Context, state *server.DaemonState, agen
 	if kind == "run" {
 		action = types.ControlRun{Text: text, Id: id}
 	}
-	outcome, err := dispatch.DeliverControl(ctx, state.Directory, dbOf(state), state.Control, state.PackageRoot(), settings, state.Services.Models, agent, action, time.Now, run.Exec)
+	outcome, err := dispatch.DeliverControl(ctx, state.Backends, state.Directory, dbOf(state), state.Control, state.PackageRoot(), settings, state.Services.Models, agent, action, time.Now, run.Exec)
 	if err != nil {
 		if control.IsAgentGone(err) {
 			log.Warn("dispatch.gone", orchlog.Text("target", canonicalTarget), orchlog.Text("reason", err.Error()))
@@ -747,7 +747,7 @@ func answerHere(ctx context.Context, state *server.DaemonState, agent types.Here
 	if err != nil {
 		return Accepted{}, err
 	}
-	outcome, err := dispatch.DeliverControl(ctx, state.Directory, db, state.Control, state.PackageRoot(), settings, state.Services.Models, agent, types.ControlAnswer{Text: text, OptionId: optionID, Id: id}, time.Now, run.Exec)
+	outcome, err := dispatch.DeliverControl(ctx, state.Backends, state.Directory, db, state.Control, state.PackageRoot(), settings, state.Services.Models, agent, types.ControlAnswer{Text: text, OptionId: optionID, Id: id}, time.Now, run.Exec)
 	if err != nil {
 		return Accepted{}, err
 	}

@@ -19,7 +19,7 @@ func TestModelOn(t *testing.T) {
 }
 
 func TestResolveAdapterOrDieRefusesUnknown(t *testing.T) {
-	_, err := ResolveAdapterOrDie("no-such-harness", t.TempDir(), nil)
+	_, err := ResolveAdapterOrDie("no-such-harness", t.TempDir(), nil, nil)
 	if err == nil {
 		t.Fatal("want a refusal")
 	}
@@ -29,7 +29,7 @@ func TestResolveAdapterOrDieRefusesUnknown(t *testing.T) {
 }
 
 func TestResolveAdapterOrDieKnown(t *testing.T) {
-	adapter, err := ResolveAdapterOrDie(string(orchd.AdapterIdValues[0]), t.TempDir(), nil)
+	adapter, err := ResolveAdapterOrDie(string(orchd.AdapterIdValues[0]), t.TempDir(), nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -39,7 +39,7 @@ func TestResolveAdapterOrDieKnown(t *testing.T) {
 }
 
 func TestLaunchArgvFallsBackToInteractive(t *testing.T) {
-	adapter, err := ResolveAdapterOrDie(string(orchd.AdapterIdValues[0]), t.TempDir(), nil)
+	adapter, err := ResolveAdapterOrDie(string(orchd.AdapterIdValues[0]), t.TempDir(), nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +64,7 @@ func (emptyCatalogue) Warm(context.Context, string, []string, *string) error {
 func (emptyCatalogue) Forget() {}
 
 func TestOfferedModelsCoversEveryHarness(t *testing.T) {
-	offered, err := OfferedModels(emptyCatalogue{}, t.TempDir(), nil)
+	offered, err := OfferedModels(emptyCatalogue{}, t.TempDir(), nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

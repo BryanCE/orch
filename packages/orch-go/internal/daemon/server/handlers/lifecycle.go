@@ -46,8 +46,12 @@ const msPerSecond = 1000
 func refuseWith(message string) error { return commandrefusal.Die(message) }
 
 // heldBackend is the held backend the registry holds, typed as the spawn plan takes it.
-func heldBackend() (types.Backend[types.BackendHandle], error) {
-	held, ok := registry.HeldBackend.Unwrap().(types.Backend[types.BackendHandle])
+func heldBackend(backends *registry.Registry) (types.Backend[types.BackendHandle], error) {
+	registered, err := backends.Backend(types.BackendIdHeld)
+	if err != nil {
+		return nil, err
+	}
+	held, ok := registered.Unwrap().(types.Backend[types.BackendHandle])
 	if !ok {
 		return nil, errors.New("held backend does not implement the selected backend handle")
 	}
@@ -55,8 +59,8 @@ func heldBackend() (types.Backend[types.BackendHandle], error) {
 }
 
 // headlessBackend is the headless backend the registry holds, typed as the detached spawn runs it.
-func headlessBackend() (types.Backend[types.HeadlessHandle], error) {
-	registered, err := registry.Backend(types.BackendIdHeadless)
+func headlessBackend(backends *registry.Registry) (types.Backend[types.HeadlessHandle], error) {
+	registered, err := backends.Backend(types.BackendIdHeadless)
 	if err != nil {
 		return nil, err
 	}
@@ -88,7 +92,7 @@ func SpawnHeadless(ctx context.Context, state *server.DaemonState, params wire.S
 	}
 	settings := view.Settings
 	key := params.Key
-	adapter, err := adapters.ResolveAdapter(types.AdapterId(params.Adapter), state.PackageRoot(), state.Store.Get())
+	adapter, err := adapters.ResolveAdapter(types.AdapterId(params.Adapter), state.PackageRoot(), state.Store.Get(), state.Presence)
 	if err != nil {
 		return wire.SpawnHeadlessResult{}, err
 	}
@@ -119,7 +123,7 @@ func SpawnHeadless(ctx context.Context, state *server.DaemonState, params wire.S
 	if err != nil {
 		return wire.SpawnHeadlessResult{}, err
 	}
-	form, err := spawnForm(params, settings, adapter, peer)
+	form, err := spawnForm(state.Backends, params, settings, adapter, peer)
 	if err != nil {
 		return wire.SpawnHeadlessResult{}, err
 	}
@@ -153,7 +157,7 @@ func SpawnHeadless(ctx context.Context, state *server.DaemonState, params wire.S
 		Lane:            spawnLane(params.Lane),
 	}
 	if peer != nil {
-		if err := admission.AssertHostAdmits(ctx, state.Store.Get(), settings, 1); err != nil {
+		if err := admission.AssertHostAdmits(ctx, state.Store.Get(), state.Presence, settings, 1); err != nil {
 			return wire.SpawnHeadlessResult{}, err
 		}
 	}
@@ -197,9 +201,9 @@ func spawnLane(lane *string) *types.Lane {
 
 // spawnForm is the form an agent launches in. A local spawn's plan resolved it already; only a
 // linked host's orchd resolves it here.
-func spawnForm(params wire.SpawnHeadlessParams, settings types.OrchSettings, adapter types.AgentAdapter, peer *types.HostId) (types.FormId, error) {
+func spawnForm(backends *registry.Registry, params wire.SpawnHeadlessParams, settings types.OrchSettings, adapter types.AgentAdapter, peer *types.HostId) (types.FormId, error) {
 	if peer != nil {
-		held, err := heldBackend()
+		held, err := heldBackend(backends)
 		if err != nil {
 			return "", err
 		}
@@ -241,7 +245,7 @@ func firstPrompt(ctx context.Context, state *server.DaemonState, params wire.Spa
 // spawnDetached launches a headless agent, detached. It takes its prompt at launch, not as a
 // dispatch: its run opens here, before its first report.
 func spawnDetached(ctx context.Context, state *server.DaemonState, adapter types.AgentAdapter, key string, opts types.BackendSpawnOpts, prompt string) (wire.SpawnHeadlessResult, error) {
-	headless, err := headlessBackend()
+	headless, err := headlessBackend(state.Backends)
 	if err != nil {
 		return wire.SpawnHeadlessResult{}, err
 	}
@@ -249,7 +253,7 @@ func spawnDetached(ctx context.Context, state *server.DaemonState, adapter types
 	if err != nil {
 		return wire.SpawnHeadlessResult{}, err
 	}
-	if err := server.OpenLaunchRun(ctx, state.Store.Get(), key, prompt, time.Now().UnixMilli()); err != nil {
+	if err := server.OpenLaunchRun(state, ctx, state.Store.Get(), key, prompt, time.Now().UnixMilli()); err != nil {
 		return wire.SpawnHeadlessResult{}, err
 	}
 	running, err := headless.Process().Running(ctx, handle)
@@ -303,7 +307,7 @@ func spawnHeldLaunch(ctx context.Context, state *server.DaemonState, adapter typ
 	}
 	result.Form = orchd.FormId(form)
 	result.Key = key
-	result.Backend = orchd.BackendId(registry.HeldBackend.ID())
+	result.Backend = orchd.BackendId(types.BackendIdHeld)
 	return result, nil
 }
 
@@ -389,7 +393,7 @@ func applyModel(ctx context.Context, state *server.DaemonState, agent types.Here
 		return wire.SetModelResult{}, err
 	}
 	id := util.RandomUUID()
-	outcome, err := dispatch.DeliverControl(ctx, state.Directory, state.Store.Get(), state.Control, state.PackageRoot(), settings, state.Services.Models, agent, types.ControlModel{Model: model, Id: id}, time.Now, run.Exec)
+	outcome, err := dispatch.DeliverControl(ctx, state.Backends, state.Directory, state.Store.Get(), state.Control, state.PackageRoot(), settings, state.Services.Models, agent, types.ControlModel{Model: model, Id: id}, time.Now, run.Exec)
 	if err != nil {
 		return wire.SetModelResult{}, err
 	}
@@ -574,7 +578,7 @@ func applyVerb(ctx context.Context, state *server.DaemonState, agent types.HereA
 	if err != nil {
 		return verbApplied{}, err
 	}
-	outcome, err := dispatch.DeliverControl(ctx, state.Directory, state.Store.Get(), state.Control, state.PackageRoot(), settings, state.Services.Models, agent, types.ControlLifecycle{Verb: verb}, time.Now, run.Exec)
+	outcome, err := dispatch.DeliverControl(ctx, state.Backends, state.Directory, state.Store.Get(), state.Control, state.PackageRoot(), settings, state.Services.Models, agent, types.ControlLifecycle{Verb: verb}, time.Now, run.Exec)
 	if err != nil {
 		return verbApplied{}, err
 	}

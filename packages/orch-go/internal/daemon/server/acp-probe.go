@@ -3,7 +3,6 @@ package server
 import (
 	"context"
 	"fmt"
-	"os"
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/acp"
@@ -19,11 +18,6 @@ type acpProbeHooks struct {
 	getwd func() (string, error)
 	// manifest answers the installed package's name and version.
 	manifest func() (util.PackageManifest, error)
-}
-
-// processProbeHooks are the hooks of the running process.
-func processProbeHooks() acpProbeHooks {
-	return acpProbeHooks{environ: os.Environ, getwd: os.Getwd, manifest: util.PackageManifestAt}
 }
 
 // environMap is the KEY=value entries of an environment as a map. A later entry wins.
@@ -44,7 +38,7 @@ func environMap(environ []string) map[string]*string {
 // ProbeBinding starts the binding's ACP agent, asks it to initialize and kills it. It fails when no
 // reply comes within timeoutMs.
 func ProbeBinding(ctx context.Context, pipes types.PipesProvider, role types.AcpRole, timeoutMs int64) (acp.AcpAgentProbe, error) {
-	return probeBinding(ctx, pipes, role, timeoutMs, processProbeHooks())
+	return probeBinding(ctx, pipes, role, timeoutMs, newAcpDriver(role).hooks)
 }
 
 func probeBinding(ctx context.Context, pipes types.PipesProvider, role types.AcpRole, timeoutMs int64, hooks acpProbeHooks) (acp.AcpAgentProbe, error) {

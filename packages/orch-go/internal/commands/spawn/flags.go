@@ -105,7 +105,7 @@ func FormFlag(invocation cli.Invocation) (*types.FormId, error) {
 	}
 	if !types.IsFormId(*form) {
 		forms := make([]string, len(orchd.FormIdValues))
-		for i, id := range types.WorktreeProviderIds() {
+		for i, id := range orchd.FormIdValues {
 			forms[i] = string(id)
 		}
 		return nil, usage(commandAt(invocation), "--form takes one of "+strings.Join(forms, ", "))

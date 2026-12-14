@@ -34,6 +34,7 @@ func ContextOf(state *server.DaemonState, project string, socket *string) Doctor
 		Binding:      PipesBindingProbe(state.Pipes),
 		Client:       http.DefaultClient,
 		Store:        db,
+		Presence:     state.Presence,
 		Getenv:       os.Getenv,
 		HostOS:       string(host.HostOsCurrent()),
 		TempDir:      os.TempDir(),

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 )
 
@@ -20,7 +21,7 @@ func TestCallerSelfParity(t *testing.T) {
 		if call.Fn != "callerSelf" {
 			t.Fatalf("unknown parity function %q", call.Fn)
 		}
-		got, err := CallerSelf(ctx, db, parity.Arg[CallerSelfParams](t, call, 0))
+		got, err := CallerSelf(ctx, db, presence.NewBook(func(error) {}), parity.Arg[CallerSelfParams](t, call, 0))
 		if err != nil {
 			parity.Same(t, call, err)
 			continue

@@ -7,17 +7,16 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client/clienttest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 // longPollMs is a poll interval no case reaches, so a case that sleeps fails by its own timeout instead of waiting.
 const longPollMs = 60_000
 
-// reportAccepted is the answer of an orchd that accepts a report.
-var reportAccepted = clienttest.Reply{Result: `{"ok":true}`}
-
-// reportRefused is the answer of an orchd that refuses a report with an error line.
-var reportRefused = clienttest.Reply{Refused: true}
+// caseKey is the agent key every case reports for.
+const caseKey = "agent-one"
 
 // scriptedOrchd is a fake orchd that hangs up on its first requests, as an orchd that is not up yet does, and answers
 // the rest by method. It records the methods it answered, in order.
@@ -68,20 +67,23 @@ func reportWaitTiming(pollMs int64) ReportTiming {
 }
 
 // reportStatusParams is the report every case sends, as the TypeScript cases send it.
-func reportStatusParams() map[string]any {
-	return map[string]any{"key": "agent-one", "status": map[string]any{"state": "idle"}}
+func reportStatusParams(key string) wire.ReportStatusParams {
+	idle := orchd.AgentStateIdle
+	return wire.ReportStatusParams{Key: key, Status: orchd.StatusPatch{State: &idle}}
 }
 
-// reporterOfCases is the reporter the cases pass: the agent-one key, and a caller with no launch or session.
-var reporterOfCases = Reporter{Key: "agent-one", Caller: identity.CallerCredentialData{Pid: 1}}
+// reporterOf is the reporter the cases pass: the agent's key, and a caller with no launch or session.
+func reporterOf(key string) Reporter {
+	return Reporter{Key: key, Caller: identity.CallerCredentialData{Pid: 1}}
+}
 
 // TestReportUntilAcceptedRegisteredThenAccepted has the agent registered and the report accepted: the result is true,
 // and the report follows the wait with no sleep between them.
 func TestReportUntilAcceptedRegisteredThenAccepted(t *testing.T) {
 	dir := t.TempDir()
-	fake := &scriptedOrchd{answerBy: registeredAnd(reportAccepted)}
+	fake := &scriptedOrchd{answerBy: registeredAnd(clienttest.Reply{Result: `{"ok":true}`})}
 	clienttest.ServeAnswers(t, dir, fake.answer)
-	accepted, err := ReportUntilAccepted(t.Context(), types.OrchDir(dir), reporterOfCases, ReportMethodReportStatus, reportStatusParams(), reportWaitTiming(longPollMs))
+	accepted, err := ReportUntilAccepted(t.Context(), types.OrchDir(dir), reporterOf(caseKey), wire.ReportStatusCall(reportStatusParams(caseKey)), reportWaitTiming(longPollMs))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,7 +102,7 @@ func TestReportUntilAcceptedNotRegisteredInTime(t *testing.T) {
 	fake := &scriptedOrchd{answerBy: notRegistered}
 	clienttest.ServeAnswers(t, dir, fake.answer)
 	timing := ReportTiming{TimeoutMs: 1000, WaitMs: 50, PollMs: longPollMs}
-	accepted, err := ReportUntilAccepted(t.Context(), types.OrchDir(dir), reporterOfCases, ReportMethodReportStatus, reportStatusParams(), timing)
+	accepted, err := ReportUntilAccepted(t.Context(), types.OrchDir(dir), reporterOf(caseKey), wire.ReportStatusCall(reportStatusParams(caseKey)), timing)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,9 +118,9 @@ func TestReportUntilAcceptedNotRegisteredInTime(t *testing.T) {
 // false, and nothing is sent again.
 func TestReportUntilAcceptedRefusedReportIsFalseAtOnce(t *testing.T) {
 	dir := t.TempDir()
-	fake := &scriptedOrchd{answerBy: registeredAnd(reportRefused)}
+	fake := &scriptedOrchd{answerBy: registeredAnd(clienttest.Reply{Refused: true})}
 	clienttest.ServeAnswers(t, dir, fake.answer)
-	accepted, err := ReportUntilAccepted(t.Context(), types.OrchDir(dir), reporterOfCases, ReportMethodReportStatus, reportStatusParams(), reportWaitTiming(longPollMs))
+	accepted, err := ReportUntilAccepted(t.Context(), types.OrchDir(dir), reporterOf(caseKey), wire.ReportStatusCall(reportStatusParams(caseKey)), reportWaitTiming(longPollMs))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -134,9 +136,9 @@ func TestReportUntilAcceptedRefusedReportIsFalseAtOnce(t *testing.T) {
 // after one poll, and the report is then accepted.
 func TestReportUntilAcceptedUnreachableIsTriedAgain(t *testing.T) {
 	dir := t.TempDir()
-	fake := &scriptedOrchd{hangups: 1, answerBy: registeredAnd(reportAccepted)}
+	fake := &scriptedOrchd{hangups: 1, answerBy: registeredAnd(clienttest.Reply{Result: `{"ok":true}`})}
 	clienttest.ServeAnswers(t, dir, fake.answer)
-	accepted, err := ReportUntilAccepted(t.Context(), types.OrchDir(dir), reporterOfCases, ReportMethodReportStatus, reportStatusParams(), reportWaitTiming(30))
+	accepted, err := ReportUntilAccepted(t.Context(), types.OrchDir(dir), reporterOf(caseKey), wire.ReportStatusCall(reportStatusParams(caseKey)), reportWaitTiming(30))
 	if err != nil {
 		t.Fatal(err)
 	}

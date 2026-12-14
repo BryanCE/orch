@@ -72,27 +72,6 @@ func DaemonEndpoints(orchDir types.OrchDir) []Endpoint {
 	return endpoints
 }
 
-// ReportMethod is a report an agent sends the daemon until the daemon accepts it.
-type ReportMethod string
-
-const (
-	ReportMethodReportStatus       ReportMethod = "report-status"
-	ReportMethodReportResult       ReportMethod = "report-result"
-	ReportMethodReportPrompt       ReportMethod = "report-prompt"
-	ReportMethodReportHarnessEvent ReportMethod = "report-harness-event"
-	ReportMethodQuestion           ReportMethod = "question"
-)
-
-// Valid reports whether the method is one of the report methods.
-func (m ReportMethod) Valid() bool {
-	switch m {
-	case ReportMethodReportStatus, ReportMethodReportResult, ReportMethodReportPrompt, ReportMethodReportHarnessEvent, ReportMethodQuestion:
-		return true
-	default:
-		return false
-	}
-}
-
 // ReportTiming is how long one report may take, how long the wait for its acceptance runs, and how often it is sent
 // again in between, all in milliseconds.
 type ReportTiming struct {
@@ -110,37 +89,15 @@ type Reporter struct {
 // ReportUntilAccepted sends one report until orchd accepts it or the wait runs out. A session can start before the spawn
 // that launched it has registered the agent, so the report first holds one agent-wait request for the agent's row, then
 // sends the report once. A refusal is an answer, so it returns false at once.
-func ReportUntilAccepted(ctx context.Context, orchDir types.OrchDir, reporter Reporter, method ReportMethod, params any, timing ReportTiming) (bool, error) {
+func ReportUntilAccepted[R any](ctx context.Context, orchDir types.OrchDir, reporter Reporter, call wire.Call[R], timing ReportTiming) (bool, error) {
 	registered, err := orchd.NewWaitUntilRegistered(orchd.WaitUntilRegistered{Kind: orchd.Registered})
 	if err != nil {
 		return false, err
 	}
 	deadline := time.Now().Add(time.Duration(timing.WaitMs) * time.Millisecond)
-	waitParams := struct {
-		Caller struct {
-			Launch  *string              `json:"launch"`
-			Session *orchd.CallerSession `json:"session"`
-			Pid     int64                `json:"pid"`
-		} `json:"caller"`
-		Target    string          `json:"target"`
-		Until     orchd.WaitUntil `json:"until"`
-		TimeoutMs int64           `json:"timeoutMs"`
-	}{
-		Caller: struct {
-			Launch  *string              `json:"launch"`
-			Session *orchd.CallerSession `json:"session"`
-			Pid     int64                `json:"pid"`
-		}{
-			Launch:  reporter.Caller.Launch,
-			Session: reporter.Caller.Session,
-			Pid:     int64(reporter.Caller.Pid),
-		},
-		Target:    reporter.Key,
-		Until:     registered,
-		TimeoutMs: timing.WaitMs,
-	}
+	wait := wire.AgentWaitCall(wire.AgentWaitParams{Caller: reporter.Caller.Caller(), Target: reporter.Key, Until: registered, TimeoutMs: timing.WaitMs})
 	waited, err := untilReached(ctx, deadline, timing.PollMs, func() (requestAnswer, error) {
-		return RequestOutcome(ctx, orchDir, "agent-wait", waitParams, timing.WaitMs+timing.TimeoutMs)
+		return requestOutcome(ctx, orchDir, wait, timing.WaitMs+timing.TimeoutMs)
 	}, orchdAnswered)
 	if err != nil {
 		return false, err
@@ -157,7 +114,7 @@ func ReportUntilAccepted(ctx context.Context, orchDir types.OrchDir, reporter Re
 		return false, nil
 	}
 	reported, err := untilReached(ctx, deadline, timing.PollMs, func() (requestAnswer, error) {
-		return RequestOutcome(ctx, orchDir, string(method), params, timing.TimeoutMs)
+		return requestOutcome(ctx, orchDir, call, timing.TimeoutMs)
 	}, orchdAnswered)
 	if err != nil {
 		return false, err
@@ -168,8 +125,8 @@ func ReportUntilAccepted(ctx context.Context, orchDir types.OrchDir, reporter Re
 
 // ReportOnce sends one report to the daemon, trying its unix socket before its TCP port. It reports whether the daemon
 // accepted it.
-func ReportOnce(ctx context.Context, orchDir types.OrchDir, method ReportMethod, params any, timeoutMs int64) (bool, error) {
-	answer, err := RequestOutcome(ctx, orchDir, string(method), params, timeoutMs)
+func ReportOnce[R any](ctx context.Context, orchDir types.OrchDir, call wire.Call[R], timeoutMs int64) (bool, error) {
+	answer, err := requestOutcome(ctx, orchDir, call, timeoutMs)
 	if err != nil {
 		return false, err
 	}
@@ -211,10 +168,15 @@ type requestUnreachable struct{}
 // Kind identifies a request no endpoint answered.
 func (requestUnreachable) Kind() requestOutcomeKind { return RequestOutcomeKindUnreachable }
 
-// RequestOutcome sends one request to the daemon, trying its unix socket before its TCP port, and says how it ended: its
+// requestOutcome sends one call to the daemon, trying its unix socket before its TCP port, and says how it ended: its
 // typed result, a refusal it answered with an error line, or requestUnreachable when no endpoint answered. It returns an
 // error only when the request cannot be encoded or the result is not its schema.
-func RequestOutcome(ctx context.Context, orchDir types.OrchDir, method string, params any, timeoutMs int64) (requestAnswer, error) {
+func requestOutcome[R any](ctx context.Context, orchDir types.OrchDir, call wire.Call[R], timeoutMs int64) (requestAnswer, error) {
+	return sendRequest(ctx, orchDir, call.Method(), call.Params(), timeoutMs)
+}
+
+// sendRequest is the one send of every request to the daemon: a typed call, or a relayed line.
+func sendRequest(ctx context.Context, orchDir types.OrchDir, method string, params any, timeoutMs int64) (requestAnswer, error) {
 	const id int64 = 1
 	encoded, err := encodeRequestLine(id, method, params)
 	if err != nil {
@@ -282,22 +244,22 @@ type requestTry[T any] struct {
 // RequestUntilAnswered sends one request to orchd until it answers with a result accept takes, or the deadline (epoch
 // milliseconds) passes. A refusal is an answer and ends the wait without a result. It returns nil when no accepted
 // result came in time.
-func RequestUntilAnswered[T any](ctx context.Context, orchDir types.OrchDir, method string, params any, deadline int64, timeoutMs int64, pollMs int64, accept func(T) bool) (*T, error) {
-	attempt, err := untilReached(ctx, time.UnixMilli(deadline), pollMs, func() (requestTry[T], error) {
-		answer, err := RequestOutcome(ctx, orchDir, method, params, timeoutMs)
+func RequestUntilAnswered[R any](ctx context.Context, orchDir types.OrchDir, call wire.Call[R], deadline int64, timeoutMs int64, pollMs int64, accept func(R) bool) (*R, error) {
+	attempt, err := untilReached(ctx, time.UnixMilli(deadline), pollMs, func() (requestTry[R], error) {
+		answer, err := requestOutcome(ctx, orchDir, call, timeoutMs)
 		if err != nil {
-			return requestTry[T]{}, err
+			return requestTry[R]{}, err
 		}
 		answered, ok := answer.(requestAnswered)
 		if !ok {
-			return requestTry[T]{kind: answer.Kind()}, nil
+			return requestTry[R]{kind: answer.Kind()}, nil
 		}
-		result, err := wire.DecodeResult[T](method, answered.Result)
+		result, err := wire.DecodeResult[R](call.Method(), answered.Result)
 		if err != nil {
-			return requestTry[T]{}, err
+			return requestTry[R]{}, err
 		}
-		return requestTry[T]{kind: RequestOutcomeKindResult, result: result}, nil
-	}, func(tried requestTry[T]) bool {
+		return requestTry[R]{kind: RequestOutcomeKindResult, result: result}, nil
+	}, func(tried requestTry[R]) bool {
 		return tried.kind == RequestOutcomeKindRefused || (tried.kind == RequestOutcomeKindResult && accept(tried.result))
 	})
 	if err != nil {
@@ -309,10 +271,10 @@ func RequestUntilAnswered[T any](ctx context.Context, orchDir types.OrchDir, met
 	return nil, nil
 }
 
-// RequestOnce sends one request to the daemon, trying its unix socket before its TCP port. It returns the typed result,
-// or ErrNoAnswer when the daemon refused or did not reply.
-func RequestOnce(ctx context.Context, orchDir types.OrchDir, method string, params any, timeoutMs int64) (json.RawMessage, error) {
-	answer, err := RequestOutcome(ctx, orchDir, method, params, timeoutMs)
+// RelayOnce sends one request line a harness bridge forwards, trying the daemon's unix socket before its TCP port. It
+// returns the result as the daemon answered it, or ErrNoAnswer when the daemon refused or did not reply.
+func RelayOnce(ctx context.Context, orchDir types.OrchDir, method types.RpcMethod, params json.RawMessage, timeoutMs int64) (json.RawMessage, error) {
+	answer, err := sendRequest(ctx, orchDir, string(method), params, timeoutMs)
 	if err != nil {
 		return nil, err
 	}
@@ -370,7 +332,7 @@ func requestEncodedLine(ctx context.Context, endpoint Endpoint, encoded string, 
 	if err != nil {
 		return "", ErrNoAnswer
 	}
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
 	defer stop()
 	if _, err := io.WriteString(conn, encoded); err != nil {

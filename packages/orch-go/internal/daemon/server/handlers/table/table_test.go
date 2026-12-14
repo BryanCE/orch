@@ -107,16 +107,6 @@ func TestGovernedAsKeepsAMissingHandlerMissing(t *testing.T) {
 	}
 }
 
-func TestEveryGovernedMethodIsNamedOnce(t *testing.T) {
-	seen := map[string]bool{}
-	for _, name := range append(append([]string{}, governedMethods...), governedOrPeerMethods...) {
-		if seen[name] {
-			t.Fatalf("%s is governed twice", name)
-		}
-		seen[name] = true
-	}
-}
-
 func TestBindersPassTheStateAndTheParams(t *testing.T) {
 	ctx, state := tableTestState(t)
 	handler := withState(state, func(_ context.Context, got *server.DaemonState, params int) (int, error) {

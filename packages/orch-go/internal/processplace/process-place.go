@@ -299,24 +299,25 @@ type linkedProcessProbe func(host orchd.HostId, process orchd.HostedProcess) (bo
 
 // Placer places processes and owns the linked-host process probe.
 type Placer struct {
-	probe linkedProcessProbe
+	instanceProbe processidentity.InstanceProbe
+	probe         linkedProcessProbe
 }
 
 // NewPlacer builds a process placer with the probe used for linked hosts.
-func NewPlacer(probe func(host orchd.HostId, process orchd.HostedProcess) (bool, error)) *Placer {
-	return &Placer{probe: probe}
+func NewPlacer(instanceProbe processidentity.InstanceProbe, probe func(host orchd.HostId, process orchd.HostedProcess) (bool, error)) *Placer {
+	return &Placer{instanceProbe: instanceProbe, probe: probe}
 }
 
 // ProcessIsLiveNow is whether a placed process is alive, asked now: the OS here, or its host over the link.
-func (p *Placer) ProcessIsLiveNow(ctx context.Context, place types.ProcessPlace) (bool, error) {
-	switch p := place.(type) {
+func (placer *Placer) ProcessIsLiveNow(ctx context.Context, place types.ProcessPlace) (bool, error) {
+	switch placed := place.(type) {
 	case types.LocalProcessPlace:
-		return processidentity.RecordedInstanceIsLive(p.Process, processidentity.OSProbe{}), nil
+		return processidentity.RecordedInstanceIsLive(placed.Process, placer.instanceProbe), nil
 	case types.LinkedProcessPlace:
-		if p == nil || p.probe == nil {
+		if placer.probe == nil {
 			return false, nil
 		}
-		return p.probe(orchd.HostId(p.Host.ID), p.Process)
+		return placer.probe(orchd.HostId(placed.Host.ID), placed.Process)
 	case types.UnreachableProcessPlace:
 		return false, nil
 	}

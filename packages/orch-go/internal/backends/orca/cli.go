@@ -96,13 +96,11 @@ func OrcaBinary() string {
 // createOrcaCli creates an Orca CLI backed by the supplied process runner. observe is told of every
 // attempt to run Orca.
 func createOrcaCli(ctx context.Context, runner run.Runner, now func() time.Time, observe func(types.ToolExecRecord)) orcaCli {
-	now = backends.DefaultCliNow(now)
 	return &cli{ctx: ctx, executor: backends.RunnerPlexerExecutor(runner, now, observe), now: now, cache: map[string]backends.CliCacheEntry{}}
 }
 
 // newOrcaCli creates an Orca CLI using a supplied executor.
 func newOrcaCli(ctx context.Context, executor orcaExecutor, now func() time.Time) orcaCli {
-	now = backends.DefaultCliNow(now)
 	return &cli{ctx: ctx, executor: executor, now: now, cache: map[string]backends.CliCacheEntry{}}
 }
 

@@ -3,6 +3,7 @@ package client
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net"
 	"os"
@@ -31,9 +32,8 @@ func dialOrchd(ctx context.Context, options ServeOptions) (net.Conn, error) {
 }
 
 // ServeHostLink pipes one link to this host's orchd until either side ends.
-func ServeHostLink(ctx context.Context, input io.Reader, output io.Writer, options ServeOptions) error {
+func ServeHostLink(ctx context.Context, input io.Reader, output io.Writer, options ServeOptions) (err error) {
 	var conn net.Conn
-	var err error
 	if options.Dial != nil {
 		conn, err = options.Dial(ctx)
 	} else {
@@ -42,7 +42,7 @@ func ServeHostLink(ctx context.Context, input io.Reader, output io.Writer, optio
 	if err != nil {
 		return err
 	}
-	defer conn.Close()
+	defer func() { err = errors.Join(err, conn.Close()) }()
 	home, _ := os.UserHomeDir()
 	paths := EndpointPaths(os.Getenv, runtime.GOOS, os.TempDir(), home, options.OrchDir)
 	tokenData, err := os.ReadFile(paths.Token)

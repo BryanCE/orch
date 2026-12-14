@@ -12,57 +12,94 @@ import (
 // settingsValuesFile is the generated file that declares the settings as orch reads them.
 const settingsValuesFile = "settings-values.gen.go"
 
-// valueInitialisms are the words of a settings key that Go writes in capitals, beside the ones in
-// initialisms: ms is MS, mb is MB, mcp is MCP and acp is ACP.
-var valueInitialisms = map[string]bool{"ms": true, "mb": true, "mcp": true, "acp": true}
-
-// valueStructNames are the Go names of the section structs whose name is not "OrchSettings" and the
-// section's name in Pascal case, by the section's key or, for a section a `$ref` names, by the name
-// of the schema it refers to. The rule does not reach them: these types were named before the
-// generator and every caller uses the name.
-var valueStructNames = map[string]string{
-	"notification": "NotificationSettings",
-	"grants":       "GrantSettings",
-	"update":       "UpdateSettings",
-	"CommandRule":  "OrchSettingsCommandPolicy",
+// isValueInitialism reports whether word, a word of a settings key, is one Go writes in capitals beside
+// the ones in initialisms: ms is MS, mb is MB, mcp is MCP and acp is ACP.
+func isValueInitialism(word string) bool {
+	switch word {
+	case "ms", "mb", "mcp", "acp":
+		return true
+	}
+	return false
 }
 
-// valueTypes are the Go types of the keys whose type the schema cannot state, by `<section>.<key>`,
-// or by the key alone for a section. A `$ref` section is named by the schema it refers to. A section
-// listed here has no struct of its own: its type is declared by hand. The schema knows a string, an
-// integer, a list and a map, never the named Go type of a string that is one of a set, the pointer
-// the hand type keeps for a key that may be left unset, or a type declared outside the settings.
-var valueTypes = map[string]string{
-	"runtime":                      "orchd.OrchRuntime",
-	"notify":                       "[]NotifyEntry",
-	"hosts":                        "map[string]HostSettings",
-	"worktrees":                    "WorktreeConfig",
-	"enabled.adapters":             "[]AdapterId",
-	"enabled.backends":             "[]BackendId",
-	"defaults.adapter":             "*AdapterId",
-	"defaults.backend":             "*BackendId",
-	"defaults.models":              "map[AdapterId]string",
-	"defaults.thinking":            "ThinkingLevel",
-	"defaults.thinking_by_harness": "map[AdapterId]ThinkingLevel",
-	"defaults.forms":               "map[AdapterId]FormId",
-	"defaults.extensions":          "map[AdapterId]string",
-	"mail.to_spawner":              "MailDelivery",
-	"mail.to_worker":               "MailDelivery",
-	"mail.to_orch":                 "MailDelivery",
-	"models.allowed":               "map[AdapterId][]string",
-	"models.preferred":             "map[AdapterId][]string",
-	"workers.compact_at_tokens":    "CompactionTable",
-	"retention.ended_agents_days":  "*float64",
-	"retention.sweep_interval_ms":  "*int64",
-	"monitor.on":                   "[]orchd.AgentState",
-	"logging.level":                "LogLevel",
-	"notification.position":        "NotificationPosition",
-	"CommandRule.applies_to":       "[]Role",
-	"update.channel":               "UpdateChannel",
-	"tiling.first_split":           "TileFirstSplit",
-	"council.stop":                 "CouncilStopMode",
-	"council.context":              "CouncilContext",
-	"council.models":               "map[AdapterId][]string",
+// valueStructNameOf is the Go name of the section struct a section's key or `$ref` names, when that name
+// is not "OrchSettings" and the section's name in Pascal case. The rule does not reach these: these types
+// were named before the generator and every caller uses the name.
+func valueStructNameOf(id string) (string, bool) {
+	switch id {
+	case "notification":
+		return "NotificationSettings", true
+	case "grants":
+		return "GrantSettings", true
+	case "update":
+		return "UpdateSettings", true
+	case "CommandRule":
+		return "OrchSettingsCommandPolicy", true
+	}
+	return "", false
+}
+
+// valueTypeOf is the Go type of a key whose type the schema cannot state, by `<section>.<key>`, or by the
+// key alone for a section. A `$ref` section is named by the schema it refers to. A section listed here has
+// no struct of its own: its type is declared by hand. The schema knows a string, an integer, a list and a
+// map, never the named Go type of a string that is one of a set, the pointer the hand type keeps for a key
+// that may be left unset, or a type declared outside the settings.
+func valueTypeOf(key string) (string, bool) {
+	switch key {
+	case "runtime":
+		return "orchd.OrchRuntime", true
+	case "notify":
+		return "[]NotifyEntry", true
+	case "hosts":
+		return "map[string]HostSettings", true
+	case "worktrees":
+		return "WorktreeConfig", true
+	case "enabled.adapters":
+		return "[]AdapterId", true
+	case "enabled.backends":
+		return "[]BackendId", true
+	case "defaults.adapter":
+		return "*AdapterId", true
+	case "defaults.backend":
+		return "*BackendId", true
+	case "defaults.models":
+		return "map[AdapterId]string", true
+	case "defaults.thinking":
+		return "ThinkingLevel", true
+	case "defaults.thinking_by_harness":
+		return "map[AdapterId]ThinkingLevel", true
+	case "defaults.forms":
+		return "map[AdapterId]FormId", true
+	case "defaults.extensions":
+		return "map[AdapterId]string", true
+	case "mail.to_spawner", "mail.to_worker", "mail.to_orch":
+		return "MailDelivery", true
+	case "models.allowed", "models.preferred", "council.models":
+		return "map[AdapterId][]string", true
+	case "workers.compact_at_tokens":
+		return "CompactionTable", true
+	case "retention.ended_agents_days":
+		return "*float64", true
+	case "retention.sweep_interval_ms":
+		return "*int64", true
+	case "monitor.on":
+		return "[]orchd.AgentState", true
+	case "logging.level":
+		return "LogLevel", true
+	case "notification.position":
+		return "NotificationPosition", true
+	case "CommandRule.applies_to":
+		return "[]Role", true
+	case "update.channel":
+		return "UpdateChannel", true
+	case "tiling.first_split":
+		return "TileFirstSplit", true
+	case "council.stop":
+		return "CouncilStopMode", true
+	case "council.context":
+		return "CouncilContext", true
+	}
+	return "", false
 }
 
 // valueName is the Go field name of a settings key: each word of the snake case key in Pascal
@@ -70,7 +107,7 @@ var valueTypes = map[string]string{
 func valueName(key string) string {
 	var out strings.Builder
 	for _, word := range strings.Split(key, "_") {
-		if valueInitialisms[word] {
+		if isValueInitialism(word) {
 			out.WriteString(strings.ToUpper(word))
 			continue
 		}
@@ -90,7 +127,7 @@ func valueName(key string) string {
 //   - A section is a struct named OrchSettings and the section's name, and a field is named by valueName.
 //   - GlobalSettings holds each section of the global schema the project schema lacks. A section the
 //     project schema keeps with fewer keys is a GlobalSettings struct of the keys it lacks.
-//   - A type the schema cannot state is in valueTypes, and a name the rule does not give is in valueStructNames.
+//   - A type the schema cannot state is in valueTypeOf, and a name the rule does not give is in valueStructNameOf.
 func SettingsValues(schemaPath, specPath string) (map[string][]byte, error) {
 	document, err := readDocument(schemaPath)
 	if err != nil {
@@ -236,7 +273,7 @@ func (g *valueGen) section(key string, property *schema.Value) string {
 }
 
 func (g *valueGen) sectionType(key string, property *schema.Value) string {
-	if goType, ok := valueTypes[key]; ok {
+	if goType, ok := valueTypeOf(key); ok {
 		return goType
 	}
 	node, id := property, key
@@ -248,7 +285,7 @@ func (g *valueGen) sectionType(key string, property *schema.Value) string {
 		}
 	}
 	if properties := node.Get("properties"); properties != nil && len(properties.Keys) > 0 {
-		name, ok := valueStructNames[id]
+		name, ok := valueStructNameOf(id)
 		if !ok {
 			name = "OrchSettings" + valueName(key)
 		}
@@ -262,7 +299,7 @@ func (g *valueGen) sectionType(key string, property *schema.Value) string {
 
 // structOf declares node as a struct called name, from its properties that keep accepts, and returns
 // the name. id is the key of the section, or the name of the schema a section refers to, that
-// valueTypes is keyed by. section is the key of the section whose defaults the struct holds.
+// valueTypeOf is keyed by. section is the key of the section whose defaults the struct holds.
 func (g *valueGen) structOf(name, id, section string, node *schema.Value, keep func(string) bool) string {
 	if g.declared[name] {
 		g.types.fail("two shapes are both named %s", name)
@@ -301,7 +338,7 @@ func (g *valueGen) structOf(name, id, section string, node *schema.Value, keep f
 // fieldType is the Go type of one key of a section, and whether the schema lets its value be null.
 func (g *valueGen) fieldType(structName, id, key string, property *schema.Value, hasDefault bool) (string, bool) {
 	_, nullable := nullableOf(property)
-	if goType, ok := valueTypes[id+"."+key]; ok {
+	if goType, ok := valueTypeOf(id + "." + key); ok {
 		return goType, nullable
 	}
 	goType := g.types.typeOf(structName+valueName(key), property)

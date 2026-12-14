@@ -181,20 +181,16 @@ func (f *Fake) Sent() []string {
 	return sent
 }
 
-// markedParams are the params a recorded request holds a mark for, each with its mark: the caller is the
-// process that ran the command (its pid, its harness session) and cwd is the directory it ran in, and
-// both differ on every run and in every port.
-var markedParams = map[string]string{"caller": "<caller>", "cwd": "<cwd>"}
-
 // recordedLine is a request line as a case records it: its keys sorted, and each param of markedParams
-// replaced by its mark.
+// replaced by its mark. The caller is the process that ran the command (its pid, its harness session) and cwd is
+// the directory it ran in: both differ on every run and in every port.
 func recordedLine(line string) string {
 	request, err := schema.Decode([]byte(line))
 	if err != nil || request == nil || request.Kind != schema.Object {
 		return line
 	}
 	if params := request.Get("params"); params != nil && params.Kind == schema.Object {
-		for key, mark := range markedParams {
+		for key, mark := range map[string]string{"caller": "<caller>", "cwd": "<cwd>"} {
 			if params.Get(key) != nil {
 				params.Set(key, &schema.Value{Kind: schema.String, Str: mark})
 			}

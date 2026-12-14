@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf16"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
@@ -613,17 +614,17 @@ type herdrBackend struct {
 
 var _ types.Backend[herdrHandle] = (*herdrBackend)(nil)
 
-// NewHerdrBackend composes the herdr backend over a CLI. getenv reads the caller's environment.
-func NewHerdrBackend(cli herdrCli, getenv func(string) string) *herdrBackend {
+// NewHerdrBackendOnCli composes the herdr backend over a CLI. getenv reads the caller's environment.
+func NewHerdrBackendOnCli(cli herdrCli, getenv func(string) string) *herdrBackend {
 	b := &herdrBackend{cli: cli, getenv: getenv}
 	b.notifier = createHerdrNotifier(cli)
 	return b
 }
 
-// DefaultHerdrBackend composes the backend over the real herdr binary, as the process-wide instance
-// does.
-func DefaultHerdrBackend(ctx context.Context, getenv func(string) string, observe func(types.ToolExecRecord)) *herdrBackend {
-	return NewHerdrBackend(CreateHerdrCli(ctx, run.Exec, nil, observe), getenv)
+// NewHerdrBackend composes the backend over the real herdr binary, timed by now, with observe told of
+// every attempt to run herdr.
+func NewHerdrBackend(ctx context.Context, getenv func(string) string, now func() time.Time, observe func(types.ToolExecRecord)) *herdrBackend {
+	return NewHerdrBackendOnCli(CreateHerdrCli(ctx, run.Exec, now, observe), getenv)
 }
 
 // Notifier returns the native notification sink built with this backend.

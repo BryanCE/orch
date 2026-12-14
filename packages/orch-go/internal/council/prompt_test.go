@@ -10,9 +10,10 @@ func TestPromptParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/council/prompt.ts") {
 		switch call.Fn {
 		case "checks":
-			checks := make([]map[string]string, len(councilChecks))
-			for i, check := range councilChecks {
-				checks[i] = map[string]string{"id": check.id, "test": check.test}
+			var checks []map[string]string
+			for check := checkOwner; check <= lastCheck; check++ {
+				id, test := check.text()
+				checks = append(checks, map[string]string{"id": id, "test": test})
 			}
 			parity.Same(t, call, checks)
 		case "memberPrompt":

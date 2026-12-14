@@ -3,15 +3,48 @@ package claude
 
 import "github.com/BryanCE/orch/packages/orch-go/internal/types"
 
-// ClaudeEffortLevels maps each thinking level to Claude's effort setting.
-var ClaudeEffortLevels = map[types.ThinkingLevel]string{
-	types.ThinkingLevelOff: "low", types.ThinkingLevelMinimal: "low", types.ThinkingLevelLow: "low",
-	types.ThinkingLevelMedium: "medium", types.ThinkingLevelHigh: "high", types.ThinkingLevelXhigh: "xhigh", types.ThinkingLevelMax: "max",
+// ToolClass is a group of Claude's built-in tools.
+type ToolClass int
+
+const (
+	ReadTools ToolClass = iota
+	WriteTools
+	ShellTools
+)
+
+// Names are the tools of the class, in Claude's names.
+func (c ToolClass) Names() []string {
+	var names []string
+	switch c {
+	case ReadTools:
+		names = []string{"Read", "Grep", "Glob"}
+	case WriteTools:
+		names = []string{"Edit", "Write"}
+	case ShellTools:
+		names = []string{"Bash", "PowerShell"}
+	}
+	return names
 }
 
-// ClaudeTools are Claude's built-in tools.
-func ClaudeTools() types.ToolVocabulary {
-	return types.ToolVocabulary{Reads: []string{"Read", "Grep", "Glob"}, Writes: []string{"Edit", "Write"}, PathField: "file_path", Shells: []string{"Bash", "PowerShell"}}
+// PathField is the field of a tool's input that names the file the tool touches.
+const PathField = "file_path"
+
+// EffortOf is Claude's effort setting for a thinking level.
+func EffortOf(level types.ThinkingLevel) string {
+	var effort string
+	switch level {
+	case types.ThinkingLevelOff, types.ThinkingLevelMinimal, types.ThinkingLevelLow:
+		effort = "low"
+	case types.ThinkingLevelMedium:
+		effort = "medium"
+	case types.ThinkingLevelHigh:
+		effort = "high"
+	case types.ThinkingLevelXhigh:
+		effort = "xhigh"
+	case types.ThinkingLevelMax:
+		effort = "max"
+	}
+	return effort
 }
 
 // classicEventPrefix is the namespace Claude gives classic hook events.

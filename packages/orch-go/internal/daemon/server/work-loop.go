@@ -162,7 +162,7 @@ func buildTaskHeader(ctx context.Context, state *DaemonState, view *orchd.AgentV
 	rules := workerprompt.WorkerRules(valid)
 	var extension *types.ExtensionRole
 	if view != nil && view.HarnessId != "" {
-		if adapter, found := adapters.GetAdapter(types.AdapterId(view.HarnessId), state.PackageRoot(), db); found {
+		if adapter, found := adapters.GetAdapter(types.AdapterId(view.HarnessId), state.PackageRoot(), db, state.Presence); found {
 			role, err := db.AgentExtension(ctx, view.Id, *adapter)
 			if err != nil {
 				return "", err
@@ -566,7 +566,7 @@ func RunWorkLoop(ctx context.Context, state *DaemonState, options types.WorkOpti
 		if interval := install.Retention.SweepIntervalMS; interval != nil && (!swept || nowMs-lastSweepAt >= *interval) {
 			lastSweepAt = nowMs
 			swept = true
-			counts := SweepExpiredRows(ctx, orchDir, db, state.Presence, sweepSettings{Retention: install.Retention}, time.UnixMilli(nowMs), options.Logger)
+			counts := SweepExpiredRows(ctx, orchDir, db, state.Presence, state.Backends, sweepSettings{Retention: install.Retention}, time.UnixMilli(nowMs), options.Logger)
 			if anySwept(counts) {
 				options.Logger.Info("retention.swept", orchlog.Int("queue", counts.Queue), orchlog.Int("outbox", counts.Outbox), orchlog.Int("control_outcomes", counts.ControlOutcomes), orchlog.Int("events", counts.Events), orchlog.Int("runs", counts.Runs), orchlog.Int("ended_agents", counts.EndedAgents), orchlog.Int("logs", counts.Logs))
 			}

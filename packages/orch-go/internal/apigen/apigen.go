@@ -86,11 +86,6 @@ type passSet struct {
 	namedIds           bool
 }
 
-// allPasses is every pass, for the tests that hold them.
-func allPasses() passSet {
-	return passSet{sealedUnions: true, optionalStrings: true, optionalContainers: true, namedIds: true}
-}
-
 // prepareSpec rewrites the loaded document so oapi-codegen writes each type the way package orchd
 // wants it: tuples as arrays, sealed unions as their field type, patch fields as Patch, optional
 // strings as values, the reply result raw, and each struct in the document's field order.
@@ -134,8 +129,8 @@ func prepareSpec(spec *openapi3.T, specPath string, passes passSet) error {
 // through a generated client, with the Go number types the TypeScript side's numbers need.
 func modelsConfiguration(passes passSet) codegen.Configuration {
 	return codegen.Configuration{
-		PackageName:   Package,
-		Generate:      codegen.GenerateOptions{Models: true},
+		PackageName: Package,
+		Generate:    codegen.GenerateOptions{Models: true},
 		// JSON numbers: float64 for a number, as JavaScript has it, and int64 for an integer, so a time in
 		// milliseconds keeps every digit.
 		OutputOptions: codegen.OutputOptions{

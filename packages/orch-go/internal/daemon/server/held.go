@@ -195,14 +195,14 @@ func (h *ptyHold) entry(key string) (*heldEntry, error) {
 func (h *ptyHold) Has(terminal types.HeldTerminal) bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	_, held := h.entries[types.HeldId(terminal)]
+	_, held := h.entries[terminal.HeldId()]
 	return held
 }
 
 func (h *ptyHold) readScreen(terminal types.HeldTerminal, read func(*heldEntry) string) (string, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	entry, err := h.entry(types.HeldId(terminal))
+	entry, err := h.entry(terminal.HeldId())
 	if err != nil {
 		return "", err
 	}
@@ -221,7 +221,7 @@ func (h *ptyHold) Text(terminal types.HeldTerminal, lines int64) (string, error)
 
 // Subscribe hears a terminal's output and its end. The function it returns stops the hearing.
 func (h *ptyHold) Subscribe(terminal types.HeldTerminal, onData func(data string), onExit func(exit types.PtyExit)) (func(), error) {
-	key := types.HeldId(terminal)
+	key := terminal.HeldId()
 	subscriber := &heldSubscriber{onData: onData, onExit: onExit}
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -242,7 +242,7 @@ func (h *ptyHold) Subscribe(terminal types.HeldTerminal, onData func(data string
 
 func (h *ptyHold) Write(terminal types.HeldTerminal, data string) error {
 	h.mu.Lock()
-	entry, err := h.entry(types.HeldId(terminal))
+	entry, err := h.entry(terminal.HeldId())
 	h.mu.Unlock()
 	if err != nil {
 		return err
@@ -256,7 +256,7 @@ func (h *ptyHold) Write(terminal types.HeldTerminal, data string) error {
 func (h *ptyHold) Resize(terminal types.HeldTerminal, cols, rows int64) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	entry, err := h.entry(types.HeldId(terminal))
+	entry, err := h.entry(terminal.HeldId())
 	if err != nil {
 		return err
 	}

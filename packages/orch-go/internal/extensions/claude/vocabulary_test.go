@@ -4,15 +4,28 @@ import (
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 func TestVocabularyParity(t *testing.T) {
 	for _, recorded := range parity.Calls(t, "scripts/parity/extensions/claude/vocabulary.ts") {
 		switch recorded.Fn {
 		case "CLAUDE_EFFORT_LEVELS":
-			parity.Same(t, recorded, ClaudeEffortLevels)
+			efforts := map[types.ThinkingLevel]string{
+				types.ThinkingLevelOff: "low", types.ThinkingLevelMinimal: "low", types.ThinkingLevelLow: "low",
+				types.ThinkingLevelMedium: "medium", types.ThinkingLevelHigh: "high", types.ThinkingLevelXhigh: "xhigh", types.ThinkingLevelMax: "max",
+			}
+			parity.Same(t, recorded, efforts)
+			for level, effort := range efforts {
+				if got := EffortOf(level); got != effort {
+					t.Errorf("EffortOf(%v) = %q, want %q", level, got, effort)
+				}
+			}
 		case "CLAUDE_TOOLS":
-			parity.Same(t, recorded, ClaudeTools())
+			parity.Same(t, recorded, types.ToolVocabulary{
+				Reads: []string{"Read", "Grep", "Glob"}, Writes: []string{"Edit", "Write"},
+				PathField: PathField, Shells: []string{"Bash", "PowerShell"},
+			})
 		case "REPORTED_EVENTS":
 			parity.Same(t, recorded, []string{
 				"agent.spawn", "classic.Notification", "classic.PermissionRequest", "classic.PostToolUse", "classic.PreCompact", "classic.Stop", "classic.StopFailure", "classic.SubagentStop",

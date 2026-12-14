@@ -41,7 +41,7 @@ func TestHeldBy(t *testing.T) {
 }
 
 func TestLockHandlersHaveTheirSignatures(t *testing.T) {
-	var _ func(context.Context, *store.Store, *presence.Book, LockSettings, LockRequest, bool, lockPublish) (wire.CommandLockResult, error) = LockCommand
+	var _ func(*server.DaemonState, context.Context, *store.Store, *presence.Book, LockSettings, LockRequest, bool, lockPublish) (wire.CommandLockResult, error) = LockCommand
 	var _ func(context.Context, *store.Store, orchd.HostedProcess) (wire.CommandUnlockResult, error) = UnlockCommand
 }
 
@@ -60,6 +60,11 @@ func lockSettings(waitMs int64) LockSettings {
 }
 
 func noPublish(orchd.NotifyEvent) {}
+
+func testLockCommand(ctx context.Context, db *store.Store, book *presence.Book, settings LockSettings, params LockRequest, hold bool, publish lockPublish) (wire.CommandLockResult, error) {
+	state := &server.DaemonState{Wake: server.CreateWakeSignal()}
+	return LockCommand(state, ctx, db, book, settings, params, hold, publish)
+}
 
 // holderRequest is a `command` request from the live process pid on this host.
 func holderRequest(t *testing.T, pid int, command string) LockRequest {
@@ -91,7 +96,7 @@ func testCaller(t *testing.T) LockRequest {
 func holdLock(ctx context.Context, db *store.Store, book *presence.Book, settings LockSettings, params LockRequest) <-chan lockReply {
 	reply := make(chan lockReply, 1)
 	go func() {
-		result, err := LockCommand(ctx, db, book, settings, params, true, noPublish)
+		result, err := testLockCommand(ctx, db, book, settings, params, true, noPublish)
 		reply <- lockReply{result: result, err: err}
 	}()
 	return reply
@@ -122,7 +127,7 @@ func TestHeldRequestRunsWhenTheHolderUnlocks(t *testing.T) {
 	book := presence.NewBook(func(error) {})
 	settings := lockSettings(180_000)
 	holder := testHolder(t)
-	if _, err := LockCommand(ctx, db, book, settings, holder, false, noPublish); err != nil {
+	if _, err := testLockCommand(ctx, db, book, settings, holder, false, noPublish); err != nil {
 		t.Fatal(err)
 	}
 	reply := holdLock(ctx, db, book, settings, testCaller(t))
@@ -140,11 +145,11 @@ func TestHeldRequestFollowsItsBlockingLockToAnotherPattern(t *testing.T) {
 	// The parent process holds bun lint, the test process holds bun test: a request for both waits on
 	// whichever is held, so its blocking pattern can change while it waits.
 	lint := holderRequest(t, os.Getppid(), "bun lint")
-	if _, err := LockCommand(ctx, db, book, settings, lint, false, noPublish); err != nil {
+	if _, err := testLockCommand(ctx, db, book, settings, lint, false, noPublish); err != nil {
 		t.Fatal(err)
 	}
 	test := testHolder(t)
-	if _, err := LockCommand(ctx, db, book, settings, test, false, noPublish); err != nil {
+	if _, err := testLockCommand(ctx, db, book, settings, test, false, noPublish); err != nil {
 		t.Fatal(err)
 	}
 	caller := testCaller(t)
@@ -164,10 +169,10 @@ func TestHeldRequestGivesUpAtASmallLimit(t *testing.T) {
 	db := lockStore(t)
 	book := presence.NewBook(func(error) {})
 	holder := testHolder(t)
-	if _, err := LockCommand(ctx, db, book, lockSettings(180_000), holder, false, noPublish); err != nil {
+	if _, err := testLockCommand(ctx, db, book, lockSettings(180_000), holder, false, noPublish); err != nil {
 		t.Fatal(err)
 	}
-	result, err := LockCommand(ctx, db, book, lockSettings(20), testCaller(t), true, noPublish)
+	result, err := testLockCommand(ctx, db, book, lockSettings(20), testCaller(t), true, noPublish)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -193,7 +198,7 @@ func TestHolderThatDiedWakesHeldRequest(t *testing.T) {
 	book := presence.NewBook(func(error) {})
 	settings := lockSettings(180_000)
 	holder := testHolder(t)
-	if _, err := LockCommand(ctx, db, book, settings, holder, false, noPublish); err != nil {
+	if _, err := testLockCommand(ctx, db, book, settings, holder, false, noPublish); err != nil {
 		t.Fatal(err)
 	}
 	reply := holdLock(ctx, db, book, settings, testCaller(t))

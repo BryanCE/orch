@@ -47,15 +47,12 @@ func (f *fakeHeldProvider) Spawn(_ context.Context, _ types.PtySpawnRequest) (ty
 
 func (f *fakeHeldProvider) last() *fakeHeldPty { return f.ptys[len(f.ptys)-1] }
 
-// heldTestSettings is the PTY size a held test runs at.
-func heldTestSettings() types.HeldPtySettings {
-	return types.HeldPtySettings{ScrollbackLines: 100, Cols: 80, Rows: 24, Term: "xterm-256color"}
-}
-
 func TestHeldProgramExitCallsExitedOnce(t *testing.T) {
 	provider := &fakeHeldProvider{}
 	exits := 0
-	hold := NewPtyHold(provider, pty.HeldScreens, heldTestSettings, nil, func() { exits++ })
+	hold := NewPtyHold(provider, pty.HeldScreens, func() types.HeldPtySettings {
+		return types.HeldPtySettings{ScrollbackLines: 100, Cols: 80, Rows: 24, Term: "xterm-256color"}
+	}, nil, func() { exits++ })
 	if _, err := hold.Start(context.Background(), "agent-a", types.HeldStartRequest{File: "sh"}); err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +68,9 @@ func TestHeldProgramExitCallsExitedOnce(t *testing.T) {
 func TestHeldRelaunchDoesNotCallExited(t *testing.T) {
 	provider := &fakeHeldProvider{}
 	exits := 0
-	hold := NewPtyHold(provider, pty.HeldScreens, heldTestSettings, nil, func() { exits++ })
+	hold := NewPtyHold(provider, pty.HeldScreens, func() types.HeldPtySettings {
+		return types.HeldPtySettings{ScrollbackLines: 100, Cols: 80, Rows: 24, Term: "xterm-256color"}
+	}, nil, func() { exits++ })
 	started, err := hold.Start(context.Background(), "agent-a", types.HeldStartRequest{File: "sh"})
 	if err != nil {
 		t.Fatal(err)

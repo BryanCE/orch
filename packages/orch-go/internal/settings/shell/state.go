@@ -230,7 +230,7 @@ func editTarget(session *Session) types.SettingsManager {
 // localRefusal is why the local editor refuses to write spec: a global-only key has no place in a
 // local file. Nil when it does not refuse.
 func localRefusal(session *Session, spec types.SettingSpec) *string {
-	if session.Save.Kind() != SaveModeKindLocal || spec.Scope != "global" {
+	if session.Save.Kind() != SaveModeKindLocal || spec.Scope != types.SettingScopeGlobal {
 		return nil
 	}
 	refusal := spec.Key + " is global only. Edit it with orch settings, without --local"

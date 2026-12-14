@@ -23,7 +23,7 @@ func OwnedAgents(ctx context.Context, state *server.DaemonState, params wire.Own
 	if err != nil {
 		return wire.OwnedAgentsResult{}, err
 	}
-	all, err := entities.BuildEntities(ctx, state.Directory, db, settings)
+	all, err := entities.BuildEntities(ctx, state.Directory, db, settings, state.Census)
 	if err != nil {
 		return wire.OwnedAgentsResult{}, err
 	}

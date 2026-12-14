@@ -15,7 +15,8 @@ func TestParseResultLookup(t *testing.T) {
 		t.Fatalf("got %#v", got)
 	}
 	got, err = ParseResultLookup(json.RawMessage(`{"kind":"missing","reason":"none"}`))
-	if err != nil || got.(MissingResultLookup).Reason != "none" {
+	missing, ok := got.(MissingResultLookup)
+	if err != nil || !ok || missing.Reason != "none" {
 		t.Fatalf("got %#v, %v", got, err)
 	}
 	if _, err := ParseResultLookup(json.RawMessage(`{"kind":"other"}`)); err == nil {
@@ -28,7 +29,8 @@ func TestParseResultLookup(t *testing.T) {
 
 func TestParseTailLookup(t *testing.T) {
 	got, err := ParseTailLookup(json.RawMessage(`{"kind":"missing","reason":"no session"}`))
-	if err != nil || got.(MissingTailLookup).Reason != "no session" {
+	missing, ok := got.(MissingTailLookup)
+	if err != nil || !ok || missing.Reason != "no session" {
 		t.Fatalf("got %#v, %v", got, err)
 	}
 	if _, err := ParseTailLookup(json.RawMessage(`[]`)); err == nil {

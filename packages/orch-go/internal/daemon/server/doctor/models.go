@@ -5,14 +5,15 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
+	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 // CheckHarnessModels confirms a harness still enumerates models and still offers the one orch records as its default.
-func CheckHarnessModels(settings *types.OrchSettings, harness types.AdapterId, catalogue types.ModelCatalogue, packageRoot string, db *store.Store) (types.CheckResult, error) {
-	adapter, err := adapters.ResolveAdapter(harness, packageRoot, db)
+func CheckHarnessModels(settings *types.OrchSettings, harness types.AdapterId, catalogue types.ModelCatalogue, packageRoot string, db *store.Store, book *presence.Book) (types.CheckResult, error) {
+	adapter, err := adapters.ResolveAdapter(harness, packageRoot, db, book)
 	if err != nil {
 		return types.CheckResult{}, err
 	}

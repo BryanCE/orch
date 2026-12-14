@@ -38,7 +38,7 @@ type NotifierRegistryOptions struct {
 // CreateNotifierRegistry builds a notifier registry using settings for every availability probe.
 func CreateNotifierRegistry(_ types.OrchDir, configured types.GlobalSettings, notifiers []types.Notifier, options NotifierRegistryOptions) *NotifierRegistry {
 	if notifiers == nil {
-		notifiers = CreateBuiltinNotifiers(options.Getenv, options.Exists, options.Runner, options.DingAvailable, options.PlayDing, options.Fetch)
+		notifiers = NewNotifiers().CreateBuiltinNotifiers(options.Getenv, options.Exists, options.Runner, options.DingAvailable, options.PlayDing, options.Fetch)
 	}
 	registry := &NotifierRegistry{settings: configured, notifiers: make(map[string]types.Notifier), warn: options.Warn}
 	if registry.warn == nil && options.Logger != nil {

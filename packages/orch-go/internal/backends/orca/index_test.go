@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/control"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -41,7 +42,7 @@ func (f *fakeOrca) executor(_ context.Context, _ string, args []string, _ types.
 }
 
 func newBackend(f *fakeOrca, env map[string]string) *orcaBackend {
-	return newOrcaBackend(orcaBackendDeps{Executor: f.executor, Getenv: func(name string) string { return env[name] }})
+	return orcaBackendOf(orcaBackendDeps{Executor: f.executor, Getenv: func(name string) string { return env[name] }, Now: time.Now})
 }
 
 func TestIdentityNeedsPaneKeyAndAgentID(t *testing.T) {

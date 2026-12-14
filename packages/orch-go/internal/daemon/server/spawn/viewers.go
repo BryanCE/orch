@@ -224,7 +224,7 @@ func PlanViewers(ctx context.Context, request ViewerPlanRequest) (*viewerPlan, e
 
 // AttachCommand is the command a viewer pane runs: the orch binary at entrypoint attaching to one agent.
 func AttachCommand(key string) ([]string, error) {
-	entrypoint, err := util.OrchEntrypoint()
+	entrypoint, err := util.Sibling(util.BinaryOrch)
 	if err != nil {
 		return nil, err
 	}

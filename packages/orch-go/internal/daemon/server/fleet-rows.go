@@ -8,6 +8,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
+	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/text"
@@ -310,6 +311,7 @@ func statusRowFromEntity(
 	ctx context.Context,
 	db *store.Store,
 	packageRoot string,
+	book *presence.Book,
 	entity orchd.Entity,
 	views map[string]orchd.AgentView,
 	leaseFacts shared.LeaseFacts,
@@ -373,14 +375,14 @@ func statusRowFromEntity(
 	row.Branch = origin.branch
 	row.Cwd = origin.cwd
 	hostOffline := process != nil && process.Offline != nil
-	if err := liveFacts(&row, db, packageRoot, entity, agentView, questionOf, hostOffline); err != nil {
+	if err := liveFacts(&row, db, packageRoot, book, entity, agentView, questionOf, hostOffline); err != nil {
 		return orchd.StatusRow{}, err
 	}
 	return row, nil
 }
 
 // liveFacts sets what the agent's presence says now, or its session when it has reported nothing.
-func liveFacts(row *orchd.StatusRow, db *store.Store, packageRoot string, entity orchd.Entity, agentView *orchd.AgentView, questionOf func(agentID string) (*string, error), hostOffline bool) error {
+func liveFacts(row *orchd.StatusRow, db *store.Store, packageRoot string, book *presence.Book, entity orchd.Entity, agentView *orchd.AgentView, questionOf func(agentID string) (*string, error), hostOffline bool) error {
 	pres := entity.Presence
 	harness := ""
 	if agentView != nil {
@@ -388,7 +390,7 @@ func liveFacts(row *orchd.StatusRow, db *store.Store, packageRoot string, entity
 	} else if entity.Agent != nil {
 		harness = *entity.Agent
 	}
-	adapter, _ := adapters.GetAdapter(types.AdapterId(harness), packageRoot, db)
+	adapter, _ := adapters.GetAdapter(types.AdapterId(harness), packageRoot, db, book)
 	var sview *orchd.SessionView
 	if pres == nil || pres.Status == nil {
 		sview = sessionViewFor(entity, adapter)

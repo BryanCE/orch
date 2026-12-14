@@ -161,7 +161,7 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 		return install.Grants, err
 	}
 	activeHud := func(ctx context.Context, id string) types.PaneHud {
-		return registry.ActivePaneHud(ctx, state.Records(), &id)
+		return state.Backends.ActivePaneHud(ctx, state.Records(), &id)
 	}
 
 	typed := wire.Handlers{
@@ -312,7 +312,7 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 			}
 			settings := handlers.LockSettings{LockedCommands: ruling.LockedCommands, LockWaitMs: ruling.Timeouts.LockWaitMS}
 			request := handlers.LockRequest{Command: params.Command, Cwd: params.Cwd, Agent: params.Agent, Held: params.Held, WaitingSince: params.WaitingSince, Process: process}
-			return handlers.LockCommand(ctx, state.Store.Get(), state.Presence, settings, request, params.Hold, publish)
+			return handlers.LockCommand(state, ctx, state.Store.Get(), state.Presence, settings, request, params.Hold, publish)
 		},
 		CommandUnlock: func(ctx context.Context, params wire.CommandUnlockParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.CommandUnlockResult, error) {
 			process, err := processidentity.HostedPid(params.Pid)
@@ -497,7 +497,7 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 		ProcessLive:   withStore(state, handlers.ProcessLive),
 		ResolveTarget: withState(state, handlers.ResolveTargetEntity),
 		Self: withStore(state, func(ctx context.Context, db *store.Store, params wire.SelfParams) (wire.SelfResult, error) {
-			return self.CallerSelf(ctx, db, self.CallerSelfParams{Caller: params.Caller})
+			return self.CallerSelf(ctx, db, state.Presence, self.CallerSelfParams{Caller: params.Caller})
 		}),
 		ResolveLifecycle: withState(state, handlers.ResolveLifecycleEntity),
 		CloseTargets:     withState(state, handlers.CloseTargets),
@@ -603,30 +603,44 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 	typed.PeerQuestions = peers.PeerQuestions
 
 	table := typed.Table()
-	for _, name := range governedMethods {
-		if handler, ok := table[name]; ok {
+	for name, handler := range table {
+		switch governanceOf(name) {
+		case governedByCaller:
 			table[name] = governedAs(state, handler, false)
-		}
-	}
-	for _, name := range governedOrPeerMethods {
-		if handler, ok := table[name]; ok {
+		case governedOrPeer:
 			table[name] = governedAs(state, handler, true)
+		case ungoverned:
 		}
 	}
 	return table, nil
 }
 
-// governedMethods are the methods whose params are stamped with who asked before they are decoded.
-var governedMethods = []string{
-	"dispatch", "message", "spawn", "tile", "council-convene", "council-round", "council-message", "council-close",
-	"tab", "set-model", "lifecycle", "clear-session", "abort", "agent-closed", "adopt-agent", "detach", "adopt", "rename",
-	"reap", "reap-candidates", "reclaim", "set-handle", "space-create", "space-rename", "space-delete", "agent-pane",
-	"agent-worktree", "grant", "grant-challenge", "grant-signed", "grant-test", "grant-signer-set", "queue-cancel",
-	"queue-edit", "queue-take-on", "queue-reap", "queue-intake", "clean", "update",
-}
+// governance is how a method's handler is wrapped before it runs.
+type governance int
 
-// governedOrPeerMethods are the governed methods a linked host may also ask.
-var governedOrPeerMethods = []string{"spawn-headless", "settings-read", "settings-write", "skills-install", "prompt-entries"}
+const (
+	ungoverned governance = iota
+	governedByCaller
+	governedOrPeer
+)
+
+// governanceOf says whether a method's params are stamped with who asked before they are decoded, and whether a
+// linked host may also ask it.
+func governanceOf(method string) governance {
+	switch method {
+	case
+		"dispatch", "message", "spawn", "tile", "council-convene", "council-round", "council-message", "council-close",
+		"tab", "set-model", "lifecycle", "clear-session", "abort", "agent-closed", "adopt-agent", "detach", "adopt",
+		"rename", "reap", "reap-candidates", "reclaim", "set-handle", "space-create", "space-rename", "space-delete",
+		"agent-pane", "agent-worktree", "grant", "grant-challenge", "grant-signed", "grant-test", "grant-signer-set",
+		"queue-cancel", "queue-edit", "queue-take-on", "queue-reap", "queue-intake", "clean", "update":
+		return governedByCaller
+	case
+		"spawn-headless", "settings-read", "settings-write", "skills-install", "prompt-entries":
+		return governedOrPeer
+	}
+	return ungoverned
+}
 
 // governedAs wraps a handler so it is stamped with who asked, or lets a linked host's request through.
 func governedAs(state *server.DaemonState, handler types.RpcHandler, orPeer bool) types.RpcHandler {

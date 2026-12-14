@@ -48,16 +48,8 @@ type HerdrHud struct {
 	state *hudState
 }
 
-// createHerdrHud builds the Herdr pane HUD provider.
+// createHerdrHud builds the Herdr pane HUD provider. Every dependency in deps is required.
 func createHerdrHud(cli herdrCli, deps herdrHudDeps) *HerdrHud {
-	if deps.Now == nil {
-		deps.Now = time.Now
-	}
-	if deps.Request == nil {
-		deps.Request = func(ctx context.Context, socket string, payload any, timeoutMs int64) (string, error) {
-			return client.RequestJsonLine(ctx, client.SocketPath(socket), payload, timeoutMs)
-		}
-	}
 	return &HerdrHud{
 		HudPaneRoleSet: backends.HudPaneRoles(types.BackendIdHerdr),
 		cli:            cli,
@@ -66,16 +58,19 @@ func createHerdrHud(cli herdrCli, deps herdrHudDeps) *HerdrHud {
 	}
 }
 
-// DefaultHerdrHud builds the HUD over the real herdr binary and this process's environment, as the
-// TypeScript's process-wide herdrHud does.
-func DefaultHerdrHud(observe func(types.ToolExecRecord)) *HerdrHud {
+// NewHerdrHud builds the HUD over the real herdr binary and this process's environment, timed by now,
+// with observe told of every attempt to run herdr.
+func NewHerdrHud(now func() time.Time, observe func(types.ToolExecRecord)) *HerdrHud {
 	environment := shared.PlexerEnv{}
 	for _, entry := range os.Environ() {
 		if name, value, ok := strings.Cut(entry, "="); ok {
 			environment[name] = value
 		}
 	}
-	return createHerdrHud(CreateHerdrCli(context.Background(), run.Exec, nil, observe), herdrHudDeps{Environment: environment})
+	request := func(ctx context.Context, socket string, payload any, timeoutMs int64) (string, error) {
+		return client.RequestJsonLine(ctx, client.SocketPath(socket), payload, timeoutMs)
+	}
+	return createHerdrHud(CreateHerdrCli(context.Background(), run.Exec, now, observe), herdrHudDeps{Environment: environment, Now: now, Request: request})
 }
 
 // CreatePaneStatusReporter builds a reporter that sends changed status metadata to the current Herdr pane.

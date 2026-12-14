@@ -128,9 +128,9 @@ func describeUnscopedTask(task orchd.Task, now time.Time) string {
 }
 
 // checkDeadAgents reports dead agents whose rows remain in the store.
-func checkDeadAgents(ctx context.Context, db *store.Store, now time.Time) (types.CheckResult, error) {
+func checkDeadAgents(ctx context.Context, db *store.Store, book *presence.Book, now time.Time) (types.CheckResult, error) {
 	c := check{"dead-agents", "Dead agent rows"}
-	entries, err := presence.LoadPresence(ctx, db)
+	entries, err := book.LoadPresence(ctx, db)
 	if err != nil {
 		return types.CheckResult{}, err
 	}

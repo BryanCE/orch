@@ -6,6 +6,7 @@ import (
 
 	daemonclient "github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
+	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -40,6 +41,6 @@ func LeaseHolderIsAlive(ctx context.Context, db *store.Store, holderID string) (
 
 // SocketAnswers reports whether orchd answers a daemon-status request on its socket.
 func SocketAnswers(ctx context.Context, directory types.OrchDir) bool {
-	_, err := daemonclient.RequestOnce(ctx, directory, "daemon-status", nil, socketAnswerTimeoutMs)
+	_, err := daemonclient.RpcCall(ctx, string(directory), wire.DaemonStatusCall(), socketAnswerTimeoutMs)
 	return err == nil
 }

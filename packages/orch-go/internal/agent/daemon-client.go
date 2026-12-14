@@ -86,7 +86,7 @@ func (d *daemonLink) Ask(ctx context.Context, method types.RpcMethod, params jso
 	if err != nil {
 		return nil, err
 	}
-	result, err := client.RequestOnce(ctx, d.orchDir, string(method), params, settings.Daemon.RequestTimeoutMS)
+	result, err := client.RelayOnce(ctx, d.orchDir, method, params, settings.Daemon.RequestTimeoutMS)
 	if errors.Is(err, client.ErrNoAnswer) {
 		return nil, nil
 	}

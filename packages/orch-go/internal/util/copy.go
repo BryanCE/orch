@@ -46,12 +46,12 @@ func CopyTree(source, destination string) error {
 }
 
 // CopyFile copies source to a new file at destination with the given permission bits.
-func CopyFile(source, destination string, mode fs.FileMode) error {
+func CopyFile(source, destination string, mode fs.FileMode) (err error) {
 	in, err := os.Open(source)
 	if err != nil {
 		return err
 	}
-	defer in.Close()
+	defer func() { err = errors.Join(err, in.Close()) }()
 	out, err := os.OpenFile(destination, os.O_CREATE|os.O_EXCL|os.O_WRONLY, mode)
 	if err != nil {
 		return err

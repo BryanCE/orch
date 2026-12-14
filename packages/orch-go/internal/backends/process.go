@@ -28,24 +28,24 @@ func LaunchIn(adapter types.AgentAdapter, opts types.BackendSpawnOpts) (command,
 
 func isOwnProcess(pid int64) bool { return pid == int64(os.Getpid()) || pid == int64(os.Getppid()) }
 
-// SignalOtherProcess signals a process that is not orch or its parent.
+// SignalOsProcess sends sig to the operating system process with pid.
+func SignalOsProcess(pid int, sig os.Signal) error {
+	process, err := os.FindProcess(pid)
+	if err != nil {
+		return err
+	}
+	return process.Signal(sig)
+}
+
+// SignalOtherProcess signals a process that is not orch or its parent, through signalProcess.
 func SignalOtherProcess(target types.LocalProcess, signal string, signalProcess func(int, os.Signal) error) error {
 	if isOwnProcess(target.Pid) {
 		return fmt.Errorf("cannot signal process %d: orch is running in it", target.Pid)
 	}
-	if signalProcess == nil {
-		signalProcess = func(pid int, sig os.Signal) error {
-			process, err := os.FindProcess(pid)
-			if err != nil {
-				return err
-			}
-			return process.Signal(sig)
-		}
-	}
 	return signalProcess(int(target.Pid), signalValue(signal))
 }
 
-// LocalProcessDeps provides the OS operations used by localProcessRole.
+// LocalProcessDeps provides the OS operations used by localProcessRole, every one required.
 type LocalProcessDeps struct {
 	IsAlive    func(int64) bool
 	StartToken func(int64) *string
@@ -61,25 +61,25 @@ type localProcessRole[Handle comparable] struct {
 
 // NewLocalProcessRole composes a process role for backend handles.
 func NewLocalProcessRole[Handle comparable](pidOf func(Handle) *int64, deps LocalProcessDeps) *localProcessRole[Handle] {
-	if deps.IsAlive == nil {
-		deps.IsAlive = func(pid int64) bool { return util.PIDAlive(int(pid)) }
-	}
-	if deps.StartToken == nil {
-		deps.StartToken = func(pid int64) *string {
+	return &localProcessRole[Handle]{pidOf: pidOf, deps: deps}
+}
+
+// SystemProcessDeps are the operations of the operating system this process runs on.
+func SystemProcessDeps() LocalProcessDeps {
+	return LocalProcessDeps{
+		IsAlive: func(pid int64) bool { return util.PIDAlive(int(pid)) },
+		StartToken: func(pid int64) *string {
 			value, ok := processidentity.FreshStartToken(int(pid))
 			if !ok {
 				return nil
 			}
 			return &value
-		}
+		},
+		Spawn: startLocalProcess,
+		Signal: func(process types.LocalProcess, signal string) error {
+			return SignalOtherProcess(process, signal, SignalOsProcess)
+		},
 	}
-	if deps.Spawn == nil {
-		deps.Spawn = startLocalProcess
-	}
-	if deps.Signal == nil {
-		deps.Signal = func(process types.LocalProcess, signal string) error { return SignalOtherProcess(process, signal, nil) }
-	}
-	return &localProcessRole[Handle]{pidOf: pidOf, deps: deps}
 }
 
 // ShellProcessRole is the process role of a backend whose pane process is the pane's own shell: the
@@ -92,7 +92,7 @@ func ShellProcessRole[Handle comparable](readForeground func(context.Context, Ha
 			return nil
 		}
 		return foreground.ShellPID
-	}, LocalProcessDeps{})
+	}, SystemProcessDeps())
 }
 
 func startLocalProcess(request types.StartRequest) (types.StartedProcess, error) {

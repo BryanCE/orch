@@ -1,10 +1,11 @@
 package settings
 
 import (
-	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 // formIDList is every form id, joined for the help text.
@@ -16,175 +17,171 @@ func formIDList() string {
 	return strings.Join(ids, ", ")
 }
 
-var orchTerm = policy.Term("orch")
-var slaveTerm = policy.Term("slave")
-
-// settingHelps is every setting orch declares, in display order, with its one-line help.
-//
-// This list is the ONLY roster. The registry's key list is DERIVED from it, so a setting can no longer
-// be declared in one place and documented in another: the two used to be parallel 42-entry lists kept
-// in step by hand, and the fallback that papered over a missing entry meant drift shipped silently.
-var settingHelps = []settingHelp{
-	{"runtime", "JavaScript runtime used to execute orch."},
-	{"enabled.adapters", "Harnesses enabled for spawning agents."},
-	{"enabled.backends", "Plexers and process backends enabled for spawning agents."},
-	{"defaults.adapter", "Harness used when none is specified."},
-	{"defaults.backend", "Backend used when none is specified."},
-	{"defaults.models", "Default model for each harness."},
-	{"defaults.forms", "Default form for each harness: " + formIDList() + "."},
-	{"defaults.extensions", "Extension each harness's sessions run, one the harness offers, such as a mod or hooks. Default: the harness's first."},
-	{"defaults.thinking", "Default thinking effort for launches."},
-	{"defaults.thinking_by_harness", "Per-harness thinking effort overrides."},
-	{"defaults.worktree", "Whether launches use worktrees by default."},
-	{"fleet.max_depth", "How many levels deep spawning may go. 1 = only a root spawns. Counts levels, not agents."},
-	{"fleet.max_agents_per_pack", "Most live agents under one root, root included. Counts agents at every depth."},
-	{"fleet.max_agents_per_tab", "Most agents one tab holds. A spawn or tile that would exceed it is refused."},
-	{"fleet.max_agents_per_space", "Most live agents in one space, keyed by space name."},
-	{"fleet.max_agents_total", "Most live agents running on this host, across every space and pack. Each host's orchd enforces its own; an agent spawned onto another host counts there."},
-	{"fleet.min_free_memory_mb", "Least available memory on this host, in MiB, at which a spawn onto it is still allowed. Below it every spawn here is refused until agents close."},
-	{"fleet.worker_peer_tools", "Whether workers may use peer tools."},
-	{"fleet.cross_space", "Whether workers may cross space boundaries."},
-	{"mail.to_spawner", "Where a message up lands: a worker to its lead, and a settled task's result to its enqueuer. prompt types it into the lead's input as it arrives, whoever is in the pane; prompt-unless-focused does the same except while the human is in that pane (a plexer window shows it now) and the lead has orch monitor or orch events open, when it goes there as a MESSAGE line instead; events always goes there and leaves the input alone."},
-	{"mail.to_worker", "Where a message down lands: an " + orchTerm + " to its worker. prompt types it into the worker's input, at its next tool-call boundary mid-turn; prompt-unless-focused does the same except while the human is in that pane (a plexer window shows it now) and the worker has orch monitor or orch events open; events publishes it as a MESSAGE line on orch monitor and orch events."},
-	{"mail.to_orch", "Where a message between two paired leading " + orchTerm + "s lands. prompt-unless-focused, the default, types it into the other " + orchTerm + "'s input unless the human is in that pane (a plexer window shows it now) and it has orch monitor open, when it goes there as a MESSAGE line instead; prompt always types it in; events always goes to orch monitor."},
-	{"models.allowed", "Model allowlist patterns by harness."},
-	{"models.preferred", "Model quicklists by harness."},
-	{"workers.inherit_mcp", "Whether workers load the user's MCP servers and connectors. Off, the default, launches them with none, so no MCP tool definition costs tokens. A harness with no switch for it loads them anyway. The next worker launch takes a change."},
-	{"workers.inherit_skills", "Whether workers load the user's skills. Off, the default, launches them with no skill list in context, so no skill description costs tokens. A harness with no switch for it loads them anyway. The next worker launch takes a change."},
-	{"workers.builtin_tools", "Whether workers receive built-in tools."},
-	{"workers.allow_tools", "Tools workers may use."},
-	{"workers.compact_at_tokens", "The context size, in tokens, at which a worker compacts, per harness and concrete model (the full model id, never an alias). An alias launch takes the point of the model it runs now. A model with no entry keeps the harness's own default. Only a harness that takes a compaction point is offered."},
-	{"orchs.append_system_prompt", "The file whose text orch puts in the header of every task it gives an agent, on every harness. A relative path resolves against this settings file's directory. Give a file path to use that file, or type the text: orch adds it as one more entry to the file in use, APPEND_SYSTEM.md beside this settings file by default. --clear drops every entry this level adds. orch settings prompt lists, adds, removes and clears entries. The project's file wins over the global one."},
-	{"workers.verify_commands", "Commands a worker runs over the files it edited before it reports; a task that edits no file runs none. Write {cwd} (or {wincwd} for a Windows tool such as powershell.exe) for the agent's own directory; a fixed path is refused."},
-	{"agents.env", "Env every agent launches with, merged under the harness and role env. The default turns off git's editor and credential prompts, which would hang an agent."},
-	{"agents.writable_settings", "Settings an agent may write with orch settings. Change it per row: orch settings allow|disallow <key>, or a in the editor. Never lists itself."},
-	{"queue.max_retries", "Maximum retries for queued tasks."},
-	{"queue.dispatch_concurrency", "How many queued tasks the daemon dispatches at the same time."},
-	{"logging.level", "Minimum level written to logs."},
-	{"logging.slow_tool_ms", "How long one external tool command (a plexer's CLI) may run before the daemon logs it as slow, in milliseconds."},
-	{"retention.ended_agents_days", "Days to keep a gone agent's JSONL history under $ORCH_DIR/agents; none keeps it forever."},
-	{"retention.ended_agent_rows_ms", "How long a gone agent stays in the store after it ends, in milliseconds, so orch status and orch result still name it. orch clean --all removes it at once."},
-	{"retention.queue_days", "Days to retain settled queue tasks."},
-	{"retention.events_days", "Days to retain events."},
-	{"retention.runs_days", "Days to retain completed runs."},
-	{"retention.outbox_days", "Days to retain delivered outbox messages. A message stays readable with orch message read for this long."},
-	{"retention.control_outcomes_days", "Days to retain recorded control-command outcomes."},
-	{"retention.logs_days", "Days to retain headless logs."},
-	{"retention.sweep_interval_ms", "How often the daemon sweeps retained rows, in milliseconds."},
-	{"questions.renag_ms", "How long an unanswered question waits before the daemon asks again, in milliseconds."},
-	{"questions.renag_limit", "How many asking events the daemon emits before giving up."},
-	{"monitor.on", "Agent states orch monitor shows; every other state stays on orch events. A message sent to you, from a worker or another orch, always shows."},
-	{"monitor.summary_chars", "How many characters of an agent's report or a message an orch monitor or orch events line shows before it is cut. A message line is MESSAGE <code> from <name>: <text>; orch message read <code> prints all of a cut one."},
-	{"monitor_tool.batch_ms", "How long the monitor tool collects a watched command's output lines into one message before it sends them to the agent, in milliseconds."},
-	{"monitor_tool.max_events_per_minute", "How many messages one watched command may send the agent in a minute. A command that sends more is stopped, and the agent is told to watch it with a tighter filter."},
-	{"monitor_tool.tail_lines", "How many of a watched command's latest output lines the monitor tool keeps for /monitors to show."},
-	{"timeouts.wait_ms", "Wait timeout in milliseconds."},
-	{"timeouts.adapter_command_ms", "Adapter command timeout in milliseconds."},
-	{"timeouts.notify_ms", "Notification timeout in milliseconds."},
-	{"timeouts.spawn_attach_ms", "How long spawn waits for every agent to come up (its bridge attached, or its start report landed), in milliseconds."},
-	{"timeouts.setup_smoke_ms", "How long orch setup waits for its smoke test agent to report a result, in milliseconds."},
-	{"timeouts.spawn_attach_poll_ms", "The wait between two tries of a harness hook that sends its first report until orchd accepts it, and of a harness's read of its model list until the model shows, in milliseconds."},
-	{"timeouts.daemon_probe_ms", "How long a command waits for a busy orchd to answer before it gives up and does nothing, in milliseconds."},
-	{"timeouts.acp_probe_ms", "How long doctor, or a restart that reopens a session on the binding, waits for an ACP binding to answer initialize before it counts the binding as not answering, in milliseconds."},
-	{"timeouts.server_ready_ms", "How long orchd waits for a harness started in the server form to say its server is listening before the launch fails, in milliseconds."},
-	{"timeouts.session_close_ms", "How long orchd waits for a session it holds to finish closing before it ends the session's process, in milliseconds."},
-	{"timeouts.exit_poll_ms", "How often orch looks again at a process it waits to exit, in milliseconds. No event says a process of another program is gone."},
-	{"timeouts.close_exit_ms", "How long a close waits for the agent's process to be gone before it reports the process still there, in milliseconds."},
-	{"servers.idle_ms", "How long orchd keeps a harness server it shares between agents running after the last agent on it is gone, in milliseconds."},
-	{"servers.silence_ms", "How long a harness server's event stream may stay silent, heartbeats included, before orchd drops it and reconnects, in milliseconds."},
-	{"servers.reconnect_ms", "How long orchd waits between attempts to reconnect a harness server's event stream, in milliseconds."},
-	{"servers.backfill_messages", "How many of a session's latest messages orchd reads to catch up after its server's event stream comes back."},
-	{"timeouts.abort_gap_ms", "Pause between the two Escape keys abort sends an agent's pane, in milliseconds."},
-	{"timeouts.machine_ms", "How long doctor and setup wait on orchd to check, install and integrate on this machine, in milliseconds."},
-	{"notify", "Where agent state changes are delivered. enter picks the sinks - sound (a ding on this machine), desktop, a plexer by its id (that plexer's own notifications), webhook (a URL), command (any command line you want) - space turns one on, e sets what it carries, w picks which states it fires on."},
-	{"notification.position", "The screen corner a plexer shows an orch notification in: top-left, top-right, bottom-left or bottom-right."},
-	{"notification.title_chars", "How many characters of an agent's report a desktop or plexer notification title shows before it is cut."},
-	{"locked_commands.commands", "Commands that run one at a time machine-wide. orchd's tool gate runs each match through orch lock, which waits for the lock. A lock only keeps holders apart."},
-	{"locked_commands.applies_to", "Who waits for locked_commands: " + slaveTerm + " (agents orch spawned), " + orchTerm + " (sessions orch did not spawn), or both. An agent outside it runs the command at once."},
-	{"gated_commands", "Commands no agent runs without the human's approval. A match is refused until the human runs orch grant for that exact command. Empty by default: you choose every entry."},
-	{"denied_commands.commands", "Commands an agent may never run, with no grant. A pattern matches only the whole command: bun test refuses the full suite, bun test <file> runs."},
-	{"denied_commands.applies_to", "Who denied_commands refuses: " + slaveTerm + " (agents orch spawned), " + orchTerm + " (sessions orch did not spawn), or both. The human's own shell is never refused."},
-	{"settings_file.typo_max_edits", "An unknown key in settings.json this many edits from a real key is a typo, and orch refuses the file. Any other unknown key is one another orch build wrote, newer or older, and this orch ignores it."},
-	{"project.file", "Where a project keeps its own settings, relative to the project directory. A key there overrides this file, except a global-only key, which only this file may hold."},
-	{"timeouts.lock_wait_ms", "How long an agent waits for a locked command's lock before it gives up, in milliseconds. The agent then does its other work and runs the command again later."},
-	{"timeouts.reset_ready_ms", "How long reset waits for an agent to become ready, in milliseconds."},
-	{"timeouts.reset_poll_ms", "How often orchd samples a terminal's foreground process while a relaunch waits for the harness to be ready, and how much slack a clear allows before it counts the agent as idle again, in milliseconds."},
-	{"timeouts.daemon_connect_poll_ms", "The gap between two attempts to reach an orchd that is not answering yet, in milliseconds."},
-	{"timeouts.daemon_start_attempt_ms", "The longest one attempt at daemon-status waits while orchd comes up, in milliseconds."},
-	{"timeouts.daemon_probe_floor_ms", "The least a probe of orchd waits, however near its deadline is, in milliseconds."},
-	{"timeouts.daemon_bind_grace_ms", "How long an orchd that holds the lock but is not listening yet has to start answering before it counts as wedged, in milliseconds."},
-	{"timeouts.daemon_start_grace_ms", "How long an orchd just started, or just reloaded, has to answer, in milliseconds."},
-	{"timeouts.daemon_wedged_exit_ms", "How long a wedged orchd has to exit once told to, before it is killed, in milliseconds."},
-	{"timeouts.daemon_stop_exit_ms", "How long orchd has to exit once orch daemon stop tells it to, before it is killed, in milliseconds."},
-	{"hosts", "Other machines orch runs agents on, by name. dest is user@host, the host an IP or a name; port when not 22; shell is wsl for a Windows host running orch inside WSL, windows for one running orch on Windows; orch_dir is ORCH_DIR there when not the default. orch host add writes these."},
-	{"links.ssh_command", "The ssh client orch runs to reach a host. ssh.exe lets an orch in WSL use Windows OpenSSH."},
-	{"links.ssh_keygen_command", "The program orch runs to make its own ssh key and read host key fingerprints."},
-	{"links.ssh_keyscan_command", "The program orch runs to fetch a host's key when you add the host."},
-	{"links.connect_timeout_s", "How long ssh waits to connect to a host before orch calls it offline, in seconds."},
-	{"links.keepalive_interval_s", "How often ssh checks an idle link to a host is still there, in seconds."},
-	{"links.keepalive_count", "How many unanswered ssh keepalives end a link to a host."},
-	{"links.request_timeout_ms", "How long orch waits for a host to answer one request over its link, in milliseconds."},
-	{"links.deliver_timeout_ms", "How long orchd keeps sending a request a linked host must do once, when the link drops or the host does not answer, before it says the outcome is not known, in milliseconds."},
-	{"links.receipt_ttl_ms", "How long orchd remembers what it answered to a request a linked host sent to be done once, so the same request sent again gets the same answer, in milliseconds. Keep it above links.deliver_timeout_ms."},
-	{"links.ping_interval_ms", "How often orchd asks each linked host to answer, which proves the link still carries traffic and records when the host was last seen, in milliseconds."},
-	{"links.silence_timeout_ms", "How long a linked host may send nothing before orchd drops its link and redials, in milliseconds. Keep it above links.ping_interval_ms."},
-	{"links.retry_floor_ms", "The base wait before orchd redials a host it could not reach, in milliseconds. Each failed dial doubles it, and each wait is a random time between half of it and all of it."},
-	{"links.retry_cap_ms", "The longest wait between redials of a host that stays unreachable, in milliseconds."},
-	{"links.retry_after_loss_ms", "The wait before the first redial of a host whose working link just dropped, in milliseconds."},
-	{"links.retry_reset_after_ms", "How long a link must stay up before its redial waits start again from links.retry_floor_ms, in milliseconds."},
-	{"links.resume_max_age_ms", "How long after a host last answered orchd still resumes its events from where it left off, in milliseconds. Past it, orchd reloads the state of its agents on that host instead."},
-	{"spaces", "Named space paths."},
-	{"daemon.tcp_port", "TCP port used by the daemon."},
-	{"lock.retries", "How many times a settings write retries the lock before giving up."},
-	{"lock.interval_ms", "Wait between lock retries, in milliseconds."},
-	{"lock.stale_ms", "A lock file older than this is abandoned and removed. Milliseconds."},
-	{"daemon.work_tick_ms", "How long the work loop waits with nothing to wake it before it sweeps retention and re-asks open questions, in milliseconds."},
-	{"daemon.liveness_poll_ms", "How often the daemon checks each live agent's recorded process and publishes `exited` for a dead one, in milliseconds."},
-	{"daemon.bridge_reconnect_ms", "How long an agent's bridge waits before it redials the daemon after the link drops, in milliseconds."},
-	{"daemon.outbox_max_attempts", "How many delivery attempts a queued write gets before the daemon closes it as undeliverable."},
-	{"daemon.report_timeout_ms", "How long a harness waits for orchd to accept a status or result report before dropping it, in milliseconds."},
-	{"daemon.request_timeout_ms", "How long a client waits for orchd to answer a request before it gives up, in milliseconds."},
-	{"daemon.reconnect_base_ms", "The first wait before a client reconnects its event subscription, in milliseconds."},
-	{"daemon.reconnect_cap_ms", "The maximum wait before a client retries its event subscription, in milliseconds."},
-	{"daemon.subscriber_queue_bytes", "How many bytes of events orchd queues for one subscriber that reads too slowly. Past it the subscriber is disconnected, and it resumes from the last event it took when it connects again."},
-	{"daemon.harness_event_batch_ms", "How long a harness's extension gathers the events of its session before it reports them to orchd in one request, in milliseconds."},
-	{"daemon.harness_event_chars", "How many characters of one harness event's summary orchd keeps. `orch events` shows that much."},
-	{"daemon.report_text_chars", "How many characters of a report's text or a question a harness sends orchd."},
-	{"pty.scrollback_lines", "Lines of scrollback orchd keeps for each agent it holds in a PTY. An attach shows this much history."},
-	{"pty.cols", "Columns of the PTY orchd starts a held agent in, until a viewer resizes it."},
-	{"pty.rows", "Rows of the PTY orchd starts a held agent in, until a viewer resizes it."},
-	{"pty.term", "The terminal type a held agent sees as TERM."},
-	{"attach.queue_bytes", "How many bytes of an agent's output orchd queues for one orch attach viewer that reads too slowly. Past it the backlog is dropped and the viewer gets a fresh screen once it catches up."},
-	{"attach.detach_key", "The key that detaches orch attach from an agent, which keeps running: ctrl- and one of a-z @ [ \\ ] ^ _."},
-	{"grants.key_name", "The name the signer keeps your key under. Change it only to keep two orch installs' keys apart; the enrolled signer keeps the name it was made with."},
-	{"grants.challenge_ttl_ms", "How long a grant's challenge stays good for garm to sign, in milliseconds."},
-	{"grants.call_timeout_ms", "How long orchd waits for one answer from garm, orch's grant system, in milliseconds."},
-	{"grants.approval_ttl_ms", "How long an approved grant stays spendable, in milliseconds."},
-	{"update.check", "Whether orch doctor checks the registry for a newer orch on your channel."},
-	{"update.channel", "Which orch releases orch update installs: stable only, or beta, which also takes a stable release newer than the newest beta."},
-	{"update.registry_url", "The npm registry orch checks for new releases and installs them from."},
-	{"update.fetch_timeout_ms", "How long one release check waits for the registry, in milliseconds."},
-	{"update.install_command", "The command that installs an orch release, before the package name and version; orch update runs it."},
-	{"update.install_timeout_ms", "How long orch update lets the install command run before it gives up, in milliseconds."},
-	{"doctor.unclaimed_after_ms", "How long after spawn an agent may stay unclaimed before doctor reports it. Milliseconds."},
-	{"tiling.first_split", "Direction used for the first pane split."},
-	{"worktrees.provider", "The tool that makes agent worktrees: git, or worktrunk for its location template and hooks."},
-	{"worktrees.branch_prefix", "What every agent's worktree branch starts with. The rest is the agent's name."},
-	{"worktrees.directory", "Where the git provider puts worktrees, under the repository root."},
-	{"worktrees.worktrunk_commands", "How to run worktrunk, first one found wins: a name on PATH, a path, or a command with arguments such as git wt. WORKTRUNK_BIN beats this list. A shell alias is invisible to orch, so write out what it runs."},
-	{"worktrees.copy_ignored", "Whether each new worktree gets the gitignored files .worktreeinclude names. No such file copies nothing. Turn it off when your worktrunk hooks do this."},
-	{"worktrees.timeout_ms", "How long one worktree command may run, hooks included, in milliseconds."},
-	{"counts.tail", "How many session entries orch tail shows without -n."},
-	{"counts.peek", "How many screen lines orch peek shows without -n."},
-	{"council.directory", "Where councils keep their files, under the directory a council is convened from. Each council has a directory there named for it."},
-	{"council.scale", "What a council member scores out of. A score is a whole number from 0 to this."},
-	{"council.stop", "When a council stops. rounds, the default, runs council.rounds rounds: a hard stop on token use. score runs until a round's mean reaches council.target_score, or fails to rise for council.patience + 1 rounds in a row. A round past the stop is refused."},
-	{"council.rounds", "How many rounds a council runs when council.stop is rounds."},
-	{"council.target_score", "The mean a round reaches to stop the council when council.stop is score. A number from 1 to council.scale."},
-	{"council.patience", "How many rounds in a row a council's mean may fail to rise before it stops, when council.stop is score. 0 stops it at the first round without a rise."},
-	{"council.context", "Whether a council member keeps its conversation between rounds. keep: it remembers every round. fresh: orch clears its session before round 2 and each round after; a member whose harness cannot clear is refused that round."},
-	{"council.models", "Who sits on a council, by harness: one member per model, each with its thinking level, {\"<harness>\": [\"<model>:<level>\"]}. orch council convene launches this lineup when it names no member. A model with no level runs at the thinking default. Convene refuses a model that harness's models.allowed leaves out."},
-	{"skills.install", "Whether orch installs packaged skills."},
-	{"skills.store", "Directory holding the real skill files. The cross-harness standard is ~/.agents/skills."},
-	{"skills.link", "Harness skill directories orch symlinks into the store."},
+// declareSettings passes every setting orch declares to add, in display order, with its key, its scope and
+// its one-line help. This is the only roster: the registry is built from these calls.
+func declareSettings(add func(settingDecl)) {
+	orchTerm := policy.Term("orch")
+	slaveTerm := policy.Term("slave")
+	add(settingDecl{key: "runtime", scope: types.SettingScopeGlobal, help: "JavaScript runtime used to execute orch."})
+	add(settingDecl{key: "enabled.adapters", scope: types.SettingScopeGlobal, help: "Harnesses enabled for spawning agents."})
+	add(settingDecl{key: "enabled.backends", scope: types.SettingScopeGlobal, help: "Plexers and process backends enabled for spawning agents."})
+	add(settingDecl{key: "defaults.adapter", scope: types.SettingScopeAny, help: "Harness used when none is specified."})
+	add(settingDecl{key: "defaults.backend", scope: types.SettingScopeAny, help: "Backend used when none is specified."})
+	add(settingDecl{key: "defaults.models", scope: types.SettingScopeAny, help: "Default model for each harness."})
+	add(settingDecl{key: "defaults.forms", scope: types.SettingScopeAny, help: "Default form for each harness: " + formIDList() + "."})
+	add(settingDecl{key: "defaults.extensions", scope: types.SettingScopeAny, help: "Extension each harness's sessions run, one the harness offers, such as a mod or hooks. Default: the harness's first."})
+	add(settingDecl{key: "defaults.thinking", scope: types.SettingScopeAny, help: "Default thinking effort for launches."})
+	add(settingDecl{key: "defaults.thinking_by_harness", scope: types.SettingScopeAny, help: "Per-harness thinking effort overrides."})
+	add(settingDecl{key: "defaults.worktree", scope: types.SettingScopeAny, help: "Whether launches use worktrees by default."})
+	add(settingDecl{key: "fleet.max_depth", scope: types.SettingScopeAny, help: "How many levels deep spawning may go. 1 = only a root spawns. Counts levels, not agents."})
+	add(settingDecl{key: "fleet.max_agents_per_pack", scope: types.SettingScopeAny, help: "Most live agents under one root, root included. Counts agents at every depth."})
+	add(settingDecl{key: "fleet.max_agents_per_tab", scope: types.SettingScopeAny, help: "Most agents one tab holds. A spawn or tile that would exceed it is refused."})
+	add(settingDecl{key: "fleet.max_agents_per_space", scope: types.SettingScopeGlobal, help: "Most live agents in one space, keyed by space name."})
+	add(settingDecl{key: "fleet.max_agents_total", scope: types.SettingScopeGlobal, help: "Most live agents running on this host, across every space and pack. Each host's orchd enforces its own; an agent spawned onto another host counts there."})
+	add(settingDecl{key: "fleet.min_free_memory_mb", scope: types.SettingScopeGlobal, help: "Least available memory on this host, in MiB, at which a spawn onto it is still allowed. Below it every spawn here is refused until agents close."})
+	add(settingDecl{key: "fleet.worker_peer_tools", scope: types.SettingScopeAny, help: "Whether workers may use peer tools."})
+	add(settingDecl{key: "fleet.cross_space", scope: types.SettingScopeGlobal, help: "Whether workers may cross space boundaries."})
+	add(settingDecl{key: "mail.to_spawner", scope: types.SettingScopeGlobal, help: "Where a message up lands: a worker to its lead, and a settled task's result to its enqueuer. prompt types it into the lead's input as it arrives, whoever is in the pane; prompt-unless-focused does the same except while the human is in that pane (a plexer window shows it now) and the lead has orch monitor or orch events open, when it goes there as a MESSAGE line instead; events always goes there and leaves the input alone."})
+	add(settingDecl{key: "mail.to_worker", scope: types.SettingScopeGlobal, help: "Where a message down lands: an " + orchTerm + " to its worker. prompt types it into the worker's input, at its next tool-call boundary mid-turn; prompt-unless-focused does the same except while the human is in that pane (a plexer window shows it now) and the worker has orch monitor or orch events open; events publishes it as a MESSAGE line on orch monitor and orch events."})
+	add(settingDecl{key: "mail.to_orch", scope: types.SettingScopeGlobal, help: "Where a message between two paired leading " + orchTerm + "s lands. prompt-unless-focused, the default, types it into the other " + orchTerm + "'s input unless the human is in that pane (a plexer window shows it now) and it has orch monitor open, when it goes there as a MESSAGE line instead; prompt always types it in; events always goes to orch monitor."})
+	add(settingDecl{key: "models.allowed", scope: types.SettingScopeAny, help: "Model allowlist patterns by harness."})
+	add(settingDecl{key: "models.preferred", scope: types.SettingScopeAny, help: "Model quicklists by harness."})
+	add(settingDecl{key: "workers.inherit_mcp", scope: types.SettingScopeAny, help: "Whether workers load the user's MCP servers and connectors. Off, the default, launches them with none, so no MCP tool definition costs tokens. A harness with no switch for it loads them anyway. The next worker launch takes a change."})
+	add(settingDecl{key: "workers.inherit_skills", scope: types.SettingScopeAny, help: "Whether workers load the user's skills. Off, the default, launches them with no skill list in context, so no skill description costs tokens. A harness with no switch for it loads them anyway. The next worker launch takes a change."})
+	add(settingDecl{key: "workers.builtin_tools", scope: types.SettingScopeAny, help: "Whether workers receive built-in tools."})
+	add(settingDecl{key: "workers.allow_tools", scope: types.SettingScopeAny, help: "Tools workers may use."})
+	add(settingDecl{key: "workers.compact_at_tokens", scope: types.SettingScopeAny, help: "The context size, in tokens, at which a worker compacts, per harness and concrete model (the full model id, never an alias). An alias launch takes the point of the model it runs now. A model with no entry keeps the harness's own default. Only a harness that takes a compaction point is offered."})
+	add(settingDecl{key: "orchs.append_system_prompt", scope: types.SettingScopeAny, help: "The file whose text orch puts in the header of every task it gives an agent, on every harness. A relative path resolves against this settings file's directory. Give a file path to use that file, or type the text: orch adds it as one more entry to the file in use, APPEND_SYSTEM.md beside this settings file by default. --clear drops every entry this level adds. orch settings prompt lists, adds, removes and clears entries. The project's file wins over the global one."})
+	add(settingDecl{key: "workers.verify_commands", scope: types.SettingScopeAny, help: "Commands a worker runs over the files it edited before it reports; a task that edits no file runs none. Write {cwd} (or {wincwd} for a Windows tool such as powershell.exe) for the agent's own directory; a fixed path is refused."})
+	add(settingDecl{key: "agents.env", scope: types.SettingScopeGlobal, help: "Env every agent launches with, merged under the harness and role env. The default turns off git's editor and credential prompts, which would hang an agent."})
+	add(settingDecl{key: "agents.writable_settings", scope: types.SettingScopeGlobal, help: "Settings an agent may write with orch settings. Change it per row: orch settings allow|disallow <key>, or a in the editor. Never lists itself."})
+	add(settingDecl{key: "queue.max_retries", scope: types.SettingScopeGlobal, help: "Maximum retries for queued tasks."})
+	add(settingDecl{key: "queue.dispatch_concurrency", scope: types.SettingScopeGlobal, help: "How many queued tasks the daemon dispatches at the same time."})
+	add(settingDecl{key: "logging.level", scope: types.SettingScopeGlobal, help: "Minimum level written to logs."})
+	add(settingDecl{key: "logging.slow_tool_ms", scope: types.SettingScopeGlobal, help: "How long one external tool command (a plexer's CLI) may run before the daemon logs it as slow, in milliseconds."})
+	add(settingDecl{key: "retention.ended_agents_days", scope: types.SettingScopeGlobal, help: "Days to keep a gone agent's JSONL history under $ORCH_DIR/agents; none keeps it forever."})
+	add(settingDecl{key: "retention.ended_agent_rows_ms", scope: types.SettingScopeGlobal, help: "How long a gone agent stays in the store after it ends, in milliseconds, so orch status and orch result still name it. orch clean --all removes it at once."})
+	add(settingDecl{key: "retention.queue_days", scope: types.SettingScopeGlobal, help: "Days to retain settled queue tasks."})
+	add(settingDecl{key: "retention.events_days", scope: types.SettingScopeGlobal, help: "Days to retain events."})
+	add(settingDecl{key: "retention.runs_days", scope: types.SettingScopeGlobal, help: "Days to retain completed runs."})
+	add(settingDecl{key: "retention.outbox_days", scope: types.SettingScopeGlobal, help: "Days to retain delivered outbox messages. A message stays readable with orch message read for this long."})
+	add(settingDecl{key: "retention.control_outcomes_days", scope: types.SettingScopeGlobal, help: "Days to retain recorded control-command outcomes."})
+	add(settingDecl{key: "retention.logs_days", scope: types.SettingScopeGlobal, help: "Days to retain headless logs."})
+	add(settingDecl{key: "retention.sweep_interval_ms", scope: types.SettingScopeGlobal, help: "How often the daemon sweeps retained rows, in milliseconds."})
+	add(settingDecl{key: "questions.renag_ms", scope: types.SettingScopeGlobal, help: "How long an unanswered question waits before the daemon asks again, in milliseconds."})
+	add(settingDecl{key: "questions.renag_limit", scope: types.SettingScopeGlobal, help: "How many asking events the daemon emits before giving up."})
+	add(settingDecl{key: "monitor.on", scope: types.SettingScopeGlobal, help: "Agent states orch monitor shows; every other state stays on orch events. A message sent to you, from a worker or another orch, always shows."})
+	add(settingDecl{key: "monitor.summary_chars", scope: types.SettingScopeGlobal, help: "How many characters of an agent's report or a message an orch monitor or orch events line shows before it is cut. A message line is MESSAGE <code> from <name>: <text>; orch message read <code> prints all of a cut one."})
+	add(settingDecl{key: "monitor_tool.batch_ms", scope: types.SettingScopeGlobal, help: "How long the monitor tool collects a watched command's output lines into one message before it sends them to the agent, in milliseconds."})
+	add(settingDecl{key: "monitor_tool.max_events_per_minute", scope: types.SettingScopeGlobal, help: "How many messages one watched command may send the agent in a minute. A command that sends more is stopped, and the agent is told to watch it with a tighter filter."})
+	add(settingDecl{key: "monitor_tool.tail_lines", scope: types.SettingScopeGlobal, help: "How many of a watched command's latest output lines the monitor tool keeps for /monitors to show."})
+	add(settingDecl{key: "timeouts.wait_ms", scope: types.SettingScopeGlobal, help: "Wait timeout in milliseconds."})
+	add(settingDecl{key: "timeouts.adapter_command_ms", scope: types.SettingScopeGlobal, help: "Adapter command timeout in milliseconds."})
+	add(settingDecl{key: "timeouts.notify_ms", scope: types.SettingScopeGlobal, help: "Notification timeout in milliseconds."})
+	add(settingDecl{key: "timeouts.spawn_attach_ms", scope: types.SettingScopeGlobal, help: "How long spawn waits for every agent to come up (its bridge attached, or its start report landed), in milliseconds."})
+	add(settingDecl{key: "timeouts.setup_smoke_ms", scope: types.SettingScopeGlobal, help: "How long orch setup waits for its smoke test agent to report a result, in milliseconds."})
+	add(settingDecl{key: "timeouts.spawn_attach_poll_ms", scope: types.SettingScopeGlobal, help: "The wait between two tries of a harness hook that sends its first report until orchd accepts it, and of a harness's read of its model list until the model shows, in milliseconds."})
+	add(settingDecl{key: "timeouts.daemon_probe_ms", scope: types.SettingScopeGlobal, help: "How long a command waits for a busy orchd to answer before it gives up and does nothing, in milliseconds."})
+	add(settingDecl{key: "timeouts.acp_probe_ms", scope: types.SettingScopeGlobal, help: "How long doctor, or a restart that reopens a session on the binding, waits for an ACP binding to answer initialize before it counts the binding as not answering, in milliseconds."})
+	add(settingDecl{key: "timeouts.server_ready_ms", scope: types.SettingScopeGlobal, help: "How long orchd waits for a harness started in the server form to say its server is listening before the launch fails, in milliseconds."})
+	add(settingDecl{key: "timeouts.session_close_ms", scope: types.SettingScopeGlobal, help: "How long orchd waits for a session it holds to finish closing before it ends the session's process, in milliseconds."})
+	add(settingDecl{key: "timeouts.exit_poll_ms", scope: types.SettingScopeGlobal, help: "How often orch looks again at a process it waits to exit, in milliseconds. No event says a process of another program is gone."})
+	add(settingDecl{key: "timeouts.close_exit_ms", scope: types.SettingScopeGlobal, help: "How long a close waits for the agent's process to be gone before it reports the process still there, in milliseconds."})
+	add(settingDecl{key: "servers.idle_ms", scope: types.SettingScopeGlobal, help: "How long orchd keeps a harness server it shares between agents running after the last agent on it is gone, in milliseconds."})
+	add(settingDecl{key: "servers.silence_ms", scope: types.SettingScopeGlobal, help: "How long a harness server's event stream may stay silent, heartbeats included, before orchd drops it and reconnects, in milliseconds."})
+	add(settingDecl{key: "servers.reconnect_ms", scope: types.SettingScopeGlobal, help: "How long orchd waits between attempts to reconnect a harness server's event stream, in milliseconds."})
+	add(settingDecl{key: "servers.backfill_messages", scope: types.SettingScopeGlobal, help: "How many of a session's latest messages orchd reads to catch up after its server's event stream comes back."})
+	add(settingDecl{key: "timeouts.abort_gap_ms", scope: types.SettingScopeGlobal, help: "Pause between the two Escape keys abort sends an agent's pane, in milliseconds."})
+	add(settingDecl{key: "timeouts.machine_ms", scope: types.SettingScopeGlobal, help: "How long doctor and setup wait on orchd to check, install and integrate on this machine, in milliseconds."})
+	add(settingDecl{key: "notify", scope: types.SettingScopeGlobal, help: "Where agent state changes are delivered. enter picks the sinks - sound (a ding on this machine), desktop, a plexer by its id (that plexer's own notifications), webhook (a URL), command (any command line you want) - space turns one on, e sets what it carries, w picks which states it fires on."})
+	add(settingDecl{key: "notification.position", scope: types.SettingScopeGlobal, help: "The screen corner a plexer shows an orch notification in: top-left, top-right, bottom-left or bottom-right."})
+	add(settingDecl{key: "notification.title_chars", scope: types.SettingScopeGlobal, help: "How many characters of an agent's report a desktop or plexer notification title shows before it is cut."})
+	add(settingDecl{key: "locked_commands.commands", scope: types.SettingScopeAny, help: "Commands that run one at a time machine-wide. orchd's tool gate runs each match through orch lock, which waits for the lock. A lock only keeps holders apart."})
+	add(settingDecl{key: "locked_commands.applies_to", scope: types.SettingScopeAny, help: "Who waits for locked_commands: " + slaveTerm + " (agents orch spawned), " + orchTerm + " (sessions orch did not spawn), or both. An agent outside it runs the command at once."})
+	add(settingDecl{key: "gated_commands", scope: types.SettingScopeGlobal, help: "Commands no agent runs without the human's approval. A match is refused until the human runs orch grant for that exact command. Empty by default: you choose every entry."})
+	add(settingDecl{key: "denied_commands.commands", scope: types.SettingScopeGlobal, help: "Commands an agent may never run, with no grant. A pattern matches only the whole command: bun test refuses the full suite, bun test <file> runs."})
+	add(settingDecl{key: "denied_commands.applies_to", scope: types.SettingScopeGlobal, help: "Who denied_commands refuses: " + slaveTerm + " (agents orch spawned), " + orchTerm + " (sessions orch did not spawn), or both. The human's own shell is never refused."})
+	add(settingDecl{key: "settings_file.typo_max_edits", scope: types.SettingScopeGlobal, help: "An unknown key in settings.json this many edits from a real key is a typo, and orch refuses the file. Any other unknown key is one another orch build wrote, newer or older, and this orch ignores it."})
+	add(settingDecl{key: "project.file", scope: types.SettingScopeGlobal, help: "Where a project keeps its own settings, relative to the project directory. A key there overrides this file, except a global-only key, which only this file may hold."})
+	add(settingDecl{key: "timeouts.lock_wait_ms", scope: types.SettingScopeGlobal, help: "How long an agent waits for a locked command's lock before it gives up, in milliseconds. The agent then does its other work and runs the command again later."})
+	add(settingDecl{key: "timeouts.reset_ready_ms", scope: types.SettingScopeGlobal, help: "How long reset waits for an agent to become ready, in milliseconds."})
+	add(settingDecl{key: "timeouts.reset_poll_ms", scope: types.SettingScopeGlobal, help: "How often orchd samples a terminal's foreground process while a relaunch waits for the harness to be ready, and how much slack a clear allows before it counts the agent as idle again, in milliseconds."})
+	add(settingDecl{key: "timeouts.daemon_connect_poll_ms", scope: types.SettingScopeGlobal, help: "The gap between two attempts to reach an orchd that is not answering yet, in milliseconds."})
+	add(settingDecl{key: "timeouts.daemon_start_attempt_ms", scope: types.SettingScopeGlobal, help: "The longest one attempt at daemon-status waits while orchd comes up, in milliseconds."})
+	add(settingDecl{key: "timeouts.daemon_probe_floor_ms", scope: types.SettingScopeGlobal, help: "The least a probe of orchd waits, however near its deadline is, in milliseconds."})
+	add(settingDecl{key: "timeouts.daemon_bind_grace_ms", scope: types.SettingScopeGlobal, help: "How long an orchd that holds the lock but is not listening yet has to start answering before it counts as wedged, in milliseconds."})
+	add(settingDecl{key: "timeouts.daemon_start_grace_ms", scope: types.SettingScopeGlobal, help: "How long an orchd just started, or just reloaded, has to answer, in milliseconds."})
+	add(settingDecl{key: "timeouts.daemon_wedged_exit_ms", scope: types.SettingScopeGlobal, help: "How long a wedged orchd has to exit once told to, before it is killed, in milliseconds."})
+	add(settingDecl{key: "timeouts.daemon_stop_exit_ms", scope: types.SettingScopeGlobal, help: "How long orchd has to exit once orch daemon stop tells it to, before it is killed, in milliseconds."})
+	add(settingDecl{key: "hosts", scope: types.SettingScopeGlobal, help: "Other machines orch runs agents on, by name. dest is user@host, the host an IP or a name; port when not 22; shell is wsl for a Windows host running orch inside WSL, windows for one running orch on Windows; orch_dir is ORCH_DIR there when not the default. orch host add writes these."})
+	add(settingDecl{key: "links.ssh_command", scope: types.SettingScopeGlobal, help: "The ssh client orch runs to reach a host. ssh.exe lets an orch in WSL use Windows OpenSSH."})
+	add(settingDecl{key: "links.ssh_keygen_command", scope: types.SettingScopeGlobal, help: "The program orch runs to make its own ssh key and read host key fingerprints."})
+	add(settingDecl{key: "links.ssh_keyscan_command", scope: types.SettingScopeGlobal, help: "The program orch runs to fetch a host's key when you add the host."})
+	add(settingDecl{key: "links.connect_timeout_s", scope: types.SettingScopeGlobal, help: "How long ssh waits to connect to a host before orch calls it offline, in seconds."})
+	add(settingDecl{key: "links.keepalive_interval_s", scope: types.SettingScopeGlobal, help: "How often ssh checks an idle link to a host is still there, in seconds."})
+	add(settingDecl{key: "links.keepalive_count", scope: types.SettingScopeGlobal, help: "How many unanswered ssh keepalives end a link to a host."})
+	add(settingDecl{key: "links.request_timeout_ms", scope: types.SettingScopeGlobal, help: "How long orch waits for a host to answer one request over its link, in milliseconds."})
+	add(settingDecl{key: "links.deliver_timeout_ms", scope: types.SettingScopeGlobal, help: "How long orchd keeps sending a request a linked host must do once, when the link drops or the host does not answer, before it says the outcome is not known, in milliseconds."})
+	add(settingDecl{key: "links.receipt_ttl_ms", scope: types.SettingScopeGlobal, help: "How long orchd remembers what it answered to a request a linked host sent to be done once, so the same request sent again gets the same answer, in milliseconds. Keep it above links.deliver_timeout_ms."})
+	add(settingDecl{key: "links.ping_interval_ms", scope: types.SettingScopeGlobal, help: "How often orchd asks each linked host to answer, which proves the link still carries traffic and records when the host was last seen, in milliseconds."})
+	add(settingDecl{key: "links.silence_timeout_ms", scope: types.SettingScopeGlobal, help: "How long a linked host may send nothing before orchd drops its link and redials, in milliseconds. Keep it above links.ping_interval_ms."})
+	add(settingDecl{key: "links.retry_floor_ms", scope: types.SettingScopeGlobal, help: "The base wait before orchd redials a host it could not reach, in milliseconds. Each failed dial doubles it, and each wait is a random time between half of it and all of it."})
+	add(settingDecl{key: "links.retry_cap_ms", scope: types.SettingScopeGlobal, help: "The longest wait between redials of a host that stays unreachable, in milliseconds."})
+	add(settingDecl{key: "links.retry_after_loss_ms", scope: types.SettingScopeGlobal, help: "The wait before the first redial of a host whose working link just dropped, in milliseconds."})
+	add(settingDecl{key: "links.retry_reset_after_ms", scope: types.SettingScopeGlobal, help: "How long a link must stay up before its redial waits start again from links.retry_floor_ms, in milliseconds."})
+	add(settingDecl{key: "links.resume_max_age_ms", scope: types.SettingScopeGlobal, help: "How long after a host last answered orchd still resumes its events from where it left off, in milliseconds. Past it, orchd reloads the state of its agents on that host instead."})
+	add(settingDecl{key: "spaces", scope: types.SettingScopeGlobal, help: "Named space paths."})
+	add(settingDecl{key: "daemon.tcp_port", scope: types.SettingScopeGlobal, help: "TCP port used by the daemon."})
+	add(settingDecl{key: "lock.retries", scope: types.SettingScopeGlobal, help: "How many times a settings write retries the lock before giving up."})
+	add(settingDecl{key: "lock.interval_ms", scope: types.SettingScopeGlobal, help: "Wait between lock retries, in milliseconds."})
+	add(settingDecl{key: "lock.stale_ms", scope: types.SettingScopeGlobal, help: "A lock file older than this is abandoned and removed. Milliseconds."})
+	add(settingDecl{key: "daemon.work_tick_ms", scope: types.SettingScopeGlobal, help: "How long the work loop waits with nothing to wake it before it sweeps retention and re-asks open questions, in milliseconds."})
+	add(settingDecl{key: "daemon.liveness_poll_ms", scope: types.SettingScopeGlobal, help: "How often the daemon checks each live agent's recorded process and publishes `exited` for a dead one, in milliseconds."})
+	add(settingDecl{key: "daemon.bridge_reconnect_ms", scope: types.SettingScopeGlobal, help: "How long an agent's bridge waits before it redials the daemon after the link drops, in milliseconds."})
+	add(settingDecl{key: "daemon.outbox_max_attempts", scope: types.SettingScopeGlobal, help: "How many delivery attempts a queued write gets before the daemon closes it as undeliverable."})
+	add(settingDecl{key: "daemon.report_timeout_ms", scope: types.SettingScopeGlobal, help: "How long a harness waits for orchd to accept a status or result report before dropping it, in milliseconds."})
+	add(settingDecl{key: "daemon.request_timeout_ms", scope: types.SettingScopeGlobal, help: "How long a client waits for orchd to answer a request before it gives up, in milliseconds."})
+	add(settingDecl{key: "daemon.reconnect_base_ms", scope: types.SettingScopeGlobal, help: "The first wait before a client reconnects its event subscription, in milliseconds."})
+	add(settingDecl{key: "daemon.reconnect_cap_ms", scope: types.SettingScopeGlobal, help: "The maximum wait before a client retries its event subscription, in milliseconds."})
+	add(settingDecl{key: "daemon.subscriber_queue_bytes", scope: types.SettingScopeGlobal, help: "How many bytes of events orchd queues for one subscriber that reads too slowly. Past it the subscriber is disconnected, and it resumes from the last event it took when it connects again."})
+	add(settingDecl{key: "daemon.harness_event_batch_ms", scope: types.SettingScopeGlobal, help: "How long a harness's extension gathers the events of its session before it reports them to orchd in one request, in milliseconds."})
+	add(settingDecl{key: "daemon.harness_event_chars", scope: types.SettingScopeGlobal, help: "How many characters of one harness event's summary orchd keeps. `orch events` shows that much."})
+	add(settingDecl{key: "daemon.report_text_chars", scope: types.SettingScopeGlobal, help: "How many characters of a report's text or a question a harness sends orchd."})
+	add(settingDecl{key: "pty.scrollback_lines", scope: types.SettingScopeGlobal, help: "Lines of scrollback orchd keeps for each agent it holds in a PTY. An attach shows this much history."})
+	add(settingDecl{key: "pty.cols", scope: types.SettingScopeGlobal, help: "Columns of the PTY orchd starts a held agent in, until a viewer resizes it."})
+	add(settingDecl{key: "pty.rows", scope: types.SettingScopeGlobal, help: "Rows of the PTY orchd starts a held agent in, until a viewer resizes it."})
+	add(settingDecl{key: "pty.term", scope: types.SettingScopeGlobal, help: "The terminal type a held agent sees as TERM."})
+	add(settingDecl{key: "attach.queue_bytes", scope: types.SettingScopeGlobal, help: "How many bytes of an agent's output orchd queues for one orch attach viewer that reads too slowly. Past it the backlog is dropped and the viewer gets a fresh screen once it catches up."})
+	add(settingDecl{key: "attach.detach_key", scope: types.SettingScopeGlobal, help: "The key that detaches orch attach from an agent, which keeps running: ctrl- and one of a-z @ [ \\ ] ^ _."})
+	add(settingDecl{key: "grants.key_name", scope: types.SettingScopeGlobal, help: "The name the signer keeps your key under. Change it only to keep two orch installs' keys apart; the enrolled signer keeps the name it was made with."})
+	add(settingDecl{key: "grants.challenge_ttl_ms", scope: types.SettingScopeGlobal, help: "How long a grant's challenge stays good for garm to sign, in milliseconds."})
+	add(settingDecl{key: "grants.call_timeout_ms", scope: types.SettingScopeGlobal, help: "How long orchd waits for one answer from garm, orch's grant system, in milliseconds."})
+	add(settingDecl{key: "grants.approval_ttl_ms", scope: types.SettingScopeGlobal, help: "How long an approved grant stays spendable, in milliseconds."})
+	add(settingDecl{key: "update.check", scope: types.SettingScopeGlobal, help: "Whether orch doctor checks the registry for a newer orch on your channel."})
+	add(settingDecl{key: "update.channel", scope: types.SettingScopeGlobal, help: "Which orch releases orch update installs: stable only, or beta, which also takes a stable release newer than the newest beta."})
+	add(settingDecl{key: "update.registry_url", scope: types.SettingScopeGlobal, help: "The npm registry orch checks for new releases and installs them from."})
+	add(settingDecl{key: "update.fetch_timeout_ms", scope: types.SettingScopeGlobal, help: "How long one release check waits for the registry, in milliseconds."})
+	add(settingDecl{key: "update.install_command", scope: types.SettingScopeGlobal, help: "The command that installs an orch release, before the package name and version; orch update runs it."})
+	add(settingDecl{key: "update.install_timeout_ms", scope: types.SettingScopeGlobal, help: "How long orch update lets the install command run before it gives up, in milliseconds."})
+	add(settingDecl{key: "doctor.unclaimed_after_ms", scope: types.SettingScopeGlobal, help: "How long after spawn an agent may stay unclaimed before doctor reports it. Milliseconds."})
+	add(settingDecl{key: "tiling.first_split", scope: types.SettingScopeGlobal, help: "Direction used for the first pane split."})
+	add(settingDecl{key: "worktrees.provider", scope: types.SettingScopeAny, help: "The tool that makes agent worktrees: git, or worktrunk for its location template and hooks."})
+	add(settingDecl{key: "worktrees.branch_prefix", scope: types.SettingScopeAny, help: "What every agent's worktree branch starts with. The rest is the agent's name."})
+	add(settingDecl{key: "worktrees.directory", scope: types.SettingScopeAny, help: "Where the git provider puts worktrees, under the repository root."})
+	add(settingDecl{key: "worktrees.worktrunk_commands", scope: types.SettingScopeAny, help: "How to run worktrunk, first one found wins: a name on PATH, a path, or a command with arguments such as git wt. WORKTRUNK_BIN beats this list. A shell alias is invisible to orch, so write out what it runs."})
+	add(settingDecl{key: "worktrees.copy_ignored", scope: types.SettingScopeAny, help: "Whether each new worktree gets the gitignored files .worktreeinclude names. No such file copies nothing. Turn it off when your worktrunk hooks do this."})
+	add(settingDecl{key: "worktrees.timeout_ms", scope: types.SettingScopeAny, help: "How long one worktree command may run, hooks included, in milliseconds."})
+	add(settingDecl{key: "counts.tail", scope: types.SettingScopeGlobal, help: "How many session entries orch tail shows without -n."})
+	add(settingDecl{key: "counts.peek", scope: types.SettingScopeGlobal, help: "How many screen lines orch peek shows without -n."})
+	add(settingDecl{key: "council.directory", scope: types.SettingScopeAny, help: "Where councils keep their files, under the directory a council is convened from. Each council has a directory there named for it."})
+	add(settingDecl{key: "council.scale", scope: types.SettingScopeAny, help: "What a council member scores out of. A score is a whole number from 0 to this."})
+	add(settingDecl{key: "council.stop", scope: types.SettingScopeAny, help: "When a council stops. rounds, the default, runs council.rounds rounds: a hard stop on token use. score runs until a round's mean reaches council.target_score, or fails to rise for council.patience + 1 rounds in a row. A round past the stop is refused."})
+	add(settingDecl{key: "council.rounds", scope: types.SettingScopeAny, help: "How many rounds a council runs when council.stop is rounds."})
+	add(settingDecl{key: "council.target_score", scope: types.SettingScopeAny, help: "The mean a round reaches to stop the council when council.stop is score. A number from 1 to council.scale."})
+	add(settingDecl{key: "council.patience", scope: types.SettingScopeAny, help: "How many rounds in a row a council's mean may fail to rise before it stops, when council.stop is score. 0 stops it at the first round without a rise."})
+	add(settingDecl{key: "council.context", scope: types.SettingScopeAny, help: "Whether a council member keeps its conversation between rounds. keep: it remembers every round. fresh: orch clears its session before round 2 and each round after; a member whose harness cannot clear is refused that round."})
+	add(settingDecl{key: "council.models", scope: types.SettingScopeAny, help: "Who sits on a council, by harness: one member per model, each with its thinking level, {\"<harness>\": [\"<model>:<level>\"]}. orch council convene launches this lineup when it names no member. A model with no level runs at the thinking default. Convene refuses a model that harness's models.allowed leaves out."})
+	add(settingDecl{key: "skills.install", scope: types.SettingScopeGlobal, help: "Whether orch installs packaged skills."})
+	add(settingDecl{key: "skills.store", scope: types.SettingScopeGlobal, help: "Directory holding the real skill files. The cross-harness standard is ~/.agents/skills."})
+	add(settingDecl{key: "skills.link", scope: types.SettingScopeGlobal, help: "Harness skill directories orch symlinks into the store."})
 }

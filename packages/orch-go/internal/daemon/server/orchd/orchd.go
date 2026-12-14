@@ -13,8 +13,6 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
-	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
-	"github.com/BryanCE/orch/packages/orch-go/internal/backends/headless"
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/control"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
@@ -22,10 +20,13 @@ import (
 	servercouncil "github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/council"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers/table"
+	"github.com/BryanCE/orch/packages/orch-go/internal/entities"
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/link"
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity/launch"
+	"github.com/BryanCE/orch/packages/orch-go/internal/notify/sinks"
 	proto "github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
+	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/pty"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
@@ -122,7 +123,7 @@ func shutDown(ctx context.Context, state *server.DaemonState, reason string) {
 		_ = state.Server.Close()
 	}
 	state.Presence.FlushPresenceHistory()
-	if err := store.CloseAllStores(); err != nil {
+	if err := state.Store.Close(); err != nil {
 		warnOf(logger, "store.close-failed", err)
 	}
 	if err := releaseOwnership(directory); err != nil {
@@ -269,7 +270,8 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 	if err != nil {
 		return nil, err
 	}
-	db, err := store.OpenHandle(ctx, string(directory), storeBusyTimeout)
+	var probe processidentity.InstanceProbe = processidentity.OSProbe{}
+	db, err := store.OpenHandle(ctx, string(directory), storeBusyTimeout, probe)
 	if err != nil {
 		return nil, err
 	}
@@ -325,11 +327,18 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 			logger.Warn("held.exit", orchlog.Int("exitCode", ended.ExitCode), signal, orchlog.Text("screen", screen))
 		}
 	}, processEnded)
-	// orchd is where the backends are composed: each one reads and records its agents through these records.
-	registry.RegisterDefaultBackends(ctx, os.Getenv, presence.AgentRecords(db.Get))
-	// A reset, reload or answer typed into a held agent reaches its PTY through the held backend.
-	registry.BindHeldPtys(held)
-	headless.BindHeadlessExit(processEnded)
+	observeToolExec := func(exec types.ToolExecRecord) {
+		fields := []types.LogField{orchlog.Text("binary", exec.Binary), orchlog.Text("args", strings.Join(exec.Args, " ")), orchlog.Int("attempt", int64(exec.Attempt)), orchlog.Bool("ok", exec.OK), orchlog.Int("elapsedMs", exec.ElapsedMs)}
+		current, _ := state.Services.Settings.Current()
+		if exec.ElapsedMs >= current.Logging.SlowToolMS {
+			state.Services.Logger.Warn("tool.slow", fields...)
+		} else {
+			state.Services.Logger.Debug("tool.exec", fields...)
+		}
+	}
+	// orchd is where the backends are composed: each one reads and records its agents through these records,
+	// a held agent reaches its PTY through the held PTYs, and a headless exit wakes the liveness pass.
+	backends := registry.NewRegistry(ctx, os.Getenv, time.Now, presence.AgentRecords(db.Get), held, processEnded, observeToolExec)
 
 	book := presence.NewBook(func(err error) {
 		daemonServices.Logger.Error("history.append-failed", orchlog.Text("error", util.ErrorMessage(err)))
@@ -340,15 +349,31 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 		Services:  daemonServices,
 		Directory: directory,
 		Store:     db,
-		Work:      workCtx,
-		StopWork:  stopWork,
-		Wake:      wake,
-		Events:    server.NewEvents(),
-		StatusLog: server.NewStatusLog(),
-		Control:   control.NewPrompts(),
-		Held:      held,
-		Pipes:     nodePipesProvider{},
-		Root:      root,
+		Probe:     probe,
+		Placer: processplace.NewPlacer(probe, func(host proto.HostId, process proto.HostedProcess) (bool, error) {
+			linked, err := db.Get().LinkedHosts(ctx)
+			if err != nil {
+				return false, err
+			}
+			found, ok := linked[host]
+			if !ok {
+				return false, fmt.Errorf("host %s is not linked", host)
+			}
+			return state.Hosts.ProcessIsLive(ctx, types.LinkedHost{ID: types.HostId(found.ID), Name: found.Name}, process)
+		}),
+		StatusCache: server.NewStatusCache(),
+		Census:      entities.NewCensus(),
+		Notifiers:   sinks.NewNotifiers(backends.Notifiers()...),
+		Backends:    backends,
+		Work:        workCtx,
+		StopWork:    stopWork,
+		Wake:        wake,
+		Events:      server.NewEvents(),
+		StatusLog:   server.NewStatusLog(),
+		Control:     control.NewPrompts(),
+		Held:        held,
+		Pipes:       nodePipesProvider{},
+		Root:        root,
 	}
 	state.Receipts = server.NewReceipts(func() float64 {
 		current, _ := daemonServices.Settings.Current()
@@ -402,15 +427,6 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 	db.Get().OnRunUpserted(func(upserted *store.Store, record proto.RunRecord) {
 		if err := servercouncil.ScoreFinishedRun(ctx, directory, upserted, book, record, time.Now()); err != nil {
 			warnOf(state.Services.Logger, "council.score-failed", err)
-		}
-	})
-	backends.ObserveToolExec(func(exec types.ToolExecRecord) {
-		fields := []types.LogField{orchlog.Text("binary", exec.Binary), orchlog.Text("args", strings.Join(exec.Args, " ")), orchlog.Int("attempt", int64(exec.Attempt)), orchlog.Bool("ok", exec.OK), orchlog.Int("elapsedMs", exec.ElapsedMs)}
-		current, _ := state.Services.Settings.Current()
-		if exec.ElapsedMs >= current.Logging.SlowToolMS {
-			state.Services.Logger.Warn("tool.slow", fields...)
-		} else {
-			state.Services.Logger.Debug("tool.exec", fields...)
 		}
 	})
 	db.Get().ReportDrains(func(drain store.DrainRecord) {
@@ -473,17 +489,6 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 		return nil, err
 	}
 	// A caller on a linked host proves its process over that host's link.
-	processplace.SetLinkedProcessProbe(func(host proto.HostId, process proto.HostedProcess) (bool, error) {
-		linked, err := db.Get().LinkedHosts(ctx)
-		if err != nil {
-			return false, err
-		}
-		found, ok := linked[host]
-		if !ok {
-			return false, fmt.Errorf("host %s is not linked", host)
-		}
-		return state.Hosts.ProcessIsLive(ctx, types.LinkedHost{ID: types.HostId(found.ID), Name: found.Name}, process)
-	})
 	// Follow every host that runs an agent this one asked for, from the moment orchd starts.
 	if err := state.Hosts.Follow(ctx); err != nil {
 		return nil, err
@@ -491,7 +496,7 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 
 	// orchd gates every spawn on the catalogues; reading them at boot keeps that gate off the
 	// harness binaries, and re-stamps whatever went stale while no daemon was running.
-	adapters.WarmAdapterCatalogues(workCtx, state.Services.Models, root, db.Get())
+	adapters.WarmAdapterCatalogues(workCtx, state.Services.Models, root, db.Get(), book)
 
 	// Each subsystem that holds something a setting shaped is told of the change and applies it at
 	// once. The rest read the handler's held state when they act.
@@ -555,7 +560,7 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 		}
 		modelChoices = nextChoices
 		go func() {
-			if err := adapters.RefreshAdapterCatalogues(workCtx, state.Services.Models, root, db.Get()); err != nil {
+			if err := adapters.RefreshAdapterCatalogues(workCtx, state.Services.Models, root, db.Get(), book); err != nil {
 				state.Services.Logger.Warn("models.refresh-failed", orchlog.Text("error", util.ErrorMessage(err)))
 			}
 		}()
@@ -564,7 +569,7 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 		return nil, err
 	}
 
-	paintPane := server.CreatePanePainter(ctx, directory, db.Get())
+	paintPane := server.CreatePanePainter(ctx, backends, directory, db.Get())
 	publishPresenceEvent := func(event proto.NotifyEvent) {
 		fields, err := presenceEventOf(event)
 		if err != nil {

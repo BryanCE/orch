@@ -87,8 +87,8 @@ func DoctorAdaptersOf(resolved []types.AgentAdapter) []doctorAdapter {
 }
 
 // checkLiveFleetPairs validates every distinct live adapter/backend composition independently.
-func checkLiveFleetPairs(ctx context.Context, orchDir types.OrchDir, db *store.Store, packageRoot string, current types.OrchSettings, logger types.Logger) ([]types.CheckResult, error) {
-	held, err := presence.LoadPresence(ctx, db)
+func checkLiveFleetPairs(ctx context.Context, orchDir types.OrchDir, db *store.Store, book *presence.Book, packageRoot string, current types.OrchSettings, logger types.Logger) ([]types.CheckResult, error) {
+	held, err := book.LoadPresence(ctx, db)
 	if err != nil {
 		return nil, err
 	}
@@ -130,17 +130,17 @@ func checkLiveFleetPairs(ctx context.Context, orchDir types.OrchDir, db *store.S
 		wait.Add(1)
 		go func(index int, pair pairKey) {
 			defer wait.Done()
-			results[index] = checkLivePair(orchDir, db, packageRoot, current, logger, pair.adapter, pair.backend)
+			results[index] = checkLivePair(orchDir, db, book, packageRoot, current, logger, pair.adapter, pair.backend)
 		}(index, pair)
 	}
 	wait.Wait()
 	return results, nil
 }
 
-func checkLivePair(orchDir types.OrchDir, db *store.Store, packageRoot string, current types.OrchSettings, logger types.Logger, adapterID string, backendID string) types.CheckResult {
+func checkLivePair(orchDir types.OrchDir, db *store.Store, book *presence.Book, packageRoot string, current types.OrchSettings, logger types.Logger, adapterID string, backendID string) types.CheckResult {
 	id := "fleet-pair-" + adapterID + "-" + backendID
 	label := adapterID + " + " + backendID + " live pair"
-	adapter, err := adapters.ResolveAdapter(types.AdapterId(adapterID), packageRoot, db)
+	adapter, err := adapters.ResolveAdapter(types.AdapterId(adapterID), packageRoot, db, book)
 	if err != nil {
 		return runnerFailure(id, label, util.ErrorMessage(err))
 	}
@@ -177,6 +177,8 @@ type DoctorContext struct {
 	Client *http.Client
 	// Store is the store doctor reads.
 	Store *store.Store
+	// Presence is the presence orchd holds of the agents in Store.
+	Presence *presence.Book
 	// Getenv, HostOS, TempDir and Home are what doctor reads of the machine.
 	Getenv  func(string) string
 	HostOS  string
@@ -291,7 +293,7 @@ func RunDoctor(ctx context.Context, services DoctorContext) ([]types.CheckResult
 			},
 			func() types.CheckResult {
 				return isolated("shim-"+id, id+" integration", func() (types.CheckResult, error) {
-					adapter, err := adapters.ResolveAdapter(types.AdapterId(id), services.PackageRoot, db)
+					adapter, err := adapters.ResolveAdapter(types.AdapterId(id), services.PackageRoot, db, services.Presence)
 					if err != nil {
 						return types.CheckResult{}, err
 					}
@@ -303,7 +305,7 @@ func RunDoctor(ctx context.Context, services DoctorContext) ([]types.CheckResult
 			},
 			func() types.CheckResult {
 				return isolated("models-"+id, id+" models", func() (types.CheckResult, error) {
-					return CheckHarnessModels(current, types.AdapterId(id), services.Models, services.PackageRoot, db)
+					return CheckHarnessModels(current, types.AdapterId(id), services.Models, services.PackageRoot, db, services.Presence)
 				})
 			},
 		)
@@ -316,7 +318,7 @@ func RunDoctor(ctx context.Context, services DoctorContext) ([]types.CheckResult
 	if current != nil {
 		resolved := make([]types.AgentAdapter, 0, len(read.enabledAdapters))
 		for _, id := range read.enabledAdapters {
-			adapter, err := adapters.ResolveAdapter(id, services.PackageRoot, db)
+			adapter, err := adapters.ResolveAdapter(id, services.PackageRoot, db, services.Presence)
 			if err != nil {
 				wait.Wait()
 				return nil, err
@@ -337,7 +339,7 @@ func RunDoctor(ctx context.Context, services DoctorContext) ([]types.CheckResult
 			defer wait.Done()
 			// Pair discovery is supplemental; a broken presence root must not prevent
 			// the independent doctor checks from running and reporting their own result.
-			if pairs, err := checkLiveFleetPairs(ctx, orchDir, db, services.PackageRoot, *current, logger); err == nil {
+			if pairs, err := checkLiveFleetPairs(ctx, orchDir, db, services.Presence, services.PackageRoot, *current, logger); err == nil {
 				livePairs = pairs
 			}
 		}()
@@ -358,12 +360,12 @@ func RunDoctor(ctx context.Context, services DoctorContext) ([]types.CheckResult
 		return CheckDeclaredVsReality(ctx, orchDir, db, nil)
 	})
 	add("malformed-presence", "Malformed presence records", func() (types.CheckResult, error) { return checkMalformedPresenceRecords(orchDir) })
-	add("dead-agents", "Dead agent rows", func() (types.CheckResult, error) { return checkDeadAgents(ctx, db, now()) })
+	add("dead-agents", "Dead agent rows", func() (types.CheckResult, error) { return checkDeadAgents(ctx, db, services.Presence, now()) })
 	add("store", "Store", runnerPlain(func() types.CheckResult { return checkStore(string(orchDir)) }))
 	add("unscoped-tasks", "Unscoped queue tasks", runnerPlain(func() types.CheckResult { return checkUnscopedTasks(ctx, db, now()) }))
 	add("unrunnable-tasks", "Unrunnable queue tasks", func() (types.CheckResult, error) { return checkUnrunnableTasks(ctx, db, now()) })
 	add("extension-staleness", "Extension staleness", func() (types.CheckResult, error) {
-		return CheckExtensionStaleness(ctx, orchDir, db, services.PackageRoot, services.BundlePath)
+		return CheckExtensionStaleness(ctx, orchDir, db, services.Presence, services.PackageRoot, services.BundlePath)
 	})
 	add("help-docs", "Help docs", runnerPlain(func() types.CheckResult { return CheckHelpDocs(services.PackageRoot, services.CommandNames) }))
 	add("settings", "Settings validity", runnerPlain(func() types.CheckResult { return checkSettingsFile(ctx, orchDir) }))
@@ -389,7 +391,7 @@ func RunDoctor(ctx context.Context, services DoctorContext) ([]types.CheckResult
 	addSettingsDependent(merged, "command-locks", "Command locks", func(settings *types.OrchSettings) (types.CheckResult, error) {
 		var unresolved error
 		result := CheckCommandLocks(ctx, settings, func(id string) bool {
-			adapter, err := adapters.ResolveAdapter(types.AdapterId(id), services.PackageRoot, db)
+			adapter, err := adapters.ResolveAdapter(types.AdapterId(id), services.PackageRoot, db, services.Presence)
 			if err != nil {
 				unresolved = err
 				return false
@@ -513,7 +515,7 @@ func ApplyFixesUntilSettled(initial []types.CheckResult, rerun func() ([]types.C
 // run it first: a freshly updated orch must never launch agents on the last
 // version's bridge. `harnesses` is required and never widened to "every enabled
 // adapter": reloading one harness's agent has no business rewriting another harness's hooks.
-func RefreshStaleShims(orchDir types.OrchDir, logger types.Logger, harnesses []string, current *types.OrchSettings, packageRoot string, db *store.Store) []string {
+func RefreshStaleShims(orchDir types.OrchDir, logger types.Logger, harnesses []string, current *types.OrchSettings, packageRoot string, db *store.Store, book *presence.Book) []string {
 	refreshed := []string{}
 	if current == nil {
 		return refreshed
@@ -530,7 +532,7 @@ func RefreshStaleShims(orchDir types.OrchDir, logger types.Logger, harnesses []s
 		if !wanted {
 			continue
 		}
-		if err := refreshShim(orchDir, logger, id, *current, packageRoot, db, &refreshed); err != nil {
+		if err := refreshShim(orchDir, logger, id, *current, packageRoot, db, book, &refreshed); err != nil {
 			// A broken shim diagnosis warns; it never blocks the command that asked.
 			message := util.ErrorMessage(err)
 			logger.Warn("doctor.shim-refresh-failed", orchlog.Text("adapter", id), orchlog.Text("error", message))
@@ -543,8 +545,8 @@ func RefreshStaleShims(orchDir types.OrchDir, logger types.Logger, harnesses []s
 }
 
 // refreshShim redeploys one harness's shim when its diagnosis names a safe fix.
-func refreshShim(orchDir types.OrchDir, logger types.Logger, id string, current types.OrchSettings, packageRoot string, db *store.Store, refreshed *[]string) error {
-	adapter, err := adapters.ResolveAdapter(types.AdapterId(id), packageRoot, db)
+func refreshShim(orchDir types.OrchDir, logger types.Logger, id string, current types.OrchSettings, packageRoot string, db *store.Store, book *presence.Book, refreshed *[]string) error {
+	adapter, err := adapters.ResolveAdapter(types.AdapterId(id), packageRoot, db, book)
 	if err != nil {
 		return err
 	}

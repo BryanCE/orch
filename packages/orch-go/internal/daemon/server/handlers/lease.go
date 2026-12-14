@@ -543,7 +543,7 @@ func renameHere(ctx context.Context, state *server.DaemonState, here types.HereA
 // showName lets the agent's environment show its new name: the plexer's agent name, then its pane
 // border. An environment with neither has nothing to show, which is an answer (E14).
 func showName(ctx context.Context, state *server.DaemonState, here types.HereAgent, name string) (chromeOutcome, error) {
-	route, err := dispatch.ResolveTargetRoute(ctx, state.Store.Get(), here)
+	route, err := dispatch.ResolveTargetRoute(ctx, state.Backends, state.Store.Get(), here)
 	if err != nil {
 		return chromeOutcome{}, err
 	}

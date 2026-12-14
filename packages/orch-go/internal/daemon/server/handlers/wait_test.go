@@ -83,7 +83,7 @@ func TestWaitHereResultResolvesOnceAResultIsStored(t *testing.T) {
 	leaseTestAgent(t, ctx, state.Store.Get(), "agent-result", nil)
 	waited := waitAsync(ctx, state, "agent-result", untilResult(t), 2000)
 	dispatchID := "dispatch-1"
-	if _, err := server.AcceptResultReport(ctx, state.Directory, state.Store.Get(), "agent-result", types.ResultReport{Text: "done", FinishedAt: 1, DispatchId: orchd.PatchSet(dispatchID)}, 1); err != nil {
+	if _, err := server.AcceptResultReport(state, ctx, state.Directory, state.Store.Get(), "agent-result", types.ResultReport{Text: "done", FinishedAt: 1, DispatchId: orchd.PatchSet(dispatchID)}, 1); err != nil {
 		t.Fatal(err)
 	}
 	if got := <-waited; got.err != nil || !got.result.Reached {
@@ -137,7 +137,7 @@ func TestWaitHereBridgeUpResolvesOnceALinkAttaches(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	server.AgentStatusChanged(attached)
+	server.AgentStatusChanged(state, attached)
 	if got := <-waited; got.err != nil || !got.result.Reached {
 		t.Fatalf("WaitHere(up, bridge) = %+v, %v; want reached", got.result, got.err)
 	}

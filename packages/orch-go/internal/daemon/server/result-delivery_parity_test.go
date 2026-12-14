@@ -17,7 +17,7 @@ func TestDeliverTaskResultParity(t *testing.T) {
 			switch call.Fn {
 			case "deliverTaskResult":
 				taskID := parity.Arg[string](t, call, 2)
-				err := server.DeliverTaskResult(ctx, state.Store.Get(), nil, taskID, nil)
+				err := server.DeliverTaskResult(ctx, state, state.Store.Get(), nil, taskID, nil)
 				parity.SameResult(t, call, nil, err)
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)

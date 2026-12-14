@@ -21,7 +21,7 @@ func TestServeHostLinkHandshakeAndPipe(t *testing.T) {
 	}
 	local, remote := net.Pipe()
 	reader, writer := io.Pipe()
-	defer writer.Close()
+	t.Cleanup(func() { _ = writer.Close() })
 	var output bytesBuffer
 	serverErr := make(chan error, 1)
 	go func() {
@@ -75,7 +75,7 @@ func (b *bytesBuffer) String() string { return string(b.value) }
 func TestServeHostLinkReadFailure(t *testing.T) {
 	orchDir := types.OrchDir(t.TempDir())
 	local, remote := net.Pipe()
-	defer remote.Close()
+	t.Cleanup(func() { _ = remote.Close() })
 	options := ServeOptions{OrchDir: orchDir, Dial: func(context.Context) (net.Conn, error) { return local, nil }}
 	if err := ServeHostLink(context.Background(), strings.NewReader(""), io.Discard, options); err == nil {
 		t.Fatal("expected missing token error")

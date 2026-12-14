@@ -108,11 +108,11 @@ func claimedEnvironmentFor(claim orchd.SessionClaim, host orchd.HostIdentity, pl
 	return environment
 }
 
-func plexerRegistrationWarning(plexerID, plexerVersion *string) *string {
+func plexerRegistrationWarning(backends *registry.Registry, plexerID, plexerVersion *string) *string {
 	if plexerID == nil || plexerVersion == nil {
 		return nil
 	}
-	backend, found := registry.GetBackend(types.BackendId(*plexerID))
+	backend, found := backends.GetBackend(types.BackendId(*plexerID))
 	if !found {
 		return nil
 	}
@@ -140,7 +140,7 @@ type callerFacts struct {
 	environment claimedEnvironment
 }
 
-func getCallerFacts(ctx context.Context, db *store.Store, claim orchd.SessionClaim, daemonToken string) (callerFacts, error) {
+func getCallerFacts(ctx context.Context, backends *registry.Registry, db *store.Store, claim orchd.SessionClaim, daemonToken string) (callerFacts, error) {
 	if claim.Token != daemonToken {
 		return callerFacts{}, client.NewRpcError("IDENTITY_REQUIRED", "identity RPC requires the daemon token")
 	}
@@ -157,7 +157,7 @@ func getCallerFacts(ctx context.Context, db *store.Store, claim orchd.SessionCla
 	if err != nil {
 		return callerFacts{}, err
 	}
-	plexer := registry.DetectPlexer(ctx, shared.PlexerEnv(claim.PlexerEnv), time.Now, run.Exec)
+	plexer := backends.DetectPlexer(ctx, shared.PlexerEnv(claim.PlexerEnv), time.Now, run.Exec)
 	return callerFacts{claim: claim, verified: verified, harness: harness, cwd: cwd, environment: claimedEnvironmentFor(claim, host, plexer)}, nil
 }
 
@@ -179,7 +179,7 @@ func enclosingIdentity(ctx context.Context, db *store.Store, id string) (orchd.R
 // RegisterSession resolves a caller that registers this session with orchd.
 func RegisterSession(ctx context.Context, state *DaemonState, params orchd.SessionClaim, daemonToken string, logger types.Logger) (orchd.RegisteredSession, error) {
 	db := state.Store.Get()
-	facts, err := getCallerFacts(ctx, db, params, daemonToken)
+	facts, err := getCallerFacts(ctx, state.Backends, db, params, daemonToken)
 	if err != nil {
 		return orchd.RegisteredSession{}, err
 	}
@@ -219,7 +219,7 @@ func RegisterSession(ctx context.Context, state *DaemonState, params orchd.Sessi
 	if identityResult.Repointed && logger != nil {
 		logger.Info("session.repointed", orchlog.Text("agentId", identityResult.ID), orchlog.Text("harnessId", facts.harness))
 	}
-	warning := plexerRegistrationWarning(facts.environment.plexerID, facts.environment.plexerVersion)
+	warning := plexerRegistrationWarning(state.Backends, facts.environment.plexerID, facts.environment.plexerVersion)
 	unleased := []orchd.Orphan{}
 	if alreadyRegistered == nil {
 		orphans, err := authority.OrphanAgents(ctx, db)
@@ -244,7 +244,7 @@ func ClaimIdentity(ctx context.Context, state *DaemonState, params wire.ClaimIde
 		Cwd: params.Cwd, Harness: params.Harness, Label: params.Label, Pid: params.Pid, PlexerEnv: params.PlexerEnv,
 		SessionToken: orchd.PatchSet(sessionToken), Space: params.Space, Token: params.Token,
 	}
-	facts, err := getCallerFacts(ctx, db, claim, daemonToken)
+	facts, err := getCallerFacts(ctx, state.Backends, db, claim, daemonToken)
 	if err != nil {
 		return orchd.ClaimIdentityResult{}, err
 	}

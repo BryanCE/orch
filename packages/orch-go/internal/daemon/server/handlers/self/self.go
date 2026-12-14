@@ -16,7 +16,7 @@ type CallerSelfParams struct {
 }
 
 // CallerSelf says who the caller is: its id, kind, space, view, depth and stored identity.
-func CallerSelf(ctx context.Context, db *store.Store, params CallerSelfParams) (orchd.SelfResult, error) {
+func CallerSelf(ctx context.Context, db *store.Store, book *presence.Book, params CallerSelfParams) (orchd.SelfResult, error) {
 	credential := params.Caller
 	self, err := selfid.SelfIdentityOf(ctx, db, credential)
 	if err != nil {
@@ -71,7 +71,7 @@ func CallerSelf(ctx context.Context, db *store.Store, params CallerSelfParams) (
 		if hostErr != nil {
 			return orchd.SelfResult{}, hostErr
 		}
-		entry, presenceErr := presence.PresenceEntry(ctx, db, self.ID)
+		entry, presenceErr := book.PresenceEntry(ctx, db, self.ID)
 		if presenceErr != nil {
 			return orchd.SelfResult{}, presenceErr
 		}

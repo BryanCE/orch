@@ -27,21 +27,8 @@ func writeAssetTree(t *testing.T, files map[string]string) string {
 	return root
 }
 
-// validAssetTree is a packages/orch tree that AssetFiles accepts.
-func validAssetTree() map[string]string {
-	return map[string]string{
-		"help/abort.md":           "# abort\n",
-		"help/spawn.md":           "# spawn\n",
-		"help/notes.txt":          "not help\n",
-		"help/archive/old.md":     "in a subdirectory\n",
-		"skills/orch/SKILL.md":    "skill\n",
-		"skills/orch/refs/cmd.md": "refs\n",
-		"scripts/wsl-toast.ps1":   "toast\n",
-	}
-}
-
 func TestAssetFilesReturnsTheCopiesByPath(t *testing.T) {
-	files, err := AssetFiles(writeAssetTree(t, validAssetTree()))
+	files, err := AssetFiles(writeAssetTree(t, map[string]string{"help/abort.md": "# abort\n", "help/spawn.md": "# spawn\n", "help/notes.txt": "not help\n", "help/archive/old.md": "in a subdirectory\n", "skills/orch/SKILL.md": "skill\n", "skills/orch/refs/cmd.md": "refs\n", "scripts/wsl-toast.ps1": "toast\n"}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +58,7 @@ func TestAssetFilesReturnsTheCopiesByPath(t *testing.T) {
 }
 
 func TestAssetFilesIsTheSameOnEveryRun(t *testing.T) {
-	root := writeAssetTree(t, validAssetTree())
+	root := writeAssetTree(t, map[string]string{"help/abort.md": "# abort\n", "help/spawn.md": "# spawn\n", "help/notes.txt": "not help\n", "help/archive/old.md": "in a subdirectory\n", "skills/orch/SKILL.md": "skill\n", "skills/orch/refs/cmd.md": "refs\n", "scripts/wsl-toast.ps1": "toast\n"})
 	first, err := AssetFiles(root)
 	if err != nil {
 		t.Fatal(err)
@@ -91,7 +78,7 @@ func TestAssetFilesIsTheSameOnEveryRun(t *testing.T) {
 }
 
 func TestAssetFilesGeneratesTheEmbedFile(t *testing.T) {
-	files, err := AssetFiles(writeAssetTree(t, validAssetTree()))
+	files, err := AssetFiles(writeAssetTree(t, map[string]string{"help/abort.md": "# abort\n", "help/spawn.md": "# spawn\n", "help/notes.txt": "not help\n", "help/archive/old.md": "in a subdirectory\n", "skills/orch/SKILL.md": "skill\n", "skills/orch/refs/cmd.md": "refs\n", "scripts/wsl-toast.ps1": "toast\n"}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -161,7 +148,7 @@ func TestAssetFilesRejectsAnIncompleteTree(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			root := writeAssetTree(t, validAssetTree())
+			root := writeAssetTree(t, map[string]string{"help/abort.md": "# abort\n", "help/spawn.md": "# spawn\n", "help/notes.txt": "not help\n", "help/archive/old.md": "in a subdirectory\n", "skills/orch/SKILL.md": "skill\n", "skills/orch/refs/cmd.md": "refs\n", "scripts/wsl-toast.ps1": "toast\n"})
 			tc.edit(t, root)
 			_, err := AssetFiles(root)
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
@@ -181,7 +168,7 @@ func TestAssetFilesRejectsASymlinkNamingIt(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			root := writeAssetTree(t, validAssetTree())
+			root := writeAssetTree(t, map[string]string{"help/abort.md": "# abort\n", "help/spawn.md": "# spawn\n", "help/notes.txt": "not help\n", "help/archive/old.md": "in a subdirectory\n", "skills/orch/SKILL.md": "skill\n", "skills/orch/refs/cmd.md": "refs\n", "scripts/wsl-toast.ps1": "toast\n"})
 			link := filepath.Join(root, filepath.FromSlash(tc.link))
 			if err := os.Symlink(filepath.Join(root, "help", "abort.md"), link); err != nil {
 				t.Skipf("symlinks are unavailable: %v", err)

@@ -149,15 +149,6 @@ func (a *acpFakeAgent) seen(method string) bool {
 	return false
 }
 
-// testProbeHooks are fixed process facts.
-func testProbeHooks() acpProbeHooks {
-	return acpProbeHooks{
-		environ:  func() []string { return []string{"KEEP=1", "OVERRIDE=process", "EMPTY=", "NOEQUALS"} },
-		getwd:    func() (string, error) { return "/probe-cwd", nil },
-		manifest: func() (util.PackageManifest, error) { return util.PackageManifest{Name: "orch", Version: "9.9.9"}, nil },
-	}
-}
-
 func TestEnvironMap(t *testing.T) {
 	env := environMap([]string{"A=1", "B=x=y", "C=", "NOEQUALS", "A=2"})
 	if got := *env["A"]; got != "2" {
@@ -178,7 +169,7 @@ func TestProbeBindingAnswersAndKillsTheChild(t *testing.T) {
 	pipes, agent := newAcpFakePipes("")
 	agent.answer = agent.initializeAnswer(`{"loadSession":true}`)
 	role := acpFakeRole{argv: []string{"agent", "--acp"}, env: map[string]string{"OVERRIDE": "role"}}
-	probe, err := probeBinding(t.Context(), pipes, role, 5000, testProbeHooks())
+	probe, err := probeBinding(t.Context(), pipes, role, 5000, acpProbeHooks{environ: func() []string { return []string{"KEEP=1", "OVERRIDE=process", "EMPTY=", "NOEQUALS"} }, getwd: func() (string, error) { return "/probe-cwd", nil }, manifest: func() (util.PackageManifest, error) { return util.PackageManifest{Name: "orch", Version: "9.9.9"}, nil }})
 	if err != nil {
 		t.Fatalf("probeBinding: %v", err)
 	}
@@ -202,7 +193,7 @@ func TestProbeBindingAnswersAndKillsTheChild(t *testing.T) {
 
 func TestProbeBindingTimesOut(t *testing.T) {
 	pipes, agent := newAcpFakePipes("")
-	_, err := probeBinding(t.Context(), pipes, acpFakeRole{argv: []string{"agent"}}, 50, testProbeHooks())
+	_, err := probeBinding(t.Context(), pipes, acpFakeRole{argv: []string{"agent"}}, 50, acpProbeHooks{environ: func() []string { return []string{"KEEP=1", "OVERRIDE=process", "EMPTY=", "NOEQUALS"} }, getwd: func() (string, error) { return "/probe-cwd", nil }, manifest: func() (util.PackageManifest, error) { return util.PackageManifest{Name: "orch", Version: "9.9.9"}, nil }})
 	if err == nil || err.Error() != "no ACP initialize reply within 50 ms" {
 		t.Fatalf("error = %v, want the timeout", err)
 	}
@@ -215,14 +206,14 @@ func TestProbeBindingStopsWhenTheCallerGivesUp(t *testing.T) {
 	pipes, _ := newAcpFakePipes("")
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, err := probeBinding(ctx, pipes, acpFakeRole{argv: []string{"agent"}}, 5000, testProbeHooks()); err == nil || strings.Contains(err.Error(), "no ACP initialize reply") {
+	if _, err := probeBinding(ctx, pipes, acpFakeRole{argv: []string{"agent"}}, 5000, acpProbeHooks{environ: func() []string { return []string{"KEEP=1", "OVERRIDE=process", "EMPTY=", "NOEQUALS"} }, getwd: func() (string, error) { return "/probe-cwd", nil }, manifest: func() (util.PackageManifest, error) { return util.PackageManifest{Name: "orch", Version: "9.9.9"}, nil }}); err == nil || strings.Contains(err.Error(), "no ACP initialize reply") {
 		t.Fatalf("error = %v, want the caller's cancellation", err)
 	}
 }
 
 func TestProbeBindingReportsAFailedManifest(t *testing.T) {
 	pipes, agent := newAcpFakePipes("")
-	hooks := testProbeHooks()
+	hooks := acpProbeHooks{environ: func() []string { return []string{"KEEP=1", "OVERRIDE=process", "EMPTY=", "NOEQUALS"} }, getwd: func() (string, error) { return "/probe-cwd", nil }, manifest: func() (util.PackageManifest, error) { return util.PackageManifest{Name: "orch", Version: "9.9.9"}, nil }}
 	hooks.manifest = func() (util.PackageManifest, error) { return util.PackageManifest{}, fmt.Errorf("no manifest") }
 	if _, err := probeBinding(t.Context(), pipes, acpFakeRole{argv: []string{"agent"}}, 50, hooks); err == nil || err.Error() != "no manifest" {
 		t.Fatalf("error = %v, want the manifest failure", err)
@@ -233,7 +224,7 @@ func TestProbeBindingReportsAFailedManifest(t *testing.T) {
 }
 
 func TestProbeBindingUsesTheProcessHooks(t *testing.T) {
-	hooks := processProbeHooks()
+	hooks := newAcpDriver(acpFakeRole{argv: []string{"agent"}}).hooks
 	if hooks.environ == nil || hooks.getwd == nil || hooks.manifest == nil {
 		t.Fatalf("hooks = %+v, want every hook set", hooks)
 	}

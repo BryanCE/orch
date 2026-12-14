@@ -27,7 +27,7 @@ type inputPane struct {
 
 // InputPaneOf is the pane an agent sits in, or nil when its environment takes no typed input.
 func InputPaneOf(ctx context.Context, state *DaemonState, agent types.HereAgent) (*inputPane, error) {
-	route, err := dispatch.ResolveTargetRoute(ctx, state.Store.Get(), agent)
+	route, err := dispatch.ResolveTargetRoute(ctx, state.Backends, state.Store.Get(), agent)
 	if err != nil || route == nil {
 		return nil, err
 	}
@@ -151,7 +151,7 @@ func QuitToShell(ctx context.Context, state *DaemonState, pane inputPane, quitTe
 // command. Fails when the terminal does neither, or the program does not quit.
 // A pane's shell keeps its own env here; a restart's pane fallback sets it on the line.
 func RelaunchTerminal(ctx context.Context, state *DaemonState, agent types.HereAgent, quitText string, argv []string, opts types.BackendSpawnOpts) error {
-	route, err := dispatch.ResolveTargetRoute(ctx, state.Store.Get(), agent)
+	route, err := dispatch.ResolveTargetRoute(ctx, state.Backends, state.Store.Get(), agent)
 	if err != nil {
 		return err
 	}

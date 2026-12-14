@@ -46,7 +46,7 @@ func camelParts(word string) []string {
 
 // exported is one word of an identifier: an initialism in capitals, any other word capitalised.
 func exported(part string) string {
-	if upper := strings.ToUpper(part); initialisms[upper] {
+	if upper := strings.ToUpper(part); isInitialism(upper) {
 		return upper
 	}
 	runes := []rune(part)
@@ -54,12 +54,13 @@ func exported(part string) string {
 	return string(runes)
 }
 
-// initialisms are the words Go writes in capitals (golint's list).
-var initialisms = map[string]bool{
-	"ACL": true, "API": true, "ASCII": true, "CPU": true, "CSS": true, "DNS": true, "EOF": true,
-	"GUID": true, "HTML": true, "HTTP": true, "HTTPS": true, "ID": true, "IP": true, "JSON": true,
-	"LHS": true, "QPS": true, "RAM": true, "RHS": true, "RPC": true, "SLA": true, "SMTP": true,
-	"SQL": true, "SSH": true, "TCP": true, "TLS": true, "TTL": true, "UDP": true, "UI": true,
-	"UID": true, "UUID": true, "URI": true, "URL": true, "UTF8": true, "VM": true, "XML": true,
-	"XMPP": true, "XSRF": true, "XSS": true,
+// isInitialism reports whether word, in capitals, is one of the words Go writes in capitals (golint's list).
+func isInitialism(word string) bool {
+	switch word {
+	case "ACL", "API", "ASCII", "CPU", "CSS", "DNS", "EOF", "GUID", "HTML", "HTTP", "HTTPS", "ID", "IP", "JSON",
+		"LHS", "QPS", "RAM", "RHS", "RPC", "SLA", "SMTP", "SQL", "SSH", "TCP", "TLS", "TTL", "UDP", "UI",
+		"UID", "UUID", "URI", "URL", "UTF8", "VM", "XML", "XMPP", "XSRF", "XSS":
+		return true
+	}
+	return false
 }

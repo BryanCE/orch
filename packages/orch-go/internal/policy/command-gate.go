@@ -113,7 +113,7 @@ func GatedPatterns(settings types.OrchSettings) []string {
 
 // LockedCommandLine returns the command line that runs command under the lock, or nil when nothing matches.
 func LockedCommandLine(command string, patterns []string) (*string, error) {
-	binary, err := util.OrchEntrypoint()
+	binary, err := util.Sibling(util.BinaryOrch)
 	if err != nil {
 		return nil, err
 	}

@@ -113,7 +113,7 @@ func (s heldScreenSource) Release() { s.release() }
 // AttachHeld streams a screen this orchd holds to one connection: a snapshot, then every chunk
 // after it. An agent's screen outlives its viewer; `ending` is for one that does not.
 func AttachHeld(holder types.PtyHolder, screens types.ScreenConnection, terminal types.HeldTerminal, size screenSize, queueBytes int64, ending *heldScreenEnding) error {
-	key := types.HeldId(terminal)
+	key := terminal.HeldId()
 	if !holder.Has(terminal) {
 		return fmt.Errorf("%s has no terminal held on this machine, so there is no screen to attach to", key)
 	}

@@ -263,7 +263,7 @@ func DaemonEnv(env map[string]*string, pathListSeparator string) map[string]*str
 }
 
 // Daemonize starts orchd detached and returns its process id.
-func Daemonize(orchDir types.OrchDir, entrypoint string, args []string, env []string) (int, error) {
+func Daemonize(orchDir types.OrchDir, entrypoint string, args []string, env []string) (pid int, err error) {
 	if err := os.MkdirAll(string(orchDir), 0700); err != nil {
 		return 0, err
 	}
@@ -274,7 +274,7 @@ func Daemonize(orchDir types.OrchDir, entrypoint string, args []string, env []st
 	if err != nil {
 		return 0, err
 	}
-	defer log.Close()
+	defer func() { err = errors.Join(err, log.Close()) }()
 	cmd := exec.Command(entrypoint, args...)
 	cmd.Env = env
 	cmd.Stdin = nil

@@ -9,13 +9,13 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/notify/sinks"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 func TestProbeNotifiersParity(t *testing.T) {
-	herdrBackend := herdr.NewHerdrBackend(herdr.CreateHerdrCli(context.Background(), run.Runner(nil), nil, nil), func(string) string { return "" })
-	sinks.RegisterNotifier(herdrBackend.Notifier())
+	herdrBackend := herdr.NewHerdrBackendOnCli(herdr.CreateHerdrCli(context.Background(), run.Runner(nil), time.Now, func(types.ToolExecRecord) {}), func(string) string { return "" })
 	calls := parity.Calls(t, "scripts/parity/daemon/server/notifier-probe.ts")
-	notifiers := sinks.CreateBuiltinNotifiers(
+	notifiers := sinks.NewNotifiers(herdrBackend.Notifier()).CreateBuiltinNotifiers(
 		func(string) string { return "" },
 		func(string) bool { return false },
 		run.Runner(nil),

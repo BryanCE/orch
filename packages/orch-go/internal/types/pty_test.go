@@ -24,7 +24,7 @@ func TestPtyParity(t *testing.T) {
 			} else {
 				terminal = LoginHeldTerminal{ID: *shape.ID}
 			}
-			parity.Same(t, c, HeldId(terminal))
+			parity.Same(t, c, terminal.HeldId())
 		default:
 			t.Fatalf("unknown function %q", c.Fn)
 		}

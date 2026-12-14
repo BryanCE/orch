@@ -9,6 +9,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/control/links"
 	"github.com/BryanCE/orch/packages/orch-go/internal/entities"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
@@ -25,6 +26,8 @@ type fleetStatusOptions struct {
 	OnPhase func(phase string)
 	// PackageRoot is the installed package directory the harness adapters load from.
 	PackageRoot string
+	// Presence is the presence orchd holds of the agents in the store.
+	Presence *presence.Book
 }
 
 // processLookup returns each agent row's open process, read once on the first row that has one, so a
@@ -102,7 +105,7 @@ func FleetStatus(ctx context.Context, state *DaemonState, caller *string) (orchd
 	if err != nil {
 		return orchd.FleetStatus{}, err
 	}
-	built, err := BuildFleetStatus(ctx, state.Directory, db, settings, fleetStatusOptions{PackageRoot: state.PackageRoot(), LeaseFacts: &facts, Caller: caller, OnPhase: clock.Lap})
+	built, err := BuildFleetStatus(ctx, state.Directory, db, settings, fleetStatusOptions{PackageRoot: state.PackageRoot(), Presence: state.Presence, LeaseFacts: &facts, Caller: caller, OnPhase: clock.Lap})
 	if err != nil {
 		return orchd.FleetStatus{}, err
 	}
@@ -154,7 +157,7 @@ func BuildFleetStatus(ctx context.Context, directory types.OrchDir, db *store.St
 	}
 	processOf := processLookup(ctx, db, views, linkedHosts)
 	phase("index")
-	built, err := entities.BuildEntities(ctx, directory, db, settings)
+	built, err := entities.BuildEntities(ctx, directory, db, settings, state.Census)
 	if err != nil {
 		return orchd.FleetStatus{}, err
 	}
@@ -181,7 +184,7 @@ func BuildFleetStatus(ctx context.Context, directory types.OrchDir, db *store.St
 	}
 	rows := make([]orchd.StatusRow, 0, len(sorted))
 	for _, entity := range sorted {
-		row, err := statusRowFromEntity(ctx, db, options.PackageRoot, entity, views, leaseFacts, questionOf, processOf, askedByOf, options.Caller)
+		row, err := statusRowFromEntity(ctx, db, options.PackageRoot, options.Presence, entity, views, leaseFacts, questionOf, processOf, askedByOf, options.Caller)
 		if err != nil {
 			return orchd.FleetStatus{}, err
 		}

@@ -3,6 +3,7 @@ package registry
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -17,12 +18,12 @@ type optionsArg struct {
 // TestRegistryParity checks the backend registry against registry.ts, with the default backends registered.
 func TestRegistryParity(t *testing.T) {
 	ctx := context.Background()
-	r := NewRegistry(ctx, func(string) string { return "" }, nil, nil, nil, nil)
+	r := NewRegistry(ctx, func(string) string { return "" }, time.Now, nil, nil, func() {}, func(types.ToolExecRecord) {})
 	for _, call := range parity.Calls(t, "scripts/parity/backends/registry.ts") {
 		switch call.Fn {
 		case "allBackends":
 			ids := []string{}
-			for _, backend := range AllBackends() {
+			for _, backend := range r.AllBackends() {
 				ids = append(ids, string(backend.ID()))
 			}
 			parity.Same(t, call, ids)

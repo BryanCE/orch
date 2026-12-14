@@ -52,7 +52,7 @@ func waitForDaemon(ctx context.Context, orchDir types.OrchDir, previousStartedAt
 	if err != nil {
 		return types.DaemonStatus{}, err
 	}
-	status, err := client.RequestUntilAnswered(ctx, orchDir, "daemon-status", nil, time.Now().UnixMilli()+timeouts.DaemonStartGraceMS, timeouts.DaemonStartAttemptMS, timeouts.DaemonConnectPollMS,
+	status, err := client.RequestUntilAnswered(ctx, orchDir, wire.DaemonStatusCall(), time.Now().UnixMilli()+timeouts.DaemonStartGraceMS, timeouts.DaemonStartAttemptMS, timeouts.DaemonConnectPollMS,
 		func(answer types.DaemonStatus) bool {
 			return previousStartedAt == nil || *previousStartedAt == "" || fmt.Sprint(answer.StartedAt) != *previousStartedAt
 		})

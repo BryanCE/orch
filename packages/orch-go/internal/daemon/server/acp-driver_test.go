@@ -5,6 +5,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 // quietEvents is a SessionLinkEvents that ignores everything.
@@ -24,7 +25,7 @@ func (quietEvents) OnReset(string)                        {}
 
 // acpTestDriver builds a driver whose process facts are fixed.
 func acpTestDriver(role types.AcpRole) acpDriver {
-	return acpDriver{role: role, hooks: testProbeHooks()}
+	return acpDriver{role: role, hooks: acpProbeHooks{environ: func() []string { return []string{"KEEP=1", "OVERRIDE=process", "EMPTY=", "NOEQUALS"} }, getwd: func() (string, error) { return "/probe-cwd", nil }, manifest: func() (util.PackageManifest, error) { return util.PackageManifest{Name: "orch", Version: "9.9.9"}, nil }}}
 }
 
 func acpOpenContext(pipes types.PipesProvider, probeMs int64) types.SessionOpenContext {

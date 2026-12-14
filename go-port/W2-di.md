@@ -53,3 +53,15 @@ Packages internal/notify/sinks (`sinks.go` `notifierMu`, `registeredNotifiers`, 
 - `DaemonState` fields as needed: `Notifiers *sinks.Notifiers`, `Placer *processplace.Placer`.
 Do only this. If something does not fit, report it in one line and stop.
 Report: one line. "done: <files>, verify clean", "pending: <files>", or "blocked: <exact error>".
+
+## Q1 One request path: every daemon request goes through wire.Call[R]
+Package internal/daemon/client, `socket.go`. The typed owner exists: `RpcCall[R](ctx, orchDir, call wire.Call[R], timeoutMs)` (rpc.go:77, 118 callers). The untyped path beside it is a second way to do the same job, and it lets a method name travel with the wrong params.
+- `RequestOutcome(ctx, orchDir, method string, params any, timeoutMs)` becomes `requestOutcome[R any](ctx, orchDir, call wire.Call[R], timeoutMs)` (unexported); it sends `call.Method()` and `call.Params()`.
+- `RequestUntilAnswered[T any](ctx, orchDir, method string, params any, …, accept func(T) bool)` becomes `RequestUntilAnswered[R any](ctx, orchDir, call wire.Call[R], deadline, timeoutMs, pollMs int64, accept func(R) bool) (*R, error)`.
+- `ReportOnce` and `ReportUntilAccepted` take `call wire.Call[R]` (type parameter R) in place of `method ReportMethod, params any`. Delete `ReportMethod`, its five constants and `Valid()`.
+- In `ReportUntilAccepted`, delete the anonymous `waitParams` struct (a twin of the generated type): build `wire.AgentWaitCall(wire.AgentWaitParams{…})`, filled from `reporter` and `timing`.
+- `RequestOnce(ctx, orchDir, method string, params any, timeoutMs)` has one caller, the harness-bridge relay at `internal/agent/daemon-client.go:89`, which forwards a raw line. Rename it `RelayOnce(ctx, orchDir, method types.RpcMethod, params json.RawMessage, timeoutMs int64) (json.RawMessage, error)`.
+- Callers: `internal/extensions/claude/hooks.go:280` and `:336` build `wire.ReportStatusCall(…)` (or the call for their method) from typed params; `internal/commands/daemon.go:55` passes `wire.DaemonStatusCall()`; `internal/agent/daemon-client.go:89` calls `RelayOnce`. Tests `report-until-accepted_test.go` and `socket_test.go` build `wire.ReportStatusParams`, never `map[string]any`.
+Verify: `go build ./...` and `go vet ./internal/daemon/client ./internal/extensions/claude ./internal/agent ./internal/commands`.
+Do only this. If something does not fit, report it in one line and stop.
+Report: one line. "done: <files>, verify clean", "pending: <files>", or "blocked: <exact error>".

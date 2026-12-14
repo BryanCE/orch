@@ -9,6 +9,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/launch"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn/admission"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
@@ -136,7 +137,7 @@ func WorktreeIntentOf(requested *orchd.SpawnWorktree, settings types.OrchSetting
 
 // PlanSpawn returns the settings a spawn runs on. On another host the agents run with no pane: the
 // backend that places nothing. A nil chosen takes the requested backend.
-func PlanSpawn(params wire.SpawnParams, settings types.OrchSettings, maySpawn bool, chosen types.Backend[types.BackendHandle], packageRoot string, db *store.Store) (SpawnSettings, error) {
+func PlanSpawn(params wire.SpawnParams, settings types.OrchSettings, maySpawn bool, chosen types.Backend[types.BackendHandle], packageRoot string, db *store.Store, book *presence.Book) (SpawnSettings, error) {
 	requested, err := PlexerRequest(params, settings)
 	if err != nil {
 		return SpawnSettings{}, err
@@ -162,12 +163,12 @@ func PlanSpawn(params wire.SpawnParams, settings types.OrchSettings, maySpawn bo
 			agents = append(agents, plan)
 			continue
 		}
-		adapter, err := admission.ResolveAdapterOrDie(string(agent.Harness), packageRoot, db)
+		adapter, err := admission.ResolveAdapterOrDie(string(agent.Harness), packageRoot, db, book)
 		if err != nil {
 			return SpawnSettings{}, err
 		}
 		// Refused here, before anything is made, as its launch would refuse it.
-		if err := launch.RequireReadOnlyAble(adapter, agent.Name, agent.ReadOnly, refusal.NewSpawnRefusalError, packageRoot, db); err != nil {
+		if err := launch.RequireReadOnlyAble(adapter, agent.Name, agent.ReadOnly, refusal.NewSpawnRefusalError, packageRoot, db, book); err != nil {
 			return SpawnSettings{}, err
 		}
 		heldBackend, err := registry.AgentBackend(context.Background(), registry.HeldBackend)

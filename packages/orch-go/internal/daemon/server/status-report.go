@@ -320,7 +320,7 @@ func AcceptStatusReport(state *DaemonState, ctx context.Context, orchDir types.O
 	}
 	// A harness's first report says it is ready for input: a prompt typed before then is typed again.
 	if written.Previous == nil {
-		if err := dispatch.RetypeOnReady(ctx, db, prompts, here); err != nil {
+		if err := dispatch.RetypeOnReady(ctx, state.Backends, db, prompts, here); err != nil {
 			return reportAccepted{}, err
 		}
 	}
@@ -423,14 +423,14 @@ func promptStatus(ctx context.Context, db *store.Store, key string, prompt strin
 // OpenLaunchRun opens the run of the prompt an agent takes at launch, which no dispatch carries: its status
 // row holds the run's id, which a harness's status and result reports keep, and the row has no start
 // until the agent takes the prompt. The run then outlives the agent.
-func OpenLaunchRun(ctx context.Context, db *store.Store, key string, prompt string, now int64) error {
+func OpenLaunchRun(state *DaemonState, ctx context.Context, db *store.Store, key string, prompt string, now int64) error {
 	here, err := processplace.PlaceHere(ctx, db, key)
 	if err != nil {
 		return err
 	}
 	dispatchID := util.RandomUUID()
 	task := workerprompt.PrepareWorkerTask(prompt)
-	_, err = writeAgentStatus(ctx, db, here, types.StatusPatch{
+	_, err = writeAgentStatus(state, ctx, db, here, types.StatusPatch{
 		DispatchId: orchd.PatchSet(dispatchID),
 		Task:       orchd.PatchSet(task),
 		StartedAt:  orchd.PatchReset[float64](),
@@ -521,7 +521,7 @@ func AcceptResultReport(state *DaemonState, ctx context.Context, orchDir types.O
 		_ = db.UpsertRun(ctx, run)
 	}
 	// The run is the stored result, so a wait for it wakes after the run is written.
-	AgentStatusChanged(key)
+	AgentStatusChanged(state, key)
 	return reportAccepted{Ok: true}, nil
 }
 
@@ -627,7 +627,7 @@ func (t LivenessTick) Pass() {
 func StartLivenessTick(state *DaemonState, ctx context.Context, orchDir types.OrchDir, handle *store.Handle, capacity *capacityCache, prompts *control.Prompts, intervalMs func() int64, publish func(orchd.NotifyEvent), logger types.Logger, endedRowsMs func() int64) LivenessTick {
 	tick := func() error {
 		startedAt := time.Now().UnixMilli()
-		if store.StoreReplaced(orchDir) {
+		if handle.StoreReplaced() {
 			if err := ReopenReplacedStore(ctx, handle, orchDir, logger); err != nil {
 				return err
 			}
@@ -661,7 +661,8 @@ func StartLivenessTick(state *DaemonState, ctx context.Context, orchDir types.Or
 			if err != nil {
 				return err
 			}
-			if err := state.StatusLog.logStateChange(ctx, orchDir, db, state.Presence, written.Current, now); err != nil
+			if err := state.StatusLog.logStateChange(ctx, orchDir, db, state.Presence, written.Current, now); err != nil {
+				return err
 			}
 			exited++
 			event, err := TransitionEventFromRow(ctx, db, written.Current, agentstate.ParseAgentState(row.State), orchd.TransitionState("exited"), time.UnixMilli(now))

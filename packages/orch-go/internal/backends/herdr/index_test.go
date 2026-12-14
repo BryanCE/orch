@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
 	"github.com/BryanCE/orch/packages/orch-go/internal/control"
@@ -36,8 +37,8 @@ func testString(value string) *string { return &value }
 func newTestBackend(reply func(run.Command) ([]byte, error)) (*herdrBackend, *run.Recorder) {
 	recorder := &run.Recorder{Reply: reply}
 	env := map[string]string{"HERDR_ENV": "1", "HERDR_PANE_ID": "p0"}
-	cli := CreateHerdrCli(context.Background(), recorder.Run, nil, nil)
-	return NewHerdrBackend(cli, func(name string) string { return env[name] }), recorder
+	cli := CreateHerdrCli(context.Background(), recorder.Run, time.Now, func(types.ToolExecRecord) {})
+	return NewHerdrBackendOnCli(cli, func(name string) string { return env[name] }), recorder
 }
 
 func replyWith(output string) func(run.Command) ([]byte, error) {

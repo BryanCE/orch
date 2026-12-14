@@ -17,7 +17,7 @@ func TestToolExecParity(t *testing.T) {
 			seen := 0
 			_, err := RunTool("tool", nil, types.RetryPolicy{Attempts: 1, Backoff: 1}, nil,
 				func(string, []string, types.ExecFileSyncOptionsWithStringEncoding) (string, error) { return "", nil },
-				func(types.ToolExecRecord) { seen++ }, nil, nil)
+				func(types.ToolExecRecord) { seen++ }, time.Now, func(float64) {})
 			if err != nil || seen != 1 {
 				t.Fatalf("observer saw %d attempts, err = %v", seen, err)
 			}
@@ -51,13 +51,13 @@ func TestToolExecParity(t *testing.T) {
 			}
 			var got any
 			if call.Fn == "runTool" {
-				result, err := RunTool(binary, args, types.RetryPolicy{Attempts: 1, Backoff: 1}, nil, executor, nil, nil, nil)
+				result, err := RunTool(binary, args, types.RetryPolicy{Attempts: 1, Backoff: 1}, nil, executor, func(types.ToolExecRecord) {}, time.Now, func(float64) {})
 				if err != nil {
 					t.Fatal(err)
 				}
 				got = result
 			} else {
-				got = RunToolBestEffort(binary, args, types.RetryPolicy{Attempts: 1, Backoff: 1}, nil, executor, nil, nil, nil)
+				got = RunToolBestEffort(binary, args, types.RetryPolicy{Attempts: 1, Backoff: 1}, nil, executor, func(types.ToolExecRecord) {}, time.Now, func(float64) {})
 			}
 			parity.Same(t, call, got)
 		default:

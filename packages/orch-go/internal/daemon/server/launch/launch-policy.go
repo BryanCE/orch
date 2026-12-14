@@ -10,6 +10,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn/admission"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
+	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
@@ -21,13 +22,13 @@ type launchRefusal func(message string) error
 
 // RequireReadOnlyAble refuses a read-only launch on a harness that cannot refuse a tool call: the agent would run with
 // every tool. The one message every path gives, naming the harnesses that can.
-func RequireReadOnlyAble(adapter types.AgentAdapter, name string, readOnly *policy.ReadOnly, refusal launchRefusal, packageRoot string, db *store.Store) error {
+func RequireReadOnlyAble(adapter types.AgentAdapter, name string, readOnly *policy.ReadOnly, refusal launchRefusal, packageRoot string, db *store.Store, book *presence.Book) error {
 	if readOnly == nil || hasReadOnlyRole(adapter) {
 		return nil
 	}
 	able := make([]string, 0, len(orchd.AdapterIdValues))
 	for _, id := range orchd.AdapterIdValues {
-		candidate, err := admission.ResolveAdapterOrDie(string(id), packageRoot, db)
+		candidate, err := admission.ResolveAdapterOrDie(string(id), packageRoot, db, book)
 		if err != nil {
 			return err
 		}
@@ -44,9 +45,9 @@ func hasReadOnlyRole(adapter types.AgentAdapter) bool {
 }
 
 // LaunchPolicy returns the launch's policy from its project's settings, writing nothing: for a preview, and inside prepareLaunch.
-func launchPolicy(services types.DaemonServices, request types.LaunchRequest, refusal launchRefusal, packageRoot string, db *store.Store) (types.LaunchPolicy, error) {
+func launchPolicy(services types.DaemonServices, request types.LaunchRequest, refusal launchRefusal, packageRoot string, db *store.Store, book *presence.Book) (types.LaunchPolicy, error) {
 	adapter, readOnly := request.Adapter, request.ReadOnly
-	if err := RequireReadOnlyAble(adapter, request.Name, readOnly, refusal, packageRoot, db); err != nil {
+	if err := RequireReadOnlyAble(adapter, request.Name, readOnly, refusal, packageRoot, db, book); err != nil {
 		return types.LaunchPolicy{}, err
 	}
 	projectSettings, err := services.SettingsFor(&request.Project)
@@ -58,7 +59,7 @@ func launchPolicy(services types.DaemonServices, request types.LaunchRequest, re
 	if readOnly != nil && hasReadOnlyRole(adapter) {
 		base = policy.ReadOnlyPolicy(settings, *readOnly, adapter.ReadOnly.Tools)
 	}
-	offered, err := admission.OfferedModels(services.Models, packageRoot, db)
+	offered, err := admission.OfferedModels(services.Models, packageRoot, db, book)
 	if err != nil {
 		return types.LaunchPolicy{}, err
 	}
@@ -93,7 +94,7 @@ func RefreshShim(ctx context.Context, state *server.DaemonState, adapter types.A
 	if err != nil {
 		return err
 	}
-	doctor.RefreshStaleShims(state.Directory, state.Services.Logger, []string{string(adapter.Id)}, &install, state.PackageRoot(), state.Store.Get())
+	doctor.RefreshStaleShims(state.Directory, state.Services.Logger, []string{string(adapter.Id)}, &install, state.PackageRoot(), state.Store.Get(), state.Presence)
 	return nil
 }
 
@@ -103,7 +104,7 @@ func PrepareLaunch(ctx context.Context, state *server.DaemonState, request types
 	if err := RefreshShim(ctx, state, request.Adapter); err != nil {
 		return types.LaunchPolicy{}, err
 	}
-	return launchPolicy(state.Services, request, refusal, state.PackageRoot(), state.Store.Get())
+	return launchPolicy(state.Services, request, refusal, state.PackageRoot(), state.Store.Get(), state.Presence)
 }
 
 func relaunchProject(ctx context.Context, state *server.DaemonState, view orchd.AgentView) (string, error) {

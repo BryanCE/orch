@@ -34,12 +34,11 @@ func IdleState(t *testing.T, dir string) (context.Context, *server.DaemonState) 
 	orchDir := types.OrchDir(dir)
 	book := presence.NewBook(func(error) {})
 	// The text testServices in test/helpers/services.ts gives for `settings: {}`: every default.
-	text := clienttest.DefaultSettingsText()
-	global := settings.InMemorySettingsManager(&text, settings.SettingsPath(dir))
+	global := clienttest.DefaultSettings(dir)
 	client, err := services.CreateServices(services.ServicesOptions{OrchDir: &orchDir, Settings: global})
 	if err != nil {
 		t.Fatal(err)
 	}
 	daemon := services.DaemonServicesOf(client, nil)
-	return ctx, &server.DaemonState{Services: daemon, Directory: orchDir, Store: handle, Wake: server.CreateWakeSignal(), Capacity: server.NewCapacityCache(orchDir, handle.Get(), book), Presence: book, Backends: backends, Control: control.NewPrompts()}
+	return ctx, &server.DaemonState{Services: daemon, Directory: orchDir, Store: handle, Wake: server.CreateWakeSignal(), Events: server.NewEvents(), StatusLog: server.NewStatusLog(), Capacity: server.NewCapacityCache(orchDir, handle.Get(), book), Presence: book, Backends: backends, Control: control.NewPrompts()}
 }

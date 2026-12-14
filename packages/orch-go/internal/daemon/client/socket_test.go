@@ -2,6 +2,7 @@ package client
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -161,24 +162,20 @@ func TestSocketParity(t *testing.T) {
 			sameScrubbed(t, call, base, withSent{Value: outcome(value, err), Sent: sentOf(fake)})
 		case "requestOnce":
 			dir, fake := setUp(t, base, call)
-			params := parity.Arg[map[string]any](t, call, 1)
-			value, err := RequestOnce(ctx, types.OrchDir(dir), string(ReportMethodReportStatus), params, parity.Arg[int64](t, call, 2))
+			params := parity.Arg[json.RawMessage](t, call, 1)
+			value, err := RelayOnce(ctx, types.OrchDir(dir), "report-status", params, parity.Arg[int64](t, call, 2))
 			sameScrubbed(t, call, base, withSent{Value: outcome(value, err), Sent: sentOf(fake)})
 		case "reportOnce":
 			dir, fake := setUp(t, base, call)
-			params := parity.Arg[map[string]any](t, call, 1)
-			accepted, err := ReportOnce(ctx, types.OrchDir(dir), ReportMethodReportStatus, params, parity.Arg[int64](t, call, 2))
+			params := parity.Arg[wire.ReportStatusParams](t, call, 1)
+			accepted, err := ReportOnce(ctx, types.OrchDir(dir), wire.ReportStatusCall(params), parity.Arg[int64](t, call, 2))
 			sameScrubbed(t, call, base, withSent{Value: outcome(accepted, err), Sent: sentOf(fake)})
 		case "reportUntilAccepted":
 			dir, fake := setUp(t, base, call)
-			params := parity.Arg[map[string]any](t, call, 1)
-			key, ok := params["key"].(string)
-			if !ok {
-				t.Fatalf("%s: params carry no key", call.Fn)
-			}
+			params := parity.Arg[wire.ReportStatusParams](t, call, 1)
 			// The reporter the TypeScript case passes: the report's key, and a caller with pid 1 and no launch or session.
-			reporter := Reporter{Key: key, Caller: identity.CallerCredentialData{Pid: 1}}
-			accepted, err := ReportUntilAccepted(ctx, types.OrchDir(dir), reporter, ReportMethodReportStatus, params, parity.Arg[ReportTiming](t, call, 2))
+			reporter := Reporter{Key: params.Key, Caller: identity.CallerCredentialData{Pid: 1}}
+			accepted, err := ReportUntilAccepted(ctx, types.OrchDir(dir), reporter, wire.ReportStatusCall(params), parity.Arg[ReportTiming](t, call, 2))
 			if err != nil {
 				sameScrubbed(t, call, base, outcome(accepted, err))
 			} else {
@@ -186,8 +183,8 @@ func TestSocketParity(t *testing.T) {
 			}
 		case "requestOutcome":
 			dir, fake := setUp(t, base, call)
-			params := parity.Arg[map[string]any](t, call, 1)
-			answer, err := RequestOutcome(ctx, types.OrchDir(dir), string(ReportMethodReportStatus), params, parity.Arg[int64](t, call, 2))
+			params := parity.Arg[wire.ReportStatusParams](t, call, 1)
+			answer, err := requestOutcome(ctx, types.OrchDir(dir), wire.ReportStatusCall(params), parity.Arg[int64](t, call, 2))
 			sameScrubbed(t, call, base, withSent{Value: answerValue(answer, err), Sent: sentOf(fake)})
 		case "openJsonLineLink":
 			_, fake := setUp(t, base, call)
@@ -275,13 +272,13 @@ func TestLinkServerClosesMidCall(t *testing.T) {
 	}
 }
 
-// TestRequestOnceServerClosesMidCall has the server close the connection on the request: RequestOnce returns ErrNoAnswer.
-func TestRequestOnceServerClosesMidCall(t *testing.T) {
+// TestRelayOnceServerClosesMidCall has the server close the connection on the request: RelayOnce returns ErrNoAnswer.
+func TestRelayOnceServerClosesMidCall(t *testing.T) {
 	dir := t.TempDir()
 	clienttest.Serve(t, dir, clienttest.ModeClose, "unix")
-	_, err := RequestOnce(t.Context(), types.OrchDir(dir), "daemon-status", nil, replyWait.Milliseconds())
+	_, err := RelayOnce(t.Context(), types.OrchDir(dir), "daemon-status", nil, replyWait.Milliseconds())
 	if !errors.Is(err, ErrNoAnswer) {
-		t.Fatalf("RequestOnce returned %v, want ErrNoAnswer", err)
+		t.Fatalf("RelayOnce returned %v, want ErrNoAnswer", err)
 	}
 }
 
@@ -302,13 +299,13 @@ func answerValue(answer requestAnswer, err error) any {
 func TestRequestOutcomeAnswered(t *testing.T) {
 	dir := t.TempDir()
 	clienttest.Serve(t, dir, clienttest.ModeAccept, "unix")
-	answer, err := RequestOutcome(t.Context(), types.OrchDir(dir), string(ReportMethodReportStatus), nil, replyWait.Milliseconds())
+	answer, err := requestOutcome(t.Context(), types.OrchDir(dir), wire.ReportStatusCall(wire.ReportStatusParams{}), replyWait.Milliseconds())
 	if err != nil {
 		t.Fatal(err)
 	}
 	answered, ok := answer.(requestAnswered)
 	if !ok {
-		t.Fatalf("RequestOutcome returned %T, want RequestAnswered", answer)
+		t.Fatalf("requestOutcome returned %T, want RequestAnswered", answer)
 	}
 	if answered.Result == nil {
 		t.Fatal("RequestAnswered carries no result")
@@ -320,23 +317,23 @@ func TestRequestOutcomeAnswered(t *testing.T) {
 func TestRequestOutcomeRefused(t *testing.T) {
 	dir := t.TempDir()
 	clienttest.Serve(t, dir, clienttest.ModeRefuse, "unix")
-	answer, err := RequestOutcome(t.Context(), types.OrchDir(dir), string(ReportMethodReportStatus), nil, replyWait.Milliseconds())
+	answer, err := requestOutcome(t.Context(), types.OrchDir(dir), wire.ReportStatusCall(wire.ReportStatusParams{}), replyWait.Milliseconds())
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, ok := answer.(requestRefused); !ok {
-		t.Fatalf("RequestOutcome returned %T, want RequestRefused", answer)
+		t.Fatalf("requestOutcome returned %T, want RequestRefused", answer)
 	}
 }
 
 // TestRequestOutcomeUnreachable has no endpoint in the orch dir: the outcome is unreachable, not an error.
 func TestRequestOutcomeUnreachable(t *testing.T) {
 	dir := t.TempDir()
-	answer, err := RequestOutcome(t.Context(), types.OrchDir(dir), string(ReportMethodReportStatus), nil, replyWait.Milliseconds())
+	answer, err := requestOutcome(t.Context(), types.OrchDir(dir), wire.ReportStatusCall(wire.ReportStatusParams{}), replyWait.Milliseconds())
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, ok := answer.(requestUnreachable); !ok {
-		t.Fatalf("RequestOutcome returned %T, want RequestUnreachable", answer)
+		t.Fatalf("requestOutcome returned %T, want RequestUnreachable", answer)
 	}
 }

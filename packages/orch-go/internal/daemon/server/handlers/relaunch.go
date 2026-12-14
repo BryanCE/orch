@@ -148,7 +148,7 @@ func recordedAdapter(ctx context.Context, state *server.DaemonState, key string,
 	}
 	var adapter *types.AgentAdapter
 	if view != nil && view.HarnessId != "" {
-		found, ok := adapters.GetAdapter(types.AdapterId(view.HarnessId), state.PackageRoot(), state.Store.Get())
+		found, ok := adapters.GetAdapter(types.AdapterId(view.HarnessId), state.PackageRoot(), state.Store.Get(), state.Presence)
 		if ok {
 			adapter = found
 		}
@@ -205,7 +205,7 @@ func relaunchTarget(ctx context.Context, state *server.DaemonState, view orchd.A
 	}
 	var switched *types.AgentAdapter
 	if request.Harness != nil {
-		named, err := admission.ResolveAdapterOrDie(*request.Harness, state.PackageRoot(), state.Store.Get())
+		named, err := admission.ResolveAdapterOrDie(*request.Harness, state.PackageRoot(), state.Store.Get(), state.Presence)
 		if err != nil {
 			return relaunchPlan{}, err
 		}
@@ -226,7 +226,7 @@ func relaunchTarget(ctx context.Context, state *server.DaemonState, view orchd.A
 	if err != nil {
 		return relaunchPlan{}, err
 	}
-	model, err := admission.AdmitLaunchModel(settings, adapter.Id, state.Services.Models, tuning.Model, state.PackageRoot(), state.Store.Get())
+	model, err := admission.AdmitLaunchModel(settings, adapter.Id, state.Services.Models, tuning.Model, state.PackageRoot(), state.Store.Get(), state.Presence)
 	if err != nil {
 		return relaunchPlan{}, err
 	}
@@ -476,7 +476,7 @@ func restartHere(ctx context.Context, state *server.DaemonState, agent types.Her
 	if err != nil || attached != nil {
 		return attached, err
 	}
-	route, err := dispatch.ResolveTargetRoute(ctx, db, agent)
+	route, err := dispatch.ResolveTargetRoute(ctx, state.Backends, db, agent)
 	if err != nil {
 		return nil, err
 	}

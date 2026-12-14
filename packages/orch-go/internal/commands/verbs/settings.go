@@ -202,7 +202,7 @@ func settingsTarget(session *commands.SettingsSession, spec types.SettingSpec, l
 	if !local {
 		return session.Global, nil
 	}
-	if spec.Scope == "global" {
+	if spec.Scope == types.SettingScopeGlobal {
 		return nil, refusal.Die(spec.Key + " is global only: it spans every project, so a project file cannot hold it. Drop --local.")
 	}
 	return requiredLocalManager(session)

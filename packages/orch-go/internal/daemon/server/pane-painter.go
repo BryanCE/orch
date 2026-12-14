@@ -15,7 +15,7 @@ type paneSink func(snapshot types.PaneStatusSnapshot)
 
 // CreatePanePainter paints one agent's pane with its current state. Each sink suppresses an unchanged
 // status line, so it is retained by agent and pane; an agent that moves gets a sink for its new pane.
-func CreatePanePainter(ctx context.Context, directory types.OrchDir, db *store.Store) func(agentID string, snapshot types.PaneStatusSnapshot) error {
+func CreatePanePainter(ctx context.Context, backends *registry.Registry, directory types.OrchDir, db *store.Store) func(agentID string, snapshot types.PaneStatusSnapshot) error {
 	var mu sync.Mutex
 	sinks := make(map[string]paneSink)
 	return func(agentID string, snapshot types.PaneStatusSnapshot) error {
@@ -27,7 +27,7 @@ func CreatePanePainter(ctx context.Context, directory types.OrchDir, db *store.S
 		mu.Lock()
 		sink := sinks[sinkKey]
 		if sink == nil {
-			hud := registry.ActivePaneHud(ctx, presence.AgentRecords(func() *store.Store { return db }), &agentID)
+			hud := backends.ActivePaneHud(ctx, presence.AgentRecords(func() *store.Store { return db }), &agentID)
 			sink = hud.StatusReporter(pane)
 			sinks[sinkKey] = sink
 		}

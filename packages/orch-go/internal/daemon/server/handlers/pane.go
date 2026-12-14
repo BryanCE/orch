@@ -99,7 +99,7 @@ func doneOutcome(handle string, group *string) (orchd.PaneOutcome, error) {
 // environment that lists no panes has none to show, focus, zoom or move.
 func onPane[T any](ctx context.Context, state *server.DaemonState, agent types.HereAgent, command string, need paneNeed, roleOf func(backend types.Backend[types.PlacedHandle]) (T, bool), act func(role T, handle types.PlacedHandle, backend types.Backend[types.PlacedHandle]) (*string, error)) (orchd.PaneOutcome, error) {
 	db := dbOf(state)
-	route, err := dispatch.ResolveTargetRoute(ctx, db, agent)
+	route, err := dispatch.ResolveTargetRoute(ctx, state.Backends, db, agent)
 	if err != nil {
 		return orchd.PaneOutcome{}, err
 	}

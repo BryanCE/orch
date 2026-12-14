@@ -72,9 +72,10 @@ func othersClause(round MemberRound) string {
 }
 
 func rubric(scale int) string {
-	checks := make([]string, len(councilChecks))
-	for i, check := range councilChecks {
-		checks[i] = "- " + check.id + ": " + check.test
+	var checks []string
+	for check := checkOwner; check <= lastCheck; check++ {
+		id, test := check.text()
+		checks = append(checks, "- "+id+": "+test)
 	}
 	return "Apply every check below to what the subject adds or changes. Code it only touches counts under ROOT, when the subject builds around a defect there." +
 		" For a plan, apply each check to the code the plan will produce. A step fails a check when it leaves open a choice that decides that check; a detail the implementer takes from the code is settled.\n" +

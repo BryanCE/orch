@@ -7,6 +7,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 func TestOrcaCliParity(t *testing.T) {
@@ -28,7 +29,7 @@ func TestOrcaTerminalList(t *testing.T) {
 	recorder := &run.Recorder{Reply: func(run.Command) ([]byte, error) {
 		return []byte(`{"ok":true,"id":"x","result":{"terminals":[{"handle":"h","ptyId":null,"worktreeId":"w","worktreePath":"/w","branch":"main","tabId":"t","leafId":"l","title":null,"connected":true,"writable":true,"lastOutputAt":null},{"bad":true}]}}`), nil
 	}}
-	cli := createOrcaCli(context.Background(), recorder.Run, time.Now, nil)
+	cli := createOrcaCli(context.Background(), recorder.Run, time.Now, func(types.ToolExecRecord) {})
 	terminals, err := cli.Terminals(nil)
 	if err != nil {
 		t.Fatal(err)

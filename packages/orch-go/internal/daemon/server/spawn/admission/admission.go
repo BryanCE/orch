@@ -29,7 +29,7 @@ type LiveFleet struct {
 }
 
 // LiveFleetOf reads the live fleet from the store.
-func LiveFleetOf(ctx context.Context, db *store.Store) (LiveFleet, error) {
+func LiveFleetOf(ctx context.Context, db *store.Store, book *presence.Book) (LiveFleet, error) {
 	all, err := db.AgentViews(ctx)
 	if err != nil {
 		return LiveFleet{}, err
@@ -40,7 +40,7 @@ func LiveFleetOf(ctx context.Context, db *store.Store) (LiveFleet, error) {
 			views[view.Id] = view
 		}
 	}
-	entries, err := presence.PresenceList(ctx, db)
+	entries, err := book.PresenceList(ctx, db)
 	if err != nil {
 		return LiveFleet{}, err
 	}
@@ -221,11 +221,11 @@ func AssertSpawnCapacity(settings types.OrchSettings, space *string, requested i
 // AssertHostAdmits rules on this host's own limits, for agents another host's orchd asked it to
 // run: its memory floor and its agent total. The asking orchd ruled on depth, pack and space; it
 // cannot rule on these, because they are this host's settings and this host's agents.
-func AssertHostAdmits(ctx context.Context, db *store.Store, settings types.OrchSettings, requested int64) error {
+func AssertHostAdmits(ctx context.Context, db *store.Store, book *presence.Book, settings types.OrchSettings, requested int64) error {
 	if err := assertHostMemory(settings); err != nil {
 		return err
 	}
-	fleet, err := LiveFleetOf(ctx, db)
+	fleet, err := LiveFleetOf(ctx, db, book)
 	if err != nil {
 		return err
 	}
@@ -269,14 +269,14 @@ func AssertNewSpaceGranted(ctx context.Context, actor *string, settings types.Sp
 // AdmitSpawnModels admits each local agent's model before the plan: a short name comes back
 // expanded, so the plan's preview and every launch run the spec the harness receives. A linked
 // host admits its own agents' models.
-func AdmitSpawnModels(params wire.SpawnParams, settingsFile types.OrchSettings, catalogue types.ModelCatalogue, packageRoot string, db *store.Store) (wire.SpawnParams, error) {
+func AdmitSpawnModels(params wire.SpawnParams, settingsFile types.OrchSettings, catalogue types.ModelCatalogue, packageRoot string, db *store.Store, book *presence.Book) (wire.SpawnParams, error) {
 	if params.Host != nil {
 		return params, nil
 	}
 	admitted := params
 	admitted.Agents = make([]orchd.SpawnAgent, len(params.Agents))
 	for i, agent := range params.Agents {
-		model, err := AdmitLaunchModel(settingsFile, types.AdapterId(agent.Harness), catalogue, agent.Model, packageRoot, db)
+		model, err := AdmitLaunchModel(settingsFile, types.AdapterId(agent.Harness), catalogue, agent.Model, packageRoot, db, book)
 		if err != nil {
 			return wire.SpawnParams{}, err
 		}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/headless"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -48,7 +49,7 @@ func ids(all []Backend) []string {
 }
 
 func TestNewRegistryOwnsTheHerdrNotifier(t *testing.T) {
-	r := NewRegistry(context.Background(), func(string) string { return "" }, nil, nil, nil, nil)
+	r := NewRegistry(context.Background(), func(string) string { return "" }, time.Now, nil, nil, func() {}, func(types.ToolExecRecord) {})
 	for _, notifier := range r.Notifiers() {
 		if notifier.Id() == "herdr" {
 			return
@@ -80,7 +81,7 @@ func TestDetectBackends(t *testing.T) {
 		Wrap[types.PlacedHandle](fakeBackend{id: "alpha", available: true, inside: true}),
 		Wrap[types.PlacedHandle](fakeBackend{id: "beta"}),
 	)
-	detections, err := detectBackends(context.Background())
+	detections, err := r.detectBackends(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -120,7 +121,7 @@ func TestResolveBackend(t *testing.T) {
 func TestResolveBackendFallsBackToHeadless(t *testing.T) {
 	r := NewRegistryOf(
 		Wrap[types.PlacedHandle](fakeBackend{id: "alpha", available: false, group: true}),
-		Wrap(headless.NewHeadlessBackend(headless.HeadlessBackendDeps{})),
+		Wrap(headless.NewHeadlessBackend(headless.SystemHeadlessDeps(nil, func() {}))),
 	)
 	chosen, err := r.ResolveBackend(context.Background(), ResolveBackendOptions{})
 	if err != nil || chosen.ID() != types.BackendIdHeadless {

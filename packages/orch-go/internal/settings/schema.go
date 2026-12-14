@@ -50,13 +50,6 @@ func notifyIDs() []string {
 // notify_sink_field maps each notification sink with an additional field to that field's name.
 var notify_sink_field = map[string]string{"webhook": "url", "command": "command"}
 
-// global_only_keys are settings that may live only in the global file.
-// global_only_keys are settings that may live only in the global file.
-var global_only_keys = []string{
-	"runtime", "enabled", "skills", "project", "settings_file", "daemon", "links", "hosts", "servers", "lock", "retention", "logging", "doctor", "grants", "update", "timeouts", "queue", "pty", "attach", "notify", "notification", "monitor", "monitor_tool", "counts", "tiling", "spaces", "mail", "questions", "gated_commands", "denied_commands", "agents",
-	"fleet.max_agents_total", "fleet.max_agents_per_space", "fleet.min_free_memory_mb", "fleet.cross_space",
-}
-
 var settingsDefaultsOnce sync.Once
 var settingsDefaults types.TunedSettings
 
@@ -80,14 +73,10 @@ func SettingsDefaults() types.TunedSettings {
 	return settingsDefaults
 }
 
-// isGlobalOnlyKey reports whether key, a dotted settings path, may live only in the global file.
+// isGlobalOnlyKey reports whether key is a declared setting that may live only in the global file.
 func isGlobalOnlyKey(key string) bool {
-	for _, root := range global_only_keys {
-		if key == root || strings.HasPrefix(key, root+".") {
-			return true
-		}
-	}
-	return false
+	row, found := findSettingRow(key)
+	return found && row.spec.Scope == types.SettingScopeGlobal
 }
 
 // SettingsPath returns the path of an orch dir's settings.json.

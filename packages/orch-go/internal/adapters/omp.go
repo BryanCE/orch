@@ -9,6 +9,7 @@ import (
 	ompext "github.com/BryanCE/orch/packages/orch-go/internal/extensions/omp"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
+	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	sessionenv "github.com/BryanCE/orch/packages/orch-go/internal/shared/session"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
@@ -80,10 +81,10 @@ type ompAdapter struct {
 }
 
 // NewOmpAdapter builds omp's adapter. packageRoot is the installed orch package, which ships the bridge bundle.
-// db is the store the adapter reads presence from.
-func NewOmpAdapter(packageRoot string, db *store.Store) *ompAdapter {
+// db is the store the adapter reads presence from, and book is the presence it holds of that store.
+func NewOmpAdapter(packageRoot string, db *store.Store, book *presence.Book) *ompAdapter {
 	adapter := &ompAdapter{packageRoot: packageRoot}
-	adapter.PiBridgeAdapter = PiBridgeAdapter{resumeFlag: "--resume", harness: adapter, db: db}
+	adapter.PiBridgeAdapter = PiBridgeAdapter{resumeFlag: "--resume", harness: adapter, db: db, book: book}
 	return adapter
 }
 

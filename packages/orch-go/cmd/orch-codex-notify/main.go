@@ -14,21 +14,10 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity/launch"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchdir"
+	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
-
-// statusParams is the params of a report-status request.
-type statusParams struct {
-	Key    string             `json:"key"`
-	Status codex.NotifyStatus `json:"status"`
-}
-
-// resultParams is the params of a report-result request.
-type resultParams struct {
-	Key    string             `json:"key"`
-	Result codex.NotifyResult `json:"result"`
-}
 
 func main() {
 	if err := run(); err != nil {
@@ -74,12 +63,24 @@ func run() error {
 	report := codex.NotifyReports(output, codex.NotifySessionPath(os.Getenv), util.ProjectRoot(os.Getenv, cwd), time.Now().UnixMilli(), current.Daemon.ReportTextChars)
 	ctx := context.Background()
 	timeoutMs := current.Daemon.ReportTimeoutMS
-	if _, err := client.ReportOnce(ctx, orchDir, client.ReportMethodReportStatus, statusParams{Key: *key, Status: report.Status}, timeoutMs); err != nil {
+	status := orchd.StatusPatch{
+		State:       &report.Status.State,
+		LastText:    orchd.PatchSetOrKeep(report.Status.LastText),
+		SessionPath: orchd.PatchSetOrKeep(report.Status.SessionPath),
+		Project:     orchd.PatchSet(report.Status.Project),
+		FinishedAt:  orchd.PatchSet(float64(report.Status.FinishedAt)),
+	}
+	if _, err := client.ReportOnce(ctx, orchDir, wire.ReportStatusCall(wire.ReportStatusParams{Key: *key, Status: status}), timeoutMs); err != nil {
 		return err
 	}
 	if report.Result == nil {
 		return nil
 	}
-	_, err = client.ReportOnce(ctx, orchDir, client.ReportMethodReportResult, resultParams{Key: *key, Result: *report.Result}, timeoutMs)
+	result := orchd.ResultReport{
+		Text:        report.Result.Text,
+		SessionPath: orchd.PatchSetOrKeep(report.Result.SessionPath),
+		FinishedAt:  float64(report.Result.FinishedAt),
+	}
+	_, err = client.ReportOnce(ctx, orchDir, wire.ReportResultCall(wire.ReportResultParams{Key: *key, Result: result}), timeoutMs)
 	return err
 }

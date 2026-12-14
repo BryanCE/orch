@@ -97,7 +97,7 @@ func TestHeadlessPid(t *testing.T) {
 }
 
 func TestBackendDeclaration(t *testing.T) {
-	b := NewHeadlessBackend(HeadlessBackendDeps{})
+	b := NewHeadlessBackend(SystemHeadlessDeps(nil, func() {}))
 	if b.ID() != types.BackendIdHeadless {
 		t.Fatalf("ID = %s", b.ID())
 	}
@@ -119,7 +119,7 @@ func TestBackendDeclaration(t *testing.T) {
 }
 
 func TestHandleLookupNeedsAStore(t *testing.T) {
-	b := NewHeadlessBackend(HeadlessBackendDeps{})
+	b := NewHeadlessBackend(SystemHeadlessDeps(nil, func() {}))
 	lookup := *b.HandleLookup()
 	if _, err := lookup.HandleFor(context.Background(), types.HereAgent{ID: "a"}, types.OrchDir(t.TempDir())); err == nil {
 		t.Fatal("a handle lookup with no store answered")
@@ -127,7 +127,7 @@ func TestHandleLookupNeedsAStore(t *testing.T) {
 }
 
 func TestLaunchRefusals(t *testing.T) {
-	b := NewHeadlessBackend(HeadlessBackendDeps{})
+	b := NewHeadlessBackend(SystemHeadlessDeps(nil, func() {}))
 	ctx := context.Background()
 	dir := types.OrchDir(t.TempDir())
 	adapter := types.AgentAdapter{Id: "pi", Harness: fakeHarness{headless: []string{"sleep", "30"}}}
@@ -153,7 +153,7 @@ func TestLaunchRefusals(t *testing.T) {
 }
 
 func TestLaunchStartsADetachedProcess(t *testing.T) {
-	b := NewHeadlessBackend(HeadlessBackendDeps{})
+	b := NewHeadlessBackend(SystemHeadlessDeps(nil, func() {}))
 	ctx := context.Background()
 	dir := t.TempDir()
 	adapter := types.AgentAdapter{Id: "pi", Harness: fakeHarness{headless: []string{"sleep", "30"}}}
@@ -196,7 +196,7 @@ func TestPruneLogFiles(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(logs, "new.log"), []byte("x"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	b := NewHeadlessBackend(HeadlessBackendDeps{})
+	b := NewHeadlessBackend(SystemHeadlessDeps(nil, func() {}))
 	logger := &recordingLogger{}
 	pruning := *b.LogPruning()
 	removed, err := pruning.Prune(context.Background(), time.Now().Add(-24*time.Hour), []string{"live"}, types.OrchDir(dir), logger)

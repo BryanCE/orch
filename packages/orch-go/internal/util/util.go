@@ -124,9 +124,6 @@ func PackageRoot(file string) (string, error) {
 	return root, nil
 }
 
-// OrchEntrypoint returns the orch CLI binary installed beside the running executable.
-func OrchEntrypoint() (string, error) { return Sibling(BinaryOrch) }
-
 // PackageManifestAt returns the orch package's published name and version stamped into this binary at
 // build time. An unstamped binary is an error.
 func PackageManifestAt() (PackageManifest, error) {

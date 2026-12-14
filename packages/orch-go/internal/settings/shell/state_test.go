@@ -65,7 +65,7 @@ func globalManager(text string) *stubManager {
 
 // editorRow is one row of the editor, writable unless it is read-only.
 func editorRow(key, group string, writable bool) types.EditorSetting {
-	spec := types.SettingSpec{Key: key, Group: group, Help: "help for " + key, Type: types.SettingKind{Kind: types.SettingKindText}, Scope: "global"}
+	spec := types.SettingSpec{Key: key, Group: group, Help: "help for " + key, Type: types.SettingKind{Kind: types.SettingKindText}, Scope: types.SettingScopeGlobal}
 	if writable {
 		spec.Write = func(types.SettingsManager, types.SettingValue) error { return nil }
 	}
@@ -232,7 +232,7 @@ func TestEditTargetAndLocalRefusal(t *testing.T) {
 	if refusal == nil || *refusal != "fleet.cross_space is global only. Edit it with orch settings, without --local" {
 		t.Fatalf("refusal = %v", refusal)
 	}
-	spec.Scope = "project"
+	spec.Scope = types.SettingScopeAny
 	if refusal := localRefusal(scoped, spec); refusal != nil {
 		t.Fatalf("a project key was refused: %s", *refusal)
 	}

@@ -82,28 +82,20 @@ func RunTool(binary string, args []string, policy types.RetryPolicy, options typ
 	if options == nil {
 		options = PlexerExecOptions()
 	}
-	if now == nil {
-		now = time.Now
-	}
-	if sleep == nil {
-		sleep = func(ms float64) { time.Sleep(time.Duration(ms * float64(time.Millisecond))) }
-	}
 	attempt := int64(0)
 	operation := func() (string, error) {
 		attempt++
 		started := now()
-		if executor == nil {
-			return "", fmt.Errorf("tool executor is not configured")
-		}
 		result, err := executor(binary, args, options)
 		record := types.ToolExecRecord{Binary: binary, Args: args, Attempt: attempt, OK: err == nil, ElapsedMs: now().Sub(started).Milliseconds()}
-		if observe != nil {
-			observe(record)
-		}
+		observe(record)
 		return result, err
 	}
 	return retry.RetryingSync(fmt.Sprintf("%s %s", binary, strings.Join(args, " ")), operation, policy, retry.Options[string]{Sleep: sleep})
 }
+
+// SleepMs waits for ms milliseconds: the sleep a retry between tool attempts runs on.
+func SleepMs(ms float64) { time.Sleep(time.Duration(ms * float64(time.Millisecond))) }
 
 // RunToolBestEffort answers nil instead of an execution error.
 func RunToolBestEffort(binary string, args []string, policy types.RetryPolicy, options types.ExecFileSyncOptionsWithStringEncoding, executor toolExecFunc, observe func(types.ToolExecRecord), now func() time.Time, sleep func(float64)) *string {
@@ -146,7 +138,7 @@ func RunnerPlexerExecutor(runner run.Runner, now func() time.Time, observe func(
 		if policy.Attempts == 0 {
 			policy = RetryPolicyFor(nil)
 		}
-		return RunTool(command, args, policy, options, RunnerExec(ctx, runner), observe, now, nil)
+		return RunTool(command, args, policy, options, RunnerExec(ctx, runner), observe, now, SleepMs)
 	}
 }
 

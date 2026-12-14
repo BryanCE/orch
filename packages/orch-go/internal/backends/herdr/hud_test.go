@@ -3,18 +3,19 @@ package herdr
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-func TestDefaultHerdrHud(t *testing.T) {
+func TestNewHerdrHud(t *testing.T) {
 	t.Setenv("HERDR_ENV", "1")
-	hud := DefaultHerdrHud(nil)
+	hud := NewHerdrHud(time.Now, func(types.ToolExecRecord) {})
 	if hud == nil || hud.cli == nil || hud.state == nil {
-		t.Fatalf("DefaultHerdrHud(nil) = %#v", hud)
+		t.Fatalf("NewHerdrHud = %#v", hud)
 	}
 	if !HerdrEnvironmentPresent(hud.deps.Environment) {
-		t.Fatal("the default hud does not read this process's environment")
+		t.Fatal("the hud does not read this process's environment")
 	}
 }
 

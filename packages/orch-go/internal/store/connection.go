@@ -88,7 +88,6 @@ func Open(ctx context.Context, orchDir string, busyTimeout time.Duration) (*Stor
 		return nil, fmt.Errorf("set store synchronous mode: %w", err)
 	}
 	s := newStore(db, true, busyTimeout)
-	s.orchDir = types.OrchDir(orchDir)
 	return s, nil
 }
 

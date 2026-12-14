@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
@@ -34,7 +35,7 @@ func (fakeHarness) ExtractResult(context.Context, types.ResultExtractionInput) (
 func newTestBackend(reply func(run.Command) ([]byte, error)) (*TmuxBackend, *run.Recorder) {
 	recorder := &run.Recorder{Reply: reply}
 	env := map[string]string{"TMUX": "/tmp/tmux-1000/default,1,0", "TMUX_PANE": "%0"}
-	backend := newTmuxBackend(tmuxBackendDeps{Runner: recorder.Run, Getenv: func(name string) string { return env[name] }})
+	backend := tmuxBackendOf(tmuxDepsOf(recorder.Run, func(name string) string { return env[name] }, time.Now, func(types.ToolExecRecord) {}))
 	return backend, recorder
 }
 
@@ -197,14 +198,12 @@ func TestSpaceHomeCreateNamesSessionFromSubject(t *testing.T) {
 func TestSpaceHomeListUsesInjectedHomeExec(t *testing.T) {
 	recorder := &run.Recorder{}
 	var asked []string
-	backend := newTmuxBackend(tmuxBackendDeps{
-		Runner: recorder.Run,
-		Getenv: func(string) string { return "" },
-		HomeExec: func(_ context.Context, args []string) (string, error) {
-			asked = args
-			return "alpha\n\nbeta\n", nil
-		},
-	})
+	deps := tmuxDepsOf(recorder.Run, func(string) string { return "" }, time.Now, func(types.ToolExecRecord) {})
+	deps.HomeExec = func(_ context.Context, args []string) (string, error) {
+		asked = args
+		return "alpha\n\nbeta\n", nil
+	}
+	backend := tmuxBackendOf(deps)
 	homes, err := (*backend.SpaceHome()).List(context.Background())
 	if err != nil {
 		t.Fatal(err)
@@ -218,8 +217,8 @@ func TestSpaceHomeListUsesInjectedHomeExec(t *testing.T) {
 }
 
 func TestIsInsideSessionReadsTmuxVariable(t *testing.T) {
-	inside := newTmuxBackend(tmuxBackendDeps{Getenv: func(name string) string { return map[string]string{"TMUX": "/s,1,0"}[name] }})
-	outside := newTmuxBackend(tmuxBackendDeps{Getenv: func(string) string { return "" }})
+	inside := tmuxBackendOf(tmuxDepsOf(nil, func(name string) string { return map[string]string{"TMUX": "/s,1,0"}[name] }, time.Now, func(types.ToolExecRecord) {}))
+	outside := tmuxBackendOf(tmuxDepsOf(nil, func(string) string { return "" }, time.Now, func(types.ToolExecRecord) {}))
 	if !inside.IsInsideSession() || outside.IsInsideSession() {
 		t.Fatal("IsInsideSession did not read TMUX")
 	}

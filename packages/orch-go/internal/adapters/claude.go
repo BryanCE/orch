@@ -404,11 +404,11 @@ func pluginArgv(opts types.SpawnOpts) ([]string, error) {
 }
 
 // readOnlyArgv is Claude's `--tools` for a read-only worker: the tools that read, and the two that write when it has an output directory.
-func readOnlyArgv(opts types.SpawnOpts) []string {
+func readOnlyArgv(opts types.SpawnOpts, tools types.ToolVocabulary) []string {
 	if opts.Workers == nil || opts.Workers.ReadOnly == nil {
 		return []string{}
 	}
-	return []string{"--tools", strings.Join(policy.ReadOnlyTools(claude.ClaudeTools(), *opts.Workers.ReadOnly), ",")}
+	return []string{"--tools", strings.Join(policy.ReadOnlyTools(tools, *opts.Workers.ReadOnly), ",")}
 }
 
 // expectedWorkerSettings reads the worker settings file as orch writes it: the user's keys beside orch's values.
@@ -785,12 +785,14 @@ type claudeAdapter struct {
 	packageRoot string
 	// db is the store reader the presence and result reads go through.
 	db *store.Store
+	// book is the presence orchd holds of the agents in db.
+	book *presence.Book
 }
 
 // NewClaudeAdapter builds Claude's adapter. packageRoot is the installed orch package, which ships the mod and the hook shim;
-// db is the store the presence reads go through.
-func NewClaudeAdapter(packageRoot string, db *store.Store) *claudeAdapter {
-	return &claudeAdapter{packageRoot: packageRoot, db: db}
+// db is the store the presence reads go through, and book is the presence it holds of that store.
+func NewClaudeAdapter(packageRoot string, db *store.Store, book *presence.Book) *claudeAdapter {
+	return &claudeAdapter{packageRoot: packageRoot, db: db, book: book}
 }
 
 // presenceOf is the presence entry of the key in the input, or nil when the input names no key.
@@ -798,7 +800,7 @@ func (a *claudeAdapter) presenceOf(ctx context.Context, key *string) (*types.Pre
 	if key == nil {
 		return nil, nil
 	}
-	return presence.PresenceEntry(ctx, a.db, *key)
+	return a.book.PresenceEntry(ctx, a.db, *key)
 }
 
 // claudeSessionEnv is the session variables Claude Code exports: its marker, its per-session UUID and its pid.
@@ -844,10 +846,13 @@ func (a *claudeAdapter) Declared() types.AgentAdapter {
 				Supported: stringPtr(claude.ClaudeHooksSupported),
 			},
 		},
-		Version:          a,
-		Resume:           a,
-		CommandGate:      true,
-		ReadOnly:         types.ReadOnlyRole{Tools: claude.ClaudeTools()},
+		Version:     a,
+		Resume:      a,
+		CommandGate: true,
+		ReadOnly: types.ReadOnlyRole{Tools: types.ToolVocabulary{
+			Reads: claude.ReadTools.Names(), Writes: claude.WriteTools.Names(),
+			PathField: claude.PathField, Shells: claude.ShellTools.Names(),
+		}},
 		SessionEnvMarker: marker,
 		SessionIdEnv:     sessionID,
 		SessionPidEnv:    sessionPID,
@@ -856,7 +861,7 @@ func (a *claudeAdapter) Declared() types.AgentAdapter {
 
 // LaunchArgs is Claude's `--effort` flag for a thinking level.
 func (a *claudeAdapter) LaunchArgs(level types.ThinkingLevel) []string {
-	return []string{"--effort", claude.ClaudeEffortLevels[level]}
+	return []string{"--effort", claude.EffortOf(level)}
 }
 
 // Set does nothing: Claude effort is launch-only, and running sessions cannot change it.
@@ -893,7 +898,7 @@ func claudeLaunchFlags(a *claudeAdapter, opts types.SpawnOpts) ([]string, error)
 	}
 	flags := append(settingsFlags, pluginFlags...)
 	flags = append(flags, policy.ContextArgv(types.ContextSwitches{MCP: []string{"--strict-mcp-config"}, Skills: []string{"--disallowedTools=Skill"}, Lead: []string{"--disallowedTools=Monitor"}}, opts)...)
-	flags = append(flags, readOnlyArgv(opts)...)
+	flags = append(flags, readOnlyArgv(opts, a.Declared().ReadOnly.Tools)...)
 	if opts.Thinking != nil {
 		flags = append(flags, a.LaunchArgs(*opts.Thinking)...)
 	}

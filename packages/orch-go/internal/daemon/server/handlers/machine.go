@@ -229,13 +229,13 @@ func MachineHandlers(state *server.DaemonState) machineHandlerSet {
 			return doctorRun(ctx, state, params)
 		},
 		SetupPrerequisites: func(ctx context.Context, params wire.SetupPrerequisitesParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.SetupPrerequisitesResult, error) {
-			return launch.SetupPrerequisites(ctx, os.Getenv, state.PackageRoot(), dbOf(state), params)
+			return launch.SetupPrerequisites(ctx, os.Getenv, state.PackageRoot(), dbOf(state), state.Presence, params)
 		},
 		SetupInstall: func(ctx context.Context, params wire.SetupInstallParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.SetupInstallResult, error) {
-			return launch.SetupInstall(ctx, os.Getenv, state.PackageRoot(), dbOf(state), state.Services.Logger, params, run.Exec)
+			return launch.SetupInstall(ctx, os.Getenv, state.PackageRoot(), dbOf(state), state.Presence, state.Services.Logger, params, run.Exec)
 		},
 		SetupIntegrate: func(ctx context.Context, params wire.SetupIntegrateParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.SetupIntegrateResult, error) {
-			return launch.SetupIntegrate(ctx, os.Getenv, state.Services, dbOf(state), params, state.PackageRoot())
+			return launch.SetupIntegrate(ctx, os.Getenv, state.Services, dbOf(state), state.Presence, params, state.PackageRoot())
 		},
 		NotifierProbe: func(ctx context.Context, params wire.NotifierProbeParams, _ types.RpcEventEmitter, request types.RpcRequestContext) (wire.NotifierProbeResult, error) {
 			if params.Host != nil {
@@ -249,7 +249,7 @@ func MachineHandlers(state *server.DaemonState) machineHandlerSet {
 			if err != nil {
 				return wire.NotifierProbeResult{}, err
 			}
-			choices, err := server.ProbeNotifiers(ctx, current, sinks.CreateBuiltinNotifiers(os.Getenv, sinks.ExistingSoundFile, run.Exec, func() bool { return sinks.SoundAvailable(os.Getenv) }, playSound, notify.PostWebhook))
+			choices, err := server.ProbeNotifiers(ctx, current, state.Notifiers.CreateBuiltinNotifiers(os.Getenv, sinks.ExistingSoundFile, run.Exec, func() bool { return sinks.SoundAvailable(os.Getenv) }, playSound, notify.PostWebhook))
 			if err != nil {
 				return wire.NotifierProbeResult{}, err
 			}
@@ -258,7 +258,7 @@ func MachineHandlers(state *server.DaemonState) machineHandlerSet {
 		PlexersAvailable: func(ctx context.Context, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.PlexersAvailableResult, error) {
 			plexers := []orchd.BackendId{}
 			recommended := []orchd.BackendId{}
-			for _, backend := range registry.AllBackends() {
+			for _, backend := range state.Backends.AllBackends() {
 				available, err := backend.IsAvailable(ctx)
 				if err != nil {
 					return wire.PlexersAvailableResult{}, err
@@ -267,7 +267,7 @@ func MachineHandlers(state *server.DaemonState) machineHandlerSet {
 					plexers = append(plexers, orchd.BackendId(backend.ID()))
 				}
 			}
-			for _, backend := range registry.AllBackends() {
+			for _, backend := range state.Backends.AllBackends() {
 				installer, declares := backend.Unwrap().(backendInstaller)
 				if !declares {
 					continue

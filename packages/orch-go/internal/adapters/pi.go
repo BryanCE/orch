@@ -197,6 +197,7 @@ type PiBridgeAdapter struct {
 	resumeFlag string
 	harness    piBridgeHarness
 	db         *store.Store
+	book       *presence.Book
 }
 
 // Argv builds a terminal launch that continues a pi session: the interactive launch, then the resume flag and the session id.
@@ -224,16 +225,16 @@ func (PiBridgeAdapter) LifecycleCmd(verb types.LifecycleVerb) *types.LifecycleCo
 }
 
 // piPresenceEntry is the presence entry for a key, or nil when the input names no key, as the TypeScript reads none.
-func piPresenceEntry(ctx context.Context, db *store.Store, key *string) (*types.PresenceEntry, error) {
+func piPresenceEntry(ctx context.Context, db *store.Store, book *presence.Book, key *string) (*types.PresenceEntry, error) {
 	if key == nil || *key == "" {
 		return nil, nil
 	}
-	return presence.PresenceEntry(ctx, db, *key)
+	return book.PresenceEntry(ctx, db, *key)
 }
 
 // DetectState gives the presence state the bridge last wrote for the input's presence key.
 func (p PiBridgeAdapter) DetectState(ctx context.Context, input types.StateDetectionInput) (orchd.AgentState, error) {
-	entry, err := piPresenceEntry(ctx, p.db, input.Key)
+	entry, err := piPresenceEntry(ctx, p.db, p.book, input.Key)
 	if err != nil {
 		return "", err
 	}
@@ -245,7 +246,7 @@ func (p PiBridgeAdapter) DetectState(ctx context.Context, input types.StateDetec
 
 // ExtractResult reads results from presence first, then falls back to the last assistant entry of the session file.
 func (p PiBridgeAdapter) ExtractResult(ctx context.Context, input types.ResultExtractionInput) (*string, error) {
-	entry, err := piPresenceEntry(ctx, p.db, input.Key)
+	entry, err := piPresenceEntry(ctx, p.db, p.book, input.Key)
 	if err != nil {
 		return nil, err
 	}
@@ -592,10 +593,10 @@ func (*piAdapter) tools() types.ToolVocabulary {
 }
 
 // NewPiAdapter builds pi's adapter. packageRoot is the installed orch package, which ships the bridge bundle.
-// db is the store the adapter reads presence from.
-func NewPiAdapter(packageRoot string, db *store.Store) *piAdapter {
+// db is the store the adapter reads presence from, and book is the presence it holds of that store.
+func NewPiAdapter(packageRoot string, db *store.Store, book *presence.Book) *piAdapter {
 	adapter := &piAdapter{packageRoot: packageRoot}
-	adapter.PiBridgeAdapter = PiBridgeAdapter{resumeFlag: "--session", harness: adapter, db: db}
+	adapter.PiBridgeAdapter = PiBridgeAdapter{resumeFlag: "--session", harness: adapter, db: db, book: book}
 	return adapter
 }
 

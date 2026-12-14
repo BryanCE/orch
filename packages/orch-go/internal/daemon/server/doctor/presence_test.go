@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -64,7 +65,7 @@ func TestPresenceDoctorParity(t *testing.T) {
 			parity.Same(t, call, checkUnscopedTasks(ctx, db, now))
 		case "CheckDeadAgents":
 			now := time.UnixMilli(int64(parity.Arg[float64](t, call, 0)))
-			got, err := checkDeadAgents(ctx, db, now)
+			got, err := checkDeadAgents(ctx, db, presence.NewBook(func(error) {}), now)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -88,7 +89,7 @@ func TestPresenceDoctorEmptyStore(t *testing.T) {
 	if unscoped.Status != types.CheckStatusOk || unscoped.Detail != "no unscoped tasks" {
 		t.Fatalf("unscoped result = %#v", unscoped)
 	}
-	dead, err := checkDeadAgents(ctx, db, now)
+	dead, err := checkDeadAgents(ctx, db, presence.NewBook(func(error) {}), now)
 	if err != nil {
 		t.Fatal(err)
 	}

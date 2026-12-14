@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"fmt"
+	"os"
 	"strings"
 	"sync"
 
@@ -20,7 +21,12 @@ type acpDriver struct {
 
 // AcpDriver builds the held-session driver for a harness that speaks ACP over stdio.
 func AcpDriver(role types.AcpRole) types.HeldSessionDriver {
-	return acpDriver{role: role, hooks: processProbeHooks()}
+	return newAcpDriver(role)
+}
+
+// newAcpDriver is the ACP driver of role. Its hooks read the facts of the running process.
+func newAcpDriver(role types.AcpRole) acpDriver {
+	return acpDriver{role: role, hooks: acpProbeHooks{environ: os.Environ, getwd: os.Getwd, manifest: util.PackageManifestAt}}
 }
 
 // SharesSessions is whether one process serves every agent's session.

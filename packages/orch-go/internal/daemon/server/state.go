@@ -6,8 +6,12 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/control"
+	"github.com/BryanCE/orch/packages/orch-go/internal/entities"
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/link"
+	"github.com/BryanCE/orch/packages/orch-go/internal/notify/sinks"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
+	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -48,6 +52,14 @@ type DaemonState struct {
 	Capacity *capacityCache
 	// StatusCache keeps linked-host environment facts for offline rows.
 	StatusCache *StatusCache
+	// Census owns the backend inventories held for this daemon.
+	Census *entities.Census
+	// Placer owns the linked-process probe used for liveness checks.
+	Placer *processplace.Placer
+	// Probe observes process instances on this host.
+	Probe processidentity.InstanceProbe
+	// Notifiers owns the backend notifiers registered for this daemon.
+	Notifiers *sinks.Notifiers
 	// Backends holds the backends this orchd composed.
 	Backends *registry.Registry
 	// Control holds the prompts orchd typed into agents and the callers waiting on control outcomes.

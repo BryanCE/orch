@@ -23,7 +23,7 @@ func TestCensusParity(t *testing.T) {
 				}
 				parity.Same(t, call, ids)
 			case "heldCensus":
-				got, err := HeldCensus(context.Background(), nil, settings, views)
+				got, err := NewCensus().HeldCensus(context.Background(), nil, settings, views)
 				if err != nil {
 					t.Fatal(err)
 				}

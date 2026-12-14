@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
 	dispatch "github.com/BryanCE/orch/packages/orch-go/internal/control/dispatch"
 	selfid "github.com/BryanCE/orch/packages/orch-go/internal/identity/self"
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
@@ -120,7 +121,7 @@ func landingSetting(ctx context.Context, db *store.Store, mail types.OrchSetting
 // while the human is in the recipient's pane and the recipient watches it, because keys typed there
 // go out with whatever the human types. With no watch open, the stream reaches no one, so the input
 // does. It is never `prompt-unless-focused`.
-func MessageLanding(ctx context.Context, db *store.Store, mail types.OrchSettingsMail, from string, target types.HereAgent, watched bool) (types.MailDelivery, error) {
+func MessageLanding(ctx context.Context, backends *registry.Registry, db *store.Store, mail types.OrchSettingsMail, from string, target types.HereAgent, watched bool) (types.MailDelivery, error) {
 	setting, err := landingSetting(ctx, db, mail, from, target)
 	if err != nil {
 		return "", err
@@ -131,7 +132,7 @@ func MessageLanding(ctx context.Context, db *store.Store, mail types.OrchSetting
 	if !watched {
 		return types.MailDeliveryPrompt, nil
 	}
-	focused, err := targetPaneFocused(ctx, db, target)
+	focused, err := targetPaneFocused(ctx, backends, db, target)
 	if err != nil {
 		return "", err
 	}
@@ -142,8 +143,8 @@ func MessageLanding(ctx context.Context, db *store.Store, mail types.OrchSetting
 }
 
 // targetPaneFocused is whether the human is in the target's pane now, as the plexer reports it.
-func targetPaneFocused(ctx context.Context, db *store.Store, target types.HereAgent) (bool, error) {
-	route, err := dispatch.ResolveTargetRoute(ctx, db, target)
+func targetPaneFocused(ctx context.Context, backends *registry.Registry, db *store.Store, target types.HereAgent) (bool, error) {
+	route, err := dispatch.ResolveTargetRoute(ctx, backends, db, target)
 	if err != nil {
 		return false, err
 	}

@@ -156,9 +156,14 @@ func ProbeSilence(directory types.OrchDir) (daemonSilence, error) {
 }
 
 // silentOutcome is what became of the command when orchd went silent, by how far its request got.
-var silentOutcome = map[daemonSilenceStage]string{
-	DaemonSilenceStageConnect:  "so this command did nothing; run it again",
-	DaemonSilenceStageResponse: "after it took the request, so it may have done it; check its effect before you run it again",
+func silentOutcome(stage daemonSilenceStage) string {
+	switch stage {
+	case DaemonSilenceStageConnect:
+		return "so this command did nothing; run it again"
+	case DaemonSilenceStageResponse:
+		return "after it took the request, so it may have done it; check its effect before you run it again"
+	}
+	return ""
 }
 
 // StarvedDaemonRefusal is what orch says instead of killing a daemon it merely could not reach in time.
@@ -167,7 +172,7 @@ func StarvedDaemonRefusal(directory types.OrchDir, lockPid *int64, silence daemo
 	if lockPid != nil {
 		owner = fmt.Sprintf("orchd pid %d", *lockPid)
 	}
-	return fmt.Sprintf("%s did not answer within %dms, %s. ", owner, silence.TimeoutMs, silentOutcome[silence.Stage]) +
+	return fmt.Sprintf("%s did not answer within %dms, %s. ", owner, silence.TimeoutMs, silentOutcome(silence.Stage)) +
 		fmt.Sprintf("orchd was NOT stopped — a timeout is no proof it died. orchd is busy: read %s", orchlog.LogFile(directory))
 }
 
@@ -204,7 +209,7 @@ func lastDaemonEvent(directory types.OrchDir) *string {
 	if err != nil {
 		return nil
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 	info, err := file.Stat()
 	if err != nil {
 		return nil

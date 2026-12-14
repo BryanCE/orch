@@ -26,7 +26,7 @@ func EndStreams(ctx context.Context, state *server.DaemonState) (orchd.EndStream
 	for _, pid := range rpcServer.StreamPids() {
 		process, err := processidentity.ObservedHere(pid, nil)
 		if err == nil {
-			err = backends.SignalOtherProcess(process, "SIGTERM", nil)
+			err = backends.SignalOtherProcess(process, "SIGTERM", backends.SignalOsProcess)
 		}
 		if err != nil {
 			state.Services.Logger.Debug("streams.end-failed", orchlog.Int("pid", int64(pid)), orchlog.Text("error", util.ErrorMessage(err)))

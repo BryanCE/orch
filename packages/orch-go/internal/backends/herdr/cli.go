@@ -72,13 +72,11 @@ type cli struct {
 // CreateHerdrCli creates a herdr CLI backed by the supplied process runner. observe is told of every
 // attempt to run herdr.
 func CreateHerdrCli(ctx context.Context, runner run.Runner, now func() time.Time, observe func(types.ToolExecRecord)) herdrCli {
-	now = backends.DefaultCliNow(now)
 	return &cli{ctx: ctx, executor: backends.RunnerPlexerExecutor(runner, now, observe), now: now, cache: map[string]backends.CliCacheEntry{}}
 }
 
 // newHerdrCli creates a herdr CLI using a supplied executor, useful when the command boundary is already adapted.
 func newHerdrCli(ctx context.Context, executor herdrExecutor, now func() time.Time) herdrCli {
-	now = backends.DefaultCliNow(now)
 	return &cli{ctx: ctx, executor: executor, now: now, cache: map[string]backends.CliCacheEntry{}}
 }
 

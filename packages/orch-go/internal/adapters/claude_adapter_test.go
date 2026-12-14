@@ -13,7 +13,7 @@ import (
 )
 
 func TestClaudeAdapterDeclaresItsRoles(t *testing.T) {
-	declared := NewClaudeAdapter("/pkg", nil).Declared()
+	declared := NewClaudeAdapter("/pkg", nil, nil).Declared()
 	if declared.Id != orchd.Claude {
 		t.Fatalf("id %q", declared.Id)
 	}
@@ -27,20 +27,24 @@ func TestClaudeAdapterDeclaresItsRoles(t *testing.T) {
 	if len(declared.Extensions) != 2 || declared.Extensions[0].Id != "mod" || declared.Extensions[1].Id != "hooks" {
 		t.Fatalf("extensions %+v", declared.Extensions)
 	}
-	if !declared.CommandGate || declared.ReadOnly.Tools.PathField != claude.ClaudeTools().PathField {
+	if !declared.CommandGate || declared.ReadOnly.Tools.PathField != claude.PathField {
 		t.Fatal("command gate or read-only tools differ")
 	}
 }
 
 func TestClaudeLifecycleAndEffort(t *testing.T) {
-	adapter := NewClaudeAdapter("/pkg", nil)
+	adapter := NewClaudeAdapter("/pkg", nil, nil)
 	if cmd := adapter.LifecycleCmd(types.LifecycleVerbReset); cmd == nil || cmd.Text != "/clear" {
 		t.Fatalf("reset %+v", cmd)
 	}
 	if cmd := adapter.LifecycleCmd(types.LifecycleVerbReload); cmd != nil {
 		t.Fatalf("reload %+v", cmd)
 	}
-	for level, effort := range claude.ClaudeEffortLevels {
+	efforts := map[types.ThinkingLevel]string{
+		types.ThinkingLevelOff: "low", types.ThinkingLevelMinimal: "low", types.ThinkingLevelLow: "low",
+		types.ThinkingLevelMedium: "medium", types.ThinkingLevelHigh: "high", types.ThinkingLevelXhigh: "xhigh", types.ThinkingLevelMax: "max",
+	}
+	for level, effort := range efforts {
 		args := adapter.LaunchArgs(level)
 		if len(args) != 2 || args[0] != "--effort" || args[1] != effort {
 			t.Fatalf("%s: %v", level, args)

@@ -13,6 +13,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
+	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/text"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -276,13 +277,13 @@ func (h *hook) sessionStatus() orchd.StatusPatch {
 }
 
 // report sends one report to orchd and reports whether it accepted it.
-func (h *hook) report(method client.ReportMethod, params any) (bool, error) {
-	return client.ReportOnce(h.ctx, h.orchDir, method, params, h.settings.Daemon.ReportTimeoutMS)
+func report[R any](h *hook, call wire.Call[R]) (bool, error) {
+	return client.ReportOnce(h.ctx, h.orchDir, call, h.settings.Daemon.ReportTimeoutMS)
 }
 
 // reportStatus sends a status patch for this session.
 func (h *hook) reportStatus(status orchd.StatusPatch) error {
-	_, err := h.report(client.ReportMethodReportStatus, orchd.ReportStatusRequest{Key: h.key, Status: status})
+	_, err := report(h, wire.ReportStatusCall(wire.ReportStatusParams{Key: h.key, Status: status}))
 	return err
 }
 
@@ -301,7 +302,7 @@ func (h *hook) GateToolCall() error {
 		return err
 	}
 	deadline := time.Now().Add(time.Duration(h.settings.Daemon.RequestTimeoutMS) * time.Millisecond).UnixMilli()
-	ruling, err := client.RequestUntilAnswered(h.ctx, h.orchDir, "tool-gate", params, deadline, h.settings.Daemon.RequestTimeoutMS, h.settings.Daemon.BridgeReconnectMS, func(orchd.ToolGateResult) bool { return true })
+	ruling, err := client.RequestUntilAnswered(h.ctx, h.orchDir, wire.ToolGateCall(params), deadline, h.settings.Daemon.RequestTimeoutMS, h.settings.Daemon.BridgeReconnectMS, func(orchd.ToolGateResult) bool { return true })
 	if err != nil {
 		return err
 	}
@@ -333,7 +334,7 @@ func (h *hook) ReportStart() error {
 		status.Model = orchd.PatchSet(*h.input.model)
 	}
 	params := orchd.ReportStatusRequest{Key: h.key, Status: status}
-	_, err := client.ReportUntilAccepted(h.ctx, h.orchDir, client.Reporter{Key: h.key, Caller: identity.CallerCredential(os.Getenv)}, client.ReportMethodReportStatus, params, client.ReportTiming{
+	_, err := client.ReportUntilAccepted(h.ctx, h.orchDir, client.Reporter{Key: h.key, Caller: identity.CallerCredential(os.Getenv)}, wire.ReportStatusCall(params), client.ReportTiming{
 		TimeoutMs: h.settings.Daemon.ReportTimeoutMS,
 		WaitMs:    h.settings.Timeouts.SpawnAttachMS,
 		PollMs:    h.settings.Timeouts.SpawnAttachPollMS,
@@ -346,7 +347,7 @@ func (h *hook) ReportPrompt() error {
 	if h.input.prompt == nil {
 		return nil
 	}
-	_, err := h.report(client.ReportMethodReportPrompt, orchd.ReportPromptRequest{Key: h.key, Prompt: *h.input.prompt})
+	_, err := report(h, wire.ReportPromptCall(wire.ReportPromptParams{Key: h.key, Prompt: *h.input.prompt}))
 	return err
 }
 
@@ -402,7 +403,7 @@ func (h *hook) ReportQuestion(question, reply string, usage *transcriptUsageTota
 		Options:    []orchd.QuestionOption{},
 		AskedAt:    float64(time.Now().UnixMilli()),
 	}
-	if _, err := h.report(client.ReportMethodQuestion, notice); err != nil {
+	if _, err := report(h, wire.QuestionCall(notice)); err != nil {
 		return err
 	}
 	asking := orchd.AgentStateAsking
@@ -436,7 +437,7 @@ func (h *hook) ReportDone(reply *string, usage *transcriptUsageTotals) error {
 		FinishedAt:  finishedAt,
 	}
 	result.Tokens, result.Turns = usagePatches(usage)
-	_, err := h.report(client.ReportMethodReportResult, orchd.ReportResultRequest{Key: h.key, Result: result})
+	_, err := report(h, wire.ReportResultCall(wire.ReportResultParams{Key: h.key, Result: result}))
 	return err
 }
 
@@ -479,6 +480,6 @@ func (h *hook) ReportEvent(cliEvent *string) error {
 		At:      time.Now().UnixMilli(),
 		Summary: EventSummary(h.input.raw, int(h.settings.Daemon.HarnessEventChars)),
 	}}}
-	_, err := h.report(client.ReportMethodReportHarnessEvent, params)
+	_, err := report(h, wire.ReportHarnessEventCall(params))
 	return err
 }

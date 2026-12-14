@@ -30,7 +30,6 @@ type Store struct {
 	unitMu        sync.Mutex
 	unitEnd       chan struct{}
 	runListeners  []func(*Store, orchd.RunRecord)
-
 }
 
 // openReadOnly opens the store file at path for reading. It never creates or changes the file.

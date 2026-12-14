@@ -31,10 +31,11 @@ type settingRow struct {
 	clear settingClearer
 }
 
-// settingHelp is one declared setting's key and its one-line help, in display order.
-type settingHelp struct {
-	key  string
-	help string
+// settingDecl is one declared setting: its key, where it may live, and its one-line help.
+type settingDecl struct {
+	key   string
+	scope types.SettingScope
+	help  string
 }
 
 func choicesFor(key string, node JsonSchemaNode) ([]string, error) {
@@ -324,17 +325,14 @@ func clearerFor(key string) settingClearer {
 
 // buildSettingRow declares one setting. A writable setting gets the given writer and clearer, or the
 // default ones that write and clear its own key.
-func buildSettingRow(key, group, help string, writable bool, writer settingWriter, clearer settingClearer) (settingRow, error) {
+func buildSettingRow(decl settingDecl, group string, writable bool, writer settingWriter, clearer settingClearer) (settingRow, error) {
+	key := decl.key
 	kind, err := kindFor(key)
 	if err != nil {
 		return settingRow{}, err
 	}
-	scope := "project"
-	if isGlobalOnlyKey(key) {
-		scope = "global"
-	}
 	read := func(settings types.OrchSettings) types.SettingValue { return readSetting(settings, key, kind) }
-	row := settingRow{spec: types.SettingSpec{Key: key, Group: group, Help: help, Type: kind, Scope: scope, Read: read}}
+	row := settingRow{spec: types.SettingSpec{Key: key, Group: group, Help: decl.help, Type: kind, Scope: decl.scope, Read: read}}
 	if !writable {
 		return row, nil
 	}
@@ -376,12 +374,13 @@ var SETTINGS_REGISTRY []types.SettingSpec
 var settingRows []settingRow
 
 func init() {
-	helps := settingHelps
-	rows := make([]settingRow, 0, len(helps))
-	specs := make([]types.SettingSpec, 0, len(helps))
-	for _, entry := range helps {
-		group, _, _ := strings.Cut(entry.key, ".")
-		row, err := buildSettingRow(entry.key, group, entry.help, !isReadOnlyKey(entry.key), writerFor(entry.key), clearerFor(entry.key))
+	var decls []settingDecl
+	declareSettings(func(decl settingDecl) { decls = append(decls, decl) })
+	rows := make([]settingRow, 0, len(decls))
+	specs := make([]types.SettingSpec, 0, len(decls))
+	for _, decl := range decls {
+		group, _, _ := strings.Cut(decl.key, ".")
+		row, err := buildSettingRow(decl, group, !isReadOnlyKey(decl.key), writerFor(decl.key), clearerFor(decl.key))
 		if err != nil {
 			panic(err)
 		}
@@ -400,6 +399,17 @@ func findSettingRow(key string) (settingRow, bool) {
 		}
 	}
 	return settingRow{}, false
+}
+
+// globalOnlySettingKeys lists the declared settings that may live only in the global file.
+func globalOnlySettingKeys() []string {
+	keys := []string{}
+	for _, spec := range SETTINGS_REGISTRY {
+		if spec.Scope == types.SettingScopeGlobal {
+			keys = append(keys, spec.Key)
+		}
+	}
+	return keys
 }
 
 // registeredRow finds one declared setting or fails with a plain settings error.

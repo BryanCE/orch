@@ -46,7 +46,7 @@ func TestMessageEdgeValid(t *testing.T) {
 func TestQueueMessageWritesTheOutboxRow(t *testing.T) {
 	ctx := context.Background()
 	db := mailStore(t)
-	queued, err := queueMessage(ctx, db, types.OrchSettingsFleet{CrossSpace: true}, "target", messageBody{From: "from", Sender: "sender", Text: "result"}, nil)
+	queued, err := queueMessage(ctx, CreateWakeSignal(), db, types.OrchSettingsFleet{CrossSpace: true}, "target", messageBody{From: "from", Sender: "sender", Text: "result"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

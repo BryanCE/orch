@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -20,7 +21,7 @@ func TestCreatePanePainterSkipsAgentWithoutLocalPane(t *testing.T) {
 			t.Errorf("close store: %v", err)
 		}
 	}()
-	paint := CreatePanePainter(ctx, types.OrchDir("/unused"), db)
+	paint := CreatePanePainter(ctx, registry.NewRegistryOf(), types.OrchDir("/unused"), db)
 	if err := paint("missing-agent", types.PaneStatusSnapshot{State: "working"}); err != nil {
 		t.Fatal(err)
 	}

@@ -18,8 +18,7 @@ const (
 
 // IsGatedTool reports whether orch rules on a tool: the shells, and the tools that write.
 func IsGatedTool(tool string) bool {
-	tools := ClaudeTools()
-	return slices.Contains(tools.Shells, tool) || slices.Contains(tools.Writes, tool)
+	return slices.Contains(ShellTools.Names(), tool) || slices.Contains(WriteTools.Names(), tool)
 }
 
 // toolCall is one tool call: its tool's name, and the call as the mod sees it, the call's arguments with the
@@ -37,7 +36,7 @@ func GateRequest(key, cwd string, env map[string]string, call toolCall) (orchd.T
 		return orchd.ToolGateRequest{}, err
 	}
 	var command *string
-	if line, ok := call.Input.Text("command"); ok && slices.Contains(ClaudeTools().Shells, call.Tool) {
+	if line, ok := call.Input.Text("command"); ok && slices.Contains(ShellTools.Names(), call.Tool) {
 		command = &line
 	}
 	return orchd.ToolGateRequest{Key: key, Cwd: cwd, Tool: call.Tool, Input: &input, Command: command, Env: env}, nil

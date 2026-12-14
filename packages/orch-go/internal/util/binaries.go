@@ -27,17 +27,14 @@ const BinaryClaudeHook Binary = "orch-claude-hook"
 // BinaryCodexNotify is the Codex notification helper, orch-codex-notify.
 const BinaryCodexNotify Binary = "orch-codex-notify"
 
-// Binaries lists every Go binary an orch install ships, longest name first, so that a prefix match
-// on a file name finds the longest binary it starts with.
-var Binaries = []Binary{BinaryClaudeHook, BinaryCodexNotify, BinaryDing, BinaryOrchd, BinaryOrch}
-
 // siblingOf returns the path of the want binary in the directory of executable. The base name of
-// executable must start with one of Binaries; the rest of that base name is the install's suffix,
+// executable must start with the name of an orch binary; the rest of that base name is the install's suffix,
 // such as -go or -go.exe or nothing, and the sibling carries the same suffix. Any other base name is
 // an error.
 func siblingOf(executable string, want Binary) (string, error) {
 	base := filepath.Base(executable)
-	for _, name := range Binaries {
+	// Longest name first, so that a prefix match finds the longest binary the file name starts with.
+	for _, name := range []Binary{BinaryClaudeHook, BinaryCodexNotify, BinaryDing, BinaryOrchd, BinaryOrch} {
 		if strings.HasPrefix(base, string(name)) {
 			suffix := base[len(name):]
 			return filepath.Join(filepath.Dir(executable), string(want)+suffix), nil

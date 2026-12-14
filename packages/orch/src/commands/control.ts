@@ -34,6 +34,8 @@ import type { AgentView } from "../protocol/shapes/fleet.ts";
 import type { DeliveryAck } from "../types/control.ts";
 import { NO_TUNING, type Tuning } from "../policy/tuning.ts";
 import { requestedModel, resolveTuningOrDie } from "../shared/tuning.ts";
+import { z } from "zod";
+import { DISPATCH_OUTPUT, MESSAGE_REFUSED_OUTPUT, MESSAGE_SENT_OUTPUT, MODEL_OUTPUT, PIPE_OUTPUT } from "../protocol/output/control.ts";
 
 type DispatchFlags = AgentFlags & {
   raw: boolean;
@@ -76,7 +78,23 @@ function deliveryResult(result: ResultOf<"message"> | ResultOf<"dispatch">, iden
 }
 
 function reportDelivery(result: ResultOf<"message"> | ResultOf<"dispatch">, identity: Pick<Delivery, "target" | "name" | "action">, options: { json: boolean; suffix?: string }): void {
-  writeDelivery(deliveryResult(result, identity), options);
+  const delivery = deliveryResult(result, identity);
+  if (options.json && identity.action === "pipe") {
+    const output: z.infer<typeof PIPE_OUTPUT> = { ...delivery, action: "pipe" };
+    process.stdout.write(`${JSON.stringify(output)}\n`);
+    return;
+  }
+  if (options.json && identity.action === "dispatch") {
+    const output: z.infer<typeof DISPATCH_OUTPUT> = { ...delivery, action: "dispatch" };
+    process.stdout.write(`${JSON.stringify(output)}\n`);
+    return;
+  }
+  if (options.json && (identity.action === "message" || identity.action === "answer")) {
+    const output: z.infer<typeof MESSAGE_SENT_OUTPUT> = { ...delivery, action: identity.action };
+    process.stdout.write(`${JSON.stringify(output)}\n`);
+    return;
+  }
+  writeDelivery(delivery, options);
 }
 
 export async function cmdPipe(services: Services, args: string[]) {
@@ -177,7 +195,10 @@ export async function cmdMessage(services: Services, args: string[]): Promise<vo
       continue;
     }
     services.logger.forAgent(outcome.key).warn("message.refused", { reason: outcome.reason, target: outcome.key });
-    process.stdout.write(json ? JSON.stringify({ target: outcome.key, name: outcome.name, refused: outcome.reason }) + "\n" : `Refused ${outcome.name}: ${outcome.reason}\n`);
+    if (json) {
+      const output: z.infer<typeof MESSAGE_REFUSED_OUTPUT> = { target: outcome.key, name: outcome.name, refused: outcome.reason };
+      process.stdout.write(`${JSON.stringify(output)}\n`);
+    } else process.stdout.write(`Refused ${outcome.name}: ${outcome.reason}\n`);
   }
   if (outcomes.every((outcome) => outcome.kind === "refused")) process.exitCode = EXIT_CODES.failure.code;
 }
@@ -201,7 +222,10 @@ export async function cmdModel(services: Services, args: string[]): Promise<void
   const label = targetName(resolved);
   const spec = modelSpec((await admitModel(services, adapter, tuning.model, label)).model, tuning.thinking);
   const result = await setAgentModel(services, ent.key, spec, gov);
-  if (json) process.stdout.write(JSON.stringify({ target: handle, name: label, requested: modelArg, ...result }) + "\n");
+  if (json) {
+    const output: z.infer<typeof MODEL_OUTPUT> = { target: handle, name: label, requested: modelArg, ...result };
+    process.stdout.write(`${JSON.stringify(output)}\n`);
+  }
   else if (result.unchanged) process.stdout.write(`Kept ${label} on ${result.now}; no change.\n`);
   else process.stdout.write(`Changed ${label}'s model: ${result.old ?? "(unknown)"} ${ARROW} ${result.now}.\n`);
 }

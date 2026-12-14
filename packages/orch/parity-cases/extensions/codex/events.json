@@ -1,0 +1,178 @@
+{
+  "calls": [
+    {
+      "fn": "codexStateFallback",
+      "args": [
+        {}
+      ],
+      "result": true
+    },
+    {
+      "fn": "codexStateFallback",
+      "args": [
+        {
+          "output": "plain output"
+        }
+      ],
+      "result": true
+    },
+    {
+      "fn": "codexStateFallback",
+      "args": [
+        {
+          "output": "{\"type\":\"agent-turn-complete\"}"
+        }
+      ],
+      "result": false
+    },
+    {
+      "fn": "codexStateFallback",
+      "args": [
+        {
+          "output": "{\"payload\":{\"event\":{\"hook_event_name\":\"PermissionRequest\"}}}"
+        }
+      ],
+      "result": false
+    },
+    {
+      "fn": "codexStateFallback",
+      "args": [
+        {
+          "output": "{\"type\":\"turn_complete\"}"
+        }
+      ],
+      "result": false
+    },
+    {
+      "fn": "detectCodexState",
+      "args": [
+        {}
+      ],
+      "result": "working"
+    },
+    {
+      "fn": "detectCodexState",
+      "args": [
+        {
+          "output": "{\"type\":\"PermissionRequest\"}"
+        }
+      ],
+      "result": "blocked"
+    },
+    {
+      "fn": "detectCodexState",
+      "args": [
+        {
+          "output": "{\"type\":\"agent-turn-complete\"}",
+          "exitCode": 0
+        }
+      ],
+      "result": "done"
+    },
+    {
+      "fn": "detectCodexState",
+      "args": [
+        {
+          "output": "{\"type\":\"agent-turn-complete\"}",
+          "exitCode": 1
+        }
+      ],
+      "result": "error"
+    },
+    {
+      "fn": "detectCodexState",
+      "args": [
+        {
+          "output": "",
+          "exitCode": 0
+        }
+      ],
+      "result": "done"
+    },
+    {
+      "fn": "detectCodexState",
+      "args": [
+        {
+          "output": "",
+          "signal": "SIGTERM"
+        }
+      ],
+      "result": "error"
+    },
+    {
+      "fn": "detectCodexState",
+      "args": [
+        {
+          "output": "",
+          "signal": ""
+        }
+      ],
+      "result": "working"
+    },
+    {
+      "fn": "detectCodexState",
+      "args": [
+        {
+          "output": ""
+        }
+      ],
+      "result": "working"
+    },
+    {
+      "fn": "extractCodexResult",
+      "args": [
+        {
+          "output": "{\"last-assistant-message\":\" notify result \"}"
+        }
+      ],
+      "result": "notify result"
+    },
+    {
+      "fn": "extractCodexResult",
+      "args": [
+        {
+          "output": "{\"event\":{\"last_assistant_message\":\"nested\"}}"
+        }
+      ],
+      "result": "nested"
+    },
+    {
+      "fn": "extractCodexResult",
+      "args": [
+        {
+          "output": "{\"role\":\"assistant\",\"content\":[{\"text\":\"first\"},{\"output_text\":\"second\"}]}"
+        }
+      ],
+      "result": "first\nsecond"
+    },
+    {
+      "fn": "extractCodexResult",
+      "args": [
+        {
+          "output": "{\"item\":{\"type\":\"agent_message\",\"content\":\"item result\"}}"
+        }
+      ],
+      "result": "item result"
+    },
+    {
+      "fn": "extractCodexResult",
+      "args": [
+        {
+          "output": "{\"event\":\"none\"}"
+        }
+      ]
+    },
+    {
+      "fn": "readCodexSessionView",
+      "args": [
+        null
+      ]
+    },
+    {
+      "fn": "readCodexSessionView",
+      "args": [
+        "/no/such/codex-session.jsonl"
+      ]
+    }
+  ]
+}

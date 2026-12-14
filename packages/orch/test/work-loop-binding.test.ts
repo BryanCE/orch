@@ -79,7 +79,7 @@ describe("Cq4: results go to the enqueuer, not the runner", () => {
       logger,
       orchDir: dir,
       wake: controlledWake,
-      tickMs: 1_000,
+      tickMs: () => 1_000,
       signal: controller.signal,
       continuous: true,
       json: true,
@@ -103,7 +103,7 @@ describe("Cq4: results go to the enqueuer, not the runner", () => {
     logger: testLogger,
         orchDir: dir,
         wake: createWakeSignal(),
-        tickMs: 10,
+        tickMs: () => 10,
         once: true,
         json: true,
         settings: testDaemonServices({ orchDir: dir, settings: {} }).settings,
@@ -135,7 +135,7 @@ describe("a pushed task stays with its agent", () => {
     const first = addTask(dir, "first", {}, "enq");
     const second = addTask(dir, "second", {}, "enq");
     const pass = () => runWorkLoop({
-      logger: testLogger, orchDir: dir, wake: createWakeSignal(), tickMs: 10, once: true, json: true,
+      logger: testLogger, orchDir: dir, wake: createWakeSignal(), tickMs: () => 10, once: true, json: true,
       settings: services.settings, settingsFor: services.settingsFor, deliver: () => Promise.resolve("queued"),
       // The agent has not reported yet: it still reads idle.
       dispatch: () => Promise.resolve(),
@@ -152,7 +152,7 @@ describe("a pushed task stays with its agent", () => {
     const task = addTask(dir, "the work", {}, "enq");
     const delivered: { key: string; text: string; id: string }[] = [];
     await runWorkLoop({
-      logger: testLogger, orchDir: dir, wake: createWakeSignal(), tickMs: 10, once: true, json: true,
+      logger: testLogger, orchDir: dir, wake: createWakeSignal(), tickMs: () => 10, once: true, json: true,
       settings: services.settings, settingsFor: services.settingsFor,
       deliver: (key, text, id) => { delivered.push({ key, text, id }); return Promise.resolve("queued"); },
     });

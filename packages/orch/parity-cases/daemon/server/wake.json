@@ -1,0 +1,16 @@
+{
+  "calls": [
+    {
+      "fn": "CreateWakeSignal",
+      "args": [],
+      "result": {}
+    },
+    {
+      "fn": "Next",
+      "args": [
+        0
+      ],
+      "result": {}
+    }
+  ]
+}

@@ -314,7 +314,7 @@ describe("retention sweep", () => {
     logger: testLogger,
         orchDir,
         wake: createWakeSignal(),
-        tickMs: 1,
+        tickMs: () => 1,
         continuous: true,
         signal: controller.signal,
         settings: settingsManager,

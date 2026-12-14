@@ -16,6 +16,7 @@ import { resolveLifecycle, refuseForeignHolder, targetName } from "./resolve.ts"
 import { refuseNonOperatorOverride, whoAmI, type CallerSelf } from "./self.ts";
 import { sameSpace, spaceName } from "../shared/space.ts";
 import { hostLine, readAgentThroughOrchd } from "./agent-read.ts";
+import { type PaneAnswerOutput, type FocusOutput, type KeysOutput, type PaneListOutput, type MoveOutput, type ZoomOutput, type PeekOutput, type TabListOutput, type TabCloseOutput, type TabFocusOutput, type TabNewOutput, type TabRenameOutput } from "../protocol/output/fleet.ts";
 
 /** Why a pane verb does not apply, as the verb prints it. */
 interface PaneAnswer {
@@ -24,7 +25,10 @@ interface PaneAnswer {
 }
 
 function renderPaneAnswer(answer: PaneAnswer, json: boolean): void {
-  if (json) process.stdout.write(JSON.stringify({ outcome: "answer", reason: answer.reason, text: answer.text }) + "\n");
+  if (json) {
+    const output: PaneAnswerOutput = { outcome: "answer", reason: answer.reason, text: answer.text };
+    process.stdout.write(JSON.stringify(output) + "\n");
+  }
   else process.stdout.write(answer.text + "\n");
 }
 
@@ -62,10 +66,11 @@ async function listPanes(services: Services, flags: ParsedFlags): Promise<void> 
     : fleet.entities.filter((entity) => sameSpace(entity.space, self.space));
   const spaces = services.settings.current().spaces;
   if (json) {
-    process.stdout.write(JSON.stringify(entities.map((e) => ({ key: e.key, paneId: e.paneId, name: e.name,
+    const output: PaneListOutput = entities.map((e) => ({ key: e.key, paneId: e.paneId, name: e.name,
       tab: e.tabLabel, agent: e.agent, focused: e.focused, state: e.backendStatus ?? e.presence?.status?.state ?? null,
       backendStatus: e.backendStatus, sessionPath: e.sessionPath, presenceOnly: e.presenceOnly,
-      space: e.space, spaceName: spaceName(e.space, spaces) })), null, 2) + "\n");
+      space: e.space, spaceName: spaceName(e.space, spaces) }));
+    process.stdout.write(JSON.stringify(output, null, 2) + "\n");
     return;
   }
   const showSpace = all && new Set(entities.map((e) => e.space ?? "-")).size > 1;
@@ -103,7 +108,10 @@ export async function cmdKeys(services: Services, args: string[]): Promise<void>
   const self = await whoAmI(services);
   const acted = await actOnPane(services, self, target, steal, json, { kind: "keys", keys });
   if (acted === null) return;
-  if (json) process.stdout.write(JSON.stringify({ target: acted.done.handle, keys, sent: true }) + "\n");
+  if (json) {
+    const output: KeysOutput = { target: acted.done.handle, keys, sent: true };
+    process.stdout.write(JSON.stringify(output) + "\n");
+  }
   else process.stdout.write(`Sent keys to ${acted.name}: ${keys.join(" ")}\n`);
 }
 
@@ -120,7 +128,8 @@ export async function cmdPeek(services: Services, args: string[]): Promise<void>
   }
   const screen = lookup.text;
   if (json) {
-    process.stdout.write(JSON.stringify({ target, host, pane: lookup.handle, screen, lines: n }) + "\n");
+    const output: PeekOutput = { target, host, pane: lookup.handle, screen, lines: n };
+    process.stdout.write(JSON.stringify(output) + "\n");
     return;
   }
   process.stdout.write(hostLine(host));
@@ -142,7 +151,7 @@ async function listTabs(services: Services, flags: ParsedFlags): Promise<void> {
   const json = flags.has("--json");
   const listed = await tabVerb(services, { kind: "list", all }, false, json);
   if (listed?.kind !== "list") return;
-  const tabs = listed.tabs;
+  const tabs: TabListOutput = listed.tabs;
   if (writeEmptyOrJson(tabs, json, "No groups available.")) return;
   // The plexer coordinate each tab sits in: a space's home, in orch's words.
   const showHome = all && new Set(tabs.map((t) => t.workspace ?? "-")).size > 1;
@@ -161,7 +170,10 @@ async function listTabs(services: Services, flags: ParsedFlags): Promise<void> {
 async function cmdTabNew(services: Services, flags: ParsedFlags, json: boolean): Promise<void> {
   const created = await tabVerb(services, { kind: "new", label: flags.value("--label") ?? null, cwd: flags.value("--dir") ?? process.cwd(), space: flags.value("--space") ?? null }, false, json);
   if (created?.kind !== "created") return;
-  if (json) process.stdout.write(JSON.stringify({ group: created.group, rootHandle: created.rootHandle }) + "\n");
+  if (json) {
+    const output: TabNewOutput = { group: created.group, rootHandle: created.rootHandle };
+    process.stdout.write(JSON.stringify(output) + "\n");
+  }
   else process.stdout.write(`Created group "${created.group.label}".\n`);
 }
 
@@ -172,15 +184,24 @@ async function cmdTabAct(services: Services, action: Extract<TabAction, { kind: 
   const { tab } = done;
   switch (action.kind) {
     case "rename":
-      if (json) process.stdout.write(JSON.stringify({ tab: tab.id, label: action.label, renamed: true }) + "\n");
+      if (json) {
+        const output: TabRenameOutput = { tab: tab.id, label: action.label, renamed: true };
+        process.stdout.write(JSON.stringify(output) + "\n");
+      }
       else process.stdout.write(`Renamed group "${tab.label}" ${ARROW} "${action.label}".\n`);
       return;
     case "close":
-      if (json) process.stdout.write(JSON.stringify({ tab: tab.id, closed: true }) + "\n");
+      if (json) {
+        const output: TabCloseOutput = { tab: tab.id, closed: true };
+        process.stdout.write(JSON.stringify(output) + "\n");
+      }
       else process.stdout.write(`Closed group "${tab.label}".\n`);
       return;
     case "focus":
-      if (json) process.stdout.write(JSON.stringify({ tab: tab.id, focused: true }) + "\n");
+      if (json) {
+        const output: TabFocusOutput = { tab: tab.id, focused: true };
+        process.stdout.write(JSON.stringify(output) + "\n");
+      }
       else process.stdout.write(`Focused group "${tab.label}".\n`);
       return;
     default: {
@@ -217,7 +238,10 @@ export async function cmdFocus(services: Services, args: string[]): Promise<void
   const self = await whoAmI(services);
   const acted = await actOnPane(services, self, target, steal, json, { kind: "focus" });
   if (acted === null) return;
-  if (json) process.stdout.write(JSON.stringify({ target: acted.done.handle, focused: true }) + "\n");
+  if (json) {
+    const output: FocusOutput = { target: acted.done.handle, focused: true };
+    process.stdout.write(JSON.stringify(output) + "\n");
+  }
   else process.stdout.write(`Focused ${acted.name}.\n`);
 }
 
@@ -237,7 +261,10 @@ export async function cmdZoom(services: Services, args: string[]): Promise<void>
   const self = await whoAmI(services);
   const acted = await actOnPane(services, self, target, steal, json, { kind: "zoom", mode: zoomMode });
   if (acted === null) return;
-  if (json) process.stdout.write(JSON.stringify({ target: acted.done.handle, mode: zoomMode, zoomed: true }) + "\n");
+  if (json) {
+    const output: ZoomOutput = { target: acted.done.handle, mode: zoomMode, zoomed: true };
+    process.stdout.write(JSON.stringify(output) + "\n");
+  }
   else process.stdout.write(`Set zoom ${zoomMode} on ${acted.name}.\n`);
 }
 
@@ -270,6 +297,9 @@ export async function cmdMove(services: Services, args: string[]): Promise<void>
   }
   if (acted === null) return;
   const groupId = acted.done.group;
-  if (json) process.stdout.write(JSON.stringify({ target: acted.done.handle, moved: true, newTab, tab: groupId }) + "\n");
+  if (json) {
+    const output: MoveOutput = { target: acted.done.handle, moved: true, newTab, tab: groupId };
+    process.stdout.write(JSON.stringify(output) + "\n");
+  }
   else process.stdout.write(`Moved ${acted.name}${newTab ? "to a new group" : `to group ${groupId}`}.\n`);
 }

@@ -307,10 +307,8 @@ func queueReap(ctx context.Context, services types.DaemonClient, invocation cli.
 			return err
 		}
 		if invocation.Flags.Has("--json") {
-			writeText(orchjson.Text(struct {
-				Id    string `json:"id"`
-				State string `json:"state"`
-			}{id, "reaped"}, false) + "\n")
+			output := orchd.QueueReapOutput{Id: id, State: orchd.Reaped}
+			writeText(orchjson.Text(output, false) + "\n")
 		} else {
 			writeText("Reaped task " + id + ".\n")
 		}

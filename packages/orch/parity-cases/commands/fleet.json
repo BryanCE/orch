@@ -1,0 +1,69 @@
+{
+  "calls": [
+    {
+      "fn": "readFleet",
+      "args": [
+        "rows"
+      ],
+      "result": {
+        "views": [
+          {
+            "id": "agent-a",
+            "name": "agent-a",
+            "label": null,
+            "harnessId": "pi",
+            "createdAt": 1,
+            "kind": "agent",
+            "spawnedBy": null,
+            "spawnedByName": null,
+            "rootAgentId": "agent-a",
+            "heldBy": null,
+            "environment": {
+              "plexer": null,
+              "handle": null,
+              "space": null,
+              "worktree": null,
+              "branch": null,
+              "worktreeBase": null,
+              "worktreeProvider": null,
+              "host": {
+                "id": "host-local",
+                "name": "local",
+                "os": "linux"
+              },
+              "cwd": "/"
+            },
+            "tuning": {
+              "model": null,
+              "thinking": null
+            },
+            "form": null,
+            "endedAt": null
+          }
+        ],
+        "presence": [],
+        "entities": []
+      }
+    },
+    {
+      "fn": "readFleet",
+      "args": [
+        "empty"
+      ],
+      "result": {
+        "views": [],
+        "presence": [],
+        "entities": []
+      }
+    },
+    {
+      "fn": "readFleet",
+      "args": [
+        "refuse"
+      ],
+      "result": {
+        "error": "refused"
+      }
+    }
+  ]
+}

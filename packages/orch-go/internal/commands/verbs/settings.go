@@ -1183,18 +1183,11 @@ func collectSettingsProvenance(session *commands.SettingsSession, current types.
 // agentColumn is the last table column: who may write the row. Blank is the human alone.
 const agentColumn = "agent"
 
-// provenanceEntry is one row of the settings JSON.
-type provenanceEntry struct {
-	Value         any    `json:"value"`
-	Source        string `json:"source"`
-	AgentWritable bool   `json:"agentWritable"`
-}
-
 func printSettingsJSON(current types.OrchSettings, provenance []ProvenanceRow, project types.ProjectSettings) {
 	enabledSet := len(current.Enabled.Adapters) > 0 || len(current.Enabled.Backends) > 0
 	out := orchjson.OrderedObject{}
 	positions := map[string]int{}
-	put := func(key string, entry provenanceEntry) {
+	put := func(key string, entry orchd.SettingProvenance) {
 		if position, present := positions[key]; present {
 			out[position].Value = entry
 			return
@@ -1203,16 +1196,16 @@ func printSettingsJSON(current types.OrchSettings, provenance []ProvenanceRow, p
 		out = append(out, orchjson.OrderedField{Key: key, Value: entry})
 	}
 	for _, row := range provenance {
-		put(row.Key, provenanceEntry{Value: row.Value, Source: string(row.Source), AgentWritable: row.AgentWritable})
+		put(row.Key, orchd.SettingProvenance{Value: row.Value, Source: orchd.SettingProvenanceSource(row.Source), AgentWritable: row.AgentWritable})
 	}
-	enabledSource := "default"
+	enabledSource := orchd.SettingProvenanceSource("default")
 	if enabledSet {
 		enabledSource = "global"
 	}
-	put("enabled", provenanceEntry{Value: current.Enabled, Source: enabledSource})
-	put("project_file", provenanceEntry{Value: project.File, Source: string(project.State.Kind)})
+	put("enabled", orchd.SettingProvenance{Value: current.Enabled, Source: enabledSource})
+	put("project_file", orchd.SettingProvenance{Value: project.File, Source: orchd.SettingProvenanceSource(project.State.Kind)})
 	if string(project.State.Kind) == "invalid" {
-		put("project_error", provenanceEntry{Value: project.State.Message, Source: "invalid"})
+		put("project_error", orchd.SettingProvenance{Value: project.State.Message, Source: "invalid"})
 	}
 	fmt.Fprintln(commands.Stdout, orchjson.Text(out, true))
 }

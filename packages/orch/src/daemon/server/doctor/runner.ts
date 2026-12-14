@@ -139,7 +139,7 @@ export async function runDoctor(services: DoctorContext): Promise<CheckResult[]>
   const bindingChecks = settings
     ? await checkBindingAnswers(enabledAdapters.map((id) => resolveAdapter(id)), { pipes: services.pipes, timeoutMs: settings.timeouts.acp_probe_ms })
     : [];
-  const serverChecks = settings ? await checkServerAnswers(enabledAdapters.map((id) => resolveAdapter(id)), { pipes: services.pipes, settings, logger }) : [];
+  const serverChecks = settings ? await checkServerAnswers(enabledAdapters.map((id) => resolveAdapter(id)), { pipes: services.pipes, settings: () => settings, logger }) : [];
   let livePairs: CheckResult[];
   try {
     livePairs = settings ? await checkLiveFleetPairs(orchDir, settings, logger) : [];

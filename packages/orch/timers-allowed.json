@@ -424,13 +424,13 @@
     }
   },
   "packages/orch/src/daemon/server/status-report.ts": {
-    "setInterval": {
+    "setTimeout": {
       "count": 1,
       "reason": "sample: a pane's process belongs to the plexer, which sends no exit event, and retention age changes with the clock. A held or headless agent's exit does not wait for this: its child's exit runs the pass at once."
     }
   },
   "packages/orch-go/internal/daemon/server/status-report.go": {
-    "time.NewTicker": {
+    "time.NewTimer": {
       "count": 1,
       "reason": "sample: a pane's process belongs to the plexer, which sends no exit event, and retention age changes with the clock. A held or headless agent's exit does not wait for this: its child's exit runs the pass at once."
     }

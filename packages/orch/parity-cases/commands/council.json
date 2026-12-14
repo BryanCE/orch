@@ -1,0 +1,137 @@
+{
+  "calls": [
+    {
+      "fn": "renderScores",
+      "args": [
+        {
+          "name": "empty",
+          "directory": "/tmp/council",
+          "members": [],
+          "reviews": [],
+          "scale": 10,
+          "stop": {
+            "stop": "rounds",
+            "rounds": 2
+          },
+          "closedAt": null,
+          "stopped": null
+        }
+      ],
+      "result": "Council empty, open. 0 rounds run. It stops after 2 rounds. Scores are out of 10."
+    },
+    {
+      "fn": "renderScores",
+      "args": [
+        {
+          "name": "review",
+          "directory": "/tmp/council",
+          "members": [
+            "alpha",
+            "模型"
+          ],
+          "reviews": [
+            {
+              "round": 1,
+              "member": "alpha",
+              "score": 8,
+              "problem": null,
+              "scoredAt": 10,
+              "model": "provider/model",
+              "cost": 0.25
+            },
+            {
+              "round": 1,
+              "member": "模型",
+              "score": null,
+              "problem": null,
+              "scoredAt": null,
+              "model": null,
+              "cost": null
+            },
+            {
+              "round": 2,
+              "member": "alpha",
+              "score": null,
+              "problem": "bad review",
+              "scoredAt": 20,
+              "model": "provider/new",
+              "cost": 0.5
+            }
+          ],
+          "scale": 10,
+          "stop": {
+            "stop": "score",
+            "targetScore": 8,
+            "patience": 2
+          },
+          "closedAt": null,
+          "stopped": null
+        }
+      ],
+      "result": "Council review, open. 2 rounds run. It stops at a mean of 8, or after 3 rounds in a row without a rise. Scores are out of 10.\nMEMBER  MODEL         R1       R2  COST\n------  ------------  -------  --  -----\nalpha   provider/new  8        ?   $0.75\n模型      -             running  -   -\nmean                  8.0      -   $0.75\nRound 2, alpha: bad review."
+    },
+    {
+      "fn": "renderScores",
+      "args": [
+        {
+          "name": "running",
+          "directory": "/tmp/council",
+          "members": [
+            "member"
+          ],
+          "reviews": [
+            {
+              "round": 1,
+              "member": "member",
+              "score": null,
+              "problem": null,
+              "scoredAt": null,
+              "model": null,
+              "cost": null
+            }
+          ],
+          "scale": 5,
+          "stop": {
+            "stop": "score",
+            "targetScore": 4,
+            "patience": 1
+          },
+          "closedAt": null,
+          "stopped": null
+        }
+      ],
+      "result": "Council running, open. 1 rounds run. It stops at a mean of 4, or after 2 rounds in a row without a rise. Scores are out of 5.\nMEMBER  MODEL  R1       COST\n------  -----  -------  ----\nmember  -      running  -\nmean           -        -"
+    },
+    {
+      "fn": "renderScores",
+      "args": [
+        {
+          "name": "closed",
+          "directory": "/tmp/council",
+          "members": [
+            "member"
+          ],
+          "reviews": [
+            {
+              "round": 3,
+              "member": "member",
+              "score": 10,
+              "problem": null,
+              "scoredAt": 30,
+              "model": "model",
+              "cost": 0
+            }
+          ],
+          "scale": 10,
+          "stop": {
+            "stop": "rounds",
+            "rounds": 3
+          },
+          "closedAt": 40,
+          "stopped": "reached target"
+        }
+      ],
+      "result": "Council closed, closed. 1 rounds run. It stops after 3 rounds. Scores are out of 10.\nMEMBER  MODEL  R3    COST\n------  -----  ----  -----\nmember  model  10    $0.00\nmean           10.0  $0.00\nCouncil closed reached target."
+    }
+  ]
+}

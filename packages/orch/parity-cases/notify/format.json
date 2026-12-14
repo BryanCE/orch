@@ -1,0 +1,183 @@
+{
+  "calls": [
+    {
+      "fn": "oneLine",
+      "args": [
+        "  a\n\t b  "
+      ],
+      "result": "a b"
+    },
+    {
+      "fn": "spaceColor",
+      "args": [
+        "work"
+      ],
+      "result": "#2563eb"
+    },
+    {
+      "fn": "spaceColor",
+      "args": [
+        "🚀"
+      ],
+      "result": "#2563eb"
+    },
+    {
+      "fn": "spaceLabelForKey",
+      "args": [
+        "agent:one"
+      ],
+      "result": "space"
+    },
+    {
+      "fn": "abstractAgentLabel",
+      "args": [
+        "space",
+        "worker:alpha"
+      ],
+      "result": "space/agent-alpha"
+    },
+    {
+      "fn": "spaceTag",
+      "args": [
+        "work",
+        false
+      ],
+      "result": "[work]"
+    },
+    {
+      "fn": "spaceTag",
+      "args": [
+        "work",
+        true
+      ],
+      "result": "\u001b[34m[work]\u001b[0m"
+    },
+    {
+      "fn": "notificationText",
+      "args": [
+        {
+          "type": "transition",
+          "key": "worker:alpha",
+          "ts": "2026-01-01T00:00:00.000Z",
+          "seq": 2,
+          "agent": "agent-1",
+          "name": " Alpha ",
+          "space": "work",
+          "tab": "main",
+          "model": "m1",
+          "host": {
+            "id": "host-1",
+            "name": "local",
+            "os": "linux"
+          },
+          "oldState": "working",
+          "newState": "done",
+          "task": "finish this",
+          "lastText": "Q: done",
+          "cost": 1.25
+        },
+        {
+          "summaryChars": 20
+        }
+      ],
+      "result": {
+        "title": "DONE [work] Alpha: done",
+        "body": "DONE [work] Alpha: done\nSpace: work (#2563eb)\nTab: main\nModel: m1\nTask: finish this\nCost: $1.25"
+      }
+    },
+    {
+      "fn": "notificationText",
+      "args": [
+        {
+          "type": "transition",
+          "key": "worker:alpha",
+          "ts": "2026-01-01T00:00:00.000Z",
+          "seq": 2,
+          "agent": "agent-1",
+          "name": " Alpha ",
+          "space": "work",
+          "tab": "main",
+          "model": "m1",
+          "host": {
+            "id": "host-1",
+            "name": "local",
+            "os": "linux"
+          },
+          "oldState": "working",
+          "newState": "done",
+          "task": "finish this",
+          "lastText": "Q: done",
+          "cost": 1.25
+        },
+        {
+          "colorize": true,
+          "summaryChars": 3
+        }
+      ],
+      "result": {
+        "title": "DONE \u001b[34m[work]\u001b[0m Alpha: don",
+        "body": "DONE \u001b[34m[work]\u001b[0m Alpha: don\nSpace: work (#2563eb)\nTab: main\nModel: m1\nTask: finish this\nCost: $1.25"
+      }
+    },
+    {
+      "fn": "payload",
+      "args": [
+        {
+          "type": "transition",
+          "key": "worker:alpha",
+          "ts": "2026-01-01T00:00:00.000Z",
+          "seq": 2,
+          "agent": "agent-1",
+          "name": " Alpha ",
+          "space": "work",
+          "tab": "main",
+          "model": "m1",
+          "host": {
+            "id": "host-1",
+            "name": "local",
+            "os": "linux"
+          },
+          "oldState": "working",
+          "newState": "done",
+          "task": "finish this",
+          "lastText": "Q: done",
+          "cost": 1.25
+        },
+        20
+      ],
+      "result": "{\"title\":\"DONE [work] Alpha: done\",\"body\":\"DONE [work] Alpha: done\\nSpace: work (#2563eb)\\nTab: main\\nModel: m1\\nTask: finish this\\nCost: $1.25\",\"space\":\"work\",\"spaceColor\":\"#2563eb\",\"host\":\"local\",\"key\":\"worker:alpha\",\"agent\":\"Alpha\",\"name\":\" Alpha \",\"tab\":\"main\",\"model\":\"m1\",\"oldState\":\"working\",\"newState\":\"done\",\"seq\":2,\"task\":\"finish this\",\"cost\":1.25,\"ts\":\"2026-01-01T00:00:00.000Z\",\"lastError\":null}"
+    },
+    {
+      "fn": "notifySinkLabel",
+      "args": [
+        {
+          "id": "desktop"
+        }
+      ],
+      "result": "desktop"
+    },
+    {
+      "fn": "notifySinkLabel",
+      "args": [
+        {
+          "id": "webhook",
+          "url": "https://example.test"
+        }
+      ],
+      "result": "webhook https://example.test"
+    },
+    {
+      "fn": "notifySinkLabel",
+      "args": [
+        {
+          "id": "command",
+          "command": [
+            "echo",
+            "3"
+          ]
+        }
+      ],
+      "result": "command echo 3"
+    }
+  ]
+}

@@ -11,6 +11,8 @@ import type { AdapterId } from "../types/adapter.ts";
 import type { HarnessModel } from "../protocol/shapes/spawn.ts";
 import type { OrchSettings } from "../types/settings.ts";
 import type { CatalogueReader, HarnessSection, ModelFilters, ModelRow } from "../types/command.ts";
+import { MODELS_OUTPUT } from "../protocol/output/settings.ts";
+import type { z } from "zod";
 
 /**
  * `orch models` — what each installed harness says it can run.
@@ -148,5 +150,10 @@ export async function cmdModels(services: Services, args: string[]): Promise<voi
     writePickedSpec(sections, pick);
     return;
   }
-  process.stdout.write(json ? JSON.stringify({ harnesses: sections }, null, 2) + "\n" : renderSections(sections));
+  if (json) {
+    const output: z.infer<typeof MODELS_OUTPUT> = { harnesses: sections };
+    process.stdout.write(JSON.stringify(output, null, 2) + "\n");
+    return;
+  }
+  process.stdout.write(renderSections(sections));
 }

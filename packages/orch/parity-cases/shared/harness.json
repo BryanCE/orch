@@ -1,0 +1,145 @@
+{
+  "calls": [
+    {
+      "fn": "noCompaction",
+      "args": [],
+      "result": {
+        "env": {},
+        "args": []
+      }
+    },
+    {
+      "fn": "noExtension",
+      "args": [],
+      "result": {
+        "id": "none",
+        "bridge": null,
+        "hooks": null,
+        "supported": null
+      }
+    },
+    {
+      "fn": "launchCompaction",
+      "args": [],
+      "result": {
+        "env": {
+          "LIMIT": "123"
+        },
+        "args": []
+      }
+    },
+    {
+      "fn": "buildInteractiveArgv",
+      "args": [
+        "agent",
+        {
+          "model": "m"
+        }
+      ],
+      "result": [
+        "agent",
+        "--model",
+        "m"
+      ]
+    },
+    {
+      "fn": "buildInteractiveArgv",
+      "args": [
+        "agent",
+        {}
+      ],
+      "result": [
+        "agent"
+      ]
+    },
+    {
+      "fn": "buildHeadlessArgv",
+      "args": [
+        "agent",
+        [
+          "--quiet"
+        ],
+        {
+          "model": "m"
+        },
+        "prompt"
+      ],
+      "result": [
+        "agent",
+        "--quiet",
+        "--model",
+        "m",
+        "prompt"
+      ]
+    },
+    {
+      "fn": "buildHeadlessArgv",
+      "args": [
+        "agent",
+        [],
+        {},
+        "prompt"
+      ],
+      "result": [
+        "agent",
+        "prompt"
+      ]
+    },
+    {
+      "fn": "isAdapterId",
+      "args": [
+        "pi"
+      ],
+      "result": true
+    },
+    {
+      "fn": "isAdapterId",
+      "args": [
+        "bad"
+      ],
+      "result": false
+    },
+    {
+      "fn": "isLifecycleVerb",
+      "args": [
+        "reset"
+      ],
+      "result": true
+    },
+    {
+      "fn": "isLifecycleVerb",
+      "args": [
+        "bad"
+      ],
+      "result": false
+    },
+    {
+      "fn": "echoesPrompts",
+      "args": [
+        {
+          "id": "x",
+          "bridge": null,
+          "supported": null,
+          "hooks": {
+            "reports": [
+              "prompt"
+            ]
+          }
+        }
+      ],
+      "result": true
+    },
+    {
+      "fn": "echoesPrompts",
+      "args": [
+        {
+          "id": "x",
+          "bridge": null,
+          "supported": null,
+          "hooks": null
+        }
+      ],
+      "result": false
+    }
+  ]
+}

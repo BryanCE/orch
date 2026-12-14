@@ -10,7 +10,7 @@ export const EXIT_CODES = {
 export const FLAG_ARITY = z.enum(["none", "one", "many"]).meta({ id: "FlagArity", description: "The number of values a flag takes: none, one, or many." });
 export type FlagArity = z.infer<typeof FLAG_ARITY>;
 
-export const FLAG_SPEC = z.object({
+export const FLAG_SPEC = z.strictObject({
   name: z.string().min(1).describe("The long spelling of the flag, including its dashes."),
   aliases: z.array(z.string().min(1)).readonly().optional().describe("Other spellings of the flag, including their dashes."),
   arity: FLAG_ARITY,
@@ -23,7 +23,7 @@ export type FlagSpec = z.infer<typeof FLAG_SPEC>;
 export const HELP_SECTION = z.enum(["observe", "dispatch", "collect", "queue", "review", "agents", "tabs", "maintenance"]).meta({ id: "HelpSection", description: "A section of the orch help map." });
 export type HelpSection = z.infer<typeof HELP_SECTION>;
 
-export const COMMAND_SPEC = z.object({
+export const COMMAND_SPEC = z.strictObject({
   name: z.string().min(1).describe("The command name as it appears in the CLI."),
   aliases: z.array(z.string().min(1)).readonly().optional().describe("Other command spellings accepted by the CLI."),
   section: HELP_SECTION.optional(),

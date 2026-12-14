@@ -53,7 +53,7 @@ export const NotifyEntrySchema = z.discriminatedUnion("id", [
       } catch {
         return false;
       }
-    }, "must be an http or https URL").meta({ "x-orch-check": SETTINGS_CHECKS.httpUrl }),
+    }, "must be an http or https URL").meta({ "x-orch-check": SETTINGS_CHECKS.httpUrl, description: "The http or https URL each event is posted to." }),
   }),
   z.strictObject({
     id: z.literal("command"),
@@ -61,7 +61,7 @@ export const NotifyEntrySchema = z.discriminatedUnion("id", [
     command: z.union([
       z.string().min(1),
       z.tuple([z.string().min(1)], z.string()),
-    ]),
+    ]).describe("The command run for each event: one shell line, or a program followed by its arguments."),
   }),
   z.strictObject({ id: z.literal("sound"), on: NotifyOnSchema }),
   ...PLEXER_IDS.map((id) => z.strictObject({ id: z.literal(id), on: NotifyOnSchema })),

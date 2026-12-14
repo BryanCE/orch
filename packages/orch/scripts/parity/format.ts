@@ -1,3 +1,4 @@
+// parity: live
 import { formatAge, formatHostOffline, formatTimestamp } from "../../src/format.ts";
 import { call, printCalls } from "./calls.ts";
 

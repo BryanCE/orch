@@ -13,7 +13,7 @@ export const PROMPT_CHANGE = z.discriminatedUnion("kind", [
 
 export type PromptChange = z.infer<typeof PROMPT_CHANGE>;
 
-export const BRIDGE_NOTIFICATION = z.object({
+export const BRIDGE_NOTIFICATION = z.strictObject({
   key: nonBlank.describe("The key of the agent whose state changed."),
   agent: z.string().nullable().describe("The agent's id, or null when the session has none."),
   tab: z.string().nullable().describe("The tab the agent runs in, or null when it has none."),
@@ -33,9 +33,9 @@ export const BRIDGE_NOTIFICATION = z.object({
  */
 export type BridgeNotification = z.infer<typeof BRIDGE_NOTIFICATION>;
 
-const MODEL_REF = z.object({ provider: z.string().describe("The provider that serves the model."), id: z.string().describe("The model's id at that provider.") }).meta({ id: "ModelRef", description: "The model a run used." });
+const MODEL_REF = z.strictObject({ provider: z.string().describe("The provider that serves the model."), id: z.string().describe("The model's id at that provider.") }).meta({ id: "ModelRef", description: "The model a run used." });
 
-const RUN_FACTS = z.object({
+const RUN_FACTS = z.strictObject({
   model: MODEL_REF.nullish(),
   thinking: z.string().nullish().describe("The thinking level the run uses, as the harness names it."),
   task: z.string().nullish().describe("The task the run works on."),
@@ -48,7 +48,7 @@ const RUN_FACTS = z.object({
 
 
 /** How much of its context window an agent has used. */
-export const CONTEXT_USE = z.object({
+export const CONTEXT_USE = z.strictObject({
   tokens: z.number().describe("The context tokens in use."),
   percent: z.number().nullish().describe("The share of the context window in use, as a percent."),
 }).meta({ id: "ContextUse", description: "How much of its context window an agent has used." });

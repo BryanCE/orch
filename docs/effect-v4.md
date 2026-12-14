@@ -61,7 +61,9 @@ The daemon root becomes one scoped program. `startDaemon` in `src/daemon/server/
 | --- | --- |
 | `acquireDaemonRegistration` / `releaseDaemonRegistration`, `acquireDaemonLock` / `releaseDaemonLock` | `Effect.acquireRelease` |
 | `startRpcServer` / `server.close()` | `Effect.acquireRelease` |
-| `setInterval` outbox drain, idle check; `startLivenessTick`; `watchSettings` | `Effect.forkScoped(Effect.repeat(job, Schedule.spaced(ms)))` |
+| Outbox drain, then wait for `wakeOutbox` or the next retry deadline; a failed drain waits for a wake because its retry time is unknown | `Effect.forkScoped` around a drain loop; `Effect.callback` for the wake signal, composed with `Effect.timeout` when a deadline exists |
+| `startLivenessTick`: periodically probes operating-system process liveness; orchd also runs a pass when it observes a process end. Processes orchd did not start have no end event. | `Effect.forkScoped(Effect.repeat(pass, Schedule.spaced(ms)))`, with the observed process-end path invoking `pass` directly |
+| `watchSettings`: directory events trigger reloads; successful changes notify subscribers, which apply held-setting updates. | A scoped `node:fs` watcher bridged with `Effect.callback` (or `Stream.callback` for the change notifications); closing the scope closes the watcher |
 | `runWorkLoop` + `AbortController` + `state.workLoop` | `Effect.forkScoped`; interruption replaces the signal |
 | `wake.next(ms, signal)` | `Effect.callback` with the wake as the resume; `Effect.timeout(ms)` |
 | `waitForWorking` do/while | `Effect.repeat` until the predicate, under `Effect.timeout` |

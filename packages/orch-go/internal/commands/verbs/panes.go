@@ -62,11 +62,7 @@ type PaneAnswer struct {
 
 func renderPaneAnswer(answer PaneAnswer, jsonOut bool) {
 	if jsonOut {
-		write(orchjson.Text(struct {
-			Outcome string `json:"outcome"`
-			Reason  string `json:"reason"`
-			Text    string `json:"text"`
-		}{"answer", answer.Reason, answer.Text}, false) + "\n")
+		write(orchjson.Text(orchd.PaneAnswerOutput{Outcome: orchd.PaneAnswerOutputOutcomeAnswer, Reason: orchd.PaneAnswerReason(answer.Reason), Text: answer.Text}, false) + "\n")
 	} else {
 		write(answer.Text + "\n")
 	}
@@ -163,27 +159,13 @@ func listPanes(ctx context.Context, services types.Services, flags cli.ParsedFla
 	}
 	spaces := current.Spaces
 	if jsonOut {
-		type paneRow struct {
-			Key           string  `json:"key"`
-			PaneId        *string `json:"paneId"`
-			Name          *string `json:"name"`
-			Tab           *string `json:"tab"`
-			Agent         *string `json:"agent"`
-			Focused       bool    `json:"focused"`
-			State         *string `json:"state"`
-			BackendStatus *string `json:"backendStatus"`
-			SessionPath   *string `json:"sessionPath"`
-			PresenceOnly  bool    `json:"presenceOnly"`
-			Space         *string `json:"space"`
-			SpaceName     *string `json:"spaceName"`
-		}
-		rows := make([]paneRow, len(entities))
+		rows := make(orchd.PaneListOutput, len(entities))
 		for i, e := range entities {
 			state := e.BackendStatus
 			if state == nil {
 				state = presenceState(e)
 			}
-			rows[i] = paneRow{e.Key, e.PaneId, e.Name, e.TabLabel, e.Agent, e.Focused, state, e.BackendStatus, e.SessionPath, e.PresenceOnly, e.Space, shared.SpaceName(e.Space, spaces)}
+			rows[i] = orchd.PaneListRow{Key: e.Key, PaneId: e.PaneId, Name: e.Name, Tab: e.TabLabel, Agent: e.Agent, Focused: e.Focused, State: state, BackendStatus: e.BackendStatus, SessionPath: e.SessionPath, PresenceOnly: e.PresenceOnly, Space: e.Space, SpaceName: shared.SpaceName(e.Space, spaces)}
 		}
 		write(orchjson.Text(rows, true) + "\n")
 		return nil
@@ -318,11 +300,7 @@ func CmdKeys(ctx context.Context, services types.Services, args []string) error 
 		return err
 	}
 	return runPaneAction(ctx, services, options, action, func(acted *actedPane) (any, string) {
-		return struct {
-			Target string   `json:"target"`
-			Keys   []string `json:"keys"`
-			Sent   bool     `json:"sent"`
-		}{acted.done.Handle, keys, true}, "Sent keys to " + acted.name + ": " + strings.Join(keys, " ") + "\n"
+		return orchd.KeysOutput{Target: acted.done.Handle, Keys: keys, Sent: orchd.KeysOutputSentTrue}, "Sent keys to " + acted.name + ": " + strings.Join(keys, " ") + "\n"
 	})
 }
 
@@ -364,13 +342,7 @@ func CmdPeek(ctx context.Context, services types.Services, args []string) error 
 	}
 	screen := lookup.Text
 	if options.json {
-		write(orchjson.Text(struct {
-			Target string  `json:"target"`
-			Host   any     `json:"host"`
-			Pane   string  `json:"pane"`
-			Screen string  `json:"screen"`
-			Lines  float64 `json:"lines"`
-		}{options.target, read.Host, lookup.Handle, screen, n}, false) + "\n")
+		write(orchjson.Text(orchd.PeekOutput{Target: options.target, Host: read.Host, Pane: lookup.Handle, Screen: screen, Lines: n}, false) + "\n")
 		return nil
 	}
 	write(commands.HostLine(read.Host))
@@ -509,10 +481,7 @@ func cmdTabNew(ctx context.Context, services types.Services, flags cli.ParsedFla
 	}
 	return tabVerb(ctx, services, request, false, jsonOut, "created", func(created tabView) error {
 		if jsonOut {
-			write(orchjson.Text(struct {
-				Group      any `json:"group"`
-				RootHandle any `json:"rootHandle"`
-			}{created.Group, created.RootHandle}, false) + "\n")
+			write(orchjson.Text(orchd.TabNewOutput{Group: created.Group, RootHandle: created.RootHandle}, false) + "\n")
 		} else {
 			write(fmt.Sprintf("Created group %q.\n", paneText(created.Group.Label, "")))
 		}
@@ -553,29 +522,19 @@ func cmdTabAct(ctx context.Context, services types.Services, action tabAction, s
 		switch action.kind {
 		case "rename":
 			if jsonOut {
-				write(orchjson.Text(struct {
-					Tab     string `json:"tab"`
-					Label   string `json:"label"`
-					Renamed bool   `json:"renamed"`
-				}{tab.Id, action.label, true}, false) + "\n")
+				write(orchjson.Text(orchd.TabRenameOutput{Tab: tab.Id, Label: action.label, Renamed: orchd.TabRenameOutputRenamedTrue}, false) + "\n")
 			} else {
 				write(fmt.Sprintf("Renamed group %q %s %q.\n", label, util.ARROW, action.label))
 			}
 		case "close":
 			if jsonOut {
-				write(orchjson.Text(struct {
-					Tab    string `json:"tab"`
-					Closed bool   `json:"closed"`
-				}{tab.Id, true}, false) + "\n")
+				write(orchjson.Text(orchd.TabCloseOutput{Tab: tab.Id, Closed: orchd.TabCloseOutputClosedTrue}, false) + "\n")
 			} else {
 				write(fmt.Sprintf("Closed group %q.\n", label))
 			}
 		case "focus":
 			if jsonOut {
-				write(orchjson.Text(struct {
-					Tab     string `json:"tab"`
-					Focused bool   `json:"focused"`
-				}{tab.Id, true}, false) + "\n")
+				write(orchjson.Text(orchd.TabFocusOutput{Tab: tab.Id, Focused: orchd.TabFocusOutputFocusedTrue}, false) + "\n")
 			} else {
 				write(fmt.Sprintf("Focused group %q.\n", label))
 			}
@@ -640,10 +599,7 @@ func CmdFocus(ctx context.Context, services types.Services, args []string) error
 		return err
 	}
 	return runPaneAction(ctx, services, options, action, func(acted *actedPane) (any, string) {
-		return struct {
-			Target  string `json:"target"`
-			Focused bool   `json:"focused"`
-		}{acted.done.Handle, true}, "Focused " + acted.name + ".\n"
+		return orchd.FocusOutput{Target: acted.done.Handle, Focused: orchd.FocusOutputFocusedTrue}, "Focused " + acted.name + ".\n"
 	})
 }
 
@@ -673,16 +629,12 @@ func CmdZoom(ctx context.Context, services types.Services, args []string) error 
 	if err != nil {
 		return err
 	}
-	action, err := orchd.NewPaneActionZoom(orchd.PaneActionZoom{Kind: orchd.Zoom, Mode: orchd.PaneAction2Mode(zoomMode)})
+	action, err := orchd.NewPaneActionZoom(orchd.PaneActionZoom{Kind: orchd.Zoom, Mode: orchd.ZoomMode(zoomMode)})
 	if err != nil {
 		return err
 	}
 	return runPaneAction(ctx, services, options, action, func(acted *actedPane) (any, string) {
-		return struct {
-			Target string                `json:"target"`
-			Mode   types.BackendZoomMode `json:"mode"`
-			Zoomed bool                  `json:"zoomed"`
-		}{acted.done.Handle, zoomMode, true}, fmt.Sprintf("Set zoom %s on %s.\n", zoomMode, acted.name)
+		return orchd.ZoomOutput{Target: acted.done.Handle, Mode: orchd.ZoomMode(zoomMode), Zoomed: orchd.ZoomOutputZoomedTrue}, fmt.Sprintf("Set zoom %s on %s.\n", zoomMode, acted.name)
 	})
 }
 
@@ -736,21 +688,16 @@ func CmdMove(ctx context.Context, services types.Services, args []string) error 
 	if acted == nil {
 		return nil
 	}
-	var groupID any
-	if acted.done.Group != nil {
-		groupID = *acted.done.Group
-	}
 	if options.json {
-		write(orchjson.Text(struct {
-			Target string `json:"target"`
-			Moved  bool   `json:"moved"`
-			NewTab bool   `json:"newTab"`
-			Tab    any    `json:"tab"`
-		}{acted.done.Handle, true, newTab, groupID}, false) + "\n")
+		write(orchjson.Text(orchd.MoveOutput{Target: acted.done.Handle, Moved: orchd.MoveOutputMovedTrue, NewTab: newTab, Tab: acted.done.Group}, false) + "\n")
 	} else if newTab {
 		write(fmt.Sprintf("Moved %sto a new group.\n", acted.name))
 	} else {
-		write(fmt.Sprintf("Moved %sto group %v.\n", acted.name, groupID))
+		groupID := "<nil>"
+		if acted.done.Group != nil {
+			groupID = *acted.done.Group
+		}
+		write(fmt.Sprintf("Moved %sto group %s.\n", acted.name, groupID))
 	}
 	return nil
 }

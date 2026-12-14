@@ -152,10 +152,10 @@ func whoamiText(self CallerSelf, caller identity.CallerCredentialData) string {
 }
 
 func whoamiJSON(self CallerSelf, caller identity.CallerCredentialData) (string, error) {
-	text, err := orchjson.Stringify(struct {
-		Caller identity.CallerCredentialData `json:"caller"`
-		Self   CallerSelf                    `json:"self"`
-	}{Caller: caller, Self: self}, true)
+	text, err := orchjson.Stringify(orchd.WhoamiOutput{
+		Caller: caller.Caller(),
+		Self:   self,
+	}, true)
 	if err != nil {
 		return "", err
 	}

@@ -65,15 +65,10 @@ func writeRenameOutput(targetName, handle, key, name string, paneLabel, asJSON b
 	}
 	switch {
 	case asJSON:
-		fmt.Fprint(commands.Stdout, orchjson.Text(struct {
-			Target      string  `json:"target"`
-			Key         string  `json:"key"`
-			Name        string  `json:"name"`
-			PaneLabel   bool    `json:"paneLabel"`
-			Renamed     bool    `json:"renamed"`
-			Chrome      string  `json:"chrome"`
-			ChromeError *string `json:"chromeError"`
-		}{handle, key, name, paneLabel, true, string(outcome.Chrome), outcome.ChromeError}, false)+"\n")
+		fmt.Fprint(commands.Stdout, orchjson.Text(orchd.RenameOutput{
+			Target: handle, Key: key, Name: name, PaneLabel: paneLabel, Renamed: true,
+			Chrome: outcome.Chrome, ChromeError: outcome.ChromeError,
+		}, false)+"\n")
 	case !paneLabel && view != nil:
 		fmt.Fprintf(commands.Stdout, "%s\n", RenamedLine(targetName, name, outcome))
 	case paneLabel:

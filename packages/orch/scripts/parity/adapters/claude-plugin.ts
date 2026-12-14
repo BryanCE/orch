@@ -1,3 +1,4 @@
+// parity: live
 import { call, printCalls } from "../calls.ts";
 import { claudeSettingsPath, claudeWorkerSettingsPath, claudePluginDir, claudeMarketplaceDir, claudeMarketplaceFile, claudeMarketplaceText, claudeUserSettingsPath, withLeadPlugin, claudeModBundlePath, claudePluginFiles } from "../../../src/adapters/claude-plugin.ts";
 import { orchDirAt } from "../../../src/orch-dir.ts";

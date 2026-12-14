@@ -1,0 +1,142 @@
+{
+  "calls": [
+    {
+      "fn": "nonEmpty",
+      "args": [
+        ""
+      ]
+    },
+    {
+      "fn": "nonEmpty",
+      "args": [
+        "value"
+      ],
+      "result": "value"
+    },
+    {
+      "fn": "textValue",
+      "args": [
+        "  value  "
+      ],
+      "result": "value"
+    },
+    {
+      "fn": "textValue",
+      "args": [
+        " \t "
+      ]
+    },
+    {
+      "fn": "textValue",
+      "args": [
+        3
+      ]
+    },
+    {
+      "fn": "truncate",
+      "args": [
+        "abcdef",
+        6
+      ],
+      "result": "abcdef"
+    },
+    {
+      "fn": "truncate",
+      "args": [
+        "abcdef",
+        2
+      ],
+      "result": "ab"
+    },
+    {
+      "fn": "truncate",
+      "args": [
+        "abcdef",
+        5
+      ],
+      "result": "ab..."
+    },
+    {
+      "fn": "truncate",
+      "args": [
+        "café",
+        3
+      ],
+      "result": "caf"
+    },
+    {
+      "fn": "truncate",
+      "args": [
+        "abc😀defg",
+        7
+      ],
+      "result": "abc..."
+    },
+    {
+      "fn": "truncateOptional",
+      "args": [
+        "  café  ",
+        4
+      ],
+      "result": "café"
+    },
+    {
+      "fn": "truncateOptional",
+      "args": [
+        null,
+        4
+      ]
+    },
+    {
+      "fn": "firstNonEmptyText",
+      "args": [],
+      "result": ""
+    },
+    {
+      "fn": "firstNonEmptyText",
+      "args": [
+        "",
+        null,
+        "hello",
+        "later"
+      ],
+      "result": "hello"
+    },
+    {
+      "fn": "isNameUnderAny",
+      "args": [
+        "a",
+        [
+          "a",
+          "c"
+        ],
+        "/"
+      ],
+      "result": true
+    },
+    {
+      "fn": "isNameUnderAny",
+      "args": [
+        "a/b",
+        [
+          "a",
+          "c"
+        ],
+        "/"
+      ],
+      "result": true
+    },
+    {
+      "fn": "isNameUnderAny",
+      "args": [
+        "ab",
+        [
+          "a",
+          "c"
+        ],
+        "/"
+      ],
+      "result": false
+    }
+  ]
+}

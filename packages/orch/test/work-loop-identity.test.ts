@@ -52,7 +52,7 @@ describe("Cq8/Cq1: the work loop claims as the registered agent, never as a plex
     logger: testLogger,
         orchDir: dir,
         wake: createWakeSignal(),
-        tickMs: 10,
+        tickMs: () => 10,
         once: true,
         json: true,
         settings: testDaemonServices({ orchDir: dir, settings: {} }).settings,
@@ -79,7 +79,7 @@ describe("Cq8/Cq1: the work loop claims as the registered agent, never as a plex
       const events: NotifyEvent[] = [];
       await runWorkLoop({
     logger: testLogger,
-        orchDir: dir, wake: createWakeSignal(), tickMs: 10, once: true, json: true,
+        orchDir: dir, wake: createWakeSignal(), tickMs: () => 10, once: true, json: true,
         settings: testDaemonServices({ orchDir: dir, settings: {} }).settings,
         settingsFor: testDaemonServices({ orchDir: dir, settings: {} }).settingsFor,
         deliver: () => Promise.resolve("queued"),
@@ -99,7 +99,7 @@ describe("Cq8/Cq1: the work loop claims as the registered agent, never as a plex
       expect(orm(dir).all(sql`SELECT agent_id FROM agent_leases WHERE until IS NULL`)).toEqual([]);
       await runWorkLoop({
     logger: testLogger,
-        orchDir: dir, wake: createWakeSignal(), tickMs: 10, once: true, json: true,
+        orchDir: dir, wake: createWakeSignal(), tickMs: () => 10, once: true, json: true,
         settings: testDaemonServices({ orchDir: dir, settings: {} }).settings,
         settingsFor: testDaemonServices({ orchDir: dir, settings: {} }).settingsFor,
         deliver: () => Promise.resolve("queued"),

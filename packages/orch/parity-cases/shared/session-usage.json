@@ -1,0 +1,95 @@
+{
+  "calls": [
+    {
+      "fn": "isSessionUsage",
+      "args": [
+        {}
+      ],
+      "result": true
+    },
+    {
+      "fn": "isSessionUsage",
+      "args": [
+        {
+          "input": 1,
+          "output": 2
+        }
+      ],
+      "result": true
+    },
+    {
+      "fn": "isSessionUsage",
+      "args": [
+        {
+          "cacheRead": "x"
+        }
+      ],
+      "result": false
+    },
+    {
+      "fn": "isSessionUsage",
+      "args": [
+        {
+          "cost": 1.25
+        }
+      ],
+      "result": true
+    },
+    {
+      "fn": "isSessionUsage",
+      "args": [
+        {
+          "cost": {
+            "total": 2
+          }
+        }
+      ],
+      "result": true
+    },
+    {
+      "fn": "isSessionUsage",
+      "args": [
+        {
+          "cost": {
+            "total": "x"
+          }
+        }
+      ],
+      "result": false
+    },
+    {
+      "fn": "isSessionUsage",
+      "args": [
+        []
+      ],
+      "result": false
+    },
+    {
+      "fn": "sessionUsageCost",
+      "args": [
+        {
+          "cost": 1.25
+        }
+      ],
+      "result": 1.25
+    },
+    {
+      "fn": "sessionUsageCost",
+      "args": [
+        {
+          "cost": {
+            "total": 2.5
+          }
+        }
+      ],
+      "result": 2.5
+    },
+    {
+      "fn": "sessionUsageCost",
+      "args": [
+        {}
+      ],
+      "result": 0
+    }
+  ]
+}

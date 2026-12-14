@@ -1,0 +1,20 @@
+{
+  "calls": [
+    {
+      "fn": "cmdClean",
+      "args": [
+        [
+          "bad-dir"
+        ]
+      ],
+      "result": "Removed malformed agent dirs:\n  bad-dir\nNo queued writes to dead agents.\n"
+    },
+    {
+      "fn": "cmdClean",
+      "args": [
+        []
+      ],
+      "result": "No malformed agent dirs.\nNo queued writes to dead agents.\n"
+    }
+  ]
+}

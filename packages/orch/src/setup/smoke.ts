@@ -15,11 +15,11 @@ import type { Services } from "../types/services.ts";
 async function spawnHeadlessSmokeAgent(services: Services, cwd: string, prompt: string): Promise<string> {
   await registerCaller(services);
   const before = new Set((await readFleet(services, true)).views.map((view) => view.id));
-  await cmdSpawn(services, ["orch-smoke", "--plexer", "headless", "--dir", cwd, "--prompt", prompt]);
+  await cmdSpawn(services, ["orch-smoke", "--form", "oneshot", "--dir", cwd, "--prompt", prompt]);
   const after = (await readFleet(services, true)).views;
-  // The row that was not there before the single-agent spawn IS the smoke agent. Nothing here
-  // re-checks the plexer: `--plexer headless` above already decided it, and re-asserting it as a
-  // string comparison would be the environment-id branch Rule 11 bans.
+  // The row that was not there before the single-agent spawn IS the smoke agent. The spawn names the
+  // form it needs, one that runs with no terminal, and orchd places it on a backend that runs that
+  // form: nothing here names or re-checks a backend.
   const key = after.find((view) => !before.has(view.id))?.id;
   if (!key) throw new Error("headless spawn recorded no new agent");
   return key;

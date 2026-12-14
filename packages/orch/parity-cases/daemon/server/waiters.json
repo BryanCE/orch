@@ -1,0 +1,25 @@
+{
+  "calls": [
+    {
+      "fn": "settledAtOnce",
+      "args": [
+        true
+      ],
+      "result": true
+    },
+    {
+      "fn": "notSettledInTime",
+      "args": [
+        false
+      ],
+      "result": false
+    },
+    {
+      "fn": "settledAfterChange",
+      "args": [
+        true
+      ],
+      "result": true
+    }
+  ]
+}

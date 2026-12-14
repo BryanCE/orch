@@ -1,3 +1,4 @@
+// parity: live
 import { DEFAULT_RUNTIME, entrypointArgs, ORCH_RUNTIMES, runtimeArgv, runningRuntime, shebangInterpreter } from "../../src/runtime.ts";
 import { orchDirAt } from "../../src/orch-dir.ts";
 import { call, printCalls } from "./calls.ts";

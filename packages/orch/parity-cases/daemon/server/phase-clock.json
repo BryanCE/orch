@@ -1,0 +1,34 @@
+{
+  "calls": [
+    {
+      "fn": "PhaseClock",
+      "args": [
+        [
+          10,
+          13.6,
+          20,
+          18
+        ],
+        [
+          "read",
+          "write",
+          "read"
+        ]
+      ],
+      "result": {
+        "read": -2,
+        "write": 6
+      }
+    },
+    {
+      "fn": "PhaseClock",
+      "args": [
+        [
+          5
+        ],
+        []
+      ],
+      "result": {}
+    }
+  ]
+}

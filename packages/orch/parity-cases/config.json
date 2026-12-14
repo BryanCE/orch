@@ -1,0 +1,16 @@
+{
+  "calls": [
+    {
+      "fn": "PLEXER_TIMEOUTS",
+      "args": [],
+      "result": {
+        "commandMs": 5000,
+        "listMs": 3000,
+        "hudMs": 2000,
+        "hudSocketMs": 500,
+        "agentStartMs": 30000,
+        "listCacheMs": 1500
+      }
+    }
+  ]
+}

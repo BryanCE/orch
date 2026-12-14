@@ -9,7 +9,7 @@ import (
 )
 
 func TestSkillsParity(t *testing.T) {
-	for _, c := range parity.Calls(t, "scripts/parity/setup/skills.ts") {
+	for _, c := range parity.LiveCalls(t, "scripts/parity/setup/skills.ts") {
 		switch c.Fn {
 		case "ResolveSkillRoot":
 			parity.Same(t, c, ResolveSkillRoot(func(string) string { return "" }, parity.Arg[string](t, c, 0)))

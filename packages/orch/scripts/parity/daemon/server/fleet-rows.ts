@@ -1,3 +1,4 @@
+// parity: live
 import { call, printCalls } from "../../calls.ts";
 import { fleetNames } from "../../../../src/daemon/server/fleet-rows.ts";
 import { statusRowFixture } from "../../../../test/helpers/status-row.ts";

@@ -4,6 +4,8 @@ import { whoAmI } from "./self.ts";
 import { parseCommandWithoutPositionals } from "./registry.ts";
 import type { ResultOf } from "../protocol/methods.ts";
 import type { Services } from "../types/services.ts";
+import { z } from "zod";
+import { CLEAN_OUTPUT } from "../protocol/output/control.ts";
 
 type WorktreesCleaned = NonNullable<ResultOf<"clean">["worktrees"]>;
 type WorktreeCleaned = Extract<WorktreesCleaned, { cleaned: unknown }>["cleaned"][number];
@@ -90,6 +92,9 @@ export async function cmdClean(services: Services, args: string[]): Promise<void
   const closed = closeDeadAgentWrites(json, swept.closed);
   const removed = all ? removeDeadAgentDirs(json, swept) : [];
   const worktrees = swept.worktrees === null ? 0 : reportWorktrees(swept.worktrees, json);
-  if (json) process.stdout.write(JSON.stringify({ malformed, closed, removed, worktrees }) + "\n");
+  if (json) {
+    const output: z.infer<typeof CLEAN_OUTPUT> = { malformed, closed, removed, worktrees };
+    process.stdout.write(`${JSON.stringify(output)}\n`);
+  }
 }
 

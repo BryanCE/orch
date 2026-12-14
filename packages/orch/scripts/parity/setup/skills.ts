@@ -1,3 +1,4 @@
+// parity: live
 import { call, printCalls } from "../calls.ts";
 import { resolveSkillRoot, packagedSkillNames, skillLinkTarget, installSkills, skillDigest, describeSkillPlacement } from "../../../src/setup/skills.ts";
 import * as fs from "node:fs";

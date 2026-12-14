@@ -1,0 +1,391 @@
+{
+  "calls": [
+    {
+      "fn": "inWatcherScope",
+      "args": [
+        {
+          "key": "0123456789",
+          "ts": "2026-01-01T00:00:00Z",
+          "agent": "0123456789",
+          "tab": null,
+          "model": null,
+          "host": {
+            "id": "host-a",
+            "name": "Host A",
+            "os": "linux"
+          },
+          "type": "message",
+          "newState": "message",
+          "dispatchId": "dispatch-1",
+          "mail": {
+            "id": "mail-1",
+            "from": "Zoë",
+            "text": "hello"
+          }
+        },
+        {
+          "mine": true,
+          "address": "0123456789"
+        },
+        null
+      ],
+      "result": true
+    },
+    {
+      "fn": "inWatcherScope",
+      "args": [
+        {
+          "key": "0123456789",
+          "ts": "2026-01-01T00:00:00Z",
+          "agent": "0123456789",
+          "tab": null,
+          "model": null,
+          "host": {
+            "id": "host-a",
+            "name": "Host A",
+            "os": "linux"
+          },
+          "type": "transition",
+          "oldState": "idle",
+          "newState": "working"
+        },
+        {
+          "mine": true,
+          "address": "0123456789"
+        },
+        null
+      ],
+      "result": false
+    },
+    {
+      "fn": "inWatcherScope",
+      "args": [
+        {
+          "key": "0123456789",
+          "ts": "2026-01-01T00:00:00Z",
+          "agent": "0123456789",
+          "tab": null,
+          "model": null,
+          "host": {
+            "id": "host-a",
+            "name": "Host A",
+            "os": "linux"
+          },
+          "type": "transition",
+          "oldState": "idle",
+          "newState": "working"
+        },
+        {
+          "mine": true,
+          "address": "abcdefghij"
+        },
+        null
+      ],
+      "result": false
+    },
+    {
+      "fn": "inWatcherScope",
+      "args": [
+        {
+          "key": "not-an-id",
+          "ts": "2026-01-01T00:00:00Z",
+          "agent": "0123456789",
+          "tab": null,
+          "model": null,
+          "host": {
+            "id": "host-a",
+            "name": "Host A",
+            "os": "linux"
+          },
+          "type": "transition",
+          "oldState": "idle",
+          "newState": "working"
+        },
+        {
+          "mine": true,
+          "address": "abcdefghij"
+        },
+        null
+      ],
+      "result": false
+    },
+    {
+      "fn": "inWatcherScope",
+      "args": [
+        {
+          "key": "0123456789",
+          "ts": "2026-01-01T00:00:00Z",
+          "agent": "0123456789",
+          "tab": null,
+          "model": null,
+          "host": {
+            "id": "host-a",
+            "name": "Host A",
+            "os": "linux"
+          },
+          "type": "transition",
+          "oldState": "idle",
+          "newState": "working",
+          "space": "other"
+        },
+        {
+          "mine": true,
+          "address": "abcdefghij"
+        },
+        "home"
+      ],
+      "result": false
+    },
+    {
+      "fn": "onMonitor",
+      "args": [
+        [
+          "waiting",
+          "working"
+        ],
+        {
+          "key": "0123456789",
+          "ts": "2026-01-01T00:00:00Z",
+          "agent": "0123456789",
+          "tab": null,
+          "model": null,
+          "host": {
+            "id": "host-a",
+            "name": "Host A",
+            "os": "linux"
+          },
+          "type": "transition",
+          "oldState": "idle",
+          "newState": "working"
+        }
+      ],
+      "result": true
+    },
+    {
+      "fn": "onMonitor",
+      "args": [
+        [
+          "waiting"
+        ],
+        {
+          "key": "0123456789",
+          "ts": "2026-01-01T00:00:00Z",
+          "agent": "0123456789",
+          "tab": null,
+          "model": null,
+          "host": {
+            "id": "host-a",
+            "name": "Host A",
+            "os": "linux"
+          },
+          "type": "transition",
+          "oldState": "waiting",
+          "newState": "working"
+        }
+      ],
+      "result": true
+    },
+    {
+      "fn": "onMonitor",
+      "args": [
+        [
+          "done"
+        ],
+        {
+          "key": "0123456789",
+          "ts": "2026-01-01T00:00:00Z",
+          "agent": "0123456789",
+          "tab": null,
+          "model": null,
+          "host": {
+            "id": "host-a",
+            "name": "Host A",
+            "os": "linux"
+          },
+          "type": "message",
+          "newState": "message",
+          "dispatchId": "dispatch-1",
+          "mail": {
+            "id": "mail-1",
+            "from": "Zoë",
+            "text": "hello"
+          }
+        }
+      ],
+      "result": true
+    },
+    {
+      "fn": "onMonitor",
+      "args": [
+        [
+          "idle"
+        ],
+        {
+          "key": "0123456789",
+          "ts": "2026-01-01T00:00:00Z",
+          "agent": "0123456789",
+          "tab": null,
+          "model": null,
+          "host": {
+            "id": "host-a",
+            "name": "Host A",
+            "os": "linux"
+          },
+          "type": "harness",
+          "newState": "harness",
+          "event": "tool",
+          "summary": "done"
+        }
+      ],
+      "result": false
+    },
+    {
+      "fn": "onMonitor",
+      "args": [
+        [],
+        {
+          "key": "0123456789",
+          "ts": "2026-01-01T00:00:00Z",
+          "agent": "0123456789",
+          "tab": null,
+          "model": null,
+          "host": {
+            "id": "host-a",
+            "name": "Host A",
+            "os": "linux"
+          },
+          "type": "transition",
+          "oldState": "idle",
+          "newState": "working"
+        }
+      ],
+      "result": false
+    },
+    {
+      "fn": "renderEventLine",
+      "args": [
+        {
+          "key": "0123456789",
+          "ts": "2026-01-01T00:00:00Z",
+          "agent": "0123456789",
+          "tab": null,
+          "model": null,
+          "host": {
+            "id": "host-a",
+            "name": "Host A",
+            "os": "linux"
+          },
+          "type": "message",
+          "newState": "message",
+          "dispatchId": "dispatch-1",
+          "mail": {
+            "id": "mail-1",
+            "from": "Zoë",
+            "text": "hello"
+          }
+        },
+        null,
+        12
+      ],
+      "result": "MESSAGE mail from Zoë: hello"
+    },
+    {
+      "fn": "renderEventLine",
+      "args": [
+        {
+          "key": "0123456789",
+          "ts": "2026-01-01T00:00:00Z",
+          "agent": "0123456789",
+          "tab": null,
+          "model": null,
+          "host": {
+            "id": "host-a",
+            "name": "Host A",
+            "os": "linux"
+          },
+          "type": "message",
+          "newState": "message",
+          "dispatchId": "dispatch-1",
+          "mail": {
+            "id": "mail-1",
+            "from": "Zoë",
+            "text": "hello"
+          }
+        },
+        null,
+        0
+      ],
+      "result": "MESSAGE mail from Zoë: "
+    },
+    {
+      "fn": "renderEventLine",
+      "args": [
+        {
+          "key": "0123456789",
+          "ts": "2026-01-01T00:00:00Z",
+          "agent": "0123456789",
+          "tab": null,
+          "model": null,
+          "host": {
+            "id": "host-a",
+            "name": "Host A",
+            "os": "linux"
+          },
+          "type": "transition",
+          "oldState": "idle",
+          "newState": "working"
+        },
+        "pane:1",
+        20
+      ],
+      "result": "WORKING \u001b[35m[pane:1]\u001b[0m 0123456789: state changed  idle→working"
+    },
+    {
+      "fn": "renderEventLine",
+      "args": [
+        {
+          "key": "0123456789",
+          "ts": "2026-01-01T00:00:00Z",
+          "agent": "0123456789",
+          "tab": null,
+          "model": null,
+          "host": {
+            "id": "host-a",
+            "name": "Host A",
+            "os": "linux"
+          },
+          "type": "harness",
+          "newState": "harness",
+          "event": "tool",
+          "summary": "done"
+        },
+        "窗口",
+        20
+      ],
+      "result": "HARNESS \u001b[34m[窗口]\u001b[0m 0123456789: tool done"
+    },
+    {
+      "fn": "renderEventLine",
+      "args": [
+        {
+          "key": "0123456789",
+          "ts": "2026-01-01T00:00:00Z",
+          "agent": "0123456789",
+          "tab": null,
+          "model": null,
+          "host": {
+            "id": "host-a",
+            "name": "Host A",
+            "os": "linux"
+          },
+          "type": "transition",
+          "oldState": "waiting",
+          "newState": "working"
+        },
+        null,
+        20
+      ],
+      "result": "WORKING 0123456789: lock wait  waiting→working"
+    }
+  ]
+}

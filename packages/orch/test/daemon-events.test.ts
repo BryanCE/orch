@@ -577,7 +577,7 @@ describe("daemon presence events", () => {
     const events: NotifyEvent[] = [];
     const { logger, records } = recordingLogger();
     report(orchDir, key, { state: "working" }, (event) => events.push(event));
-    const tick = startLivenessTick(orchDir, 10, (event) => events.push(event), logger, () => 0);
+    const tick = startLivenessTick(orchDir, () => 10, (event) => events.push(event), logger, () => 0);
     await until("the event", () => events.some((event) => eventState(event) === "exited"));
     tick.stop();
     expect(events.some((event) => eventState(event) === "exited")).toBe(true);

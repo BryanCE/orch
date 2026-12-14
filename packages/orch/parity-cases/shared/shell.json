@@ -1,0 +1,62 @@
+{
+  "calls": [
+    {
+      "fn": "shellCommand",
+      "args": [
+        "posix",
+        [
+          "echo",
+          "a'b",
+          "雪"
+        ]
+      ],
+      "result": "'echo' 'a'\\''b' '雪'"
+    },
+    {
+      "fn": "shellCommand",
+      "args": [
+        "cmd",
+        [
+          "echo",
+          "a\"b"
+        ]
+      ],
+      "result": "\"echo\" \"a\"\"b\""
+    },
+    {
+      "fn": "shellLaunchLine",
+      "args": [
+        "posix",
+        [
+          "echo",
+          "ok"
+        ],
+        {
+          "A": "a b"
+        },
+        [
+          "B",
+          "A"
+        ]
+      ],
+      "result": "env -u B A='a b' 'echo' 'ok'"
+    },
+    {
+      "fn": "shellLaunchLine",
+      "args": [
+        "cmd",
+        [
+          "echo",
+          "ok"
+        ],
+        {
+          "A": "a b"
+        },
+        [
+          "B"
+        ]
+      ],
+      "result": "set \"B=\" & set \"A=a b\" & \"echo\" \"ok\""
+    }
+  ]
+}

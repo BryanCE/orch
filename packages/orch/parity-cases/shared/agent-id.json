@@ -1,0 +1,81 @@
+{
+  "calls": [
+    {
+      "fn": "isAgentId",
+      "args": [
+        "0123456789"
+      ],
+      "result": true
+    },
+    {
+      "fn": "isAgentId",
+      "args": [
+        "abcdefghijklmnopqrstuvwxyz"
+      ],
+      "result": false
+    },
+    {
+      "fn": "isAgentId",
+      "args": [
+        "0000000000"
+      ],
+      "result": true
+    },
+    {
+      "fn": "isAgentId",
+      "args": [
+        "abcdefghij"
+      ],
+      "result": true
+    },
+    {
+      "fn": "isAgentId",
+      "args": [
+        ""
+      ],
+      "result": false
+    },
+    {
+      "fn": "isAgentId",
+      "args": [
+        "012345678"
+      ],
+      "result": false
+    },
+    {
+      "fn": "isAgentId",
+      "args": [
+        "01234567890"
+      ],
+      "result": false
+    },
+    {
+      "fn": "isAgentId",
+      "args": [
+        "ABCDEFGHIJ"
+      ],
+      "result": false
+    },
+    {
+      "fn": "isAgentId",
+      "args": [
+        "abcdefgh!j"
+      ],
+      "result": false
+    },
+    {
+      "fn": "isAgentId",
+      "args": [
+        3
+      ],
+      "result": false
+    },
+    {
+      "fn": "isAgentId",
+      "args": [
+        null
+      ],
+      "result": false
+    }
+  ]
+}

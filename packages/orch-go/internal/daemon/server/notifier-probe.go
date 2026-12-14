@@ -22,19 +22,9 @@ func ProbeNotifiers(ctx context.Context, settings *types.GlobalSettings, notifie
 				available = false
 			}
 			metadata := notifier.Metadata()
-			fields := make([]struct {
-				Description *string `json:"description,omitempty"`
-				Label       string  `json:"label"`
-				Name        string  `json:"name"`
-				Secret      *bool   `json:"secret,omitempty"`
-			}, len(metadata.RequiredConfig))
+			fields := make([]orchd.NotifierField, len(metadata.RequiredConfig))
 			for fieldIndex, field := range metadata.RequiredConfig {
-				fields[fieldIndex] = struct {
-					Description *string `json:"description,omitempty"`
-					Label       string  `json:"label"`
-					Name        string  `json:"name"`
-					Secret      *bool   `json:"secret,omitempty"`
-				}{Description: field.Description, Label: field.Label, Name: field.Name, Secret: field.Secret}
+				fields[fieldIndex] = orchd.NotifierField{Description: field.Description, Label: field.Label, Name: field.Name, Secret: field.Secret}
 			}
 			remediation := sinks.NotifierRemediation(notifier.Id(), map[string]any{}, notifier.Remediation())
 			choices[index] = orchd.NotifierChoice{

@@ -1,3 +1,4 @@
+// parity: live
 import { call, printCalls } from "../calls.ts";
 import { codexNotifyArgv, codexNotifyShimPath, editCodexNotifyConfig } from "../../../src/adapters/codex-notify.ts";
 import { orchDirAt } from "../../../src/orch-dir.ts";

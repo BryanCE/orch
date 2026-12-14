@@ -1,0 +1,149 @@
+{
+  "calls": [
+    {
+      "fn": "cmdWhoami",
+      "args": [
+        {
+          "id": "agent-a",
+          "kind": "agent",
+          "depth": 1,
+          "space": null,
+          "stored": {
+            "process": null,
+            "sessionToken": null,
+            "claimedAt": null
+          },
+          "view": {
+            "id": "agent-a",
+            "name": "agent-a",
+            "label": null,
+            "harnessId": "pi",
+            "createdAt": 1,
+            "kind": "agent",
+            "spawnedBy": null,
+            "spawnedByName": null,
+            "rootAgentId": "agent-a",
+            "heldBy": null,
+            "environment": {
+              "plexer": null,
+              "handle": null,
+              "space": null,
+              "worktree": null,
+              "branch": null,
+              "worktreeBase": null,
+              "worktreeProvider": null,
+              "host": {
+                "id": "host-local",
+                "name": "local",
+                "os": "linux"
+              },
+              "cwd": "/"
+            },
+            "tuning": {
+              "model": null,
+              "thinking": null
+            },
+            "form": null,
+            "endedAt": null
+          }
+        }
+      ],
+      "result": {
+        "caller": {
+          "launch": null,
+          "session": {
+            "harnessId": "claude",
+            "sessionId": "ecdad754-076e-4c05-94de-ec7ed6d00876",
+            "pid": 0
+          },
+          "pid": 0
+        },
+        "self": {
+          "id": "agent-a",
+          "kind": "agent",
+          "space": null,
+          "view": {
+            "id": "agent-a",
+            "name": "agent-a",
+            "label": null,
+            "harnessId": "pi",
+            "createdAt": 1,
+            "kind": "agent",
+            "spawnedBy": null,
+            "spawnedByName": null,
+            "rootAgentId": "agent-a",
+            "heldBy": null,
+            "environment": {
+              "plexer": null,
+              "handle": null,
+              "space": null,
+              "worktree": null,
+              "branch": null,
+              "worktreeBase": null,
+              "worktreeProvider": null,
+              "host": {
+                "id": "host-local",
+                "name": "local",
+                "os": "linux"
+              },
+              "cwd": "/"
+            },
+            "tuning": {
+              "model": null,
+              "thinking": null
+            },
+            "form": null,
+            "endedAt": null
+          },
+          "depth": 1,
+          "stored": {
+            "process": null,
+            "sessionToken": null,
+            "claimedAt": null
+          }
+        }
+      }
+    },
+    {
+      "fn": "cmdWhoami",
+      "args": [
+        {
+          "id": "operator",
+          "kind": "operator",
+          "depth": 0,
+          "space": null,
+          "stored": null,
+          "view": null
+        }
+      ],
+      "result": {
+        "caller": {
+          "launch": null,
+          "session": {
+            "harnessId": "claude",
+            "sessionId": "ecdad754-076e-4c05-94de-ec7ed6d00876",
+            "pid": 0
+          },
+          "pid": 0
+        },
+        "self": {
+          "id": "operator",
+          "kind": "operator",
+          "space": null,
+          "view": null,
+          "depth": 0,
+          "stored": null
+        }
+      }
+    },
+    {
+      "fn": "cmdWhoami",
+      "args": [
+        null
+      ],
+      "result": {
+        "error": "refused"
+      }
+    }
+  ]
+}

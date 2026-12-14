@@ -1,0 +1,48 @@
+{
+  "calls": [
+    {
+      "fn": "startupSignal",
+      "args": [
+        "bridge",
+        {
+          "bridgeAttached": true,
+          "stateFallback": false
+        }
+      ],
+      "result": true
+    },
+    {
+      "fn": "startupSignal",
+      "args": [
+        "bridge",
+        {
+          "bridgeAttached": false,
+          "stateFallback": true
+        }
+      ],
+      "result": false
+    },
+    {
+      "fn": "startupSignal",
+      "args": [
+        "start",
+        {
+          "bridgeAttached": true,
+          "stateFallback": false
+        }
+      ],
+      "result": true
+    },
+    {
+      "fn": "startupSignal",
+      "args": [
+        "start",
+        {
+          "bridgeAttached": false,
+          "stateFallback": true
+        }
+      ],
+      "result": false
+    }
+  ]
+}

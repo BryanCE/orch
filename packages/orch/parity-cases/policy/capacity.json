@@ -1,0 +1,1123 @@
+{
+  "calls": [
+    {
+      "fn": "packsUsed",
+      "args": [
+        {
+          "packs": [
+            {
+              "root": {
+                "id": "root",
+                "name": "root"
+              },
+              "used": 2,
+              "cap": 10
+            },
+            {
+              "root": {
+                "id": "solo",
+                "name": "solo"
+              },
+              "used": 1,
+              "cap": 10
+            }
+          ],
+          "spaces": [
+            {
+              "name": "First space",
+              "used": 1,
+              "cap": 4
+            },
+            {
+              "name": "Second space",
+              "used": 1,
+              "cap": null
+            }
+          ],
+          "total": {
+            "host": "Local host",
+            "used": 2,
+            "cap": 8
+          },
+          "membersBySpace": {
+            "root": {
+              "one": 1,
+              "null": 1
+            },
+            "solo": {
+              "two": 1
+            }
+          }
+        }
+      ],
+      "result": 3
+    },
+    {
+      "fn": "liveSpawnCounts",
+      "args": [
+        {
+          "root": {
+            "id": "root",
+            "name": "root",
+            "label": null,
+            "harnessId": "pi",
+            "createdAt": 0,
+            "kind": "agent",
+            "spawnedBy": null,
+            "spawnedByName": null,
+            "rootAgentId": "root",
+            "heldBy": null,
+            "environment": {
+              "plexer": null,
+              "handle": null,
+              "space": "one",
+              "worktree": null,
+              "branch": null,
+              "worktreeBase": null,
+              "worktreeProvider": null,
+              "host": {
+                "id": "local",
+                "name": "local",
+                "os": "linux"
+              },
+              "cwd": "/tmp"
+            },
+            "tuning": {
+              "model": null,
+              "thinking": null
+            },
+            "form": null,
+            "endedAt": null
+          },
+          "child": {
+            "id": "child",
+            "name": "child",
+            "label": null,
+            "harnessId": "pi",
+            "createdAt": 0,
+            "kind": "agent",
+            "spawnedBy": "root",
+            "spawnedByName": null,
+            "rootAgentId": "root",
+            "heldBy": null,
+            "environment": {
+              "plexer": null,
+              "handle": null,
+              "space": null,
+              "worktree": null,
+              "branch": null,
+              "worktreeBase": null,
+              "worktreeProvider": null,
+              "host": {
+                "id": "remote",
+                "name": "remote",
+                "os": "linux"
+              },
+              "cwd": "/tmp"
+            },
+            "tuning": {
+              "model": null,
+              "thinking": null
+            },
+            "form": null,
+            "endedAt": null
+          },
+          "solo": {
+            "id": "solo",
+            "name": "solo",
+            "label": null,
+            "harnessId": "pi",
+            "createdAt": 0,
+            "kind": "agent",
+            "spawnedBy": null,
+            "spawnedByName": null,
+            "rootAgentId": "solo",
+            "heldBy": null,
+            "environment": {
+              "plexer": null,
+              "handle": null,
+              "space": "two",
+              "worktree": null,
+              "branch": null,
+              "worktreeBase": null,
+              "worktreeProvider": null,
+              "host": {
+                "id": "local",
+                "name": "local",
+                "os": "linux"
+              },
+              "cwd": "/tmp"
+            },
+            "tuning": {
+              "model": null,
+              "thinking": null
+            },
+            "form": null,
+            "endedAt": null
+          },
+          "dead": {
+            "id": "dead",
+            "name": "dead",
+            "label": null,
+            "harnessId": "pi",
+            "createdAt": 0,
+            "kind": "agent",
+            "spawnedBy": null,
+            "spawnedByName": null,
+            "rootAgentId": "dead",
+            "heldBy": null,
+            "environment": {
+              "plexer": null,
+              "handle": null,
+              "space": "one",
+              "worktree": null,
+              "branch": null,
+              "worktreeBase": null,
+              "worktreeProvider": null,
+              "host": {
+                "id": "local",
+                "name": "local",
+                "os": "linux"
+              },
+              "cwd": "/tmp"
+            },
+            "tuning": {
+              "model": null,
+              "thinking": null
+            },
+            "form": null,
+            "endedAt": null
+          }
+        },
+        {
+          "root": {
+            "key": "root",
+            "status": null,
+            "result": null,
+            "liveness": "alive"
+          },
+          "child": {
+            "key": "child",
+            "status": null,
+            "result": null,
+            "liveness": "alive"
+          },
+          "solo": {
+            "key": "solo",
+            "status": null,
+            "result": null,
+            "liveness": "alive"
+          },
+          "dead": {
+            "key": "dead",
+            "status": null,
+            "result": null,
+            "liveness": "dead"
+          }
+        }
+      ],
+      "result": {
+        "one": 1,
+        "two": 1
+      }
+    },
+    {
+      "fn": "fleetCapacity",
+      "args": [
+        {
+          "root": {
+            "id": "root",
+            "name": "root",
+            "label": null,
+            "harnessId": "pi",
+            "createdAt": 0,
+            "kind": "agent",
+            "spawnedBy": null,
+            "spawnedByName": null,
+            "rootAgentId": "root",
+            "heldBy": null,
+            "environment": {
+              "plexer": null,
+              "handle": null,
+              "space": "one",
+              "worktree": null,
+              "branch": null,
+              "worktreeBase": null,
+              "worktreeProvider": null,
+              "host": {
+                "id": "local",
+                "name": "local",
+                "os": "linux"
+              },
+              "cwd": "/tmp"
+            },
+            "tuning": {
+              "model": null,
+              "thinking": null
+            },
+            "form": null,
+            "endedAt": null
+          },
+          "child": {
+            "id": "child",
+            "name": "child",
+            "label": null,
+            "harnessId": "pi",
+            "createdAt": 0,
+            "kind": "agent",
+            "spawnedBy": "root",
+            "spawnedByName": null,
+            "rootAgentId": "root",
+            "heldBy": null,
+            "environment": {
+              "plexer": null,
+              "handle": null,
+              "space": null,
+              "worktree": null,
+              "branch": null,
+              "worktreeBase": null,
+              "worktreeProvider": null,
+              "host": {
+                "id": "remote",
+                "name": "remote",
+                "os": "linux"
+              },
+              "cwd": "/tmp"
+            },
+            "tuning": {
+              "model": null,
+              "thinking": null
+            },
+            "form": null,
+            "endedAt": null
+          },
+          "solo": {
+            "id": "solo",
+            "name": "solo",
+            "label": null,
+            "harnessId": "pi",
+            "createdAt": 0,
+            "kind": "agent",
+            "spawnedBy": null,
+            "spawnedByName": null,
+            "rootAgentId": "solo",
+            "heldBy": null,
+            "environment": {
+              "plexer": null,
+              "handle": null,
+              "space": "two",
+              "worktree": null,
+              "branch": null,
+              "worktreeBase": null,
+              "worktreeProvider": null,
+              "host": {
+                "id": "local",
+                "name": "local",
+                "os": "linux"
+              },
+              "cwd": "/tmp"
+            },
+            "tuning": {
+              "model": null,
+              "thinking": null
+            },
+            "form": null,
+            "endedAt": null
+          },
+          "dead": {
+            "id": "dead",
+            "name": "dead",
+            "label": null,
+            "harnessId": "pi",
+            "createdAt": 0,
+            "kind": "agent",
+            "spawnedBy": null,
+            "spawnedByName": null,
+            "rootAgentId": "dead",
+            "heldBy": null,
+            "environment": {
+              "plexer": null,
+              "handle": null,
+              "space": "one",
+              "worktree": null,
+              "branch": null,
+              "worktreeBase": null,
+              "worktreeProvider": null,
+              "host": {
+                "id": "local",
+                "name": "local",
+                "os": "linux"
+              },
+              "cwd": "/tmp"
+            },
+            "tuning": {
+              "model": null,
+              "thinking": null
+            },
+            "form": null,
+            "endedAt": null
+          }
+        },
+        {
+          "root": {
+            "key": "root",
+            "status": null,
+            "result": null,
+            "liveness": "alive"
+          },
+          "child": {
+            "key": "child",
+            "status": null,
+            "result": null,
+            "liveness": "alive"
+          },
+          "solo": {
+            "key": "solo",
+            "status": null,
+            "result": null,
+            "liveness": "alive"
+          },
+          "dead": {
+            "key": "dead",
+            "status": null,
+            "result": null,
+            "liveness": "dead"
+          }
+        },
+        {
+          "fleet": {
+            "max_agents_per_pack": 10,
+            "max_agents_per_tab": 4,
+            "max_depth": 1,
+            "min_free_memory_mb": 2048,
+            "worker_peer_tools": false,
+            "cross_space": false,
+            "max_agents_per_space": {
+              "one": 4
+            },
+            "max_agents_total": 8
+          },
+          "spaces": {
+            "one": "First space",
+            "two": "Second space"
+          }
+        },
+        {
+          "id": "local",
+          "name": "Local host",
+          "os": "linux"
+        }
+      ],
+      "result": {
+        "packs": [
+          {
+            "root": {
+              "id": "root",
+              "name": "root"
+            },
+            "used": 2,
+            "cap": 10
+          },
+          {
+            "root": {
+              "id": "solo",
+              "name": "solo"
+            },
+            "used": 1,
+            "cap": 10
+          }
+        ],
+        "spaces": [
+          {
+            "name": "First space",
+            "used": 1,
+            "cap": 4
+          },
+          {
+            "name": "Second space",
+            "used": 1,
+            "cap": null
+          }
+        ],
+        "total": {
+          "host": "Local host",
+          "used": 2,
+          "cap": 8
+        },
+        "membersBySpace": {
+          "root": {
+            "one": 1,
+            "null": 1
+          },
+          "solo": {
+            "two": 1
+          }
+        }
+      }
+    },
+    {
+      "fn": "scopeCapacity",
+      "args": [
+        {
+          "packs": [
+            {
+              "root": {
+                "id": "root",
+                "name": "root"
+              },
+              "used": 2,
+              "cap": 10
+            },
+            {
+              "root": {
+                "id": "solo",
+                "name": "solo"
+              },
+              "used": 1,
+              "cap": 10
+            }
+          ],
+          "spaces": [
+            {
+              "name": "First space",
+              "used": 1,
+              "cap": 4
+            },
+            {
+              "name": "Second space",
+              "used": 1,
+              "cap": null
+            }
+          ],
+          "total": {
+            "host": "Local host",
+            "used": 2,
+            "cap": 8
+          },
+          "membersBySpace": {
+            "root": {
+              "one": 1,
+              "null": 1
+            },
+            "solo": {
+              "two": 1
+            }
+          }
+        },
+        {}
+      ],
+      "result": {
+        "packs": [
+          {
+            "root": {
+              "id": "root",
+              "name": "root"
+            },
+            "used": 2,
+            "cap": 10
+          },
+          {
+            "root": {
+              "id": "solo",
+              "name": "solo"
+            },
+            "used": 1,
+            "cap": 10
+          }
+        ],
+        "spaces": [
+          {
+            "name": "First space",
+            "used": 1,
+            "cap": 4
+          },
+          {
+            "name": "Second space",
+            "used": 1,
+            "cap": null
+          }
+        ],
+        "total": {
+          "host": "Local host",
+          "used": 2,
+          "cap": 8
+        }
+      }
+    },
+    {
+      "fn": "scopeCapacity",
+      "args": [
+        {
+          "packs": [
+            {
+              "root": {
+                "id": "root",
+                "name": "root"
+              },
+              "used": 2,
+              "cap": 10
+            },
+            {
+              "root": {
+                "id": "solo",
+                "name": "solo"
+              },
+              "used": 1,
+              "cap": 10
+            }
+          ],
+          "spaces": [
+            {
+              "name": "First space",
+              "used": 1,
+              "cap": 4
+            },
+            {
+              "name": "Second space",
+              "used": 1,
+              "cap": null
+            }
+          ],
+          "total": {
+            "host": "Local host",
+            "used": 2,
+            "cap": 8
+          },
+          "membersBySpace": {
+            "root": {
+              "one": 1,
+              "null": 1
+            },
+            "solo": {
+              "two": 1
+            }
+          }
+        },
+        {
+          "packRootId": "root"
+        }
+      ],
+      "result": {
+        "packs": [
+          {
+            "root": {
+              "id": "root",
+              "name": "root"
+            },
+            "used": 2,
+            "cap": 10
+          }
+        ],
+        "spaces": [
+          {
+            "name": "First space",
+            "used": 1,
+            "cap": 4
+          },
+          {
+            "name": "Second space",
+            "used": 1,
+            "cap": null
+          }
+        ],
+        "total": {
+          "host": "Local host",
+          "used": 2,
+          "cap": 8
+        }
+      }
+    },
+    {
+      "fn": "scopeCapacity",
+      "args": [
+        {
+          "packs": [
+            {
+              "root": {
+                "id": "root",
+                "name": "root"
+              },
+              "used": 2,
+              "cap": 10
+            },
+            {
+              "root": {
+                "id": "solo",
+                "name": "solo"
+              },
+              "used": 1,
+              "cap": 10
+            }
+          ],
+          "spaces": [
+            {
+              "name": "First space",
+              "used": 1,
+              "cap": 4
+            },
+            {
+              "name": "Second space",
+              "used": 1,
+              "cap": null
+            }
+          ],
+          "total": {
+            "host": "Local host",
+            "used": 2,
+            "cap": 8
+          },
+          "membersBySpace": {
+            "root": {
+              "one": 1,
+              "null": 1
+            },
+            "solo": {
+              "two": 1
+            }
+          }
+        },
+        {
+          "packSpace": "one"
+        }
+      ],
+      "result": {
+        "packs": [
+          {
+            "root": {
+              "id": "root",
+              "name": "root"
+            },
+            "used": 1,
+            "cap": 10
+          }
+        ],
+        "spaces": [
+          {
+            "name": "First space",
+            "used": 1,
+            "cap": 4
+          },
+          {
+            "name": "Second space",
+            "used": 1,
+            "cap": null
+          }
+        ],
+        "total": {
+          "host": "Local host",
+          "used": 2,
+          "cap": 8
+        }
+      }
+    },
+    {
+      "fn": "scopeCapacity",
+      "args": [
+        {
+          "packs": [
+            {
+              "root": {
+                "id": "root",
+                "name": "root"
+              },
+              "used": 2,
+              "cap": 10
+            },
+            {
+              "root": {
+                "id": "solo",
+                "name": "solo"
+              },
+              "used": 1,
+              "cap": 10
+            }
+          ],
+          "spaces": [
+            {
+              "name": "First space",
+              "used": 1,
+              "cap": 4
+            },
+            {
+              "name": "Second space",
+              "used": 1,
+              "cap": null
+            }
+          ],
+          "total": {
+            "host": "Local host",
+            "used": 2,
+            "cap": 8
+          },
+          "membersBySpace": {
+            "root": {
+              "one": 1,
+              "null": 1
+            },
+            "solo": {
+              "two": 1
+            }
+          }
+        },
+        {
+          "packSpace": null
+        }
+      ],
+      "result": {
+        "packs": [
+          {
+            "root": {
+              "id": "root",
+              "name": "root"
+            },
+            "used": 1,
+            "cap": 10
+          }
+        ],
+        "spaces": [
+          {
+            "name": "First space",
+            "used": 1,
+            "cap": 4
+          },
+          {
+            "name": "Second space",
+            "used": 1,
+            "cap": null
+          }
+        ],
+        "total": {
+          "host": "Local host",
+          "used": 2,
+          "cap": 8
+        }
+      }
+    },
+    {
+      "fn": "computeFleetCapacity",
+      "args": [
+        {
+          "root": {
+            "id": "root",
+            "name": "root",
+            "label": null,
+            "harnessId": "pi",
+            "createdAt": 0,
+            "kind": "agent",
+            "spawnedBy": null,
+            "spawnedByName": null,
+            "rootAgentId": "root",
+            "heldBy": null,
+            "environment": {
+              "plexer": null,
+              "handle": null,
+              "space": "one",
+              "worktree": null,
+              "branch": null,
+              "worktreeBase": null,
+              "worktreeProvider": null,
+              "host": {
+                "id": "local",
+                "name": "local",
+                "os": "linux"
+              },
+              "cwd": "/tmp"
+            },
+            "tuning": {
+              "model": null,
+              "thinking": null
+            },
+            "form": null,
+            "endedAt": null
+          },
+          "child": {
+            "id": "child",
+            "name": "child",
+            "label": null,
+            "harnessId": "pi",
+            "createdAt": 0,
+            "kind": "agent",
+            "spawnedBy": "root",
+            "spawnedByName": null,
+            "rootAgentId": "root",
+            "heldBy": null,
+            "environment": {
+              "plexer": null,
+              "handle": null,
+              "space": null,
+              "worktree": null,
+              "branch": null,
+              "worktreeBase": null,
+              "worktreeProvider": null,
+              "host": {
+                "id": "remote",
+                "name": "remote",
+                "os": "linux"
+              },
+              "cwd": "/tmp"
+            },
+            "tuning": {
+              "model": null,
+              "thinking": null
+            },
+            "form": null,
+            "endedAt": null
+          },
+          "solo": {
+            "id": "solo",
+            "name": "solo",
+            "label": null,
+            "harnessId": "pi",
+            "createdAt": 0,
+            "kind": "agent",
+            "spawnedBy": null,
+            "spawnedByName": null,
+            "rootAgentId": "solo",
+            "heldBy": null,
+            "environment": {
+              "plexer": null,
+              "handle": null,
+              "space": "two",
+              "worktree": null,
+              "branch": null,
+              "worktreeBase": null,
+              "worktreeProvider": null,
+              "host": {
+                "id": "local",
+                "name": "local",
+                "os": "linux"
+              },
+              "cwd": "/tmp"
+            },
+            "tuning": {
+              "model": null,
+              "thinking": null
+            },
+            "form": null,
+            "endedAt": null
+          },
+          "dead": {
+            "id": "dead",
+            "name": "dead",
+            "label": null,
+            "harnessId": "pi",
+            "createdAt": 0,
+            "kind": "agent",
+            "spawnedBy": null,
+            "spawnedByName": null,
+            "rootAgentId": "dead",
+            "heldBy": null,
+            "environment": {
+              "plexer": null,
+              "handle": null,
+              "space": "one",
+              "worktree": null,
+              "branch": null,
+              "worktreeBase": null,
+              "worktreeProvider": null,
+              "host": {
+                "id": "local",
+                "name": "local",
+                "os": "linux"
+              },
+              "cwd": "/tmp"
+            },
+            "tuning": {
+              "model": null,
+              "thinking": null
+            },
+            "form": null,
+            "endedAt": null
+          }
+        },
+        {
+          "root": {
+            "key": "root",
+            "status": null,
+            "result": null,
+            "liveness": "alive"
+          },
+          "child": {
+            "key": "child",
+            "status": null,
+            "result": null,
+            "liveness": "alive"
+          },
+          "solo": {
+            "key": "solo",
+            "status": null,
+            "result": null,
+            "liveness": "alive"
+          },
+          "dead": {
+            "key": "dead",
+            "status": null,
+            "result": null,
+            "liveness": "dead"
+          }
+        },
+        {
+          "fleet": {
+            "max_agents_per_pack": 10,
+            "max_agents_per_tab": 4,
+            "max_depth": 1,
+            "min_free_memory_mb": 2048,
+            "worker_peer_tools": false,
+            "cross_space": false,
+            "max_agents_per_space": {
+              "one": 4
+            },
+            "max_agents_total": 8
+          },
+          "spaces": {
+            "one": "First space",
+            "two": "Second space"
+          }
+        },
+        {
+          "id": "local",
+          "name": "Local host",
+          "os": "linux"
+        },
+        {
+          "packSpace": "one"
+        }
+      ],
+      "result": {
+        "packs": [
+          {
+            "root": {
+              "id": "root",
+              "name": "root"
+            },
+            "used": 1,
+            "cap": 10
+          }
+        ],
+        "spaces": [
+          {
+            "name": "First space",
+            "used": 1,
+            "cap": 4
+          },
+          {
+            "name": "Second space",
+            "used": 1,
+            "cap": null
+          }
+        ],
+        "total": {
+          "host": "Local host",
+          "used": 2,
+          "cap": 8
+        }
+      }
+    },
+    {
+      "fn": "formatCapacityLine",
+      "args": [
+        {
+          "packs": [
+            {
+              "root": {
+                "id": "root",
+                "name": "root"
+              },
+              "used": 2,
+              "cap": 10
+            },
+            {
+              "root": {
+                "id": "solo",
+                "name": "solo"
+              },
+              "used": 1,
+              "cap": 10
+            }
+          ],
+          "spaces": [
+            {
+              "name": "First space",
+              "used": 1,
+              "cap": 4
+            },
+            {
+              "name": "Second space",
+              "used": 1,
+              "cap": null
+            }
+          ],
+          "total": {
+            "host": "Local host",
+            "used": 2,
+            "cap": 8
+          },
+          "membersBySpace": {
+            "root": {
+              "one": 1,
+              "null": 1
+            },
+            "solo": {
+              "two": 1
+            }
+          }
+        },
+        "root"
+      ],
+      "result": "pack you 2/10 - space First space 1/4 - space Second space 1/unlimited - host Local host 2/8"
+    },
+    {
+      "fn": "formatCapacityLine",
+      "args": [
+        {
+          "packs": [
+            {
+              "root": {
+                "id": "root",
+                "name": "root"
+              },
+              "used": 2,
+              "cap": 10
+            },
+            {
+              "root": {
+                "id": "solo",
+                "name": "solo"
+              },
+              "used": 1,
+              "cap": 10
+            }
+          ],
+          "spaces": [
+            {
+              "name": "First space",
+              "used": 1,
+              "cap": 4
+            },
+            {
+              "name": "Second space",
+              "used": 1,
+              "cap": null
+            }
+          ],
+          "total": {
+            "host": "Local host",
+            "used": 2,
+            "cap": 8
+          },
+          "membersBySpace": {
+            "root": {
+              "one": 1,
+              "null": 1
+            },
+            "solo": {
+              "two": 1
+            }
+          }
+        },
+        null
+      ],
+      "result": "pack root 2/10 - space First space 1/4 - space Second space 1/unlimited - host Local host 2/8"
+    }
+  ]
+}

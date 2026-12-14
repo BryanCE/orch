@@ -1,0 +1,46 @@
+{
+  "calls": [
+    {
+      "fn": "currentSigning",
+      "args": [
+        "rows"
+      ],
+      "result": {
+        "error": "grant-signer: orchd answered a result that is not its schema: [\n  {\n    \"code\": \"invalid_union\",\n    \"errors\": [],\n    \"note\": \"No matching discriminator\",\n    \"discriminator\": \"kind\",\n    \"options\": [\n      \"orch\",\n      \"tpm\",\n      \"pin\",\n      \"hello\"\n    ],\n    \"path\": [\n      \"signing\",\n      \"kind\"\n    ],\n    \"message\": \"Invalid discriminator value. Expected 'orch' | 'tpm' | 'pin' | 'hello'\"\n  }\n]",
+        "sent": [
+          "daemon-status",
+          "grant-signer"
+        ],
+        "output": ""
+      }
+    },
+    {
+      "fn": "currentSigning",
+      "args": [
+        "empty"
+      ],
+      "result": {
+        "value": null,
+        "sent": [
+          "daemon-status",
+          "grant-signer"
+        ],
+        "output": ""
+      }
+    },
+    {
+      "fn": "currentSigning",
+      "args": [
+        "refuse"
+      ],
+      "result": {
+        "error": "refused",
+        "sent": [
+          "daemon-status",
+          "grant-signer"
+        ],
+        "output": ""
+      }
+    }
+  ]
+}

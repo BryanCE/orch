@@ -1,0 +1,83 @@
+{
+  "calls": [
+    {
+      "fn": "renderTable",
+      "args": [
+        [
+          "Name",
+          "Value"
+        ],
+        [],
+        []
+      ],
+      "result": "Name  Value\n----  -----"
+    },
+    {
+      "fn": "renderTable",
+      "args": [
+        [
+          "Long header"
+        ],
+        [
+          [
+            "long value"
+          ]
+        ],
+        [
+          3
+        ]
+      ],
+      "result": "Lon\n---\nlon"
+    },
+    {
+      "fn": "renderTable",
+      "args": [
+        [
+          "A",
+          "B"
+        ],
+        [
+          [
+            "one"
+          ]
+        ],
+        []
+      ],
+      "result": "A    B\n---  -\none"
+    },
+    {
+      "fn": "renderTable",
+      "args": [
+        [
+          "City"
+        ],
+        [
+          [
+            "café"
+          ]
+        ],
+        []
+      ],
+      "result": "City\n----\ncafé"
+    },
+    {
+      "fn": "renderTable",
+      "args": [
+        [
+          "A",
+          "B",
+          "C"
+        ],
+        [
+          [
+            "x",
+            "y",
+            ""
+          ]
+        ],
+        []
+      ],
+      "result": "A  B  C\n-  -  -\nx  y"
+    }
+  ]
+}

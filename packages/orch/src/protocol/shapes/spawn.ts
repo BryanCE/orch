@@ -6,33 +6,33 @@ import { HOST_ID } from "./host.ts";
 import { namedId, nonBlank } from "./text.ts";
 import { z } from "zod";
 
-export const agentWorktreeSchema = z.object({
+export const agentWorktreeSchema = z.strictObject({
   path: z.string().describe("Filesystem path of the worktree directory."),
   branch: z.string().describe("Name of the git branch checked out in the worktree."),
   base: z.string().describe("Ref the worktree's branch was created from."),
   provider: WORKTREE_PROVIDER,
 }).meta({ id: "AgentWorktree", description: "The git worktree an agent runs in: its path, its branch, the base it was cut from, and the provider that made it." });
 
-const READ_ONLY_SPAWN = z.object({
+const READ_ONLY_SPAWN = z.strictObject({
   out: nonBlank.nullable().describe("The one directory the read-only agent may write in, absolute, or null for none."),
 }).meta({ id: "ReadOnlySpawn", description: "A read-only agent's scope: the one directory it may write in, absolute, or null for none." });
 
 export const ORIGIN_DECISION = z.discriminatedUnion("decision", [
-  z.object({
+  z.strictObject({
     decision: z.literal("approve").describe("Discriminator: the human approves the request."),
     ttlMs: z.number().int().positive().describe("How long the approval lasts, in milliseconds."),
   }).meta({ id: "OriginDecisionApprove", description: "The human approves a request held by a linked host for this host's work, for the stated duration." }),
-  z.object({ decision: z.literal("deny").describe("Discriminator: the human denies the request.") }).meta({ id: "OriginDecisionDeny", description: "The human denies a request held by a linked host for this host's work." }),
+  z.strictObject({ decision: z.literal("deny").describe("Discriminator: the human denies the request.") }).meta({ id: "OriginDecisionDeny", description: "The human denies a request held by a linked host for this host's work." }),
 ]).meta({ id: "OriginDecision", description: "The human's decision on a request a linked host holds for this host's work: approve for `ttlMs`, or deny." });
 
-export const RELAUNCH = z.object({
+export const RELAUNCH = z.strictObject({
   harnessId: nonBlank.describe("Id of the harness the restarted agent launches on."),
   extension: nonBlank.describe("Name of the orch extension that drives the restarted agent's harness."),
   model: nonBlank.describe("The model the restarted agent runs on."),
   thinking: THINKING_LEVEL,
 }).meta({ id: "Relaunch", description: "The harness and tuning a restart relaunches an agent on." });
 
-export const SPAWN_REGISTRATION = z.object({
+export const SPAWN_REGISTRATION = z.strictObject({
   form: AGENT_VIEW.shape.form.unwrap(),
   extension: z.string().optional().describe("Name of the orch extension that drives the agent's harness, when one is set."),
   key: nonBlank.describe("The key that identifies the agent on the daemon."),
@@ -52,7 +52,7 @@ export const SPAWN_REGISTRATION = z.object({
   readOnly: READ_ONLY_SPAWN.optional(),
   worker: z.boolean().optional().describe("True when the agent is an orch worker reporting to a lead orch."),
   lane: LANE.optional().describe("The lane the agent works in, when one is set."),
-  origin: z.object({
+  origin: z.strictObject({
     askedBy: HOST_ID,
     spawner: z.string().nullable().describe("Name of the agent on the asking host that requested the spawn, or null for none."),
   }).optional().describe("Where a spawn requested from a linked host came from, when it came from one."),
@@ -61,11 +61,11 @@ export const SPAWN_REGISTRATION = z.object({
 }).meta({ description: "The one record a placed spawn states, over the wire: the same shape as {@link SpawnRegistration}, checked field by field at the daemon." });
 export type SpawnRegistration = z.infer<typeof SPAWN_REGISTRATION>;
 
-export const LEASE_RESULT = z.object({
+export const LEASE_RESULT = z.strictObject({
   ...namedId("Id of the agent the lease operation acted on.", "Name of the agent the lease operation acted on."),
 }).meta({ id: "LeaseResult", description: "One agent a lease operation acted on, named by its id and name." });
 
-export const SPAWN_AGENT = z.object({
+export const SPAWN_AGENT = z.strictObject({
   name: nonBlank.describe("The name to give the launched agent."),
   harness: ADAPTER_ID,
   model: nonBlank.describe("The model the launched agent runs on."),
@@ -74,9 +74,9 @@ export const SPAWN_AGENT = z.object({
   readOnly: READ_ONLY_SPAWN.nullable(),
 }).meta({ id: "SpawnAgent", description: "One agent a spawn launches. `readOnly` is set for a read-only agent, with the one directory it may write in, absolute, or null for none." });
 
-export const SPAWN_WORKTREE = z.object({ provider: WORKTREE_PROVIDER }).meta({ id: "SpawnWorktree", description: "The worktree a launch asked for: the provider that makes it. orchd adds its own worktree settings." });
+export const SPAWN_WORKTREE = z.strictObject({ provider: WORKTREE_PROVIDER }).meta({ id: "SpawnWorktree", description: "The worktree a launch asked for: the provider that makes it. orchd adds its own worktree settings." });
 
-export const SPAWNED_AGENT = z.object({
+export const SPAWNED_AGENT = z.strictObject({
   key: z.string().describe("The key the started agent is registered under."),
   handle: z.string().describe("The handle the started agent is reached by."),
   name: z.string().describe("The name of the started agent."),
@@ -92,7 +92,7 @@ export const STARTUP_SIGNAL = z.enum(["bridge", "start"]).meta({ id: "StartupSig
 
 export type StartupSignal = z.infer<typeof STARTUP_SIGNAL>;
 
-export const HARNESS_TRAITS = z.object({
+export const HARNESS_TRAITS = z.strictObject({
   id: ADAPTER_ID,
   startup: STARTUP_SIGNAL.nullable().describe("What says an agent of the harness came up: bridge for its link attaching, start for the status its hooks report on start, or null when it gives no signal."),
   takesModel: z.boolean().describe("True when the harness's running sessions take a model pin."),
@@ -100,7 +100,7 @@ export const HARNESS_TRAITS = z.object({
 
 export type HarnessTraits = z.infer<typeof HARNESS_TRAITS>;
 
-export const BACKEND_GROUP = z.object({
+export const BACKEND_GROUP = z.strictObject({
   id: z.string().describe("Id of the group as the plexer reports it."),
   label: z.string().nullable().describe("Label the plexer shows for the group, or null when it has none."),
   workspace: z.string().nullable().describe("Workspace the group belongs to, or null when the plexer reports none."),
@@ -119,12 +119,12 @@ export function environmentAnswerFields(reasonDescription: string, textDescripti
   };
 }
 
-export const ENVIRONMENT_ANSWER = z.object({
+export const ENVIRONMENT_ANSWER = z.strictObject({
   outcome: z.literal("answer").describe("Discriminator: the spawn answered instead of launching."),
   ...environmentAnswerFields("Why the spawn answered: the caller holds no environment role.", "The text the answer gives the caller."),
 }).meta({ id: "EnvironmentAnswer", description: "The answer a spawn gives, in place of a launch, when the caller holds no environment role." });
 
-export const SPAWNED = z.object({
+export const SPAWNED = z.strictObject({
   outcome: z.literal("spawned").describe("Discriminator: the spawn launched a fleet."),
   backend: z.string().describe("Id of the plexer backend the fleet was launched into."),
   headless: z.boolean().describe("True when the fleet is placed nowhere, so each agent's key is its handle."),
@@ -132,15 +132,15 @@ export const SPAWNED = z.object({
   tab: z.string().nullable().describe("Id of the plexer tab the fleet landed in, or null when it has none."),
   requested: z.number().int().positive().describe("How many agents the spawn asked to launch."),
   agents: z.array(SPAWNED_AGENT).describe("The agents the spawn started, one entry each."),
-  panes: z.array(z.object({
+  panes: z.array(z.strictObject({
     key: z.string().describe("The key of the agent the pane shows."),
     handle: z.string().describe("The plexer handle of the pane."),
-  })).describe("This machine's panes showing agents on the launch's host, one entry each."),
+  }).meta({ id: "SpawnedPane", description: "A pane on this machine that shows one agent a launch started." })).describe("This machine's panes showing agents on the launch's host, one entry each."),
   harnesses: z.array(HARNESS_TRAITS).describe("The traits of each harness the launch used."),
   notes: z.array(z.string()).describe("The lines the launch reports, in order."),
 }).meta({ id: "Spawned", description: "A fleet a spawn launched. `headless`: placed nowhere, so each agent's key is its handle. `notes` are the lines the launch reports in order. `panes` are this machine's panes showing agents on `host`." });
 
-export const HARNESS_MODEL = z.object({
+export const HARNESS_MODEL = z.strictObject({
   spec: z.string().describe("The model spec the harness takes to launch the model."),
   label: z.string().optional().describe("Label people read for the model, when the harness gives one."),
   resolved: z.string().optional().describe("The model id the spec resolves to, when it is known."),

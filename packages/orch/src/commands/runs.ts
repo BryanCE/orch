@@ -8,6 +8,8 @@ import { callerCredential } from "../identity/credential.ts";
 import { usageError } from "../cli/usage.ts";
 import { readCount } from "../cli/count.ts";
 import type { RunRecord } from "../protocol/shapes/fleet.ts";
+import { RUNS_OUTPUT } from "../protocol/output/daemon.ts";
+import type { z } from "zod";
 import type { Services } from "../types/services.ts";
 import { MS_PER_SECOND, SECONDS_PER_MINUTE } from "../units.ts";
 
@@ -60,7 +62,8 @@ export async function cmdRuns(services: Services, args: string[]): Promise<void>
   const json = flags.has("--json");
   const { runs } = await readRpc(services, "runs", { caller: callerCredential(), ...(target === undefined ? {} : { target }), ...(limit === undefined ? {} : { limit }) });
   if (json) {
-    process.stdout.write(JSON.stringify(runs, null, 2) + "\n");
+    const output = runs satisfies z.infer<typeof RUNS_OUTPUT>;
+    process.stdout.write(JSON.stringify(output, null, 2) + "\n");
     return;
   }
   process.stdout.write(renderRuns(runs) + "\n");

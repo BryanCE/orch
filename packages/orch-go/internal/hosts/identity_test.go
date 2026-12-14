@@ -7,7 +7,7 @@ import (
 )
 
 func TestHostIdentityParity(t *testing.T) {
-	for _, call := range parity.Calls(t, "scripts/parity/hosts/identity.ts") {
+	for _, call := range parity.LiveCalls(t, "scripts/parity/hosts/identity.ts") {
 		switch call.Fn {
 		case "hostIdentity":
 			got, err := HostIdentity()

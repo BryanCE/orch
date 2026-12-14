@@ -12,15 +12,27 @@ func clearedFixture(handle, name, model string) clearedTuning {
 }
 
 func TestResetResults(t *testing.T) {
-	one, err := json.Marshal(resetResults([]clearedTuning{clearedFixture("p1", "a", "pi/x")}))
+	oneOutput, err := resetResults([]clearedTuning{clearedFixture("p1", "a", "pi/x")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	one, err := json.Marshal(oneOutput)
 	if err != nil || string(one) != `{"target":"p1","cleared":true,"ready":true}` {
 		t.Errorf("one agent = %s, %v", one, err)
 	}
-	two, err := json.Marshal(resetResults([]clearedTuning{clearedFixture("p1", "a", "pi/x"), clearedFixture("p2", "b", "pi/y")}))
+	twoOutput, err := resetResults([]clearedTuning{clearedFixture("p1", "a", "pi/x"), clearedFixture("p2", "b", "pi/y")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	two, err := json.Marshal(twoOutput)
 	if err != nil || string(two) != `[{"target":"p1","cleared":true,"ready":true},{"target":"p2","cleared":true,"ready":true}]` {
 		t.Errorf("two agents = %s, %v", two, err)
 	}
-	none, err := json.Marshal(resetResults(nil))
+	noneOutput, err := resetResults(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	none, err := json.Marshal(noneOutput)
 	if err != nil || string(none) != `[]` {
 		t.Errorf("no agents = %s, %v", none, err)
 	}

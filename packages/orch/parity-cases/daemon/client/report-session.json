@@ -1,0 +1,11 @@
+{
+  "calls": [
+    {
+      "fn": "presenceSession",
+      "args": [],
+      "result": {
+        "kind": "not-orch"
+      }
+    }
+  ]
+}

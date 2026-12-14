@@ -10,6 +10,8 @@ import type { AgentView } from "../../protocol/shapes/fleet.ts";
 import type { ChromeOutcome } from "../../protocol/shapes/pane.ts";
 import type { WriteGovernance } from "../../types/command.ts";
 import type { Services } from "../../types/services.ts";
+import type { z } from "zod";
+import { RENAME_OUTPUT } from "../../protocol/output/lifecycle.ts";
 
 export function renamedLine(oldName: string, newName: string, outcome: ChromeOutcome): string {
   const chrome = outcome.chrome === "failed" ? " (pane border NOT updated)" : "";
@@ -53,10 +55,11 @@ function writeRenameOutput(
   view: AgentView | null,
 ): void {
   if (json) {
-    process.stdout.write(JSON.stringify({
+    const output: z.infer<typeof RENAME_OUTPUT> = {
       target: handle, key, name, paneLabel, renamed: true,
       chrome: outcome.chrome, chromeError: outcome.chromeError,
-    }) + "\n");
+    };
+    process.stdout.write(JSON.stringify(output) + "\n");
   } else if (!paneLabel && view !== null) {
     process.stdout.write(`${renamedLine(targetName, name, outcome)}\n`);
   } else {

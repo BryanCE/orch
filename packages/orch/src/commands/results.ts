@@ -19,6 +19,8 @@ import { CommandRefusal } from "../refusal.ts";
 import { writeEmptyOrJson } from "./panes.ts";
 import { readCount } from "../cli/count.ts";
 import { formatAge } from "../format.ts";
+import type { z } from "zod";
+import { RESULT_OUTPUT, QUESTIONS_OUTPUT, TAIL_OUTPUT, SESSION_OUTPUT } from "../protocol/output/results.ts";
 
 /** A result lookup, and the linked host it came from: null when the agent runs here. */
 interface HostedResult {
@@ -84,7 +86,7 @@ function printHumanBody(entry: ResultEntry): void {
   process.stdout.write(humanResult(lookup.payload) + "\n");
 }
 
-function jsonEntry(entry: ResultEntry): unknown {
+function jsonEntry(entry: ResultEntry): z.infer<typeof RESULT_OUTPUT>[number] {
   return entry.lookup.kind === "found"
     ? { target: entry.target, host: entry.host, source: entry.lookup.source, result: entry.lookup.payload }
     : { target: entry.target, host: entry.host, error: entry.lookup.reason };
@@ -94,7 +96,8 @@ function printResults(entries: readonly ResultEntry[], json: boolean): void {
   const only = entries.length === 1 ? entries[0] : undefined;
   if (only?.lookup.kind === "missing") throw new CommandRefusal(only.lookup.reason);
   if (json) {
-    process.stdout.write(JSON.stringify(entries.map(jsonEntry), null, 2) + "\n");
+    const output: z.infer<typeof RESULT_OUTPUT> = entries.map(jsonEntry);
+    process.stdout.write(JSON.stringify(output, null, 2) + "\n");
   } else {
     for (const entry of entries) {
       if (entries.length > 1) process.stdout.write(`== ${entry.target}\n`);
@@ -134,7 +137,7 @@ async function collectPendingQuestions(services: Services, all: boolean): Promis
 
 async function writeQuestions(services: Services, { all, json }: QuestionOptions): Promise<void> {
   const { pending } = await collectPendingQuestions(services, all);
-  const rows = pending.map(({ view }) => ({
+  const rows: z.infer<typeof QUESTIONS_OUTPUT> = pending.map(({ view }) => ({
     key: view.key,
     name: view.name,
     age: formatAge(view.askedAt),
@@ -194,13 +197,14 @@ async function readTail(services: Services, key: string, lines: number): Promise
 }
 
 function writeTailJson(target: string, host: string | null, sessionPath: string | null, view: SessionView): void {
-  process.stdout.write(JSON.stringify({
+  const output: z.infer<typeof TAIL_OUTPUT> = {
     target, host, sessionPath, model: sessionViewValue(view, "model"),
     provider: sessionViewValue(view, "provider"), thinking: sessionViewValue(view, "thinking"),
     cost: sessionViewValue(view, "cost"), tokens: sessionViewValue(view, "tokens"),
     turns: sessionViewValue(view, "turns"), task: sessionViewValue(view, "task"),
     lastText: sessionViewValue(view, "lastText"), entries: view.entries ?? null,
-  }, null, 2) + "\n");
+  };
+  process.stdout.write(JSON.stringify(output, null, 2) + "\n");
 }
 
 function writeTailText(host: string | null, sessionPath: string | null, view: SessionView, lines: number): void {
@@ -227,12 +231,13 @@ function requireSessionTarget(invocation: Invocation): string {
 
 function writeSessionJson(host: string | null, sessionPath: string, view: SessionView | null): void {
   const entries = view?.entries?.length ?? 0;
-  process.stdout.write(JSON.stringify({
+  const output: z.infer<typeof SESSION_OUTPUT> = {
     host, path: sessionPath, exists: view !== null, entries,
     turns: view?.turns ?? 0, cost: view?.cost ?? 0,
     tokens: sessionViewValue(view, "tokens"), model: sessionViewValue(view, "model"),
     provider: sessionViewValue(view, "provider"), thinking: sessionViewValue(view, "thinking"),
-  }, null, 2) + "\n");
+  };
+  process.stdout.write(JSON.stringify(output, null, 2) + "\n");
 }
 
 function writeSessionText(host: string | null, sessionPath: string, view: SessionView | null): void {

@@ -1,3 +1,4 @@
+// parity: live
 import { call, printCalls } from "../../../calls.ts";
 import { commandOutput } from "../../../../../src/daemon/server/doctor/shared.ts";
 import { execPath } from "node:process";

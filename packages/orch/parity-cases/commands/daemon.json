@@ -1,0 +1,59 @@
+{
+  "calls": [
+    {
+      "fn": "governanceFlags",
+      "args": [
+        {
+          "present": [],
+          "singleValues": {}
+        }
+      ],
+      "result": {}
+    },
+    {
+      "fn": "governanceFlags",
+      "args": [
+        {
+          "present": [
+            "--steal"
+          ],
+          "singleValues": {}
+        }
+      ],
+      "result": {
+        "steal": true
+      }
+    },
+    {
+      "fn": "governanceFlags",
+      "args": [
+        {
+          "present": [],
+          "singleValues": {
+            "--space": "work"
+          }
+        }
+      ],
+      "result": {
+        "crossSpace": true
+      }
+    },
+    {
+      "fn": "governanceFlags",
+      "args": [
+        {
+          "present": [
+            "--steal"
+          ],
+          "singleValues": {
+            "--space": "工作"
+          }
+        }
+      ],
+      "result": {
+        "steal": true,
+        "crossSpace": true
+      }
+    }
+  ]
+}

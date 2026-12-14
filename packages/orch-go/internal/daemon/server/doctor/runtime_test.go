@@ -22,7 +22,7 @@ type runtimeObservationCase struct {
 }
 
 func TestRuntimeParity(t *testing.T) {
-	calls := parity.Calls(t, "scripts/parity/daemon/server/doctor/runtime.ts")
+	calls := parity.LiveCalls(t, "scripts/parity/daemon/server/doctor/runtime.ts")
 	for _, c := range calls {
 		switch c.Fn {
 		case "shebangRuntime":

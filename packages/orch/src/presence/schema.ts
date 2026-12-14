@@ -8,8 +8,6 @@
  * gets reaped. This stamp is 1 and DOES NOT MOVE (CLAUDE.md Rule 14). On a shape
  * change, fix every writer, reader, and test together — never the number. */
 export const PRESENCE_SCHEMA = 1;
-/** Agent-written status record. */
-export const STATUS_FILE = "status.json";
 
 /* The presence directory holds the agent's status record and its history;
  * control traffic travels over the daemon socket. */

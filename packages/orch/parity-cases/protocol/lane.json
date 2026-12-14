@@ -1,0 +1,144 @@
+{
+  "calls": [
+    {
+      "fn": "parseLane",
+      "args": [
+        "build"
+      ],
+      "result": {
+        "ok": true,
+        "lane": "build"
+      }
+    },
+    {
+      "fn": "parseLane",
+      "args": [
+        "two words"
+      ],
+      "result": {
+        "ok": true,
+        "lane": "two words"
+      }
+    },
+    {
+      "fn": "parseLane",
+      "args": [
+        "a"
+      ],
+      "result": {
+        "ok": true,
+        "lane": "a"
+      }
+    },
+    {
+      "fn": "parseLane",
+      "args": [
+        "x-y_z"
+      ],
+      "result": {
+        "ok": true,
+        "lane": "x-y_z"
+      }
+    },
+    {
+      "fn": "parseLane",
+      "args": [
+        ""
+      ],
+      "result": {
+        "ok": false
+      }
+    },
+    {
+      "fn": "parseLane",
+      "args": [
+        " "
+      ],
+      "result": {
+        "ok": false
+      }
+    },
+    {
+      "fn": "parseLane",
+      "args": [
+        " lead"
+      ],
+      "result": {
+        "ok": false
+      }
+    },
+    {
+      "fn": "parseLane",
+      "args": [
+        "trail "
+      ],
+      "result": {
+        "ok": false
+      }
+    },
+    {
+      "fn": "parseLane",
+      "args": [
+        "a\nb"
+      ],
+      "result": {
+        "ok": false
+      }
+    },
+    {
+      "fn": "parseLane",
+      "args": [
+        "\tx"
+      ],
+      "result": {
+        "ok": false
+      }
+    },
+    {
+      "fn": "parseLane",
+      "args": [
+        "a\rb"
+      ],
+      "result": {
+        "ok": false
+      }
+    },
+    {
+      "fn": "parseLane",
+      "args": [
+        "a b"
+      ],
+      "result": {
+        "ok": false
+      }
+    },
+    {
+      "fn": "parseLane",
+      "args": [
+        " x"
+      ],
+      "result": {
+        "ok": false
+      }
+    },
+    {
+      "fn": "parseLane",
+      "args": [
+        "x "
+      ],
+      "result": {
+        "ok": false
+      }
+    },
+    {
+      "fn": "parseLane",
+      "args": [
+        "a b"
+      ],
+      "result": {
+        "ok": true,
+        "lane": "a b"
+      }
+    }
+  ]
+}

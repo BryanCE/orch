@@ -63,7 +63,7 @@ describe("the work loop is not a second presence-transition source", () => {
     logger: testLogger,
         orchDir,
         wake: createWakeSignal(),
-        tickMs: 10,
+        tickMs: () => 10,
         continuous: true,
         settings: testDaemonServices({ orchDir, settings: { defaults: { adapter: "pi", backend: "headless" } } }).settings,
         settingsFor: testDaemonServices({ orchDir, settings: { defaults: { adapter: "pi", backend: "headless" } } }).settingsFor,

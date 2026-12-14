@@ -49,13 +49,7 @@ func closeOne(ctx context.Context, services CloseServices, target CloseTargetWir
 }
 
 // CloseOutcome is one target's result from a multi-target close, with the reason it failed.
-type CloseOutcome struct {
-	Target string `json:"target"`
-	// Handle is the diagnostic environment coordinate, nil when the pane interval is closed.
-	Handle  *string `json:"handle"`
-	Outcome string  `json:"outcome"`
-	Error   *string `json:"error"`
-}
+type CloseOutcome = orchd.CloseOutcome
 
 // closeSweep is what closing every target did.
 type closeSweep struct {
@@ -132,13 +126,9 @@ func reportClose(ctx context.Context, services CloseServices, outcome closeSweep
 		}
 	}
 	if flags.json {
-		fmt.Fprint(commands.Stdout, orchjson.Text(struct {
-			Closed    []string       `json:"closed"`
-			Results   []CloseOutcome `json:"results"`
-			Requested int            `json:"requested"`
-			OK        int            `json:"ok"`
-			Stream    bool           `json:"stream"`
-		}{outcome.closed, outcome.results, requested, outcome.ok, flags.stream}, false)+"\n")
+		fmt.Fprint(commands.Stdout, orchjson.Text(orchd.CloseOutput{
+			Closed: outcome.closed, Results: outcome.results, Requested: float64(requested), Ok: float64(outcome.ok), Stream: flags.stream,
+		}, false)+"\n")
 	}
 	// The exit code is set, never exited on: the JSON above is buffered, and exiting here
 	// truncates the very payload a caller reads to find out WHICH target failed.
@@ -243,10 +233,7 @@ func CmdAbort(ctx context.Context, services types.Services, args []string) error
 		return nil
 	case orchd.AbortedKindAborted:
 		if asJSON {
-			fmt.Fprint(commands.Stdout, orchjson.Text(struct {
-				Target  string `json:"target"`
-				Aborted bool   `json:"aborted"`
-			}{resolved.Key, true}, false)+"\n")
+			fmt.Fprint(commands.Stdout, orchjson.Text(orchd.AbortOutput{Target: resolved.Key, Aborted: true}, false)+"\n")
 		} else {
 			fmt.Fprintf(commands.Stdout, "Aborted %s.\n", commands.LifecycleTargetName(resolved))
 		}

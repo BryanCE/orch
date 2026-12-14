@@ -1,0 +1,178 @@
+{
+  "calls": [
+    {
+      "fn": "stripAnsi",
+      "args": [
+        "\u001b[31mred\u001b[39m"
+      ],
+      "result": "red"
+    },
+    {
+      "fn": "visibleEntryIndices",
+      "args": [
+        [
+          {
+            "spec": {
+              "key": "fleet.depth",
+              "group": "fleet",
+              "help": "Maximum depth",
+              "type": {
+                "kind": "text"
+              },
+              "scope": "project"
+            },
+            "value": "4",
+            "source": {
+              "kind": "default"
+            },
+            "agentWritable": true
+          }
+        ],
+        "depth"
+      ],
+      "result": [
+        0
+      ]
+    },
+    {
+      "fn": "windowBounds",
+      "args": [
+        12,
+        8,
+        4
+      ],
+      "result": {
+        "start": 6,
+        "end": 10
+      }
+    },
+    {
+      "fn": "selectOverlay",
+      "args": [
+        [
+          "one",
+          "two"
+        ],
+        1
+      ],
+      "result": [
+        "   ( ) one",
+        "\u001b[7m > (*) two\u001b[27m"
+      ]
+    },
+    {
+      "fn": "multiOverlay",
+      "args": [
+        [
+          "one",
+          "two"
+        ],
+        0,
+        [
+          "two"
+        ]
+      ],
+      "result": [
+        "\u001b[7m > [ ] one\u001b[27m",
+        "   [x] two"
+      ]
+    },
+    {
+      "fn": "inputCursor",
+      "args": [
+        "hello",
+        2
+      ],
+      "result": "he\u001b[7ml\u001b[27mlo"
+    },
+    {
+      "fn": "inputOverlay",
+      "args": [
+        "fleet.depth",
+        "4",
+        null,
+        "4"
+      ],
+      "result": [
+        " fleet.depth = 4",
+        "\u001b[2m for example: 4\u001b[22m"
+      ]
+    },
+    {
+      "fn": "repairActionLabel",
+      "args": [
+        {
+          "path": "fleet.depth",
+          "value": "bad",
+          "problem": "expected number",
+          "suggestion": "fleet.max_depth",
+          "expected": 3
+        },
+        "rename"
+      ],
+      "result": "rename → fleet.max_depth"
+    },
+    {
+      "fn": "repairFrame",
+      "args": [
+        {
+          "file": "/orch/settings.json",
+          "defects": [
+            {
+              "path": "fleet.depth",
+              "value": "bad",
+              "problem": "expected number",
+              "suggestion": "fleet.max_depth",
+              "expected": 3
+            }
+          ],
+          "choices": [
+            "leave"
+          ],
+          "focusedIndex": 0
+        },
+        80,
+        20
+      ],
+      "result": "\u001b[1m orch settings\u001b[22m \u001b[31mrepair\u001b[39m  \u001b[2m/orch/settings.json\u001b[22m\n\u001b[2m 1 key in this file cannot be read. Nothing changes until you save.\u001b[22m\n\n\u001b[7m > fleet.depth  = bad  expected number  [leave]\u001b[27m\n\n\u001b[2m offers: r s d l\u001b[22m\n\u001b[2m up/down move | r rename | s set | d drop | l leave | enter save | esc quit ...\u001b[22m\n"
+    },
+    {
+      "fn": "settingsFrame",
+      "args": [
+        {
+          "files": {
+            "local": null,
+            "global": "/orch/settings.json"
+          },
+          "editing": "global",
+          "entries": [
+            {
+              "spec": {
+                "key": "fleet.depth",
+                "group": "fleet",
+                "help": "Maximum depth",
+                "type": {
+                  "kind": "text"
+                },
+                "scope": "project"
+              },
+              "value": "4",
+              "source": {
+                "kind": "default"
+              },
+              "agentWritable": true
+            }
+          ],
+          "focusedIndex": 0,
+          "filter": "",
+          "searching": false
+        },
+        80,
+        20,
+        null,
+        "up/down move"
+      ],
+      "result": "\u001b[1m orch settings\u001b[22m  \u001b[2mediting global /orch/settings.json\u001b[22m\n\n\u001b[36m\u001b[1m fleet\u001b[22m\u001b[39m\n\u001b[7m > fleet.depth  4  [default] [agent]\u001b[27m\n\n\u001b[2m Maximum depth\u001b[22m\n\n\u001b[2m up/down move\u001b[22m\n"
+    }
+  ]
+}

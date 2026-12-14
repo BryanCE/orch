@@ -135,9 +135,9 @@ func notifyEvent(params wire.NotifyParams, host orchd.HostIdentity, asking bool)
 		return orchd.NewNotifyEventAsking(orchd.NotifyEventAsking{
 			Agent: params.Agent, AskCount: 1, Cost: params.Cost, GaveUp: false, Host: host,
 			Key: params.Key, LastError: params.LastError, Model: params.Model,
-			NewState: orchd.NotifyEvent1NewState(params.NewState), OldState: params.OldState,
+			NewState: orchd.NotifyEventAskingNewState(params.NewState), OldState: params.OldState,
 			Space: params.Space, Tab: params.Tab, Task: params.Task, Ts: params.Ts,
-			Type: orchd.NotifyEvent1Type("asking"),
+			Type: orchd.NotifyEventAskingType("asking"),
 		})
 	}
 	return orchd.NewNotifyEventTransition(orchd.NotifyEventTransition{
@@ -145,7 +145,7 @@ func notifyEvent(params wire.NotifyParams, host orchd.HostIdentity, asking bool)
 		LastError: params.LastError, Model: params.Model,
 		NewState: orchd.TransitionState(params.NewState), OldState: params.OldState,
 		Space: params.Space, Tab: params.Tab, Task: params.Task, Ts: params.Ts,
-		Type: orchd.NotifyEvent0Type("transition"),
+		Type: orchd.NotifyEventTransitionType("transition"),
 	})
 }
 

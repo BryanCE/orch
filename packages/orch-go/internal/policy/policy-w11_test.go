@@ -45,8 +45,13 @@ func TestW11PolicyParity(t *testing.T) {
 	goEntrypoint := filepath.Join(t.TempDir(), string(util.BinaryOrch))
 	restore := util.RunAs(goEntrypoint)
 	t.Cleanup(restore)
-	for _, script := range []string{"scripts/parity/policy/memory.ts", "scripts/parity/policy/command-gate.ts", "scripts/parity/policy/read-only.ts", "scripts/parity/policy/tool-gate-text.ts"} {
-		for _, call := range parity.Calls(t, script) {
+	// The command gate's cases hold this machine's paths, so that script is run here; the rest are read.
+	recorded := [][]parity.Call{parity.LiveCalls(t, "scripts/parity/policy/command-gate.ts")}
+	for _, script := range []string{"scripts/parity/policy/memory.ts", "scripts/parity/policy/read-only.ts", "scripts/parity/policy/tool-gate-text.ts"} {
+		recorded = append(recorded, parity.Calls(t, script))
+	}
+	for _, calls := range recorded {
+		for _, call := range calls {
 			switch call.Fn {
 			case "heldLocksEnv":
 				parity.Same(t, call, HeldLocksEnv)

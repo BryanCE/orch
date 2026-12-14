@@ -1,0 +1,45 @@
+{
+  "calls": [
+    {
+      "fn": "assertTabCapacity",
+      "args": [
+        {
+          "fleet": {
+            "max_agents_per_space": {},
+            "max_agents_per_pack": 10,
+            "max_agents_per_tab": 3,
+            "max_depth": 1,
+            "min_free_memory_mb": 2048,
+            "worker_peer_tools": false,
+            "cross_space": false
+          }
+        },
+        "tab-a",
+        1,
+        2
+      ]
+    },
+    {
+      "fn": "assertTabCapacity",
+      "args": [
+        {
+          "fleet": {
+            "max_agents_per_space": {},
+            "max_agents_per_pack": 10,
+            "max_agents_per_tab": 3,
+            "max_depth": 1,
+            "min_free_memory_mb": 2048,
+            "worker_peer_tools": false,
+            "cross_space": false
+          }
+        },
+        "tab-a",
+        2,
+        2
+      ],
+      "result": {
+        "error": "spawn refused: would put tab tab-a at 4/3 agents (2 placed + 2 requested; fleet.max_agents_per_tab). Open another tab: orch spawn <name>... --tab <tab>."
+      }
+    }
+  ]
+}

@@ -1,0 +1,131 @@
+#!/usr/bin/env bun
+import { execFile } from "node:child_process";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpus } from "node:os";
+import { dirname, join, relative, resolve } from "node:path";
+import { promisify } from "node:util";
+
+const execFileAsync = promisify(execFile);
+/** The most one script may print: the request-validation corpus is the largest, tens of megabytes. */
+const MAX_SCRIPT_OUTPUT_BYTES = 512 * 1024 * 1024;
+const orchRoot = resolve(import.meta.dirname, "..");
+const scriptsRoot = join(orchRoot, "scripts", "parity");
+const casesRoot = join(orchRoot, "parity-cases");
+const configuredJobs = process.env.PARITY_CASES_JOBS;
+const jobs = configuredJobs === undefined ? cpus().length : Number(configuredJobs);
+
+if (!Number.isInteger(jobs) || jobs < 1) {
+  throw new Error("PARITY_CASES_JOBS must be a positive integer");
+}
+
+function filesUnder(root: string, extension: string): string[] {
+  if (!existsSync(root)) return [];
+  const files: string[] = [];
+  for (const entry of readdirSync(root, { withFileTypes: true })) {
+    const path = join(root, entry.name);
+    if (entry.isDirectory()) files.push(...filesUnder(path, extension));
+    else if (entry.isFile() && entry.name.endsWith(extension)) files.push(path);
+  }
+  return files;
+}
+
+/** A script says this when what it prints is true only on this machine and at this moment: it reads
+ *  the clock, the PATH or the home directory. It has no case file, and each port runs it. */
+/** How a script of the kit refuses a run with no argument. */
+const USAGE_MARK = "usage: bun";
+const LIVE_MARK = "// parity: live";
+export function casedScripts(): string[] {
+  return filesUnder(scriptsRoot, ".ts")
+    .filter((path) => {
+      const text = readFileSync(path, "utf8");
+      return text.includes("printCalls(") && !text.includes(LIVE_MARK) && !text.includes("process.argv");
+    })
+    .map((path) => relative(orchRoot, path).replace(/\\/g, "/"))
+    .sort();
+}
+
+function casePath(script: string): string {
+  return join(casesRoot, script.slice("scripts/parity/".length).replace(/\.ts$/, ".json"));
+}
+
+function errorStderr(error: unknown): string {
+  if (typeof error !== "object" || error === null || !("stderr" in error)) return "";
+  return typeof error.stderr === "string" ? error.stderr : "";
+}
+
+/** What a script prints, or null when it asks for an argument: it then has no case file, and each
+ *  port runs it with the argument. */
+export async function runScript(script: string): Promise<string | null> {
+  try {
+    const result = await execFileAsync(process.execPath, [script], {
+      cwd: orchRoot,
+      encoding: "utf8",
+      maxBuffer: MAX_SCRIPT_OUTPUT_BYTES,
+    });
+    return result.stdout;
+  } catch (error) {
+    const stderr = errorStderr(error);
+    if (stderr.includes(USAGE_MARK)) return null;
+    throw new Error(`${script} failed:\n${stderr}`);
+  }
+}
+
+async function runPool(scripts: readonly string[]): Promise<Map<string, string>> {
+  const results = new Map<string, string>();
+  let next = 0;
+  const workers = Array.from({ length: Math.min(jobs, scripts.length) }, async () => {
+    while (next < scripts.length) {
+      const index = next;
+      next += 1;
+      const script = scripts[index];
+      if (script === undefined) continue;
+      const output = await runScript(script);
+      if (output !== null) results.set(script, output);
+    }
+  });
+  await Promise.all(workers);
+  return results;
+}
+
+async function main(): Promise<void> {
+  const outputs = await runPool(casedScripts());
+  const scripts = [...outputs.keys()].sort();
+  const owned = new Set(scripts.map(casePath));
+
+  if (process.argv.includes("--write")) {
+    for (const script of scripts) {
+      const path = casePath(script);
+      const output = outputs.get(script);
+      if (output === undefined) throw new Error(`missing output for ${script}`);
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, output);
+    }
+    for (const path of filesUnder(casesRoot, ".json")) {
+      if (!owned.has(path)) rmSync(path);
+    }
+    console.log(`parity-cases: wrote ${scripts.length} files`);
+    return;
+  }
+
+  let failed = false;
+  for (const script of scripts) {
+    const path = casePath(script);
+    if (!existsSync(path)) {
+      console.error(`parity-cases FAIL ${script}: its case file is missing`);
+      failed = true;
+    } else if (readFileSync(path, "utf8") !== outputs.get(script)) {
+      console.error(`parity-cases FAIL ${script}: differs from what the script prints. Run bun run parity:cases`);
+      failed = true;
+    }
+  }
+  for (const path of filesUnder(casesRoot, ".json")) {
+    if (!owned.has(path)) {
+      console.error(`parity-cases FAIL ${relative(casesRoot, path).replace(/\\/g, "/")}: no script owns this case file`);
+      failed = true;
+    }
+  }
+  if (failed) process.exitCode = 1;
+  else console.log(`parity-cases ok: ${scripts.length} files`);
+}
+
+await main();

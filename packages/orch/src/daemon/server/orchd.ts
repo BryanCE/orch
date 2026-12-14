@@ -279,13 +279,12 @@ export async function startDaemon(): Promise<DaemonState> {
     publishFromOrchd(state, event);
     state.wake.wake();
   };
-  const livenessPollMs = services.settings.current().daemon.liveness_poll_ms;
-  state.livenessTick = startLivenessTick(directory, livenessPollMs, publishPresenceEvent, services.logger, () => services.settings.current().retention.ended_agent_rows_ms);
+  state.livenessTick = startLivenessTick(directory, () => services.settings.current().daemon.liveness_poll_ms, publishPresenceEvent, services.logger, () => services.settings.current().retention.ended_agent_rows_ms);
   state.workLoopRunning = true;
   state.workLoop = runWorkLoop({
     orchDir: directory,
     wake: state.wake,
-    tickMs: services.settings.current().daemon.work_tick_ms,
+    tickMs: () => services.settings.current().daemon.work_tick_ms,
     settings: services.settings,
     settingsFor: (directory) => services.settingsFor(directory),
     deliver: (key, text, id) => deliverTaskPrompt(state, key, text, id),

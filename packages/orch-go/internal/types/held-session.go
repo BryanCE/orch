@@ -71,9 +71,9 @@ func (SessionOpenExisting) Kind() SessionOpenKind { return SessionOpenKindExisti
 
 // SessionOpenContext is what orchd lends a driver while it starts and opens a session.
 type SessionOpenContext struct {
-	Logger   Logger         `json:"-"`
-	Settings GlobalSettings `json:"-"`
-	Pipes    PipesProvider  `json:"-"`
+	Logger   Logger                `json:"-"`
+	Settings func() GlobalSettings `json:"-"`
+	Pipes    PipesProvider         `json:"-"`
 }
 
 // HeldSession is a session open in a held process.

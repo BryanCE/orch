@@ -1,0 +1,40 @@
+{
+  "calls": [
+    {
+      "fn": "resolveHudPane",
+      "args": [
+        null,
+        "/unused",
+        "tmux"
+      ],
+      "result": null
+    },
+    {
+      "fn": "resolveHudPane",
+      "args": [
+        "not-an-agent",
+        "/unused",
+        "tmux"
+      ],
+      "result": null
+    },
+    {
+      "fn": "isHudPaneActive",
+      "args": [
+        null,
+        "/unused",
+        "tmux"
+      ],
+      "result": false
+    },
+    {
+      "fn": "isHudPaneActive",
+      "args": [
+        "not-an-agent",
+        "/unused",
+        "tmux"
+      ],
+      "result": false
+    }
+  ]
+}

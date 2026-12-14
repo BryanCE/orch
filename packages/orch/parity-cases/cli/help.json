@@ -1,0 +1,170 @@
+{
+  "calls": [
+    {
+      "fn": "mapSynopsis",
+      "args": [
+        {
+          "name": "run",
+          "section": "dispatch",
+          "summary": "run the task",
+          "flags": [
+            {
+              "name": "--yes",
+              "aliases": [
+                "-y",
+                "--yeah"
+              ],
+              "arity": "none",
+              "help": "confirm"
+            },
+            {
+              "name": "--file",
+              "arity": "many",
+              "placeholder": "<path>",
+              "help": "input"
+            }
+          ],
+          "subcommands": [
+            {
+              "name": "add",
+              "summary": "add one",
+              "flags": []
+            }
+          ]
+        }
+      ],
+      "result": "orch run <add> [flags]"
+    },
+    {
+      "fn": "renderMap",
+      "args": [
+        [
+          {
+            "name": "run",
+            "section": "dispatch",
+            "summary": "run the task",
+            "flags": [
+              {
+                "name": "--yes",
+                "aliases": [
+                  "-y",
+                  "--yeah"
+                ],
+                "arity": "none",
+                "help": "confirm"
+              },
+              {
+                "name": "--file",
+                "arity": "many",
+                "placeholder": "<path>",
+                "help": "input"
+              }
+            ],
+            "subcommands": [
+              {
+                "name": "add",
+                "summary": "add one",
+                "flags": []
+              }
+            ]
+          }
+        ]
+      ],
+      "result": "orch - the single controller for coding agents, in any plexer.\n'orch help <command>' (or 'orch <command> -h') prints usage, doctrine, and every flag.\n\nOBSERVE\n\nDISPATCH\n  orch run <add> [flags]                        run the task\n\nCOLLECT\n\nQUEUE\n\nREVIEW\n\nAGENTS (never steals focus except 'focus')\n\nTABS AND SPACES\n\nMAINTENANCE\n\nTarget: agent name, identity key, or unique handle suffix. Tabs resolve by id or unique label.\n"
+    },
+    {
+      "fn": "renderTopic",
+      "args": [
+        {
+          "name": "run",
+          "section": "dispatch",
+          "summary": "run the task",
+          "flags": [
+            {
+              "name": "--yes",
+              "aliases": [
+                "-y",
+                "--yeah"
+              ],
+              "arity": "none",
+              "help": "confirm"
+            },
+            {
+              "name": "--file",
+              "arity": "many",
+              "placeholder": "<path>",
+              "help": "input"
+            }
+          ],
+          "subcommands": [
+            {
+              "name": "add",
+              "summary": "add one",
+              "flags": []
+            }
+          ]
+        },
+        {
+          "text": "Doctrine."
+        },
+        [
+          {
+            "name": "--yes",
+            "aliases": [
+              "-y",
+              "--yeah"
+            ],
+            "arity": "none",
+            "help": "confirm"
+          },
+          {
+            "name": "--file",
+            "arity": "many",
+            "placeholder": "<path>",
+            "help": "input"
+          }
+        ]
+      ],
+      "result": "orch run <add> [--yes] [--file <path>]...\n\nDoctrine.\n\nFlags:\n  -y, --yes, --yeah         confirm\n  --file <path>...          input\n\nSubcommands:\n  orch run add\n      add one\n\nGlobal:\n  -y, --yes, --yeah         confirm\n  --file <path>...          input\n"
+    },
+    {
+      "fn": "renderTopic",
+      "args": [
+        {
+          "name": "run",
+          "section": "dispatch",
+          "summary": "run the task",
+          "flags": [
+            {
+              "name": "--yes",
+              "aliases": [
+                "-y",
+                "--yeah"
+              ],
+              "arity": "none",
+              "help": "confirm"
+            },
+            {
+              "name": "--file",
+              "arity": "many",
+              "placeholder": "<path>",
+              "help": "input"
+            }
+          ],
+          "subcommands": [
+            {
+              "name": "add",
+              "summary": "add one",
+              "flags": []
+            }
+          ]
+        },
+        {
+          "missing": "help/run.md"
+        },
+        []
+      ],
+      "result": "orch run <add> [--yes] [--file <path>]...\n\n(no doctrine: help/run.md is missing; 'orch doctor' reports it)\n\nFlags:\n  -y, --yes, --yeah         confirm\n  --file <path>...          input\n\nSubcommands:\n  orch run add\n      add one\n"
+    }
+  ]
+}

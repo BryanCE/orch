@@ -1,0 +1,551 @@
+{
+  "calls": [
+    {
+      "fn": "validate",
+      "args": [
+        "host-check",
+        {
+          "name": "work"
+        }
+      ],
+      "result": {
+        "ok": true
+      }
+    },
+    {
+      "fn": "validate",
+      "args": [
+        "host-check",
+        {}
+      ],
+      "result": {
+        "ok": false
+      }
+    },
+    {
+      "fn": "validate",
+      "args": [
+        "host-check",
+        {
+          "name": 7
+        }
+      ],
+      "result": {
+        "ok": false
+      }
+    },
+    {
+      "fn": "validate",
+      "args": [
+        "host-check",
+        {
+          "name": ""
+        }
+      ],
+      "result": {
+        "ok": false
+      }
+    },
+    {
+      "fn": "validate",
+      "args": [
+        "settings-write",
+        {
+          "host": null,
+          "project": null,
+          "base": null,
+          "next": "{}"
+        }
+      ],
+      "result": {
+        "ok": true
+      }
+    },
+    {
+      "fn": "validate",
+      "args": [
+        "settings-write",
+        {
+          "host": null,
+          "project": null,
+          "base": null
+        }
+      ],
+      "result": {
+        "ok": false
+      }
+    },
+    {
+      "fn": "validate",
+      "args": [
+        "settings-write",
+        {
+          "host": null,
+          "project": null,
+          "base": 7,
+          "next": "{}"
+        }
+      ],
+      "result": {
+        "ok": false
+      }
+    },
+    {
+      "fn": "validate",
+      "args": [
+        "settings-write",
+        {
+          "host": null,
+          "project": 7,
+          "base": null,
+          "next": "{}"
+        }
+      ],
+      "result": {
+        "ok": false
+      }
+    },
+    {
+      "fn": "validate",
+      "args": [
+        "agent-worktree",
+        {
+          "target": "agent",
+          "key": "agent",
+          "action": "land"
+        }
+      ],
+      "result": {
+        "ok": false
+      }
+    },
+    {
+      "fn": "validate",
+      "args": [
+        "agent-worktree",
+        {}
+      ],
+      "result": {
+        "ok": false
+      }
+    },
+    {
+      "fn": "validate",
+      "args": [
+        "agent-worktree",
+        {
+          "target": 7,
+          "key": "agent",
+          "action": "land"
+        }
+      ],
+      "result": {
+        "ok": false
+      }
+    },
+    {
+      "fn": "validate",
+      "args": [
+        "agent-worktree",
+        {
+          "target": "agent",
+          "key": "agent",
+          "action": "invalid"
+        }
+      ],
+      "result": {
+        "ok": false
+      }
+    },
+    {
+      "fn": "validate",
+      "args": [
+        "queue-list",
+        {
+          "history": true
+        }
+      ],
+      "result": {
+        "ok": true
+      }
+    },
+    {
+      "fn": "validate",
+      "args": [
+        "queue-list",
+        {}
+      ],
+      "result": {
+        "ok": false
+      }
+    },
+    {
+      "fn": "validate",
+      "args": [
+        "queue-list",
+        {
+          "history": "yes"
+        }
+      ],
+      "result": {
+        "ok": false
+      }
+    },
+    {
+      "fn": "validate",
+      "args": [
+        "queue-list",
+        {
+          "history": false,
+          "extra": true
+        }
+      ],
+      "result": {
+        "ok": false
+      }
+    },
+    {
+      "fn": "validate",
+      "args": [
+        "agent-wait",
+        {
+          "caller": {
+            "launch": null,
+            "session": null,
+            "pid": 1
+          },
+          "target": "agent",
+          "until": {
+            "state": "done"
+          },
+          "timeoutMs": 1
+        }
+      ],
+      "result": {
+        "ok": false
+      }
+    },
+    {
+      "fn": "validate",
+      "args": [
+        "agent-wait",
+        {
+          "caller": {
+            "launch": null,
+            "session": null,
+            "pid": 1
+          },
+          "target": "agent",
+          "until": {
+            "state": "done"
+          }
+        }
+      ],
+      "result": {
+        "ok": false
+      }
+    },
+    {
+      "fn": "validate",
+      "args": [
+        "agent-wait",
+        {
+          "caller": {
+            "launch": null,
+            "session": null,
+            "pid": 1
+          },
+          "target": "agent",
+          "until": {
+            "state": "done"
+          },
+          "timeoutMs": "1"
+        }
+      ],
+      "result": {
+        "ok": false
+      }
+    },
+    {
+      "fn": "validate",
+      "args": [
+        "agent-wait",
+        {
+          "caller": {
+            "launch": null,
+            "session": null,
+            "pid": 1
+          },
+          "target": "agent",
+          "until": {
+            "state": "done"
+          },
+          "timeoutMs": 0
+        }
+      ],
+      "result": {
+        "ok": false
+      }
+    },
+    {
+      "fn": "validate",
+      "args": [
+        "grant-test",
+        {
+          "test": null
+        }
+      ],
+      "result": {
+        "ok": true
+      }
+    },
+    {
+      "fn": "validate",
+      "args": [
+        "grant-test",
+        {}
+      ],
+      "result": {
+        "ok": false
+      }
+    },
+    {
+      "fn": "validate",
+      "args": [
+        "grant-test",
+        {
+          "test": 3
+        }
+      ],
+      "result": {
+        "ok": false
+      }
+    },
+    {
+      "fn": "validate",
+      "args": [
+        "grant-test",
+        {
+          "test": "bad"
+        }
+      ],
+      "result": {
+        "ok": false
+      }
+    },
+    {
+      "fn": "validate",
+      "args": [
+        "attach",
+        {
+          "key": "agent"
+        }
+      ],
+      "result": {
+        "ok": true
+      }
+    },
+    {
+      "fn": "validate",
+      "args": [
+        "attach",
+        {}
+      ],
+      "result": {
+        "ok": false
+      }
+    },
+    {
+      "fn": "validate",
+      "args": [
+        "attach",
+        {
+          "key": 2
+        }
+      ],
+      "result": {
+        "ok": false
+      }
+    },
+    {
+      "fn": "validate",
+      "args": [
+        "attach",
+        {
+          "key": "  "
+        }
+      ],
+      "result": {
+        "ok": false
+      }
+    },
+    {
+      "fn": "validate",
+      "args": [
+        "setup-install",
+        {
+          "adapters": [],
+          "backends": [],
+          "bins": [
+            "node"
+          ]
+        }
+      ],
+      "result": {
+        "ok": true
+      }
+    },
+    {
+      "fn": "validate",
+      "args": [
+        "setup-install",
+        {
+          "adapters": [],
+          "backends": []
+        }
+      ],
+      "result": {
+        "ok": false
+      }
+    },
+    {
+      "fn": "validate",
+      "args": [
+        "setup-install",
+        {
+          "adapters": [],
+          "backends": [],
+          "bins": "node"
+        }
+      ],
+      "result": {
+        "ok": false
+      }
+    },
+    {
+      "fn": "validate",
+      "args": [
+        "setup-install",
+        {
+          "adapters": [],
+          "backends": [],
+          "bins": []
+        }
+      ],
+      "result": {
+        "ok": true
+      }
+    },
+    {
+      "fn": "validate",
+      "args": [
+        "report-status",
+        {
+          "key": "agent",
+          "status": {
+            "state": "working"
+          }
+        }
+      ],
+      "result": {
+        "ok": true
+      }
+    },
+    {
+      "fn": "validate",
+      "args": [
+        "report-status",
+        {}
+      ],
+      "result": {
+        "ok": false
+      }
+    },
+    {
+      "fn": "validate",
+      "args": [
+        "report-status",
+        {
+          "key": "agent",
+          "status": 7
+        }
+      ],
+      "result": {
+        "ok": false
+      }
+    },
+    {
+      "fn": "validate",
+      "args": [
+        "report-status",
+        {
+          "key": "agent",
+          "status": {}
+        }
+      ],
+      "result": {
+        "ok": true
+      }
+    },
+    {
+      "fn": "validate",
+      "args": [
+        "control-outcome",
+        {
+          "id": "id",
+          "key": "agent",
+          "command": "set-model",
+          "requested": {
+            "model": "m"
+          }
+        }
+      ],
+      "result": {
+        "ok": true
+      }
+    },
+    {
+      "fn": "validate",
+      "args": [
+        "control-outcome",
+        {}
+      ],
+      "result": {
+        "ok": false
+      }
+    },
+    {
+      "fn": "validate",
+      "args": [
+        "control-outcome",
+        {
+          "id": "id",
+          "key": "agent",
+          "command": "set-model",
+          "requested": 7
+        }
+      ],
+      "result": {
+        "ok": false
+      }
+    },
+    {
+      "fn": "validate",
+      "args": [
+        "control-outcome",
+        {
+          "id": "id",
+          "key": "agent",
+          "command": "set-model",
+          "requested": {
+            "model": "m",
+            "extra": true
+          }
+        }
+      ],
+      "result": {
+        "ok": false
+      }
+    }
+  ]
+}

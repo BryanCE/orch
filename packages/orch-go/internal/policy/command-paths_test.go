@@ -6,7 +6,7 @@ import (
 )
 
 func TestCommandPathsParity(t *testing.T) {
-	for _, call := range parity.Calls(t, "scripts/parity/policy/command-paths.ts") {
+	for _, call := range parity.LiveCalls(t, "scripts/parity/policy/command-paths.ts") {
 		switch call.Fn {
 		case "hasFixedPath":
 			parity.Same(t, call, HasFixedPath(parity.Arg[string](t, call, 0)))

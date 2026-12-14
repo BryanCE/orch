@@ -36,6 +36,8 @@ import type { NotifyEntry } from "../settings/schema.ts";
 import type { DaemonClient, Services, SettingsManager } from "../types/services.ts";
 import type { ResultOf } from "../protocol/methods.ts";
 import type { PromptChange } from "../protocol/shapes/reports.ts";
+import { SETTINGS_NOTIFY_OUTPUT } from "../protocol/output/settings.ts";
+import type { z } from "zod";
 
 /** The effective settings, or a plain-language exit. A load error (invalid settings, a
  *  legacy config.toml) must never reach the user as a stack trace or a partial table. */
@@ -334,7 +336,8 @@ function notifyEntryRow(entry: NotifyEntry): string {
 function printNotifyEntries(session: SettingsSession, json: boolean): void {
   const configured = currentSettings(session).notify;
   if (json) {
-    process.stdout.write(JSON.stringify(configured, null, 2) + "\n");
+    const output: z.infer<typeof SETTINGS_NOTIFY_OUTPUT> = configured;
+    process.stdout.write(JSON.stringify(output, null, 2) + "\n");
     return;
   }
   process.stdout.write(`notify  ${session.global.file}${onHost(session)}\n\n`);

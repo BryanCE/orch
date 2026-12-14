@@ -10,7 +10,7 @@ import { JSON_VALUE } from "./json.ts";
 
 // Keys mirror ENVIRONMENT_AXES in src/store/agent-view.ts; explicit fields keep
 // the required Record keys visible to Zod's inferred output type.
-export const AGENT_ENVIRONMENT = z.object({
+export const AGENT_ENVIRONMENT = z.strictObject({
   plexer: z.string().nullable().describe("The plexer that hosts the agent's place, or null when the agent has no place."),
   handle: z.string().nullable().describe("The plexer's handle for the agent's place, or null when none."),
   space: z.string().nullable().describe("The space the agent runs in, or null when none."),
@@ -20,10 +20,10 @@ export const AGENT_ENVIRONMENT = z.object({
   worktreeProvider: z.string().nullable().describe("The tool that provides the agent's worktree, or null when none."),
   host: HOST_IDENTITY,
   cwd: z.string().describe("The working directory the agent's process starts in."),
-});
+}).meta({ id: "AgentEnvironment", description: "Where an agent runs: its plexer, place, space, worktree, branch, host and working directory." });
 export type AgentEnvironment = z.infer<typeof AGENT_ENVIRONMENT>;
 
-export const AGENT_HOLDER = z.object({
+export const AGENT_HOLDER = z.strictObject({
   orchId: z.string().describe("The id of the orch that holds the agent."),
   since: z.number().describe("When the holder took the agent, as a Unix time in milliseconds."),
 });
@@ -31,14 +31,14 @@ export const AGENT_HOLDER = z.object({
  *  unheld agent is not a dead one (Rule 11: work survives its spawner). */
 export type AgentHolder = z.infer<typeof AGENT_HOLDER>;
 
-export const AGENT_TUNING = z.object({
+export const AGENT_TUNING = z.strictObject({
   model: z.string().nullable().describe("The model the agent is configured to run, or null when none is set."),
   thinking: z.string().nullable().describe("The thinking level the agent is configured with, or null when none is set."),
 });
 /** How an agent is configured. Not environment: it survives a move. */
 export type AgentTuning = z.infer<typeof AGENT_TUNING>;
 
-export const AGENT_STATUS_ROW = z.object({
+export const AGENT_STATUS_ROW = z.strictObject({
   agentId: z.string().describe("The id of the agent this status belongs to."),
   state: z.string().describe("The agent's current state as the harness reports it."),
   lastError: z.string().nullable().describe("The last error the agent reported, or null when none."),
@@ -69,7 +69,7 @@ export const AGENT_STATUS_ROW = z.object({
 }).meta({ id: "AgentStatusRow", description: "The latest status an agent reports about its run, as one row." });
 export type AgentStatusRow = z.infer<typeof AGENT_STATUS_ROW>;
 
-export const PRESENCE_ENTRY = z.object({
+export const PRESENCE_ENTRY = z.strictObject({
   key: z.string().describe("The key that identifies this presence entry."),
   status: AGENT_STATUS_ROW.nullable(),
   result: z.string().nullable().describe("The result the agent last reported, or null when it has none."),
@@ -77,7 +77,7 @@ export const PRESENCE_ENTRY = z.object({
 }).meta({ id: "PresenceEntry", description: "One agent's presence on the host: its status, its last result, and whether it is alive." });
 export type PresenceEntry = z.infer<typeof PRESENCE_ENTRY>;
 
-export const AGENT_VIEW = z.object({
+export const AGENT_VIEW = z.strictObject({
   ...namedId("The id of the agent.", "The name of the agent."),
   label: z.string().nullable().describe("The label the agent was given, or null when none."),
   harnessId: z.string().describe("The id of the harness the agent runs under."),
@@ -95,7 +95,7 @@ export const AGENT_VIEW = z.object({
 /** The four facts, side by side but never merged. */
 export type AgentView = z.infer<typeof AGENT_VIEW>;
 
-export const ENTITY = z.object({
+export const ENTITY = z.strictObject({
   key: z.string().describe("The key that identifies this entity."),
   paneId: z.string().nullable().describe("The id of the pane this entity sits in, or null when none."),
   managed: z.boolean().describe("Whether orch manages this entity."),
@@ -114,7 +114,7 @@ export const ENTITY = z.object({
 }).meta({ id: "Entity", description: "One row of the entity inventory: a pane, an agent, or a presence-only entry." });
 export type Entity = z.infer<typeof ENTITY>;
 
-export const RUN_RECORD = z.object({
+export const RUN_RECORD = z.strictObject({
   dispatchId: z.string().describe("The id of the dispatch this run belongs to."),
   agentKey: z.string().describe("The key of the agent that ran the dispatch."),
   adapter: z.string().optional().describe("The id of the adapter that ran the run, when recorded."),
@@ -135,14 +135,14 @@ export const RUN_RECORD = z.object({
 }).meta({ id: "RunRecord", description: "One dispatch run: what it ran, how it went, and what it cost." });
 export type RunRecord = z.infer<typeof RUN_RECORD>;
 
-export const PANE_LABELS = z.object({
+export const PANE_LABELS = z.strictObject({
   label: z.string().nullable().describe("The pane's label, or null when it has none."),
   tabLabel: z.string().nullable().describe("The pane's tab label, or null when it has none."),
 }).meta({ id: "PaneLabels", description: "The label and tab label a pane shows, as the plexer reports them." });
 /** Pane and tab display labels as the plexer reports them. */
 export type PaneLabels = z.infer<typeof PANE_LABELS>;
 
-export const PENDING_QUESTION_VIEW = z.object({
+export const PENDING_QUESTION_VIEW = z.strictObject({
   questionId: z.string().describe("The id of the question."),
   agentId: z.string().describe("The id of the agent that asked the question."),
   key: z.string().describe("The key of the agent that asked the question."),
@@ -156,7 +156,7 @@ export const PENDING_QUESTION_VIEW = z.object({
 /** One pending question as every client renders it. */
 export type PendingQuestionView = z.infer<typeof PENDING_QUESTION_VIEW>;
 
-export const DRIVE_STATE = z.object({
+export const DRIVE_STATE = z.strictObject({
   kind: z.enum(["leased", "unleased"]).describe("Whether an agent is leased to a driver or unleased."),
   owner: z.string().describe("Who drives the agent, spelled for people, in both the leased and the unleased case."),
   mine: z.boolean().describe("Whether the reader is the one driving the agent."),
@@ -168,7 +168,7 @@ export type DriveState = z.infer<typeof DRIVE_STATE>;
 export const PEER_STATUS = AGENT_STATUS_ROW.pick({ state: true, task: true, lastText: true, modelId: true, thinking: true, contextPercent: true, sessionPath: true, project: true }).meta({ id: "PeerStatus", description: "The status of a peer agent, as far as another agent may see it." });
 export type PeerStatus = z.infer<typeof PEER_STATUS>;
 
-export const PEER_VIEW_PEER = z.object({
+export const PEER_VIEW_PEER = z.strictObject({
   key: z.string().describe("The key that identifies the peer."),
   name: z.string().describe("The name of the peer."),
   harness: z.string().describe("The id of the harness the peer runs under."),
@@ -181,7 +181,7 @@ export const PEER_VIEW_PEER = z.object({
 }).meta({ id: "PeerViewPeer", description: "One peer agent as another agent may see it." });
 export type PeerViewPeer = z.infer<typeof PEER_VIEW_PEER>;
 
-export const PEER_VIEW = z.object({
+export const PEER_VIEW = z.strictObject({
   peers: z.array(PEER_VIEW_PEER).optional().describe("The peers the viewer may see, when it may see any."),
   visible: z.array(z.string()).describe("The keys of the agents the viewer may see."),
   spaces: z.record(z.string(), z.string().nullable()).describe("The space of each visible agent, or null when it has none."),
@@ -190,7 +190,7 @@ export const PEER_VIEW = z.object({
 /** What one agent may see of another, as the `peer-view` RPC returns it. */
 export type PeerView = z.infer<typeof PEER_VIEW>;
 
-export const CLOSE_TARGET = z.object({
+export const CLOSE_TARGET = z.strictObject({
   key: z.string().describe("The key that identifies the agent to close."),
   name: z.string().describe("The name of the agent to close."),
   backendId: z.string().nullable().describe("The id of the backend that runs the agent, or null when unknown."),
@@ -202,21 +202,21 @@ export const CLOSE_TARGET = z.object({
 /** One agent a close may end, as orchd answers it: the backend by id, the handle, the recorded process. */
 export type CloseTargetWire = z.infer<typeof CLOSE_TARGET>;
 
-export const REAP_CANDIDATE = z.object({
+export const REAP_CANDIDATE = z.strictObject({
   id: z.string().describe("The id of the agent."),
   name: z.string().describe("The name of the agent."),
   harnessId: z.string().describe("The id of the harness the agent runs under."),
   createdAt: z.number().describe("When the agent was created, as a Unix time in milliseconds."),
   ownership: z.discriminatedUnion("kind", [
-    z.object({ kind: z.literal("leased").describe("Discriminator: a holder leases the agent."), holder: z.string().describe("The holder that leases the agent.") }).meta({ id: "ReapOwnershipLeased", description: "A holder leases the agent." }),
-    z.object({ kind: z.literal("unleased").describe("Discriminator: no holder leases the agent."), reason: z.enum(["none", "holder-gone"]).describe("Why the agent is unleased: no holder was ever set, or its holder is gone.") }).meta({ id: "ReapOwnershipUnleased", description: "No holder leases the agent, with the reason it is unleased." }),
+    z.strictObject({ kind: z.literal("leased").describe("Discriminator: a holder leases the agent."), holder: z.string().describe("The holder that leases the agent.") }).meta({ id: "ReapOwnershipLeased", description: "A holder leases the agent." }),
+    z.strictObject({ kind: z.literal("unleased").describe("Discriminator: no holder leases the agent."), reason: z.enum(["none", "holder-gone"]).describe("Why the agent is unleased: no holder was ever set, or its holder is gone.") }).meta({ id: "ReapOwnershipUnleased", description: "No holder leases the agent, with the reason it is unleased." }),
   ]).meta({ id: "ReapOwnership", description: "Who owns the agent: a holder that leases it, or no holder at all." }),
   processLive: z.boolean().describe("Whether the agent's process is still running."),
   classification: z.enum(["dead", "held", "idle"]).describe("How the reap sees the agent: dead, held by a holder, or idle."),
 }).meta({ id: "ReapCandidate", description: "One agent that a reap could remove, with what it is and why it could go." });
 export type ReapCandidate = z.infer<typeof REAP_CANDIDATE>;
 
-export const SPACE_ROW = z.object({
+export const SPACE_ROW = z.strictObject({
   ...namedId("The id of the space.", "The name of the space."),
 }).meta({ id: "SpaceRow", description: "A space, by id and name." });
 export type SpaceRow = z.infer<typeof SPACE_ROW>;
@@ -225,11 +225,11 @@ export const SPACE_LISTING = SPACE_ROW.extend({ home: z.string().nullable().desc
 /** A space as `orch space` lists it: with the home this plexer holds for it, if any. */
 export type SpaceListing = z.infer<typeof SPACE_LISTING>;
 
-export const ORPHAN = z.object({
+export const ORPHAN = z.strictObject({
   ...namedId("The id of the unleased agent.", "The name of the unleased agent."),
 }).meta({ id: "Orphan", description: "An unleased agent, by id and name." });
 
-export const registerSessionResponse = z.object({
+export const registerSessionResponse = z.strictObject({
   id: z.string().min(1).describe("The id of the registered session."),
   label: z.string().describe("The label the session was registered under."),
   kind: z.literal("session").describe("The kind of the registered caller, always session."),
@@ -261,22 +261,22 @@ export const STATUS_ROW = ENTITY.pick({ key: true, paneId: true, managed: true, 
     tokens: TOKEN_TOTALS.nullable(),
     spaceId: z.string().nullable().optional().describe("The id of the space the agent is in, or null when none."),
     rootAgentId: z.string().nullable().optional().describe("The id of the root agent this agent descends from, or null when unknown."),
-    hostOffline: z.object({ lastSeen: z.number().nullable().describe("When the host was last seen, as a Unix time in milliseconds, or null when never.") }).optional().describe("Set when the agent's host is offline, with when it was last seen."),
+    hostOffline: z.strictObject({ lastSeen: z.number().nullable().describe("When the host was last seen, as a Unix time in milliseconds, or null when never.") }).optional().describe("Set when the agent's host is offline, with when it was last seen."),
     askedBy: z.string().nullable().describe("The host that asked for the agent to run, or null when none."),
     endReason: z.string().nullable().describe("Why the agent ended, or null when it has not ended."),
     warning: z.string().optional().describe("A warning about the agent, when there is one."),
-    lease: z.object({ holderId: z.string().describe("The id of the holder that leases the agent."), holderAlive: z.boolean().describe("Whether that holder is still alive.") }).nullable().describe("The lease on the agent, or null when none."),
+    lease: z.strictObject({ holderId: z.string().describe("The id of the holder that leases the agent."), holderAlive: z.boolean().describe("Whether that holder is still alive.") }).meta({ id: "StatusRowLease", description: "The lease on an agent: who holds it and whether that holder is alive." }).nullable().describe("The lease on the agent, or null when none."),
     leaseKnown: z.boolean().describe("Whether the lease on the agent is known."),
   }).meta({ id: "StatusRow", description: "One row of the fleet status, with ids for every agent and space it names." });
 /** One fleet row. Ids only: every name an id stands for is in `FleetNames`, once. */
 export type StatusRow = z.infer<typeof STATUS_ROW>;
 
-const FLEET_NAMES = z.object({
+export const FLEET_NAMES = z.strictObject({
   agents: z.record(z.string(), z.string()).describe("The name of each agent, keyed by agent id."),
   spaces: z.record(z.string(), z.string()).describe("The name of each space, keyed by space id."),
 }).meta({ id: "FleetNames", description: "The names that every id in a fleet status stands for, once." });
 
-export const FLEET_STATUS = z.object({
+export const FLEET_STATUS = z.strictObject({
   names: FLEET_NAMES,
   rows: z.array(STATUS_ROW).describe("One row per agent in the fleet."),
 }).meta({ id: "FleetStatus", description: "The fleet status: every row, with the names its ids stand for." });
@@ -293,20 +293,20 @@ function capped(usedDescription: string, capDescription: string) {
   return { used: z.number().describe(usedDescription), cap: z.number().nullable().describe(capDescription) };
 }
 
-export const FLEET_CAPACITY = z.object({
-  packs: z.array(z.object({
-    root: z.object({
+export const FLEET_CAPACITY = z.strictObject({
+  packs: z.array(z.strictObject({
+    root: z.strictObject({
       id: z.string().describe("The id of the pack's root agent."),
       name: z.string().describe("The name of the pack's root agent."),
     }).describe("The root agent the pack is built around."),
     used: z.number().describe("How many agents the pack holds."),
     cap: z.number().describe("The most agents the pack may hold."),
   })).readonly().describe("Each pack, with the agents it holds and its cap."),
-  spaces: z.array(z.object({
+  spaces: z.array(z.strictObject({
     name: z.string().describe("The name of the space."),
     ...capped("How many agents the space holds.", "The most agents the space may hold, or null when it has no cap."),
   })).readonly().describe("Each space, with the agents it holds and its cap."),
-  total: z.object({
+  total: z.strictObject({
     host: z.string().describe("The id of the host this total counts."),
     ...capped("How many agents the host holds in all.", "The most agents the host may hold, or null when it has no cap."),
   }).describe("The agents the host holds in all, against its cap."),

@@ -275,7 +275,7 @@ export class OpencodeServerOwner {
     const release = (): void => {
       if (released) return;
       released = true;
-      this.release(lent, context.settings);
+      this.release(lent, context.settings());
     };
     try {
       return { server: await lent, release };
@@ -299,7 +299,8 @@ export class OpencodeServerOwner {
   }
 
   private async start(context: SessionOpenContext): Promise<RunningServer> {
-    const { settings, logger, pipes } = context;
+    const { logger, pipes } = context;
+    const settings = context.settings();
     const { [LEGACY_PASSWORD_ENV]: _inherited, ...inherited } = process.env;
     const child = pipes.spawn({ argv: SERVE_ARGV, cwd: process.cwd(), env: definedEnv({ ...inherited, [PASSWORD_ENV]: this.password }) });
     child.onStderr((text) => { logger.warn("opencode.stderr", { text }); });

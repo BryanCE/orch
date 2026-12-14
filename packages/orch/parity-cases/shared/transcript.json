@@ -1,0 +1,161 @@
+{
+  "calls": [
+    {
+      "fn": "ContentText",
+      "args": [
+        " text "
+      ],
+      "result": "text"
+    },
+    {
+      "fn": "ContentText",
+      "args": [
+        "  "
+      ]
+    },
+    {
+      "fn": "ContentText",
+      "args": [
+        3
+      ]
+    },
+    {
+      "fn": "ContentText",
+      "args": [
+        [
+          "a",
+          " ",
+          {
+            "output_text": "b"
+          }
+        ]
+      ],
+      "result": "a\nb"
+    },
+    {
+      "fn": "ContentText",
+      "args": [
+        {
+          "content": {
+            "text": "ok"
+          }
+        }
+      ],
+      "result": "ok"
+    },
+    {
+      "fn": "ContentText",
+      "args": [
+        null
+      ]
+    },
+    {
+      "fn": "AssistantText",
+      "args": [
+        {
+          "role": "assistant",
+          "content": " hello "
+        }
+      ],
+      "result": "hello"
+    },
+    {
+      "fn": "AssistantText",
+      "args": [
+        {
+          "type": "assistant_message",
+          "message": {
+            "content": [
+              {
+                "text": "nested"
+              },
+              " world"
+            ]
+          }
+        }
+      ],
+      "result": "nested\nworld"
+    },
+    {
+      "fn": "AssistantText",
+      "args": [
+        {
+          "payload": {
+            "role": "assistant",
+            "text": "nested wrapper"
+          }
+        }
+      ],
+      "result": "nested wrapper"
+    },
+    {
+      "fn": "AssistantText",
+      "args": [
+        {
+          "role": "user",
+          "content": "ignored"
+        }
+      ]
+    },
+    {
+      "fn": "AssistantText",
+      "args": [
+        {
+          "type": "assistant",
+          "content": [
+            "",
+            null,
+            "x"
+          ]
+        }
+      ],
+      "result": "x"
+    },
+    {
+      "fn": "LastAssistantFromJsonl",
+      "args": [
+        "{\"role\":\"assistant\",\"text\":\"one\"}\nnope\n[{\"role\":\"assistant\",\"content\":\"two\"}]"
+      ],
+      "result": "two"
+    },
+    {
+      "fn": "LastAssistantFromJsonl",
+      "args": [
+        ""
+      ]
+    },
+    {
+      "fn": "LastAssistantFromJsonl",
+      "args": [
+        "{\"role\":\"user\",\"text\":\"x\"}"
+      ]
+    },
+    {
+      "fn": "TrailingQuestion",
+      "args": [
+        "hello?"
+      ],
+      "result": "hello?"
+    },
+    {
+      "fn": "TrailingQuestion",
+      "args": [
+        "hello?\n  really?**"
+      ],
+      "result": "really?"
+    },
+    {
+      "fn": "TrailingQuestion",
+      "args": [
+        "no"
+      ]
+    },
+    {
+      "fn": "TrailingQuestion",
+      "args": [
+        "?\n"
+      ],
+      "result": "?"
+    }
+  ]
+}

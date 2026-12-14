@@ -1,0 +1,158 @@
+{
+  "calls": [
+    {
+      "fn": "requiredWord",
+      "args": [
+        {
+          "command": {
+            "name": "keys",
+            "section": "agents",
+            "args": "<target> <key>...",
+            "summary": "Send raw keys.",
+            "flags": [
+              {
+                "name": "--steal",
+                "arity": "none",
+                "help": "Act on an agent a live foreign holder leases."
+              }
+            ]
+          },
+          "path": [
+            "keys"
+          ],
+          "flags": {},
+          "positional": [
+            "agent",
+            "C-c"
+          ],
+          "undeclared": {}
+        },
+        0
+      ],
+      "result": "agent"
+    },
+    {
+      "fn": "requiredWord",
+      "args": [
+        {
+          "command": {
+            "name": "keys",
+            "section": "agents",
+            "args": "<target> <key>...",
+            "summary": "Send raw keys.",
+            "flags": [
+              {
+                "name": "--steal",
+                "arity": "none",
+                "help": "Act on an agent a live foreign holder leases."
+              }
+            ]
+          },
+          "path": [
+            "keys"
+          ],
+          "flags": {},
+          "positional": [],
+          "undeclared": {}
+        },
+        0
+      ],
+      "result": {
+        "error": "usage: orch keys <target> <key>... [--steal]"
+      }
+    },
+    {
+      "fn": "requiredWord",
+      "args": [
+        {
+          "command": {
+            "name": "keys",
+            "section": "agents",
+            "args": "<target> <key>...",
+            "summary": "Send raw keys.",
+            "flags": [
+              {
+                "name": "--steal",
+                "arity": "none",
+                "help": "Act on an agent a live foreign holder leases."
+              }
+            ]
+          },
+          "path": [
+            "keys"
+          ],
+          "flags": {},
+          "positional": [
+            ""
+          ],
+          "undeclared": {}
+        },
+        0
+      ],
+      "result": {
+        "error": "usage: orch keys <target> <key>... [--steal]"
+      }
+    },
+    {
+      "fn": "requiredWord",
+      "args": [
+        {
+          "command": {
+            "name": "keys",
+            "section": "agents",
+            "args": "<target> <key>...",
+            "summary": "Send raw keys.",
+            "flags": [
+              {
+                "name": "--steal",
+                "arity": "none",
+                "help": "Act on an agent a live foreign holder leases."
+              }
+            ]
+          },
+          "path": [
+            "keys"
+          ],
+          "flags": {},
+          "positional": [
+            "模型"
+          ],
+          "undeclared": {}
+        },
+        0
+      ],
+      "result": "模型"
+    },
+    {
+      "fn": "requiredWord",
+      "args": [
+        {
+          "command": {
+            "name": "keys",
+            "section": "agents",
+            "args": "<target> <key>...",
+            "summary": "Send raw keys.",
+            "flags": [
+              {
+                "name": "--steal",
+                "arity": "none",
+                "help": "Act on an agent a live foreign holder leases."
+              }
+            ]
+          },
+          "path": [
+            "keys"
+          ],
+          "flags": {},
+          "positional": [
+            "agent",
+            "C-c"
+          ],
+          "undeclared": {}
+        },
+        1
+      ],
+      "result": "C-c"
+    }
+  ]
+}

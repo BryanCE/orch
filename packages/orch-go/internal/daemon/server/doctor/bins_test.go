@@ -70,13 +70,14 @@ func TestBindingAndServerProbes(t *testing.T) {
 		t.Fatalf("result %#v, err %v", results, err)
 	}
 	server := &fakeServerProbe{identity: BindingIdentity{Name: stringPointer("agent"), Version: stringPointer("1")}}
-	got := CheckServerAnswers(context.Background(), []DoctorAdapter{{ID: "h", Server: server}}, types.SessionOpenContext{})
+	open := types.SessionOpenContext{Settings: func() types.GlobalSettings { return types.GlobalSettings{} }}
+	got := CheckServerAnswers(context.Background(), []DoctorAdapter{{ID: "h", Server: server}}, open)
 	want := []types.CheckResult{{ID: "server-h", Label: "h server", Status: types.CheckStatusOk, Detail: "agent 1 serves its API to orchd"}}
-	if !reflect.DeepEqual(got, want) || !reflect.DeepEqual(server.got, types.SessionOpenContext{}) {
-		t.Fatalf("server got %#v, want %#v", got, want)
+	if !reflect.DeepEqual(got, want) || server.got.Settings == nil || server.got.Logger != open.Logger || server.got.Pipes != open.Pipes {
+		t.Fatalf("server got %#v, want %#v", server.got, open)
 	}
 	server.err = errors.New("failed")
-	got = CheckServerAnswers(context.Background(), []DoctorAdapter{{ID: "h", Server: server}}, types.SessionOpenContext{})
+	got = CheckServerAnswers(context.Background(), []DoctorAdapter{{ID: "h", Server: server}}, open)
 	if len(got) != 1 || got[0].Status != types.CheckStatusFail || got[0].Detail != "orchd could not start h's server: failed" {
 		t.Fatalf("server failure %#v", got)
 	}

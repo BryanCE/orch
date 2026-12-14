@@ -1,0 +1,516 @@
+{
+  "calls": [
+    {
+      "fn": "agentTargetMatches",
+      "args": [
+        {
+          "id": "agent-alpha",
+          "name": "alpha",
+          "label": null,
+          "harnessId": "pi",
+          "createdAt": 1,
+          "kind": "agent",
+          "spawnedBy": null,
+          "spawnedByName": null,
+          "rootAgentId": "agent-alpha",
+          "heldBy": null,
+          "environment": {
+            "plexer": "tmux",
+            "handle": "pane-agent-alpha",
+            "space": null,
+            "worktree": null,
+            "branch": null,
+            "worktreeBase": null,
+            "worktreeProvider": null,
+            "host": {
+              "id": "host-local",
+              "name": "local",
+              "os": "linux"
+            },
+            "cwd": "/tmp"
+          },
+          "tuning": {
+            "model": null,
+            "thinking": null
+          },
+          "form": "tui",
+          "endedAt": null
+        },
+        {
+          "agent-alpha": {
+            "plexer": "tmux",
+            "handle": "pane-alpha"
+          }
+        },
+        "agent-alpha"
+      ],
+      "result": true
+    },
+    {
+      "fn": "agentTargetMatches",
+      "args": [
+        {
+          "id": "agent-alpha",
+          "name": "alpha",
+          "label": null,
+          "harnessId": "pi",
+          "createdAt": 1,
+          "kind": "agent",
+          "spawnedBy": null,
+          "spawnedByName": null,
+          "rootAgentId": "agent-alpha",
+          "heldBy": null,
+          "environment": {
+            "plexer": "tmux",
+            "handle": "pane-agent-alpha",
+            "space": null,
+            "worktree": null,
+            "branch": null,
+            "worktreeBase": null,
+            "worktreeProvider": null,
+            "host": {
+              "id": "host-local",
+              "name": "local",
+              "os": "linux"
+            },
+            "cwd": "/tmp"
+          },
+          "tuning": {
+            "model": null,
+            "thinking": null
+          },
+          "form": "tui",
+          "endedAt": null
+        },
+        {
+          "agent-alpha": {
+            "plexer": "tmux",
+            "handle": "pane-alpha"
+          }
+        },
+        "pane-alpha"
+      ],
+      "result": true
+    },
+    {
+      "fn": "agentTargetMatches",
+      "args": [
+        {
+          "id": "agent-alpha",
+          "name": "alpha",
+          "label": null,
+          "harnessId": "pi",
+          "createdAt": 1,
+          "kind": "agent",
+          "spawnedBy": null,
+          "spawnedByName": null,
+          "rootAgentId": "agent-alpha",
+          "heldBy": null,
+          "environment": {
+            "plexer": "tmux",
+            "handle": "pane-agent-alpha",
+            "space": null,
+            "worktree": null,
+            "branch": null,
+            "worktreeBase": null,
+            "worktreeProvider": null,
+            "host": {
+              "id": "host-local",
+              "name": "local",
+              "os": "linux"
+            },
+            "cwd": "/tmp"
+          },
+          "tuning": {
+            "model": null,
+            "thinking": null
+          },
+          "form": "tui",
+          "endedAt": null
+        },
+        {
+          "agent-alpha": {
+            "plexer": "tmux",
+            "handle": "pane-alpha"
+          }
+        },
+        "not-a-match"
+      ],
+      "result": false
+    },
+    {
+      "fn": "resolveAgentView",
+      "args": [
+        [
+          {
+            "id": "agent-alpha",
+            "name": "alpha",
+            "label": null,
+            "harnessId": "pi",
+            "createdAt": 1,
+            "kind": "agent",
+            "spawnedBy": null,
+            "spawnedByName": null,
+            "rootAgentId": "agent-alpha",
+            "heldBy": null,
+            "environment": {
+              "plexer": "tmux",
+              "handle": "pane-agent-alpha",
+              "space": null,
+              "worktree": null,
+              "branch": null,
+              "worktreeBase": null,
+              "worktreeProvider": null,
+              "host": {
+                "id": "host-local",
+                "name": "local",
+                "os": "linux"
+              },
+              "cwd": "/tmp"
+            },
+            "tuning": {
+              "model": null,
+              "thinking": null
+            },
+            "form": "tui",
+            "endedAt": null
+          }
+        ],
+        {
+          "agent-alpha": {
+            "plexer": "tmux",
+            "handle": "pane-alpha"
+          }
+        },
+        {
+          "agent-alpha": {
+            "key": "agent-alpha",
+            "liveness": "alive",
+            "result": null,
+            "status": null
+          }
+        },
+        "alpha"
+      ],
+      "result": {
+        "id": "agent-alpha",
+        "name": "alpha",
+        "label": null,
+        "harnessId": "pi",
+        "createdAt": 1,
+        "kind": "agent",
+        "spawnedBy": null,
+        "spawnedByName": null,
+        "rootAgentId": "agent-alpha",
+        "heldBy": null,
+        "environment": {
+          "plexer": "tmux",
+          "handle": "pane-agent-alpha",
+          "space": null,
+          "worktree": null,
+          "branch": null,
+          "worktreeBase": null,
+          "worktreeProvider": null,
+          "host": {
+            "id": "host-local",
+            "name": "local",
+            "os": "linux"
+          },
+          "cwd": "/tmp"
+        },
+        "tuning": {
+          "model": null,
+          "thinking": null
+        },
+        "form": "tui",
+        "endedAt": null
+      }
+    },
+    {
+      "fn": "resolveAgentView",
+      "args": [
+        [
+          {
+            "id": "agent-alpha",
+            "name": "alpha",
+            "label": null,
+            "harnessId": "pi",
+            "createdAt": 1,
+            "kind": "agent",
+            "spawnedBy": null,
+            "spawnedByName": null,
+            "rootAgentId": "agent-alpha",
+            "heldBy": null,
+            "environment": {
+              "plexer": "tmux",
+              "handle": "pane-agent-alpha",
+              "space": null,
+              "worktree": null,
+              "branch": null,
+              "worktreeBase": null,
+              "worktreeProvider": null,
+              "host": {
+                "id": "host-local",
+                "name": "local",
+                "os": "linux"
+              },
+              "cwd": "/tmp"
+            },
+            "tuning": {
+              "model": null,
+              "thinking": null
+            },
+            "form": "tui",
+            "endedAt": null
+          }
+        ],
+        {
+          "agent-alpha": {
+            "plexer": "tmux",
+            "handle": "pane-alpha"
+          }
+        },
+        {
+          "agent-alpha": {
+            "key": "agent-alpha",
+            "liveness": "dead",
+            "result": null,
+            "status": null
+          }
+        },
+        "agent-alpha"
+      ],
+      "result": {
+        "id": "agent-alpha",
+        "name": "alpha",
+        "label": null,
+        "harnessId": "pi",
+        "createdAt": 1,
+        "kind": "agent",
+        "spawnedBy": null,
+        "spawnedByName": null,
+        "rootAgentId": "agent-alpha",
+        "heldBy": null,
+        "environment": {
+          "plexer": "tmux",
+          "handle": "pane-agent-alpha",
+          "space": null,
+          "worktree": null,
+          "branch": null,
+          "worktreeBase": null,
+          "worktreeProvider": null,
+          "host": {
+            "id": "host-local",
+            "name": "local",
+            "os": "linux"
+          },
+          "cwd": "/tmp"
+        },
+        "tuning": {
+          "model": null,
+          "thinking": null
+        },
+        "form": "tui",
+        "endedAt": null
+      }
+    },
+    {
+      "fn": "resolveAgentView",
+      "args": [
+        [
+          {
+            "id": "agent-alpha",
+            "name": "alpha",
+            "label": null,
+            "harnessId": "pi",
+            "createdAt": 1,
+            "kind": "agent",
+            "spawnedBy": null,
+            "spawnedByName": null,
+            "rootAgentId": "agent-alpha",
+            "heldBy": null,
+            "environment": {
+              "plexer": "tmux",
+              "handle": "pane-agent-alpha",
+              "space": null,
+              "worktree": null,
+              "branch": null,
+              "worktreeBase": null,
+              "worktreeProvider": null,
+              "host": {
+                "id": "host-local",
+                "name": "local",
+                "os": "linux"
+              },
+              "cwd": "/tmp"
+            },
+            "tuning": {
+              "model": null,
+              "thinking": null
+            },
+            "form": "tui",
+            "endedAt": null
+          },
+          {
+            "id": "agent-beta",
+            "name": "beta",
+            "label": null,
+            "harnessId": "pi",
+            "createdAt": 1,
+            "kind": "agent",
+            "spawnedBy": null,
+            "spawnedByName": null,
+            "rootAgentId": "agent-beta",
+            "heldBy": null,
+            "environment": {
+              "plexer": "tmux",
+              "handle": "pane-agent-beta",
+              "space": null,
+              "worktree": null,
+              "branch": null,
+              "worktreeBase": null,
+              "worktreeProvider": null,
+              "host": {
+                "id": "host-local",
+                "name": "local",
+                "os": "linux"
+              },
+              "cwd": "/tmp"
+            },
+            "tuning": {
+              "model": null,
+              "thinking": null
+            },
+            "form": "tui",
+            "endedAt": null
+          }
+        ],
+        {
+          "agent-alpha": {
+            "plexer": "tmux",
+            "handle": "pane-alpha"
+          }
+        },
+        {},
+        "agent-beta"
+      ],
+      "result": {
+        "id": "agent-beta",
+        "name": "beta",
+        "label": null,
+        "harnessId": "pi",
+        "createdAt": 1,
+        "kind": "agent",
+        "spawnedBy": null,
+        "spawnedByName": null,
+        "rootAgentId": "agent-beta",
+        "heldBy": null,
+        "environment": {
+          "plexer": "tmux",
+          "handle": "pane-agent-beta",
+          "space": null,
+          "worktree": null,
+          "branch": null,
+          "worktreeBase": null,
+          "worktreeProvider": null,
+          "host": {
+            "id": "host-local",
+            "name": "local",
+            "os": "linux"
+          },
+          "cwd": "/tmp"
+        },
+        "tuning": {
+          "model": null,
+          "thinking": null
+        },
+        "form": "tui",
+        "endedAt": null
+      }
+    },
+    {
+      "fn": "resolveAgentView",
+      "args": [
+        [
+          {
+            "id": "agent-alpha",
+            "name": "alpha",
+            "label": null,
+            "harnessId": "pi",
+            "createdAt": 1,
+            "kind": "agent",
+            "spawnedBy": null,
+            "spawnedByName": null,
+            "rootAgentId": "agent-alpha",
+            "heldBy": null,
+            "environment": {
+              "plexer": "tmux",
+              "handle": "pane-agent-alpha",
+              "space": null,
+              "worktree": null,
+              "branch": null,
+              "worktreeBase": null,
+              "worktreeProvider": null,
+              "host": {
+                "id": "host-local",
+                "name": "local",
+                "os": "linux"
+              },
+              "cwd": "/tmp"
+            },
+            "tuning": {
+              "model": null,
+              "thinking": null
+            },
+            "form": "tui",
+            "endedAt": null
+          },
+          {
+            "id": "agent-beta",
+            "name": "alpha",
+            "label": null,
+            "harnessId": "pi",
+            "createdAt": 1,
+            "kind": "agent",
+            "spawnedBy": null,
+            "spawnedByName": null,
+            "rootAgentId": "agent-beta",
+            "heldBy": null,
+            "environment": {
+              "plexer": "tmux",
+              "handle": "pane-agent-beta",
+              "space": null,
+              "worktree": null,
+              "branch": null,
+              "worktreeBase": null,
+              "worktreeProvider": null,
+              "host": {
+                "id": "host-local",
+                "name": "local",
+                "os": "linux"
+              },
+              "cwd": "/tmp"
+            },
+            "tuning": {
+              "model": null,
+              "thinking": null
+            },
+            "form": "tui",
+            "endedAt": null
+          }
+        ],
+        {
+          "agent-alpha": {
+            "plexer": "tmux",
+            "handle": "pane-alpha"
+          }
+        },
+        {},
+        "alpha"
+      ],
+      "result": {
+        "error": "Ambiguous target \"alpha\": it matches 2 agents, so nothing was done.\n  alpha (agent-alpha)\n  alpha (agent-beta)\nPick one and address it by its key - a key never matches two agents."
+      }
+    }
+  ]
+}

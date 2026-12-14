@@ -1,0 +1,97 @@
+{
+  "calls": [
+    {
+      "fn": "detachByte",
+      "args": [
+        "ctrl-a"
+      ],
+      "result": 1
+    },
+    {
+      "fn": "detachByte",
+      "args": [
+        "ctrl-]"
+      ],
+      "result": 29
+    },
+    {
+      "fn": "detachByte",
+      "args": [
+        "ctrl-@"
+      ],
+      "result": 0
+    },
+    {
+      "fn": "detachByte",
+      "args": [
+        "CTRL-Z"
+      ],
+      "result": 26
+    },
+    {
+      "fn": "detachByte",
+      "args": [
+        "bad"
+      ],
+      "result": {
+        "error": "a detach key is ctrl- and one of a-z @ [ \\ ] ^ _, not \"bad\""
+      }
+    },
+    {
+      "fn": "detachByte",
+      "args": [
+        "ctrl-é"
+      ],
+      "result": {
+        "error": "a detach key is ctrl- and one of a-z @ [ \\ ] ^ _, not \"ctrl-é\""
+      }
+    },
+    {
+      "fn": "splitAtDetach",
+      "args": [
+        [
+          1,
+          2,
+          3
+        ],
+        29
+      ],
+      "result": {
+        "forward": [
+          1,
+          2,
+          3
+        ],
+        "detached": false
+      }
+    },
+    {
+      "fn": "splitAtDetach",
+      "args": [
+        [
+          1,
+          29,
+          3
+        ],
+        29
+      ],
+      "result": {
+        "forward": [
+          1
+        ],
+        "detached": true
+      }
+    },
+    {
+      "fn": "splitAtDetach",
+      "args": [
+        [],
+        29
+      ],
+      "result": {
+        "forward": [],
+        "detached": false
+      }
+    }
+  ]
+}

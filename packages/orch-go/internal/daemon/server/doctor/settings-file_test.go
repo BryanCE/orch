@@ -9,7 +9,7 @@ import (
 )
 
 func TestSettingsFilePureChecksMatchTypeScript(t *testing.T) {
-	for _, call := range parity.Calls(t, "scripts/parity/daemon/server/doctor/settings-file.ts") {
+	for _, call := range parity.LiveCalls(t, "scripts/parity/daemon/server/doctor/settings-file.ts") {
 		switch call.Fn {
 		case "checkSpawnLimits":
 			parity.Same(t, call, CheckSpawnLimits(context.Background(), parity.Arg[*types.OrchSettings](t, call, 0)))

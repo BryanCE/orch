@@ -1,0 +1,87 @@
+{
+  "calls": [
+    {
+      "fn": "registeredId",
+      "args": [
+        {
+          "id": "agent-1"
+        }
+      ],
+      "result": "agent-1"
+    },
+    {
+      "fn": "registeredId",
+      "args": [
+        {
+          "id": null
+        }
+      ],
+      "result": {
+        "error": "orch has no row for this caller; run orch whoami to register it."
+      }
+    },
+    {
+      "fn": "registeredId",
+      "args": [
+        {
+          "id": ""
+        }
+      ],
+      "result": ""
+    },
+    {
+      "fn": "registeredId",
+      "args": [
+        {
+          "id": "模型-1"
+        }
+      ],
+      "result": "模型-1"
+    },
+    {
+      "fn": "refuseNonOperatorOverride",
+      "args": [
+        {
+          "kind": "operator"
+        },
+        "--steal"
+      ]
+    },
+    {
+      "fn": "refuseNonOperatorOverride",
+      "args": [
+        {
+          "kind": "agent"
+        },
+        "--all"
+      ],
+      "result": {
+        "error": "--all is operator-only: a driving session may only touch agents it holds."
+      }
+    },
+    {
+      "fn": "refuseNonOperatorOverride",
+      "args": [
+        {
+          "kind": "session"
+        },
+        "--steal"
+      ],
+      "result": {
+        "error": "--steal is operator-only: a driving session may only touch agents it holds."
+      }
+    },
+    {
+      "fn": "refuseNonOperatorOverride",
+      "args": [
+        {
+          "kind": "agent"
+        },
+        "--écraser"
+      ],
+      "result": {
+        "error": "--écraser is operator-only: a driving session may only touch agents it holds."
+      }
+    }
+  ]
+}

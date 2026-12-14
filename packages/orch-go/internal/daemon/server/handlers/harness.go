@@ -16,14 +16,7 @@ import (
 )
 
 // harnessCatalogue is what one harness reports it can run.
-type harnessCatalogue = struct {
-	Compaction bool                 `json:"compaction"`
-	Error      *string              `json:"error"`
-	Id         orchd.AdapterId      `json:"id"`
-	Models     []orchd.HarnessModel `json:"models"`
-	SignIn     *string              `json:"signIn"`
-	Suggested  *string              `json:"suggested"`
-}
+type harnessCatalogue = orchd.HarnessCatalogue
 
 // HarnessCatalogues answers what each named harness reports it can run, the model it suggests by
 // default, and whether it takes a compaction point. A harness that warms its catalogue in the background

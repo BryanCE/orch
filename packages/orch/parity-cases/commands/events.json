@@ -1,0 +1,484 @@
+{
+  "calls": [
+    {
+      "fn": "eventAcceptor",
+      "args": [
+        {
+          "json": false,
+          "once": false,
+          "scope": "auto",
+          "only": null,
+          "hide": null,
+          "targets": [
+            "worker-1"
+          ]
+        },
+        [
+          "worker-1"
+        ],
+        {
+          "mine": true,
+          "address": "me"
+        },
+        null,
+        {
+          "key": "me",
+          "ts": "2026-01-02T03:04:05.000Z",
+          "agent": "me",
+          "tab": null,
+          "model": null,
+          "host": {
+            "id": "host-1",
+            "name": "local",
+            "os": "linux"
+          },
+          "type": "message",
+          "newState": "message",
+          "dispatchId": "d1",
+          "mail": {
+            "id": "m1",
+            "from": "café",
+            "text": "hello"
+          }
+        }
+      ],
+      "result": true
+    },
+    {
+      "fn": "eventAcceptor",
+      "args": [
+        {
+          "json": false,
+          "once": false,
+          "scope": "auto",
+          "only": null,
+          "hide": null,
+          "targets": [
+            "worker-1"
+          ]
+        },
+        [
+          "worker-1"
+        ],
+        {
+          "mine": true,
+          "address": "me"
+        },
+        null,
+        {
+          "key": "worker-1",
+          "ts": "2026-01-02T03:04:05.000Z",
+          "agent": "worker-1",
+          "name": "café",
+          "tab": null,
+          "model": null,
+          "host": {
+            "id": "host-1",
+            "name": "local",
+            "os": "linux"
+          },
+          "type": "transition",
+          "oldState": "working",
+          "newState": "done",
+          "task": "résumé"
+        }
+      ],
+      "result": false
+    },
+    {
+      "fn": "eventAcceptor",
+      "args": [
+        {
+          "json": false,
+          "once": false,
+          "scope": "auto",
+          "only": null,
+          "hide": null,
+          "targets": [
+            "worker-1"
+          ]
+        },
+        [
+          "worker-1"
+        ],
+        {
+          "mine": true,
+          "address": "me"
+        },
+        null,
+        {
+          "key": "unknown",
+          "ts": "2026-01-02T03:04:05.000Z",
+          "agent": "worker-1",
+          "name": "café",
+          "tab": null,
+          "model": null,
+          "host": {
+            "id": "host-1",
+            "name": "local",
+            "os": "linux"
+          },
+          "type": "transition",
+          "oldState": "working",
+          "newState": "done",
+          "task": "résumé"
+        }
+      ],
+      "result": false
+    },
+    {
+      "fn": "eventAcceptor",
+      "args": [
+        {
+          "json": false,
+          "once": false,
+          "scope": "auto",
+          "only": null,
+          "hide": null,
+          "targets": [
+            "worker-1"
+          ]
+        },
+        [
+          "worker-1"
+        ],
+        {
+          "mine": true,
+          "address": "me"
+        },
+        null,
+        {
+          "key": "worker-1",
+          "ts": "2026-01-02T03:04:05.000Z",
+          "agent": "worker-1",
+          "name": "café",
+          "tab": null,
+          "model": null,
+          "host": {
+            "id": "host-1",
+            "name": "local",
+            "os": "linux"
+          },
+          "type": "transition",
+          "oldState": "working",
+          "newState": "done",
+          "task": "résumé",
+          "holder": "me"
+        }
+      ],
+      "result": true
+    },
+    {
+      "fn": "passesStates",
+      "args": [
+        {
+          "only": null,
+          "hide": null
+        },
+        {
+          "key": "worker-1",
+          "ts": "2026-01-02T03:04:05.000Z",
+          "agent": "worker-1",
+          "name": "café",
+          "tab": null,
+          "model": null,
+          "host": {
+            "id": "host-1",
+            "name": "local",
+            "os": "linux"
+          },
+          "type": "transition",
+          "oldState": "working",
+          "newState": "done",
+          "task": "résumé"
+        }
+      ],
+      "result": true
+    },
+    {
+      "fn": "passesStates",
+      "args": [
+        {
+          "only": [
+            "done"
+          ],
+          "hide": null
+        },
+        {
+          "key": "worker-1",
+          "ts": "2026-01-02T03:04:05.000Z",
+          "agent": "worker-1",
+          "name": "café",
+          "tab": null,
+          "model": null,
+          "host": {
+            "id": "host-1",
+            "name": "local",
+            "os": "linux"
+          },
+          "type": "transition",
+          "oldState": "working",
+          "newState": "done",
+          "task": "résumé"
+        }
+      ],
+      "result": true
+    },
+    {
+      "fn": "passesStates",
+      "args": [
+        {
+          "only": [
+            "blocked"
+          ],
+          "hide": null
+        },
+        {
+          "key": "worker-1",
+          "ts": "2026-01-02T03:04:05.000Z",
+          "agent": "worker-1",
+          "name": "café",
+          "tab": null,
+          "model": null,
+          "host": {
+            "id": "host-1",
+            "name": "local",
+            "os": "linux"
+          },
+          "type": "transition",
+          "oldState": "working",
+          "newState": "done",
+          "task": "résumé"
+        }
+      ],
+      "result": false
+    },
+    {
+      "fn": "passesStates",
+      "args": [
+        {
+          "only": null,
+          "hide": [
+            "done"
+          ]
+        },
+        {
+          "key": "worker-1",
+          "ts": "2026-01-02T03:04:05.000Z",
+          "agent": "worker-1",
+          "name": "café",
+          "tab": null,
+          "model": null,
+          "host": {
+            "id": "host-1",
+            "name": "local",
+            "os": "linux"
+          },
+          "type": "transition",
+          "oldState": "working",
+          "newState": "done",
+          "task": "résumé"
+        }
+      ],
+      "result": false
+    },
+    {
+      "fn": "parseEventsOptions",
+      "args": [
+        []
+      ],
+      "result": {
+        "json": false,
+        "once": false,
+        "scope": "auto",
+        "only": null,
+        "hide": null,
+        "targets": []
+      }
+    },
+    {
+      "fn": "parseEventsOptions",
+      "args": [
+        [
+          "--json",
+          "--once"
+        ]
+      ],
+      "result": {
+        "json": true,
+        "once": true,
+        "scope": "auto",
+        "only": null,
+        "hide": null,
+        "targets": []
+      }
+    },
+    {
+      "fn": "parseEventsOptions",
+      "args": [
+        [
+          "--since-seq",
+          "7",
+          "--agent",
+          "café"
+        ]
+      ],
+      "result": {
+        "json": false,
+        "sinceSeq": 7,
+        "once": false,
+        "scope": "auto",
+        "only": null,
+        "hide": null,
+        "targets": [
+          "café"
+        ]
+      }
+    },
+    {
+      "fn": "parseEventsOptions",
+      "args": [
+        [
+          "--all",
+          "--only",
+          "done,blocked",
+          "--hide",
+          "blocked"
+        ]
+      ],
+      "result": {
+        "json": false,
+        "once": false,
+        "scope": "any",
+        "only": [
+          "blocked",
+          "done"
+        ],
+        "hide": [
+          "blocked"
+        ],
+        "targets": []
+      }
+    },
+    {
+      "fn": "parseEventsOptions",
+      "args": [
+        [
+          "--since-seq",
+          "nope"
+        ]
+      ],
+      "result": {
+        "error": "--since-seq needs an integer, got \"nope\"\nusage: orch events [--agent <target>]... [--all] [--only <state,...>] [--hide <state,...>] [--since-seq <seq>] [--once]"
+      }
+    },
+    {
+      "fn": "renderEvent",
+      "args": [
+        {
+          "key": "worker-1",
+          "ts": "2026-01-02T03:04:05.000Z",
+          "agent": "worker-1",
+          "name": "café",
+          "tab": null,
+          "model": null,
+          "host": {
+            "id": "host-1",
+            "name": "local",
+            "os": "linux"
+          },
+          "type": "transition",
+          "oldState": "working",
+          "newState": "done",
+          "task": "résumé"
+        },
+        false,
+        1,
+        80,
+        null
+      ],
+      "result": "DONE café: résumé  working→done"
+    },
+    {
+      "fn": "renderEvent",
+      "args": [
+        {
+          "key": "worker-1",
+          "ts": "2026-01-02T03:04:05.000Z",
+          "agent": "worker-1",
+          "name": "café",
+          "tab": null,
+          "model": null,
+          "host": {
+            "id": "host-1",
+            "name": "local",
+            "os": "linux"
+          },
+          "type": "transition",
+          "oldState": "working",
+          "newState": "done",
+          "task": "résumé"
+        },
+        true,
+        2,
+        80,
+        null
+      ],
+      "result": "{\"key\":\"worker-1\",\"ts\":\"2026-01-02T03:04:05.000Z\",\"agent\":\"worker-1\",\"name\":\"café\",\"tab\":null,\"model\":null,\"host\":{\"id\":\"host-1\",\"name\":\"local\",\"os\":\"linux\"},\"type\":\"transition\",\"oldState\":\"working\",\"newState\":\"done\",\"task\":\"résumé\",\"streamSeq\":2}"
+    },
+    {
+      "fn": "renderEvent",
+      "args": [
+        {
+          "key": "worker-1",
+          "ts": "2026-01-02T03:04:05.000Z",
+          "agent": "worker-1",
+          "name": "café",
+          "tab": null,
+          "model": null,
+          "host": {
+            "id": "host-1",
+            "name": "local",
+            "os": "linux"
+          },
+          "type": "transition",
+          "oldState": "working",
+          "newState": "done",
+          "task": "résumé"
+        },
+        false,
+        3,
+        3,
+        "space"
+      ],
+      "result": "DONE \u001b[36m[space]\u001b[0m café: rés  working→done"
+    },
+    {
+      "fn": "renderEvent",
+      "args": [
+        {
+          "key": "worker-1",
+          "ts": "2026-01-02T03:04:05.000Z",
+          "agent": "worker-1",
+          "name": "café",
+          "tab": null,
+          "model": null,
+          "host": {
+            "id": "host-1",
+            "name": "local",
+            "os": "linux"
+          },
+          "type": "transition",
+          "oldState": "working",
+          "newState": "done",
+          "task": "résumé"
+        },
+        true,
+        4,
+        80,
+        null
+      ],
+      "result": "{\"key\":\"worker-1\",\"ts\":\"2026-01-02T03:04:05.000Z\",\"agent\":\"worker-1\",\"name\":\"café\",\"tab\":null,\"model\":null,\"host\":{\"id\":\"host-1\",\"name\":\"local\",\"os\":\"linux\"},\"type\":\"transition\",\"oldState\":\"working\",\"newState\":\"done\",\"task\":\"résumé\",\"streamSeq\":4}"
+    }
+  ]
+}

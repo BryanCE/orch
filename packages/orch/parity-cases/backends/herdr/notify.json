@@ -1,0 +1,61 @@
+{
+  "calls": [
+    {
+      "fn": "isNotificationShown",
+      "args": [
+        "{\"shown\":true}"
+      ],
+      "result": true
+    },
+    {
+      "fn": "isNotificationShown",
+      "args": [
+        "{\"shown\":false,\"reason\":\"busy\"}"
+      ],
+      "result": false
+    },
+    {
+      "fn": "isNotificationShown",
+      "args": [
+        "not json"
+      ],
+      "result": false
+    },
+    {
+      "fn": "deliverHerdrNotification",
+      "args": [
+        {
+          "title": "π",
+          "body": "body"
+        },
+        "top-right",
+        {}
+      ],
+      "result": true
+    },
+    {
+      "fn": "deliverHerdrNotification",
+      "args": [
+        {
+          "title": "title",
+          "body": "body"
+        },
+        "top-left",
+        {}
+      ],
+      "result": false
+    },
+    {
+      "fn": "deliverHerdrNotification",
+      "args": [
+        {
+          "title": "title",
+          "body": "body"
+        },
+        "bottom-left",
+        {}
+      ],
+      "result": false
+    }
+  ]
+}

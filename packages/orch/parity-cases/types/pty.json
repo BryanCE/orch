@@ -1,0 +1,27 @@
+{
+  "calls": [
+    {
+      "fn": "heldId",
+      "args": [
+        {
+          "kind": "agent",
+          "agent": {
+            "id": "agent-1",
+            "host": "bcb9f1492aee4ed1e717c1659111cea3"
+          }
+        }
+      ],
+      "result": "agent-1"
+    },
+    {
+      "fn": "heldId",
+      "args": [
+        {
+          "kind": "login",
+          "id": "login-1"
+        }
+      ],
+      "result": "login-1"
+    }
+  ]
+}

@@ -1,0 +1,61 @@
+{
+  "calls": [
+    {
+      "fn": "renderViewEntry",
+      "args": [
+        {
+          "role": "user",
+          "text": " hello   world ",
+          "timestamp": "2024-01-02T03:04:05Z"
+        }
+      ],
+      "result": "20:04:05 user      | hello world"
+    },
+    {
+      "fn": "renderViewEntry",
+      "args": [
+        {
+          "role": "assistant",
+          "text": "thinking",
+          "timestamp": "bad"
+        }
+      ],
+      "result": "         assistant | thinking"
+    },
+    {
+      "fn": "renderViewEntry",
+      "args": [
+        {
+          "role": "assistant",
+          "toolCalls": [
+            {
+              "name": "run",
+              "arg": "{x: 1}"
+            }
+          ]
+        }
+      ],
+      "result": "         assistant | [tools] run({x: 1})"
+    },
+    {
+      "fn": "renderViewEntry",
+      "args": [
+        {
+          "role": "assistant"
+        }
+      ]
+    },
+    {
+      "fn": "renderViewEntry",
+      "args": [
+        {
+          "role": "tool",
+          "tool": "run",
+          "isError": true,
+          "text": " failed "
+        }
+      ],
+      "result": "         tool      | run [err] → failed"
+    }
+  ]
+}

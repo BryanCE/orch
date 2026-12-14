@@ -1,0 +1,28 @@
+{
+  "calls": [
+    {
+      "fn": "closeAgentQuietly",
+      "args": [
+        "agent-a",
+        "rows"
+      ]
+    },
+    {
+      "fn": "closeAgentQuietly",
+      "args": [
+        "agent-a",
+        "empty"
+      ]
+    },
+    {
+      "fn": "closeAgentQuietly",
+      "args": [
+        "agent-a",
+        "refuse"
+      ],
+      "result": {
+        "error": "refused"
+      }
+    }
+  ]
+}

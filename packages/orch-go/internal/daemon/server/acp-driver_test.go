@@ -28,10 +28,12 @@ func acpTestDriver(role types.AcpRole) acpDriver {
 }
 
 func acpOpenContext(pipes types.PipesProvider, probeMs int64) types.SessionOpenContext {
-	var context types.SessionOpenContext
-	context.Pipes = pipes
-	context.Settings.Timeouts.ACPProbeMS = probeMs
-	return context
+	return types.SessionOpenContext{
+		Pipes: pipes,
+		Settings: func() types.GlobalSettings {
+			return types.GlobalSettings{Timeouts: types.OrchSettingsTimeouts{ACPProbeMS: probeMs}}
+		},
+	}
 }
 
 func TestAcpDriverReportsItsRole(t *testing.T) {

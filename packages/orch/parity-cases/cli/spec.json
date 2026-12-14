@@ -1,0 +1,13 @@
+{
+  "calls": [
+    {
+      "fn": "UsageError",
+      "args": [
+        "bad usage"
+      ],
+      "result": {
+        "error": "bad usage"
+      }
+    }
+  ]
+}

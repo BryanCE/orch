@@ -254,13 +254,21 @@ function scriptsRunIn(directory: string): Set<string> {
   return run;
 }
 
+const RUNTIME_EXPORT = /^export\s+(?!type\b|interface\b|declare\b)/m;
+
+/** Whether a module declares only types: it exports no value, so it has no behavior for a case to
+ *  record. Its Go file is held by the compiler and by the pairs that use its types. */
+export function declaresOnlyTypes(source: string): boolean {
+  return !RUNTIME_EXPORT.test(source.replace(/\/\*[\s\S]*?\*\//g, ""));
+}
+
 /** Rules 4 and 5. */
 export function parityTestFailures(rows: readonly ParityRow[], goTestDirs: readonly string[]): string[] {
   const failures: string[] = [];
   const scripts = parityScripts();
   const runAnywhere = new Set(goTestDirs.flatMap((directory) => [...scriptsRunIn(directory)]));
   for (const row of rows) {
-    if (!isPair(row)) continue;
+    if (!isPair(row) || declaresOnlyTypes(text(join(orchRoot, row.ts)))) continue;
     const run = packagesOf(row).flatMap((directory) => [...scriptsRunIn(directory)]);
     if (!run.some((script) => scripts.get(script)?.has(row.ts) === true)) failures.push(`${row.ts}: no parity test`);
   }

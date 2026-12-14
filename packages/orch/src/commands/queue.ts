@@ -1,4 +1,5 @@
-import type { TaskOptions, TaskRec, TaskScopeSelection } from "../queue.ts";
+import type { TaskOptions, TaskScopeSelection } from "../queue.ts";
+import type { TaskRec } from "../protocol/shapes/queue.ts";
 import { LANE } from "../protocol/lane.ts";
 import { rpcCall } from "../daemon/client/rpc.ts";
 import { renderTable } from "../table.ts";
@@ -18,6 +19,7 @@ import type { QueueScopeFlags } from "../types/command.ts";
 import type { DaemonClient } from "../types/services.ts";
 import type { Services } from "../types/services.ts";
 import type { AgentView } from "../protocol/shapes/fleet.ts";
+import { type QueueHistoryOutput, type QueueListOutput, type QueueLoadOutput, type QueueReapOutput } from "../protocol/output/fleet.ts";
 
 export function renderQueueTasks(tasks: TaskRec[]): void {
   if (tasks.length === 0) {
@@ -124,14 +126,21 @@ async function queueLoad(services: DaemonClient, invocation: Invocation): Promis
   const file = onePositional(invocation);
   const [first, ...rest] = planSections(readPromptFile(file));
   if (first === undefined) die(`${file} has no '## ' section; each task starts at a '## ' heading.`);
-  writeQueueTasks(await enqueueTexts(services, flags, [first, ...rest]), flags.has("--json"));
+  const output: QueueLoadOutput = await enqueueTexts(services, flags, [first, ...rest]);
+  writeQueueTasks(output, flags.has("--json"));
 }
 
 async function queueCollection(services: DaemonClient, invocation: Invocation): Promise<void> {
   const { command, flags, positional } = invocation;
   if (positional.length > 0) throw usageError(invocation);
   const { tasks } = await askDaemon(services, "queue-list", { history: command.name === "history" });
-  writeQueueTasks(tasks, flags.has("--json"));
+  if (command.name === "history") {
+    const output: QueueHistoryOutput = tasks;
+    writeQueueTasks(output, flags.has("--json"));
+  } else {
+    const output: QueueListOutput = tasks;
+    writeQueueTasks(output, flags.has("--json"));
+  }
 }
 
 async function queueEdit(services: DaemonClient, invocation: Invocation): Promise<void> {
@@ -174,7 +183,10 @@ async function queueReap(services: DaemonClient, invocation: Invocation): Promis
   const id = onePositional(invocation);
   await withQueueCaller(services, async (callerId) => {
     await callDaemon(services, "queue-reap", { target: id, by: callerId });
-    if (flags.has("--json")) process.stdout.write(JSON.stringify({ id, state: "reaped" }) + "\n");
+    if (flags.has("--json")) {
+      const output: QueueReapOutput = { id, state: "reaped" };
+      process.stdout.write(JSON.stringify(output) + "\n");
+    }
     else process.stdout.write(`Reaped task ${id}.\n`);
   });
 }

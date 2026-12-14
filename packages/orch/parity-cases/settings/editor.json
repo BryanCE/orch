@@ -1,0 +1,667 @@
+{
+  "calls": [
+    {
+      "fn": "createEditorState",
+      "args": [
+        []
+      ],
+      "result": {
+        "mode": "browsing",
+        "settings": [],
+        "focusedIndex": 0,
+        "pendingWrites": []
+      }
+    },
+    {
+      "fn": "createEditorState",
+      "args": [
+        [
+          {
+            "spec": {
+              "key": "alpha",
+              "group": "fleet",
+              "help": "",
+              "type": {
+                "kind": "boolean"
+              },
+              "scope": "project"
+            },
+            "value": true,
+            "source": {
+              "kind": "default"
+            },
+            "agentWritable": false
+          },
+          {
+            "spec": {
+              "key": "beta",
+              "group": "core",
+              "help": "",
+              "type": {
+                "kind": "text"
+              },
+              "scope": "project"
+            },
+            "value": "value",
+            "source": {
+              "kind": "default"
+            },
+            "agentWritable": false
+          }
+        ]
+      ],
+      "result": {
+        "mode": "browsing",
+        "settings": [
+          {
+            "spec": {
+              "key": "beta",
+              "group": "core",
+              "help": "",
+              "type": {
+                "kind": "text"
+              },
+              "scope": "project"
+            },
+            "value": "value",
+            "source": {
+              "kind": "default"
+            },
+            "agentWritable": false
+          },
+          {
+            "spec": {
+              "key": "alpha",
+              "group": "fleet",
+              "help": "",
+              "type": {
+                "kind": "boolean"
+              },
+              "scope": "project"
+            },
+            "value": true,
+            "source": {
+              "kind": "default"
+            },
+            "agentWritable": false
+          }
+        ],
+        "focusedIndex": 0,
+        "pendingWrites": []
+      }
+    },
+    {
+      "fn": "editorReducer",
+      "args": [
+        {
+          "mode": "browsing",
+          "settings": [
+            {
+              "spec": {
+                "key": "beta",
+                "group": "core",
+                "help": "",
+                "type": {
+                  "kind": "text"
+                },
+                "scope": "project"
+              },
+              "value": "value",
+              "source": {
+                "kind": "default"
+              },
+              "agentWritable": false
+            },
+            {
+              "spec": {
+                "key": "alpha",
+                "group": "fleet",
+                "help": "",
+                "type": {
+                  "kind": "boolean"
+                },
+                "scope": "project"
+              },
+              "value": true,
+              "source": {
+                "kind": "default"
+              },
+              "agentWritable": false
+            }
+          ],
+          "focusedIndex": 0,
+          "pendingWrites": []
+        },
+        {
+          "type": "move",
+          "direction": "down"
+        }
+      ],
+      "result": {
+        "mode": "browsing",
+        "settings": [
+          {
+            "spec": {
+              "key": "beta",
+              "group": "core",
+              "help": "",
+              "type": {
+                "kind": "text"
+              },
+              "scope": "project"
+            },
+            "value": "value",
+            "source": {
+              "kind": "default"
+            },
+            "agentWritable": false
+          },
+          {
+            "spec": {
+              "key": "alpha",
+              "group": "fleet",
+              "help": "",
+              "type": {
+                "kind": "boolean"
+              },
+              "scope": "project"
+            },
+            "value": true,
+            "source": {
+              "kind": "default"
+            },
+            "agentWritable": false
+          }
+        ],
+        "focusedIndex": 1,
+        "pendingWrites": []
+      }
+    },
+    {
+      "fn": "editorReducer",
+      "args": [
+        {
+          "mode": "browsing",
+          "settings": [
+            {
+              "spec": {
+                "key": "beta",
+                "group": "core",
+                "help": "",
+                "type": {
+                  "kind": "text"
+                },
+                "scope": "project"
+              },
+              "value": "value",
+              "source": {
+                "kind": "default"
+              },
+              "agentWritable": false
+            },
+            {
+              "spec": {
+                "key": "alpha",
+                "group": "fleet",
+                "help": "",
+                "type": {
+                  "kind": "boolean"
+                },
+                "scope": "project"
+              },
+              "value": true,
+              "source": {
+                "kind": "default"
+              },
+              "agentWritable": false
+            }
+          ],
+          "focusedIndex": 0,
+          "pendingWrites": []
+        },
+        {
+          "type": "move",
+          "direction": "up"
+        }
+      ],
+      "result": {
+        "mode": "browsing",
+        "settings": [
+          {
+            "spec": {
+              "key": "beta",
+              "group": "core",
+              "help": "",
+              "type": {
+                "kind": "text"
+              },
+              "scope": "project"
+            },
+            "value": "value",
+            "source": {
+              "kind": "default"
+            },
+            "agentWritable": false
+          },
+          {
+            "spec": {
+              "key": "alpha",
+              "group": "fleet",
+              "help": "",
+              "type": {
+                "kind": "boolean"
+              },
+              "scope": "project"
+            },
+            "value": true,
+            "source": {
+              "kind": "default"
+            },
+            "agentWritable": false
+          }
+        ],
+        "focusedIndex": 0,
+        "pendingWrites": []
+      }
+    },
+    {
+      "fn": "editorReducer",
+      "args": [
+        {
+          "mode": "browsing",
+          "settings": [
+            {
+              "spec": {
+                "key": "beta",
+                "group": "core",
+                "help": "",
+                "type": {
+                  "kind": "text"
+                },
+                "scope": "project"
+              },
+              "value": "value",
+              "source": {
+                "kind": "default"
+              },
+              "agentWritable": false
+            },
+            {
+              "spec": {
+                "key": "alpha",
+                "group": "fleet",
+                "help": "",
+                "type": {
+                  "kind": "boolean"
+                },
+                "scope": "project"
+              },
+              "value": true,
+              "source": {
+                "kind": "default"
+              },
+              "agentWritable": false
+            }
+          ],
+          "focusedIndex": 0,
+          "pendingWrites": []
+        },
+        {
+          "type": "open"
+        }
+      ],
+      "result": {
+        "mode": "browsing",
+        "settings": [
+          {
+            "spec": {
+              "key": "beta",
+              "group": "core",
+              "help": "",
+              "type": {
+                "kind": "text"
+              },
+              "scope": "project"
+            },
+            "value": "value",
+            "source": {
+              "kind": "default"
+            },
+            "agentWritable": false
+          },
+          {
+            "spec": {
+              "key": "alpha",
+              "group": "fleet",
+              "help": "",
+              "type": {
+                "kind": "boolean"
+              },
+              "scope": "project"
+            },
+            "value": true,
+            "source": {
+              "kind": "default"
+            },
+            "agentWritable": false
+          }
+        ],
+        "focusedIndex": 0,
+        "pendingWrites": [],
+        "reason": "beta is read-only"
+      }
+    },
+    {
+      "fn": "editorReducer",
+      "args": [
+        {
+          "mode": "browsing",
+          "settings": [
+            {
+              "spec": {
+                "key": "beta",
+                "group": "core",
+                "help": "",
+                "type": {
+                  "kind": "text"
+                },
+                "scope": "project"
+              },
+              "value": "value",
+              "source": {
+                "kind": "default"
+              },
+              "agentWritable": false
+            },
+            {
+              "spec": {
+                "key": "alpha",
+                "group": "fleet",
+                "help": "",
+                "type": {
+                  "kind": "boolean"
+                },
+                "scope": "project"
+              },
+              "value": true,
+              "source": {
+                "kind": "default"
+              },
+              "agentWritable": false
+            }
+          ],
+          "focusedIndex": 3,
+          "pendingWrites": []
+        },
+        {
+          "type": "open"
+        }
+      ],
+      "result": {
+        "mode": "browsing",
+        "settings": [
+          {
+            "spec": {
+              "key": "beta",
+              "group": "core",
+              "help": "",
+              "type": {
+                "kind": "text"
+              },
+              "scope": "project"
+            },
+            "value": "value",
+            "source": {
+              "kind": "default"
+            },
+            "agentWritable": false
+          },
+          {
+            "spec": {
+              "key": "alpha",
+              "group": "fleet",
+              "help": "",
+              "type": {
+                "kind": "boolean"
+              },
+              "scope": "project"
+            },
+            "value": true,
+            "source": {
+              "kind": "default"
+            },
+            "agentWritable": false
+          }
+        ],
+        "focusedIndex": 3,
+        "pendingWrites": [],
+        "reason": "No settings available"
+      }
+    },
+    {
+      "fn": "editorReducer",
+      "args": [
+        {
+          "mode": "editing",
+          "settings": [
+            {
+              "spec": {
+                "key": "beta",
+                "group": "core",
+                "help": "",
+                "type": {
+                  "kind": "text"
+                },
+                "scope": "project"
+              },
+              "value": "value",
+              "source": {
+                "kind": "default"
+              },
+              "agentWritable": false
+            },
+            {
+              "spec": {
+                "key": "alpha",
+                "group": "fleet",
+                "help": "",
+                "type": {
+                  "kind": "boolean"
+                },
+                "scope": "project"
+              },
+              "value": true,
+              "source": {
+                "kind": "default"
+              },
+              "agentWritable": false
+            }
+          ],
+          "focusedIndex": 0,
+          "pendingWrites": [],
+          "focused": {
+            "spec": {
+              "key": "alpha",
+              "group": "fleet",
+              "help": "",
+              "type": {
+                "kind": "boolean"
+              },
+              "scope": "project"
+            },
+            "value": true,
+            "source": {
+              "kind": "default"
+            },
+            "agentWritable": false
+          },
+          "draft": true
+        },
+        {
+          "type": "cancel"
+        }
+      ],
+      "result": {
+        "mode": "browsing",
+        "settings": [
+          {
+            "spec": {
+              "key": "beta",
+              "group": "core",
+              "help": "",
+              "type": {
+                "kind": "text"
+              },
+              "scope": "project"
+            },
+            "value": "value",
+            "source": {
+              "kind": "default"
+            },
+            "agentWritable": false
+          },
+          {
+            "spec": {
+              "key": "alpha",
+              "group": "fleet",
+              "help": "",
+              "type": {
+                "kind": "boolean"
+              },
+              "scope": "project"
+            },
+            "value": true,
+            "source": {
+              "kind": "default"
+            },
+            "agentWritable": false
+          }
+        ],
+        "focusedIndex": 0,
+        "pendingWrites": []
+      }
+    },
+    {
+      "fn": "editorReducer",
+      "args": [
+        {
+          "mode": "editing",
+          "settings": [
+            {
+              "spec": {
+                "key": "beta",
+                "group": "core",
+                "help": "",
+                "type": {
+                  "kind": "text"
+                },
+                "scope": "project"
+              },
+              "value": "value",
+              "source": {
+                "kind": "default"
+              },
+              "agentWritable": false
+            },
+            {
+              "spec": {
+                "key": "alpha",
+                "group": "fleet",
+                "help": "",
+                "type": {
+                  "kind": "boolean"
+                },
+                "scope": "project"
+              },
+              "value": true,
+              "source": {
+                "kind": "default"
+              },
+              "agentWritable": false
+            }
+          ],
+          "focusedIndex": 0,
+          "pendingWrites": [],
+          "focused": {
+            "spec": {
+              "key": "alpha",
+              "group": "fleet",
+              "help": "",
+              "type": {
+                "kind": "boolean"
+              },
+              "scope": "project"
+            },
+            "value": true,
+            "source": {
+              "kind": "default"
+            },
+            "agentWritable": false
+          },
+          "draft": true
+        },
+        {
+          "type": "commit",
+          "value": "bad"
+        }
+      ],
+      "result": {
+        "mode": "editing",
+        "settings": [
+          {
+            "spec": {
+              "key": "beta",
+              "group": "core",
+              "help": "",
+              "type": {
+                "kind": "text"
+              },
+              "scope": "project"
+            },
+            "value": "value",
+            "source": {
+              "kind": "default"
+            },
+            "agentWritable": false
+          },
+          {
+            "spec": {
+              "key": "alpha",
+              "group": "fleet",
+              "help": "",
+              "type": {
+                "kind": "boolean"
+              },
+              "scope": "project"
+            },
+            "value": true,
+            "source": {
+              "kind": "default"
+            },
+            "agentWritable": false
+          }
+        ],
+        "focusedIndex": 0,
+        "pendingWrites": [],
+        "focused": {
+          "spec": {
+            "key": "alpha",
+            "group": "fleet",
+            "help": "",
+            "type": {
+              "kind": "boolean"
+            },
+            "scope": "project"
+          },
+          "value": true,
+          "source": {
+            "kind": "default"
+          },
+          "agentWritable": false
+        },
+        "draft": true,
+        "reason": "Value must be a boolean"
+      }
+    }
+  ]
+}

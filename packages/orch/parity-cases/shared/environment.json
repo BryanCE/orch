@@ -1,0 +1,94 @@
+{
+  "calls": [
+    {
+      "fn": "isBlockedSignal",
+      "args": [
+        {
+          "active": true
+        }
+      ],
+      "result": true
+    },
+    {
+      "fn": "isBlockedSignal",
+      "args": [
+        {
+          "active": 1
+        }
+      ],
+      "result": false
+    },
+    {
+      "fn": "isBlockedSignal",
+      "args": [
+        {
+          "active": false,
+          "label": 4
+        }
+      ],
+      "result": false
+    },
+    {
+      "fn": "environmentStamp",
+      "args": [
+        {
+          "labels": true,
+          "blockedEvent": "blocked"
+        }
+      ],
+      "result": {
+        "ORCH_ENVIRONMENT": "{\"labels\":true,\"blockedEvent\":\"blocked\"}"
+      }
+    },
+    {
+      "fn": "agentEnvironment",
+      "args": [
+        ""
+      ],
+      "result": {
+        "labels": false,
+        "blockedEvent": null
+      }
+    },
+    {
+      "fn": "agentEnvironment",
+      "args": [
+        "not-json"
+      ],
+      "result": {
+        "labels": false,
+        "blockedEvent": null
+      }
+    },
+    {
+      "fn": "agentEnvironment",
+      "args": [
+        "{}"
+      ],
+      "result": {
+        "labels": false,
+        "blockedEvent": null
+      }
+    },
+    {
+      "fn": "agentEnvironment",
+      "args": [
+        "{\"labels\":true,\"blockedEvent\":null}"
+      ],
+      "result": {
+        "labels": true,
+        "blockedEvent": null
+      }
+    },
+    {
+      "fn": "agentEnvironment",
+      "args": [
+        "{\"labels\":false,\"blockedEvent\":\"x\"}"
+      ],
+      "result": {
+        "labels": false,
+        "blockedEvent": "x"
+      }
+    }
+  ]
+}

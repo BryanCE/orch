@@ -1,0 +1,196 @@
+{
+  "calls": [
+    {
+      "fn": "pipedText",
+      "args": [
+        "alpha",
+        "",
+        "done"
+      ],
+      "result": "[piped from alpha] done"
+    },
+    {
+      "fn": "pipedText",
+      "args": [
+        "alpha",
+        "review this",
+        "done"
+      ],
+      "result": "[piped from alpha] review this\ndone"
+    },
+    {
+      "fn": "pipedText",
+      "args": [
+        "東京",
+        "確認して",
+        "完了"
+      ],
+      "result": "[piped from 東京] 確認して\n完了"
+    },
+    {
+      "fn": "pipedText",
+      "args": [
+        "",
+        "",
+        ""
+      ],
+      "result": "[piped from ] "
+    },
+    {
+      "fn": "pipedText",
+      "args": [
+        "worker",
+        "line one\nline two",
+        "result"
+      ],
+      "result": "[piped from worker] line one\nline two\nresult"
+    },
+    {
+      "fn": "dispatchFlags",
+      "args": [
+        {
+          "has": [],
+          "single": {},
+          "many": {},
+          "positional": []
+        }
+      ],
+      "result": {
+        "raw": false,
+        "json": false,
+        "withPaths": [],
+        "keepContext": false,
+        "positional": []
+      }
+    },
+    {
+      "fn": "dispatchFlags",
+      "args": [
+        {
+          "has": [
+            "--raw",
+            "--json",
+            "--keep-context"
+          ],
+          "single": {},
+          "many": {},
+          "positional": [
+            "worker",
+            "do",
+            "this"
+          ]
+        }
+      ],
+      "result": {
+        "raw": true,
+        "json": true,
+        "withPaths": [],
+        "keepContext": true,
+        "positional": [
+          "worker",
+          "do",
+          "this"
+        ]
+      }
+    },
+    {
+      "fn": "dispatchFlags",
+      "args": [
+        {
+          "has": [],
+          "single": {
+            "--harness": "pi",
+            "--plexer": "tmux",
+            "--model": "provider/model",
+            "--thinking": "high"
+          },
+          "many": {},
+          "positional": [
+            "agent"
+          ]
+        }
+      ],
+      "result": {
+        "adapterFlag": "pi",
+        "backendFlag": "tmux",
+        "modelFlag": "provider/model",
+        "thinkingFlag": "high",
+        "raw": false,
+        "json": false,
+        "withPaths": [],
+        "keepContext": false,
+        "positional": [
+          "agent"
+        ]
+      }
+    },
+    {
+      "fn": "dispatchFlags",
+      "args": [
+        {
+          "has": [],
+          "single": {
+            "--file": "prompt.md",
+            "--rename": "renamed"
+          },
+          "many": {
+            "--with": [
+              "notes.md",
+              "参考.md"
+            ]
+          },
+          "positional": [
+            "agent",
+            "typed"
+          ]
+        }
+      ],
+      "result": {
+        "raw": false,
+        "json": false,
+        "withPaths": [
+          "notes.md",
+          "参考.md"
+        ],
+        "keepContext": false,
+        "positional": [
+          "agent",
+          "typed"
+        ],
+        "promptFile": "prompt.md",
+        "rename": "renamed"
+      }
+    },
+    {
+      "fn": "dispatchFlags",
+      "args": [
+        {
+          "has": [
+            "--json"
+          ],
+          "single": {
+            "--file": "",
+            "--rename": "東京"
+          },
+          "many": {
+            "--with": []
+          },
+          "positional": [
+            ""
+          ]
+        }
+      ],
+      "result": {
+        "raw": false,
+        "json": true,
+        "withPaths": [],
+        "keepContext": false,
+        "positional": [
+          ""
+        ],
+        "promptFile": "",
+        "rename": "東京"
+      }
+    }
+  ]
+}

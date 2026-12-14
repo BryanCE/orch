@@ -1,0 +1,41 @@
+{
+  "calls": [
+    {
+      "fn": "CheckOrchRelease",
+      "args": [
+        null,
+        null
+      ],
+      "result": {
+        "id": "orch-release",
+        "label": "orch release",
+        "status": "skip",
+        "detail": "settings unavailable"
+      }
+    },
+    {
+      "fn": "CheckOrchRelease",
+      "args": [
+        {
+          "check": false,
+          "channel": "beta",
+          "registry_url": "https://registry.npmjs.org",
+          "fetch_timeout_ms": 10000,
+          "install_command": [
+            "npm",
+            "install",
+            "-g"
+          ],
+          "install_timeout_ms": 300000
+        },
+        null
+      ],
+      "result": {
+        "id": "orch-release",
+        "label": "orch release",
+        "status": "skip",
+        "detail": "update.check is off"
+      }
+    }
+  ]
+}

@@ -1,0 +1,78 @@
+{
+  "calls": [
+    {
+      "fn": "formatPeerLines",
+      "args": [
+        []
+      ],
+      "result": ""
+    },
+    {
+      "fn": "formatPeerLines",
+      "args": [
+        [
+          {
+            "key": "alpha",
+            "name": "Alpha",
+            "harness": "pi",
+            "space": "work",
+            "state": "working",
+            "drive": {
+              "kind": "leased",
+              "owner": "Orch",
+              "mine": true
+            },
+            "isSpawner": true,
+            "branch": "main",
+            "model": "provider/model",
+            "task": "ship it",
+            "lastText": "hello",
+            "cost": 1.5,
+            "updatedAt": "now"
+          },
+          {
+            "key": "βeta",
+            "space": null,
+            "state": "idle",
+            "drive": {
+              "kind": "unleased",
+              "owner": "unleased",
+              "mine": false
+            },
+            "lastText": "",
+            "task": ""
+          }
+        ]
+      ],
+      "result": "Alpha [main] working provider/model ship it — held by you\n\nunleased (no orch driving these; `orch adopt` takes them):\nβeta idle -  — unleased"
+    },
+    {
+      "fn": "toolResult",
+      "args": [
+        "hello"
+      ],
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "hello"
+          }
+        ]
+      }
+    },
+    {
+      "fn": "toolResult",
+      "args": [
+        ""
+      ],
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": ""
+          }
+        ]
+      }
+    }
+  ]
+}

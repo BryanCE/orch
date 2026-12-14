@@ -1,0 +1,35 @@
+{
+  "calls": [
+    {
+      "fn": "homeDir",
+      "args": [
+        "/tmp/home"
+      ],
+      "result": "/tmp/home"
+    },
+    {
+      "fn": "expandHome",
+      "args": [
+        "~",
+        "/tmp/home"
+      ],
+      "result": "/tmp/home"
+    },
+    {
+      "fn": "expandHome",
+      "args": [
+        "~/folder/file",
+        "/tmp/home"
+      ],
+      "result": "/tmp/home/folder/file"
+    },
+    {
+      "fn": "expandHome",
+      "args": [
+        "/absolute/path",
+        "/tmp/home"
+      ],
+      "result": "/absolute/path"
+    }
+  ]
+}

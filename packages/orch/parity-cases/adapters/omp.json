@@ -1,0 +1,137 @@
+{
+  "calls": [
+    {
+      "fn": "parseOmpModelsOutput",
+      "args": [
+        "not json"
+      ],
+      "result": []
+    },
+    {
+      "fn": "parseOmpModelsOutput",
+      "args": [
+        "{}"
+      ],
+      "result": []
+    },
+    {
+      "fn": "parseOmpModelsOutput",
+      "args": [
+        "{\"models\":[{\"provider\":\"anthropic\",\"id\":\"claude-sonnet\",\"name\":\"Sonnet\"},{\"provider\":\"openai\",\"id\":\"gpt-5\"},{\"provider\":\"\",\"id\":\"bad\"},{\"provider\":\"broken\",\"id\":3},null]}"
+      ],
+      "result": [
+        {
+          "spec": "anthropic/claude-sonnet",
+          "label": "Sonnet"
+        },
+        {
+          "spec": "openai/gpt-5"
+        }
+      ]
+    },
+    {
+      "fn": "restrictedInteractiveArgv",
+      "args": [
+        {}
+      ],
+      "result": [
+        "omp"
+      ]
+    },
+    {
+      "fn": "restrictedInteractiveArgv",
+      "args": [
+        {
+          "workers": {
+            "inheritMcp": true,
+            "inheritSkills": true,
+            "builtinTools": false,
+            "allowTools": [
+              "read",
+              "grep"
+            ],
+            "compactAtTokens": {},
+            "readOnly": null
+          }
+        }
+      ],
+      "result": [
+        "omp",
+        "--no-tools",
+        "--tools",
+        "read,grep"
+      ]
+    },
+    {
+      "fn": "interactiveArgv",
+      "args": [
+        {
+          "model": "modèle",
+          "preferredModels": [
+            "a",
+            "b"
+          ]
+        }
+      ],
+      "result": [
+        "omp",
+        "--model",
+        "modèle",
+        "--models",
+        "a,b"
+      ]
+    },
+    {
+      "fn": "restrictedHeadlessCmd",
+      "args": [
+        "go",
+        {
+          "workers": {
+            "inheritMcp": true,
+            "inheritSkills": false,
+            "builtinTools": true,
+            "allowTools": [],
+            "compactAtTokens": {},
+            "readOnly": null
+          },
+          "model": "m"
+        }
+      ],
+      "result": [
+        "omp",
+        "--no-skills",
+        "--model",
+        "m",
+        "go"
+      ]
+    },
+    {
+      "fn": "settingsDefaultModel",
+      "args": [
+        null
+      ],
+      "result": null
+    },
+    {
+      "fn": "settingsDefaultModel",
+      "args": [
+        "not json"
+      ],
+      "result": null
+    },
+    {
+      "fn": "settingsDefaultModel",
+      "args": [
+        "{\"defaultModel\":\"gpt-5\"}"
+      ],
+      "result": "openai-codex/gpt-5"
+    },
+    {
+      "fn": "settingsDefaultModel",
+      "args": [
+        "{\"defaultModel\":\"claude\",\"defaultProvider\":\"anthropic\"}"
+      ],
+      "result": "anthropic/claude"
+    }
+  ]
+}

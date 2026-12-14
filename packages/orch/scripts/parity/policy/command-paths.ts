@@ -1,3 +1,4 @@
+// parity: live
 import { call, printCalls } from "../calls.ts";
 import { commandIn, hasFixedPath, windowsPath } from "../../../src/policy/command-paths.ts";
 const calls=[];

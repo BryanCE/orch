@@ -1,0 +1,460 @@
+{
+  "calls": [
+    {
+      "fn": "tabWords",
+      "args": [],
+      "result": {
+        "first": [
+          "elk",
+          "snake",
+          "otter",
+          "fox",
+          "wolf",
+          "bear",
+          "hawk",
+          "owl",
+          "lynx",
+          "crow",
+          "heron",
+          "moose",
+          "bison",
+          "badger",
+          "beaver",
+          "raven",
+          "falcon",
+          "eagle",
+          "gecko",
+          "newt",
+          "toad",
+          "frog",
+          "hare",
+          "mole",
+          "vole",
+          "wren",
+          "finch",
+          "lark",
+          "swan",
+          "crane",
+          "stork",
+          "narwhal",
+          "seal",
+          "whale",
+          "shark",
+          "squid",
+          "crab",
+          "eel",
+          "pike",
+          "trout",
+          "yak",
+          "ibis",
+          "puma",
+          "tiger",
+          "lion",
+          "panda",
+          "koala",
+          "llama",
+          "camel",
+          "zebra"
+        ],
+        "second": [
+          "glacier",
+          "tailwind",
+          "ember",
+          "canyon",
+          "meadow",
+          "river",
+          "harbor",
+          "summit",
+          "tundra",
+          "delta",
+          "breeze",
+          "thunder",
+          "frost",
+          "cinder",
+          "drift",
+          "dune",
+          "fjord",
+          "grove",
+          "marsh",
+          "mesa",
+          "moss",
+          "pebble",
+          "prairie",
+          "quartz",
+          "rain",
+          "reef",
+          "ridge",
+          "sleet",
+          "spark",
+          "spring",
+          "storm",
+          "stream",
+          "sunrise",
+          "tide",
+          "timber",
+          "valley",
+          "vapor",
+          "willow",
+          "blizzard",
+          "boulder",
+          "cedar",
+          "comet",
+          "coral",
+          "dawn",
+          "dusk",
+          "flint",
+          "gale",
+          "haze",
+          "lagoon",
+          "monsoon"
+        ]
+      }
+    },
+    {
+      "fn": "TAB_LABEL_ATTEMPTS",
+      "args": [],
+      "result": 100
+    },
+    {
+      "fn": "RollTabLabel",
+      "args": [
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "result": "elk-glacier-01"
+    },
+    {
+      "fn": "RollTabLabel",
+      "args": [
+        [
+          0.999,
+          0.999,
+          0.999
+        ]
+      ],
+      "result": "zebra-monsoon-99"
+    },
+    {
+      "fn": "FreeTabLabel",
+      "args": [
+        [],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "result": "elk-glacier-01"
+    },
+    {
+      "fn": "FreeTabLabel",
+      "args": [
+        [
+          "elk-glacier-01"
+        ],
+        [
+          0,
+          0,
+          0,
+          0.02,
+          0,
+          0
+        ]
+      ],
+      "result": "snake-glacier-01"
+    },
+    {
+      "fn": "FreeTabLabel",
+      "args": [
+        [
+          "elk-glacier-01",
+          "elk-glacier-02",
+          "elk-glacier-03",
+          "elk-glacier-04",
+          "elk-glacier-05",
+          "elk-glacier-06",
+          "elk-glacier-07",
+          "elk-glacier-08",
+          "elk-glacier-09",
+          "elk-glacier-10",
+          "elk-glacier-11",
+          "elk-glacier-12",
+          "elk-glacier-13",
+          "elk-glacier-14",
+          "elk-glacier-15",
+          "elk-glacier-16",
+          "elk-glacier-17",
+          "elk-glacier-18",
+          "elk-glacier-19",
+          "elk-glacier-20",
+          "elk-glacier-21",
+          "elk-glacier-22",
+          "elk-glacier-23",
+          "elk-glacier-24",
+          "elk-glacier-25",
+          "elk-glacier-26",
+          "elk-glacier-27",
+          "elk-glacier-28",
+          "elk-glacier-29",
+          "elk-glacier-30",
+          "elk-glacier-31",
+          "elk-glacier-32",
+          "elk-glacier-33",
+          "elk-glacier-34",
+          "elk-glacier-35",
+          "elk-glacier-36",
+          "elk-glacier-37",
+          "elk-glacier-38",
+          "elk-glacier-39",
+          "elk-glacier-40",
+          "elk-glacier-41",
+          "elk-glacier-42",
+          "elk-glacier-43",
+          "elk-glacier-44",
+          "elk-glacier-45",
+          "elk-glacier-46",
+          "elk-glacier-47",
+          "elk-glacier-48",
+          "elk-glacier-49",
+          "elk-glacier-50",
+          "elk-glacier-51",
+          "elk-glacier-52",
+          "elk-glacier-53",
+          "elk-glacier-54",
+          "elk-glacier-55",
+          "elk-glacier-56",
+          "elk-glacier-57",
+          "elk-glacier-58",
+          "elk-glacier-59",
+          "elk-glacier-60",
+          "elk-glacier-61",
+          "elk-glacier-62",
+          "elk-glacier-63",
+          "elk-glacier-64",
+          "elk-glacier-65",
+          "elk-glacier-66",
+          "elk-glacier-67",
+          "elk-glacier-68",
+          "elk-glacier-69",
+          "elk-glacier-70",
+          "elk-glacier-71",
+          "elk-glacier-72",
+          "elk-glacier-73",
+          "elk-glacier-74",
+          "elk-glacier-75",
+          "elk-glacier-76",
+          "elk-glacier-77",
+          "elk-glacier-78",
+          "elk-glacier-79",
+          "elk-glacier-80",
+          "elk-glacier-81",
+          "elk-glacier-82",
+          "elk-glacier-83",
+          "elk-glacier-84",
+          "elk-glacier-85",
+          "elk-glacier-86",
+          "elk-glacier-87",
+          "elk-glacier-88",
+          "elk-glacier-89",
+          "elk-glacier-90",
+          "elk-glacier-91",
+          "elk-glacier-92",
+          "elk-glacier-93",
+          "elk-glacier-94",
+          "elk-glacier-95",
+          "elk-glacier-96",
+          "elk-glacier-97",
+          "elk-glacier-98",
+          "elk-glacier-99",
+          "elk-glacier-100"
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "result": {
+        "error": "no free tab label after 100 rolls; name one with --tab <tab>"
+      }
+    },
+    {
+      "fn": "LiveTabLabels",
+      "args": [
+        [
+          {
+            "id": "alive",
+            "name": "alive",
+            "label": null,
+            "harnessId": "pi",
+            "createdAt": 0,
+            "kind": "agent",
+            "spawnedBy": null,
+            "spawnedByName": null,
+            "rootAgentId": "alive",
+            "heldBy": null,
+            "environment": {
+              "plexer": "tmux",
+              "handle": "%1",
+              "space": null,
+              "worktree": null,
+              "branch": null,
+              "worktreeBase": null,
+              "worktreeProvider": null,
+              "host": {
+                "id": "local",
+                "name": "local",
+                "os": "linux"
+              },
+              "cwd": "/tmp"
+            },
+            "tuning": {
+              "model": null,
+              "thinking": null
+            },
+            "form": null,
+            "endedAt": null
+          },
+          {
+            "id": "dead",
+            "name": "dead",
+            "label": null,
+            "harnessId": "pi",
+            "createdAt": 0,
+            "kind": "agent",
+            "spawnedBy": null,
+            "spawnedByName": null,
+            "rootAgentId": "dead",
+            "heldBy": null,
+            "environment": {
+              "plexer": "tmux",
+              "handle": "%2",
+              "space": null,
+              "worktree": null,
+              "branch": null,
+              "worktreeBase": null,
+              "worktreeProvider": null,
+              "host": {
+                "id": "local",
+                "name": "local",
+                "os": "linux"
+              },
+              "cwd": "/tmp"
+            },
+            "tuning": {
+              "model": null,
+              "thinking": null
+            },
+            "form": null,
+            "endedAt": null
+          },
+          {
+            "id": "other",
+            "name": "other",
+            "label": null,
+            "harnessId": "pi",
+            "createdAt": 0,
+            "kind": "agent",
+            "spawnedBy": null,
+            "spawnedByName": null,
+            "rootAgentId": "other",
+            "heldBy": null,
+            "environment": {
+              "plexer": "screen",
+              "handle": "%3",
+              "space": null,
+              "worktree": null,
+              "branch": null,
+              "worktreeBase": null,
+              "worktreeProvider": null,
+              "host": {
+                "id": "local",
+                "name": "local",
+                "os": "linux"
+              },
+              "cwd": "/tmp"
+            },
+            "tuning": {
+              "model": null,
+              "thinking": null
+            },
+            "form": null,
+            "endedAt": null
+          }
+        ],
+        [
+          [
+            "alive",
+            {
+              "key": "alive",
+              "status": null,
+              "result": null,
+              "liveness": "alive"
+            }
+          ],
+          [
+            "dead",
+            {
+              "key": "dead",
+              "status": null,
+              "result": null,
+              "liveness": "dead"
+            }
+          ]
+        ],
+        [
+          {
+            "handle": "%1",
+            "groupLabel": "tab-a",
+            "workspace": null,
+            "group": null,
+            "name": null,
+            "agent": null,
+            "focused": false,
+            "status": null,
+            "sessionPath": null
+          },
+          {
+            "handle": "%2",
+            "groupLabel": "tab-dead",
+            "workspace": null,
+            "group": null,
+            "name": null,
+            "agent": null,
+            "focused": false,
+            "status": null,
+            "sessionPath": null
+          },
+          {
+            "handle": "%3",
+            "groupLabel": "tab-other",
+            "workspace": null,
+            "group": null,
+            "name": null,
+            "agent": null,
+            "focused": false,
+            "status": null,
+            "sessionPath": null
+          },
+          {
+            "handle": "%1",
+            "groupLabel": null,
+            "workspace": null,
+            "group": null,
+            "name": null,
+            "agent": null,
+            "focused": false,
+            "status": null,
+            "sessionPath": null
+          }
+        ]
+      ],
+      "result": [
+        "tab-a"
+      ]
+    }
+  ]
+}

@@ -5,6 +5,7 @@ import { usageError } from "../cli/usage.ts";
 import { requiredWord } from "./panes.ts";
 import { errorMessage } from "../util.ts";
 import type { DaemonClient, Services } from "../types/services.ts";
+import { type SpaceCreateOutput, type SpaceDeleteOutput, type SpaceFocusOutput, type SpaceListOutput, type SpaceRenameOutput } from "../protocol/output/fleet.ts";
 
 /**
  * `orch space` — orch's OWN grouping of work.
@@ -29,7 +30,8 @@ async function listSpaces(services: DaemonClient, json: boolean): Promise<void> 
   const listed = await askDaemon(services, "spaces", undefined);
   const spaces = listed.spaces.map((space) => ({ id: space.id, name: space.name, home: space.home !== null }));
   if (json) {
-    process.stdout.write(JSON.stringify({ spaces }, null, 2) + "\n");
+    const output: SpaceListOutput = { spaces };
+    process.stdout.write(JSON.stringify(output, null, 2) + "\n");
     return;
   }
   if (spaces.length === 0) process.stdout.write("No spaces.\n");
@@ -38,13 +40,15 @@ async function listSpaces(services: DaemonClient, json: boolean): Promise<void> 
 
 async function createSpace(services: DaemonClient, name: string, json: boolean): Promise<void> {
   const created = await callDaemon(services, "space-create", { name, cwd: process.cwd() });
-  emit({ space: { id: created.id, name: created.name }, home: created.home }, `Created space "${name}".`, json);
+  const output: SpaceCreateOutput = { space: { id: created.id, name: created.name }, home: created.home };
+  emit(output, `Created space "${name}".`, json);
 }
 
 async function renameSpace(services: DaemonClient, target: string, name: string, json: boolean): Promise<void> {
   const renamed = await callDaemon(services, "space-rename", { target, name });
+  const output: SpaceRenameOutput = { space: { id: renamed.id, name }, renamed: true, home: renamed.home };
   emit(
-    { space: { id: renamed.id, name }, renamed: true, home: renamed.home },
+    output,
     `Renamed space "${renamed.previousName}" to "${name}".`,
     json,
   );
@@ -53,7 +57,8 @@ async function renameSpace(services: DaemonClient, target: string, name: string,
 async function deleteSpace(services: DaemonClient, target: string, json: boolean): Promise<void> {
   // orchd refuses an occupied space before any plexer window closes.
   const deleted = await callDaemon(services, "space-delete", { target });
-  emit({ space: { id: deleted.id, name: deleted.name }, deleted: true, home: deleted.home }, `Deleted space "${deleted.name}".`, json);
+  const output: SpaceDeleteOutput = { space: { id: deleted.id, name: deleted.name }, deleted: true, home: deleted.home };
+  emit(output, `Deleted space "${deleted.name}".`, json);
 }
 
 async function focusSpace(services: DaemonClient, target: string, json: boolean): Promise<void> {
@@ -63,7 +68,8 @@ async function focusSpace(services: DaemonClient, target: string, json: boolean)
     emit(focused, focused.text, json);
     return;
   }
-  emit({ space: focused.space, focused: true }, `Focused space "${focused.space.name}".`, json);
+  const output: SpaceFocusOutput = { space: focused.space, focused: true };
+  emit(output, `Focused space "${focused.space.name}".`, json);
 }
 
 /** Run one `orch space` subcommand. Refusals throw; {@link cmdSpace} is the single place that

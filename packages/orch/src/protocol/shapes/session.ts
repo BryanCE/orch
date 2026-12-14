@@ -6,13 +6,13 @@ import { TOKEN_TOTALS } from "../token-totals.ts";
 import { z } from "zod";
 import { JSON_VALUE } from "./json.ts";
 
-export const SESSION_VIEW_ENTRY = z.object({
+export const SESSION_VIEW_ENTRY = z.strictObject({
   role: z.enum(["user", "assistant", "tool"]).describe("Who produced the turn: the user, the assistant, or a tool."),
   text: z.string().optional().describe("The text of the turn, when it carries any."),
-  toolCalls: z.array(z.object({
+  toolCalls: z.array(z.strictObject({
     name: z.string().describe("The name of the tool that was called."),
     arg: z.string().describe("The argument the tool was called with, as text."),
-  })).readonly().optional().describe("The tool calls the turn made, in order."),
+  }).meta({ id: "SessionToolCall", description: "One tool call a turn made: the tool's name and its argument as text." })).readonly().optional().describe("The tool calls the turn made, in order."),
   tool: z.string().optional().describe("The name of the tool a tool turn ran."),
   isError: z.boolean().optional().describe("Whether the tool turn failed."),
   timestamp: z.string().optional().describe("When the turn happened, as the harness recorded it."),
@@ -25,7 +25,7 @@ export const SESSION_VIEW_ENTRY = z.object({
  */
 export type SessionViewEntry = z.infer<typeof SESSION_VIEW_ENTRY>;
 
-export const SESSION_VIEW = z.object({
+export const SESSION_VIEW = z.strictObject({
   state: AGENT_STATE.optional(),
   model: z.string().optional().describe("The model the agent ran on."),
   provider: z.string().optional().describe("The provider that served the model."),
@@ -40,7 +40,7 @@ export const SESSION_VIEW = z.object({
 /** Supplementary display data an adapter can recover from its native session output. */
 export type SessionView = z.infer<typeof SESSION_VIEW>;
 
-const READ_MISSING = z.object({
+const READ_MISSING = z.strictObject({
   kind: z.literal("missing").describe("Discriminator: marks a lookup that found nothing."),
   reason: z.string().describe("Why nothing was found."),
 }).meta({ id: "ReadMissing", description: "A lookup that found nothing, and why." });

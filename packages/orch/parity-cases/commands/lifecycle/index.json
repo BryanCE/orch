@@ -1,0 +1,36 @@
+{
+  "calls": [
+    {
+      "fn": "ownedAgentKeys",
+      "args": [
+        [
+          "agent-a",
+          "agent-b"
+        ],
+        false
+      ],
+      "result": [
+        "agent-a",
+        "agent-b"
+      ]
+    },
+    {
+      "fn": "ownedAgentKeys",
+      "args": [
+        [],
+        false
+      ],
+      "result": []
+    },
+    {
+      "fn": "ownedAgentKeys",
+      "args": [
+        [],
+        true
+      ],
+      "result": {
+        "error": "refused"
+      }
+    }
+  ]
+}

@@ -11,7 +11,7 @@ func TestHostGreetingParity(t *testing.T) {
 	previousName, previousVersion := buildstamp.PackageName, buildstamp.PackageVersion
 	t.Cleanup(func() { buildstamp.PackageName, buildstamp.PackageVersion = previousName, previousVersion })
 	buildstamp.PackageName, buildstamp.PackageVersion = "@bryance/orch", "0.1.0"
-	for _, call := range parity.Calls(t, "scripts/parity/hosts/greeting.ts") {
+	for _, call := range parity.LiveCalls(t, "scripts/parity/hosts/greeting.ts") {
 		switch call.Fn {
 		case "hostGreeting":
 			got, err := HostGreeting()

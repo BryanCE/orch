@@ -1,0 +1,28 @@
+{
+  "calls": [
+    {
+      "fn": "once",
+      "args": [
+        "request-1",
+        "first"
+      ],
+      "result": "first"
+    },
+    {
+      "fn": "once",
+      "args": [
+        "request-1",
+        "second"
+      ],
+      "result": "first"
+    },
+    {
+      "fn": "once",
+      "args": [
+        "request-2",
+        "other"
+      ],
+      "result": "other"
+    }
+  ]
+}

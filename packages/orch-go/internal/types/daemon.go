@@ -199,7 +199,7 @@ type SweepCounts struct {
 type WorkOptions struct {
 	OrchDir     OrchDir                                          `json:"orchDir"`
 	Wake        WakeSignal                                       `json:"-"`
-	TickMs      int64                                            `json:"tickMs"`
+	TickMs      func() int64                                     `json:"-"`
 	Signal      context.Context                                  `json:"-"`
 	Once        *bool                                            `json:"once,omitempty"`
 	Continuous  *bool                                            `json:"continuous,omitempty"`

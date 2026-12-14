@@ -9,6 +9,8 @@ import type { Invocation } from "../cli/spec.ts";
 import type { ResultOf } from "../protocol/methods.ts";
 import type { Services } from "../types/services.ts";
 import { closeAgentQuietly } from "./lifecycle/close.ts";
+import type { z } from "zod";
+import { REVIEW_LIST_OUTPUT, REVIEW_APPROVE_OUTPUT, REVIEW_REJECT_OUTPUT } from "../protocol/output/results.ts";
 
 /** One finished agent's branch waiting for review, read by the orchd of the host its worktree is on. */
 type ReviewItem = ResultOf<"reviews">["reviews"][number];
@@ -30,7 +32,8 @@ async function reviewList(services: Services, invocation: Invocation): Promise<v
   if (positional.length) throw usageError(invocation);
   const items = await reviewItems(services);
   if (flags.has("--json")) {
-    process.stdout.write(JSON.stringify(items, null, 2) + "\n");
+    const output: z.infer<typeof REVIEW_LIST_OUTPUT> = items;
+    process.stdout.write(JSON.stringify(output, null, 2) + "\n");
     return;
   }
   if (!items.length) {
@@ -59,7 +62,10 @@ async function reviewApprove(services: Services, invocation: Invocation): Promis
   if (!item.ended) await closeAgentQuietly(services, item.key);
   await writeRpc(services, "agent-worktree", { key: item.key, action: "remove" });
   const strategy = landed.strategy;
-  if (flags.has("--json")) process.stdout.write(JSON.stringify({ target: item.target, approved: true, strategy }) + "\n");
+  if (flags.has("--json")) {
+    const output: z.infer<typeof REVIEW_APPROVE_OUTPUT> = { target: item.target, approved: true, strategy };
+    process.stdout.write(JSON.stringify(output) + "\n");
+  }
   else process.stdout.write(`Approved ${item.target}: landed on ${base} (${strategy}), closed the agent and removed the worktree.\n`);
 }
 
@@ -72,7 +78,10 @@ async function reviewReject(services: Services, invocation: Invocation): Promise
   if (item.ended) die(`Cannot reject ${item.target}: the agent has ended. Its branch ${item.branch} is still there to land or clear.`);
   if (!indexPresenceById(fleet.presence).get(item.key)) die(`Cannot reject ${item.target}: agent presence is missing.`);
   await writeRpc(services, "message", { target: item.key, text: feedback });
-  if (flags.has("--json")) process.stdout.write(JSON.stringify({ target: item.target, rejected: true }) + "\n");
+  if (flags.has("--json")) {
+    const output: z.infer<typeof REVIEW_REJECT_OUTPUT> = { target: item.target, rejected: true };
+    process.stdout.write(JSON.stringify(output) + "\n");
+  }
   else process.stdout.write(`Rejected ${item.target}; feedback re-dispatched in the same worktree.\n`);
 }
 

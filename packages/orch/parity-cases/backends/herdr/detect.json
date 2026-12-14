@@ -1,0 +1,69 @@
+{
+  "calls": [
+    {
+      "fn": "herdrEnvironmentPresent",
+      "args": [
+        {}
+      ],
+      "result": false
+    },
+    {
+      "fn": "herdrEnvironmentPresent",
+      "args": [
+        {
+          "HERDR_ENV": "1"
+        }
+      ],
+      "result": true
+    },
+    {
+      "fn": "herdrEnvironmentPresent",
+      "args": [
+        {
+          "HERDR_ENV": "0"
+        }
+      ],
+      "result": false
+    },
+    {
+      "fn": "callerPaneHandle",
+      "args": [
+        {}
+      ]
+    },
+    {
+      "fn": "callerPaneHandle",
+      "args": [
+        {
+          "HERDR_PANE_ID": "pane-1"
+        }
+      ],
+      "result": "pane-1"
+    },
+    {
+      "fn": "insideHerdr",
+      "args": [
+        {}
+      ],
+      "result": false
+    },
+    {
+      "fn": "insideHerdr",
+      "args": [
+        {
+          "HERDR_PANE_ID": ""
+        }
+      ],
+      "result": true
+    },
+    {
+      "fn": "insideHerdr",
+      "args": [
+        {
+          "HERDR_ENV": "1"
+        }
+      ],
+      "result": true
+    }
+  ]
+}

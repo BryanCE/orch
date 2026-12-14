@@ -3,7 +3,6 @@ package commands
 import (
 	"context"
 	"errors"
-	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"os"
 	"strings"
 
@@ -48,11 +47,7 @@ func CmdDetach(ctx context.Context, services types.Services, args []string) erro
 		return err
 	}
 	if jsonOut {
-		writeText(orchjson.Text(struct {
-			Target   string `json:"target"`
-			Name     string `json:"name"`
-			Released bool   `json:"released"`
-		}{result.Id, result.Name, result.Released}, false) + "\n")
+		return PrintJSON(orchd.LeaseReleaseOutput{Target: result.Id, Name: result.Name, Released: result.Released}, false)
 	} else if result.Released {
 		writeText("Detached " + result.Name + ".\n")
 	} else {
@@ -62,19 +57,13 @@ func CmdDetach(ctx context.Context, services types.Services, args []string) erro
 }
 
 // printOrphans handles bare `orch adopt`: the orphans the caller may name, and nothing taken.
-func printOrphans(agents []orchd.Orphan, jsonOut bool) {
-	type orphan struct {
-		Target string `json:"target"`
-		Name   string `json:"name"`
-	}
+func printOrphans(agents []orchd.Orphan, jsonOut bool) error {
 	if jsonOut {
-		orphans := make([]orphan, len(agents))
+		orphans := make([]orchd.OrphanOutput, len(agents))
 		for i, agent := range agents {
-			orphans[i] = orphan{agent.Id, agent.Name}
+			orphans[i] = orchd.OrphanOutput{Target: agent.Id, Name: agent.Name}
 		}
-		writeText(orchjson.Text(struct {
-			Orphans []orphan `json:"orphans"`
-		}{orphans}, false) + "\n")
+		return PrintJSON(orchd.AdoptListOutput{Orphans: orphans}, false)
 	} else if len(agents) == 0 {
 		writeText("No orphan agents.\n")
 	} else {
@@ -84,6 +73,7 @@ func printOrphans(agents []orchd.Orphan, jsonOut bool) {
 		}
 		writeText("Orphan agents, held by no live agent:\n" + listed.String() + "Adopt them by name: orch adopt <name>...\n")
 	}
+	return nil
 }
 
 // CmdAdopt takes orphan agents, or lists them when none is named.
@@ -109,8 +99,7 @@ func CmdAdopt(ctx context.Context, services types.Services, args []string) error
 		if err != nil {
 			return err
 		}
-		printOrphans(orphans.Agents, jsonOut)
-		return nil
+		return printOrphans(orphans.Agents, jsonOut)
 	}
 	actor, err := CallerId(ctx, client)
 	if err != nil {
@@ -127,20 +116,14 @@ func CmdAdopt(ctx context.Context, services types.Services, args []string) error
 	if err != nil {
 		return err
 	}
-	type adoptedRow struct {
-		Target string `json:"target"`
-		Name   string `json:"name"`
-	}
-	adopted := []adoptedRow{}
+	adopted := []orchd.OrphanOutput{}
 	for _, result := range done.Results {
 		if result.Adopted {
-			adopted = append(adopted, adoptedRow{result.Id, result.Name})
+			adopted = append(adopted, orchd.OrphanOutput{Target: result.Id, Name: result.Name})
 		}
 	}
 	if jsonOut {
-		writeText(orchjson.Text(struct {
-			Adopted []adoptedRow `json:"adopted"`
-		}{adopted}, false) + "\n")
+		return PrintJSON(orchd.AdoptOutput{Adopted: adopted}, false)
 	} else if len(adopted) == 0 {
 		writeText("No orphan agents to adopt.\n")
 	} else {
@@ -243,15 +226,11 @@ func CmdReap(ctx context.Context, services types.Services, args []string, prompt
 			return err
 		}
 		if jsonOut {
-			type reapedRow struct {
-				Target string `json:"target"`
-				Name   string `json:"name"`
-			}
-			rows := make([]reapedRow, len(done.Reaped))
+			rows := make([]orchd.ReapDeadAgentOutput, len(done.Reaped))
 			for i, result := range done.Reaped {
-				rows[i] = reapedRow{result.Id, result.Name}
+				rows[i] = orchd.ReapDeadAgentOutput{Target: result.Id, Name: result.Name}
 			}
-			writeText(orchjson.Text(rows, false) + "\n")
+			return PrintJSON(orchd.ReapDeadOutput(rows), false)
 		} else {
 			printReaped(done.Reaped)
 		}
@@ -279,11 +258,7 @@ func CmdReap(ctx context.Context, services types.Services, args []string, prompt
 	}
 	result := reaped[0]
 	if jsonOut {
-		writeText(orchjson.Text(struct {
-			Target string `json:"target"`
-			Name   string `json:"name"`
-			Reaped bool   `json:"reaped"`
-		}{result.Id, result.Name, true}, false) + "\n")
+		return PrintJSON(orchd.ReapOutput{Target: result.Id, Name: result.Name, Reaped: true}, false)
 	} else {
 		writeText("Reaped " + result.Name + ".\n")
 	}

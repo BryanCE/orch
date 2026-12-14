@@ -10,7 +10,7 @@ import (
 )
 
 func TestCommandOutputParity(t *testing.T) {
-	for _, c := range parity.Calls(t, "scripts/parity/daemon/server/doctor/shared.ts") {
+	for _, c := range parity.LiveCalls(t, "scripts/parity/daemon/server/doctor/shared.ts") {
 		command := parity.Arg[string](t, c, 0)
 		args := parity.Arg[[]string](t, c, 1)
 		ok, output := CommandOutput(context.Background(), command, args, func(_ context.Context, got run.Command) ([]byte, error) {

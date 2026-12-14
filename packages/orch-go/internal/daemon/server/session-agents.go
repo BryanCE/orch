@@ -144,11 +144,18 @@ type setAsideSlot struct {
 
 // sessionContext is what orchd lends a driver while it starts and opens an agent's session.
 func sessionContext(state *DaemonState, key string) (types.SessionOpenContext, error) {
-	settings, err := state.Services.Settings.Current()
+	_, err := state.Services.Settings.Current()
 	if err != nil {
 		return types.SessionOpenContext{}, err
 	}
-	return types.SessionOpenContext{Logger: state.Services.Logger.ForAgent(key), Settings: settings, Pipes: state.Pipes}, nil
+	return types.SessionOpenContext{
+		Logger: state.Services.Logger.ForAgent(key),
+		Settings: func() types.GlobalSettings {
+			current, _ := state.Services.Settings.Current()
+			return current
+		},
+		Pipes: state.Pipes,
+	}, nil
 }
 
 // sessionOpen is the open request for a new session, or for the existing one sessionID names.
@@ -387,7 +394,8 @@ func StartSessionAgent(ctx context.Context, state *DaemonState, adapter types.Ag
 		return backends.LaunchedAgent{}, err
 	}
 	process := connection.Process()
-	cols, rows := sessionCtx.Settings.Pty.Cols, sessionCtx.Settings.Pty.Rows
+	initialSettings := sessionCtx.Settings()
+	cols, rows := initialSettings.Pty.Cols, initialSettings.Pty.Rows
 	var screen types.PtyScreen
 	launched, err := registry.RecordHeld(ctx, db, recording, adapter, opts, key, process.Pid)
 	if err == nil {
@@ -456,7 +464,7 @@ func StartSessionAgent(ctx context.Context, state *DaemonState, adapter types.Ag
 			select {
 			case <-closed:
 			case <-process.Exited:
-			case <-time.After(time.Duration(sessionCtx.Settings.Timeouts.SessionCloseMS) * time.Millisecond):
+			case <-time.After(time.Duration(sessionCtx.Settings().Timeouts.SessionCloseMS) * time.Millisecond):
 			}
 		}
 		process.Release()

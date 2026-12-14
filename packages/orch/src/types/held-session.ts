@@ -55,7 +55,7 @@ export type SessionOpen =
 /** What orchd lends a driver while it starts and opens a session. */
 export interface SessionOpenContext {
   readonly logger: Logger;
-  readonly settings: GlobalSettings;
+  readonly settings: () => GlobalSettings;
   readonly pipes: PipesProvider;
 }
 

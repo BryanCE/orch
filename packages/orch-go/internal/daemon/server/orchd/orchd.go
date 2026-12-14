@@ -603,12 +603,15 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 		server.PublishFromOrchd(state, published)
 		state.Wake.Wake()
 	}
-	daemonSettings, err := daemonServices.Settings.Current()
-	if err != nil {
+	// A settings file that does not read stops the start here, before any loop reads it.
+	if _, err := daemonServices.Settings.Current(); err != nil {
 		settingsHandler.Stop()
 		return nil, err
 	}
-	tick := server.StartLivenessTick(ctx, directory, db, capacity, daemonSettings.Daemon.LivenessPollMS, publishPresenceEvent, daemonServices.Logger, func() int64 {
+	tick := server.StartLivenessTick(ctx, directory, db, capacity, func() int64 {
+		current, _ := daemonServices.Settings.Current()
+		return current.Daemon.LivenessPollMS
+	}, publishPresenceEvent, daemonServices.Logger, func() int64 {
 		now, _ := daemonServices.Settings.Current()
 		return now.Retention.EndedAgentRowsMS
 	})
@@ -622,9 +625,12 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 	go func() {
 		defer close(finished)
 		err := server.RunWorkLoop(state.Work, state, types.WorkOptions{
-			OrchDir:     directory,
-			Wake:        wakeSignal{wake},
-			TickMs:      daemonSettings.Daemon.WorkTickMS,
+			OrchDir: directory,
+			Wake:    wakeSignal{wake},
+			TickMs: func() int64 {
+				current, _ := daemonServices.Settings.Current()
+				return current.Daemon.WorkTickMS
+			},
 			Signal:      state.Work,
 			Continuous:  &continuous,
 			Settings:    daemonServices.Settings,

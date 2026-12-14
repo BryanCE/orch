@@ -1,0 +1,212 @@
+{
+  "calls": [
+    {
+      "fn": "harnessSessionEnvs",
+      "args": [],
+      "result": [
+        {
+          "id": "pi",
+          "marker": "PI_CODING_AGENT",
+          "sessionId": "PI_SESSION_ID"
+        },
+        {
+          "id": "omp",
+          "marker": "OMP_SESSION_ID",
+          "sessionId": "OMP_SESSION_ID"
+        },
+        {
+          "id": "codex",
+          "marker": "CODEX_PID",
+          "sessionPid": "CODEX_PID"
+        },
+        {
+          "id": "claude",
+          "marker": "CLAUDECODE",
+          "sessionId": "CLAUDE_CODE_SESSION_ID",
+          "sessionPid": "CLAUDE_PID"
+        },
+        {
+          "id": "opencode",
+          "marker": "OPENCODE",
+          "sessionId": "OPENCODE_SESSION_ID"
+        }
+      ]
+    },
+    {
+      "fn": "shimEnvVars",
+      "args": [],
+      "result": [
+        "ORCH_AGENT_ID",
+        "ORCH_ENVIRONMENT",
+        "ORCH_DIR",
+        "ORCH_AGENT_LOG",
+        "ORCH_PROJECT",
+        "HOME",
+        "USERPROFILE",
+        "PI_CODING_AGENT",
+        "PI_SESSION_ID",
+        "OMP_SESSION_ID",
+        "CODEX_PID",
+        "CLAUDECODE",
+        "CLAUDE_CODE_SESSION_ID",
+        "CLAUDE_PID",
+        "OPENCODE",
+        "OPENCODE_SESSION_ID"
+      ]
+    },
+    {
+      "fn": "callerSession",
+      "args": [
+        {}
+      ],
+      "result": null
+    },
+    {
+      "fn": "callerSession",
+      "args": [
+        {
+          "PI_CODING_AGENT": "present"
+        }
+      ],
+      "result": {
+        "harnessId": "pi",
+        "sessionId": null,
+        "pid": null
+      }
+    },
+    {
+      "fn": "callerSession",
+      "args": [
+        {
+          "PI_CODING_AGENT": "present",
+          "PI_SESSION_ID": " session-token "
+        }
+      ],
+      "result": {
+        "harnessId": "pi",
+        "sessionId": " session-token ",
+        "pid": null
+      }
+    },
+    {
+      "fn": "callerSession",
+      "args": [
+        {
+          "OMP_SESSION_ID": "present"
+        }
+      ],
+      "result": {
+        "harnessId": "omp",
+        "sessionId": "present",
+        "pid": null
+      }
+    },
+    {
+      "fn": "callerSession",
+      "args": [
+        {
+          "OMP_SESSION_ID": " session-token "
+        }
+      ],
+      "result": {
+        "harnessId": "omp",
+        "sessionId": " session-token ",
+        "pid": null
+      }
+    },
+    {
+      "fn": "callerSession",
+      "args": [
+        {
+          "CODEX_PID": "present"
+        }
+      ],
+      "result": {
+        "harnessId": "codex",
+        "sessionId": null,
+        "pid": null
+      }
+    },
+    {
+      "fn": "callerSession",
+      "args": [
+        {
+          "CODEX_PID": "42"
+        }
+      ],
+      "result": {
+        "harnessId": "codex",
+        "sessionId": null,
+        "pid": 42
+      }
+    },
+    {
+      "fn": "callerSession",
+      "args": [
+        {
+          "CLAUDECODE": "present"
+        }
+      ],
+      "result": {
+        "harnessId": "claude",
+        "sessionId": null,
+        "pid": null
+      }
+    },
+    {
+      "fn": "callerSession",
+      "args": [
+        {
+          "CLAUDECODE": "present",
+          "CLAUDE_CODE_SESSION_ID": " session-token "
+        }
+      ],
+      "result": {
+        "harnessId": "claude",
+        "sessionId": " session-token ",
+        "pid": null
+      }
+    },
+    {
+      "fn": "callerSession",
+      "args": [
+        {
+          "CLAUDECODE": "present",
+          "CLAUDE_PID": "42"
+        }
+      ],
+      "result": {
+        "harnessId": "claude",
+        "sessionId": null,
+        "pid": 42
+      }
+    },
+    {
+      "fn": "callerSession",
+      "args": [
+        {
+          "OPENCODE": "present"
+        }
+      ],
+      "result": {
+        "harnessId": "opencode",
+        "sessionId": null,
+        "pid": null
+      }
+    },
+    {
+      "fn": "callerSession",
+      "args": [
+        {
+          "OPENCODE": "present",
+          "OPENCODE_SESSION_ID": " session-token "
+        }
+      ],
+      "result": {
+        "harnessId": "opencode",
+        "sessionId": " session-token ",
+        "pid": null
+      }
+    }
+  ]
+}

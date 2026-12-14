@@ -1,0 +1,52 @@
+{
+  "calls": [
+    {
+      "fn": "starvedDaemonRefusal",
+      "args": [
+        "/tmp/parity-orch",
+        null,
+        {
+          "stage": "connect",
+          "timeoutMs": 50
+        }
+      ],
+      "result": "orchd did not answer within 50ms, so this command did nothing; run it again. orchd was NOT stopped — a timeout is no proof it died. orchd is busy: read /tmp/parity-orch/orch.log"
+    },
+    {
+      "fn": "starvedDaemonRefusal",
+      "args": [
+        "/tmp/parity-orch",
+        123,
+        {
+          "stage": "connect",
+          "timeoutMs": 1000
+        }
+      ],
+      "result": "orchd pid 123 did not answer within 1000ms, so this command did nothing; run it again. orchd was NOT stopped — a timeout is no proof it died. orchd is busy: read /tmp/parity-orch/orch.log"
+    },
+    {
+      "fn": "starvedDaemonRefusal",
+      "args": [
+        "/tmp/parity-orch",
+        0,
+        {
+          "stage": "response",
+          "timeoutMs": 5000
+        }
+      ],
+      "result": "orchd pid 0 did not answer within 5000ms, after it took the request, so it may have done it; check its effect before you run it again. orchd was NOT stopped — a timeout is no proof it died. orchd is busy: read /tmp/parity-orch/orch.log"
+    },
+    {
+      "fn": "starvedDaemonRefusal",
+      "args": [
+        "/tmp/工作-orch",
+        987654,
+        {
+          "stage": "response",
+          "timeoutMs": 0
+        }
+      ],
+      "result": "orchd pid 987654 did not answer within 0ms, after it took the request, so it may have done it; check its effect before you run it again. orchd was NOT stopped — a timeout is no proof it died. orchd is busy: read /tmp/工作-orch/orch.log"
+    }
+  ]
+}

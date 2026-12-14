@@ -1,0 +1,167 @@
+{
+  "calls": [
+    {
+      "fn": "isAssistantMessageLike",
+      "args": [
+        {
+          "role": "assistant",
+          "content": "hello"
+        }
+      ],
+      "result": true
+    },
+    {
+      "fn": "isAssistantMessageLike",
+      "args": [
+        {
+          "role": "user",
+          "content": "hello"
+        }
+      ],
+      "result": false
+    },
+    {
+      "fn": "isAssistantMessageLike",
+      "args": [
+        {
+          "role": "assistant"
+        }
+      ],
+      "result": false
+    },
+    {
+      "fn": "isAssistantMessageLike",
+      "args": [
+        {
+          "role": "assistant",
+          "content": "hello",
+          "usage": {
+            "input": 1,
+            "output": 2
+          }
+        }
+      ],
+      "result": true
+    },
+    {
+      "fn": "isAssistantMessageLike",
+      "args": [
+        {
+          "role": "assistant",
+          "content": "hello",
+          "usage": {
+            "input": "bad"
+          }
+        }
+      ],
+      "result": false
+    },
+    {
+      "fn": "isAssistantMessageLike",
+      "args": [
+        {
+          "role": "assistant",
+          "content": "hello",
+          "usage": {
+            "cost": {
+              "total": "bad"
+            }
+          }
+        }
+      ],
+      "result": false
+    },
+    {
+      "fn": "isAssistantMessageLike",
+      "args": [
+        {
+          "role": "assistant",
+          "content": "hello",
+          "stopReason": 1
+        }
+      ],
+      "result": false
+    },
+    {
+      "fn": "isAssistantMessageLike",
+      "args": [
+        {
+          "role": "assistant",
+          "content": "hello",
+          "errorMessage": "failure"
+        }
+      ],
+      "result": true
+    },
+    {
+      "fn": "isAssistantMessageLike",
+      "args": [
+        {
+          "role": "assistant",
+          "content": "hello",
+          "errorMessage": 1
+        }
+      ],
+      "result": false
+    },
+    {
+      "fn": "isAssistantMessageLike",
+      "args": [
+        null
+      ],
+      "result": false
+    },
+    {
+      "fn": "LAST_TEXT_MAX",
+      "args": [],
+      "result": 400
+    },
+    {
+      "fn": "extractText",
+      "args": [
+        "hello"
+      ],
+      "result": "hello"
+    },
+    {
+      "fn": "extractText",
+      "args": [
+        [
+          {
+            "type": "text",
+            "text": "one"
+          },
+          {
+            "type": "image"
+          },
+          {
+            "type": "text",
+            "text": "two"
+          }
+        ]
+      ],
+      "result": "one\ntwo"
+    },
+    {
+      "fn": "extractText",
+      "args": [
+        []
+      ],
+      "result": ""
+    },
+    {
+      "fn": "extractText",
+      "args": [
+        null
+      ],
+      "result": ""
+    },
+    {
+      "fn": "extractText",
+      "args": [
+        "\t8"
+      ],
+      "result": "\t8"
+    }
+  ]
+}

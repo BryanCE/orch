@@ -1,0 +1,829 @@
+{
+  "calls": [
+    {
+      "fn": "checkHarnessModels",
+      "args": [
+        null,
+        "pi",
+        {}
+      ],
+      "result": {
+        "id": "models-pi",
+        "label": "pi models",
+        "status": "warn",
+        "detail": "pi lists no models - sign pi in (pi auth), then run: orch settings models --harness=pi"
+      }
+    },
+    {
+      "fn": "checkHarnessModels",
+      "args": [
+        {
+          "runtime": "node",
+          "enabled": {
+            "adapters": [],
+            "backends": []
+          },
+          "defaults": {
+            "models": {},
+            "worktree": false,
+            "thinking": "medium",
+            "thinking_by_harness": {},
+            "forms": {},
+            "extensions": {}
+          },
+          "fleet": {
+            "max_agents_per_space": {},
+            "max_agents_per_pack": 10,
+            "max_agents_per_tab": 4,
+            "max_depth": 1,
+            "min_free_memory_mb": 2048,
+            "worker_peer_tools": false,
+            "cross_space": false
+          },
+          "mail": {
+            "to_spawner": "prompt-unless-focused",
+            "to_worker": "prompt",
+            "to_orch": "prompt-unless-focused"
+          },
+          "models": {
+            "allowed": {},
+            "preferred": {}
+          },
+          "workers": {
+            "allow_tools": [],
+            "verify_commands": [],
+            "inherit_mcp": false,
+            "inherit_skills": false,
+            "builtin_tools": true,
+            "compact_at_tokens": {}
+          },
+          "orchs": {
+            "append_system_prompt": "APPEND_SYSTEM.md"
+          },
+          "agents": {
+            "env": {
+              "GIT_EDITOR": "true",
+              "GIT_SEQUENCE_EDITOR": "true",
+              "GIT_TERMINAL_PROMPT": "0"
+            },
+            "writable_settings": [
+              "workers.verify_commands",
+              "locked_commands.commands"
+            ]
+          },
+          "queue": {
+            "max_retries": 1,
+            "dispatch_concurrency": 4
+          },
+          "retention": {
+            "ended_agents_days": 90,
+            "ended_agent_rows_ms": 3600000,
+            "queue_days": 14,
+            "events_days": 7,
+            "runs_days": 30,
+            "outbox_days": 7,
+            "control_outcomes_days": 30,
+            "logs_days": 7,
+            "sweep_interval_ms": 3600000
+          },
+          "lock": {
+            "retries": 50,
+            "interval_ms": 100,
+            "stale_ms": 10000
+          },
+          "questions": {
+            "renag_ms": 120000,
+            "renag_limit": 5
+          },
+          "monitor": {
+            "on": [
+              "asking",
+              "waiting",
+              "blocked",
+              "done",
+              "error",
+              "aborted",
+              "exited"
+            ],
+            "summary_chars": 400
+          },
+          "monitor_tool": {
+            "batch_ms": 200,
+            "max_events_per_minute": 120,
+            "tail_lines": 500
+          },
+          "logging": {
+            "level": "info",
+            "slow_tool_ms": 1000
+          },
+          "timeouts": {
+            "wait_ms": 300000,
+            "adapter_command_ms": 60000,
+            "notify_ms": 3000,
+            "spawn_attach_ms": 60000,
+            "setup_smoke_ms": 60000,
+            "spawn_attach_poll_ms": 500,
+            "lock_wait_ms": 180000,
+            "reset_ready_ms": 75000,
+            "reset_poll_ms": 250,
+            "daemon_probe_ms": 10000,
+            "acp_probe_ms": 5000,
+            "server_ready_ms": 30000,
+            "session_close_ms": 2000,
+            "exit_poll_ms": 50,
+            "close_exit_ms": 2000,
+            "abort_gap_ms": 500,
+            "machine_ms": 600000,
+            "daemon_connect_poll_ms": 50,
+            "daemon_start_attempt_ms": 300,
+            "daemon_probe_floor_ms": 50,
+            "daemon_bind_grace_ms": 1000,
+            "daemon_start_grace_ms": 5000,
+            "daemon_wedged_exit_ms": 3000,
+            "daemon_stop_exit_ms": 5000
+          },
+          "servers": {
+            "idle_ms": 30000,
+            "silence_ms": 45000,
+            "reconnect_ms": 1000,
+            "backfill_messages": 50
+          },
+          "notify": [],
+          "notification": {
+            "position": "top-left",
+            "title_chars": 60
+          },
+          "locked_commands": {
+            "commands": [],
+            "applies_to": [
+              "orch",
+              "slave"
+            ]
+          },
+          "gated_commands": [],
+          "denied_commands": {
+            "commands": [],
+            "applies_to": [
+              "slave"
+            ]
+          },
+          "settings_file": {
+            "typo_max_edits": 2
+          },
+          "project": {
+            "file": ".orch/settings.json"
+          },
+          "hosts": {},
+          "links": {
+            "ssh_command": "ssh",
+            "ssh_keygen_command": "ssh-keygen",
+            "ssh_keyscan_command": "ssh-keyscan",
+            "connect_timeout_s": 10,
+            "keepalive_interval_s": 15,
+            "keepalive_count": 3,
+            "request_timeout_ms": 10000,
+            "deliver_timeout_ms": 60000,
+            "receipt_ttl_ms": 600000,
+            "ping_interval_ms": 5000,
+            "silence_timeout_ms": 15000,
+            "retry_after_loss_ms": 250,
+            "retry_reset_after_ms": 30000,
+            "retry_floor_ms": 1000,
+            "retry_cap_ms": 300000,
+            "resume_max_age_ms": 43200000
+          },
+          "spaces": {},
+          "daemon": {
+            "tcp_port": 3716,
+            "work_tick_ms": 5000,
+            "liveness_poll_ms": 5000,
+            "bridge_reconnect_ms": 1000,
+            "outbox_max_attempts": 120,
+            "report_timeout_ms": 500,
+            "request_timeout_ms": 5000,
+            "reconnect_base_ms": 250,
+            "reconnect_cap_ms": 5000,
+            "subscriber_queue_bytes": 8388608,
+            "harness_event_batch_ms": 1000,
+            "harness_event_chars": 200,
+            "report_text_chars": 400
+          },
+          "pty": {
+            "scrollback_lines": 10000,
+            "cols": 120,
+            "rows": 40,
+            "term": "xterm-256color"
+          },
+          "attach": {
+            "queue_bytes": 1048576,
+            "detach_key": "ctrl-]"
+          },
+          "doctor": {
+            "unclaimed_after_ms": 120000
+          },
+          "grants": {
+            "key_name": "garm",
+            "challenge_ttl_ms": 120000,
+            "call_timeout_ms": 10000,
+            "approval_ttl_ms": 600000
+          },
+          "update": {
+            "check": true,
+            "channel": "beta",
+            "registry_url": "https://registry.npmjs.org",
+            "fetch_timeout_ms": 10000,
+            "install_command": [
+              "npm",
+              "install",
+              "-g"
+            ],
+            "install_timeout_ms": 300000
+          },
+          "tiling": {
+            "first_split": "rows"
+          },
+          "worktrees": {
+            "provider": "git",
+            "branch_prefix": "orch/",
+            "directory": ".orch-worktrees",
+            "worktrunk_commands": [
+              "wkt",
+              "wt"
+            ],
+            "copy_ignored": true,
+            "timeout_ms": 300000
+          },
+          "counts": {
+            "tail": 20,
+            "peek": 25
+          },
+          "council": {
+            "directory": ".orch/councils",
+            "scale": 10,
+            "stop": "rounds",
+            "rounds": 3,
+            "target_score": 9,
+            "patience": 1,
+            "context": "keep",
+            "models": {}
+          },
+          "skills": {
+            "install": true,
+            "store": "~/.agents/skills",
+            "link": []
+          }
+        },
+        "pi",
+        {}
+      ],
+      "result": {
+        "id": "models-pi",
+        "label": "pi models",
+        "status": "warn",
+        "detail": "pi offers 1 models but orch records no default - run: orch settings models --harness=pi"
+      }
+    },
+    {
+      "fn": "checkHarnessModels",
+      "args": [
+        {
+          "runtime": "node",
+          "enabled": {
+            "adapters": [],
+            "backends": []
+          },
+          "defaults": {
+            "models": {
+              "pi": "openai/gpt-4:medium"
+            },
+            "worktree": false,
+            "thinking": "medium",
+            "thinking_by_harness": {},
+            "forms": {},
+            "extensions": {}
+          },
+          "fleet": {
+            "max_agents_per_space": {},
+            "max_agents_per_pack": 10,
+            "max_agents_per_tab": 4,
+            "max_depth": 1,
+            "min_free_memory_mb": 2048,
+            "worker_peer_tools": false,
+            "cross_space": false
+          },
+          "mail": {
+            "to_spawner": "prompt-unless-focused",
+            "to_worker": "prompt",
+            "to_orch": "prompt-unless-focused"
+          },
+          "models": {
+            "allowed": {},
+            "preferred": {}
+          },
+          "workers": {
+            "allow_tools": [],
+            "verify_commands": [],
+            "inherit_mcp": false,
+            "inherit_skills": false,
+            "builtin_tools": true,
+            "compact_at_tokens": {}
+          },
+          "orchs": {
+            "append_system_prompt": "APPEND_SYSTEM.md"
+          },
+          "agents": {
+            "env": {
+              "GIT_EDITOR": "true",
+              "GIT_SEQUENCE_EDITOR": "true",
+              "GIT_TERMINAL_PROMPT": "0"
+            },
+            "writable_settings": [
+              "workers.verify_commands",
+              "locked_commands.commands"
+            ]
+          },
+          "queue": {
+            "max_retries": 1,
+            "dispatch_concurrency": 4
+          },
+          "retention": {
+            "ended_agents_days": 90,
+            "ended_agent_rows_ms": 3600000,
+            "queue_days": 14,
+            "events_days": 7,
+            "runs_days": 30,
+            "outbox_days": 7,
+            "control_outcomes_days": 30,
+            "logs_days": 7,
+            "sweep_interval_ms": 3600000
+          },
+          "lock": {
+            "retries": 50,
+            "interval_ms": 100,
+            "stale_ms": 10000
+          },
+          "questions": {
+            "renag_ms": 120000,
+            "renag_limit": 5
+          },
+          "monitor": {
+            "on": [
+              "asking",
+              "waiting",
+              "blocked",
+              "done",
+              "error",
+              "aborted",
+              "exited"
+            ],
+            "summary_chars": 400
+          },
+          "monitor_tool": {
+            "batch_ms": 200,
+            "max_events_per_minute": 120,
+            "tail_lines": 500
+          },
+          "logging": {
+            "level": "info",
+            "slow_tool_ms": 1000
+          },
+          "timeouts": {
+            "wait_ms": 300000,
+            "adapter_command_ms": 60000,
+            "notify_ms": 3000,
+            "spawn_attach_ms": 60000,
+            "setup_smoke_ms": 60000,
+            "spawn_attach_poll_ms": 500,
+            "lock_wait_ms": 180000,
+            "reset_ready_ms": 75000,
+            "reset_poll_ms": 250,
+            "daemon_probe_ms": 10000,
+            "acp_probe_ms": 5000,
+            "server_ready_ms": 30000,
+            "session_close_ms": 2000,
+            "exit_poll_ms": 50,
+            "close_exit_ms": 2000,
+            "abort_gap_ms": 500,
+            "machine_ms": 600000,
+            "daemon_connect_poll_ms": 50,
+            "daemon_start_attempt_ms": 300,
+            "daemon_probe_floor_ms": 50,
+            "daemon_bind_grace_ms": 1000,
+            "daemon_start_grace_ms": 5000,
+            "daemon_wedged_exit_ms": 3000,
+            "daemon_stop_exit_ms": 5000
+          },
+          "servers": {
+            "idle_ms": 30000,
+            "silence_ms": 45000,
+            "reconnect_ms": 1000,
+            "backfill_messages": 50
+          },
+          "notify": [],
+          "notification": {
+            "position": "top-left",
+            "title_chars": 60
+          },
+          "locked_commands": {
+            "commands": [],
+            "applies_to": [
+              "orch",
+              "slave"
+            ]
+          },
+          "gated_commands": [],
+          "denied_commands": {
+            "commands": [],
+            "applies_to": [
+              "slave"
+            ]
+          },
+          "settings_file": {
+            "typo_max_edits": 2
+          },
+          "project": {
+            "file": ".orch/settings.json"
+          },
+          "hosts": {},
+          "links": {
+            "ssh_command": "ssh",
+            "ssh_keygen_command": "ssh-keygen",
+            "ssh_keyscan_command": "ssh-keyscan",
+            "connect_timeout_s": 10,
+            "keepalive_interval_s": 15,
+            "keepalive_count": 3,
+            "request_timeout_ms": 10000,
+            "deliver_timeout_ms": 60000,
+            "receipt_ttl_ms": 600000,
+            "ping_interval_ms": 5000,
+            "silence_timeout_ms": 15000,
+            "retry_after_loss_ms": 250,
+            "retry_reset_after_ms": 30000,
+            "retry_floor_ms": 1000,
+            "retry_cap_ms": 300000,
+            "resume_max_age_ms": 43200000
+          },
+          "spaces": {},
+          "daemon": {
+            "tcp_port": 3716,
+            "work_tick_ms": 5000,
+            "liveness_poll_ms": 5000,
+            "bridge_reconnect_ms": 1000,
+            "outbox_max_attempts": 120,
+            "report_timeout_ms": 500,
+            "request_timeout_ms": 5000,
+            "reconnect_base_ms": 250,
+            "reconnect_cap_ms": 5000,
+            "subscriber_queue_bytes": 8388608,
+            "harness_event_batch_ms": 1000,
+            "harness_event_chars": 200,
+            "report_text_chars": 400
+          },
+          "pty": {
+            "scrollback_lines": 10000,
+            "cols": 120,
+            "rows": 40,
+            "term": "xterm-256color"
+          },
+          "attach": {
+            "queue_bytes": 1048576,
+            "detach_key": "ctrl-]"
+          },
+          "doctor": {
+            "unclaimed_after_ms": 120000
+          },
+          "grants": {
+            "key_name": "garm",
+            "challenge_ttl_ms": 120000,
+            "call_timeout_ms": 10000,
+            "approval_ttl_ms": 600000
+          },
+          "update": {
+            "check": true,
+            "channel": "beta",
+            "registry_url": "https://registry.npmjs.org",
+            "fetch_timeout_ms": 10000,
+            "install_command": [
+              "npm",
+              "install",
+              "-g"
+            ],
+            "install_timeout_ms": 300000
+          },
+          "tiling": {
+            "first_split": "rows"
+          },
+          "worktrees": {
+            "provider": "git",
+            "branch_prefix": "orch/",
+            "directory": ".orch-worktrees",
+            "worktrunk_commands": [
+              "wkt",
+              "wt"
+            ],
+            "copy_ignored": true,
+            "timeout_ms": 300000
+          },
+          "counts": {
+            "tail": 20,
+            "peek": 25
+          },
+          "council": {
+            "directory": ".orch/councils",
+            "scale": 10,
+            "stop": "rounds",
+            "rounds": 3,
+            "target_score": 9,
+            "patience": 1,
+            "context": "keep",
+            "models": {}
+          },
+          "skills": {
+            "install": true,
+            "store": "~/.agents/skills",
+            "link": []
+          }
+        },
+        "pi",
+        {}
+      ],
+      "result": {
+        "id": "models-pi",
+        "label": "pi models",
+        "status": "ok",
+        "detail": "default openai/gpt-4:medium, 1 offered"
+      }
+    },
+    {
+      "fn": "checkHarnessModels",
+      "args": [
+        {
+          "runtime": "node",
+          "enabled": {
+            "adapters": [],
+            "backends": []
+          },
+          "defaults": {
+            "models": {
+              "pi": "openai/not-offered"
+            },
+            "worktree": false,
+            "thinking": "medium",
+            "thinking_by_harness": {},
+            "forms": {},
+            "extensions": {}
+          },
+          "fleet": {
+            "max_agents_per_space": {},
+            "max_agents_per_pack": 10,
+            "max_agents_per_tab": 4,
+            "max_depth": 1,
+            "min_free_memory_mb": 2048,
+            "worker_peer_tools": false,
+            "cross_space": false
+          },
+          "mail": {
+            "to_spawner": "prompt-unless-focused",
+            "to_worker": "prompt",
+            "to_orch": "prompt-unless-focused"
+          },
+          "models": {
+            "allowed": {},
+            "preferred": {}
+          },
+          "workers": {
+            "allow_tools": [],
+            "verify_commands": [],
+            "inherit_mcp": false,
+            "inherit_skills": false,
+            "builtin_tools": true,
+            "compact_at_tokens": {}
+          },
+          "orchs": {
+            "append_system_prompt": "APPEND_SYSTEM.md"
+          },
+          "agents": {
+            "env": {
+              "GIT_EDITOR": "true",
+              "GIT_SEQUENCE_EDITOR": "true",
+              "GIT_TERMINAL_PROMPT": "0"
+            },
+            "writable_settings": [
+              "workers.verify_commands",
+              "locked_commands.commands"
+            ]
+          },
+          "queue": {
+            "max_retries": 1,
+            "dispatch_concurrency": 4
+          },
+          "retention": {
+            "ended_agents_days": 90,
+            "ended_agent_rows_ms": 3600000,
+            "queue_days": 14,
+            "events_days": 7,
+            "runs_days": 30,
+            "outbox_days": 7,
+            "control_outcomes_days": 30,
+            "logs_days": 7,
+            "sweep_interval_ms": 3600000
+          },
+          "lock": {
+            "retries": 50,
+            "interval_ms": 100,
+            "stale_ms": 10000
+          },
+          "questions": {
+            "renag_ms": 120000,
+            "renag_limit": 5
+          },
+          "monitor": {
+            "on": [
+              "asking",
+              "waiting",
+              "blocked",
+              "done",
+              "error",
+              "aborted",
+              "exited"
+            ],
+            "summary_chars": 400
+          },
+          "monitor_tool": {
+            "batch_ms": 200,
+            "max_events_per_minute": 120,
+            "tail_lines": 500
+          },
+          "logging": {
+            "level": "info",
+            "slow_tool_ms": 1000
+          },
+          "timeouts": {
+            "wait_ms": 300000,
+            "adapter_command_ms": 60000,
+            "notify_ms": 3000,
+            "spawn_attach_ms": 60000,
+            "setup_smoke_ms": 60000,
+            "spawn_attach_poll_ms": 500,
+            "lock_wait_ms": 180000,
+            "reset_ready_ms": 75000,
+            "reset_poll_ms": 250,
+            "daemon_probe_ms": 10000,
+            "acp_probe_ms": 5000,
+            "server_ready_ms": 30000,
+            "session_close_ms": 2000,
+            "exit_poll_ms": 50,
+            "close_exit_ms": 2000,
+            "abort_gap_ms": 500,
+            "machine_ms": 600000,
+            "daemon_connect_poll_ms": 50,
+            "daemon_start_attempt_ms": 300,
+            "daemon_probe_floor_ms": 50,
+            "daemon_bind_grace_ms": 1000,
+            "daemon_start_grace_ms": 5000,
+            "daemon_wedged_exit_ms": 3000,
+            "daemon_stop_exit_ms": 5000
+          },
+          "servers": {
+            "idle_ms": 30000,
+            "silence_ms": 45000,
+            "reconnect_ms": 1000,
+            "backfill_messages": 50
+          },
+          "notify": [],
+          "notification": {
+            "position": "top-left",
+            "title_chars": 60
+          },
+          "locked_commands": {
+            "commands": [],
+            "applies_to": [
+              "orch",
+              "slave"
+            ]
+          },
+          "gated_commands": [],
+          "denied_commands": {
+            "commands": [],
+            "applies_to": [
+              "slave"
+            ]
+          },
+          "settings_file": {
+            "typo_max_edits": 2
+          },
+          "project": {
+            "file": ".orch/settings.json"
+          },
+          "hosts": {},
+          "links": {
+            "ssh_command": "ssh",
+            "ssh_keygen_command": "ssh-keygen",
+            "ssh_keyscan_command": "ssh-keyscan",
+            "connect_timeout_s": 10,
+            "keepalive_interval_s": 15,
+            "keepalive_count": 3,
+            "request_timeout_ms": 10000,
+            "deliver_timeout_ms": 60000,
+            "receipt_ttl_ms": 600000,
+            "ping_interval_ms": 5000,
+            "silence_timeout_ms": 15000,
+            "retry_after_loss_ms": 250,
+            "retry_reset_after_ms": 30000,
+            "retry_floor_ms": 1000,
+            "retry_cap_ms": 300000,
+            "resume_max_age_ms": 43200000
+          },
+          "spaces": {},
+          "daemon": {
+            "tcp_port": 3716,
+            "work_tick_ms": 5000,
+            "liveness_poll_ms": 5000,
+            "bridge_reconnect_ms": 1000,
+            "outbox_max_attempts": 120,
+            "report_timeout_ms": 500,
+            "request_timeout_ms": 5000,
+            "reconnect_base_ms": 250,
+            "reconnect_cap_ms": 5000,
+            "subscriber_queue_bytes": 8388608,
+            "harness_event_batch_ms": 1000,
+            "harness_event_chars": 200,
+            "report_text_chars": 400
+          },
+          "pty": {
+            "scrollback_lines": 10000,
+            "cols": 120,
+            "rows": 40,
+            "term": "xterm-256color"
+          },
+          "attach": {
+            "queue_bytes": 1048576,
+            "detach_key": "ctrl-]"
+          },
+          "doctor": {
+            "unclaimed_after_ms": 120000
+          },
+          "grants": {
+            "key_name": "garm",
+            "challenge_ttl_ms": 120000,
+            "call_timeout_ms": 10000,
+            "approval_ttl_ms": 600000
+          },
+          "update": {
+            "check": true,
+            "channel": "beta",
+            "registry_url": "https://registry.npmjs.org",
+            "fetch_timeout_ms": 10000,
+            "install_command": [
+              "npm",
+              "install",
+              "-g"
+            ],
+            "install_timeout_ms": 300000
+          },
+          "tiling": {
+            "first_split": "rows"
+          },
+          "worktrees": {
+            "provider": "git",
+            "branch_prefix": "orch/",
+            "directory": ".orch-worktrees",
+            "worktrunk_commands": [
+              "wkt",
+              "wt"
+            ],
+            "copy_ignored": true,
+            "timeout_ms": 300000
+          },
+          "counts": {
+            "tail": 20,
+            "peek": 25
+          },
+          "council": {
+            "directory": ".orch/councils",
+            "scale": 10,
+            "stop": "rounds",
+            "rounds": 3,
+            "target_score": 9,
+            "patience": 1,
+            "context": "keep",
+            "models": {}
+          },
+          "skills": {
+            "install": true,
+            "store": "~/.agents/skills",
+            "link": []
+          }
+        },
+        "pi",
+        {}
+      ],
+      "result": {
+        "id": "models-pi",
+        "label": "pi models",
+        "status": "fail",
+        "detail": "recorded default openai/not-offered is not among the 1 models pi now offers - run: orch settings models --harness=pi"
+      }
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "calls": [
+    {
+      "fn": "ORCH_RUNTIMES",
+      "args": [],
+      "result": [
+        "node",
+        "deno",
+        "bun"
+      ]
+    },
+    {
+      "fn": "DEFAULT_RUNTIME",
+      "args": [],
+      "result": "node"
+    }
+  ]
+}

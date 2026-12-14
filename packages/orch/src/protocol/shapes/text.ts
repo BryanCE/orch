@@ -11,7 +11,7 @@ export const SCHEMA_CHECKS = {
 
 /** One arm of a kind-discriminated union: `kind` is the literal, described, then the arm's own fields. */
 export function variant<K extends string, S extends z.ZodRawShape>(kind: K, description: string, shape: S) {
-  return z.object({ kind: z.literal(kind).describe(description), ...shape });
+  return z.strictObject({ kind: z.literal(kind).describe(description), ...shape });
 }
 
 export function namedId(idDescription: string, nameDescription: string) {

@@ -338,7 +338,7 @@ func RunDoctor(ctx context.Context, services DoctorContext) ([]types.CheckResult
 		}()
 		go func() {
 			defer wait.Done()
-			serverChecks = CheckServerAnswers(ctx, doctors, types.SessionOpenContext{Logger: logger, Settings: orchsettings.GlobalSettingsOf(*current), Pipes: services.Pipes})
+			serverChecks = CheckServerAnswers(ctx, doctors, types.SessionOpenContext{Logger: logger, Settings: func() types.GlobalSettings { return orchsettings.GlobalSettingsOf(*current) }, Pipes: services.Pipes})
 		}()
 		go func() {
 			defer wait.Done()

@@ -10,7 +10,7 @@ import (
 )
 
 func TestClaudePluginParity(t *testing.T) {
-	for _, c := range parity.Calls(t, "scripts/parity/adapters/claude-plugin.ts") {
+	for _, c := range parity.LiveCalls(t, "scripts/parity/adapters/claude-plugin.ts") {
 		switch c.Fn {
 		case "ClaudeSettingsPath":
 			parity.Same(t, c, ClaudeSettingsPath(parity.Arg[types.OrchDir](t, c, 0)))

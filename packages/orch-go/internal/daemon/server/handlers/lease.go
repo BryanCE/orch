@@ -32,11 +32,7 @@ type ChromeOutcome struct {
 }
 
 // adoptedAgent is one result of an adopt.
-type adoptedAgent = struct {
-	Adopted bool   `json:"adopted"`
-	Id      string `json:"id"`
-	Name    string `json:"name"`
-}
+type adoptedAgent = orchd.AdoptedAgent
 
 // ReapOwnershipLeased is the ownership of a reap candidate a holder leases.
 type ReapOwnershipLeased struct {

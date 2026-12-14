@@ -1,0 +1,68 @@
+{
+  "calls": [
+    {
+      "fn": "ResolveRegistryModel",
+      "args": [
+        "anthropic/claude-3:high",
+        [
+          {
+            "provider": "anthropic",
+            "id": "claude-3"
+          }
+        ]
+      ],
+      "result": {
+        "model": {
+          "provider": "anthropic",
+          "id": "claude-3"
+        },
+        "thinking": "high"
+      }
+    },
+    {
+      "fn": "ResolveRegistryModel",
+      "args": [
+        "anthropic/missing",
+        [
+          {
+            "provider": "anthropic",
+            "id": "claude-3"
+          }
+        ]
+      ],
+      "result": {
+        "error": "Model not in registry (session still booting?): anthropic/missing"
+      }
+    },
+    {
+      "fn": "ResolveRegistryModel",
+      "args": [
+        "invalid",
+        [
+          {
+            "provider": "anthropic",
+            "id": "claude-3"
+          }
+        ]
+      ],
+      "result": {
+        "error": "Model must be a provider/id string"
+      }
+    },
+    {
+      "fn": "ResolveRegistryModel",
+      "args": [
+        4,
+        [
+          {
+            "provider": "anthropic",
+            "id": "claude-3"
+          }
+        ]
+      ],
+      "result": {
+        "error": "Model must be a provider/id string"
+      }
+    }
+  ]
+}

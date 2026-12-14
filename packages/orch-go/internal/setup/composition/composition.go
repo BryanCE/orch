@@ -151,19 +151,7 @@ func joinAdapters(ids []types.AdapterId) string {
 
 // HarnessOffer is what one harness offers, as orchd reports it: the models it lists, the one it suggests,
 // and whether it takes a compaction point.
-type HarnessOffer = struct {
-	Compaction bool `json:"compaction"`
-
-	Error *string `json:"error"`
-
-	Id orchd.AdapterId `json:"id"`
-
-	Models []orchd.HarnessModel `json:"models"`
-
-	SignIn *string `json:"signIn"`
-
-	Suggested *string `json:"suggested"`
-}
+type HarnessOffer = orchd.HarnessCatalogue
 
 // HarnessOffers asks orchd, which runs the adapters, what these harnesses offer.
 type HarnessOffers func(ctx context.Context, harnesses []types.AdapterId) ([]HarnessOffer, error)

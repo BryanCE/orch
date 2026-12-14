@@ -3,13 +3,13 @@ package verbs
 import (
 	"context"
 	"fmt"
-	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"math"
 	"strconv"
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
@@ -274,9 +274,27 @@ func CmdModels(ctx context.Context, services types.Services, args []string) erro
 		return writePickedSpec(sections, *pick)
 	}
 	if asJSON {
-		commands.WriteStdout(orchjson.Text(struct {
-			Harnesses []types.HarnessSection `json:"harnesses"`
-		}{sections}, true) + "\n")
+		harnesses := make([]orchd.ModelsHarnessOutput, len(sections))
+		for sectionIndex, section := range sections {
+			rows := make([]orchd.ModelsRowOutput, len(section.Models))
+			for rowIndex, row := range section.Models {
+				rows[rowIndex] = orchd.ModelsRowOutput{
+					Index:     row.Index,
+					Spec:      row.Spec,
+					Label:     row.Label,
+					Default:   row.Default,
+					Preferred: row.Preferred,
+				}
+			}
+			harnesses[sectionIndex] = orchd.ModelsHarnessOutput{
+				Id:        orchd.AdapterId(section.ID),
+				Default:   section.Default,
+				Preferred: section.Preferred,
+				Models:    rows,
+			}
+		}
+		output := orchd.ModelsOutput{Harnesses: harnesses}
+		commands.WriteStdout(orchjson.Text(output, true) + "\n")
 		return nil
 	}
 	commands.WriteStdout(RenderSections(sections))

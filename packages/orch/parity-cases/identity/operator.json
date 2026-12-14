@@ -1,0 +1,9 @@
+{
+  "calls": [
+    {
+      "fn": "OPERATOR_HARNESS_ID",
+      "args": [],
+      "result": "cli"
+    }
+  ]
+}

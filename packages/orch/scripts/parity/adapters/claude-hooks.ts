@@ -1,3 +1,4 @@
+// parity: live
 import { call, printCalls } from "../calls.ts";
 import { claudeHookCommand, claudeHookShimPath, claudeHooksSettingsPath, CLAUDE_HOOK_EVENTS, CLAUDE_HOOK_MATCHERS } from "../../../src/adapters/claude-hooks.ts";
 import { orchDirAt } from "../../../src/orch-dir.ts";

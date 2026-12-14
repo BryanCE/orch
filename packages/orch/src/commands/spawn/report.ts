@@ -17,6 +17,7 @@ import type { HarnessTraits, StartupSignal } from "../../protocol/shapes/spawn.t
 import { pinModels } from "./models.ts";
 import { agentCameUp } from "./up.ts";
 import type { SpawnRequest } from "./flags.ts";
+import type { SpawnOutput } from "../../protocol/output/fleet.ts";
 
 /** What orchd answered a spawn that launched. */
 export type Spawned = Extract<ResultOf<"spawn">, { outcome: "spawned" }>;
@@ -158,17 +159,20 @@ export async function reportSpawnResults(services: Pick<Services, "orchDir" | "s
   const warnings = await pinModels(services, logger, pinnable.flatMap((group) => group.up.map((agent) => ({ ...agent, startup: group.startup }))));
   const dispatches = await dispatchSpawnPrompts(services, self, request, created);
   const outage = warnings.length ? await reportControlPlaneOutage(services.orchDir, logger, created.length) : null;
-  if (request.json) process.stdout.write(JSON.stringify({
-    backend: spawned.backend,
-    tab: spawned.tab,
-    agents: created.map(createdAgent),
-    requested: spawned.requested,
-    created: created.length,
-    registered,
-    warnings,
-    dispatches,
-    daemon: outage ?? "ok",
-  }) + "\n");
+  if (request.json) {
+    const output: SpawnOutput = {
+      backend: spawned.backend,
+      tab: spawned.tab,
+      agents: created.map(createdAgent),
+      requested: spawned.requested,
+      created: created.length,
+      registered,
+      warnings,
+      dispatches,
+      daemon: outage ?? "ok",
+    };
+    process.stdout.write(JSON.stringify(output) + "\n");
+  }
 }
 
 /** An agent as a spawn's JSON names it. */
@@ -184,7 +188,8 @@ export async function reportHeadlessSpawn(services: Pick<Services, "orchDir" | "
   reportShortfall(services.logger, spawned.requested, created.length);
   if (spawned.host !== null) {
     if (request.json) {
-      process.stdout.write(JSON.stringify({ backend: spawned.backend, host: spawned.host, agents: created.map(createdAgent), panes: spawned.panes, requested: spawned.requested, created: created.length, registered: null }) + "\n");
+      const output: SpawnOutput = { backend: spawned.backend, host: spawned.host, agents: created.map(createdAgent), panes: spawned.panes, requested: spawned.requested, created: created.length, registered: null };
+      process.stdout.write(JSON.stringify(output) + "\n");
       return;
     }
     for (const agent of created) {
@@ -196,11 +201,12 @@ export async function reportHeadlessSpawn(services: Pick<Services, "orchDir" | "
   }
   const confirmed = await confirmFleetCameUp(services, spawned, request.json);
   if (!request.json) return;
-  process.stdout.write(JSON.stringify({
+  const output: SpawnOutput = {
     backend: spawned.backend,
     agents: created.map(createdAgent),
     requested: spawned.requested,
     created: created.length,
     registered: registeredCount(confirmed),
-  }) + "\n");
+  };
+  process.stdout.write(JSON.stringify(output) + "\n");
 }

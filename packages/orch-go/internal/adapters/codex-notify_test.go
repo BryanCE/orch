@@ -10,7 +10,7 @@ import (
 )
 
 func TestCodexNotifyParity(t *testing.T) {
-	for _, recorded := range parity.Calls(t, "scripts/parity/adapters/codex-notify.ts") {
+	for _, recorded := range parity.LiveCalls(t, "scripts/parity/adapters/codex-notify.ts") {
 		switch recorded.Fn {
 		case "editCodexNotifyConfig":
 			parity.Same(t, recorded, EditCodexNotifyConfig(parity.Arg[string](t, recorded, 0), parity.Arg[[]string](t, recorded, 1)))

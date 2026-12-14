@@ -1,0 +1,110 @@
+{
+  "calls": [
+    {
+      "fn": "RestRequestFor",
+      "args": [
+        "status",
+        {
+          "caller": {
+            "kind": "worker",
+            "id": "caller"
+          },
+          "history": true
+        },
+        {
+          "verb": "get",
+          "path": "/agents",
+          "tag": "agents",
+          "summary": "List the caller's fleet status rows, with what each linked host knows now.",
+          "description": "Reads the fleet rows the caller may see and refreshes their live facts from each reachable linked host. It changes no agent state; the caller names whose fleet view it wants, or passes null for the default view."
+        }
+      ],
+      "result": {
+        "verb": "get",
+        "target": "/agents?history=true",
+        "headers": {
+          "orch-caller": "{\"kind\":\"worker\",\"id\":\"caller\"}"
+        }
+      }
+    },
+    {
+      "fn": "RestRequestFor",
+      "args": [
+        "agent-status",
+        {
+          "target": "agent one"
+        },
+        {
+          "verb": "get",
+          "path": "/agents/{target}",
+          "tag": "agents",
+          "summary": "Read one agent's status row.",
+          "description": "Returns the stored status report for the named agent, or null when it has none. It changes nothing and needs no earlier call; the caller gives the agent's target."
+        }
+      ],
+      "result": {
+        "verb": "get",
+        "target": "/agents/agent%20one",
+        "headers": {}
+      }
+    },
+    {
+      "fn": "RestRequestFor",
+      "args": [
+        "spawn",
+        {
+          "agents": []
+        },
+        {
+          "verb": "post",
+          "path": "/agents",
+          "tag": "agents",
+          "summary": "Launch named agents in the caller's plexer, headless, or on a linked host.",
+          "description": "Starts the requested agents, each with its worktree and placement, after checking the caller, the model, the backend and the fleet's capacity. The caller must be a governed identity, name at least one agent, and give launch settings that are usable with enough capacity left."
+        }
+      ],
+      "result": {
+        "verb": "post",
+        "target": "/agents",
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": "{\"agents\":[]}"
+      }
+    },
+    {
+      "fn": "RestRequestFor",
+      "args": [
+        "agent-status",
+        "invalid",
+        {
+          "verb": "get",
+          "path": "/agents/{target}",
+          "tag": "agents",
+          "summary": "Read one agent's status row.",
+          "description": "Returns the stored status report for the named agent, or null when it has none. It changes nothing and needs no earlier call; the caller gives the agent's target."
+        }
+      ],
+      "result": {
+        "error": "agent-status params must be an object"
+      }
+    },
+    {
+      "fn": "RestRequestFor",
+      "args": [
+        "agent-status",
+        {},
+        {
+          "verb": "get",
+          "path": "/agents/{target}",
+          "tag": "agents",
+          "summary": "Read one agent's status row.",
+          "description": "Returns the stored status report for the named agent, or null when it has none. It changes nothing and needs no earlier call; the caller gives the agent's target."
+        }
+      ],
+      "result": {
+        "error": "agent-status needs target"
+      }
+    }
+  ]
+}

@@ -1,0 +1,117 @@
+{
+  "calls": [
+    {
+      "fn": "allAdapters",
+      "args": [],
+      "result": [
+        "pi",
+        "omp",
+        "codex",
+        "claude",
+        "opencode"
+      ]
+    },
+    {
+      "fn": "getAdapter",
+      "args": [
+        "pi"
+      ],
+      "result": "pi"
+    },
+    {
+      "fn": "resolveAdapter",
+      "args": [
+        "pi"
+      ],
+      "result": "pi"
+    },
+    {
+      "fn": "getAdapter",
+      "args": [
+        "omp"
+      ],
+      "result": "omp"
+    },
+    {
+      "fn": "resolveAdapter",
+      "args": [
+        "omp"
+      ],
+      "result": "omp"
+    },
+    {
+      "fn": "getAdapter",
+      "args": [
+        "codex"
+      ],
+      "result": "codex"
+    },
+    {
+      "fn": "resolveAdapter",
+      "args": [
+        "codex"
+      ],
+      "result": "codex"
+    },
+    {
+      "fn": "getAdapter",
+      "args": [
+        "claude"
+      ],
+      "result": "claude"
+    },
+    {
+      "fn": "resolveAdapter",
+      "args": [
+        "claude"
+      ],
+      "result": "claude"
+    },
+    {
+      "fn": "getAdapter",
+      "args": [
+        "opencode"
+      ],
+      "result": "opencode"
+    },
+    {
+      "fn": "resolveAdapter",
+      "args": [
+        "opencode"
+      ],
+      "result": "opencode"
+    },
+    {
+      "fn": "getAdapter",
+      "args": [
+        "unknown"
+      ],
+      "result": null
+    },
+    {
+      "fn": "resolveAdapter",
+      "args": [
+        "unknown"
+      ],
+      "result": {
+        "error": "Unknown adapter \"unknown\". Supported adapters: pi, omp, codex, claude, opencode."
+      }
+    },
+    {
+      "fn": "getAdapter",
+      "args": [
+        ""
+      ],
+      "result": null
+    },
+    {
+      "fn": "resolveAdapter",
+      "args": [
+        ""
+      ],
+      "result": {
+        "error": "Unknown adapter \"\". Supported adapters: pi, omp, codex, claude, opencode."
+      }
+    }
+  ]
+}

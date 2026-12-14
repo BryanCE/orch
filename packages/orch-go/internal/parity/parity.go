@@ -1,5 +1,6 @@
-// Package parity is the Go half of a parity test, which runs a TypeScript parity script and compares
-// what a Go port returns with what the TypeScript function returned.
+// Package parity is the Go half of a parity test, which compares a Go port with TypeScript parity
+// cases. Scripts without arguments are read from committed case files; scripts with arguments run
+// because their output depends on machine-local paths or process IDs.
 package parity
 
 import (
@@ -11,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -22,9 +24,34 @@ type Call struct {
 	Result json.RawMessage   `json:"result"`
 }
 
-// Calls runs the TypeScript parity script with `bun` from packages/orch, next to the Go module, and
-// returns the calls it printed. A non-zero exit, bad JSON or an empty list fails the test.
+// Calls returns the calls a TypeScript parity script recorded. A script that takes no argument is read
+// from its committed case file under packages/orch/parity-cases, so a port needs no TypeScript runtime
+// to check itself. A script that takes arguments is run, as LiveCalls runs it: its output depends on a
+// path or a process id of this machine. Bad JSON and an empty list fail the test.
 func Calls(t *testing.T, script string, args ...string) []Call {
+	t.Helper()
+	if len(args) > 0 {
+		return LiveCalls(t, script, args...)
+	}
+	root, err := moduleRoot()
+	if err != nil {
+		t.Fatalf("find the Go module root: %v", err)
+	}
+	casePath := strings.TrimSuffix(strings.TrimPrefix(script, "scripts/parity/"), ".ts") + ".json"
+	data, err := os.ReadFile(filepath.Join(root, "..", "orch", "parity-cases", filepath.FromSlash(casePath)))
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("no case file for %s: run bun run parity:cases", script)
+		}
+		t.Fatalf("read case file for %s: %v", script, err)
+	}
+	return decodeCalls(t, script, "case file", data)
+}
+
+// LiveCalls runs the TypeScript parity script with `bun` from packages/orch and returns the calls it
+// printed. It is for a script whose output is true only here and now: one that takes arguments, or one
+// marked `// parity: live` because it reads the clock, the PATH or the home directory.
+func LiveCalls(t *testing.T, script string, args ...string) []Call {
 	t.Helper()
 	root, err := moduleRoot()
 	if err != nil {
@@ -38,14 +65,19 @@ func Calls(t *testing.T, script string, args ...string) []Call {
 	if err := cmd.Run(); err != nil {
 		t.Fatalf("bun %s: %v\n%s", script, err, stderr.String())
 	}
+	return decodeCalls(t, script, "bun output", stdout.Bytes())
+}
+
+func decodeCalls(t *testing.T, script, source string, data []byte) []Call {
+	t.Helper()
 	var out struct {
 		Calls []Call `json:"calls"`
 	}
-	if err := json.Unmarshal(stdout.Bytes(), &out); err != nil {
-		t.Fatalf("bun %s: decode its output: %v", script, err)
+	if err := json.Unmarshal(data, &out); err != nil {
+		t.Fatalf("%s %s: decode: %v", source, script, err)
 	}
 	if len(out.Calls) == 0 {
-		t.Fatalf("bun %s: no calls", script)
+		t.Fatalf("%s %s: no calls", source, script)
 	}
 	return out.Calls
 }

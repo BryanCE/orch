@@ -170,30 +170,13 @@ func spawned(settings spawn.SpawnSettings, agent types.CreatedAgent) (SpawnedAge
 }
 
 // resultFields are what a launch reports beyond its created agents.
-type spawnPane = struct {
-	Handle string `json:"handle"`
-	Key    string `json:"key"`
-}
+type spawnPane = orchd.SpawnedPane
 
 // agentEnvironment is where an agent runs: its plexer, place, worktree, branch and host, as an agent
 // view carries it.
-type agentEnvironment = struct {
-	Branch           *string            `json:"branch"`
-	Cwd              string             `json:"cwd"`
-	Handle           *string            `json:"handle"`
-	Host             orchd.HostIdentity `json:"host"`
-	Plexer           *string            `json:"plexer"`
-	Space            *string            `json:"space"`
-	Worktree         *string            `json:"worktree"`
-	WorktreeBase     *string            `json:"worktreeBase"`
-	WorktreeProvider *string            `json:"worktreeProvider"`
-}
+type agentEnvironment = orchd.AgentEnvironment
 
-type tileLayoutPlace = struct {
-	Handle string `json:"handle"`
-	Name   string `json:"name"`
-	Size   string `json:"size"`
-}
+type tileLayoutPlace = orchd.TabLayoutPlace
 
 type resultFields struct {
 	headless bool

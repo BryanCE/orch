@@ -1,0 +1,75 @@
+{
+  "calls": [
+    {
+      "fn": "passwordEnv",
+      "args": [],
+      "result": "OPENCODE_PASSWORD"
+    },
+    {
+      "fn": "recordAt",
+      "args": [
+        {
+          "item": {
+            "value": 1
+          }
+        },
+        "item"
+      ],
+      "result": {
+        "value": 1
+      }
+    },
+    {
+      "fn": "recordAt",
+      "args": [
+        {
+          "item": null
+        },
+        "item"
+      ]
+    },
+    {
+      "fn": "recordAt",
+      "args": [
+        null,
+        "item"
+      ]
+    },
+    {
+      "fn": "dataOf",
+      "args": [
+        {
+          "data": {
+            "id": "session"
+          }
+        },
+        "/session"
+      ],
+      "result": {
+        "id": "session"
+      }
+    },
+    {
+      "fn": "dataOf",
+      "args": [
+        {
+          "data": null
+        },
+        "/session"
+      ],
+      "result": {
+        "error": "opencode answered /session without data"
+      }
+    },
+    {
+      "fn": "dataOf",
+      "args": [
+        null,
+        "/session"
+      ],
+      "result": {
+        "error": "opencode answered /session without data"
+      }
+    }
+  ]
+}

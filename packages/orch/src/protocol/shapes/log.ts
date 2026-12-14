@@ -1,7 +1,7 @@
 import { LOG_LEVEL } from "../enums.ts";
 import { z } from "zod";
 
-export const LOG_RECORD = z.object({
+export const LOG_RECORD = z.strictObject({
   proc: z.enum(["orchd", "cli"]).describe("The process that wrote the line: the daemon or the CLI."),
   pid: z.number().int().describe("The id of the process that wrote the line."),
   at: z.number().describe("When the line was written, in milliseconds since the epoch."),

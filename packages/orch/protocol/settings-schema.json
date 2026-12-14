@@ -627,7 +627,8 @@
                 "url": {
                   "type": "string",
                   "minLength": 1,
-                  "x-orch-check": "http-url"
+                  "x-orch-check": "http-url",
+                  "description": "The http or https URL each event is posted to."
                 }
               },
               "required": [
@@ -668,7 +669,8 @@
                       },
                       "minItems": 1
                     }
-                  ]
+                  ],
+                  "description": "The command run for each event: one shell line, or a program followed by its arguments."
                 }
               },
               "required": [

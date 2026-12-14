@@ -9,7 +9,7 @@ import (
 )
 
 func TestUnplacedRegistrationParity(t *testing.T) {
-	for _, call := range parity.Calls(t, "scripts/parity/backends/registration.ts") {
+	for _, call := range parity.LiveCalls(t, "scripts/parity/backends/registration.ts") {
 		var backend struct {
 			ID string `json:"id"`
 		}

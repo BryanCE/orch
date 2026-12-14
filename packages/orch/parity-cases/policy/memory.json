@@ -1,0 +1,112 @@
+{
+  "calls": [
+    {
+      "fn": "memoryRefusal",
+      "args": [
+        {
+          "fleet": {
+            "max_agents_per_pack": 10,
+            "max_agents_per_tab": 4,
+            "max_depth": 1,
+            "min_free_memory_mb": 64,
+            "worker_peer_tools": false,
+            "cross_space": false,
+            "max_agents_per_space": {}
+          }
+        },
+        0
+      ],
+      "result": "only 0 MiB of memory is available, under fleet.min_free_memory_mb (64 MiB). Close agents you no longer need (orch close <name>), then spawn again."
+    },
+    {
+      "fn": "formatMemoryLine",
+      "args": [
+        {
+          "fleet": {
+            "max_agents_per_pack": 10,
+            "max_agents_per_tab": 4,
+            "max_depth": 1,
+            "min_free_memory_mb": 64,
+            "worker_peer_tools": false,
+            "cross_space": false,
+            "max_agents_per_space": {}
+          }
+        },
+        0
+      ],
+      "result": "memory 0/64 MiB available/floor LOW: spawns refused"
+    },
+    {
+      "fn": "memoryRefusal",
+      "args": [
+        {
+          "fleet": {
+            "max_agents_per_pack": 10,
+            "max_agents_per_tab": 4,
+            "max_depth": 1,
+            "min_free_memory_mb": 64,
+            "worker_peer_tools": false,
+            "cross_space": false,
+            "max_agents_per_space": {}
+          }
+        },
+        64
+      ],
+      "result": null
+    },
+    {
+      "fn": "formatMemoryLine",
+      "args": [
+        {
+          "fleet": {
+            "max_agents_per_pack": 10,
+            "max_agents_per_tab": 4,
+            "max_depth": 1,
+            "min_free_memory_mb": 64,
+            "worker_peer_tools": false,
+            "cross_space": false,
+            "max_agents_per_space": {}
+          }
+        },
+        64
+      ],
+      "result": "memory 64/64 MiB available/floor"
+    },
+    {
+      "fn": "memoryRefusal",
+      "args": [
+        {
+          "fleet": {
+            "max_agents_per_pack": 10,
+            "max_agents_per_tab": 4,
+            "max_depth": 1,
+            "min_free_memory_mb": 64,
+            "worker_peer_tools": false,
+            "cross_space": false,
+            "max_agents_per_space": {}
+          }
+        },
+        128
+      ],
+      "result": null
+    },
+    {
+      "fn": "formatMemoryLine",
+      "args": [
+        {
+          "fleet": {
+            "max_agents_per_pack": 10,
+            "max_agents_per_tab": 4,
+            "max_depth": 1,
+            "min_free_memory_mb": 64,
+            "worker_peer_tools": false,
+            "cross_space": false,
+            "max_agents_per_space": {}
+          }
+        },
+        128
+      ],
+      "result": "memory 128/64 MiB available/floor"
+    }
+  ]
+}

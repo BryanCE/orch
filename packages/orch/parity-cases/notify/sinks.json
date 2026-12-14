@@ -1,0 +1,72 @@
+{
+  "calls": [
+    {
+      "fn": "stringArray",
+      "args": [
+        [
+          "notify-send",
+          "title"
+        ]
+      ],
+      "result": [
+        "notify-send",
+        "title"
+      ]
+    },
+    {
+      "fn": "stringArray",
+      "args": [
+        []
+      ],
+      "result": []
+    },
+    {
+      "fn": "stringArray",
+      "args": [
+        [
+          "notify-send",
+          3
+        ]
+      ],
+      "result": null
+    },
+    {
+      "fn": "stringArray",
+      "args": [
+        "notify-send"
+      ],
+      "result": null
+    },
+    {
+      "fn": "stringArray",
+      "args": [
+        null
+      ],
+      "result": null
+    },
+    {
+      "fn": "commandArgv",
+      "args": [
+        "notify-send --help"
+      ],
+      "result": [
+        "sh",
+        "-c",
+        "notify-send --help"
+      ]
+    },
+    {
+      "fn": "commandArgv",
+      "args": [
+        [
+          "notify-send",
+          "--help"
+        ]
+      ],
+      "result": [
+        "notify-send",
+        "--help"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,482 @@
+{
+  "calls": [
+    {
+      "fn": "homeLabel",
+      "args": [
+        {
+          "kind": "space",
+          "id": "A π: B"
+        },
+        null
+      ],
+      "result": "orch-space-a-b"
+    },
+    {
+      "fn": "homeLabel",
+      "args": [
+        {
+          "kind": "pack",
+          "id": "---"
+        },
+        "Named Home"
+      ],
+      "result": "Named Home"
+    },
+    {
+      "fn": "launchProgram",
+      "args": [
+        {
+          "workerLaunch": null,
+          "modelControl": {},
+          "lifecycleControl": {},
+          "sessionView": {},
+          "extensions": [
+            {
+              "id": "extension",
+              "bridge": {
+                "takes": [
+                  "dispatch",
+                  "message",
+                  "answer",
+                  "model"
+                ],
+                "asks": "tool"
+              },
+              "hooks": null,
+              "supported": null
+            }
+          ],
+          "version": null,
+          "acp": null,
+          "server": null,
+          "settingsFile": null,
+          "commandGate": true,
+          "resumeFlag": "--session",
+          "id": "pi",
+          "readOnly": {
+            "tools": {
+              "reads": [
+                "read",
+                "grep",
+                "find",
+                "ls"
+              ],
+              "writes": [
+                "edit",
+                "write"
+              ],
+              "pathField": "path",
+              "shells": [
+                "bash",
+                "powershell"
+              ]
+            }
+          },
+          "install": {
+            "install": {
+              "linux": "bun add -g @earendil-works/pi-coding-agent",
+              "darwin": "bun add -g @earendil-works/pi-coding-agent",
+              "windows": "bun add -g @earendil-works/pi-coding-agent"
+            },
+            "needs": [
+              "bun"
+            ],
+            "signIn": "pi auth"
+          },
+          "preferredForm": null,
+          "skillsDir": null,
+          "thinking": {},
+          "sessionEnvMarker": "PI_CODING_AGENT",
+          "sessionIdEnv": "PI_SESSION_ID",
+          "workspaceTrust": {},
+          "shim": {},
+          "defaultModel": {},
+          "models": {},
+          "modelWarm": {},
+          "compaction": {
+            "envNames": []
+          },
+          "launchArgv": [
+            "pi",
+            "--print",
+            "π"
+          ]
+        },
+        {
+          "form": "tui",
+          "orchDir": "/orch",
+          "project": "/project"
+        }
+      ],
+      "result": [
+        "pi",
+        "--print",
+        "π"
+      ]
+    },
+    {
+      "fn": "launchProgram",
+      "args": [
+        {
+          "workerLaunch": {
+            "restrictedArgvData": [
+              "worker",
+              "--restricted"
+            ]
+          },
+          "modelControl": {},
+          "lifecycleControl": {},
+          "sessionView": {},
+          "extensions": [
+            {
+              "id": "extension",
+              "bridge": {
+                "takes": [
+                  "dispatch",
+                  "message",
+                  "answer",
+                  "model"
+                ],
+                "asks": "tool"
+              },
+              "hooks": null,
+              "supported": null
+            }
+          ],
+          "version": null,
+          "acp": null,
+          "server": null,
+          "settingsFile": null,
+          "commandGate": true,
+          "resumeFlag": "--session",
+          "id": "pi",
+          "readOnly": {
+            "tools": {
+              "reads": [
+                "read",
+                "grep",
+                "find",
+                "ls"
+              ],
+              "writes": [
+                "edit",
+                "write"
+              ],
+              "pathField": "path",
+              "shells": [
+                "bash",
+                "powershell"
+              ]
+            }
+          },
+          "install": {
+            "install": {
+              "linux": "bun add -g @earendil-works/pi-coding-agent",
+              "darwin": "bun add -g @earendil-works/pi-coding-agent",
+              "windows": "bun add -g @earendil-works/pi-coding-agent"
+            },
+            "needs": [
+              "bun"
+            ],
+            "signIn": "pi auth"
+          },
+          "preferredForm": null,
+          "skillsDir": null,
+          "thinking": {},
+          "sessionEnvMarker": "PI_CODING_AGENT",
+          "sessionIdEnv": "PI_SESSION_ID",
+          "workspaceTrust": {},
+          "shim": {},
+          "defaultModel": {},
+          "models": {},
+          "modelWarm": {},
+          "compaction": {
+            "envNames": []
+          },
+          "launchArgv": [
+            "pi",
+            "--print",
+            "π"
+          ]
+        },
+        {
+          "form": "tui",
+          "orchDir": "/orch",
+          "project": "/project"
+        }
+      ],
+      "result": [
+        "worker",
+        "--restricted"
+      ]
+    },
+    {
+      "fn": "launchProgram",
+      "args": [
+        {
+          "workerLaunch": null,
+          "modelControl": {},
+          "lifecycleControl": {},
+          "sessionView": {},
+          "extensions": [
+            {
+              "id": "extension",
+              "bridge": {
+                "takes": [
+                  "dispatch",
+                  "message",
+                  "answer",
+                  "model"
+                ],
+                "asks": "tool"
+              },
+              "hooks": null,
+              "supported": null
+            }
+          ],
+          "version": null,
+          "acp": null,
+          "server": null,
+          "settingsFile": null,
+          "commandGate": true,
+          "resumeFlag": "--session",
+          "id": "pi",
+          "readOnly": {
+            "tools": {
+              "reads": [
+                "read",
+                "grep",
+                "find",
+                "ls"
+              ],
+              "writes": [
+                "edit",
+                "write"
+              ],
+              "pathField": "path",
+              "shells": [
+                "bash",
+                "powershell"
+              ]
+            }
+          },
+          "install": {
+            "install": {
+              "linux": "bun add -g @earendil-works/pi-coding-agent",
+              "darwin": "bun add -g @earendil-works/pi-coding-agent",
+              "windows": "bun add -g @earendil-works/pi-coding-agent"
+            },
+            "needs": [
+              "bun"
+            ],
+            "signIn": "pi auth"
+          },
+          "preferredForm": null,
+          "skillsDir": null,
+          "thinking": {},
+          "sessionEnvMarker": "PI_CODING_AGENT",
+          "sessionIdEnv": "PI_SESSION_ID",
+          "workspaceTrust": {},
+          "shim": {},
+          "defaultModel": {},
+          "models": {},
+          "modelWarm": {},
+          "compaction": {
+            "envNames": []
+          },
+          "launchArgv": [
+            "pi",
+            "--print",
+            "π"
+          ]
+        },
+        {
+          "form": "tui",
+          "orchDir": "/orch",
+          "project": "/project",
+          "program": [
+            "custom",
+            "--flag"
+          ]
+        }
+      ],
+      "result": [
+        "custom",
+        "--flag"
+      ]
+    },
+    {
+      "fn": "launchProgram",
+      "args": [
+        {
+          "workerLaunch": null,
+          "modelControl": {},
+          "lifecycleControl": {},
+          "sessionView": {},
+          "extensions": [
+            {
+              "id": "extension",
+              "bridge": {
+                "takes": [
+                  "dispatch",
+                  "message",
+                  "answer",
+                  "model"
+                ],
+                "asks": "tool"
+              },
+              "hooks": null,
+              "supported": null
+            }
+          ],
+          "version": null,
+          "acp": null,
+          "server": null,
+          "settingsFile": null,
+          "commandGate": true,
+          "resumeFlag": "--session",
+          "id": "pi",
+          "readOnly": {
+            "tools": {
+              "reads": [
+                "read",
+                "grep",
+                "find",
+                "ls"
+              ],
+              "writes": [
+                "edit",
+                "write"
+              ],
+              "pathField": "path",
+              "shells": [
+                "bash",
+                "powershell"
+              ]
+            }
+          },
+          "install": {
+            "install": {
+              "linux": "bun add -g @earendil-works/pi-coding-agent",
+              "darwin": "bun add -g @earendil-works/pi-coding-agent",
+              "windows": "bun add -g @earendil-works/pi-coding-agent"
+            },
+            "needs": [
+              "bun"
+            ],
+            "signIn": "pi auth"
+          },
+          "preferredForm": null,
+          "skillsDir": null,
+          "thinking": {},
+          "sessionEnvMarker": "PI_CODING_AGENT",
+          "sessionIdEnv": "PI_SESSION_ID",
+          "workspaceTrust": {},
+          "shim": {},
+          "defaultModel": {},
+          "models": {},
+          "modelWarm": {},
+          "compaction": {
+            "envNames": []
+          },
+          "launchArgv": []
+        },
+        {
+          "form": "tui",
+          "orchDir": "/orch",
+          "project": "/project"
+        }
+      ],
+      "result": {
+        "error": "adapter pi returned an empty interactive argv"
+      }
+    },
+    {
+      "fn": "launchProgram",
+      "args": [
+        {
+          "workerLaunch": null,
+          "modelControl": {},
+          "lifecycleControl": {},
+          "sessionView": {},
+          "extensions": [
+            {
+              "id": "extension",
+              "bridge": {
+                "takes": [
+                  "dispatch",
+                  "message",
+                  "answer",
+                  "model"
+                ],
+                "asks": "tool"
+              },
+              "hooks": null,
+              "supported": null
+            }
+          ],
+          "version": null,
+          "acp": null,
+          "server": null,
+          "settingsFile": null,
+          "commandGate": true,
+          "resumeFlag": "--session",
+          "id": "pi",
+          "readOnly": {
+            "tools": {
+              "reads": [
+                "read",
+                "grep",
+                "find",
+                "ls"
+              ],
+              "writes": [
+                "edit",
+                "write"
+              ],
+              "pathField": "path",
+              "shells": [
+                "bash",
+                "powershell"
+              ]
+            }
+          },
+          "install": {
+            "install": {
+              "linux": "bun add -g @earendil-works/pi-coding-agent",
+              "darwin": "bun add -g @earendil-works/pi-coding-agent",
+              "windows": "bun add -g @earendil-works/pi-coding-agent"
+            },
+            "needs": [
+              "bun"
+            ],
+            "signIn": "pi auth"
+          },
+          "preferredForm": null,
+          "skillsDir": null,
+          "thinking": {},
+          "sessionEnvMarker": "PI_CODING_AGENT",
+          "sessionIdEnv": "PI_SESSION_ID",
+          "workspaceTrust": {},
+          "shim": {},
+          "defaultModel": {},
+          "models": {},
+          "modelWarm": {},
+          "compaction": {
+            "envNames": []
+          },
+          "launchArgv": []
+        },
+        {
+          "form": "tui",
+          "orchDir": "/orch",
+          "project": "/project",
+          "program": []
+        }
+      ],
+      "result": {
+        "error": "adapter pi returned an empty interactive argv"
+      }
+    }
+  ]
+}

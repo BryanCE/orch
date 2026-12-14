@@ -2,7 +2,6 @@ package verbs
 
 import (
 	"bytes"
-	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
@@ -25,11 +24,5 @@ func TestEmit(t *testing.T) {
 	emit(map[string]string{"a": "b"}, "text", true)
 	if out.String() != "text\n{\"a\":\"b\"}\n" {
 		t.Fatalf("got %q", out.String())
-	}
-}
-
-func TestSpaceRef(t *testing.T) {
-	if got := orchjson.Text(spaceRef{ID: "s1", Name: "main"}, false); got != `{"id":"s1","name":"main"}` {
-		t.Fatalf("got %s", got)
 	}
 }

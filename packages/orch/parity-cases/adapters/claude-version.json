@@ -1,0 +1,20 @@
+{
+  "calls": [
+    {
+      "fn": "InstalledBinaryVersion",
+      "args": [
+        "claude",
+        25
+      ],
+      "result": null
+    },
+    {
+      "fn": "InstalledBinaryVersion",
+      "args": [
+        "missing",
+        25
+      ],
+      "result": null
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "calls": [
+    {
+      "fn": "unitConstants",
+      "args": [],
+      "result": {
+        "BYTES_PER_KIB": 1024,
+        "BYTES_PER_MIB": 1048576,
+        "EXECUTABLE_FILE_MODE": 493,
+        "HOURS_PER_DAY": 24,
+        "KIB_PER_MIB": 1024,
+        "MINUTES_PER_HOUR": 60,
+        "MS_PER_DAY": 86400000,
+        "MS_PER_HOUR": 3600000,
+        "MS_PER_MINUTE": 60000,
+        "MS_PER_SECOND": 1000,
+        "NS_PER_MS": 1000000,
+        "PERCENT": 100,
+        "PRIVATE_DIR_MODE": 448,
+        "PRIVATE_FILE_MODE": 384,
+        "SECONDS_PER_DAY": 86400,
+        "SECONDS_PER_HOUR": 3600,
+        "SECONDS_PER_MINUTE": 60
+      }
+    }
+  ]
+}

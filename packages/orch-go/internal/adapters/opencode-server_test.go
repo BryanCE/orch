@@ -36,7 +36,7 @@ func TestOpenCodeServerParity(t *testing.T) {
 
 func TestServerIdentityReleasesBorrowedServer(t *testing.T) {
 	owner := &identityOwner{server: identityServer{response: map[string]any{"version": " 2.2.7 "}}}
-	got, err := ServerIdentity(context.Background(), owner, types.SessionOpenContext{})
+	got, err := ServerIdentity(context.Background(), owner, types.SessionOpenContext{Settings: func() types.GlobalSettings { return types.GlobalSettings{} }})
 	if err != nil {
 		t.Fatal(err)
 	}

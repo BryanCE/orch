@@ -1,0 +1,162 @@
+{
+  "calls": [
+    {
+      "fn": "reapCandidates",
+      "args": [
+        []
+      ],
+      "result": []
+    },
+    {
+      "fn": "reapCandidates",
+      "args": [
+        [
+          {
+            "id": "a",
+            "name": "worker",
+            "harnessId": "pi",
+            "createdAt": 5,
+            "ownership": {
+              "kind": "leased",
+              "holder": "orch-1"
+            },
+            "processLive": true
+          }
+        ]
+      ],
+      "result": [
+        {
+          "id": "a",
+          "name": "worker",
+          "harnessId": "pi",
+          "createdAt": 5,
+          "ownership": {
+            "kind": "leased",
+            "holder": "orch-1"
+          },
+          "processLive": true,
+          "classification": "held"
+        }
+      ]
+    },
+    {
+      "fn": "reapCandidates",
+      "args": [
+        [
+          {
+            "id": "b",
+            "name": "idle",
+            "harnessId": "claude",
+            "createdAt": 6,
+            "ownership": {
+              "kind": "unleased",
+              "reason": "none"
+            },
+            "processLive": true
+          }
+        ]
+      ],
+      "result": [
+        {
+          "id": "b",
+          "name": "idle",
+          "harnessId": "claude",
+          "createdAt": 6,
+          "ownership": {
+            "kind": "unleased",
+            "reason": "none"
+          },
+          "processLive": true,
+          "classification": "idle"
+        }
+      ]
+    },
+    {
+      "fn": "reapCandidates",
+      "args": [
+        [
+          {
+            "id": "c",
+            "name": "dead",
+            "harnessId": "codex",
+            "createdAt": 7,
+            "ownership": {
+              "kind": "unleased",
+              "reason": "holder-gone"
+            },
+            "processLive": false
+          }
+        ]
+      ],
+      "result": [
+        {
+          "id": "c",
+          "name": "dead",
+          "harnessId": "codex",
+          "createdAt": 7,
+          "ownership": {
+            "kind": "unleased",
+            "reason": "holder-gone"
+          },
+          "processLive": false,
+          "classification": "dead"
+        }
+      ]
+    },
+    {
+      "fn": "reapCandidates",
+      "args": [
+        [
+          {
+            "id": "d",
+            "name": "naïve-worker",
+            "harnessId": "pi",
+            "createdAt": 8,
+            "ownership": {
+              "kind": "unleased",
+              "reason": "none"
+            },
+            "processLive": false
+          },
+          {
+            "id": "e",
+            "name": "held-worker",
+            "harnessId": "claude",
+            "createdAt": 9,
+            "ownership": {
+              "kind": "leased",
+              "holder": "orch-2"
+            },
+            "processLive": false
+          }
+        ]
+      ],
+      "result": [
+        {
+          "id": "d",
+          "name": "naïve-worker",
+          "harnessId": "pi",
+          "createdAt": 8,
+          "ownership": {
+            "kind": "unleased",
+            "reason": "none"
+          },
+          "processLive": false,
+          "classification": "dead"
+        },
+        {
+          "id": "e",
+          "name": "held-worker",
+          "harnessId": "claude",
+          "createdAt": 9,
+          "ownership": {
+            "kind": "leased",
+            "holder": "orch-2"
+          },
+          "processLive": false,
+          "classification": "held"
+        }
+      ]
+    }
+  ]
+}

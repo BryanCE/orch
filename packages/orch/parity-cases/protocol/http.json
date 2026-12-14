@@ -1,0 +1,41 @@
+{
+  "calls": [
+    {
+      "fn": "STATUS_BY_CODE",
+      "args": [],
+      "result": {
+        "INVALID_REQUEST": 400,
+        "INVALID_PARAMS": 400,
+        "METHOD_NOT_FOUND": 404,
+        "UNKNOWN_AGENT": 404,
+        "IDENTITY_REQUIRED": 403,
+        "MONITOR_ARMED": 409,
+        "IDENTITY_UNAVAILABLE": 503,
+        "HANDLER_ERROR": 500,
+        "RPC_ERROR": 500
+      }
+    },
+    {
+      "fn": "METHOD_ERROR_CODES",
+      "args": [],
+      "result": {
+        "MONITOR_ARMED": [
+          "subscribe-events"
+        ]
+      }
+    },
+    {
+      "fn": "CALLER_HEADER",
+      "args": [],
+      "result": "orch-caller"
+    },
+    {
+      "fn": "CONTENT_TYPES",
+      "args": [],
+      "result": {
+        "lines": "application/x-ndjson",
+        "json": "application/json"
+      }
+    }
+  ]
+}

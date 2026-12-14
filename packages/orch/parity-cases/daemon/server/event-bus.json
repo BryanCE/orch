@@ -1,0 +1,29 @@
+{
+  "calls": [
+    {
+      "fn": "CreateEventBus",
+      "args": [],
+      "result": {}
+    },
+    {
+      "fn": "Emit",
+      "args": [
+        {
+          "type": "closed",
+          "key": "agent-a",
+          "ts": "now",
+          "agent": "a",
+          "tab": null,
+          "model": null,
+          "host": {
+            "id": "local",
+            "name": "local",
+            "os": "linux"
+          },
+          "oldState": "working",
+          "newState": "closed"
+        }
+      ]
+    }
+  ]
+}

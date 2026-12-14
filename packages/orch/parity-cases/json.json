@@ -1,0 +1,62 @@
+{
+  "calls": [
+    {
+      "fn": "isRecord",
+      "args": [
+        null
+      ],
+      "result": false
+    },
+    {
+      "fn": "isRecord",
+      "args": [
+        {}
+      ],
+      "result": true
+    },
+    {
+      "fn": "isRecord",
+      "args": [
+        {
+          "a": 1
+        }
+      ],
+      "result": true
+    },
+    {
+      "fn": "isRecord",
+      "args": [
+        []
+      ],
+      "result": false
+    },
+    {
+      "fn": "isRecord",
+      "args": [
+        "text"
+      ],
+      "result": false
+    },
+    {
+      "fn": "isRecord",
+      "args": [
+        3
+      ],
+      "result": false
+    },
+    {
+      "fn": "isRecord",
+      "args": [
+        true
+      ],
+      "result": false
+    },
+    {
+      "fn": "stringify",
+      "args": [
+        "a b c<&>\\u2028"
+      ],
+      "result": "\"a b c<&>\\\\u2028\""
+    }
+  ]
+}

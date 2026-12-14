@@ -199,7 +199,7 @@ func AskingEventFromRow(ctx context.Context, db *store.Store, row orchd.AgentSta
 		Agent: base.Agent, AskCount: float64(askCount), Cost: base.Cost, CtxPercent: base.CtxPercent,
 		DispatchId: base.DispatchId, FilesTouched: base.FilesTouched, GaveUp: gaveUp, Holder: base.Holder,
 		Host: base.Host, Key: base.Key, LastError: base.LastError, LastText: base.LastText, Model: base.Model,
-		Name: orchd.PatchSetOrReset(base.Name), NewState: orchd.NotifyEvent1NewStateAsking, OldState: previous,
+		Name: orchd.PatchSetOrReset(base.Name), NewState: orchd.NotifyEventAskingNewStateAsking, OldState: previous,
 		Reason: base.Reason, Space: base.Space, SpawnedBy: base.SpawnedBy, SpawnedByLabel: base.SpawnedByLabel,
 		Tab: base.Tab, Task: base.Task, Tokens: base.Tokens, Ts: base.Ts,
 	})
@@ -220,7 +220,7 @@ func HarnessEventFromReport(ctx context.Context, db *store.Store, key string, re
 	}
 	return orchd.NewNotifyEventHarness(orchd.NotifyEventHarness{
 		Agent: stringPointer(view.Name), Event: reported.Event, Holder: holder, Host: view.Environment.Host, Key: key,
-		Model: nil, Name: orchd.PatchSetOrReset(stringPointer(view.Name)), NewState: orchd.NotifyEvent4NewStateHarness,
+		Model: nil, Name: orchd.PatchSetOrReset(stringPointer(view.Name)), NewState: orchd.NotifyEventHarnessNewStateHarness,
 		Space: view.Environment.Space, SpawnedBy: text.NonEmpty(view.SpawnedBy), SpawnedByLabel: text.NonEmpty(view.SpawnedByName),
 		Summary: text.Truncate(util.Collapse(reported.Summary), summaryChars), Tab: nil,
 		Ts: time.UnixMilli(int64(reported.At)).UTC().Format("2006-01-02T15:04:05.000Z"),

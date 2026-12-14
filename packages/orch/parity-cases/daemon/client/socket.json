@@ -1,0 +1,515 @@
+{
+  "calls": [
+    {
+      "fn": "readPortFile",
+      "args": [
+        {
+          "dir": "<dir>/port-none",
+          "serve": null,
+          "transport": "unix",
+          "files": {}
+        }
+      ]
+    },
+    {
+      "fn": "readPortFile",
+      "args": [
+        {
+          "dir": "<dir>/port-number",
+          "serve": null,
+          "transport": "unix",
+          "files": {
+            "orchd.port": "1234\n"
+          }
+        }
+      ],
+      "result": 1234
+    },
+    {
+      "fn": "readPortFile",
+      "args": [
+        {
+          "dir": "<dir>/port-range",
+          "serve": null,
+          "transport": "unix",
+          "files": {
+            "orchd.port": "70000"
+          }
+        }
+      ]
+    },
+    {
+      "fn": "daemonEndpoints",
+      "args": [
+        {
+          "dir": "<dir>/endpoints-socket-and-port",
+          "serve": null,
+          "transport": "unix",
+          "files": {
+            "orchd.sock": "",
+            "orchd.port": "4321"
+          }
+        }
+      ],
+      "result": [
+        "<dir>/endpoints-socket-and-port/orchd.sock",
+        4321
+      ]
+    },
+    {
+      "fn": "daemonEndpoints",
+      "args": [
+        {
+          "dir": "<dir>/endpoints-port-only",
+          "serve": null,
+          "transport": "unix",
+          "files": {
+            "orchd.port": "4321"
+          }
+        }
+      ],
+      "result": [
+        4321
+      ]
+    },
+    {
+      "fn": "daemonEndpoints",
+      "args": [
+        {
+          "dir": "<dir>/endpoints-none",
+          "serve": null,
+          "transport": "unix",
+          "files": {}
+        }
+      ],
+      "result": []
+    },
+    {
+      "fn": "requestJsonLine",
+      "args": [
+        {
+          "dir": "<dir>/line-accept",
+          "serve": "accept",
+          "transport": "unix",
+          "files": {}
+        },
+        "<dir>/line-accept/orchd.sock",
+        100
+      ],
+      "result": {
+        "value": "{\"kind\":\"reply\",\"id\":1,\"result\":{\"ok\":true}}",
+        "sent": [
+          "{\"id\":1,\"method\":\"daemon-status\"}"
+        ]
+      }
+    },
+    {
+      "fn": "requestJsonLine",
+      "args": [
+        {
+          "dir": "<dir>/line-silent",
+          "serve": "silent",
+          "transport": "unix",
+          "files": {}
+        },
+        "<dir>/line-silent/orchd.sock",
+        100
+      ],
+      "result": {
+        "sent": [
+          "{\"id\":1,\"method\":\"daemon-status\"}"
+        ]
+      }
+    },
+    {
+      "fn": "requestJsonLine",
+      "args": [
+        {
+          "dir": "<dir>/line-no-server",
+          "serve": null,
+          "transport": "unix",
+          "files": {}
+        },
+        "<dir>/line-no-server/orchd.sock",
+        100
+      ],
+      "result": {
+        "sent": []
+      }
+    },
+    {
+      "fn": "requestOnce",
+      "args": [
+        {
+          "dir": "<dir>/request-accept",
+          "serve": "accept",
+          "transport": "unix",
+          "files": {}
+        },
+        {
+          "key": "agent-one",
+          "status": {
+            "state": "working"
+          }
+        },
+        100
+      ],
+      "result": {
+        "value": {
+          "ok": true
+        },
+        "sent": [
+          "{\"id\":1,\"method\":\"report-status\",\"params\":{\"key\":\"agent-one\",\"status\":{\"state\":\"working\"}}}"
+        ]
+      }
+    },
+    {
+      "fn": "requestOnce",
+      "args": [
+        {
+          "dir": "<dir>/request-refuse",
+          "serve": "refuse",
+          "transport": "unix",
+          "files": {}
+        },
+        {
+          "key": "agent-one",
+          "status": {
+            "state": "working"
+          }
+        },
+        100
+      ],
+      "result": {
+        "sent": [
+          "{\"id\":1,\"method\":\"report-status\",\"params\":{\"key\":\"agent-one\",\"status\":{\"state\":\"working\"}}}"
+        ]
+      }
+    },
+    {
+      "fn": "requestOnce",
+      "args": [
+        {
+          "dir": "<dir>/request-close",
+          "serve": "close",
+          "transport": "unix",
+          "files": {}
+        },
+        {
+          "key": "agent-one",
+          "status": {
+            "state": "working"
+          }
+        },
+        100
+      ],
+      "result": {
+        "sent": [
+          "{\"id\":1,\"method\":\"report-status\",\"params\":{\"key\":\"agent-one\",\"status\":{\"state\":\"working\"}}}"
+        ]
+      }
+    },
+    {
+      "fn": "requestOnce",
+      "args": [
+        {
+          "dir": "<dir>/request-silent",
+          "serve": "silent",
+          "transport": "unix",
+          "files": {}
+        },
+        {
+          "key": "agent-one",
+          "status": {
+            "state": "working"
+          }
+        },
+        100
+      ],
+      "result": {
+        "sent": [
+          "{\"id\":1,\"method\":\"report-status\",\"params\":{\"key\":\"agent-one\",\"status\":{\"state\":\"working\"}}}"
+        ]
+      }
+    },
+    {
+      "fn": "requestOnce",
+      "args": [
+        {
+          "dir": "<dir>/request-tcp",
+          "serve": "accept",
+          "transport": "tcp",
+          "files": {}
+        },
+        {
+          "key": "agent-one",
+          "status": {
+            "state": "working"
+          }
+        },
+        100
+      ],
+      "result": {
+        "value": {
+          "ok": true
+        },
+        "sent": [
+          "{\"id\":1,\"method\":\"report-status\",\"params\":{\"key\":\"agent-one\",\"status\":{\"state\":\"working\"}}}"
+        ]
+      }
+    },
+    {
+      "fn": "requestOnce",
+      "args": [
+        {
+          "dir": "<dir>/request-no-endpoints",
+          "serve": null,
+          "transport": "unix",
+          "files": {}
+        },
+        {
+          "key": "agent-one",
+          "status": {
+            "state": "working"
+          }
+        },
+        100
+      ],
+      "result": {
+        "sent": []
+      }
+    },
+    {
+      "fn": "requestOutcome",
+      "args": [
+        {
+          "dir": "<dir>/outcome-accept",
+          "serve": "accept",
+          "transport": "unix",
+          "files": {}
+        },
+        {
+          "key": "agent-one",
+          "status": {
+            "state": "working"
+          }
+        },
+        100
+      ],
+      "result": {
+        "value": {
+          "kind": "result",
+          "result": {
+            "ok": true
+          }
+        },
+        "sent": [
+          "{\"id\":1,\"method\":\"report-status\",\"params\":{\"key\":\"agent-one\",\"status\":{\"state\":\"working\"}}}"
+        ]
+      }
+    },
+    {
+      "fn": "requestOutcome",
+      "args": [
+        {
+          "dir": "<dir>/outcome-refuse",
+          "serve": "refuse",
+          "transport": "unix",
+          "files": {}
+        },
+        {
+          "key": "agent-one",
+          "status": {
+            "state": "working"
+          }
+        },
+        100
+      ],
+      "result": {
+        "value": {
+          "kind": "refused"
+        },
+        "sent": [
+          "{\"id\":1,\"method\":\"report-status\",\"params\":{\"key\":\"agent-one\",\"status\":{\"state\":\"working\"}}}"
+        ]
+      }
+    },
+    {
+      "fn": "requestOutcome",
+      "args": [
+        {
+          "dir": "<dir>/outcome-no-endpoints",
+          "serve": null,
+          "transport": "unix",
+          "files": {}
+        },
+        {
+          "key": "agent-one",
+          "status": {
+            "state": "working"
+          }
+        },
+        100
+      ],
+      "result": {
+        "value": {
+          "kind": "unreachable"
+        },
+        "sent": []
+      }
+    },
+    {
+      "fn": "reportOnce",
+      "args": [
+        {
+          "dir": "<dir>/report-accept",
+          "serve": "accept",
+          "transport": "unix",
+          "files": {}
+        },
+        {
+          "key": "agent-one",
+          "status": {
+            "state": "working"
+          }
+        },
+        100
+      ],
+      "result": {
+        "value": true,
+        "sent": [
+          "{\"id\":1,\"method\":\"report-status\",\"params\":{\"key\":\"agent-one\",\"status\":{\"state\":\"working\"}}}"
+        ]
+      }
+    },
+    {
+      "fn": "reportOnce",
+      "args": [
+        {
+          "dir": "<dir>/report-refuse",
+          "serve": "refuse",
+          "transport": "unix",
+          "files": {}
+        },
+        {
+          "key": "agent-one",
+          "status": {
+            "state": "working"
+          }
+        },
+        100
+      ],
+      "result": {
+        "value": false,
+        "sent": [
+          "{\"id\":1,\"method\":\"report-status\",\"params\":{\"key\":\"agent-one\",\"status\":{\"state\":\"working\"}}}"
+        ]
+      }
+    },
+    {
+      "fn": "reportUntilAccepted",
+      "args": [
+        {
+          "dir": "<dir>/until-accept",
+          "serve": "accept",
+          "transport": "unix",
+          "files": {}
+        },
+        {
+          "key": "agent-one",
+          "status": {
+            "state": "working"
+          }
+        },
+        {
+          "timeoutMs": 100,
+          "waitMs": 0,
+          "pollMs": 5
+        }
+      ],
+      "result": {
+        "error": "agent-wait: orchd answered a result that is not its schema: [\n  {\n    \"expected\": \"boolean\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"reached\"\n    ],\n    \"message\": \"Invalid input: expected boolean, received undefined\"\n  },\n  {\n    \"code\": \"invalid_value\",\n    \"values\": [\n      \"idle\",\n      \"working\",\n      \"waiting\",\n      \"blocked\",\n      \"asking\",\n      \"done\",\n      \"error\",\n      \"aborted\",\n      \"exited\",\n      \"unknown\"\n    ],\n    \"path\": [\n      \"state\"\n    ],\n    \"message\": \"Invalid option: expected one of \\\"idle\\\"|\\\"working\\\"|\\\"waiting\\\"|\\\"blocked\\\"|\\\"asking\\\"|\\\"done\\\"|\\\"error\\\"|\\\"aborted\\\"|\\\"exited\\\"|\\\"unknown\\\"\"\n  },\n  {\n    \"code\": \"unrecognized_keys\",\n    \"keys\": [\n      \"ok\"\n    ],\n    \"path\": [],\n    \"message\": \"Unrecognized key: \\\"ok\\\"\"\n  }\n]"
+      }
+    },
+    {
+      "fn": "reportUntilAccepted",
+      "args": [
+        {
+          "dir": "<dir>/until-refuse",
+          "serve": "refuse",
+          "transport": "unix",
+          "files": {}
+        },
+        {
+          "key": "agent-one",
+          "status": {
+            "state": "working"
+          }
+        },
+        {
+          "timeoutMs": 100,
+          "waitMs": 0,
+          "pollMs": 5
+        }
+      ],
+      "result": {
+        "value": false,
+        "sent": [
+          "{\"id\":1,\"method\":\"agent-wait\",\"params\":{\"caller\":{\"launch\":null,\"session\":null,\"pid\":1},\"target\":\"agent-one\",\"until\":{\"kind\":\"registered\"},\"timeoutMs\":0}}"
+        ]
+      }
+    },
+    {
+      "fn": "openJsonLineLink",
+      "args": [
+        {
+          "dir": "<dir>/link-accept",
+          "serve": "accept",
+          "transport": "unix",
+          "files": {}
+        },
+        "<dir>/link-accept/orchd.sock"
+      ],
+      "result": {
+        "value": {
+          "opened": true,
+          "requested": true,
+          "received": [
+            {
+              "kind": "reply",
+              "id": 1,
+              "result": {
+                "ok": true
+              }
+            }
+          ],
+          "closes": 1
+        },
+        "sent": [
+          "{\"id\":1,\"method\":\"daemon-status\"}"
+        ]
+      }
+    },
+    {
+      "fn": "openJsonLineLink",
+      "args": [
+        {
+          "dir": "<dir>/link-no-server",
+          "serve": null,
+          "transport": "unix",
+          "files": {}
+        },
+        "<dir>/link-no-server/orchd.sock"
+      ],
+      "result": {
+        "value": {
+          "opened": false,
+          "requested": false,
+          "received": [],
+          "closes": 0
+        },
+        "sent": []
+      }
+    }
+  ]
+}

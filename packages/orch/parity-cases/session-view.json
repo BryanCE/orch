@@ -1,0 +1,36 @@
+{
+  "calls": [
+    {
+      "fn": "sessionViewValue",
+      "args": [
+        {
+          "state": "working",
+          "model": "m",
+          "cost": 0
+        },
+        "state"
+      ],
+      "result": "working"
+    },
+    {
+      "fn": "sessionViewValue",
+      "args": [
+        {
+          "state": "working",
+          "model": "m",
+          "cost": 0
+        },
+        "task"
+      ],
+      "result": null
+    },
+    {
+      "fn": "sessionViewValue",
+      "args": [
+        null,
+        "state"
+      ],
+      "result": null
+    }
+  ]
+}

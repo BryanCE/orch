@@ -1,0 +1,62 @@
+{
+  "calls": [
+    {
+      "fn": "recipientLabel",
+      "args": [
+        {
+          "name": "worker",
+          "harness": "claude",
+          "multiplexer": "tmux",
+          "transportId": "pane-1"
+        }
+      ],
+      "result": "claude/tmux: worker"
+    },
+    {
+      "fn": "recipientLabel",
+      "args": [
+        {
+          "name": "worker",
+          "harness": null,
+          "multiplexer": null,
+          "transportId": "key"
+        }
+      ],
+      "result": "worker"
+    },
+    {
+      "fn": "recipientFromStatus",
+      "args": [
+        "agent:key-1",
+        "space",
+        {
+          "label": "custom",
+          "agent": "claude"
+        }
+      ],
+      "result": {
+        "name": "custom",
+        "harness": "claude",
+        "multiplexer": null,
+        "transportId": "agent:key-1"
+      }
+    },
+    {
+      "fn": "recipientFromStatus",
+      "args": [
+        "agent:key-2",
+        "",
+        {
+          "label": " ",
+          "agent": 4
+        }
+      ],
+      "result": {
+        "name": " ",
+        "harness": null,
+        "multiplexer": null,
+        "transportId": "agent:key-2"
+      }
+    }
+  ]
+}

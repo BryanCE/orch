@@ -55,7 +55,7 @@ export function acpDriver(acp: AcpRole): HeldSessionDriver {
       return offered !== null && (offered.load || offered.resume);
     },
     async probe(context) {
-      const answer = await probeBinding(context.pipes, acp, context.settings.timeouts.acp_probe_ms);
+      const answer = await probeBinding(context.pipes, acp, context.settings().timeouts.acp_probe_ms);
       return { name: answer.name ?? acp.argv({}).join(" "), version: answer.version ?? `ACP protocol ${String(answer.protocolVersion)}` };
     },
   };

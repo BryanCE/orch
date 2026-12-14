@@ -1,0 +1,53 @@
+{
+  "calls": [
+    {
+      "fn": "describeHandle",
+      "args": [
+        "pane-1"
+      ],
+      "result": "pane-1"
+    },
+    {
+      "fn": "isBackendId",
+      "args": [
+        "herdr"
+      ],
+      "result": true
+    },
+    {
+      "fn": "isBackendId",
+      "args": [
+        "tmux"
+      ],
+      "result": true
+    },
+    {
+      "fn": "isBackendId",
+      "args": [
+        "orca"
+      ],
+      "result": true
+    },
+    {
+      "fn": "isBackendId",
+      "args": [
+        "headless"
+      ],
+      "result": true
+    },
+    {
+      "fn": "isBackendId",
+      "args": [
+        "held"
+      ],
+      "result": true
+    },
+    {
+      "fn": "isBackendId",
+      "args": [
+        "bad"
+      ],
+      "result": false
+    }
+  ]
+}

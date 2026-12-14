@@ -161,7 +161,7 @@ func (d acpDriver) Reopens(ctx context.Context, pipes types.PipesProvider, setti
 
 // Probe asks the agent who it is.
 func (d acpDriver) Probe(ctx context.Context, context types.SessionOpenContext) (types.DriverIdentity, error) {
-	answer, err := probeBinding(ctx, context.Pipes, d.role, context.Settings.Timeouts.ACPProbeMS, d.hooks)
+	answer, err := probeBinding(ctx, context.Pipes, d.role, context.Settings().Timeouts.ACPProbeMS, d.hooks)
 	if err != nil {
 		return types.DriverIdentity{}, err
 	}

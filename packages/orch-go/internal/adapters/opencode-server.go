@@ -301,7 +301,7 @@ func (o *OpencodeServerOwner) Borrow(ctx context.Context, open types.SessionOpen
 			o.mu.Lock()
 			o.borrowers--
 			if o.borrowers == 0 {
-				idle := time.Duration(open.Settings.Servers.IdleMS) * time.Millisecond
+				idle := time.Duration(open.Settings().Servers.IdleMS) * time.Millisecond
 				o.idle = time.AfterFunc(idle, func() {
 					o.mu.Lock()
 					defer o.mu.Unlock()
@@ -372,7 +372,9 @@ func (o *OpencodeServerOwner) start(ctx context.Context, open types.SessionOpenC
 			}
 		}
 	}()
-	timer := time.NewTimer(time.Duration(open.Settings.Timeouts.ServerReadyMS) * time.Millisecond)
+	settings := open.Settings()
+	readyMs := settings.Timeouts.ServerReadyMS
+	timer := time.NewTimer(time.Duration(readyMs) * time.Millisecond)
 	defer timer.Stop()
 	var url string
 	select {
@@ -387,7 +389,7 @@ func (o *OpencodeServerOwner) start(ctx context.Context, open types.SessionOpenC
 		return nil, errors.New("opencode serve exited before it listened")
 	case <-timer.C:
 		child.Kill()
-		return nil, fmt.Errorf("opencode serve did not say it is listening within %d ms", open.Settings.Timeouts.ServerReadyMS)
+		return nil, fmt.Errorf("opencode serve did not say it is listening within %d ms", readyMs)
 	case <-ctx.Done():
 		child.Kill()
 		return nil, ctx.Err()
@@ -401,7 +403,7 @@ func (o *OpencodeServerOwner) start(ctx context.Context, open types.SessionOpenC
 		child:         child,
 		authorization: "Basic " + passwordEncoded,
 		listeners:     make(map[ServerListener]struct{}),
-		reconnect:     time.Duration(open.Settings.Servers.ReconnectMS) * time.Millisecond,
+		reconnect:     time.Duration(settings.Servers.ReconnectMS) * time.Millisecond,
 	}
 	go func() {
 		<-child.Exited

@@ -1,0 +1,62 @@
+{
+  "calls": [
+    {
+      "fn": "term",
+      "args": [
+        "orch"
+      ],
+      "result": "orch"
+    },
+    {
+      "fn": "term",
+      "args": [
+        "slave"
+      ],
+      "result": "slave"
+    },
+    {
+      "fn": "term",
+      "args": [
+        "pack"
+      ],
+      "result": "pack"
+    },
+    {
+      "fn": "term",
+      "args": [
+        "space"
+      ],
+      "result": "space"
+    },
+    {
+      "fn": "roleOf",
+      "args": [
+        {
+          "id": "a",
+          "rootAgentId": "a"
+        }
+      ],
+      "result": "orch"
+    },
+    {
+      "fn": "roleOf",
+      "args": [
+        {
+          "id": "a",
+          "rootAgentId": "b"
+        }
+      ],
+      "result": "slave"
+    },
+    {
+      "fn": "roleOf",
+      "args": [
+        {
+          "id": "模型",
+          "rootAgentId": "模型"
+        }
+      ],
+      "result": "orch"
+    }
+  ]
+}

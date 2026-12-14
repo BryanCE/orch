@@ -10,6 +10,8 @@ import { formatStatusTable } from "./table.ts";
 import type { FleetCapacity } from "../../protocol/shapes/fleet.ts";
 import type { OrchSettings } from "../../types/settings.ts";
 import type { Services } from "../../types/services.ts";
+import type { z } from "zod";
+import { STATUS_CAPACITY_OUTPUT, STATUS_OUTPUT } from "../../protocol/output/lifecycle.ts";
 
 /** The capacity line, from orchd's held capacity. */
 async function capacityLine(services: Services, orchId: string | null, settings: OrchSettings): Promise<{ capacity: FleetCapacity; memory: { availableMb: number; floorMb: number }; line: string }> {
@@ -33,14 +35,18 @@ async function writeCapacityStatus(services: Services, options: StatusOptions, o
   const settings = services.settings.currentOrNull();
   if (settings === null) throw new Error("capacity unavailable: settings.json does not exist");
   const output = await capacityLine(services, orchId, settings);
-  process.stdout.write(options.json ? JSON.stringify({ capacity: output.capacity, memory: output.memory }, null, 2) + "\n" : output.line + "\n");
+  if (options.json) {
+    const payload: z.infer<typeof STATUS_CAPACITY_OUTPUT> = { capacity: output.capacity, memory: output.memory };
+    process.stdout.write(JSON.stringify(payload, null, 2) + "\n");
+  } else process.stdout.write(output.line + "\n");
 }
 
 async function writeStatusRows(services: Services, options: StatusOptions, caller: CallerScope, orchId: string | null): Promise<void> {
   const result = await readStatusResult(services, options, caller, await resolveStatusAgent(services, options));
   if (options.json) {
     const rows = result.rows.map((row) => filterRowKeys(row, options.hide.columns));
-    process.stdout.write(JSON.stringify({ names: result.names, rows }, null, 2) + "\n");
+    const payload: z.infer<typeof STATUS_OUTPUT> = { names: result.names, rows };
+    process.stdout.write(JSON.stringify(payload, null, 2) + "\n");
     return;
   }
   const settings = services.settings.currentOrNull();

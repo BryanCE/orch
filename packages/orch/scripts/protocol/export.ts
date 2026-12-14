@@ -20,6 +20,7 @@ import { ERROR_LINE, REPLY_LINE, REQUEST_LINE, RPC_STREAMS, SERVER_LINE, SOCKET_
 import { HOST_GREETING, HOST_LINK } from "../../src/protocol/shapes/host.ts";
 import { COMMAND_SPEC, EXIT_CODES, FLAG_SPEC } from "../../src/protocol/cli.ts";
 import { GUARD_REFUSAL_CODE, HOST_LINK_STATE, SETTING_SOURCE } from "../../src/protocol/enums.ts";
+import { CLI_OUTPUTS } from "../../src/protocol/output/index.ts";
 import { SCHEMA_CHECKS } from "../../src/protocol/shapes/text.ts";
 import { COMMANDS, GLOBAL_FLAGS } from "../../src/commands/registry.ts";
 import { DAEMON_FILES, DAEMON_PORT, DAEMON_REGISTRATION, LOCK_RECORD, LOOPBACK_HOST, ORCH_HOME, STORE_FILE } from "../../src/protocol/discovery.ts";
@@ -34,14 +35,21 @@ import { WRITABLE_SETTINGS_KEY } from "../../src/policy/agent-settings.ts";
 import { APPEND_SYSTEM_KEY } from "../../src/settings/append-system.ts";
 import { GRANT_SIGNER_KEY } from "../../src/settings/shell/signer-row.ts";
 import { AGENT_ID_PATTERN } from "../../src/shared/agent-id.ts";
-import { PRESENCE_HISTORY_LINE, PRESENCE_RECORD, PRESENCE_STAMP } from "../../src/protocol/shapes/presence.ts";
-import { OUTCOMES_FILE, PRESENCE_SCHEMA, RESULTS_FILE, SCORES_FILE, STATUS_FILE, STATUS_LOG_FILE } from "../../src/presence/schema.ts";
+import { PRESENCE_HISTORY_LINE, PRESENCE_RECORD } from "../../src/protocol/shapes/presence.ts";
+import { OUTCOMES_FILE, PRESENCE_SCHEMA, RESULTS_FILE, SCORES_FILE, STATUS_LOG_FILE } from "../../src/presence/schema.ts";
 import { harnessSessionEnvs } from "../../src/shared/session-env.ts";
 import { BODYLESS_VERBS, pathParamNames } from "../../src/protocol/routes.ts";
 import { ROUTES } from "../../src/protocol/route-table.ts";
 import { openApiDocument, takesNoParams, typeName } from "./openapi.ts";
 import { emit, type Exported } from "./emit.ts";
 import packageJson from "../../package.json" with { type: "json" };
+
+/** The schema number stamped into an agent's presence record. It is built here because the number is
+ *  orchd's own constant, and a protocol shape, which the client loads too, never imports orchd's code. */
+const PRESENCE_STAMP = z.literal(PRESENCE_SCHEMA).meta({
+  id: "PresenceStamp",
+  description: "The current schema number stamped into an agent's presence record.",
+});
 
 const packageRoot = resolve(import.meta.dirname, "..", "..");
 const target = join(packageRoot, "protocol", "openapi.json");
@@ -129,6 +137,7 @@ function protocolRoot(): z.ZodObject {
     grants: z.object({ refusal: GUARD_REFUSAL_CODE }),
     presence: z.object({ record: PRESENCE_RECORD, stamp: PRESENCE_STAMP, history: PRESENCE_HISTORY_LINE }),
     hosts: z.object({ greeting: HOST_GREETING, linkState: HOST_LINK_STATE }),
+    outputs: z.object(CLI_OUTPUTS),
   });
 }
 
@@ -406,7 +415,7 @@ export function exportProtocol(): Exported {
     version: packageJson.version,
     tcpPort: SETTINGS_DEFAULTS.daemon.tcp_port,
     extensions: {
-      "x-orch-constants": { orchHome: ORCH_HOME, daemonFiles: DAEMON_FILES, contentTypes: CONTENT_TYPES, settingsFiles: { global: SETTINGS_FILE }, network: { loopbackHost: LOOPBACK_HOST }, storeFiles: { database: STORE_FILE }, http: { callerHeader: CALLER_HEADER }, launch: { env: LAUNCH_ENV }, env: { worker: WORKER_ENV, heldLocks: HELD_LOCKS_ENV, readOnly: READ_ONLY_ENV, outDir: OUT_DIR_ENV }, settingsKeys: { writableSettings: WRITABLE_SETTINGS_KEY, appendSystemPrompt: APPEND_SYSTEM_KEY, signer: GRANT_SIGNER_KEY }, agentId: { pattern: AGENT_ID_PATTERN.source }, presenceFiles: { schema: String(PRESENCE_SCHEMA), status: STATUS_FILE, statusLog: STATUS_LOG_FILE, results: RESULTS_FILE, outcomes: OUTCOMES_FILE, scores: SCORES_FILE } },
+      "x-orch-constants": { orchHome: ORCH_HOME, daemonFiles: DAEMON_FILES, contentTypes: CONTENT_TYPES, settingsFiles: { global: SETTINGS_FILE }, network: { loopbackHost: LOOPBACK_HOST }, storeFiles: { database: STORE_FILE }, http: { callerHeader: CALLER_HEADER }, launch: { env: LAUNCH_ENV }, env: { worker: WORKER_ENV, heldLocks: HELD_LOCKS_ENV, readOnly: READ_ONLY_ENV, outDir: OUT_DIR_ENV }, settingsKeys: { writableSettings: WRITABLE_SETTINGS_KEY, appendSystemPrompt: APPEND_SYSTEM_KEY, signer: GRANT_SIGNER_KEY }, agentId: { pattern: AGENT_ID_PATTERN.source }, presenceFiles: { schema: String(PRESENCE_SCHEMA), statusLog: STATUS_LOG_FILE, results: RESULTS_FILE, outcomes: OUTCOMES_FILE, scores: SCORES_FILE } },
       "x-orch-framing": SOCKET_FRAMING,
       "x-orch-host-link": HOST_LINK,
       "x-orch-errors": { statusByCode: STATUS_BY_CODE, methodsByCode: METHOD_ERROR_CODES },
@@ -414,7 +423,7 @@ export function exportProtocol(): Exported {
       "x-orch-session-env": harnessSessionEnvs().map(({ id, marker, sessionId, sessionPid }) => ({ harness: id, marker: marker ?? "", sessionId: sessionId ?? "", sessionPid: sessionPid ?? "" })),
       "x-orch-methods": lineSchemas(section(documentProperties, "methods"), isRecord(schema.$defs) ? schema.$defs : {}),
       "x-orch-checks": Object.values(SCHEMA_CHECKS),
-      "x-orch-cli": { commands: cliCommands(), globalFlags: z.array(FLAG_SPEC).parse(GLOBAL_FLAGS), exitCodes: Object.values(EXIT_CODES) },
+      "x-orch-cli": { commands: cliCommands(), globalFlags: z.array(FLAG_SPEC).parse(GLOBAL_FLAGS), exitCodes: Object.values(EXIT_CODES), outputs: section(documentProperties, "outputs") },
     },
   });
   const snakeCaseProblems = snakeCasePropertyProblems(document);

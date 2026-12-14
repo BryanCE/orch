@@ -7,6 +7,8 @@ import { parseCommand } from "./registry.ts";
 import { whoAmI, type CallerSelf } from "./self.ts";
 import type { CallerCredential } from "../protocol/shapes/caller.ts";
 import type { AgentView } from "../protocol/shapes/fleet.ts";
+import { WHOAMI_OUTPUT } from "../protocol/output/daemon.ts";
+import type { z } from "zod";
 import type { Services } from "../types/services.ts";
 
 type Stored = NonNullable<CallerSelf["stored"]>;
@@ -84,5 +86,8 @@ export async function cmdWhoami(services: Services, args: string[]): Promise<voi
   const { flags } = parseCommand("whoami", args);
   const caller = callerCredential();
   const self = await whoAmI(services, caller);
-  process.stdout.write(flags.has("--json") ? JSON.stringify({ caller, self }, null, 2) + "\n" : whoamiText(self, caller) + "\n");
+  if (flags.has("--json")) {
+    const output = { caller, self } satisfies z.infer<typeof WHOAMI_OUTPUT>;
+    process.stdout.write(JSON.stringify(output, null, 2) + "\n");
+  } else process.stdout.write(whoamiText(self, caller) + "\n");
 }

@@ -89,10 +89,10 @@ func sessionMessageEvent(ctx context.Context, state *server.DaemonState, agent t
 		return orchd.NotifyEvent{}, err
 	}
 	message := orchd.NotifyEventMessage{
-		Type:       orchd.NotifyEvent2TypeMessage,
+		Type:       orchd.NotifyEventMessageTypeMessage,
 		Key:        key,
 		Host:       host,
-		NewState:   orchd.NotifyEvent2NewStateMessage,
+		NewState:   orchd.NotifyEventMessageNewStateMessage,
 		DispatchId: id,
 		Ts:         time.Now().UTC().Format("2006-01-02T15:04:05.000Z"),
 		Mail:       &orchd.NotifyMail{Id: id, From: mail.From, Text: mail.Text},

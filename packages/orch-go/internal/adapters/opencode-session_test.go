@@ -22,7 +22,7 @@ func TestOpenSessionOnCreatesAndConfiguresSession(t *testing.T) {
 	model := "vendor/model"
 	got, err := OpenSessionOn(context.Background(), server, types.SessionOpenNew{Cwd: "/work"}, SessionLaunch{
 		Model: &model, Thinking: &level, Env: map[string]string{"TOKEN": "secret"},
-	}, types.SessionOpenContext{})
+	}, types.SessionOpenContext{Settings: func() types.GlobalSettings { return types.GlobalSettings{} }})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +53,7 @@ func TestOpenSessionOnExistingAppliesModelAndEnvironment(t *testing.T) {
 	model := "vendor/model"
 	got, err := OpenSessionOn(context.Background(), server, types.SessionOpenExisting{SessionId: "abc/def"}, SessionLaunch{
 		Model: &model, Env: map[string]string{},
-	}, types.SessionOpenContext{})
+	}, types.SessionOpenContext{Settings: func() types.GlobalSettings { return types.GlobalSettings{} }})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +74,7 @@ func TestOpenSessionOnExistingAppliesModelAndEnvironment(t *testing.T) {
 func TestDriveSessionReadsEventsAndClosesStreamReader(t *testing.T) {
 	server := &fakeOpencodeSessionServer{responses: []any{map[string]any{"data": map[string]any{"id": "inbox-1"}}}}
 	events := &fakeSessionLinkEvents{started: make(chan string, 1), applied: make(chan string, 1), entries: make(chan []orchd.SessionViewEntry, 1)}
-	held := DriveSession(server, "session", "/work", SessionLaunch{Env: map[string]string{}}, nil, events, types.SessionOpenContext{})
+	held := DriveSession(server, "session", "/work", SessionLaunch{Env: map[string]string{}}, nil, events, types.SessionOpenContext{Settings: func() types.GlobalSettings { return types.GlobalSettings{} }})
 	server.listener.Event(ServerEvent{Type: "session.execution.started", Data: map[string]any{"sessionID": "session"}})
 	select {
 	case <-events.started:
@@ -109,7 +109,7 @@ func TestDriveSessionReadsEventsAndClosesStreamReader(t *testing.T) {
 
 func TestOpenSessionOnPropagatesServerError(t *testing.T) {
 	server := &fakeOpencodeSessionServer{responses: []any{errors.New("server unavailable")}}
-	_, err := OpenSessionOn(context.Background(), server, types.SessionOpenNew{Cwd: "/work"}, SessionLaunch{Env: map[string]string{}}, types.SessionOpenContext{})
+	_, err := OpenSessionOn(context.Background(), server, types.SessionOpenNew{Cwd: "/work"}, SessionLaunch{Env: map[string]string{}}, types.SessionOpenContext{Settings: func() types.GlobalSettings { return types.GlobalSettings{} }})
 	if err == nil || err.Error() != "server unavailable" {
 		t.Fatalf("error = %v", err)
 	}

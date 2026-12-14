@@ -183,12 +183,7 @@ func warnUnregisteredAgents(logger types.Logger, created, registeredAgents []Spa
 }
 
 // dispatchRecord is one launch prompt orchd took.
-type dispatchRecord struct {
-	Name string            `json:"name"`
-	Key  string            `json:"key"`
-	Id   string            `json:"id"`
-	Ack  types.DeliveryAck `json:"ack"`
-}
+type dispatchRecord = orchd.SpawnDispatchOutput
 
 // dispatchSpawnPrompts hands every launch prompt to orchd. The outbox holds a write whose bridge is
 // not attached yet and re-pushes it on attach, so a stalled agent still gets its prompt: skipping it
@@ -232,21 +227,12 @@ func dispatchSpawnPrompts(ctx context.Context, services types.DaemonClient, self
 	return dispatches, nil
 }
 
-// createdAgentView is an agent as a spawn's JSON names it.
-type createdAgentView struct {
-	Key    string  `json:"key"`
-	Handle string  `json:"handle"`
-	Name   string  `json:"name"`
-	Cwd    string  `json:"cwd"`
-	Branch *string `json:"branch"`
+func createdAgent(agent SpawnedAgent) orchd.SpawnCreatedAgent {
+	return orchd.SpawnCreatedAgent{Key: agent.Key, Handle: agent.Handle, Name: agent.Name, Cwd: agent.Cwd, Branch: agent.Branch}
 }
 
-func createdAgent(agent SpawnedAgent) createdAgentView {
-	return createdAgentView{Key: agent.Key, Handle: agent.Handle, Name: agent.Name, Cwd: agent.Cwd, Branch: agent.Branch}
-}
-
-func createdAgents(agents []SpawnedAgent) []createdAgentView {
-	views := make([]createdAgentView, len(agents))
+func createdAgents(agents []SpawnedAgent) []orchd.SpawnCreatedAgent {
+	views := make([]orchd.SpawnCreatedAgent, len(agents))
 	for i, agent := range agents {
 		views[i] = createdAgent(agent)
 	}
@@ -262,18 +248,6 @@ func pinTargets(agents []SpawnedAgent, startup *orchd.StartupSignal) []spawn.Mod
 	return targets
 }
 
-// placedReport is what a placed fleet's --json prints.
-type placedReport struct {
-	Backend    string             `json:"backend"`
-	Tab        any                `json:"tab"`
-	Agents     []createdAgentView `json:"agents"`
-	Requested  int64              `json:"requested"`
-	Created    int                `json:"created"`
-	Registered *int               `json:"registered"`
-	Warnings   []string           `json:"warnings"`
-	Dispatches []dispatchRecord   `json:"dispatches"`
-	Daemon     string             `json:"daemon"`
-}
 
 // ReportSpawnResults confirms a placed fleet came up, pins each model a running session takes,
 // dispatches the launch prompts, and reports.
@@ -320,28 +294,14 @@ func ReportSpawnResults(ctx context.Context, services types.DaemonClient, self c
 	if warnings == nil {
 		warnings = []string{}
 	}
-	return commands.PrintJSON(placedReport{Backend: string(spawned.Backend), Tab: spawned.Tab, Agents: createdAgents(created), Requested: spawned.Requested, Created: len(created), Registered: registered, Warnings: warnings, Dispatches: dispatches, Daemon: daemon}, false)
+	var registeredOutput *float64
+	if registered != nil {
+		value := float64(*registered)
+		registeredOutput = &value
+	}
+	return commands.PrintJSON(orchd.SpawnPlaced{Backend: string(spawned.Backend), Tab: spawned.Tab, Agents: createdAgents(created), Requested: float64(spawned.Requested), Created: float64(len(created)), Registered: registeredOutput, Warnings: warnings, Dispatches: dispatches, Daemon: daemon}, false)
 }
 
-// hostReport is what a fleet started on another host prints under --json.
-type hostReport struct {
-	Backend    string             `json:"backend"`
-	Host       any                `json:"host"`
-	Agents     []createdAgentView `json:"agents"`
-	Panes      any                `json:"panes"`
-	Requested  int64              `json:"requested"`
-	Created    int                `json:"created"`
-	Registered *int               `json:"registered"`
-}
-
-// headlessReport is what a headless fleet prints under --json.
-type headlessReport struct {
-	Backend    string             `json:"backend"`
-	Agents     []createdAgentView `json:"agents"`
-	Requested  int64              `json:"requested"`
-	Created    int                `json:"created"`
-	Registered *int               `json:"registered"`
-}
 
 // ReportHeadlessSpawn reports a headless fleet: the same gate the placed path uses, since returning
 // before an agent comes up hands the caller a key it cannot dispatch to yet. An agent on another host
@@ -351,7 +311,11 @@ func ReportHeadlessSpawn(ctx context.Context, services types.DaemonClient, reque
 	reportShortfall(services.Logger, spawned.Requested, int64(len(created)))
 	if spawned.Host != nil {
 		if request.JSON {
-			return commands.PrintJSON(hostReport{Backend: string(spawned.Backend), Host: spawned.Host, Agents: createdAgents(created), Panes: spawned.Panes, Requested: spawned.Requested, Created: len(created)}, false)
+			panes := make([]orchd.SpawnPaneOutput, len(spawned.Panes))
+			for i, pane := range spawned.Panes {
+				panes[i] = orchd.SpawnPaneOutput{Key: pane.Key, Handle: pane.Handle}
+			}
+			return commands.PrintJSON(orchd.SpawnRemote{Backend: string(spawned.Backend), Host: *spawned.Host, Agents: createdAgents(created), Panes: panes, Requested: float64(spawned.Requested), Created: float64(len(created)), Registered: nil}, false)
 		}
 		for _, agent := range created {
 			shown := ""
@@ -372,5 +336,11 @@ func ReportHeadlessSpawn(ctx context.Context, services types.DaemonClient, reque
 	if !request.JSON {
 		return nil
 	}
-	return commands.PrintJSON(headlessReport{Backend: string(spawned.Backend), Agents: createdAgents(created), Requested: spawned.Requested, Created: len(created), Registered: registeredCount(confirmed)}, false)
+	registered := registeredCount(confirmed)
+	var registeredOutput *float64
+	if registered != nil {
+		value := float64(*registered)
+		registeredOutput = &value
+	}
+	return commands.PrintJSON(orchd.SpawnHeadless{Backend: string(spawned.Backend), Agents: createdAgents(created), Requested: float64(spawned.Requested), Created: float64(len(created)), Registered: registeredOutput}, false)
 }

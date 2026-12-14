@@ -8,6 +8,7 @@ import { die } from "./target.ts";
 import { usageError } from "../cli/usage.ts";
 import type { Invocation } from "../cli/spec.ts";
 import type { PeerOrch } from "../protocol/shapes/machine.ts";
+import type { ResultOf } from "../protocol/methods.ts";
 import type { Services } from "../types/services.ts";
 
 const COLUMNS = ["NAME", "HARNESS", "SPACE", "HOST", "PROJECT"];
@@ -45,7 +46,10 @@ export async function cmdOrchs(services: Services, args: string[]): Promise<void
   if (isPairVerb(verb)) return changePair(services, verb, invocation);
   const json = invocation.flags.has("--json");
   const orchs = await readOrchs(services);
-  if (json) process.stdout.write(`${JSON.stringify({ orchs })}\n`);
+  if (json) {
+    const output: ResultOf<"orchs"> = { orchs };
+    process.stdout.write(`${JSON.stringify(output)}\n`);
+  }
   else if (orchs.length === 0) process.stdout.write(`${NO_ORCHS}\n`);
   else process.stdout.write(`${renderTable(COLUMNS, orchs.map(orchRow), [])}\n`);
 }

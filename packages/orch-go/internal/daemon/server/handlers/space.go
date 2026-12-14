@@ -111,7 +111,7 @@ func CreateSpace(ctx context.Context, state *server.DaemonState, params wire.Spa
 		return wire.SpaceCreateResult{}, err
 	}
 	if home == nil {
-		return wire.SpaceCreateResult{Id: id, Name: params.Name, Home: orchd.SpaceCreateResultHomeNone}, nil
+		return wire.SpaceCreateResult{Id: id, Name: params.Name, Home: orchd.SpaceHomeCreateNone}, nil
 	}
 	_, err = server.OpenHome(ctx, state, types.OpenHomeRequest{
 		Services: types.DaemonContext{OrchDir: state.Directory, Settings: state.Services.Settings, Logger: state.Services.Logger},
@@ -125,7 +125,7 @@ func CreateSpace(ctx context.Context, state *server.DaemonState, params wire.Spa
 	if err != nil {
 		return wire.SpaceCreateResult{}, err
 	}
-	return wire.SpaceCreateResult{Id: id, Name: params.Name, Home: orchd.SpaceCreateResultHomeCreated}, nil
+	return wire.SpaceCreateResult{Id: id, Name: params.Name, Home: orchd.SpaceHomeCreateCreated}, nil
 }
 
 // RenameSpace renames a space. orch's name is orch's own write and commits first; plexer chrome is
@@ -156,12 +156,12 @@ func RenameSpace(ctx context.Context, state *server.DaemonState, params wire.Spa
 	if err != nil {
 		return wire.SpaceRenameResult{}, err
 	}
-	outcome := orchd.SpaceRenameResultHomeNone
+	outcome := orchd.SpaceHomeRenameNone
 	if role, coordinate, ok := drivableHome(plexerHome, renamed); ok {
 		if err := role.Rename(ctx, coordinate, server.HomeLabel(params.Name)); err != nil {
 			return wire.SpaceRenameResult{}, err
 		}
-		outcome = orchd.SpaceRenameResultHomeRenamed
+		outcome = orchd.SpaceHomeRenameRenamed
 	}
 	return wire.SpaceRenameResult{Id: space.Id, Name: params.Name, PreviousName: space.Name, Home: outcome}, nil
 }
@@ -195,12 +195,12 @@ func DeleteSpace(ctx context.Context, state *server.DaemonState, params wire.Spa
 	if err := db.DeleteSpaceRow(ctx, space.Id); err != nil {
 		return wire.SpaceDeleteResult{}, err
 	}
-	outcome := orchd.SpaceDeleteResultHomeNone
+	outcome := orchd.SpaceHomeDeleteNone
 	if role, coordinate, ok := drivableHome(plexerHome, space); ok {
 		if err := role.Close(ctx, coordinate); err != nil {
 			return wire.SpaceDeleteResult{}, err
 		}
-		outcome = orchd.SpaceDeleteResultHomeClosed
+		outcome = orchd.SpaceHomeDeleteClosed
 	}
 	return wire.SpaceDeleteResult{Id: space.Id, Name: space.Name, Home: outcome}, nil
 }

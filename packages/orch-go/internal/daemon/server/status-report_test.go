@@ -235,7 +235,7 @@ func TestReportsAboutAnAgentTheStoreDoesNotHoldAreRefused(t *testing.T) {
 func TestLivenessTickStopsWhenAsked(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	tick := StartLivenessTick(ctx, "", nil, nil, 3600000, func(orchd.NotifyEvent) {}, nil, func() int64 { return 0 })
+	tick := StartLivenessTick(ctx, "", nil, nil, func() int64 { return 3600000 }, func(orchd.NotifyEvent) {}, nil, func() int64 { return 0 })
 	tick.Stop()
 	tick.Stop()
 }

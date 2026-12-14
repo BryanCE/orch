@@ -7,7 +7,7 @@ import (
 )
 
 func TestFormatParity(t *testing.T) {
-	for _, call := range parity.Calls(t, "scripts/parity/format.ts") {
+	for _, call := range parity.LiveCalls(t, "scripts/parity/format.ts") {
 		switch call.Fn {
 		case "formatTimestamp":
 			precision := "second"

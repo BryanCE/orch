@@ -1,0 +1,124 @@
+{
+  "calls": [
+    {
+      "fn": "FindFreshCacheEntry",
+      "args": [
+        {
+          "a b": {
+            "at": 100,
+            "value": {
+              "ok": true
+            }
+          }
+        },
+        [
+          "a",
+          "b"
+        ],
+        50
+      ],
+      "result": {
+        "kind": "miss",
+        "key": "a b"
+      }
+    },
+    {
+      "fn": "FindFreshCacheEntry",
+      "args": [
+        {
+          "a b": {
+            "at": 0,
+            "value": 1
+          }
+        },
+        [
+          "a",
+          "b"
+        ],
+        50
+      ],
+      "result": {
+        "kind": "miss",
+        "key": "a b"
+      }
+    },
+    {
+      "fn": "FindFreshCacheEntry",
+      "args": [
+        {},
+        [],
+        0
+      ],
+      "result": {
+        "kind": "miss",
+        "key": ""
+      }
+    },
+    {
+      "fn": "BuildCommandFailure",
+      "args": [
+        "tool",
+        [
+          "one",
+          "two"
+        ],
+        "bad"
+      ],
+      "result": "tool one two failed: bad"
+    },
+    {
+      "fn": "ParseCliJson",
+      "args": [
+        {
+          "value": "ok"
+        },
+        {
+          "def": {
+            "type": "object",
+            "shape": {
+              "value": {
+                "def": {
+                  "type": "string"
+                },
+                "type": "string"
+              }
+            }
+          },
+          "type": "object"
+        },
+        "tool",
+        null
+      ],
+      "result": {
+        "value": "ok"
+      }
+    },
+    {
+      "fn": "ParseCliJson",
+      "args": [
+        {
+          "value": 3
+        },
+        {
+          "def": {
+            "type": "object",
+            "shape": {
+              "value": {
+                "def": {
+                  "type": "string"
+                },
+                "type": "string"
+              }
+            }
+          },
+          "type": "object"
+        },
+        "tool",
+        null
+      ],
+      "result": {
+        "error": "tool answered an unexpected shape: Invalid input: expected string, received number"
+      }
+    }
+  ]
+}

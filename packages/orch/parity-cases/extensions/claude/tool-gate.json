@@ -1,0 +1,244 @@
+{
+  "calls": [
+    {
+      "fn": "isGatedTool",
+      "args": [
+        "Bash"
+      ],
+      "result": true
+    },
+    {
+      "fn": "isGatedTool",
+      "args": [
+        "Read"
+      ],
+      "result": false
+    },
+    {
+      "fn": "gateRequest",
+      "args": [
+        "k",
+        "/w",
+        {
+          "ORCH_READ_ONLY": "1"
+        },
+        {
+          "tool": "Bash",
+          "command": "bun test"
+        }
+      ],
+      "result": {
+        "key": "k",
+        "cwd": "/w",
+        "tool": "Bash",
+        "input": {
+          "tool": "Bash",
+          "command": "bun test"
+        },
+        "command": "bun test",
+        "env": {
+          "ORCH_READ_ONLY": "1"
+        }
+      }
+    },
+    {
+      "fn": "gateRequest",
+      "args": [
+        "k",
+        "/w",
+        {},
+        {
+          "tool": "Edit",
+          "file_path": "a.ts"
+        }
+      ],
+      "result": {
+        "key": "k",
+        "cwd": "/w",
+        "tool": "Edit",
+        "input": {
+          "tool": "Edit",
+          "file_path": "a.ts"
+        },
+        "command": null,
+        "env": {}
+      }
+    },
+    {
+      "fn": "hookToolCall",
+      "args": [
+        {
+          "tool_name": "Bash",
+          "tool_input": {
+            "command": "ls"
+          }
+        }
+      ],
+      "result": {
+        "command": "ls",
+        "tool": "Bash"
+      }
+    },
+    {
+      "fn": "hookToolCall",
+      "args": [
+        {
+          "tool_name": "Bash"
+        }
+      ]
+    },
+    {
+      "fn": "preToolUseOutput",
+      "args": [
+        {
+          "tool": "Bash",
+          "command": "bun test"
+        },
+        {
+          "ruling": "run"
+        }
+      ]
+    },
+    {
+      "fn": "preToolUseOutput",
+      "args": [
+        {
+          "tool": "Bash",
+          "command": "bun test"
+        },
+        {
+          "ruling": "refuse",
+          "reason": "read-only"
+        }
+      ],
+      "result": {
+        "hookSpecificOutput": {
+          "hookEventName": "PreToolUse",
+          "permissionDecision": "deny",
+          "permissionDecisionReason": "read-only"
+        }
+      }
+    },
+    {
+      "fn": "preToolUseOutput",
+      "args": [
+        {
+          "tool": "Bash",
+          "command": "bun test"
+        },
+        {
+          "ruling": "lock",
+          "command": "L",
+          "lockWaitMs": 180000
+        }
+      ],
+      "result": {
+        "hookSpecificOutput": {
+          "hookEventName": "PreToolUse",
+          "updatedInput": {
+            "command": "L",
+            "timeout": 300000
+          }
+        }
+      }
+    },
+    {
+      "fn": "preToolUseOutput",
+      "args": [
+        {
+          "tool": "Edit",
+          "file_path": "a.ts"
+        },
+        null
+      ],
+      "result": {
+        "hookSpecificOutput": {
+          "hookEventName": "PreToolUse",
+          "permissionDecision": "deny",
+          "permissionDecisionReason": "orch could not rule on this tool call: orchd did not answer. Make the call again."
+        }
+      }
+    },
+    {
+      "fn": "ruledCall",
+      "args": [
+        {
+          "tool": "Bash",
+          "command": "bun test"
+        },
+        {
+          "ruling": "run"
+        }
+      ],
+      "result": {
+        "kind": "runs",
+        "call": {
+          "tool": "Bash",
+          "command": "bun test"
+        }
+      }
+    },
+    {
+      "fn": "ruledCall",
+      "args": [
+        {
+          "tool": "Bash",
+          "command": "bun test"
+        },
+        {
+          "ruling": "refuse",
+          "reason": "no"
+        }
+      ],
+      "result": {
+        "kind": "refused",
+        "reason": "no"
+      }
+    },
+    {
+      "fn": "ruledCall",
+      "args": [
+        {
+          "tool": "Bash",
+          "command": "bun test"
+        },
+        {
+          "ruling": "lock",
+          "command": "orch lock -- 'bun test'",
+          "lockWaitMs": 180000
+        }
+      ],
+      "result": {
+        "kind": "runs",
+        "call": {
+          "tool": "Bash",
+          "command": "orch lock -- 'bun test'",
+          "timeout": 300000
+        }
+      }
+    },
+    {
+      "fn": "ruledCall",
+      "args": [
+        {
+          "tool": "Bash",
+          "command": "bun test",
+          "timeout": 500000
+        },
+        {
+          "ruling": "lock",
+          "command": "L",
+          "lockWaitMs": 180000
+        }
+      ],
+      "result": {
+        "kind": "runs",
+        "call": {
+          "tool": "Bash",
+          "command": "L",
+          "timeout": 600000
+        }
+      }
+    }
+  ]
+}

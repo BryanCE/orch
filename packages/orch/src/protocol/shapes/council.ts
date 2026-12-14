@@ -5,14 +5,14 @@ import { z } from "zod";
 
 /** Why a launch does not apply in the caller's environment. */
 /** What sending one text to a council's members came to: who took it, and who did not and why. */
-const COUNCIL_DELIVERY = z.object({
+const COUNCIL_DELIVERY = z.strictObject({
   member: z.string().describe("The name the council member was convened under."),
   key: z.string().describe("The agent id of the council member the text was sent to."),
   id: z.string().describe("The id of the accepted write that carried the text to the member."),
   ack: DELIVERY_ACK,
 }).meta({ id: "CouncilDelivery", description: "One council member that took a text, and how the member acknowledged it." });
 
-const COUNCIL_REFUSAL = z.object({
+const COUNCIL_REFUSAL = z.strictObject({
   member: z.string().describe("The name of the council member the text was not sent to."),
   reason: z.string().describe("Why the text did not reach the member."),
 }).meta({ id: "CouncilRefusal", description: "One council member that did not take a text, and why." });
@@ -32,7 +32,7 @@ export const COUNCIL = {
   cwd: nonBlank.describe("The directory the council was convened from."),
 };
 
-export const COUNCIL_REVIEW = z.object({
+export const COUNCIL_REVIEW = z.strictObject({
   round: z.number().int().positive().describe("The round the review scored, counted from 1."),
   member: z.string().describe("The name of the council member that ran the review."),
   score: z.number().int().nullable().describe("The whole-number score the round file gave, or null while the run is unfinished or the file carries no score."),
@@ -43,11 +43,11 @@ export const COUNCIL_REVIEW = z.object({
 }).meta({ id: "CouncilReview", description: "One member's review of one round, with what its run cost. A review still running has no score and no problem." });
 
 export const COUNCIL_STOP = z.discriminatedUnion("stop", [
-  z.object({
+  z.strictObject({
     stop: z.literal("rounds").describe("Discriminator: the council stops after a set number of rounds."),
     rounds: z.number().int().positive().describe("The number of rounds to run before the council stops."),
   }).meta({ id: "CouncilStopRounds", description: "The council stops after the stated number of rounds." }),
-  z.object({
+  z.strictObject({
     stop: z.literal("score").describe("Discriminator: the council stops once a round's mean reaches a target score."),
     targetScore: z.number().positive().describe("The mean score a round must reach for the council to stop."),
     patience: z.number().int().nonnegative().describe("How many rounds in a row the score may fail to rise before the council stops."),

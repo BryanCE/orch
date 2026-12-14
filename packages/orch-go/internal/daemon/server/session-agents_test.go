@@ -64,7 +64,7 @@ func withRecordedPassword(t *testing.T, call parity.Call, env any) any {
 }
 
 func TestSessionAgentsParity(t *testing.T) {
-	for _, call := range parity.Calls(t, "scripts/parity/daemon/server/session-agents.ts") {
+	for _, call := range parity.LiveCalls(t, "scripts/parity/daemon/server/session-agents.ts") {
 		switch call.Fn {
 		case "sessionDriver":
 			adapter := parityAdapter(t, parity.Arg[string](t, call, 0), parity.Arg[bool](t, call, 2), parity.Arg[bool](t, call, 3))

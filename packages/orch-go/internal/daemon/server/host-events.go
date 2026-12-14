@@ -174,7 +174,7 @@ func RelayedEvent(ctx context.Context, db *store.Store, event orchd.NotifyEvent)
 			return orchd.NotifyEvent{}, err
 		}
 		value.SpawnedBy, value.SpawnedByLabel, value.Holder = spawnedBy, spawnedByLabel, holder
-		if err := relayed.FromNotifyEvent0(value); err != nil {
+		if err := relayed.FromNotifyEventTransition(value); err != nil {
 			return orchd.NotifyEvent{}, err
 		}
 	case orchd.NotifyEventKindAsking:
@@ -183,7 +183,7 @@ func RelayedEvent(ctx context.Context, db *store.Store, event orchd.NotifyEvent)
 			return orchd.NotifyEvent{}, err
 		}
 		value.SpawnedBy, value.SpawnedByLabel, value.Holder = spawnedBy, spawnedByLabel, holder
-		if err := relayed.FromNotifyEvent1(value); err != nil {
+		if err := relayed.FromNotifyEventAsking(value); err != nil {
 			return orchd.NotifyEvent{}, err
 		}
 	case orchd.NotifyEventKindMessage:
@@ -192,7 +192,7 @@ func RelayedEvent(ctx context.Context, db *store.Store, event orchd.NotifyEvent)
 			return orchd.NotifyEvent{}, err
 		}
 		value.SpawnedBy, value.SpawnedByLabel, value.Holder = spawnedBy, spawnedByLabel, holder
-		if err := relayed.FromNotifyEvent2(value); err != nil {
+		if err := relayed.FromNotifyEventMessage(value); err != nil {
 			return orchd.NotifyEvent{}, err
 		}
 	case orchd.NotifyEventKindClosed:
@@ -201,7 +201,7 @@ func RelayedEvent(ctx context.Context, db *store.Store, event orchd.NotifyEvent)
 			return orchd.NotifyEvent{}, err
 		}
 		value.SpawnedBy, value.SpawnedByLabel, value.Holder = spawnedBy, spawnedByLabel, holder
-		if err := relayed.FromNotifyEvent3(value); err != nil {
+		if err := relayed.FromNotifyEventClosed(value); err != nil {
 			return orchd.NotifyEvent{}, err
 		}
 	case orchd.NotifyEventKindHarness:
@@ -210,7 +210,7 @@ func RelayedEvent(ctx context.Context, db *store.Store, event orchd.NotifyEvent)
 			return orchd.NotifyEvent{}, err
 		}
 		value.SpawnedBy, value.SpawnedByLabel, value.Holder = spawnedBy, spawnedByLabel, holder
-		if err := relayed.FromNotifyEvent4(value); err != nil {
+		if err := relayed.FromNotifyEventHarness(value); err != nil {
 			return orchd.NotifyEvent{}, err
 		}
 	case orchd.NotifyEventKindTask:
@@ -219,7 +219,7 @@ func RelayedEvent(ctx context.Context, db *store.Store, event orchd.NotifyEvent)
 			return orchd.NotifyEvent{}, err
 		}
 		value.SpawnedBy, value.SpawnedByLabel, value.Holder = spawnedBy, spawnedByLabel, holder
-		if err := relayed.FromNotifyEvent5(value); err != nil {
+		if err := relayed.FromNotifyEventTask(value); err != nil {
 			return orchd.NotifyEvent{}, err
 		}
 	default:
@@ -324,10 +324,10 @@ func eventFromRow(view orchd.AgentView, host types.LinkedHost, row *orchd.Status
 	if newState == orchd.AgentStateAsking {
 		asking := orchd.NotifyEventAsking{
 			Agent: base.Agent, Cost: base.Cost, DispatchId: base.DispatchId, LastError: base.LastError,
-			LastText: base.LastText, Model: base.Model, Name: base.Name, NewState: orchd.NotifyEvent1NewStateAsking,
+			LastText: base.LastText, Model: base.Model, Name: base.Name, NewState: orchd.NotifyEventAskingNewStateAsking,
 			OldState: oldState, Space: base.Space, Tab: base.Tab, Task: base.Task, Ts: base.Ts,
 			Host: base.Host, Key: base.Key, SpawnedBy: base.SpawnedBy, SpawnedByLabel: base.SpawnedByLabel,
-			Holder: base.Holder, AskCount: 1, GaveUp: false, Type: orchd.NotifyEvent1TypeAsking,
+			Holder: base.Holder, AskCount: 1, GaveUp: false, Type: orchd.NotifyEventAskingTypeAsking,
 		}
 		event, err := orchd.NewNotifyEventAsking(asking)
 		if err != nil {

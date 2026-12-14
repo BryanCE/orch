@@ -121,7 +121,7 @@ func transitionEvent(t *testing.T, value orchd.NotifyEventTransition) orchd.Noti
 
 func hostClosedEvent(t *testing.T) orchd.NotifyEvent {
 	t.Helper()
-	event, err := orchd.NewNotifyEventClosed(orchd.NotifyEventClosed{Type: orchd.NotifyEvent3TypeClosed})
+	event, err := orchd.NewNotifyEventClosed(orchd.NotifyEventClosed{Type: orchd.NotifyEventClosedTypeClosed})
 	if err != nil {
 		t.Fatal(err)
 	}

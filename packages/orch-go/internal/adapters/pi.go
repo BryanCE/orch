@@ -305,15 +305,9 @@ func piViewEntries(entries []*schema.Value) []orchd.SessionViewEntry {
 				continue
 			}
 			if blocks := toolCallBlocks(message.Get("content")); len(blocks) > 0 {
-				calls := make([]struct {
-					Arg  string `json:"arg"`
-					Name string `json:"name"`
-				}, 0, len(blocks))
+				calls := make([]orchd.SessionToolCall, 0, len(blocks))
 				for _, block := range blocks {
-					calls = append(calls, struct {
-						Arg  string `json:"arg"`
-						Name string `json:"name"`
-					}{Arg: toolCallArg(block), Name: stringOr(block, "name", "tool")})
+					calls = append(calls, orchd.SessionToolCall{Arg: toolCallArg(block), Name: stringOr(block, "name", "tool")})
 				}
 				items = append(items, orchd.SessionViewEntry{Role: orchd.Assistant, Timestamp: timestamp, ToolCalls: &calls})
 			}

@@ -10,6 +10,8 @@ import { firstPositional, parseCommand, parseCommandJson } from "../registry.ts"
 import { usageError } from "../../cli/usage.ts";
 import type { Services } from "../../types/services.ts";
 import type { ResultOf } from "../../protocol/methods.ts";
+import type { z } from "zod";
+import { ABORT_OUTPUT, CLOSE_OUTPUT } from "../../protocol/output/lifecycle.ts";
 
 type CloseTargetWire = ResultOf<"close-targets">["targets"][number];
 
@@ -88,7 +90,10 @@ async function reportClose(
     const { ended } = await readRpc(services, "end-streams", undefined);
     if (!json) process.stdout.write(ended ? `Killed ${ended} orch stream process(es).\n` : "No orch monitor or events stream running.\n");
   }
-  if (json) process.stdout.write(JSON.stringify({ closed, results, requested, ok, stream }) + "\n");
+  if (json) {
+    const output: z.infer<typeof CLOSE_OUTPUT> = { closed, results, requested, ok, stream };
+    process.stdout.write(JSON.stringify(output) + "\n");
+  }
   // `process.exitCode`, never `process.exit()`: the JSON above is buffered, and
   // exiting here truncates the very payload a caller reads to find out WHICH
   // target failed (src/commands/index.ts:272 states the same rule).
@@ -130,7 +135,10 @@ export async function cmdAbort(services: Services, args: string[]): Promise<void
     process.stdout.write((json ? JSON.stringify(aborted) : aborted.text) + "\n");
     return;
   }
-  if (json) process.stdout.write(JSON.stringify({ target: resolved.key, aborted: true }) + "\n");
+  if (json) {
+    const output: z.infer<typeof ABORT_OUTPUT> = { target: resolved.key, aborted: true };
+    process.stdout.write(JSON.stringify(output) + "\n");
+  }
   else process.stdout.write(`Aborted ${targetName(resolved)}.\n`);
   // The text is a message: the cancelled turn is gone, and this is what runs instead.
   if (text) await cmdMessage(services, [target, text, ...(json ? ["--json"] : [])]);

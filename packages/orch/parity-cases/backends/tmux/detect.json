@@ -1,0 +1,84 @@
+{
+  "calls": [
+    {
+      "fn": "insideTmux",
+      "args": [
+        {}
+      ],
+      "result": false
+    },
+    {
+      "fn": "callerTmuxPane",
+      "args": [
+        {}
+      ]
+    },
+    {
+      "fn": "detectTmux",
+      "args": [
+        {}
+      ]
+    },
+    {
+      "fn": "insideTmux",
+      "args": [
+        {
+          "TMUX": "/tmp/tmux",
+          "TMUX_PANE": "%1"
+        }
+      ],
+      "result": true
+    },
+    {
+      "fn": "callerTmuxPane",
+      "args": [
+        {
+          "TMUX": "/tmp/tmux",
+          "TMUX_PANE": "%1"
+        }
+      ],
+      "result": "%1"
+    },
+    {
+      "fn": "detectTmux",
+      "args": [
+        {
+          "TMUX": "/tmp/tmux",
+          "TMUX_PANE": "%1"
+        }
+      ],
+      "result": {
+        "plexer": "tmux",
+        "handle": "%1"
+      }
+    },
+    {
+      "fn": "insideTmux",
+      "args": [
+        {
+          "TMUX": "socket"
+        }
+      ],
+      "result": true
+    },
+    {
+      "fn": "callerTmuxPane",
+      "args": [
+        {
+          "TMUX": "socket"
+        }
+      ]
+    },
+    {
+      "fn": "detectTmux",
+      "args": [
+        {
+          "TMUX": "socket"
+        }
+      ],
+      "result": {
+        "plexer": "tmux"
+      }
+    }
+  ]
+}

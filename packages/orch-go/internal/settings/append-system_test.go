@@ -9,7 +9,7 @@ import (
 )
 
 func TestAppendSystemParity(t *testing.T) {
-	for _, call := range parity.Calls(t, "scripts/parity/settings/append-system.ts") {
+	for _, call := range parity.LiveCalls(t, "scripts/parity/settings/append-system.ts") {
 		switch call.Fn {
 		case "PromptEntry":
 			parity.Same(t, call, PromptEntryFromText(parity.Arg[string](t, call, 0)))

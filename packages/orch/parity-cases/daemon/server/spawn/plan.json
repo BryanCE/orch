@@ -1,0 +1,14 @@
+{
+  "calls": [
+    {
+      "fn": "localAgentPlan",
+      "args": [
+        "worker-a",
+        null
+      ],
+      "result": {
+        "error": "agent worker-a has no form resolved here"
+      }
+    }
+  ]
+}

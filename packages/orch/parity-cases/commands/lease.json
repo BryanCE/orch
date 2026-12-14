@@ -1,0 +1,61 @@
+{
+  "calls": [
+    {
+      "fn": "cmdAdopt",
+      "args": [
+        "rows"
+      ],
+      "result": {
+        "output": "Orphan agents, held by no live agent:\n  alpha (a1)\n  beta (a2)\nAdopt them by name: orch adopt <name>...\n",
+        "error": null,
+        "sent": [
+          {
+            "method": "daemon-status"
+          },
+          {
+            "method": "orphans",
+            "params": {}
+          }
+        ]
+      }
+    },
+    {
+      "fn": "cmdAdopt",
+      "args": [
+        "empty"
+      ],
+      "result": {
+        "output": "No orphan agents.\n",
+        "error": null,
+        "sent": [
+          {
+            "method": "daemon-status"
+          },
+          {
+            "method": "orphans",
+            "params": {}
+          }
+        ]
+      }
+    },
+    {
+      "fn": "cmdAdopt",
+      "args": [
+        "refusal"
+      ],
+      "result": {
+        "output": "",
+        "error": "refused",
+        "sent": [
+          {
+            "method": "daemon-status"
+          },
+          {
+            "method": "orphans",
+            "params": {}
+          }
+        ]
+      }
+    }
+  ]
+}

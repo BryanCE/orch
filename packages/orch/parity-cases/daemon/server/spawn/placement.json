@@ -1,0 +1,10 @@
+{
+  "calls": [
+    {
+      "fn": "findGroupInSpace",
+      "args": [
+        "workers"
+      ]
+    }
+  ]
+}

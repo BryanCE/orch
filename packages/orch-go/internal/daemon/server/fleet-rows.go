@@ -352,13 +352,7 @@ func StatusRowFromEntity(
 		AskedBy:       askedByOf(key),
 	}
 	if lease.Lease != nil {
-		row.Lease = &struct {
-			// HolderAlive Whether that holder is still alive.
-			HolderAlive bool `json:"holderAlive"`
-
-			// HolderId The id of the holder that leases the agent.
-			HolderId string `json:"holderId"`
-		}{HolderAlive: lease.Lease.HolderAlive, HolderId: lease.Lease.HolderId}
+		row.Lease = &orchd.StatusRowLease{HolderAlive: lease.Lease.HolderAlive, HolderId: lease.Lease.HolderId}
 	}
 	if agentView != nil {
 		rootAgentID := agentView.RootAgentId

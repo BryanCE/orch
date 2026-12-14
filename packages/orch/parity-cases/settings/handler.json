@@ -1,0 +1,65 @@
+{
+  "calls": [
+    {
+      "fn": "ProjectEdit",
+      "args": [],
+      "result": [
+        3,
+        {
+          "kind": "project",
+          "directory": "<project>"
+        },
+        5
+      ]
+    },
+    {
+      "fn": "ProjectDirectoryAppears",
+      "args": [],
+      "result": [
+        "none",
+        {
+          "kind": "project",
+          "directory": "<project>"
+        },
+        4
+      ]
+    },
+    {
+      "fn": "GlobalEdit",
+      "args": [],
+      "result": [
+        true,
+        4,
+        {
+          "kind": "global"
+        },
+        7,
+        3
+      ]
+    },
+    {
+      "fn": "MalformedInstallKeepsLastGood",
+      "args": [],
+      "result": [
+        [
+          4,
+          3
+        ],
+        [
+          4,
+          3
+        ]
+      ]
+    },
+    {
+      "fn": "Reload",
+      "args": [],
+      "result": [
+        false,
+        {
+          "kind": "global"
+        }
+      ]
+    }
+  ]
+}

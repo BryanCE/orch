@@ -1,0 +1,193 @@
+{
+  "calls": [
+    {
+      "fn": "layerLabel",
+      "args": [
+        {
+          "scope": {
+            "kind": "project",
+            "directory": "/tmp/project",
+            "global": {
+              "scope": {
+                "kind": "global"
+              },
+              "file": "/tmp/settings.json"
+            }
+          },
+          "file": "/tmp/settings.json"
+        }
+      ],
+      "result": "local"
+    },
+    {
+      "fn": "layerLabel",
+      "args": [
+        {
+          "scope": {
+            "kind": "global"
+          },
+          "file": "/tmp/settings.json"
+        }
+      ],
+      "result": "global"
+    },
+    {
+      "fn": "displayValue",
+      "args": [
+        null
+      ],
+      "result": "(none)"
+    },
+    {
+      "fn": "displayValue",
+      "args": [
+        "text"
+      ],
+      "result": "text"
+    },
+    {
+      "fn": "displayValue",
+      "args": [
+        3
+      ],
+      "result": "3"
+    },
+    {
+      "fn": "displayValue",
+      "args": [
+        true
+      ],
+      "result": "true"
+    },
+    {
+      "fn": "displayValue",
+      "args": [
+        {
+          "a": [
+            1,
+            "x"
+          ]
+        }
+      ],
+      "result": "{\"a\":[1,\"x\"]}"
+    },
+    {
+      "fn": "displayValue",
+      "args": [
+        [
+          "x",
+          2
+        ]
+      ],
+      "result": "[\"x\",2]"
+    },
+    {
+      "fn": "displaySetting",
+      "args": [
+        [],
+        {
+          "kind": "sinks",
+          "choices": [
+            "desktop",
+            "webhook"
+          ],
+          "fields": {
+            "webhook": {
+              "name": "url"
+            }
+          },
+          "states": [
+            "done"
+          ],
+          "defaultStates": [
+            "blocked",
+            "done"
+          ]
+        }
+      ],
+      "result": "(none)"
+    },
+    {
+      "fn": "displaySetting",
+      "args": [
+        [
+          {
+            "id": "desktop",
+            "on": [
+              "done"
+            ]
+          },
+          {
+            "id": "webhook",
+            "url": "https://x",
+            "on": [
+              "blocked"
+            ]
+          },
+          {
+            "id": "webhook"
+          },
+          3
+        ],
+        {
+          "kind": "sinks",
+          "choices": [
+            "desktop",
+            "webhook"
+          ],
+          "fields": {
+            "webhook": {
+              "name": "url"
+            }
+          },
+          "states": [
+            "done"
+          ],
+          "defaultStates": [
+            "blocked",
+            "done"
+          ]
+        }
+      ],
+      "result": "desktop on done; webhook=https://x on blocked; webhook on blocked,done; 3"
+    },
+    {
+      "fn": "displaySetting",
+      "args": [
+        "plain",
+        {
+          "kind": "sinks",
+          "choices": [
+            "desktop",
+            "webhook"
+          ],
+          "fields": {
+            "webhook": {
+              "name": "url"
+            }
+          },
+          "states": [
+            "done"
+          ],
+          "defaultStates": [
+            "blocked",
+            "done"
+          ]
+        }
+      ],
+      "result": "plain"
+    },
+    {
+      "fn": "displaySetting",
+      "args": [
+        [
+          "plain"
+        ],
+        {
+          "kind": "text"
+        }
+      ],
+      "result": "[\"plain\"]"
+    }
+  ]
+}

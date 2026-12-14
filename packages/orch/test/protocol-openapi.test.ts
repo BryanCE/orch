@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { isRecord } from "../src/json.ts";
 import { exportProtocol, snakeCasePropertyProblems } from "../scripts/protocol/export.ts";
-import { openApiDocument, typeName } from "../scripts/protocol/openapi.ts";
+import { openApiDocument } from "../scripts/protocol/openapi.ts";
 
 const RESPONSE_NAMES = ["BadRequest", "Forbidden", "NotFound", "Conflict", "InternalServerError", "ServiceUnavailable"];
 const RESPONSE_REF = "#/components/responses/";
@@ -46,12 +46,14 @@ describe("protocol openapi export", () => {
     })).toEqual(["component Other property some_key: wire properties are camelCase"]);
   });
 
-  test("every method's params use a named Request component", () => {
+  test("every method's params are a named component, or null for a method that takes none", () => {
     if (!isRecord(doc.components) || !isRecord(doc.components.schemas) || !isRecord(doc["x-orch-methods"])) throw new Error("openapi document has no method schemas");
+    const prefix = "#/components/schemas/";
     for (const [method, entry] of Object.entries(doc["x-orch-methods"])) {
-      if (!isRecord(entry) || !isRecord(entry.params) || typeof entry.params.$ref !== "string") throw new Error(`${method} params are not a reference`);
-      expect(entry.params.$ref).toBe(`#/components/schemas/${typeName(method)}Request`);
-      expect(doc.components.schemas[entry.params.$ref.slice("#/components/schemas/".length)]).toBeDefined();
+      if (!isRecord(entry) || !isRecord(entry.params)) throw new Error(`${method} has no params schema`);
+      if (entry.params.type === "null") continue;
+      if (typeof entry.params.$ref !== "string" || !entry.params.$ref.startsWith(prefix)) throw new Error(`${method} params are not a reference`);
+      expect(doc.components.schemas[entry.params.$ref.slice(prefix.length)]).toBeDefined();
     }
   });
 

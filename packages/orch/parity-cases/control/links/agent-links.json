@@ -1,0 +1,52 @@
+{
+  "calls": [
+    {
+      "fn": "closedLinkError",
+      "args": [
+        "bridge",
+        {
+          "id": "delivery",
+          "message": {
+            "action": "abort"
+          }
+        }
+      ],
+      "result": {
+        "message": "bridge link is closed: abort delivery was not sent",
+        "name": "Error"
+      }
+    },
+    {
+      "fn": "isLinkDetached",
+      "args": [
+        {
+          "name": "LinkDetachedError"
+        }
+      ],
+      "result": true
+    },
+    {
+      "fn": "isLinkDetached",
+      "args": [
+        {}
+      ],
+      "result": false
+    },
+    {
+      "fn": "isLinkDetached",
+      "args": [
+        null
+      ],
+      "result": false
+    },
+    {
+      "fn": "detachedMessage",
+      "args": [
+        {
+          "name": "LinkDetachedError"
+        }
+      ],
+      "result": "no link for agent"
+    }
+  ]
+}

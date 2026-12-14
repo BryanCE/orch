@@ -12,6 +12,8 @@ import { whoAmI } from "../self.ts";
 import { requireLifecycleTargets } from "./index.ts";
 
 import type { Services } from "../../types/services.ts";
+import type { z } from "zod";
+import { RESET_OUTPUT } from "../../protocol/output/lifecycle.ts";
 
 interface ClearedAgent { key: string; handle: string; name: string }
 
@@ -56,7 +58,11 @@ export async function cmdNew(services: Services, args: string[]): Promise<void> 
   // A reset that could not re-pin its model left the agent on the wrong one, and
   // re-running reset is idempotent — unlike a spawn, nothing duplicates on retry.
   if ((await pinModels(services, services.logger, pins)).length) process.exitCode = EXIT_CODES.failure.code;
-  const results = cleared.map((agent) => ({ target: agent.handle, cleared: true, ready: true }));
-  if (json) process.stdout.write(JSON.stringify(results.length === 1 ? results[0] : results) + "\n");
+  if (json) {
+    const results: Extract<z.infer<typeof RESET_OUTPUT>, unknown[]> = cleared.map((agent) => ({ target: agent.handle, cleared: true, ready: true }));
+    const [only, ...rest] = results;
+    const output: z.infer<typeof RESET_OUTPUT> = only !== undefined && rest.length === 0 ? only : results;
+    process.stdout.write(JSON.stringify(output) + "\n");
+  }
   else for (const agent of cleared) process.stdout.write(`Pinned ${agent.name} to ${modelSpec(agent.model, agent.thinking)}.\n`);
 }

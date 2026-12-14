@@ -1,0 +1,194 @@
+{
+  "calls": [
+    {
+      "fn": "announcesWindows",
+      "args": [
+        null
+      ],
+      "result": false
+    },
+    {
+      "fn": "announcesWindows",
+      "args": [
+        "SSH-2.0-OpenSSH_for_Windows_9.5"
+      ],
+      "result": true
+    },
+    {
+      "fn": "announcesWindows",
+      "args": [
+        "SSH-2.0-OpenSSH_9.5"
+      ],
+      "result": false
+    },
+    {
+      "fn": "authorizeArgv",
+      "args": [
+        "/tmp/orch",
+        {
+          "dest": "agent@example.test"
+        },
+        {
+          "ssh_command": "ssh",
+          "ssh_keygen_command": "ssh-keygen",
+          "ssh_keyscan_command": "ssh-keyscan",
+          "connect_timeout_s": 10,
+          "keepalive_interval_s": 15,
+          "keepalive_count": 3,
+          "request_timeout_ms": 10000,
+          "deliver_timeout_ms": 60000,
+          "receipt_ttl_ms": 600000,
+          "ping_interval_ms": 5000,
+          "silence_timeout_ms": 15000,
+          "retry_after_loss_ms": 250,
+          "retry_reset_after_ms": 30000,
+          "retry_floor_ms": 1000,
+          "retry_cap_ms": 300000,
+          "resume_max_age_ms": 43200000
+        },
+        "ssh-ed25519 AAAA orch@test",
+        "host-id"
+      ],
+      "result": [
+        "-o",
+        "UserKnownHostsFile=\"/tmp/orch/ssh/known_hosts\"",
+        "-o",
+        "StrictHostKeyChecking=yes",
+        "-o",
+        "ConnectTimeout=10",
+        "--",
+        "agent@example.test",
+        "sh -c 's=\"$SHELL\"; k=$(printf '\\''%s'\\'' '\\''restrict,command=\"@LOGIN_SHELL@ -lic '\\''\\'\\'''\\''exec orch host serve --origin host-id'\\''\\'\\'''\\''\" ssh-ed25519 AAAA orch@test'\\'' | sed \"s|@LOGIN_SHELL@|$s|\"); f=\"$HOME/.ssh/authorized_keys\"; mkdir -p \"$HOME/.ssh\" && chmod 700 \"$HOME/.ssh\" && touch \"$f\"; { grep -vF '\\''AAAA'\\'' \"$f\" || true; } > \"$f.orch\" && printf '\\''%s\\n'\\'' \"$k\" >> \"$f.orch\" && mv \"$f.orch\" \"$f\" && chmod 600 \"$f\"; echo \"orch'\\''s key is authorized here.\"; echo \"orch=$(\"$s\" -lic '\\''command -v orch'\\'' </dev/null 2>/dev/null | tail -n 1)\"'"
+      ]
+    },
+    {
+      "fn": "authorizeArgv",
+      "args": [
+        "/tmp/orch",
+        {
+          "dest": "agent@example.test",
+          "shell": "windows",
+          "port": 2200
+        },
+        {
+          "ssh_command": "ssh",
+          "ssh_keygen_command": "ssh-keygen",
+          "ssh_keyscan_command": "ssh-keyscan",
+          "connect_timeout_s": 10,
+          "keepalive_interval_s": 15,
+          "keepalive_count": 3,
+          "request_timeout_ms": 10000,
+          "deliver_timeout_ms": 60000,
+          "receipt_ttl_ms": 600000,
+          "ping_interval_ms": 5000,
+          "silence_timeout_ms": 15000,
+          "retry_after_loss_ms": 250,
+          "retry_reset_after_ms": 30000,
+          "retry_floor_ms": 1000,
+          "retry_cap_ms": 300000,
+          "resume_max_age_ms": 43200000
+        },
+        "ssh-ed25519 AAAA orch@test",
+        "host-id"
+      ],
+      "result": [
+        "-o",
+        "UserKnownHostsFile=\"/tmp/orch/ssh/known_hosts\"",
+        "-o",
+        "StrictHostKeyChecking=yes",
+        "-o",
+        "ConnectTimeout=10",
+        "-p",
+        "2200",
+        "--",
+        "agent@example.test",
+        "powershell -NoProfile -NonInteractive -EncodedCommand JABQAHIAbwBnAHIAZQBzAHMAUAByAGUAZgBlAHIAZQBuAGMAZQA9ACcAUwBpAGwAZQBuAHQAbAB5AEMAbwBuAHQAaQBuAHUAZQAnADsAIAAkAGsAPQAnAHIAZQBzAHQAcgBpAGMAdAAsAGMAbwBtAG0AYQBuAGQAPQAiAG8AcgBjAGgAIABoAG8AcwB0ACAAcwBlAHIAdgBlACAALQAtAG8AcgBpAGcAaQBuACAAaABvAHMAdAAtAGkAZAAiACAAcwBzAGgALQBlAGQAMgA1ADUAMQA5ACAAQQBBAEEAQQAgAG8AcgBjAGgAQAB0AGUAcwB0ACcAOwAgACQAYgA9ACcAQQBBAEEAQQAnADsAIAAkAG8APQAoAEcAZQB0AC0AQwBvAG0AbQBhAG4AZAAgAG8AcgBjAGgAIAAtAEUAcgByAG8AcgBBAGMAdABpAG8AbgAgAFMAaQBsAGUAbgB0AGwAeQBDAG8AbgB0AGkAbgB1AGUAKQAuAFMAbwB1AHIAYwBlADsAIABpAGYAIAAoACgARwBlAHQALQBMAG8AYwBhAGwARwByAG8AdQBwAE0AZQBtAGIAZQByACAAQQBkAG0AaQBuAGkAcwB0AHIAYQB0AG8AcgBzACkALgBOAGEAbQBlACAALQBsAGkAawBlACAAIgAqAFwAJABlAG4AdgA6AFUAUwBFAFIATgBBAE0ARQAiACkAIAB7ACAAJABmAD0AIgAkAGUAbgB2ADoAUAByAG8AZwByAGEAbQBEAGEAdABhAFwAcwBzAGgAXABhAGQAbQBpAG4AaQBzAHQAcgBhAHQAbwByAHMAXwBhAHUAdABoAG8AcgBpAHoAZQBkAF8AawBlAHkAcwAiACAAfQAgAGUAbABzAGUAIAB7ACAATgBlAHcALQBJAHQAZQBtACAALQBJAHQAZQBtAFQAeQBwAGUAIABEAGkAcgBlAGMAdABvAHIAeQAgAC0ARgBvAHIAYwBlACAAIgAkAEgATwBNAEUAXAAuAHMAcwBoACIAIAB8ACAATwB1AHQALQBOAHUAbABsADsAIAAkAGYAPQAiACQASABPAE0ARQBcAC4AcwBzAGgAXABhAHUAdABoAG8AcgBpAHoAZQBkAF8AawBlAHkAcwAiACAAfQA7ACAAJAByAGUAcwB0AD0AQAAoACkAOwAgAGkAZgAgACgAVABlAHMAdAAtAFAAYQB0AGgAIAAkAGYAKQAgAHsAIAAkAHIAZQBzAHQAPQBAACgARwBlAHQALQBDAG8AbgB0AGUAbgB0ACAAJABmACAAfAAgAFcAaABlAHIAZQAtAE8AYgBqAGUAYwB0ACAAewAgACQAXwAgAC0AbgBvAHQAbABpAGsAZQAgACIAKgAkAGIAKgAiACAAfQApACAAfQA7ACAAUwBlAHQALQBDAG8AbgB0AGUAbgB0ACAAJABmACAAKAAkAHIAZQBzAHQAIAArACAAJABrACkAOwAgAGkAZgAgACgAJABmACAALQBsAGkAawBlACAAJwAqAGEAZABtAGkAbgBpAHMAdAByAGEAdABvAHIAcwBfAGEAdQB0AGgAbwByAGkAegBlAGQAXwBrAGUAeQBzACcAKQAgAHsAIABpAGMAYQBjAGwAcwAgACQAZgAgAC8AaQBuAGgAZQByAGkAdABhAG4AYwBlADoAcgAgAC8AZwByAGEAbgB0ACAAQQBkAG0AaQBuAGkAcwB0AHIAYQB0AG8AcgBzADoARgAgAC8AZwByAGEAbgB0ACAAUwBZAFMAVABFAE0AOgBGACAAfAAgAE8AdQB0AC0ATgB1AGwAbAAgAH0AOwAgACIAbwByAGMAaAAnAHMAIABrAGUAeQAgAGkAcwAgAGEAdQB0AGgAbwByAGkAegBlAGQAIABoAGUAcgBlAC4AIgA7ACAAIgBvAHIAYwBoAD0AJABvACIA"
+      ]
+    },
+    {
+      "fn": "authorizeArgv",
+      "args": [
+        "/tmp/orch",
+        {
+          "dest": "agent@example.test",
+          "shell": "wsl"
+        },
+        {
+          "ssh_command": "ssh",
+          "ssh_keygen_command": "ssh-keygen",
+          "ssh_keyscan_command": "ssh-keyscan",
+          "connect_timeout_s": 10,
+          "keepalive_interval_s": 15,
+          "keepalive_count": 3,
+          "request_timeout_ms": 10000,
+          "deliver_timeout_ms": 60000,
+          "receipt_ttl_ms": 600000,
+          "ping_interval_ms": 5000,
+          "silence_timeout_ms": 15000,
+          "retry_after_loss_ms": 250,
+          "retry_reset_after_ms": 30000,
+          "retry_floor_ms": 1000,
+          "retry_cap_ms": 300000,
+          "resume_max_age_ms": 43200000
+        },
+        "ssh-ed25519 AAAA orch@test",
+        "host-id"
+      ],
+      "result": [
+        "-o",
+        "UserKnownHostsFile=\"/tmp/orch/ssh/known_hosts\"",
+        "-o",
+        "StrictHostKeyChecking=yes",
+        "-o",
+        "ConnectTimeout=10",
+        "--",
+        "agent@example.test",
+        "powershell -NoProfile -NonInteractive -EncodedCommand JABQAHIAbwBnAHIAZQBzAHMAUAByAGUAZgBlAHIAZQBuAGMAZQA9ACcAUwBpAGwAZQBuAHQAbAB5AEMAbwBuAHQAaQBuAHUAZQAnADsAIAAkAGsAPQAnAHIAZQBzAHQAcgBpAGMAdAAsAGMAbwBtAG0AYQBuAGQAPQAiAHcAcwBsAC4AZQB4AGUAIAAtAGUAIABAAEwATwBHAEkATgBfAFMASABFAEwATABAACAALQBsAGkAYwAgAFwAIgBlAHgAZQBjACAAbwByAGMAaAAgAGgAbwBzAHQAIABzAGUAcgB2AGUAIAAtAC0AbwByAGkAZwBpAG4AIABoAG8AcwB0AC0AaQBkAFwAIgAiACAAcwBzAGgALQBlAGQAMgA1ADUAMQA5ACAAQQBBAEEAQQAgAG8AcgBjAGgAQAB0AGUAcwB0ACcAOwAgACQAYgA9ACcAQQBBAEEAQQAnADsAIAAkAHMAPQAoACgAdwBzAGwALgBlAHgAZQAgAC0AZQAgAGcAZQB0AGUAbgB0ACAAcABhAHMAcwB3AGQAIAAoAHcAcwBsAC4AZQB4AGUAIAAtAGUAIABpAGQAIAAtAHUAbgApACkAIAAtAHMAcABsAGkAdAAgACcAOgAnACkAWwA2AF0AOwAgACQAawA9ACQAawAuAFIAZQBwAGwAYQBjAGUAKAAnAEAATABPAEcASQBOAF8AUwBIAEUATABMAEAAJwAsACQAcwApADsAIAAkAG8APQB3AHMAbAAuAGUAeABlACAALQBlACAAJABzACAALQBsAGkAYwAgACcAYwBvAG0AbQBhAG4AZAAgAC0AdgAgAG8AcgBjAGgAJwAgADIAPgAkAG4AdQBsAGwAIAB8ACAAUwBlAGwAZQBjAHQALQBPAGIAagBlAGMAdAAgAC0ATABhAHMAdAAgADEAOwAgAGkAZgAgACgAKABHAGUAdAAtAEwAbwBjAGEAbABHAHIAbwB1AHAATQBlAG0AYgBlAHIAIABBAGQAbQBpAG4AaQBzAHQAcgBhAHQAbwByAHMAKQAuAE4AYQBtAGUAIAAtAGwAaQBrAGUAIAAiACoAXAAkAGUAbgB2ADoAVQBTAEUAUgBOAEEATQBFACIAKQAgAHsAIAAkAGYAPQAiACQAZQBuAHYAOgBQAHIAbwBnAHIAYQBtAEQAYQB0AGEAXABzAHMAaABcAGEAZABtAGkAbgBpAHMAdAByAGEAdABvAHIAcwBfAGEAdQB0AGgAbwByAGkAegBlAGQAXwBrAGUAeQBzACIAIAB9ACAAZQBsAHMAZQAgAHsAIABOAGUAdwAtAEkAdABlAG0AIAAtAEkAdABlAG0AVAB5AHAAZQAgAEQAaQByAGUAYwB0AG8AcgB5ACAALQBGAG8AcgBjAGUAIAAiACQASABPAE0ARQBcAC4AcwBzAGgAIgAgAHwAIABPAHUAdAAtAE4AdQBsAGwAOwAgACQAZgA9ACIAJABIAE8ATQBFAFwALgBzAHMAaABcAGEAdQB0AGgAbwByAGkAegBlAGQAXwBrAGUAeQBzACIAIAB9ADsAIAAkAHIAZQBzAHQAPQBAACgAKQA7ACAAaQBmACAAKABUAGUAcwB0AC0AUABhAHQAaAAgACQAZgApACAAewAgACQAcgBlAHMAdAA9AEAAKABHAGUAdAAtAEMAbwBuAHQAZQBuAHQAIAAkAGYAIAB8ACAAVwBoAGUAcgBlAC0ATwBiAGoAZQBjAHQAIAB7ACAAJABfACAALQBuAG8AdABsAGkAawBlACAAIgAqACQAYgAqACIAIAB9ACkAIAB9ADsAIABTAGUAdAAtAEMAbwBuAHQAZQBuAHQAIAAkAGYAIAAoACQAcgBlAHMAdAAgACsAIAAkAGsAKQA7ACAAaQBmACAAKAAkAGYAIAAtAGwAaQBrAGUAIAAnACoAYQBkAG0AaQBuAGkAcwB0AHIAYQB0AG8AcgBzAF8AYQB1AHQAaABvAHIAaQB6AGUAZABfAGsAZQB5AHMAJwApACAAewAgAGkAYwBhAGMAbABzACAAJABmACAALwBpAG4AaABlAHIAaQB0AGEAbgBjAGUAOgByACAALwBnAHIAYQBuAHQAIABBAGQAbQBpAG4AaQBzAHQAcgBhAHQAbwByAHMAOgBGACAALwBnAHIAYQBuAHQAIABTAFkAUwBUAEUATQA6AEYAIAB8ACAATwB1AHQALQBOAHUAbABsACAAfQA7ACAAIgBvAHIAYwBoACcAcwAgAGsAZQB5ACAAaQBzACAAYQB1AHQAaABvAHIAaQB6AGUAZAAgAGgAZQByAGUALgAiADsAIAAiAG8AcgBjAGgAPQAkAG8AIgA="
+      ]
+    },
+    {
+      "fn": "authorizeStep",
+      "args": [
+        {
+          "dest": "agent@example.test"
+        },
+        "ssh-ed25519 AAAA orch@test",
+        "host-id"
+      ],
+      "result": {
+        "where": "a terminal",
+        "command": "s=\"$SHELL\"; k=$(printf '%s' 'restrict,command=\"@LOGIN_SHELL@ -lic '\\''exec orch host serve --origin host-id'\\''\" ssh-ed25519 AAAA orch@test' | sed \"s|@LOGIN_SHELL@|$s|\"); f=\"$HOME/.ssh/authorized_keys\"; mkdir -p \"$HOME/.ssh\" && chmod 700 \"$HOME/.ssh\" && touch \"$f\"; { grep -vF 'AAAA' \"$f\" || true; } > \"$f.orch\" && printf '%s\\n' \"$k\" >> \"$f.orch\" && mv \"$f.orch\" \"$f\" && chmod 600 \"$f\"; echo \"orch's key is authorized here.\"; echo \"orch=$(\"$s\" -lic 'command -v orch' </dev/null 2>/dev/null | tail -n 1)\""
+      }
+    },
+    {
+      "fn": "authorizeStep",
+      "args": [
+        {
+          "dest": "agent@example.test",
+          "shell": "windows"
+        },
+        "ssh-ed25519 AAAA orch@test",
+        "host-id"
+      ],
+      "result": {
+        "where": "PowerShell as Administrator",
+        "command": "$ProgressPreference='SilentlyContinue'; $k='restrict,command=\"orch host serve --origin host-id\" ssh-ed25519 AAAA orch@test'; $b='AAAA'; $o=(Get-Command orch -ErrorAction SilentlyContinue).Source; if ((Get-LocalGroupMember Administrators).Name -like \"*\\$env:USERNAME\") { $f=\"$env:ProgramData\\ssh\\administrators_authorized_keys\" } else { New-Item -ItemType Directory -Force \"$HOME\\.ssh\" | Out-Null; $f=\"$HOME\\.ssh\\authorized_keys\" }; $rest=@(); if (Test-Path $f) { $rest=@(Get-Content $f | Where-Object { $_ -notlike \"*$b*\" }) }; Set-Content $f ($rest + $k); if ($f -like '*administrators_authorized_keys') { icacls $f /inheritance:r /grant Administrators:F /grant SYSTEM:F | Out-Null }; \"orch's key is authorized here.\"; \"orch=$o\""
+      }
+    },
+    {
+      "fn": "authorizeStep",
+      "args": [
+        {
+          "dest": "agent@example.test",
+          "shell": "wsl"
+        },
+        "ssh-ed25519 AAAA orch@test",
+        "host-id"
+      ],
+      "result": {
+        "where": "PowerShell as Administrator",
+        "command": "$ProgressPreference='SilentlyContinue'; $k='restrict,command=\"wsl.exe -e @LOGIN_SHELL@ -lic \\\"exec orch host serve --origin host-id\\\"\" ssh-ed25519 AAAA orch@test'; $b='AAAA'; $s=((wsl.exe -e getent passwd (wsl.exe -e id -un)) -split ':')[6]; $k=$k.Replace('@LOGIN_SHELL@',$s); $o=wsl.exe -e $s -lic 'command -v orch' 2>$null | Select-Object -Last 1; if ((Get-LocalGroupMember Administrators).Name -like \"*\\$env:USERNAME\") { $f=\"$env:ProgramData\\ssh\\administrators_authorized_keys\" } else { New-Item -ItemType Directory -Force \"$HOME\\.ssh\" | Out-Null; $f=\"$HOME\\.ssh\\authorized_keys\" }; $rest=@(); if (Test-Path $f) { $rest=@(Get-Content $f | Where-Object { $_ -notlike \"*$b*\" }) }; Set-Content $f ($rest + $k); if ($f -like '*administrators_authorized_keys') { icacls $f /inheritance:r /grant Administrators:F /grant SYSTEM:F | Out-Null }; \"orch's key is authorized here.\"; \"orch=$o\""
+      }
+    }
+  ]
+}

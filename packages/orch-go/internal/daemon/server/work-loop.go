@@ -712,7 +712,7 @@ func RunWorkLoop(ctx context.Context, state *DaemonState, options types.WorkOpti
 		if options.Signal != nil {
 			waitCtx = options.Signal
 		}
-		if err := options.Wake.Next(waitCtx, options.TickMs); err != nil {
+		if err := options.Wake.Next(waitCtx, options.TickMs()); err != nil {
 			return err
 		}
 	}

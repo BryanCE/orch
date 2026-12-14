@@ -1,0 +1,36 @@
+{
+  "calls": [
+    {
+      "fn": "resultText",
+      "args": [
+        {
+          "text": "value"
+        }
+      ],
+      "result": "value"
+    },
+    {
+      "fn": "resultText",
+      "args": [
+        {
+          "text": 3
+        }
+      ]
+    },
+    {
+      "fn": "resultText",
+      "args": [
+        null
+      ]
+    },
+    {
+      "fn": "die",
+      "args": [
+        "refused"
+      ],
+      "result": {
+        "error": "refused"
+      }
+    }
+  ]
+}

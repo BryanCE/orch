@@ -39,16 +39,16 @@ func spawnHeadlessSmokeAgent(ctx context.Context, services types.Services, cwd, 
 	for _, view := range first.Views {
 		before[view.Id] = struct{}{}
 	}
-	if err := spawnindex.CmdSpawn(ctx, services, []string{smokeAgentName, "--plexer", "headless", "--dir", cwd, "--prompt", prompt}); err != nil {
+	if err := spawnindex.CmdSpawn(ctx, services, []string{smokeAgentName, "--form", "oneshot", "--dir", cwd, "--prompt", prompt}); err != nil {
 		return "", err
 	}
 	second, err := commands.ReadFleet(ctx, client, true)
 	if err != nil {
 		return "", err
 	}
-	// The row that was not there before the single-agent spawn IS the smoke agent. Nothing here
-	// re-checks the plexer: `--plexer headless` above already decided it, and re-asserting it as a
-	// string comparison would be the environment-id branch Rule 11 bans.
+	// The row that was not there before the single-agent spawn IS the smoke agent. The spawn names the
+	// form it needs, one that runs with no terminal, and orchd places it on a backend that runs that
+	// form: nothing here names or re-checks a backend.
 	for _, view := range second.Views {
 		if _, known := before[view.Id]; !known {
 			return view.Id, nil

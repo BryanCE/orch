@@ -1,0 +1,194 @@
+{
+  "calls": [
+    {
+      "fn": "spaceOfIn",
+      "args": [
+        {
+          "agent-a": {
+            "id": "agent-a",
+            "name": "agent-a",
+            "label": null,
+            "harnessId": "pi",
+            "createdAt": 0,
+            "kind": "agent",
+            "spawnedBy": null,
+            "spawnedByName": null,
+            "rootAgentId": "agent-a",
+            "heldBy": null,
+            "environment": {
+              "plexer": null,
+              "handle": null,
+              "space": "space-a",
+              "worktree": null,
+              "branch": null,
+              "worktreeBase": null,
+              "worktreeProvider": null,
+              "host": {
+                "id": "host-a",
+                "name": "host-a",
+                "os": "linux"
+              },
+              "cwd": "/"
+            },
+            "tuning": {
+              "model": null,
+              "thinking": null
+            },
+            "form": null,
+            "endedAt": null
+          }
+        },
+        "agent-a"
+      ],
+      "result": "space-a"
+    },
+    {
+      "fn": "spaceOfIn",
+      "args": [
+        {
+          "agent-a": {
+            "id": "agent-a",
+            "name": "agent-a",
+            "label": null,
+            "harnessId": "pi",
+            "createdAt": 0,
+            "kind": "agent",
+            "spawnedBy": null,
+            "spawnedByName": null,
+            "rootAgentId": "agent-a",
+            "heldBy": null,
+            "environment": {
+              "plexer": null,
+              "handle": null,
+              "space": "space-a",
+              "worktree": null,
+              "branch": null,
+              "worktreeBase": null,
+              "worktreeProvider": null,
+              "host": {
+                "id": "host-a",
+                "name": "host-a",
+                "os": "linux"
+              },
+              "cwd": "/"
+            },
+            "tuning": {
+              "model": null,
+              "thinking": null
+            },
+            "form": null,
+            "endedAt": null
+          }
+        },
+        "missing"
+      ],
+      "result": null
+    },
+    {
+      "fn": "spaceOfIn",
+      "args": [
+        {
+          "agent-a": {
+            "id": "agent-a",
+            "name": "agent-a",
+            "label": null,
+            "harnessId": "pi",
+            "createdAt": 0,
+            "kind": "agent",
+            "spawnedBy": null,
+            "spawnedByName": null,
+            "rootAgentId": "agent-a",
+            "heldBy": null,
+            "environment": {
+              "plexer": null,
+              "handle": null,
+              "space": "space-a",
+              "worktree": null,
+              "branch": null,
+              "worktreeBase": null,
+              "worktreeProvider": null,
+              "host": {
+                "id": "host-a",
+                "name": "host-a",
+                "os": "linux"
+              },
+              "cwd": "/"
+            },
+            "tuning": {
+              "model": null,
+              "thinking": null
+            },
+            "form": null,
+            "endedAt": null
+          }
+        },
+        null
+      ],
+      "result": null
+    },
+    {
+      "fn": "sameSpace",
+      "args": [
+        "space-a",
+        "space-a"
+      ],
+      "result": true
+    },
+    {
+      "fn": "sameSpace",
+      "args": [
+        "space-a",
+        "space-b"
+      ],
+      "result": false
+    },
+    {
+      "fn": "sameSpace",
+      "args": [
+        null,
+        "space-a"
+      ],
+      "result": false
+    },
+    {
+      "fn": "sameSpace",
+      "args": [
+        "",
+        ""
+      ],
+      "result": true
+    },
+    {
+      "fn": "withinSpaceCeiling",
+      "args": [
+        "space-a",
+        null
+      ],
+      "result": true
+    },
+    {
+      "fn": "withinSpaceCeiling",
+      "args": [
+        "space-a",
+        "space-a"
+      ],
+      "result": true
+    },
+    {
+      "fn": "withinSpaceCeiling",
+      "args": [
+        "space-a",
+        "space-b"
+      ],
+      "result": false
+    },
+    {
+      "fn": "withinSpaceCeiling",
+      "args": [
+        null,
+        "space-a"
+      ],
+      "result": false
+    }
+  ]
+}

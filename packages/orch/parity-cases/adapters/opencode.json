@@ -1,0 +1,156 @@
+{
+  "calls": [
+    {
+      "fn": "DetectState",
+      "args": [
+        {}
+      ],
+      "result": "working"
+    },
+    {
+      "fn": "DetectState",
+      "args": [
+        {
+          "signal": "SIGTERM"
+        }
+      ],
+      "result": "error"
+    },
+    {
+      "fn": "DetectState",
+      "args": [
+        {
+          "exitCode": 0
+        }
+      ],
+      "result": "done"
+    },
+    {
+      "fn": "DetectState",
+      "args": [
+        {
+          "exitCode": 1
+        }
+      ],
+      "result": "error"
+    },
+    {
+      "fn": "ExtractResult",
+      "args": [
+        {
+          "output": ""
+        }
+      ],
+      "result": null
+    },
+    {
+      "fn": "ExtractResult",
+      "args": [
+        {
+          "output": "not json\n{\"type\":\"text\",\"part\":{\"messageID\":\"a\",\"text\":\" first \"}}\n{\"type\":\"text\",\"part\":{\"messageID\":\"b\",\"text\":\"last\"}}\n{\"type\":\"text\",\"part\":{\"messageID\":\"b\",\"text\":\" 東京 \"}}"
+        }
+      ],
+      "result": "last東京"
+    },
+    {
+      "fn": "ExtractResult",
+      "args": [
+        {
+          "output": "null\n[]\n{}\n{\"type\":\"other\"}"
+        }
+      ],
+      "result": "null\n[]\n{}\n{\"type\":\"other\"}"
+    },
+    {
+      "fn": "ExtractResult",
+      "args": [
+        {
+          "output": "fallback result"
+        }
+      ],
+      "result": "fallback result"
+    },
+    {
+      "fn": "InteractiveArgv",
+      "args": [
+        {}
+      ],
+      "result": [
+        "opencode"
+      ]
+    },
+    {
+      "fn": "HeadlessCmd",
+      "args": [
+        "hello",
+        {}
+      ],
+      "result": [
+        "opencode",
+        "run",
+        "--format",
+        "json",
+        "hello"
+      ]
+    },
+    {
+      "fn": "Message",
+      "args": [
+        {
+          "key": "agent",
+          "text": "hello"
+        }
+      ],
+      "result": null
+    },
+    {
+      "fn": "ListModels",
+      "args": [
+        {}
+      ],
+      "result": [
+        {
+          "spec": "provider/model"
+        },
+        {
+          "spec": "other/model-2"
+        }
+      ]
+    },
+    {
+      "fn": "LifecycleCmd",
+      "args": [
+        "reset"
+      ],
+      "result": null
+    },
+    {
+      "fn": "LifecycleCmd",
+      "args": [
+        "reload"
+      ],
+      "result": null
+    },
+    {
+      "fn": "LifecycleCmd",
+      "args": [
+        "restart"
+      ],
+      "result": {
+        "text": "/exit"
+      }
+    },
+    {
+      "fn": "ResumeArgv",
+      "args": [
+        {},
+        "session-id"
+      ],
+      "result": [
+        "opencode",
+        "--session",
+        "session-id"
+      ]
+    }
+  ]
+}

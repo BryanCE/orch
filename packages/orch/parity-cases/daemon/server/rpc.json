@@ -1,0 +1,68 @@
+{
+  "calls": [
+    {
+      "fn": "subscriberBehind",
+      "args": [
+        0,
+        null
+      ],
+      "result": false
+    },
+    {
+      "fn": "subscriberBehind",
+      "args": [
+        0,
+        0
+      ],
+      "result": false
+    },
+    {
+      "fn": "subscriberBehind",
+      "args": [
+        1,
+        0
+      ],
+      "result": true
+    },
+    {
+      "fn": "subscriberBehind",
+      "args": [
+        4,
+        4
+      ],
+      "result": false
+    },
+    {
+      "fn": "subscriberBehind",
+      "args": [
+        5,
+        4
+      ],
+      "result": true
+    },
+    {
+      "fn": "subscriberBehind",
+      "args": [
+        8388608,
+        8388608
+      ],
+      "result": false
+    },
+    {
+      "fn": "subscriberBehind",
+      "args": [
+        8388609,
+        8388608
+      ],
+      "result": true
+    },
+    {
+      "fn": "subscriberBehind",
+      "args": [
+        10,
+        null
+      ],
+      "result": false
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "calls": [
+    {
+      "fn": "orchDirAt",
+      "args": [
+        "/tmp/orch"
+      ],
+      "result": "/tmp/orch"
+    },
+    {
+      "fn": "envOrchDir",
+      "args": [
+        "/tmp/from-env",
+        "/tmp/home"
+      ],
+      "result": "/tmp/from-env"
+    },
+    {
+      "fn": "envOrchDir",
+      "args": [
+        "",
+        "/tmp/home"
+      ],
+      "result": {
+        "error": "An orch dir is a non-empty path."
+      }
+    }
+  ]
+}

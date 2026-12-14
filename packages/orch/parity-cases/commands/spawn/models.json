@@ -1,0 +1,76 @@
+{
+  "calls": [
+    {
+      "fn": "refuseModelChange",
+      "args": [
+        "claude",
+        {
+          "takesModel": true
+        },
+        "opus",
+        "sonnet"
+      ]
+    },
+    {
+      "fn": "refuseModelChange",
+      "args": [
+        "claude",
+        {
+          "takesModel": false
+        },
+        null,
+        "sonnet"
+      ]
+    },
+    {
+      "fn": "refuseModelChange",
+      "args": [
+        "claude",
+        {
+          "takesModel": false
+        },
+        "",
+        "sonnet"
+      ]
+    },
+    {
+      "fn": "refuseModelChange",
+      "args": [
+        "claude",
+        {
+          "takesModel": false
+        },
+        "opus",
+        "opus"
+      ]
+    },
+    {
+      "fn": "refuseModelChange",
+      "args": [
+        "claude",
+        {
+          "takesModel": false
+        },
+        "opus",
+        "sonnet"
+      ],
+      "result": {
+        "error": "claude cannot change a running session's model (opus); spawn a new agent on sonnet"
+      }
+    },
+    {
+      "fn": "refuseModelChange",
+      "args": [
+        "pi",
+        {
+          "takesModel": false
+        },
+        "旧模型",
+        "新模型"
+      ],
+      "result": {
+        "error": "pi cannot change a running session's model (旧模型); spawn a new agent on 新模型"
+      }
+    }
+  ]
+}

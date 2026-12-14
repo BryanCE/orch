@@ -22,10 +22,7 @@ import (
 )
 
 // notifyTestOutcome is what one sink answered to a test event.
-type notifyTestOutcome = struct {
-	Ok   bool   `json:"ok"`
-	Sink string `json:"sink"`
-}
+type notifyTestOutcome = orchd.NotifySinkOutcome
 
 // playSound plays the notification sound on this machine.
 func playSound(ctx context.Context) bool {
@@ -61,27 +58,11 @@ func checkFindings(results []types.CheckResult) []orchd.CheckFinding {
 }
 
 // checkBackendsOf is the backend reports one check looked at, nil when the check carries none.
-func checkBackendsOf(reports []types.DoctorBackendReport) *[]struct {
-	Active        *bool     `json:"active,omitempty"`
-	Detected      *bool     `json:"detected,omitempty"`
-	Enabled       *bool     `json:"enabled,omitempty"`
-	Id            string    `json:"id"`
-	InsideSession bool      `json:"insideSession"`
-	Roles         *[]string `json:"roles,omitempty"`
-	Space         *string   `json:"space"`
-} {
+func checkBackendsOf(reports []types.DoctorBackendReport) *[]orchd.CheckBackend {
 	if reports == nil {
 		return nil
 	}
-	backends := make([]struct {
-		Active        *bool     `json:"active,omitempty"`
-		Detected      *bool     `json:"detected,omitempty"`
-		Enabled       *bool     `json:"enabled,omitempty"`
-		Id            string    `json:"id"`
-		InsideSession bool      `json:"insideSession"`
-		Roles         *[]string `json:"roles,omitempty"`
-		Space         *string   `json:"space"`
-	}, len(reports))
+	backends := make([]orchd.CheckBackend, len(reports))
 	for index, report := range reports {
 		backends[index].Active = report.Active
 		backends[index].Detected = report.Detected
@@ -97,31 +78,19 @@ func checkBackendsOf(reports []types.DoctorBackendReport) *[]struct {
 }
 
 // checkFixOf is the fix one check offers, nil when it offers none.
-func checkFixOf(fix *types.FixDescriptor) *struct {
-	Description string `json:"description"`
-	Destructive *bool  `json:"destructive,omitempty"`
-} {
+func checkFixOf(fix *types.FixDescriptor) *orchd.CheckFix {
 	if fix == nil {
 		return nil
 	}
-	return &struct {
-		Description string `json:"description"`
-		Destructive *bool  `json:"destructive,omitempty"`
-	}{Description: fix.Description, Destructive: fix.Destructive}
+	return &orchd.CheckFix{Description: fix.Description, Destructive: fix.Destructive}
 }
 
 // checkIgnoredOf is the malformed records one check skipped, nil when it skipped none.
-func checkIgnoredOf(records []types.IgnoredPresenceRecord) *[]struct {
-	Path   string `json:"path"`
-	Reason string `json:"reason"`
-} {
+func checkIgnoredOf(records []types.IgnoredPresenceRecord) *[]orchd.IgnoredRecord {
 	if len(records) == 0 {
 		return nil
 	}
-	ignored := make([]struct {
-		Path   string `json:"path"`
-		Reason string `json:"reason"`
-	}, len(records))
+	ignored := make([]orchd.IgnoredRecord, len(records))
 	for index, record := range records {
 		ignored[index].Path = record.Path
 		ignored[index].Reason = record.Reason
@@ -222,7 +191,7 @@ func NotifyTest(ctx context.Context, state *server.DaemonState, params wire.Noti
 	tab := "notify"
 	model := "test:medium"
 	event, err := orchd.NewNotifyEventTransition(orchd.NotifyEventTransition{
-		Type: orchd.NotifyEvent0Type("transition"),
+		Type: orchd.NotifyEventTransitionType("transition"),
 		Key:  "test:notify",
 		// A test event about no agent, sent from this machine.
 		Host:     identity,

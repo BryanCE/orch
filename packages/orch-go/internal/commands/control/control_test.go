@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 )
 
 func TestPipedText(t *testing.T) {
@@ -65,7 +66,7 @@ func TestPromptBody(t *testing.T) {
 }
 
 func TestModelReportJSON(t *testing.T) {
-	report := modelReport{Target: "p1", Name: "alpha", Requested: "y", Now: "pi/y"}
+	report := orchd.ModelOutput{Target: "p1", Name: "alpha", Requested: "y", Now: "pi/y"}
 	data, err := json.Marshal(report)
 	want := `{"target":"p1","name":"alpha","requested":"y","old":null,"now":"pi/y","unchanged":false}`
 	if err != nil || string(data) != want {

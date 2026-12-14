@@ -87,7 +87,7 @@ export interface SessionLaunch {
 /** The model the launch asks for, with the thinking level as a variant when the model offers it. */
 async function launchModel(server: OpencodeServer, spec: string, thinking: ThinkingLevel | undefined, context: SessionOpenContext): Promise<ModelRef> {
   const ref = parseModel(spec);
-  const { server_ready_ms: waitMs, spawn_attach_poll_ms: pollMs } = context.settings.timeouts;
+  const { server_ready_ms: waitMs, spawn_attach_poll_ms: pollMs } = context.settings().timeouts;
   // A cold server lists a partial catalogue at first (t3code's makeOpenCode2ModelLoader); read it
   // again until the model shows or the wait runs out.
   const deadline = Date.now() + waitMs;
@@ -255,7 +255,7 @@ export function driveSession(server: OpencodeServer, openedId: string, cwd: stri
    *  and the permission requests that are open now. */
   const catchUp = async (): Promise<void> => {
     const id = sessionId;
-    const limit = context.settings.servers.backfill_messages;
+    const limit = context.settings().servers.backfill_messages;
     const [listed, active, requested] = await Promise.all([
       server.call("GET", `${sessionPath(id, "/message")}?order=desc&limit=${String(limit)}`),
       server.call("GET", "/api/session/active"),

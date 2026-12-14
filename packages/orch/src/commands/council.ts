@@ -19,6 +19,8 @@ import type { Invocation } from "../cli/spec.ts";
 import type { ParamsOf, ResultOf } from "../protocol/methods.ts";
 import type { Services } from "../types/services.ts";
 import type { OrchSettings } from "../types/settings.ts";
+import { COUNCIL_CLOSE_OUTPUT } from "../protocol/output/settings.ts";
+import type { z } from "zod";
 
 type CouncilScores = ResultOf<"council-scores">;
 type CouncilReview = CouncilScores["reviews"][number];
@@ -154,7 +156,8 @@ async function close(services: Services, invocation: Invocation): Promise<void> 
   if (name === undefined || invocation.positional.length > 1) throw usageError(invocation);
   const { closed } = await writeRpc(services, "council-close", { name, cwd: councilCwd(invocation) });
   if (invocation.flags.has("--json")) {
-    process.stdout.write(JSON.stringify({ council: name, closed }) + "\n");
+    const output: z.infer<typeof COUNCIL_CLOSE_OUTPUT> = { council: name, closed };
+    process.stdout.write(JSON.stringify(output) + "\n");
     return;
   }
   process.stdout.write(closed.length === 0 ? `Closed council ${name}. No member was still running.\n` : `Closed council ${name} and its members: ${closed.join(", ")}.\n`);

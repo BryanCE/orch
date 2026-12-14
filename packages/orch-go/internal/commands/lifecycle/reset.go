@@ -69,23 +69,17 @@ type ownedTarget struct {
 	Harness *string
 }
 
-// resetResult is one agent's entry in `orch reset --json`.
-type resetResult struct {
-	Target  string `json:"target"`
-	Cleared bool   `json:"cleared"`
-	Ready   bool   `json:"ready"`
-}
-
 // resetResults is the JSON a reset prints: the one result when one agent was reset, else the list.
-func resetResults(cleared []clearedTuning) any {
-	results := make([]resetResult, len(cleared))
+func resetResults(cleared []clearedTuning) (orchd.ResetOutput, error) {
+	results := make([]orchd.ResetResult, len(cleared))
 	for i, agent := range cleared {
-		results[i] = resetResult{Target: agent.Handle, Cleared: true, Ready: true}
+		results[i] = orchd.ResetResult{Target: agent.Handle, Cleared: true, Ready: true}
 	}
+	output := orchd.ResetOutput{}
 	if len(results) == 1 {
-		return results[0]
+		return output, output.FromResetResult(results[0])
 	}
-	return results
+	return output, output.FromResetOutput1(results)
 }
 
 func pinnedLine(agent clearedTuning) string {
@@ -173,7 +167,11 @@ func CmdNew(ctx context.Context, services types.DaemonClient, args []string) err
 		commands.ExitCode = orchd.ExitCodeFailure
 	}
 	if json {
-		return commands.PrintJSON(resetResults(cleared), false)
+		output, err := resetResults(cleared)
+		if err != nil {
+			return err
+		}
+		return commands.PrintJSON(output, false)
 	}
 	for _, agent := range cleared {
 		fmt.Fprint(commands.Stdout, pinnedLine(agent))

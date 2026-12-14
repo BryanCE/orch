@@ -42,7 +42,7 @@ func makeParityStore(t *testing.T, dir string, withMigrations bool, omit string)
 }
 
 func TestCheckStoreParity(t *testing.T) {
-	for _, c := range parity.Calls(t, "scripts/parity/daemon/server/doctor/store.ts") {
+	for _, c := range parity.LiveCalls(t, "scripts/parity/daemon/server/doctor/store.ts") {
 		if c.Fn != "CheckStore" {
 			t.Fatalf("unknown parity function %q", c.Fn)
 		}

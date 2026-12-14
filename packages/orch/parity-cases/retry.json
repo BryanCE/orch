@@ -1,0 +1,41 @@
+{
+  "calls": [
+    {
+      "fn": "retryingSync",
+      "args": [
+        "sync",
+        7,
+        3
+      ],
+      "result": 7
+    },
+    {
+      "fn": "retryingSync",
+      "args": [
+        "sync",
+        2
+      ],
+      "result": {
+        "error": "sync failed after 2 attempts: failed"
+      }
+    },
+    {
+      "fn": "retryingAsync",
+      "args": [
+        "async",
+        9
+      ],
+      "result": 9
+    },
+    {
+      "fn": "retryingAsync",
+      "args": [
+        "async",
+        2
+      ],
+      "result": {
+        "error": "async failed after 2 attempts: failed"
+      }
+    }
+  ]
+}

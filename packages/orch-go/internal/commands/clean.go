@@ -3,12 +3,12 @@ package commands
 import (
 	"context"
 	"fmt"
-	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"io"
 	"os"
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -147,14 +147,6 @@ func removeDeadAgentDirs(json bool, swept wire.CleanResult) []string {
 	return append([]string{}, swept.Removed...)
 }
 
-// cleanReport is what `orch clean --json` prints.
-type cleanReport struct {
-	Malformed []string `json:"malformed"`
-	Closed    int64    `json:"closed"`
-	Removed   []string `json:"removed"`
-	Worktrees int64    `json:"worktrees"`
-}
-
 // CmdClean removes only what names no agent and closes writes nobody will read. Ended agents are
 // history; --all is the one way to reap them.
 func CmdClean(ctx context.Context, services types.DaemonClient, args []string) error {
@@ -201,7 +193,7 @@ func CmdClean(ctx context.Context, services types.DaemonClient, args []string) e
 		}
 	}
 	if json {
-		return PrintJSON(cleanReport{Malformed: malformed, Closed: closed, Removed: removed, Worktrees: worktrees}, false)
+		return PrintJSON(orchd.CleanOutput{Malformed: malformed, Closed: float64(closed), Removed: removed, Worktrees: float64(worktrees)}, false)
 	}
 	return nil
 }

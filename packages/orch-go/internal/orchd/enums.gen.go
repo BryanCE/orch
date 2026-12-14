@@ -101,6 +101,15 @@ var SignalOutcomeValues = []SignalOutcome{"signalled", "gone"}
 // SignerKindValues is every SignerKind, in the order the protocol declares them.
 var SignerKindValues = []SignerKind{"tpm", "pin", "hello"}
 
+// SpaceHomeCreateValues is every SpaceHomeCreate, in the order the protocol declares them.
+var SpaceHomeCreateValues = []SpaceHomeCreate{"none", "created"}
+
+// SpaceHomeDeleteValues is every SpaceHomeDelete, in the order the protocol declares them.
+var SpaceHomeDeleteValues = []SpaceHomeDelete{"none", "closed"}
+
+// SpaceHomeRenameValues is every SpaceHomeRename, in the order the protocol declares them.
+var SpaceHomeRenameValues = []SpaceHomeRename{"none", "renamed"}
+
 // StartupSignalValues is every StartupSignal, in the order the protocol declares them.
 var StartupSignalValues = []StartupSignal{"bridge", "start"}
 
@@ -130,3 +139,6 @@ var WorktreeLandingValues = []WorktreeLanding{"fast-forward", "merge-commit", "r
 
 // WorktreeProviderValues is every WorktreeProvider, in the order the protocol declares them.
 var WorktreeProviderValues = []WorktreeProvider{"git", "worktrunk"}
+
+// ZoomModeValues is every ZoomMode, in the order the protocol declares them.
+var ZoomModeValues = []ZoomMode{"on", "off", "toggle"}

@@ -268,7 +268,8 @@ function renderEventJson(event: NotifyEvent, coordinate: string | null, streamSe
   const payload = coordinate === null
     ? { ...withoutSpace, streamSeq }
     : { ...withoutSpace, space: coordinate, streamSeq };
-  return JSON.stringify(payload);
+  const printed: NotifyEvent = payload;
+  return JSON.stringify(printed);
 }
 
 function eventWriter(options: EventsOptions, shows: (event: NotifyEvent) => boolean, summaryChars: number): (event: NotifyEvent, streamSeq: number) => boolean {

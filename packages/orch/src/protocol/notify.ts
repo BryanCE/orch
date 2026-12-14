@@ -8,6 +8,7 @@ const identity = {
   key: z.string().describe("The key of the agent the event is about."),
   ts: z.string().describe("When the event happened."),
   seq: z.number().optional().describe("The sequence number the daemon stamps once as it publishes the event; the key and the sequence number together identify the event."),
+  streamSeq: z.number().optional().describe("The event's place in the stream one `orch events --json` or `orch monitor --json` run writes; the verb sets it as it prints, and orchd never sends it."),
   agent: z.string().nullable().describe("The agent's id, or null when the session has none."),
   name: z.string().nullable().optional().describe("The agent's name, or null when it has none."),
   space: z.string().optional().describe("The space the agent belongs to, when it has one."),
@@ -35,20 +36,20 @@ const activity = {
 
 /** An event arm: the agent's identity, its type, then the arm's own fields. */
 const eventArm = <Type extends string, Fields extends z.ZodRawShape>(type: Type, typeDescription: string, fields: Fields) =>
-  z.object({ ...identity, type: z.literal(type).describe(typeDescription), ...fields }).readonly();
+  z.strictObject({ ...identity, type: z.literal(type).describe(typeDescription), ...fields }).readonly();
 
 /** An event arm that also carries the agent's activity, ahead of its type as the protocol orders it. */
 const activeEventArm = <Type extends string, Fields extends z.ZodRawShape>(type: Type, typeDescription: string, fields: Fields) =>
-  z.object({ ...identity, ...activity, type: z.literal(type).describe(typeDescription), ...fields }).readonly();
+  z.strictObject({ ...identity, ...activity, type: z.literal(type).describe(typeDescription), ...fields }).readonly();
 
 /** The newState literal of an event that moves the agent into one state. */
 const movesInto = <State extends string>(state: State) =>
   z.literal(state).describe(`The state the agent moves into: ${state}.`);
 
-const identitySchema = z.object(identity).readonly();
-const activitySchema = z.object(activity).readonly();
+const identitySchema = z.strictObject(identity).readonly();
+const activitySchema = z.strictObject(activity).readonly();
 
-export const NOTIFY_MAIL = z.object({ id: z.string().describe("The id of the mail."), from: z.string().nullable().describe("The sender's name, or null when a message or dispatch was typed at a raw session, which has none."), text: z.string().describe("The mail text.") }).readonly().meta({ id: "NotifyMail", description: "One mail an event delivers: its id, who sent it, and its text." });
+export const NOTIFY_MAIL = z.strictObject({ id: z.string().describe("The id of the mail."), from: z.string().nullable().describe("The sender's name, or null when a message or dispatch was typed at a raw session, which has none."), text: z.string().describe("The mail text.") }).readonly().meta({ id: "NotifyMail", description: "One mail an event delivers: its id, who sent it, and its text." });
 export type NotifyMail = z.infer<typeof NOTIFY_MAIL>;
 
 export const NOTIFY_EVENT = z.discriminatedUnion("type", [

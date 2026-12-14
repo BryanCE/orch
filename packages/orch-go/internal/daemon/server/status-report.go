@@ -564,7 +564,7 @@ func (t LivenessTick) Pass() {
 // runs. Once it is gone its exit is announced, it is ended unless it still owns a running agent, and its
 // rows leave the store `endedRowsMs` after it ended, once nothing points at them; the JSONL history keeps
 // what it did.
-func StartLivenessTick(ctx context.Context, orchDir types.OrchDir, handle *store.Handle, capacity *CapacityCache, intervalMs int64, publish func(orchd.NotifyEvent), logger types.Logger, endedRowsMs func() int64) LivenessTick {
+func StartLivenessTick(ctx context.Context, orchDir types.OrchDir, handle *store.Handle, capacity *CapacityCache, intervalMs func() int64, publish func(orchd.NotifyEvent), logger types.Logger, endedRowsMs func() int64) LivenessTick {
 	tick := func() error {
 		startedAt := time.Now().UnixMilli()
 		if store.StoreReplaced(orchDir) {
@@ -646,18 +646,26 @@ func StartLivenessTick(ctx context.Context, orchDir types.OrchDir, handle *store
 	var once sync.Once
 	// This goroutine alone runs the pass, on the interval and on each request, so passes never overlap.
 	go func() {
-		ticker := time.NewTicker(time.Duration(intervalMs) * time.Millisecond)
-		defer ticker.Stop()
+		timer := time.NewTimer(time.Duration(intervalMs()) * time.Millisecond)
+		defer timer.Stop()
 		for {
 			select {
 			case <-ctx.Done():
 				return
 			case <-done:
 				return
-			case <-ticker.C:
+			case <-timer.C:
 				runPass()
+				timer.Reset(time.Duration(intervalMs()) * time.Millisecond)
 			case <-passes:
 				runPass()
+				if !timer.Stop() {
+					select {
+					case <-timer.C:
+					default:
+					}
+				}
+				timer.Reset(time.Duration(intervalMs()) * time.Millisecond)
 			}
 		}
 	}()

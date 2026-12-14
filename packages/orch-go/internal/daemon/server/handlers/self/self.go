@@ -79,13 +79,7 @@ func CallerSelf(ctx context.Context, db *store.Store, params CallerSelfParams) (
 		if entry != nil {
 			liveness = entry.Liveness
 		}
-		stored.Process = &struct {
-			Host       *orchd.HostIdentity `json:"host"`
-			Liveness   orchd.Liveness      `json:"liveness"`
-			Pid        int64               `json:"pid"`
-			Since      float64             `json:"since"`
-			StartToken *string             `json:"startToken"`
-		}{Host: host, Liveness: liveness, Pid: storedProcess.Pid, Since: float64(storedProcess.Since), StartToken: storedProcess.StartToken}
+		stored.Process = &orchd.StoredProcess{Host: host, Liveness: liveness, Pid: storedProcess.Pid, Since: float64(storedProcess.Since), StartToken: storedProcess.StartToken}
 	}
 	result.Stored = stored
 	return result, nil

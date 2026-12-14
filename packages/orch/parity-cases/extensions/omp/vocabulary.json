@@ -1,0 +1,46 @@
+{
+  "calls": [
+    {
+      "fn": "OMP_TOOLS",
+      "args": [],
+      "result": {
+        "reads": [
+          "read",
+          "grep",
+          "glob"
+        ],
+        "writes": [
+          "edit",
+          "write"
+        ],
+        "pathField": "path",
+        "shells": [
+          "bash"
+        ]
+      }
+    },
+    {
+      "fn": "OMP_IDENTITY",
+      "args": [],
+      "result": {
+        "agentId": "omp",
+        "settleEvent": "session_stop",
+        "tools": {
+          "reads": [
+            "read",
+            "grep",
+            "glob"
+          ],
+          "writes": [
+            "edit",
+            "write"
+          ],
+          "pathField": "path",
+          "shells": [
+            "bash"
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -11,7 +11,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/agentstate"
 	"github.com/BryanCE/orch/packages/orch-go/internal/control"
 	"github.com/BryanCE/orch/packages/orch-go/internal/control/dispatch"
-	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
@@ -368,7 +367,7 @@ func ReadAgent(ctx context.Context, reader AgentReader, agent types.HereAgent, r
 		if err != nil {
 			return orchd.AgentReading{}, err
 		}
-		return readingValue(kind, lookup)
+		return resultReading(lookup)
 	case orchd.AgentReadKindTail:
 		tail, err := read.AsTail()
 		if err != nil {
@@ -378,13 +377,13 @@ func ReadAgent(ctx context.Context, reader AgentReader, agent types.HereAgent, r
 		if err != nil {
 			return orchd.AgentReading{}, err
 		}
-		return readingValue(kind, lookup)
+		return tailReading(lookup)
 	case orchd.AgentReadKindSession:
 		lookup, err := readAgentSession(ctx, reader.OrchDir, reader.PackageRoot, reader.Store, agent, reader.Logger)
 		if err != nil {
 			return orchd.AgentReading{}, err
 		}
-		return readingValue(kind, lookup)
+		return sessionReading(lookup)
 	case orchd.AgentReadKindScreen:
 		screen, err := read.AsScreen()
 		if err != nil {
@@ -394,7 +393,7 @@ func ReadAgent(ctx context.Context, reader AgentReader, agent types.HereAgent, r
 		if err != nil {
 			return orchd.AgentReading{}, err
 		}
-		return readingValue(kind, lookup)
+		return screenReading(lookup)
 	case orchd.AgentReadKindLog:
 		filter, err := read.AsLog()
 		if err != nil {
@@ -417,12 +416,76 @@ func logString(value string) types.LogValue {
 	return types.LogValue(encoded)
 }
 
-// readingValue is the answer to a read of kind that found lookup.
-func readingValue[Lookup any](kind orchd.AgentReadKind, lookup Lookup) (orchd.AgentReading, error) {
-	return orchjson.Reshape[orchd.AgentReading](struct {
-		Kind   orchd.AgentReadKind `json:"kind"`
-		Lookup Lookup              `json:"lookup"`
-	}{kind, lookup})
+// resultReading builds the answer to a result read from its lookup.
+func resultReading(lookup types.ResultLookup) (orchd.AgentReading, error) {
+	var value orchd.AgentResultLookup
+	var err error
+	switch found := lookup.(type) {
+	case types.FoundResultLookup:
+		value, err = orchd.NewAgentResultLookupFound(orchd.AgentResultLookupFound{Kind: orchd.AgentResultLookupFoundKindFound, Payload: &found.Payload, Source: found.Source})
+	case types.MissingResultLookup:
+		value, err = orchd.NewAgentResultLookupMissing(orchd.ReadMissing{Kind: orchd.Missing, Reason: found.Reason})
+	default:
+		return orchd.AgentReading{}, fmt.Errorf("unknown result lookup %T", lookup)
+	}
+	if err != nil {
+		return orchd.AgentReading{}, err
+	}
+	return orchd.NewAgentReadingResult(orchd.AgentReadingResult{Kind: orchd.AgentReadingResultKindResult, Lookup: value})
+}
+
+// tailReading builds the answer to a tail read from its lookup.
+func tailReading(lookup types.TailLookup) (orchd.AgentReading, error) {
+	var value orchd.AgentTailLookup
+	var err error
+	switch found := lookup.(type) {
+	case types.FoundTailLookup:
+		value, err = orchd.NewAgentTailLookupFound(orchd.AgentTailLookupFound{Kind: orchd.AgentTailLookupFoundKindFound, SessionPath: found.SessionPath, View: found.View})
+	case types.MissingTailLookup:
+		value, err = orchd.NewAgentTailLookupMissing(orchd.ReadMissing{Kind: orchd.Missing, Reason: found.Reason})
+	default:
+		return orchd.AgentReading{}, fmt.Errorf("unknown tail lookup %T", lookup)
+	}
+	if err != nil {
+		return orchd.AgentReading{}, err
+	}
+	return orchd.NewAgentReadingTail(orchd.AgentReadingTail{Kind: orchd.AgentReadingTailKindTail, Lookup: value})
+}
+
+// sessionReading builds the answer to a session read from its lookup.
+func sessionReading(lookup types.SessionLookup) (orchd.AgentReading, error) {
+	var value orchd.AgentSessionLookup
+	var err error
+	switch found := lookup.(type) {
+	case types.FoundSessionLookup:
+		value, err = orchd.NewAgentSessionLookupFound(orchd.AgentSessionLookupFound{Kind: orchd.AgentSessionLookupFoundKindFound, SessionPath: found.SessionPath, View: found.View})
+	case types.MissingSessionLookup:
+		value, err = orchd.NewAgentSessionLookupMissing(orchd.ReadMissing{Kind: orchd.Missing, Reason: found.Reason})
+	default:
+		return orchd.AgentReading{}, fmt.Errorf("unknown session lookup %T", lookup)
+	}
+	if err != nil {
+		return orchd.AgentReading{}, err
+	}
+	return orchd.NewAgentReadingSession(orchd.AgentReadingSession{Kind: orchd.AgentReadingSessionKindSession, Lookup: value})
+}
+
+// screenReading builds the answer to a screen read from its lookup.
+func screenReading(lookup types.ScreenLookup) (orchd.AgentReading, error) {
+	var value orchd.AgentScreenLookup
+	var err error
+	switch found := lookup.(type) {
+	case types.FoundScreenLookup:
+		value, err = orchd.NewAgentScreenLookupFound(orchd.AgentScreenLookupFound{Kind: orchd.AgentScreenLookupFoundKindFound, Handle: found.Handle, Text: found.Text})
+	case types.AnswerScreenLookup:
+		value, err = orchd.NewAgentScreenLookupAnswer(orchd.PaneAnswer{Kind: orchd.PaneAnswerKindAnswer, Reason: orchd.PaneAnswerReason(found.Reason), Text: found.Text})
+	default:
+		return orchd.AgentReading{}, fmt.Errorf("unknown screen lookup %T", lookup)
+	}
+	if err != nil {
+		return orchd.AgentReading{}, err
+	}
+	return orchd.NewAgentReadingScreen(orchd.AgentReadingScreen{Kind: orchd.AgentReadingScreenKindScreen, Lookup: value})
 }
 
 func jsonValue(value any) (*orchd.JsonValue, error) {

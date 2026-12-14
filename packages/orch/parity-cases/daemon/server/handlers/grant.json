@@ -1,0 +1,40 @@
+{
+  "calls": [
+    {
+      "fn": "notTheHuman",
+      "args": [
+        "g1"
+      ],
+      "result": {
+        "error": "only the human decides grant g1: run it in your own terminal, never from an agent."
+      }
+    },
+    {
+      "fn": "notTheHuman",
+      "args": [
+        ""
+      ],
+      "result": {
+        "error": "only the human decides grant : run it in your own terminal, never from an agent."
+      }
+    },
+    {
+      "fn": "notTheHuman",
+      "args": [
+        "grant-42"
+      ],
+      "result": {
+        "error": "only the human decides grant grant-42: run it in your own terminal, never from an agent."
+      }
+    },
+    {
+      "fn": "notTheHuman",
+      "args": [
+        "模型-α"
+      ],
+      "result": {
+        "error": "only the human decides grant 模型-α: run it in your own terminal, never from an agent."
+      }
+    }
+  ]
+}

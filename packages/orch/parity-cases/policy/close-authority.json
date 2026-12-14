@@ -1,0 +1,35 @@
+{
+  "calls": [
+    {
+      "fn": "callerAuthority",
+      "args": [
+        "operator",
+        null
+      ],
+      "result": {
+        "kind": "human"
+      }
+    },
+    {
+      "fn": "callerAuthority",
+      "args": [
+        "agent",
+        null
+      ],
+      "result": null
+    },
+    {
+      "fn": "callerAuthority",
+      "args": [
+        "session",
+        {
+          "id": "agent-child"
+        }
+      ],
+      "result": {
+        "kind": "agent",
+        "agentId": "agent-child"
+      }
+    }
+  ]
+}

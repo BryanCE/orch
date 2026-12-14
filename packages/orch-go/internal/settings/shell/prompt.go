@@ -20,7 +20,7 @@ type promptMenuResult struct {
 }
 
 func promptMenu(ctx context.Context, session *Session) (promptMenuResult, error) {
-	change, err := orchd.NewPromptChangeList(orchd.PromptChangeList{Kind: orchd.PromptChange0Kind("list")})
+	change, err := orchd.NewPromptChangeList(orchd.PromptChangeList{Kind: orchd.PromptChangeListKind("list")})
 	if err != nil {
 		return promptMenuResult{}, err
 	}
@@ -94,7 +94,7 @@ func runPick(ctx context.Context, session *Session, picked string) error {
 }
 
 func promptAddChange(entry string) orchd.PromptChange {
-	change, err := orchd.NewPromptChangeAdd(orchd.PromptChangeAdd{Kind: orchd.PromptChange1Kind("add"), Entry: entry})
+	change, err := orchd.NewPromptChangeAdd(orchd.PromptChangeAdd{Kind: orchd.PromptChangeAddKind("add"), Entry: entry})
 	if err != nil {
 		panic(err)
 	}
@@ -102,7 +102,7 @@ func promptAddChange(entry string) orchd.PromptChange {
 }
 
 func promptRemoveChange(position int64) orchd.PromptChange {
-	change, err := orchd.NewPromptChangeRemove(orchd.PromptChangeRemove{Kind: orchd.PromptChange2Kind("remove"), Position: position})
+	change, err := orchd.NewPromptChangeRemove(orchd.PromptChangeRemove{Kind: orchd.PromptChangeRemoveKind("remove"), Position: position})
 	if err != nil {
 		panic(err)
 	}
@@ -110,7 +110,7 @@ func promptRemoveChange(position int64) orchd.PromptChange {
 }
 
 func promptSetChange(value, base string) orchd.PromptChange {
-	change, err := orchd.NewPromptChangeSet(orchd.PromptChangeSet{Kind: orchd.PromptChange4Kind("set"), Value: value, Base: &base})
+	change, err := orchd.NewPromptChangeSet(orchd.PromptChangeSet{Kind: orchd.PromptChangeSetKind("set"), Value: value, Base: &base})
 	if err != nil {
 		panic(err)
 	}

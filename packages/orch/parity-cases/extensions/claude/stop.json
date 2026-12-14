@@ -1,0 +1,49 @@
+{
+  "calls": [
+    {
+      "fn": "stopWakesLater",
+      "args": [
+        {
+          "background_tasks": [
+            {
+              "id": "b1"
+            }
+          ],
+          "session_crons": []
+        }
+      ],
+      "result": true
+    },
+    {
+      "fn": "stopWakesLater",
+      "args": [
+        {
+          "background_tasks": [],
+          "session_crons": [
+            {
+              "id": "c1"
+            }
+          ]
+        }
+      ],
+      "result": true
+    },
+    {
+      "fn": "stopWakesLater",
+      "args": [
+        {
+          "background_tasks": [],
+          "session_crons": []
+        }
+      ],
+      "result": false
+    },
+    {
+      "fn": "stopWakesLater",
+      "args": [
+        {}
+      ],
+      "result": false
+    }
+  ]
+}

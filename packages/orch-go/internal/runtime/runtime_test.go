@@ -10,7 +10,7 @@ import (
 )
 
 func TestRuntimeParity(t *testing.T) {
-	for _, call := range parity.Calls(t, "scripts/parity/runtime.ts") {
+	for _, call := range parity.LiveCalls(t, "scripts/parity/runtime.ts") {
 		switch call.Fn {
 		case "ORCH_RUNTIMES":
 			parity.Same(t, call, OrchRuntimes)

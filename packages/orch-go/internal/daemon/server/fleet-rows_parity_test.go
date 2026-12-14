@@ -8,7 +8,7 @@ import (
 )
 
 func TestFleetNamesParity(t *testing.T) {
-	for _, call := range parity.Calls(t, "scripts/parity/daemon/server/fleet-rows.ts") {
+	for _, call := range parity.LiveCalls(t, "scripts/parity/daemon/server/fleet-rows.ts") {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {
 			case "fleetNames":

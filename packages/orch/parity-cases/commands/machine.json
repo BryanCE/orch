@@ -1,0 +1,64 @@
+{
+  "calls": [
+    {
+      "fn": "timeoutMs",
+      "args": [
+        {
+          "settings": {
+            "file": "/tmp/orch/settings.json",
+            "scope": {
+              "kind": "global"
+            }
+          }
+        },
+        "machine_ms"
+      ],
+      "result": 600000
+    },
+    {
+      "fn": "timeoutMs",
+      "args": [
+        {
+          "settings": {
+            "file": "/tmp/orch/settings.json",
+            "scope": {
+              "kind": "global"
+            }
+          }
+        },
+        "adapter_command_ms"
+      ],
+      "result": 60000
+    },
+    {
+      "fn": "timeoutMs",
+      "args": [
+        {
+          "settings": {
+            "file": "/tmp/orch/settings.json",
+            "scope": {
+              "kind": "global"
+            }
+          }
+        },
+        "wait_ms"
+      ],
+      "result": 300000
+    },
+    {
+      "fn": "timeoutMs",
+      "args": [
+        {
+          "settings": {
+            "file": "/tmp/orch/settings.json",
+            "scope": {
+              "kind": "global"
+            }
+          }
+        },
+        "reset_ready_ms"
+      ],
+      "result": 75000
+    }
+  ]
+}

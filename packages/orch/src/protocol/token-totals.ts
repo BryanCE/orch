@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /** Token counts a harness reports for a run; each count is absent when the harness does not report it. */
-export const TOKEN_TOTALS = z.object({
+export const TOKEN_TOTALS = z.strictObject({
   input: z.number().optional().describe("The number of input tokens used."),
   output: z.number().optional().describe("The number of output tokens generated."),
   cacheRead: z.number().optional().describe("The number of cached input tokens read."),

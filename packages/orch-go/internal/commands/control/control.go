@@ -4,7 +4,6 @@ import (
 	"context"
 	jsonpkg "encoding/json"
 	"fmt"
-	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"os"
 	"strings"
 
@@ -13,6 +12,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/lifecycle"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/spawn"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/verbs"
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/placement"
@@ -77,7 +77,23 @@ type deliveryIdentity struct {
 }
 
 func reportDelivery(identity deliveryIdentity, id string, ack types.DeliveryAck, json bool, suffix string) error {
-	return shared.WriteDelivery(shared.Delivery{Target: identity.Target, Name: identity.Name, Action: identity.Action, ID: id, Ack: ack}, shared.DeliveryOptions{JSON: json, Suffix: &suffix})
+	if json {
+		switch identity.Action {
+		case shared.DeliveryActionDispatch:
+			return commands.PrintJSON(orchd.DispatchOutput{Target: identity.Target, Name: identity.Name, Action: orchd.DispatchOutputActionDispatch, Id: id, Ack: orchd.DeliveryAck(ack)}, false)
+		case shared.DeliveryActionMessage, shared.DeliveryActionAnswer:
+			action := orchd.MessageSentOutputActionMessage
+			if identity.Action == shared.DeliveryActionAnswer {
+				action = orchd.MessageSentOutputActionAnswer
+			}
+			return commands.PrintJSON(orchd.MessageSentOutput{Target: identity.Target, Name: identity.Name, Action: action, Id: id, Ack: orchd.DeliveryAck(ack)}, false)
+		case shared.DeliveryActionPipe:
+			return commands.PrintJSON(orchd.PipeOutput{Target: identity.Target, Name: identity.Name, Action: orchd.Pipe, Id: id, Ack: orchd.DeliveryAck(ack)}, false)
+		default:
+			return fmt.Errorf("unsupported delivery action %s", identity.Action)
+		}
+	}
+	return shared.WriteDelivery(shared.Delivery{Target: identity.Target, Name: identity.Name, Action: identity.Action, ID: id, Ack: ack}, shared.DeliveryOptions{JSON: false, Suffix: &suffix})
 }
 
 // CmdPipe hands the first agent's result to the second.
@@ -242,13 +258,6 @@ func messageEach(ctx context.Context, services types.DaemonClient, targets []nam
 	})
 }
 
-// refusedReport is what a refused message prints under --json.
-type refusedReport struct {
-	Target  string `json:"target"`
-	Name    string `json:"name"`
-	Refused string `json:"refused"`
-}
-
 // CmdMessage puts text in front of an agent: your worker, your lead, or a paired orch.
 func CmdMessage(ctx context.Context, services types.DaemonClient, args []string) error {
 	invocation, err := commands.ParseCommand("message", args)
@@ -320,7 +329,7 @@ func CmdMessage(ctx context.Context, services types.DaemonClient, args []string)
 		}
 		services.Logger.ForAgent(outcome.Key).Warn("message.refused", orchlog.Fields(map[string]any{"reason": outcome.Reason, "target": outcome.Key}), nil)
 		if json {
-			if err := commands.PrintJSON(refusedReport{Target: outcome.Key, Name: outcome.Name, Refused: outcome.Reason}, false); err != nil {
+			if err := commands.PrintJSON(orchd.MessageRefusedOutput{Target: outcome.Key, Name: outcome.Name, Refused: outcome.Reason}, false); err != nil {
 				return err
 			}
 		} else {
@@ -331,23 +340,6 @@ func CmdMessage(ctx context.Context, services types.DaemonClient, args []string)
 		commands.ExitCode = orchd.ExitCodeFailure
 	}
 	return nil
-}
-
-// modelChange is what `orch model` reports: the model an agent held, and the one it holds now.
-type modelChange struct {
-	Old       *string `json:"old"`
-	Now       string  `json:"now"`
-	Unchanged bool    `json:"unchanged"`
-}
-
-// modelReport is what `orch model --json` prints.
-type modelReport struct {
-	Target    string  `json:"target"`
-	Name      string  `json:"name"`
-	Requested string  `json:"requested"`
-	Old       *string `json:"old"`
-	Now       string  `json:"now"`
-	Unchanged bool    `json:"unchanged"`
 }
 
 // CmdModel changes an agent's model.
@@ -401,7 +393,7 @@ func CmdModel(ctx context.Context, services types.DaemonClient, args []string) e
 		return err
 	}
 	if json {
-		return commands.PrintJSON(modelReport{Target: handle, Name: label, Requested: modelArg, Old: result.Old, Now: result.Now, Unchanged: result.Unchanged}, false)
+		return commands.PrintJSON(orchd.ModelOutput{Target: handle, Name: label, Requested: modelArg, Old: result.Old, Now: result.Now, Unchanged: result.Unchanged}, false)
 	}
 	if result.Unchanged {
 		fmt.Fprintf(commands.Stdout, "Kept %s on %s; no change.\n", label, result.Now)
@@ -413,6 +405,14 @@ func CmdModel(ctx context.Context, services types.DaemonClient, args []string) e
 	}
 	fmt.Fprintf(commands.Stdout, "Changed %s's model: %s %s %s.\n", label, previous, util.ARROW, result.Now)
 	return nil
+}
+
+// modelChange is what retargeting an agent's model found: the model it held, the one it holds now,
+// and whether the two are the same.
+type modelChange struct {
+	Old       *string
+	Now       string
+	Unchanged bool
 }
 
 // setAgentModel retargets an agent's model. It returns the agent's own reason when it refuses — the

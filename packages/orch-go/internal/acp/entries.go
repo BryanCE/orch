@@ -70,10 +70,7 @@ type entryBuilder struct {
 func entryOf(wire entryWire) orchd.SessionViewEntry {
 	entry := orchd.SessionViewEntry{Role: orchd.SessionViewEntryRole(wire.Role), Text: wire.Text, Tool: wire.Tool, IsError: wire.IsError}
 	if len(wire.ToolCalls) > 0 {
-		calls := make([]struct {
-			Arg  string `json:"arg"`
-			Name string `json:"name"`
-		}, len(wire.ToolCalls))
+		calls := make([]orchd.SessionToolCall, len(wire.ToolCalls))
 		for i, call := range wire.ToolCalls {
 			calls[i].Arg = call.Arg
 			calls[i].Name = call.Name

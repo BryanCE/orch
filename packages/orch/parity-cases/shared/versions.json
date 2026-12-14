@@ -1,0 +1,219 @@
+{
+  "calls": [
+    {
+      "fn": "extractVersion",
+      "args": [
+        "tmux 3.4.1"
+      ],
+      "result": "3.4.1"
+    },
+    {
+      "fn": "extractVersion",
+      "args": [
+        "v1.2.3"
+      ],
+      "result": "1.2.3"
+    },
+    {
+      "fn": "extractVersion",
+      "args": [
+        "工具 version 10.20.30-rc.1"
+      ],
+      "result": "10.20.30-rc.1"
+    },
+    {
+      "fn": "extractVersion",
+      "args": [
+        "no version here"
+      ],
+      "result": null
+    },
+    {
+      "fn": "extractVersion",
+      "args": [
+        "1.2"
+      ],
+      "result": null
+    },
+    {
+      "fn": "extractVersion",
+      "args": [
+        "tool\u000b1.2.3"
+      ],
+      "result": "1.2.3"
+    },
+    {
+      "fn": "extractVersion",
+      "args": [
+        "x 1.2.3"
+      ],
+      "result": "1.2.3"
+    },
+    {
+      "fn": "compareVersions",
+      "args": [
+        "1.2.3",
+        "1.2.3"
+      ],
+      "result": 0
+    },
+    {
+      "fn": "compareVersions",
+      "args": [
+        "﻿1.2.3",
+        "1.2.3"
+      ],
+      "result": 0
+    },
+    {
+      "fn": "compareVersions",
+      "args": [
+        "1.2.3",
+        "1.2.3"
+      ],
+      "result": {
+        "error": "invalid semantic version: 1.2.3"
+      }
+    },
+    {
+      "fn": "compareVersions",
+      "args": [
+        "1.0.0-01.a",
+        "1.0.0-1.b"
+      ],
+      "result": 0
+    },
+    {
+      "fn": "compareVersions",
+      "args": [
+        "v1.2.3+build.7",
+        "1.2.3"
+      ],
+      "result": 0
+    },
+    {
+      "fn": "compareVersions",
+      "args": [
+        "1.4.0",
+        "1.2.0"
+      ],
+      "result": 2
+    },
+    {
+      "fn": "compareVersions",
+      "args": [
+        "1.0.0-alpha.2",
+        "1.0.0-alpha.5"
+      ],
+      "result": -3
+    },
+    {
+      "fn": "compareVersions",
+      "args": [
+        "1.0.0-alpha",
+        "1.0.0"
+      ],
+      "result": -1
+    },
+    {
+      "fn": "compareVersions",
+      "args": [
+        "bad",
+        "1.0.0"
+      ],
+      "result": {
+        "error": "invalid semantic version: bad"
+      }
+    },
+    {
+      "fn": "compareVersions",
+      "args": [
+        "1.0.0",
+        "bad"
+      ],
+      "result": {
+        "error": "invalid semantic version: bad"
+      }
+    },
+    {
+      "fn": "versionInRange",
+      "args": [
+        "1.2.3",
+        ""
+      ],
+      "result": true
+    },
+    {
+      "fn": "versionInRange",
+      "args": [
+        "1.2.3",
+        ">=1.0.0 <2.0.0"
+      ],
+      "result": true
+    },
+    {
+      "fn": "versionInRange",
+      "args": [
+        "v2.0.0",
+        "<=v2.0.0"
+      ],
+      "result": true
+    },
+    {
+      "fn": "versionInRange",
+      "args": [
+        "1.2.3",
+        ">1.2.3"
+      ],
+      "result": false
+    },
+    {
+      "fn": "versionInRange",
+      "args": [
+        "1.2.3",
+        "1.2.4"
+      ],
+      "result": false
+    },
+    {
+      "fn": "versionInRange",
+      "args": [
+        "bad",
+        ""
+      ],
+      "result": false
+    },
+    {
+      "fn": "versionInRange",
+      "args": [
+        "1.2.3",
+        "not-a-range"
+      ],
+      "result": false
+    },
+    {
+      "fn": "versionInRange",
+      "args": [
+        "﻿1.2.3",
+        ""
+      ],
+      "result": true
+    },
+    {
+      "fn": "versionInRange",
+      "args": [
+        "1.2.3",
+        "﻿>=1.0.0"
+      ],
+      "result": true
+    },
+    {
+      "fn": "versionInRange",
+      "args": [
+        "1.2.3",
+        ">=1.0.0"
+      ],
+      "result": false
+    }
+  ]
+}

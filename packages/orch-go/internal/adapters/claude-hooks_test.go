@@ -20,7 +20,7 @@ func stubSibling(t *testing.T) string {
 }
 
 func TestClaudeHooksParity(t *testing.T) {
-	for _, recorded := range parity.Calls(t, "scripts/parity/adapters/claude-hooks.ts") {
+	for _, recorded := range parity.LiveCalls(t, "scripts/parity/adapters/claude-hooks.ts") {
 		switch recorded.Fn {
 		case "claudeHooksSettingsPath":
 			parity.Same(t, recorded, ClaudeHooksSettingsPath(parity.Arg[types.OrchDir](t, recorded, 0)))

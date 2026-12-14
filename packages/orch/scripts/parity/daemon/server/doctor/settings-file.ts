@@ -1,3 +1,4 @@
+// parity: live
 import { call, printCalls } from "../../../calls.ts";
 import { callAsync } from "../../client/fake-orchd.ts";
 import { checkCommandLocks, checkProjectSettings, checkSpawnLimits, isDrvFsPath } from "../../../../../src/daemon/server/doctor/settings-file.ts";

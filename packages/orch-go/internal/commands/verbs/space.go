@@ -27,11 +27,6 @@ import (
 // Only `focus` genuinely needs the home, so only `focus` can be answered with an
 // absence, and that answer names the space and the verb (E14) and exits zero.
 
-type spaceRef struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-}
-
 func emit(value any, text string, asJSON bool) {
 	if asJSON {
 		commands.WriteStdout(orchjson.Text(value, false) + "\n")
@@ -45,19 +40,13 @@ func listSpaces(ctx context.Context, services types.DaemonClient, asJSON bool) e
 	if err != nil {
 		return err
 	}
-	type listedSpace struct {
-		ID   string `json:"id"`
-		Name string `json:"name"`
-		Home bool   `json:"home"`
-	}
-	spaces := make([]listedSpace, len(listed.Spaces))
+	spaces := make([]orchd.SpaceListRow, len(listed.Spaces))
 	for i, space := range listed.Spaces {
-		spaces[i] = listedSpace{ID: space.Id, Name: space.Name, Home: space.Home != nil}
+		spaces[i] = orchd.SpaceListRow{Id: space.Id, Name: space.Name, Home: space.Home != nil}
 	}
 	if asJSON {
-		commands.WriteStdout(orchjson.Text(struct {
-			Spaces []listedSpace `json:"spaces"`
-		}{spaces}, true) + "\n")
+		output := orchd.SpaceListOutput{Spaces: spaces}
+		commands.WriteStdout(orchjson.Text(output, true) + "\n")
 		return nil
 	}
 	if len(spaces) == 0 {
@@ -83,10 +72,8 @@ func createSpace(ctx context.Context, services types.DaemonClient, name string, 
 	if err != nil {
 		return err
 	}
-	emit(struct {
-		Space spaceRef `json:"space"`
-		Home  any      `json:"home"`
-	}{spaceRef{created.Id, created.Name}, created.Home}, `Created space "`+name+`".`, asJSON)
+	output := orchd.SpaceCreateOutput{Space: orchd.SpaceRow{Id: created.Id, Name: created.Name}, Home: created.Home}
+	emit(output, `Created space "`+name+`".`, asJSON)
 	return nil
 }
 
@@ -95,11 +82,8 @@ func renameSpace(ctx context.Context, services types.DaemonClient, target, name 
 	if err != nil {
 		return err
 	}
-	emit(struct {
-		Space   spaceRef `json:"space"`
-		Renamed bool     `json:"renamed"`
-		Home    any      `json:"home"`
-	}{spaceRef{renamed.Id, name}, true, renamed.Home}, `Renamed space "`+renamed.PreviousName+`" to "`+name+`".`, asJSON)
+	output := orchd.SpaceRenameOutput{Space: orchd.SpaceRow{Id: renamed.Id, Name: name}, Renamed: orchd.SpaceRenameOutputRenamedTrue, Home: renamed.Home}
+	emit(output, `Renamed space "`+renamed.PreviousName+`" to "`+name+`".`, asJSON)
 	return nil
 }
 
@@ -109,11 +93,8 @@ func deleteSpace(ctx context.Context, services types.DaemonClient, target string
 	if err != nil {
 		return err
 	}
-	emit(struct {
-		Space   spaceRef `json:"space"`
-		Deleted bool     `json:"deleted"`
-		Home    any      `json:"home"`
-	}{spaceRef{deleted.Id, deleted.Name}, true, deleted.Home}, `Deleted space "`+deleted.Name+`".`, asJSON)
+	output := orchd.SpaceDeleteOutput{Space: orchd.SpaceRow{Id: deleted.Id, Name: deleted.Name}, Deleted: orchd.SpaceDeleteOutputDeletedTrue, Home: deleted.Home}
+	emit(output, `Deleted space "`+deleted.Name+`".`, asJSON)
 	return nil
 }
 
@@ -140,11 +121,8 @@ func focusSpace(ctx context.Context, services types.DaemonClient, target string,
 		if err != nil {
 			return err
 		}
-		space := spaceRef{ID: focused.Space.Id, Name: focused.Space.Name}
-		emit(struct {
-			Space   spaceRef `json:"space"`
-			Focused bool     `json:"focused"`
-		}{space, true}, `Focused space "`+space.Name+`".`, asJSON)
+		output := orchd.SpaceFocusOutput{Space: orchd.SpaceRow{Id: focused.Space.Id, Name: focused.Space.Name}, Focused: orchd.SpaceFocusOutputFocusedTrue}
+		emit(output, `Focused space "`+focused.Space.Name+`".`, asJSON)
 		return nil
 	default:
 		return fmt.Errorf("space-focus outcome %q is not answer or focused", kind)

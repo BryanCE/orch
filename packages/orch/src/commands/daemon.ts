@@ -41,6 +41,8 @@ import type { DaemonStatus, WriteGovernance } from "../types/command.ts";
 import type { OrchDir } from "../types/core.ts";
 import type { OrchSettings } from "../types/settings.ts";
 import type { DaemonClient, Services } from "../types/services.ts";
+import { DAEMON_DOWN_OUTPUT, DAEMON_RELOAD_OUTPUT, DAEMON_START_OUTPUT, DAEMON_STOP_OUTPUT } from "../protocol/output/daemon.ts";
+import type { z } from "zod";
 
 export async function fetchDaemonStatus(orchDir: OrchDir, timeoutMs: number): Promise<DaemonStatus> {
   return rpcCall(orchDir, "daemon-status", undefined, timeoutMs);
@@ -127,7 +129,10 @@ async function startDaemon(orchDir: OrchDir, logger: Services["logger"], foregro
   const probe = livePid !== undefined ? await awaitDaemonProbe(directory, Date.now() + timeouts.daemon_bind_grace_ms) : await probeDaemon(directory);
   if (probe === "answered") {
     const status = await fetchDaemonStatus(directory, statusTimeoutMs);
-    if (json) process.stdout.write(JSON.stringify({ running: true, pid: status.pid, started: false }) + "\n");
+    if (json) {
+      const output = { running: true, pid: status.pid, started: false } satisfies z.infer<typeof DAEMON_START_OUTPUT>;
+      process.stdout.write(JSON.stringify(output) + "\n");
+    }
     else process.stdout.write(`already running (pid ${status.pid})\n`);
     return;
   }
@@ -147,7 +152,10 @@ async function startDaemon(orchDir: OrchDir, logger: Services["logger"], foregro
   // cannot take the lock, and its reason is in the log.
   const status = await waitForDaemon(directory).catch((): never =>
     die(`orchd did not answer after start; see ${logFile(directory)}`));
-  if (json) process.stdout.write(JSON.stringify({ running: true, pid: status.pid, started: true }) + "\n");
+  if (json) {
+    const output = { running: true, pid: status.pid, started: true } satisfies z.infer<typeof DAEMON_START_OUTPUT>;
+    process.stdout.write(JSON.stringify(output) + "\n");
+  }
   else process.stdout.write(`started (pid ${status.pid})\n`);
 }
 
@@ -179,7 +187,10 @@ async function stopDaemon(orchDir: OrchDir, json: boolean, confirmed: boolean, t
   const directory = orchDir;
   const lockPid = daemonLockPid(directory);
   if (!lockPid || !pidAlive(lockPid)) {
-    if (json) process.stdout.write(JSON.stringify({ running: false, stopped: false }) + "\n");
+    if (json) {
+      const output = { running: false, stopped: false } satisfies z.infer<typeof DAEMON_STOP_OUTPUT>;
+      process.stdout.write(JSON.stringify(output) + "\n");
+    }
     else process.stdout.write("not running\n");
     return;
   }
@@ -189,14 +200,20 @@ async function stopDaemon(orchDir: OrchDir, json: boolean, confirmed: boolean, t
   confirmEndsHeld("stop", held, confirmed);
   await terminateDaemon(pid, timeouts.daemon_stop_exit_ms, timeouts.exit_poll_ms);
   if (pidAlive(pid)) throw new Error(`timed out stopping orchd (pid ${pid})`);
-  if (json) process.stdout.write(JSON.stringify({ running: false, stopped: true, pid, held }) + "\n");
+  if (json) {
+    const output = { running: false, stopped: true, pid, held } satisfies z.infer<typeof DAEMON_STOP_OUTPUT>;
+    process.stdout.write(JSON.stringify(output) + "\n");
+  }
   else process.stdout.write(`stopped (pid ${pid}${endedText(held)})\n`);
 }
 
 /** Report a daemon that did not answer, in the shape the caller asked for. A `--json`
  *  caller gets JSON on this path too: a parse error is not a diagnosis. */
 function reportDaemonDown(json: boolean, reason: string): void {
-  process.stdout.write(json ? `${JSON.stringify({ running: false, reason })}\n` : `${reason}\n`);
+  if (json) {
+    const output = { running: false, reason } satisfies z.infer<typeof DAEMON_DOWN_OUTPUT>;
+    process.stdout.write(`${JSON.stringify(output)}\n`);
+  } else process.stdout.write(`${reason}\n`);
   process.exitCode = EXIT_CODES.failure.code;
 }
 
@@ -218,7 +235,10 @@ async function reloadDaemon(orchDir: OrchDir, json: boolean, confirmed: boolean,
   confirmEndsHeld("reload", before.held, confirmed);
   await rpcCall(orchDir, "reload", undefined, timeoutMs);
   const after = await waitForDaemon(orchDir, before.startedAt);
-  if (json) process.stdout.write(JSON.stringify({ reloaded: true, pid: after.pid, codeHash: after.codeHash, held: before.held }) + "\n");
+  if (json) {
+    const output = { reloaded: true, pid: after.pid, codeHash: after.codeHash, held: before.held } satisfies z.infer<typeof DAEMON_RELOAD_OUTPUT>;
+    process.stdout.write(JSON.stringify(output) + "\n");
+  }
   else process.stdout.write(`reloaded (pid ${after.pid}, hash ${after.codeHash}${endedText(before.held)})\n`);
 }
 

@@ -1,0 +1,104 @@
+{
+  "calls": [
+    {
+      "fn": "heldPrompts",
+      "args": [
+        "target"
+      ],
+      "result": []
+    },
+    {
+      "fn": "expectEcho",
+      "args": [
+        "target",
+        {
+          "id": "a",
+          "kind": "run",
+          "text": "first  prompt"
+        }
+      ]
+    },
+    {
+      "fn": "expectEcho",
+      "args": [
+        "target",
+        {
+          "id": "b",
+          "kind": "run",
+          "text": "second"
+        }
+      ]
+    },
+    {
+      "fn": "echoAwaited",
+      "args": [
+        "a"
+      ],
+      "result": true
+    },
+    {
+      "fn": "takeEcho",
+      "args": [
+        "target",
+        "first prompt"
+      ],
+      "result": {
+        "id": "a",
+        "kind": "run",
+        "text": "first  prompt"
+      }
+    },
+    {
+      "fn": "heldPrompts",
+      "args": [
+        "target"
+      ],
+      "result": [
+        {
+          "id": "b",
+          "kind": "run",
+          "text": "second"
+        }
+      ]
+    },
+    {
+      "fn": "takeEcho",
+      "args": [
+        "target",
+        "not held"
+      ],
+      "result": {
+        "id": "b",
+        "kind": "run",
+        "text": "second"
+      }
+    },
+    {
+      "fn": "forgetEchoes",
+      "args": [
+        "target"
+      ]
+    },
+    {
+      "fn": "heldPrompts",
+      "args": [
+        "target"
+      ],
+      "result": []
+    },
+    {
+      "fn": "echoAwaited",
+      "args": [
+        "b"
+      ],
+      "result": false
+    },
+    {
+      "fn": "takeEcho",
+      "args": [
+        "target",
+        "none"
+      ]
+    }
+  ]
+}

@@ -207,7 +207,7 @@ export interface WorkOptions {
   orchDir: OrchDir;
   wake: WakeSignal;
   /** How long the loop waits with nothing to wake it before it sweeps and re-asks. */
-  tickMs: number;
+  tickMs: () => number;
   signal?: AbortSignal;
   once?: boolean;
   continuous?: boolean;

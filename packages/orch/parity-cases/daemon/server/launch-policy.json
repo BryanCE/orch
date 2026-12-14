@@ -1,0 +1,37 @@
+{
+  "calls": [
+    {
+      "fn": "requireReadOnlyAble",
+      "args": [
+        "codex",
+        "worker",
+        null
+      ],
+      "result": "ok"
+    },
+    {
+      "fn": "requireReadOnlyAble",
+      "args": [
+        "pi",
+        "worker",
+        {
+          "out": null
+        }
+      ],
+      "result": "ok"
+    },
+    {
+      "fn": "requireReadOnlyAble",
+      "args": [
+        "codex",
+        "worker",
+        {
+          "out": "/tmp/output"
+        }
+      ],
+      "result": {
+        "error": "codex cannot run worker read-only: orch has no way to refuse its tool calls. Launch it on one of: pi, omp, claude."
+      }
+    }
+  ]
+}

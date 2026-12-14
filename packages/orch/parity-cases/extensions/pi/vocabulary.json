@@ -1,0 +1,50 @@
+{
+  "calls": [
+    {
+      "fn": "PI_TOOLS",
+      "args": [],
+      "result": {
+        "reads": [
+          "read",
+          "grep",
+          "find",
+          "ls"
+        ],
+        "writes": [
+          "edit",
+          "write"
+        ],
+        "pathField": "path",
+        "shells": [
+          "bash",
+          "powershell"
+        ]
+      }
+    },
+    {
+      "fn": "PI_IDENTITY",
+      "args": [],
+      "result": {
+        "agentId": "pi",
+        "settleEvent": "agent_settled",
+        "tools": {
+          "reads": [
+            "read",
+            "grep",
+            "find",
+            "ls"
+          ],
+          "writes": [
+            "edit",
+            "write"
+          ],
+          "pathField": "path",
+          "shells": [
+            "bash",
+            "powershell"
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+// parity: live
 import { call, printCalls } from "../calls.ts";
 import { SETTINGS_DEFAULTS } from "../../../src/settings/schema.ts";
 import { COMMAND_PATTERN_MESSAGE, HELD_LOCKS_ENV, gatedPatterns, heldPatterns, isCommandPattern, lockedCommandLine, matchedPatterns, wholeCommandMatch } from "../../../src/policy/command-gate.ts";

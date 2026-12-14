@@ -1,0 +1,56 @@
+{
+  "calls": [
+    {
+      "fn": "scopeFromFlags",
+      "args": [
+        {}
+      ],
+      "result": {}
+    },
+    {
+      "fn": "scopeFromFlags",
+      "args": [
+        {
+          "space": "space-a"
+        }
+      ],
+      "result": {
+        "spaceId": "space-a"
+      }
+    },
+    {
+      "fn": "scopeFromFlags",
+      "args": [
+        {
+          "agent": "agent-a"
+        }
+      ],
+      "result": {
+        "agentId": "agent-a"
+      }
+    },
+    {
+      "fn": "scopeFromFlags",
+      "args": [
+        {
+          "pack": "member-a"
+        }
+      ],
+      "result": {
+        "packId": "root-a"
+      }
+    },
+    {
+      "fn": "scopeFromFlags",
+      "args": [
+        {
+          "agent": "agent-a",
+          "pack": "root-a"
+        }
+      ],
+      "result": {
+        "error": "Choose exactly one of --agent, --pack or --space"
+      }
+    }
+  ]
+}

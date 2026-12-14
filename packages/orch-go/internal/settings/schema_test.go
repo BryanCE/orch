@@ -9,7 +9,7 @@ import (
 
 func TestSchemaParity(t *testing.T) {
 	var processID int
-	for _, call := range parity.Calls(t, "scripts/parity/settings/schema.ts") {
+	for _, call := range parity.LiveCalls(t, "scripts/parity/settings/schema.ts") {
 		switch call.Fn {
 		case "SETTINGS_SCHEMA":
 			parity.Same(t, call, SETTINGS_SCHEMA)

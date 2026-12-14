@@ -1,0 +1,43 @@
+{
+  "calls": [
+    {
+      "fn": "PickFixes",
+      "args": [
+        [
+          {
+            "id": "safe",
+            "label": "Safe",
+            "description": "apply"
+          },
+          {
+            "id": "drop",
+            "label": "Drop",
+            "description": "remove",
+            "destructive": true
+          }
+        ]
+      ],
+      "result": [
+        {
+          "value": "safe",
+          "label": "Safe",
+          "hint": "apply",
+          "checked": true
+        },
+        {
+          "value": "drop",
+          "label": "! Drop (deletes data)",
+          "hint": "remove",
+          "checked": false
+        }
+      ]
+    },
+    {
+      "fn": "PickFixes",
+      "args": [
+        []
+      ],
+      "result": []
+    }
+  ]
+}

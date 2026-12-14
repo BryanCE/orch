@@ -119,8 +119,9 @@ func launchModel(ctx context.Context, server OpencodeServer, spec string, thinki
 	if err != nil {
 		return modelRef{}, err
 	}
-	wait := time.Duration(openContext.Settings.Timeouts.ServerReadyMS) * time.Millisecond
-	poll := time.Duration(openContext.Settings.Timeouts.SpawnAttachPollMS) * time.Millisecond
+	settings := openContext.Settings()
+	wait := time.Duration(settings.Timeouts.ServerReadyMS) * time.Millisecond
+	poll := time.Duration(settings.Timeouts.SpawnAttachPollMS) * time.Millisecond
 	deadline := time.Now().Add(wait)
 	for {
 		response, callErr := server.Call(ctx, "GET", "/api/model", nil)
@@ -403,10 +404,7 @@ func (s *sessionLink) onEvent(event ServerEvent) {
 			name = "tool"
 		}
 		arg := toolArgument(d["input"])
-		calls := []struct {
-			Arg  string `json:"arg"`
-			Name string `json:"name"`
-		}{{Arg: arg, Name: name}}
+		calls := []orchd.SessionToolCall{{Arg: arg, Name: name}}
 		s.emit(orchd.SessionViewEntry{Role: orchd.SessionViewEntryRole("assistant"), ToolCalls: &calls})
 	case "session.tool.success", "session.tool.failed":
 		id := text.TextValue(d["id"])
@@ -496,7 +494,7 @@ func (s *sessionLink) settleAsk(id any) {
 }
 func (s *sessionLink) catchUp() {
 	id := s.sessionID
-	limit := s.openContext.Settings.Servers.BackfillMessages
+	limit := s.openContext.Settings().Servers.BackfillMessages
 	results := make([]any, 3)
 	errs := make([]error, 3)
 	paths := []struct{ method, path string }{{"GET", sessionPath(id, "/message") + "?order=desc&limit=" + fmt.Sprint(limit)}, {"GET", "/api/session/active"}, {"GET", sessionPath(id, "/permission")}}

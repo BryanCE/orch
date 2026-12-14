@@ -1,0 +1,515 @@
+{
+  "calls": [
+    {
+      "fn": "heldKeyOf",
+      "args": [
+        {
+          "workerLaunch": {},
+          "modelControl": {},
+          "lifecycleControl": {},
+          "sessionView": {},
+          "extensions": [
+            {
+              "id": "extension",
+              "bridge": {
+                "takes": [
+                  "dispatch",
+                  "message",
+                  "answer",
+                  "model"
+                ],
+                "asks": "tool"
+              },
+              "hooks": null,
+              "supported": null
+            }
+          ],
+          "version": null,
+          "acp": null,
+          "server": null,
+          "settingsFile": null,
+          "commandGate": true,
+          "resumeFlag": "--session",
+          "id": "pi",
+          "readOnly": {
+            "tools": {
+              "reads": [
+                "read",
+                "grep",
+                "find",
+                "ls"
+              ],
+              "writes": [
+                "edit",
+                "write"
+              ],
+              "pathField": "path",
+              "shells": [
+                "bash",
+                "powershell"
+              ]
+            }
+          },
+          "install": {
+            "install": {
+              "linux": "bun add -g @earendil-works/pi-coding-agent",
+              "darwin": "bun add -g @earendil-works/pi-coding-agent",
+              "windows": "bun add -g @earendil-works/pi-coding-agent"
+            },
+            "needs": [
+              "bun"
+            ],
+            "signIn": "pi auth"
+          },
+          "preferredForm": null,
+          "skillsDir": null,
+          "thinking": {},
+          "sessionEnvMarker": "PI_CODING_AGENT",
+          "sessionIdEnv": "PI_SESSION_ID",
+          "workspaceTrust": {},
+          "shim": {},
+          "defaultModel": {},
+          "models": {},
+          "modelWarm": {},
+          "compaction": {
+            "envNames": []
+          }
+        },
+        {
+          "form": "tui",
+          "orchDir": "/tmp/orch",
+          "project": "/tmp/project",
+          "key": "0123456789"
+        }
+      ],
+      "result": "0123456789"
+    },
+    {
+      "fn": "heldKeyOf",
+      "args": [
+        {
+          "workerLaunch": {},
+          "modelControl": {},
+          "lifecycleControl": {},
+          "sessionView": {},
+          "extensions": [
+            {
+              "id": "extension",
+              "bridge": {
+                "takes": [
+                  "dispatch",
+                  "message",
+                  "answer",
+                  "model"
+                ],
+                "asks": "tool"
+              },
+              "hooks": null,
+              "supported": null
+            }
+          ],
+          "version": null,
+          "acp": null,
+          "server": null,
+          "settingsFile": null,
+          "commandGate": true,
+          "resumeFlag": "--session",
+          "id": "pi",
+          "readOnly": {
+            "tools": {
+              "reads": [
+                "read",
+                "grep",
+                "find",
+                "ls"
+              ],
+              "writes": [
+                "edit",
+                "write"
+              ],
+              "pathField": "path",
+              "shells": [
+                "bash",
+                "powershell"
+              ]
+            }
+          },
+          "install": {
+            "install": {
+              "linux": "bun add -g @earendil-works/pi-coding-agent",
+              "darwin": "bun add -g @earendil-works/pi-coding-agent",
+              "windows": "bun add -g @earendil-works/pi-coding-agent"
+            },
+            "needs": [
+              "bun"
+            ],
+            "signIn": "pi auth"
+          },
+          "preferredForm": null,
+          "skillsDir": null,
+          "thinking": {},
+          "sessionEnvMarker": "PI_CODING_AGENT",
+          "sessionIdEnv": "PI_SESSION_ID",
+          "workspaceTrust": {},
+          "shim": {},
+          "defaultModel": {},
+          "models": {},
+          "modelWarm": {},
+          "compaction": {
+            "envNames": []
+          }
+        },
+        {
+          "form": "tui",
+          "orchDir": "/tmp/orch",
+          "project": "/tmp/project",
+          "key": "abcdefghij"
+        }
+      ],
+      "result": "abcdefghij"
+    },
+    {
+      "fn": "heldKeyOf",
+      "args": [
+        {
+          "workerLaunch": {},
+          "modelControl": {},
+          "lifecycleControl": {},
+          "sessionView": {},
+          "extensions": [
+            {
+              "id": "extension",
+              "bridge": {
+                "takes": [
+                  "dispatch",
+                  "message",
+                  "answer",
+                  "model"
+                ],
+                "asks": "tool"
+              },
+              "hooks": null,
+              "supported": null
+            }
+          ],
+          "version": null,
+          "acp": null,
+          "server": null,
+          "settingsFile": null,
+          "commandGate": true,
+          "resumeFlag": "--session",
+          "id": "pi",
+          "readOnly": {
+            "tools": {
+              "reads": [
+                "read",
+                "grep",
+                "find",
+                "ls"
+              ],
+              "writes": [
+                "edit",
+                "write"
+              ],
+              "pathField": "path",
+              "shells": [
+                "bash",
+                "powershell"
+              ]
+            }
+          },
+          "install": {
+            "install": {
+              "linux": "bun add -g @earendil-works/pi-coding-agent",
+              "darwin": "bun add -g @earendil-works/pi-coding-agent",
+              "windows": "bun add -g @earendil-works/pi-coding-agent"
+            },
+            "needs": [
+              "bun"
+            ],
+            "signIn": "pi auth"
+          },
+          "preferredForm": null,
+          "skillsDir": null,
+          "thinking": {},
+          "sessionEnvMarker": "PI_CODING_AGENT",
+          "sessionIdEnv": "PI_SESSION_ID",
+          "workspaceTrust": {},
+          "shim": {},
+          "defaultModel": {},
+          "models": {},
+          "modelWarm": {},
+          "compaction": {
+            "envNames": []
+          }
+        },
+        {
+          "form": "tui",
+          "orchDir": "/tmp/orch",
+          "project": "/tmp/project"
+        }
+      ],
+      "result": {
+        "error": "cannot hold a pi agent under undefined: a held agent runs under its minted id"
+      }
+    },
+    {
+      "fn": "heldKeyOf",
+      "args": [
+        {
+          "workerLaunch": {},
+          "modelControl": {},
+          "lifecycleControl": {},
+          "sessionView": {},
+          "extensions": [
+            {
+              "id": "extension",
+              "bridge": {
+                "takes": [
+                  "dispatch",
+                  "message",
+                  "answer",
+                  "model"
+                ],
+                "asks": "tool"
+              },
+              "hooks": null,
+              "supported": null
+            }
+          ],
+          "version": null,
+          "acp": null,
+          "server": null,
+          "settingsFile": null,
+          "commandGate": true,
+          "resumeFlag": "--session",
+          "id": "pi",
+          "readOnly": {
+            "tools": {
+              "reads": [
+                "read",
+                "grep",
+                "find",
+                "ls"
+              ],
+              "writes": [
+                "edit",
+                "write"
+              ],
+              "pathField": "path",
+              "shells": [
+                "bash",
+                "powershell"
+              ]
+            }
+          },
+          "install": {
+            "install": {
+              "linux": "bun add -g @earendil-works/pi-coding-agent",
+              "darwin": "bun add -g @earendil-works/pi-coding-agent",
+              "windows": "bun add -g @earendil-works/pi-coding-agent"
+            },
+            "needs": [
+              "bun"
+            ],
+            "signIn": "pi auth"
+          },
+          "preferredForm": null,
+          "skillsDir": null,
+          "thinking": {},
+          "sessionEnvMarker": "PI_CODING_AGENT",
+          "sessionIdEnv": "PI_SESSION_ID",
+          "workspaceTrust": {},
+          "shim": {},
+          "defaultModel": {},
+          "models": {},
+          "modelWarm": {},
+          "compaction": {
+            "envNames": []
+          }
+        },
+        {
+          "form": "tui",
+          "orchDir": "/tmp/orch",
+          "project": "/tmp/project",
+          "key": ""
+        }
+      ],
+      "result": {
+        "error": "cannot hold a pi agent under \"\": a held agent runs under its minted id"
+      }
+    },
+    {
+      "fn": "heldKeyOf",
+      "args": [
+        {
+          "workerLaunch": {},
+          "modelControl": {},
+          "lifecycleControl": {},
+          "sessionView": {},
+          "extensions": [
+            {
+              "id": "extension",
+              "bridge": {
+                "takes": [
+                  "dispatch",
+                  "message",
+                  "answer",
+                  "model"
+                ],
+                "asks": "tool"
+              },
+              "hooks": null,
+              "supported": null
+            }
+          ],
+          "version": null,
+          "acp": null,
+          "server": null,
+          "settingsFile": null,
+          "commandGate": true,
+          "resumeFlag": "--session",
+          "id": "pi",
+          "readOnly": {
+            "tools": {
+              "reads": [
+                "read",
+                "grep",
+                "find",
+                "ls"
+              ],
+              "writes": [
+                "edit",
+                "write"
+              ],
+              "pathField": "path",
+              "shells": [
+                "bash",
+                "powershell"
+              ]
+            }
+          },
+          "install": {
+            "install": {
+              "linux": "bun add -g @earendil-works/pi-coding-agent",
+              "darwin": "bun add -g @earendil-works/pi-coding-agent",
+              "windows": "bun add -g @earendil-works/pi-coding-agent"
+            },
+            "needs": [
+              "bun"
+            ],
+            "signIn": "pi auth"
+          },
+          "preferredForm": null,
+          "skillsDir": null,
+          "thinking": {},
+          "sessionEnvMarker": "PI_CODING_AGENT",
+          "sessionIdEnv": "PI_SESSION_ID",
+          "workspaceTrust": {},
+          "shim": {},
+          "defaultModel": {},
+          "models": {},
+          "modelWarm": {},
+          "compaction": {
+            "envNames": []
+          }
+        },
+        {
+          "form": "tui",
+          "orchDir": "/tmp/orch",
+          "project": "/tmp/project",
+          "key": "not-an-id"
+        }
+      ],
+      "result": {
+        "error": "cannot hold a pi agent under \"not-an-id\": a held agent runs under its minted id"
+      }
+    },
+    {
+      "fn": "heldKeyOf",
+      "args": [
+        {
+          "workerLaunch": {},
+          "modelControl": {},
+          "lifecycleControl": {},
+          "sessionView": {},
+          "extensions": [
+            {
+              "id": "extension",
+              "bridge": {
+                "takes": [
+                  "dispatch",
+                  "message",
+                  "answer",
+                  "model"
+                ],
+                "asks": "tool"
+              },
+              "hooks": null,
+              "supported": null
+            }
+          ],
+          "version": null,
+          "acp": null,
+          "server": null,
+          "settingsFile": null,
+          "commandGate": true,
+          "resumeFlag": "--session",
+          "id": "pi",
+          "readOnly": {
+            "tools": {
+              "reads": [
+                "read",
+                "grep",
+                "find",
+                "ls"
+              ],
+              "writes": [
+                "edit",
+                "write"
+              ],
+              "pathField": "path",
+              "shells": [
+                "bash",
+                "powershell"
+              ]
+            }
+          },
+          "install": {
+            "install": {
+              "linux": "bun add -g @earendil-works/pi-coding-agent",
+              "darwin": "bun add -g @earendil-works/pi-coding-agent",
+              "windows": "bun add -g @earendil-works/pi-coding-agent"
+            },
+            "needs": [
+              "bun"
+            ],
+            "signIn": "pi auth"
+          },
+          "preferredForm": null,
+          "skillsDir": null,
+          "thinking": {},
+          "sessionEnvMarker": "PI_CODING_AGENT",
+          "sessionIdEnv": "PI_SESSION_ID",
+          "workspaceTrust": {},
+          "shim": {},
+          "defaultModel": {},
+          "models": {},
+          "modelWarm": {},
+          "compaction": {
+            "envNames": []
+          }
+        },
+        {
+          "form": "tui",
+          "orchDir": "/tmp/orch",
+          "project": "/tmp/project",
+          "key": "模型模型模型"
+        }
+      ],
+      "result": {
+        "error": "cannot hold a pi agent under \"模型模型模型\": a held agent runs under its minted id"
+      }
+    }
+  ]
+}

@@ -72,7 +72,7 @@ async function setup(models: readonly Record<string, unknown>[] = [LUNA]) {
   servers.push(fake);
   const pipes = servingPipes(fake.url);
   const { logger, records } = recordingLogger();
-  const context = { pipes, settings, logger };
+  const context = { pipes, settings: () => settings, logger };
   const driver = opencodeDriver(owner);
   return { owner, fake, pipes, records, context, driver };
 }

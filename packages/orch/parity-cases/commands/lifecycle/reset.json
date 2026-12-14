@@ -1,0 +1,39 @@
+{
+  "calls": [
+    {
+      "fn": "clearSession",
+      "args": [
+        "agent-a",
+        false,
+        "success"
+      ],
+      "result": {
+        "key": "agent-a",
+        "handle": "%1",
+        "name": "agent-a"
+      }
+    },
+    {
+      "fn": "clearSession",
+      "args": [
+        "agent-a",
+        false,
+        "resolve-refuse"
+      ],
+      "result": {
+        "error": "refused"
+      }
+    },
+    {
+      "fn": "clearSession",
+      "args": [
+        "agent-a",
+        false,
+        "clear-refuse"
+      ],
+      "result": {
+        "error": "refused"
+      }
+    }
+  ]
+}

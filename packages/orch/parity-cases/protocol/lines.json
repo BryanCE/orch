@@ -1,0 +1,53 @@
+{
+  "calls": [
+    {
+      "fn": "isStreamMethod",
+      "args": [
+        "subscribe-events"
+      ],
+      "result": true
+    },
+    {
+      "fn": "isStreamMethod",
+      "args": [
+        "watch"
+      ],
+      "result": true
+    },
+    {
+      "fn": "isStreamMethod",
+      "args": [
+        "attach"
+      ],
+      "result": true
+    },
+    {
+      "fn": "isStreamMethod",
+      "args": [
+        "attach-screen"
+      ],
+      "result": true
+    },
+    {
+      "fn": "isStreamMethod",
+      "args": [
+        "daemon-status"
+      ],
+      "result": false
+    },
+    {
+      "fn": "isStreamMethod",
+      "args": [
+        ""
+      ],
+      "result": false
+    },
+    {
+      "fn": "isStreamMethod",
+      "args": [
+        "é"
+      ],
+      "result": false
+    }
+  ]
+}

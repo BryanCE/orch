@@ -1,0 +1,29 @@
+{
+  "calls": [
+    {
+      "fn": "attemptClose",
+      "args": [
+        {
+          "backend": null,
+          "name": "worker",
+          "handle": null,
+          "key": "worker",
+          "recorded": {
+            "kind": "none"
+          },
+          "placeKnown": false
+        },
+        {
+          "exitPollMs": 10,
+          "closeExitMs": 20
+        }
+      ],
+      "result": {
+        "failure": null,
+        "signalled": false,
+        "closedByBackend": false,
+        "alreadyAbsent": false
+      }
+    }
+  ]
+}

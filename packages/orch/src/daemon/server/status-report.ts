@@ -238,7 +238,7 @@ function runFromResult(orchDir: OrchDir, dispatchId: string, key: string, result
 
 export function startLivenessTick(
   orchDir: OrchDir,
-  intervalMs: number,
+  intervalMs: () => number,
   publish: (event: NotifyEvent) => void,
   logger: Logger,
   endedRowsMs: () => number,
@@ -271,7 +271,14 @@ export function startLivenessTick(
     if (reaped.length > 0) logger.info("agents.reaped", { agents: reaped.join(",") });
     logger.trace("tick.liveness", { exited, ended: ended.length, reaped: reaped.length, elapsedMs: Date.now() - startedAt });
   };
-  const timer = setInterval(pass, intervalMs);
-  timer.unref?.();
-  return { pass, stop: () => clearInterval(timer) };
+  let timer: ReturnType<typeof setTimeout>;
+  const arm = (): void => {
+    timer = setTimeout(() => {
+      pass();
+      arm();
+    }, intervalMs());
+    timer.unref?.();
+  };
+  arm();
+  return { pass, stop: () => clearTimeout(timer) };
 }

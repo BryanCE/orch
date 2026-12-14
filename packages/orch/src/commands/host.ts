@@ -30,6 +30,7 @@ import type { Invocation } from "../cli/spec.ts";
 import type { ResultOf } from "../protocol/methods.ts";
 import type { HostSettings } from "../protocol/host-settings.ts";
 import type { Services } from "../types/services.ts";
+import type { HostListOutput } from "../protocol/output/fleet.ts";
 
 /** A host name is one settings key: no dots, nothing a shell or a table would mangle. */
 const HOST_NAME = /^[A-Za-z0-9_-]+$/;
@@ -84,7 +85,8 @@ export function formatHostsTable(hosts: readonly HostLinkView[], local: { versio
 
 async function listHosts(services: Services, json: boolean): Promise<void> {
   const { hosts } = await readRpc(services, "hosts", undefined);
-  if (writeEmptyOrJson(hosts, json, "No hosts configured. Add one under hosts in settings.json.")) return;
+  const output: HostListOutput = hosts;
+  if (writeEmptyOrJson(output, json, "No hosts configured. Add one under hosts in settings.json.")) return;
   process.stdout.write(formatHostsTable(hosts, { version: packageManifest().version, commit: buildCommit() }, Date.now()) + "\n");
 }
 

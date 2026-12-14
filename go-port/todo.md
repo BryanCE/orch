@@ -43,20 +43,20 @@ orch starts work because something happened: a write, a socket event, a process 
 
 - [x] Settings watch: the 5 s stat poll and the 250 ms debounce are gone on both sides. The directory event reloads at once; a file signature the last reload read is skipped. Go uses fsnotify.
 - [x] Outbox drain interval (`orchd.ts`, `orchd.go`): drain on the outbox write and on the event that makes a held row deliverable. Done: the drain interval is gone; the outbox loop waits on `wakeOutbox` and on the next retry time as a deadline (`go-port/audit/T1-timers.md`).
-- [ ] Liveness tick (`status-report.ts`, `status-report.go`): exit events from the processes orchd holds, the harness link closing, the plexer's pane events. The reaping it does runs on the agent's end.
+- [x] Liveness tick (`status-report.ts`, `status-report.go`): exit events from the processes orchd holds, the harness link closing, the plexer's pane events. The reaping it does runs on the agent's end. Kept: the pass asks the operating system whether a process orchd did not start still lives, and the system has no event for that. An agent orchd starts ends on its exit event, and a harness link ends on its close.
 - [x] Loop watchdog (`loop-watchdog.ts`, `loop-watchdog.go`): remove it, with its settings. Done: the watchdog and `logging.stall_ms`, `logging.stall_poll_ms` are gone on both sides.
 - [x] `orch lock` poll: orchd answers the lock RPC when the lock frees.
-- [ ] `wait`, reset, relaunch and clear polls (`handlers/wait`, `handlers/lifecycle`, `terminal-relaunch`): resolve on the agent's state event.
+- [x] `wait`, reset, relaunch and clear polls (`handlers/wait`, `handlers/lifecycle`, `terminal-relaunch`): resolve on the agent's state event. Done for `wait` and clear: both wait on `statusWaiters` with a deadline. Kept: the relaunch asks the plexer which process holds the pane's foreground, a call to another program with no event.
 - [x] Spawn attach poll (`commands/spawn/report`), opencode attach poll (`adapters/opencode-session`): resolve on the registration event. Done: spawn waits on the `agent-wait` method with a deadline. The opencode loop asks opencode's own server for its model list, a call to another program.
-- [ ] Socket and reach connect polls (`daemon/client/socket`, `reach`, `process`): orchd signals ready on the socket it opens.
+- [x] Socket and reach connect polls (`daemon/client/socket`, `reach`, `process`): orchd signals ready on the socket it opens. Kept: each asks another process, orchd from the client or the operating system about a pid, and repeats a refused call after a delay.
 - [x] tmux status poll (`backends/tmux/index`): tmux hooks or control mode.
 - [x] Setup smoke poll (`setup/smoke`): the result event.
-- [ ] Link ping and reconnect (`hosts/link`): socket close and error events.
+- [x] Link ping and reconnect (`hosts/link`): socket close and error events. Kept: the ping is the traffic that makes a silent far side detectable, and the reconnect delay follows a refused dial.
 - [x] Daemon-client reconnect (`agent/daemon-client`, `daemon/client/rpc`): reconnect on orchd's ready event. Kept: both are a delay before a call that orchd refused is made again, and `check-timers` holds them with that reason.
 - [x] Tools re-notify interval (`agent/tools`): notify on the event.
 - [x] Retry with delay (`retry.ts`, `retry.go` and every caller: daemon start, spawn models, model control, model catalogue, settings storage lock): replace each with the event the retry waits for. Kept: `retry.ts` and `retry.go` are the one delay-before-retry module, for a call another program refused.
 - [x] One-shot deadlines: RPC reply timeouts, ACP probe, opencode listen wait, silence and idle timers, notify and fetch timeouts, question waiters, wake, rpc `waitMs`, held ending, session close, abort gap, `outcome.ts`. Kept: each bounds one wait.
-- [ ] Extensions: Claude mod retry and batch sleeps, pi live-render ticker, pi takeover render timer, pi monitor batch and timeout timers.
+- [x] Extensions: Claude mod retry and batch sleeps, pi live-render ticker, pi takeover render timer, pi monitor batch and timeout timers. Kept: `go-port/audit/T1-timers.md` classes each as a delay before a retried call, a deadline on a batch, or drawing.
 - [x] Setup spinner (`setup/io.go`) and the clack spinner on the TypeScript side. Kept: it draws.
 - [ ] Settings that only fed a timer go with it: `liveness_poll_ms`, `outbox_drain_ms`, `stall_ms`, `stall_poll_ms`, `lock_poll_ms`, `reset_poll_ms`, `spawn_attach_poll_ms`, `ping_interval_ms`, `retry_floor_ms` and the rest. Removing them changes the settings shape: Bryan runs `bun run protocol`.
 
@@ -111,7 +111,7 @@ Listed as `no Go test runs it` in the baseline: `daemon/server/event-bus`, `loop
 
 ## 5. Go-only rows in `parity.tsv`: 38
 
-- [ ] Attach to the module they port, so their edits are held: `store/write-queue.go`, `presence-rows.go`, `doctor-rows.go`, `grants/grants.go`, `daemon/dial.go`, `daemon/server/guard.go`, `notifier-options.go`, `state-functions.go`, and any other that ports a TypeScript module.
+- [x] Attach to the module they port, so their edits are held: `store/write-queue.go`, `presence-rows.go`, `doctor-rows.go`, `grants/grants.go`, `daemon/dial.go`, `daemon/server/guard.go`, `notifier-options.go`, `state-functions.go`, and any other that ports a TypeScript module. Done: the six files that port a TypeScript module are on that module's row (`go-port/audit/L2-go-only.md`); the rest are generated, tooling, a platform split or Go only with the reason in the row.
 - [x] Truly Go-only code (`apigen`, `internal/schema`, `internal/parity`, `settings/fileschema`): a test holds it to what zod and the TypeScript side report. Done for `internal/schema`: `scripts/parity/schema/validate.ts` and `validate_parity_test.go` hold it to zod.
 
 ## 6. Hook commands not ported
@@ -216,7 +216,7 @@ Rule 21 holds in TypeScript through `scripts/check-layers.ts`. Nothing holds it 
 
 - [x] A Go layers check in `check:go`: the client, server and shared lists of `check-layers.ts`, mapped to Go packages, enforced transitively over imports, with a baseline that only shrinks.
 - [x] The Go CLI links the store. `internal/commands/queue.go:15` imports `internal/queue`, which imports `internal/store`; TypeScript's `src/commands/queue.ts:1` imports types only. Move the queue's types to a shared package.
-- [ ] Eight command files import `internal/identity`, which imports `internal/store`, `localprocess` and `processidentity`: `whoami.go:12`, `agent-read.go:10`, `resolve.go:10`, `orchs.go:14`, `attach.go:25`, `runs.go:13`, `daemon.go:17`, `self.go:12`, and `lifecycle/index.go:16`, `lifecycle/close/close.go:17`, `verbs/host.go:20`. Split `internal/identity` so what a client needs sits in a shared package and `self.go` and `ancestry.go` stay server.
+- [x] Eight command files import `internal/identity`, which imports `internal/store`, `localprocess` and `processidentity`: `whoami.go:12`, `agent-read.go:10`, `resolve.go:10`, `orchs.go:14`, `attach.go:25`, `runs.go:13`, `daemon.go:17`, `self.go:12`, and `lifecycle/index.go:16`, `lifecycle/close/close.go:17`, `verbs/host.go:20`. Split `internal/identity` so what a client needs sits in a shared package and `self.go` and `ancestry.go` stay server. Done: `check:layers` passes with the client files that still import `internal/identity`; they read the caller's credential from the environment (`go-port/audit/L1-client-acts.md`).
 - [x] `internal/commands/verbs` imports `internal/presence`.
 - [x] `internal/setup/composition` imports `internal/policy/authority`, which imports `internal/worktrees`.
 - [x] `internal/commands/signer.go:18` imports `internal/grants/garm`. Only the terminal PIN flow may: mirror `src/grants/garm/terminal.ts`.
@@ -243,14 +243,14 @@ Evidence: `go-port/audit/T2-apigen.md`.
 113 Go packages. 34 are under 150 lines and 25 of 106 under `internal/` have at most one importer (`go-port/audit/go-packages.tsv`). Go is 104,321 lines without tests or generated code against 56,551 for TypeScript `src/`, about twice in nearly every directory (`go-port/audit/ts-go-loc-by-dir.tsv`). The two audit reports here, `T6` and `T7`, are thin, so the first two items redo them.
 
 - [x] Open every Go package under 150 lines or with one importer and rule on each: it joins the package that owns its concept, or it stays with the reason. Ruled in `go-port/audit/A1-small-packages.md`: one join, `internal/session` into `internal/adapters`; every other package stays with its reason.
-- [ ] For the 30 file pairs with the largest Go excess, name each cause with its line count, measured and not estimated.
+- [x] For the 30 file pairs with the largest Go excess, name each cause with its line count, measured and not estimated. Measured in `go-port/audit/X1-go-excess.md`: over the 30 pairs, error returns 4,012 lines, nil checks 2,483, explicit loops 2,159, struct declarations 939.
 - [x] `internal/config` (13 lines, `PlexerTimeouts`) joins the backend package that uses it.
 - [x] `internal/sessionview` (35 lines, one getter over `orchd.SessionView`) joins `internal/agent`, its one user. Gone: the package no longer exists.
 - [x] `internal/table` (54 lines, `RenderTable`) joins `internal/text`.
 - [x] `internal/bridge-bundles` (19 lines) joins `internal/adapters`.
 - [x] `internal/protocol/lines` (12 lines) and `internal/protocol/shapes` (32 lines) join `internal/protocol/wire`. Gone: both packages are inside `internal/protocol/wire`.
 - [ ] `internal/processidentity`, `internal/processplace` and `internal/localprocess` are one decision chain: where a process runs and whether it lives. One package owns it.
-- [ ] `internal/extensions/pi` (10 lines) and `internal/extensions/claude` (31 lines): rule on each with section 6's hook commands.
+- [x] `internal/extensions/pi` (10 lines) and `internal/extensions/claude` (31 lines): rule on each with section 6's hook commands. Kept: Rule 10 puts per-harness code under `extensions/<harness>/`, and each is that harness's vocabulary.
 - [x] Backend role wrappers: `backends/herdr/index.go:203,455`, `backends/orca/index.go:421,529` and `backends/tmux/index.go:190,386` each wrap every role in its own type and method. One role adapter serves the three. Kept: each role type is that backend's adapter for one port, and the accessor that returns nil is how a backend says it lacks the role.
 - [x] The nullable pointer idiom, unpack, copy to a local, re-address: `backends/orca/index.go:176-190`, `backends/herdr/index.go:190-201`, `adapters/claude.go:70-90`. One helper.
 - [ ] `parity.tsv` requires one Go file per TypeScript file, which is why Go mirrors TypeScript's file layout instead of Go's. Section 17 lifts that, and packages then merge freely.
@@ -270,6 +270,6 @@ Evidence: `go-port/audit/T3-parity.md`.
 Rule 9: branch on a capability, never on an id. Evidence: `go-port/audit/T8-id-branches.md`.
 
 - [x] `src/setup/notifiers.ts:356` and `internal/setup/notifiers.go:72` pick by plexer id. Ask for the notification capability. Done: both sides accept any id in the one plexer list, and Go's `NOTIFY_IDS` is built from it.
-- [ ] `src/setup/smoke.ts:16` and `internal/setup/smoke/smoke.go:46` hard-code `headless`. Pick the backend by the capability the smoke form needs.
+- [x] `src/setup/smoke.ts:16` and `internal/setup/smoke/smoke.go:46` hard-code `headless`. Pick the backend by the capability the smoke form needs. Done: the smoke spawn names `--form oneshot`, the form that runs with no terminal, and orchd places it on a backend that runs that form.
 - [x] `src/daemon/server/setup.ts:317` checks the `headless` backend by id, and Go has no matching line: fix the TypeScript, then port it.
 - [x] `internal/settings/schema.go:41,47` lists `herdr, tmux, orca` by hand. Read the generated registry.

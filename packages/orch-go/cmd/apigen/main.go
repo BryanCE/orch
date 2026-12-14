@@ -1,7 +1,8 @@
 // Command apigen writes package orchd (internal/orchd) and package wire's method types from the
 // OpenAPI document, package store's
 // generated files from the store schema and the migrations, and, from the settings file schemas,
-// package fileschema's copy of them and package types' declaration of the file. Run it from
+// package fileschema's copy of them and package types' declaration of the file and of the settings
+// as orch reads them, with the defaults of the OpenAPI document filled. Run it from
 // packages/orch-go. It also copies the help text, packaged skills and WSL toast script from
 // packages/orch into package assets. With -check it writes nothing and fails when
 // a file is not what its source says now.
@@ -56,6 +57,12 @@ func main() {
 		os.Exit(1)
 	}
 	if err := run(*settingsSpec, *typesOut, apigen.SettingsTypes, *check); err != nil {
+		fmt.Fprintln(os.Stderr, "apigen:", err)
+		os.Exit(1)
+	}
+	if err := run(*settingsSpec, *typesOut, func(schemaPath string) (map[string][]byte, error) {
+		return apigen.SettingsValues(schemaPath, *spec)
+	}, *check); err != nil {
 		fmt.Fprintln(os.Stderr, "apigen:", err)
 		os.Exit(1)
 	}

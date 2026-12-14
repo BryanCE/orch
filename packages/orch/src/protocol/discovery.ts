@@ -23,7 +23,7 @@ export const DAEMON_FILES = {
 export const STORE_FILE = "orch.db";
 
 /** `orchd.registration`: the one live orchd on this machine and the paths to dial it. */
-export const DAEMON_REGISTRATION = z.object({
+export const DAEMON_REGISTRATION = z.strictObject({
   orchDir: z.string().min(1).describe("The orch directory served by this daemon."),
   pid: z.number().int().positive().describe("The daemon process ID."),
   startToken: z.string().min(1).describe("The token identifying this process start."),
@@ -35,7 +35,7 @@ export const DAEMON_REGISTRATION = z.object({
 export type DaemonRegistrationRecord = z.infer<typeof DAEMON_REGISTRATION>;
 
 /** `orchd.lock`: the orchd process that holds an orch dir. */
-export const LOCK_RECORD = z.object({
+export const LOCK_RECORD = z.strictObject({
   pid: z.number().int().positive().describe("The process ID holding the orch directory."),
   codeHash: z.string().describe("The hash of the orchd code running in this process."),
   startedAt: z.string().describe("The time this process started."),

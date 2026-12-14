@@ -1,0 +1,297 @@
+{
+  "calls": [
+    {
+      "fn": "CollectRequiredConfig",
+      "args": [
+        [
+          {
+            "name": "url",
+            "label": "URL"
+          },
+          {
+            "name": "token",
+            "label": "Token"
+          },
+          {
+            "name": "command",
+            "label": "Command"
+          }
+        ],
+        {
+          "url": "https://example.com",
+          "extra": "ignored"
+        }
+      ],
+      "result": {
+        "ok": false,
+        "missing": [
+          "token",
+          "command"
+        ]
+      }
+    },
+    {
+      "fn": "CollectRequiredConfig",
+      "args": [
+        [
+          {
+            "name": "url",
+            "label": "URL"
+          },
+          {
+            "name": "token",
+            "label": "Token"
+          },
+          {
+            "name": "command",
+            "label": "Command"
+          }
+        ],
+        {
+          "url": "bad"
+        }
+      ],
+      "result": {
+        "ok": false,
+        "missing": [
+          "url",
+          "token",
+          "command"
+        ]
+      }
+    },
+    {
+      "fn": "CollectRequiredConfig",
+      "args": [
+        [
+          {
+            "name": "token",
+            "label": "Token"
+          }
+        ],
+        {
+          "token": "  "
+        }
+      ],
+      "result": {
+        "ok": false,
+        "missing": [
+          "token"
+        ]
+      }
+    },
+    {
+      "fn": "CollectRequiredConfig",
+      "args": [
+        [
+          {
+            "name": "command",
+            "label": "Command"
+          }
+        ],
+        {
+          "command": [
+            "echo",
+            "hello"
+          ]
+        }
+      ],
+      "result": {
+        "ok": true,
+        "config": {
+          "command": [
+            "echo",
+            "hello"
+          ]
+        }
+      }
+    },
+    {
+      "fn": "RenderNotifyEntry",
+      "args": [
+        "webhook",
+        {
+          "url": "https://example.com",
+          "on": [
+            "done"
+          ]
+        }
+      ],
+      "result": {
+        "id": "webhook",
+        "url": "https://example.com",
+        "on": [
+          "done"
+        ]
+      }
+    },
+    {
+      "fn": "RenderNotifyEntry",
+      "args": [
+        "desktop",
+        {
+          "on": [
+            "done"
+          ]
+        }
+      ],
+      "result": {
+        "id": "desktop",
+        "on": [
+          "done"
+        ]
+      }
+    },
+    {
+      "fn": "RenderNotifyEntry",
+      "args": [
+        "sound",
+        {}
+      ],
+      "result": {
+        "id": "sound"
+      }
+    },
+    {
+      "fn": "RenderNotifyEntry",
+      "args": [
+        "command",
+        {
+          "command": [
+            "echo",
+            "x"
+          ]
+        }
+      ],
+      "result": {
+        "id": "command",
+        "command": [
+          "echo",
+          "x"
+        ]
+      }
+    },
+    {
+      "fn": "RenderNotifyEntry",
+      "args": [
+        "command",
+        {
+          "command": ""
+        }
+      ],
+      "result": {
+        "id": "command",
+        "command": ""
+      }
+    },
+    {
+      "fn": "RenderNotifyEntry",
+      "args": [
+        "webhook",
+        {
+          "url": "ftp://example.com"
+        }
+      ],
+      "result": {
+        "error": "webhook notifier requires an http/https URL"
+      }
+    },
+    {
+      "fn": "RenderNotifyEntry",
+      "args": [
+        "desktop",
+        {
+          "on": [
+            "invalid"
+          ]
+        }
+      ],
+      "result": {
+        "error": "notifier on must be a list of: idle, working, waiting, blocked, asking, done, error, aborted, exited, unknown"
+      }
+    },
+    {
+      "fn": "RenderNotifyEntry",
+      "args": [
+        "bogus",
+        {}
+      ],
+      "result": {
+        "error": "unknown notifier: bogus"
+      }
+    },
+    {
+      "fn": "BuildSelectedNotifyEntries",
+      "args": [
+        [
+          {
+            "id": "desktop",
+            "requiredFields": [],
+            "config": {}
+          }
+        ]
+      ],
+      "result": {
+        "entries": [
+          {
+            "id": "desktop"
+          }
+        ],
+        "errors": []
+      }
+    },
+    {
+      "fn": "BuildSelectedNotifyEntries",
+      "args": [
+        [
+          {
+            "id": "webhook",
+            "requiredFields": [
+              {
+                "name": "url",
+                "label": "URL"
+              }
+            ],
+            "config": {
+              "url": "bad"
+            }
+          },
+          {
+            "id": "command",
+            "requiredFields": [
+              {
+                "name": "command",
+                "label": "Command"
+              }
+            ],
+            "config": {
+              "command": "echo",
+              "on": [
+                "done"
+              ]
+            }
+          }
+        ]
+      ],
+      "result": {
+        "entries": [
+          {
+            "id": "command",
+            "command": "echo",
+            "on": [
+              "done"
+            ]
+          }
+        ],
+        "errors": [
+          {
+            "id": "webhook",
+            "missing": [
+              "url"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

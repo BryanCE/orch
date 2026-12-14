@@ -1,0 +1,41 @@
+{
+  "calls": [
+    {
+      "fn": "parseSessionLog",
+      "args": [
+        ""
+      ],
+      "result": []
+    },
+    {
+      "fn": "parseSessionLog",
+      "args": [
+        "{\"role\":\"user\",\"text\":\"hello\"}\n"
+      ],
+      "result": [
+        {
+          "role": "user",
+          "text": "hello"
+        }
+      ]
+    },
+    {
+      "fn": "parseSessionLog",
+      "args": [
+        "not json"
+      ],
+      "result": {
+        "error": "Invalid session entry at line 1"
+      }
+    },
+    {
+      "fn": "parseSessionLog",
+      "args": [
+        "{\"role\":\"invalid\"}"
+      ],
+      "result": {
+        "error": "Invalid session entry at line 1"
+      }
+    }
+  ]
+}

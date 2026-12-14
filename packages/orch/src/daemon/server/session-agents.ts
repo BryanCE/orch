@@ -163,7 +163,7 @@ function reportAttached(state: DaemonState, key: string, link: AgentLink, sessio
 }
 
 function openContext(state: DaemonState, key: string): SessionOpenContext {
-  return { logger: state.services.logger.forAgent(key), settings: state.services.settings.current(), pipes: state.pipes };
+  return { logger: state.services.logger.forAgent(key), settings: () => state.services.settings.current(), pipes: state.pipes };
 }
 
 function sessionOpen(cwd: string, sessionId: string | null): SessionOpen {
@@ -184,7 +184,7 @@ export async function startSessionAgent(state: DaemonState, adapter: AgentAdapte
   const logger = context.logger;
   const connection = await driver.connect(opts, heldAgentEnv(opts), context);
   const { process } = connection;
-  const { cols, rows } = context.settings.pty;
+  const { cols, rows } = context.settings().pty;
   let launched: LaunchedAgent;
   let screen: ReturnType<DaemonState["held"]["openScreen"]>;
   try {
@@ -221,7 +221,7 @@ export async function startSessionAgent(state: DaemonState, adapter: AgentAdapte
       // that does not finish closing within the wait is ended anyway.
       if (session !== null) {
         const closing = session.close().catch((error: unknown) => { logger.warn("held-session.close-failed", { message: errorMessage(error) }); });
-        await Promise.race([closing, process.exited, sleep(context.settings.timeouts.session_close_ms)]);
+        await Promise.race([closing, process.exited, sleep(context.settings().timeouts.session_close_ms)]);
       }
       process.release();
       if (!process.shared) await process.exited;

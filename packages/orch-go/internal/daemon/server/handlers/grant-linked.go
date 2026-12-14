@@ -27,20 +27,10 @@ type LinkedRequest struct {
 }
 
 // grantEntry is one request of the grants listing.
-type grantEntry = struct {
-	Host        *string           `json:"host"`
-	Id          string            `json:"id"`
-	Kind        orchd.GrantKind   `json:"kind"`
-	Params      map[string]string `json:"params"`
-	RequestedAt float64           `json:"requestedAt"`
-	RequestedBy *string           `json:"requestedBy"`
-}
+type grantEntry = orchd.ListedGrantRequest
 
 // unreachableGrantHost is one host that did not answer and why.
-type unreachableGrantHost = struct {
-	Host   string `json:"host"`
-	Reason string `json:"reason"`
-}
+type unreachableGrantHost = orchd.UnreachableGrantHost
 
 // linkedRequests lists every request the linked hosts running this host's agents hold for it, and the
 // hosts that did not answer.

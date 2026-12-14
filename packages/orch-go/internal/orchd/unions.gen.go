@@ -939,25 +939,24 @@ func (t NotifyEvent) Kind() (NotifyEventKind, error) {
 }
 
 // AsTransition is t as its `transition` variant.
-func (t NotifyEvent) AsTransition() (NotifyEvent0, error) { return t.AsNotifyEvent0() }
+func (t NotifyEvent) AsTransition() (NotifyEventTransition, error) {
+	return t.AsNotifyEventTransition()
+}
 
 // AsAsking is t as its `asking` variant.
-func (t NotifyEvent) AsAsking() (NotifyEvent1, error) { return t.AsNotifyEvent1() }
+func (t NotifyEvent) AsAsking() (NotifyEventAsking, error) { return t.AsNotifyEventAsking() }
 
 // AsMessage is t as its `message` variant.
-func (t NotifyEvent) AsMessage() (NotifyEvent2, error) { return t.AsNotifyEvent2() }
+func (t NotifyEvent) AsMessage() (NotifyEventMessage, error) { return t.AsNotifyEventMessage() }
 
 // AsClosed is t as its `closed` variant.
-func (t NotifyEvent) AsClosed() (NotifyEvent3, error) { return t.AsNotifyEvent3() }
+func (t NotifyEvent) AsClosed() (NotifyEventClosed, error) { return t.AsNotifyEventClosed() }
 
 // AsHarness is t as its `harness` variant.
-func (t NotifyEvent) AsHarness() (NotifyEvent4, error) { return t.AsNotifyEvent4() }
+func (t NotifyEvent) AsHarness() (NotifyEventHarness, error) { return t.AsNotifyEventHarness() }
 
 // AsTask is t as its `task` variant.
-func (t NotifyEvent) AsTask() (NotifyEvent5, error) { return t.AsNotifyEvent5() }
-
-// NotifyEventTransition is the `transition` variant of NotifyEvent.
-type NotifyEventTransition = NotifyEvent0
+func (t NotifyEvent) AsTask() (NotifyEventTask, error) { return t.AsNotifyEventTask() }
 
 // NewNotifyEventTransition is a NotifyEvent holding its `transition` variant, with the tag set.
 func NewNotifyEventTransition(v NotifyEventTransition) (NotifyEvent, error) {
@@ -969,9 +968,6 @@ func NewNotifyEventTransition(v NotifyEventTransition) (NotifyEvent, error) {
 	return t, t.UnmarshalJSON(raw)
 }
 
-// NotifyEventAsking is the `asking` variant of NotifyEvent.
-type NotifyEventAsking = NotifyEvent1
-
 // NewNotifyEventAsking is a NotifyEvent holding its `asking` variant, with the tag set.
 func NewNotifyEventAsking(v NotifyEventAsking) (NotifyEvent, error) {
 	var t NotifyEvent
@@ -981,9 +977,6 @@ func NewNotifyEventAsking(v NotifyEventAsking) (NotifyEvent, error) {
 	}
 	return t, t.UnmarshalJSON(raw)
 }
-
-// NotifyEventMessage is the `message` variant of NotifyEvent.
-type NotifyEventMessage = NotifyEvent2
 
 // NewNotifyEventMessage is a NotifyEvent holding its `message` variant, with the tag set.
 func NewNotifyEventMessage(v NotifyEventMessage) (NotifyEvent, error) {
@@ -995,9 +988,6 @@ func NewNotifyEventMessage(v NotifyEventMessage) (NotifyEvent, error) {
 	return t, t.UnmarshalJSON(raw)
 }
 
-// NotifyEventClosed is the `closed` variant of NotifyEvent.
-type NotifyEventClosed = NotifyEvent3
-
 // NewNotifyEventClosed is a NotifyEvent holding its `closed` variant, with the tag set.
 func NewNotifyEventClosed(v NotifyEventClosed) (NotifyEvent, error) {
 	var t NotifyEvent
@@ -1008,9 +998,6 @@ func NewNotifyEventClosed(v NotifyEventClosed) (NotifyEvent, error) {
 	return t, t.UnmarshalJSON(raw)
 }
 
-// NotifyEventHarness is the `harness` variant of NotifyEvent.
-type NotifyEventHarness = NotifyEvent4
-
 // NewNotifyEventHarness is a NotifyEvent holding its `harness` variant, with the tag set.
 func NewNotifyEventHarness(v NotifyEventHarness) (NotifyEvent, error) {
 	var t NotifyEvent
@@ -1020,9 +1007,6 @@ func NewNotifyEventHarness(v NotifyEventHarness) (NotifyEvent, error) {
 	}
 	return t, t.UnmarshalJSON(raw)
 }
-
-// NotifyEventTask is the `task` variant of NotifyEvent.
-type NotifyEventTask = NotifyEvent5
 
 // NewNotifyEventTask is a NotifyEvent holding its `task` variant, with the tag set.
 func NewNotifyEventTask(v NotifyEventTask) (NotifyEvent, error) {
@@ -1670,22 +1654,19 @@ func (t PromptChange) Kind() (PromptChangeKind, error) {
 }
 
 // AsList is t as its `list` variant.
-func (t PromptChange) AsList() (PromptChange0, error) { return t.AsPromptChange0() }
+func (t PromptChange) AsList() (PromptChangeList, error) { return t.AsPromptChangeList() }
 
 // AsAdd is t as its `add` variant.
-func (t PromptChange) AsAdd() (PromptChange1, error) { return t.AsPromptChange1() }
+func (t PromptChange) AsAdd() (PromptChangeAdd, error) { return t.AsPromptChangeAdd() }
 
 // AsRemove is t as its `remove` variant.
-func (t PromptChange) AsRemove() (PromptChange2, error) { return t.AsPromptChange2() }
+func (t PromptChange) AsRemove() (PromptChangeRemove, error) { return t.AsPromptChangeRemove() }
 
 // AsClear is t as its `clear` variant.
-func (t PromptChange) AsClear() (PromptChange3, error) { return t.AsPromptChange3() }
+func (t PromptChange) AsClear() (PromptChangeClear, error) { return t.AsPromptChangeClear() }
 
 // AsSet is t as its `set` variant.
-func (t PromptChange) AsSet() (PromptChange4, error) { return t.AsPromptChange4() }
-
-// PromptChangeList is the `list` variant of PromptChange.
-type PromptChangeList = PromptChange0
+func (t PromptChange) AsSet() (PromptChangeSet, error) { return t.AsPromptChangeSet() }
 
 // NewPromptChangeList is a PromptChange holding its `list` variant, with the tag set.
 func NewPromptChangeList(v PromptChangeList) (PromptChange, error) {
@@ -1697,9 +1678,6 @@ func NewPromptChangeList(v PromptChangeList) (PromptChange, error) {
 	return t, t.UnmarshalJSON(raw)
 }
 
-// PromptChangeAdd is the `add` variant of PromptChange.
-type PromptChangeAdd = PromptChange1
-
 // NewPromptChangeAdd is a PromptChange holding its `add` variant, with the tag set.
 func NewPromptChangeAdd(v PromptChangeAdd) (PromptChange, error) {
 	var t PromptChange
@@ -1709,9 +1687,6 @@ func NewPromptChangeAdd(v PromptChangeAdd) (PromptChange, error) {
 	}
 	return t, t.UnmarshalJSON(raw)
 }
-
-// PromptChangeRemove is the `remove` variant of PromptChange.
-type PromptChangeRemove = PromptChange2
 
 // NewPromptChangeRemove is a PromptChange holding its `remove` variant, with the tag set.
 func NewPromptChangeRemove(v PromptChangeRemove) (PromptChange, error) {
@@ -1723,9 +1698,6 @@ func NewPromptChangeRemove(v PromptChangeRemove) (PromptChange, error) {
 	return t, t.UnmarshalJSON(raw)
 }
 
-// PromptChangeClear is the `clear` variant of PromptChange.
-type PromptChangeClear = PromptChange3
-
 // NewPromptChangeClear is a PromptChange holding its `clear` variant, with the tag set.
 func NewPromptChangeClear(v PromptChangeClear) (PromptChange, error) {
 	var t PromptChange
@@ -1735,9 +1707,6 @@ func NewPromptChangeClear(v PromptChangeClear) (PromptChange, error) {
 	}
 	return t, t.UnmarshalJSON(raw)
 }
-
-// PromptChangeSet is the `set` variant of PromptChange.
-type PromptChangeSet = PromptChange4
 
 // NewPromptChangeSet is a PromptChange holding its `set` variant, with the tag set.
 func NewPromptChangeSet(v PromptChangeSet) (PromptChange, error) {
@@ -1813,16 +1782,13 @@ func (t ScreenChunk) Kind() (ScreenChunkKind, error) {
 }
 
 // AsSnapshot is t as its `snapshot` variant.
-func (t ScreenChunk) AsSnapshot() (ScreenChunk0, error) { return t.AsScreenChunk0() }
+func (t ScreenChunk) AsSnapshot() (ScreenChunkSnapshot, error) { return t.AsScreenChunkSnapshot() }
 
 // AsData is t as its `data` variant.
-func (t ScreenChunk) AsData() (ScreenChunk1, error) { return t.AsScreenChunk1() }
+func (t ScreenChunk) AsData() (ScreenChunkData, error) { return t.AsScreenChunkData() }
 
 // AsEnd is t as its `end` variant.
-func (t ScreenChunk) AsEnd() (ScreenChunk2, error) { return t.AsScreenChunk2() }
-
-// ScreenChunkSnapshot is the `snapshot` variant of ScreenChunk.
-type ScreenChunkSnapshot = ScreenChunk0
+func (t ScreenChunk) AsEnd() (ScreenChunkEnd, error) { return t.AsScreenChunkEnd() }
 
 // NewScreenChunkSnapshot is a ScreenChunk holding its `snapshot` variant, with the tag set.
 func NewScreenChunkSnapshot(v ScreenChunkSnapshot) (ScreenChunk, error) {
@@ -1834,9 +1800,6 @@ func NewScreenChunkSnapshot(v ScreenChunkSnapshot) (ScreenChunk, error) {
 	return t, t.UnmarshalJSON(raw)
 }
 
-// ScreenChunkData is the `data` variant of ScreenChunk.
-type ScreenChunkData = ScreenChunk1
-
 // NewScreenChunkData is a ScreenChunk holding its `data` variant, with the tag set.
 func NewScreenChunkData(v ScreenChunkData) (ScreenChunk, error) {
 	var t ScreenChunk
@@ -1846,9 +1809,6 @@ func NewScreenChunkData(v ScreenChunkData) (ScreenChunk, error) {
 	}
 	return t, t.UnmarshalJSON(raw)
 }
-
-// ScreenChunkEnd is the `end` variant of ScreenChunk.
-type ScreenChunkEnd = ScreenChunk2
 
 // NewScreenChunkEnd is a ScreenChunk holding its `end` variant, with the tag set.
 func NewScreenChunkEnd(v ScreenChunkEnd) (ScreenChunk, error) {

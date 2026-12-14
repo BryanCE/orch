@@ -1,0 +1,512 @@
+{
+  "calls": [
+    {
+      "fn": "interactiveArgv",
+      "args": [
+        {}
+      ],
+      "result": [
+        "codex"
+      ]
+    },
+    {
+      "fn": "interactiveArgv",
+      "args": [
+        {
+          "model": "gpt-5.5"
+        }
+      ],
+      "result": [
+        "codex",
+        "--model",
+        "gpt-5.5"
+      ]
+    },
+    {
+      "fn": "interactiveArgv",
+      "args": [
+        {
+          "model": "gpt-5.5",
+          "workers": {
+            "inheritMcp": true,
+            "inheritSkills": false,
+            "builtinTools": true,
+            "allowTools": [],
+            "compactAtTokens": {},
+            "readOnly": null
+          }
+        }
+      ],
+      "result": [
+        "codex",
+        "--model",
+        "gpt-5.5",
+        "-c",
+        "skills.include_instructions=false"
+      ]
+    },
+    {
+      "fn": "interactiveArgv",
+      "args": [
+        {
+          "model": "gpt-5.5",
+          "workers": {
+            "inheritMcp": true,
+            "inheritSkills": true,
+            "builtinTools": true,
+            "allowTools": [],
+            "compactAtTokens": {
+              "codex": {
+                "gpt-5.5": 120000
+              }
+            },
+            "readOnly": null
+          }
+        }
+      ],
+      "result": [
+        "codex",
+        "--model",
+        "gpt-5.5",
+        "-c",
+        "model_auto_compact_token_limit=120000"
+      ]
+    },
+    {
+      "fn": "interactiveArgv",
+      "args": [
+        {
+          "model": "other",
+          "workers": {
+            "inheritMcp": true,
+            "inheritSkills": true,
+            "builtinTools": true,
+            "allowTools": [],
+            "compactAtTokens": {
+              "codex": {
+                "gpt-5.5": 120000
+              }
+            },
+            "readOnly": null
+          }
+        }
+      ],
+      "result": [
+        "codex",
+        "--model",
+        "other"
+      ]
+    },
+    {
+      "fn": "interactiveArgv",
+      "args": [
+        {
+          "workers": {
+            "inheritMcp": true,
+            "inheritSkills": true,
+            "builtinTools": true,
+            "allowTools": [],
+            "compactAtTokens": {
+              "codex": {
+                "gpt-5.5": 120000
+              }
+            },
+            "readOnly": null
+          }
+        }
+      ],
+      "result": [
+        "codex"
+      ]
+    },
+    {
+      "fn": "interactiveArgv",
+      "args": [
+        {
+          "model": "gpt-5.5",
+          "worker": true,
+          "workers": {
+            "inheritMcp": false,
+            "inheritSkills": false,
+            "builtinTools": true,
+            "allowTools": [],
+            "compactAtTokens": {
+              "codex": {
+                "gpt-5.5": 90000
+              }
+            },
+            "readOnly": null
+          }
+        }
+      ],
+      "result": [
+        "codex",
+        "--model",
+        "gpt-5.5",
+        "-c",
+        "model_auto_compact_token_limit=90000",
+        "-c",
+        "skills.include_instructions=false"
+      ]
+    },
+    {
+      "fn": "headlessCmd",
+      "args": [
+        "do the work",
+        {}
+      ],
+      "result": [
+        "codex",
+        "exec",
+        "--json",
+        "do the work"
+      ]
+    },
+    {
+      "fn": "headlessCmd",
+      "args": [
+        "do the work",
+        {
+          "model": "gpt-5.5"
+        }
+      ],
+      "result": [
+        "codex",
+        "exec",
+        "--json",
+        "--model",
+        "gpt-5.5",
+        "do the work"
+      ]
+    },
+    {
+      "fn": "headlessCmd",
+      "args": [
+        "do the work",
+        {
+          "model": "gpt-5.5",
+          "workers": {
+            "inheritMcp": true,
+            "inheritSkills": false,
+            "builtinTools": true,
+            "allowTools": [],
+            "compactAtTokens": {},
+            "readOnly": null
+          }
+        }
+      ],
+      "result": [
+        "codex",
+        "exec",
+        "--json",
+        "-c",
+        "skills.include_instructions=false",
+        "--model",
+        "gpt-5.5",
+        "do the work"
+      ]
+    },
+    {
+      "fn": "headlessCmd",
+      "args": [
+        "do the work",
+        {
+          "model": "gpt-5.5",
+          "workers": {
+            "inheritMcp": true,
+            "inheritSkills": true,
+            "builtinTools": true,
+            "allowTools": [],
+            "compactAtTokens": {
+              "codex": {
+                "gpt-5.5": 120000
+              }
+            },
+            "readOnly": null
+          }
+        }
+      ],
+      "result": [
+        "codex",
+        "exec",
+        "--json",
+        "-c",
+        "model_auto_compact_token_limit=120000",
+        "--model",
+        "gpt-5.5",
+        "do the work"
+      ]
+    },
+    {
+      "fn": "headlessCmd",
+      "args": [
+        "do the work",
+        {
+          "model": "other",
+          "workers": {
+            "inheritMcp": true,
+            "inheritSkills": true,
+            "builtinTools": true,
+            "allowTools": [],
+            "compactAtTokens": {
+              "codex": {
+                "gpt-5.5": 120000
+              }
+            },
+            "readOnly": null
+          }
+        }
+      ],
+      "result": [
+        "codex",
+        "exec",
+        "--json",
+        "--model",
+        "other",
+        "do the work"
+      ]
+    },
+    {
+      "fn": "headlessCmd",
+      "args": [
+        "do the work",
+        {
+          "workers": {
+            "inheritMcp": true,
+            "inheritSkills": true,
+            "builtinTools": true,
+            "allowTools": [],
+            "compactAtTokens": {
+              "codex": {
+                "gpt-5.5": 120000
+              }
+            },
+            "readOnly": null
+          }
+        }
+      ],
+      "result": [
+        "codex",
+        "exec",
+        "--json",
+        "do the work"
+      ]
+    },
+    {
+      "fn": "headlessCmd",
+      "args": [
+        "do the work",
+        {
+          "model": "gpt-5.5",
+          "worker": true,
+          "workers": {
+            "inheritMcp": false,
+            "inheritSkills": false,
+            "builtinTools": true,
+            "allowTools": [],
+            "compactAtTokens": {
+              "codex": {
+                "gpt-5.5": 90000
+              }
+            },
+            "readOnly": null
+          }
+        }
+      ],
+      "result": [
+        "codex",
+        "exec",
+        "--json",
+        "-c",
+        "model_auto_compact_token_limit=90000",
+        "-c",
+        "skills.include_instructions=false",
+        "--model",
+        "gpt-5.5",
+        "do the work"
+      ]
+    },
+    {
+      "fn": "message",
+      "args": [
+        {
+          "key": "agent-key",
+          "text": "hello"
+        }
+      ],
+      "result": {
+        "argv": [
+          "codex",
+          "exec",
+          "resume",
+          "agent-key",
+          "hello"
+        ]
+      }
+    },
+    {
+      "fn": "message",
+      "args": [
+        {
+          "key": "agent-key",
+          "text": "hello",
+          "opts": {
+            "env": {
+              "CODEX_SESSION_ID": "sess-1"
+            }
+          }
+        }
+      ],
+      "result": {
+        "argv": [
+          "codex",
+          "exec",
+          "resume",
+          "sess-1",
+          "hello"
+        ]
+      }
+    },
+    {
+      "fn": "message",
+      "args": [
+        {
+          "key": "agent-key",
+          "text": "hello",
+          "opts": {
+            "env": {
+              "CODEX_SESSION_ID": ""
+            }
+          }
+        }
+      ],
+      "result": {
+        "argv": [
+          "codex",
+          "exec",
+          "resume",
+          "",
+          "hello"
+        ]
+      }
+    },
+    {
+      "fn": "message",
+      "args": [
+        {
+          "key": "agent-key",
+          "text": "hello",
+          "opts": {
+            "env": {
+              "CODEX_INTERACTIVE": "1"
+            }
+          }
+        }
+      ],
+      "result": {
+        "argv": [
+          "codex",
+          "resume",
+          "agent-key",
+          "hello"
+        ]
+      }
+    },
+    {
+      "fn": "message",
+      "args": [
+        {
+          "key": "agent-key",
+          "text": "hello",
+          "opts": {
+            "env": {
+              "CODEX_INTERACTIVE": "1",
+              "CODEX_SESSION_ID": "sess-2"
+            }
+          }
+        }
+      ],
+      "result": {
+        "argv": [
+          "codex",
+          "resume",
+          "sess-2",
+          "hello"
+        ]
+      }
+    },
+    {
+      "fn": "message",
+      "args": [
+        {
+          "key": "agent-key",
+          "text": "hello",
+          "opts": {
+            "env": {
+              "CODEX_INTERACTIVE": "0"
+            }
+          }
+        }
+      ],
+      "result": {
+        "argv": [
+          "codex",
+          "exec",
+          "resume",
+          "agent-key",
+          "hello"
+        ]
+      }
+    },
+    {
+      "fn": "detectState",
+      "args": [
+        {}
+      ],
+      "result": "working"
+    },
+    {
+      "fn": "detectState",
+      "args": [
+        {
+          "signal": "SIGTERM"
+        }
+      ],
+      "result": "error"
+    },
+    {
+      "fn": "detectState",
+      "args": [
+        {
+          "exitCode": 0
+        }
+      ],
+      "result": "done"
+    },
+    {
+      "fn": "detectState",
+      "args": [
+        {
+          "exitCode": 1
+        }
+      ],
+      "result": "error"
+    },
+    {
+      "fn": "acpArgv",
+      "args": [
+        {}
+      ],
+      "result": [
+        "codex-acp"
+      ]
+    },
+    {
+      "fn": "acpEnv",
+      "args": [
+        {}
+      ],
+      "result": {}
+    }
+  ]
+}

@@ -1,0 +1,139 @@
+{
+  "calls": [
+    {
+      "fn": "hostIdFrom",
+      "args": [
+        "host-1"
+      ],
+      "result": "host-1"
+    },
+    {
+      "fn": "hostIdFrom",
+      "args": [
+        ""
+      ],
+      "result": {
+        "error": "not a host id: \"\""
+      }
+    },
+    {
+      "fn": "hostIdFrom",
+      "args": [
+        " x "
+      ],
+      "result": {
+        "error": "not a host id: \" x \""
+      }
+    },
+    {
+      "fn": "isHostOs",
+      "args": [
+        "linux"
+      ],
+      "result": true
+    },
+    {
+      "fn": "isHostOs",
+      "args": [
+        "windows"
+      ],
+      "result": true
+    },
+    {
+      "fn": "isHostOs",
+      "args": [
+        "darwin"
+      ],
+      "result": true
+    },
+    {
+      "fn": "isHostOs",
+      "args": [
+        "other"
+      ],
+      "result": false
+    },
+    {
+      "fn": "hostOsOf",
+      "args": [
+        "linux"
+      ],
+      "result": "linux"
+    },
+    {
+      "fn": "hostOsOf",
+      "args": [
+        "win32"
+      ],
+      "result": "windows"
+    },
+    {
+      "fn": "hostOsOf",
+      "args": [
+        "darwin"
+      ],
+      "result": "darwin"
+    },
+    {
+      "fn": "hostOs",
+      "args": [],
+      "result": "linux"
+    },
+    {
+      "fn": "hostShell",
+      "args": [],
+      "result": [
+        "sh",
+        "-c"
+      ]
+    },
+    {
+      "fn": "hostShellDialect",
+      "args": [],
+      "result": "posix"
+    },
+    {
+      "fn": "isWsl",
+      "args": [
+        {
+          "release": "Microsoft",
+          "wslDistro": ""
+        }
+      ],
+      "result": true
+    },
+    {
+      "fn": "isWsl",
+      "args": [
+        {
+          "release": "Linux",
+          "wslDistro": "Ubuntu"
+        }
+      ],
+      "result": true
+    },
+    {
+      "fn": "isWsl",
+      "args": [
+        {
+          "release": "Linux",
+          "wslDistro": ""
+        }
+      ],
+      "result": false
+    },
+    {
+      "fn": "isNixOs",
+      "args": [],
+      "result": false
+    },
+    {
+      "fn": "detectHost",
+      "args": [],
+      "result": {
+        "os": "linux",
+        "wsl": true
+      }
+    }
+  ]
+}

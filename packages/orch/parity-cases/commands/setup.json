@@ -1,0 +1,25 @@
+{
+  "calls": [
+    {
+      "fn": "setupRequiredMessage",
+      "args": [
+        "/tmp/orch"
+      ],
+      "result": "orch is not set up yet - no harness/backend recorded in /tmp/orch/settings.json.\nRun: orch setup\nNon-interactive: orch setup --yes --harness <pi|omp|claude|codex|opencode> --plexer <herdr|tmux|orca|headless|held> [--runtime node|deno|bun]"
+    },
+    {
+      "fn": "setupRequiredMessage",
+      "args": [
+        "/tmp/模型"
+      ],
+      "result": "orch is not set up yet - no harness/backend recorded in /tmp/模型/settings.json.\nRun: orch setup\nNon-interactive: orch setup --yes --harness <pi|omp|claude|codex|opencode> --plexer <herdr|tmux|orca|headless|held> [--runtime node|deno|bun]"
+    },
+    {
+      "fn": "setupRequiredMessage",
+      "args": [
+        "/"
+      ],
+      "result": "orch is not set up yet - no harness/backend recorded in /settings.json.\nRun: orch setup\nNon-interactive: orch setup --yes --harness <pi|omp|claude|codex|opencode> --plexer <herdr|tmux|orca|headless|held> [--runtime node|deno|bun]"
+    }
+  ]
+}

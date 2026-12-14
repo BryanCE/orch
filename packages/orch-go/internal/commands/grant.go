@@ -31,14 +31,7 @@ import (
 // and its job is to bind an answer to one exact action.
 
 // ListedRequest is one request waiting for approval, here or on a linked host.
-type ListedRequest struct {
-	Host        *string           `json:"host"`
-	Id          string            `json:"id"`
-	Kind        orchd.GrantKind   `json:"kind"`
-	Params      map[string]string `json:"params"`
-	RequestedAt float64           `json:"requestedAt"`
-	RequestedBy *string           `json:"requestedBy"`
-}
+type ListedRequest = orchd.ListedGrantRequest
 
 // ConfirmFunc asks the human a yes or no question. An error is a cancelled prompt.
 type ConfirmFunc func(message string, initialValue bool) (bool, error)

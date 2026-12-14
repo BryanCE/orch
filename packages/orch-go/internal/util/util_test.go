@@ -45,7 +45,7 @@ func TestPackageManifestAtErrorsWhenUnstamped(t *testing.T) {
 }
 
 func TestParity(t *testing.T) {
-	for _, call := range parity.Calls(t, "scripts/parity/util.ts") {
+	for _, call := range parity.LiveCalls(t, "scripts/parity/util.ts") {
 		switch call.Fn {
 		case "shellQuote":
 			parity.Same(t, call, ShellQuote(parity.Arg[string](t, call, 0)))

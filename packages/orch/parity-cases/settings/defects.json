@@ -1,0 +1,69 @@
+{
+  "calls": [
+    {
+      "fn": "settingsDefectsIn",
+      "args": [
+        null
+      ],
+      "result": []
+    },
+    {
+      "fn": "settingsDefectsIn",
+      "args": [
+        "{\"schemaVersion\":1,\"runtime\":\"node\"}"
+      ],
+      "result": []
+    },
+    {
+      "fn": "settingsDefectsIn",
+      "args": [
+        "{}"
+      ],
+      "result": [
+        {
+          "path": "schemaVersion",
+          "problem": "Invalid input: expected 1",
+          "expected": 1
+        },
+        {
+          "path": "runtime",
+          "problem": "Invalid option: expected one of \"node\"|\"deno\"|\"bun\""
+        }
+      ]
+    },
+    {
+      "fn": "settingsDefectsIn",
+      "args": [
+        "{\"schemaVersion\":1,\"runtime\":\"bogus\"}"
+      ],
+      "result": [
+        {
+          "path": "runtime",
+          "value": "bogus",
+          "problem": "Invalid option: expected one of \"node\"|\"deno\"|\"bun\""
+        }
+      ]
+    },
+    {
+      "fn": "settingsDefectsIn",
+      "args": [
+        "{\"schemaVersion\":1,\"runtime\":\"node\",\"defualts\":{}}"
+      ],
+      "result": [
+        {
+          "path": "defualts",
+          "value": {},
+          "problem": "not a settings key",
+          "suggestion": "defaults"
+        }
+      ]
+    },
+    {
+      "fn": "settingsDefectsIn",
+      "args": [
+        "{\"schemaVersion\":1,\"runtime\":\"node\",\"futureKey\":\"模型\"}"
+      ],
+      "result": []
+    }
+  ]
+}

@@ -1,0 +1,66 @@
+{
+  "calls": [
+    {
+      "fn": "eventSummary",
+      "args": [
+        {
+          "tool_name": "Bash",
+          "tool_input": {
+            "command": "bun check",
+            "timeout": 5,
+            "env": {
+              "A": "1"
+            }
+          },
+          "blocked": false,
+          "tags": [
+            "a"
+          ]
+        },
+        200
+      ],
+      "result": "tool_name=Bash blocked=false tool_input.command=bun check tool_input.timeout=5"
+    },
+    {
+      "fn": "eventSummary",
+      "args": [
+        {
+          "session_id": "s",
+          "transcript_path": "/t",
+          "cwd": "/w",
+          "hook_event_name": "Stop",
+          "permission_mode": "default",
+          "stop_hook_active": true
+        },
+        200
+      ],
+      "result": "stop_hook_active=true"
+    },
+    {
+      "fn": "eventSummary",
+      "args": [
+        {
+          "text": "abcdefghij"
+        },
+        8
+      ],
+      "result": "text=..."
+    },
+    {
+      "fn": "eventSummary",
+      "args": [
+        null,
+        50
+      ],
+      "result": ""
+    },
+    {
+      "fn": "eventSummary",
+      "args": [
+        "text",
+        50
+      ],
+      "result": ""
+    }
+  ]
+}

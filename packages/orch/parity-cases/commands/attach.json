@@ -1,0 +1,50 @@
+{
+  "calls": [
+    {
+      "fn": "screenOutput",
+      "args": [
+        {
+          "kind": "snapshot",
+          "data": "screen"
+        }
+      ],
+      "result": "\u001b[H\u001b[2J\u001b[3Jscreen"
+    },
+    {
+      "fn": "screenOutput",
+      "args": [
+        {
+          "kind": "data",
+          "data": ""
+        }
+      ],
+      "result": ""
+    },
+    {
+      "fn": "screenOutput",
+      "args": [
+        {
+          "kind": "data",
+          "data": "héllo"
+        }
+      ],
+      "result": "héllo"
+    },
+    {
+      "fn": "attachTitle",
+      "args": [
+        "agent",
+        "host"
+      ],
+      "result": "\u001b]0;agent on host\u0007"
+    },
+    {
+      "fn": "attachTitle",
+      "args": [
+        "",
+        ""
+      ],
+      "result": "\u001b]0; on \u0007"
+    }
+  ]
+}

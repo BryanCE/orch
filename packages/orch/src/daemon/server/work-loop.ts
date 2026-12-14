@@ -318,6 +318,6 @@ export async function runWorkLoop(options: WorkOptions): Promise<void> {
     const claimed = tasks.some((task) => task.state === "claimed");
     if (assigned === 0 && !claimed && !options.continuous) return;
     options.logger.trace("tick.work", { idle: idle.length, claimed: assigned, open: tasks.length, elapsedMs: Date.now() - passStartedAt });
-    await options.wake.next(options.tickMs, options.signal);
+    await options.wake.next(options.tickMs(), options.signal);
   }
 }

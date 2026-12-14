@@ -5,7 +5,7 @@ import { SCHEMA_CHECKS } from "./text.ts";
 
 export const HOST_ID = z.custom<HostId>(isHostId, SCHEMA_CHECKS.hostId.message).meta({ id: "HostId", type: "string", minLength: 1, "x-orch-check": SCHEMA_CHECKS.hostId.name, description: "A host id off the wire: checked here, a `HostId` from here on." });
 
-export const HOST_IDENTITY = z.object({ id: HOST_ID, name: z.string().describe("The name of the host, for people to read."), os: HOST_OS }).meta({ id: "HostIdentity", description: "A host as the store records it: its id, the name people read, its OS." });
+export const HOST_IDENTITY = z.strictObject({ id: HOST_ID, name: z.string().describe("The name of the host, for people to read."), os: HOST_OS }).meta({ id: "HostIdentity", description: "A host as the store records it: its id, the name people read, its OS." });
 /** Which machine a process runs on. The id is the OS's own machine id, hashed: two
  *  machines that share a hostname never merge, and the Windows and WSL sides of one
  *  box are two hosts, because each OS mints its own. The name is for people. */
@@ -19,7 +19,7 @@ export const HOST_LINK = {
   ],
 } as const;
 
-export const HOST_GREETING = z.object({
+export const HOST_GREETING = z.strictObject({
   host: HOST_IDENTITY,
   commit: z.string().nullable().describe("The git commit the answering orch build was made from, or null when the build carries none."),
   version: z.string().describe("The version of the answering orch build."),
@@ -28,7 +28,7 @@ export const HOST_GREETING = z.object({
  *  answers there. */
 export type HostGreeting = z.infer<typeof HOST_GREETING>;
 
-export const HOST_LINK_VIEW = z.object({
+export const HOST_LINK_VIEW = z.strictObject({
   name: z.string().describe("The name the host is configured under."),
   dest: z.string().describe("The destination the link connects to."),
   state: HOST_LINK_STATE,
@@ -43,7 +43,7 @@ export const HOST_LINK_VIEW = z.object({
 export type HostLinkView = z.infer<typeof HOST_LINK_VIEW>;
 
 /** A viewer's terminal, in character cells. */
-export const HOST_KEY = z.object({
+export const HOST_KEY = z.strictObject({
   line: z.string().min(1).describe("The known_hosts line that records this key."),
   fingerprint: z.string().describe("The fingerprint of the key, which a person compares before trusting the host."),
 }).meta({ id: "HostKey", description: "One key a host presents: its known_hosts line, and the fingerprint a person compares." });

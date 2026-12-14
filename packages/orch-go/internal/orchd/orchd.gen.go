@@ -1135,24 +1135,6 @@ func (e GuardRefusalCode) Valid() bool {
 	}
 }
 
-// Defines values for HarnessTraitsStartup.
-const (
-	Bridge HarnessTraitsStartup = "bridge"
-	Start  HarnessTraitsStartup = "start"
-)
-
-// Valid indicates whether the value is a known member of the HarnessTraitsStartup enum.
-func (e HarnessTraitsStartup) Valid() bool {
-	switch e {
-	case Bridge:
-		return true
-	case Start:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for HelpSection.
 const (
 	HelpSectionAgents      HelpSection = "agents"
@@ -2863,6 +2845,24 @@ func (e SpawnedOutcome) Valid() bool {
 	}
 }
 
+// Defines values for StartupSignal.
+const (
+	Bridge StartupSignal = "bridge"
+	Start  StartupSignal = "start"
+)
+
+// Valid indicates whether the value is a known member of the StartupSignal enum.
+func (e StartupSignal) Valid() bool {
+	switch e {
+	case Bridge:
+		return true
+	case Start:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for StreamVerb.
 const (
 	StreamVerbEvents  StreamVerb = "events"
@@ -3277,6 +3277,66 @@ func (e UpdateChannel) Valid() bool {
 	case Beta:
 		return true
 	case Stable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WaitUntil0Kind.
+const (
+	State WaitUntil0Kind = "state"
+)
+
+// Valid indicates whether the value is a known member of the WaitUntil0Kind enum.
+func (e WaitUntil0Kind) Valid() bool {
+	switch e {
+	case State:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WaitUntil1Kind.
+const (
+	WaitUntil1KindUp WaitUntil1Kind = "up"
+)
+
+// Valid indicates whether the value is a known member of the WaitUntil1Kind enum.
+func (e WaitUntil1Kind) Valid() bool {
+	switch e {
+	case WaitUntil1KindUp:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WaitUntil2Kind.
+const (
+	WaitUntil2KindResult WaitUntil2Kind = "result"
+)
+
+// Valid indicates whether the value is a known member of the WaitUntil2Kind enum.
+func (e WaitUntil2Kind) Valid() bool {
+	switch e {
+	case WaitUntil2KindResult:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WaitUntil3Kind.
+const (
+	Registered WaitUntil3Kind = "registered"
+)
+
+// Valid indicates whether the value is a known member of the WaitUntil3Kind enum.
+func (e WaitUntil3Kind) Valid() bool {
+	switch e {
+	case Registered:
 		return true
 	default:
 		return false
@@ -4027,6 +4087,15 @@ type AgentView struct {
 	} `json:"tuning"`
 }
 
+// AgentWaitBody The request body of agent-wait. Hold until an agent reports a state, comes up, stores a result or is registered, or the timeout passes.
+type AgentWaitBody struct {
+	// TimeoutMs How long to wait, in milliseconds, before answering.
+	TimeoutMs int64 `json:"timeoutMs"`
+
+	// Until What the wait holds for.
+	Until WaitUntil `json:"until"`
+}
+
 // AgentWorktree The git worktree an agent runs in: its path, its branch, the base it was cut from, and the provider that made it.
 type AgentWorktree struct {
 	// Base Ref the worktree's branch was created from.
@@ -4459,6 +4528,9 @@ type CommandLockBody struct {
 
 	// Held The command patterns the caller is waiting for, held by other live processes.
 	Held []string `json:"held"`
+
+	// Hold True: the reply comes when the command may run or the wait limit has passed.
+	Hold bool `json:"hold"`
 
 	// Pid The caller's own process on this machine: orchd reads its identity from the OS.
 	Pid int64 `json:"pid"`
@@ -5537,14 +5609,11 @@ type HarnessTraits struct {
 	Id AdapterId `json:"id"`
 
 	// Startup What says an agent of the harness came up: bridge for its link attaching, start for the status its hooks report on start, or null when it gives no signal.
-	Startup *HarnessTraitsStartup `json:"startup"`
+	Startup *StartupSignal `json:"startup"`
 
 	// TakesModel True when the harness's running sessions take a model pin.
 	TakesModel bool `json:"takesModel"`
 }
-
-// HarnessTraitsStartup defines model for HarnessTraits.Startup.
-type HarnessTraitsStartup string
 
 // HelpSection A section of the orch help map.
 type HelpSection string
@@ -6891,11 +6960,11 @@ type PeerDrive10 struct {
 	// Key The key of the agent the drive acts on.
 	Key string `json:"key"`
 
-	// Status The state an agent is in: idle, working, waiting, blocked, asking, done, error, aborted, exited, or unknown.
-	Status AgentState `json:"status"`
-
-	// TimeoutMs How long to wait for the agent to reach the status, in milliseconds.
+	// TimeoutMs How long to wait for it, in milliseconds.
 	TimeoutMs int64 `json:"timeoutMs"`
+
+	// Until What the wait holds for.
+	Until WaitUntil `json:"until"`
 }
 
 // PeerDrive10Action Selects the wait action.
@@ -8842,6 +8911,9 @@ type SpawnedAgent struct {
 	Thinking ThinkingLevel `json:"thinking"`
 }
 
+// StartupSignal What says an agent came up: bridge for its link attaching, start for the status its hooks report on start.
+type StartupSignal string
+
 // StatusPatch What a harness reports about its own current state.
 type StatusPatch struct {
 	// BlockedMessage Why the agent is blocked.
@@ -9614,6 +9686,9 @@ type TunedSettings struct {
 		// ReconnectCapMs The maximum wait before a client retries its event subscription, in milliseconds.
 		ReconnectCapMs int64 `json:"reconnect_cap_ms"`
 
+		// ReportTextChars How many characters of a report's text or a question a harness sends orchd.
+		ReportTextChars int64 `json:"report_text_chars"`
+
 		// ReportTimeoutMs How long a harness waits for orchd to accept a status or result report before dropping it, in milliseconds.
 		ReportTimeoutMs int64 `json:"report_timeout_ms"`
 
@@ -9947,9 +10022,6 @@ type TunedSettings struct {
 		// DaemonProbeMs How long a command waits for a busy orchd to answer before it gives up and does nothing, in milliseconds.
 		DaemonProbeMs int64 `json:"daemon_probe_ms"`
 
-		// LockPollMs How often orch lock asks orchd whether the lock is free, in milliseconds.
-		LockPollMs int64 `json:"lock_poll_ms"`
-
 		// LockWaitMs How long an agent waits for a locked command's lock before it gives up, in milliseconds. The agent then does its other work and runs the command again later.
 		LockWaitMs int64 `json:"lock_wait_ms"`
 
@@ -9970,6 +10042,9 @@ type TunedSettings struct {
 
 		// SessionCloseMs How long orchd waits for a session it holds to finish closing before it ends the session's process, in milliseconds.
 		SessionCloseMs int64 `json:"session_close_ms"`
+
+		// SetupSmokeMs How long orch setup waits for its smoke test agent to report a result, in milliseconds.
+		SetupSmokeMs int64 `json:"setup_smoke_ms"`
 
 		// SpawnAttachMs How long spawn waits for every agent to come up (its bridge attached, or its start report landed), in milliseconds.
 		SpawnAttachMs int64 `json:"spawn_attach_ms"`
@@ -10080,6 +10155,53 @@ type UpdateResult struct {
 	// Updated Whether the update was installed.
 	Updated bool `json:"updated"`
 }
+
+// WaitUntil What a held wait on an agent waits for: its state, its coming up, a stored result, or its row existing.
+type WaitUntil struct {
+	union json.RawMessage
+}
+
+// WaitUntil0 defines model for WaitUntil.0.
+type WaitUntil0 struct {
+	// Kind Selects the state wait: the agent reports the status.
+	Kind WaitUntil0Kind `json:"kind"`
+
+	// Status The state the agent must report.
+	Status AgentState `json:"status"`
+}
+
+// WaitUntil0Kind Selects the state wait: the agent reports the status.
+type WaitUntil0Kind string
+
+// WaitUntil1 defines model for WaitUntil.1.
+type WaitUntil1 struct {
+	// Kind Selects the up wait: the agent came up.
+	Kind WaitUntil1Kind `json:"kind"`
+
+	// Startup The harness's start-up signal: bridge for its link attaching, or start for the status its hooks report on start.
+	Startup StartupSignal `json:"startup"`
+}
+
+// WaitUntil1Kind Selects the up wait: the agent came up.
+type WaitUntil1Kind string
+
+// WaitUntil2 defines model for WaitUntil.2.
+type WaitUntil2 struct {
+	// Kind Selects the result wait: a result of the agent is stored.
+	Kind WaitUntil2Kind `json:"kind"`
+}
+
+// WaitUntil2Kind Selects the result wait: a result of the agent is stored.
+type WaitUntil2Kind string
+
+// WaitUntil3 defines model for WaitUntil.3.
+type WaitUntil3 struct {
+	// Kind Selects the registered wait: the agent's row exists.
+	Kind WaitUntil3Kind `json:"kind"`
+}
+
+// WaitUntil3Kind Selects the registered wait: the agent's row exists.
+type WaitUntil3Kind string
 
 // Waited Whether an agent reached the state a wait asked for in time, and the state it was last in.
 type Waited struct {
@@ -10236,6 +10358,24 @@ type WorktreesCleaned1 struct {
 	Found int64 `json:"found"`
 }
 
+// BadRequest The error a failed RPC call returns.
+type BadRequest = RPCError
+
+// Conflict The error a failed RPC call returns.
+type Conflict = RPCError
+
+// Forbidden The error a failed RPC call returns.
+type Forbidden = RPCError
+
+// InternalServerError The error a failed RPC call returns.
+type InternalServerError = RPCError
+
+// NotFound The error a failed RPC call returns.
+type NotFound = RPCError
+
+// ServiceUnavailable The error a failed RPC call returns.
+type ServiceUnavailable = RPCError
+
 // StatusParams defines parameters for Status.
 type StatusParams struct {
 	OrchCaller string `json:"Orch-Caller"`
@@ -10376,9 +10516,7 @@ type ReclaimParams struct {
 
 // AgentWaitParams defines parameters for AgentWait.
 type AgentWaitParams struct {
-	Status     AgentState `form:"status" json:"status"`
-	TimeoutMs  int64      `form:"timeoutMs" json:"timeoutMs"`
-	OrchCaller Caller     `json:"Orch-Caller"`
+	OrchCaller Caller `json:"Orch-Caller"`
 }
 
 // CommandUnlockParams defines parameters for CommandUnlock.
@@ -10713,6 +10851,9 @@ type AgentPaneJSONRequestBody = AgentPaneBody
 
 // ReclaimJSONRequestBody defines body for Reclaim for application/json ContentType.
 type ReclaimJSONRequestBody = ReclaimBody
+
+// AgentWaitJSONRequestBody defines body for AgentWait for application/json ContentType.
+type AgentWaitJSONRequestBody = AgentWaitBody
 
 // HarnessCataloguesJSONRequestBody defines body for HarnessCatalogues for application/json ContentType.
 type HarnessCataloguesJSONRequestBody = HarnessCataloguesBody
@@ -14612,6 +14753,120 @@ func (t *ToolGateResult) UnmarshalJSON(b []byte) error {
 	return err
 }
 
+// AsWaitUntil0 returns the union data inside the WaitUntil as a WaitUntil0
+func (t WaitUntil) AsWaitUntil0() (WaitUntil0, error) {
+	var body WaitUntil0
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromWaitUntil0 overwrites any union data inside the WaitUntil as the provided WaitUntil0
+func (t *WaitUntil) FromWaitUntil0(v WaitUntil0) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeWaitUntil0 performs a merge with any union data inside the WaitUntil, using the provided WaitUntil0
+func (t *WaitUntil) MergeWaitUntil0(v WaitUntil0) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsWaitUntil1 returns the union data inside the WaitUntil as a WaitUntil1
+func (t WaitUntil) AsWaitUntil1() (WaitUntil1, error) {
+	var body WaitUntil1
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromWaitUntil1 overwrites any union data inside the WaitUntil as the provided WaitUntil1
+func (t *WaitUntil) FromWaitUntil1(v WaitUntil1) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeWaitUntil1 performs a merge with any union data inside the WaitUntil, using the provided WaitUntil1
+func (t *WaitUntil) MergeWaitUntil1(v WaitUntil1) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsWaitUntil2 returns the union data inside the WaitUntil as a WaitUntil2
+func (t WaitUntil) AsWaitUntil2() (WaitUntil2, error) {
+	var body WaitUntil2
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromWaitUntil2 overwrites any union data inside the WaitUntil as the provided WaitUntil2
+func (t *WaitUntil) FromWaitUntil2(v WaitUntil2) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeWaitUntil2 performs a merge with any union data inside the WaitUntil, using the provided WaitUntil2
+func (t *WaitUntil) MergeWaitUntil2(v WaitUntil2) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsWaitUntil3 returns the union data inside the WaitUntil as a WaitUntil3
+func (t WaitUntil) AsWaitUntil3() (WaitUntil3, error) {
+	var body WaitUntil3
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromWaitUntil3 overwrites any union data inside the WaitUntil as the provided WaitUntil3
+func (t *WaitUntil) FromWaitUntil3(v WaitUntil3) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeWaitUntil3 performs a merge with any union data inside the WaitUntil, using the provided WaitUntil3
+func (t *WaitUntil) MergeWaitUntil3(v WaitUntil3) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t WaitUntil) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *WaitUntil) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
 // AsMonitorLine returns the union data inside the WatchLine as a MonitorLine
 func (t WatchLine) AsMonitorLine() (MonitorLine, error) {
 	var body MonitorLine
@@ -14900,10 +15155,14 @@ type ClientInterface interface {
 
 	// Status List the caller's fleet status rows, with what each linked host knows now.
 	//
+	// Reads the fleet rows the caller may see and refreshes their live facts from each reachable linked host. It changes no agent state; the caller names whose fleet view it wants, or passes null for the default view.
+	//
 	// Corresponds with GET /agents (the `Status` operationId).
 	Status(ctx context.Context, params *StatusParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SpawnWithBody Launch named agents in the caller's plexer, headless, or on a linked host.
+	//
+	// Starts the requested agents, each with its worktree and placement, after checking the caller, the model, the backend and the fleet's capacity. The caller must be a governed identity, name at least one agent, and give launch settings that are usable with enough capacity left.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -14912,12 +15171,16 @@ type ClientInterface interface {
 
 	// Spawn Launch named agents in the caller's plexer, headless, or on a linked host.
 	//
+	// Starts the requested agents, each with its worktree and placement, after checking the caller, the model, the backend and the fleet's capacity. The caller must be a governed identity, name at least one agent, and give launch settings that are usable with enough capacity left.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /agents (the `Spawn` operationId).
 	Spawn(ctx context.Context, params *SpawnParams, body SpawnJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// AdoptAgentWithBody Record an agent orch did not spawn, found in a pane here, as the caller's.
+	//
+	// Registers an agent that orch did not start, found in a readable pane on this machine, and tracks its pane process for liveness. The caller must name a pane that can be read and give the agent's registration details.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -14926,6 +15189,8 @@ type ClientInterface interface {
 
 	// AdoptAgent Record an agent orch did not spawn, found in a pane here, as the caller's.
 	//
+	// Registers an agent that orch did not start, found in a readable pane on this machine, and tracks its pane process for liveness. The caller must name a pane that can be read and give the agent's registration details.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /agents/adopt (the `AdoptAgent` operationId).
@@ -14933,10 +15198,14 @@ type ClientInterface interface {
 
 	// CloseTargets Plan which agents a close would end, and any refusal, without closing them.
 	//
+	// Plans which agents a close would end, and why any would be refused, without ending any of them. The caller must be the human or an orch, and each named agent must fall within its close authority.
+	//
 	// Corresponds with GET /agents/close-plan (the `CloseTargets` operationId).
 	CloseTargets(ctx context.Context, params *CloseTargetsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SpawnHeadlessWithBody Launch one agent detached or on a held terminal, here or on a linked host.
+	//
+	// Starts one agent detached or on a held terminal, here or on a linked host, and can queue its first prompt. The caller must supply governance and complete launch details, and the prompt may be null only for a launch on a linked host.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -14945,6 +15214,8 @@ type ClientInterface interface {
 
 	// SpawnHeadless Launch one agent detached or on a held terminal, here or on a linked host.
 	//
+	// Starts one agent detached or on a held terminal, here or on a linked host, and can queue its first prompt. The caller must supply governance and complete launch details, and the prompt may be null only for a launch on a linked host.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /agents/headless (the `SpawnHeadless` operationId).
@@ -14952,15 +15223,21 @@ type ClientInterface interface {
 
 	// Orphans List agents with no live holder.
 	//
+	// Lists the live agents that have no live holder, and changes nothing. The caller needs no identity.
+	//
 	// Corresponds with GET /agents/orphans (the `Orphans` operationId).
 	Orphans(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// OwnedAgents List the agents the caller holds a lease on.
 	//
+	// Lists the agent keys the caller holds a lease on, optionally leaving out agents known to be dead. It changes nothing, and the caller's credential is needed to decide ownership.
+	//
 	// Corresponds with GET /agents/owned (the `OwnedAgents` operationId).
 	OwnedAgents(ctx context.Context, params *OwnedAgentsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ReapWithBody Reap one agent, or every dead candidate.
+	//
+	// Deletes the named agent's record once its process is proven gone, or deletes every dead candidate when dead is set. The caller must name a target or set dead, and setting dead requires governance identity.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -14969,6 +15246,8 @@ type ClientInterface interface {
 
 	// Reap Reap one agent, or every dead candidate.
 	//
+	// Deletes the named agent's record once its process is proven gone, or deletes every dead candidate when dead is set. The caller must name a target or set dead, and setting dead requires governance identity.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /agents/reap (the `Reap` operationId).
@@ -14976,10 +15255,14 @@ type ClientInterface interface {
 
 	// ReapCandidates List the agents reap would take.
 	//
+	// Lists the agents that reap would delete, without deleting any of them. The caller must send the governance identity used to classify the candidates.
+	//
 	// Corresponds with GET /agents/reap-candidates (the `ReapCandidates` operationId).
 	ReapCandidates(ctx context.Context, params *ReapCandidatesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// QuestionWithBody Record a question an agent asks, pending until it is answered.
+	//
+	// Records an agent's question, or replaces an earlier one, and wakes anything waiting on questions. The agent must exist.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -14988,6 +15271,8 @@ type ClientInterface interface {
 
 	// Question Record a question an agent asks, pending until it is answered.
 	//
+	// Records an agent's question, or replaces an earlier one, and wakes anything waiting on questions. The agent must exist.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /agents/{agentId}/questions (the `Question` operationId).
@@ -14995,30 +15280,42 @@ type ClientInterface interface {
 
 	// DropQuestion Drop a pending question without an answer.
 	//
+	// Drops a pending question without an answer and wakes anything waiting on questions. The agent must exist.
+	//
 	// Corresponds with DELETE /agents/{agentId}/questions/{questionId} (the `DropQuestion` operationId).
 	DropQuestion(ctx context.Context, agentId string, questionId string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// AwaitAnswer Long-poll one question for its answer.
+	//
+	// Waits up to the given time for the named question to be answered or dropped, and reports it as pending when the wait runs out. The question must belong to the given agent.
 	//
 	// Corresponds with GET /agents/{agentId}/questions/{questionId}/answer (the `AwaitAnswer` operationId).
 	AwaitAnswer(ctx context.Context, agentId string, questionId string, params *AwaitAnswerParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// EnvironmentLabels Read the pane labels an agent's environment shows for its name.
 	//
+	// Reads the labels the agent's environment shows for its name, or null when none are displayed. The caller supplies the environment id.
+	//
 	// Corresponds with GET /agents/{id}/labels (the `EnvironmentLabels` operationId).
 	EnvironmentLabels(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// AgentClosed End an agent where it runs and record the ending.
+	//
+	// Records that the agent has ended and announces its closure, and does nothing when the agent has already ended or been reaped. The agent's process must already be gone before the closure is recorded.
 	//
 	// Corresponds with DELETE /agents/{key} (the `AgentClosed` operationId).
 	AgentClosed(ctx context.Context, key string, params *AgentClosedParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// Attach Bind this connection's delivery link for an agent and report its open outbox count.
 	//
+	// Binds this connection as the agent's delivery link and reports its count of open deliveries. The agent must exist.
+	//
 	// Corresponds with POST /agents/{key}/attach (the `Attach` operationId).
 	Attach(ctx context.Context, key string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ControlOutcomeWithBody Record the outcome of a control command an agent's harness applied.
+	//
+	// Records the outcome of a control command an agent's harness applied, including the applied state or error. The report must carry the control id, the agent key and the command.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15027,12 +15324,16 @@ type ClientInterface interface {
 
 	// ControlOutcome Record the outcome of a control command an agent's harness applied.
 	//
+	// Records the outcome of a control command an agent's harness applied, including the applied state or error. The report must carry the control id, the agent key and the command.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /agents/{key}/control-outcomes (the `ControlOutcome` operationId).
 	ControlOutcome(ctx context.Context, key string, body ControlOutcomeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ReportHarnessEventWithBody Publish harness events an agent's extension saw.
+	//
+	// Publishes the harness events an agent's extension saw, unless reports from that agent are being ignored right now. At least one event is required.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15041,12 +15342,16 @@ type ClientInterface interface {
 
 	// ReportHarnessEvent Publish harness events an agent's extension saw.
 	//
+	// Publishes the harness events an agent's extension saw, unless reports from that agent are being ignored right now. At least one event is required.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /agents/{key}/events (the `ReportHarnessEvent` operationId).
 	ReportHarnessEvent(ctx context.Context, key string, body ReportHarnessEventJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// NotifyWithBody Show an agent's state change or question on its pane.
+	//
+	// Shows an agent's question or state change on its pane under the current notification settings. The agent's pane must be reachable.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15055,12 +15360,16 @@ type ClientInterface interface {
 
 	// Notify Show an agent's state change or question on its pane.
 	//
+	// Shows an agent's question or state change on its pane under the current notification settings. The agent's pane must be reachable.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /agents/{key}/notifications (the `Notify` operationId).
 	Notify(ctx context.Context, key string, body NotifyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ReportPromptWithBody Record a prompt an agent's session took.
+	//
+	// Records a prompt the agent's session took, with the delivery that carried it when there is one, and wakes anything interested. The agent key and the prompt are required.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15069,12 +15378,16 @@ type ClientInterface interface {
 
 	// ReportPrompt Record a prompt an agent's session took.
 	//
+	// Records a prompt the agent's session took, with the delivery that carried it when there is one, and wakes anything interested. The agent key and the prompt are required.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /agents/{key}/prompts (the `ReportPrompt` operationId).
 	ReportPrompt(ctx context.Context, key string, body ReportPromptJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// AgentReadWithBody Read an agent's result, tail or session, here or over its host's link.
+	//
+	// Reads the agent's chosen result, session tail or session from the store on the host where it runs, and names that host. The caller must be allowed to resolve the agent, and the request must name a supported read mode.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15083,12 +15396,16 @@ type ClientInterface interface {
 
 	// AgentRead Read an agent's result, tail or session, here or over its host's link.
 	//
+	// Reads the agent's chosen result, session tail or session from the store on the host where it runs, and names that host. The caller must be allowed to resolve the agent, and the request must name a supported read mode.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /agents/{key}/read (the `AgentRead` operationId).
 	AgentRead(ctx context.Context, key string, params *AgentReadParams, body AgentReadJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ReportResultWithBody Record an agent's finished result.
+	//
+	// Records an agent's finished result and wakes anything interested, unless reports from that agent are ignored. The agent key and the result are required.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15097,6 +15414,8 @@ type ClientInterface interface {
 
 	// ReportResult Record an agent's finished result.
 	//
+	// Records an agent's finished result and wakes anything interested, unless reports from that agent are ignored. The agent key and the result are required.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /agents/{key}/result (the `ReportResult` operationId).
@@ -15104,15 +15423,21 @@ type ClientInterface interface {
 
 	// ScreenDetach Stop streaming a screen on this connection; the agent keeps running.
 	//
+	// Stops this connection's screen stream and leaves the agent running. The caller must have attached that screen on this connection first.
+	//
 	// Corresponds with DELETE /agents/{key}/screen (the `ScreenDetach` operationId).
 	ScreenDetach(ctx context.Context, key string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// AttachScreen Stream an agent's screen, a snapshot first, here or relayed over its host's link.
 	//
+	// Starts streaming the agent's screen to this connection, beginning with a snapshot, whether the agent runs here or on a linked host. The caller must identify itself and name the agent.
+	//
 	// Corresponds with GET /agents/{key}/screen (the `AttachScreen` operationId).
 	AttachScreen(ctx context.Context, key string, params *AttachScreenParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ScreenInputWithBody Write keystrokes to the terminal of an attached screen.
+	//
+	// Writes the keystrokes to the terminal of the attached screen. The caller must attach that screen on this connection first.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15121,12 +15446,16 @@ type ClientInterface interface {
 
 	// ScreenInput Write keystrokes to the terminal of an attached screen.
 	//
+	// Writes the keystrokes to the terminal of the attached screen. The caller must attach that screen on this connection first.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /agents/{key}/screen/input (the `ScreenInput` operationId).
 	ScreenInput(ctx context.Context, key string, body ScreenInputJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ScreenResizeWithBody Set the terminal size of an attached screen.
+	//
+	// Sets the size of the terminal screen attached to this connection. The caller must attach that screen on this connection first.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15135,12 +15464,16 @@ type ClientInterface interface {
 
 	// ScreenResize Set the terminal size of an attached screen.
 	//
+	// Sets the size of the terminal screen attached to this connection. The caller must attach that screen on this connection first.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with PUT /agents/{key}/screen/size (the `ScreenResize` operationId).
 	ScreenResize(ctx context.Context, key string, body ScreenResizeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ReportStatusWithBody Apply a status patch an agent's harness reports.
+	//
+	// Applies a status patch the agent's harness reports and wakes anything interested, unless reports from that agent are ignored. The agent key and the patch are required.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15149,12 +15482,16 @@ type ClientInterface interface {
 
 	// ReportStatus Apply a status patch an agent's harness reports.
 	//
+	// Applies a status patch the agent's harness reports and wakes anything interested, unless reports from that agent are ignored. The agent key and the patch are required.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /agents/{key}/status (the `ReportStatus` operationId).
 	ReportStatus(ctx context.Context, key string, body ReportStatusJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ToolGateWithBody Rule on a tool call an agent is about to make: run, refuse or lock.
+	//
+	// Rules on a tool call the agent is about to make, answering run, refuse or lock under its read-only and command settings. The agent must exist, and an unknown agent is refused.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15163,12 +15500,16 @@ type ClientInterface interface {
 
 	// ToolGate Rule on a tool call an agent is about to make: run, refuse or lock.
 	//
+	// Rules on a tool call the agent is about to make, answering run, refuse or lock under its read-only and command settings. The agent must exist, and an unknown agent is refused.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /agents/{key}/tool-gate (the `ToolGate` operationId).
 	ToolGate(ctx context.Context, key string, body ToolGateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// AgentWorktreeWithBody Land an agent's branch on its base, or remove its worktree.
+	//
+	// Lands the agent's branch on its base or removes its worktree, on the host that owns the worktree. The caller must identify itself and name an agent that has a worktree.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15177,6 +15518,8 @@ type ClientInterface interface {
 
 	// AgentWorktree Land an agent's branch on its base, or remove its worktree.
 	//
+	// Lands the agent's branch on its base or removes its worktree, on the host that owns the worktree. The caller must identify itself and name an agent that has a worktree.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /agents/{key}/worktree (the `AgentWorktree` operationId).
@@ -15184,15 +15527,21 @@ type ClientInterface interface {
 
 	// PeerView List the agents one agent may see, with their spaces and drive state.
 	//
+	// Returns the agents one agent may see, with their spaces and drive state, optionally limited to named keys, spaces and the project root. The caller supplies its own agent key.
+	//
 	// Corresponds with GET /agents/{ownKey}/peers (the `PeerView` operationId).
 	PeerView(ctx context.Context, ownKey string, params *PeerViewParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// AgentStatus Read one agent's status row.
 	//
+	// Returns the stored status report for the named agent, or null when it has none. It changes nothing and needs no earlier call; the caller gives the agent's target.
+	//
 	// Corresponds with GET /agents/{target} (the `AgentStatus` operationId).
 	AgentStatus(ctx context.Context, target string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// AbortWithBody Cancel an agent's current turn wherever it runs.
+	//
+	// Cancels the agent's current turn where it runs and reports whether the turn was aborted or could not be controlled. The caller identifies the target agent and needs no lease on it.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15201,12 +15550,16 @@ type ClientInterface interface {
 
 	// Abort Cancel an agent's current turn wherever it runs.
 	//
+	// Cancels the agent's current turn where it runs and reports whether the turn was aborted or could not be controlled. The caller identifies the target agent and needs no lease on it.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /agents/{target}/abort (the `Abort` operationId).
 	Abort(ctx context.Context, target string, params *AbortParams, body AbortJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ClearSessionWithBody Give an agent a clean session and answer once it is back.
+	//
+	// Gives the agent a clean session and waits until it reports idle again, including through its linked host. The agent must not be mid-turn, so abort a running turn first, and the caller must have write authority over it.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15215,12 +15568,16 @@ type ClientInterface interface {
 
 	// ClearSession Give an agent a clean session and answer once it is back.
 	//
+	// Gives the agent a clean session and waits until it reports idle again, including through its linked host. The agent must not be mid-turn, so abort a running turn first, and the caller must have write authority over it.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /agents/{target}/clear (the `ClearSession` operationId).
 	ClearSession(ctx context.Context, target string, params *ClearSessionParams, body ClearSessionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DispatchWithBody Queue a prompt to an agent, delivered on its link.
+	//
+	// Queues the prompt for delivery to the agent on the host where it runs, and can add a worker header under that project's rules. The caller must identify itself and have authority to write to the target agent.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15229,12 +15586,16 @@ type ClientInterface interface {
 
 	// Dispatch Queue a prompt to an agent, delivered on its link.
 	//
+	// Queues the prompt for delivery to the agent on the host where it runs, and can add a worker header under that project's rules. The caller must identify itself and have authority to write to the target agent.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /agents/{target}/dispatch (the `Dispatch` operationId).
 	Dispatch(ctx context.Context, target string, params *DispatchParams, body DispatchJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SetHandleWithBody Move an agent's pane handle to a new handle on this machine.
+	//
+	// Replaces the pane handle recorded for an existing agent on this machine with the new one. The caller must have governance authority and supply the new local pane handle.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15243,6 +15604,8 @@ type ClientInterface interface {
 
 	// SetHandle Move an agent's pane handle to a new handle on this machine.
 	//
+	// Replaces the pane handle recorded for an existing agent on this machine with the new one. The caller must have governance authority and supply the new local pane handle.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with PUT /agents/{target}/handle (the `SetHandle` operationId).
@@ -15250,10 +15613,14 @@ type ClientInterface interface {
 
 	// Detach Release the caller's lease on an agent.
 	//
+	// Releases the caller's lease on the named agent and reports whether a lease was released. The caller identifies itself and the agent, and uses steal only when it is authorized to take the agent.
+	//
 	// Corresponds with DELETE /agents/{target}/lease (the `Detach` operationId).
 	Detach(ctx context.Context, target string, params *DetachParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// LifecycleWithBody Reload or restart an agent's harness and answer once its bridge is back.
+	//
+	// Reloads or restarts the agent's harness where it runs, and rewrites the stored record when a relaunch changes its configuration. The caller must have write authority over the target agent.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15262,6 +15629,8 @@ type ClientInterface interface {
 
 	// Lifecycle Reload or restart an agent's harness and answer once its bridge is back.
 	//
+	// Reloads or restarts the agent's harness where it runs, and rewrites the stored record when a relaunch changes its configuration. The caller must have write authority over the target agent.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /agents/{target}/lifecycle (the `Lifecycle` operationId).
@@ -15269,10 +15638,14 @@ type ClientInterface interface {
 
 	// ProcessLive Say whether an agent's recorded process is live.
 	//
+	// Reports whether the agent's recorded process is alive, and changes neither the process nor the agent. The caller supplies the agent target.
+	//
 	// Corresponds with GET /agents/{target}/live (the `ProcessLive` operationId).
 	ProcessLive(ctx context.Context, target string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// MessageWithBody Put text in front of an agent: your worker, your lead, or a paired orch. To an asking worker it is the answer.
+	//
+	// Delivers the text to the target's route, or answers the question the target is waiting on when a question id is given. The caller must be registered so orchd knows the sender, and the target must resolve under message governance.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15281,12 +15654,16 @@ type ClientInterface interface {
 
 	// Message Put text in front of an agent: your worker, your lead, or a paired orch. To an asking worker it is the answer.
 	//
+	// Delivers the text to the target's route, or answers the question the target is waiting on when a question id is given. The caller must be registered so orchd knows the sender, and the target must resolve under message governance.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /agents/{target}/messages (the `Message` operationId).
 	Message(ctx context.Context, target string, params *MessageParams, body MessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SetModelWithBody Switch a running agent's model, wherever it runs.
+	//
+	// Asks the running agent to switch to the given model and returns once the agent confirms the change. The caller must have write authority, and the agent must be able to receive control.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15295,12 +15672,16 @@ type ClientInterface interface {
 
 	// SetModel Switch a running agent's model, wherever it runs.
 	//
+	// Asks the running agent to switch to the given model and returns once the agent confirms the change. The caller must have write authority, and the agent must be able to receive control.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with PUT /agents/{target}/model (the `SetModel` operationId).
 	SetModel(ctx context.Context, target string, params *SetModelParams, body SetModelJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RenameWithBody Rename an agent and its chrome in its plexer.
+	//
+	// Changes the stored name of the agent, then updates the label on its pane, and a pane failure does not undo the new name. The caller must have authority over the agent and give a valid name.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15309,12 +15690,16 @@ type ClientInterface interface {
 
 	// Rename Rename an agent and its chrome in its plexer.
 	//
+	// Changes the stored name of the agent, then updates the label on its pane, and a pane failure does not undo the new name. The caller must have authority over the agent and give a valid name.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with PUT /agents/{target}/name (the `Rename` operationId).
 	Rename(ctx context.Context, target string, params *RenameParams, body RenameJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// AgentPaneWithBody Work an agent's pane: a group read or a pane action.
+	//
+	// Applies the requested pane operation, a group read or a pane action, to the agent. The caller must identify itself and name an agent it may control.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15323,12 +15708,16 @@ type ClientInterface interface {
 
 	// AgentPane Work an agent's pane: a group read or a pane action.
 	//
+	// Applies the requested pane operation, a group read or a pane action, to the agent. The caller must identify itself and name an agent it may control.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /agents/{target}/pane (the `AgentPane` operationId).
 	AgentPane(ctx context.Context, target string, params *AgentPaneParams, body AgentPaneJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ReclaimWithBody Reclaim an agent's record, and with relaunch set its harness, extension and model.
+	//
+	// Takes back the agent's session claim and, when relaunch is set, replaces its harness, extension and model settings. The caller must have authority over the agent, and a configuration change needs the relaunch details.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15337,17 +15726,34 @@ type ClientInterface interface {
 
 	// Reclaim Reclaim an agent's record, and with relaunch set its harness, extension and model.
 	//
+	// Takes back the agent's session claim and, when relaunch is set, replaces its harness, extension and model settings. The caller must have authority over the agent, and a configuration change needs the relaunch details.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /agents/{target}/reclaim (the `Reclaim` operationId).
 	Reclaim(ctx context.Context, target string, params *ReclaimParams, body ReclaimJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// AgentWait Hold until an agent reports a state or the timeout passes.
+	// AgentWaitWithBody Hold until an agent reports a state, comes up, stores a result or is registered, or the timeout passes.
 	//
-	// Corresponds with GET /agents/{target}/wait (the `AgentWait` operationId).
-	AgentWait(ctx context.Context, target string, params *AgentWaitParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+	// Holds until the agent meets the named condition or the timeout passes, and reports whether it was met along with the last reported state. The caller must be allowed to resolve the agent, and the timeout must be a positive whole number of milliseconds.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /agents/{target}/wait (the `AgentWait` operationId).
+	AgentWaitWithBody(ctx context.Context, target string, params *AgentWaitParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AgentWait Hold until an agent reports a state, comes up, stores a result or is registered, or the timeout passes.
+	//
+	// Holds until the agent meets the named condition or the timeout passes, and reports whether it was met along with the last reported state. The caller must be allowed to resolve the agent, and the timeout must be a positive whole number of milliseconds.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /agents/{target}/wait (the `AgentWait` operationId).
+	AgentWait(ctx context.Context, target string, params *AgentWaitParams, body AgentWaitJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// HarnessCataloguesWithBody Ask each named harness what models it can run, here or on a linked host.
+	//
+	// Returns each selected harness's models, its suggested model and any error that harness reported. The caller selects the harnesses, and names a configured reachable host when asking remotely.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15356,12 +15762,16 @@ type ClientInterface interface {
 
 	// HarnessCatalogues Ask each named harness what models it can run, here or on a linked host.
 	//
+	// Returns each selected harness's models, its suggested model and any error that harness reported. The caller selects the harnesses, and names a configured reachable host when asking remotely.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /catalogues/lookup (the `HarnessCatalogues` operationId).
 	HarnessCatalogues(ctx context.Context, body HarnessCataloguesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CatalogueRefreshWithBody Forget a host's stored model catalogues and ask its harnesses again.
+	//
+	// Clears the stored model catalogues for a host and asks its harnesses to list their models again. The caller must name a configured reachable host, or pass null for this machine.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15370,6 +15780,8 @@ type ClientInterface interface {
 
 	// CatalogueRefresh Forget a host's stored model catalogues and ask its harnesses again.
 	//
+	// Clears the stored model catalogues for a host and asks its harnesses to list their models again. The caller must name a configured reachable host, or pass null for this machine.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /catalogues/refresh (the `CatalogueRefresh` operationId).
@@ -15377,10 +15789,14 @@ type ClientInterface interface {
 
 	// CommandUnlock Release the command locks a process holds.
 	//
+	// Releases every command lock held by the given process, and calling it again does nothing. The caller calls it once its locked work has finished.
+	//
 	// Corresponds with DELETE /command-locks (the `CommandUnlock` operationId).
 	CommandUnlock(ctx context.Context, params *CommandUnlockParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CommandLockWithBody Ask whether a command may run now, taking the lock when it may.
+	//
+	// Takes every matching command lock and reports run, or reports wait or gave-up without taking any lock while another live process holds a matching pattern. A blocked command is not an error. With hold false the reply comes at once. With hold true orchd holds the request until the command may run or the wait limit has passed, and the reply is run or gave-up.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15389,12 +15805,16 @@ type ClientInterface interface {
 
 	// CommandLock Ask whether a command may run now, taking the lock when it may.
 	//
+	// Takes every matching command lock and reports run, or reports wait or gave-up without taking any lock while another live process holds a matching pattern. A blocked command is not an error. With hold false the reply comes at once. With hold true orchd holds the request until the command may run or the wait limit has passed, and the reply is run or gave-up.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /command-locks (the `CommandLock` operationId).
 	CommandLock(ctx context.Context, body CommandLockJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CouncilConveneWithBody Convene a council: launch each member read-only and record the council.
+	//
+	// Launches each council member read-only and records the council. The caller must identify itself and name at least one member, and the council setup must be valid and not conflicting.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15403,6 +15823,8 @@ type ClientInterface interface {
 
 	// CouncilConvene Convene a council: launch each member read-only and record the council.
 	//
+	// Launches each council member read-only and records the council. The caller must identify itself and name at least one member, and the council setup must be valid and not conflicting.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /councils (the `CouncilConvene` operationId).
@@ -15410,10 +15832,14 @@ type ClientInterface interface {
 
 	// CouncilClose Close a council and every member still running.
 	//
+	// Closes the named council and ends each of its members that is still running. The caller must identify itself and name the council.
+	//
 	// Corresponds with DELETE /councils/{name} (the `CouncilClose` operationId).
 	CouncilClose(ctx context.Context, name string, params *CouncilCloseParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CouncilMessageWithBody Send one message to every member still writing the current round.
+	//
+	// Sends the message to every member still writing the council's current round. The caller must identify itself and name the council, and the current round must still accept writing.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15422,12 +15848,16 @@ type ClientInterface interface {
 
 	// CouncilMessage Send one message to every member still writing the current round.
 	//
+	// Sends the message to every member still writing the council's current round. The caller must identify itself and name the council, and the current round must still accept writing.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /councils/{name}/messages (the `CouncilMessage` operationId).
 	CouncilMessage(ctx context.Context, name string, params *CouncilMessageParams, body CouncilMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CouncilRoundWithBody Send a council's next round to each sitting member.
+	//
+	// Sends the next subject round to each member still sitting in the council. The caller must identify itself and name the council and the subject.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15436,6 +15866,8 @@ type ClientInterface interface {
 
 	// CouncilRound Send a council's next round to each sitting member.
 	//
+	// Sends the next subject round to each member still sitting in the council. The caller must identify itself and name the council and the subject.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /councils/{name}/rounds (the `CouncilRound` operationId).
@@ -15443,10 +15875,14 @@ type ClientInterface interface {
 
 	// CouncilScores List every review of a council, with each run's model and cost.
 	//
+	// Lists every review the council holds, with each run's model and cost. It changes nothing, and the caller must name the council.
+	//
 	// Corresponds with GET /councils/{name}/scores (the `CouncilScores` operationId).
 	CouncilScores(ctx context.Context, name string, params *CouncilScoresParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CleanWithBody Sweep the store of stale rows and orphan worktrees.
+	//
+	// Removes malformed presence data and closes outboxes for dead targets, and optionally deletes dead records and orphan worktrees. The caller must be authorized, and worktrees are swept only when a repository is named.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15455,6 +15891,8 @@ type ClientInterface interface {
 
 	// Clean Sweep the store of stale rows and orphan worktrees.
 	//
+	// Removes malformed presence data and closes outboxes for dead targets, and optionally deletes dead records and orphan worktrees. The caller must be authorized, and worktrees are swept only when a repository is named.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /daemon/clean (the `Clean` operationId).
@@ -15462,20 +15900,28 @@ type ClientInterface interface {
 
 	// Reload Re-exec orchd on the installed code, ending every agent it holds.
 	//
+	// Restarts orchd on the installed code, which ends every agent it holds. The caller must be authorized to reload the daemon and accept that those agents will end.
+	//
 	// Corresponds with POST /daemon/reload (the `Reload` operationId).
 	Reload(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DaemonStatus Report orchd's pid, start time, uptime, code hash, socket and subsystems.
+	//
+	// Reports orchd's process, uptime, code hash, socket, held agents and subsystem state. It changes nothing.
 	//
 	// Corresponds with GET /daemon/status (the `DaemonStatus` operationId).
 	DaemonStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateCheck Compare the release channel with the installed orch.
 	//
+	// Compares the configured release channel with the installed orch and reports whether a newer release exists. orchd must be running and able to reach the package registry.
+	//
 	// Corresponds with GET /daemon/update (the `UpdateCheck` operationId).
 	UpdateCheck(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateWithBody Install the confirmed release of orch and restart orchd on it.
+	//
+	// Installs the release the human confirmed and restarts orchd on it. The human must first check the available release and confirm that exact version.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15484,6 +15930,8 @@ type ClientInterface interface {
 
 	// Update Install the confirmed release of orch and restart orchd on it.
 	//
+	// Installs the release the human confirmed and restarts orchd on it. The human must first check the available release and confirm that exact version.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /daemon/update (the `Update` operationId).
@@ -15491,10 +15939,14 @@ type ClientInterface interface {
 
 	// Ack Mark one outbox delivery as acknowledged.
 	//
+	// Marks one outbox delivery as acknowledged, so it is no longer outstanding. The delivery id must name an outbox item that is in a valid state.
+	//
 	// Corresponds with POST /deliveries/{id}/ack (the `Ack` operationId).
 	Ack(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DoctorWithBody Run doctor's checks, applying every safe fix when fix is set.
+	//
+	// Runs the selected machine and project checks, and applies the safe fixes, or only the named fixes, when asked. The caller gives its project directory, which is needed when a narrowed set of fixes is applied.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15503,6 +15955,8 @@ type ClientInterface interface {
 
 	// Doctor Run doctor's checks, applying every safe fix when fix is set.
 	//
+	// Runs the selected machine and project checks, and applies the safe fixes, or only the named fixes, when asked. The caller gives its project directory, which is needed when a narrowed set of fixes is applied.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /doctor (the `Doctor` operationId).
@@ -15510,10 +15964,14 @@ type ClientInterface interface {
 
 	// EndStreams End every CLI stream subscribed to this orchd.
 	//
+	// Stops every CLI event or monitor stream subscribed to this orchd and reports how many ended. It ends those streams rather than this connection, and a stream that fails to stop is skipped.
+	//
 	// Corresponds with DELETE /events/subscriptions (the `EndStreams` operationId).
 	EndStreams(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SubscribeEventsWithBody Subscribe this connection to the event log, from a place when given.
+	//
+	// Subscribes this connection to future events, replaying from the given place when one is set. The connection must stay open, and a caller may hold only one monitor stream, so a second is refused.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15522,6 +15980,8 @@ type ClientInterface interface {
 
 	// SubscribeEvents Subscribe this connection to the event log, from a place when given.
 	//
+	// Subscribes this connection to future events, replaying from the given place when one is set. The connection must stay open, and a caller may hold only one monitor stream, so a second is refused.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /events/subscriptions (the `SubscribeEvents` operationId).
@@ -15529,25 +15989,35 @@ type ClientInterface interface {
 
 	// Fleet List every agent view, presence entry and entity in the fleet.
 	//
+	// Returns every agent view, presence entry and entity in the fleet, with backend entities left out when asked. It changes nothing and needs only a valid request.
+	//
 	// Corresponds with GET /fleet (the `Fleet` operationId).
 	Fleet(ctx context.Context, params *FleetParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// Capacity Report fleet capacity, narrowed to a pack when one is named.
+	//
+	// Reports how much capacity the fleet has, narrowed to one pack when the request names it. It is read-only and needs no earlier agent operation.
 	//
 	// Corresponds with GET /fleet/capacity (the `Capacity` operationId).
 	Capacity(ctx context.Context, params *CapacityParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// Grants List grant requests here and on each linked host.
 	//
+	// Lists the pending grant requests held here and on each linked host, and reports any host it could not reach. It changes no approval, and an unreachable link is reported rather than refused.
+	//
 	// Corresponds with GET /grants (the `Grants` operationId).
 	Grants(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GrantSigner Read the signer orchd holds for this host.
 	//
+	// Reports the signer orchd holds, or null when no signer is selected. It changes nothing and needs orchd to be running.
+	//
 	// Corresponds with GET /grants/signer (the `GrantSigner` operationId).
 	GrantSigner(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GrantSignerSetWithBody Set, change or turn off the signer.
+	//
+	// Changes which signer approves grants, or returns the enrollment step still needed to finish choosing one. The human operator must start the change, and changing an already enrolled signer requires its signed approval.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15556,12 +16026,16 @@ type ClientInterface interface {
 
 	// GrantSignerSet Set, change or turn off the signer.
 	//
+	// Changes which signer approves grants, or returns the enrollment step still needed to finish choosing one. The human operator must start the change, and changing an already enrolled signer requires its signed approval.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with PUT /grants/signer (the `GrantSignerSet` operationId).
 	GrantSignerSet(ctx context.Context, params *GrantSignerSetParams, body GrantSignerSetJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GrantTestWithBody Record a test grant request, or use a test's signed approval once.
+	//
+	// Creates a harmless test request for signing, or spends a test approval once and reports whether it was accepted. The human operator must first choose a garm signer, then have that signer sign the test request before submitting its id.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15570,12 +16044,16 @@ type ClientInterface interface {
 
 	// GrantTest Record a test grant request, or use a test's signed approval once.
 	//
+	// Creates a harmless test request for signing, or spends a test approval once and reports whether it was accepted. The human operator must first choose a garm signer, then have that signer sign the test request before submitting its id.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /grants/tests (the `GrantTest` operationId).
 	GrantTest(ctx context.Context, params *GrantTestParams, body GrantTestJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GrantChallengeWithBody Issue the challenge the human signs to approve a grant request.
+	//
+	// Issues the nonce and action the human signs to approve a pending grant request. The caller must be the human operator, and the chosen signer must use signature-based approval.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15584,12 +16062,16 @@ type ClientInterface interface {
 
 	// GrantChallenge Issue the challenge the human signs to approve a grant request.
 	//
+	// Issues the nonce and action the human signs to approve a pending grant request. The caller must be the human operator, and the chosen signer must use signature-based approval.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /grants/{target}/challenge (the `GrantChallenge` operationId).
 	GrantChallenge(ctx context.Context, target string, params *GrantChallengeParams, body GrantChallengeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GrantWithBody Approve or deny a grant request.
+	//
+	// Approves or denies a pending grant request held here or on a linked host. The caller must be the human operator and name a request that is still pending, and with a garm signer the approval must be signed.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15598,12 +16080,16 @@ type ClientInterface interface {
 
 	// Grant Approve or deny a grant request.
 	//
+	// Approves or denies a pending grant request held here or on a linked host. The caller must be the human operator and name a request that is still pending, and with a garm signer the approval must be signed.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /grants/{target}/decision (the `Grant` operationId).
 	Grant(ctx context.Context, target string, params *GrantParams, body GrantJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GrantSignedWithBody Take the human's signature over a challenge and approve the request.
+	//
+	// Approves a pending grant request with the human's signature over its challenge, and passes the approval on to a linked host for the rest of its lifetime. The human must first obtain a challenge for that request and sign its exact action with the chosen signer.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15612,6 +16098,8 @@ type ClientInterface interface {
 
 	// GrantSigned Take the human's signature over a challenge and approve the request.
 	//
+	// Approves a pending grant request with the human's signature over its challenge, and passes the approval on to a linked host for the rest of its lifetime. The human must first obtain a challenge for that request and sign its exact action with the chosen signer.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /grants/{target}/signature (the `GrantSigned` operationId).
@@ -15619,10 +16107,14 @@ type ClientInterface interface {
 
 	// Hosts List every linked host with its link view.
 	//
+	// Lists every linked host with its link view as this orchd sees it now. It changes no link and needs no caller credential.
+	//
 	// Corresponds with GET /hosts (the `Hosts` operationId).
 	Hosts(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// HostAuthorizeWithBody Log in to a host once, in a terminal orchd holds, to put orch's key there.
+	//
+	// Starts a login to the host in a terminal orchd holds, streaming its screen on this connection, so that orch's key can be put there. Only the human operator may call it from their own terminal, and disconnecting ends the login.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15631,12 +16123,16 @@ type ClientInterface interface {
 
 	// HostAuthorize Log in to a host once, in a terminal orchd holds, to put orch's key there.
 	//
+	// Starts a login to the host in a terminal orchd holds, streaming its screen on this connection, so that orch's key can be put there. Only the human operator may call it from their own terminal, and disconnecting ends the login.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /hosts/authorizations (the `HostAuthorize` operationId).
 	HostAuthorize(ctx context.Context, params *HostAuthorizeParams, body HostAuthorizeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// HostKeyWithBody Give orch's public key for a host, and how to authorize it there by hand.
+	//
+	// Gives orch's public key for the host, creating the key on first use, and the manual step that authorizes it there. The caller must give host settings that name the destination.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15645,12 +16141,16 @@ type ClientInterface interface {
 
 	// HostKey Give orch's public key for a host, and how to authorize it there by hand.
 	//
+	// Gives orch's public key for the host, creating the key on first use, and the manual step that authorizes it there. The caller must give host settings that name the destination.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /hosts/keys (the `HostKey` operationId).
 	HostKey(ctx context.Context, body HostKeyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// HostScanWithBody List the keys a host presents now, for the human to confirm.
+	//
+	// Connects to the host and lists the keys it presents now, so the human can confirm them. Only the operator may call it, and the host settings must be given.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15659,12 +16159,16 @@ type ClientInterface interface {
 
 	// HostScan List the keys a host presents now, for the human to confirm.
 	//
+	// Connects to the host and lists the keys it presents now, so the human can confirm them. Only the operator may call it, and the host settings must be given.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /hosts/scans (the `HostScan` operationId).
 	HostScan(ctx context.Context, params *HostScanParams, body HostScanJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// HostTrustWithBody Trust these keys for a host's links from now on.
+	//
+	// Replaces the keys trusted for the host's links from now on with the keys the human chose. Only the operator may call it, and the keys must be the ones the human confirmed.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15673,6 +16177,8 @@ type ClientInterface interface {
 
 	// HostTrust Trust these keys for a host's links from now on.
 	//
+	// Replaces the keys trusted for the host's links from now on with the keys the human chose. Only the operator may call it, and the keys must be the ones the human confirmed.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with PUT /hosts/trusted-keys (the `HostTrust` operationId).
@@ -15680,15 +16186,21 @@ type ClientInterface interface {
 
 	// HostForget Remove a host's link.
 	//
+	// Closes the named host's link and removes its name, so a later host may take that name. Underlying failures are reported as errors.
+	//
 	// Corresponds with DELETE /hosts/{name} (the `HostForget` operationId).
 	HostForget(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// HostCheck Check a host's link and report its view.
 	//
+	// Checks the link to the named host and reports its view, and fails when the host is not configured or its link is offline. No caller credential is needed.
+	//
 	// Corresponds with GET /hosts/{name} (the `HostCheck` operationId).
 	HostCheck(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// QueueIntakeWithBody List a pack's intakes, or open or close one space's intake for it.
+	//
+	// Opens or closes intake for a pack, optionally narrowed to one agent or space, or lists the pack's intakes. The caller must identify itself and say who is changing the intake.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15697,12 +16209,16 @@ type ClientInterface interface {
 
 	// QueueIntake List a pack's intakes, or open or close one space's intake for it.
 	//
+	// Opens or closes intake for a pack, optionally narrowed to one agent or space, or lists the pack's intakes. The caller must identify itself and say who is changing the intake.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /intakes (the `QueueIntake` operationId).
 	QueueIntake(ctx context.Context, params *QueueIntakeParams, body QueueIntakeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// AdoptWithBody Record agents found in panes, named or all, as the caller's leases.
+	//
+	// Takes leases on the named agents, or on every live orphan when all is set, and reports the outcome for each. Named agents are required unless all is set, and taking an agent from a live holder needs governance authority.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15711,6 +16227,8 @@ type ClientInterface interface {
 
 	// Adopt Record agents found in panes, named or all, as the caller's leases.
 	//
+	// Takes leases on the named agents, or on every live orphan when all is set, and reports the outcome for each. Named agents are required unless all is set, and taking an agent from a live holder needs governance authority.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /leases (the `Adopt` operationId).
@@ -15718,10 +16236,14 @@ type ClientInterface interface {
 
 	// MailText Read one mail the caller sent or received, by its id or the start of it.
 	//
+	// Returns the full text of one mail the caller sent or received, selected by its id or the start of it. The caller must send its credential, and an unknown or inaccessible mail is refused.
+	//
 	// Corresponds with GET /mail/{code} (the `MailText` operationId).
 	MailText(ctx context.Context, code string, params *MailTextParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// AdmitModelWithBody Admit a model on a harness by orch policy and the catalogue, and give the spec it runs as.
+	//
+	// Checks a model against orch policy and the model catalogue, and returns the spec it runs as and whether a running session can switch to it. Name the running agent to check a switch, or leave the agent null to check a launch.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15730,12 +16252,16 @@ type ClientInterface interface {
 
 	// AdmitModel Admit a model on a harness by orch policy and the catalogue, and give the spec it runs as.
 	//
+	// Checks a model against orch policy and the model catalogue, and returns the spec it runs as and whether a running session can switch to it. Name the running agent to check a switch, or leave the agent null to check a launch.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /models/admit (the `AdmitModel` operationId).
 	AdmitModel(ctx context.Context, body AdmitModelJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// WatchWithBody Watch the caller's monitor lines on this connection, replaying from a place when given.
+	//
+	// Registers this connection as a live monitor and replays events from the given place when one is set. The caller identity is required, and the connection must stay open to receive monitor events.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15744,12 +16270,16 @@ type ClientInterface interface {
 
 	// Watch Watch the caller's monitor lines on this connection, replaying from a place when given.
 	//
+	// Registers this connection as a live monitor and replays events from the given place when one is set. The caller identity is required, and the connection must stay open to receive monitor events.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /monitor (the `Watch` operationId).
 	Watch(ctx context.Context, params *WatchParams, body WatchJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// NotifyTestWithBody Send a test event in a state to every configured notification sink.
+	//
+	// Sends a test event in the chosen state to every configured notification sink and reports each sink's outcome. It changes no settings, and the caller must choose the state.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15758,12 +16288,16 @@ type ClientInterface interface {
 
 	// NotifyTest Send a test event in a state to every configured notification sink.
 	//
+	// Sends a test event in the chosen state to every configured notification sink and reports each sink's outcome. It changes no settings, and the caller must choose the state.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /notifications/test (the `NotifyTest` operationId).
 	NotifyTest(ctx context.Context, body NotifyTestJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// NotifierProbeWithBody Report which notifiers a host can deliver through.
+	//
+	// Reports which notifiers the host can deliver through, asking a named linked host when one is given. The caller must name a configured host or ask for this machine, and an unreachable host is refused.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15772,12 +16306,16 @@ type ClientInterface interface {
 
 	// NotifierProbe Report which notifiers a host can deliver through.
 	//
+	// Reports which notifiers the host can deliver through, asking a named linked host when one is given. The caller must name a configured host or ask for this machine, and an unreachable host is refused.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /notifiers/probe (the `NotifierProbe` operationId).
 	NotifierProbe(ctx context.Context, body NotifierProbeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// OrchPairWithBody Pair two leading orchs so each may list and message the other.
+	//
+	// Pairs two leading orchs so each may list and message the other. The operator must give both leading orch ids.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15786,12 +16324,16 @@ type ClientInterface interface {
 
 	// OrchPair Pair two leading orchs so each may list and message the other.
 	//
+	// Pairs two leading orchs so each may list and message the other. The operator must give both leading orch ids.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /orch-pairs (the `OrchPair` operationId).
 	OrchPair(ctx context.Context, params *OrchPairParams, body OrchPairJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// OrchUnpairWithBody End a pair between two leading orchs.
+	//
+	// Ends the pair between two leading orchs, so neither may list or message the other. The operator must give both ids of an existing pair.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15800,6 +16342,8 @@ type ClientInterface interface {
 
 	// OrchUnpair End a pair between two leading orchs.
 	//
+	// Ends the pair between two leading orchs, so neither may list or message the other. The operator must give both ids of an existing pair.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /orch-pairs/unpair (the `OrchUnpair` operationId).
@@ -15807,15 +16351,21 @@ type ClientInterface interface {
 
 	// Orchs List the leading orchs the caller may see, with their pairs.
 	//
+	// Lists the leading orchs the caller may see, with their pairs: the operator sees every one, and a leading orch sees only the ones it is paired with. The caller must provide its credential.
+	//
 	// Corresponds with GET /orchs (the `Orchs` operationId).
 	Orchs(ctx context.Context, params *OrchsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// PeerStatus List the status rows of the agents this host runs for the asking host.
 	//
+	// Returns the status rows of the agents this host runs for the asking host, with the event position the snapshot was taken at. The caller must first bind with the hello call.
+	//
 	// Corresponds with GET /peer/agents (the `PeerStatus` operationId).
 	PeerStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// PeerReadWithBody Read an agent's result or session tail for the asking host.
+	//
+	// Reads an agent's result or session data for the asking host, and only for an agent this host runs for it. The caller must be a linked host and supply the agent key and the read request.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15824,6 +16374,8 @@ type ClientInterface interface {
 
 	// PeerRead Read an agent's result or session tail for the asking host.
 	//
+	// Reads an agent's result or session data for the asking host, and only for an agent this host runs for it. The caller must be a linked host and supply the agent key and the read request.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /peer/agents/{key}/read (the `PeerRead` operationId).
@@ -15831,10 +16383,14 @@ type ClientInterface interface {
 
 	// PeerAttachScreen Stream the screen of an agent this host runs for the asking host.
 	//
+	// Attaches this connection to the screen of an agent this host runs for the asking host. The caller must be a linked host and supply the agent key and the screen size.
+	//
 	// Corresponds with GET /peer/agents/{key}/screen (the `PeerAttachScreen` operationId).
 	PeerAttachScreen(ctx context.Context, key string, params *PeerAttachScreenParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// PeerWorktreeWithBody Review, land or remove a worktree for the asking host.
+	//
+	// Reviews, lands or removes the worktree of an agent this host runs for the asking host, and no other. The caller must be a linked host and supply the agent key and the action.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15843,6 +16399,8 @@ type ClientInterface interface {
 
 	// PeerWorktree Review, land or remove a worktree for the asking host.
 	//
+	// Reviews, lands or removes the worktree of an agent this host runs for the asking host, and no other. The caller must be a linked host and supply the agent key and the action.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /peer/agents/{key}/worktree (the `PeerWorktree` operationId).
@@ -15850,15 +16408,21 @@ type ClientInterface interface {
 
 	// PeerDrive Drive an agent this host runs for the asking host.
 	//
+	// Drives or reaps an agent that this host runs for the asking host, and no other. The caller must be a linked host, and the agent must be one it asked this host to run.
+	//
 	// Corresponds with POST /peer/drive (the `PeerDrive` operationId).
 	PeerDrive(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// PeerGrants List the grant requests this host holds for the asking host's human.
 	//
+	// Lists the grant requests held here for the asking host's human. The caller must first bind with the hello call.
+	//
 	// Corresponds with GET /peer/grants (the `PeerGrants` operationId).
 	PeerGrants(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// PeerGrantWithBody Record the asking host's human's decision on a grant request.
+	//
+	// Records the asking host's human's decision on one grant request held here. The caller must be a linked host and supply the request id and the decision.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15867,12 +16431,16 @@ type ClientInterface interface {
 
 	// PeerGrant Record the asking host's human's decision on a grant request.
 	//
+	// Records the asking host's human's decision on one grant request held here. The caller must be a linked host and supply the request id and the decision.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /peer/grants/{id}/decision (the `PeerGrant` operationId).
 	PeerGrant(ctx context.Context, id string, body PeerGrantJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// PeerHelloWithBody Bind this connection to the linked host whose orchd sent it.
+	//
+	// Binds this connection to the linked host whose orchd sent it, and records that peer link. Only orch host serve on the linked host, holding this orchd's token, may send it.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15881,12 +16449,16 @@ type ClientInterface interface {
 
 	// PeerHello Bind this connection to the linked host whose orchd sent it.
 	//
+	// Binds this connection to the linked host whose orchd sent it, and records that peer link. Only orch host serve on the linked host, holding this orchd's token, may send it.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /peer/hello (the `PeerHello` operationId).
 	PeerHello(ctx context.Context, body PeerHelloJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// PeerAliveWithBody Say whether each of these processes on this host is alive.
+	//
+	// Reports whether each named process on this host is alive. The caller must first bind with the hello call and name only processes on this host.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15895,6 +16467,8 @@ type ClientInterface interface {
 
 	// PeerAlive Say whether each of these processes on this host is alive.
 	//
+	// Reports whether each named process on this host is alive. The caller must first bind with the hello call and name only processes on this host.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /peer/processes/alive (the `PeerAlive` operationId).
@@ -15902,15 +16476,21 @@ type ClientInterface interface {
 
 	// PeerQuestions List the pending questions of the agents this host runs for the asking host.
 	//
+	// Lists the pending questions of the agents this host runs for the asking host. The caller must first bind with the hello call.
+	//
 	// Corresponds with GET /peer/questions (the `PeerQuestions` operationId).
 	PeerQuestions(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// PlexersAvailable List the plexers installed and usable here, and which are recommended.
 	//
+	// Lists the plexers installed and usable on this machine, with the recommended ones marked. It changes nothing, and orchd must be running.
+	//
 	// Corresponds with GET /plexers (the `PlexersAvailable` operationId).
 	PlexersAvailable(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// AwaitPushesWithBody Long-poll a session's first monitor lines and deliveries.
+	//
+	// Waits up to the given time for the first matching monitor line or delivery, then returns whatever arrived. A watch position can replay earlier lines, and the attached agent must exist.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15919,6 +16499,8 @@ type ClientInterface interface {
 
 	// AwaitPushes Long-poll a session's first monitor lines and deliveries.
 	//
+	// Waits up to the given time for the first matching monitor line or delivery, then returns whatever arrived. A watch position can replay earlier lines, and the attached agent must exist.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /pushes (the `AwaitPushes` operationId).
@@ -15926,30 +16508,42 @@ type ClientInterface interface {
 
 	// Questions List the pending questions for the caller.
 	//
+	// Lists the pending questions the caller can see, or every agent's questions when all is set. It changes nothing and needs the caller's identity.
+	//
 	// Corresponds with GET /questions (the `Questions` operationId).
 	Questions(ctx context.Context, params *QuestionsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// Reviews List every finished agent whose branch waits for review.
+	//
+	// Lists every finished agent whose branch is waiting for review, reading each worktree on its own host. It changes nothing and needs no earlier call.
 	//
 	// Corresponds with GET /reviews (the `Reviews` operationId).
 	Reviews(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// Runs List dispatch run records, all or for one agent.
 	//
+	// Lists the recorded dispatch runs, all of them or only those for one agent, up to the requested count. It changes nothing and needs the caller's identity.
+	//
 	// Corresponds with GET /runs (the `Runs` operationId).
 	Runs(ctx context.Context, params *RunsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// Run Read one dispatch run record.
+	//
+	// Returns the recorded run for the given dispatch id. It changes nothing, and the caller must have the id of that dispatch.
 	//
 	// Corresponds with GET /runs/{dispatchId} (the `Run` operationId).
 	Run(ctx context.Context, dispatchId string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// Self Say who the caller is: its id, kind, space, view, depth and stored identity.
 	//
+	// Resolves the caller's credential to its registered identity, kind, space, view and depth, or reports that the identity is not registered. It changes nothing, and the caller must send its own credential.
+	//
 	// Corresponds with GET /self (the `Self` operationId).
 	Self(ctx context.Context, params *SelfParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RegisterSessionWithBody Register a session's identity from its claim.
+	//
+	// Registers the calling process as a session identity, or finds the one it already has, and returns its id, label, kind and any unleased agents. The caller needs the daemon token, a process orchd can verify on this machine, a harness and a working directory.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15958,12 +16552,16 @@ type ClientInterface interface {
 
 	// RegisterSession Register a session's identity from its claim.
 	//
+	// Registers the calling process as a session identity, or finds the one it already has, and returns its id, label, kind and any unleased agents. The caller needs the daemon token, a process orchd can verify on this machine, a harness and a working directory.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /sessions (the `RegisterSession` operationId).
 	RegisterSession(ctx context.Context, body RegisterSessionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ClaimIdentityWithBody Bind this connection to a session's agent identity.
+	//
+	// Binds this connection to the named agent's identity using the agent's session token, and returns the agent id. The agent must exist, and the claim must carry a valid session token.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15972,6 +16570,8 @@ type ClientInterface interface {
 
 	// ClaimIdentity Bind this connection to a session's agent identity.
 	//
+	// Binds this connection to the named agent's identity using the agent's session token, and returns the agent id. The agent must exist, and the claim must carry a valid session token.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /sessions/{id}/claim (the `ClaimIdentity` operationId).
@@ -15979,10 +16579,14 @@ type ClientInterface interface {
 
 	// SettingsRead Read the global settings file and one project file, here or on a linked host.
 	//
+	// Reads the global settings file, and one project's settings when asked, here or on a linked host. The caller must identify itself and name any project or host to read, and an unreachable host is an error.
+	//
 	// Corresponds with GET /settings (the `SettingsRead` operationId).
 	SettingsRead(ctx context.Context, params *SettingsReadParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SettingsWriteWithBody Apply the changed keys of one settings file and rewrite the harness files they change.
+	//
+	// Applies the changed keys to the global or project settings file and rewrites the harness files they affect. The caller must identify itself and give the base text and the desired text, and invalid settings are refused.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15991,6 +16595,8 @@ type ClientInterface interface {
 
 	// SettingsWrite Apply the changed keys of one settings file and rewrite the harness files they change.
 	//
+	// Applies the changed keys to the global or project settings file and rewrites the harness files they affect. The caller must identify itself and give the base text and the desired text, and invalid settings are refused.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with PUT /settings (the `SettingsWrite` operationId).
@@ -15998,10 +16604,14 @@ type ClientInterface interface {
 
 	// HarnessFilesSync Rewrite each enabled harness's file that settings no longer match.
 	//
+	// Rewrites each enabled harness file that no longer matches settings and returns the paths it wrote. No earlier change is needed.
+	//
 	// Corresponds with POST /settings/harness-files/sync (the `HarnessFilesSync` operationId).
 	HarnessFilesSync(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// PromptEntriesWithBody List or change a harness's prompt entries in a settings file.
+	//
+	// Lists or changes one harness's prompt entries in the selected settings file. The caller must identify itself and name the harness and the file scope.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -16010,6 +16620,8 @@ type ClientInterface interface {
 
 	// PromptEntries List or change a harness's prompt entries in a settings file.
 	//
+	// Lists or changes one harness's prompt entries in the selected settings file. The caller must identify itself and name the harness and the file scope.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /settings/prompt-entries (the `PromptEntries` operationId).
@@ -16017,10 +16629,14 @@ type ClientInterface interface {
 
 	// SettingsReload Re-read settings.json now.
 	//
+	// Re-reads settings.json now and applies the current settings. No earlier change is needed.
+	//
 	// Corresponds with POST /settings/reload (the `SettingsReload` operationId).
 	SettingsReload(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SetupInstallWithBody Install the named missing prerequisites of the selected harnesses and plexers.
+	//
+	// Installs only the named missing prerequisites among the selected harnesses and plexers, in probe order, and reports the command output. Run the prerequisites check first, and pass the missing binary names it reported with their harnesses or plexers selected.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -16029,12 +16645,16 @@ type ClientInterface interface {
 
 	// SetupInstall Install the named missing prerequisites of the selected harnesses and plexers.
 	//
+	// Installs only the named missing prerequisites among the selected harnesses and plexers, in probe order, and reports the command output. Run the prerequisites check first, and pass the missing binary names it reported with their harnesses or plexers selected.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /setup/install (the `SetupInstall` operationId).
 	SetupInstall(ctx context.Context, body SetupInstallJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SetupIntegrateWithBody Install each harness's integration and wire orch's bins onto PATH.
+	//
+	// Installs the integration for each selected harness, wires orch's binaries and runtime onto the path, and reports any gaps. Setup must already have written the settings file and recorded the chosen runtime.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -16043,6 +16663,8 @@ type ClientInterface interface {
 
 	// SetupIntegrate Install each harness's integration and wire orch's bins onto PATH.
 	//
+	// Installs the integration for each selected harness, wires orch's binaries and runtime onto the path, and reports any gaps. Setup must already have written the settings file and recorded the chosen runtime.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /setup/integrate (the `SetupIntegrate` operationId).
@@ -16050,10 +16672,14 @@ type ClientInterface interface {
 
 	// SetupPrerequisites Probe this machine for the selected harnesses' and plexers' binaries.
 	//
+	// Reports which binaries are available and which are missing for the selected harnesses and plexers, along with their skill directories. It installs nothing, and the caller passes the providers to check.
+	//
 	// Corresponds with GET /setup/prerequisites (the `SetupPrerequisites` operationId).
 	SetupPrerequisites(ctx context.Context, params *SetupPrerequisitesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SkillsInstallWithBody Place the skills store into its link locations on a host.
+	//
+	// Places the skills store links on this machine, or on the named linked host when one is given. The caller must be the operator, and a remote install needs a configured reachable host.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -16062,6 +16688,8 @@ type ClientInterface interface {
 
 	// SkillsInstall Place the skills store into its link locations on a host.
 	//
+	// Places the skills store links on this machine, or on the named linked host when one is given. The caller must be the operator, and a remote install needs a configured reachable host.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /setup/skills (the `SkillsInstall` operationId).
@@ -16069,10 +16697,14 @@ type ClientInterface interface {
 
 	// Spaces List every space, with the home this plexer holds for each.
 	//
+	// Lists every space and whether the configured plexer holds a home for each. It changes nothing and needs no earlier call.
+	//
 	// Corresponds with GET /spaces (the `Spaces` operationId).
 	Spaces(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SpaceCreateWithBody Create a space, and its home in the plexer when the plexer holds homes.
+	//
+	// Creates a space rooted at the given directory, and a home for it in the plexer when the plexer supports homes. The caller must identify itself and give a name and a directory.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -16081,6 +16713,8 @@ type ClientInterface interface {
 
 	// SpaceCreate Create a space, and its home in the plexer when the plexer holds homes.
 	//
+	// Creates a space rooted at the given directory, and a home for it in the plexer when the plexer supports homes. The caller must identify itself and give a name and a directory.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /spaces (the `SpaceCreate` operationId).
@@ -16088,15 +16722,21 @@ type ClientInterface interface {
 
 	// SpaceDelete Delete an empty space and close its home.
 	//
+	// Deletes the named space and closes its home. The caller must identify itself and name the space, which must be empty.
+	//
 	// Corresponds with DELETE /spaces/{target} (the `SpaceDelete` operationId).
 	SpaceDelete(ctx context.Context, target string, params *SpaceDeleteParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SpaceFocus Focus a space's home in the plexer.
 	//
+	// Brings the named space's home into focus in the plexer. The caller must name a space that has a focusable home.
+	//
 	// Corresponds with POST /spaces/{target}/focus (the `SpaceFocus` operationId).
 	SpaceFocus(ctx context.Context, target string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SpaceRenameWithBody Rename a space and the label of its home.
+	//
+	// Renames the space and the label on its plexer home. The caller must identify itself and name the space and the new name, which must not conflict with another space.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -16105,12 +16745,16 @@ type ClientInterface interface {
 
 	// SpaceRename Rename a space and the label of its home.
 	//
+	// Renames the space and the label on its plexer home. The caller must identify itself and name the space and the new name, which must not conflict with another space.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with PUT /spaces/{target}/name (the `SpaceRename` operationId).
 	SpaceRename(ctx context.Context, target string, params *SpaceRenameParams, body SpaceRenameJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// TabWithBody List, create, rename, close or focus a tab in the caller's plexer.
+	//
+	// Lists, creates, renames, closes or focuses a tab in the caller's plexer. The caller must identify itself and have a configured plexer.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -16119,12 +16763,16 @@ type ClientInterface interface {
 
 	// Tab List, create, rename, close or focus a tab in the caller's plexer.
 	//
+	// Lists, creates, renames, closes or focuses a tab in the caller's plexer. The caller must identify itself and have a configured plexer.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /tabs (the `Tab` operationId).
 	Tab(ctx context.Context, params *TabParams, body TabJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// TileWithBody Place one more agent in an open tab of the caller's plexer.
+	//
+	// Launches one agent and places it in the named open tab. The caller must identify itself and name an open tab in its plexer.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -16133,6 +16781,8 @@ type ClientInterface interface {
 
 	// Tile Place one more agent in an open tab of the caller's plexer.
 	//
+	// Launches one agent and places it in the named open tab. The caller must identify itself and name an open tab in its plexer.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /tabs/{tab}/agents (the `Tile` operationId).
@@ -16140,20 +16790,28 @@ type ClientInterface interface {
 
 	// ResolveTarget Resolve one target for the caller, with its holder and whether the caller owns it.
 	//
+	// Resolves one target relative to the caller and returns its entity, view, lease holder and whether the caller owns it. The caller's credential is required, and the all and cross-space options widen the search only where policy allows.
+	//
 	// Corresponds with GET /targets/{target} (the `ResolveTarget` operationId).
 	ResolveTarget(ctx context.Context, target string, params *ResolveTargetParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ResolveLifecycle Resolve the agent or pane a lifecycle verb acts on, and where it runs.
+	//
+	// Resolves the agent or pane a lifecycle verb would act on, and reports where it runs, who holds it and whether the caller owns it. It changes nothing, and the caller's credential is needed to apply caller-relative policy.
 	//
 	// Corresponds with GET /targets/{target}/lifecycle (the `ResolveLifecycle` operationId).
 	ResolveLifecycle(ctx context.Context, target string, params *ResolveLifecycleParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// QueueList List queued tasks, with history when asked.
 	//
+	// Lists the queued tasks, with settled history included only when asked. It changes nothing and needs no earlier call.
+	//
 	// Corresponds with GET /tasks (the `QueueList` operationId).
 	QueueList(ctx context.Context, params *QueueListParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// EnqueueWithBody Add tasks under one scope and options; all land or none do.
+	//
+	// Adds the given tasks to the queue atomically under one agent, pack or space scope, so either all of them land or none do. The caller must say who enqueues and give at least one task.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -16162,6 +16820,8 @@ type ClientInterface interface {
 
 	// Enqueue Add tasks under one scope and options; all land or none do.
 	//
+	// Adds the given tasks to the queue atomically under one agent, pack or space scope, so either all of them land or none do. The caller must say who enqueues and give at least one task.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /tasks (the `Enqueue` operationId).
@@ -16169,10 +16829,14 @@ type ClientInterface interface {
 
 	// QueueReap Delete a settled task.
 	//
+	// Deletes a task that has settled. The caller must name the task, and the task must already be settled.
+	//
 	// Corresponds with DELETE /tasks/{target} (the `QueueReap` operationId).
 	QueueReap(ctx context.Context, target string, params *QueueReapParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// QueueEditWithBody Replace a queued task's text.
+	//
+	// Replaces the text of a queued task that is still editable. The caller must identify itself and name the task and the editor.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -16181,12 +16845,16 @@ type ClientInterface interface {
 
 	// QueueEdit Replace a queued task's text.
 	//
+	// Replaces the text of a queued task that is still editable. The caller must identify itself and name the task and the editor.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with PATCH /tasks/{target} (the `QueueEdit` operationId).
 	QueueEdit(ctx context.Context, target string, params *QueueEditParams, body QueueEditJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// QueueCancelWithBody Cancel a queued task.
+	//
+	// Cancels a queued task that can still be cancelled. The caller must name the task.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -16195,12 +16863,16 @@ type ClientInterface interface {
 
 	// QueueCancel Cancel a queued task.
 	//
+	// Cancels a queued task that can still be cancelled. The caller must name the task.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /tasks/{target}/cancel (the `QueueCancel` operationId).
 	QueueCancel(ctx context.Context, target string, params *QueueCancelParams, body QueueCancelJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// QueueTakeOnWithBody Hand a queued task to a taker.
+	//
+	// Assigns a queued task to the named taker. The caller must identify itself, name the task and the taker, and the task must still be open to be taken.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -16209,6 +16881,8 @@ type ClientInterface interface {
 
 	// QueueTakeOn Hand a queued task to a taker.
 	//
+	// Assigns a queued task to the named taker. The caller must identify itself, name the task and the taker, and the task must still be open to be taken.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /tasks/{target}/take-on (the `QueueTakeOn` operationId).
@@ -16216,6 +16890,8 @@ type ClientInterface interface {
 }
 
 // Status List the caller's fleet status rows, with what each linked host knows now.
+//
+// Reads the fleet rows the caller may see and refreshes their live facts from each reachable linked host. It changes no agent state; the caller names whose fleet view it wants, or passes null for the default view.
 //
 // Corresponds with GET /agents (the `Status` operationId).
 func (c *Client) Status(ctx context.Context, params *StatusParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -16231,6 +16907,8 @@ func (c *Client) Status(ctx context.Context, params *StatusParams, reqEditors ..
 }
 
 // SpawnWithBody Launch named agents in the caller's plexer, headless, or on a linked host.
+//
+// Starts the requested agents, each with its worktree and placement, after checking the caller, the model, the backend and the fleet's capacity. The caller must be a governed identity, name at least one agent, and give launch settings that are usable with enough capacity left.
 //
 // Takes any type of body and a specified content type.
 //
@@ -16249,6 +16927,8 @@ func (c *Client) SpawnWithBody(ctx context.Context, params *SpawnParams, content
 
 // Spawn Launch named agents in the caller's plexer, headless, or on a linked host.
 //
+// Starts the requested agents, each with its worktree and placement, after checking the caller, the model, the backend and the fleet's capacity. The caller must be a governed identity, name at least one agent, and give launch settings that are usable with enough capacity left.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /agents (the `Spawn` operationId).
@@ -16265,6 +16945,8 @@ func (c *Client) Spawn(ctx context.Context, params *SpawnParams, body SpawnJSONR
 }
 
 // AdoptAgentWithBody Record an agent orch did not spawn, found in a pane here, as the caller's.
+//
+// Registers an agent that orch did not start, found in a readable pane on this machine, and tracks its pane process for liveness. The caller must name a pane that can be read and give the agent's registration details.
 //
 // Takes any type of body and a specified content type.
 //
@@ -16283,6 +16965,8 @@ func (c *Client) AdoptAgentWithBody(ctx context.Context, params *AdoptAgentParam
 
 // AdoptAgent Record an agent orch did not spawn, found in a pane here, as the caller's.
 //
+// Registers an agent that orch did not start, found in a readable pane on this machine, and tracks its pane process for liveness. The caller must name a pane that can be read and give the agent's registration details.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /agents/adopt (the `AdoptAgent` operationId).
@@ -16300,6 +16984,8 @@ func (c *Client) AdoptAgent(ctx context.Context, params *AdoptAgentParams, body 
 
 // CloseTargets Plan which agents a close would end, and any refusal, without closing them.
 //
+// Plans which agents a close would end, and why any would be refused, without ending any of them. The caller must be the human or an orch, and each named agent must fall within its close authority.
+//
 // Corresponds with GET /agents/close-plan (the `CloseTargets` operationId).
 func (c *Client) CloseTargets(ctx context.Context, params *CloseTargetsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCloseTargetsRequest(c.Server, params)
@@ -16314,6 +17000,8 @@ func (c *Client) CloseTargets(ctx context.Context, params *CloseTargetsParams, r
 }
 
 // SpawnHeadlessWithBody Launch one agent detached or on a held terminal, here or on a linked host.
+//
+// Starts one agent detached or on a held terminal, here or on a linked host, and can queue its first prompt. The caller must supply governance and complete launch details, and the prompt may be null only for a launch on a linked host.
 //
 // Takes any type of body and a specified content type.
 //
@@ -16332,6 +17020,8 @@ func (c *Client) SpawnHeadlessWithBody(ctx context.Context, params *SpawnHeadles
 
 // SpawnHeadless Launch one agent detached or on a held terminal, here or on a linked host.
 //
+// Starts one agent detached or on a held terminal, here or on a linked host, and can queue its first prompt. The caller must supply governance and complete launch details, and the prompt may be null only for a launch on a linked host.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /agents/headless (the `SpawnHeadless` operationId).
@@ -16349,6 +17039,8 @@ func (c *Client) SpawnHeadless(ctx context.Context, params *SpawnHeadlessParams,
 
 // Orphans List agents with no live holder.
 //
+// Lists the live agents that have no live holder, and changes nothing. The caller needs no identity.
+//
 // Corresponds with GET /agents/orphans (the `Orphans` operationId).
 func (c *Client) Orphans(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewOrphansRequest(c.Server)
@@ -16364,6 +17056,8 @@ func (c *Client) Orphans(ctx context.Context, reqEditors ...RequestEditorFn) (*h
 
 // OwnedAgents List the agents the caller holds a lease on.
 //
+// Lists the agent keys the caller holds a lease on, optionally leaving out agents known to be dead. It changes nothing, and the caller's credential is needed to decide ownership.
+//
 // Corresponds with GET /agents/owned (the `OwnedAgents` operationId).
 func (c *Client) OwnedAgents(ctx context.Context, params *OwnedAgentsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewOwnedAgentsRequest(c.Server, params)
@@ -16378,6 +17072,8 @@ func (c *Client) OwnedAgents(ctx context.Context, params *OwnedAgentsParams, req
 }
 
 // ReapWithBody Reap one agent, or every dead candidate.
+//
+// Deletes the named agent's record once its process is proven gone, or deletes every dead candidate when dead is set. The caller must name a target or set dead, and setting dead requires governance identity.
 //
 // Takes any type of body and a specified content type.
 //
@@ -16396,6 +17092,8 @@ func (c *Client) ReapWithBody(ctx context.Context, params *ReapParams, contentTy
 
 // Reap Reap one agent, or every dead candidate.
 //
+// Deletes the named agent's record once its process is proven gone, or deletes every dead candidate when dead is set. The caller must name a target or set dead, and setting dead requires governance identity.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /agents/reap (the `Reap` operationId).
@@ -16413,6 +17111,8 @@ func (c *Client) Reap(ctx context.Context, params *ReapParams, body ReapJSONRequ
 
 // ReapCandidates List the agents reap would take.
 //
+// Lists the agents that reap would delete, without deleting any of them. The caller must send the governance identity used to classify the candidates.
+//
 // Corresponds with GET /agents/reap-candidates (the `ReapCandidates` operationId).
 func (c *Client) ReapCandidates(ctx context.Context, params *ReapCandidatesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewReapCandidatesRequest(c.Server, params)
@@ -16427,6 +17127,8 @@ func (c *Client) ReapCandidates(ctx context.Context, params *ReapCandidatesParam
 }
 
 // QuestionWithBody Record a question an agent asks, pending until it is answered.
+//
+// Records an agent's question, or replaces an earlier one, and wakes anything waiting on questions. The agent must exist.
 //
 // Takes any type of body and a specified content type.
 //
@@ -16445,6 +17147,8 @@ func (c *Client) QuestionWithBody(ctx context.Context, agentId string, contentTy
 
 // Question Record a question an agent asks, pending until it is answered.
 //
+// Records an agent's question, or replaces an earlier one, and wakes anything waiting on questions. The agent must exist.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /agents/{agentId}/questions (the `Question` operationId).
@@ -16462,6 +17166,8 @@ func (c *Client) Question(ctx context.Context, agentId string, body QuestionJSON
 
 // DropQuestion Drop a pending question without an answer.
 //
+// Drops a pending question without an answer and wakes anything waiting on questions. The agent must exist.
+//
 // Corresponds with DELETE /agents/{agentId}/questions/{questionId} (the `DropQuestion` operationId).
 func (c *Client) DropQuestion(ctx context.Context, agentId string, questionId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewDropQuestionRequest(c.Server, agentId, questionId)
@@ -16476,6 +17182,8 @@ func (c *Client) DropQuestion(ctx context.Context, agentId string, questionId st
 }
 
 // AwaitAnswer Long-poll one question for its answer.
+//
+// Waits up to the given time for the named question to be answered or dropped, and reports it as pending when the wait runs out. The question must belong to the given agent.
 //
 // Corresponds with GET /agents/{agentId}/questions/{questionId}/answer (the `AwaitAnswer` operationId).
 func (c *Client) AwaitAnswer(ctx context.Context, agentId string, questionId string, params *AwaitAnswerParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -16492,6 +17200,8 @@ func (c *Client) AwaitAnswer(ctx context.Context, agentId string, questionId str
 
 // EnvironmentLabels Read the pane labels an agent's environment shows for its name.
 //
+// Reads the labels the agent's environment shows for its name, or null when none are displayed. The caller supplies the environment id.
+//
 // Corresponds with GET /agents/{id}/labels (the `EnvironmentLabels` operationId).
 func (c *Client) EnvironmentLabels(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewEnvironmentLabelsRequest(c.Server, id)
@@ -16506,6 +17216,8 @@ func (c *Client) EnvironmentLabels(ctx context.Context, id string, reqEditors ..
 }
 
 // AgentClosed End an agent where it runs and record the ending.
+//
+// Records that the agent has ended and announces its closure, and does nothing when the agent has already ended or been reaped. The agent's process must already be gone before the closure is recorded.
 //
 // Corresponds with DELETE /agents/{key} (the `AgentClosed` operationId).
 func (c *Client) AgentClosed(ctx context.Context, key string, params *AgentClosedParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -16522,6 +17234,8 @@ func (c *Client) AgentClosed(ctx context.Context, key string, params *AgentClose
 
 // Attach Bind this connection's delivery link for an agent and report its open outbox count.
 //
+// Binds this connection as the agent's delivery link and reports its count of open deliveries. The agent must exist.
+//
 // Corresponds with POST /agents/{key}/attach (the `Attach` operationId).
 func (c *Client) Attach(ctx context.Context, key string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewAttachRequest(c.Server, key)
@@ -16536,6 +17250,8 @@ func (c *Client) Attach(ctx context.Context, key string, reqEditors ...RequestEd
 }
 
 // ControlOutcomeWithBody Record the outcome of a control command an agent's harness applied.
+//
+// Records the outcome of a control command an agent's harness applied, including the applied state or error. The report must carry the control id, the agent key and the command.
 //
 // Takes any type of body and a specified content type.
 //
@@ -16554,6 +17270,8 @@ func (c *Client) ControlOutcomeWithBody(ctx context.Context, key string, content
 
 // ControlOutcome Record the outcome of a control command an agent's harness applied.
 //
+// Records the outcome of a control command an agent's harness applied, including the applied state or error. The report must carry the control id, the agent key and the command.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /agents/{key}/control-outcomes (the `ControlOutcome` operationId).
@@ -16570,6 +17288,8 @@ func (c *Client) ControlOutcome(ctx context.Context, key string, body ControlOut
 }
 
 // ReportHarnessEventWithBody Publish harness events an agent's extension saw.
+//
+// Publishes the harness events an agent's extension saw, unless reports from that agent are being ignored right now. At least one event is required.
 //
 // Takes any type of body and a specified content type.
 //
@@ -16588,6 +17308,8 @@ func (c *Client) ReportHarnessEventWithBody(ctx context.Context, key string, con
 
 // ReportHarnessEvent Publish harness events an agent's extension saw.
 //
+// Publishes the harness events an agent's extension saw, unless reports from that agent are being ignored right now. At least one event is required.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /agents/{key}/events (the `ReportHarnessEvent` operationId).
@@ -16604,6 +17326,8 @@ func (c *Client) ReportHarnessEvent(ctx context.Context, key string, body Report
 }
 
 // NotifyWithBody Show an agent's state change or question on its pane.
+//
+// Shows an agent's question or state change on its pane under the current notification settings. The agent's pane must be reachable.
 //
 // Takes any type of body and a specified content type.
 //
@@ -16622,6 +17346,8 @@ func (c *Client) NotifyWithBody(ctx context.Context, key string, contentType str
 
 // Notify Show an agent's state change or question on its pane.
 //
+// Shows an agent's question or state change on its pane under the current notification settings. The agent's pane must be reachable.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /agents/{key}/notifications (the `Notify` operationId).
@@ -16638,6 +17364,8 @@ func (c *Client) Notify(ctx context.Context, key string, body NotifyJSONRequestB
 }
 
 // ReportPromptWithBody Record a prompt an agent's session took.
+//
+// Records a prompt the agent's session took, with the delivery that carried it when there is one, and wakes anything interested. The agent key and the prompt are required.
 //
 // Takes any type of body and a specified content type.
 //
@@ -16656,6 +17384,8 @@ func (c *Client) ReportPromptWithBody(ctx context.Context, key string, contentTy
 
 // ReportPrompt Record a prompt an agent's session took.
 //
+// Records a prompt the agent's session took, with the delivery that carried it when there is one, and wakes anything interested. The agent key and the prompt are required.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /agents/{key}/prompts (the `ReportPrompt` operationId).
@@ -16672,6 +17402,8 @@ func (c *Client) ReportPrompt(ctx context.Context, key string, body ReportPrompt
 }
 
 // AgentReadWithBody Read an agent's result, tail or session, here or over its host's link.
+//
+// Reads the agent's chosen result, session tail or session from the store on the host where it runs, and names that host. The caller must be allowed to resolve the agent, and the request must name a supported read mode.
 //
 // Takes any type of body and a specified content type.
 //
@@ -16690,6 +17422,8 @@ func (c *Client) AgentReadWithBody(ctx context.Context, key string, params *Agen
 
 // AgentRead Read an agent's result, tail or session, here or over its host's link.
 //
+// Reads the agent's chosen result, session tail or session from the store on the host where it runs, and names that host. The caller must be allowed to resolve the agent, and the request must name a supported read mode.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /agents/{key}/read (the `AgentRead` operationId).
@@ -16706,6 +17440,8 @@ func (c *Client) AgentRead(ctx context.Context, key string, params *AgentReadPar
 }
 
 // ReportResultWithBody Record an agent's finished result.
+//
+// Records an agent's finished result and wakes anything interested, unless reports from that agent are ignored. The agent key and the result are required.
 //
 // Takes any type of body and a specified content type.
 //
@@ -16724,6 +17460,8 @@ func (c *Client) ReportResultWithBody(ctx context.Context, key string, contentTy
 
 // ReportResult Record an agent's finished result.
 //
+// Records an agent's finished result and wakes anything interested, unless reports from that agent are ignored. The agent key and the result are required.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /agents/{key}/result (the `ReportResult` operationId).
@@ -16741,6 +17479,8 @@ func (c *Client) ReportResult(ctx context.Context, key string, body ReportResult
 
 // ScreenDetach Stop streaming a screen on this connection; the agent keeps running.
 //
+// Stops this connection's screen stream and leaves the agent running. The caller must have attached that screen on this connection first.
+//
 // Corresponds with DELETE /agents/{key}/screen (the `ScreenDetach` operationId).
 func (c *Client) ScreenDetach(ctx context.Context, key string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewScreenDetachRequest(c.Server, key)
@@ -16756,6 +17496,8 @@ func (c *Client) ScreenDetach(ctx context.Context, key string, reqEditors ...Req
 
 // AttachScreen Stream an agent's screen, a snapshot first, here or relayed over its host's link.
 //
+// Starts streaming the agent's screen to this connection, beginning with a snapshot, whether the agent runs here or on a linked host. The caller must identify itself and name the agent.
+//
 // Corresponds with GET /agents/{key}/screen (the `AttachScreen` operationId).
 func (c *Client) AttachScreen(ctx context.Context, key string, params *AttachScreenParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewAttachScreenRequest(c.Server, key, params)
@@ -16770,6 +17512,8 @@ func (c *Client) AttachScreen(ctx context.Context, key string, params *AttachScr
 }
 
 // ScreenInputWithBody Write keystrokes to the terminal of an attached screen.
+//
+// Writes the keystrokes to the terminal of the attached screen. The caller must attach that screen on this connection first.
 //
 // Takes any type of body and a specified content type.
 //
@@ -16788,6 +17532,8 @@ func (c *Client) ScreenInputWithBody(ctx context.Context, key string, contentTyp
 
 // ScreenInput Write keystrokes to the terminal of an attached screen.
 //
+// Writes the keystrokes to the terminal of the attached screen. The caller must attach that screen on this connection first.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /agents/{key}/screen/input (the `ScreenInput` operationId).
@@ -16804,6 +17550,8 @@ func (c *Client) ScreenInput(ctx context.Context, key string, body ScreenInputJS
 }
 
 // ScreenResizeWithBody Set the terminal size of an attached screen.
+//
+// Sets the size of the terminal screen attached to this connection. The caller must attach that screen on this connection first.
 //
 // Takes any type of body and a specified content type.
 //
@@ -16822,6 +17570,8 @@ func (c *Client) ScreenResizeWithBody(ctx context.Context, key string, contentTy
 
 // ScreenResize Set the terminal size of an attached screen.
 //
+// Sets the size of the terminal screen attached to this connection. The caller must attach that screen on this connection first.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with PUT /agents/{key}/screen/size (the `ScreenResize` operationId).
@@ -16838,6 +17588,8 @@ func (c *Client) ScreenResize(ctx context.Context, key string, body ScreenResize
 }
 
 // ReportStatusWithBody Apply a status patch an agent's harness reports.
+//
+// Applies a status patch the agent's harness reports and wakes anything interested, unless reports from that agent are ignored. The agent key and the patch are required.
 //
 // Takes any type of body and a specified content type.
 //
@@ -16856,6 +17608,8 @@ func (c *Client) ReportStatusWithBody(ctx context.Context, key string, contentTy
 
 // ReportStatus Apply a status patch an agent's harness reports.
 //
+// Applies a status patch the agent's harness reports and wakes anything interested, unless reports from that agent are ignored. The agent key and the patch are required.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /agents/{key}/status (the `ReportStatus` operationId).
@@ -16872,6 +17626,8 @@ func (c *Client) ReportStatus(ctx context.Context, key string, body ReportStatus
 }
 
 // ToolGateWithBody Rule on a tool call an agent is about to make: run, refuse or lock.
+//
+// Rules on a tool call the agent is about to make, answering run, refuse or lock under its read-only and command settings. The agent must exist, and an unknown agent is refused.
 //
 // Takes any type of body and a specified content type.
 //
@@ -16890,6 +17646,8 @@ func (c *Client) ToolGateWithBody(ctx context.Context, key string, contentType s
 
 // ToolGate Rule on a tool call an agent is about to make: run, refuse or lock.
 //
+// Rules on a tool call the agent is about to make, answering run, refuse or lock under its read-only and command settings. The agent must exist, and an unknown agent is refused.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /agents/{key}/tool-gate (the `ToolGate` operationId).
@@ -16906,6 +17664,8 @@ func (c *Client) ToolGate(ctx context.Context, key string, body ToolGateJSONRequ
 }
 
 // AgentWorktreeWithBody Land an agent's branch on its base, or remove its worktree.
+//
+// Lands the agent's branch on its base or removes its worktree, on the host that owns the worktree. The caller must identify itself and name an agent that has a worktree.
 //
 // Takes any type of body and a specified content type.
 //
@@ -16924,6 +17684,8 @@ func (c *Client) AgentWorktreeWithBody(ctx context.Context, key string, params *
 
 // AgentWorktree Land an agent's branch on its base, or remove its worktree.
 //
+// Lands the agent's branch on its base or removes its worktree, on the host that owns the worktree. The caller must identify itself and name an agent that has a worktree.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /agents/{key}/worktree (the `AgentWorktree` operationId).
@@ -16941,6 +17703,8 @@ func (c *Client) AgentWorktree(ctx context.Context, key string, params *AgentWor
 
 // PeerView List the agents one agent may see, with their spaces and drive state.
 //
+// Returns the agents one agent may see, with their spaces and drive state, optionally limited to named keys, spaces and the project root. The caller supplies its own agent key.
+//
 // Corresponds with GET /agents/{ownKey}/peers (the `PeerView` operationId).
 func (c *Client) PeerView(ctx context.Context, ownKey string, params *PeerViewParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPeerViewRequest(c.Server, ownKey, params)
@@ -16956,6 +17720,8 @@ func (c *Client) PeerView(ctx context.Context, ownKey string, params *PeerViewPa
 
 // AgentStatus Read one agent's status row.
 //
+// Returns the stored status report for the named agent, or null when it has none. It changes nothing and needs no earlier call; the caller gives the agent's target.
+//
 // Corresponds with GET /agents/{target} (the `AgentStatus` operationId).
 func (c *Client) AgentStatus(ctx context.Context, target string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewAgentStatusRequest(c.Server, target)
@@ -16970,6 +17736,8 @@ func (c *Client) AgentStatus(ctx context.Context, target string, reqEditors ...R
 }
 
 // AbortWithBody Cancel an agent's current turn wherever it runs.
+//
+// Cancels the agent's current turn where it runs and reports whether the turn was aborted or could not be controlled. The caller identifies the target agent and needs no lease on it.
 //
 // Takes any type of body and a specified content type.
 //
@@ -16988,6 +17756,8 @@ func (c *Client) AbortWithBody(ctx context.Context, target string, params *Abort
 
 // Abort Cancel an agent's current turn wherever it runs.
 //
+// Cancels the agent's current turn where it runs and reports whether the turn was aborted or could not be controlled. The caller identifies the target agent and needs no lease on it.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /agents/{target}/abort (the `Abort` operationId).
@@ -17004,6 +17774,8 @@ func (c *Client) Abort(ctx context.Context, target string, params *AbortParams, 
 }
 
 // ClearSessionWithBody Give an agent a clean session and answer once it is back.
+//
+// Gives the agent a clean session and waits until it reports idle again, including through its linked host. The agent must not be mid-turn, so abort a running turn first, and the caller must have write authority over it.
 //
 // Takes any type of body and a specified content type.
 //
@@ -17022,6 +17794,8 @@ func (c *Client) ClearSessionWithBody(ctx context.Context, target string, params
 
 // ClearSession Give an agent a clean session and answer once it is back.
 //
+// Gives the agent a clean session and waits until it reports idle again, including through its linked host. The agent must not be mid-turn, so abort a running turn first, and the caller must have write authority over it.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /agents/{target}/clear (the `ClearSession` operationId).
@@ -17038,6 +17812,8 @@ func (c *Client) ClearSession(ctx context.Context, target string, params *ClearS
 }
 
 // DispatchWithBody Queue a prompt to an agent, delivered on its link.
+//
+// Queues the prompt for delivery to the agent on the host where it runs, and can add a worker header under that project's rules. The caller must identify itself and have authority to write to the target agent.
 //
 // Takes any type of body and a specified content type.
 //
@@ -17056,6 +17832,8 @@ func (c *Client) DispatchWithBody(ctx context.Context, target string, params *Di
 
 // Dispatch Queue a prompt to an agent, delivered on its link.
 //
+// Queues the prompt for delivery to the agent on the host where it runs, and can add a worker header under that project's rules. The caller must identify itself and have authority to write to the target agent.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /agents/{target}/dispatch (the `Dispatch` operationId).
@@ -17072,6 +17850,8 @@ func (c *Client) Dispatch(ctx context.Context, target string, params *DispatchPa
 }
 
 // SetHandleWithBody Move an agent's pane handle to a new handle on this machine.
+//
+// Replaces the pane handle recorded for an existing agent on this machine with the new one. The caller must have governance authority and supply the new local pane handle.
 //
 // Takes any type of body and a specified content type.
 //
@@ -17090,6 +17870,8 @@ func (c *Client) SetHandleWithBody(ctx context.Context, target string, params *S
 
 // SetHandle Move an agent's pane handle to a new handle on this machine.
 //
+// Replaces the pane handle recorded for an existing agent on this machine with the new one. The caller must have governance authority and supply the new local pane handle.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with PUT /agents/{target}/handle (the `SetHandle` operationId).
@@ -17107,6 +17889,8 @@ func (c *Client) SetHandle(ctx context.Context, target string, params *SetHandle
 
 // Detach Release the caller's lease on an agent.
 //
+// Releases the caller's lease on the named agent and reports whether a lease was released. The caller identifies itself and the agent, and uses steal only when it is authorized to take the agent.
+//
 // Corresponds with DELETE /agents/{target}/lease (the `Detach` operationId).
 func (c *Client) Detach(ctx context.Context, target string, params *DetachParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewDetachRequest(c.Server, target, params)
@@ -17121,6 +17905,8 @@ func (c *Client) Detach(ctx context.Context, target string, params *DetachParams
 }
 
 // LifecycleWithBody Reload or restart an agent's harness and answer once its bridge is back.
+//
+// Reloads or restarts the agent's harness where it runs, and rewrites the stored record when a relaunch changes its configuration. The caller must have write authority over the target agent.
 //
 // Takes any type of body and a specified content type.
 //
@@ -17139,6 +17925,8 @@ func (c *Client) LifecycleWithBody(ctx context.Context, target string, params *L
 
 // Lifecycle Reload or restart an agent's harness and answer once its bridge is back.
 //
+// Reloads or restarts the agent's harness where it runs, and rewrites the stored record when a relaunch changes its configuration. The caller must have write authority over the target agent.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /agents/{target}/lifecycle (the `Lifecycle` operationId).
@@ -17156,6 +17944,8 @@ func (c *Client) Lifecycle(ctx context.Context, target string, params *Lifecycle
 
 // ProcessLive Say whether an agent's recorded process is live.
 //
+// Reports whether the agent's recorded process is alive, and changes neither the process nor the agent. The caller supplies the agent target.
+//
 // Corresponds with GET /agents/{target}/live (the `ProcessLive` operationId).
 func (c *Client) ProcessLive(ctx context.Context, target string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewProcessLiveRequest(c.Server, target)
@@ -17170,6 +17960,8 @@ func (c *Client) ProcessLive(ctx context.Context, target string, reqEditors ...R
 }
 
 // MessageWithBody Put text in front of an agent: your worker, your lead, or a paired orch. To an asking worker it is the answer.
+//
+// Delivers the text to the target's route, or answers the question the target is waiting on when a question id is given. The caller must be registered so orchd knows the sender, and the target must resolve under message governance.
 //
 // Takes any type of body and a specified content type.
 //
@@ -17188,6 +17980,8 @@ func (c *Client) MessageWithBody(ctx context.Context, target string, params *Mes
 
 // Message Put text in front of an agent: your worker, your lead, or a paired orch. To an asking worker it is the answer.
 //
+// Delivers the text to the target's route, or answers the question the target is waiting on when a question id is given. The caller must be registered so orchd knows the sender, and the target must resolve under message governance.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /agents/{target}/messages (the `Message` operationId).
@@ -17204,6 +17998,8 @@ func (c *Client) Message(ctx context.Context, target string, params *MessagePara
 }
 
 // SetModelWithBody Switch a running agent's model, wherever it runs.
+//
+// Asks the running agent to switch to the given model and returns once the agent confirms the change. The caller must have write authority, and the agent must be able to receive control.
 //
 // Takes any type of body and a specified content type.
 //
@@ -17222,6 +18018,8 @@ func (c *Client) SetModelWithBody(ctx context.Context, target string, params *Se
 
 // SetModel Switch a running agent's model, wherever it runs.
 //
+// Asks the running agent to switch to the given model and returns once the agent confirms the change. The caller must have write authority, and the agent must be able to receive control.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with PUT /agents/{target}/model (the `SetModel` operationId).
@@ -17238,6 +18036,8 @@ func (c *Client) SetModel(ctx context.Context, target string, params *SetModelPa
 }
 
 // RenameWithBody Rename an agent and its chrome in its plexer.
+//
+// Changes the stored name of the agent, then updates the label on its pane, and a pane failure does not undo the new name. The caller must have authority over the agent and give a valid name.
 //
 // Takes any type of body and a specified content type.
 //
@@ -17256,6 +18056,8 @@ func (c *Client) RenameWithBody(ctx context.Context, target string, params *Rena
 
 // Rename Rename an agent and its chrome in its plexer.
 //
+// Changes the stored name of the agent, then updates the label on its pane, and a pane failure does not undo the new name. The caller must have authority over the agent and give a valid name.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with PUT /agents/{target}/name (the `Rename` operationId).
@@ -17272,6 +18074,8 @@ func (c *Client) Rename(ctx context.Context, target string, params *RenameParams
 }
 
 // AgentPaneWithBody Work an agent's pane: a group read or a pane action.
+//
+// Applies the requested pane operation, a group read or a pane action, to the agent. The caller must identify itself and name an agent it may control.
 //
 // Takes any type of body and a specified content type.
 //
@@ -17290,6 +18094,8 @@ func (c *Client) AgentPaneWithBody(ctx context.Context, target string, params *A
 
 // AgentPane Work an agent's pane: a group read or a pane action.
 //
+// Applies the requested pane operation, a group read or a pane action, to the agent. The caller must identify itself and name an agent it may control.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /agents/{target}/pane (the `AgentPane` operationId).
@@ -17306,6 +18112,8 @@ func (c *Client) AgentPane(ctx context.Context, target string, params *AgentPane
 }
 
 // ReclaimWithBody Reclaim an agent's record, and with relaunch set its harness, extension and model.
+//
+// Takes back the agent's session claim and, when relaunch is set, replaces its harness, extension and model settings. The caller must have authority over the agent, and a configuration change needs the relaunch details.
 //
 // Takes any type of body and a specified content type.
 //
@@ -17324,6 +18132,8 @@ func (c *Client) ReclaimWithBody(ctx context.Context, target string, params *Rec
 
 // Reclaim Reclaim an agent's record, and with relaunch set its harness, extension and model.
 //
+// Takes back the agent's session claim and, when relaunch is set, replaces its harness, extension and model settings. The caller must have authority over the agent, and a configuration change needs the relaunch details.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /agents/{target}/reclaim (the `Reclaim` operationId).
@@ -17339,11 +18149,34 @@ func (c *Client) Reclaim(ctx context.Context, target string, params *ReclaimPara
 	return c.Client.Do(req)
 }
 
-// AgentWait Hold until an agent reports a state or the timeout passes.
+// AgentWaitWithBody Hold until an agent reports a state, comes up, stores a result or is registered, or the timeout passes.
 //
-// Corresponds with GET /agents/{target}/wait (the `AgentWait` operationId).
-func (c *Client) AgentWait(ctx context.Context, target string, params *AgentWaitParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewAgentWaitRequest(c.Server, target, params)
+// Holds until the agent meets the named condition or the timeout passes, and reports whether it was met along with the last reported state. The caller must be allowed to resolve the agent, and the timeout must be a positive whole number of milliseconds.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /agents/{target}/wait (the `AgentWait` operationId).
+func (c *Client) AgentWaitWithBody(ctx context.Context, target string, params *AgentWaitParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAgentWaitRequestWithBody(c.Server, target, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AgentWait Hold until an agent reports a state, comes up, stores a result or is registered, or the timeout passes.
+//
+// Holds until the agent meets the named condition or the timeout passes, and reports whether it was met along with the last reported state. The caller must be allowed to resolve the agent, and the timeout must be a positive whole number of milliseconds.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /agents/{target}/wait (the `AgentWait` operationId).
+func (c *Client) AgentWait(ctx context.Context, target string, params *AgentWaitParams, body AgentWaitJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAgentWaitRequest(c.Server, target, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -17355,6 +18188,8 @@ func (c *Client) AgentWait(ctx context.Context, target string, params *AgentWait
 }
 
 // HarnessCataloguesWithBody Ask each named harness what models it can run, here or on a linked host.
+//
+// Returns each selected harness's models, its suggested model and any error that harness reported. The caller selects the harnesses, and names a configured reachable host when asking remotely.
 //
 // Takes any type of body and a specified content type.
 //
@@ -17373,6 +18208,8 @@ func (c *Client) HarnessCataloguesWithBody(ctx context.Context, contentType stri
 
 // HarnessCatalogues Ask each named harness what models it can run, here or on a linked host.
 //
+// Returns each selected harness's models, its suggested model and any error that harness reported. The caller selects the harnesses, and names a configured reachable host when asking remotely.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /catalogues/lookup (the `HarnessCatalogues` operationId).
@@ -17389,6 +18226,8 @@ func (c *Client) HarnessCatalogues(ctx context.Context, body HarnessCataloguesJS
 }
 
 // CatalogueRefreshWithBody Forget a host's stored model catalogues and ask its harnesses again.
+//
+// Clears the stored model catalogues for a host and asks its harnesses to list their models again. The caller must name a configured reachable host, or pass null for this machine.
 //
 // Takes any type of body and a specified content type.
 //
@@ -17407,6 +18246,8 @@ func (c *Client) CatalogueRefreshWithBody(ctx context.Context, contentType strin
 
 // CatalogueRefresh Forget a host's stored model catalogues and ask its harnesses again.
 //
+// Clears the stored model catalogues for a host and asks its harnesses to list their models again. The caller must name a configured reachable host, or pass null for this machine.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /catalogues/refresh (the `CatalogueRefresh` operationId).
@@ -17424,6 +18265,8 @@ func (c *Client) CatalogueRefresh(ctx context.Context, body CatalogueRefreshJSON
 
 // CommandUnlock Release the command locks a process holds.
 //
+// Releases every command lock held by the given process, and calling it again does nothing. The caller calls it once its locked work has finished.
+//
 // Corresponds with DELETE /command-locks (the `CommandUnlock` operationId).
 func (c *Client) CommandUnlock(ctx context.Context, params *CommandUnlockParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCommandUnlockRequest(c.Server, params)
@@ -17438,6 +18281,8 @@ func (c *Client) CommandUnlock(ctx context.Context, params *CommandUnlockParams,
 }
 
 // CommandLockWithBody Ask whether a command may run now, taking the lock when it may.
+//
+// Takes every matching command lock and reports run, or reports wait or gave-up without taking any lock while another live process holds a matching pattern. A blocked command is not an error. With hold false the reply comes at once. With hold true orchd holds the request until the command may run or the wait limit has passed, and the reply is run or gave-up.
 //
 // Takes any type of body and a specified content type.
 //
@@ -17456,6 +18301,8 @@ func (c *Client) CommandLockWithBody(ctx context.Context, contentType string, bo
 
 // CommandLock Ask whether a command may run now, taking the lock when it may.
 //
+// Takes every matching command lock and reports run, or reports wait or gave-up without taking any lock while another live process holds a matching pattern. A blocked command is not an error. With hold false the reply comes at once. With hold true orchd holds the request until the command may run or the wait limit has passed, and the reply is run or gave-up.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /command-locks (the `CommandLock` operationId).
@@ -17472,6 +18319,8 @@ func (c *Client) CommandLock(ctx context.Context, body CommandLockJSONRequestBod
 }
 
 // CouncilConveneWithBody Convene a council: launch each member read-only and record the council.
+//
+// Launches each council member read-only and records the council. The caller must identify itself and name at least one member, and the council setup must be valid and not conflicting.
 //
 // Takes any type of body and a specified content type.
 //
@@ -17490,6 +18339,8 @@ func (c *Client) CouncilConveneWithBody(ctx context.Context, params *CouncilConv
 
 // CouncilConvene Convene a council: launch each member read-only and record the council.
 //
+// Launches each council member read-only and records the council. The caller must identify itself and name at least one member, and the council setup must be valid and not conflicting.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /councils (the `CouncilConvene` operationId).
@@ -17507,6 +18358,8 @@ func (c *Client) CouncilConvene(ctx context.Context, params *CouncilConveneParam
 
 // CouncilClose Close a council and every member still running.
 //
+// Closes the named council and ends each of its members that is still running. The caller must identify itself and name the council.
+//
 // Corresponds with DELETE /councils/{name} (the `CouncilClose` operationId).
 func (c *Client) CouncilClose(ctx context.Context, name string, params *CouncilCloseParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCouncilCloseRequest(c.Server, name, params)
@@ -17521,6 +18374,8 @@ func (c *Client) CouncilClose(ctx context.Context, name string, params *CouncilC
 }
 
 // CouncilMessageWithBody Send one message to every member still writing the current round.
+//
+// Sends the message to every member still writing the council's current round. The caller must identify itself and name the council, and the current round must still accept writing.
 //
 // Takes any type of body and a specified content type.
 //
@@ -17539,6 +18394,8 @@ func (c *Client) CouncilMessageWithBody(ctx context.Context, name string, params
 
 // CouncilMessage Send one message to every member still writing the current round.
 //
+// Sends the message to every member still writing the council's current round. The caller must identify itself and name the council, and the current round must still accept writing.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /councils/{name}/messages (the `CouncilMessage` operationId).
@@ -17555,6 +18412,8 @@ func (c *Client) CouncilMessage(ctx context.Context, name string, params *Counci
 }
 
 // CouncilRoundWithBody Send a council's next round to each sitting member.
+//
+// Sends the next subject round to each member still sitting in the council. The caller must identify itself and name the council and the subject.
 //
 // Takes any type of body and a specified content type.
 //
@@ -17573,6 +18432,8 @@ func (c *Client) CouncilRoundWithBody(ctx context.Context, name string, params *
 
 // CouncilRound Send a council's next round to each sitting member.
 //
+// Sends the next subject round to each member still sitting in the council. The caller must identify itself and name the council and the subject.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /councils/{name}/rounds (the `CouncilRound` operationId).
@@ -17590,6 +18451,8 @@ func (c *Client) CouncilRound(ctx context.Context, name string, params *CouncilR
 
 // CouncilScores List every review of a council, with each run's model and cost.
 //
+// Lists every review the council holds, with each run's model and cost. It changes nothing, and the caller must name the council.
+//
 // Corresponds with GET /councils/{name}/scores (the `CouncilScores` operationId).
 func (c *Client) CouncilScores(ctx context.Context, name string, params *CouncilScoresParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCouncilScoresRequest(c.Server, name, params)
@@ -17604,6 +18467,8 @@ func (c *Client) CouncilScores(ctx context.Context, name string, params *Council
 }
 
 // CleanWithBody Sweep the store of stale rows and orphan worktrees.
+//
+// Removes malformed presence data and closes outboxes for dead targets, and optionally deletes dead records and orphan worktrees. The caller must be authorized, and worktrees are swept only when a repository is named.
 //
 // Takes any type of body and a specified content type.
 //
@@ -17622,6 +18487,8 @@ func (c *Client) CleanWithBody(ctx context.Context, params *CleanParams, content
 
 // Clean Sweep the store of stale rows and orphan worktrees.
 //
+// Removes malformed presence data and closes outboxes for dead targets, and optionally deletes dead records and orphan worktrees. The caller must be authorized, and worktrees are swept only when a repository is named.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /daemon/clean (the `Clean` operationId).
@@ -17639,6 +18506,8 @@ func (c *Client) Clean(ctx context.Context, params *CleanParams, body CleanJSONR
 
 // Reload Re-exec orchd on the installed code, ending every agent it holds.
 //
+// Restarts orchd on the installed code, which ends every agent it holds. The caller must be authorized to reload the daemon and accept that those agents will end.
+//
 // Corresponds with POST /daemon/reload (the `Reload` operationId).
 func (c *Client) Reload(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewReloadRequest(c.Server)
@@ -17653,6 +18522,8 @@ func (c *Client) Reload(ctx context.Context, reqEditors ...RequestEditorFn) (*ht
 }
 
 // DaemonStatus Report orchd's pid, start time, uptime, code hash, socket and subsystems.
+//
+// Reports orchd's process, uptime, code hash, socket, held agents and subsystem state. It changes nothing.
 //
 // Corresponds with GET /daemon/status (the `DaemonStatus` operationId).
 func (c *Client) DaemonStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -17669,6 +18540,8 @@ func (c *Client) DaemonStatus(ctx context.Context, reqEditors ...RequestEditorFn
 
 // UpdateCheck Compare the release channel with the installed orch.
 //
+// Compares the configured release channel with the installed orch and reports whether a newer release exists. orchd must be running and able to reach the package registry.
+//
 // Corresponds with GET /daemon/update (the `UpdateCheck` operationId).
 func (c *Client) UpdateCheck(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateCheckRequest(c.Server)
@@ -17683,6 +18556,8 @@ func (c *Client) UpdateCheck(ctx context.Context, reqEditors ...RequestEditorFn)
 }
 
 // UpdateWithBody Install the confirmed release of orch and restart orchd on it.
+//
+// Installs the release the human confirmed and restarts orchd on it. The human must first check the available release and confirm that exact version.
 //
 // Takes any type of body and a specified content type.
 //
@@ -17701,6 +18576,8 @@ func (c *Client) UpdateWithBody(ctx context.Context, params *UpdateParams, conte
 
 // Update Install the confirmed release of orch and restart orchd on it.
 //
+// Installs the release the human confirmed and restarts orchd on it. The human must first check the available release and confirm that exact version.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /daemon/update (the `Update` operationId).
@@ -17718,6 +18595,8 @@ func (c *Client) Update(ctx context.Context, params *UpdateParams, body UpdateJS
 
 // Ack Mark one outbox delivery as acknowledged.
 //
+// Marks one outbox delivery as acknowledged, so it is no longer outstanding. The delivery id must name an outbox item that is in a valid state.
+//
 // Corresponds with POST /deliveries/{id}/ack (the `Ack` operationId).
 func (c *Client) Ack(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewAckRequest(c.Server, id)
@@ -17732,6 +18611,8 @@ func (c *Client) Ack(ctx context.Context, id string, reqEditors ...RequestEditor
 }
 
 // DoctorWithBody Run doctor's checks, applying every safe fix when fix is set.
+//
+// Runs the selected machine and project checks, and applies the safe fixes, or only the named fixes, when asked. The caller gives its project directory, which is needed when a narrowed set of fixes is applied.
 //
 // Takes any type of body and a specified content type.
 //
@@ -17750,6 +18631,8 @@ func (c *Client) DoctorWithBody(ctx context.Context, contentType string, body io
 
 // Doctor Run doctor's checks, applying every safe fix when fix is set.
 //
+// Runs the selected machine and project checks, and applies the safe fixes, or only the named fixes, when asked. The caller gives its project directory, which is needed when a narrowed set of fixes is applied.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /doctor (the `Doctor` operationId).
@@ -17767,6 +18650,8 @@ func (c *Client) Doctor(ctx context.Context, body DoctorJSONRequestBody, reqEdit
 
 // EndStreams End every CLI stream subscribed to this orchd.
 //
+// Stops every CLI event or monitor stream subscribed to this orchd and reports how many ended. It ends those streams rather than this connection, and a stream that fails to stop is skipped.
+//
 // Corresponds with DELETE /events/subscriptions (the `EndStreams` operationId).
 func (c *Client) EndStreams(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewEndStreamsRequest(c.Server)
@@ -17781,6 +18666,8 @@ func (c *Client) EndStreams(ctx context.Context, reqEditors ...RequestEditorFn) 
 }
 
 // SubscribeEventsWithBody Subscribe this connection to the event log, from a place when given.
+//
+// Subscribes this connection to future events, replaying from the given place when one is set. The connection must stay open, and a caller may hold only one monitor stream, so a second is refused.
 //
 // Takes any type of body and a specified content type.
 //
@@ -17799,6 +18686,8 @@ func (c *Client) SubscribeEventsWithBody(ctx context.Context, params *SubscribeE
 
 // SubscribeEvents Subscribe this connection to the event log, from a place when given.
 //
+// Subscribes this connection to future events, replaying from the given place when one is set. The connection must stay open, and a caller may hold only one monitor stream, so a second is refused.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /events/subscriptions (the `SubscribeEvents` operationId).
@@ -17816,6 +18705,8 @@ func (c *Client) SubscribeEvents(ctx context.Context, params *SubscribeEventsPar
 
 // Fleet List every agent view, presence entry and entity in the fleet.
 //
+// Returns every agent view, presence entry and entity in the fleet, with backend entities left out when asked. It changes nothing and needs only a valid request.
+//
 // Corresponds with GET /fleet (the `Fleet` operationId).
 func (c *Client) Fleet(ctx context.Context, params *FleetParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewFleetRequest(c.Server, params)
@@ -17830,6 +18721,8 @@ func (c *Client) Fleet(ctx context.Context, params *FleetParams, reqEditors ...R
 }
 
 // Capacity Report fleet capacity, narrowed to a pack when one is named.
+//
+// Reports how much capacity the fleet has, narrowed to one pack when the request names it. It is read-only and needs no earlier agent operation.
 //
 // Corresponds with GET /fleet/capacity (the `Capacity` operationId).
 func (c *Client) Capacity(ctx context.Context, params *CapacityParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -17846,6 +18739,8 @@ func (c *Client) Capacity(ctx context.Context, params *CapacityParams, reqEditor
 
 // Grants List grant requests here and on each linked host.
 //
+// Lists the pending grant requests held here and on each linked host, and reports any host it could not reach. It changes no approval, and an unreachable link is reported rather than refused.
+//
 // Corresponds with GET /grants (the `Grants` operationId).
 func (c *Client) Grants(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGrantsRequest(c.Server)
@@ -17861,6 +18756,8 @@ func (c *Client) Grants(ctx context.Context, reqEditors ...RequestEditorFn) (*ht
 
 // GrantSigner Read the signer orchd holds for this host.
 //
+// Reports the signer orchd holds, or null when no signer is selected. It changes nothing and needs orchd to be running.
+//
 // Corresponds with GET /grants/signer (the `GrantSigner` operationId).
 func (c *Client) GrantSigner(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGrantSignerRequest(c.Server)
@@ -17875,6 +18772,8 @@ func (c *Client) GrantSigner(ctx context.Context, reqEditors ...RequestEditorFn)
 }
 
 // GrantSignerSetWithBody Set, change or turn off the signer.
+//
+// Changes which signer approves grants, or returns the enrollment step still needed to finish choosing one. The human operator must start the change, and changing an already enrolled signer requires its signed approval.
 //
 // Takes any type of body and a specified content type.
 //
@@ -17893,6 +18792,8 @@ func (c *Client) GrantSignerSetWithBody(ctx context.Context, params *GrantSigner
 
 // GrantSignerSet Set, change or turn off the signer.
 //
+// Changes which signer approves grants, or returns the enrollment step still needed to finish choosing one. The human operator must start the change, and changing an already enrolled signer requires its signed approval.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with PUT /grants/signer (the `GrantSignerSet` operationId).
@@ -17909,6 +18810,8 @@ func (c *Client) GrantSignerSet(ctx context.Context, params *GrantSignerSetParam
 }
 
 // GrantTestWithBody Record a test grant request, or use a test's signed approval once.
+//
+// Creates a harmless test request for signing, or spends a test approval once and reports whether it was accepted. The human operator must first choose a garm signer, then have that signer sign the test request before submitting its id.
 //
 // Takes any type of body and a specified content type.
 //
@@ -17927,6 +18830,8 @@ func (c *Client) GrantTestWithBody(ctx context.Context, params *GrantTestParams,
 
 // GrantTest Record a test grant request, or use a test's signed approval once.
 //
+// Creates a harmless test request for signing, or spends a test approval once and reports whether it was accepted. The human operator must first choose a garm signer, then have that signer sign the test request before submitting its id.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /grants/tests (the `GrantTest` operationId).
@@ -17943,6 +18848,8 @@ func (c *Client) GrantTest(ctx context.Context, params *GrantTestParams, body Gr
 }
 
 // GrantChallengeWithBody Issue the challenge the human signs to approve a grant request.
+//
+// Issues the nonce and action the human signs to approve a pending grant request. The caller must be the human operator, and the chosen signer must use signature-based approval.
 //
 // Takes any type of body and a specified content type.
 //
@@ -17961,6 +18868,8 @@ func (c *Client) GrantChallengeWithBody(ctx context.Context, target string, para
 
 // GrantChallenge Issue the challenge the human signs to approve a grant request.
 //
+// Issues the nonce and action the human signs to approve a pending grant request. The caller must be the human operator, and the chosen signer must use signature-based approval.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /grants/{target}/challenge (the `GrantChallenge` operationId).
@@ -17977,6 +18886,8 @@ func (c *Client) GrantChallenge(ctx context.Context, target string, params *Gran
 }
 
 // GrantWithBody Approve or deny a grant request.
+//
+// Approves or denies a pending grant request held here or on a linked host. The caller must be the human operator and name a request that is still pending, and with a garm signer the approval must be signed.
 //
 // Takes any type of body and a specified content type.
 //
@@ -17995,6 +18906,8 @@ func (c *Client) GrantWithBody(ctx context.Context, target string, params *Grant
 
 // Grant Approve or deny a grant request.
 //
+// Approves or denies a pending grant request held here or on a linked host. The caller must be the human operator and name a request that is still pending, and with a garm signer the approval must be signed.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /grants/{target}/decision (the `Grant` operationId).
@@ -18011,6 +18924,8 @@ func (c *Client) Grant(ctx context.Context, target string, params *GrantParams, 
 }
 
 // GrantSignedWithBody Take the human's signature over a challenge and approve the request.
+//
+// Approves a pending grant request with the human's signature over its challenge, and passes the approval on to a linked host for the rest of its lifetime. The human must first obtain a challenge for that request and sign its exact action with the chosen signer.
 //
 // Takes any type of body and a specified content type.
 //
@@ -18029,6 +18944,8 @@ func (c *Client) GrantSignedWithBody(ctx context.Context, target string, params 
 
 // GrantSigned Take the human's signature over a challenge and approve the request.
 //
+// Approves a pending grant request with the human's signature over its challenge, and passes the approval on to a linked host for the rest of its lifetime. The human must first obtain a challenge for that request and sign its exact action with the chosen signer.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /grants/{target}/signature (the `GrantSigned` operationId).
@@ -18046,6 +18963,8 @@ func (c *Client) GrantSigned(ctx context.Context, target string, params *GrantSi
 
 // Hosts List every linked host with its link view.
 //
+// Lists every linked host with its link view as this orchd sees it now. It changes no link and needs no caller credential.
+//
 // Corresponds with GET /hosts (the `Hosts` operationId).
 func (c *Client) Hosts(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewHostsRequest(c.Server)
@@ -18060,6 +18979,8 @@ func (c *Client) Hosts(ctx context.Context, reqEditors ...RequestEditorFn) (*htt
 }
 
 // HostAuthorizeWithBody Log in to a host once, in a terminal orchd holds, to put orch's key there.
+//
+// Starts a login to the host in a terminal orchd holds, streaming its screen on this connection, so that orch's key can be put there. Only the human operator may call it from their own terminal, and disconnecting ends the login.
 //
 // Takes any type of body and a specified content type.
 //
@@ -18078,6 +18999,8 @@ func (c *Client) HostAuthorizeWithBody(ctx context.Context, params *HostAuthoriz
 
 // HostAuthorize Log in to a host once, in a terminal orchd holds, to put orch's key there.
 //
+// Starts a login to the host in a terminal orchd holds, streaming its screen on this connection, so that orch's key can be put there. Only the human operator may call it from their own terminal, and disconnecting ends the login.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /hosts/authorizations (the `HostAuthorize` operationId).
@@ -18094,6 +19017,8 @@ func (c *Client) HostAuthorize(ctx context.Context, params *HostAuthorizeParams,
 }
 
 // HostKeyWithBody Give orch's public key for a host, and how to authorize it there by hand.
+//
+// Gives orch's public key for the host, creating the key on first use, and the manual step that authorizes it there. The caller must give host settings that name the destination.
 //
 // Takes any type of body and a specified content type.
 //
@@ -18112,6 +19037,8 @@ func (c *Client) HostKeyWithBody(ctx context.Context, contentType string, body i
 
 // HostKey Give orch's public key for a host, and how to authorize it there by hand.
 //
+// Gives orch's public key for the host, creating the key on first use, and the manual step that authorizes it there. The caller must give host settings that name the destination.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /hosts/keys (the `HostKey` operationId).
@@ -18128,6 +19055,8 @@ func (c *Client) HostKey(ctx context.Context, body HostKeyJSONRequestBody, reqEd
 }
 
 // HostScanWithBody List the keys a host presents now, for the human to confirm.
+//
+// Connects to the host and lists the keys it presents now, so the human can confirm them. Only the operator may call it, and the host settings must be given.
 //
 // Takes any type of body and a specified content type.
 //
@@ -18146,6 +19075,8 @@ func (c *Client) HostScanWithBody(ctx context.Context, params *HostScanParams, c
 
 // HostScan List the keys a host presents now, for the human to confirm.
 //
+// Connects to the host and lists the keys it presents now, so the human can confirm them. Only the operator may call it, and the host settings must be given.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /hosts/scans (the `HostScan` operationId).
@@ -18162,6 +19093,8 @@ func (c *Client) HostScan(ctx context.Context, params *HostScanParams, body Host
 }
 
 // HostTrustWithBody Trust these keys for a host's links from now on.
+//
+// Replaces the keys trusted for the host's links from now on with the keys the human chose. Only the operator may call it, and the keys must be the ones the human confirmed.
 //
 // Takes any type of body and a specified content type.
 //
@@ -18180,6 +19113,8 @@ func (c *Client) HostTrustWithBody(ctx context.Context, params *HostTrustParams,
 
 // HostTrust Trust these keys for a host's links from now on.
 //
+// Replaces the keys trusted for the host's links from now on with the keys the human chose. Only the operator may call it, and the keys must be the ones the human confirmed.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with PUT /hosts/trusted-keys (the `HostTrust` operationId).
@@ -18197,6 +19132,8 @@ func (c *Client) HostTrust(ctx context.Context, params *HostTrustParams, body Ho
 
 // HostForget Remove a host's link.
 //
+// Closes the named host's link and removes its name, so a later host may take that name. Underlying failures are reported as errors.
+//
 // Corresponds with DELETE /hosts/{name} (the `HostForget` operationId).
 func (c *Client) HostForget(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewHostForgetRequest(c.Server, name)
@@ -18212,6 +19149,8 @@ func (c *Client) HostForget(ctx context.Context, name string, reqEditors ...Requ
 
 // HostCheck Check a host's link and report its view.
 //
+// Checks the link to the named host and reports its view, and fails when the host is not configured or its link is offline. No caller credential is needed.
+//
 // Corresponds with GET /hosts/{name} (the `HostCheck` operationId).
 func (c *Client) HostCheck(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewHostCheckRequest(c.Server, name)
@@ -18226,6 +19165,8 @@ func (c *Client) HostCheck(ctx context.Context, name string, reqEditors ...Reque
 }
 
 // QueueIntakeWithBody List a pack's intakes, or open or close one space's intake for it.
+//
+// Opens or closes intake for a pack, optionally narrowed to one agent or space, or lists the pack's intakes. The caller must identify itself and say who is changing the intake.
 //
 // Takes any type of body and a specified content type.
 //
@@ -18244,6 +19185,8 @@ func (c *Client) QueueIntakeWithBody(ctx context.Context, params *QueueIntakePar
 
 // QueueIntake List a pack's intakes, or open or close one space's intake for it.
 //
+// Opens or closes intake for a pack, optionally narrowed to one agent or space, or lists the pack's intakes. The caller must identify itself and say who is changing the intake.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /intakes (the `QueueIntake` operationId).
@@ -18260,6 +19203,8 @@ func (c *Client) QueueIntake(ctx context.Context, params *QueueIntakeParams, bod
 }
 
 // AdoptWithBody Record agents found in panes, named or all, as the caller's leases.
+//
+// Takes leases on the named agents, or on every live orphan when all is set, and reports the outcome for each. Named agents are required unless all is set, and taking an agent from a live holder needs governance authority.
 //
 // Takes any type of body and a specified content type.
 //
@@ -18278,6 +19223,8 @@ func (c *Client) AdoptWithBody(ctx context.Context, params *AdoptParams, content
 
 // Adopt Record agents found in panes, named or all, as the caller's leases.
 //
+// Takes leases on the named agents, or on every live orphan when all is set, and reports the outcome for each. Named agents are required unless all is set, and taking an agent from a live holder needs governance authority.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /leases (the `Adopt` operationId).
@@ -18295,6 +19242,8 @@ func (c *Client) Adopt(ctx context.Context, params *AdoptParams, body AdoptJSONR
 
 // MailText Read one mail the caller sent or received, by its id or the start of it.
 //
+// Returns the full text of one mail the caller sent or received, selected by its id or the start of it. The caller must send its credential, and an unknown or inaccessible mail is refused.
+//
 // Corresponds with GET /mail/{code} (the `MailText` operationId).
 func (c *Client) MailText(ctx context.Context, code string, params *MailTextParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewMailTextRequest(c.Server, code, params)
@@ -18309,6 +19258,8 @@ func (c *Client) MailText(ctx context.Context, code string, params *MailTextPara
 }
 
 // AdmitModelWithBody Admit a model on a harness by orch policy and the catalogue, and give the spec it runs as.
+//
+// Checks a model against orch policy and the model catalogue, and returns the spec it runs as and whether a running session can switch to it. Name the running agent to check a switch, or leave the agent null to check a launch.
 //
 // Takes any type of body and a specified content type.
 //
@@ -18327,6 +19278,8 @@ func (c *Client) AdmitModelWithBody(ctx context.Context, contentType string, bod
 
 // AdmitModel Admit a model on a harness by orch policy and the catalogue, and give the spec it runs as.
 //
+// Checks a model against orch policy and the model catalogue, and returns the spec it runs as and whether a running session can switch to it. Name the running agent to check a switch, or leave the agent null to check a launch.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /models/admit (the `AdmitModel` operationId).
@@ -18343,6 +19296,8 @@ func (c *Client) AdmitModel(ctx context.Context, body AdmitModelJSONRequestBody,
 }
 
 // WatchWithBody Watch the caller's monitor lines on this connection, replaying from a place when given.
+//
+// Registers this connection as a live monitor and replays events from the given place when one is set. The caller identity is required, and the connection must stay open to receive monitor events.
 //
 // Takes any type of body and a specified content type.
 //
@@ -18361,6 +19316,8 @@ func (c *Client) WatchWithBody(ctx context.Context, params *WatchParams, content
 
 // Watch Watch the caller's monitor lines on this connection, replaying from a place when given.
 //
+// Registers this connection as a live monitor and replays events from the given place when one is set. The caller identity is required, and the connection must stay open to receive monitor events.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /monitor (the `Watch` operationId).
@@ -18377,6 +19334,8 @@ func (c *Client) Watch(ctx context.Context, params *WatchParams, body WatchJSONR
 }
 
 // NotifyTestWithBody Send a test event in a state to every configured notification sink.
+//
+// Sends a test event in the chosen state to every configured notification sink and reports each sink's outcome. It changes no settings, and the caller must choose the state.
 //
 // Takes any type of body and a specified content type.
 //
@@ -18395,6 +19354,8 @@ func (c *Client) NotifyTestWithBody(ctx context.Context, contentType string, bod
 
 // NotifyTest Send a test event in a state to every configured notification sink.
 //
+// Sends a test event in the chosen state to every configured notification sink and reports each sink's outcome. It changes no settings, and the caller must choose the state.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /notifications/test (the `NotifyTest` operationId).
@@ -18411,6 +19372,8 @@ func (c *Client) NotifyTest(ctx context.Context, body NotifyTestJSONRequestBody,
 }
 
 // NotifierProbeWithBody Report which notifiers a host can deliver through.
+//
+// Reports which notifiers the host can deliver through, asking a named linked host when one is given. The caller must name a configured host or ask for this machine, and an unreachable host is refused.
 //
 // Takes any type of body and a specified content type.
 //
@@ -18429,6 +19392,8 @@ func (c *Client) NotifierProbeWithBody(ctx context.Context, contentType string, 
 
 // NotifierProbe Report which notifiers a host can deliver through.
 //
+// Reports which notifiers the host can deliver through, asking a named linked host when one is given. The caller must name a configured host or ask for this machine, and an unreachable host is refused.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /notifiers/probe (the `NotifierProbe` operationId).
@@ -18445,6 +19410,8 @@ func (c *Client) NotifierProbe(ctx context.Context, body NotifierProbeJSONReques
 }
 
 // OrchPairWithBody Pair two leading orchs so each may list and message the other.
+//
+// Pairs two leading orchs so each may list and message the other. The operator must give both leading orch ids.
 //
 // Takes any type of body and a specified content type.
 //
@@ -18463,6 +19430,8 @@ func (c *Client) OrchPairWithBody(ctx context.Context, params *OrchPairParams, c
 
 // OrchPair Pair two leading orchs so each may list and message the other.
 //
+// Pairs two leading orchs so each may list and message the other. The operator must give both leading orch ids.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /orch-pairs (the `OrchPair` operationId).
@@ -18479,6 +19448,8 @@ func (c *Client) OrchPair(ctx context.Context, params *OrchPairParams, body Orch
 }
 
 // OrchUnpairWithBody End a pair between two leading orchs.
+//
+// Ends the pair between two leading orchs, so neither may list or message the other. The operator must give both ids of an existing pair.
 //
 // Takes any type of body and a specified content type.
 //
@@ -18497,6 +19468,8 @@ func (c *Client) OrchUnpairWithBody(ctx context.Context, params *OrchUnpairParam
 
 // OrchUnpair End a pair between two leading orchs.
 //
+// Ends the pair between two leading orchs, so neither may list or message the other. The operator must give both ids of an existing pair.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /orch-pairs/unpair (the `OrchUnpair` operationId).
@@ -18514,6 +19487,8 @@ func (c *Client) OrchUnpair(ctx context.Context, params *OrchUnpairParams, body 
 
 // Orchs List the leading orchs the caller may see, with their pairs.
 //
+// Lists the leading orchs the caller may see, with their pairs: the operator sees every one, and a leading orch sees only the ones it is paired with. The caller must provide its credential.
+//
 // Corresponds with GET /orchs (the `Orchs` operationId).
 func (c *Client) Orchs(ctx context.Context, params *OrchsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewOrchsRequest(c.Server, params)
@@ -18529,6 +19504,8 @@ func (c *Client) Orchs(ctx context.Context, params *OrchsParams, reqEditors ...R
 
 // PeerStatus List the status rows of the agents this host runs for the asking host.
 //
+// Returns the status rows of the agents this host runs for the asking host, with the event position the snapshot was taken at. The caller must first bind with the hello call.
+//
 // Corresponds with GET /peer/agents (the `PeerStatus` operationId).
 func (c *Client) PeerStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPeerStatusRequest(c.Server)
@@ -18543,6 +19520,8 @@ func (c *Client) PeerStatus(ctx context.Context, reqEditors ...RequestEditorFn) 
 }
 
 // PeerReadWithBody Read an agent's result or session tail for the asking host.
+//
+// Reads an agent's result or session data for the asking host, and only for an agent this host runs for it. The caller must be a linked host and supply the agent key and the read request.
 //
 // Takes any type of body and a specified content type.
 //
@@ -18561,6 +19540,8 @@ func (c *Client) PeerReadWithBody(ctx context.Context, key string, contentType s
 
 // PeerRead Read an agent's result or session tail for the asking host.
 //
+// Reads an agent's result or session data for the asking host, and only for an agent this host runs for it. The caller must be a linked host and supply the agent key and the read request.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /peer/agents/{key}/read (the `PeerRead` operationId).
@@ -18578,6 +19559,8 @@ func (c *Client) PeerRead(ctx context.Context, key string, body PeerReadJSONRequ
 
 // PeerAttachScreen Stream the screen of an agent this host runs for the asking host.
 //
+// Attaches this connection to the screen of an agent this host runs for the asking host. The caller must be a linked host and supply the agent key and the screen size.
+//
 // Corresponds with GET /peer/agents/{key}/screen (the `PeerAttachScreen` operationId).
 func (c *Client) PeerAttachScreen(ctx context.Context, key string, params *PeerAttachScreenParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPeerAttachScreenRequest(c.Server, key, params)
@@ -18592,6 +19575,8 @@ func (c *Client) PeerAttachScreen(ctx context.Context, key string, params *PeerA
 }
 
 // PeerWorktreeWithBody Review, land or remove a worktree for the asking host.
+//
+// Reviews, lands or removes the worktree of an agent this host runs for the asking host, and no other. The caller must be a linked host and supply the agent key and the action.
 //
 // Takes any type of body and a specified content type.
 //
@@ -18610,6 +19595,8 @@ func (c *Client) PeerWorktreeWithBody(ctx context.Context, key string, contentTy
 
 // PeerWorktree Review, land or remove a worktree for the asking host.
 //
+// Reviews, lands or removes the worktree of an agent this host runs for the asking host, and no other. The caller must be a linked host and supply the agent key and the action.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /peer/agents/{key}/worktree (the `PeerWorktree` operationId).
@@ -18627,6 +19614,8 @@ func (c *Client) PeerWorktree(ctx context.Context, key string, body PeerWorktree
 
 // PeerDrive Drive an agent this host runs for the asking host.
 //
+// Drives or reaps an agent that this host runs for the asking host, and no other. The caller must be a linked host, and the agent must be one it asked this host to run.
+//
 // Corresponds with POST /peer/drive (the `PeerDrive` operationId).
 func (c *Client) PeerDrive(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPeerDriveRequest(c.Server)
@@ -18642,6 +19631,8 @@ func (c *Client) PeerDrive(ctx context.Context, reqEditors ...RequestEditorFn) (
 
 // PeerGrants List the grant requests this host holds for the asking host's human.
 //
+// Lists the grant requests held here for the asking host's human. The caller must first bind with the hello call.
+//
 // Corresponds with GET /peer/grants (the `PeerGrants` operationId).
 func (c *Client) PeerGrants(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPeerGrantsRequest(c.Server)
@@ -18656,6 +19647,8 @@ func (c *Client) PeerGrants(ctx context.Context, reqEditors ...RequestEditorFn) 
 }
 
 // PeerGrantWithBody Record the asking host's human's decision on a grant request.
+//
+// Records the asking host's human's decision on one grant request held here. The caller must be a linked host and supply the request id and the decision.
 //
 // Takes any type of body and a specified content type.
 //
@@ -18674,6 +19667,8 @@ func (c *Client) PeerGrantWithBody(ctx context.Context, id string, contentType s
 
 // PeerGrant Record the asking host's human's decision on a grant request.
 //
+// Records the asking host's human's decision on one grant request held here. The caller must be a linked host and supply the request id and the decision.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /peer/grants/{id}/decision (the `PeerGrant` operationId).
@@ -18690,6 +19685,8 @@ func (c *Client) PeerGrant(ctx context.Context, id string, body PeerGrantJSONReq
 }
 
 // PeerHelloWithBody Bind this connection to the linked host whose orchd sent it.
+//
+// Binds this connection to the linked host whose orchd sent it, and records that peer link. Only orch host serve on the linked host, holding this orchd's token, may send it.
 //
 // Takes any type of body and a specified content type.
 //
@@ -18708,6 +19705,8 @@ func (c *Client) PeerHelloWithBody(ctx context.Context, contentType string, body
 
 // PeerHello Bind this connection to the linked host whose orchd sent it.
 //
+// Binds this connection to the linked host whose orchd sent it, and records that peer link. Only orch host serve on the linked host, holding this orchd's token, may send it.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /peer/hello (the `PeerHello` operationId).
@@ -18724,6 +19723,8 @@ func (c *Client) PeerHello(ctx context.Context, body PeerHelloJSONRequestBody, r
 }
 
 // PeerAliveWithBody Say whether each of these processes on this host is alive.
+//
+// Reports whether each named process on this host is alive. The caller must first bind with the hello call and name only processes on this host.
 //
 // Takes any type of body and a specified content type.
 //
@@ -18742,6 +19743,8 @@ func (c *Client) PeerAliveWithBody(ctx context.Context, contentType string, body
 
 // PeerAlive Say whether each of these processes on this host is alive.
 //
+// Reports whether each named process on this host is alive. The caller must first bind with the hello call and name only processes on this host.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /peer/processes/alive (the `PeerAlive` operationId).
@@ -18759,6 +19762,8 @@ func (c *Client) PeerAlive(ctx context.Context, body PeerAliveJSONRequestBody, r
 
 // PeerQuestions List the pending questions of the agents this host runs for the asking host.
 //
+// Lists the pending questions of the agents this host runs for the asking host. The caller must first bind with the hello call.
+//
 // Corresponds with GET /peer/questions (the `PeerQuestions` operationId).
 func (c *Client) PeerQuestions(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPeerQuestionsRequest(c.Server)
@@ -18774,6 +19779,8 @@ func (c *Client) PeerQuestions(ctx context.Context, reqEditors ...RequestEditorF
 
 // PlexersAvailable List the plexers installed and usable here, and which are recommended.
 //
+// Lists the plexers installed and usable on this machine, with the recommended ones marked. It changes nothing, and orchd must be running.
+//
 // Corresponds with GET /plexers (the `PlexersAvailable` operationId).
 func (c *Client) PlexersAvailable(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPlexersAvailableRequest(c.Server)
@@ -18788,6 +19795,8 @@ func (c *Client) PlexersAvailable(ctx context.Context, reqEditors ...RequestEdit
 }
 
 // AwaitPushesWithBody Long-poll a session's first monitor lines and deliveries.
+//
+// Waits up to the given time for the first matching monitor line or delivery, then returns whatever arrived. A watch position can replay earlier lines, and the attached agent must exist.
 //
 // Takes any type of body and a specified content type.
 //
@@ -18806,6 +19815,8 @@ func (c *Client) AwaitPushesWithBody(ctx context.Context, contentType string, bo
 
 // AwaitPushes Long-poll a session's first monitor lines and deliveries.
 //
+// Waits up to the given time for the first matching monitor line or delivery, then returns whatever arrived. A watch position can replay earlier lines, and the attached agent must exist.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /pushes (the `AwaitPushes` operationId).
@@ -18823,6 +19834,8 @@ func (c *Client) AwaitPushes(ctx context.Context, body AwaitPushesJSONRequestBod
 
 // Questions List the pending questions for the caller.
 //
+// Lists the pending questions the caller can see, or every agent's questions when all is set. It changes nothing and needs the caller's identity.
+//
 // Corresponds with GET /questions (the `Questions` operationId).
 func (c *Client) Questions(ctx context.Context, params *QuestionsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewQuestionsRequest(c.Server, params)
@@ -18837,6 +19850,8 @@ func (c *Client) Questions(ctx context.Context, params *QuestionsParams, reqEdit
 }
 
 // Reviews List every finished agent whose branch waits for review.
+//
+// Lists every finished agent whose branch is waiting for review, reading each worktree on its own host. It changes nothing and needs no earlier call.
 //
 // Corresponds with GET /reviews (the `Reviews` operationId).
 func (c *Client) Reviews(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -18853,6 +19868,8 @@ func (c *Client) Reviews(ctx context.Context, reqEditors ...RequestEditorFn) (*h
 
 // Runs List dispatch run records, all or for one agent.
 //
+// Lists the recorded dispatch runs, all of them or only those for one agent, up to the requested count. It changes nothing and needs the caller's identity.
+//
 // Corresponds with GET /runs (the `Runs` operationId).
 func (c *Client) Runs(ctx context.Context, params *RunsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewRunsRequest(c.Server, params)
@@ -18867,6 +19884,8 @@ func (c *Client) Runs(ctx context.Context, params *RunsParams, reqEditors ...Req
 }
 
 // Run Read one dispatch run record.
+//
+// Returns the recorded run for the given dispatch id. It changes nothing, and the caller must have the id of that dispatch.
 //
 // Corresponds with GET /runs/{dispatchId} (the `Run` operationId).
 func (c *Client) Run(ctx context.Context, dispatchId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -18883,6 +19902,8 @@ func (c *Client) Run(ctx context.Context, dispatchId string, reqEditors ...Reque
 
 // Self Say who the caller is: its id, kind, space, view, depth and stored identity.
 //
+// Resolves the caller's credential to its registered identity, kind, space, view and depth, or reports that the identity is not registered. It changes nothing, and the caller must send its own credential.
+//
 // Corresponds with GET /self (the `Self` operationId).
 func (c *Client) Self(ctx context.Context, params *SelfParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSelfRequest(c.Server, params)
@@ -18897,6 +19918,8 @@ func (c *Client) Self(ctx context.Context, params *SelfParams, reqEditors ...Req
 }
 
 // RegisterSessionWithBody Register a session's identity from its claim.
+//
+// Registers the calling process as a session identity, or finds the one it already has, and returns its id, label, kind and any unleased agents. The caller needs the daemon token, a process orchd can verify on this machine, a harness and a working directory.
 //
 // Takes any type of body and a specified content type.
 //
@@ -18915,6 +19938,8 @@ func (c *Client) RegisterSessionWithBody(ctx context.Context, contentType string
 
 // RegisterSession Register a session's identity from its claim.
 //
+// Registers the calling process as a session identity, or finds the one it already has, and returns its id, label, kind and any unleased agents. The caller needs the daemon token, a process orchd can verify on this machine, a harness and a working directory.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /sessions (the `RegisterSession` operationId).
@@ -18931,6 +19956,8 @@ func (c *Client) RegisterSession(ctx context.Context, body RegisterSessionJSONRe
 }
 
 // ClaimIdentityWithBody Bind this connection to a session's agent identity.
+//
+// Binds this connection to the named agent's identity using the agent's session token, and returns the agent id. The agent must exist, and the claim must carry a valid session token.
 //
 // Takes any type of body and a specified content type.
 //
@@ -18949,6 +19976,8 @@ func (c *Client) ClaimIdentityWithBody(ctx context.Context, id string, contentTy
 
 // ClaimIdentity Bind this connection to a session's agent identity.
 //
+// Binds this connection to the named agent's identity using the agent's session token, and returns the agent id. The agent must exist, and the claim must carry a valid session token.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /sessions/{id}/claim (the `ClaimIdentity` operationId).
@@ -18966,6 +19995,8 @@ func (c *Client) ClaimIdentity(ctx context.Context, id string, body ClaimIdentit
 
 // SettingsRead Read the global settings file and one project file, here or on a linked host.
 //
+// Reads the global settings file, and one project's settings when asked, here or on a linked host. The caller must identify itself and name any project or host to read, and an unreachable host is an error.
+//
 // Corresponds with GET /settings (the `SettingsRead` operationId).
 func (c *Client) SettingsRead(ctx context.Context, params *SettingsReadParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSettingsReadRequest(c.Server, params)
@@ -18980,6 +20011,8 @@ func (c *Client) SettingsRead(ctx context.Context, params *SettingsReadParams, r
 }
 
 // SettingsWriteWithBody Apply the changed keys of one settings file and rewrite the harness files they change.
+//
+// Applies the changed keys to the global or project settings file and rewrites the harness files they affect. The caller must identify itself and give the base text and the desired text, and invalid settings are refused.
 //
 // Takes any type of body and a specified content type.
 //
@@ -18998,6 +20031,8 @@ func (c *Client) SettingsWriteWithBody(ctx context.Context, params *SettingsWrit
 
 // SettingsWrite Apply the changed keys of one settings file and rewrite the harness files they change.
 //
+// Applies the changed keys to the global or project settings file and rewrites the harness files they affect. The caller must identify itself and give the base text and the desired text, and invalid settings are refused.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with PUT /settings (the `SettingsWrite` operationId).
@@ -19015,6 +20050,8 @@ func (c *Client) SettingsWrite(ctx context.Context, params *SettingsWriteParams,
 
 // HarnessFilesSync Rewrite each enabled harness's file that settings no longer match.
 //
+// Rewrites each enabled harness file that no longer matches settings and returns the paths it wrote. No earlier change is needed.
+//
 // Corresponds with POST /settings/harness-files/sync (the `HarnessFilesSync` operationId).
 func (c *Client) HarnessFilesSync(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewHarnessFilesSyncRequest(c.Server)
@@ -19029,6 +20066,8 @@ func (c *Client) HarnessFilesSync(ctx context.Context, reqEditors ...RequestEdit
 }
 
 // PromptEntriesWithBody List or change a harness's prompt entries in a settings file.
+//
+// Lists or changes one harness's prompt entries in the selected settings file. The caller must identify itself and name the harness and the file scope.
 //
 // Takes any type of body and a specified content type.
 //
@@ -19047,6 +20086,8 @@ func (c *Client) PromptEntriesWithBody(ctx context.Context, params *PromptEntrie
 
 // PromptEntries List or change a harness's prompt entries in a settings file.
 //
+// Lists or changes one harness's prompt entries in the selected settings file. The caller must identify itself and name the harness and the file scope.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /settings/prompt-entries (the `PromptEntries` operationId).
@@ -19064,6 +20105,8 @@ func (c *Client) PromptEntries(ctx context.Context, params *PromptEntriesParams,
 
 // SettingsReload Re-read settings.json now.
 //
+// Re-reads settings.json now and applies the current settings. No earlier change is needed.
+//
 // Corresponds with POST /settings/reload (the `SettingsReload` operationId).
 func (c *Client) SettingsReload(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSettingsReloadRequest(c.Server)
@@ -19078,6 +20121,8 @@ func (c *Client) SettingsReload(ctx context.Context, reqEditors ...RequestEditor
 }
 
 // SetupInstallWithBody Install the named missing prerequisites of the selected harnesses and plexers.
+//
+// Installs only the named missing prerequisites among the selected harnesses and plexers, in probe order, and reports the command output. Run the prerequisites check first, and pass the missing binary names it reported with their harnesses or plexers selected.
 //
 // Takes any type of body and a specified content type.
 //
@@ -19096,6 +20141,8 @@ func (c *Client) SetupInstallWithBody(ctx context.Context, contentType string, b
 
 // SetupInstall Install the named missing prerequisites of the selected harnesses and plexers.
 //
+// Installs only the named missing prerequisites among the selected harnesses and plexers, in probe order, and reports the command output. Run the prerequisites check first, and pass the missing binary names it reported with their harnesses or plexers selected.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /setup/install (the `SetupInstall` operationId).
@@ -19112,6 +20159,8 @@ func (c *Client) SetupInstall(ctx context.Context, body SetupInstallJSONRequestB
 }
 
 // SetupIntegrateWithBody Install each harness's integration and wire orch's bins onto PATH.
+//
+// Installs the integration for each selected harness, wires orch's binaries and runtime onto the path, and reports any gaps. Setup must already have written the settings file and recorded the chosen runtime.
 //
 // Takes any type of body and a specified content type.
 //
@@ -19130,6 +20179,8 @@ func (c *Client) SetupIntegrateWithBody(ctx context.Context, contentType string,
 
 // SetupIntegrate Install each harness's integration and wire orch's bins onto PATH.
 //
+// Installs the integration for each selected harness, wires orch's binaries and runtime onto the path, and reports any gaps. Setup must already have written the settings file and recorded the chosen runtime.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /setup/integrate (the `SetupIntegrate` operationId).
@@ -19147,6 +20198,8 @@ func (c *Client) SetupIntegrate(ctx context.Context, body SetupIntegrateJSONRequ
 
 // SetupPrerequisites Probe this machine for the selected harnesses' and plexers' binaries.
 //
+// Reports which binaries are available and which are missing for the selected harnesses and plexers, along with their skill directories. It installs nothing, and the caller passes the providers to check.
+//
 // Corresponds with GET /setup/prerequisites (the `SetupPrerequisites` operationId).
 func (c *Client) SetupPrerequisites(ctx context.Context, params *SetupPrerequisitesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSetupPrerequisitesRequest(c.Server, params)
@@ -19161,6 +20214,8 @@ func (c *Client) SetupPrerequisites(ctx context.Context, params *SetupPrerequisi
 }
 
 // SkillsInstallWithBody Place the skills store into its link locations on a host.
+//
+// Places the skills store links on this machine, or on the named linked host when one is given. The caller must be the operator, and a remote install needs a configured reachable host.
 //
 // Takes any type of body and a specified content type.
 //
@@ -19179,6 +20234,8 @@ func (c *Client) SkillsInstallWithBody(ctx context.Context, params *SkillsInstal
 
 // SkillsInstall Place the skills store into its link locations on a host.
 //
+// Places the skills store links on this machine, or on the named linked host when one is given. The caller must be the operator, and a remote install needs a configured reachable host.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /setup/skills (the `SkillsInstall` operationId).
@@ -19196,6 +20253,8 @@ func (c *Client) SkillsInstall(ctx context.Context, params *SkillsInstallParams,
 
 // Spaces List every space, with the home this plexer holds for each.
 //
+// Lists every space and whether the configured plexer holds a home for each. It changes nothing and needs no earlier call.
+//
 // Corresponds with GET /spaces (the `Spaces` operationId).
 func (c *Client) Spaces(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSpacesRequest(c.Server)
@@ -19210,6 +20269,8 @@ func (c *Client) Spaces(ctx context.Context, reqEditors ...RequestEditorFn) (*ht
 }
 
 // SpaceCreateWithBody Create a space, and its home in the plexer when the plexer holds homes.
+//
+// Creates a space rooted at the given directory, and a home for it in the plexer when the plexer supports homes. The caller must identify itself and give a name and a directory.
 //
 // Takes any type of body and a specified content type.
 //
@@ -19228,6 +20289,8 @@ func (c *Client) SpaceCreateWithBody(ctx context.Context, params *SpaceCreatePar
 
 // SpaceCreate Create a space, and its home in the plexer when the plexer holds homes.
 //
+// Creates a space rooted at the given directory, and a home for it in the plexer when the plexer supports homes. The caller must identify itself and give a name and a directory.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /spaces (the `SpaceCreate` operationId).
@@ -19245,6 +20308,8 @@ func (c *Client) SpaceCreate(ctx context.Context, params *SpaceCreateParams, bod
 
 // SpaceDelete Delete an empty space and close its home.
 //
+// Deletes the named space and closes its home. The caller must identify itself and name the space, which must be empty.
+//
 // Corresponds with DELETE /spaces/{target} (the `SpaceDelete` operationId).
 func (c *Client) SpaceDelete(ctx context.Context, target string, params *SpaceDeleteParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSpaceDeleteRequest(c.Server, target, params)
@@ -19260,6 +20325,8 @@ func (c *Client) SpaceDelete(ctx context.Context, target string, params *SpaceDe
 
 // SpaceFocus Focus a space's home in the plexer.
 //
+// Brings the named space's home into focus in the plexer. The caller must name a space that has a focusable home.
+//
 // Corresponds with POST /spaces/{target}/focus (the `SpaceFocus` operationId).
 func (c *Client) SpaceFocus(ctx context.Context, target string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSpaceFocusRequest(c.Server, target)
@@ -19274,6 +20341,8 @@ func (c *Client) SpaceFocus(ctx context.Context, target string, reqEditors ...Re
 }
 
 // SpaceRenameWithBody Rename a space and the label of its home.
+//
+// Renames the space and the label on its plexer home. The caller must identify itself and name the space and the new name, which must not conflict with another space.
 //
 // Takes any type of body and a specified content type.
 //
@@ -19292,6 +20361,8 @@ func (c *Client) SpaceRenameWithBody(ctx context.Context, target string, params 
 
 // SpaceRename Rename a space and the label of its home.
 //
+// Renames the space and the label on its plexer home. The caller must identify itself and name the space and the new name, which must not conflict with another space.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with PUT /spaces/{target}/name (the `SpaceRename` operationId).
@@ -19308,6 +20379,8 @@ func (c *Client) SpaceRename(ctx context.Context, target string, params *SpaceRe
 }
 
 // TabWithBody List, create, rename, close or focus a tab in the caller's plexer.
+//
+// Lists, creates, renames, closes or focuses a tab in the caller's plexer. The caller must identify itself and have a configured plexer.
 //
 // Takes any type of body and a specified content type.
 //
@@ -19326,6 +20399,8 @@ func (c *Client) TabWithBody(ctx context.Context, params *TabParams, contentType
 
 // Tab List, create, rename, close or focus a tab in the caller's plexer.
 //
+// Lists, creates, renames, closes or focuses a tab in the caller's plexer. The caller must identify itself and have a configured plexer.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /tabs (the `Tab` operationId).
@@ -19342,6 +20417,8 @@ func (c *Client) Tab(ctx context.Context, params *TabParams, body TabJSONRequest
 }
 
 // TileWithBody Place one more agent in an open tab of the caller's plexer.
+//
+// Launches one agent and places it in the named open tab. The caller must identify itself and name an open tab in its plexer.
 //
 // Takes any type of body and a specified content type.
 //
@@ -19360,6 +20437,8 @@ func (c *Client) TileWithBody(ctx context.Context, tab string, params *TileParam
 
 // Tile Place one more agent in an open tab of the caller's plexer.
 //
+// Launches one agent and places it in the named open tab. The caller must identify itself and name an open tab in its plexer.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /tabs/{tab}/agents (the `Tile` operationId).
@@ -19377,6 +20456,8 @@ func (c *Client) Tile(ctx context.Context, tab string, params *TileParams, body 
 
 // ResolveTarget Resolve one target for the caller, with its holder and whether the caller owns it.
 //
+// Resolves one target relative to the caller and returns its entity, view, lease holder and whether the caller owns it. The caller's credential is required, and the all and cross-space options widen the search only where policy allows.
+//
 // Corresponds with GET /targets/{target} (the `ResolveTarget` operationId).
 func (c *Client) ResolveTarget(ctx context.Context, target string, params *ResolveTargetParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewResolveTargetRequest(c.Server, target, params)
@@ -19391,6 +20472,8 @@ func (c *Client) ResolveTarget(ctx context.Context, target string, params *Resol
 }
 
 // ResolveLifecycle Resolve the agent or pane a lifecycle verb acts on, and where it runs.
+//
+// Resolves the agent or pane a lifecycle verb would act on, and reports where it runs, who holds it and whether the caller owns it. It changes nothing, and the caller's credential is needed to apply caller-relative policy.
 //
 // Corresponds with GET /targets/{target}/lifecycle (the `ResolveLifecycle` operationId).
 func (c *Client) ResolveLifecycle(ctx context.Context, target string, params *ResolveLifecycleParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -19407,6 +20490,8 @@ func (c *Client) ResolveLifecycle(ctx context.Context, target string, params *Re
 
 // QueueList List queued tasks, with history when asked.
 //
+// Lists the queued tasks, with settled history included only when asked. It changes nothing and needs no earlier call.
+//
 // Corresponds with GET /tasks (the `QueueList` operationId).
 func (c *Client) QueueList(ctx context.Context, params *QueueListParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewQueueListRequest(c.Server, params)
@@ -19421,6 +20506,8 @@ func (c *Client) QueueList(ctx context.Context, params *QueueListParams, reqEdit
 }
 
 // EnqueueWithBody Add tasks under one scope and options; all land or none do.
+//
+// Adds the given tasks to the queue atomically under one agent, pack or space scope, so either all of them land or none do. The caller must say who enqueues and give at least one task.
 //
 // Takes any type of body and a specified content type.
 //
@@ -19439,6 +20526,8 @@ func (c *Client) EnqueueWithBody(ctx context.Context, contentType string, body i
 
 // Enqueue Add tasks under one scope and options; all land or none do.
 //
+// Adds the given tasks to the queue atomically under one agent, pack or space scope, so either all of them land or none do. The caller must say who enqueues and give at least one task.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /tasks (the `Enqueue` operationId).
@@ -19456,6 +20545,8 @@ func (c *Client) Enqueue(ctx context.Context, body EnqueueJSONRequestBody, reqEd
 
 // QueueReap Delete a settled task.
 //
+// Deletes a task that has settled. The caller must name the task, and the task must already be settled.
+//
 // Corresponds with DELETE /tasks/{target} (the `QueueReap` operationId).
 func (c *Client) QueueReap(ctx context.Context, target string, params *QueueReapParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewQueueReapRequest(c.Server, target, params)
@@ -19470,6 +20561,8 @@ func (c *Client) QueueReap(ctx context.Context, target string, params *QueueReap
 }
 
 // QueueEditWithBody Replace a queued task's text.
+//
+// Replaces the text of a queued task that is still editable. The caller must identify itself and name the task and the editor.
 //
 // Takes any type of body and a specified content type.
 //
@@ -19488,6 +20581,8 @@ func (c *Client) QueueEditWithBody(ctx context.Context, target string, params *Q
 
 // QueueEdit Replace a queued task's text.
 //
+// Replaces the text of a queued task that is still editable. The caller must identify itself and name the task and the editor.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with PATCH /tasks/{target} (the `QueueEdit` operationId).
@@ -19504,6 +20599,8 @@ func (c *Client) QueueEdit(ctx context.Context, target string, params *QueueEdit
 }
 
 // QueueCancelWithBody Cancel a queued task.
+//
+// Cancels a queued task that can still be cancelled. The caller must name the task.
 //
 // Takes any type of body and a specified content type.
 //
@@ -19522,6 +20619,8 @@ func (c *Client) QueueCancelWithBody(ctx context.Context, target string, params 
 
 // QueueCancel Cancel a queued task.
 //
+// Cancels a queued task that can still be cancelled. The caller must name the task.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /tasks/{target}/cancel (the `QueueCancel` operationId).
@@ -19539,6 +20638,8 @@ func (c *Client) QueueCancel(ctx context.Context, target string, params *QueueCa
 
 // QueueTakeOnWithBody Hand a queued task to a taker.
 //
+// Assigns a queued task to the named taker. The caller must identify itself, name the task and the taker, and the task must still be open to be taken.
+//
 // Takes any type of body and a specified content type.
 //
 // Corresponds with POST /tasks/{target}/take-on (the `QueueTakeOn` operationId).
@@ -19555,6 +20656,8 @@ func (c *Client) QueueTakeOnWithBody(ctx context.Context, target string, params 
 }
 
 // QueueTakeOn Hand a queued task to a taker.
+//
+// Assigns a queued task to the named taker. The caller must identify itself, name the task and the taker, and the task must still be open to be taken.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -21949,8 +23052,19 @@ func NewReclaimRequestWithBody(server string, target string, params *ReclaimPara
 	return req, nil
 }
 
-// NewAgentWaitRequest constructs an http.Request for the AgentWait method
-func NewAgentWaitRequest(server string, target string, params *AgentWaitParams) (*http.Request, error) {
+// NewAgentWaitRequest calls the generic AgentWait builder with application/json body
+func NewAgentWaitRequest(server string, target string, params *AgentWaitParams, body AgentWaitJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewAgentWaitRequestWithBody(server, target, params, "application/json", bodyReader)
+}
+
+// NewAgentWaitRequestWithBody constructs an http.Request for the AgentWait method, with any body, and a specified content type
+func NewAgentWaitRequestWithBody(server string, target string, params *AgentWaitParams, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -21975,41 +23089,12 @@ func NewAgentWaitRequest(server string, target string, params *AgentWaitParams) 
 		return nil, err
 	}
 
-	if params != nil {
-		// queryValues collects non-styled parameters (passthrough, JSON)
-		// that are safe to round-trip through url.Values.Encode().
-		queryValues := queryURL.Query()
-		// rawQueryFragments collects pre-encoded query fragments from
-		// styled parameters, preserving literal commas as delimiters
-		// per the OpenAPI spec (e.g. "color=blue,black,brown").
-		var rawQueryFragments []string
-
-		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "status", params.Status, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
-			return nil, err
-		} else {
-			for _, qp := range strings.Split(queryFrag, "&") {
-				rawQueryFragments = append(rawQueryFragments, qp)
-			}
-		}
-
-		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "timeoutMs", params.TimeoutMs, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
-			return nil, err
-		} else {
-			for _, qp := range strings.Split(queryFrag, "&") {
-				rawQueryFragments = append(rawQueryFragments, qp)
-			}
-		}
-
-		if encoded := queryValues.Encode(); encoded != "" {
-			rawQueryFragments = append(rawQueryFragments, encoded)
-		}
-		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
-	}
-
-	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
 	if err != nil {
 		return nil, err
 	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	if params != nil {
 
@@ -26397,12 +27482,16 @@ type ClientWithResponsesInterface interface {
 
 	// StatusWithResponse List the caller's fleet status rows, with what each linked host knows now.
 	//
+	// Reads the fleet rows the caller may see and refreshes their live facts from each reachable linked host. It changes no agent state; the caller names whose fleet view it wants, or passes null for the default view.
+	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /agents (the `Status` operationId).
 	StatusWithResponse(ctx context.Context, params *StatusParams, reqEditors ...RequestEditorFn) (*StatusResponse, error)
 
 	// SpawnWithBodyWithResponse Launch named agents in the caller's plexer, headless, or on a linked host.
+	//
+	// Starts the requested agents, each with its worktree and placement, after checking the caller, the model, the backend and the fleet's capacity. The caller must be a governed identity, name at least one agent, and give launch settings that are usable with enough capacity left.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -26411,12 +27500,16 @@ type ClientWithResponsesInterface interface {
 
 	// SpawnWithResponse Launch named agents in the caller's plexer, headless, or on a linked host.
 	//
+	// Starts the requested agents, each with its worktree and placement, after checking the caller, the model, the backend and the fleet's capacity. The caller must be a governed identity, name at least one agent, and give launch settings that are usable with enough capacity left.
+	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /agents (the `Spawn` operationId).
 	SpawnWithResponse(ctx context.Context, params *SpawnParams, body SpawnJSONRequestBody, reqEditors ...RequestEditorFn) (*SpawnResponse, error)
 
 	// AdoptAgentWithBodyWithResponse Record an agent orch did not spawn, found in a pane here, as the caller's.
+	//
+	// Registers an agent that orch did not start, found in a readable pane on this machine, and tracks its pane process for liveness. The caller must name a pane that can be read and give the agent's registration details.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -26425,12 +27518,16 @@ type ClientWithResponsesInterface interface {
 
 	// AdoptAgentWithResponse Record an agent orch did not spawn, found in a pane here, as the caller's.
 	//
+	// Registers an agent that orch did not start, found in a readable pane on this machine, and tracks its pane process for liveness. The caller must name a pane that can be read and give the agent's registration details.
+	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /agents/adopt (the `AdoptAgent` operationId).
 	AdoptAgentWithResponse(ctx context.Context, params *AdoptAgentParams, body AdoptAgentJSONRequestBody, reqEditors ...RequestEditorFn) (*AdoptAgentResponse, error)
 
 	// CloseTargetsWithResponse Plan which agents a close would end, and any refusal, without closing them.
+	//
+	// Plans which agents a close would end, and why any would be refused, without ending any of them. The caller must be the human or an orch, and each named agent must fall within its close authority.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -26439,12 +27536,16 @@ type ClientWithResponsesInterface interface {
 
 	// SpawnHeadlessWithBodyWithResponse Launch one agent detached or on a held terminal, here or on a linked host.
 	//
+	// Starts one agent detached or on a held terminal, here or on a linked host, and can queue its first prompt. The caller must supply governance and complete launch details, and the prompt may be null only for a launch on a linked host.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /agents/headless (the `SpawnHeadless` operationId).
 	SpawnHeadlessWithBodyWithResponse(ctx context.Context, params *SpawnHeadlessParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SpawnHeadlessResponse, error)
 
 	// SpawnHeadlessWithResponse Launch one agent detached or on a held terminal, here or on a linked host.
+	//
+	// Starts one agent detached or on a held terminal, here or on a linked host, and can queue its first prompt. The caller must supply governance and complete launch details, and the prompt may be null only for a launch on a linked host.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -26453,12 +27554,16 @@ type ClientWithResponsesInterface interface {
 
 	// OrphansWithResponse List agents with no live holder.
 	//
+	// Lists the live agents that have no live holder, and changes nothing. The caller needs no identity.
+	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /agents/orphans (the `Orphans` operationId).
 	OrphansWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*OrphansResponse, error)
 
 	// OwnedAgentsWithResponse List the agents the caller holds a lease on.
+	//
+	// Lists the agent keys the caller holds a lease on, optionally leaving out agents known to be dead. It changes nothing, and the caller's credential is needed to decide ownership.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -26467,12 +27572,16 @@ type ClientWithResponsesInterface interface {
 
 	// ReapWithBodyWithResponse Reap one agent, or every dead candidate.
 	//
+	// Deletes the named agent's record once its process is proven gone, or deletes every dead candidate when dead is set. The caller must name a target or set dead, and setting dead requires governance identity.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /agents/reap (the `Reap` operationId).
 	ReapWithBodyWithResponse(ctx context.Context, params *ReapParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReapResponse, error)
 
 	// ReapWithResponse Reap one agent, or every dead candidate.
+	//
+	// Deletes the named agent's record once its process is proven gone, or deletes every dead candidate when dead is set. The caller must name a target or set dead, and setting dead requires governance identity.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -26481,12 +27590,16 @@ type ClientWithResponsesInterface interface {
 
 	// ReapCandidatesWithResponse List the agents reap would take.
 	//
+	// Lists the agents that reap would delete, without deleting any of them. The caller must send the governance identity used to classify the candidates.
+	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /agents/reap-candidates (the `ReapCandidates` operationId).
 	ReapCandidatesWithResponse(ctx context.Context, params *ReapCandidatesParams, reqEditors ...RequestEditorFn) (*ReapCandidatesResponse, error)
 
 	// QuestionWithBodyWithResponse Record a question an agent asks, pending until it is answered.
+	//
+	// Records an agent's question, or replaces an earlier one, and wakes anything waiting on questions. The agent must exist.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -26495,12 +27608,16 @@ type ClientWithResponsesInterface interface {
 
 	// QuestionWithResponse Record a question an agent asks, pending until it is answered.
 	//
+	// Records an agent's question, or replaces an earlier one, and wakes anything waiting on questions. The agent must exist.
+	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /agents/{agentId}/questions (the `Question` operationId).
 	QuestionWithResponse(ctx context.Context, agentId string, body QuestionJSONRequestBody, reqEditors ...RequestEditorFn) (*QuestionResponse, error)
 
 	// DropQuestionWithResponse Drop a pending question without an answer.
+	//
+	// Drops a pending question without an answer and wakes anything waiting on questions. The agent must exist.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -26509,12 +27626,16 @@ type ClientWithResponsesInterface interface {
 
 	// AwaitAnswerWithResponse Long-poll one question for its answer.
 	//
+	// Waits up to the given time for the named question to be answered or dropped, and reports it as pending when the wait runs out. The question must belong to the given agent.
+	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /agents/{agentId}/questions/{questionId}/answer (the `AwaitAnswer` operationId).
 	AwaitAnswerWithResponse(ctx context.Context, agentId string, questionId string, params *AwaitAnswerParams, reqEditors ...RequestEditorFn) (*AwaitAnswerResponse, error)
 
 	// EnvironmentLabelsWithResponse Read the pane labels an agent's environment shows for its name.
+	//
+	// Reads the labels the agent's environment shows for its name, or null when none are displayed. The caller supplies the environment id.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -26523,12 +27644,16 @@ type ClientWithResponsesInterface interface {
 
 	// AgentClosedWithResponse End an agent where it runs and record the ending.
 	//
+	// Records that the agent has ended and announces its closure, and does nothing when the agent has already ended or been reaped. The agent's process must already be gone before the closure is recorded.
+	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with DELETE /agents/{key} (the `AgentClosed` operationId).
 	AgentClosedWithResponse(ctx context.Context, key string, params *AgentClosedParams, reqEditors ...RequestEditorFn) (*AgentClosedResponse, error)
 
 	// AttachWithResponse Bind this connection's delivery link for an agent and report its open outbox count.
+	//
+	// Binds this connection as the agent's delivery link and reports its count of open deliveries. The agent must exist.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -26537,12 +27662,16 @@ type ClientWithResponsesInterface interface {
 
 	// ControlOutcomeWithBodyWithResponse Record the outcome of a control command an agent's harness applied.
 	//
+	// Records the outcome of a control command an agent's harness applied, including the applied state or error. The report must carry the control id, the agent key and the command.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /agents/{key}/control-outcomes (the `ControlOutcome` operationId).
 	ControlOutcomeWithBodyWithResponse(ctx context.Context, key string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ControlOutcomeResponse, error)
 
 	// ControlOutcomeWithResponse Record the outcome of a control command an agent's harness applied.
+	//
+	// Records the outcome of a control command an agent's harness applied, including the applied state or error. The report must carry the control id, the agent key and the command.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -26551,12 +27680,16 @@ type ClientWithResponsesInterface interface {
 
 	// ReportHarnessEventWithBodyWithResponse Publish harness events an agent's extension saw.
 	//
+	// Publishes the harness events an agent's extension saw, unless reports from that agent are being ignored right now. At least one event is required.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /agents/{key}/events (the `ReportHarnessEvent` operationId).
 	ReportHarnessEventWithBodyWithResponse(ctx context.Context, key string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReportHarnessEventResponse, error)
 
 	// ReportHarnessEventWithResponse Publish harness events an agent's extension saw.
+	//
+	// Publishes the harness events an agent's extension saw, unless reports from that agent are being ignored right now. At least one event is required.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -26565,12 +27698,16 @@ type ClientWithResponsesInterface interface {
 
 	// NotifyWithBodyWithResponse Show an agent's state change or question on its pane.
 	//
+	// Shows an agent's question or state change on its pane under the current notification settings. The agent's pane must be reachable.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /agents/{key}/notifications (the `Notify` operationId).
 	NotifyWithBodyWithResponse(ctx context.Context, key string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*NotifyResponse, error)
 
 	// NotifyWithResponse Show an agent's state change or question on its pane.
+	//
+	// Shows an agent's question or state change on its pane under the current notification settings. The agent's pane must be reachable.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -26579,12 +27716,16 @@ type ClientWithResponsesInterface interface {
 
 	// ReportPromptWithBodyWithResponse Record a prompt an agent's session took.
 	//
+	// Records a prompt the agent's session took, with the delivery that carried it when there is one, and wakes anything interested. The agent key and the prompt are required.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /agents/{key}/prompts (the `ReportPrompt` operationId).
 	ReportPromptWithBodyWithResponse(ctx context.Context, key string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReportPromptResponse, error)
 
 	// ReportPromptWithResponse Record a prompt an agent's session took.
+	//
+	// Records a prompt the agent's session took, with the delivery that carried it when there is one, and wakes anything interested. The agent key and the prompt are required.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -26593,12 +27734,16 @@ type ClientWithResponsesInterface interface {
 
 	// AgentReadWithBodyWithResponse Read an agent's result, tail or session, here or over its host's link.
 	//
+	// Reads the agent's chosen result, session tail or session from the store on the host where it runs, and names that host. The caller must be allowed to resolve the agent, and the request must name a supported read mode.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /agents/{key}/read (the `AgentRead` operationId).
 	AgentReadWithBodyWithResponse(ctx context.Context, key string, params *AgentReadParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AgentReadResponse, error)
 
 	// AgentReadWithResponse Read an agent's result, tail or session, here or over its host's link.
+	//
+	// Reads the agent's chosen result, session tail or session from the store on the host where it runs, and names that host. The caller must be allowed to resolve the agent, and the request must name a supported read mode.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -26607,12 +27752,16 @@ type ClientWithResponsesInterface interface {
 
 	// ReportResultWithBodyWithResponse Record an agent's finished result.
 	//
+	// Records an agent's finished result and wakes anything interested, unless reports from that agent are ignored. The agent key and the result are required.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /agents/{key}/result (the `ReportResult` operationId).
 	ReportResultWithBodyWithResponse(ctx context.Context, key string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReportResultResponse, error)
 
 	// ReportResultWithResponse Record an agent's finished result.
+	//
+	// Records an agent's finished result and wakes anything interested, unless reports from that agent are ignored. The agent key and the result are required.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -26621,12 +27770,16 @@ type ClientWithResponsesInterface interface {
 
 	// ScreenDetachWithResponse Stop streaming a screen on this connection; the agent keeps running.
 	//
+	// Stops this connection's screen stream and leaves the agent running. The caller must have attached that screen on this connection first.
+	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with DELETE /agents/{key}/screen (the `ScreenDetach` operationId).
 	ScreenDetachWithResponse(ctx context.Context, key string, reqEditors ...RequestEditorFn) (*ScreenDetachResponse, error)
 
 	// AttachScreenWithResponse Stream an agent's screen, a snapshot first, here or relayed over its host's link.
+	//
+	// Starts streaming the agent's screen to this connection, beginning with a snapshot, whether the agent runs here or on a linked host. The caller must identify itself and name the agent.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -26635,12 +27788,16 @@ type ClientWithResponsesInterface interface {
 
 	// ScreenInputWithBodyWithResponse Write keystrokes to the terminal of an attached screen.
 	//
+	// Writes the keystrokes to the terminal of the attached screen. The caller must attach that screen on this connection first.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /agents/{key}/screen/input (the `ScreenInput` operationId).
 	ScreenInputWithBodyWithResponse(ctx context.Context, key string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ScreenInputResponse, error)
 
 	// ScreenInputWithResponse Write keystrokes to the terminal of an attached screen.
+	//
+	// Writes the keystrokes to the terminal of the attached screen. The caller must attach that screen on this connection first.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -26649,12 +27806,16 @@ type ClientWithResponsesInterface interface {
 
 	// ScreenResizeWithBodyWithResponse Set the terminal size of an attached screen.
 	//
+	// Sets the size of the terminal screen attached to this connection. The caller must attach that screen on this connection first.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PUT /agents/{key}/screen/size (the `ScreenResize` operationId).
 	ScreenResizeWithBodyWithResponse(ctx context.Context, key string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ScreenResizeResponse, error)
 
 	// ScreenResizeWithResponse Set the terminal size of an attached screen.
+	//
+	// Sets the size of the terminal screen attached to this connection. The caller must attach that screen on this connection first.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -26663,12 +27824,16 @@ type ClientWithResponsesInterface interface {
 
 	// ReportStatusWithBodyWithResponse Apply a status patch an agent's harness reports.
 	//
+	// Applies a status patch the agent's harness reports and wakes anything interested, unless reports from that agent are ignored. The agent key and the patch are required.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /agents/{key}/status (the `ReportStatus` operationId).
 	ReportStatusWithBodyWithResponse(ctx context.Context, key string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReportStatusResponse, error)
 
 	// ReportStatusWithResponse Apply a status patch an agent's harness reports.
+	//
+	// Applies a status patch the agent's harness reports and wakes anything interested, unless reports from that agent are ignored. The agent key and the patch are required.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -26677,12 +27842,16 @@ type ClientWithResponsesInterface interface {
 
 	// ToolGateWithBodyWithResponse Rule on a tool call an agent is about to make: run, refuse or lock.
 	//
+	// Rules on a tool call the agent is about to make, answering run, refuse or lock under its read-only and command settings. The agent must exist, and an unknown agent is refused.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /agents/{key}/tool-gate (the `ToolGate` operationId).
 	ToolGateWithBodyWithResponse(ctx context.Context, key string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ToolGateResponse, error)
 
 	// ToolGateWithResponse Rule on a tool call an agent is about to make: run, refuse or lock.
+	//
+	// Rules on a tool call the agent is about to make, answering run, refuse or lock under its read-only and command settings. The agent must exist, and an unknown agent is refused.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -26691,12 +27860,16 @@ type ClientWithResponsesInterface interface {
 
 	// AgentWorktreeWithBodyWithResponse Land an agent's branch on its base, or remove its worktree.
 	//
+	// Lands the agent's branch on its base or removes its worktree, on the host that owns the worktree. The caller must identify itself and name an agent that has a worktree.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /agents/{key}/worktree (the `AgentWorktree` operationId).
 	AgentWorktreeWithBodyWithResponse(ctx context.Context, key string, params *AgentWorktreeParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AgentWorktreeResponse, error)
 
 	// AgentWorktreeWithResponse Land an agent's branch on its base, or remove its worktree.
+	//
+	// Lands the agent's branch on its base or removes its worktree, on the host that owns the worktree. The caller must identify itself and name an agent that has a worktree.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -26705,12 +27878,16 @@ type ClientWithResponsesInterface interface {
 
 	// PeerViewWithResponse List the agents one agent may see, with their spaces and drive state.
 	//
+	// Returns the agents one agent may see, with their spaces and drive state, optionally limited to named keys, spaces and the project root. The caller supplies its own agent key.
+	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /agents/{ownKey}/peers (the `PeerView` operationId).
 	PeerViewWithResponse(ctx context.Context, ownKey string, params *PeerViewParams, reqEditors ...RequestEditorFn) (*PeerViewResponse, error)
 
 	// AgentStatusWithResponse Read one agent's status row.
+	//
+	// Returns the stored status report for the named agent, or null when it has none. It changes nothing and needs no earlier call; the caller gives the agent's target.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -26719,12 +27896,16 @@ type ClientWithResponsesInterface interface {
 
 	// AbortWithBodyWithResponse Cancel an agent's current turn wherever it runs.
 	//
+	// Cancels the agent's current turn where it runs and reports whether the turn was aborted or could not be controlled. The caller identifies the target agent and needs no lease on it.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /agents/{target}/abort (the `Abort` operationId).
 	AbortWithBodyWithResponse(ctx context.Context, target string, params *AbortParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AbortResponse, error)
 
 	// AbortWithResponse Cancel an agent's current turn wherever it runs.
+	//
+	// Cancels the agent's current turn where it runs and reports whether the turn was aborted or could not be controlled. The caller identifies the target agent and needs no lease on it.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -26733,12 +27914,16 @@ type ClientWithResponsesInterface interface {
 
 	// ClearSessionWithBodyWithResponse Give an agent a clean session and answer once it is back.
 	//
+	// Gives the agent a clean session and waits until it reports idle again, including through its linked host. The agent must not be mid-turn, so abort a running turn first, and the caller must have write authority over it.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /agents/{target}/clear (the `ClearSession` operationId).
 	ClearSessionWithBodyWithResponse(ctx context.Context, target string, params *ClearSessionParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ClearSessionResponse, error)
 
 	// ClearSessionWithResponse Give an agent a clean session and answer once it is back.
+	//
+	// Gives the agent a clean session and waits until it reports idle again, including through its linked host. The agent must not be mid-turn, so abort a running turn first, and the caller must have write authority over it.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -26747,12 +27932,16 @@ type ClientWithResponsesInterface interface {
 
 	// DispatchWithBodyWithResponse Queue a prompt to an agent, delivered on its link.
 	//
+	// Queues the prompt for delivery to the agent on the host where it runs, and can add a worker header under that project's rules. The caller must identify itself and have authority to write to the target agent.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /agents/{target}/dispatch (the `Dispatch` operationId).
 	DispatchWithBodyWithResponse(ctx context.Context, target string, params *DispatchParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DispatchResponse, error)
 
 	// DispatchWithResponse Queue a prompt to an agent, delivered on its link.
+	//
+	// Queues the prompt for delivery to the agent on the host where it runs, and can add a worker header under that project's rules. The caller must identify itself and have authority to write to the target agent.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -26761,12 +27950,16 @@ type ClientWithResponsesInterface interface {
 
 	// SetHandleWithBodyWithResponse Move an agent's pane handle to a new handle on this machine.
 	//
+	// Replaces the pane handle recorded for an existing agent on this machine with the new one. The caller must have governance authority and supply the new local pane handle.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PUT /agents/{target}/handle (the `SetHandle` operationId).
 	SetHandleWithBodyWithResponse(ctx context.Context, target string, params *SetHandleParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetHandleResponse, error)
 
 	// SetHandleWithResponse Move an agent's pane handle to a new handle on this machine.
+	//
+	// Replaces the pane handle recorded for an existing agent on this machine with the new one. The caller must have governance authority and supply the new local pane handle.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -26775,12 +27968,16 @@ type ClientWithResponsesInterface interface {
 
 	// DetachWithResponse Release the caller's lease on an agent.
 	//
+	// Releases the caller's lease on the named agent and reports whether a lease was released. The caller identifies itself and the agent, and uses steal only when it is authorized to take the agent.
+	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with DELETE /agents/{target}/lease (the `Detach` operationId).
 	DetachWithResponse(ctx context.Context, target string, params *DetachParams, reqEditors ...RequestEditorFn) (*DetachResponse, error)
 
 	// LifecycleWithBodyWithResponse Reload or restart an agent's harness and answer once its bridge is back.
+	//
+	// Reloads or restarts the agent's harness where it runs, and rewrites the stored record when a relaunch changes its configuration. The caller must have write authority over the target agent.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -26789,12 +27986,16 @@ type ClientWithResponsesInterface interface {
 
 	// LifecycleWithResponse Reload or restart an agent's harness and answer once its bridge is back.
 	//
+	// Reloads or restarts the agent's harness where it runs, and rewrites the stored record when a relaunch changes its configuration. The caller must have write authority over the target agent.
+	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /agents/{target}/lifecycle (the `Lifecycle` operationId).
 	LifecycleWithResponse(ctx context.Context, target string, params *LifecycleParams, body LifecycleJSONRequestBody, reqEditors ...RequestEditorFn) (*LifecycleResponse, error)
 
 	// ProcessLiveWithResponse Say whether an agent's recorded process is live.
+	//
+	// Reports whether the agent's recorded process is alive, and changes neither the process nor the agent. The caller supplies the agent target.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -26803,12 +28004,16 @@ type ClientWithResponsesInterface interface {
 
 	// MessageWithBodyWithResponse Put text in front of an agent: your worker, your lead, or a paired orch. To an asking worker it is the answer.
 	//
+	// Delivers the text to the target's route, or answers the question the target is waiting on when a question id is given. The caller must be registered so orchd knows the sender, and the target must resolve under message governance.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /agents/{target}/messages (the `Message` operationId).
 	MessageWithBodyWithResponse(ctx context.Context, target string, params *MessageParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MessageResponse, error)
 
 	// MessageWithResponse Put text in front of an agent: your worker, your lead, or a paired orch. To an asking worker it is the answer.
+	//
+	// Delivers the text to the target's route, or answers the question the target is waiting on when a question id is given. The caller must be registered so orchd knows the sender, and the target must resolve under message governance.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -26817,12 +28022,16 @@ type ClientWithResponsesInterface interface {
 
 	// SetModelWithBodyWithResponse Switch a running agent's model, wherever it runs.
 	//
+	// Asks the running agent to switch to the given model and returns once the agent confirms the change. The caller must have write authority, and the agent must be able to receive control.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PUT /agents/{target}/model (the `SetModel` operationId).
 	SetModelWithBodyWithResponse(ctx context.Context, target string, params *SetModelParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetModelResponse, error)
 
 	// SetModelWithResponse Switch a running agent's model, wherever it runs.
+	//
+	// Asks the running agent to switch to the given model and returns once the agent confirms the change. The caller must have write authority, and the agent must be able to receive control.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -26831,12 +28040,16 @@ type ClientWithResponsesInterface interface {
 
 	// RenameWithBodyWithResponse Rename an agent and its chrome in its plexer.
 	//
+	// Changes the stored name of the agent, then updates the label on its pane, and a pane failure does not undo the new name. The caller must have authority over the agent and give a valid name.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PUT /agents/{target}/name (the `Rename` operationId).
 	RenameWithBodyWithResponse(ctx context.Context, target string, params *RenameParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RenameResponse, error)
 
 	// RenameWithResponse Rename an agent and its chrome in its plexer.
+	//
+	// Changes the stored name of the agent, then updates the label on its pane, and a pane failure does not undo the new name. The caller must have authority over the agent and give a valid name.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -26845,12 +28058,16 @@ type ClientWithResponsesInterface interface {
 
 	// AgentPaneWithBodyWithResponse Work an agent's pane: a group read or a pane action.
 	//
+	// Applies the requested pane operation, a group read or a pane action, to the agent. The caller must identify itself and name an agent it may control.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /agents/{target}/pane (the `AgentPane` operationId).
 	AgentPaneWithBodyWithResponse(ctx context.Context, target string, params *AgentPaneParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AgentPaneResponse, error)
 
 	// AgentPaneWithResponse Work an agent's pane: a group read or a pane action.
+	//
+	// Applies the requested pane operation, a group read or a pane action, to the agent. The caller must identify itself and name an agent it may control.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -26859,6 +28076,8 @@ type ClientWithResponsesInterface interface {
 
 	// ReclaimWithBodyWithResponse Reclaim an agent's record, and with relaunch set its harness, extension and model.
 	//
+	// Takes back the agent's session claim and, when relaunch is set, replaces its harness, extension and model settings. The caller must have authority over the agent, and a configuration change needs the relaunch details.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /agents/{target}/reclaim (the `Reclaim` operationId).
@@ -26866,19 +28085,34 @@ type ClientWithResponsesInterface interface {
 
 	// ReclaimWithResponse Reclaim an agent's record, and with relaunch set its harness, extension and model.
 	//
+	// Takes back the agent's session claim and, when relaunch is set, replaces its harness, extension and model settings. The caller must have authority over the agent, and a configuration change needs the relaunch details.
+	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /agents/{target}/reclaim (the `Reclaim` operationId).
 	ReclaimWithResponse(ctx context.Context, target string, params *ReclaimParams, body ReclaimJSONRequestBody, reqEditors ...RequestEditorFn) (*ReclaimResponse, error)
 
-	// AgentWaitWithResponse Hold until an agent reports a state or the timeout passes.
+	// AgentWaitWithBodyWithResponse Hold until an agent reports a state, comes up, stores a result or is registered, or the timeout passes.
 	//
-	// Returns a wrapper object for the known response body format(s).
+	// Holds until the agent meets the named condition or the timeout passes, and reports whether it was met along with the last reported state. The caller must be allowed to resolve the agent, and the timeout must be a positive whole number of milliseconds.
 	//
-	// Corresponds with GET /agents/{target}/wait (the `AgentWait` operationId).
-	AgentWaitWithResponse(ctx context.Context, target string, params *AgentWaitParams, reqEditors ...RequestEditorFn) (*AgentWaitResponse, error)
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /agents/{target}/wait (the `AgentWait` operationId).
+	AgentWaitWithBodyWithResponse(ctx context.Context, target string, params *AgentWaitParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AgentWaitResponse, error)
+
+	// AgentWaitWithResponse Hold until an agent reports a state, comes up, stores a result or is registered, or the timeout passes.
+	//
+	// Holds until the agent meets the named condition or the timeout passes, and reports whether it was met along with the last reported state. The caller must be allowed to resolve the agent, and the timeout must be a positive whole number of milliseconds.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /agents/{target}/wait (the `AgentWait` operationId).
+	AgentWaitWithResponse(ctx context.Context, target string, params *AgentWaitParams, body AgentWaitJSONRequestBody, reqEditors ...RequestEditorFn) (*AgentWaitResponse, error)
 
 	// HarnessCataloguesWithBodyWithResponse Ask each named harness what models it can run, here or on a linked host.
+	//
+	// Returns each selected harness's models, its suggested model and any error that harness reported. The caller selects the harnesses, and names a configured reachable host when asking remotely.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -26887,12 +28121,16 @@ type ClientWithResponsesInterface interface {
 
 	// HarnessCataloguesWithResponse Ask each named harness what models it can run, here or on a linked host.
 	//
+	// Returns each selected harness's models, its suggested model and any error that harness reported. The caller selects the harnesses, and names a configured reachable host when asking remotely.
+	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /catalogues/lookup (the `HarnessCatalogues` operationId).
 	HarnessCataloguesWithResponse(ctx context.Context, body HarnessCataloguesJSONRequestBody, reqEditors ...RequestEditorFn) (*HarnessCataloguesResponse, error)
 
 	// CatalogueRefreshWithBodyWithResponse Forget a host's stored model catalogues and ask its harnesses again.
+	//
+	// Clears the stored model catalogues for a host and asks its harnesses to list their models again. The caller must name a configured reachable host, or pass null for this machine.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -26901,12 +28139,16 @@ type ClientWithResponsesInterface interface {
 
 	// CatalogueRefreshWithResponse Forget a host's stored model catalogues and ask its harnesses again.
 	//
+	// Clears the stored model catalogues for a host and asks its harnesses to list their models again. The caller must name a configured reachable host, or pass null for this machine.
+	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /catalogues/refresh (the `CatalogueRefresh` operationId).
 	CatalogueRefreshWithResponse(ctx context.Context, body CatalogueRefreshJSONRequestBody, reqEditors ...RequestEditorFn) (*CatalogueRefreshResponse, error)
 
 	// CommandUnlockWithResponse Release the command locks a process holds.
+	//
+	// Releases every command lock held by the given process, and calling it again does nothing. The caller calls it once its locked work has finished.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -26915,12 +28157,16 @@ type ClientWithResponsesInterface interface {
 
 	// CommandLockWithBodyWithResponse Ask whether a command may run now, taking the lock when it may.
 	//
+	// Takes every matching command lock and reports run, or reports wait or gave-up without taking any lock while another live process holds a matching pattern. A blocked command is not an error. With hold false the reply comes at once. With hold true orchd holds the request until the command may run or the wait limit has passed, and the reply is run or gave-up.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /command-locks (the `CommandLock` operationId).
 	CommandLockWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CommandLockResponse, error)
 
 	// CommandLockWithResponse Ask whether a command may run now, taking the lock when it may.
+	//
+	// Takes every matching command lock and reports run, or reports wait or gave-up without taking any lock while another live process holds a matching pattern. A blocked command is not an error. With hold false the reply comes at once. With hold true orchd holds the request until the command may run or the wait limit has passed, and the reply is run or gave-up.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -26929,12 +28175,16 @@ type ClientWithResponsesInterface interface {
 
 	// CouncilConveneWithBodyWithResponse Convene a council: launch each member read-only and record the council.
 	//
+	// Launches each council member read-only and records the council. The caller must identify itself and name at least one member, and the council setup must be valid and not conflicting.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /councils (the `CouncilConvene` operationId).
 	CouncilConveneWithBodyWithResponse(ctx context.Context, params *CouncilConveneParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CouncilConveneResponse, error)
 
 	// CouncilConveneWithResponse Convene a council: launch each member read-only and record the council.
+	//
+	// Launches each council member read-only and records the council. The caller must identify itself and name at least one member, and the council setup must be valid and not conflicting.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -26943,12 +28193,16 @@ type ClientWithResponsesInterface interface {
 
 	// CouncilCloseWithResponse Close a council and every member still running.
 	//
+	// Closes the named council and ends each of its members that is still running. The caller must identify itself and name the council.
+	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with DELETE /councils/{name} (the `CouncilClose` operationId).
 	CouncilCloseWithResponse(ctx context.Context, name string, params *CouncilCloseParams, reqEditors ...RequestEditorFn) (*CouncilCloseResponse, error)
 
 	// CouncilMessageWithBodyWithResponse Send one message to every member still writing the current round.
+	//
+	// Sends the message to every member still writing the council's current round. The caller must identify itself and name the council, and the current round must still accept writing.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -26957,12 +28211,16 @@ type ClientWithResponsesInterface interface {
 
 	// CouncilMessageWithResponse Send one message to every member still writing the current round.
 	//
+	// Sends the message to every member still writing the council's current round. The caller must identify itself and name the council, and the current round must still accept writing.
+	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /councils/{name}/messages (the `CouncilMessage` operationId).
 	CouncilMessageWithResponse(ctx context.Context, name string, params *CouncilMessageParams, body CouncilMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*CouncilMessageResponse, error)
 
 	// CouncilRoundWithBodyWithResponse Send a council's next round to each sitting member.
+	//
+	// Sends the next subject round to each member still sitting in the council. The caller must identify itself and name the council and the subject.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -26971,12 +28229,16 @@ type ClientWithResponsesInterface interface {
 
 	// CouncilRoundWithResponse Send a council's next round to each sitting member.
 	//
+	// Sends the next subject round to each member still sitting in the council. The caller must identify itself and name the council and the subject.
+	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /councils/{name}/rounds (the `CouncilRound` operationId).
 	CouncilRoundWithResponse(ctx context.Context, name string, params *CouncilRoundParams, body CouncilRoundJSONRequestBody, reqEditors ...RequestEditorFn) (*CouncilRoundResponse, error)
 
 	// CouncilScoresWithResponse List every review of a council, with each run's model and cost.
+	//
+	// Lists every review the council holds, with each run's model and cost. It changes nothing, and the caller must name the council.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -26985,12 +28247,16 @@ type ClientWithResponsesInterface interface {
 
 	// CleanWithBodyWithResponse Sweep the store of stale rows and orphan worktrees.
 	//
+	// Removes malformed presence data and closes outboxes for dead targets, and optionally deletes dead records and orphan worktrees. The caller must be authorized, and worktrees are swept only when a repository is named.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /daemon/clean (the `Clean` operationId).
 	CleanWithBodyWithResponse(ctx context.Context, params *CleanParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CleanResponse, error)
 
 	// CleanWithResponse Sweep the store of stale rows and orphan worktrees.
+	//
+	// Removes malformed presence data and closes outboxes for dead targets, and optionally deletes dead records and orphan worktrees. The caller must be authorized, and worktrees are swept only when a repository is named.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -26999,12 +28265,16 @@ type ClientWithResponsesInterface interface {
 
 	// ReloadWithResponse Re-exec orchd on the installed code, ending every agent it holds.
 	//
+	// Restarts orchd on the installed code, which ends every agent it holds. The caller must be authorized to reload the daemon and accept that those agents will end.
+	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /daemon/reload (the `Reload` operationId).
 	ReloadWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ReloadResponse, error)
 
 	// DaemonStatusWithResponse Report orchd's pid, start time, uptime, code hash, socket and subsystems.
+	//
+	// Reports orchd's process, uptime, code hash, socket, held agents and subsystem state. It changes nothing.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -27013,12 +28283,16 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateCheckWithResponse Compare the release channel with the installed orch.
 	//
+	// Compares the configured release channel with the installed orch and reports whether a newer release exists. orchd must be running and able to reach the package registry.
+	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /daemon/update (the `UpdateCheck` operationId).
 	UpdateCheckWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*UpdateCheckResponse, error)
 
 	// UpdateWithBodyWithResponse Install the confirmed release of orch and restart orchd on it.
+	//
+	// Installs the release the human confirmed and restarts orchd on it. The human must first check the available release and confirm that exact version.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -27027,12 +28301,16 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateWithResponse Install the confirmed release of orch and restart orchd on it.
 	//
+	// Installs the release the human confirmed and restarts orchd on it. The human must first check the available release and confirm that exact version.
+	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /daemon/update (the `Update` operationId).
 	UpdateWithResponse(ctx context.Context, params *UpdateParams, body UpdateJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateResponse, error)
 
 	// AckWithResponse Mark one outbox delivery as acknowledged.
+	//
+	// Marks one outbox delivery as acknowledged, so it is no longer outstanding. The delivery id must name an outbox item that is in a valid state.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -27041,12 +28319,16 @@ type ClientWithResponsesInterface interface {
 
 	// DoctorWithBodyWithResponse Run doctor's checks, applying every safe fix when fix is set.
 	//
+	// Runs the selected machine and project checks, and applies the safe fixes, or only the named fixes, when asked. The caller gives its project directory, which is needed when a narrowed set of fixes is applied.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /doctor (the `Doctor` operationId).
 	DoctorWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DoctorResponse, error)
 
 	// DoctorWithResponse Run doctor's checks, applying every safe fix when fix is set.
+	//
+	// Runs the selected machine and project checks, and applies the safe fixes, or only the named fixes, when asked. The caller gives its project directory, which is needed when a narrowed set of fixes is applied.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -27055,12 +28337,16 @@ type ClientWithResponsesInterface interface {
 
 	// EndStreamsWithResponse End every CLI stream subscribed to this orchd.
 	//
+	// Stops every CLI event or monitor stream subscribed to this orchd and reports how many ended. It ends those streams rather than this connection, and a stream that fails to stop is skipped.
+	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with DELETE /events/subscriptions (the `EndStreams` operationId).
 	EndStreamsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*EndStreamsResponse, error)
 
 	// SubscribeEventsWithBodyWithResponse Subscribe this connection to the event log, from a place when given.
+	//
+	// Subscribes this connection to future events, replaying from the given place when one is set. The connection must stay open, and a caller may hold only one monitor stream, so a second is refused.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -27069,12 +28355,16 @@ type ClientWithResponsesInterface interface {
 
 	// SubscribeEventsWithResponse Subscribe this connection to the event log, from a place when given.
 	//
+	// Subscribes this connection to future events, replaying from the given place when one is set. The connection must stay open, and a caller may hold only one monitor stream, so a second is refused.
+	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /events/subscriptions (the `SubscribeEvents` operationId).
 	SubscribeEventsWithResponse(ctx context.Context, params *SubscribeEventsParams, body SubscribeEventsJSONRequestBody, reqEditors ...RequestEditorFn) (*SubscribeEventsResponse, error)
 
 	// FleetWithResponse List every agent view, presence entry and entity in the fleet.
+	//
+	// Returns every agent view, presence entry and entity in the fleet, with backend entities left out when asked. It changes nothing and needs only a valid request.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -27083,12 +28373,16 @@ type ClientWithResponsesInterface interface {
 
 	// CapacityWithResponse Report fleet capacity, narrowed to a pack when one is named.
 	//
+	// Reports how much capacity the fleet has, narrowed to one pack when the request names it. It is read-only and needs no earlier agent operation.
+	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /fleet/capacity (the `Capacity` operationId).
 	CapacityWithResponse(ctx context.Context, params *CapacityParams, reqEditors ...RequestEditorFn) (*CapacityResponse, error)
 
 	// GrantsWithResponse List grant requests here and on each linked host.
+	//
+	// Lists the pending grant requests held here and on each linked host, and reports any host it could not reach. It changes no approval, and an unreachable link is reported rather than refused.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -27097,12 +28391,16 @@ type ClientWithResponsesInterface interface {
 
 	// GrantSignerWithResponse Read the signer orchd holds for this host.
 	//
+	// Reports the signer orchd holds, or null when no signer is selected. It changes nothing and needs orchd to be running.
+	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /grants/signer (the `GrantSigner` operationId).
 	GrantSignerWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GrantSignerResponse, error)
 
 	// GrantSignerSetWithBodyWithResponse Set, change or turn off the signer.
+	//
+	// Changes which signer approves grants, or returns the enrollment step still needed to finish choosing one. The human operator must start the change, and changing an already enrolled signer requires its signed approval.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -27111,12 +28409,16 @@ type ClientWithResponsesInterface interface {
 
 	// GrantSignerSetWithResponse Set, change or turn off the signer.
 	//
+	// Changes which signer approves grants, or returns the enrollment step still needed to finish choosing one. The human operator must start the change, and changing an already enrolled signer requires its signed approval.
+	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PUT /grants/signer (the `GrantSignerSet` operationId).
 	GrantSignerSetWithResponse(ctx context.Context, params *GrantSignerSetParams, body GrantSignerSetJSONRequestBody, reqEditors ...RequestEditorFn) (*GrantSignerSetResponse, error)
 
 	// GrantTestWithBodyWithResponse Record a test grant request, or use a test's signed approval once.
+	//
+	// Creates a harmless test request for signing, or spends a test approval once and reports whether it was accepted. The human operator must first choose a garm signer, then have that signer sign the test request before submitting its id.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -27125,12 +28427,16 @@ type ClientWithResponsesInterface interface {
 
 	// GrantTestWithResponse Record a test grant request, or use a test's signed approval once.
 	//
+	// Creates a harmless test request for signing, or spends a test approval once and reports whether it was accepted. The human operator must first choose a garm signer, then have that signer sign the test request before submitting its id.
+	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /grants/tests (the `GrantTest` operationId).
 	GrantTestWithResponse(ctx context.Context, params *GrantTestParams, body GrantTestJSONRequestBody, reqEditors ...RequestEditorFn) (*GrantTestResponse, error)
 
 	// GrantChallengeWithBodyWithResponse Issue the challenge the human signs to approve a grant request.
+	//
+	// Issues the nonce and action the human signs to approve a pending grant request. The caller must be the human operator, and the chosen signer must use signature-based approval.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -27139,12 +28445,16 @@ type ClientWithResponsesInterface interface {
 
 	// GrantChallengeWithResponse Issue the challenge the human signs to approve a grant request.
 	//
+	// Issues the nonce and action the human signs to approve a pending grant request. The caller must be the human operator, and the chosen signer must use signature-based approval.
+	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /grants/{target}/challenge (the `GrantChallenge` operationId).
 	GrantChallengeWithResponse(ctx context.Context, target string, params *GrantChallengeParams, body GrantChallengeJSONRequestBody, reqEditors ...RequestEditorFn) (*GrantChallengeResponse, error)
 
 	// GrantWithBodyWithResponse Approve or deny a grant request.
+	//
+	// Approves or denies a pending grant request held here or on a linked host. The caller must be the human operator and name a request that is still pending, and with a garm signer the approval must be signed.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -27153,12 +28463,16 @@ type ClientWithResponsesInterface interface {
 
 	// GrantWithResponse Approve or deny a grant request.
 	//
+	// Approves or denies a pending grant request held here or on a linked host. The caller must be the human operator and name a request that is still pending, and with a garm signer the approval must be signed.
+	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /grants/{target}/decision (the `Grant` operationId).
 	GrantWithResponse(ctx context.Context, target string, params *GrantParams, body GrantJSONRequestBody, reqEditors ...RequestEditorFn) (*GrantResponse, error)
 
 	// GrantSignedWithBodyWithResponse Take the human's signature over a challenge and approve the request.
+	//
+	// Approves a pending grant request with the human's signature over its challenge, and passes the approval on to a linked host for the rest of its lifetime. The human must first obtain a challenge for that request and sign its exact action with the chosen signer.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -27167,12 +28481,16 @@ type ClientWithResponsesInterface interface {
 
 	// GrantSignedWithResponse Take the human's signature over a challenge and approve the request.
 	//
+	// Approves a pending grant request with the human's signature over its challenge, and passes the approval on to a linked host for the rest of its lifetime. The human must first obtain a challenge for that request and sign its exact action with the chosen signer.
+	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /grants/{target}/signature (the `GrantSigned` operationId).
 	GrantSignedWithResponse(ctx context.Context, target string, params *GrantSignedParams, body GrantSignedJSONRequestBody, reqEditors ...RequestEditorFn) (*GrantSignedResponse, error)
 
 	// HostsWithResponse List every linked host with its link view.
+	//
+	// Lists every linked host with its link view as this orchd sees it now. It changes no link and needs no caller credential.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -27181,12 +28499,16 @@ type ClientWithResponsesInterface interface {
 
 	// HostAuthorizeWithBodyWithResponse Log in to a host once, in a terminal orchd holds, to put orch's key there.
 	//
+	// Starts a login to the host in a terminal orchd holds, streaming its screen on this connection, so that orch's key can be put there. Only the human operator may call it from their own terminal, and disconnecting ends the login.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /hosts/authorizations (the `HostAuthorize` operationId).
 	HostAuthorizeWithBodyWithResponse(ctx context.Context, params *HostAuthorizeParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*HostAuthorizeResponse, error)
 
 	// HostAuthorizeWithResponse Log in to a host once, in a terminal orchd holds, to put orch's key there.
+	//
+	// Starts a login to the host in a terminal orchd holds, streaming its screen on this connection, so that orch's key can be put there. Only the human operator may call it from their own terminal, and disconnecting ends the login.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -27195,12 +28517,16 @@ type ClientWithResponsesInterface interface {
 
 	// HostKeyWithBodyWithResponse Give orch's public key for a host, and how to authorize it there by hand.
 	//
+	// Gives orch's public key for the host, creating the key on first use, and the manual step that authorizes it there. The caller must give host settings that name the destination.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /hosts/keys (the `HostKey` operationId).
 	HostKeyWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*HostKeyResponse, error)
 
 	// HostKeyWithResponse Give orch's public key for a host, and how to authorize it there by hand.
+	//
+	// Gives orch's public key for the host, creating the key on first use, and the manual step that authorizes it there. The caller must give host settings that name the destination.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -27209,12 +28535,16 @@ type ClientWithResponsesInterface interface {
 
 	// HostScanWithBodyWithResponse List the keys a host presents now, for the human to confirm.
 	//
+	// Connects to the host and lists the keys it presents now, so the human can confirm them. Only the operator may call it, and the host settings must be given.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /hosts/scans (the `HostScan` operationId).
 	HostScanWithBodyWithResponse(ctx context.Context, params *HostScanParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*HostScanResponse, error)
 
 	// HostScanWithResponse List the keys a host presents now, for the human to confirm.
+	//
+	// Connects to the host and lists the keys it presents now, so the human can confirm them. Only the operator may call it, and the host settings must be given.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -27223,12 +28553,16 @@ type ClientWithResponsesInterface interface {
 
 	// HostTrustWithBodyWithResponse Trust these keys for a host's links from now on.
 	//
+	// Replaces the keys trusted for the host's links from now on with the keys the human chose. Only the operator may call it, and the keys must be the ones the human confirmed.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PUT /hosts/trusted-keys (the `HostTrust` operationId).
 	HostTrustWithBodyWithResponse(ctx context.Context, params *HostTrustParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*HostTrustResponse, error)
 
 	// HostTrustWithResponse Trust these keys for a host's links from now on.
+	//
+	// Replaces the keys trusted for the host's links from now on with the keys the human chose. Only the operator may call it, and the keys must be the ones the human confirmed.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -27237,12 +28571,16 @@ type ClientWithResponsesInterface interface {
 
 	// HostForgetWithResponse Remove a host's link.
 	//
+	// Closes the named host's link and removes its name, so a later host may take that name. Underlying failures are reported as errors.
+	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with DELETE /hosts/{name} (the `HostForget` operationId).
 	HostForgetWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*HostForgetResponse, error)
 
 	// HostCheckWithResponse Check a host's link and report its view.
+	//
+	// Checks the link to the named host and reports its view, and fails when the host is not configured or its link is offline. No caller credential is needed.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -27251,12 +28589,16 @@ type ClientWithResponsesInterface interface {
 
 	// QueueIntakeWithBodyWithResponse List a pack's intakes, or open or close one space's intake for it.
 	//
+	// Opens or closes intake for a pack, optionally narrowed to one agent or space, or lists the pack's intakes. The caller must identify itself and say who is changing the intake.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /intakes (the `QueueIntake` operationId).
 	QueueIntakeWithBodyWithResponse(ctx context.Context, params *QueueIntakeParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*QueueIntakeResponse, error)
 
 	// QueueIntakeWithResponse List a pack's intakes, or open or close one space's intake for it.
+	//
+	// Opens or closes intake for a pack, optionally narrowed to one agent or space, or lists the pack's intakes. The caller must identify itself and say who is changing the intake.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -27265,12 +28607,16 @@ type ClientWithResponsesInterface interface {
 
 	// AdoptWithBodyWithResponse Record agents found in panes, named or all, as the caller's leases.
 	//
+	// Takes leases on the named agents, or on every live orphan when all is set, and reports the outcome for each. Named agents are required unless all is set, and taking an agent from a live holder needs governance authority.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /leases (the `Adopt` operationId).
 	AdoptWithBodyWithResponse(ctx context.Context, params *AdoptParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AdoptResponse, error)
 
 	// AdoptWithResponse Record agents found in panes, named or all, as the caller's leases.
+	//
+	// Takes leases on the named agents, or on every live orphan when all is set, and reports the outcome for each. Named agents are required unless all is set, and taking an agent from a live holder needs governance authority.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -27279,12 +28625,16 @@ type ClientWithResponsesInterface interface {
 
 	// MailTextWithResponse Read one mail the caller sent or received, by its id or the start of it.
 	//
+	// Returns the full text of one mail the caller sent or received, selected by its id or the start of it. The caller must send its credential, and an unknown or inaccessible mail is refused.
+	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /mail/{code} (the `MailText` operationId).
 	MailTextWithResponse(ctx context.Context, code string, params *MailTextParams, reqEditors ...RequestEditorFn) (*MailTextResponse, error)
 
 	// AdmitModelWithBodyWithResponse Admit a model on a harness by orch policy and the catalogue, and give the spec it runs as.
+	//
+	// Checks a model against orch policy and the model catalogue, and returns the spec it runs as and whether a running session can switch to it. Name the running agent to check a switch, or leave the agent null to check a launch.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -27293,12 +28643,16 @@ type ClientWithResponsesInterface interface {
 
 	// AdmitModelWithResponse Admit a model on a harness by orch policy and the catalogue, and give the spec it runs as.
 	//
+	// Checks a model against orch policy and the model catalogue, and returns the spec it runs as and whether a running session can switch to it. Name the running agent to check a switch, or leave the agent null to check a launch.
+	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /models/admit (the `AdmitModel` operationId).
 	AdmitModelWithResponse(ctx context.Context, body AdmitModelJSONRequestBody, reqEditors ...RequestEditorFn) (*AdmitModelResponse, error)
 
 	// WatchWithBodyWithResponse Watch the caller's monitor lines on this connection, replaying from a place when given.
+	//
+	// Registers this connection as a live monitor and replays events from the given place when one is set. The caller identity is required, and the connection must stay open to receive monitor events.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -27307,12 +28661,16 @@ type ClientWithResponsesInterface interface {
 
 	// WatchWithResponse Watch the caller's monitor lines on this connection, replaying from a place when given.
 	//
+	// Registers this connection as a live monitor and replays events from the given place when one is set. The caller identity is required, and the connection must stay open to receive monitor events.
+	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /monitor (the `Watch` operationId).
 	WatchWithResponse(ctx context.Context, params *WatchParams, body WatchJSONRequestBody, reqEditors ...RequestEditorFn) (*WatchResponse, error)
 
 	// NotifyTestWithBodyWithResponse Send a test event in a state to every configured notification sink.
+	//
+	// Sends a test event in the chosen state to every configured notification sink and reports each sink's outcome. It changes no settings, and the caller must choose the state.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -27321,12 +28679,16 @@ type ClientWithResponsesInterface interface {
 
 	// NotifyTestWithResponse Send a test event in a state to every configured notification sink.
 	//
+	// Sends a test event in the chosen state to every configured notification sink and reports each sink's outcome. It changes no settings, and the caller must choose the state.
+	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /notifications/test (the `NotifyTest` operationId).
 	NotifyTestWithResponse(ctx context.Context, body NotifyTestJSONRequestBody, reqEditors ...RequestEditorFn) (*NotifyTestResponse, error)
 
 	// NotifierProbeWithBodyWithResponse Report which notifiers a host can deliver through.
+	//
+	// Reports which notifiers the host can deliver through, asking a named linked host when one is given. The caller must name a configured host or ask for this machine, and an unreachable host is refused.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -27335,12 +28697,16 @@ type ClientWithResponsesInterface interface {
 
 	// NotifierProbeWithResponse Report which notifiers a host can deliver through.
 	//
+	// Reports which notifiers the host can deliver through, asking a named linked host when one is given. The caller must name a configured host or ask for this machine, and an unreachable host is refused.
+	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /notifiers/probe (the `NotifierProbe` operationId).
 	NotifierProbeWithResponse(ctx context.Context, body NotifierProbeJSONRequestBody, reqEditors ...RequestEditorFn) (*NotifierProbeResponse, error)
 
 	// OrchPairWithBodyWithResponse Pair two leading orchs so each may list and message the other.
+	//
+	// Pairs two leading orchs so each may list and message the other. The operator must give both leading orch ids.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -27349,12 +28715,16 @@ type ClientWithResponsesInterface interface {
 
 	// OrchPairWithResponse Pair two leading orchs so each may list and message the other.
 	//
+	// Pairs two leading orchs so each may list and message the other. The operator must give both leading orch ids.
+	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /orch-pairs (the `OrchPair` operationId).
 	OrchPairWithResponse(ctx context.Context, params *OrchPairParams, body OrchPairJSONRequestBody, reqEditors ...RequestEditorFn) (*OrchPairResponse, error)
 
 	// OrchUnpairWithBodyWithResponse End a pair between two leading orchs.
+	//
+	// Ends the pair between two leading orchs, so neither may list or message the other. The operator must give both ids of an existing pair.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -27363,12 +28733,16 @@ type ClientWithResponsesInterface interface {
 
 	// OrchUnpairWithResponse End a pair between two leading orchs.
 	//
+	// Ends the pair between two leading orchs, so neither may list or message the other. The operator must give both ids of an existing pair.
+	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /orch-pairs/unpair (the `OrchUnpair` operationId).
 	OrchUnpairWithResponse(ctx context.Context, params *OrchUnpairParams, body OrchUnpairJSONRequestBody, reqEditors ...RequestEditorFn) (*OrchUnpairResponse, error)
 
 	// OrchsWithResponse List the leading orchs the caller may see, with their pairs.
+	//
+	// Lists the leading orchs the caller may see, with their pairs: the operator sees every one, and a leading orch sees only the ones it is paired with. The caller must provide its credential.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -27377,12 +28751,16 @@ type ClientWithResponsesInterface interface {
 
 	// PeerStatusWithResponse List the status rows of the agents this host runs for the asking host.
 	//
+	// Returns the status rows of the agents this host runs for the asking host, with the event position the snapshot was taken at. The caller must first bind with the hello call.
+	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /peer/agents (the `PeerStatus` operationId).
 	PeerStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*PeerStatusResponse, error)
 
 	// PeerReadWithBodyWithResponse Read an agent's result or session tail for the asking host.
+	//
+	// Reads an agent's result or session data for the asking host, and only for an agent this host runs for it. The caller must be a linked host and supply the agent key and the read request.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -27391,12 +28769,16 @@ type ClientWithResponsesInterface interface {
 
 	// PeerReadWithResponse Read an agent's result or session tail for the asking host.
 	//
+	// Reads an agent's result or session data for the asking host, and only for an agent this host runs for it. The caller must be a linked host and supply the agent key and the read request.
+	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /peer/agents/{key}/read (the `PeerRead` operationId).
 	PeerReadWithResponse(ctx context.Context, key string, body PeerReadJSONRequestBody, reqEditors ...RequestEditorFn) (*PeerReadResponse, error)
 
 	// PeerAttachScreenWithResponse Stream the screen of an agent this host runs for the asking host.
+	//
+	// Attaches this connection to the screen of an agent this host runs for the asking host. The caller must be a linked host and supply the agent key and the screen size.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -27405,12 +28787,16 @@ type ClientWithResponsesInterface interface {
 
 	// PeerWorktreeWithBodyWithResponse Review, land or remove a worktree for the asking host.
 	//
+	// Reviews, lands or removes the worktree of an agent this host runs for the asking host, and no other. The caller must be a linked host and supply the agent key and the action.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /peer/agents/{key}/worktree (the `PeerWorktree` operationId).
 	PeerWorktreeWithBodyWithResponse(ctx context.Context, key string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PeerWorktreeResponse, error)
 
 	// PeerWorktreeWithResponse Review, land or remove a worktree for the asking host.
+	//
+	// Reviews, lands or removes the worktree of an agent this host runs for the asking host, and no other. The caller must be a linked host and supply the agent key and the action.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -27419,12 +28805,16 @@ type ClientWithResponsesInterface interface {
 
 	// PeerDriveWithResponse Drive an agent this host runs for the asking host.
 	//
+	// Drives or reaps an agent that this host runs for the asking host, and no other. The caller must be a linked host, and the agent must be one it asked this host to run.
+	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /peer/drive (the `PeerDrive` operationId).
 	PeerDriveWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*PeerDriveResponse, error)
 
 	// PeerGrantsWithResponse List the grant requests this host holds for the asking host's human.
+	//
+	// Lists the grant requests held here for the asking host's human. The caller must first bind with the hello call.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -27433,12 +28823,16 @@ type ClientWithResponsesInterface interface {
 
 	// PeerGrantWithBodyWithResponse Record the asking host's human's decision on a grant request.
 	//
+	// Records the asking host's human's decision on one grant request held here. The caller must be a linked host and supply the request id and the decision.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /peer/grants/{id}/decision (the `PeerGrant` operationId).
 	PeerGrantWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PeerGrantResponse, error)
 
 	// PeerGrantWithResponse Record the asking host's human's decision on a grant request.
+	//
+	// Records the asking host's human's decision on one grant request held here. The caller must be a linked host and supply the request id and the decision.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -27447,12 +28841,16 @@ type ClientWithResponsesInterface interface {
 
 	// PeerHelloWithBodyWithResponse Bind this connection to the linked host whose orchd sent it.
 	//
+	// Binds this connection to the linked host whose orchd sent it, and records that peer link. Only orch host serve on the linked host, holding this orchd's token, may send it.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /peer/hello (the `PeerHello` operationId).
 	PeerHelloWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PeerHelloResponse, error)
 
 	// PeerHelloWithResponse Bind this connection to the linked host whose orchd sent it.
+	//
+	// Binds this connection to the linked host whose orchd sent it, and records that peer link. Only orch host serve on the linked host, holding this orchd's token, may send it.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -27461,12 +28859,16 @@ type ClientWithResponsesInterface interface {
 
 	// PeerAliveWithBodyWithResponse Say whether each of these processes on this host is alive.
 	//
+	// Reports whether each named process on this host is alive. The caller must first bind with the hello call and name only processes on this host.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /peer/processes/alive (the `PeerAlive` operationId).
 	PeerAliveWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PeerAliveResponse, error)
 
 	// PeerAliveWithResponse Say whether each of these processes on this host is alive.
+	//
+	// Reports whether each named process on this host is alive. The caller must first bind with the hello call and name only processes on this host.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -27475,12 +28877,16 @@ type ClientWithResponsesInterface interface {
 
 	// PeerQuestionsWithResponse List the pending questions of the agents this host runs for the asking host.
 	//
+	// Lists the pending questions of the agents this host runs for the asking host. The caller must first bind with the hello call.
+	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /peer/questions (the `PeerQuestions` operationId).
 	PeerQuestionsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*PeerQuestionsResponse, error)
 
 	// PlexersAvailableWithResponse List the plexers installed and usable here, and which are recommended.
+	//
+	// Lists the plexers installed and usable on this machine, with the recommended ones marked. It changes nothing, and orchd must be running.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -27489,12 +28895,16 @@ type ClientWithResponsesInterface interface {
 
 	// AwaitPushesWithBodyWithResponse Long-poll a session's first monitor lines and deliveries.
 	//
+	// Waits up to the given time for the first matching monitor line or delivery, then returns whatever arrived. A watch position can replay earlier lines, and the attached agent must exist.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /pushes (the `AwaitPushes` operationId).
 	AwaitPushesWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AwaitPushesResponse, error)
 
 	// AwaitPushesWithResponse Long-poll a session's first monitor lines and deliveries.
+	//
+	// Waits up to the given time for the first matching monitor line or delivery, then returns whatever arrived. A watch position can replay earlier lines, and the attached agent must exist.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -27503,12 +28913,16 @@ type ClientWithResponsesInterface interface {
 
 	// QuestionsWithResponse List the pending questions for the caller.
 	//
+	// Lists the pending questions the caller can see, or every agent's questions when all is set. It changes nothing and needs the caller's identity.
+	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /questions (the `Questions` operationId).
 	QuestionsWithResponse(ctx context.Context, params *QuestionsParams, reqEditors ...RequestEditorFn) (*QuestionsResponse, error)
 
 	// ReviewsWithResponse List every finished agent whose branch waits for review.
+	//
+	// Lists every finished agent whose branch is waiting for review, reading each worktree on its own host. It changes nothing and needs no earlier call.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -27517,12 +28931,16 @@ type ClientWithResponsesInterface interface {
 
 	// RunsWithResponse List dispatch run records, all or for one agent.
 	//
+	// Lists the recorded dispatch runs, all of them or only those for one agent, up to the requested count. It changes nothing and needs the caller's identity.
+	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /runs (the `Runs` operationId).
 	RunsWithResponse(ctx context.Context, params *RunsParams, reqEditors ...RequestEditorFn) (*RunsResponse, error)
 
 	// RunWithResponse Read one dispatch run record.
+	//
+	// Returns the recorded run for the given dispatch id. It changes nothing, and the caller must have the id of that dispatch.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -27531,12 +28949,16 @@ type ClientWithResponsesInterface interface {
 
 	// SelfWithResponse Say who the caller is: its id, kind, space, view, depth and stored identity.
 	//
+	// Resolves the caller's credential to its registered identity, kind, space, view and depth, or reports that the identity is not registered. It changes nothing, and the caller must send its own credential.
+	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /self (the `Self` operationId).
 	SelfWithResponse(ctx context.Context, params *SelfParams, reqEditors ...RequestEditorFn) (*SelfResponse, error)
 
 	// RegisterSessionWithBodyWithResponse Register a session's identity from its claim.
+	//
+	// Registers the calling process as a session identity, or finds the one it already has, and returns its id, label, kind and any unleased agents. The caller needs the daemon token, a process orchd can verify on this machine, a harness and a working directory.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -27545,12 +28967,16 @@ type ClientWithResponsesInterface interface {
 
 	// RegisterSessionWithResponse Register a session's identity from its claim.
 	//
+	// Registers the calling process as a session identity, or finds the one it already has, and returns its id, label, kind and any unleased agents. The caller needs the daemon token, a process orchd can verify on this machine, a harness and a working directory.
+	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /sessions (the `RegisterSession` operationId).
 	RegisterSessionWithResponse(ctx context.Context, body RegisterSessionJSONRequestBody, reqEditors ...RequestEditorFn) (*RegisterSessionResponse, error)
 
 	// ClaimIdentityWithBodyWithResponse Bind this connection to a session's agent identity.
+	//
+	// Binds this connection to the named agent's identity using the agent's session token, and returns the agent id. The agent must exist, and the claim must carry a valid session token.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -27559,12 +28985,16 @@ type ClientWithResponsesInterface interface {
 
 	// ClaimIdentityWithResponse Bind this connection to a session's agent identity.
 	//
+	// Binds this connection to the named agent's identity using the agent's session token, and returns the agent id. The agent must exist, and the claim must carry a valid session token.
+	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /sessions/{id}/claim (the `ClaimIdentity` operationId).
 	ClaimIdentityWithResponse(ctx context.Context, id string, body ClaimIdentityJSONRequestBody, reqEditors ...RequestEditorFn) (*ClaimIdentityResponse, error)
 
 	// SettingsReadWithResponse Read the global settings file and one project file, here or on a linked host.
+	//
+	// Reads the global settings file, and one project's settings when asked, here or on a linked host. The caller must identify itself and name any project or host to read, and an unreachable host is an error.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -27573,12 +29003,16 @@ type ClientWithResponsesInterface interface {
 
 	// SettingsWriteWithBodyWithResponse Apply the changed keys of one settings file and rewrite the harness files they change.
 	//
+	// Applies the changed keys to the global or project settings file and rewrites the harness files they affect. The caller must identify itself and give the base text and the desired text, and invalid settings are refused.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PUT /settings (the `SettingsWrite` operationId).
 	SettingsWriteWithBodyWithResponse(ctx context.Context, params *SettingsWriteParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SettingsWriteResponse, error)
 
 	// SettingsWriteWithResponse Apply the changed keys of one settings file and rewrite the harness files they change.
+	//
+	// Applies the changed keys to the global or project settings file and rewrites the harness files they affect. The caller must identify itself and give the base text and the desired text, and invalid settings are refused.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -27587,12 +29021,16 @@ type ClientWithResponsesInterface interface {
 
 	// HarnessFilesSyncWithResponse Rewrite each enabled harness's file that settings no longer match.
 	//
+	// Rewrites each enabled harness file that no longer matches settings and returns the paths it wrote. No earlier change is needed.
+	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /settings/harness-files/sync (the `HarnessFilesSync` operationId).
 	HarnessFilesSyncWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*HarnessFilesSyncResponse, error)
 
 	// PromptEntriesWithBodyWithResponse List or change a harness's prompt entries in a settings file.
+	//
+	// Lists or changes one harness's prompt entries in the selected settings file. The caller must identify itself and name the harness and the file scope.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -27601,12 +29039,16 @@ type ClientWithResponsesInterface interface {
 
 	// PromptEntriesWithResponse List or change a harness's prompt entries in a settings file.
 	//
+	// Lists or changes one harness's prompt entries in the selected settings file. The caller must identify itself and name the harness and the file scope.
+	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /settings/prompt-entries (the `PromptEntries` operationId).
 	PromptEntriesWithResponse(ctx context.Context, params *PromptEntriesParams, body PromptEntriesJSONRequestBody, reqEditors ...RequestEditorFn) (*PromptEntriesResponse, error)
 
 	// SettingsReloadWithResponse Re-read settings.json now.
+	//
+	// Re-reads settings.json now and applies the current settings. No earlier change is needed.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -27615,12 +29057,16 @@ type ClientWithResponsesInterface interface {
 
 	// SetupInstallWithBodyWithResponse Install the named missing prerequisites of the selected harnesses and plexers.
 	//
+	// Installs only the named missing prerequisites among the selected harnesses and plexers, in probe order, and reports the command output. Run the prerequisites check first, and pass the missing binary names it reported with their harnesses or plexers selected.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /setup/install (the `SetupInstall` operationId).
 	SetupInstallWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetupInstallResponse, error)
 
 	// SetupInstallWithResponse Install the named missing prerequisites of the selected harnesses and plexers.
+	//
+	// Installs only the named missing prerequisites among the selected harnesses and plexers, in probe order, and reports the command output. Run the prerequisites check first, and pass the missing binary names it reported with their harnesses or plexers selected.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -27629,12 +29075,16 @@ type ClientWithResponsesInterface interface {
 
 	// SetupIntegrateWithBodyWithResponse Install each harness's integration and wire orch's bins onto PATH.
 	//
+	// Installs the integration for each selected harness, wires orch's binaries and runtime onto the path, and reports any gaps. Setup must already have written the settings file and recorded the chosen runtime.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /setup/integrate (the `SetupIntegrate` operationId).
 	SetupIntegrateWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetupIntegrateResponse, error)
 
 	// SetupIntegrateWithResponse Install each harness's integration and wire orch's bins onto PATH.
+	//
+	// Installs the integration for each selected harness, wires orch's binaries and runtime onto the path, and reports any gaps. Setup must already have written the settings file and recorded the chosen runtime.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -27643,12 +29093,16 @@ type ClientWithResponsesInterface interface {
 
 	// SetupPrerequisitesWithResponse Probe this machine for the selected harnesses' and plexers' binaries.
 	//
+	// Reports which binaries are available and which are missing for the selected harnesses and plexers, along with their skill directories. It installs nothing, and the caller passes the providers to check.
+	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /setup/prerequisites (the `SetupPrerequisites` operationId).
 	SetupPrerequisitesWithResponse(ctx context.Context, params *SetupPrerequisitesParams, reqEditors ...RequestEditorFn) (*SetupPrerequisitesResponse, error)
 
 	// SkillsInstallWithBodyWithResponse Place the skills store into its link locations on a host.
+	//
+	// Places the skills store links on this machine, or on the named linked host when one is given. The caller must be the operator, and a remote install needs a configured reachable host.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -27657,12 +29111,16 @@ type ClientWithResponsesInterface interface {
 
 	// SkillsInstallWithResponse Place the skills store into its link locations on a host.
 	//
+	// Places the skills store links on this machine, or on the named linked host when one is given. The caller must be the operator, and a remote install needs a configured reachable host.
+	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /setup/skills (the `SkillsInstall` operationId).
 	SkillsInstallWithResponse(ctx context.Context, params *SkillsInstallParams, body SkillsInstallJSONRequestBody, reqEditors ...RequestEditorFn) (*SkillsInstallResponse, error)
 
 	// SpacesWithResponse List every space, with the home this plexer holds for each.
+	//
+	// Lists every space and whether the configured plexer holds a home for each. It changes nothing and needs no earlier call.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -27671,12 +29129,16 @@ type ClientWithResponsesInterface interface {
 
 	// SpaceCreateWithBodyWithResponse Create a space, and its home in the plexer when the plexer holds homes.
 	//
+	// Creates a space rooted at the given directory, and a home for it in the plexer when the plexer supports homes. The caller must identify itself and give a name and a directory.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /spaces (the `SpaceCreate` operationId).
 	SpaceCreateWithBodyWithResponse(ctx context.Context, params *SpaceCreateParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SpaceCreateResponse, error)
 
 	// SpaceCreateWithResponse Create a space, and its home in the plexer when the plexer holds homes.
+	//
+	// Creates a space rooted at the given directory, and a home for it in the plexer when the plexer supports homes. The caller must identify itself and give a name and a directory.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -27685,12 +29147,16 @@ type ClientWithResponsesInterface interface {
 
 	// SpaceDeleteWithResponse Delete an empty space and close its home.
 	//
+	// Deletes the named space and closes its home. The caller must identify itself and name the space, which must be empty.
+	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with DELETE /spaces/{target} (the `SpaceDelete` operationId).
 	SpaceDeleteWithResponse(ctx context.Context, target string, params *SpaceDeleteParams, reqEditors ...RequestEditorFn) (*SpaceDeleteResponse, error)
 
 	// SpaceFocusWithResponse Focus a space's home in the plexer.
+	//
+	// Brings the named space's home into focus in the plexer. The caller must name a space that has a focusable home.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -27699,12 +29165,16 @@ type ClientWithResponsesInterface interface {
 
 	// SpaceRenameWithBodyWithResponse Rename a space and the label of its home.
 	//
+	// Renames the space and the label on its plexer home. The caller must identify itself and name the space and the new name, which must not conflict with another space.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PUT /spaces/{target}/name (the `SpaceRename` operationId).
 	SpaceRenameWithBodyWithResponse(ctx context.Context, target string, params *SpaceRenameParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SpaceRenameResponse, error)
 
 	// SpaceRenameWithResponse Rename a space and the label of its home.
+	//
+	// Renames the space and the label on its plexer home. The caller must identify itself and name the space and the new name, which must not conflict with another space.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -27713,12 +29183,16 @@ type ClientWithResponsesInterface interface {
 
 	// TabWithBodyWithResponse List, create, rename, close or focus a tab in the caller's plexer.
 	//
+	// Lists, creates, renames, closes or focuses a tab in the caller's plexer. The caller must identify itself and have a configured plexer.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /tabs (the `Tab` operationId).
 	TabWithBodyWithResponse(ctx context.Context, params *TabParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*TabResponse, error)
 
 	// TabWithResponse List, create, rename, close or focus a tab in the caller's plexer.
+	//
+	// Lists, creates, renames, closes or focuses a tab in the caller's plexer. The caller must identify itself and have a configured plexer.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -27727,12 +29201,16 @@ type ClientWithResponsesInterface interface {
 
 	// TileWithBodyWithResponse Place one more agent in an open tab of the caller's plexer.
 	//
+	// Launches one agent and places it in the named open tab. The caller must identify itself and name an open tab in its plexer.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /tabs/{tab}/agents (the `Tile` operationId).
 	TileWithBodyWithResponse(ctx context.Context, tab string, params *TileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*TileResponse, error)
 
 	// TileWithResponse Place one more agent in an open tab of the caller's plexer.
+	//
+	// Launches one agent and places it in the named open tab. The caller must identify itself and name an open tab in its plexer.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -27741,12 +29219,16 @@ type ClientWithResponsesInterface interface {
 
 	// ResolveTargetWithResponse Resolve one target for the caller, with its holder and whether the caller owns it.
 	//
+	// Resolves one target relative to the caller and returns its entity, view, lease holder and whether the caller owns it. The caller's credential is required, and the all and cross-space options widen the search only where policy allows.
+	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /targets/{target} (the `ResolveTarget` operationId).
 	ResolveTargetWithResponse(ctx context.Context, target string, params *ResolveTargetParams, reqEditors ...RequestEditorFn) (*ResolveTargetResponse, error)
 
 	// ResolveLifecycleWithResponse Resolve the agent or pane a lifecycle verb acts on, and where it runs.
+	//
+	// Resolves the agent or pane a lifecycle verb would act on, and reports where it runs, who holds it and whether the caller owns it. It changes nothing, and the caller's credential is needed to apply caller-relative policy.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -27755,12 +29237,16 @@ type ClientWithResponsesInterface interface {
 
 	// QueueListWithResponse List queued tasks, with history when asked.
 	//
+	// Lists the queued tasks, with settled history included only when asked. It changes nothing and needs no earlier call.
+	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /tasks (the `QueueList` operationId).
 	QueueListWithResponse(ctx context.Context, params *QueueListParams, reqEditors ...RequestEditorFn) (*QueueListResponse, error)
 
 	// EnqueueWithBodyWithResponse Add tasks under one scope and options; all land or none do.
+	//
+	// Adds the given tasks to the queue atomically under one agent, pack or space scope, so either all of them land or none do. The caller must say who enqueues and give at least one task.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -27769,12 +29255,16 @@ type ClientWithResponsesInterface interface {
 
 	// EnqueueWithResponse Add tasks under one scope and options; all land or none do.
 	//
+	// Adds the given tasks to the queue atomically under one agent, pack or space scope, so either all of them land or none do. The caller must say who enqueues and give at least one task.
+	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /tasks (the `Enqueue` operationId).
 	EnqueueWithResponse(ctx context.Context, body EnqueueJSONRequestBody, reqEditors ...RequestEditorFn) (*EnqueueResponse, error)
 
 	// QueueReapWithResponse Delete a settled task.
+	//
+	// Deletes a task that has settled. The caller must name the task, and the task must already be settled.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -27783,12 +29273,16 @@ type ClientWithResponsesInterface interface {
 
 	// QueueEditWithBodyWithResponse Replace a queued task's text.
 	//
+	// Replaces the text of a queued task that is still editable. The caller must identify itself and name the task and the editor.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PATCH /tasks/{target} (the `QueueEdit` operationId).
 	QueueEditWithBodyWithResponse(ctx context.Context, target string, params *QueueEditParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*QueueEditResponse, error)
 
 	// QueueEditWithResponse Replace a queued task's text.
+	//
+	// Replaces the text of a queued task that is still editable. The caller must identify itself and name the task and the editor.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -27797,12 +29291,16 @@ type ClientWithResponsesInterface interface {
 
 	// QueueCancelWithBodyWithResponse Cancel a queued task.
 	//
+	// Cancels a queued task that can still be cancelled. The caller must name the task.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /tasks/{target}/cancel (the `QueueCancel` operationId).
 	QueueCancelWithBodyWithResponse(ctx context.Context, target string, params *QueueCancelParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*QueueCancelResponse, error)
 
 	// QueueCancelWithResponse Cancel a queued task.
+	//
+	// Cancels a queued task that can still be cancelled. The caller must name the task.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -27811,12 +29309,16 @@ type ClientWithResponsesInterface interface {
 
 	// QueueTakeOnWithBodyWithResponse Hand a queued task to a taker.
 	//
+	// Assigns a queued task to the named taker. The caller must identify itself, name the task and the taker, and the task must still be open to be taken.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /tasks/{target}/take-on (the `QueueTakeOn` operationId).
 	QueueTakeOnWithBodyWithResponse(ctx context.Context, target string, params *QueueTakeOnParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*QueueTakeOnResponse, error)
 
 	// QueueTakeOnWithResponse Hand a queued task to a taker.
+	//
+	// Assigns a queued task to the named taker. The caller must identify itself, name the task and the taker, and the task must still be open to be taken.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -27830,17 +29332,15 @@ type StatusResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *FleetStatus
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -27849,32 +29349,27 @@ func (r StatusResponse) GetJSON200() *FleetStatus {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r StatusResponse) GetJSON400() *RPCError {
+func (r StatusResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r StatusResponse) GetJSON403() *RPCError {
+func (r StatusResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r StatusResponse) GetJSON404() *RPCError {
+func (r StatusResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r StatusResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r StatusResponse) GetJSON500() *RPCError {
+func (r StatusResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r StatusResponse) GetJSON503() *RPCError {
+func (r StatusResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -27913,17 +29408,15 @@ type SpawnResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *SpawnResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -27932,32 +29425,27 @@ func (r SpawnResponse) GetJSON200() *SpawnResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r SpawnResponse) GetJSON400() *RPCError {
+func (r SpawnResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r SpawnResponse) GetJSON403() *RPCError {
+func (r SpawnResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r SpawnResponse) GetJSON404() *RPCError {
+func (r SpawnResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r SpawnResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r SpawnResponse) GetJSON500() *RPCError {
+func (r SpawnResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r SpawnResponse) GetJSON503() *RPCError {
+func (r SpawnResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -27996,17 +29484,15 @@ type AdoptAgentResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *Ok
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -28015,32 +29501,27 @@ func (r AdoptAgentResponse) GetJSON200() *Ok {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r AdoptAgentResponse) GetJSON400() *RPCError {
+func (r AdoptAgentResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r AdoptAgentResponse) GetJSON403() *RPCError {
+func (r AdoptAgentResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r AdoptAgentResponse) GetJSON404() *RPCError {
+func (r AdoptAgentResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r AdoptAgentResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r AdoptAgentResponse) GetJSON500() *RPCError {
+func (r AdoptAgentResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r AdoptAgentResponse) GetJSON503() *RPCError {
+func (r AdoptAgentResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -28079,17 +29560,15 @@ type CloseTargetsResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *CloseTargetsResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -28098,32 +29577,27 @@ func (r CloseTargetsResponse) GetJSON200() *CloseTargetsResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r CloseTargetsResponse) GetJSON400() *RPCError {
+func (r CloseTargetsResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r CloseTargetsResponse) GetJSON403() *RPCError {
+func (r CloseTargetsResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r CloseTargetsResponse) GetJSON404() *RPCError {
+func (r CloseTargetsResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r CloseTargetsResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r CloseTargetsResponse) GetJSON500() *RPCError {
+func (r CloseTargetsResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r CloseTargetsResponse) GetJSON503() *RPCError {
+func (r CloseTargetsResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -28162,17 +29636,15 @@ type SpawnHeadlessResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *SpawnHeadlessResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -28181,32 +29653,27 @@ func (r SpawnHeadlessResponse) GetJSON200() *SpawnHeadlessResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r SpawnHeadlessResponse) GetJSON400() *RPCError {
+func (r SpawnHeadlessResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r SpawnHeadlessResponse) GetJSON403() *RPCError {
+func (r SpawnHeadlessResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r SpawnHeadlessResponse) GetJSON404() *RPCError {
+func (r SpawnHeadlessResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r SpawnHeadlessResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r SpawnHeadlessResponse) GetJSON500() *RPCError {
+func (r SpawnHeadlessResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r SpawnHeadlessResponse) GetJSON503() *RPCError {
+func (r SpawnHeadlessResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -28245,17 +29712,15 @@ type OrphansResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *OrphansResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -28264,32 +29729,27 @@ func (r OrphansResponse) GetJSON200() *OrphansResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r OrphansResponse) GetJSON400() *RPCError {
+func (r OrphansResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r OrphansResponse) GetJSON403() *RPCError {
+func (r OrphansResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r OrphansResponse) GetJSON404() *RPCError {
+func (r OrphansResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r OrphansResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r OrphansResponse) GetJSON500() *RPCError {
+func (r OrphansResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r OrphansResponse) GetJSON503() *RPCError {
+func (r OrphansResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -28328,17 +29788,15 @@ type OwnedAgentsResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *OwnedAgentsResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -28347,32 +29805,27 @@ func (r OwnedAgentsResponse) GetJSON200() *OwnedAgentsResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r OwnedAgentsResponse) GetJSON400() *RPCError {
+func (r OwnedAgentsResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r OwnedAgentsResponse) GetJSON403() *RPCError {
+func (r OwnedAgentsResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r OwnedAgentsResponse) GetJSON404() *RPCError {
+func (r OwnedAgentsResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r OwnedAgentsResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r OwnedAgentsResponse) GetJSON500() *RPCError {
+func (r OwnedAgentsResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r OwnedAgentsResponse) GetJSON503() *RPCError {
+func (r OwnedAgentsResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -28411,17 +29864,15 @@ type ReapResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *ReapResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -28430,32 +29881,27 @@ func (r ReapResponse) GetJSON200() *ReapResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r ReapResponse) GetJSON400() *RPCError {
+func (r ReapResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r ReapResponse) GetJSON403() *RPCError {
+func (r ReapResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r ReapResponse) GetJSON404() *RPCError {
+func (r ReapResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r ReapResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r ReapResponse) GetJSON500() *RPCError {
+func (r ReapResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r ReapResponse) GetJSON503() *RPCError {
+func (r ReapResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -28494,17 +29940,15 @@ type ReapCandidatesResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *ReapCandidatesResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -28513,32 +29957,27 @@ func (r ReapCandidatesResponse) GetJSON200() *ReapCandidatesResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r ReapCandidatesResponse) GetJSON400() *RPCError {
+func (r ReapCandidatesResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r ReapCandidatesResponse) GetJSON403() *RPCError {
+func (r ReapCandidatesResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r ReapCandidatesResponse) GetJSON404() *RPCError {
+func (r ReapCandidatesResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r ReapCandidatesResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r ReapCandidatesResponse) GetJSON500() *RPCError {
+func (r ReapCandidatesResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r ReapCandidatesResponse) GetJSON503() *RPCError {
+func (r ReapCandidatesResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -28577,17 +30016,15 @@ type QuestionResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *Ok
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -28596,32 +30033,27 @@ func (r QuestionResponse) GetJSON200() *Ok {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r QuestionResponse) GetJSON400() *RPCError {
+func (r QuestionResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r QuestionResponse) GetJSON403() *RPCError {
+func (r QuestionResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r QuestionResponse) GetJSON404() *RPCError {
+func (r QuestionResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r QuestionResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r QuestionResponse) GetJSON500() *RPCError {
+func (r QuestionResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r QuestionResponse) GetJSON503() *RPCError {
+func (r QuestionResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -28660,17 +30092,15 @@ type DropQuestionResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *Ok
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -28679,32 +30109,27 @@ func (r DropQuestionResponse) GetJSON200() *Ok {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r DropQuestionResponse) GetJSON400() *RPCError {
+func (r DropQuestionResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r DropQuestionResponse) GetJSON403() *RPCError {
+func (r DropQuestionResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r DropQuestionResponse) GetJSON404() *RPCError {
+func (r DropQuestionResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r DropQuestionResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r DropQuestionResponse) GetJSON500() *RPCError {
+func (r DropQuestionResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r DropQuestionResponse) GetJSON503() *RPCError {
+func (r DropQuestionResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -28743,17 +30168,15 @@ type AwaitAnswerResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *AwaitAnswerResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -28762,32 +30185,27 @@ func (r AwaitAnswerResponse) GetJSON200() *AwaitAnswerResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r AwaitAnswerResponse) GetJSON400() *RPCError {
+func (r AwaitAnswerResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r AwaitAnswerResponse) GetJSON403() *RPCError {
+func (r AwaitAnswerResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r AwaitAnswerResponse) GetJSON404() *RPCError {
+func (r AwaitAnswerResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r AwaitAnswerResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r AwaitAnswerResponse) GetJSON500() *RPCError {
+func (r AwaitAnswerResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r AwaitAnswerResponse) GetJSON503() *RPCError {
+func (r AwaitAnswerResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -28826,17 +30244,15 @@ type EnvironmentLabelsResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *EnvironmentLabelsResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -28845,32 +30261,27 @@ func (r EnvironmentLabelsResponse) GetJSON200() *EnvironmentLabelsResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r EnvironmentLabelsResponse) GetJSON400() *RPCError {
+func (r EnvironmentLabelsResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r EnvironmentLabelsResponse) GetJSON403() *RPCError {
+func (r EnvironmentLabelsResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r EnvironmentLabelsResponse) GetJSON404() *RPCError {
+func (r EnvironmentLabelsResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r EnvironmentLabelsResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r EnvironmentLabelsResponse) GetJSON500() *RPCError {
+func (r EnvironmentLabelsResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r EnvironmentLabelsResponse) GetJSON503() *RPCError {
+func (r EnvironmentLabelsResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -28909,17 +30320,15 @@ type AgentClosedResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *AgentClosedResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -28928,32 +30337,27 @@ func (r AgentClosedResponse) GetJSON200() *AgentClosedResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r AgentClosedResponse) GetJSON400() *RPCError {
+func (r AgentClosedResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r AgentClosedResponse) GetJSON403() *RPCError {
+func (r AgentClosedResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r AgentClosedResponse) GetJSON404() *RPCError {
+func (r AgentClosedResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r AgentClosedResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r AgentClosedResponse) GetJSON500() *RPCError {
+func (r AgentClosedResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r AgentClosedResponse) GetJSON503() *RPCError {
+func (r AgentClosedResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -28990,46 +30394,39 @@ type AttachResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r AttachResponse) GetJSON400() *RPCError {
+func (r AttachResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r AttachResponse) GetJSON403() *RPCError {
+func (r AttachResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r AttachResponse) GetJSON404() *RPCError {
+func (r AttachResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r AttachResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r AttachResponse) GetJSON500() *RPCError {
+func (r AttachResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r AttachResponse) GetJSON503() *RPCError {
+func (r AttachResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -29068,17 +30465,15 @@ type ControlOutcomeResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *Ok
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -29087,32 +30482,27 @@ func (r ControlOutcomeResponse) GetJSON200() *Ok {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r ControlOutcomeResponse) GetJSON400() *RPCError {
+func (r ControlOutcomeResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r ControlOutcomeResponse) GetJSON403() *RPCError {
+func (r ControlOutcomeResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r ControlOutcomeResponse) GetJSON404() *RPCError {
+func (r ControlOutcomeResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r ControlOutcomeResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r ControlOutcomeResponse) GetJSON500() *RPCError {
+func (r ControlOutcomeResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r ControlOutcomeResponse) GetJSON503() *RPCError {
+func (r ControlOutcomeResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -29151,17 +30541,15 @@ type ReportHarnessEventResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *Ok
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -29170,32 +30558,27 @@ func (r ReportHarnessEventResponse) GetJSON200() *Ok {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r ReportHarnessEventResponse) GetJSON400() *RPCError {
+func (r ReportHarnessEventResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r ReportHarnessEventResponse) GetJSON403() *RPCError {
+func (r ReportHarnessEventResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r ReportHarnessEventResponse) GetJSON404() *RPCError {
+func (r ReportHarnessEventResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r ReportHarnessEventResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r ReportHarnessEventResponse) GetJSON500() *RPCError {
+func (r ReportHarnessEventResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r ReportHarnessEventResponse) GetJSON503() *RPCError {
+func (r ReportHarnessEventResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -29234,17 +30617,15 @@ type NotifyResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *Ok
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -29253,32 +30634,27 @@ func (r NotifyResponse) GetJSON200() *Ok {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r NotifyResponse) GetJSON400() *RPCError {
+func (r NotifyResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r NotifyResponse) GetJSON403() *RPCError {
+func (r NotifyResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r NotifyResponse) GetJSON404() *RPCError {
+func (r NotifyResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r NotifyResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r NotifyResponse) GetJSON500() *RPCError {
+func (r NotifyResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r NotifyResponse) GetJSON503() *RPCError {
+func (r NotifyResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -29317,17 +30693,15 @@ type ReportPromptResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *Ok
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -29336,32 +30710,27 @@ func (r ReportPromptResponse) GetJSON200() *Ok {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r ReportPromptResponse) GetJSON400() *RPCError {
+func (r ReportPromptResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r ReportPromptResponse) GetJSON403() *RPCError {
+func (r ReportPromptResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r ReportPromptResponse) GetJSON404() *RPCError {
+func (r ReportPromptResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r ReportPromptResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r ReportPromptResponse) GetJSON500() *RPCError {
+func (r ReportPromptResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r ReportPromptResponse) GetJSON503() *RPCError {
+func (r ReportPromptResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -29400,17 +30769,15 @@ type AgentReadResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *AgentReadResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -29419,32 +30786,27 @@ func (r AgentReadResponse) GetJSON200() *AgentReadResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r AgentReadResponse) GetJSON400() *RPCError {
+func (r AgentReadResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r AgentReadResponse) GetJSON403() *RPCError {
+func (r AgentReadResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r AgentReadResponse) GetJSON404() *RPCError {
+func (r AgentReadResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r AgentReadResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r AgentReadResponse) GetJSON500() *RPCError {
+func (r AgentReadResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r AgentReadResponse) GetJSON503() *RPCError {
+func (r AgentReadResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -29483,17 +30845,15 @@ type ReportResultResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *Ok
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -29502,32 +30862,27 @@ func (r ReportResultResponse) GetJSON200() *Ok {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r ReportResultResponse) GetJSON400() *RPCError {
+func (r ReportResultResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r ReportResultResponse) GetJSON403() *RPCError {
+func (r ReportResultResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r ReportResultResponse) GetJSON404() *RPCError {
+func (r ReportResultResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r ReportResultResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r ReportResultResponse) GetJSON500() *RPCError {
+func (r ReportResultResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r ReportResultResponse) GetJSON503() *RPCError {
+func (r ReportResultResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -29566,17 +30921,15 @@ type ScreenDetachResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *Ok
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -29585,32 +30938,27 @@ func (r ScreenDetachResponse) GetJSON200() *Ok {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r ScreenDetachResponse) GetJSON400() *RPCError {
+func (r ScreenDetachResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r ScreenDetachResponse) GetJSON403() *RPCError {
+func (r ScreenDetachResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r ScreenDetachResponse) GetJSON404() *RPCError {
+func (r ScreenDetachResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r ScreenDetachResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r ScreenDetachResponse) GetJSON500() *RPCError {
+func (r ScreenDetachResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r ScreenDetachResponse) GetJSON503() *RPCError {
+func (r ScreenDetachResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -29647,46 +30995,39 @@ type AttachScreenResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r AttachScreenResponse) GetJSON400() *RPCError {
+func (r AttachScreenResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r AttachScreenResponse) GetJSON403() *RPCError {
+func (r AttachScreenResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r AttachScreenResponse) GetJSON404() *RPCError {
+func (r AttachScreenResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r AttachScreenResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r AttachScreenResponse) GetJSON500() *RPCError {
+func (r AttachScreenResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r AttachScreenResponse) GetJSON503() *RPCError {
+func (r AttachScreenResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -29725,17 +31066,15 @@ type ScreenInputResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *Ok
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -29744,32 +31083,27 @@ func (r ScreenInputResponse) GetJSON200() *Ok {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r ScreenInputResponse) GetJSON400() *RPCError {
+func (r ScreenInputResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r ScreenInputResponse) GetJSON403() *RPCError {
+func (r ScreenInputResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r ScreenInputResponse) GetJSON404() *RPCError {
+func (r ScreenInputResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r ScreenInputResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r ScreenInputResponse) GetJSON500() *RPCError {
+func (r ScreenInputResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r ScreenInputResponse) GetJSON503() *RPCError {
+func (r ScreenInputResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -29808,17 +31142,15 @@ type ScreenResizeResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *Ok
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -29827,32 +31159,27 @@ func (r ScreenResizeResponse) GetJSON200() *Ok {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r ScreenResizeResponse) GetJSON400() *RPCError {
+func (r ScreenResizeResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r ScreenResizeResponse) GetJSON403() *RPCError {
+func (r ScreenResizeResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r ScreenResizeResponse) GetJSON404() *RPCError {
+func (r ScreenResizeResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r ScreenResizeResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r ScreenResizeResponse) GetJSON500() *RPCError {
+func (r ScreenResizeResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r ScreenResizeResponse) GetJSON503() *RPCError {
+func (r ScreenResizeResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -29891,17 +31218,15 @@ type ReportStatusResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *Ok
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -29910,32 +31235,27 @@ func (r ReportStatusResponse) GetJSON200() *Ok {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r ReportStatusResponse) GetJSON400() *RPCError {
+func (r ReportStatusResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r ReportStatusResponse) GetJSON403() *RPCError {
+func (r ReportStatusResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r ReportStatusResponse) GetJSON404() *RPCError {
+func (r ReportStatusResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r ReportStatusResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r ReportStatusResponse) GetJSON500() *RPCError {
+func (r ReportStatusResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r ReportStatusResponse) GetJSON503() *RPCError {
+func (r ReportStatusResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -29974,17 +31294,15 @@ type ToolGateResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *ToolGateResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -29993,32 +31311,27 @@ func (r ToolGateResponse) GetJSON200() *ToolGateResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r ToolGateResponse) GetJSON400() *RPCError {
+func (r ToolGateResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r ToolGateResponse) GetJSON403() *RPCError {
+func (r ToolGateResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r ToolGateResponse) GetJSON404() *RPCError {
+func (r ToolGateResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r ToolGateResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r ToolGateResponse) GetJSON500() *RPCError {
+func (r ToolGateResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r ToolGateResponse) GetJSON503() *RPCError {
+func (r ToolGateResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -30057,17 +31370,15 @@ type AgentWorktreeResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *WorktreeActed
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -30076,32 +31387,27 @@ func (r AgentWorktreeResponse) GetJSON200() *WorktreeActed {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r AgentWorktreeResponse) GetJSON400() *RPCError {
+func (r AgentWorktreeResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r AgentWorktreeResponse) GetJSON403() *RPCError {
+func (r AgentWorktreeResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r AgentWorktreeResponse) GetJSON404() *RPCError {
+func (r AgentWorktreeResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r AgentWorktreeResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r AgentWorktreeResponse) GetJSON500() *RPCError {
+func (r AgentWorktreeResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r AgentWorktreeResponse) GetJSON503() *RPCError {
+func (r AgentWorktreeResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -30140,17 +31446,15 @@ type PeerViewResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *PeerView
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -30159,32 +31463,27 @@ func (r PeerViewResponse) GetJSON200() *PeerView {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r PeerViewResponse) GetJSON400() *RPCError {
+func (r PeerViewResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r PeerViewResponse) GetJSON403() *RPCError {
+func (r PeerViewResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r PeerViewResponse) GetJSON404() *RPCError {
+func (r PeerViewResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r PeerViewResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r PeerViewResponse) GetJSON500() *RPCError {
+func (r PeerViewResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r PeerViewResponse) GetJSON503() *RPCError {
+func (r PeerViewResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -30223,17 +31522,15 @@ type AgentStatusResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *AgentStatusResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -30242,32 +31539,27 @@ func (r AgentStatusResponse) GetJSON200() *AgentStatusResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r AgentStatusResponse) GetJSON400() *RPCError {
+func (r AgentStatusResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r AgentStatusResponse) GetJSON403() *RPCError {
+func (r AgentStatusResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r AgentStatusResponse) GetJSON404() *RPCError {
+func (r AgentStatusResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r AgentStatusResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r AgentStatusResponse) GetJSON500() *RPCError {
+func (r AgentStatusResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r AgentStatusResponse) GetJSON503() *RPCError {
+func (r AgentStatusResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -30306,17 +31598,15 @@ type AbortResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *Aborted
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -30325,32 +31615,27 @@ func (r AbortResponse) GetJSON200() *Aborted {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r AbortResponse) GetJSON400() *RPCError {
+func (r AbortResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r AbortResponse) GetJSON403() *RPCError {
+func (r AbortResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r AbortResponse) GetJSON404() *RPCError {
+func (r AbortResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r AbortResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r AbortResponse) GetJSON500() *RPCError {
+func (r AbortResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r AbortResponse) GetJSON503() *RPCError {
+func (r AbortResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -30389,17 +31674,15 @@ type ClearSessionResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *Ok
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -30408,32 +31691,27 @@ func (r ClearSessionResponse) GetJSON200() *Ok {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r ClearSessionResponse) GetJSON400() *RPCError {
+func (r ClearSessionResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r ClearSessionResponse) GetJSON403() *RPCError {
+func (r ClearSessionResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r ClearSessionResponse) GetJSON404() *RPCError {
+func (r ClearSessionResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r ClearSessionResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r ClearSessionResponse) GetJSON500() *RPCError {
+func (r ClearSessionResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r ClearSessionResponse) GetJSON503() *RPCError {
+func (r ClearSessionResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -30472,17 +31750,15 @@ type DispatchResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *Accepted
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -30491,32 +31767,27 @@ func (r DispatchResponse) GetJSON200() *Accepted {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r DispatchResponse) GetJSON400() *RPCError {
+func (r DispatchResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r DispatchResponse) GetJSON403() *RPCError {
+func (r DispatchResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r DispatchResponse) GetJSON404() *RPCError {
+func (r DispatchResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r DispatchResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r DispatchResponse) GetJSON500() *RPCError {
+func (r DispatchResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r DispatchResponse) GetJSON503() *RPCError {
+func (r DispatchResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -30555,17 +31826,15 @@ type SetHandleResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *Ok
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -30574,32 +31843,27 @@ func (r SetHandleResponse) GetJSON200() *Ok {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r SetHandleResponse) GetJSON400() *RPCError {
+func (r SetHandleResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r SetHandleResponse) GetJSON403() *RPCError {
+func (r SetHandleResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r SetHandleResponse) GetJSON404() *RPCError {
+func (r SetHandleResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r SetHandleResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r SetHandleResponse) GetJSON500() *RPCError {
+func (r SetHandleResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r SetHandleResponse) GetJSON503() *RPCError {
+func (r SetHandleResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -30638,17 +31902,15 @@ type DetachResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *DetachResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -30657,32 +31919,27 @@ func (r DetachResponse) GetJSON200() *DetachResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r DetachResponse) GetJSON400() *RPCError {
+func (r DetachResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r DetachResponse) GetJSON403() *RPCError {
+func (r DetachResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r DetachResponse) GetJSON404() *RPCError {
+func (r DetachResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r DetachResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r DetachResponse) GetJSON500() *RPCError {
+func (r DetachResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r DetachResponse) GetJSON503() *RPCError {
+func (r DetachResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -30721,17 +31978,15 @@ type LifecycleResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *LifecycleOutcome
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -30740,32 +31995,27 @@ func (r LifecycleResponse) GetJSON200() *LifecycleOutcome {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r LifecycleResponse) GetJSON400() *RPCError {
+func (r LifecycleResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r LifecycleResponse) GetJSON403() *RPCError {
+func (r LifecycleResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r LifecycleResponse) GetJSON404() *RPCError {
+func (r LifecycleResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r LifecycleResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r LifecycleResponse) GetJSON500() *RPCError {
+func (r LifecycleResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r LifecycleResponse) GetJSON503() *RPCError {
+func (r LifecycleResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -30804,17 +32054,15 @@ type ProcessLiveResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *ProcessLiveResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -30823,32 +32071,27 @@ func (r ProcessLiveResponse) GetJSON200() *ProcessLiveResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r ProcessLiveResponse) GetJSON400() *RPCError {
+func (r ProcessLiveResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r ProcessLiveResponse) GetJSON403() *RPCError {
+func (r ProcessLiveResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r ProcessLiveResponse) GetJSON404() *RPCError {
+func (r ProcessLiveResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r ProcessLiveResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r ProcessLiveResponse) GetJSON500() *RPCError {
+func (r ProcessLiveResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r ProcessLiveResponse) GetJSON503() *RPCError {
+func (r ProcessLiveResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -30887,17 +32130,15 @@ type MessageResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *MessageSent
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -30906,32 +32147,27 @@ func (r MessageResponse) GetJSON200() *MessageSent {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r MessageResponse) GetJSON400() *RPCError {
+func (r MessageResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r MessageResponse) GetJSON403() *RPCError {
+func (r MessageResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r MessageResponse) GetJSON404() *RPCError {
+func (r MessageResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r MessageResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r MessageResponse) GetJSON500() *RPCError {
+func (r MessageResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r MessageResponse) GetJSON503() *RPCError {
+func (r MessageResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -30970,17 +32206,15 @@ type SetModelResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *SetModelResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -30989,32 +32223,27 @@ func (r SetModelResponse) GetJSON200() *SetModelResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r SetModelResponse) GetJSON400() *RPCError {
+func (r SetModelResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r SetModelResponse) GetJSON403() *RPCError {
+func (r SetModelResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r SetModelResponse) GetJSON404() *RPCError {
+func (r SetModelResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r SetModelResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r SetModelResponse) GetJSON500() *RPCError {
+func (r SetModelResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r SetModelResponse) GetJSON503() *RPCError {
+func (r SetModelResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -31053,17 +32282,15 @@ type RenameResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *RenameResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -31072,32 +32299,27 @@ func (r RenameResponse) GetJSON200() *RenameResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r RenameResponse) GetJSON400() *RPCError {
+func (r RenameResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r RenameResponse) GetJSON403() *RPCError {
+func (r RenameResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r RenameResponse) GetJSON404() *RPCError {
+func (r RenameResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r RenameResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r RenameResponse) GetJSON500() *RPCError {
+func (r RenameResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r RenameResponse) GetJSON503() *RPCError {
+func (r RenameResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -31136,17 +32358,15 @@ type AgentPaneResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *PaneOutcome
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -31155,32 +32375,27 @@ func (r AgentPaneResponse) GetJSON200() *PaneOutcome {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r AgentPaneResponse) GetJSON400() *RPCError {
+func (r AgentPaneResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r AgentPaneResponse) GetJSON403() *RPCError {
+func (r AgentPaneResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r AgentPaneResponse) GetJSON404() *RPCError {
+func (r AgentPaneResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r AgentPaneResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r AgentPaneResponse) GetJSON500() *RPCError {
+func (r AgentPaneResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r AgentPaneResponse) GetJSON503() *RPCError {
+func (r AgentPaneResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -31219,17 +32434,15 @@ type ReclaimResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *Ok
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -31238,32 +32451,27 @@ func (r ReclaimResponse) GetJSON200() *Ok {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r ReclaimResponse) GetJSON400() *RPCError {
+func (r ReclaimResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r ReclaimResponse) GetJSON403() *RPCError {
+func (r ReclaimResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r ReclaimResponse) GetJSON404() *RPCError {
+func (r ReclaimResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r ReclaimResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r ReclaimResponse) GetJSON500() *RPCError {
+func (r ReclaimResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r ReclaimResponse) GetJSON503() *RPCError {
+func (r ReclaimResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -31302,17 +32510,15 @@ type AgentWaitResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *Waited
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -31321,32 +32527,27 @@ func (r AgentWaitResponse) GetJSON200() *Waited {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r AgentWaitResponse) GetJSON400() *RPCError {
+func (r AgentWaitResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r AgentWaitResponse) GetJSON403() *RPCError {
+func (r AgentWaitResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r AgentWaitResponse) GetJSON404() *RPCError {
+func (r AgentWaitResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r AgentWaitResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r AgentWaitResponse) GetJSON500() *RPCError {
+func (r AgentWaitResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r AgentWaitResponse) GetJSON503() *RPCError {
+func (r AgentWaitResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -31385,17 +32586,15 @@ type HarnessCataloguesResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *HarnessCataloguesResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -31404,32 +32603,27 @@ func (r HarnessCataloguesResponse) GetJSON200() *HarnessCataloguesResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r HarnessCataloguesResponse) GetJSON400() *RPCError {
+func (r HarnessCataloguesResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r HarnessCataloguesResponse) GetJSON403() *RPCError {
+func (r HarnessCataloguesResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r HarnessCataloguesResponse) GetJSON404() *RPCError {
+func (r HarnessCataloguesResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r HarnessCataloguesResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r HarnessCataloguesResponse) GetJSON500() *RPCError {
+func (r HarnessCataloguesResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r HarnessCataloguesResponse) GetJSON503() *RPCError {
+func (r HarnessCataloguesResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -31468,17 +32662,15 @@ type CatalogueRefreshResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *Ok
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -31487,32 +32679,27 @@ func (r CatalogueRefreshResponse) GetJSON200() *Ok {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r CatalogueRefreshResponse) GetJSON400() *RPCError {
+func (r CatalogueRefreshResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r CatalogueRefreshResponse) GetJSON403() *RPCError {
+func (r CatalogueRefreshResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r CatalogueRefreshResponse) GetJSON404() *RPCError {
+func (r CatalogueRefreshResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r CatalogueRefreshResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r CatalogueRefreshResponse) GetJSON500() *RPCError {
+func (r CatalogueRefreshResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r CatalogueRefreshResponse) GetJSON503() *RPCError {
+func (r CatalogueRefreshResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -31551,17 +32738,15 @@ type CommandUnlockResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *Ok
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -31570,32 +32755,27 @@ func (r CommandUnlockResponse) GetJSON200() *Ok {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r CommandUnlockResponse) GetJSON400() *RPCError {
+func (r CommandUnlockResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r CommandUnlockResponse) GetJSON403() *RPCError {
+func (r CommandUnlockResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r CommandUnlockResponse) GetJSON404() *RPCError {
+func (r CommandUnlockResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r CommandUnlockResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r CommandUnlockResponse) GetJSON500() *RPCError {
+func (r CommandUnlockResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r CommandUnlockResponse) GetJSON503() *RPCError {
+func (r CommandUnlockResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -31634,17 +32814,15 @@ type CommandLockResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *CommandLockResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -31653,32 +32831,27 @@ func (r CommandLockResponse) GetJSON200() *CommandLockResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r CommandLockResponse) GetJSON400() *RPCError {
+func (r CommandLockResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r CommandLockResponse) GetJSON403() *RPCError {
+func (r CommandLockResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r CommandLockResponse) GetJSON404() *RPCError {
+func (r CommandLockResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r CommandLockResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r CommandLockResponse) GetJSON500() *RPCError {
+func (r CommandLockResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r CommandLockResponse) GetJSON503() *RPCError {
+func (r CommandLockResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -31717,17 +32890,15 @@ type CouncilConveneResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *CouncilConveneResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -31736,32 +32907,27 @@ func (r CouncilConveneResponse) GetJSON200() *CouncilConveneResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r CouncilConveneResponse) GetJSON400() *RPCError {
+func (r CouncilConveneResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r CouncilConveneResponse) GetJSON403() *RPCError {
+func (r CouncilConveneResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r CouncilConveneResponse) GetJSON404() *RPCError {
+func (r CouncilConveneResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r CouncilConveneResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r CouncilConveneResponse) GetJSON500() *RPCError {
+func (r CouncilConveneResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r CouncilConveneResponse) GetJSON503() *RPCError {
+func (r CouncilConveneResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -31800,17 +32966,15 @@ type CouncilCloseResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *CouncilCloseResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -31819,32 +32983,27 @@ func (r CouncilCloseResponse) GetJSON200() *CouncilCloseResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r CouncilCloseResponse) GetJSON400() *RPCError {
+func (r CouncilCloseResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r CouncilCloseResponse) GetJSON403() *RPCError {
+func (r CouncilCloseResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r CouncilCloseResponse) GetJSON404() *RPCError {
+func (r CouncilCloseResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r CouncilCloseResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r CouncilCloseResponse) GetJSON500() *RPCError {
+func (r CouncilCloseResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r CouncilCloseResponse) GetJSON503() *RPCError {
+func (r CouncilCloseResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -31883,17 +33042,15 @@ type CouncilMessageResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *CouncilMessageResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -31902,32 +33059,27 @@ func (r CouncilMessageResponse) GetJSON200() *CouncilMessageResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r CouncilMessageResponse) GetJSON400() *RPCError {
+func (r CouncilMessageResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r CouncilMessageResponse) GetJSON403() *RPCError {
+func (r CouncilMessageResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r CouncilMessageResponse) GetJSON404() *RPCError {
+func (r CouncilMessageResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r CouncilMessageResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r CouncilMessageResponse) GetJSON500() *RPCError {
+func (r CouncilMessageResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r CouncilMessageResponse) GetJSON503() *RPCError {
+func (r CouncilMessageResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -31966,17 +33118,15 @@ type CouncilRoundResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *CouncilRoundResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -31985,32 +33135,27 @@ func (r CouncilRoundResponse) GetJSON200() *CouncilRoundResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r CouncilRoundResponse) GetJSON400() *RPCError {
+func (r CouncilRoundResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r CouncilRoundResponse) GetJSON403() *RPCError {
+func (r CouncilRoundResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r CouncilRoundResponse) GetJSON404() *RPCError {
+func (r CouncilRoundResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r CouncilRoundResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r CouncilRoundResponse) GetJSON500() *RPCError {
+func (r CouncilRoundResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r CouncilRoundResponse) GetJSON503() *RPCError {
+func (r CouncilRoundResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -32049,17 +33194,15 @@ type CouncilScoresResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *CouncilScoresResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -32068,32 +33211,27 @@ func (r CouncilScoresResponse) GetJSON200() *CouncilScoresResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r CouncilScoresResponse) GetJSON400() *RPCError {
+func (r CouncilScoresResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r CouncilScoresResponse) GetJSON403() *RPCError {
+func (r CouncilScoresResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r CouncilScoresResponse) GetJSON404() *RPCError {
+func (r CouncilScoresResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r CouncilScoresResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r CouncilScoresResponse) GetJSON500() *RPCError {
+func (r CouncilScoresResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r CouncilScoresResponse) GetJSON503() *RPCError {
+func (r CouncilScoresResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -32132,17 +33270,15 @@ type CleanResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *CleanResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -32151,32 +33287,27 @@ func (r CleanResponse) GetJSON200() *CleanResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r CleanResponse) GetJSON400() *RPCError {
+func (r CleanResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r CleanResponse) GetJSON403() *RPCError {
+func (r CleanResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r CleanResponse) GetJSON404() *RPCError {
+func (r CleanResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r CleanResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r CleanResponse) GetJSON500() *RPCError {
+func (r CleanResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r CleanResponse) GetJSON503() *RPCError {
+func (r CleanResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -32215,17 +33346,15 @@ type ReloadResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *Ok
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -32234,32 +33363,27 @@ func (r ReloadResponse) GetJSON200() *Ok {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r ReloadResponse) GetJSON400() *RPCError {
+func (r ReloadResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r ReloadResponse) GetJSON403() *RPCError {
+func (r ReloadResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r ReloadResponse) GetJSON404() *RPCError {
+func (r ReloadResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r ReloadResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r ReloadResponse) GetJSON500() *RPCError {
+func (r ReloadResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r ReloadResponse) GetJSON503() *RPCError {
+func (r ReloadResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -32298,17 +33422,15 @@ type DaemonStatusResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *DaemonStatusResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -32317,32 +33439,27 @@ func (r DaemonStatusResponse) GetJSON200() *DaemonStatusResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r DaemonStatusResponse) GetJSON400() *RPCError {
+func (r DaemonStatusResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r DaemonStatusResponse) GetJSON403() *RPCError {
+func (r DaemonStatusResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r DaemonStatusResponse) GetJSON404() *RPCError {
+func (r DaemonStatusResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r DaemonStatusResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r DaemonStatusResponse) GetJSON500() *RPCError {
+func (r DaemonStatusResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r DaemonStatusResponse) GetJSON503() *RPCError {
+func (r DaemonStatusResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -32381,17 +33498,15 @@ type UpdateCheckResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *UpdateCheckResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -32400,32 +33515,27 @@ func (r UpdateCheckResponse) GetJSON200() *UpdateCheckResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r UpdateCheckResponse) GetJSON400() *RPCError {
+func (r UpdateCheckResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r UpdateCheckResponse) GetJSON403() *RPCError {
+func (r UpdateCheckResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r UpdateCheckResponse) GetJSON404() *RPCError {
+func (r UpdateCheckResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r UpdateCheckResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r UpdateCheckResponse) GetJSON500() *RPCError {
+func (r UpdateCheckResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r UpdateCheckResponse) GetJSON503() *RPCError {
+func (r UpdateCheckResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -32464,17 +33574,15 @@ type UpdateResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *UpdateResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -32483,32 +33591,27 @@ func (r UpdateResponse) GetJSON200() *UpdateResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r UpdateResponse) GetJSON400() *RPCError {
+func (r UpdateResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r UpdateResponse) GetJSON403() *RPCError {
+func (r UpdateResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r UpdateResponse) GetJSON404() *RPCError {
+func (r UpdateResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r UpdateResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r UpdateResponse) GetJSON500() *RPCError {
+func (r UpdateResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r UpdateResponse) GetJSON503() *RPCError {
+func (r UpdateResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -32547,17 +33650,15 @@ type AckResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *Ok
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -32566,32 +33667,27 @@ func (r AckResponse) GetJSON200() *Ok {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r AckResponse) GetJSON400() *RPCError {
+func (r AckResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r AckResponse) GetJSON403() *RPCError {
+func (r AckResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r AckResponse) GetJSON404() *RPCError {
+func (r AckResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r AckResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r AckResponse) GetJSON500() *RPCError {
+func (r AckResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r AckResponse) GetJSON503() *RPCError {
+func (r AckResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -32630,17 +33726,15 @@ type DoctorResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *DoctorResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -32649,32 +33743,27 @@ func (r DoctorResponse) GetJSON200() *DoctorResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r DoctorResponse) GetJSON400() *RPCError {
+func (r DoctorResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r DoctorResponse) GetJSON403() *RPCError {
+func (r DoctorResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r DoctorResponse) GetJSON404() *RPCError {
+func (r DoctorResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r DoctorResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r DoctorResponse) GetJSON500() *RPCError {
+func (r DoctorResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r DoctorResponse) GetJSON503() *RPCError {
+func (r DoctorResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -32713,17 +33802,15 @@ type EndStreamsResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *EndStreamsResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -32732,32 +33819,27 @@ func (r EndStreamsResponse) GetJSON200() *EndStreamsResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r EndStreamsResponse) GetJSON400() *RPCError {
+func (r EndStreamsResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r EndStreamsResponse) GetJSON403() *RPCError {
+func (r EndStreamsResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r EndStreamsResponse) GetJSON404() *RPCError {
+func (r EndStreamsResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r EndStreamsResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r EndStreamsResponse) GetJSON500() *RPCError {
+func (r EndStreamsResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r EndStreamsResponse) GetJSON503() *RPCError {
+func (r EndStreamsResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -32794,46 +33876,46 @@ type SubscribeEventsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
+	JSON404 *NotFound
 	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON409 *Conflict
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r SubscribeEventsResponse) GetJSON400() *RPCError {
+func (r SubscribeEventsResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r SubscribeEventsResponse) GetJSON403() *RPCError {
+func (r SubscribeEventsResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r SubscribeEventsResponse) GetJSON404() *RPCError {
+func (r SubscribeEventsResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
 // GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r SubscribeEventsResponse) GetJSON409() *RPCError {
+func (r SubscribeEventsResponse) GetJSON409() *Conflict {
 	return r.JSON409
 }
 
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r SubscribeEventsResponse) GetJSON500() *RPCError {
+func (r SubscribeEventsResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r SubscribeEventsResponse) GetJSON503() *RPCError {
+func (r SubscribeEventsResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -32872,17 +33954,15 @@ type FleetResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *FleetResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -32891,32 +33971,27 @@ func (r FleetResponse) GetJSON200() *FleetResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r FleetResponse) GetJSON400() *RPCError {
+func (r FleetResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r FleetResponse) GetJSON403() *RPCError {
+func (r FleetResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r FleetResponse) GetJSON404() *RPCError {
+func (r FleetResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r FleetResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r FleetResponse) GetJSON500() *RPCError {
+func (r FleetResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r FleetResponse) GetJSON503() *RPCError {
+func (r FleetResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -32955,17 +34030,15 @@ type CapacityResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *FleetCapacity
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -32974,32 +34047,27 @@ func (r CapacityResponse) GetJSON200() *FleetCapacity {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r CapacityResponse) GetJSON400() *RPCError {
+func (r CapacityResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r CapacityResponse) GetJSON403() *RPCError {
+func (r CapacityResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r CapacityResponse) GetJSON404() *RPCError {
+func (r CapacityResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r CapacityResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r CapacityResponse) GetJSON500() *RPCError {
+func (r CapacityResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r CapacityResponse) GetJSON503() *RPCError {
+func (r CapacityResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -33038,17 +34106,15 @@ type GrantsResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *GrantsResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -33057,32 +34123,27 @@ func (r GrantsResponse) GetJSON200() *GrantsResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r GrantsResponse) GetJSON400() *RPCError {
+func (r GrantsResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r GrantsResponse) GetJSON403() *RPCError {
+func (r GrantsResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r GrantsResponse) GetJSON404() *RPCError {
+func (r GrantsResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r GrantsResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r GrantsResponse) GetJSON500() *RPCError {
+func (r GrantsResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r GrantsResponse) GetJSON503() *RPCError {
+func (r GrantsResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -33121,17 +34182,15 @@ type GrantSignerResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *GrantSignerResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -33140,32 +34199,27 @@ func (r GrantSignerResponse) GetJSON200() *GrantSignerResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r GrantSignerResponse) GetJSON400() *RPCError {
+func (r GrantSignerResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r GrantSignerResponse) GetJSON403() *RPCError {
+func (r GrantSignerResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r GrantSignerResponse) GetJSON404() *RPCError {
+func (r GrantSignerResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r GrantSignerResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r GrantSignerResponse) GetJSON500() *RPCError {
+func (r GrantSignerResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r GrantSignerResponse) GetJSON503() *RPCError {
+func (r GrantSignerResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -33204,17 +34258,15 @@ type GrantSignerSetResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *GrantSignerSetResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -33223,32 +34275,27 @@ func (r GrantSignerSetResponse) GetJSON200() *GrantSignerSetResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r GrantSignerSetResponse) GetJSON400() *RPCError {
+func (r GrantSignerSetResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r GrantSignerSetResponse) GetJSON403() *RPCError {
+func (r GrantSignerSetResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r GrantSignerSetResponse) GetJSON404() *RPCError {
+func (r GrantSignerSetResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r GrantSignerSetResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r GrantSignerSetResponse) GetJSON500() *RPCError {
+func (r GrantSignerSetResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r GrantSignerSetResponse) GetJSON503() *RPCError {
+func (r GrantSignerSetResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -33287,17 +34334,15 @@ type GrantTestResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *GrantTestResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -33306,32 +34351,27 @@ func (r GrantTestResponse) GetJSON200() *GrantTestResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r GrantTestResponse) GetJSON400() *RPCError {
+func (r GrantTestResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r GrantTestResponse) GetJSON403() *RPCError {
+func (r GrantTestResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r GrantTestResponse) GetJSON404() *RPCError {
+func (r GrantTestResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r GrantTestResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r GrantTestResponse) GetJSON500() *RPCError {
+func (r GrantTestResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r GrantTestResponse) GetJSON503() *RPCError {
+func (r GrantTestResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -33370,17 +34410,15 @@ type GrantChallengeResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *GrantChallengeResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -33389,32 +34427,27 @@ func (r GrantChallengeResponse) GetJSON200() *GrantChallengeResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r GrantChallengeResponse) GetJSON400() *RPCError {
+func (r GrantChallengeResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r GrantChallengeResponse) GetJSON403() *RPCError {
+func (r GrantChallengeResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r GrantChallengeResponse) GetJSON404() *RPCError {
+func (r GrantChallengeResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r GrantChallengeResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r GrantChallengeResponse) GetJSON500() *RPCError {
+func (r GrantChallengeResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r GrantChallengeResponse) GetJSON503() *RPCError {
+func (r GrantChallengeResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -33453,17 +34486,15 @@ type GrantResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *GrantResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -33472,32 +34503,27 @@ func (r GrantResponse) GetJSON200() *GrantResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r GrantResponse) GetJSON400() *RPCError {
+func (r GrantResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r GrantResponse) GetJSON403() *RPCError {
+func (r GrantResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r GrantResponse) GetJSON404() *RPCError {
+func (r GrantResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r GrantResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r GrantResponse) GetJSON500() *RPCError {
+func (r GrantResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r GrantResponse) GetJSON503() *RPCError {
+func (r GrantResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -33536,17 +34562,15 @@ type GrantSignedResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *GrantSignedResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -33555,32 +34579,27 @@ func (r GrantSignedResponse) GetJSON200() *GrantSignedResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r GrantSignedResponse) GetJSON400() *RPCError {
+func (r GrantSignedResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r GrantSignedResponse) GetJSON403() *RPCError {
+func (r GrantSignedResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r GrantSignedResponse) GetJSON404() *RPCError {
+func (r GrantSignedResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r GrantSignedResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r GrantSignedResponse) GetJSON500() *RPCError {
+func (r GrantSignedResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r GrantSignedResponse) GetJSON503() *RPCError {
+func (r GrantSignedResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -33619,17 +34638,15 @@ type HostsResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *HostsResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -33638,32 +34655,27 @@ func (r HostsResponse) GetJSON200() *HostsResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r HostsResponse) GetJSON400() *RPCError {
+func (r HostsResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r HostsResponse) GetJSON403() *RPCError {
+func (r HostsResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r HostsResponse) GetJSON404() *RPCError {
+func (r HostsResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r HostsResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r HostsResponse) GetJSON500() *RPCError {
+func (r HostsResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r HostsResponse) GetJSON503() *RPCError {
+func (r HostsResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -33700,46 +34712,39 @@ type HostAuthorizeResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r HostAuthorizeResponse) GetJSON400() *RPCError {
+func (r HostAuthorizeResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r HostAuthorizeResponse) GetJSON403() *RPCError {
+func (r HostAuthorizeResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r HostAuthorizeResponse) GetJSON404() *RPCError {
+func (r HostAuthorizeResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r HostAuthorizeResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r HostAuthorizeResponse) GetJSON500() *RPCError {
+func (r HostAuthorizeResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r HostAuthorizeResponse) GetJSON503() *RPCError {
+func (r HostAuthorizeResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -33778,17 +34783,15 @@ type HostKeyResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *HostKeyResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -33797,32 +34800,27 @@ func (r HostKeyResponse) GetJSON200() *HostKeyResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r HostKeyResponse) GetJSON400() *RPCError {
+func (r HostKeyResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r HostKeyResponse) GetJSON403() *RPCError {
+func (r HostKeyResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r HostKeyResponse) GetJSON404() *RPCError {
+func (r HostKeyResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r HostKeyResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r HostKeyResponse) GetJSON500() *RPCError {
+func (r HostKeyResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r HostKeyResponse) GetJSON503() *RPCError {
+func (r HostKeyResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -33861,17 +34859,15 @@ type HostScanResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *HostScanResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -33880,32 +34876,27 @@ func (r HostScanResponse) GetJSON200() *HostScanResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r HostScanResponse) GetJSON400() *RPCError {
+func (r HostScanResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r HostScanResponse) GetJSON403() *RPCError {
+func (r HostScanResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r HostScanResponse) GetJSON404() *RPCError {
+func (r HostScanResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r HostScanResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r HostScanResponse) GetJSON500() *RPCError {
+func (r HostScanResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r HostScanResponse) GetJSON503() *RPCError {
+func (r HostScanResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -33944,17 +34935,15 @@ type HostTrustResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *Ok
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -33963,32 +34952,27 @@ func (r HostTrustResponse) GetJSON200() *Ok {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r HostTrustResponse) GetJSON400() *RPCError {
+func (r HostTrustResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r HostTrustResponse) GetJSON403() *RPCError {
+func (r HostTrustResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r HostTrustResponse) GetJSON404() *RPCError {
+func (r HostTrustResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r HostTrustResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r HostTrustResponse) GetJSON500() *RPCError {
+func (r HostTrustResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r HostTrustResponse) GetJSON503() *RPCError {
+func (r HostTrustResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -34027,17 +35011,15 @@ type HostForgetResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *HostForgetResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -34046,32 +35028,27 @@ func (r HostForgetResponse) GetJSON200() *HostForgetResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r HostForgetResponse) GetJSON400() *RPCError {
+func (r HostForgetResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r HostForgetResponse) GetJSON403() *RPCError {
+func (r HostForgetResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r HostForgetResponse) GetJSON404() *RPCError {
+func (r HostForgetResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r HostForgetResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r HostForgetResponse) GetJSON500() *RPCError {
+func (r HostForgetResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r HostForgetResponse) GetJSON503() *RPCError {
+func (r HostForgetResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -34110,17 +35087,15 @@ type HostCheckResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *HostLinkView
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -34129,32 +35104,27 @@ func (r HostCheckResponse) GetJSON200() *HostLinkView {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r HostCheckResponse) GetJSON400() *RPCError {
+func (r HostCheckResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r HostCheckResponse) GetJSON403() *RPCError {
+func (r HostCheckResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r HostCheckResponse) GetJSON404() *RPCError {
+func (r HostCheckResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r HostCheckResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r HostCheckResponse) GetJSON500() *RPCError {
+func (r HostCheckResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r HostCheckResponse) GetJSON503() *RPCError {
+func (r HostCheckResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -34193,17 +35163,15 @@ type QueueIntakeResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *QueueIntakeResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -34212,32 +35180,27 @@ func (r QueueIntakeResponse) GetJSON200() *QueueIntakeResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r QueueIntakeResponse) GetJSON400() *RPCError {
+func (r QueueIntakeResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r QueueIntakeResponse) GetJSON403() *RPCError {
+func (r QueueIntakeResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r QueueIntakeResponse) GetJSON404() *RPCError {
+func (r QueueIntakeResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r QueueIntakeResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r QueueIntakeResponse) GetJSON500() *RPCError {
+func (r QueueIntakeResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r QueueIntakeResponse) GetJSON503() *RPCError {
+func (r QueueIntakeResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -34276,17 +35239,15 @@ type AdoptResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *AdoptResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -34295,32 +35256,27 @@ func (r AdoptResponse) GetJSON200() *AdoptResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r AdoptResponse) GetJSON400() *RPCError {
+func (r AdoptResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r AdoptResponse) GetJSON403() *RPCError {
+func (r AdoptResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r AdoptResponse) GetJSON404() *RPCError {
+func (r AdoptResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r AdoptResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r AdoptResponse) GetJSON500() *RPCError {
+func (r AdoptResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r AdoptResponse) GetJSON503() *RPCError {
+func (r AdoptResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -34359,17 +35315,15 @@ type MailTextResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *MailTextResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -34378,32 +35332,27 @@ func (r MailTextResponse) GetJSON200() *MailTextResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r MailTextResponse) GetJSON400() *RPCError {
+func (r MailTextResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r MailTextResponse) GetJSON403() *RPCError {
+func (r MailTextResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r MailTextResponse) GetJSON404() *RPCError {
+func (r MailTextResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r MailTextResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r MailTextResponse) GetJSON500() *RPCError {
+func (r MailTextResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r MailTextResponse) GetJSON503() *RPCError {
+func (r MailTextResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -34442,17 +35391,15 @@ type AdmitModelResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *AdmitModelResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -34461,32 +35408,27 @@ func (r AdmitModelResponse) GetJSON200() *AdmitModelResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r AdmitModelResponse) GetJSON400() *RPCError {
+func (r AdmitModelResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r AdmitModelResponse) GetJSON403() *RPCError {
+func (r AdmitModelResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r AdmitModelResponse) GetJSON404() *RPCError {
+func (r AdmitModelResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r AdmitModelResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r AdmitModelResponse) GetJSON500() *RPCError {
+func (r AdmitModelResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r AdmitModelResponse) GetJSON503() *RPCError {
+func (r AdmitModelResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -34523,46 +35465,39 @@ type WatchResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r WatchResponse) GetJSON400() *RPCError {
+func (r WatchResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r WatchResponse) GetJSON403() *RPCError {
+func (r WatchResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r WatchResponse) GetJSON404() *RPCError {
+func (r WatchResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r WatchResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r WatchResponse) GetJSON500() *RPCError {
+func (r WatchResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r WatchResponse) GetJSON503() *RPCError {
+func (r WatchResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -34601,17 +35536,15 @@ type NotifyTestResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *NotifyTestResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -34620,32 +35553,27 @@ func (r NotifyTestResponse) GetJSON200() *NotifyTestResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r NotifyTestResponse) GetJSON400() *RPCError {
+func (r NotifyTestResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r NotifyTestResponse) GetJSON403() *RPCError {
+func (r NotifyTestResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r NotifyTestResponse) GetJSON404() *RPCError {
+func (r NotifyTestResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r NotifyTestResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r NotifyTestResponse) GetJSON500() *RPCError {
+func (r NotifyTestResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r NotifyTestResponse) GetJSON503() *RPCError {
+func (r NotifyTestResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -34684,17 +35612,15 @@ type NotifierProbeResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *NotifierProbeResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -34703,32 +35629,27 @@ func (r NotifierProbeResponse) GetJSON200() *NotifierProbeResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r NotifierProbeResponse) GetJSON400() *RPCError {
+func (r NotifierProbeResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r NotifierProbeResponse) GetJSON403() *RPCError {
+func (r NotifierProbeResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r NotifierProbeResponse) GetJSON404() *RPCError {
+func (r NotifierProbeResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r NotifierProbeResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r NotifierProbeResponse) GetJSON500() *RPCError {
+func (r NotifierProbeResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r NotifierProbeResponse) GetJSON503() *RPCError {
+func (r NotifierProbeResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -34767,17 +35688,15 @@ type OrchPairResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *Ok
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -34786,32 +35705,27 @@ func (r OrchPairResponse) GetJSON200() *Ok {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r OrchPairResponse) GetJSON400() *RPCError {
+func (r OrchPairResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r OrchPairResponse) GetJSON403() *RPCError {
+func (r OrchPairResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r OrchPairResponse) GetJSON404() *RPCError {
+func (r OrchPairResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r OrchPairResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r OrchPairResponse) GetJSON500() *RPCError {
+func (r OrchPairResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r OrchPairResponse) GetJSON503() *RPCError {
+func (r OrchPairResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -34850,17 +35764,15 @@ type OrchUnpairResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *Ok
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -34869,32 +35781,27 @@ func (r OrchUnpairResponse) GetJSON200() *Ok {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r OrchUnpairResponse) GetJSON400() *RPCError {
+func (r OrchUnpairResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r OrchUnpairResponse) GetJSON403() *RPCError {
+func (r OrchUnpairResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r OrchUnpairResponse) GetJSON404() *RPCError {
+func (r OrchUnpairResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r OrchUnpairResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r OrchUnpairResponse) GetJSON500() *RPCError {
+func (r OrchUnpairResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r OrchUnpairResponse) GetJSON503() *RPCError {
+func (r OrchUnpairResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -34933,17 +35840,15 @@ type OrchsResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *OrchsResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -34952,32 +35857,27 @@ func (r OrchsResponse) GetJSON200() *OrchsResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r OrchsResponse) GetJSON400() *RPCError {
+func (r OrchsResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r OrchsResponse) GetJSON403() *RPCError {
+func (r OrchsResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r OrchsResponse) GetJSON404() *RPCError {
+func (r OrchsResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r OrchsResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r OrchsResponse) GetJSON500() *RPCError {
+func (r OrchsResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r OrchsResponse) GetJSON503() *RPCError {
+func (r OrchsResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -35016,17 +35916,15 @@ type PeerStatusResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *PeerFleetStatus
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -35035,32 +35933,27 @@ func (r PeerStatusResponse) GetJSON200() *PeerFleetStatus {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r PeerStatusResponse) GetJSON400() *RPCError {
+func (r PeerStatusResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r PeerStatusResponse) GetJSON403() *RPCError {
+func (r PeerStatusResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r PeerStatusResponse) GetJSON404() *RPCError {
+func (r PeerStatusResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r PeerStatusResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r PeerStatusResponse) GetJSON500() *RPCError {
+func (r PeerStatusResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r PeerStatusResponse) GetJSON503() *RPCError {
+func (r PeerStatusResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -35099,17 +35992,15 @@ type PeerReadResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *AgentReading
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -35118,32 +36009,27 @@ func (r PeerReadResponse) GetJSON200() *AgentReading {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r PeerReadResponse) GetJSON400() *RPCError {
+func (r PeerReadResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r PeerReadResponse) GetJSON403() *RPCError {
+func (r PeerReadResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r PeerReadResponse) GetJSON404() *RPCError {
+func (r PeerReadResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r PeerReadResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r PeerReadResponse) GetJSON500() *RPCError {
+func (r PeerReadResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r PeerReadResponse) GetJSON503() *RPCError {
+func (r PeerReadResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -35180,46 +36066,39 @@ type PeerAttachScreenResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r PeerAttachScreenResponse) GetJSON400() *RPCError {
+func (r PeerAttachScreenResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r PeerAttachScreenResponse) GetJSON403() *RPCError {
+func (r PeerAttachScreenResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r PeerAttachScreenResponse) GetJSON404() *RPCError {
+func (r PeerAttachScreenResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r PeerAttachScreenResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r PeerAttachScreenResponse) GetJSON500() *RPCError {
+func (r PeerAttachScreenResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r PeerAttachScreenResponse) GetJSON503() *RPCError {
+func (r PeerAttachScreenResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -35258,17 +36137,15 @@ type PeerWorktreeResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *WorktreeActed
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -35277,32 +36154,27 @@ func (r PeerWorktreeResponse) GetJSON200() *WorktreeActed {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r PeerWorktreeResponse) GetJSON400() *RPCError {
+func (r PeerWorktreeResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r PeerWorktreeResponse) GetJSON403() *RPCError {
+func (r PeerWorktreeResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r PeerWorktreeResponse) GetJSON404() *RPCError {
+func (r PeerWorktreeResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r PeerWorktreeResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r PeerWorktreeResponse) GetJSON500() *RPCError {
+func (r PeerWorktreeResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r PeerWorktreeResponse) GetJSON503() *RPCError {
+func (r PeerWorktreeResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -35341,17 +36213,15 @@ type PeerDriveResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *PeerDriveResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -35360,32 +36230,27 @@ func (r PeerDriveResponse) GetJSON200() *PeerDriveResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r PeerDriveResponse) GetJSON400() *RPCError {
+func (r PeerDriveResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r PeerDriveResponse) GetJSON403() *RPCError {
+func (r PeerDriveResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r PeerDriveResponse) GetJSON404() *RPCError {
+func (r PeerDriveResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r PeerDriveResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r PeerDriveResponse) GetJSON500() *RPCError {
+func (r PeerDriveResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r PeerDriveResponse) GetJSON503() *RPCError {
+func (r PeerDriveResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -35424,17 +36289,15 @@ type PeerGrantsResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *PeerGrantsResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -35443,32 +36306,27 @@ func (r PeerGrantsResponse) GetJSON200() *PeerGrantsResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r PeerGrantsResponse) GetJSON400() *RPCError {
+func (r PeerGrantsResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r PeerGrantsResponse) GetJSON403() *RPCError {
+func (r PeerGrantsResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r PeerGrantsResponse) GetJSON404() *RPCError {
+func (r PeerGrantsResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r PeerGrantsResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r PeerGrantsResponse) GetJSON500() *RPCError {
+func (r PeerGrantsResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r PeerGrantsResponse) GetJSON503() *RPCError {
+func (r PeerGrantsResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -35507,17 +36365,15 @@ type PeerGrantResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *PeerGrantResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -35526,32 +36382,27 @@ func (r PeerGrantResponse) GetJSON200() *PeerGrantResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r PeerGrantResponse) GetJSON400() *RPCError {
+func (r PeerGrantResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r PeerGrantResponse) GetJSON403() *RPCError {
+func (r PeerGrantResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r PeerGrantResponse) GetJSON404() *RPCError {
+func (r PeerGrantResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r PeerGrantResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r PeerGrantResponse) GetJSON500() *RPCError {
+func (r PeerGrantResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r PeerGrantResponse) GetJSON503() *RPCError {
+func (r PeerGrantResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -35590,17 +36441,15 @@ type PeerHelloResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *HostGreeting
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -35609,32 +36458,27 @@ func (r PeerHelloResponse) GetJSON200() *HostGreeting {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r PeerHelloResponse) GetJSON400() *RPCError {
+func (r PeerHelloResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r PeerHelloResponse) GetJSON403() *RPCError {
+func (r PeerHelloResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r PeerHelloResponse) GetJSON404() *RPCError {
+func (r PeerHelloResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r PeerHelloResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r PeerHelloResponse) GetJSON500() *RPCError {
+func (r PeerHelloResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r PeerHelloResponse) GetJSON503() *RPCError {
+func (r PeerHelloResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -35673,17 +36517,15 @@ type PeerAliveResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *PeerAliveResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -35692,32 +36534,27 @@ func (r PeerAliveResponse) GetJSON200() *PeerAliveResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r PeerAliveResponse) GetJSON400() *RPCError {
+func (r PeerAliveResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r PeerAliveResponse) GetJSON403() *RPCError {
+func (r PeerAliveResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r PeerAliveResponse) GetJSON404() *RPCError {
+func (r PeerAliveResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r PeerAliveResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r PeerAliveResponse) GetJSON500() *RPCError {
+func (r PeerAliveResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r PeerAliveResponse) GetJSON503() *RPCError {
+func (r PeerAliveResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -35756,17 +36593,15 @@ type PeerQuestionsResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *PeerQuestionsResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -35775,32 +36610,27 @@ func (r PeerQuestionsResponse) GetJSON200() *PeerQuestionsResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r PeerQuestionsResponse) GetJSON400() *RPCError {
+func (r PeerQuestionsResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r PeerQuestionsResponse) GetJSON403() *RPCError {
+func (r PeerQuestionsResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r PeerQuestionsResponse) GetJSON404() *RPCError {
+func (r PeerQuestionsResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r PeerQuestionsResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r PeerQuestionsResponse) GetJSON500() *RPCError {
+func (r PeerQuestionsResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r PeerQuestionsResponse) GetJSON503() *RPCError {
+func (r PeerQuestionsResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -35839,17 +36669,15 @@ type PlexersAvailableResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *PlexersAvailableResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -35858,32 +36686,27 @@ func (r PlexersAvailableResponse) GetJSON200() *PlexersAvailableResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r PlexersAvailableResponse) GetJSON400() *RPCError {
+func (r PlexersAvailableResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r PlexersAvailableResponse) GetJSON403() *RPCError {
+func (r PlexersAvailableResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r PlexersAvailableResponse) GetJSON404() *RPCError {
+func (r PlexersAvailableResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r PlexersAvailableResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r PlexersAvailableResponse) GetJSON500() *RPCError {
+func (r PlexersAvailableResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r PlexersAvailableResponse) GetJSON503() *RPCError {
+func (r PlexersAvailableResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -35922,17 +36745,15 @@ type AwaitPushesResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *AwaitPushesResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -35941,32 +36762,27 @@ func (r AwaitPushesResponse) GetJSON200() *AwaitPushesResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r AwaitPushesResponse) GetJSON400() *RPCError {
+func (r AwaitPushesResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r AwaitPushesResponse) GetJSON403() *RPCError {
+func (r AwaitPushesResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r AwaitPushesResponse) GetJSON404() *RPCError {
+func (r AwaitPushesResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r AwaitPushesResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r AwaitPushesResponse) GetJSON500() *RPCError {
+func (r AwaitPushesResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r AwaitPushesResponse) GetJSON503() *RPCError {
+func (r AwaitPushesResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -36005,17 +36821,15 @@ type QuestionsResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *QuestionsResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -36024,32 +36838,27 @@ func (r QuestionsResponse) GetJSON200() *QuestionsResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r QuestionsResponse) GetJSON400() *RPCError {
+func (r QuestionsResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r QuestionsResponse) GetJSON403() *RPCError {
+func (r QuestionsResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r QuestionsResponse) GetJSON404() *RPCError {
+func (r QuestionsResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r QuestionsResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r QuestionsResponse) GetJSON500() *RPCError {
+func (r QuestionsResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r QuestionsResponse) GetJSON503() *RPCError {
+func (r QuestionsResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -36088,17 +36897,15 @@ type ReviewsResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *ReviewsResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -36107,32 +36914,27 @@ func (r ReviewsResponse) GetJSON200() *ReviewsResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r ReviewsResponse) GetJSON400() *RPCError {
+func (r ReviewsResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r ReviewsResponse) GetJSON403() *RPCError {
+func (r ReviewsResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r ReviewsResponse) GetJSON404() *RPCError {
+func (r ReviewsResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r ReviewsResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r ReviewsResponse) GetJSON500() *RPCError {
+func (r ReviewsResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r ReviewsResponse) GetJSON503() *RPCError {
+func (r ReviewsResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -36171,17 +36973,15 @@ type RunsResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *RunsResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -36190,32 +36990,27 @@ func (r RunsResponse) GetJSON200() *RunsResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r RunsResponse) GetJSON400() *RPCError {
+func (r RunsResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r RunsResponse) GetJSON403() *RPCError {
+func (r RunsResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r RunsResponse) GetJSON404() *RPCError {
+func (r RunsResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r RunsResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r RunsResponse) GetJSON500() *RPCError {
+func (r RunsResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r RunsResponse) GetJSON503() *RPCError {
+func (r RunsResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -36254,17 +37049,15 @@ type RunResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *RunResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -36273,32 +37066,27 @@ func (r RunResponse) GetJSON200() *RunResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r RunResponse) GetJSON400() *RPCError {
+func (r RunResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r RunResponse) GetJSON403() *RPCError {
+func (r RunResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r RunResponse) GetJSON404() *RPCError {
+func (r RunResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r RunResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r RunResponse) GetJSON500() *RPCError {
+func (r RunResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r RunResponse) GetJSON503() *RPCError {
+func (r RunResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -36337,17 +37125,15 @@ type SelfResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *SelfResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -36356,32 +37142,27 @@ func (r SelfResponse) GetJSON200() *SelfResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r SelfResponse) GetJSON400() *RPCError {
+func (r SelfResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r SelfResponse) GetJSON403() *RPCError {
+func (r SelfResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r SelfResponse) GetJSON404() *RPCError {
+func (r SelfResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r SelfResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r SelfResponse) GetJSON500() *RPCError {
+func (r SelfResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r SelfResponse) GetJSON503() *RPCError {
+func (r SelfResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -36420,17 +37201,15 @@ type RegisterSessionResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *RegisteredSession
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -36439,32 +37218,27 @@ func (r RegisterSessionResponse) GetJSON200() *RegisteredSession {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r RegisterSessionResponse) GetJSON400() *RPCError {
+func (r RegisterSessionResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r RegisterSessionResponse) GetJSON403() *RPCError {
+func (r RegisterSessionResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r RegisterSessionResponse) GetJSON404() *RPCError {
+func (r RegisterSessionResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r RegisterSessionResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r RegisterSessionResponse) GetJSON500() *RPCError {
+func (r RegisterSessionResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r RegisterSessionResponse) GetJSON503() *RPCError {
+func (r RegisterSessionResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -36503,17 +37277,15 @@ type ClaimIdentityResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *ClaimIdentityResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -36522,32 +37294,27 @@ func (r ClaimIdentityResponse) GetJSON200() *ClaimIdentityResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r ClaimIdentityResponse) GetJSON400() *RPCError {
+func (r ClaimIdentityResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r ClaimIdentityResponse) GetJSON403() *RPCError {
+func (r ClaimIdentityResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r ClaimIdentityResponse) GetJSON404() *RPCError {
+func (r ClaimIdentityResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r ClaimIdentityResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r ClaimIdentityResponse) GetJSON500() *RPCError {
+func (r ClaimIdentityResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r ClaimIdentityResponse) GetJSON503() *RPCError {
+func (r ClaimIdentityResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -36586,17 +37353,15 @@ type SettingsReadResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *SettingsReadResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -36605,32 +37370,27 @@ func (r SettingsReadResponse) GetJSON200() *SettingsReadResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r SettingsReadResponse) GetJSON400() *RPCError {
+func (r SettingsReadResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r SettingsReadResponse) GetJSON403() *RPCError {
+func (r SettingsReadResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r SettingsReadResponse) GetJSON404() *RPCError {
+func (r SettingsReadResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r SettingsReadResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r SettingsReadResponse) GetJSON500() *RPCError {
+func (r SettingsReadResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r SettingsReadResponse) GetJSON503() *RPCError {
+func (r SettingsReadResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -36669,17 +37429,15 @@ type SettingsWriteResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *SettingsWriteResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -36688,32 +37446,27 @@ func (r SettingsWriteResponse) GetJSON200() *SettingsWriteResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r SettingsWriteResponse) GetJSON400() *RPCError {
+func (r SettingsWriteResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r SettingsWriteResponse) GetJSON403() *RPCError {
+func (r SettingsWriteResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r SettingsWriteResponse) GetJSON404() *RPCError {
+func (r SettingsWriteResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r SettingsWriteResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r SettingsWriteResponse) GetJSON500() *RPCError {
+func (r SettingsWriteResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r SettingsWriteResponse) GetJSON503() *RPCError {
+func (r SettingsWriteResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -36752,17 +37505,15 @@ type HarnessFilesSyncResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *HarnessFilesSyncResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -36771,32 +37522,27 @@ func (r HarnessFilesSyncResponse) GetJSON200() *HarnessFilesSyncResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r HarnessFilesSyncResponse) GetJSON400() *RPCError {
+func (r HarnessFilesSyncResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r HarnessFilesSyncResponse) GetJSON403() *RPCError {
+func (r HarnessFilesSyncResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r HarnessFilesSyncResponse) GetJSON404() *RPCError {
+func (r HarnessFilesSyncResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r HarnessFilesSyncResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r HarnessFilesSyncResponse) GetJSON500() *RPCError {
+func (r HarnessFilesSyncResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r HarnessFilesSyncResponse) GetJSON503() *RPCError {
+func (r HarnessFilesSyncResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -36835,17 +37581,15 @@ type PromptEntriesResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *PromptEntriesResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -36854,32 +37598,27 @@ func (r PromptEntriesResponse) GetJSON200() *PromptEntriesResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r PromptEntriesResponse) GetJSON400() *RPCError {
+func (r PromptEntriesResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r PromptEntriesResponse) GetJSON403() *RPCError {
+func (r PromptEntriesResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r PromptEntriesResponse) GetJSON404() *RPCError {
+func (r PromptEntriesResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r PromptEntriesResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r PromptEntriesResponse) GetJSON500() *RPCError {
+func (r PromptEntriesResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r PromptEntriesResponse) GetJSON503() *RPCError {
+func (r PromptEntriesResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -36918,17 +37657,15 @@ type SettingsReloadResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *Ok
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -36937,32 +37674,27 @@ func (r SettingsReloadResponse) GetJSON200() *Ok {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r SettingsReloadResponse) GetJSON400() *RPCError {
+func (r SettingsReloadResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r SettingsReloadResponse) GetJSON403() *RPCError {
+func (r SettingsReloadResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r SettingsReloadResponse) GetJSON404() *RPCError {
+func (r SettingsReloadResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r SettingsReloadResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r SettingsReloadResponse) GetJSON500() *RPCError {
+func (r SettingsReloadResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r SettingsReloadResponse) GetJSON503() *RPCError {
+func (r SettingsReloadResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -37001,17 +37733,15 @@ type SetupInstallResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *SetupInstallResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -37020,32 +37750,27 @@ func (r SetupInstallResponse) GetJSON200() *SetupInstallResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r SetupInstallResponse) GetJSON400() *RPCError {
+func (r SetupInstallResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r SetupInstallResponse) GetJSON403() *RPCError {
+func (r SetupInstallResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r SetupInstallResponse) GetJSON404() *RPCError {
+func (r SetupInstallResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r SetupInstallResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r SetupInstallResponse) GetJSON500() *RPCError {
+func (r SetupInstallResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r SetupInstallResponse) GetJSON503() *RPCError {
+func (r SetupInstallResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -37084,17 +37809,15 @@ type SetupIntegrateResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *SetupIntegrateResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -37103,32 +37826,27 @@ func (r SetupIntegrateResponse) GetJSON200() *SetupIntegrateResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r SetupIntegrateResponse) GetJSON400() *RPCError {
+func (r SetupIntegrateResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r SetupIntegrateResponse) GetJSON403() *RPCError {
+func (r SetupIntegrateResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r SetupIntegrateResponse) GetJSON404() *RPCError {
+func (r SetupIntegrateResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r SetupIntegrateResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r SetupIntegrateResponse) GetJSON500() *RPCError {
+func (r SetupIntegrateResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r SetupIntegrateResponse) GetJSON503() *RPCError {
+func (r SetupIntegrateResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -37167,17 +37885,15 @@ type SetupPrerequisitesResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *SetupPrerequisitesResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -37186,32 +37902,27 @@ func (r SetupPrerequisitesResponse) GetJSON200() *SetupPrerequisitesResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r SetupPrerequisitesResponse) GetJSON400() *RPCError {
+func (r SetupPrerequisitesResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r SetupPrerequisitesResponse) GetJSON403() *RPCError {
+func (r SetupPrerequisitesResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r SetupPrerequisitesResponse) GetJSON404() *RPCError {
+func (r SetupPrerequisitesResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r SetupPrerequisitesResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r SetupPrerequisitesResponse) GetJSON500() *RPCError {
+func (r SetupPrerequisitesResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r SetupPrerequisitesResponse) GetJSON503() *RPCError {
+func (r SetupPrerequisitesResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -37250,17 +37961,15 @@ type SkillsInstallResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *SkillsInstallResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -37269,32 +37978,27 @@ func (r SkillsInstallResponse) GetJSON200() *SkillsInstallResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r SkillsInstallResponse) GetJSON400() *RPCError {
+func (r SkillsInstallResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r SkillsInstallResponse) GetJSON403() *RPCError {
+func (r SkillsInstallResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r SkillsInstallResponse) GetJSON404() *RPCError {
+func (r SkillsInstallResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r SkillsInstallResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r SkillsInstallResponse) GetJSON500() *RPCError {
+func (r SkillsInstallResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r SkillsInstallResponse) GetJSON503() *RPCError {
+func (r SkillsInstallResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -37333,17 +38037,15 @@ type SpacesResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *SpacesResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -37352,32 +38054,27 @@ func (r SpacesResponse) GetJSON200() *SpacesResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r SpacesResponse) GetJSON400() *RPCError {
+func (r SpacesResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r SpacesResponse) GetJSON403() *RPCError {
+func (r SpacesResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r SpacesResponse) GetJSON404() *RPCError {
+func (r SpacesResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r SpacesResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r SpacesResponse) GetJSON500() *RPCError {
+func (r SpacesResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r SpacesResponse) GetJSON503() *RPCError {
+func (r SpacesResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -37416,17 +38113,15 @@ type SpaceCreateResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *SpaceCreateResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -37435,32 +38130,27 @@ func (r SpaceCreateResponse) GetJSON200() *SpaceCreateResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r SpaceCreateResponse) GetJSON400() *RPCError {
+func (r SpaceCreateResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r SpaceCreateResponse) GetJSON403() *RPCError {
+func (r SpaceCreateResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r SpaceCreateResponse) GetJSON404() *RPCError {
+func (r SpaceCreateResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r SpaceCreateResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r SpaceCreateResponse) GetJSON500() *RPCError {
+func (r SpaceCreateResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r SpaceCreateResponse) GetJSON503() *RPCError {
+func (r SpaceCreateResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -37499,17 +38189,15 @@ type SpaceDeleteResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *SpaceDeleteResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -37518,32 +38206,27 @@ func (r SpaceDeleteResponse) GetJSON200() *SpaceDeleteResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r SpaceDeleteResponse) GetJSON400() *RPCError {
+func (r SpaceDeleteResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r SpaceDeleteResponse) GetJSON403() *RPCError {
+func (r SpaceDeleteResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r SpaceDeleteResponse) GetJSON404() *RPCError {
+func (r SpaceDeleteResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r SpaceDeleteResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r SpaceDeleteResponse) GetJSON500() *RPCError {
+func (r SpaceDeleteResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r SpaceDeleteResponse) GetJSON503() *RPCError {
+func (r SpaceDeleteResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -37582,17 +38265,15 @@ type SpaceFocusResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *SpaceFocusResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -37601,32 +38282,27 @@ func (r SpaceFocusResponse) GetJSON200() *SpaceFocusResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r SpaceFocusResponse) GetJSON400() *RPCError {
+func (r SpaceFocusResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r SpaceFocusResponse) GetJSON403() *RPCError {
+func (r SpaceFocusResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r SpaceFocusResponse) GetJSON404() *RPCError {
+func (r SpaceFocusResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r SpaceFocusResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r SpaceFocusResponse) GetJSON500() *RPCError {
+func (r SpaceFocusResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r SpaceFocusResponse) GetJSON503() *RPCError {
+func (r SpaceFocusResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -37665,17 +38341,15 @@ type SpaceRenameResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *SpaceRenameResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -37684,32 +38358,27 @@ func (r SpaceRenameResponse) GetJSON200() *SpaceRenameResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r SpaceRenameResponse) GetJSON400() *RPCError {
+func (r SpaceRenameResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r SpaceRenameResponse) GetJSON403() *RPCError {
+func (r SpaceRenameResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r SpaceRenameResponse) GetJSON404() *RPCError {
+func (r SpaceRenameResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r SpaceRenameResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r SpaceRenameResponse) GetJSON500() *RPCError {
+func (r SpaceRenameResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r SpaceRenameResponse) GetJSON503() *RPCError {
+func (r SpaceRenameResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -37748,17 +38417,15 @@ type TabResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *TabResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -37767,32 +38434,27 @@ func (r TabResponse) GetJSON200() *TabResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r TabResponse) GetJSON400() *RPCError {
+func (r TabResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r TabResponse) GetJSON403() *RPCError {
+func (r TabResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r TabResponse) GetJSON404() *RPCError {
+func (r TabResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r TabResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r TabResponse) GetJSON500() *RPCError {
+func (r TabResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r TabResponse) GetJSON503() *RPCError {
+func (r TabResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -37831,17 +38493,15 @@ type TileResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *TileResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -37850,32 +38510,27 @@ func (r TileResponse) GetJSON200() *TileResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r TileResponse) GetJSON400() *RPCError {
+func (r TileResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r TileResponse) GetJSON403() *RPCError {
+func (r TileResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r TileResponse) GetJSON404() *RPCError {
+func (r TileResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r TileResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r TileResponse) GetJSON500() *RPCError {
+func (r TileResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r TileResponse) GetJSON503() *RPCError {
+func (r TileResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -37914,17 +38569,15 @@ type ResolveTargetResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *ResolveTargetResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -37933,32 +38586,27 @@ func (r ResolveTargetResponse) GetJSON200() *ResolveTargetResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r ResolveTargetResponse) GetJSON400() *RPCError {
+func (r ResolveTargetResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r ResolveTargetResponse) GetJSON403() *RPCError {
+func (r ResolveTargetResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r ResolveTargetResponse) GetJSON404() *RPCError {
+func (r ResolveTargetResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r ResolveTargetResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r ResolveTargetResponse) GetJSON500() *RPCError {
+func (r ResolveTargetResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r ResolveTargetResponse) GetJSON503() *RPCError {
+func (r ResolveTargetResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -37997,17 +38645,15 @@ type ResolveLifecycleResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *ResolveLifecycleResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -38016,32 +38662,27 @@ func (r ResolveLifecycleResponse) GetJSON200() *ResolveLifecycleResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r ResolveLifecycleResponse) GetJSON400() *RPCError {
+func (r ResolveLifecycleResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r ResolveLifecycleResponse) GetJSON403() *RPCError {
+func (r ResolveLifecycleResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r ResolveLifecycleResponse) GetJSON404() *RPCError {
+func (r ResolveLifecycleResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r ResolveLifecycleResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r ResolveLifecycleResponse) GetJSON500() *RPCError {
+func (r ResolveLifecycleResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r ResolveLifecycleResponse) GetJSON503() *RPCError {
+func (r ResolveLifecycleResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -38080,17 +38721,15 @@ type QueueListResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *QueueListResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -38099,32 +38738,27 @@ func (r QueueListResponse) GetJSON200() *QueueListResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r QueueListResponse) GetJSON400() *RPCError {
+func (r QueueListResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r QueueListResponse) GetJSON403() *RPCError {
+func (r QueueListResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r QueueListResponse) GetJSON404() *RPCError {
+func (r QueueListResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r QueueListResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r QueueListResponse) GetJSON500() *RPCError {
+func (r QueueListResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r QueueListResponse) GetJSON503() *RPCError {
+func (r QueueListResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -38163,17 +38797,15 @@ type EnqueueResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *EnqueueResult
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -38182,32 +38814,27 @@ func (r EnqueueResponse) GetJSON200() *EnqueueResult {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r EnqueueResponse) GetJSON400() *RPCError {
+func (r EnqueueResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r EnqueueResponse) GetJSON403() *RPCError {
+func (r EnqueueResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r EnqueueResponse) GetJSON404() *RPCError {
+func (r EnqueueResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r EnqueueResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r EnqueueResponse) GetJSON500() *RPCError {
+func (r EnqueueResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r EnqueueResponse) GetJSON503() *RPCError {
+func (r EnqueueResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -38246,17 +38873,15 @@ type QueueReapResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *Ok
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -38265,32 +38890,27 @@ func (r QueueReapResponse) GetJSON200() *Ok {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r QueueReapResponse) GetJSON400() *RPCError {
+func (r QueueReapResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r QueueReapResponse) GetJSON403() *RPCError {
+func (r QueueReapResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r QueueReapResponse) GetJSON404() *RPCError {
+func (r QueueReapResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r QueueReapResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r QueueReapResponse) GetJSON500() *RPCError {
+func (r QueueReapResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r QueueReapResponse) GetJSON503() *RPCError {
+func (r QueueReapResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -38329,17 +38949,15 @@ type QueueEditResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *TaskEnvelope
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -38348,32 +38966,27 @@ func (r QueueEditResponse) GetJSON200() *TaskEnvelope {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r QueueEditResponse) GetJSON400() *RPCError {
+func (r QueueEditResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r QueueEditResponse) GetJSON403() *RPCError {
+func (r QueueEditResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r QueueEditResponse) GetJSON404() *RPCError {
+func (r QueueEditResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r QueueEditResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r QueueEditResponse) GetJSON500() *RPCError {
+func (r QueueEditResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r QueueEditResponse) GetJSON503() *RPCError {
+func (r QueueEditResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -38412,17 +39025,15 @@ type QueueCancelResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *TaskEnvelope
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -38431,32 +39042,27 @@ func (r QueueCancelResponse) GetJSON200() *TaskEnvelope {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r QueueCancelResponse) GetJSON400() *RPCError {
+func (r QueueCancelResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r QueueCancelResponse) GetJSON403() *RPCError {
+func (r QueueCancelResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r QueueCancelResponse) GetJSON404() *RPCError {
+func (r QueueCancelResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r QueueCancelResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r QueueCancelResponse) GetJSON500() *RPCError {
+func (r QueueCancelResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r QueueCancelResponse) GetJSON503() *RPCError {
+func (r QueueCancelResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -38495,17 +39101,15 @@ type QueueTakeOnResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *TaskEnvelope
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *RPCError
+	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *RPCError
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *RPCError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *RPCError
+	JSON404 *NotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *RPCError
+	JSON500 *InternalServerError
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *RPCError
+	JSON503 *ServiceUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -38514,32 +39118,27 @@ func (r QueueTakeOnResponse) GetJSON200() *TaskEnvelope {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r QueueTakeOnResponse) GetJSON400() *RPCError {
+func (r QueueTakeOnResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r QueueTakeOnResponse) GetJSON403() *RPCError {
+func (r QueueTakeOnResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r QueueTakeOnResponse) GetJSON404() *RPCError {
+func (r QueueTakeOnResponse) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r QueueTakeOnResponse) GetJSON409() *RPCError {
-	return r.JSON409
-}
-
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r QueueTakeOnResponse) GetJSON500() *RPCError {
+func (r QueueTakeOnResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r QueueTakeOnResponse) GetJSON503() *RPCError {
+func (r QueueTakeOnResponse) GetJSON503() *ServiceUnavailable {
 	return r.JSON503
 }
 
@@ -38574,6 +39173,8 @@ func (r QueueTakeOnResponse) ContentType() string {
 
 // StatusWithResponse List the caller's fleet status rows, with what each linked host knows now.
 //
+// Reads the fleet rows the caller may see and refreshes their live facts from each reachable linked host. It changes no agent state; the caller names whose fleet view it wants, or passes null for the default view.
+//
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /agents (the `Status` operationId).
@@ -38586,6 +39187,8 @@ func (c *ClientWithResponses) StatusWithResponse(ctx context.Context, params *St
 }
 
 // SpawnWithBodyWithResponse Launch named agents in the caller's plexer, headless, or on a linked host.
+//
+// Starts the requested agents, each with its worktree and placement, after checking the caller, the model, the backend and the fleet's capacity. The caller must be a governed identity, name at least one agent, and give launch settings that are usable with enough capacity left.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -38600,6 +39203,8 @@ func (c *ClientWithResponses) SpawnWithBodyWithResponse(ctx context.Context, par
 
 // SpawnWithResponse Launch named agents in the caller's plexer, headless, or on a linked host.
 //
+// Starts the requested agents, each with its worktree and placement, after checking the caller, the model, the backend and the fleet's capacity. The caller must be a governed identity, name at least one agent, and give launch settings that are usable with enough capacity left.
+//
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /agents (the `Spawn` operationId).
@@ -38612,6 +39217,8 @@ func (c *ClientWithResponses) SpawnWithResponse(ctx context.Context, params *Spa
 }
 
 // AdoptAgentWithBodyWithResponse Record an agent orch did not spawn, found in a pane here, as the caller's.
+//
+// Registers an agent that orch did not start, found in a readable pane on this machine, and tracks its pane process for liveness. The caller must name a pane that can be read and give the agent's registration details.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -38626,6 +39233,8 @@ func (c *ClientWithResponses) AdoptAgentWithBodyWithResponse(ctx context.Context
 
 // AdoptAgentWithResponse Record an agent orch did not spawn, found in a pane here, as the caller's.
 //
+// Registers an agent that orch did not start, found in a readable pane on this machine, and tracks its pane process for liveness. The caller must name a pane that can be read and give the agent's registration details.
+//
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /agents/adopt (the `AdoptAgent` operationId).
@@ -38638,6 +39247,8 @@ func (c *ClientWithResponses) AdoptAgentWithResponse(ctx context.Context, params
 }
 
 // CloseTargetsWithResponse Plan which agents a close would end, and any refusal, without closing them.
+//
+// Plans which agents a close would end, and why any would be refused, without ending any of them. The caller must be the human or an orch, and each named agent must fall within its close authority.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -38652,6 +39263,8 @@ func (c *ClientWithResponses) CloseTargetsWithResponse(ctx context.Context, para
 
 // SpawnHeadlessWithBodyWithResponse Launch one agent detached or on a held terminal, here or on a linked host.
 //
+// Starts one agent detached or on a held terminal, here or on a linked host, and can queue its first prompt. The caller must supply governance and complete launch details, and the prompt may be null only for a launch on a linked host.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /agents/headless (the `SpawnHeadless` operationId).
@@ -38664,6 +39277,8 @@ func (c *ClientWithResponses) SpawnHeadlessWithBodyWithResponse(ctx context.Cont
 }
 
 // SpawnHeadlessWithResponse Launch one agent detached or on a held terminal, here or on a linked host.
+//
+// Starts one agent detached or on a held terminal, here or on a linked host, and can queue its first prompt. The caller must supply governance and complete launch details, and the prompt may be null only for a launch on a linked host.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -38678,6 +39293,8 @@ func (c *ClientWithResponses) SpawnHeadlessWithResponse(ctx context.Context, par
 
 // OrphansWithResponse List agents with no live holder.
 //
+// Lists the live agents that have no live holder, and changes nothing. The caller needs no identity.
+//
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /agents/orphans (the `Orphans` operationId).
@@ -38690,6 +39307,8 @@ func (c *ClientWithResponses) OrphansWithResponse(ctx context.Context, reqEditor
 }
 
 // OwnedAgentsWithResponse List the agents the caller holds a lease on.
+//
+// Lists the agent keys the caller holds a lease on, optionally leaving out agents known to be dead. It changes nothing, and the caller's credential is needed to decide ownership.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -38704,6 +39323,8 @@ func (c *ClientWithResponses) OwnedAgentsWithResponse(ctx context.Context, param
 
 // ReapWithBodyWithResponse Reap one agent, or every dead candidate.
 //
+// Deletes the named agent's record once its process is proven gone, or deletes every dead candidate when dead is set. The caller must name a target or set dead, and setting dead requires governance identity.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /agents/reap (the `Reap` operationId).
@@ -38716,6 +39337,8 @@ func (c *ClientWithResponses) ReapWithBodyWithResponse(ctx context.Context, para
 }
 
 // ReapWithResponse Reap one agent, or every dead candidate.
+//
+// Deletes the named agent's record once its process is proven gone, or deletes every dead candidate when dead is set. The caller must name a target or set dead, and setting dead requires governance identity.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -38730,6 +39353,8 @@ func (c *ClientWithResponses) ReapWithResponse(ctx context.Context, params *Reap
 
 // ReapCandidatesWithResponse List the agents reap would take.
 //
+// Lists the agents that reap would delete, without deleting any of them. The caller must send the governance identity used to classify the candidates.
+//
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /agents/reap-candidates (the `ReapCandidates` operationId).
@@ -38742,6 +39367,8 @@ func (c *ClientWithResponses) ReapCandidatesWithResponse(ctx context.Context, pa
 }
 
 // QuestionWithBodyWithResponse Record a question an agent asks, pending until it is answered.
+//
+// Records an agent's question, or replaces an earlier one, and wakes anything waiting on questions. The agent must exist.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -38756,6 +39383,8 @@ func (c *ClientWithResponses) QuestionWithBodyWithResponse(ctx context.Context, 
 
 // QuestionWithResponse Record a question an agent asks, pending until it is answered.
 //
+// Records an agent's question, or replaces an earlier one, and wakes anything waiting on questions. The agent must exist.
+//
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /agents/{agentId}/questions (the `Question` operationId).
@@ -38768,6 +39397,8 @@ func (c *ClientWithResponses) QuestionWithResponse(ctx context.Context, agentId 
 }
 
 // DropQuestionWithResponse Drop a pending question without an answer.
+//
+// Drops a pending question without an answer and wakes anything waiting on questions. The agent must exist.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -38782,6 +39413,8 @@ func (c *ClientWithResponses) DropQuestionWithResponse(ctx context.Context, agen
 
 // AwaitAnswerWithResponse Long-poll one question for its answer.
 //
+// Waits up to the given time for the named question to be answered or dropped, and reports it as pending when the wait runs out. The question must belong to the given agent.
+//
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /agents/{agentId}/questions/{questionId}/answer (the `AwaitAnswer` operationId).
@@ -38794,6 +39427,8 @@ func (c *ClientWithResponses) AwaitAnswerWithResponse(ctx context.Context, agent
 }
 
 // EnvironmentLabelsWithResponse Read the pane labels an agent's environment shows for its name.
+//
+// Reads the labels the agent's environment shows for its name, or null when none are displayed. The caller supplies the environment id.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -38808,6 +39443,8 @@ func (c *ClientWithResponses) EnvironmentLabelsWithResponse(ctx context.Context,
 
 // AgentClosedWithResponse End an agent where it runs and record the ending.
 //
+// Records that the agent has ended and announces its closure, and does nothing when the agent has already ended or been reaped. The agent's process must already be gone before the closure is recorded.
+//
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with DELETE /agents/{key} (the `AgentClosed` operationId).
@@ -38820,6 +39457,8 @@ func (c *ClientWithResponses) AgentClosedWithResponse(ctx context.Context, key s
 }
 
 // AttachWithResponse Bind this connection's delivery link for an agent and report its open outbox count.
+//
+// Binds this connection as the agent's delivery link and reports its count of open deliveries. The agent must exist.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -38834,6 +39473,8 @@ func (c *ClientWithResponses) AttachWithResponse(ctx context.Context, key string
 
 // ControlOutcomeWithBodyWithResponse Record the outcome of a control command an agent's harness applied.
 //
+// Records the outcome of a control command an agent's harness applied, including the applied state or error. The report must carry the control id, the agent key and the command.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /agents/{key}/control-outcomes (the `ControlOutcome` operationId).
@@ -38846,6 +39487,8 @@ func (c *ClientWithResponses) ControlOutcomeWithBodyWithResponse(ctx context.Con
 }
 
 // ControlOutcomeWithResponse Record the outcome of a control command an agent's harness applied.
+//
+// Records the outcome of a control command an agent's harness applied, including the applied state or error. The report must carry the control id, the agent key and the command.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -38860,6 +39503,8 @@ func (c *ClientWithResponses) ControlOutcomeWithResponse(ctx context.Context, ke
 
 // ReportHarnessEventWithBodyWithResponse Publish harness events an agent's extension saw.
 //
+// Publishes the harness events an agent's extension saw, unless reports from that agent are being ignored right now. At least one event is required.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /agents/{key}/events (the `ReportHarnessEvent` operationId).
@@ -38872,6 +39517,8 @@ func (c *ClientWithResponses) ReportHarnessEventWithBodyWithResponse(ctx context
 }
 
 // ReportHarnessEventWithResponse Publish harness events an agent's extension saw.
+//
+// Publishes the harness events an agent's extension saw, unless reports from that agent are being ignored right now. At least one event is required.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -38886,6 +39533,8 @@ func (c *ClientWithResponses) ReportHarnessEventWithResponse(ctx context.Context
 
 // NotifyWithBodyWithResponse Show an agent's state change or question on its pane.
 //
+// Shows an agent's question or state change on its pane under the current notification settings. The agent's pane must be reachable.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /agents/{key}/notifications (the `Notify` operationId).
@@ -38898,6 +39547,8 @@ func (c *ClientWithResponses) NotifyWithBodyWithResponse(ctx context.Context, ke
 }
 
 // NotifyWithResponse Show an agent's state change or question on its pane.
+//
+// Shows an agent's question or state change on its pane under the current notification settings. The agent's pane must be reachable.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -38912,6 +39563,8 @@ func (c *ClientWithResponses) NotifyWithResponse(ctx context.Context, key string
 
 // ReportPromptWithBodyWithResponse Record a prompt an agent's session took.
 //
+// Records a prompt the agent's session took, with the delivery that carried it when there is one, and wakes anything interested. The agent key and the prompt are required.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /agents/{key}/prompts (the `ReportPrompt` operationId).
@@ -38924,6 +39577,8 @@ func (c *ClientWithResponses) ReportPromptWithBodyWithResponse(ctx context.Conte
 }
 
 // ReportPromptWithResponse Record a prompt an agent's session took.
+//
+// Records a prompt the agent's session took, with the delivery that carried it when there is one, and wakes anything interested. The agent key and the prompt are required.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -38938,6 +39593,8 @@ func (c *ClientWithResponses) ReportPromptWithResponse(ctx context.Context, key 
 
 // AgentReadWithBodyWithResponse Read an agent's result, tail or session, here or over its host's link.
 //
+// Reads the agent's chosen result, session tail or session from the store on the host where it runs, and names that host. The caller must be allowed to resolve the agent, and the request must name a supported read mode.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /agents/{key}/read (the `AgentRead` operationId).
@@ -38950,6 +39607,8 @@ func (c *ClientWithResponses) AgentReadWithBodyWithResponse(ctx context.Context,
 }
 
 // AgentReadWithResponse Read an agent's result, tail or session, here or over its host's link.
+//
+// Reads the agent's chosen result, session tail or session from the store on the host where it runs, and names that host. The caller must be allowed to resolve the agent, and the request must name a supported read mode.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -38964,6 +39623,8 @@ func (c *ClientWithResponses) AgentReadWithResponse(ctx context.Context, key str
 
 // ReportResultWithBodyWithResponse Record an agent's finished result.
 //
+// Records an agent's finished result and wakes anything interested, unless reports from that agent are ignored. The agent key and the result are required.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /agents/{key}/result (the `ReportResult` operationId).
@@ -38976,6 +39637,8 @@ func (c *ClientWithResponses) ReportResultWithBodyWithResponse(ctx context.Conte
 }
 
 // ReportResultWithResponse Record an agent's finished result.
+//
+// Records an agent's finished result and wakes anything interested, unless reports from that agent are ignored. The agent key and the result are required.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -38990,6 +39653,8 @@ func (c *ClientWithResponses) ReportResultWithResponse(ctx context.Context, key 
 
 // ScreenDetachWithResponse Stop streaming a screen on this connection; the agent keeps running.
 //
+// Stops this connection's screen stream and leaves the agent running. The caller must have attached that screen on this connection first.
+//
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with DELETE /agents/{key}/screen (the `ScreenDetach` operationId).
@@ -39002,6 +39667,8 @@ func (c *ClientWithResponses) ScreenDetachWithResponse(ctx context.Context, key 
 }
 
 // AttachScreenWithResponse Stream an agent's screen, a snapshot first, here or relayed over its host's link.
+//
+// Starts streaming the agent's screen to this connection, beginning with a snapshot, whether the agent runs here or on a linked host. The caller must identify itself and name the agent.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -39016,6 +39683,8 @@ func (c *ClientWithResponses) AttachScreenWithResponse(ctx context.Context, key 
 
 // ScreenInputWithBodyWithResponse Write keystrokes to the terminal of an attached screen.
 //
+// Writes the keystrokes to the terminal of the attached screen. The caller must attach that screen on this connection first.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /agents/{key}/screen/input (the `ScreenInput` operationId).
@@ -39028,6 +39697,8 @@ func (c *ClientWithResponses) ScreenInputWithBodyWithResponse(ctx context.Contex
 }
 
 // ScreenInputWithResponse Write keystrokes to the terminal of an attached screen.
+//
+// Writes the keystrokes to the terminal of the attached screen. The caller must attach that screen on this connection first.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -39042,6 +39713,8 @@ func (c *ClientWithResponses) ScreenInputWithResponse(ctx context.Context, key s
 
 // ScreenResizeWithBodyWithResponse Set the terminal size of an attached screen.
 //
+// Sets the size of the terminal screen attached to this connection. The caller must attach that screen on this connection first.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with PUT /agents/{key}/screen/size (the `ScreenResize` operationId).
@@ -39054,6 +39727,8 @@ func (c *ClientWithResponses) ScreenResizeWithBodyWithResponse(ctx context.Conte
 }
 
 // ScreenResizeWithResponse Set the terminal size of an attached screen.
+//
+// Sets the size of the terminal screen attached to this connection. The caller must attach that screen on this connection first.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -39068,6 +39743,8 @@ func (c *ClientWithResponses) ScreenResizeWithResponse(ctx context.Context, key 
 
 // ReportStatusWithBodyWithResponse Apply a status patch an agent's harness reports.
 //
+// Applies a status patch the agent's harness reports and wakes anything interested, unless reports from that agent are ignored. The agent key and the patch are required.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /agents/{key}/status (the `ReportStatus` operationId).
@@ -39080,6 +39757,8 @@ func (c *ClientWithResponses) ReportStatusWithBodyWithResponse(ctx context.Conte
 }
 
 // ReportStatusWithResponse Apply a status patch an agent's harness reports.
+//
+// Applies a status patch the agent's harness reports and wakes anything interested, unless reports from that agent are ignored. The agent key and the patch are required.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -39094,6 +39773,8 @@ func (c *ClientWithResponses) ReportStatusWithResponse(ctx context.Context, key 
 
 // ToolGateWithBodyWithResponse Rule on a tool call an agent is about to make: run, refuse or lock.
 //
+// Rules on a tool call the agent is about to make, answering run, refuse or lock under its read-only and command settings. The agent must exist, and an unknown agent is refused.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /agents/{key}/tool-gate (the `ToolGate` operationId).
@@ -39106,6 +39787,8 @@ func (c *ClientWithResponses) ToolGateWithBodyWithResponse(ctx context.Context, 
 }
 
 // ToolGateWithResponse Rule on a tool call an agent is about to make: run, refuse or lock.
+//
+// Rules on a tool call the agent is about to make, answering run, refuse or lock under its read-only and command settings. The agent must exist, and an unknown agent is refused.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -39120,6 +39803,8 @@ func (c *ClientWithResponses) ToolGateWithResponse(ctx context.Context, key stri
 
 // AgentWorktreeWithBodyWithResponse Land an agent's branch on its base, or remove its worktree.
 //
+// Lands the agent's branch on its base or removes its worktree, on the host that owns the worktree. The caller must identify itself and name an agent that has a worktree.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /agents/{key}/worktree (the `AgentWorktree` operationId).
@@ -39132,6 +39817,8 @@ func (c *ClientWithResponses) AgentWorktreeWithBodyWithResponse(ctx context.Cont
 }
 
 // AgentWorktreeWithResponse Land an agent's branch on its base, or remove its worktree.
+//
+// Lands the agent's branch on its base or removes its worktree, on the host that owns the worktree. The caller must identify itself and name an agent that has a worktree.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -39146,6 +39833,8 @@ func (c *ClientWithResponses) AgentWorktreeWithResponse(ctx context.Context, key
 
 // PeerViewWithResponse List the agents one agent may see, with their spaces and drive state.
 //
+// Returns the agents one agent may see, with their spaces and drive state, optionally limited to named keys, spaces and the project root. The caller supplies its own agent key.
+//
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /agents/{ownKey}/peers (the `PeerView` operationId).
@@ -39158,6 +39847,8 @@ func (c *ClientWithResponses) PeerViewWithResponse(ctx context.Context, ownKey s
 }
 
 // AgentStatusWithResponse Read one agent's status row.
+//
+// Returns the stored status report for the named agent, or null when it has none. It changes nothing and needs no earlier call; the caller gives the agent's target.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -39172,6 +39863,8 @@ func (c *ClientWithResponses) AgentStatusWithResponse(ctx context.Context, targe
 
 // AbortWithBodyWithResponse Cancel an agent's current turn wherever it runs.
 //
+// Cancels the agent's current turn where it runs and reports whether the turn was aborted or could not be controlled. The caller identifies the target agent and needs no lease on it.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /agents/{target}/abort (the `Abort` operationId).
@@ -39184,6 +39877,8 @@ func (c *ClientWithResponses) AbortWithBodyWithResponse(ctx context.Context, tar
 }
 
 // AbortWithResponse Cancel an agent's current turn wherever it runs.
+//
+// Cancels the agent's current turn where it runs and reports whether the turn was aborted or could not be controlled. The caller identifies the target agent and needs no lease on it.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -39198,6 +39893,8 @@ func (c *ClientWithResponses) AbortWithResponse(ctx context.Context, target stri
 
 // ClearSessionWithBodyWithResponse Give an agent a clean session and answer once it is back.
 //
+// Gives the agent a clean session and waits until it reports idle again, including through its linked host. The agent must not be mid-turn, so abort a running turn first, and the caller must have write authority over it.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /agents/{target}/clear (the `ClearSession` operationId).
@@ -39210,6 +39907,8 @@ func (c *ClientWithResponses) ClearSessionWithBodyWithResponse(ctx context.Conte
 }
 
 // ClearSessionWithResponse Give an agent a clean session and answer once it is back.
+//
+// Gives the agent a clean session and waits until it reports idle again, including through its linked host. The agent must not be mid-turn, so abort a running turn first, and the caller must have write authority over it.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -39224,6 +39923,8 @@ func (c *ClientWithResponses) ClearSessionWithResponse(ctx context.Context, targ
 
 // DispatchWithBodyWithResponse Queue a prompt to an agent, delivered on its link.
 //
+// Queues the prompt for delivery to the agent on the host where it runs, and can add a worker header under that project's rules. The caller must identify itself and have authority to write to the target agent.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /agents/{target}/dispatch (the `Dispatch` operationId).
@@ -39236,6 +39937,8 @@ func (c *ClientWithResponses) DispatchWithBodyWithResponse(ctx context.Context, 
 }
 
 // DispatchWithResponse Queue a prompt to an agent, delivered on its link.
+//
+// Queues the prompt for delivery to the agent on the host where it runs, and can add a worker header under that project's rules. The caller must identify itself and have authority to write to the target agent.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -39250,6 +39953,8 @@ func (c *ClientWithResponses) DispatchWithResponse(ctx context.Context, target s
 
 // SetHandleWithBodyWithResponse Move an agent's pane handle to a new handle on this machine.
 //
+// Replaces the pane handle recorded for an existing agent on this machine with the new one. The caller must have governance authority and supply the new local pane handle.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with PUT /agents/{target}/handle (the `SetHandle` operationId).
@@ -39262,6 +39967,8 @@ func (c *ClientWithResponses) SetHandleWithBodyWithResponse(ctx context.Context,
 }
 
 // SetHandleWithResponse Move an agent's pane handle to a new handle on this machine.
+//
+// Replaces the pane handle recorded for an existing agent on this machine with the new one. The caller must have governance authority and supply the new local pane handle.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -39276,6 +39983,8 @@ func (c *ClientWithResponses) SetHandleWithResponse(ctx context.Context, target 
 
 // DetachWithResponse Release the caller's lease on an agent.
 //
+// Releases the caller's lease on the named agent and reports whether a lease was released. The caller identifies itself and the agent, and uses steal only when it is authorized to take the agent.
+//
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with DELETE /agents/{target}/lease (the `Detach` operationId).
@@ -39288,6 +39997,8 @@ func (c *ClientWithResponses) DetachWithResponse(ctx context.Context, target str
 }
 
 // LifecycleWithBodyWithResponse Reload or restart an agent's harness and answer once its bridge is back.
+//
+// Reloads or restarts the agent's harness where it runs, and rewrites the stored record when a relaunch changes its configuration. The caller must have write authority over the target agent.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -39302,6 +40013,8 @@ func (c *ClientWithResponses) LifecycleWithBodyWithResponse(ctx context.Context,
 
 // LifecycleWithResponse Reload or restart an agent's harness and answer once its bridge is back.
 //
+// Reloads or restarts the agent's harness where it runs, and rewrites the stored record when a relaunch changes its configuration. The caller must have write authority over the target agent.
+//
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /agents/{target}/lifecycle (the `Lifecycle` operationId).
@@ -39314,6 +40027,8 @@ func (c *ClientWithResponses) LifecycleWithResponse(ctx context.Context, target 
 }
 
 // ProcessLiveWithResponse Say whether an agent's recorded process is live.
+//
+// Reports whether the agent's recorded process is alive, and changes neither the process nor the agent. The caller supplies the agent target.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -39328,6 +40043,8 @@ func (c *ClientWithResponses) ProcessLiveWithResponse(ctx context.Context, targe
 
 // MessageWithBodyWithResponse Put text in front of an agent: your worker, your lead, or a paired orch. To an asking worker it is the answer.
 //
+// Delivers the text to the target's route, or answers the question the target is waiting on when a question id is given. The caller must be registered so orchd knows the sender, and the target must resolve under message governance.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /agents/{target}/messages (the `Message` operationId).
@@ -39340,6 +40057,8 @@ func (c *ClientWithResponses) MessageWithBodyWithResponse(ctx context.Context, t
 }
 
 // MessageWithResponse Put text in front of an agent: your worker, your lead, or a paired orch. To an asking worker it is the answer.
+//
+// Delivers the text to the target's route, or answers the question the target is waiting on when a question id is given. The caller must be registered so orchd knows the sender, and the target must resolve under message governance.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -39354,6 +40073,8 @@ func (c *ClientWithResponses) MessageWithResponse(ctx context.Context, target st
 
 // SetModelWithBodyWithResponse Switch a running agent's model, wherever it runs.
 //
+// Asks the running agent to switch to the given model and returns once the agent confirms the change. The caller must have write authority, and the agent must be able to receive control.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with PUT /agents/{target}/model (the `SetModel` operationId).
@@ -39366,6 +40087,8 @@ func (c *ClientWithResponses) SetModelWithBodyWithResponse(ctx context.Context, 
 }
 
 // SetModelWithResponse Switch a running agent's model, wherever it runs.
+//
+// Asks the running agent to switch to the given model and returns once the agent confirms the change. The caller must have write authority, and the agent must be able to receive control.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -39380,6 +40103,8 @@ func (c *ClientWithResponses) SetModelWithResponse(ctx context.Context, target s
 
 // RenameWithBodyWithResponse Rename an agent and its chrome in its plexer.
 //
+// Changes the stored name of the agent, then updates the label on its pane, and a pane failure does not undo the new name. The caller must have authority over the agent and give a valid name.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with PUT /agents/{target}/name (the `Rename` operationId).
@@ -39392,6 +40117,8 @@ func (c *ClientWithResponses) RenameWithBodyWithResponse(ctx context.Context, ta
 }
 
 // RenameWithResponse Rename an agent and its chrome in its plexer.
+//
+// Changes the stored name of the agent, then updates the label on its pane, and a pane failure does not undo the new name. The caller must have authority over the agent and give a valid name.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -39406,6 +40133,8 @@ func (c *ClientWithResponses) RenameWithResponse(ctx context.Context, target str
 
 // AgentPaneWithBodyWithResponse Work an agent's pane: a group read or a pane action.
 //
+// Applies the requested pane operation, a group read or a pane action, to the agent. The caller must identify itself and name an agent it may control.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /agents/{target}/pane (the `AgentPane` operationId).
@@ -39418,6 +40147,8 @@ func (c *ClientWithResponses) AgentPaneWithBodyWithResponse(ctx context.Context,
 }
 
 // AgentPaneWithResponse Work an agent's pane: a group read or a pane action.
+//
+// Applies the requested pane operation, a group read or a pane action, to the agent. The caller must identify itself and name an agent it may control.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -39432,6 +40163,8 @@ func (c *ClientWithResponses) AgentPaneWithResponse(ctx context.Context, target 
 
 // ReclaimWithBodyWithResponse Reclaim an agent's record, and with relaunch set its harness, extension and model.
 //
+// Takes back the agent's session claim and, when relaunch is set, replaces its harness, extension and model settings. The caller must have authority over the agent, and a configuration change needs the relaunch details.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /agents/{target}/reclaim (the `Reclaim` operationId).
@@ -39445,6 +40178,8 @@ func (c *ClientWithResponses) ReclaimWithBodyWithResponse(ctx context.Context, t
 
 // ReclaimWithResponse Reclaim an agent's record, and with relaunch set its harness, extension and model.
 //
+// Takes back the agent's session claim and, when relaunch is set, replaces its harness, extension and model settings. The caller must have authority over the agent, and a configuration change needs the relaunch details.
+//
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /agents/{target}/reclaim (the `Reclaim` operationId).
@@ -39456,13 +40191,30 @@ func (c *ClientWithResponses) ReclaimWithResponse(ctx context.Context, target st
 	return ParseReclaimResponse(rsp)
 }
 
-// AgentWaitWithResponse Hold until an agent reports a state or the timeout passes.
+// AgentWaitWithBodyWithResponse Hold until an agent reports a state, comes up, stores a result or is registered, or the timeout passes.
 //
-// Returns a wrapper object for the known response body format(s).
+// Holds until the agent meets the named condition or the timeout passes, and reports whether it was met along with the last reported state. The caller must be allowed to resolve the agent, and the timeout must be a positive whole number of milliseconds.
 //
-// Corresponds with GET /agents/{target}/wait (the `AgentWait` operationId).
-func (c *ClientWithResponses) AgentWaitWithResponse(ctx context.Context, target string, params *AgentWaitParams, reqEditors ...RequestEditorFn) (*AgentWaitResponse, error) {
-	rsp, err := c.AgentWait(ctx, target, params, reqEditors...)
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /agents/{target}/wait (the `AgentWait` operationId).
+func (c *ClientWithResponses) AgentWaitWithBodyWithResponse(ctx context.Context, target string, params *AgentWaitParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AgentWaitResponse, error) {
+	rsp, err := c.AgentWaitWithBody(ctx, target, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAgentWaitResponse(rsp)
+}
+
+// AgentWaitWithResponse Hold until an agent reports a state, comes up, stores a result or is registered, or the timeout passes.
+//
+// Holds until the agent meets the named condition or the timeout passes, and reports whether it was met along with the last reported state. The caller must be allowed to resolve the agent, and the timeout must be a positive whole number of milliseconds.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /agents/{target}/wait (the `AgentWait` operationId).
+func (c *ClientWithResponses) AgentWaitWithResponse(ctx context.Context, target string, params *AgentWaitParams, body AgentWaitJSONRequestBody, reqEditors ...RequestEditorFn) (*AgentWaitResponse, error) {
+	rsp, err := c.AgentWait(ctx, target, params, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -39470,6 +40222,8 @@ func (c *ClientWithResponses) AgentWaitWithResponse(ctx context.Context, target 
 }
 
 // HarnessCataloguesWithBodyWithResponse Ask each named harness what models it can run, here or on a linked host.
+//
+// Returns each selected harness's models, its suggested model and any error that harness reported. The caller selects the harnesses, and names a configured reachable host when asking remotely.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -39484,6 +40238,8 @@ func (c *ClientWithResponses) HarnessCataloguesWithBodyWithResponse(ctx context.
 
 // HarnessCataloguesWithResponse Ask each named harness what models it can run, here or on a linked host.
 //
+// Returns each selected harness's models, its suggested model and any error that harness reported. The caller selects the harnesses, and names a configured reachable host when asking remotely.
+//
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /catalogues/lookup (the `HarnessCatalogues` operationId).
@@ -39496,6 +40252,8 @@ func (c *ClientWithResponses) HarnessCataloguesWithResponse(ctx context.Context,
 }
 
 // CatalogueRefreshWithBodyWithResponse Forget a host's stored model catalogues and ask its harnesses again.
+//
+// Clears the stored model catalogues for a host and asks its harnesses to list their models again. The caller must name a configured reachable host, or pass null for this machine.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -39510,6 +40268,8 @@ func (c *ClientWithResponses) CatalogueRefreshWithBodyWithResponse(ctx context.C
 
 // CatalogueRefreshWithResponse Forget a host's stored model catalogues and ask its harnesses again.
 //
+// Clears the stored model catalogues for a host and asks its harnesses to list their models again. The caller must name a configured reachable host, or pass null for this machine.
+//
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /catalogues/refresh (the `CatalogueRefresh` operationId).
@@ -39522,6 +40282,8 @@ func (c *ClientWithResponses) CatalogueRefreshWithResponse(ctx context.Context, 
 }
 
 // CommandUnlockWithResponse Release the command locks a process holds.
+//
+// Releases every command lock held by the given process, and calling it again does nothing. The caller calls it once its locked work has finished.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -39536,6 +40298,8 @@ func (c *ClientWithResponses) CommandUnlockWithResponse(ctx context.Context, par
 
 // CommandLockWithBodyWithResponse Ask whether a command may run now, taking the lock when it may.
 //
+// Takes every matching command lock and reports run, or reports wait or gave-up without taking any lock while another live process holds a matching pattern. A blocked command is not an error. With hold false the reply comes at once. With hold true orchd holds the request until the command may run or the wait limit has passed, and the reply is run or gave-up.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /command-locks (the `CommandLock` operationId).
@@ -39548,6 +40312,8 @@ func (c *ClientWithResponses) CommandLockWithBodyWithResponse(ctx context.Contex
 }
 
 // CommandLockWithResponse Ask whether a command may run now, taking the lock when it may.
+//
+// Takes every matching command lock and reports run, or reports wait or gave-up without taking any lock while another live process holds a matching pattern. A blocked command is not an error. With hold false the reply comes at once. With hold true orchd holds the request until the command may run or the wait limit has passed, and the reply is run or gave-up.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -39562,6 +40328,8 @@ func (c *ClientWithResponses) CommandLockWithResponse(ctx context.Context, body 
 
 // CouncilConveneWithBodyWithResponse Convene a council: launch each member read-only and record the council.
 //
+// Launches each council member read-only and records the council. The caller must identify itself and name at least one member, and the council setup must be valid and not conflicting.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /councils (the `CouncilConvene` operationId).
@@ -39574,6 +40342,8 @@ func (c *ClientWithResponses) CouncilConveneWithBodyWithResponse(ctx context.Con
 }
 
 // CouncilConveneWithResponse Convene a council: launch each member read-only and record the council.
+//
+// Launches each council member read-only and records the council. The caller must identify itself and name at least one member, and the council setup must be valid and not conflicting.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -39588,6 +40358,8 @@ func (c *ClientWithResponses) CouncilConveneWithResponse(ctx context.Context, pa
 
 // CouncilCloseWithResponse Close a council and every member still running.
 //
+// Closes the named council and ends each of its members that is still running. The caller must identify itself and name the council.
+//
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with DELETE /councils/{name} (the `CouncilClose` operationId).
@@ -39600,6 +40372,8 @@ func (c *ClientWithResponses) CouncilCloseWithResponse(ctx context.Context, name
 }
 
 // CouncilMessageWithBodyWithResponse Send one message to every member still writing the current round.
+//
+// Sends the message to every member still writing the council's current round. The caller must identify itself and name the council, and the current round must still accept writing.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -39614,6 +40388,8 @@ func (c *ClientWithResponses) CouncilMessageWithBodyWithResponse(ctx context.Con
 
 // CouncilMessageWithResponse Send one message to every member still writing the current round.
 //
+// Sends the message to every member still writing the council's current round. The caller must identify itself and name the council, and the current round must still accept writing.
+//
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /councils/{name}/messages (the `CouncilMessage` operationId).
@@ -39626,6 +40402,8 @@ func (c *ClientWithResponses) CouncilMessageWithResponse(ctx context.Context, na
 }
 
 // CouncilRoundWithBodyWithResponse Send a council's next round to each sitting member.
+//
+// Sends the next subject round to each member still sitting in the council. The caller must identify itself and name the council and the subject.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -39640,6 +40418,8 @@ func (c *ClientWithResponses) CouncilRoundWithBodyWithResponse(ctx context.Conte
 
 // CouncilRoundWithResponse Send a council's next round to each sitting member.
 //
+// Sends the next subject round to each member still sitting in the council. The caller must identify itself and name the council and the subject.
+//
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /councils/{name}/rounds (the `CouncilRound` operationId).
@@ -39652,6 +40432,8 @@ func (c *ClientWithResponses) CouncilRoundWithResponse(ctx context.Context, name
 }
 
 // CouncilScoresWithResponse List every review of a council, with each run's model and cost.
+//
+// Lists every review the council holds, with each run's model and cost. It changes nothing, and the caller must name the council.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -39666,6 +40448,8 @@ func (c *ClientWithResponses) CouncilScoresWithResponse(ctx context.Context, nam
 
 // CleanWithBodyWithResponse Sweep the store of stale rows and orphan worktrees.
 //
+// Removes malformed presence data and closes outboxes for dead targets, and optionally deletes dead records and orphan worktrees. The caller must be authorized, and worktrees are swept only when a repository is named.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /daemon/clean (the `Clean` operationId).
@@ -39678,6 +40462,8 @@ func (c *ClientWithResponses) CleanWithBodyWithResponse(ctx context.Context, par
 }
 
 // CleanWithResponse Sweep the store of stale rows and orphan worktrees.
+//
+// Removes malformed presence data and closes outboxes for dead targets, and optionally deletes dead records and orphan worktrees. The caller must be authorized, and worktrees are swept only when a repository is named.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -39692,6 +40478,8 @@ func (c *ClientWithResponses) CleanWithResponse(ctx context.Context, params *Cle
 
 // ReloadWithResponse Re-exec orchd on the installed code, ending every agent it holds.
 //
+// Restarts orchd on the installed code, which ends every agent it holds. The caller must be authorized to reload the daemon and accept that those agents will end.
+//
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /daemon/reload (the `Reload` operationId).
@@ -39704,6 +40492,8 @@ func (c *ClientWithResponses) ReloadWithResponse(ctx context.Context, reqEditors
 }
 
 // DaemonStatusWithResponse Report orchd's pid, start time, uptime, code hash, socket and subsystems.
+//
+// Reports orchd's process, uptime, code hash, socket, held agents and subsystem state. It changes nothing.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -39718,6 +40508,8 @@ func (c *ClientWithResponses) DaemonStatusWithResponse(ctx context.Context, reqE
 
 // UpdateCheckWithResponse Compare the release channel with the installed orch.
 //
+// Compares the configured release channel with the installed orch and reports whether a newer release exists. orchd must be running and able to reach the package registry.
+//
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /daemon/update (the `UpdateCheck` operationId).
@@ -39730,6 +40522,8 @@ func (c *ClientWithResponses) UpdateCheckWithResponse(ctx context.Context, reqEd
 }
 
 // UpdateWithBodyWithResponse Install the confirmed release of orch and restart orchd on it.
+//
+// Installs the release the human confirmed and restarts orchd on it. The human must first check the available release and confirm that exact version.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -39744,6 +40538,8 @@ func (c *ClientWithResponses) UpdateWithBodyWithResponse(ctx context.Context, pa
 
 // UpdateWithResponse Install the confirmed release of orch and restart orchd on it.
 //
+// Installs the release the human confirmed and restarts orchd on it. The human must first check the available release and confirm that exact version.
+//
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /daemon/update (the `Update` operationId).
@@ -39756,6 +40552,8 @@ func (c *ClientWithResponses) UpdateWithResponse(ctx context.Context, params *Up
 }
 
 // AckWithResponse Mark one outbox delivery as acknowledged.
+//
+// Marks one outbox delivery as acknowledged, so it is no longer outstanding. The delivery id must name an outbox item that is in a valid state.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -39770,6 +40568,8 @@ func (c *ClientWithResponses) AckWithResponse(ctx context.Context, id string, re
 
 // DoctorWithBodyWithResponse Run doctor's checks, applying every safe fix when fix is set.
 //
+// Runs the selected machine and project checks, and applies the safe fixes, or only the named fixes, when asked. The caller gives its project directory, which is needed when a narrowed set of fixes is applied.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /doctor (the `Doctor` operationId).
@@ -39782,6 +40582,8 @@ func (c *ClientWithResponses) DoctorWithBodyWithResponse(ctx context.Context, co
 }
 
 // DoctorWithResponse Run doctor's checks, applying every safe fix when fix is set.
+//
+// Runs the selected machine and project checks, and applies the safe fixes, or only the named fixes, when asked. The caller gives its project directory, which is needed when a narrowed set of fixes is applied.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -39796,6 +40598,8 @@ func (c *ClientWithResponses) DoctorWithResponse(ctx context.Context, body Docto
 
 // EndStreamsWithResponse End every CLI stream subscribed to this orchd.
 //
+// Stops every CLI event or monitor stream subscribed to this orchd and reports how many ended. It ends those streams rather than this connection, and a stream that fails to stop is skipped.
+//
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with DELETE /events/subscriptions (the `EndStreams` operationId).
@@ -39808,6 +40612,8 @@ func (c *ClientWithResponses) EndStreamsWithResponse(ctx context.Context, reqEdi
 }
 
 // SubscribeEventsWithBodyWithResponse Subscribe this connection to the event log, from a place when given.
+//
+// Subscribes this connection to future events, replaying from the given place when one is set. The connection must stay open, and a caller may hold only one monitor stream, so a second is refused.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -39822,6 +40628,8 @@ func (c *ClientWithResponses) SubscribeEventsWithBodyWithResponse(ctx context.Co
 
 // SubscribeEventsWithResponse Subscribe this connection to the event log, from a place when given.
 //
+// Subscribes this connection to future events, replaying from the given place when one is set. The connection must stay open, and a caller may hold only one monitor stream, so a second is refused.
+//
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /events/subscriptions (the `SubscribeEvents` operationId).
@@ -39834,6 +40642,8 @@ func (c *ClientWithResponses) SubscribeEventsWithResponse(ctx context.Context, p
 }
 
 // FleetWithResponse List every agent view, presence entry and entity in the fleet.
+//
+// Returns every agent view, presence entry and entity in the fleet, with backend entities left out when asked. It changes nothing and needs only a valid request.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -39848,6 +40658,8 @@ func (c *ClientWithResponses) FleetWithResponse(ctx context.Context, params *Fle
 
 // CapacityWithResponse Report fleet capacity, narrowed to a pack when one is named.
 //
+// Reports how much capacity the fleet has, narrowed to one pack when the request names it. It is read-only and needs no earlier agent operation.
+//
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /fleet/capacity (the `Capacity` operationId).
@@ -39860,6 +40672,8 @@ func (c *ClientWithResponses) CapacityWithResponse(ctx context.Context, params *
 }
 
 // GrantsWithResponse List grant requests here and on each linked host.
+//
+// Lists the pending grant requests held here and on each linked host, and reports any host it could not reach. It changes no approval, and an unreachable link is reported rather than refused.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -39874,6 +40688,8 @@ func (c *ClientWithResponses) GrantsWithResponse(ctx context.Context, reqEditors
 
 // GrantSignerWithResponse Read the signer orchd holds for this host.
 //
+// Reports the signer orchd holds, or null when no signer is selected. It changes nothing and needs orchd to be running.
+//
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /grants/signer (the `GrantSigner` operationId).
@@ -39886,6 +40702,8 @@ func (c *ClientWithResponses) GrantSignerWithResponse(ctx context.Context, reqEd
 }
 
 // GrantSignerSetWithBodyWithResponse Set, change or turn off the signer.
+//
+// Changes which signer approves grants, or returns the enrollment step still needed to finish choosing one. The human operator must start the change, and changing an already enrolled signer requires its signed approval.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -39900,6 +40718,8 @@ func (c *ClientWithResponses) GrantSignerSetWithBodyWithResponse(ctx context.Con
 
 // GrantSignerSetWithResponse Set, change or turn off the signer.
 //
+// Changes which signer approves grants, or returns the enrollment step still needed to finish choosing one. The human operator must start the change, and changing an already enrolled signer requires its signed approval.
+//
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with PUT /grants/signer (the `GrantSignerSet` operationId).
@@ -39912,6 +40732,8 @@ func (c *ClientWithResponses) GrantSignerSetWithResponse(ctx context.Context, pa
 }
 
 // GrantTestWithBodyWithResponse Record a test grant request, or use a test's signed approval once.
+//
+// Creates a harmless test request for signing, or spends a test approval once and reports whether it was accepted. The human operator must first choose a garm signer, then have that signer sign the test request before submitting its id.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -39926,6 +40748,8 @@ func (c *ClientWithResponses) GrantTestWithBodyWithResponse(ctx context.Context,
 
 // GrantTestWithResponse Record a test grant request, or use a test's signed approval once.
 //
+// Creates a harmless test request for signing, or spends a test approval once and reports whether it was accepted. The human operator must first choose a garm signer, then have that signer sign the test request before submitting its id.
+//
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /grants/tests (the `GrantTest` operationId).
@@ -39938,6 +40762,8 @@ func (c *ClientWithResponses) GrantTestWithResponse(ctx context.Context, params 
 }
 
 // GrantChallengeWithBodyWithResponse Issue the challenge the human signs to approve a grant request.
+//
+// Issues the nonce and action the human signs to approve a pending grant request. The caller must be the human operator, and the chosen signer must use signature-based approval.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -39952,6 +40778,8 @@ func (c *ClientWithResponses) GrantChallengeWithBodyWithResponse(ctx context.Con
 
 // GrantChallengeWithResponse Issue the challenge the human signs to approve a grant request.
 //
+// Issues the nonce and action the human signs to approve a pending grant request. The caller must be the human operator, and the chosen signer must use signature-based approval.
+//
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /grants/{target}/challenge (the `GrantChallenge` operationId).
@@ -39964,6 +40792,8 @@ func (c *ClientWithResponses) GrantChallengeWithResponse(ctx context.Context, ta
 }
 
 // GrantWithBodyWithResponse Approve or deny a grant request.
+//
+// Approves or denies a pending grant request held here or on a linked host. The caller must be the human operator and name a request that is still pending, and with a garm signer the approval must be signed.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -39978,6 +40808,8 @@ func (c *ClientWithResponses) GrantWithBodyWithResponse(ctx context.Context, tar
 
 // GrantWithResponse Approve or deny a grant request.
 //
+// Approves or denies a pending grant request held here or on a linked host. The caller must be the human operator and name a request that is still pending, and with a garm signer the approval must be signed.
+//
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /grants/{target}/decision (the `Grant` operationId).
@@ -39990,6 +40822,8 @@ func (c *ClientWithResponses) GrantWithResponse(ctx context.Context, target stri
 }
 
 // GrantSignedWithBodyWithResponse Take the human's signature over a challenge and approve the request.
+//
+// Approves a pending grant request with the human's signature over its challenge, and passes the approval on to a linked host for the rest of its lifetime. The human must first obtain a challenge for that request and sign its exact action with the chosen signer.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -40004,6 +40838,8 @@ func (c *ClientWithResponses) GrantSignedWithBodyWithResponse(ctx context.Contex
 
 // GrantSignedWithResponse Take the human's signature over a challenge and approve the request.
 //
+// Approves a pending grant request with the human's signature over its challenge, and passes the approval on to a linked host for the rest of its lifetime. The human must first obtain a challenge for that request and sign its exact action with the chosen signer.
+//
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /grants/{target}/signature (the `GrantSigned` operationId).
@@ -40016,6 +40852,8 @@ func (c *ClientWithResponses) GrantSignedWithResponse(ctx context.Context, targe
 }
 
 // HostsWithResponse List every linked host with its link view.
+//
+// Lists every linked host with its link view as this orchd sees it now. It changes no link and needs no caller credential.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -40030,6 +40868,8 @@ func (c *ClientWithResponses) HostsWithResponse(ctx context.Context, reqEditors 
 
 // HostAuthorizeWithBodyWithResponse Log in to a host once, in a terminal orchd holds, to put orch's key there.
 //
+// Starts a login to the host in a terminal orchd holds, streaming its screen on this connection, so that orch's key can be put there. Only the human operator may call it from their own terminal, and disconnecting ends the login.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /hosts/authorizations (the `HostAuthorize` operationId).
@@ -40042,6 +40882,8 @@ func (c *ClientWithResponses) HostAuthorizeWithBodyWithResponse(ctx context.Cont
 }
 
 // HostAuthorizeWithResponse Log in to a host once, in a terminal orchd holds, to put orch's key there.
+//
+// Starts a login to the host in a terminal orchd holds, streaming its screen on this connection, so that orch's key can be put there. Only the human operator may call it from their own terminal, and disconnecting ends the login.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -40056,6 +40898,8 @@ func (c *ClientWithResponses) HostAuthorizeWithResponse(ctx context.Context, par
 
 // HostKeyWithBodyWithResponse Give orch's public key for a host, and how to authorize it there by hand.
 //
+// Gives orch's public key for the host, creating the key on first use, and the manual step that authorizes it there. The caller must give host settings that name the destination.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /hosts/keys (the `HostKey` operationId).
@@ -40068,6 +40912,8 @@ func (c *ClientWithResponses) HostKeyWithBodyWithResponse(ctx context.Context, c
 }
 
 // HostKeyWithResponse Give orch's public key for a host, and how to authorize it there by hand.
+//
+// Gives orch's public key for the host, creating the key on first use, and the manual step that authorizes it there. The caller must give host settings that name the destination.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -40082,6 +40928,8 @@ func (c *ClientWithResponses) HostKeyWithResponse(ctx context.Context, body Host
 
 // HostScanWithBodyWithResponse List the keys a host presents now, for the human to confirm.
 //
+// Connects to the host and lists the keys it presents now, so the human can confirm them. Only the operator may call it, and the host settings must be given.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /hosts/scans (the `HostScan` operationId).
@@ -40094,6 +40942,8 @@ func (c *ClientWithResponses) HostScanWithBodyWithResponse(ctx context.Context, 
 }
 
 // HostScanWithResponse List the keys a host presents now, for the human to confirm.
+//
+// Connects to the host and lists the keys it presents now, so the human can confirm them. Only the operator may call it, and the host settings must be given.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -40108,6 +40958,8 @@ func (c *ClientWithResponses) HostScanWithResponse(ctx context.Context, params *
 
 // HostTrustWithBodyWithResponse Trust these keys for a host's links from now on.
 //
+// Replaces the keys trusted for the host's links from now on with the keys the human chose. Only the operator may call it, and the keys must be the ones the human confirmed.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with PUT /hosts/trusted-keys (the `HostTrust` operationId).
@@ -40120,6 +40972,8 @@ func (c *ClientWithResponses) HostTrustWithBodyWithResponse(ctx context.Context,
 }
 
 // HostTrustWithResponse Trust these keys for a host's links from now on.
+//
+// Replaces the keys trusted for the host's links from now on with the keys the human chose. Only the operator may call it, and the keys must be the ones the human confirmed.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -40134,6 +40988,8 @@ func (c *ClientWithResponses) HostTrustWithResponse(ctx context.Context, params 
 
 // HostForgetWithResponse Remove a host's link.
 //
+// Closes the named host's link and removes its name, so a later host may take that name. Underlying failures are reported as errors.
+//
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with DELETE /hosts/{name} (the `HostForget` operationId).
@@ -40146,6 +41002,8 @@ func (c *ClientWithResponses) HostForgetWithResponse(ctx context.Context, name s
 }
 
 // HostCheckWithResponse Check a host's link and report its view.
+//
+// Checks the link to the named host and reports its view, and fails when the host is not configured or its link is offline. No caller credential is needed.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -40160,6 +41018,8 @@ func (c *ClientWithResponses) HostCheckWithResponse(ctx context.Context, name st
 
 // QueueIntakeWithBodyWithResponse List a pack's intakes, or open or close one space's intake for it.
 //
+// Opens or closes intake for a pack, optionally narrowed to one agent or space, or lists the pack's intakes. The caller must identify itself and say who is changing the intake.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /intakes (the `QueueIntake` operationId).
@@ -40172,6 +41032,8 @@ func (c *ClientWithResponses) QueueIntakeWithBodyWithResponse(ctx context.Contex
 }
 
 // QueueIntakeWithResponse List a pack's intakes, or open or close one space's intake for it.
+//
+// Opens or closes intake for a pack, optionally narrowed to one agent or space, or lists the pack's intakes. The caller must identify itself and say who is changing the intake.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -40186,6 +41048,8 @@ func (c *ClientWithResponses) QueueIntakeWithResponse(ctx context.Context, param
 
 // AdoptWithBodyWithResponse Record agents found in panes, named or all, as the caller's leases.
 //
+// Takes leases on the named agents, or on every live orphan when all is set, and reports the outcome for each. Named agents are required unless all is set, and taking an agent from a live holder needs governance authority.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /leases (the `Adopt` operationId).
@@ -40198,6 +41062,8 @@ func (c *ClientWithResponses) AdoptWithBodyWithResponse(ctx context.Context, par
 }
 
 // AdoptWithResponse Record agents found in panes, named or all, as the caller's leases.
+//
+// Takes leases on the named agents, or on every live orphan when all is set, and reports the outcome for each. Named agents are required unless all is set, and taking an agent from a live holder needs governance authority.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -40212,6 +41078,8 @@ func (c *ClientWithResponses) AdoptWithResponse(ctx context.Context, params *Ado
 
 // MailTextWithResponse Read one mail the caller sent or received, by its id or the start of it.
 //
+// Returns the full text of one mail the caller sent or received, selected by its id or the start of it. The caller must send its credential, and an unknown or inaccessible mail is refused.
+//
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /mail/{code} (the `MailText` operationId).
@@ -40224,6 +41092,8 @@ func (c *ClientWithResponses) MailTextWithResponse(ctx context.Context, code str
 }
 
 // AdmitModelWithBodyWithResponse Admit a model on a harness by orch policy and the catalogue, and give the spec it runs as.
+//
+// Checks a model against orch policy and the model catalogue, and returns the spec it runs as and whether a running session can switch to it. Name the running agent to check a switch, or leave the agent null to check a launch.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -40238,6 +41108,8 @@ func (c *ClientWithResponses) AdmitModelWithBodyWithResponse(ctx context.Context
 
 // AdmitModelWithResponse Admit a model on a harness by orch policy and the catalogue, and give the spec it runs as.
 //
+// Checks a model against orch policy and the model catalogue, and returns the spec it runs as and whether a running session can switch to it. Name the running agent to check a switch, or leave the agent null to check a launch.
+//
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /models/admit (the `AdmitModel` operationId).
@@ -40250,6 +41122,8 @@ func (c *ClientWithResponses) AdmitModelWithResponse(ctx context.Context, body A
 }
 
 // WatchWithBodyWithResponse Watch the caller's monitor lines on this connection, replaying from a place when given.
+//
+// Registers this connection as a live monitor and replays events from the given place when one is set. The caller identity is required, and the connection must stay open to receive monitor events.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -40264,6 +41138,8 @@ func (c *ClientWithResponses) WatchWithBodyWithResponse(ctx context.Context, par
 
 // WatchWithResponse Watch the caller's monitor lines on this connection, replaying from a place when given.
 //
+// Registers this connection as a live monitor and replays events from the given place when one is set. The caller identity is required, and the connection must stay open to receive monitor events.
+//
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /monitor (the `Watch` operationId).
@@ -40276,6 +41152,8 @@ func (c *ClientWithResponses) WatchWithResponse(ctx context.Context, params *Wat
 }
 
 // NotifyTestWithBodyWithResponse Send a test event in a state to every configured notification sink.
+//
+// Sends a test event in the chosen state to every configured notification sink and reports each sink's outcome. It changes no settings, and the caller must choose the state.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -40290,6 +41168,8 @@ func (c *ClientWithResponses) NotifyTestWithBodyWithResponse(ctx context.Context
 
 // NotifyTestWithResponse Send a test event in a state to every configured notification sink.
 //
+// Sends a test event in the chosen state to every configured notification sink and reports each sink's outcome. It changes no settings, and the caller must choose the state.
+//
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /notifications/test (the `NotifyTest` operationId).
@@ -40302,6 +41182,8 @@ func (c *ClientWithResponses) NotifyTestWithResponse(ctx context.Context, body N
 }
 
 // NotifierProbeWithBodyWithResponse Report which notifiers a host can deliver through.
+//
+// Reports which notifiers the host can deliver through, asking a named linked host when one is given. The caller must name a configured host or ask for this machine, and an unreachable host is refused.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -40316,6 +41198,8 @@ func (c *ClientWithResponses) NotifierProbeWithBodyWithResponse(ctx context.Cont
 
 // NotifierProbeWithResponse Report which notifiers a host can deliver through.
 //
+// Reports which notifiers the host can deliver through, asking a named linked host when one is given. The caller must name a configured host or ask for this machine, and an unreachable host is refused.
+//
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /notifiers/probe (the `NotifierProbe` operationId).
@@ -40328,6 +41212,8 @@ func (c *ClientWithResponses) NotifierProbeWithResponse(ctx context.Context, bod
 }
 
 // OrchPairWithBodyWithResponse Pair two leading orchs so each may list and message the other.
+//
+// Pairs two leading orchs so each may list and message the other. The operator must give both leading orch ids.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -40342,6 +41228,8 @@ func (c *ClientWithResponses) OrchPairWithBodyWithResponse(ctx context.Context, 
 
 // OrchPairWithResponse Pair two leading orchs so each may list and message the other.
 //
+// Pairs two leading orchs so each may list and message the other. The operator must give both leading orch ids.
+//
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /orch-pairs (the `OrchPair` operationId).
@@ -40354,6 +41242,8 @@ func (c *ClientWithResponses) OrchPairWithResponse(ctx context.Context, params *
 }
 
 // OrchUnpairWithBodyWithResponse End a pair between two leading orchs.
+//
+// Ends the pair between two leading orchs, so neither may list or message the other. The operator must give both ids of an existing pair.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -40368,6 +41258,8 @@ func (c *ClientWithResponses) OrchUnpairWithBodyWithResponse(ctx context.Context
 
 // OrchUnpairWithResponse End a pair between two leading orchs.
 //
+// Ends the pair between two leading orchs, so neither may list or message the other. The operator must give both ids of an existing pair.
+//
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /orch-pairs/unpair (the `OrchUnpair` operationId).
@@ -40380,6 +41272,8 @@ func (c *ClientWithResponses) OrchUnpairWithResponse(ctx context.Context, params
 }
 
 // OrchsWithResponse List the leading orchs the caller may see, with their pairs.
+//
+// Lists the leading orchs the caller may see, with their pairs: the operator sees every one, and a leading orch sees only the ones it is paired with. The caller must provide its credential.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -40394,6 +41288,8 @@ func (c *ClientWithResponses) OrchsWithResponse(ctx context.Context, params *Orc
 
 // PeerStatusWithResponse List the status rows of the agents this host runs for the asking host.
 //
+// Returns the status rows of the agents this host runs for the asking host, with the event position the snapshot was taken at. The caller must first bind with the hello call.
+//
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /peer/agents (the `PeerStatus` operationId).
@@ -40406,6 +41302,8 @@ func (c *ClientWithResponses) PeerStatusWithResponse(ctx context.Context, reqEdi
 }
 
 // PeerReadWithBodyWithResponse Read an agent's result or session tail for the asking host.
+//
+// Reads an agent's result or session data for the asking host, and only for an agent this host runs for it. The caller must be a linked host and supply the agent key and the read request.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -40420,6 +41318,8 @@ func (c *ClientWithResponses) PeerReadWithBodyWithResponse(ctx context.Context, 
 
 // PeerReadWithResponse Read an agent's result or session tail for the asking host.
 //
+// Reads an agent's result or session data for the asking host, and only for an agent this host runs for it. The caller must be a linked host and supply the agent key and the read request.
+//
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /peer/agents/{key}/read (the `PeerRead` operationId).
@@ -40432,6 +41332,8 @@ func (c *ClientWithResponses) PeerReadWithResponse(ctx context.Context, key stri
 }
 
 // PeerAttachScreenWithResponse Stream the screen of an agent this host runs for the asking host.
+//
+// Attaches this connection to the screen of an agent this host runs for the asking host. The caller must be a linked host and supply the agent key and the screen size.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -40446,6 +41348,8 @@ func (c *ClientWithResponses) PeerAttachScreenWithResponse(ctx context.Context, 
 
 // PeerWorktreeWithBodyWithResponse Review, land or remove a worktree for the asking host.
 //
+// Reviews, lands or removes the worktree of an agent this host runs for the asking host, and no other. The caller must be a linked host and supply the agent key and the action.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /peer/agents/{key}/worktree (the `PeerWorktree` operationId).
@@ -40458,6 +41362,8 @@ func (c *ClientWithResponses) PeerWorktreeWithBodyWithResponse(ctx context.Conte
 }
 
 // PeerWorktreeWithResponse Review, land or remove a worktree for the asking host.
+//
+// Reviews, lands or removes the worktree of an agent this host runs for the asking host, and no other. The caller must be a linked host and supply the agent key and the action.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -40472,6 +41378,8 @@ func (c *ClientWithResponses) PeerWorktreeWithResponse(ctx context.Context, key 
 
 // PeerDriveWithResponse Drive an agent this host runs for the asking host.
 //
+// Drives or reaps an agent that this host runs for the asking host, and no other. The caller must be a linked host, and the agent must be one it asked this host to run.
+//
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /peer/drive (the `PeerDrive` operationId).
@@ -40484,6 +41392,8 @@ func (c *ClientWithResponses) PeerDriveWithResponse(ctx context.Context, reqEdit
 }
 
 // PeerGrantsWithResponse List the grant requests this host holds for the asking host's human.
+//
+// Lists the grant requests held here for the asking host's human. The caller must first bind with the hello call.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -40498,6 +41408,8 @@ func (c *ClientWithResponses) PeerGrantsWithResponse(ctx context.Context, reqEdi
 
 // PeerGrantWithBodyWithResponse Record the asking host's human's decision on a grant request.
 //
+// Records the asking host's human's decision on one grant request held here. The caller must be a linked host and supply the request id and the decision.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /peer/grants/{id}/decision (the `PeerGrant` operationId).
@@ -40510,6 +41422,8 @@ func (c *ClientWithResponses) PeerGrantWithBodyWithResponse(ctx context.Context,
 }
 
 // PeerGrantWithResponse Record the asking host's human's decision on a grant request.
+//
+// Records the asking host's human's decision on one grant request held here. The caller must be a linked host and supply the request id and the decision.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -40524,6 +41438,8 @@ func (c *ClientWithResponses) PeerGrantWithResponse(ctx context.Context, id stri
 
 // PeerHelloWithBodyWithResponse Bind this connection to the linked host whose orchd sent it.
 //
+// Binds this connection to the linked host whose orchd sent it, and records that peer link. Only orch host serve on the linked host, holding this orchd's token, may send it.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /peer/hello (the `PeerHello` operationId).
@@ -40536,6 +41452,8 @@ func (c *ClientWithResponses) PeerHelloWithBodyWithResponse(ctx context.Context,
 }
 
 // PeerHelloWithResponse Bind this connection to the linked host whose orchd sent it.
+//
+// Binds this connection to the linked host whose orchd sent it, and records that peer link. Only orch host serve on the linked host, holding this orchd's token, may send it.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -40550,6 +41468,8 @@ func (c *ClientWithResponses) PeerHelloWithResponse(ctx context.Context, body Pe
 
 // PeerAliveWithBodyWithResponse Say whether each of these processes on this host is alive.
 //
+// Reports whether each named process on this host is alive. The caller must first bind with the hello call and name only processes on this host.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /peer/processes/alive (the `PeerAlive` operationId).
@@ -40562,6 +41482,8 @@ func (c *ClientWithResponses) PeerAliveWithBodyWithResponse(ctx context.Context,
 }
 
 // PeerAliveWithResponse Say whether each of these processes on this host is alive.
+//
+// Reports whether each named process on this host is alive. The caller must first bind with the hello call and name only processes on this host.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -40576,6 +41498,8 @@ func (c *ClientWithResponses) PeerAliveWithResponse(ctx context.Context, body Pe
 
 // PeerQuestionsWithResponse List the pending questions of the agents this host runs for the asking host.
 //
+// Lists the pending questions of the agents this host runs for the asking host. The caller must first bind with the hello call.
+//
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /peer/questions (the `PeerQuestions` operationId).
@@ -40588,6 +41512,8 @@ func (c *ClientWithResponses) PeerQuestionsWithResponse(ctx context.Context, req
 }
 
 // PlexersAvailableWithResponse List the plexers installed and usable here, and which are recommended.
+//
+// Lists the plexers installed and usable on this machine, with the recommended ones marked. It changes nothing, and orchd must be running.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -40602,6 +41528,8 @@ func (c *ClientWithResponses) PlexersAvailableWithResponse(ctx context.Context, 
 
 // AwaitPushesWithBodyWithResponse Long-poll a session's first monitor lines and deliveries.
 //
+// Waits up to the given time for the first matching monitor line or delivery, then returns whatever arrived. A watch position can replay earlier lines, and the attached agent must exist.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /pushes (the `AwaitPushes` operationId).
@@ -40614,6 +41542,8 @@ func (c *ClientWithResponses) AwaitPushesWithBodyWithResponse(ctx context.Contex
 }
 
 // AwaitPushesWithResponse Long-poll a session's first monitor lines and deliveries.
+//
+// Waits up to the given time for the first matching monitor line or delivery, then returns whatever arrived. A watch position can replay earlier lines, and the attached agent must exist.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -40628,6 +41558,8 @@ func (c *ClientWithResponses) AwaitPushesWithResponse(ctx context.Context, body 
 
 // QuestionsWithResponse List the pending questions for the caller.
 //
+// Lists the pending questions the caller can see, or every agent's questions when all is set. It changes nothing and needs the caller's identity.
+//
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /questions (the `Questions` operationId).
@@ -40640,6 +41572,8 @@ func (c *ClientWithResponses) QuestionsWithResponse(ctx context.Context, params 
 }
 
 // ReviewsWithResponse List every finished agent whose branch waits for review.
+//
+// Lists every finished agent whose branch is waiting for review, reading each worktree on its own host. It changes nothing and needs no earlier call.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -40654,6 +41588,8 @@ func (c *ClientWithResponses) ReviewsWithResponse(ctx context.Context, reqEditor
 
 // RunsWithResponse List dispatch run records, all or for one agent.
 //
+// Lists the recorded dispatch runs, all of them or only those for one agent, up to the requested count. It changes nothing and needs the caller's identity.
+//
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /runs (the `Runs` operationId).
@@ -40666,6 +41602,8 @@ func (c *ClientWithResponses) RunsWithResponse(ctx context.Context, params *Runs
 }
 
 // RunWithResponse Read one dispatch run record.
+//
+// Returns the recorded run for the given dispatch id. It changes nothing, and the caller must have the id of that dispatch.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -40680,6 +41618,8 @@ func (c *ClientWithResponses) RunWithResponse(ctx context.Context, dispatchId st
 
 // SelfWithResponse Say who the caller is: its id, kind, space, view, depth and stored identity.
 //
+// Resolves the caller's credential to its registered identity, kind, space, view and depth, or reports that the identity is not registered. It changes nothing, and the caller must send its own credential.
+//
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /self (the `Self` operationId).
@@ -40692,6 +41632,8 @@ func (c *ClientWithResponses) SelfWithResponse(ctx context.Context, params *Self
 }
 
 // RegisterSessionWithBodyWithResponse Register a session's identity from its claim.
+//
+// Registers the calling process as a session identity, or finds the one it already has, and returns its id, label, kind and any unleased agents. The caller needs the daemon token, a process orchd can verify on this machine, a harness and a working directory.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -40706,6 +41648,8 @@ func (c *ClientWithResponses) RegisterSessionWithBodyWithResponse(ctx context.Co
 
 // RegisterSessionWithResponse Register a session's identity from its claim.
 //
+// Registers the calling process as a session identity, or finds the one it already has, and returns its id, label, kind and any unleased agents. The caller needs the daemon token, a process orchd can verify on this machine, a harness and a working directory.
+//
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /sessions (the `RegisterSession` operationId).
@@ -40718,6 +41662,8 @@ func (c *ClientWithResponses) RegisterSessionWithResponse(ctx context.Context, b
 }
 
 // ClaimIdentityWithBodyWithResponse Bind this connection to a session's agent identity.
+//
+// Binds this connection to the named agent's identity using the agent's session token, and returns the agent id. The agent must exist, and the claim must carry a valid session token.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -40732,6 +41678,8 @@ func (c *ClientWithResponses) ClaimIdentityWithBodyWithResponse(ctx context.Cont
 
 // ClaimIdentityWithResponse Bind this connection to a session's agent identity.
 //
+// Binds this connection to the named agent's identity using the agent's session token, and returns the agent id. The agent must exist, and the claim must carry a valid session token.
+//
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /sessions/{id}/claim (the `ClaimIdentity` operationId).
@@ -40744,6 +41692,8 @@ func (c *ClientWithResponses) ClaimIdentityWithResponse(ctx context.Context, id 
 }
 
 // SettingsReadWithResponse Read the global settings file and one project file, here or on a linked host.
+//
+// Reads the global settings file, and one project's settings when asked, here or on a linked host. The caller must identify itself and name any project or host to read, and an unreachable host is an error.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -40758,6 +41708,8 @@ func (c *ClientWithResponses) SettingsReadWithResponse(ctx context.Context, para
 
 // SettingsWriteWithBodyWithResponse Apply the changed keys of one settings file and rewrite the harness files they change.
 //
+// Applies the changed keys to the global or project settings file and rewrites the harness files they affect. The caller must identify itself and give the base text and the desired text, and invalid settings are refused.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with PUT /settings (the `SettingsWrite` operationId).
@@ -40770,6 +41722,8 @@ func (c *ClientWithResponses) SettingsWriteWithBodyWithResponse(ctx context.Cont
 }
 
 // SettingsWriteWithResponse Apply the changed keys of one settings file and rewrite the harness files they change.
+//
+// Applies the changed keys to the global or project settings file and rewrites the harness files they affect. The caller must identify itself and give the base text and the desired text, and invalid settings are refused.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -40784,6 +41738,8 @@ func (c *ClientWithResponses) SettingsWriteWithResponse(ctx context.Context, par
 
 // HarnessFilesSyncWithResponse Rewrite each enabled harness's file that settings no longer match.
 //
+// Rewrites each enabled harness file that no longer matches settings and returns the paths it wrote. No earlier change is needed.
+//
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /settings/harness-files/sync (the `HarnessFilesSync` operationId).
@@ -40796,6 +41752,8 @@ func (c *ClientWithResponses) HarnessFilesSyncWithResponse(ctx context.Context, 
 }
 
 // PromptEntriesWithBodyWithResponse List or change a harness's prompt entries in a settings file.
+//
+// Lists or changes one harness's prompt entries in the selected settings file. The caller must identify itself and name the harness and the file scope.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -40810,6 +41768,8 @@ func (c *ClientWithResponses) PromptEntriesWithBodyWithResponse(ctx context.Cont
 
 // PromptEntriesWithResponse List or change a harness's prompt entries in a settings file.
 //
+// Lists or changes one harness's prompt entries in the selected settings file. The caller must identify itself and name the harness and the file scope.
+//
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /settings/prompt-entries (the `PromptEntries` operationId).
@@ -40822,6 +41782,8 @@ func (c *ClientWithResponses) PromptEntriesWithResponse(ctx context.Context, par
 }
 
 // SettingsReloadWithResponse Re-read settings.json now.
+//
+// Re-reads settings.json now and applies the current settings. No earlier change is needed.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -40836,6 +41798,8 @@ func (c *ClientWithResponses) SettingsReloadWithResponse(ctx context.Context, re
 
 // SetupInstallWithBodyWithResponse Install the named missing prerequisites of the selected harnesses and plexers.
 //
+// Installs only the named missing prerequisites among the selected harnesses and plexers, in probe order, and reports the command output. Run the prerequisites check first, and pass the missing binary names it reported with their harnesses or plexers selected.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /setup/install (the `SetupInstall` operationId).
@@ -40848,6 +41812,8 @@ func (c *ClientWithResponses) SetupInstallWithBodyWithResponse(ctx context.Conte
 }
 
 // SetupInstallWithResponse Install the named missing prerequisites of the selected harnesses and plexers.
+//
+// Installs only the named missing prerequisites among the selected harnesses and plexers, in probe order, and reports the command output. Run the prerequisites check first, and pass the missing binary names it reported with their harnesses or plexers selected.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -40862,6 +41828,8 @@ func (c *ClientWithResponses) SetupInstallWithResponse(ctx context.Context, body
 
 // SetupIntegrateWithBodyWithResponse Install each harness's integration and wire orch's bins onto PATH.
 //
+// Installs the integration for each selected harness, wires orch's binaries and runtime onto the path, and reports any gaps. Setup must already have written the settings file and recorded the chosen runtime.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /setup/integrate (the `SetupIntegrate` operationId).
@@ -40874,6 +41842,8 @@ func (c *ClientWithResponses) SetupIntegrateWithBodyWithResponse(ctx context.Con
 }
 
 // SetupIntegrateWithResponse Install each harness's integration and wire orch's bins onto PATH.
+//
+// Installs the integration for each selected harness, wires orch's binaries and runtime onto the path, and reports any gaps. Setup must already have written the settings file and recorded the chosen runtime.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -40888,6 +41858,8 @@ func (c *ClientWithResponses) SetupIntegrateWithResponse(ctx context.Context, bo
 
 // SetupPrerequisitesWithResponse Probe this machine for the selected harnesses' and plexers' binaries.
 //
+// Reports which binaries are available and which are missing for the selected harnesses and plexers, along with their skill directories. It installs nothing, and the caller passes the providers to check.
+//
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /setup/prerequisites (the `SetupPrerequisites` operationId).
@@ -40900,6 +41872,8 @@ func (c *ClientWithResponses) SetupPrerequisitesWithResponse(ctx context.Context
 }
 
 // SkillsInstallWithBodyWithResponse Place the skills store into its link locations on a host.
+//
+// Places the skills store links on this machine, or on the named linked host when one is given. The caller must be the operator, and a remote install needs a configured reachable host.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -40914,6 +41888,8 @@ func (c *ClientWithResponses) SkillsInstallWithBodyWithResponse(ctx context.Cont
 
 // SkillsInstallWithResponse Place the skills store into its link locations on a host.
 //
+// Places the skills store links on this machine, or on the named linked host when one is given. The caller must be the operator, and a remote install needs a configured reachable host.
+//
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /setup/skills (the `SkillsInstall` operationId).
@@ -40926,6 +41902,8 @@ func (c *ClientWithResponses) SkillsInstallWithResponse(ctx context.Context, par
 }
 
 // SpacesWithResponse List every space, with the home this plexer holds for each.
+//
+// Lists every space and whether the configured plexer holds a home for each. It changes nothing and needs no earlier call.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -40940,6 +41918,8 @@ func (c *ClientWithResponses) SpacesWithResponse(ctx context.Context, reqEditors
 
 // SpaceCreateWithBodyWithResponse Create a space, and its home in the plexer when the plexer holds homes.
 //
+// Creates a space rooted at the given directory, and a home for it in the plexer when the plexer supports homes. The caller must identify itself and give a name and a directory.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /spaces (the `SpaceCreate` operationId).
@@ -40952,6 +41932,8 @@ func (c *ClientWithResponses) SpaceCreateWithBodyWithResponse(ctx context.Contex
 }
 
 // SpaceCreateWithResponse Create a space, and its home in the plexer when the plexer holds homes.
+//
+// Creates a space rooted at the given directory, and a home for it in the plexer when the plexer supports homes. The caller must identify itself and give a name and a directory.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -40966,6 +41948,8 @@ func (c *ClientWithResponses) SpaceCreateWithResponse(ctx context.Context, param
 
 // SpaceDeleteWithResponse Delete an empty space and close its home.
 //
+// Deletes the named space and closes its home. The caller must identify itself and name the space, which must be empty.
+//
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with DELETE /spaces/{target} (the `SpaceDelete` operationId).
@@ -40978,6 +41962,8 @@ func (c *ClientWithResponses) SpaceDeleteWithResponse(ctx context.Context, targe
 }
 
 // SpaceFocusWithResponse Focus a space's home in the plexer.
+//
+// Brings the named space's home into focus in the plexer. The caller must name a space that has a focusable home.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -40992,6 +41978,8 @@ func (c *ClientWithResponses) SpaceFocusWithResponse(ctx context.Context, target
 
 // SpaceRenameWithBodyWithResponse Rename a space and the label of its home.
 //
+// Renames the space and the label on its plexer home. The caller must identify itself and name the space and the new name, which must not conflict with another space.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with PUT /spaces/{target}/name (the `SpaceRename` operationId).
@@ -41004,6 +41992,8 @@ func (c *ClientWithResponses) SpaceRenameWithBodyWithResponse(ctx context.Contex
 }
 
 // SpaceRenameWithResponse Rename a space and the label of its home.
+//
+// Renames the space and the label on its plexer home. The caller must identify itself and name the space and the new name, which must not conflict with another space.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -41018,6 +42008,8 @@ func (c *ClientWithResponses) SpaceRenameWithResponse(ctx context.Context, targe
 
 // TabWithBodyWithResponse List, create, rename, close or focus a tab in the caller's plexer.
 //
+// Lists, creates, renames, closes or focuses a tab in the caller's plexer. The caller must identify itself and have a configured plexer.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /tabs (the `Tab` operationId).
@@ -41030,6 +42022,8 @@ func (c *ClientWithResponses) TabWithBodyWithResponse(ctx context.Context, param
 }
 
 // TabWithResponse List, create, rename, close or focus a tab in the caller's plexer.
+//
+// Lists, creates, renames, closes or focuses a tab in the caller's plexer. The caller must identify itself and have a configured plexer.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -41044,6 +42038,8 @@ func (c *ClientWithResponses) TabWithResponse(ctx context.Context, params *TabPa
 
 // TileWithBodyWithResponse Place one more agent in an open tab of the caller's plexer.
 //
+// Launches one agent and places it in the named open tab. The caller must identify itself and name an open tab in its plexer.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /tabs/{tab}/agents (the `Tile` operationId).
@@ -41056,6 +42052,8 @@ func (c *ClientWithResponses) TileWithBodyWithResponse(ctx context.Context, tab 
 }
 
 // TileWithResponse Place one more agent in an open tab of the caller's plexer.
+//
+// Launches one agent and places it in the named open tab. The caller must identify itself and name an open tab in its plexer.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -41070,6 +42068,8 @@ func (c *ClientWithResponses) TileWithResponse(ctx context.Context, tab string, 
 
 // ResolveTargetWithResponse Resolve one target for the caller, with its holder and whether the caller owns it.
 //
+// Resolves one target relative to the caller and returns its entity, view, lease holder and whether the caller owns it. The caller's credential is required, and the all and cross-space options widen the search only where policy allows.
+//
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /targets/{target} (the `ResolveTarget` operationId).
@@ -41082,6 +42082,8 @@ func (c *ClientWithResponses) ResolveTargetWithResponse(ctx context.Context, tar
 }
 
 // ResolveLifecycleWithResponse Resolve the agent or pane a lifecycle verb acts on, and where it runs.
+//
+// Resolves the agent or pane a lifecycle verb would act on, and reports where it runs, who holds it and whether the caller owns it. It changes nothing, and the caller's credential is needed to apply caller-relative policy.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -41096,6 +42098,8 @@ func (c *ClientWithResponses) ResolveLifecycleWithResponse(ctx context.Context, 
 
 // QueueListWithResponse List queued tasks, with history when asked.
 //
+// Lists the queued tasks, with settled history included only when asked. It changes nothing and needs no earlier call.
+//
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /tasks (the `QueueList` operationId).
@@ -41108,6 +42112,8 @@ func (c *ClientWithResponses) QueueListWithResponse(ctx context.Context, params 
 }
 
 // EnqueueWithBodyWithResponse Add tasks under one scope and options; all land or none do.
+//
+// Adds the given tasks to the queue atomically under one agent, pack or space scope, so either all of them land or none do. The caller must say who enqueues and give at least one task.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -41122,6 +42128,8 @@ func (c *ClientWithResponses) EnqueueWithBodyWithResponse(ctx context.Context, c
 
 // EnqueueWithResponse Add tasks under one scope and options; all land or none do.
 //
+// Adds the given tasks to the queue atomically under one agent, pack or space scope, so either all of them land or none do. The caller must say who enqueues and give at least one task.
+//
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /tasks (the `Enqueue` operationId).
@@ -41134,6 +42142,8 @@ func (c *ClientWithResponses) EnqueueWithResponse(ctx context.Context, body Enqu
 }
 
 // QueueReapWithResponse Delete a settled task.
+//
+// Deletes a task that has settled. The caller must name the task, and the task must already be settled.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -41148,6 +42158,8 @@ func (c *ClientWithResponses) QueueReapWithResponse(ctx context.Context, target 
 
 // QueueEditWithBodyWithResponse Replace a queued task's text.
 //
+// Replaces the text of a queued task that is still editable. The caller must identify itself and name the task and the editor.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with PATCH /tasks/{target} (the `QueueEdit` operationId).
@@ -41160,6 +42172,8 @@ func (c *ClientWithResponses) QueueEditWithBodyWithResponse(ctx context.Context,
 }
 
 // QueueEditWithResponse Replace a queued task's text.
+//
+// Replaces the text of a queued task that is still editable. The caller must identify itself and name the task and the editor.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -41174,6 +42188,8 @@ func (c *ClientWithResponses) QueueEditWithResponse(ctx context.Context, target 
 
 // QueueCancelWithBodyWithResponse Cancel a queued task.
 //
+// Cancels a queued task that can still be cancelled. The caller must name the task.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /tasks/{target}/cancel (the `QueueCancel` operationId).
@@ -41186,6 +42202,8 @@ func (c *ClientWithResponses) QueueCancelWithBodyWithResponse(ctx context.Contex
 }
 
 // QueueCancelWithResponse Cancel a queued task.
+//
+// Cancels a queued task that can still be cancelled. The caller must name the task.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -41200,6 +42218,8 @@ func (c *ClientWithResponses) QueueCancelWithResponse(ctx context.Context, targe
 
 // QueueTakeOnWithBodyWithResponse Hand a queued task to a taker.
 //
+// Assigns a queued task to the named taker. The caller must identify itself, name the task and the taker, and the task must still be open to be taken.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /tasks/{target}/take-on (the `QueueTakeOn` operationId).
@@ -41212,6 +42232,8 @@ func (c *ClientWithResponses) QueueTakeOnWithBodyWithResponse(ctx context.Contex
 }
 
 // QueueTakeOnWithResponse Hand a queued task to a taker.
+//
+// Assigns a queued task to the named taker. The caller must identify itself, name the task and the taker, and the task must still be open to be taken.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -41246,42 +42268,35 @@ func ParseStatusResponse(rsp *http.Response) (*StatusResponse, error) {
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -41314,42 +42329,35 @@ func ParseSpawnResponse(rsp *http.Response) (*SpawnResponse, error) {
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -41382,42 +42390,35 @@ func ParseAdoptAgentResponse(rsp *http.Response) (*AdoptAgentResponse, error) {
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -41450,42 +42451,35 @@ func ParseCloseTargetsResponse(rsp *http.Response) (*CloseTargetsResponse, error
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -41518,42 +42512,35 @@ func ParseSpawnHeadlessResponse(rsp *http.Response) (*SpawnHeadlessResponse, err
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -41586,42 +42573,35 @@ func ParseOrphansResponse(rsp *http.Response) (*OrphansResponse, error) {
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -41654,42 +42634,35 @@ func ParseOwnedAgentsResponse(rsp *http.Response) (*OwnedAgentsResponse, error) 
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -41722,42 +42695,35 @@ func ParseReapResponse(rsp *http.Response) (*ReapResponse, error) {
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -41790,42 +42756,35 @@ func ParseReapCandidatesResponse(rsp *http.Response) (*ReapCandidatesResponse, e
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -41858,42 +42817,35 @@ func ParseQuestionResponse(rsp *http.Response) (*QuestionResponse, error) {
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -41926,42 +42878,35 @@ func ParseDropQuestionResponse(rsp *http.Response) (*DropQuestionResponse, error
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -41994,42 +42939,35 @@ func ParseAwaitAnswerResponse(rsp *http.Response) (*AwaitAnswerResponse, error) 
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -42062,42 +43000,35 @@ func ParseEnvironmentLabelsResponse(rsp *http.Response) (*EnvironmentLabelsRespo
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -42130,42 +43061,35 @@ func ParseAgentClosedResponse(rsp *http.Response) (*AgentClosedResponse, error) 
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -42191,42 +43115,35 @@ func ParseAttachResponse(rsp *http.Response) (*AttachResponse, error) {
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -42259,42 +43176,35 @@ func ParseControlOutcomeResponse(rsp *http.Response) (*ControlOutcomeResponse, e
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -42327,42 +43237,35 @@ func ParseReportHarnessEventResponse(rsp *http.Response) (*ReportHarnessEventRes
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -42395,42 +43298,35 @@ func ParseNotifyResponse(rsp *http.Response) (*NotifyResponse, error) {
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -42463,42 +43359,35 @@ func ParseReportPromptResponse(rsp *http.Response) (*ReportPromptResponse, error
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -42531,42 +43420,35 @@ func ParseAgentReadResponse(rsp *http.Response) (*AgentReadResponse, error) {
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -42599,42 +43481,35 @@ func ParseReportResultResponse(rsp *http.Response) (*ReportResultResponse, error
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -42667,42 +43542,35 @@ func ParseScreenDetachResponse(rsp *http.Response) (*ScreenDetachResponse, error
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -42728,42 +43596,35 @@ func ParseAttachScreenResponse(rsp *http.Response) (*AttachScreenResponse, error
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -42796,42 +43657,35 @@ func ParseScreenInputResponse(rsp *http.Response) (*ScreenInputResponse, error) 
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -42864,42 +43718,35 @@ func ParseScreenResizeResponse(rsp *http.Response) (*ScreenResizeResponse, error
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -42932,42 +43779,35 @@ func ParseReportStatusResponse(rsp *http.Response) (*ReportStatusResponse, error
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -43000,42 +43840,35 @@ func ParseToolGateResponse(rsp *http.Response) (*ToolGateResponse, error) {
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -43068,42 +43901,35 @@ func ParseAgentWorktreeResponse(rsp *http.Response) (*AgentWorktreeResponse, err
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -43136,42 +43962,35 @@ func ParsePeerViewResponse(rsp *http.Response) (*PeerViewResponse, error) {
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -43204,42 +44023,35 @@ func ParseAgentStatusResponse(rsp *http.Response) (*AgentStatusResponse, error) 
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -43272,42 +44084,35 @@ func ParseAbortResponse(rsp *http.Response) (*AbortResponse, error) {
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -43340,42 +44145,35 @@ func ParseClearSessionResponse(rsp *http.Response) (*ClearSessionResponse, error
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -43408,42 +44206,35 @@ func ParseDispatchResponse(rsp *http.Response) (*DispatchResponse, error) {
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -43476,42 +44267,35 @@ func ParseSetHandleResponse(rsp *http.Response) (*SetHandleResponse, error) {
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -43544,42 +44328,35 @@ func ParseDetachResponse(rsp *http.Response) (*DetachResponse, error) {
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -43612,42 +44389,35 @@ func ParseLifecycleResponse(rsp *http.Response) (*LifecycleResponse, error) {
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -43680,42 +44450,35 @@ func ParseProcessLiveResponse(rsp *http.Response) (*ProcessLiveResponse, error) 
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -43748,42 +44511,35 @@ func ParseMessageResponse(rsp *http.Response) (*MessageResponse, error) {
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -43816,42 +44572,35 @@ func ParseSetModelResponse(rsp *http.Response) (*SetModelResponse, error) {
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -43884,42 +44633,35 @@ func ParseRenameResponse(rsp *http.Response) (*RenameResponse, error) {
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -43952,42 +44694,35 @@ func ParseAgentPaneResponse(rsp *http.Response) (*AgentPaneResponse, error) {
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -44020,42 +44755,35 @@ func ParseReclaimResponse(rsp *http.Response) (*ReclaimResponse, error) {
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -44088,42 +44816,35 @@ func ParseAgentWaitResponse(rsp *http.Response) (*AgentWaitResponse, error) {
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -44156,42 +44877,35 @@ func ParseHarnessCataloguesResponse(rsp *http.Response) (*HarnessCataloguesRespo
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -44224,42 +44938,35 @@ func ParseCatalogueRefreshResponse(rsp *http.Response) (*CatalogueRefreshRespons
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -44292,42 +44999,35 @@ func ParseCommandUnlockResponse(rsp *http.Response) (*CommandUnlockResponse, err
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -44360,42 +45060,35 @@ func ParseCommandLockResponse(rsp *http.Response) (*CommandLockResponse, error) 
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -44428,42 +45121,35 @@ func ParseCouncilConveneResponse(rsp *http.Response) (*CouncilConveneResponse, e
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -44496,42 +45182,35 @@ func ParseCouncilCloseResponse(rsp *http.Response) (*CouncilCloseResponse, error
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -44564,42 +45243,35 @@ func ParseCouncilMessageResponse(rsp *http.Response) (*CouncilMessageResponse, e
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -44632,42 +45304,35 @@ func ParseCouncilRoundResponse(rsp *http.Response) (*CouncilRoundResponse, error
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -44700,42 +45365,35 @@ func ParseCouncilScoresResponse(rsp *http.Response) (*CouncilScoresResponse, err
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -44768,42 +45426,35 @@ func ParseCleanResponse(rsp *http.Response) (*CleanResponse, error) {
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -44836,42 +45487,35 @@ func ParseReloadResponse(rsp *http.Response) (*ReloadResponse, error) {
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -44904,42 +45548,35 @@ func ParseDaemonStatusResponse(rsp *http.Response) (*DaemonStatusResponse, error
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -44972,42 +45609,35 @@ func ParseUpdateCheckResponse(rsp *http.Response) (*UpdateCheckResponse, error) 
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -45040,42 +45670,35 @@ func ParseUpdateResponse(rsp *http.Response) (*UpdateResponse, error) {
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -45108,42 +45731,35 @@ func ParseAckResponse(rsp *http.Response) (*AckResponse, error) {
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -45176,42 +45792,35 @@ func ParseDoctorResponse(rsp *http.Response) (*DoctorResponse, error) {
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -45244,42 +45853,35 @@ func ParseEndStreamsResponse(rsp *http.Response) (*EndStreamsResponse, error) {
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -45305,42 +45907,42 @@ func ParseSubscribeEventsResponse(rsp *http.Response) (*SubscribeEventsResponse,
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
+		var dest Conflict
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON409 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -45373,42 +45975,35 @@ func ParseFleetResponse(rsp *http.Response) (*FleetResponse, error) {
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -45441,42 +46036,35 @@ func ParseCapacityResponse(rsp *http.Response) (*CapacityResponse, error) {
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -45509,42 +46097,35 @@ func ParseGrantsResponse(rsp *http.Response) (*GrantsResponse, error) {
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -45577,42 +46158,35 @@ func ParseGrantSignerResponse(rsp *http.Response) (*GrantSignerResponse, error) 
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -45645,42 +46219,35 @@ func ParseGrantSignerSetResponse(rsp *http.Response) (*GrantSignerSetResponse, e
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -45713,42 +46280,35 @@ func ParseGrantTestResponse(rsp *http.Response) (*GrantTestResponse, error) {
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -45781,42 +46341,35 @@ func ParseGrantChallengeResponse(rsp *http.Response) (*GrantChallengeResponse, e
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -45849,42 +46402,35 @@ func ParseGrantResponse(rsp *http.Response) (*GrantResponse, error) {
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -45917,42 +46463,35 @@ func ParseGrantSignedResponse(rsp *http.Response) (*GrantSignedResponse, error) 
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -45985,42 +46524,35 @@ func ParseHostsResponse(rsp *http.Response) (*HostsResponse, error) {
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -46046,42 +46578,35 @@ func ParseHostAuthorizeResponse(rsp *http.Response) (*HostAuthorizeResponse, err
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -46114,42 +46639,35 @@ func ParseHostKeyResponse(rsp *http.Response) (*HostKeyResponse, error) {
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -46182,42 +46700,35 @@ func ParseHostScanResponse(rsp *http.Response) (*HostScanResponse, error) {
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -46250,42 +46761,35 @@ func ParseHostTrustResponse(rsp *http.Response) (*HostTrustResponse, error) {
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -46318,42 +46822,35 @@ func ParseHostForgetResponse(rsp *http.Response) (*HostForgetResponse, error) {
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -46386,42 +46883,35 @@ func ParseHostCheckResponse(rsp *http.Response) (*HostCheckResponse, error) {
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -46454,42 +46944,35 @@ func ParseQueueIntakeResponse(rsp *http.Response) (*QueueIntakeResponse, error) 
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -46522,42 +47005,35 @@ func ParseAdoptResponse(rsp *http.Response) (*AdoptResponse, error) {
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -46590,42 +47066,35 @@ func ParseMailTextResponse(rsp *http.Response) (*MailTextResponse, error) {
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -46658,42 +47127,35 @@ func ParseAdmitModelResponse(rsp *http.Response) (*AdmitModelResponse, error) {
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -46719,42 +47181,35 @@ func ParseWatchResponse(rsp *http.Response) (*WatchResponse, error) {
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -46787,42 +47242,35 @@ func ParseNotifyTestResponse(rsp *http.Response) (*NotifyTestResponse, error) {
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -46855,42 +47303,35 @@ func ParseNotifierProbeResponse(rsp *http.Response) (*NotifierProbeResponse, err
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -46923,42 +47364,35 @@ func ParseOrchPairResponse(rsp *http.Response) (*OrchPairResponse, error) {
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -46991,42 +47425,35 @@ func ParseOrchUnpairResponse(rsp *http.Response) (*OrchUnpairResponse, error) {
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -47059,42 +47486,35 @@ func ParseOrchsResponse(rsp *http.Response) (*OrchsResponse, error) {
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -47127,42 +47547,35 @@ func ParsePeerStatusResponse(rsp *http.Response) (*PeerStatusResponse, error) {
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -47195,42 +47608,35 @@ func ParsePeerReadResponse(rsp *http.Response) (*PeerReadResponse, error) {
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -47256,42 +47662,35 @@ func ParsePeerAttachScreenResponse(rsp *http.Response) (*PeerAttachScreenRespons
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -47324,42 +47723,35 @@ func ParsePeerWorktreeResponse(rsp *http.Response) (*PeerWorktreeResponse, error
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -47392,42 +47784,35 @@ func ParsePeerDriveResponse(rsp *http.Response) (*PeerDriveResponse, error) {
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -47460,42 +47845,35 @@ func ParsePeerGrantsResponse(rsp *http.Response) (*PeerGrantsResponse, error) {
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -47528,42 +47906,35 @@ func ParsePeerGrantResponse(rsp *http.Response) (*PeerGrantResponse, error) {
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -47596,42 +47967,35 @@ func ParsePeerHelloResponse(rsp *http.Response) (*PeerHelloResponse, error) {
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -47664,42 +48028,35 @@ func ParsePeerAliveResponse(rsp *http.Response) (*PeerAliveResponse, error) {
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -47732,42 +48089,35 @@ func ParsePeerQuestionsResponse(rsp *http.Response) (*PeerQuestionsResponse, err
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -47800,42 +48150,35 @@ func ParsePlexersAvailableResponse(rsp *http.Response) (*PlexersAvailableRespons
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -47868,42 +48211,35 @@ func ParseAwaitPushesResponse(rsp *http.Response) (*AwaitPushesResponse, error) 
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -47936,42 +48272,35 @@ func ParseQuestionsResponse(rsp *http.Response) (*QuestionsResponse, error) {
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -48004,42 +48333,35 @@ func ParseReviewsResponse(rsp *http.Response) (*ReviewsResponse, error) {
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -48072,42 +48394,35 @@ func ParseRunsResponse(rsp *http.Response) (*RunsResponse, error) {
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -48140,42 +48455,35 @@ func ParseRunResponse(rsp *http.Response) (*RunResponse, error) {
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -48208,42 +48516,35 @@ func ParseSelfResponse(rsp *http.Response) (*SelfResponse, error) {
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -48276,42 +48577,35 @@ func ParseRegisterSessionResponse(rsp *http.Response) (*RegisterSessionResponse,
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -48344,42 +48638,35 @@ func ParseClaimIdentityResponse(rsp *http.Response) (*ClaimIdentityResponse, err
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -48412,42 +48699,35 @@ func ParseSettingsReadResponse(rsp *http.Response) (*SettingsReadResponse, error
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -48480,42 +48760,35 @@ func ParseSettingsWriteResponse(rsp *http.Response) (*SettingsWriteResponse, err
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -48548,42 +48821,35 @@ func ParseHarnessFilesSyncResponse(rsp *http.Response) (*HarnessFilesSyncRespons
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -48616,42 +48882,35 @@ func ParsePromptEntriesResponse(rsp *http.Response) (*PromptEntriesResponse, err
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -48684,42 +48943,35 @@ func ParseSettingsReloadResponse(rsp *http.Response) (*SettingsReloadResponse, e
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -48752,42 +49004,35 @@ func ParseSetupInstallResponse(rsp *http.Response) (*SetupInstallResponse, error
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -48820,42 +49065,35 @@ func ParseSetupIntegrateResponse(rsp *http.Response) (*SetupIntegrateResponse, e
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -48888,42 +49126,35 @@ func ParseSetupPrerequisitesResponse(rsp *http.Response) (*SetupPrerequisitesRes
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -48956,42 +49187,35 @@ func ParseSkillsInstallResponse(rsp *http.Response) (*SkillsInstallResponse, err
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -49024,42 +49248,35 @@ func ParseSpacesResponse(rsp *http.Response) (*SpacesResponse, error) {
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -49092,42 +49309,35 @@ func ParseSpaceCreateResponse(rsp *http.Response) (*SpaceCreateResponse, error) 
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -49160,42 +49370,35 @@ func ParseSpaceDeleteResponse(rsp *http.Response) (*SpaceDeleteResponse, error) 
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -49228,42 +49431,35 @@ func ParseSpaceFocusResponse(rsp *http.Response) (*SpaceFocusResponse, error) {
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -49296,42 +49492,35 @@ func ParseSpaceRenameResponse(rsp *http.Response) (*SpaceRenameResponse, error) 
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -49364,42 +49553,35 @@ func ParseTabResponse(rsp *http.Response) (*TabResponse, error) {
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -49432,42 +49614,35 @@ func ParseTileResponse(rsp *http.Response) (*TileResponse, error) {
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -49500,42 +49675,35 @@ func ParseResolveTargetResponse(rsp *http.Response) (*ResolveTargetResponse, err
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -49568,42 +49736,35 @@ func ParseResolveLifecycleResponse(rsp *http.Response) (*ResolveLifecycleRespons
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -49636,42 +49797,35 @@ func ParseQueueListResponse(rsp *http.Response) (*QueueListResponse, error) {
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -49704,42 +49858,35 @@ func ParseEnqueueResponse(rsp *http.Response) (*EnqueueResponse, error) {
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -49772,42 +49919,35 @@ func ParseQueueReapResponse(rsp *http.Response) (*QueueReapResponse, error) {
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -49840,42 +49980,35 @@ func ParseQueueEditResponse(rsp *http.Response) (*QueueEditResponse, error) {
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -49908,42 +50041,35 @@ func ParseQueueCancelResponse(rsp *http.Response) (*QueueCancelResponse, error) 
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -49976,42 +50102,35 @@ func ParseQueueTakeOnResponse(rsp *http.Response) (*QueueTakeOnResponse, error) 
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest RPCError
+		var dest BadRequest
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest RPCError
+		var dest Forbidden
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest RPCError
+		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON404 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest RPCError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest RPCError
+		var dest InternalServerError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest RPCError
+		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

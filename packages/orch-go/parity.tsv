@@ -244,7 +244,7 @@ src/daemon/server/handlers/status.ts	internal/daemon/server/handlers/status.go	8
 src/daemon/server/handlers/streams.ts	internal/daemon/server/handlers/streams.go	17e8d1983230	b2dab45b5b83	
 src/daemon/server/handlers/table.ts	internal/daemon/server/handlers/table/table.go	140da9d548cf	bb588d4199bf	
 src/daemon/server/handlers/tool-gate.ts	internal/daemon/server/handlers/tool-gate.go	a477eeea1985	738e29d12a20	
-src/daemon/server/handlers/wait.ts	internal/daemon/server/handlers/wait.go	de733c7d15d0	adc292208ccd	
+src/daemon/server/handlers/wait.ts	internal/daemon/server/handlers/wait.go	b3fd932fe5bb	adc292208ccd	
 src/daemon/server/handlers/write.ts	internal/daemon/server/handlers/write.go	1e545b688f61	7b40012f36ed	
 src/daemon/server/held-ending.ts	internal/daemon/server/held-ending.go	a4f96d07017a	89260f306b1b	
 src/daemon/server/held.ts	internal/daemon/server/held.go	e35b6cbce80c	9f4bdbf6fc2c	
@@ -283,7 +283,7 @@ src/daemon/server/spawn/tab-label.ts	internal/daemon/server/spawn/project/tab-la
 src/daemon/server/spawn/viewers.ts	internal/daemon/server/spawn/viewers.go	2438002f8126	72abb8ec5fb2	
 src/daemon/server/state.ts	internal/daemon/server/state.go	210820b744fc	f35f5fb4699d	
 src/daemon/server/status-events.ts	internal/daemon/server/status-events.go	bda02b40cca1	ecc5c81331bf	
-src/daemon/server/status-report.ts	internal/daemon/server/status-report.go	833882cc3885	683686d05bcc	
+src/daemon/server/status-report.ts	internal/daemon/server/status-report.go	918b14e705d8	683686d05bcc	
 src/daemon/server/store-recovery.ts	internal/daemon/server/store-recovery.go	8dd604a70d46	6c2534cc8388	
 src/daemon/server/tabs.ts	internal/daemon/server/tabs/tabs.go	8e8f40c9e6f2	6b6ddfd6184a	
 src/daemon/server/terminal-relaunch.ts	internal/daemon/server/terminal-relaunch.go	29fee9fdb5c6	a63516e1ff87	
@@ -592,3 +592,4 @@ src/shared/startup.ts	internal/shared/startup.go	e01151337791	71e492b4192a
 src/daemon/server/command-lock-holders.ts	internal/daemon/server/command-lock-holders.go	2e239ec3b5d4	5f674f013b4c	
 -	internal/orchd/cli.go	-	-	Go only: the one decoder of the generated command catalogue.
 -	internal/daemon/server/servertest/servertest.go	-	-	Go only: the daemon state the handler parity tests share.
+-	internal/apigen/enums.go	-	-	Go only: writes each protocol enum's values in declaration order.

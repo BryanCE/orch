@@ -43,42 +43,50 @@ func decodeLockVerdict(result wire.CommandLockResult) (lockVerdict, error) {
 // jsRound rounds half up, as JavaScript's Math.round does.
 func jsRound(value float64) float64 { return math.Floor(value + 0.5) }
 
-// awaitLock asks orchd until the command may run; it returns the patterns this process now holds.
+// settleLock ends the command when orchd's reply is final, else names what orchd answered; it returns the patterns this process now holds.
+func settleLock(verdict lockVerdict) ([]string, error) {
+	if verdict.Verdict == "run" {
+		if len(verdict.Patterns) > 0 {
+			fmt.Fprintf(os.Stdout, "orch lock: holding \"%s\".\n", strings.Join(verdict.Patterns, "\", \""))
+		}
+		return verdict.Patterns, nil
+	}
+	if verdict.Verdict == "gave-up" {
+		return nil, Die(fmt.Sprintf("orch lock: gave up on \"%s\" after %ds (timeouts.lock_wait_ms); %s still holds it. The command did not run.\nDo your other work first, then run the same command again. Stop and report only when no other work is left.", verdict.Pattern, int64(jsRound(verdict.WaitedMs/units.MSPerSecond)), verdict.Holder))
+	}
+	return nil, Die(fmt.Sprintf("orch lock: orchd still reports a wait on \"%s\" after a held request.", verdict.Pattern))
+}
+
+// awaitLock asks orchd once; on a wait, it holds one request until the command may run or the wait limit has passed. It returns the patterns this process now holds.
 func awaitLock(ctx context.Context, services types.DaemonClient, params wire.CommandLockParams) ([]string, error) {
+	params.Hold = false
+	answer, err := ReadRpc[wire.CommandLockResult](ctx, services, "command-lock", params, nil)
+	if err != nil {
+		return nil, err
+	}
+	verdict, err := decodeLockVerdict(answer)
+	if err != nil {
+		return nil, err
+	}
+	if verdict.Verdict != "wait" {
+		return settleLock(verdict)
+	}
+	fmt.Fprintf(os.Stdout, "orch lock: waiting for \"%s\", held by %s.\n", verdict.Pattern, verdict.Holder)
 	settings, err := services.Settings.Current()
 	if err != nil {
 		return nil, err
 	}
-	pollMs := settings.Timeouts.LockPollMS
-	announced := false
-	for {
-		answer, err := ReadRpc[wire.CommandLockResult](ctx, services, "command-lock", params, nil)
-		if err != nil {
-			return nil, err
-		}
-		verdict, err := decodeLockVerdict(answer)
-		if err != nil {
-			return nil, err
-		}
-		if verdict.Verdict == "run" {
-			if len(verdict.Patterns) > 0 {
-				fmt.Fprintf(os.Stdout, "orch lock: holding \"%s\".\n", strings.Join(verdict.Patterns, "\", \""))
-			}
-			return verdict.Patterns, nil
-		}
-		if verdict.Verdict == "gave-up" {
-			return nil, Die(fmt.Sprintf("orch lock: gave up on \"%s\" after %ds (timeouts.lock_wait_ms); %s still holds it. The command did not run.\nDo your other work first, then run the same command again. Stop and report only when no other work is left.", verdict.Pattern, int64(jsRound(verdict.WaitedMs/units.MSPerSecond)), verdict.Holder))
-		}
-		if !announced {
-			fmt.Fprintf(os.Stdout, "orch lock: waiting for \"%s\", held by %s.\n", verdict.Pattern, verdict.Holder)
-		}
-		announced = true
-		select {
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		case <-time.After(time.Duration(pollMs) * time.Millisecond):
-		}
+	params.Hold = true
+	heldTimeoutMs := settings.Timeouts.LockWaitMS + settings.Daemon.RequestTimeoutMS
+	answer, err = ReadRpc[wire.CommandLockResult](ctx, services, "command-lock", params, &heldTimeoutMs)
+	if err != nil {
+		return nil, err
 	}
+	held, err := decodeLockVerdict(answer)
+	if err != nil {
+		return nil, err
+	}
+	return settleLock(held)
 }
 
 func shellPath() string {

@@ -1,8 +1,9 @@
-package server
+package server_test
 
 import (
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/servertest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 )
@@ -11,7 +12,7 @@ func TestHeldCapacityParity(t *testing.T) {
 	dir := t.TempDir()
 	calls := parity.Calls(t, "scripts/parity/daemon/server/capacity.ts", dir)
 	ctx, state := servertest.IdleState(t, dir)
-	cache := NewCapacityCache(state.Directory, state.Store.Get())
+	cache := server.NewCapacityCache(state.Directory, state.Store.Get())
 	for _, call := range calls {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {

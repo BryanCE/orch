@@ -596,6 +596,8 @@ type CommandLockParams struct {
 	Held []string `json:"held"`
 	// When the caller began waiting for the lock, in epoch milliseconds.
 	WaitingSince float64 `json:"waitingSince"`
+	// True: the reply comes when the command may run or the wait limit has passed.
+	Hold bool `json:"hold"`
 }
 
 // CommandUnlockParams is one shape of a method's params on the line protocol.
@@ -1350,8 +1352,9 @@ type AgentPaneParams struct {
 type AgentWaitParams struct {
 	Caller orchd.Caller `json:"caller"`
 	// The agent to wait for, as the caller names it.
-	Target string           `json:"target"`
-	Status orchd.AgentState `json:"status"`
+	Target string `json:"target"`
+	// What the wait holds for.
+	Until orchd.WaitUntil `json:"until"`
 	// How long to wait, in milliseconds, before answering.
 	TimeoutMs int64 `json:"timeoutMs"`
 }

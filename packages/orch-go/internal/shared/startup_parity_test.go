@@ -12,7 +12,7 @@ func TestStartupParity(t *testing.T) {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {
 			case "startupSignal":
-				startup := orchd.HarnessTraitsStartup(parity.Arg[string](t, call, 0))
+				startup := orchd.StartupSignal(parity.Arg[string](t, call, 0))
 				row := parity.Arg[orchd.StatusRow](t, call, 1)
 				check := StartupSignal(&startup)
 				parity.Same(t, call, check != nil && check(row))

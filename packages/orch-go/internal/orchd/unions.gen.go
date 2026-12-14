@@ -834,6 +834,37 @@ func (t ToolGateResult) AsRefuse() (ToolGateResult1, error) { return t.AsToolGat
 // AsLock is t as its `lock` variant.
 func (t ToolGateResult) AsLock() (ToolGateResult2, error) { return t.AsToolGateResult2() }
 
+// WaitUntilKind is the `kind` tag of WaitUntil: the variant it holds.
+type WaitUntilKind string
+
+const (
+	WaitUntilKindState      WaitUntilKind = "state"
+	WaitUntilKindUp         WaitUntilKind = "up"
+	WaitUntilKindResult     WaitUntilKind = "result"
+	WaitUntilKindRegistered WaitUntilKind = "registered"
+)
+
+// Kind reads the `kind` tag of the variant t holds.
+func (t WaitUntil) Kind() (WaitUntilKind, error) {
+	var tag struct {
+		Value WaitUntilKind `json:"kind"`
+	}
+	err := json.Unmarshal(t.union, &tag)
+	return tag.Value, err
+}
+
+// AsState is t as its `state` variant.
+func (t WaitUntil) AsState() (WaitUntil0, error) { return t.AsWaitUntil0() }
+
+// AsUp is t as its `up` variant.
+func (t WaitUntil) AsUp() (WaitUntil1, error) { return t.AsWaitUntil1() }
+
+// AsResult is t as its `result` variant.
+func (t WaitUntil) AsResult() (WaitUntil2, error) { return t.AsWaitUntil2() }
+
+// AsRegistered is t as its `registered` variant.
+func (t WaitUntil) AsRegistered() (WaitUntil3, error) { return t.AsWaitUntil3() }
+
 // WatchLineKind is the `kind` tag of WatchLine: the variant it holds.
 type WatchLineKind string
 

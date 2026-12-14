@@ -1,5 +1,7 @@
 #!/usr/bin/env bun
-/** Records the empty local catalogue query. */
+/** Records the empty local catalogue query.
+ * SKIP: refreshCatalogues warms live adapter catalogues; syncHarnessFiles rewrites harness settings files.
+ */
 import { harnessCatalogues } from "../../../../../src/daemon/server/handlers/harness.ts";
 import type { ParamsOf } from "../../../../../src/protocol/methods.ts";
 import { callAsync, printCalls } from "../../../calls.ts";

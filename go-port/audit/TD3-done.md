@@ -1,0 +1,10 @@
+17. The parity cases are the reusable part | OPEN | `packages/orch/scripts/parity/calls.ts:31` prints parity calls as JSON; parity scripts still run TypeScript code rather than committed case files.
+17. `internal/parity/parity.go:22-46` starts `bun <script>` | OPEN | `packages/orch-go/internal/parity/parity.go:33-34` executes `bun` with the script; no case-file reader is used.
+17. `check-parity.ts` fixes two roots | OPEN | `packages/orch/scripts/check-parity.ts:37-42` fixes the TypeScript and Go roots and pair map; `:69-75` records hashes, and `:220-263` searches Go symbols and parity test files.
+17. The hash stamp records that someone | OPEN | `packages/orch/scripts/check-parity.ts:62-89` compares source hashes, and `:238-253` stamps the pair; neither performs a behavior comparison.
+17. `parity-baseline.json` accepts the gaps | OPEN | `packages/orch-go/parity-baseline.json:2-4` still lists parity gaps; `packages/orch/scripts/check-parity.ts:279-280` reads the baseline.
+18. `src/setup/notifiers.ts:356` and `internal/setup/notifiers.go:72` pick by plexer id | PART | TypeScript derives the allowed plexer ids from `packages/orch/src/types/backend.ts:266` (`PLEXER_IDS`), but selects by id in `packages/orch/src/setup/notifiers.ts:84-87`; Go hard-codes the IDs in `packages/orch-go/internal/setup/notifiers.go:72`.
+18. `src/setup/smoke.ts:16` and `internal/setup/smoke/smoke.go:46` hard-code `headless` | OPEN | The spawn requests still pass `"--plexer", "headless"` at `packages/orch/src/setup/smoke.ts:18` and `packages/orch-go/internal/setup/smoke/smoke.go:46`.
+18. `src/daemon/server/setup.ts:317` checks the `headless` backend by id | OPEN | TypeScript still checks `resolveBackend({ configured: "headless" })` at `packages/orch/src/daemon/server/setup.ts:317`; the Go server search found no matching smoke-blocker check.
+18. `internal/settings/schema.go:41,47` lists `herdr, tmux, orca` by hand | OPEN | `packages/orch-go/internal/settings/schema.go:37-38` still hard-codes those IDs in `NOTIFY_IDS`; the generated backend registry exists at `packages/orch-go/internal/types/backend.go:347` as `BACKEND_IDS`.
+TOTAL done 0 part 1 open 8 unsure 0

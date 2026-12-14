@@ -45,9 +45,11 @@ export function storeFixture(dir: OrchDir): ParityCall[] {
 
   const here = hereAgentIfAny(dir, "worker-a");
   if (here === null) throw new Error("worker-a does not run here");
-  const startToken = processStartToken(process.pid);
-  if (startToken === undefined) throw new Error(`no start token for pid ${process.pid}`);
-  recordProcess(dir, here, 20, { pid: process.pid, startToken });
+  // The recorded process is the one that ran this script: the Go test. It is alive while the script
+  // reads the store and while the Go test does, so an answer that depends on a live process is the same on both sides.
+  const startToken = processStartToken(process.ppid);
+  if (startToken === undefined) throw new Error(`no start token for pid ${process.ppid}`);
+  recordProcess(dir, here, 20, { pid: process.ppid, startToken });
 
   insertOutboxMessage(dir, { id: "out-1", target: "worker-a", payload: { action: "dispatch", text: "do it" }, createdAt: 30 });
   insertOutboxMessage(dir, { id: "out-2", target: "worker-a", payload: { action: "message", from: "lead", sender: "lead", text: "hello" }, createdAt: 31 });

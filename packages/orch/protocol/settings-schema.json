@@ -467,17 +467,17 @@
             "exclusiveMinimum": 0,
             "maximum": 9007199254740991
           },
+          "setup_smoke_ms": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
           "spawn_attach_poll_ms": {
             "type": "integer",
             "exclusiveMinimum": 0,
             "maximum": 9007199254740991
           },
           "lock_wait_ms": {
-            "type": "integer",
-            "exclusiveMinimum": 0,
-            "maximum": 9007199254740991
-          },
-          "lock_poll_ms": {
             "type": "integer",
             "exclusiveMinimum": 0,
             "maximum": 9007199254740991
@@ -939,6 +939,11 @@
             "maximum": 9007199254740991
           },
           "harness_event_chars": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "report_text_chars": {
             "type": "integer",
             "exclusiveMinimum": 0,
             "maximum": 9007199254740991

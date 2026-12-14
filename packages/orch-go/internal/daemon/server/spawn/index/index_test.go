@@ -103,7 +103,7 @@ func TestHarnessTraitsStartupFromHooks(t *testing.T) {
 	adapter := types.AgentAdapter{Id: types.ADAPTER_IDS[0]}
 	extension := types.ExtensionRole{Id: "hooks", Hooks: &types.HookReportRole{Reports: []types.HookReport{types.HookReportStart}}}
 	traits := HarnessTraits(adapter, nil, extension)
-	if traits.Startup == nil || *traits.Startup != orchd.HarnessTraitsStartup("start") || traits.Id != orchd.AdapterId(adapter.Id) {
+	if traits.Startup == nil || *traits.Startup != orchd.StartupSignal("start") || traits.Id != orchd.AdapterId(adapter.Id) {
 		t.Fatalf("traits = %+v", traits)
 	}
 	if none := HarnessTraits(adapter, nil, types.ExtensionRole{Id: "none"}); none.Startup != nil {

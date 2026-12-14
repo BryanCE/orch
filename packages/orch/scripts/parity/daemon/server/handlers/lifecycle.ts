@@ -1,5 +1,7 @@
 #!/usr/bin/env bun
-/** Records lifecycle store handlers refusing unknown agent keys. */
+/** Records lifecycle store handlers refusing unknown agent keys.
+ * SKIP: spawn, control, close, clear and relaunch exports need a live agent; wait and linked-host exports need active waiters or peers.
+ */
 import { moveHandle, recordAgentQuestion } from "../../../../../src/daemon/server/handlers/lifecycle.ts";
 import type { ParamsOf } from "../../../../../src/protocol/methods.ts";
 import { call, printCalls } from "../../../calls.ts";

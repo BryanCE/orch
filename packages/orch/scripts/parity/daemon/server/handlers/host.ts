@@ -1,5 +1,7 @@
 #!/usr/bin/env bun
-/** Records missing-host and unknown-agent refusals without opening a link. */
+/** Records missing-host and unknown-agent refusals without opening a link.
+ * SKIP: driveOnHost needs a live peer; agentReaderOf and readAgentAnywhere require a placed agent and its process or log.
+ */
 import { atAgentHost, checkHost, forgetHost } from "../../../../../src/daemon/server/handlers/host.ts";
 import type { ParamsOf } from "../../../../../src/protocol/methods.ts";
 import { call, callAsync, printCalls } from "../../../calls.ts";

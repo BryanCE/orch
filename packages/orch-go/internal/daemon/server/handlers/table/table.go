@@ -312,8 +312,7 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 			}
 			settings := handlers.LockSettings{LockedCommands: ruling.LockedCommands, LockWaitMs: ruling.Timeouts.LockWaitMS}
 			request := handlers.LockRequest{Command: params.Command, Cwd: params.Cwd, Agent: params.Agent, Held: params.Held, WaitingSince: params.WaitingSince, Process: process}
-			// hold is params.Hold once the protocol is regenerated.
-			return handlers.LockCommand(ctx, state.Store.Get(), settings, request, false, publish)
+			return handlers.LockCommand(ctx, state.Store.Get(), settings, request, params.Hold, publish)
 		},
 		CommandUnlock: func(ctx context.Context, params wire.CommandUnlockParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.CommandUnlockResult, error) {
 			process, err := localprocess.HostedPid(params.Pid, nil)

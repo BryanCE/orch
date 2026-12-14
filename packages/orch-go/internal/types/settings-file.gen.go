@@ -246,9 +246,9 @@ type SettingsFileTimeouts struct {
 	AdapterCommandMs  *int64 `json:"adapter_command_ms,omitempty"`
 	NotifyMs          *int64 `json:"notify_ms,omitempty"`
 	SpawnAttachMs     *int64 `json:"spawn_attach_ms,omitempty"`
+	SetupSmokeMs      *int64 `json:"setup_smoke_ms,omitempty"`
 	SpawnAttachPollMs *int64 `json:"spawn_attach_poll_ms,omitempty"`
 	LockWaitMs        *int64 `json:"lock_wait_ms,omitempty"`
-	LockPollMs        *int64 `json:"lock_poll_ms,omitempty"`
 	ResetReadyMs      *int64 `json:"reset_ready_ms,omitempty"`
 	ResetPollMs       *int64 `json:"reset_poll_ms,omitempty"`
 	DaemonProbeMs     *int64 `json:"daemon_probe_ms,omitempty"`
@@ -343,6 +343,7 @@ type SettingsFileDaemon struct {
 	SubscriberQueueBytes *int64 `json:"subscriber_queue_bytes,omitempty"`
 	HarnessEventBatchMs  *int64 `json:"harness_event_batch_ms,omitempty"`
 	HarnessEventChars    *int64 `json:"harness_event_chars,omitempty"`
+	ReportTextChars      *int64 `json:"report_text_chars,omitempty"`
 }
 
 // SettingsFilePty is part of settings.json as it is written. A nil field is a key the file leaves out.

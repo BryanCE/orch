@@ -5,7 +5,7 @@ import "github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 // StartupSignal returns the check that a status row passes when its agent came up, by the harness's
 // start-up signal: its link attached for bridge, or the status its hooks report on start for start.
 // It is nil when the harness gives no start-up signal at all.
-func StartupSignal(startup *orchd.HarnessTraitsStartup) func(row orchd.StatusRow) bool {
+func StartupSignal(startup *orchd.StartupSignal) func(row orchd.StatusRow) bool {
 	if startup == nil {
 		return nil
 	}

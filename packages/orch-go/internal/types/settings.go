@@ -280,9 +280,9 @@ type OrchSettingsTimeouts struct {
 	AdapterCommandMS  int64 `json:"adapter_command_ms"`
 	NotifyMS          int64 `json:"notify_ms"`
 	SpawnAttachMS     int64 `json:"spawn_attach_ms"`
+	SetupSmokeMS      int64 `json:"setup_smoke_ms"`
 	SpawnAttachPollMS int64 `json:"spawn_attach_poll_ms"`
 	LockWaitMS        int64 `json:"lock_wait_ms"`
-	LockPollMS        int64 `json:"lock_poll_ms"`
 	ResetReadyMS      int64 `json:"reset_ready_ms"`
 	ResetPollMS       int64 `json:"reset_poll_ms"`
 	DaemonProbeMS     int64 `json:"daemon_probe_ms"`
@@ -340,6 +340,7 @@ type OrchSettingsDaemon struct {
 	SubscriberQueueBytes int64 `json:"subscriber_queue_bytes"`
 	HarnessEventBatchMS  int64 `json:"harness_event_batch_ms"`
 	HarnessEventChars    int64 `json:"harness_event_chars"`
+	ReportTextChars      int64 `json:"report_text_chars"`
 }
 type OrchSettingsPty struct {
 	ScrollbackLines int64  `json:"scrollback_lines"`

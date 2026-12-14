@@ -611,3 +611,26 @@ Do not fix anything. Not checked: list what you could not judge.
 ## RS3
 `internal/adapters`, `internal/backends`, `internal/notify`, `internal/agent`, `internal/extensions`,
 `internal/types` hand files, and every other directory under `internal/` not named in RS1 or RS2.
+
+# Group J: which todo items are done now. Read-only. One sheet, `go-port/audit/<section>-done.md`.
+
+`go-port/todo.md` lists the job's items as `- [ ]` and `- [x]`. Its boxes are out of date. For every
+item under the headings your section names, decide from the code as it is now, not from any note or
+audit file: open the files the item names, or grep for what it describes. Write one line per item,
+in the file's order:
+`<todo.md line number> | DONE | <file:line that shows it>` or
+`<todo.md line number> | PART | <what is done, file:line> | <what is left, in one clause>` or
+`<todo.md line number> | OPEN | <file:line that shows it is still as the item describes>` or
+`<todo.md line number> | UNSURE | <what you could not check and why>`.
+An item about a command only the user runs, such as a build, a test run or `bun run protocol`, is
+`OPEN | user command`. End the sheet with one line: `TOTAL done <n> part <n> open <n> unsure <n>`.
+Do not edit `go-port/todo.md`.
+
+## TD1
+The first eight `## ` headings of `go-port/todo.md`.
+
+## TD2
+The ninth to the sixteenth `## ` headings.
+
+## TD3
+Every `## ` heading after the sixteenth.

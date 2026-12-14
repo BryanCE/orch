@@ -122,3 +122,21 @@ func TestCmdLockRefusesAnEmptyCommand(t *testing.T) {
 		t.Fatal("nothing should run")
 	}
 }
+
+func TestSettleLockReturnsTheRunPatterns(t *testing.T) {
+	patterns, err := settleLock(lockVerdict{Verdict: "run", Patterns: []string{"bun test"}})
+	if err != nil || len(patterns) != 1 || patterns[0] != "bun test" {
+		t.Fatalf("patterns = %v, %v", patterns, err)
+	}
+}
+
+func TestSettleLockRefusesAGiveUpAndAStillWaitingAnswer(t *testing.T) {
+	_, err := settleLock(lockVerdict{Verdict: "gave-up", Pattern: "bun test", Holder: "pid 7", WaitedMs: 200_000})
+	if err == nil || !strings.HasPrefix(err.Error(), "orch lock: gave up on \"bun test\" after 200s") {
+		t.Fatalf("gave-up err = %v", err)
+	}
+	_, err = settleLock(lockVerdict{Verdict: "wait", Pattern: "bun test"})
+	if err == nil || !strings.Contains(err.Error(), "still reports a wait") {
+		t.Fatalf("wait err = %v", err)
+	}
+}

@@ -35,10 +35,12 @@ Script, `packages/orch/scripts/parity/daemon/server/<module path>.ts`:
    of the script that maps the result before it is recorded. The Go test applies the same mapping to
    its own result. Write it only when a recorded result holds such a value.
 
-Live processes: a process row the script writes holds the bun process, which has exited when the Go
-test reads the store. An answer that depends on a live process is not recorded. Record the calls
-whose answer the rows decide: an unknown target, a refused caller, an agent with no process row, an
-ended agent, a bad parameter. Those are most of a handler's branches.
+Live processes: the fixture records one process, for `worker-a`: the process that ran the script,
+which is the Go test. It is alive on both sides, so `worker-a` is a live agent in the script and in
+the Go test, and a call whose answer depends on it is recorded. Every other seeded agent has no
+process row. A process row you add yourself holds `process.ppid` with `processStartToken(process.ppid)`
+for a live one, or pid 999999 with no start token for a dead one. Never `process.pid`: the script
+has exited when the Go test reads the store.
 
 Go test, `<go file name without .go>_parity_test.go` beside the Go file the module's row in
 `packages/orch-go/parity.tsv` names. It is `package handlers` for a file in
@@ -51,10 +53,13 @@ Go test, `<go file name without .go>_parity_test.go` beside the Go file the modu
    function, and compare with `parity.SameResult(t, call, got, err)`. An unknown `call.Fn` fails the
    test with `t.Fatalf`.
 
-Left out: a function that needs a live process, a terminal, a plexer, a socket peer or another host:
+Left out: a function that needs a terminal, a plexer, a socket peer or another host:
 `SKIP: <function> <what it needs>`. A module where every function is skipped is one line:
 `SKIP: <module> <what every export needs>`. If the Go answer differs from the TypeScript by your
 reading of both, keep the call and report `bug: <function>: <args> -> ts <x>, go <y>`.
+
+A skipped module gets no file: no script and no Go test. A script records one call or more, and a
+Go test runs it. A script that prints an empty list is a defect.
 
 Report one line per module: `done: <script>, <go test>, <n> calls`, `SKIP: ...` or
 `blocked: <exact error>`, then the bug lines.

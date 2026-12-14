@@ -131,14 +131,14 @@ func HarnessTraits(adapter types.AgentAdapter, form *types.FormId, extension typ
 	if !linked && form != nil {
 		linked = types.FormSessionOwner[*form] == "orchd" || (types.FormStdio[*form] == types.StdioKindTerminal && server.TerminalAttach(adapter) != nil)
 	}
-	var startup *orchd.HarnessTraitsStartup
+	var startup *orchd.StartupSignal
 	if linked {
-		value := orchd.HarnessTraitsStartup("bridge")
+		value := orchd.StartupSignal("bridge")
 		startup = &value
 	} else if extension.Hooks != nil {
 		for _, report := range extension.Hooks.Reports {
 			if report == types.HookReportStart {
-				value := orchd.HarnessTraitsStartup("start")
+				value := orchd.StartupSignal("start")
 				startup = &value
 				break
 			}

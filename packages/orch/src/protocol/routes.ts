@@ -58,8 +58,8 @@ const PARAM_SEGMENT = /^\{([A-Za-z][A-Za-z0-9]*)\}$/;
 /** The names of a path's `{param}` segments, in order. */
 export function pathParamNames(path: string): string[] {
   return path.split("/").flatMap((segment) => {
-    const match = PARAM_SEGMENT.exec(segment);
-    return match === null ? [] : [match[1]!];
+    const name = PARAM_SEGMENT.exec(segment)?.[1];
+    return name === undefined ? [] : [name];
   });
 }
 
@@ -74,10 +74,9 @@ function isParamSegment(segment: string): boolean {
 }
 
 function compareRoutes(left: CompiledRoute, right: CompiledRoute): number {
-  const shared = Math.min(left.segments.length, right.segments.length);
-  for (let index = 0; index < shared; index += 1) {
-    const leftSegment = left.segments[index]!;
-    const rightSegment = right.segments[index]!;
+  for (const [index, leftSegment] of left.segments.entries()) {
+    const rightSegment = right.segments[index];
+    if (rightSegment === undefined) break;
     const leftParam = isParamSegment(leftSegment);
     const rightParam = isParamSegment(rightSegment);
     if (leftParam !== rightParam) return leftParam ? 1 : -1;
@@ -112,12 +111,11 @@ export function routeMatcher(table: RouteTable): (verb: HttpVerb, path: string) 
       if (candidate.segments.length !== segments.length) continue;
       const pathParams: Record<string, string> = {};
       let matches = true;
-      for (let index = 0; index < segments.length; index += 1) {
-        const routeSegment = candidate.segments[index]!;
-        const value = segments[index]!;
-        const param = PARAM_SEGMENT.exec(routeSegment);
-        if (param !== null) {
-          pathParams[param[1]!] = value;
+      for (const [index, routeSegment] of candidate.segments.entries()) {
+        const value = segments[index];
+        const name = PARAM_SEGMENT.exec(routeSegment)?.[1];
+        if (value !== undefined && name !== undefined) {
+          pathParams[name] = value;
         } else if (routeSegment !== value) {
           matches = false;
           break;

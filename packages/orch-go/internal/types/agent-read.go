@@ -212,10 +212,3 @@ const (
 func (v ScreenAnswerReason) Valid() bool {
 	return v == ScreenAnswerReasonNoPane || v == ScreenAnswerReasonNoEnvironmentRole
 }
-
-// LogFilter selects log records about an agent.
-type LogFilter struct {
-	Since    *int64    `json:"since,omitempty"`
-	Level    *LogLevel `json:"level,omitempty"`
-	Dispatch *string   `json:"dispatch,omitempty"`
-}

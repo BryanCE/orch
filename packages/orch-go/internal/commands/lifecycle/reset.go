@@ -16,9 +16,9 @@ import (
 
 // ClearedAgent is one agent whose session orchd cleared.
 type ClearedAgent struct {
-	Key    string
-	Handle string
-	Name   string
+	Key    string `json:"key"`
+	Handle string `json:"handle"`
+	Name   string `json:"name"`
 }
 
 // ClearSession clears one agent's session and waits for it to come back ready. orchd does both where

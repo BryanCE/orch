@@ -167,3 +167,28 @@ These `packages/orch/src/daemon/server/` modules have no parity pair because the
 Scripts are typed: no cast, no `any`, no `!`. Nothing per machine or per run in a recorded value. Do not edit `parity.tsv` or `parity-baseline.json`. Run no test and no build.
 
 Report: `pair:`, `SKIP:` or `SEAM:` per module, then the usual block.
+
+## PH1 One harness for the command parity scripts
+
+The scripts under `packages/orch/scripts/parity/commands/` that run a command against the fake orchd each repeat the same steps: make a temp dir, build `testServices`, start `serveAnswers`, replace `process.stdout.write` to collect the output, run the command, catch its error, restore stdout, read `fake.sent()`, close the fake, remove the dir. Read `whoami.ts`, `fleet.ts`, `space.ts`, `lease.ts`, `update.ts`, `grant.ts`, `clean.ts`, `queue.ts` and `lifecycle/index.ts` there.
+
+1. Write `packages/orch/scripts/parity/commands/against-fake.ts` exporting one function that holds those steps. Shape: `againstFake<T>(answers: Record<string, unknown>, run: (services: Services, dir: string) => Promise<T>): Promise<{ output: string; error: string | null; sent: string[]; value: T | null }>`. It makes and removes its own temp dir, and always restores stdout and closes the fake in a `finally`. Adjust the shape if a script needs something it lacks, but keep it one function with one result type.
+2. Make each of the nine scripts call it. What each script records with `printCalls` stays exactly the same value, key for key, as it records today: the Go tests compare against it and must keep passing unchanged. Do not edit any Go file.
+3. No cast, no `any`, no `!`, no `as`. A script still ends with `printCalls`.
+
+Run nothing. Report: one line per script `uses againstFake` or `left: <reason>`, then the usual block.
+
+## TD1 Settle each open line of go-port/todo.md against the code
+
+A lookup. Change nothing but your report. `go-port/todo.md` lists what was left of the Go port. Many of its `- [ ]` lines were done since and never ticked. For each `- [ ]` line in your line range, read the code it names today and decide.
+
+Per line, one row: the todo.md line number, a verdict, the evidence.
+- `DONE`: the code today does what the line asks. Evidence is a file:line you read, or a check's own statement (for example `packages/orch/timers-allowed.json`, `packages/orch-go/parity-baseline.json`, `packages/orch-go/layers-baseline.json`, `packages/orch-go/dupes-baseline.json`, a test file that asserts it).
+- `OPEN`: it is not done. Give the exact remaining change: the file, the place, the end state. One or two sentences.
+- `PARTIAL`: some of it is done. Say which part is left, as for OPEN.
+- `BRYAN`: only the user can do it (a build, an install, a run of the real binary, a ruling the line itself calls undecided). Say what he runs or decides.
+- `GONE`: the thing the line names no longer exists, so the line has nothing to act on. Say what replaced it.
+
+Rules: verify in the code, not from the wording of the line or of other notes. A line that names a file: open that file. A line that names a count: recount it. Read-only shell only (`grep`, `ls`, `sed -n`, `cat`, `wc`); no build, test, check or git command. Paths: TypeScript under `packages/orch/`, Go under `packages/orch-go/`.
+
+Write the report file named in your task: a table, OPEN and PARTIAL rows first. Then the usual block. Report: `done: <report path>, <n> DONE, <n> OPEN, <n> PARTIAL, <n> BRYAN, <n> GONE`.

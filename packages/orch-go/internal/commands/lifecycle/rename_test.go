@@ -3,7 +3,6 @@ package lifecycle
 import (
 	"context"
 	"encoding/json"
-	"github.com/BryanCE/orch/packages/orch-go/internal/commands/commandstest"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
@@ -43,7 +42,7 @@ func TestRenameAgentRefusesAnUnmanagedAgent(t *testing.T) {
 	}
 	var outcome *orchd.RenameResult
 	var err error
-	got := commandstest.Capture(t, func() {
+	got := commands.CaptureStdout(func() {
 		outcome, err = RenameAgent(context.Background(), types.DaemonClient{Logger: quietLogger{}}, resolved, "new", types.WriteGovernance{})
 	})
 	if err != nil || outcome != nil {
@@ -73,7 +72,7 @@ func TestWriteRenameOutput(t *testing.T) {
 		{"unmanaged", false, false, renamed, nil, "%3 → named \"new\".\n"},
 	}
 	for _, c := range cases {
-		got := commandstest.Capture(t, func() { writeRenameOutput("old", "%3", "k1", "new", c.paneLabel, c.json, c.outcome, c.view) })
+		got := commands.CaptureStdout(func() { writeRenameOutput("old", "%3", "k1", "new", c.paneLabel, c.json, c.outcome, c.view) })
 		if got != c.want {
 			t.Errorf("%s: output = %q, want %q", c.label, got, c.want)
 		}

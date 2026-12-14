@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/BryanCE/orch/packages/orch-go/internal/commands/commandstest"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -153,7 +152,7 @@ func TestPinModelsWaitsForTheAgentThenSetsItOnce(t *testing.T) {
 	services, fake := servePinAnswers(t, true)
 	startup := orchd.Bridge
 	var warnings []string
-	out := commandstest.Capture(t, func() {
+	out := commands.CaptureStdout(func() {
 		warnings = spawn.PinModels(t.Context(), services, &taggedLogger{}, []spawn.ModelPin{{Key: "agent-up", Handle: "agent-up", Name: "agent-up", Model: "m", Thinking: "off", Startup: &startup}})
 	})
 	if out != "" || len(warnings) != 0 {
@@ -168,7 +167,7 @@ func TestPinModelsAgentThatNeverComesUpReportsAndSetsNothing(t *testing.T) {
 	services, fake := servePinAnswers(t, false)
 	startup := orchd.Bridge
 	var warnings []string
-	commandstest.Capture(t, func() {
+	commands.CaptureStdout(func() {
 		warnings = spawn.PinModels(t.Context(), services, &taggedLogger{}, []spawn.ModelPin{{Key: "agent-stalled", Handle: "agent-stalled", Name: "agent-stalled", Model: "m", Thinking: "off", Startup: &startup}})
 	})
 	if len(warnings) != 1 || !strings.HasSuffix(warnings[0], "agent-stalled did not come up") {
@@ -182,7 +181,7 @@ func TestPinModelsAgentThatNeverComesUpReportsAndSetsNothing(t *testing.T) {
 func TestPinModelsWithoutStartupSignalSetsAtOnce(t *testing.T) {
 	services, fake := servePinAnswers(t, false)
 	var warnings []string
-	commandstest.Capture(t, func() {
+	commands.CaptureStdout(func() {
 		warnings = spawn.PinModels(t.Context(), services, &taggedLogger{}, []spawn.ModelPin{{Key: "agent-plain", Handle: "agent-plain", Name: "agent-plain", Model: "m", Thinking: "off"}})
 	})
 	if len(warnings) != 0 {
@@ -252,7 +251,7 @@ func TestTwoAgentsOneReachedAndOneNotCountsTheOne(t *testing.T) {
 	savedExit := commands.ExitCode
 	t.Cleanup(func() { commands.ExitCode = savedExit })
 	var reportErr error
-	out := commandstest.Capture(t, func() {
+	out := commands.CaptureStdout(func() {
 		reportErr = ReportHeadlessSpawn(t.Context(), services, spawn.SpawnRequest{JSON: true}, spawned)
 	})
 	if reportErr != nil {

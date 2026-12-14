@@ -1,11 +1,6 @@
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { callAsync, printCalls, type ParityCall } from "../calls.ts";
-import { serveAnswers } from "../daemon/client/fake-orchd.ts";
+import { printCalls, type ParityCall } from "../calls.ts";
+import { againstFake } from "./against-fake.ts";
 import { readFleet } from "../../../src/commands/fleet.ts";
-import { orchDirAt } from "../../../src/orch-dir.ts";
-import { testServices } from "../../../test/helpers/services.ts";
 
 const row = {
   id: "agent-a", name: "agent-a", label: null, harnessId: "pi", createdAt: 1, kind: "agent",
@@ -14,25 +9,11 @@ const row = {
     host: { id: "host-local", name: "local", os: "linux" }, cwd: "/" },
   tuning: { model: null, thinking: null }, form: null, endedAt: null,
 };
-const base = mkdtempSync(join(tmpdir(), "orch-parity-fleet-"));
-try {
-  const calls: ParityCall[] = [];
-  const cases = ["rows", "empty", "refuse"] as const;
-  for (const [index, scenario] of cases.entries()) {
-    const dir = join(base, String(index));
-    mkdirSync(dir, { recursive: true });
-    const services = testServices({ orchDir: orchDirAt(dir) });
-    const answer = scenario === "rows" ? { entities: [], presence: [], views: [row] }
-      : scenario === "empty" ? { entities: [], presence: [], views: [] }
-        : null;
-    const fake = await serveAnswers(dir, answer === null ? {} : { fleet: answer });
-    try {
-      calls.push(await callAsync("readFleet", (caseName: string) => readFleet(services, caseName === "empty"), scenario));
-    } finally {
-      await fake.close();
-    }
-  }
-  printCalls(calls);
-} finally {
-  rmSync(base, { recursive: true, force: true });
+const calls: ParityCall[] = [];
+for (const scenario of ["rows", "empty", "refuse"] as const) {
+  const answer = scenario === "rows" ? { entities: [], presence: [], views: [row] }
+    : scenario === "empty" ? { entities: [], presence: [], views: [] } : null;
+  const run = await againstFake(answer === null ? {} : { fleet: answer }, async (services) => readFleet(services, scenario === "empty"));
+  calls.push({ fn: "readFleet", args: [scenario], result: run.error === null ? run.value : { error: run.error } });
 }
+printCalls(calls);

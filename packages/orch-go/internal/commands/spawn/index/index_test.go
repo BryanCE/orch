@@ -3,7 +3,7 @@ package index
 import (
 	"context"
 	"encoding/json"
-	"github.com/BryanCE/orch/packages/orch-go/internal/commands/commandstest"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -11,11 +11,11 @@ import (
 )
 
 func TestAnswerNoEnvironmentRole(t *testing.T) {
-	got := commandstest.Capture(t, func() { AnswerNoEnvironmentRole(true, "no pane role") })
+	got := commands.CaptureStdout(func() { AnswerNoEnvironmentRole(true, "no pane role") })
 	if want := "{\"outcome\":\"answer\",\"reason\":\"no-environment-role\",\"text\":\"no pane role\"}\n"; got != want {
 		t.Fatalf("json answer = %q, want %q", got, want)
 	}
-	got = commandstest.Capture(t, func() { AnswerNoEnvironmentRole(false, "no pane role") })
+	got = commands.CaptureStdout(func() { AnswerNoEnvironmentRole(false, "no pane role") })
 	if got != "no pane role\n" {
 		t.Fatalf("text answer = %q", got)
 	}
@@ -45,11 +45,11 @@ func tiledOf(t *testing.T) orchd.TileResultTiled {
 
 func TestReportTiled(t *testing.T) {
 	tiled := tiledOf(t)
-	got := commandstest.Capture(t, func() { ReportTiled(true, tiled) })
+	got := commands.CaptureStdout(func() { ReportTiled(true, tiled) })
 	if want := "{\"handle\":\"%3\",\"key\":\"k3\",\"name\":\"one\",\"tab\":\"work\",\"added\":true}\n"; got != want {
 		t.Fatalf("json = %q, want %q", got, want)
 	}
-	got = commandstest.Capture(t, func() { ReportTiled(false, tiled) })
+	got = commands.CaptureStdout(func() { ReportTiled(false, tiled) })
 	want := "Added %3 (one) to group work running pi.\n\nFinal tiling:\n  %3    one   50%\n  %12   é     50%\n"
 	if got != want {
 		t.Fatalf("text = %q, want %q", got, want)

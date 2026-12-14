@@ -28,11 +28,4 @@ export type ScreenLookup =
   | { readonly kind: "found"; readonly handle: string; readonly text: string }
   | { readonly kind: "answer"; readonly reason: "no-pane" | "no-environment-role"; readonly text: string };
 
-/** Which of the log records about an agent a caller reads. */
-export interface LogFilter {
-  readonly since?: number;
-  readonly level?: LogLevel;
-  readonly dispatch?: string;
-}
-
 

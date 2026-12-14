@@ -97,16 +97,6 @@ type DaemonRegistrationResult struct {
 	Registration *DaemonRegistration `json:"registration,omitempty"`
 }
 
-// DaemonCode is the code the live orchd runs and the code the file it runs from holds on disk now, each
-// as its hash.
-type DaemonCode struct {
-	Running string
-	Disk    string
-}
-
-// Current is whether the live orchd runs the code its file holds.
-func (code DaemonCode) Current() bool { return code.Running == code.Disk }
-
 // SocketProbe checks a socket answer synchronously.
 type SocketProbe func(socketPath string) bool
 

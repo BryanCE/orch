@@ -48,8 +48,8 @@ func TestAnOrchdThatRunsItsFileUnchangedIsCurrent(t *testing.T) {
 	if got, err := doctor.CheckDaemonStaleness(orchDir); err != nil || got.Status != types.CheckStatusOk || got.Detail != "orchd code is current ("+hash+")" {
 		t.Fatalf("CheckDaemonStaleness = %#v, %v", got, err)
 	}
-	if code, live, err := client.ReadDaemonCode(orchDir); err != nil || !live || !code.Current() {
-		t.Fatalf("a current orchd runs the code its file holds: %#v, %v, %v", code, live, err)
+	if code, err := client.ReadDaemonCode(orchDir); err != nil || code.State() != client.DaemonCodeCurrent || code.Running() != hash {
+		t.Fatalf("a current orchd runs the code its file holds: %#v, %v", code, err)
 	}
 }
 
@@ -58,9 +58,9 @@ func TestAnOrchdWhoseFileChangedIsStale(t *testing.T) {
 	if err := os.WriteFile(entrypoint, []byte("rebuilt daemon code"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	code, live, err := client.ReadDaemonCode(orchDir)
-	if err != nil || !live || code.Current() || code.Running != hash {
-		t.Fatalf("a rebuilt file is stale code: %#v, %v, %v", code, live, err)
+	code, err := client.ReadDaemonCode(orchDir)
+	if err != nil || code.State() != client.DaemonCodeStale || code.Running() != hash || code.Disk() == hash {
+		t.Fatalf("a rebuilt file is stale code: %#v, %v", code, err)
 	}
 	if got, err := doctor.CheckDaemonStaleness(orchDir); err != nil || got.Status != types.CheckStatusWarn {
 		t.Fatalf("CheckDaemonStaleness = %#v, %v", got, err)
@@ -74,7 +74,7 @@ func TestAnOrchdWhoseFileIsGoneIsAnError(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := fmt.Sprintf("orchd (pid %d) runs %s, which is gone; fix: orch daemon reload", os.Getpid(), entrypoint)
-	if _, _, err := client.ReadDaemonCode(orchDir); err == nil || err.Error() != want {
+	if _, err := client.ReadDaemonCode(orchDir); err == nil || err.Error() != want {
 		t.Fatalf("ReadDaemonCode error = %v, want %q", err, want)
 	}
 	if _, err := doctor.CheckDaemonStaleness(orchDir); err == nil || err.Error() != want {

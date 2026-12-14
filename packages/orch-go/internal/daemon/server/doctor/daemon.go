@@ -62,17 +62,20 @@ func CheckDaemonPresence(orchDir types.OrchDir, alive func(int64) bool) types.Ch
 
 // CheckDaemonStaleness reports whether the running daemon's code differs from the file it runs from.
 func CheckDaemonStaleness(orchDir types.OrchDir) (types.CheckResult, error) {
-	code, live, err := client.ReadDaemonCode(orchDir)
-	switch {
-	case err != nil:
+	code, err := client.ReadDaemonCode(orchDir)
+	if err != nil {
 		return types.CheckResult{}, err
-	case !live:
-		return types.CheckResult{ID: "orchd-staleness", Label: "orchd code", Status: types.CheckStatusSkip, Detail: "orchd is not running"}, nil
-	case code.Current():
-		return types.CheckResult{ID: "orchd-staleness", Label: "orchd code", Status: types.CheckStatusOk, Detail: "orchd code is current (" + code.Running + ")"}, nil
-	default:
-		return types.CheckResult{ID: "orchd-staleness", Label: "orchd code", Status: types.CheckStatusWarn, Detail: "orchd code is stale (lock " + code.Running + ", disk " + code.Disk + "); run orch daemon reload"}, nil
 	}
+	check := types.CheckResult{ID: "orchd-staleness", Label: "orchd code"}
+	switch code.State() {
+	case client.DaemonCodeAbsent:
+		check.Status, check.Detail = types.CheckStatusSkip, "orchd is not running"
+	case client.DaemonCodeCurrent:
+		check.Status, check.Detail = types.CheckStatusOk, "orchd code is current ("+code.Running()+")"
+	case client.DaemonCodeStale:
+		check.Status, check.Detail = types.CheckStatusWarn, "orchd code is stale (lock "+code.Running()+", disk "+code.Disk()+"); run orch daemon reload"
+	}
+	return check, nil
 }
 
 func staleLockResult(lockFile, why string) types.CheckResult {

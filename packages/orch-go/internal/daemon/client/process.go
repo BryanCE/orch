@@ -35,22 +35,54 @@ func DaemonEntrypoint(getenv func(string) string) (string, error) {
 	return util.Sibling(util.BinaryOrchd)
 }
 
+// daemonCodeState is where the code the live orchd runs stands against the file it runs from.
+type daemonCodeState int
+
+const (
+	// DaemonCodeAbsent is no live orchd holding the lock. It is the zero value.
+	DaemonCodeAbsent daemonCodeState = iota
+	// DaemonCodeCurrent is an orchd that runs the code its file holds.
+	DaemonCodeCurrent
+	// DaemonCodeStale is an orchd whose file changed under it.
+	DaemonCodeStale
+)
+
+// DaemonCode is the code the live orchd runs against its file on disk now. Only ReadDaemonCode builds one,
+// so its state and hashes agree; the zero value is no live orchd.
+type DaemonCode struct {
+	state   daemonCodeState
+	running string
+	disk    string
+}
+
+// State is where the orchd's code stands.
+func (code DaemonCode) State() daemonCodeState { return code.state }
+
+// Running is the hash of the code the orchd runs.
+func (code DaemonCode) Running() string { return code.running }
+
+// Disk is the hash of the code its file holds now.
+func (code DaemonCode) Disk() string { return code.disk }
+
 // ReadDaemonCode returns the code the live orchd runs against the file it runs from as that file is on
-// disk now, and false when no live orchd holds the lock. The lock names the file, so either CLI gets the
-// same answer for either orchd. A file that is gone has no hash to compare: that is an error naming the fix.
-func ReadDaemonCode(orchDir types.OrchDir) (types.DaemonCode, bool, error) {
+// disk now. The lock names the file, so either CLI gets the same answer for either orchd. A file that is
+// gone has no hash to compare: that is an error naming the fix.
+func ReadDaemonCode(orchDir types.OrchDir) (DaemonCode, error) {
 	lock := ReadDaemonLock(orchDir)
 	if lock == nil || !util.PIDAlive(int(lock.Pid)) {
-		return types.DaemonCode{}, false, nil
+		return DaemonCode{}, nil
 	}
 	disk, err := ComputeCodeHash(lock.Entrypoint)
 	if errors.Is(err, fs.ErrNotExist) {
-		return types.DaemonCode{}, false, fmt.Errorf("orchd (pid %d) runs %s, which is gone; fix: orch daemon reload", lock.Pid, lock.Entrypoint)
+		return DaemonCode{}, fmt.Errorf("orchd (pid %d) runs %s, which is gone; fix: orch daemon reload", lock.Pid, lock.Entrypoint)
 	}
 	if err != nil {
-		return types.DaemonCode{}, false, err
+		return DaemonCode{}, err
 	}
-	return types.DaemonCode{Running: lock.CodeHash, Disk: disk}, true, nil
+	if disk == lock.CodeHash {
+		return DaemonCode{state: DaemonCodeCurrent, running: disk, disk: disk}, nil
+	}
+	return DaemonCode{state: DaemonCodeStale, running: lock.CodeHash, disk: disk}, nil
 }
 
 // ReadDaemonRegistration reads the machine-wide daemon registration without checking liveness.

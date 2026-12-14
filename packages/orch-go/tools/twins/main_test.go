@@ -1,0 +1,46 @@
+package main
+
+import (
+	"bytes"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+const generatedSource = "package orchd\n\ntype Host struct {\n\tDest string `json:\"dest\"`\n\tName string `json:\"name\"`\n\tPort *int64 `json:\"port,omitempty\"`\n\tUser string `json:\"user\"`\n\tSeen int64 `json:\"seen\"`\n}\n"
+
+const handSource = "package types\n\ntype Host = orchd.Host\n\ntype LinkedHost struct {\n\tDest string `json:\"dest\"`\n\tName string `json:\"name\"`\n\tPort int64 `json:\"port\"`\n\tUser string `json:\"user\"`\n\tSeen int64 `json:\"seen\"`\n}\n\ntype Lane struct {\n\tName string `json:\"name\"`\n\tDest string `json:\"dest\"`\n\tDepth int `json:\"depth\"`\n\tOwner string `json:\"owner\"`\n}\n\ntype Pair struct {\n\tDest string `json:\"dest\"`\n\tName string `json:\"name\"`\n}\n"
+
+func writeModule(t *testing.T) string {
+	t.Helper()
+	root := t.TempDir()
+	for name, body := range map[string]string{"internal/orchd/orchd.gen.go": generatedSource, "internal/types/host.go": handSource, "internal/types/host_test.go": handSource} {
+		path := filepath.Join(root, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return root
+}
+
+func TestAHandStructWithTheKeysOfAGeneratedOneIsATwin(t *testing.T) {
+	root := writeModule(t)
+	var out bytes.Buffer
+	code := check(root, "twins-baseline.json", false, &out)
+	printed := out.String()
+	if code != 1 || !strings.Contains(printed, "check:twins FAIL internal/types.LinkedHost ~ internal/orchd.Host: 100% of the keys are the same. Declare `type LinkedHost = orchd.Host`") {
+		t.Fatalf("the twin fails: %d %s", code, printed)
+	}
+	for _, spared := range []string{"Lane", "Pair", "types.Host "} {
+		if strings.Contains(printed, spared) {
+			t.Errorf("%s is no twin: %s", spared, printed)
+		}
+	}
+	if strings.Count(printed, "LinkedHost ~") != 1 {
+		t.Errorf("a test file holds no twin: %s", printed)
+	}
+}

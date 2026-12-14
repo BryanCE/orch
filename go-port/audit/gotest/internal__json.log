@@ -1,3 +1,0 @@
---- FAIL: TestStringifyKeepsLineSeparatorsAsJSONStringifyDoes (0.00s)
-    json_test.go:31: Stringify of a backslash then u2028 = "\"\u2028\"", <nil>
-FAIL

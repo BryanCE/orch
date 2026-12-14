@@ -149,8 +149,6 @@ func positionKey(fset *token.FileSet, object types.Object) string {
 	return fmt.Sprintf("%s:%d:%d", position.Filename, position.Line, position.Column)
 }
 
-func isTestFile(file string) bool { return strings.HasSuffix(file, "_test.go") }
-
 // declarationsOf is each exported package-level name, and each exported method and struct field of the
 // types, declared in a hand-written non-test file under internal.
 func declarationsOf(whole []*packages.Package, root string) []declared {
@@ -190,7 +188,7 @@ func declarationsOf(whole []*packages.Package, root string) []declared {
 
 // countsAsSource reports whether relative is a hand-written, non-test file under internal.
 func countsAsSource(relative string) bool {
-	return strings.HasPrefix(relative, "internal/") && !isTestFile(relative) && !strings.HasSuffix(relative, ".gen.go")
+	return strings.HasPrefix(relative, "internal/") && loader.HandWritten(relative)
 }
 
 // membersOf adds each exported method of named, and each exported field of its struct, to add. A field

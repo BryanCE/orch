@@ -13,9 +13,8 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 
-	"github.com/BryanCE/orch/packages/orch-go/tools/baseline"
+	"github.com/BryanCE/orch/packages/orch-go/tools/gate"
 	"github.com/BryanCE/orch/packages/orch-go/tools/loader"
 )
 
@@ -39,32 +38,18 @@ func check(root string, baselinePath string, prune bool, out io.Writer) int {
 	if !filepath.IsAbs(baselinePath) {
 		baselinePath = filepath.Join(root, baselinePath)
 	}
-	held, err := baseline.Read(baselinePath, `"<file> -> <callee>(<parameter>)"`)
-	if err != nil {
-		fmt.Fprintf(out, "check:nilfunc FAIL %v\n", err)
-		return 1
+	findings := make([]gate.Finding, len(found))
+	for i, call := range found {
+		findings[i] = gate.Finding{Key: call, Message: call + ": nil for a function value. Pass a function, or give the callee a second function for the work that is optional. Never add it to the baseline."}
 	}
-	added, stale := baseline.Ratchet(found, held)
-	if prune && len(stale) > 0 {
-		kept := slices.DeleteFunc(slices.Clone(held), func(line string) bool { return slices.Contains(stale, line) })
-		if err := baseline.Write(baselinePath, kept); err != nil {
-			fmt.Fprintf(out, "check:nilfunc FAIL %v\n", err)
-			return 1
-		}
-		fmt.Fprintf(out, "check:nilfunc pruned %d calls gone from the code\n", len(stale))
-		stale = nil
-	}
-	for _, line := range added {
-		fmt.Fprintf(out, "check:nilfunc FAIL %s: nil for a function value. Pass a function, or give the callee a second function for the work that is optional. Never add it to the baseline.\n", line)
-	}
-	for _, line := range stale {
-		fmt.Fprintf(out, "check:nilfunc FAIL %s: gone from the code; run go run ./tools/nilfunc -prune\n", line)
-	}
-	if len(added) > 0 || len(stale) > 0 {
-		return 1
-	}
-	fmt.Fprintf(out, "check:nilfunc ok: %d baseline calls left\n", len(found))
-	return 0
+	return gate.Run(out, gate.Report{
+		Tool:     "nilfunc",
+		Path:     baselinePath,
+		Shape:    `"<file> -> <callee>(<parameter>)"`,
+		Found:    findings,
+		Summary:  fmt.Sprintf("%d baseline calls left", len(found)),
+		PruneCmd: "go run ./tools/nilfunc -prune",
+	}, prune)
 }
 
 // nilFunctionCalls is each "<file> -> <callee>(<parameter>)" where a call in file passes nil for that
@@ -85,7 +70,7 @@ func nilFunctionCalls(root string) ([]string, error) {
 			if err != nil {
 				return nil, err
 			}
-			if strings.HasSuffix(name, "_test.go") || strings.HasSuffix(name, ".gen.go") {
+			if !loader.HandWritten(name) {
 				continue
 			}
 			for _, call := range nilFunctionArguments(pkg.TypesInfo, file) {

@@ -1,34 +1,18 @@
-// Package gate is what a type-based check tool shares: loading the module's packages with type
-// information, and reporting findings against a baseline that only shrinks.
+// Package gate is what the check tools share: reporting findings, or counts, against a baseline that
+// only shrinks.
 package gate
 
 import (
 	"fmt"
 	"io"
+	"os"
 	"path/filepath"
 	"slices"
-
-	"golang.org/x/tools/go/packages"
+	"strconv"
+	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/tools/baseline"
 )
-
-const loadMode = packages.NeedName | packages.NeedFiles | packages.NeedSyntax | packages.NeedTypes | packages.NeedTypesInfo | packages.NeedImports | packages.NeedDeps
-
-// Load loads the packages the patterns name, in the module at root, with syntax and type information. It
-// fails on the first package that does not type-check, because a check over broken types is wrong.
-func Load(root string, patterns ...string) ([]*packages.Package, error) {
-	loaded, err := packages.Load(&packages.Config{Mode: loadMode, Dir: root}, patterns...)
-	if err != nil {
-		return nil, err
-	}
-	for _, pkg := range loaded {
-		if len(pkg.Errors) > 0 {
-			return nil, fmt.Errorf("%s does not type-check: %v", pkg.PkgPath, pkg.Errors[0])
-		}
-	}
-	return loaded, nil
-}
 
 // File is the path of file relative to the module root, with forward slashes.
 func File(root string, filename string) (string, error) {
@@ -56,7 +40,7 @@ type Report struct {
 	PruneCmd string
 }
 
-// Run writes the findings the baseline does not hold, and the baseline lines whose finding is gone, to
+// Run writes the findings the baseline does not hold, and the baseline lines whose finding is gone from the code, to
 // out. When prune is set it first deletes the gone lines. It returns the exit code.
 func Run(out io.Writer, report Report, prune bool) int {
 	keys := make([]string, len(report.Found))
@@ -92,4 +76,79 @@ func Run(out io.Writer, report Report, prune bool) int {
 	}
 	fmt.Fprintf(out, "check:%s ok: %s\n", report.Tool, report.Summary)
 	return 0
+}
+
+// Counts is the outcome of one check whose baseline holds a count for each key, as "<key> <count>" lines.
+type Counts struct {
+	Tool     string
+	Path     string
+	Shape    string
+	Lines    []string
+	Summary  string
+	Rose     string
+	PruneCmd string
+}
+
+// RunCounts fails when a key counts more than its baseline line, or less while the baseline holds the old
+// count. With prune it writes the current counts when none rose, or when no baseline exists.
+func RunCounts(out io.Writer, report Counts, prune bool) int {
+	held, err := baseline.Read(report.Path, report.Shape)
+	if err != nil {
+		fmt.Fprintf(out, "check:%s FAIL %v\n", report.Tool, err)
+		return 1
+	}
+	_, statErr := os.Stat(report.Path)
+	rose, fell := compareCounts(report.Lines, held)
+	if prune && (os.IsNotExist(statErr) || len(rose) == 0) {
+		if err := baseline.Write(report.Path, report.Lines); err != nil {
+			fmt.Fprintf(out, "check:%s FAIL %v\n", report.Tool, err)
+			return 1
+		}
+		fmt.Fprintf(out, "check:%s baseline written: %d lines, %d lower\n", report.Tool, len(report.Lines), len(fell))
+		return 0
+	}
+	for _, line := range rose {
+		fmt.Fprintf(out, "check:%s FAIL %s: above the baseline. %s Never raise the baseline.\n", report.Tool, line, report.Rose)
+	}
+	for _, line := range fell {
+		fmt.Fprintf(out, "check:%s FAIL %s: the count fell; run %s\n", report.Tool, line, report.PruneCmd)
+	}
+	if len(rose) > 0 || len(fell) > 0 {
+		return 1
+	}
+	fmt.Fprintf(out, "check:%s ok: %s\n", report.Tool, report.Summary)
+	return 0
+}
+
+// compareCounts splits current into the lines whose count rose above held, and the held lines whose count
+// fell or vanished.
+func compareCounts(current, held []string) (rose, fell []string) {
+	heldCounts, currentCounts := countsByKey(held), countsByKey(current)
+	for _, line := range current {
+		if key, count := splitCount(line); count > heldCounts[key] {
+			rose = append(rose, line)
+		}
+	}
+	for _, line := range held {
+		if key, count := splitCount(line); currentCounts[key] < count {
+			fell = append(fell, line)
+		}
+	}
+	return rose, fell
+}
+
+func countsByKey(lines []string) map[string]int {
+	byKey := map[string]int{}
+	for _, line := range lines {
+		key, count := splitCount(line)
+		byKey[key] = count
+	}
+	return byKey
+}
+
+// splitCount is the key and the count of a "<key> <count>" line.
+func splitCount(line string) (string, int) {
+	cut := strings.LastIndex(line, " ")
+	count, _ := strconv.Atoi(line[cut+1:])
+	return line[:cut], count
 }

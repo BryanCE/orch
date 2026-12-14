@@ -11,10 +11,9 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
-	"strings"
 	"text/tabwriter"
 
-	"github.com/BryanCE/orch/packages/orch-go/tools/baseline"
+	"github.com/BryanCE/orch/packages/orch-go/tools/gate"
 )
 
 func main() {
@@ -36,7 +35,16 @@ func check(root string, baselinePath string, prune bool, list bool, out io.Write
 	if !filepath.IsAbs(baselinePath) {
 		baselinePath = filepath.Join(root, baselinePath)
 	}
-	return ratchet(out, baselinePath, leakedPerPackage(names), prune)
+	leaked := leakedPerPackage(names)
+	return gate.RunCounts(out, gate.Counts{
+		Tool:     "exported",
+		Path:     baselinePath,
+		Shape:    `"<dir> <count>"`,
+		Lines:    leaked,
+		Summary:  fmt.Sprintf("%d packages leak a name", len(leaked)),
+		Rose:     "Unexport the new names, or use them from another package.",
+		PruneCmd: "go run ./tools/exported -prune",
+	}, prune)
 }
 
 // writeReport writes one row per package, sorted by unused-outside, then the totals, then each leaked name when list is set.
@@ -75,70 +83,4 @@ func leakedPerPackage(names []name) []string {
 	}
 	slices.Sort(lines)
 	return lines
-}
-
-// ratchet fails when a package leaks more names than the baseline holds, and with prune lowers the baseline.
-func ratchet(out io.Writer, baselinePath string, current []string, prune bool) int {
-	held, err := baseline.Read(baselinePath, `"<dir> <count>"`)
-	if err != nil {
-		fmt.Fprintf(out, "check:exported FAIL %v\n", err)
-		return 1
-	}
-	_, statErr := os.Stat(baselinePath)
-	rose, fell := compare(current, held)
-	if prune && (os.IsNotExist(statErr) || (len(rose) == 0 && len(fell) > 0)) {
-		if err := baseline.Write(baselinePath, current); err != nil {
-			fmt.Fprintf(out, "check:exported FAIL %v\n", err)
-			return 1
-		}
-		fmt.Fprintf(out, "check:exported baseline written: %d packages\n", len(current))
-		return 0
-	}
-	for _, line := range rose {
-		fmt.Fprintf(out, "check:exported FAIL %s: more names leak than the baseline holds. Unexport them or use them from another package. Never raise the baseline.\n", line)
-	}
-	for _, line := range fell {
-		fmt.Fprintf(out, "check:exported FAIL %s: fewer names leak now; run go run ./tools/exported -prune\n", line)
-	}
-	if len(rose) > 0 || len(fell) > 0 {
-		return 1
-	}
-	fmt.Fprintf(out, "check:exported ok: %d packages in the baseline\n", len(held))
-	return 0
-}
-
-// compare splits current into the lines of packages whose count rose above held, and the held lines of
-// packages whose count fell or vanished.
-func compare(current, held []string) (rose, fell []string) {
-	heldCounts := countsByDir(held)
-	currentCounts := countsByDir(current)
-	for _, line := range current {
-		dir, count := splitLine(line)
-		if count > heldCounts[dir] {
-			rose = append(rose, line)
-		}
-	}
-	for _, line := range held {
-		dir, count := splitLine(line)
-		if currentCounts[dir] < count {
-			fell = append(fell, line)
-		}
-	}
-	return rose, fell
-}
-
-func countsByDir(lines []string) map[string]int {
-	byDir := map[string]int{}
-	for _, line := range lines {
-		dir, count := splitLine(line)
-		byDir[dir] = count
-	}
-	return byDir
-}
-
-// splitLine is the directory and the count of a "<dir> <count>" line.
-func splitLine(line string) (string, int) {
-	cut := strings.LastIndex(line, " ")
-	count, _ := strconv.Atoi(line[cut+1:])
-	return line[:cut], count
 }

@@ -19,6 +19,7 @@ import (
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/tools/baseline"
+	"github.com/BryanCE/orch/packages/orch-go/tools/loader"
 )
 
 // window is how many tokens in a row two functions must share to be one meaning written twice. Below
@@ -123,7 +124,7 @@ func clonePairs(roots []string) ([]string, map[string][2]span, error) {
 	seen := map[uint64][]occurrence{}
 	for _, root := range roots {
 		err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
-			if err != nil || entry.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") || strings.HasSuffix(path, ".gen.go") {
+			if err != nil || entry.IsDir() || !loader.HandWritten(path) {
 				return err
 			}
 			return windows(filepath.ToSlash(path), seen)

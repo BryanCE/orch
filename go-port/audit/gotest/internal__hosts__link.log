@@ -1,5 +1,0 @@
---- FAIL: TestFiftyCallersOnOneConnectionEachGetTheirOwnReply (5.09s)
-    link_test.go:200: connect: far did not say which host it is within 5000ms
---- FAIL: TestServerClosingMidCallFailsEveryWaitingCall (5.06s)
-    link_test.go:230: connect: far did not say which host it is within 5000ms
-FAIL

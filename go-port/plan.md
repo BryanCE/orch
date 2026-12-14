@@ -2,8 +2,6 @@
 
 Port orch to Go, one to one, in `packages/orch-go`. The TypeScript orch loses nothing. The two implementations live side by side, are interchangeable on one orch dir, and stay in parity.
 
-Facts this spec builds on are in `go-port/findings/`.
-
 ## The spec
 
 1. **One to one.** Every piece of the TypeScript orch that this spec does not list under "TypeScript only" gets a Go piece that does the same thing at its contracts: the protocol, the store, the settings file, CLI output, and what a backend or adapter sends. Parity is in what a piece does there. How Go does it inside a package is Go: see "Go rules".
@@ -38,7 +36,7 @@ Each shared thing has one source in TypeScript. Go code is generated from it by 
 | Store tables | `packages/orch/src/db/schema.ts` | `packages/orch/protocol/store-schema.json` | `internal/store/schema.gen.go` |
 | Migrations | `packages/orch/drizzle/` | the migration files themselves | none: the Go orchd applies the files |
 
-`bun run protocol` writes every exported file and every generated Go file. Bryan runs it.
+`bun run protocol` writes every exported file and every generated Go file.
 
 ## Parity tests
 
@@ -51,88 +49,28 @@ Every parity test has two halves. A TypeScript script under `packages/orch/scrip
 
 `check:parity` (`packages/orch/scripts/check-parity.ts`, in both `check:orch` and `check:go`) holds the pairing. `packages/orch-go/parity.tsv` pairs every TypeScript module with the Go packages that port it. A module or a Go package with no row fails. A pair is matched by behaviour: a parity script calls the module and its output is a committed case file, `check:parity-cases` holds that file to what TypeScript prints, and a Go test runs the same cases against Go. A pair with no parity test and a parity script no Go test runs both fail, except the ones listed in `packages/orch-go/parity-baseline.json`. That list only shrinks. The check reads no Go declaration: a Go package names its functions and types as Go does. `bun run build:orch:dev` builds `cmd/orch` into the package as `orch-go`.
 
-## Order
-
-1. A Go store package that reads.
-2. Go read verbs over REST: `status`, `result`, `questions`, `whoami`.
-3. A Go orchd that boots on an orch dir, takes `orchd.lock`, applies the migrations and serves the read routes.
-4. Store writes, then the report and dispatch handlers, the outbox and the work loop.
-5. Adapters and backends, then hosts and grants.
-6. The remaining CLI verbs.
-
-## Slice 1: the Go store reads
-
-Package `internal/store`, on `database/sql` with `modernc.org/sqlite`. The driver is pure Go, so the Windows cross-compile works.
-
-- Add `packages/orch/scripts/protocol/store-schema.ts`. It writes `packages/orch/protocol/store-schema.json` from the drizzle tables: every table with its columns in declared order, each column's SQLite type, whether it is nullable, and the primary key columns. `bun run protocol` writes it and `bun run check:protocol` checks it.
-- Add a store generator to `cmd/apigen`. It writes `internal/store/schema.gen.go`: one row struct per table, the table name and the column list as constants, and one scan function per table.
-- Write the reads: the agent view, live processes, outbox, leases, questions, agent status and runs. Each Go read returns the result shape of its TypeScript reader in `packages/orch/src/store/`.
-- Write the store parity test.
-- The slice writes nothing to the store.
-
-Done when `bun check` is clean and the store parity test compares every read in the list.
-
-## Slice 2: the Go read verbs
-
-One binary, `cmd/orch`, with `status`, `result`, `questions` and `whoami`. Delete `cmd/orch-status`: `orch status` covers it.
-
-- `internal/daemon/dial.go` sends the `orch-caller` header on every request, holding the caller credential the TypeScript CLI builds in `packages/orch/src/identity/credential.ts`.
-- Add `internal/settings`. It reads `$ORCH_DIR/settings.json`, lays the project file over it by the rule in `packages/orch/src/settings/project.ts`, and fills every missing key from the generated defaults.
-- The request timeout is the setting `daemon.request_timeout_ms`.
-- Routes: `GET /self`, `GET /agents`, `GET /fleet/capacity`, `GET /targets/{target}`, `POST /agents/{key}/read`, `GET /runs`, `GET /questions`.
-- Write the verb parity test for each verb.
-
-Done when `bun check` is clean and each of the four verbs passes its parity test.
-
-## The ACP client is its own Go module
-
-The TypeScript side drives ACP agents through the npm package `@agentclientprotocol/sdk`. The Go side gets its own implementation of the protocol, written from `go-port/findings/ACP-spec.md`.
-
-- It is a separate Go module, `packages/acp-go`, package `acp`, standard library only, publishable on its own.
-- It names no orch type, path, setting or word. It knows the Agent Client Protocol and nothing else.
-- `packages/orch-go` depends on it as a module. `packages/orch/src/acp/*.ts` ports one to one into `packages/orch-go/internal/acp/`, and calls package `acp` where the TypeScript calls the SDK.
-- It is tested against a scripted fake agent over an in-memory pipe, with message shapes taken from the protocol's schema.
-
 ## Go rules
 
-- **`go-port/layout.tsv` says where every file goes.** It names, for each of the 497 files under `packages/orch/src/`, the Go directory, package and file of its port. A file keeps its name. A directory is one Go package where Go allows it. Go forbids two packages importing each other, directly or through others, and TypeScript directories do, so sixteen directories are split: the files that reach up into other directories sit in a sub-package, such as `internal/shared/session` beside `internal/shared`. The table is computed from the TypeScript import graph as the coarsest grouping with no cycle. A file directly in `src/` is its own package. Every file of `src/types/` is in `internal/types`, which imports only the generated protocol package. When Go still reports a cycle, the file that closes it moves to a sub-package and the table is updated in the same change. Inside a package, Go names its functions and types and shapes their parameters as Go does. A TypeScript `throw` is a returned `error` with the same message. A function that reads `process.env` takes `getenv func(string) string` first.
-- **Strings count as TypeScript counts them.** A TypeScript `.length`, `slice` or `padEnd` counts UTF-16 code units, and the Go port counts the same units.
-- **Numbers hold what JavaScript holds.** A protocol number is `float64` and a protocol integer is `int64`, so a time in milliseconds keeps every digit.
-- **Written as Go.** A Go piece uses what Go is best at. Work that can run at once runs in goroutines: one per connection, per subscriber, per agent link, per host link, per outbox delivery, and per independent store read or probe in a fan-out. Goroutines talk over channels, every one takes a `context.Context` and ends when it is cancelled, and shared state has one owning goroutine or a mutex. Waiting is a channel receive or a `select`, never a sleep loop or a poll.
-- **Standard library first.** Go code uses the standard library: `net/http`, `database/sql`, `encoding/json`, `flag`, `context`, `sync`, `os/exec`, `log/slog`, `testing`, `go/parser`, `go/types`. A library comes in only where the standard library has nothing and writing it here would be an unreasonable amount of work. The allowed libraries are `modernc.org/sqlite`, because the standard library has no SQLite driver, and `oapi-codegen` with its runtime, which generates the protocol types and client. Any other library needs Bryan's yes first.
-- **Tagged unions.** `unions.gen.go` gives each tagged union a discriminator type with one constant per literal, a `Kind()` method that reads the tag, and one accessor per literal, such as `AsTail`. Go code switches on `Kind()` and never calls a numbered accessor such as `AsAgentRead0`. A Go source law holds that every `switch` on a `Kind()` value names every constant of its type: an extractor on `go/parser` and `go/types` writes the facts, and the law is proved in `bun check`. The untagged unions `JsonValue`, `WorktreesCleaned` and `EnvironmentLabelsResult` keep the generated wrapper.
+Parity is at the contracts. Inside a package the code is Go, and each rule below has a check that fails when the code breaks it.
+
+- **Go's own strengths, used hard.** One static binary with no interpreter. Goroutines for work that can run at once: one per connection, subscriber, agent link, host link and outbox delivery, and one per independent read or probe in a fan-out. Goroutines talk over channels, each takes a `context.Context` and ends when it is cancelled, and shared state has one owner goroutine or a mutex. Waiting is a channel receive or a `select`, never a sleep loop or a poll.
+- **Types state the data.** No `any`, no `map[string]any`, no type assertion on a value the code built itself. Outside input is parsed one time at its boundary into a typed value. Check: `tools/habits`.
+- **One declaration per shape.** A shape the protocol or the settings schema states is the generated type in `internal/orchd`. `internal/types` aliases it and never restates it. Nobody edits a `*.gen.go` file: a change goes into the source and the generator. Check: `apigen -check`.
+- **A closed set is a sum type.** A tagged union is a sealed interface: an unexported marker method, one struct per variant, and a type switch with a case for every variant. Check: `tools/sumswitch`.
+- **An optional is not a pointer.** A string, number or bool that can be absent uses its zero value, or a small type that says it is absent. A pointer is for a struct that is shared or large. Check: `tools/habits`.
+- **Errors are values.** A function that can fail returns `error`. `panic` is for a broken program, and nothing recovers to turn a panic into a result. Check: `tools/habits`.
+- **A function takes what it needs.** A small interface declared by the package that uses it, or one function value. No `Deps` struct with one implementation, no `nil` for a function parameter. Checks: `tools/habits`, `tools/nilfunc`.
+- **Unexported first.** A name is exported only when another package uses it. A package shows a small set of names and hides the rest. Check: `tools/exported`.
+- **The store is one package.** `database/sql` and the SQLite driver are imported in `internal/store` only. A unit of work is `Store.Atomically(ctx, run)`: the transaction rides in the context. Checks: `tools/layers`, `tools/unitctx`.
+- **Client and server.** `cmd/orch` and the client packages never import server packages. Check: `tools/layers`.
+- **No duplicate code.** Two functions that share a run of 50 tokens fail. Check: `tools/dupes`.
+- **A package lays out its files as Go does.** `packages/orch-go/parity.tsv` pairs each TypeScript module with the Go packages that port it. Inside a package, files merge, split and rename freely.
+- **Standard library first.** The allowed libraries are `modernc.org/sqlite`, `oapi-codegen` with its runtime, and `golang.org/x/tools` for the check tools. `golangci-lint` runs the ready-made linters. Any other library needs Bryan's yes first.
+- **Strings count as TypeScript counts them** where a contract shows the count: a TypeScript `.length`, `slice` or `padEnd` counts UTF-16 code units, and the Go port counts the same units.
+- **Numbers hold what JavaScript holds.** A protocol number is `float64` and a protocol integer is `int64`.
 - **Nothing hardcoded.** Every number, path and name in Go is a generated constant or a settings read.
-- **Client and server.** `cmd/orch` never imports `internal/store`. A Go source law holds this: an extractor over `go list` writes the import facts, and the law is proved in `bun check`.
-- **One writer of generated files.** Nobody edits a `*.gen.go` file. A change goes into the source and the generator.
-
-## Who runs what
-
-- Bryan runs `bun run protocol`, `go build`, and every command CLAUDE.md Rule 1 names.
-- `bun check` covers the Go side: `go vet`, `apigen -check` and `go test`.
-- Agents type the edits. luna takes the lookups and the mechanical tasks. haiku takes the harder code.
-
-## Checkpoints
-
-The goal is the full port, so work always moves forward. A checkpoint is where the lead reviews and tests what has landed and commits it. It does not hold the next piece back.
-
-- At a checkpoint the lead runs `bun check` and the touched tests, reviews the whole diff since the last checkpoint, and commits with `/cmt`: one commit per logical piece, each building on the last.
-- A failure in what the checkpoint landed is fixed then.
-- A check that is red only because a later piece is not built yet, or because Bryan has not run his command yet, is written down in the commit message and work goes on.
-- While a checkpoint waits on Bryan, agents work the next checkpoint's tasks.
-
-| # | What has landed | Bryan runs | Passes when |
-|---|---|---|---|
-| 1 | The store schema export, the store generator and the union generator, with their tests | `bun run protocol` | `bun check` is clean; `store-schema.json` lists every drizzle table; `schema.gen.go` and `unions.gen.go` read right on review |
-| 2 | `internal/store` opens the store and reads the agent view and live processes; the fixture script and the store parity test | nothing | `bun check` is clean; the parity test compares both reads |
-| 3 | The remaining reads: outbox, leases, questions, agent status, runs | nothing | `bun check` is clean; the parity test compares every read of slice 1 |
-| 4 | `internal/settings`, the `orch-caller` header, and `cmd/orch` with `whoami` | `go build ./cmd/orch`, then `whoami` against the live orchd beside `orch whoami` | `bun check` is clean; the two `whoami` outputs match |
-| 5 | `status`, `result` and `questions` in `cmd/orch`, each with its verb parity test; `cmd/orch-status` deleted | `go build ./cmd/orch`, then each verb beside its TypeScript verb on a live fleet | `bun check` is clean; every verb parity test passes; the live outputs match |
-| 6 | The spec for slice 3, the Go orchd, written into this file | reads it | Bryan agrees to it |
 
 ## What a Go orch runs under
 A Go orch is one binary with no interpreter. `orch-go` starts the `orchd` binary that sits beside it, with the same name suffix: `internal/daemon/client/process.go` `DaemonEntrypoint` returns `ORCHD_ENTRYPOINT` when it is set, else the sibling binary. `orch` starts `dist/daemon/orchd.js` under its JavaScript runtime. Either CLI talks to either orchd.
 
 `OrchRuntime` has no value for Go. The `runtime` setting names the JavaScript runtime that runs the harness-side TypeScript orch still ships: the pi extension and the Claude mod. The Go port of `runningRuntime` takes the versions table as a parameter so its logic matches TypeScript; a Go binary passes an empty table and reads `node`.
-
-## Open: the code under `extensions/`
-`packages/orch/extensions/` holds 3,393 lines of per-harness code. `src/` imports nine of its files, 286 lines: the session-env files, which the generated `orchd.SessionEnvs` already covers, three tool vocabularies, and the codex event reader. Those port to `internal/extensions/<harness>/`. The rest runs inside a harness: a pi extension is TypeScript that pi loads, and it cannot be Go. Undecided: which of the remaining extension code a Go orch ships as it is and which it replaces with a Go program, such as a hook that a harness starts as a command.

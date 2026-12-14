@@ -19,6 +19,7 @@ import (
 	"golang.org/x/tools/go/packages"
 
 	"github.com/BryanCE/orch/packages/orch-go/tools/gate"
+	"github.com/BryanCE/orch/packages/orch-go/tools/loader"
 )
 
 // scanned are the package patterns whose non-test, hand-written Go files the rule covers.
@@ -33,7 +34,7 @@ func main() {
 
 // check runs the rule on the module at root, writes its findings to out, and returns the exit code.
 func check(root string, baselinePath string, prune bool, out io.Writer) int {
-	loaded, err := gate.Load(root, scanned...)
+	loaded, err := loader.Load(root, false, scanned...)
 	if err != nil {
 		fmt.Fprintf(out, "check:sumswitch FAIL %v\n", err)
 		return 1
@@ -137,7 +138,7 @@ func (s *scan) findings(root string, loaded []*packages.Package) ([]gate.Finding
 			if err != nil {
 				return nil, total, err
 			}
-			if strings.HasSuffix(name, "_test.go") || strings.HasSuffix(name, ".gen.go") {
+			if !loader.HandWritten(name) {
 				continue
 			}
 			for _, declaration := range file.Decls {

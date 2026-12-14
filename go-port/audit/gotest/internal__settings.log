@@ -1,8 +1,0 @@
---- FAIL: TestAutomaticSettingsRepairParity (0.21s)
-    --- FAIL: TestAutomaticSettingsRepairParity/AutomaticSettingsRepair#04 (0.00s)
-        auto-repair_parity_test.go:45: AutomaticSettingsRepair(["{\"schemaVersion\":1,\"runtime\":\"bogus\"}"])
-             got: "\u003cdir\u003e/settings.json: has no top-level \"runtime\" key, so orch does not know which JS runtime to run its harness shims under. Accepted values: node, deno, bun.\nRun: orch setup"
-            want: {
-              "error": "\u003cdir\u003e/settings.json: has no top-level \"runtime\" key, so orch does not know which JS runtime to run its harness shims under. Accepted values: node, deno, bun.\nRun: orch setup"
-            }
-FAIL

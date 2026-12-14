@@ -10,7 +10,7 @@ import (
 	"golang.org/x/tools/go/packages"
 
 	"github.com/BryanCE/orch/packages/orch-go/tools/baseline"
-	"github.com/BryanCE/orch/packages/orch-go/tools/gate"
+	"github.com/BryanCE/orch/packages/orch-go/tools/loader"
 )
 
 const fixture = "testdata/fixture"
@@ -129,4 +129,6 @@ func copyFixture(t *testing.T) string {
 	return root
 }
 
-func loadForTest(root string) ([]*packages.Package, error) { return gate.Load(root, scanned...) }
+func loadForTest(root string) ([]*packages.Package, error) {
+	return loader.Load(root, false, scanned...)
+}

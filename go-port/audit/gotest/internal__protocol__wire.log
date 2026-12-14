@@ -1,8 +1,0 @@
---- FAIL: TestCodecParity (0.33s)
-    codec_test.go:33: encodeRequest([7,"daemon-status",null])
-         got: "{\"id\":7,\"method\":\"daemon-status\",\"once\":\"\"}\n"
-        want: "{\"id\":7,\"method\":\"daemon-status\"}\n"
-    codec_test.go:33: encodeRequest([7,"daemon-status",null,"once-id"])
-         got: "{\"id\":7,\"method\":\"daemon-status\"}\n"
-        want: "{\"id\":7,\"method\":\"daemon-status\",\"once\":\"once-id\"}\n"
-FAIL

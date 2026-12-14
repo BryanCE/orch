@@ -1,1 +1,0 @@
-No name is owed: every package's calls resolve. The whole module type checks and go vet passes.

@@ -8,6 +8,8 @@ import (
 	"strings"
 
 	"golang.org/x/tools/go/packages"
+
+	"github.com/BryanCE/orch/packages/orch-go/tools/loader"
 )
 
 // reference says how a declaration is referred to: from another package (outside, as the class the
@@ -31,7 +33,7 @@ func referencesOf(loaded []*packages.Package, root string) map[string]reference 
 			}
 			key := positionKey(pkg.Fset, originOf(object))
 			reached := used
-			if isTestFile(pkg.Fset.Position(identifier.Pos()).Filename) {
+			if loader.IsTest(pkg.Fset.Position(identifier.Pos()).Filename) {
 				reached = testOnly
 			}
 			held, ok := references[key]

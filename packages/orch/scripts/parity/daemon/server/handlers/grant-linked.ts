@@ -5,7 +5,7 @@
 import { peerGrant, peerGrants } from "../../../../../src/daemon/server/handlers/grant-linked.ts";
 import type { ParamsOf } from "../../../../../src/protocol/methods.ts";
 import { call, printCalls } from "../../../calls.ts";
-import { localRequest, seededState } from "../state.ts";
+import { localRequest, seededState } from "../parity-state.ts";
 
 const { orchDir } = seededState();
 printCalls([

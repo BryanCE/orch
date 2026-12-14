@@ -2,7 +2,7 @@
 /** Records project-settings reads against the store seeded for this parity call. */
 import { agentProjectDirectory, agentProjectSettings, agentSettings, globalSettings, lockRulingSettings } from "../../../../src/daemon/server/project-settings.ts";
 import { call, printCalls } from "../../calls.ts";
-import { seededState } from "./state.ts";
+import { seededState } from "./parity-state.ts";
 
 const { state, orchDir } = seededState();
 const cwd = process.cwd();

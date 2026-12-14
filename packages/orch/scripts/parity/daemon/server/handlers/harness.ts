@@ -5,7 +5,7 @@
 import { harnessCatalogues } from "../../../../../src/daemon/server/handlers/harness.ts";
 import type { ParamsOf } from "../../../../../src/protocol/methods.ts";
 import { callAsync, printCalls } from "../../../calls.ts";
-import { localRequest, seededState } from "../state.ts";
+import { localRequest, seededState } from "../parity-state.ts";
 
 const { state } = seededState();
 const calls = [

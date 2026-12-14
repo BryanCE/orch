@@ -4,7 +4,7 @@ import { lockCommand } from "../../../../../src/daemon/server/handlers/command-l
 import type { LockRequest } from "../../../../../src/daemon/server/handlers/command-lock.ts";
 import { hostIdFrom } from "../../../../../src/host.ts";
 import { callAsync, printCalls } from "../../../calls.ts";
-import { seededState } from "../state.ts";
+import { seededState } from "../parity-state.ts";
 
 const { orchDir } = seededState();
 const settings = { locked_commands: { commands: ["bun test"], applies_to: ["slave"] }, timeouts: { lock_wait_ms: 1000 } };

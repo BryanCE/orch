@@ -3,7 +3,7 @@
 import { gateToolCall } from "../../../../../src/daemon/server/handlers/tool-gate.ts";
 import type { ParamsOf } from "../../../../../src/protocol/methods.ts";
 import { call, printCalls } from "../../../calls.ts";
-import { seededState } from "../state.ts";
+import { seededState } from "../parity-state.ts";
 
 const { state } = seededState();
 const request: ParamsOf<"tool-gate"> = {

@@ -2,7 +2,7 @@
 /** Records direct project lookups over the parity fixture store. */
 import { projectDirectory, recordedProject } from "../../../../../src/daemon/server/spawn/project.ts";
 import { call, printCalls } from "../../../calls.ts";
-import { seededState } from "../state.ts";
+import { seededState } from "../parity-state.ts";
 
 const { orchDir } = seededState();
 

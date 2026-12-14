@@ -7,7 +7,7 @@
 import { resolveLifecycleEntity, resolveTargetEntity } from "../../../../../src/daemon/server/handlers/resolve.ts";
 import type { ParamsOf } from "../../../../../src/protocol/methods.ts";
 import { call, printCalls } from "../../../calls.ts";
-import { launched, seededState } from "../state.ts";
+import { launched, seededState } from "../parity-state.ts";
 
 const { state } = seededState();
 

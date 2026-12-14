@@ -12,22 +12,22 @@ only: one parity script and one Go test per module. You change no source file on
 
 Copy the model pair: `packages/orch/scripts/parity/daemon/server/handlers/owned.ts` with
 `packages/orch-go/internal/daemon/server/handlers/owned_parity_test.go`. Read both, and
-`scripts/parity/daemon/server/state.ts`, before you write anything.
+`scripts/parity/daemon/server/parity-state.ts`, before you write anything.
 
 Script, `packages/orch/scripts/parity/daemon/server/<module path>.ts`:
-1. `const { state, orchDir } = seededState();` from `scripts/parity/daemon/server/state.ts`. It seeds
+1. `const { state, orchDir } = seededState();` from `scripts/parity/daemon/server/parity-state.ts`. It seeds
    the store in the directory the Go test passes, with `storeFixture`, and returns an idle daemon state
    over it with default settings. Read `scripts/parity/store/fixture.ts` to see which agents, hosts and
    rows exist. Add rows of your own with the store's writers when the module needs more, with fixed
    ids and fixed times.
-2. Import depth: a script in `scripts/parity/daemon/server/` imports `../../calls.ts`, `./state.ts`
+2. Import depth: a script in `scripts/parity/daemon/server/` imports `../../calls.ts`, `./parity-state.ts`
    and `../../../../src/...`. One in `scripts/parity/daemon/server/handlers/` or another directory
-   one level down imports `../../../calls.ts`, `../state.ts` and `../../../../../src/...`.
+   one level down imports `../../../calls.ts`, `../parity-state.ts` and `../../../../../src/...`.
 3. Record each call with `call`, or `callAsync` for a function that returns a promise, and print with
    `printCalls`, all from `scripts/parity/calls.ts`. `callAsync` is awaited: `await callAsync(...)`
    inside the list. Type each params argument as `ParamsOf<"method">` from `src/protocol/methods.ts`,
    so no cast is needed. A `now` parameter gets a fixed number.
-4. The caller is `launched("<agent id>")` from `state.ts`, for an agent the fixture seeds: a launch
+4. The caller is `launched("<agent id>")` from `parity-state.ts`, for an agent the fixture seeds: a launch
    credential, whose identity is the id and which reads no process. Never `operatorCaller`.
 5. Reads go first. A write is recorded together with the read that shows its effect.
 6. A value that differs from run to run, such as a generated id, a pid or a clock time, is replaced
@@ -62,6 +62,11 @@ reading of both, keep the call and report `bug: <function>: <args> -> ts <x>, go
 
 A skipped module gets no file: no script and no Go test. A script records one call or more, and a
 Go test runs it. A script that prints an empty list is a defect.
+
+The shared file is `parity-state.ts`. A module's own script is named for the module, so the script
+of `src/daemon/server/state.ts` is `scripts/parity/daemon/server/state.ts`. Never write into
+`parity-state.ts` or `scripts/parity/calls.ts`: report `MOVE:` if a fixture is missing there. A request
+context is `localRequest()` or `linkedRequest("<host>")` from `parity-state.ts`, never `{}`.
 
 Report one line per module: `done: <script>, <go test>, <n> calls`, `SKIP: ...` or
 `blocked: <exact error>`, then the bug lines.

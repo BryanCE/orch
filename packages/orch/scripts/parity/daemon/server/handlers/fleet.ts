@@ -3,7 +3,7 @@
 import { agentStatusOf, capacityOf, fleetSnapshot, processLive, runOf, runsOf } from "../../../../../src/daemon/server/handlers/fleet.ts";
 import type { ParamsOf } from "../../../../../src/protocol/methods.ts";
 import { call, printCalls } from "../../../calls.ts";
-import { launched, seededState } from "../state.ts";
+import { launched, seededState } from "../parity-state.ts";
 
 const { state, orchDir } = seededState();
 

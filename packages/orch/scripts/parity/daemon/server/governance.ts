@@ -3,7 +3,7 @@
 import { stampGovernance } from "../../../../src/daemon/server/governance.ts";
 import type { ParamsOf } from "../../../../src/protocol/methods.ts";
 import { call, printCalls } from "../../calls.ts";
-import { launched, seededState } from "./state.ts";
+import { launched, seededState } from "./parity-state.ts";
 
 const { state } = seededState();
 

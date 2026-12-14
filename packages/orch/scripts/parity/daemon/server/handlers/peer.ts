@@ -4,7 +4,7 @@ import { requireOriginPeer, requirePeer } from "../../../../../src/daemon/server
 import type { OrchDir } from "../../../../../src/types/core.ts";
 import type { RpcRequestContext } from "../../../../../src/types/daemon.ts";
 import { call, printCalls } from "../../../calls.ts";
-import { localRequest, seededState } from "../state.ts";
+import { localRequest, seededState } from "../parity-state.ts";
 
 const { orchDir } = seededState();
 const context = localRequest();

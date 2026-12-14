@@ -3,7 +3,7 @@
 import { abortAnywhere, closeAnywhere } from "../../../../../src/daemon/server/handlers/drive.ts";
 import type { ParamsOf } from "../../../../../src/protocol/methods.ts";
 import { callAsync, printCalls } from "../../../calls.ts";
-import { launched, seededState } from "../state.ts";
+import { launched, seededState } from "../parity-state.ts";
 
 const { state } = seededState();
 const caller = launched("lead");

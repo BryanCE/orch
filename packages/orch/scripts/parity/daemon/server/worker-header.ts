@@ -2,7 +2,7 @@
 /** Calls workerText over the seeded store and records the composed header for Go to compare. */
 import { workerText } from "../../../../src/daemon/server/worker-header.ts";
 import { call, printCalls } from "../../calls.ts";
-import { seededState } from "./state.ts";
+import { seededState } from "./parity-state.ts";
 
 const { state } = seededState();
 const project = state.services.settingsFor(null);

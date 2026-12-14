@@ -5,7 +5,7 @@
 import { scanHost, trustHost } from "../../../../../src/daemon/server/handlers/host-add.ts";
 import type { ParamsOf } from "../../../../../src/protocol/methods.ts";
 import { call, printCalls } from "../../../calls.ts";
-import { launched, seededState } from "../state.ts";
+import { launched, seededState } from "../parity-state.ts";
 
 const { state } = seededState();
 const caller = launched("worker-a");

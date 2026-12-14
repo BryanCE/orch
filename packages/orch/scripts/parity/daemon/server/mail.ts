@@ -3,7 +3,7 @@
 import { leadOf, peerEdge, readMail } from "../../../../src/daemon/server/mail.ts";
 import type { OrchSettings } from "../../../../src/types/settings.ts";
 import { call, printCalls } from "../../calls.ts";
-import { seededState } from "./state.ts";
+import { seededState } from "./parity-state.ts";
 
 const { orchDir } = seededState();
 const fleet: Pick<OrchSettings["fleet"], "cross_space"> = { cross_space: false };

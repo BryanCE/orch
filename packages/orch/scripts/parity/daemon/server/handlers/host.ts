@@ -5,7 +5,7 @@
 import { atAgentHost, checkHost, forgetHost, readAgentAnywhere } from "../../../../../src/daemon/server/handlers/host.ts";
 import type { ParamsOf } from "../../../../../src/protocol/methods.ts";
 import { call, callAsync, printCalls } from "../../../calls.ts";
-import { seededState } from "../state.ts";
+import { seededState } from "../parity-state.ts";
 
 const { state } = seededState();
 const calls = [

@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 import { checkNotifiers, checkNotifySinks } from "../../../../../src/daemon/server/doctor/notify.ts";
 import { call, callAsync, printCalls } from "../../../calls.ts";
-import { seededState } from "../state.ts";
+import { seededState } from "../parity-state.ts";
 
 const { orchDir } = seededState();
 printCalls([

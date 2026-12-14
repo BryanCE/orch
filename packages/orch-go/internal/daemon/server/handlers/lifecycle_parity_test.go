@@ -23,6 +23,10 @@ func TestLifecycleParity(t *testing.T) {
 				params := parity.Arg[wire.QuestionParams](t, call, 0)
 				got, err := RecordAgentQuestion(ctx, state.Store.Get(), params)
 				parity.SameResult(t, call, got, err)
+			case "listPendingQuestions":
+				params := parity.Arg[wire.QuestionsParams](t, call, 0)
+				got, err := ListPendingQuestions(ctx, state, params)
+				parity.SameResult(t, call, got, err)
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}

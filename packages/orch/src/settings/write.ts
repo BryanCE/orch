@@ -59,9 +59,9 @@ function serializeSettingsRoot(file: string, candidate: unknown): string {
   return JSON.stringify(withKeys(updated, ignored), null, 2) + "\n";
 }
 
-/** Validate and serialize a project file's root. An install-only key is refused by name. */
+/** Validate and serialize a project file's root. A global-only key is refused by name. */
 function serializeProjectRoot(file: string, scope: Extract<SettingsScope, { kind: "project" }>, candidate: unknown): string {
-  const parsed = parseProjectSettingsRoot(candidate, file, scope.install.file);
+  const parsed = parseProjectSettingsRoot(candidate, file, scope.global.file);
   return JSON.stringify({ ...parsed, schemaVersion: SETTINGS_SCHEMA }, null, 2) + "\n";
 }
 
@@ -70,7 +70,7 @@ function updateSettingsFile(settings: SettingsManager, mutate: (root: Partial<Se
   const scope = settings.scope;
   if (scope.kind === "project") {
     settings.update((current) => {
-      const root: ProjectSettingsFile = current === null ? { schemaVersion: SETTINGS_SCHEMA } : parseProjectSettingsText(current, settings.file, scope.install.file);
+      const root: ProjectSettingsFile = current === null ? { schemaVersion: SETTINGS_SCHEMA } : parseProjectSettingsText(current, settings.file, scope.global.file);
       return serializeProjectRoot(settings.file, scope, withoutEmptySections(mutate(root)));
     });
     return;
@@ -83,7 +83,7 @@ function updateSettingsFile(settings: SettingsManager, mutate: (root: Partial<Se
 }
 
 /** A project root without its empty sections. An empty section overrides nothing, because the
- *  merge spreads it over the install's, so a project file never keeps one. */
+ *  merge spreads it over the global file's, so a project file never keeps one. */
 function withoutEmptySections(root: object): Record<string, unknown> {
   return Object.fromEntries(Object.entries(root).filter(([, section]) => !isRecord(section) || Object.keys(section).length > 0));
 }
@@ -175,7 +175,7 @@ function settingsPathValue(root: unknown, segments: readonly string[]): Settings
 }
 
 /** Apply set, drop and rename repairs to a settings file's raw root, validating only after all
- *  are made, with the schema of the file it is: the install file's, or a project file's. A file
+ *  are made, with the schema of the file it is: the global file's, or a project file's. A file
  *  that is not there starts empty. */
 export function applySettingsRepairs(settings: Pick<SettingsManager, "file" | "scope" | "update">, repairs: readonly SettingsRepair[]): void {
   // Choosing nothing writes nothing. Falling through to the validator would reject the very

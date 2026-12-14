@@ -6,7 +6,6 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
-	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 func TestNeedsViewer(t *testing.T) {
@@ -37,8 +36,8 @@ func TestViewerHostNamesLinkedHost(t *testing.T) {
 }
 
 func TestAttachCommand(t *testing.T) {
-	got := AttachCommand("/pkg", "abc")
-	want := []string{util.OrchEntrypoint("/pkg"), "attach", "abc"}
+	got := AttachCommand("/pkg/orch-go", "abc")
+	want := []string{"/pkg/orch-go", "attach", "abc"}
 	if len(got) != 3 || got[0] != want[0] || got[1] != "attach" || got[2] != "abc" {
 		t.Fatalf("command = %v", got)
 	}

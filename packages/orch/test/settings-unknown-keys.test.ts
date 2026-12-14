@@ -4,6 +4,8 @@ import { fileSettingsManager } from "../src/settings/manager.ts";
 import { parseSettingsText } from "../src/settings/read.ts";
 import { writeSettingsValue } from "../src/settings/write.ts";
 import { writeSettingsFixture } from "./helpers/settings.ts";
+import { checkSettingsKeys, withKeys, type UnknownKey } from "../src/settings/unknown-keys.ts";
+import { valueAtPath } from "../src/util.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import type { OrchDir } from "../src/types/core.ts";
 
@@ -17,6 +19,40 @@ function tempDir(): OrchDir {
 
 afterEach(() => {
   while (directories.length) removeTempDir(directories.pop()!);
+});
+
+describe("unknown settings keys", () => {
+  test("withKeys restores keys where their parent exists without changing the root", () => {
+    const root: unknown = { queue: { max_retries: 2 } };
+    const keys: UnknownKey[] = [
+      { at: ["queue", "future"], value: 7 },
+      { at: ["gone", "future"], value: 8 },
+      { at: ["top"], value: "x" },
+    ];
+    expect(withKeys(root, keys)).toEqual({ queue: { max_retries: 2, future: 7 }, top: "x" });
+    expect(root).toEqual({ queue: { max_retries: 2 } });
+  });
+
+  test("valueAtPath walks objects and arrays", () => {
+    const root = { a: { b: [10, 20] } };
+    expect(valueAtPath(root, ["a", "b", "1"])).toBe(20);
+    expect(valueAtPath(root, ["a", "missing", "x"])).toBeUndefined();
+    expect(valueAtPath(root, [])).toBe(root);
+  });
+
+  test("checkSettingsKeys sorts typos from ignored keys", () => {
+    const check = checkSettingsKeys({ retentoin: { queue_days: 3 }, zzzz_key_from_a_newer_build: 1 });
+    expect(check.typos).toHaveLength(1);
+    expect(check.typos[0]).toMatchObject({ meant: "retention", key: { at: ["retentoin"] } });
+    expect(check.ignored).toHaveLength(1);
+    expect(check.ignored[0]?.at).toEqual(["zzzz_key_from_a_newer_build"]);
+  });
+
+  test("checkSettingsKeys finds nothing in a file of declared keys", () => {
+    const check = checkSettingsKeys({});
+    expect(check.typos).toEqual([]);
+    expect(check.ignored).toEqual([]);
+  });
 });
 
 describe("a key this build does not declare", () => {

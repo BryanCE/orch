@@ -97,28 +97,34 @@ type RepairAction struct {
 	Choice    RepairChoice     `json:"choice,omitempty"`
 }
 
-type MailDelivery string
+// MailDelivery is how mail reaches an agent, declared once in orchd.
+type MailDelivery = orchd.MailDelivery
 
+// Values of MailDelivery.
 const (
-	MailDeliveryPrompt              MailDelivery = "prompt"
-	MailDeliveryPromptUnlessFocused MailDelivery = "prompt-unless-focused"
-	MailDeliveryEvents              MailDelivery = "events"
+	MailDeliveryPrompt              = orchd.MailDeliveryPrompt
+	MailDeliveryPromptUnlessFocused = orchd.MailDeliveryPromptUnlessFocused
+	MailDeliveryEvents              = orchd.MailDeliveryEvents
 )
 
-type UpdateChannel string
+// UpdateChannel is the release channel orch updates from, declared once in orchd.
+type UpdateChannel = orchd.UpdateChannel
 
+// Values of UpdateChannel.
 const (
-	UpdateChannelStable UpdateChannel = "stable"
-	UpdateChannelBeta   UpdateChannel = "beta"
+	UpdateChannelStable = orchd.Stable
+	UpdateChannelBeta   = orchd.Beta
 )
 
-type NotificationPosition string
+// NotificationPosition is the screen corner a notification opens in, declared once in orchd.
+type NotificationPosition = orchd.NotificationPosition
 
+// Values of NotificationPosition.
 const (
-	NotificationPositionTopLeft     NotificationPosition = "top-left"
-	NotificationPositionTopRight    NotificationPosition = "top-right"
-	NotificationPositionBottomLeft  NotificationPosition = "bottom-left"
-	NotificationPositionBottomRight NotificationPosition = "bottom-right"
+	NotificationPositionTopLeft     = orchd.TopLeft
+	NotificationPositionTopRight    = orchd.TopRight
+	NotificationPositionBottomLeft  = orchd.BottomLeft
+	NotificationPositionBottomRight = orchd.BottomRight
 )
 
 type NotificationSettings struct {
@@ -371,10 +377,10 @@ type OrchSettingsSkills struct {
 	Link    []string `json:"link"`
 }
 
-type InstallSettings struct {
+type GlobalSettings struct {
 	Runtime        orchd.OrchRuntime         `json:"runtime"`
 	Enabled        OrchSettingsEnabled       `json:"enabled"`
-	Fleet          InstallSettingsFleet      `json:"fleet"`
+	Fleet          GlobalSettingsFleet       `json:"fleet"`
 	Mail           OrchSettingsMail          `json:"mail"`
 	Queue          OrchSettingsQueue         `json:"queue"`
 	Retention      OrchSettingsRetention     `json:"retention"`
@@ -404,7 +410,7 @@ type InstallSettings struct {
 	Questions      OrchSettingsQuestions     `json:"questions"`
 	Skills         OrchSettingsSkills        `json:"skills"`
 }
-type InstallSettingsFleet struct {
+type GlobalSettingsFleet struct {
 	MaxAgentsTotal    *int64           `json:"max_agents_total,omitempty"`
 	MaxAgentsPerSpace map[string]int64 `json:"max_agents_per_space"`
 	MinFreeMemoryMB   int64            `json:"min_free_memory_mb"`
@@ -428,7 +434,7 @@ type SettingSource string
 const (
 	SettingSourceFlag    SettingSource = "flag"
 	SettingSourceProject SettingSource = "project"
-	SettingSourceInstall SettingSource = "install"
+	SettingSourceGlobal  SettingSource = "global"
 	SettingSourceDefault SettingSource = "default"
 )
 

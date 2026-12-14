@@ -9,7 +9,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/grants/refusal"
+	"github.com/BryanCE/orch/packages/orch-go/internal/grants"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -148,7 +148,7 @@ func TestSetSigningAsksForApproval(t *testing.T) {
 func TestRefusalIsReturnedAsGuardRefusal(t *testing.T) {
 	recorder := answers(t, `{"refused":{"code":"not-approved","message":"nobody signed"}}`)
 	err := guardFor(recorder.Run).Deny(context.Background(), "r1")
-	var refused refusal.GuardRefusal
+	var refused grants.GuardRefusal
 	if !errors.As(err, &refused) || refused.Code != "not-approved" || refused.Message != "nobody signed" {
 		t.Fatalf("error = %#v", err)
 	}

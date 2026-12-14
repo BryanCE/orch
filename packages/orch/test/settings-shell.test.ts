@@ -46,13 +46,13 @@ function committedEdit(session: Session, value: unknown): BrowsingState {
 }
 
 /** A global file, a project with `local` as its local file, and the two managers. */
-function layered(global: Record<string, unknown>, local: Record<string, unknown> | null): { install: SettingsManager; project: SettingsManager; signer: null; save: (write: () => void) => Promise<void>; prompts: SettingsLayers["prompts"] } {
+function layered(globalValues: Record<string, unknown>, local: Record<string, unknown> | null): { global: SettingsManager; project: SettingsManager; signer: null; save: (write: () => void) => Promise<void>; prompts: SettingsLayers["prompts"] } {
   const directory = tempDir("orch-settings-shell-");
   const project = tempDir("orch-settings-project-");
-  writeSettingsFixture(directory, global);
+  writeSettingsFixture(directory, globalValues);
   if (local !== null) writeProjectSettingsFixture(project, local);
-  const install = fileSettingsManager(directory);
-  return { install, project: projectSettingsManager(project, install), signer: null, save: writeNow, prompts: (): Promise<never> => Promise.reject(new Error("prompts are orchd's")) };
+  const global = fileSettingsManager(directory);
+  return { global, project: projectSettingsManager(project, global), signer: null, save: writeNow, prompts: (): Promise<never> => Promise.reject(new Error("prompts are orchd's")) };
 }
 
 describe("one editor, two files", () => {
@@ -75,9 +75,9 @@ describe("one editor, two files", () => {
 
     await writeCommitted(session, committedEdit(session, 5), "council.rounds");
 
-    expect(session.status).toBe(`council.rounds saved to global ${layers.install.file}`);
-    expect(layers.install.current().council.rounds).toBe(5);
-    expect(projectSettingsManager(tempDir("orch-settings-project-"), layers.install).current().council.rounds).toBe(5);
+    expect(session.status).toBe(`council.rounds saved to global ${layers.global.file}`);
+    expect(layers.global.current().council.rounds).toBe(5);
+    expect(projectSettingsManager(tempDir("orch-settings-project-"), layers.global).current().council.rounds).toBe(5);
   });
 
   test("a global save under a local value says the local value still applies", async () => {
@@ -87,7 +87,7 @@ describe("one editor, two files", () => {
 
     await writeCommitted(session, committedEdit(session, 6), "council.rounds");
 
-    expect(layers.install.current().council.rounds).toBe(6);
+    expect(layers.global.current().council.rounds).toBe(6);
     expect(session.status).toContain("The local value still applies here");
     expect(session.state.settings[session.state.focusedIndex]?.value).toBe(2);
   });
@@ -100,12 +100,12 @@ describe("one editor, two files", () => {
     await writeCommitted(session, committedEdit(session, 2), "council.rounds");
     expect(session.status).toBe(`council.rounds saved to local ${layers.project.file}`);
     expect(layers.project.current().council.rounds).toBe(2);
-    expect(layers.install.current().council.rounds).toBe(4);
+    expect(layers.global.current().council.rounds).toBe(4);
 
     await resetFocused(session);
     expect(session.status).toBe("council.rounds: local value cleared, the global value applies");
-    expect(session.state.settings[session.state.focusedIndex]?.source).toEqual({ kind: "install" });
-    expect(layers.install.current().council.rounds).toBe(4);
+    expect(session.state.settings[session.state.focusedIndex]?.source).toEqual({ kind: "global" });
+    expect(layers.global.current().council.rounds).toBe(4);
   });
 
   test("orch settings --local refuses a global-only key", async () => {
@@ -154,7 +154,7 @@ describe("settings shell decisions", () => {
     const directory = tempDir("orch-settings-shell-");
     writeSettingsFixture(directory, { mail: { to_spawner: "prompt" } });
     const manager = fileSettingsManager(directory);
-    const session = sessionOver({ install: manager, project: null, signer: null, save: writeNow, prompts: (): Promise<never> => Promise.reject(new Error("prompts are orchd's")) });
+    const session = sessionOver({ global: manager, project: null, signer: null, save: writeNow, prompts: (): Promise<never> => Promise.reject(new Error("prompts are orchd's")) });
     focusOn(session, "mail.to_spawner");
     await writeCommitted(session, committedEdit(session, "prompt-unless-focused"), "mail.to_spawner");
 
@@ -167,7 +167,7 @@ describe("settings shell decisions", () => {
     const directory = tempDir("orch-settings-shell-");
     writeSettingsFixture(directory, { defaults: { adapter: "pi", backend: "headless" } });
     const manager = fileSettingsManager(directory);
-    const session = sessionOver({ install: manager, project: null, signer: null, save: writeNow, prompts: (): Promise<never> => Promise.reject(new Error("prompts are orchd's")) });
+    const session = sessionOver({ global: manager, project: null, signer: null, save: writeNow, prompts: (): Promise<never> => Promise.reject(new Error("prompts are orchd's")) });
 
     focusOn(session, "fleet.max_depth");
     expect(session.state.settings[session.state.focusedIndex]?.agentWritable).toBe(false);
@@ -202,7 +202,7 @@ describe("the grant signer row", () => {
     writeSettingsFixture(directory, {});
     const manager = fileSettingsManager(directory);
     const signer: SignerRow = { shown: "tpm", set: () => Promise.resolve("set") };
-    const entries = loadEntries({ install: manager, project: null, signer, save: writeNow, prompts: (): Promise<never> => Promise.reject(new Error("prompts are orchd's")) });
+    const entries = loadEntries({ global: manager, project: null, signer, save: writeNow, prompts: (): Promise<never> => Promise.reject(new Error("prompts are orchd's")) });
     const signerIndex = entries.findIndex((entry) => entry.spec.key === GRANT_SIGNER_KEY);
     const firstOtherGrantIndex = entries.findIndex((entry) => entry.spec.key !== GRANT_SIGNER_KEY && entry.spec.key.startsWith("grants."));
     expect(entries[signerIndex]?.value).toBe("tpm");
@@ -213,7 +213,7 @@ describe("the grant signer row", () => {
     const directory = tempDir("orch-settings-shell-");
     writeSettingsFixture(directory, {});
     const manager = fileSettingsManager(directory);
-    expect(loadEntries({ install: manager, project: null, signer: null, save: writeNow, prompts: (): Promise<never> => Promise.reject(new Error("prompts are orchd's")) }).some((entry) => entry.spec.key === GRANT_SIGNER_KEY)).toBe(false);
+    expect(loadEntries({ global: manager, project: null, signer: null, save: writeNow, prompts: (): Promise<never> => Promise.reject(new Error("prompts are orchd's")) }).some((entry) => entry.spec.key === GRANT_SIGNER_KEY)).toBe(false);
   });
 
   test("the signer row takes no reset and is never agent-writable", async () => {
@@ -221,7 +221,7 @@ describe("the grant signer row", () => {
     writeSettingsFixture(directory, {});
     const manager = fileSettingsManager(directory);
     const signer: SignerRow = { shown: "tpm", set: () => Promise.resolve("set") };
-    const session = sessionOver({ install: manager, project: null, signer, save: writeNow, prompts: (): Promise<never> => Promise.reject(new Error("prompts are orchd's")) });
+    const session = sessionOver({ global: manager, project: null, signer, save: writeNow, prompts: (): Promise<never> => Promise.reject(new Error("prompts are orchd's")) });
     focusOn(session, GRANT_SIGNER_KEY);
     await resetFocused(session);
     expect(session.status).toBe(SIGNER_FIXED);

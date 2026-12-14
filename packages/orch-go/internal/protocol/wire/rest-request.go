@@ -4,11 +4,10 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"math"
-	"strconv"
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol"
+	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 )
 
 type RestRequest struct {
@@ -163,7 +162,7 @@ func queryValueText(v any) string {
 		}
 		return "false"
 	case float64:
-		return numberText(x)
+		return schema.JSNumber(x)
 	case []any:
 		a := make([]string, len(x))
 		for i, e := range x {
@@ -175,20 +174,6 @@ func queryValueText(v any) string {
 	default:
 		return fmt.Sprint(v)
 	}
-}
-
-// numberText prints a number as JavaScript's Number.prototype.toString does for the ranges JSON uses.
-func numberText(x float64) string {
-	if math.IsNaN(x) {
-		return "NaN"
-	}
-	if x == 0 {
-		return "0"
-	}
-	if abs := math.Abs(x); abs >= 1e-6 && abs < 1e21 {
-		return strconv.FormatFloat(x, 'f', -1, 64)
-	}
-	return strconv.FormatFloat(x, 'g', -1, 64)
 }
 
 // escapeBytes percent-encodes every byte of s that is not a letter, a digit or in keep. A space becomes

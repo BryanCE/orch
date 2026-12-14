@@ -8,9 +8,9 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
-	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
+	"github.com/BryanCE/orch/packages/orch-go/internal/policy/placement"
 	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
-	"github.com/BryanCE/orch/packages/orch-go/internal/runtimes"
+	"github.com/BryanCE/orch/packages/orch-go/internal/runtime"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/setup"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
@@ -255,7 +255,7 @@ func ResolveCouncilModels(ctx context.Context, current types.OrchSettings, offer
 		}
 		launchable := []orchd.HarnessModel{}
 		for _, model := range offer.Models {
-			if authority.IsAllowedModel(current, id, model) {
+			if placement.IsAllowedModel(current, id, model) {
 				launchable = append(launchable, model)
 			}
 		}
@@ -292,7 +292,7 @@ func ResolveCouncilModels(ctx context.Context, current types.OrchSettings, offer
 				}
 			}
 			var suffix string
-			for _, name := range authority.ModelNames(listed) {
+			for _, name := range placement.ModelNames(listed) {
 				if thinking, held := recorded[name]; held && thinking != "" {
 					suffix = thinking
 					break
@@ -408,7 +408,7 @@ func resolveDefaultModel(ctx context.Context, p setup.Prompter, request defaultM
 	if chosen == "" {
 		return "", true, nil
 	}
-	if err := authority.AssertModelListed(request.harnessID, request.offered, chosen); err != nil {
+	if err := placement.AssertModelListed(request.harnessID, request.offered, chosen); err != nil {
 		return "", false, refusal.Die(util.ErrorMessage(err))
 	}
 	return chosen, true, nil
@@ -449,14 +449,14 @@ func RecordHarnessModels(ctx context.Context, manager types.SettingsManager, cur
 
 // ResolveRuntime resolves the declared JS runtime from `--runtime`, the wizard, or the no-preference value.
 // Never inferred from PATH or from the runtime orch itself is executing under. The bool is false on cancel.
-func ResolveRuntime(flag *string, interactive bool, pick func() (runtimes.OrchRuntime, bool, error)) (runtimes.OrchRuntime, bool, error) {
+func ResolveRuntime(flag *string, interactive bool, pick func() (runtime.OrchRuntime, bool, error)) (runtime.OrchRuntime, bool, error) {
 	if flag != nil {
-		runtime, err := ValidateSetupFlag("runtime", *flag, runtimes.OrchRuntimes)
+		runtime, err := ValidateSetupFlag("runtime", *flag, runtime.OrchRuntimes)
 		return runtime, err == nil, err
 	}
 	// Non-interactive expresses no preference, and the recorded value for no preference is node.
 	if !interactive {
-		return runtimes.DefaultRuntime, true, nil
+		return runtime.DefaultRuntime, true, nil
 	}
 	return pick()
 }
@@ -476,7 +476,7 @@ func modelListsNote(preferred []string, allowed []string) string {
 }
 
 // RecordComposition persists the composition selections (runtime, installed sets, active defaults) to settings.json.
-func RecordComposition(ctx context.Context, manager types.SettingsManager, runtime runtimes.OrchRuntime, adapters []types.AdapterId, defaultAdapter types.AdapterId, backends []types.BackendId, defaultBackend types.BackendId, models types.HarnessModelChoices) error {
+func RecordComposition(ctx context.Context, manager types.SettingsManager, runtime runtime.OrchRuntime, adapters []types.AdapterId, defaultAdapter types.AdapterId, backends []types.BackendId, defaultBackend types.BackendId, models types.HarnessModelChoices) error {
 	// Record the runtime FIRST: it is a required key with no default, so no other write can produce a
 	// valid file until it is present.
 	if err := settings.WriteSettingsRuntime(ctx, manager, runtime); err != nil {
@@ -545,7 +545,7 @@ func RecordComposition(ctx context.Context, manager types.SettingsManager, runti
 
 // SetupComposition is what setup resolved.
 type SetupComposition struct {
-	Runtime        runtimes.OrchRuntime
+	Runtime        runtime.OrchRuntime
 	Adapters       []types.AdapterId
 	DefaultAdapter types.AdapterId
 	Backends       []types.BackendId
@@ -567,8 +567,8 @@ type SetupProbes struct {
 
 // ResolveSetupComposition resolves every selection setup records. A nil result with no error is a cancel.
 func ResolveSetupComposition(ctx context.Context, p setup.Prompter, current *types.OrchSettings, probes SetupProbes, options SetupOptions) (*SetupComposition, error) {
-	runtime, ok, err := ResolveRuntime(options.RuntimeFlag, options.Interactive, func() (runtimes.OrchRuntime, bool, error) {
-		return stringId[runtimes.OrchRuntime](setup.SelectRuntime(p))
+	runtime, ok, err := ResolveRuntime(options.RuntimeFlag, options.Interactive, func() (runtime.OrchRuntime, bool, error) {
+		return stringId[runtime.OrchRuntime](setup.SelectRuntime(p))
 	})
 	if err != nil || !ok {
 		return nil, err

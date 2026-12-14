@@ -19,6 +19,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
+	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 	"github.com/BryanCE/orch/packages/orch-go/internal/sessionview"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared/session"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -312,11 +313,6 @@ func formatViewModel(view orchd.SessionView, fallback string) string {
 	return line
 }
 
-// jsNumberText is how JavaScript prints a number.
-func jsNumberText(value float64) string {
-	return strconv.FormatFloat(value, 'f', -1, 64)
-}
-
 // formatViewTokens is the token totals line from a session view's opaque token record.
 func formatViewTokens(tokens any) string {
 	record, err := orchjson.Reshape[map[string]any](tokens)
@@ -325,7 +321,7 @@ func formatViewTokens(tokens any) string {
 	}
 	count := func(value any) string {
 		if number, ok := value.(float64); ok {
-			return jsNumberText(number)
+			return schema.JSNumber(number)
 		}
 		return "0"
 	}
@@ -435,7 +431,7 @@ func writeTailText(host, sessionPath *string, view orchd.SessionView, lines int6
 	}
 	turns := "0"
 	if view.Turns != nil {
-		turns = jsNumberText(float64(*view.Turns))
+		turns = schema.JSNumber(float64(*view.Turns))
 	}
 	commands.WriteStdout(fmt.Sprintf("%ssession: %s\nmodel: %s   cost: $%.4f   turns: %s\n\n", commands.HostLine(host), path, formatViewModel(view, "-"), costOf(view.Cost), turns))
 	if view.Entries != nil {
@@ -524,7 +520,7 @@ func writeSessionText(host *string, sessionPath string, view *orchd.SessionView)
 	model := "(none)"
 	if view != nil {
 		if view.Turns != nil {
-			turns = jsNumberText(float64(*view.Turns))
+			turns = schema.JSNumber(float64(*view.Turns))
 		}
 		cost = costOf(view.Cost)
 		tokens = view.Tokens

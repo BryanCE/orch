@@ -3,6 +3,7 @@ package status
 import (
 	"context"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/agentstate"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
@@ -34,7 +35,7 @@ func noNames() FleetNames {
 
 // NormalizeStatusRow returns the row with the state a person reads.
 func NormalizeStatusRow(row StatusRow) StatusRow {
-	row.State = DisplayStatusState(row)
+	row.State = agentstate.DisplayStatusState(row)
 	return row
 }
 

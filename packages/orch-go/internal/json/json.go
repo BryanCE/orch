@@ -5,6 +5,7 @@ package json
 import (
 	"bytes"
 	"encoding/json"
+	"strings"
 )
 
 // IsRecord reports whether value is a non-null object and not an array.
@@ -32,7 +33,8 @@ func Decode[T any](data []byte) (T, error) {
 	return value, err
 }
 
-// encode is JSON.stringify: <, > and & are left as they are, and there is no trailing newline.
+// encode is JSON.stringify: <, > and & are left as they are, U+2028 and U+2029 are written as the characters
+// themselves, and there is no trailing newline.
 func encode(value any, prefix string, indent string) (string, error) {
 	var buffer bytes.Buffer
 	encoder := json.NewEncoder(&buffer)
@@ -43,7 +45,37 @@ func encode(value any, prefix string, indent string) (string, error) {
 	if err := encoder.Encode(value); err != nil {
 		return "", err
 	}
-	return string(bytes.TrimSuffix(buffer.Bytes(), []byte("\n"))), nil
+	return unescapeLineSeparators(string(bytes.TrimSuffix(buffer.Bytes(), []byte("\n")))), nil
+}
+
+// unescapeLineSeparators replaces the escapes encoding/json writes for U+2028 and U+2029 with the characters,
+// which JSON.stringify leaves unescaped. An escaped backslash is copied as a pair, so the text after it is never
+// read as the start of an escape.
+func unescapeLineSeparators(text string) string {
+	var out strings.Builder
+	out.Grow(len(text))
+	for i := 0; i < len(text); i++ {
+		if text[i] != '\\' {
+			out.WriteByte(text[i])
+			continue
+		}
+		if strings.HasPrefix(text[i:], ` `) {
+			out.WriteString(" ")
+			i += len(` `) - 1
+			continue
+		}
+		if strings.HasPrefix(text[i:], ` `) {
+			out.WriteString(" ")
+			i += len(` `) - 1
+			continue
+		}
+		out.WriteByte('\\')
+		if i+1 < len(text) {
+			out.WriteByte(text[i+1])
+			i++
+		}
+	}
+	return out.String()
 }
 
 // Stringify is JSON.stringify(value), or JSON.stringify(value, null, 2) when indent is set.

@@ -136,7 +136,7 @@ func writeIssue(out *strings.Builder, each Issue, depth int) {
 	out.WriteByte('{')
 	for _, f := range each.fields {
 		indent(out, depth+1)
-		out.WriteString(javascriptString(f.key))
+		out.WriteString(JavaScriptString(f.key))
 		out.WriteString(": ")
 		switch value := f.value.(type) {
 		case *Value:
@@ -154,7 +154,7 @@ func writeIssue(out *strings.Builder, each Issue, depth int) {
 	out.WriteByte(',')
 	indent(out, depth+1)
 	out.WriteString(`"message": `)
-	out.WriteString(javascriptString(each.text))
+	out.WriteString(JavaScriptString(each.text))
 	indent(out, depth)
 	out.WriteByte('}')
 }
@@ -191,7 +191,7 @@ func dotPath(path []*Value) string {
 		case part.Kind == Number:
 			out.WriteString("[" + javascriptNumber(part.Num) + "]")
 		case !plainName(part.Str):
-			out.WriteString("[" + javascriptString(part.Str) + "]")
+			out.WriteString("[" + JavaScriptString(part.Str) + "]")
 		default:
 			if out.Len() > 0 {
 				out.WriteByte('.')

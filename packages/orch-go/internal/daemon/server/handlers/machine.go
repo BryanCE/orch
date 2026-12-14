@@ -14,6 +14,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/launch"
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
 	"github.com/BryanCE/orch/packages/orch-go/internal/notify"
+	"github.com/BryanCE/orch/packages/orch-go/internal/notify/sinks"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
@@ -29,15 +30,15 @@ type notifyTestOutcome = struct {
 
 // playSound plays the notification sound on this machine.
 func playSound(ctx context.Context) bool {
-	return notify.PlayDing(ctx, os.Getenv, notify.ExistingSoundFile, notify.ExecSoundRunner, server.RingBell)
+	return sinks.PlayDing(ctx, os.Getenv, sinks.ExistingSoundFile, sinks.ExecSoundRunner, server.RingBell)
 }
 
 // soundPlayable reports whether this machine has a sound player.
-func soundPlayable() bool { return notify.SoundAvailable(os.Getenv) }
+func soundPlayable() bool { return sinks.SoundAvailable(os.Getenv) }
 
 // builtinNotifiers are the notifiers orchd delivers through on this machine.
 func builtinNotifiers() []types.Notifier {
-	return notify.CreateBuiltinNotifiers(os.Getenv, notify.ExistingSoundFile, run.Exec, soundPlayable, playSound, notify.PostWebhook)
+	return sinks.CreateBuiltinNotifiers(os.Getenv, sinks.ExistingSoundFile, run.Exec, soundPlayable, playSound, notify.PostWebhook)
 }
 
 // sinkFields is one configured sink as the notify label reads it.
@@ -62,7 +63,7 @@ func doctorContextOf(state *server.DaemonState, project string) (doctor.DoctorCo
 		socket = &transport
 	}
 	services := doctor.ContextOf(state, project, socket)
-	installed, err := util.PackageManifestAt(services.PackageRoot)
+	installed, err := util.PackageManifestAt()
 	if err != nil {
 		return doctor.DoctorContext{}, err
 	}
@@ -183,7 +184,7 @@ func NotifyTest(ctx context.Context, state *server.DaemonState, params wire.Noti
 				failures[index] = err
 				return
 			}
-			delivered, err := notify.Deliver(ctx, services.OrchDir, settings, sink, types.NotifyEvent(event), services.Logger, os.Getenv, notify.ExistingSoundFile, run.Exec, soundPlayable, playSound, notify.PostWebhook)
+			delivered, err := sinks.Deliver(ctx, services.OrchDir, settings, sink, types.NotifyEvent(event), services.Logger, os.Getenv, sinks.ExistingSoundFile, run.Exec, soundPlayable, playSound, notify.PostWebhook)
 			results[index] = notifyTestOutcome{Sink: notify.NotifySinkLabel(fields), Ok: err == nil && delivered}
 		}()
 	}

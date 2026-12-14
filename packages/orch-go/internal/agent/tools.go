@@ -10,9 +10,9 @@ import (
 	"strings"
 	"time"
 
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
-	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/shapes"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared/session"
@@ -684,7 +684,7 @@ func toolCallGate(presence *AgentPresence, options types.AgentToolsOptions, even
 	if !isCommand {
 		return nil
 	}
-	if !shapes.IsJsonValue(inputValue) {
+	if !orchjson.IsJsonValue(inputValue) {
 		return blockedCall(policy.NoRuling)
 	}
 	var input orchd.JsonValue

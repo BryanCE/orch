@@ -86,14 +86,7 @@ func writeStatusRows(ctx context.Context, services types.Services, options Statu
 		return err
 	}
 	if options.JSON {
-		rows := make([]any, len(result.Rows))
-		for i, row := range result.Rows {
-			rows[i] = FilterRowKeys(row, options.Hide.Columns)
-		}
-		commands.Stdout.Write([]byte(orchjson.Text(struct {
-			Names any   `json:"names"`
-			Rows  []any `json:"rows"`
-		}{result.Names, rows}, true) + "\n"))
+		commands.Stdout.Write([]byte(statusJSONText(result.Names, result.Rows, options.Hide.Columns) + "\n"))
 		return nil
 	}
 	settings, err := services.Settings.CurrentOrNull()

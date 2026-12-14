@@ -17,12 +17,12 @@ func writeSettingsSchema(t *testing.T, text string) string {
 }
 
 func TestSettingsFilesKeepTheSchemasKeyOrder(t *testing.T) {
-	path := writeSettingsSchema(t, "{\n  \"install\": {\"type\": \"object\", \"properties\": {\"z\": {}, \"a\": {}}},\n  \"project\": {\"type\": \"object\"}\n}\n")
+	path := writeSettingsSchema(t, "{\n  \"global\": {\"type\": \"object\", \"properties\": {\"z\": {}, \"a\": {}}},\n  \"project\": {\"type\": \"object\"}\n}\n")
 	files, err := SettingsFiles(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := `{"install":{"type":"object","properties":{"z":{},"a":{}}},"project":{"type":"object"}}` + "\n"
+	want := `{"global":{"type":"object","properties":{"z":{},"a":{}}},"project":{"type":"object"}}` + "\n"
 	if got := string(files["schema.gen.json"]); got != want {
 		t.Fatalf("schemas:\n got %s\nwant %s", got, want)
 	}
@@ -32,7 +32,7 @@ func TestSettingsFilesKeepTheSchemasKeyOrder(t *testing.T) {
 }
 
 func TestSettingsFilesRejectAMissingSchema(t *testing.T) {
-	path := writeSettingsSchema(t, `{"install": {"type": "object"}}`)
+	path := writeSettingsSchema(t, `{"global": {"type": "object"}}`)
 	if _, err := SettingsFiles(path); err == nil || !strings.Contains(err.Error(), "no project schema") {
 		t.Fatalf("error: %v", err)
 	}

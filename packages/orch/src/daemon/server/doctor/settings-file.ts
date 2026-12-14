@@ -135,8 +135,8 @@ export async function checkProjectSettings(project: ProjectSettings | null): Pro
   const id = "project-settings";
   const label = "Project settings";
   if (project === null) return { id, label, status: "skip", detail: "settings unavailable" };
-  if (project.file === null) return { id, label, status: "ok", detail: "this directory holds the install file, so it has no project file" };
+  if (project.file === null) return { id, label, status: "ok", detail: "this directory holds the global file, so it has no project file" };
   if (project.state.kind === "none") return { id, label, status: "ok", detail: `no ${project.file}` };
-  if (project.state.kind === "invalid") return { id, label, status: "fail", detail: `${project.state.message}\nThe install settings apply until it is fixed.` };
+  if (project.state.kind === "invalid") return { id, label, status: "fail", detail: `${project.state.message}\nThe global settings apply until it is fixed.` };
   return { id, label, status: "ok", detail: project.file };
 }

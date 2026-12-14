@@ -26,7 +26,7 @@ import (
 	grantsregistry "github.com/BryanCE/orch/packages/orch-go/internal/grants/registry"
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
+	"github.com/BryanCE/orch/packages/orch-go/internal/policy/placement"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
@@ -73,7 +73,7 @@ func daemonContext(state *server.DaemonState) types.DaemonContext {
 	return types.DaemonContext{OrchDir: state.Directory, Settings: state.Services.Settings, Logger: state.Services.Logger}
 }
 
-// guardOf returns the grant system for the install's grant settings, as this orchd runs it.
+// guardOf returns the grant system for the global file's grant settings, as this orchd runs it.
 func guardOf(state *server.DaemonState, deps Deps) func(ctx context.Context, grants types.GrantSettings) (types.Guard, error) {
 	return func(ctx context.Context, grants types.GrantSettings) (types.Guard, error) {
 		runner := deps.Runner
@@ -354,7 +354,7 @@ func executeHeadlessSpawn(ctx context.Context, state *server.DaemonState, deps D
 	if err := assertHeadlessCapacity(settingsFile, settings, space, fleet); err != nil {
 		return SpawnResult{}, err
 	}
-	maySpawn := authority.MaySpawnBelow(caller.Depth, settingsFile.Fleet.MaxDepth)
+	maySpawn := placement.MaySpawnBelow(caller.Depth, settingsFile.Fleet.MaxDepth)
 	viewers, err := spawn.PlanViewers(ctx, spawn.ViewerPlanRequest{Services: services, Store: db, Settings: settings, Environment: storeEnvironment(environment), Actor: caller.Id, Guard: guardOf(state, deps)})
 	if err != nil {
 		return SpawnResult{}, err
@@ -410,7 +410,7 @@ func executeHeadlessSpawn(ctx context.Context, state *server.DaemonState, deps D
 				shown = append(shown, agent)
 			}
 		}
-		panes = spawn.OpenViewers(ctx, *viewers, spawn.ViewerContext{OrchDir: state.Directory, Root: deps.OrchRoot, Logger: services.Logger, Cwd: environment.Cwd, Notes: notes}, host, shown)
+		panes = spawn.OpenViewers(ctx, *viewers, spawn.ViewerContext{OrchDir: state.Directory, Logger: services.Logger, Cwd: environment.Cwd, Notes: notes}, host, shown)
 	}
 	return spawnedResult(ctx, state, settings, created, resultFields{headless: true, panes: panes, notes: *notes})
 }
@@ -701,7 +701,7 @@ func placeSpawn(ctx context.Context, state *server.DaemonState, settings spawn.S
 		CallerPlexer: environment.Plexer,
 		CallerHandle: environment.Handle,
 		GrantNewHome: func() (types.GrantAction, error) {
-			installed, err := server.InstallSettings(ctx, state)
+			installed, err := server.GlobalSettings(ctx, state)
 			if err != nil {
 				return types.GrantAction{}, err
 			}
@@ -866,7 +866,7 @@ func SpawnAgents(ctx context.Context, state *server.DaemonState, deps Deps, para
 	if err != nil {
 		return SpawnResult{}, err
 	}
-	settings0, err := spawn.PlanSpawn(admitted, settingsFile, authority.MaySpawnBelow(caller.Depth, settingsFile.Fleet.MaxDepth), chosen, state.PackageRoot(), db)
+	settings0, err := spawn.PlanSpawn(admitted, settingsFile, placement.MaySpawnBelow(caller.Depth, settingsFile.Fleet.MaxDepth), chosen, state.PackageRoot(), db)
 	if err != nil {
 		return SpawnResult{}, err
 	}
@@ -1132,7 +1132,7 @@ func TileAgent(ctx context.Context, state *server.DaemonState, deps Deps, params
 		return wire.TileResult{}, err
 	}
 	intent := spawn.WorktreeIntentOf(params.Worktree, settingsFile)
-	worker := !authority.MaySpawnBelow(caller.Depth, settingsFile.Fleet.MaxDepth)
+	worker := !placement.MaySpawnBelow(caller.Depth, settingsFile.Fleet.MaxDepth)
 	launched, err := launch.PrepareLaunch(ctx, state, launchRequest(adapter, directory, model, agent.Name, nil, worker), refusal.NewSpawnRefusalError)
 	if err != nil {
 		return wire.TileResult{}, err

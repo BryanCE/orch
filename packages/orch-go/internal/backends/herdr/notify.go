@@ -27,7 +27,7 @@ func (h herdrNotifier) Metadata() types.NotifierMetadata {
 	description := "Herdr native notifications"
 	return types.NotifierMetadata{Description: &description, RequiredConfig: []types.NotifierConfigField{}}
 }
-func herdrRunsAgents(settings *types.InstallSettings) bool {
+func herdrRunsAgents(settings *types.GlobalSettings) bool {
 	if settings == nil {
 		return false
 	}
@@ -38,13 +38,13 @@ func herdrRunsAgents(settings *types.InstallSettings) bool {
 	}
 	return false
 }
-func (h herdrNotifier) Available(settings *types.InstallSettings) (bool, error) {
+func (h herdrNotifier) Available(settings *types.GlobalSettings) (bool, error) {
 	if !herdrRunsAgents(settings) {
 		return false, nil
 	}
 	return h.cli.Reachable()
 }
-func (h herdrNotifier) Dormant(settings *types.InstallSettings) *string {
+func (h herdrNotifier) Dormant(settings *types.GlobalSettings) *string {
 	version := h.cli.Version()
 	reachable, err := h.cli.Reachable()
 	if err != nil {
@@ -56,7 +56,7 @@ func (h herdrNotifier) Dormant(settings *types.InstallSettings) *string {
 	}
 	return nil
 }
-func (h herdrNotifier) Deliver(_ context.Context, event types.NotifyEvent, _ map[string]any, settings types.InstallSettings) (bool, error) {
+func (h herdrNotifier) Deliver(_ context.Context, event types.NotifyEvent, _ map[string]any, settings types.GlobalSettings) (bool, error) {
 	fields, err := orchjson.Reshape[map[string]any](event)
 	if err != nil {
 		return false, err

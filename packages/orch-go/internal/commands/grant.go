@@ -50,12 +50,6 @@ type GrantTerminal struct {
 	Confirm    ConfirmFunc
 }
 
-// StdinIsTerminal says whether stdin is a terminal.
-func StdinIsTerminal() bool {
-	info, err := os.Stdin.Stat()
-	return err == nil && info.Mode()&os.ModeCharDevice != 0
-}
-
 // ConfirmOnTerminal asks a yes or no question on stdin and reads one line.
 func ConfirmOnTerminal(message string, initialValue bool) (bool, error) {
 	suffix := " [y/N] "
@@ -76,7 +70,7 @@ func ConfirmOnTerminal(message string, initialValue bool) (bool, error) {
 
 // DefaultGrantTerminal is the process's own terminal.
 func DefaultGrantTerminal() GrantTerminal {
-	return GrantTerminal{IsTerminal: StdinIsTerminal, Confirm: ConfirmOnTerminal}
+	return GrantTerminal{IsTerminal: func() bool { return util.IsTerminal(os.Stdin) }, Confirm: ConfirmOnTerminal}
 }
 
 func writeLine(text string) { fmt.Fprintln(os.Stdout, text) }

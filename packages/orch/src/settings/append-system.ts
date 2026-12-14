@@ -1,13 +1,13 @@
 // The user's prompt entries: text orch puts in the header of every task it gives an agent, on
 // every harness. Each settings level keeps its entries in one file, which
-// `orchs.append_system_prompt` names. The project level wins over the install level.
+// `orchs.append_system_prompt` names. The project level wins over the global level.
 import * as filesystem from "node:fs";
 import * as path from "node:path";
 import { errnoCode } from "../util.ts";
 import { expandHome } from "../shared/home.ts";
 import { SETTINGS_DEFAULTS } from "./schema.ts";
-import { installOnlySettings, managedProjectSettings, type ProjectSettings } from "./project.ts";
-import { installManagerOf } from "./manager.ts";
+import { globalOnlySettings, managedProjectSettings, type ProjectSettings } from "./project.ts";
+import { globalManagerOf } from "./manager.ts";
 import { clearSettingsValue, writeSettingsValue } from "./write.ts";
 import type { SettingsManager } from "../types/services.ts";
 
@@ -67,9 +67,9 @@ function projectLevel(project: ProjectSettings): PromptLevel | null {
   return project.file === null ? null : promptLevel(project.file, project.values?.orchs?.append_system_prompt);
 }
 
-/** The install's level. The merged value is the install's whenever the project names no file. */
-function installLevel(project: ProjectSettings, installFile: string): PromptLevel {
-  return promptLevel(installFile, project.settings.orchs.append_system_prompt);
+/** The global file's level. The merged value is the global file's whenever the project names no file. */
+function globalLevel(project: ProjectSettings, globalFile: string): PromptLevel {
+  return promptLevel(globalFile, project.settings.orchs.append_system_prompt);
 }
 
 function parseEntries(text: string): PromptEntry[] {
@@ -98,27 +98,27 @@ function writeEntries(file: PromptFile, entries: readonly PromptEntry[]): Prompt
 
 /**
  * The entries for this project's agents. A project that names a file, or has entries in its
- * default file, decides. Otherwise the install level does. Empty when neither has any.
+ * default file, decides. Otherwise the global level does. Empty when neither has any.
  */
-export function appendedEntries(project: ProjectSettings, installFile: string): readonly PromptEntry[] {
+export function appendedEntries(project: ProjectSettings, globalFile: string): readonly PromptEntry[] {
   const own = projectLevel(project);
   const entries = own === null ? [] : readEntries(own.file);
   if (own !== null && (entries.length > 0 || own.file.kind === "named")) return entries;
-  return readEntries(installLevel(project, installFile).file);
+  return readEntries(globalLevel(project, globalFile).file);
 }
 
-/** The level this manager writes. A view writes the install file. */
+/** The level this manager writes. A view writes the global file. */
 function managedLevel(settings: SettingsManager): PromptLevel {
   const scope = settings.scope;
   switch (scope.kind) {
-    case "install":
+    case "global":
     case "view": {
-      const install = installManagerOf(settings);
-      return installLevel(installOnlySettings(install), install.file);
+      const global = globalManagerOf(settings);
+      return globalLevel(globalOnlySettings(global), global.file);
     }
     case "project": {
       const project = managedProjectSettings(settings, scope);
-      return projectLevel(project) ?? installLevel(project, scope.install.file);
+      return projectLevel(project) ?? globalLevel(project, scope.global.file);
     }
     default: {
       const exhaustive: never = scope;
@@ -147,7 +147,7 @@ export function removePromptEntry(settings: SettingsManager, position: number): 
 }
 
 /** Drop every entry this level adds: delete its default file, and stop reading a file the user
- *  named, which stays on disk. A project level then falls back to the install level. */
+ *  named, which stays on disk. A project level then falls back to the global level. */
 export function clearPromptEntries(settings: SettingsManager): PromptEntries {
   const { directory, file } = managedLevel(settings);
   if (file.kind === "named") clearSettingsValue(settings, APPEND_SYSTEM_KEY);

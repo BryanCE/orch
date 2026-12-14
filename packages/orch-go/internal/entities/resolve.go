@@ -4,7 +4,7 @@ import (
 	"context"
 	"strings"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
+	selfid "github.com/BryanCE/orch/packages/orch-go/internal/identity/self"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
 	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
@@ -65,7 +65,7 @@ func CallerMayResolveFor(ctx context.Context, db *store.Store, credential orchd.
 	if kind == types.CallerKindOperator {
 		return true, nil
 	}
-	caller, err := identity.SelfIdentityOf(ctx, db, credential)
+	caller, err := selfid.SelfIdentityOf(ctx, db, credential)
 	if err != nil || caller == nil {
 		return false, err
 	}
@@ -209,7 +209,7 @@ func refuseBehindWall(ctx context.Context, db *store.Store, credential orchd.Cal
 		return err
 	}
 	if foreign != nil {
-		self, err := identity.SelfIdentityOf(ctx, db, credential)
+		self, err := selfid.SelfIdentityOf(ctx, db, credential)
 		if err != nil {
 			return err
 		}

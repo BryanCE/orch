@@ -16,8 +16,9 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
-	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
+	"github.com/BryanCE/orch/packages/orch-go/internal/policy/placement"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
+	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared/session"
 	"github.com/BryanCE/orch/packages/orch-go/internal/text"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -73,11 +74,11 @@ func PipedText(sourceName, instruction, result string) string {
 type deliveryIdentity struct {
 	Target string
 	Name   string
-	Action commands.DeliveryAction
+	Action shared.DeliveryAction
 }
 
 func reportDelivery(identity deliveryIdentity, id string, ack types.DeliveryAck, json bool, suffix string) error {
-	return commands.WriteDelivery(commands.Delivery{Target: identity.Target, Name: identity.Name, Action: identity.Action, ID: id, Ack: ack}, commands.DeliveryOptions{JSON: json, Suffix: &suffix})
+	return shared.WriteDelivery(shared.Delivery{Target: identity.Target, Name: identity.Name, Action: identity.Action, ID: id, Ack: ack}, shared.DeliveryOptions{JSON: json, Suffix: &suffix})
 }
 
 // CmdPipe hands the first agent's result to the second.
@@ -128,7 +129,7 @@ func CmdPipe(ctx context.Context, services types.DaemonClient, args []string) er
 	if err != nil {
 		return err
 	}
-	return reportDelivery(deliveryIdentity{Target: destinationKey, Name: commands.TargetName(resolvedDestination), Action: commands.DeliveryActionPipe}, result.Id, types.DeliveryAck(result.Ack), json, " from "+sourceName)
+	return reportDelivery(deliveryIdentity{Target: destinationKey, Name: commands.TargetName(resolvedDestination), Action: shared.DeliveryActionPipe}, result.Id, types.DeliveryAck(result.Ack), json, " from "+sourceName)
 }
 
 func readMessage(ctx context.Context, services types.DaemonClient, invocation cli.Invocation) error {
@@ -221,7 +222,7 @@ func heldTargets(ctx context.Context, services types.DaemonClient, self commands
 				break
 			}
 		}
-		targets[i] = namedTarget{Key: key, Name: commands.DisplayName(name, key)}
+		targets[i] = namedTarget{Key: key, Name: shared.DisplayName(name, key)}
 	}
 	return targets, nil
 }
@@ -305,9 +306,9 @@ func CmdMessage(ctx context.Context, services types.DaemonClient, args []string)
 	for _, outcome := range outcomes {
 		if outcome.Sent {
 			allRefused = false
-			action := commands.DeliveryActionMessage
+			action := shared.DeliveryActionMessage
 			if outcome.Result.Answered {
-				action = commands.DeliveryActionAnswer
+				action = shared.DeliveryActionAnswer
 			}
 			if err := reportDelivery(deliveryIdentity{Target: outcome.Key, Name: outcome.Name, Action: action}, outcome.Result.Id, types.DeliveryAck(outcome.Result.Ack), json, suffix); err != nil {
 				return err
@@ -485,7 +486,7 @@ func recordAdoptedAgent(ctx context.Context, services types.DaemonClient, self c
 	// An agent whose environment can address nothing has no process orch can watch, and adopting it
 	// would register a row that reads as dead at once.
 	if ent.Backend == nil || ent.PaneId == nil {
-		return commands.Die(fmt.Sprintf("cannot adopt %s: it sits in no pane orch can read, so orch cannot watch it. Spawn it with orch instead.", commands.DisplayName(ent.Name, ent.Key)))
+		return commands.Die(fmt.Sprintf("cannot adopt %s: it sits in no pane orch can read, so orch cannot watch it. Spawn it with orch instead.", shared.DisplayName(ent.Name, ent.Key)))
 	}
 	cwd, err := os.Getwd()
 	if err != nil {
@@ -618,13 +619,13 @@ func CmdDispatch(ctx context.Context, services types.DaemonClient, args []string
 	if err != nil {
 		return err
 	}
-	var workerPlace *authority.WorkerPlace
+	var workerPlace *placement.WorkerPlace
 	if resolved.View != nil {
-		workerPlace = &authority.WorkerPlace{}
+		workerPlace = &placement.WorkerPlace{}
 		workerPlace.Environment.Cwd = resolved.View.Environment.Cwd
 		workerPlace.Environment.Branch = resolved.View.Environment.Branch
 	}
-	headerContext := authority.WorkerHeaderContextOf(self, current, workerPlace)
+	headerContext := placement.WorkerHeaderContextOf(self, current, workerPlace)
 	result, err := DispatchToAgent(ctx, services, services.Logger, key, resolved.Prompt, types.DispatchToAgentOptions{Raw: resolved.Raw, Harness: resolved.Adapter, Context: &headerContext, Gov: &gov})
 	if err != nil {
 		return err
@@ -636,7 +637,7 @@ func CmdDispatch(ctx context.Context, services types.DaemonClient, args []string
 	}
 	// The id names this dispatch in `orch status` (.dispatchId): matching the two proves the agent runs
 	// the prompt this command sent, not some other delivery.
-	return reportDelivery(deliveryIdentity{Target: key, Name: effectiveName, Action: commands.DeliveryActionDispatch}, result.ID, result.Ack, resolved.JSON, "")
+	return reportDelivery(deliveryIdentity{Target: key, Name: effectiveName, Action: shared.DeliveryActionDispatch}, result.ID, result.Ack, resolved.JSON, "")
 }
 
 // DispatchFlags is the dispatch spec's flags as the resolvers read them.

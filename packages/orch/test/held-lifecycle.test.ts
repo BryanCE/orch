@@ -17,7 +17,7 @@ import { closeAllStores } from "../src/store/connection.ts";
 import { placeHere } from "../src/process-place.ts";
 import { recordingLogger } from "./helpers/logger.ts";
 import type { AgentState } from "../src/agent-state.ts";
-import { writeClaudeInstallSettings } from "./helpers/settings.ts";
+import { writeClaudeGlobalSettings } from "./helpers/settings.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import type { DaemonState } from "../src/daemon/server/state.ts";
 import type { HostGreeting } from "../src/protocol/shapes/host.ts";
@@ -137,7 +137,7 @@ describe("reload and restart of an agent held on a linked host", () => {
   test("restart with another --harness relaunches the PTY on that harness, and both hosts record it", async () => {
     const held = await heldFar("lc-4");
     // A claude launch on the far host reads that install's hooks.
-    writeClaudeInstallSettings(held.far.orchDir);
+    writeClaudeGlobalSettings(held.far.orchDir);
     bridgeReportsOnRelaunch(held);
     const outcome = await applyLifecycle(held.near, { target: held.key, request: { verb: "restart", harness: "claude", model: "haiku", thinking: null, form: null } });
     expect(outcome).toMatchObject({ ok: true, reason: null, relaunched: { harnessId: "claude", model: "haiku" } });

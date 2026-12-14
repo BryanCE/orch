@@ -21,13 +21,15 @@ type IgnoredPresenceRecord struct {
 	Path   string `json:"path"`
 	Reason string `json:"reason"`
 }
-type CheckStatus string
+
+// CheckStatus is the outcome of one doctor check.
+type CheckStatus = orchd.CheckStatus
 
 const (
-	CheckStatusOk   CheckStatus = "ok"
-	CheckStatusWarn CheckStatus = "warn"
-	CheckStatusFail CheckStatus = "fail"
-	CheckStatusSkip CheckStatus = "skip"
+	CheckStatusOk   = orchd.CheckStatusOk
+	CheckStatusWarn = orchd.CheckStatusWarn
+	CheckStatusFail = orchd.CheckStatusFail
+	CheckStatusSkip = orchd.CheckStatusSkip
 )
 
 type CheckResult struct {

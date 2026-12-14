@@ -6,7 +6,6 @@ import (
 	"fmt"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/grants"
-	"github.com/BryanCE/orch/packages/orch-go/internal/grants/refusal"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -25,10 +24,10 @@ func requirePending(ctx context.Context, db *store.Store, id string) error {
 		return err
 	}
 	if state == "unknown" {
-		return refusal.GuardRefusal{Code: "unknown", Message: fmt.Sprintf("no grant request %s", id)}
+		return grants.GuardRefusal{Code: "unknown", Message: fmt.Sprintf("no grant request %s", id)}
 	}
 	if state == "decided" {
-		return refusal.GuardRefusal{Code: "decided", Message: fmt.Sprintf("grant request %s is decided already: a request is decided once", id)}
+		return grants.GuardRefusal{Code: "decided", Message: fmt.Sprintf("grant request %s is decided already: a request is decided once", id)}
 	}
 	return nil
 }
@@ -50,7 +49,7 @@ func (g grantGuard) Signing(context.Context) (*types.GrantSigning, error) {
 
 func (g grantGuard) Approve(ctx context.Context, id string) (float64, error) {
 	if !g.chosen {
-		return 0, refusal.GuardRefusal{Code: "not-chosen", Message: "no way of approving grants is chosen, so none is approved: choose one in orch settings, on the grants.signer row"}
+		return 0, grants.GuardRefusal{Code: "not-chosen", Message: "no way of approving grants is chosen, so none is approved: choose one in orch settings, on the grants.signer row"}
 	}
 	if err := requirePending(ctx, g.db, id); err != nil {
 		return 0, err
@@ -72,13 +71,13 @@ func (g grantGuard) Deny(ctx context.Context, id string) error {
 }
 
 func (grantGuard) Challenge(context.Context, string) (types.GuardChallenge, error) {
-	return types.GuardChallenge{}, refusal.GuardRefusal{Code: "signing-off", Message: noSignature}
+	return types.GuardChallenge{}, grants.GuardRefusal{Code: "signing-off", Message: noSignature}
 }
 
 func (grantGuard) ApproveSigned(context.Context, string, string, string) (float64, error) {
-	return 0, refusal.GuardRefusal{Code: "signing-off", Message: noSignature}
+	return 0, grants.GuardRefusal{Code: "signing-off", Message: noSignature}
 }
 
 func (grantGuard) SetSigning(context.Context, types.SigningChoice, *orchd.EnrolledKey) (types.SigningStep, error) {
-	return types.SigningStep{}, refusal.GuardRefusal{Code: "signing-off", Message: noSignature}
+	return types.SigningStep{}, grants.GuardRefusal{Code: "signing-off", Message: noSignature}
 }

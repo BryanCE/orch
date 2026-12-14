@@ -27,7 +27,7 @@ func ScanHost(ctx context.Context, state *server.DaemonState, params wire.HostSc
 	if err := authority.RequireOperator(ctx, db, params.Caller, hostAdd); err != nil {
 		return wire.HostScanResult{}, err
 	}
-	settings, err := server.InstallSettings(ctx, state)
+	settings, err := server.GlobalSettings(ctx, state)
 	if err != nil {
 		return wire.HostScanResult{}, err
 	}
@@ -44,7 +44,7 @@ func TrustHost(ctx context.Context, state *server.DaemonState, params wire.HostT
 	if err := authority.RequireOperator(ctx, db, params.Caller, hostAdd); err != nil {
 		return wire.HostTrustResult{}, err
 	}
-	settings, err := server.InstallSettings(ctx, state)
+	settings, err := server.GlobalSettings(ctx, state)
 	if err != nil {
 		return wire.HostTrustResult{}, err
 	}
@@ -56,7 +56,7 @@ func TrustHost(ctx context.Context, state *server.DaemonState, params wire.HostT
 
 // HostKey makes orch's own key and says how to put it in place on the host.
 func HostKey(ctx context.Context, state *server.DaemonState, params wire.HostKeyParams, runner run.Runner) (wire.HostKeyResult, error) {
-	settings, err := server.InstallSettings(ctx, state)
+	settings, err := server.GlobalSettings(ctx, state)
 	if err != nil {
 		return wire.HostKeyResult{}, err
 	}
@@ -133,7 +133,7 @@ func AuthorizeHostHandler(state *server.DaemonState) func(ctx context.Context, p
 		if err := authority.RequireOperator(ctx, db, params.Caller, hostAdd); err != nil {
 			return wire.HostAuthorizeResult{}, err
 		}
-		settings, err := server.InstallSettings(ctx, state)
+		settings, err := server.GlobalSettings(ctx, state)
 		if err != nil {
 			return wire.HostAuthorizeResult{}, err
 		}

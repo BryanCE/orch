@@ -18,12 +18,6 @@ import (
 // STALE_TASK_AGE_MS is the age at which a queued task is considered stale.
 const STALE_TASK_AGE_MS int64 = 24 * 60 * 60 * 1000
 
-// TaskRec is a queued task and its current state.
-type TaskRec = orchd.Task
-
-// TaskOptions are the validated options for a queued task.
-type TaskOptions = orchd.TaskOptions
-
 // PackIntakeRec is a period during which a pack accepted queued tasks.
 type PackIntakeRec = orchd.PackIntake
 

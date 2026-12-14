@@ -91,7 +91,7 @@ func repairOnce(ctx context.Context, state types.RepairState, file string, statu
 // they save, and a defect they leave alone survives untouched: a key one letter off a real one
 // holds a value they typed, and orch is not entitled to decide it was junk.
 func RepairSettingsFile(ctx context.Context, layers SettingsLayers) (bool, error) {
-	manager := layers.Install
+	manager := layers.Global
 	file := string(manager.File())
 	var status *string
 	for {

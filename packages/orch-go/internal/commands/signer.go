@@ -15,7 +15,7 @@ import (
 	"os"
 	"runtime"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/grants/garm"
+	"github.com/BryanCE/orch/packages/orch-go/internal/grants/garm/terminal"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
@@ -80,12 +80,12 @@ func garmBinaryPath() string {
 	if err != nil {
 		executable = ""
 	}
-	return garm.GarmBinary(os.Getenv, util.OrchRootAbove(executable), runtime.GOOS, runtime.GOARCH)
+	return terminal.GarmBinary(os.Getenv, util.OrchRootAbove(executable), runtime.GOOS, runtime.GOARCH)
 }
 
 // runGuardHere runs garm's verb as signer on this terminal.
 func runGuardHere(ctx context.Context, services types.DaemonClient, verb string, signer types.GuardSigner, input string, runner run.Runner) (string, error) {
-	return garm.RunGuard(ctx, services.OrchDir, verb, signer, input, garmBinaryPath(), os.Environ(), os.Stderr, runner)
+	return terminal.RunGuard(ctx, services.OrchDir, verb, signer, input, garmBinaryPath(), os.Environ(), os.Stderr, runner)
 }
 
 func forgetReplaced(ctx context.Context, services types.DaemonClient, before, after *types.GuardSigner, runner run.Runner) {

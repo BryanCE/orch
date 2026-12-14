@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/grants/refusal"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -70,19 +69,19 @@ func (g originGuard) Spend(ctx context.Context, action types.GrantAction, by *st
 	return g.GrantLayerGuard.Spend(ctx, OriginAction(action, g.origin), by)
 }
 func (g originGuard) Approve(context.Context, string) (float64, error) {
-	return 0, refusal.GuardRefusal{Code: refusal.GuardRefusalCode("signing-off"), Message: decidedThere}
+	return 0, GuardRefusal{Code: GuardRefusalCode("signing-off"), Message: decidedThere}
 }
 func (g originGuard) Deny(context.Context, string) error {
-	return refusal.GuardRefusal{Code: refusal.GuardRefusalCode("signing-off"), Message: decidedThere}
+	return GuardRefusal{Code: GuardRefusalCode("signing-off"), Message: decidedThere}
 }
 func (g originGuard) Challenge(context.Context, string) (types.GuardChallenge, error) {
-	return types.GuardChallenge{}, refusal.GuardRefusal{Code: refusal.GuardRefusalCode("signing-off"), Message: decidedThere}
+	return types.GuardChallenge{}, GuardRefusal{Code: GuardRefusalCode("signing-off"), Message: decidedThere}
 }
 func (g originGuard) ApproveSigned(context.Context, string, string, string) (float64, error) {
-	return 0, refusal.GuardRefusal{Code: refusal.GuardRefusalCode("signing-off"), Message: decidedThere}
+	return 0, GuardRefusal{Code: GuardRefusalCode("signing-off"), Message: decidedThere}
 }
 func (g originGuard) SetSigning(context.Context, types.SigningChoice, *orchd.EnrolledKey) (types.SigningStep, error) {
-	return types.SigningStep{}, refusal.GuardRefusal{Code: refusal.GuardRefusalCode("signing-off"), Message: decidedThere}
+	return types.SigningStep{}, GuardRefusal{Code: GuardRefusalCode("signing-off"), Message: decidedThere}
 }
 
 const decidedThere = "this request is decided on the host that asked for its agent: the human answers it there, with orch grant"

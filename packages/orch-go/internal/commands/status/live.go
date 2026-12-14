@@ -15,6 +15,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/tui"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 func twoDigits(value int) string {
@@ -134,7 +135,7 @@ func CmdStatusLive(ctx context.Context, services types.Services, options StatusO
 	if options.JSON {
 		return commands.Die("--live renders a terminal table; drop --json")
 	}
-	if !commands.IsTerminal(os.Stdout) || !commands.IsTerminal(os.Stdin) {
+	if !util.IsTerminal(os.Stdout) || !util.IsTerminal(os.Stdin) {
 		return commands.Die("--live needs a terminal")
 	}
 	if err := client.EnsureDaemon(ctx, os.Getenv, services.OrchDir, services.Logger, commands.Stdout); err != nil {

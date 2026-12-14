@@ -20,7 +20,7 @@ func hostTestState(t *testing.T) (context.Context, *server.DaemonState) {
 	state.Hosts = link.NewHostLinks(ctx, link.HostLinkDeps{
 		OrchDir:  state.Directory,
 		Store:    state.Store.Get(),
-		Settings: func() types.InstallSettings { return types.InstallSettings{} },
+		Settings: func() types.GlobalSettings { return types.GlobalSettings{} },
 		Logger:   cleanTestLogger{},
 	})
 	t.Cleanup(state.Hosts.CloseAll)

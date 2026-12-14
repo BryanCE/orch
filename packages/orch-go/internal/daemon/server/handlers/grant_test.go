@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	grantrefusal "github.com/BryanCE/orch/packages/orch-go/internal/grants/refusal"
+	"github.com/BryanCE/orch/packages/orch-go/internal/grants"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -55,15 +55,15 @@ func TestApproveFor(t *testing.T) {
 	if expires, err := ApproveFor(ctx, fakeGuard{approve: 5}, "g1", "g1"); err != nil || expires != 5 {
 		t.Fatalf("got %v %v", expires, err)
 	}
-	signature := fakeGuard{approveErr: grantrefusal.GuardRefusal{Code: "signature-required", Message: "x"}}
+	signature := fakeGuard{approveErr: grants.GuardRefusal{Code: "signature-required", Message: "x"}}
 	if _, err := ApproveFor(ctx, signature, "g1", "typed"); err == nil || !strings.HasPrefix(err.Error(), "approving grant typed takes your signature") {
 		t.Fatalf("unexpected error %v", err)
 	}
-	notChosenGuard := fakeGuard{approveErr: grantrefusal.GuardRefusal{Code: "not-chosen", Message: "x"}}
+	notChosenGuard := fakeGuard{approveErr: grants.GuardRefusal{Code: "not-chosen", Message: "x"}}
 	if _, err := ApproveFor(ctx, notChosenGuard, "g1", "g1"); err == nil || !strings.HasPrefix(err.Error(), "grant g1 cannot be approved") {
 		t.Fatalf("unexpected error %v", err)
 	}
-	off := fakeGuard{approveErr: grantrefusal.GuardRefusal{Code: "signing-off", Message: "x"}}
+	off := fakeGuard{approveErr: grants.GuardRefusal{Code: "signing-off", Message: "x"}}
 	if _, err := ApproveFor(ctx, off, "g1", "g1"); err == nil || !strings.Contains(err.Error(), "takes no signature") {
 		t.Fatalf("unexpected error %v", err)
 	}
@@ -79,7 +79,7 @@ func TestChallengeAndSignedFor(t *testing.T) {
 	if err != nil || result.Id != "typed" || result.Nonce != "n" || result.ExpiresAt != 9 {
 		t.Fatalf("got %v %v", result, err)
 	}
-	denied := fakeGuard{approveErr: grantrefusal.GuardRefusal{Code: "consent", Message: "no consent"}}
+	denied := fakeGuard{approveErr: grants.GuardRefusal{Code: "consent", Message: "no consent"}}
 	if _, err := ApproveSignedFor(ctx, denied, "g1", "typed", "n", "s"); err == nil || err.Error() != "grant typed is not approved: no consent." {
 		t.Fatalf("unexpected error %v", err)
 	}

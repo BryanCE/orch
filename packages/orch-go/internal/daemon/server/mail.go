@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	dispatch "github.com/BryanCE/orch/packages/orch-go/internal/control/dispatch"
-	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
+	selfid "github.com/BryanCE/orch/packages/orch-go/internal/identity/self"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
@@ -209,7 +209,7 @@ func outboxPayloadOf(payload any) (OutboxPayload, bool) {
 // ReadMail is the full text of one message the caller sent or received, named by its id or the
 // start of it.
 func ReadMail(ctx context.Context, db *store.Store, credential orchd.Caller, code string) (Mail, error) {
-	self, err := identity.SelfIdentityOf(ctx, db, credential)
+	self, err := selfid.SelfIdentityOf(ctx, db, credential)
 	if err != nil {
 		return Mail{}, err
 	}

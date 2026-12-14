@@ -1,0 +1,84 @@
+package sinks
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/host"
+	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+)
+
+func TestDingParity(t *testing.T) {
+	// The script recorded the real environment's PATH, so the Go side reads the same one.
+	getenv := os.Getenv
+	for _, call := range parity.Calls(t, "scripts/parity/notify/ding.ts") {
+		var got any
+		switch call.Fn {
+		case "soundTierBinaries":
+			got = SoundTierBinaries()
+		case "soundAvailable":
+			got = SoundAvailable(getenv)
+		default:
+			t.Fatalf("unknown parity function %q", call.Fn)
+		}
+		parity.Same(t, call, got)
+	}
+}
+
+func TestPlayDingRunsPlayersInSourceOrder(t *testing.T) {
+	current := tiersFor(host.HostOsCurrent())
+	directory := t.TempDir()
+	for _, tier := range current.tiers {
+		name := tier.bin
+		if runtime.GOOS == "windows" {
+			name += ".EXE"
+		}
+		mode := os.FileMode(0o700)
+		if runtime.GOOS == "windows" {
+			mode = 0o600
+		}
+		if err := os.WriteFile(filepath.Join(directory, name), nil, mode); err != nil {
+			t.Fatal(err)
+		}
+	}
+	getenv := func(key string) string {
+		if key == "PATH" {
+			return directory
+		}
+		if key == "ORCH_DING_SOUND" {
+			return "/recorded/sound"
+		}
+		return ""
+	}
+	var tried []string
+	var bell string
+	played := PlayDing(context.Background(), getenv, func(path string) bool { return path == "/recorded/sound" }, func(_ context.Context, name string, args ...string) ([]byte, error) {
+		tried = append(tried, name+" "+strings.Join(args, " "))
+		if len(tried) < len(current.tiers) {
+			return nil, os.ErrNotExist
+		}
+		return nil, nil
+	}, func(device string) { bell = device })
+	if !played || bell != "" || len(tried) != len(current.tiers) {
+		t.Fatalf("played=%t bell=%q tried=%q", played, bell, tried)
+	}
+	for index, tier := range current.tiers {
+		want := tier.bin + " " + strings.Join(tier.args("/recorded/sound"), " ")
+		if tried[index] != want {
+			t.Fatalf("try %d = %q, want %q", index, tried[index], want)
+		}
+	}
+}
+
+func TestPlayDingFallsBackToBell(t *testing.T) {
+	var rung string
+	started := false
+	played := PlayDing(context.Background(), func(string) string { return "" }, func(string) bool { return false }, func(context.Context, string, ...string) ([]byte, error) { started = true; return nil, nil }, func(device string) { rung = device })
+	if played || started || rung == "" {
+		t.Fatalf("played=%t started=%t rung=%q", played, started, rung)
+	}
+}

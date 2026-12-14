@@ -34,7 +34,7 @@ func TestDisplayParity(t *testing.T) {
 			if arg.Scope.Kind == types.SettingsScopeKindProject {
 				manager.scope = types.ProjectSettingsScope{}
 			} else {
-				manager.scope = types.InstallSettingsScope{}
+				manager.scope = types.GlobalSettingsScope{}
 			}
 			parity.Same(t, call, LayerLabel(manager))
 		case "displayValue":

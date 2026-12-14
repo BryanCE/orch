@@ -85,14 +85,14 @@ export const RPC_PARAMS = {
   lifecycle: GOVERNANCE.extend({ target: nonBlank.describe("The agent whose harness is reloaded or restarted, as the caller names it."), request: LIFECYCLE_REQUEST }),
   /** Re-read settings.json now, as an edit would. */
   "settings-reload": z.undefined(),
-  /** The settings files as they stand: the install file, and `project`'s file when it has one.
+  /** The settings files as they stand: the global file, and `project`'s file when it has one.
    *  With `host`, that linked host's, read by its orchd. */
   "settings-read": GOVERNANCE.extend({ host: HOST_NAME.optional().describe("The linked host whose settings file is read, or absent for this machine."), project: PROJECT_NAME.optional().describe("The project whose settings file is read, when one is given.") }),
   /** One file's change: the text the client read and the text it made. orchd applies the keys
-   *  that changed to the file as it is now. Null `project` is the install file. */
-  "settings-write": onHost("The linked host whose settings file is written, or null for this machine.", { project: PROJECT_NAME.nullable().describe("The project whose settings file is written, or null for the install file."), base: z.string().nullable().describe("The settings file text the client read, or null when there was none."), next: z.string().describe("The settings file text the client wants written.") }),
+   *  that changed to the file as it is now. Null `project` is the global file. */
+  "settings-write": onHost("The linked host whose settings file is written, or null for this machine.", { project: PROJECT_NAME.nullable().describe("The project whose settings file is written, or null for the global file."), base: z.string().nullable().describe("The settings file text the client read, or null when there was none."), next: z.string().describe("The settings file text the client wants written.") }),
   "skills-install": onHost("The linked host the skills are installed on, or null for this machine.", { store: z.string().min(1).describe("The directory the skills are stored in."), link: z.array(z.string().min(1)).describe("The skill paths to link into the harnesses.") }),
-  "prompt-entries": onHost("The linked host the prompt entries are changed on, or null for this machine.", { project: PROJECT_NAME.nullable().describe("The project whose prompt entries are changed, or null for the install file."), change: PROMPT_CHANGE }),
+  "prompt-entries": onHost("The linked host the prompt entries are changed on, or null for this machine.", { project: PROJECT_NAME.nullable().describe("The project whose prompt entries are changed, or null for the global file."), change: PROMPT_CHANGE }),
   /** What each named harness says it can run, read by orchd through that harness's adapter. */
   "harness-catalogues": z.object({ harnesses: adaptersOf("The harnesses whose catalogues are read."), host: HOST_NAME.nullable().describe("The linked host the catalogues are read from, or null for this machine.") }),
   /** Forget every stored model catalogue and ask the harnesses again; answers once all have. */
@@ -369,7 +369,7 @@ export const RPC_RESULTS = {
   "settings-reload": OK,
   "settings-read": z.object({
     host: z.string().nullable().describe("The host name."),
-    install: z.object({ file: z.string().describe("The file path."), text: z.string().nullable().describe("The text.") }).describe("The install value."),
+    global: z.object({ file: z.string().describe("The file path."), text: z.string().nullable().describe("The text.") }).describe("The global value."),
     project: z.object({ directory: z.string().describe("The directory path."), file: z.string().describe("The file path."), text: z.string().nullable().describe("The text.") }).nullable().describe("The project value."),
   }),
   "settings-write": z.object({ host: z.string().nullable().describe("The host name."), file: z.string().describe("The file path."), text: z.string().describe("The text."), rewrote: z.array(z.string()).describe("The settings keys that were rewritten.") }),

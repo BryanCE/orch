@@ -15,8 +15,9 @@
  * 1. a TypeScript module or a Go file is in no row, or a row names a file that does not exist;
  * 2. either side of a pair changed since the two were last matched. Make the same change on the
  *    other side, then record the pair as matched with `bun run parity:stamp <ts module>...`;
- * 3. an exported TypeScript function has no Go function or method of its name in PascalCase in
- *    the packages of the row's Go files;
+ * 3. an exported TypeScript function has no Go function, method or type of its name in the
+ *    packages of the row's Go files. Names compare without case, so `agentById` matches
+ *    `AgentByID` and an unexported `agentById`;
  * 4. a pair has no Go test, in the packages of its Go files, that runs a parity script importing
  *    the module;
  * 5. a parity script that no other parity script imports is run by no Go test.
@@ -187,12 +188,21 @@ function goFilesIn(directory: string, keep: (name: string) => boolean): string[]
   return readdirSync(absolute).filter((name) => keep(name) && statSync(join(absolute, name)).isFile()).map((name) => join(absolute, name));
 }
 
-/** Every Go func and method name declared in the row's packages. */
+/**
+ * Every Go func, method and type name declared in the row's packages, in lower case. Go spells an
+ * initialism in capitals (`AgentByID` for `agentById`), keeps a helper unexported where TypeScript
+ * exports it, and ports a class or a factory as a type with a constructor, so a name matches without
+ * case and a type of the name counts.
+ */
 function goFunctionNames(row: ParityRow): Set<string> {
   const names = new Set<string>();
   for (const directory of packagesOf(row)) {
     for (const file of goFilesIn(directory, isGoSource)) {
-      for (const match of text(file).matchAll(/^func\s+(?:\([^)]*\)\s*)?([A-Za-z_]\w*)\s*[[(]/gm)) names.add(match[1] ?? "");
+      const source = text(file);
+      for (const match of source.matchAll(/^func\s+(?:\([^)]*\)\s*)?([A-Za-z_]\w*)\s*[[(]/gm)) names.add((match[1] ?? "").toLowerCase());
+      for (const match of source.matchAll(/^(?:type\s+|\t)([A-Za-z_]\w*)(?:\[[^\]]*\])?\s+(?:=\s*)?(?:struct|interface|func|map|\[|\*|[A-Za-z_])/gm)) {
+        if (match[0].startsWith("type")) names.add((match[1] ?? "").toLowerCase());
+      }
     }
   }
   return names;
@@ -205,7 +215,7 @@ export function functionFailures(rows: readonly ParityRow[]): string[] {
     if (!isPair(row) || !existsSync(join(orchRoot, row.ts))) continue;
     const names = goFunctionNames(row);
     for (const name of exportedFunctions(text(join(orchRoot, row.ts)))) {
-      if (!names.has(pascal(name))) failures.push(`${row.ts}: no Go func ${pascal(name)}`);
+      if (!names.has(pascal(name).toLowerCase())) failures.push(`${row.ts}: no Go func ${pascal(name)}`);
     }
   }
   return failures;

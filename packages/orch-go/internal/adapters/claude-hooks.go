@@ -3,7 +3,6 @@ package adapters
 import (
 	"path/filepath"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/runtime"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
@@ -17,19 +16,26 @@ var ClaudeHookMatchers = map[string]string{
 	"Notification": "permission_prompt|elicitation_dialog|elicitation_url_dialog",
 }
 
+// siblingBinary finds a Go binary beside the running executable. It is a variable so a test can name the
+// binary a Go test process cannot find beside itself.
+var siblingBinary = util.Sibling
+
 // ClaudeHooksSettingsPath returns the settings file a hooks launch reads.
 func ClaudeHooksSettingsPath(orchDir types.OrchDir) string {
 	return filepath.Join(string(orchDir), "claude", "settings.hooks.json")
 }
 
-// ClaudeHookShimPath returns the built hook shim inside a package root.
-func ClaudeHookShimPath(root string) string {
-	return filepath.Join(root, "dist", "scripts", "claude-hooks.js")
+// ClaudeHookShimPath returns the path of the Claude hook command, orch-claude-hook, beside the running executable.
+func ClaudeHookShimPath() (string, error) {
+	return siblingBinary(util.BinaryClaudeHook)
 }
 
-// ClaudeHookCommand builds the exact settings.json command for one orch Claude hook event.
-func ClaudeHookCommand(getenv func(string) string, shim string, event string, runtimeValue runtime.OrchRuntime, orchDir types.OrchDir) string {
-	transcriptRoot := util.ToolDir(getenv, "CLAUDE_CONFIG_DIR", ".claude")
-	argv := runtime.RuntimeArgv(getenv, runtimeValue, shim, []string{event}, types.ShimScope{OrchDir: orchDir, ReadOnly: []string{transcriptRoot}})
-	return util.ShellLine(argv)
+// ClaudeHookCommand builds the exact settings.json command for one orch Claude hook event: the hook binary
+// followed by the event name.
+func ClaudeHookCommand(event string) (string, error) {
+	binary, err := ClaudeHookShimPath()
+	if err != nil {
+		return "", err
+	}
+	return util.ShellLine([]string{binary, event}), nil
 }

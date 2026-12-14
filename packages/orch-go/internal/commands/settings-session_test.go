@@ -11,7 +11,7 @@ func TestProjectDirectoryOf(t *testing.T) {
 	text := `{"schemaVersion":1,"runtime":"bun","enabled":{"adapters":[],"backends":[]}}`
 	install := settings.SettingsManagerOver(settings.InMemorySettingsStorage(&text, settings.ReportedSettingsPath("/tmp/orch/settings.json")))
 	if got := ProjectDirectoryOf(install); got != nil {
-		t.Fatalf("install scope has no project, got %q", *got)
+		t.Fatalf("global scope has no project, got %q", *got)
 	}
 	project, err := settings.ProjectSettingsManager("/work/p", install, func(file types.SettingsFilePath) settings.SettingsStorage {
 		return settings.InMemorySettingsStorage(nil, file)

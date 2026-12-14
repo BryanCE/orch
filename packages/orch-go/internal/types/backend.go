@@ -335,19 +335,15 @@ type PlacedHandle string
 func (PlacedHandle) Kind() BackendHandleKind { return BackendHandlePlaced }
 
 // BackendId names one supported backend.
-type BackendId string
+type BackendId = orchd.BackendId
 
 const (
-	BackendIdHerdr    BackendId = "herdr"
-	BackendIdTmux     BackendId = "tmux"
-	BackendIdOrca     BackendId = "orca"
-	BackendIdHeadless BackendId = "headless"
-	BackendIdHeld     BackendId = "held"
+	BackendIdHerdr    = orchd.BackendIdHerdr
+	BackendIdTmux     = orchd.BackendIdTmux
+	BackendIdOrca     = orchd.BackendIdOrca
+	BackendIdHeadless = orchd.BackendIdHeadless
+	BackendIdHeld     = orchd.BackendIdHeld
 )
-
-func (v BackendId) Valid() bool {
-	return v == BackendIdHerdr || v == BackendIdTmux || v == BackendIdOrca || v == BackendIdHeadless || v == BackendIdHeld
-}
 
 // PlexerIds lists the terminal multiplexers orch integrates.
 var PlexerIds = [...]BackendId{BackendIdHerdr, BackendIdTmux, BackendIdOrca}
@@ -488,17 +484,13 @@ type ForegroundProcesses struct {
 }
 
 // TileFirstSplit is how a tab's first split runs.
-type TileFirstSplit string
+type TileFirstSplit = orchd.TileFirstSplit
 
 const (
-	TileFirstSplitRows        TileFirstSplit = "rows"
-	TileFirstSplitColumns     TileFirstSplit = "columns"
-	TileFirstSplitLongestEdge TileFirstSplit = "longest-edge"
+	TileFirstSplitRows        = orchd.Rows
+	TileFirstSplitColumns     = orchd.Columns
+	TileFirstSplitLongestEdge = orchd.LongestEdge
 )
-
-func (v TileFirstSplit) Valid() bool {
-	return v == TileFirstSplitRows || v == TileFirstSplitColumns || v == TileFirstSplitLongestEdge
-}
 
 // TilePlacement is where the next agent lands in a group.
 type TilePlacement struct {

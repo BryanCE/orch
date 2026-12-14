@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
-	"github.com/BryanCE/orch/packages/orch-go/internal/config"
 	client "github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/notify"
@@ -183,7 +182,7 @@ func (h *HerdrHud) sendMetadata(ctx context.Context, socket, paneID, status stri
 		"method": "pane.report_metadata",
 		"params": map[string]any{"pane_id": paneID, "source": herdrMetadataSource, "custom_status": status, "seq": seq},
 	}
-	go func() { _, _ = h.deps.Request(ctx, socket, payload, int64(config.PlexerTimeouts.HudSocketMs)) }()
+	go func() { _, _ = h.deps.Request(ctx, socket, payload, int64(backends.PlexerTimeouts.HudSocketMs)) }()
 }
 
 func randomBase36() string {

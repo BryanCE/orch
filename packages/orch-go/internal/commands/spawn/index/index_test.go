@@ -89,7 +89,7 @@ func TestPadEndCountsUTF16Units(t *testing.T) {
 type zeroSettings struct{}
 
 func (zeroSettings) File() types.SettingsFilePath { return "" }
-func (zeroSettings) Scope() types.SettingsScope   { return types.InstallSettingsScope{} }
+func (zeroSettings) Scope() types.SettingsScope   { return types.GlobalSettingsScope{} }
 func (zeroSettings) Current() (types.OrchSettings, error) {
 	return types.OrchSettings{}, nil
 }

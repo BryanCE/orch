@@ -11,7 +11,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/agentstate"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
-	"github.com/BryanCE/orch/packages/orch-go/internal/runtimes"
+	"github.com/BryanCE/orch/packages/orch-go/internal/runtime"
 	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings/fileschema"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
@@ -225,14 +225,14 @@ func notifyEntry(candidate any) (types.NotifyEntry, error) {
 func parseNotifyEntry(candidate any) (types.NotifyEntry, error) {
 	root := map[string]any{
 		SCHEMA_VERSION_KEY: SETTINGS_SCHEMA,
-		"runtime":          string(runtimes.OrchRuntimes[0]),
+		"runtime":          string(runtime.OrchRuntimes[0]),
 		"notify":           []any{candidate},
 	}
 	encoded, err := json.Marshal(root)
 	if err != nil {
 		return types.NotifyEntry{}, err
 	}
-	output, err := fileschema.Install(encoded)
+	output, err := fileschema.Global(encoded)
 	if err != nil {
 		var invalid *schema.Error
 		if errors.As(err, &invalid) {
@@ -362,8 +362,8 @@ func buildSettingRow(key, group, help string, writable bool, writer settingWrite
 		return settingRow{}, err
 	}
 	scope := "project"
-	if IsInstallOnlyKey(key) {
-		scope = "install"
+	if IsGlobalOnlyKey(key) {
+		scope = "global"
 	}
 	read := readerFor(key)
 	if read == nil {

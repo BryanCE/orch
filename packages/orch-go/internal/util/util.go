@@ -17,6 +17,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/buildstamp"
 	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 )
@@ -125,24 +126,19 @@ func PackageRoot(file string) (string, error) {
 	return root, nil
 }
 
-// OrchEntrypoint returns the installed orch entrypoint below root.
-func OrchEntrypoint(root string) string { return filepath.Join(root, "dist", "bin", "orch.js") }
+// OrchEntrypoint returns the orch CLI binary installed beside the running executable.
+func OrchEntrypoint() (string, error) { return Sibling(BinaryOrch) }
 
-// PackageManifestAt reads the installed package's published name and version.
-func PackageManifestAt(root string) (PackageManifest, error) {
-	file := filepath.Join(root, "package.json")
-	data, err := os.ReadFile(file)
-	if err != nil {
-		return PackageManifest{}, err
+// PackageManifestAt returns the orch package's published name and version stamped into this binary at
+// build time. An unstamped binary is an error.
+func PackageManifestAt() (PackageManifest, error) {
+	if buildstamp.PackageName == "" {
+		return PackageManifest{}, errors.New("the binary was built without -ldflags -X for buildstamp.PackageName")
 	}
-	var manifest PackageManifest
-	if err := json.Unmarshal(data, &manifest); err != nil {
-		return PackageManifest{}, err
+	if buildstamp.PackageVersion == "" {
+		return PackageManifest{}, errors.New("the binary was built without -ldflags -X for buildstamp.PackageVersion")
 	}
-	if manifest.Name == "" || manifest.Version == "" {
-		return PackageManifest{}, fmt.Errorf("%s names no package: the install is broken", file)
-	}
-	return manifest, nil
+	return PackageManifest{Name: buildstamp.PackageName, Version: buildstamp.PackageVersion}, nil
 }
 
 // ReinstallCommand returns the command that puts a missing shipped file back.
@@ -478,3 +474,12 @@ func EnsurePrivateDir(path string, mode fs.FileMode) error {
 
 // IsRecord reports whether value is a non-null object and not an array.
 func IsRecord(value any) bool { _, ok := value.(map[string]any); return ok }
+
+// StringSet returns the strings as a membership set.
+func StringSet(values []string) map[string]struct{} {
+	set := make(map[string]struct{}, len(values))
+	for _, value := range values {
+		set[value] = struct{}{}
+	}
+	return set
+}

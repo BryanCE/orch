@@ -14,7 +14,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/spawn"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
+	"github.com/BryanCE/orch/packages/orch-go/internal/policy/placement"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -253,7 +253,7 @@ func dispatchSpawnPrompts(ctx context.Context, services types.DaemonClient, self
 		return nil, err
 	}
 	dispatches := []dispatchRecord{}
-	maySpawn := authority.MaySpawnBelow(self.Depth, settingsFile.Fleet.MaxDepth)
+	maySpawn := placement.MaySpawnBelow(self.Depth, settingsFile.Fleet.MaxDepth)
 	for _, agent := range created {
 		var prompt *string
 		for _, plan := range request.Params.Agents {
@@ -277,7 +277,7 @@ func dispatchSpawnPrompts(ctx context.Context, services types.DaemonClient, self
 		}
 		dispatches = append(dispatches, dispatchRecord{Name: agent.Name, Key: agent.Key, Id: dispatched.ID, Ack: dispatched.Ack})
 		if !request.JSON {
-			if err := commands.WriteDelivery(commands.Delivery{Target: agent.Key, Name: agent.Name, Action: commands.DeliveryActionDispatch, ID: dispatched.ID, Ack: dispatched.Ack}, commands.DeliveryOptions{}); err != nil {
+			if err := shared.WriteDelivery(shared.Delivery{Target: agent.Key, Name: agent.Name, Action: shared.DeliveryActionDispatch, ID: dispatched.ID, Ack: dispatched.Ack}, shared.DeliveryOptions{}); err != nil {
 				return nil, err
 			}
 		}

@@ -5,6 +5,8 @@ import (
 	"os"
 	"syscall"
 	"unsafe"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 // The ioctls macOS grants, unlocks and names a pseudo-terminal with, from <sys/ttycom.h>.
@@ -28,7 +30,7 @@ func openPty() (*os.File, string, error) {
 		{ioctlPtyUnlock, 0},
 		{ioctlPtyName, uintptr(unsafe.Pointer(&name[0]))},
 	} {
-		if err := ioctl(master.Fd(), call.request, call.argument); err != nil {
+		if err := util.Ioctl(master.Fd(), call.request, call.argument); err != nil {
 			_ = master.Close()
 			return nil, "", err
 		}

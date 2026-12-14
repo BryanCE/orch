@@ -1,0 +1,23 @@
+// Command orch-claude-hook is the hook command Claude Code runs for each hook event. Claude Code names the event
+// as the argument and sends its JSON payload on stdin. The command reports the event to this machine's orchd, and
+// for a tool call it prints orchd's ruling on stdout. A failure exits 1 with the error on stderr.
+//
+// Claude Code's settings.json runs it as:
+//
+//	orch-claude-hook <HookEvent>
+package main
+
+import (
+	"context"
+	"fmt"
+	"os"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/extensions/claude"
+)
+
+func main() {
+	if err := claude.RunHook(context.Background(), os.Args[1:], os.Stdin, os.Stdout); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}

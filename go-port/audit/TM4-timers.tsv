@@ -1,0 +1,22 @@
+file	primitive	line	waits_for	verdict	reason
+packages/orch/src/util.ts	setTimeout	187	requested delay before promise resolves	pause	The helper delays its caller for the requested duration and names no event during the pause.
+packages/orch/src/util.ts	sleep	187	requested delay before promise resolves	pause	The helper delays its caller for the requested duration and names no event during the pause.
+packages/orch/src/util.ts	sleep	195	synchronous caller's requested delay	pause	The synchronous helper blocks for the requested duration and names no event during the pause.
+packages/orch-go/internal/adapters/claude-version.go	context.WithTimeout	34	Claude version command to finish	deadline	The timer bounds the external command, whose normal completion arrives as a process event but may never arrive.
+packages/orch-go/internal/adapters/claude.go	context.WithTimeout	746	Claude plugin validation command to finish	deadline	The timer bounds the external command, whose normal completion arrives as a process event but may never arrive.
+packages/orch-go/internal/adapters/model-catalogue.go	context.WithTimeout	142	model catalogue command to finish	deadline	The timer bounds an external command that normally exits by process event but could hang indefinitely.
+packages/orch-go/internal/adapters/model-catalogue.go	sleep	59	retry delay after catalogue query failure	backoff	The second catalogue attempt follows an outside command failure; no event indicates that the failed harness is ready to retry.
+packages/orch-go/internal/adapters/model-catalogue.go	time.NewTimer	59	retry delay after catalogue query failure	backoff	The second catalogue attempt follows an outside command failure; no event indicates that the failed harness is ready to retry.
+packages/orch-go/internal/adapters/opencode-server.go	time.After	238	server event stream reconnection interval	backoff	The stream has disconnected or failed, and no event announces when the external server is reachable again.
+packages/orch-go/internal/adapters/opencode-server.go	time.AfterFunc	304	idle server shutdown after final borrower	pause	The owner allows the unborrowed server to remain available for the configured idle interval; another borrow cancels the timer.
+packages/orch-go/internal/adapters/opencode-server.go	time.NewTimer	374	OpenCode server readiness announcement	deadline	The server's announcement is an event, while the timer gives up if the external process never becomes ready.
+packages/orch-go/internal/adapters/opencode-session.go	time.NewTimer	170	requested model to appear in server catalogue	sample	The loop re-reads the remote model catalogue, which sends no event when its offered models change.
+packages/orch-go/internal/agent/daemon-client.go	time.NewTimer	248	daemon reconnect delay after failed dial	backoff	The dial failed externally, and no event indicates when the daemon endpoint becomes reachable again.
+packages/orch-go/internal/agent/model-control.go	sleep	60	registry model to appear between retries	backoff	Registry misses during session startup prompt another lookup, and no event signals when the remote registry is populated.
+packages/orch-go/internal/agent/model-control.go	time.Sleep	60	registry model to appear between retries	backoff	Registry misses during session startup prompt another lookup, and no event signals when the remote registry is populated.
+packages/orch-go/internal/agent/tools.go	time.NewTicker	462	unanswered question's reminder interval	pause	The ticker repeats a reminder while the agent waits; it assumes the orchestrator may need another notification, while the answer event ends the wait.
+packages/orch-go/internal/backends/tmux/index.go	time.NewTimer	318	requested agent status to appear in store	poll	The loop re-reads agent status, which orch updates through RecordAgentStatus at packages/orch-go/internal/presence/store.go:711.
+packages/orch-go/internal/backends/tool-exec.go	context.WithTimeout	139	external tool command to finish	deadline	The timer bounds an external command, whose normal completion arrives as a process event but may never arrive.
+packages/orch-go/internal/backends/tool-exec.go	sleep	94	retry delay after external tool failure	backoff	A failed external tool call is retried after a delay; no event indicates when the outside failure condition has cleared.
+packages/orch-go/internal/backends/tool-exec.go	time.Sleep	94	retry delay after external tool failure	backoff	A failed external tool call is retried after a delay; no event indicates when the outside failure condition has cleared.
+Not checked: none

@@ -11,6 +11,8 @@ func TestHTTPParity(t *testing.T) {
 		switch call.Fn {
 		case "STATUS_BY_CODE":
 			parity.Same(t, call, STATUS_BY_CODE)
+		case "METHOD_ERROR_CODES":
+			parity.Same(t, call, METHOD_ERROR_CODES)
 		case "CALLER_HEADER":
 			parity.Same(t, call, CallerHeader)
 		case "CONTENT_TYPES":

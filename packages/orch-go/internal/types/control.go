@@ -1,5 +1,7 @@
 package types
 
+import "github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+
 // ControlAction is a requested control effect for one live agent.
 type ControlAction interface{ Kind() ControlActionKind }
 
@@ -93,15 +95,12 @@ func (v WriteAck) Valid() bool {
 var DeliveryAcks = [...]DeliveryAck{DeliveryAckQueued, DeliveryAckSent}
 
 // DeliveryAck describes what the sender of one write learns.
-type DeliveryAck string
+type DeliveryAck = orchd.DeliveryAck
 
 const (
-	DeliveryAckQueued DeliveryAck = "queued"
-	DeliveryAckSent   DeliveryAck = "sent"
+	DeliveryAckQueued = orchd.DeliveryAckQueued
+	DeliveryAckSent   = orchd.DeliveryAckSent
 )
-
-// Valid reports whether the delivery acknowledgement is valid.
-func (v DeliveryAck) Valid() bool { return v == DeliveryAckQueued || v == DeliveryAckSent }
 
 // ControlBoundaryOutcome is the outcome of a control boundary.
 type ControlBoundaryOutcome interface {

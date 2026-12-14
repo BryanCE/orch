@@ -12,7 +12,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/doctor"
 	"github.com/BryanCE/orch/packages/orch-go/internal/host"
-	"github.com/BryanCE/orch/packages/orch-go/internal/notify"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
@@ -511,21 +510,19 @@ func repointBin(bin binOnPath, pkgRoot string, copyBins bool, say Say) {
 func WireBinaries(getenv func(string) string, pkgRoot string, copyBins bool, say Say) error {
 	say("bins:")
 	binDir := filepath.Join(shared.HomeDir(getenv), ".local", "bin")
-	bins := []struct {
-		name string
-		rel  string
-	}{
-		{name: "orch", rel: filepath.Join("dist", "bin", "orch.js")},
-		{name: notify.ORCH_DING_BIN, rel: filepath.Join("dist", "bin", notify.ORCH_DING_BIN+".js")},
-	}
-	for _, bin := range bins {
-		resolved := util.BinaryPath(getenv, bin.name, currentHostOs())
-		packageBin := filepath.Join(pkgRoot, bin.rel)
+	bins := []util.Binary{util.BinaryOrch, util.BinaryDing}
+	for _, binary := range bins {
+		name := string(binary)
+		resolved := util.BinaryPath(getenv, name, currentHostOs())
+		packageBin, err := util.Sibling(binary)
+		if err != nil {
+			return err
+		}
 		if resolved != "" {
-			repointBin(binOnPath{name: bin.name, resolved: resolved, packageBin: packageBin}, pkgRoot, copyBins, say)
+			repointBin(binOnPath{name: name, resolved: resolved, packageBin: packageBin}, pkgRoot, copyBins, say)
 			continue
 		}
-		if err := linkBin(packageBin, filepath.Join(binDir, bin.name), copyBins, say); err != nil {
+		if err := linkBin(packageBin, filepath.Join(binDir, name), copyBins, say); err != nil {
 			return err
 		}
 	}

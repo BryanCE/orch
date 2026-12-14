@@ -1,7 +1,7 @@
 import { call, printCalls } from "../calls.ts";
 import { orchDirAt } from "../../../src/orch-dir.ts";
 import {
-  INSTALL_ONLY_KEYS,
+  GLOBAL_ONLY_KEYS,
   MONITOR_DEFAULT_ON,
   NOTIFY_DEFAULT_ON,
   NOTIFY_IDS,
@@ -12,7 +12,7 @@ import {
   SETTINGS_DEFAULTS,
   SETTINGS_FILE,
   SETTINGS_SCHEMA,
-  isInstallOnlyKey,
+  isGlobalOnlyKey,
   namesFile,
   projectSettingsPath,
   reportedSettingsPath,
@@ -32,10 +32,10 @@ const calls = [
   call("NOTIFY_IDS", () => NOTIFY_IDS),
   call("NOTIFY_SINK_FIELD", () => NOTIFY_SINK_FIELD),
   call("NOTIFY_SIMPLE_IDS", () => NOTIFY_SIMPLE_IDS),
-  call("INSTALL_ONLY_KEYS", () => INSTALL_ONLY_KEYS),
+  call("GLOBAL_ONLY_KEYS", () => GLOBAL_ONLY_KEYS),
   call("SETTINGS_FILE", () => SETTINGS_FILE),
   call("SettingsDefaults", () => SETTINGS_DEFAULTS),
-  ...["", "runtime", "runtime.foo", "fleet", "fleet.cross_space", "fleet.max_depth", "notify.extra", "unknown"].map((key) => call("IsInstallOnlyKey", isInstallOnlyKey, key)),
+  ...["", "runtime", "runtime.foo", "fleet", "fleet.cross_space", "fleet.max_depth", "notify.extra", "unknown"].map((key) => call("IsGlobalOnlyKey", isGlobalOnlyKey, key)),
   call("SettingsPath", settingsPath, orchDirAt("/orch")),
   call("processId", () => process.pid),
   call("ProjectSettingsPath", projectSettingsPath, ".orch/settings.json"),

@@ -57,11 +57,11 @@ afterEach(() => {
 
 describe("createSettingsHandler", () => {
   test("serves a project's settings from held state and pushes an edit to the project file", async () => {
-    const install = orchDir();
-    writeSettingsFixture(install, { fleet: { max_depth: 2 } });
+    const global = orchDir();
+    writeSettingsFixture(global, { fleet: { max_depth: 2 } });
     const project = projectDir();
     writeProjectSettingsFixture(project, { fleet: { max_depth: 3 } });
-    const handler = handlerOver(install);
+    const handler = handlerOver(global);
     expect(handler.forProject(project).settings.fleet.max_depth).toBe(3);
 
     const changed = nextChange(handler);
@@ -71,10 +71,10 @@ describe("createSettingsHandler", () => {
   });
 
   test("follows a project file whose directory does not exist yet", async () => {
-    const install = orchDir();
-    writeSettingsFixture(install, { fleet: { max_depth: 2 } });
+    const global = orchDir();
+    writeSettingsFixture(global, { fleet: { max_depth: 2 } });
     const project = projectDir();
-    const handler = handlerOver(install);
+    const handler = handlerOver(global);
     expect(handler.forProject(project).state.kind).toBe("none");
 
     const changed = nextChange(handler);
@@ -83,47 +83,47 @@ describe("createSettingsHandler", () => {
     expect(handler.forProject(project).settings.fleet.max_depth).toBe(4);
   });
 
-  test("an install edit pushes an install change and re-merges every project over it", async () => {
-    const install = orchDir();
-    writeSettingsFixture(install, { fleet: { max_depth: 2, max_agents_per_tab: 4 } });
+  test("a global edit pushes a global change and re-merges every project over it", async () => {
+    const global = orchDir();
+    writeSettingsFixture(global, { fleet: { max_depth: 2, max_agents_per_tab: 4 } });
     const project = projectDir();
     writeProjectSettingsFixture(project, { fleet: { max_depth: 3 } });
-    const handler = handlerOver(install);
-    handler.followInstall();
+    const handler = handlerOver(global);
+    handler.followGlobal();
     expect(handler.following()).toBe(true);
     expect(handler.forProject(project).settings.fleet.max_agents_per_tab).toBe(4);
 
     const changed = nextChange(handler);
-    writeSettingsFixture(install, { fleet: { max_depth: 2, max_agents_per_tab: 7 } });
-    expect(await changed).toEqual({ kind: "install" });
+    writeSettingsFixture(global, { fleet: { max_depth: 2, max_agents_per_tab: 7 } });
+    expect(await changed).toEqual({ kind: "global" });
     const merged = handler.forProject(project).settings.fleet;
     expect(merged.max_agents_per_tab).toBe(7);
     expect(merged.max_depth).toBe(3);
   });
 
-  test("reload pushes an install change without an edit", async () => {
-    const install = orchDir();
-    writeSettingsFixture(install, { fleet: { max_depth: 2 } });
-    const handler = handlerOver(install);
+  test("reload pushes a global change without an edit", async () => {
+    const global = orchDir();
+    writeSettingsFixture(global, { fleet: { max_depth: 2 } });
+    const handler = handlerOver(global);
     const changed = nextChange(handler);
     handler.reload();
-    expect(await changed).toEqual({ kind: "install" });
+    expect(await changed).toEqual({ kind: "global" });
   });
 
   test("stop ends every watch and every subscription", async () => {
-    const install = orchDir();
-    writeSettingsFixture(install, { fleet: { max_depth: 2 } });
+    const global = orchDir();
+    writeSettingsFixture(global, { fleet: { max_depth: 2 } });
     const project = projectDir();
     writeProjectSettingsFixture(project, { fleet: { max_depth: 3 } });
-    const handler = handlerOver(install);
-    handler.followInstall();
+    const handler = handlerOver(global);
+    handler.followGlobal();
     handler.forProject(project);
     const changes: SettingsChange[] = [];
     handler.subscribe((change) => changes.push(change));
     handler.stop();
     expect(handler.following()).toBe(false);
     writeProjectSettingsFixture(project, { fleet: { max_depth: 6 } });
-    writeSettingsFixture(install, { fleet: { max_depth: 6 } });
+    writeSettingsFixture(global, { fleet: { max_depth: 6 } });
     expect(await nextChange(handler, 300)).toBeNull();
     expect(changes).toEqual([]);
   });

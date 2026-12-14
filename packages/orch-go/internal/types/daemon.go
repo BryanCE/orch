@@ -205,7 +205,7 @@ type WorkOptions struct {
 	Once        *bool                                            `json:"once,omitempty"`
 	Continuous  *bool                                            `json:"continuous,omitempty"`
 	JSON        *bool                                            `json:"json,omitempty"`
-	Settings    InstallSettingsManager                           `json:"-"`
+	Settings    GlobalSettingsManager                            `json:"-"`
 	SettingsFor func(directory *string) (ProjectSettings, error) `json:"-"`
 	Dispatch    func(PresenceEntry, TaskRec) error               `json:"-"`
 	Deliver     func(key, text, id string) (DeliveryAck, error)  `json:"-"`

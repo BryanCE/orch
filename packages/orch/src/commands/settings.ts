@@ -1,4 +1,4 @@
-import { installOnlySettings, managedProjectSettings, type ProjectSettings } from "../settings/project.ts";
+import { globalOnlySettings, managedProjectSettings, type ProjectSettings } from "../settings/project.ts";
 import { allowedModelPatterns, allowlistWithDefault, resolveWithSource } from "../settings/read.ts";
 import { NOTIFY_DEFAULT_ON, SETTINGS_DEFAULTS } from "../settings/schema.ts";
 import { displaySetting, displayValue, layerLabel, SOURCE_LABELS } from "../settings/display.ts";
@@ -48,9 +48,9 @@ function currentSettings(session: SettingsSession): OrchSettings {
 }
 
 /** Read a raw nested setting so normalized defaults do not claim settings.json provenance. */
-function rawSetting(install: Pick<SettingsManager, "text">, ...keys: string[]): unknown {
+function rawSetting(global: Pick<SettingsManager, "text">, ...keys: string[]): unknown {
   try {
-    const text = install.text();
+    const text = global.text();
     if (text === null) return undefined;
     let value: unknown = JSON.parse(text);
     for (const key of keys) {
@@ -112,11 +112,11 @@ function writableSpec(key: string): SettingSpec {
   return spec;
 }
 
-/** The project file this command shows: its project's, or none for the install file alone. */
+/** The project file this command shows: its project's, or none for the global file alone. */
 function projectFileOf(session: SettingsSession): ProjectSettings {
   const local = session.local;
   if (local?.scope.kind === "project") return managedProjectSettings(local, local.scope);
-  return installOnlySettings(session.install);
+  return globalOnlySettings(session.global);
 }
 
 function requiredLocalManager(session: SettingsSession): SettingsManager {
@@ -126,8 +126,8 @@ function requiredLocalManager(session: SettingsSession): SettingsManager {
 
 /** The file a write of `spec` lands in: the global file, or with `--local` this project's file. */
 function settingsTarget(session: SettingsSession, spec: SettingSpec, local: boolean): SettingsManager {
-  if (!local) return session.install;
-  if (spec.scope === "install") die(`${spec.key} is global only: it spans every project, so a project file cannot hold it. Drop --local.`);
+  if (!local) return session.global;
+  if (spec.scope === "global") die(`${spec.key} is global only: it spans every project, so a project file cannot hold it. Drop --local.`);
   return requiredLocalManager(session);
 }
 
@@ -142,7 +142,7 @@ function allowTarget(invocation: Invocation): string {
 }
 
 async function writeAgentWritable(session: SettingsSession, keys: readonly string[]): Promise<void> {
-  await save(session, () => writeRegisteredSetting(session.install, WRITABLE_SETTINGS_KEY, keys));
+  await save(session, () => writeRegisteredSetting(session.global, WRITABLE_SETTINGS_KEY, keys));
   process.stdout.write(`agents may write: ${keys.length ? keys.join(", ") : "(none)"}\n`);
 }
 
@@ -192,8 +192,8 @@ async function clearSingleSetting(services: DaemonClient, session: SettingsSessi
 
 async function switchDefault(session: SettingsSession, key: "adapter" | "backend", value: string): Promise<void> {
   await save(session, () => {
-    if (key === "adapter") writeRegisteredSetting(session.install, "defaults.adapter", validateSetupFlag(key, value, ADAPTER_IDS));
-    else writeRegisteredSetting(session.install, "defaults.backend", validateSetupFlag(key, value, BACKEND_IDS));
+    if (key === "adapter") writeRegisteredSetting(session.global, "defaults.adapter", validateSetupFlag(key, value, ADAPTER_IDS));
+    else writeRegisteredSetting(session.global, "defaults.backend", validateSetupFlag(key, value, BACKEND_IDS));
   });
   process.stdout.write(`default ${key} = ${value}\n`);
 }
@@ -220,7 +220,7 @@ async function settingsModels(services: Services, session: SettingsSession, { fl
   if (flags.has("--refresh")) await askDaemon(services, "catalogue-refresh", { host: session.host }, settings.timeouts.adapter_command_ms);
   const chosen = await resolveHarnessModels(settings, setupProbes(services, session.host).offers, model, targets, interactive);
   if (chosen === null) return;
-  await save(session, () => recordHarnessModels(session.install, settings, chosen));
+  await save(session, () => recordHarnessModels(session.global, settings, chosen));
   printHarnessModels(targets, chosen);
 }
 
@@ -258,9 +258,9 @@ async function writeSkillsSettings(session: SettingsSession, install: boolean | 
   const current = currentSettings(session).skills;
   const wanted = install ?? current.install;
   await save(session, () => {
-    writeRegisteredSetting(session.install, "skills.install", wanted);
-    if (storeFlag !== undefined) writeRegisteredSetting(session.install, "skills.store", storeFlag.trim());
-    if (link !== undefined) writeRegisteredSetting(session.install, "skills.link", link);
+    writeRegisteredSetting(session.global, "skills.install", wanted);
+    if (storeFlag !== undefined) writeRegisteredSetting(session.global, "skills.store", storeFlag.trim());
+    if (link !== undefined) writeRegisteredSetting(session.global, "skills.link", link);
   });
   const roots = { store: storeFlag?.trim() ?? current.store, link: link ?? current.link };
   return { wanted, roots };
@@ -337,7 +337,7 @@ function printNotifyEntries(session: SettingsSession, json: boolean): void {
     process.stdout.write(JSON.stringify(configured, null, 2) + "\n");
     return;
   }
-  process.stdout.write(`notify  ${session.install.file}${onHost(session)}\n\n`);
+  process.stdout.write(`notify  ${session.global.file}${onHost(session)}\n\n`);
   if (!configured.length) {
     process.stdout.write("  (none configured)\n");
     return;
@@ -377,8 +377,8 @@ async function addNotifyEntry(services: Services, session: SettingsSession, invo
   const merged = configured.some((entry) => entry.id === id)
     ? configured.map((entry) => entry.id === id ? replacement : entry)
     : [...configured, replacement];
-  await save(session, () => writeNotifyEntries(session.install, merged));
-  process.stdout.write(`notify  ${session.install.file}${onHost(session)}\n\n`);
+  await save(session, () => writeNotifyEntries(session.global, merged));
+  process.stdout.write(`notify  ${session.global.file}${onHost(session)}\n\n`);
   for (const entry of written.entries) process.stdout.write(notifyEntryRow(entry));
   if (!choice.available) process.stdout.write(`\n  ${choice.remediation}\n`);
   process.stdout.write("\nverify delivery with: orch doctor\n");
@@ -390,8 +390,8 @@ async function removeNotifyEntry(session: SettingsSession, invocation: Invocatio
   const configured = currentSettings(session).notify;
   const entry = configured.find((candidate) => candidate.id === id);
   if (!entry) die(`No "${id}" notify sink is configured. Configured: ${configured.map((candidate) => candidate.id).join(", ") || "(none)"}.`);
-  await save(session, () => writeNotifyEntries(session.install, configured.filter((candidate) => candidate.id !== entry.id)));
-  process.stdout.write(`removed notify sink ${id} from ${session.install.file}${onHost(session)}\n`);
+  await save(session, () => writeNotifyEntries(session.global, configured.filter((candidate) => candidate.id !== entry.id)));
+  process.stdout.write(`removed notify sink ${id} from ${session.global.file}${onHost(session)}\n`);
 }
 
 /** List, add, or remove the settings.json `notify` sinks the daemon delivers through. */
@@ -477,7 +477,7 @@ async function launchSettingsEditor(services: Services, session: SettingsSession
   const saveMode: SaveMode = mode === "local" ? { kind: "local", local: requiredLocalManager(session) } : { kind: "global" };
   const project = saveMode.kind === "local" && saveMode.local.scope.kind === "project" ? saveMode.local.scope.directory : null;
   const layers: SettingsLayers = {
-    install: session.install,
+    global: session.global,
     project: session.local,
     signer: session.host === null ? await signerRow(services) : null,
     save: (write) => session.save(write),
@@ -510,7 +510,7 @@ function collectSettingsProvenance(session: SettingsSession, settings: OrchSetti
   // One model row per installed harness: each names models in its own vocabulary,
   // so there is no single "the model" to report.
   const modelRows = settings.enabled.adapters.map((harness) => {
-    const resolved = resolveWithSource<string>({ install: settings.defaults.models[harness], fallback: "(none)" });
+    const resolved = resolveWithSource<string>({ global: settings.defaults.models[harness], fallback: "(none)" });
     return { key: `model (${harness})`, ...resolved, display: formatValue(resolved.value), agentWritable: false };
   });
 
@@ -524,10 +524,10 @@ function collectSettingsProvenance(session: SettingsSession, settings: OrchSetti
   // second name. A setting nobody can print is a setting nobody can find.
   for (const spec of SETTINGS_REGISTRY) {
     const configured = spec.read(settings);
-    const raw = rawSetting(session.install, ...spec.key.split("."));
+    const raw = rawSetting(session.global, ...spec.key.split("."));
     const value = configured ?? null;
     const inProject = project.values !== null && valueAtPath(project.values, spec.key.split(".")) !== undefined;
-    const source = inProject ? "project" : raw !== undefined ? "install" : "default";
+    const source = inProject ? "project" : raw !== undefined ? "global" : "default";
     provenance.push({
       key: spec.key, value, source,
       display: value === null ? "(none)" : displaySetting(value, spec.type),
@@ -545,7 +545,7 @@ function printSettingsJson(settings: OrchSettings, provenance: readonly Provenan
   const enabledSet = settings.enabled.adapters.length > 0 || settings.enabled.backends.length > 0;
   const out: Record<string, unknown> = {};
   for (const { key, value, source, agentWritable } of provenance) out[key] = { value, source, agentWritable };
-  out.enabled = { value: settings.enabled, source: enabledSet ? "install" : "default", agentWritable: false };
+  out.enabled = { value: settings.enabled, source: enabledSet ? "global" : "default", agentWritable: false };
   out.project_file = { value: project.file, source: project.state.kind, agentWritable: false };
   if (project.state.kind === "invalid") out.project_error = { value: project.state.message, source: "invalid", agentWritable: false };
   process.stdout.write(JSON.stringify(out, null, 2) + "\n");
@@ -553,7 +553,7 @@ function printSettingsJson(settings: OrchSettings, provenance: readonly Provenan
 
 /** The files the table reads: the global one, then the local one over it, and the local one's error. */
 function printSettingsFiles(session: SettingsSession, project: ProjectSettings): void {
-  process.stdout.write(`${SOURCE_LABELS.install}  ${session.install.file}${onHost(session)}\n`);
+  process.stdout.write(`${SOURCE_LABELS.global}  ${session.global.file}${onHost(session)}\n`);
   if (project.file !== null) process.stdout.write(`${SOURCE_LABELS.project}   ${project.file}${project.state.kind === "none" ? " (none yet)" : ""}\n`);
   if (project.state.kind === "invalid") process.stdout.write(`\n  ${project.state.message}\n  The global settings apply until it is fixed, and a write to it is refused.\n`);
 }
@@ -571,7 +571,7 @@ function printSettingsRows(session: SettingsSession, provenance: readonly Proven
   process.stdout.write(`\n  ${AGENT_COLUMN}: an agent may write that row. Change it: orch settings allow|disallow <key>\n`);
 }
 
-/** The install-wide summary under the table: what is enabled, each harness's model lists, and the counts. */
+/** The global summary under the table: what is enabled, each harness's model lists, and the counts. */
 function printInstallSummary(settings: OrchSettings): void {
   process.stdout.write("\n");
   process.stdout.write(`  enabled.adapters  ${settings.enabled.adapters.join(", ") || "(none)"}\n`);
@@ -670,7 +670,7 @@ async function clearThinkingOverride(session: SettingsSession, harness: AdapterI
   if (harness === undefined) throw new Error("--clear needs --harness <harness>: the global default always has a value");
   const byHarness = { ...currentSettings(session).defaults.thinking_by_harness };
   delete byHarness[harness];
-  await save(session, () => writeRegisteredSetting(session.install, "defaults.thinking_by_harness", byHarness));
+  await save(session, () => writeRegisteredSetting(session.global, "defaults.thinking_by_harness", byHarness));
   process.stdout.write(`cleared the thinking override for ${harness}\n`);
 }
 
@@ -686,11 +686,11 @@ function printThinking(session: SettingsSession): void {
 /** Set the global thinking default, or with a harness, that harness's override. */
 async function setThinking(session: SettingsSession, harness: AdapterId | undefined, level: ThinkingLevel): Promise<void> {
   if (harness === undefined) {
-    await save(session, () => writeRegisteredSetting(session.install, "defaults.thinking", level));
+    await save(session, () => writeRegisteredSetting(session.global, "defaults.thinking", level));
     process.stdout.write(`thinking  ${level}\n`);
     return;
   }
   const current = currentSettings(session).defaults.thinking_by_harness ?? {};
-  await save(session, () => writeRegisteredSetting(session.install, "defaults.thinking_by_harness", { ...current, [harness]: level }));
+  await save(session, () => writeRegisteredSetting(session.global, "defaults.thinking_by_harness", { ...current, [harness]: level }));
   process.stdout.write(`thinking (${harness})  ${level}\n`);
 }

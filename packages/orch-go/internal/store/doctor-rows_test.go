@@ -75,8 +75,14 @@ func TestRegisterMemoReset(t *testing.T) {
 	if err := s.Close(); err != nil {
 		t.Fatal(err)
 	}
+	if ran != 0 {
+		t.Fatalf("closing one store ran the reset %d times, want 0", ran)
+	}
+	if err := CloseAllStores(); err != nil {
+		t.Fatal(err)
+	}
 	if ran != 1 {
-		t.Fatalf("reset ran %d times, want 1", ran)
+		t.Fatalf("CloseAllStores ran the reset %d times, want 1", ran)
 	}
 }
 
@@ -98,5 +104,34 @@ func TestStoreReplaced(t *testing.T) {
 	}
 	if !StoreReplaced(orchDir) {
 		t.Fatal("a store file replaced under the connection reads as unchanged")
+	}
+}
+
+func TestStoreReplacedIgnoresReadOnlyOpen(t *testing.T) {
+	dir := t.TempDir()
+	orchDir := types.OrchDir(dir)
+	created, err := Open(t.Context(), dir, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := created.Close(); err != nil {
+		t.Fatal(err)
+	}
+	readOnly, err := OpenReadOnly(t.Context(), DatabasePath(orchDir), time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = readOnly.Close() })
+	path := DatabasePath(orchDir)
+	if err := os.Rename(path, path+".old"); err != nil {
+		t.Skipf("cannot move an open store file here: %v", err)
+	}
+	if err := os.WriteFile(path, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// The TypeScript store tracks only the opens it makes for writing, so a replaced file under a
+	// read-only open reads as unchanged.
+	if StoreReplaced(orchDir) {
+		t.Fatal("a store file replaced under a read-only open reads as replaced")
 	}
 }

@@ -1,6 +1,18 @@
-import { planTilePlacement,openingPlacement } from "../../../src/shared/tiling.ts";
+import { call, printCalls } from "../calls.ts";
+import { openingPlacement, planTilePlacement } from "../../../src/shared/tiling.ts";
 import type { BackendGroupLayout } from "../../../src/types/backend.ts";
-import { call,printCalls } from "../calls.ts";
-const first:BackendGroupLayout["placements"][number]={handle:"b",rect:{width:80,height:20,x:0,y:0}};
-const layout:BackendGroupLayout={group:"g",placements:[first,{handle:"a",rect:{width:20,height:20,x:0,y:20}}]};
-printCalls([call("planTilePlacement",planTilePlacement,{group:"g",placements:[]},"longest-edge"),call("planTilePlacement",planTilePlacement,layout,"rows"),call("planTilePlacement",planTilePlacement,{group:"g",placements:[first]},"columns"),call("openingPlacement",openingPlacement,"longest-edge"),call("openingPlacement",openingPlacement,"rows")]);
+
+const layout = (placements: BackendGroupLayout["placements"]): BackendGroupLayout => ({ group: "group-a", placements });
+const place = (handle: string, width: number, height: number, x: number, y: number): BackendGroupLayout["placements"][number] => ({ handle, rect: { width, height, x, y } });
+
+printCalls([
+  call("planTilePlacement", planTilePlacement, layout([]), "rows"),
+  call("planTilePlacement", planTilePlacement, layout([]), "longest-edge"),
+  call("planTilePlacement", planTilePlacement, layout([place("one", 10, 2, 0, 0)]), "columns"),
+  call("planTilePlacement", planTilePlacement, layout([place("one", 2, 10, 0, 0)]), "longest-edge"),
+  call("planTilePlacement", planTilePlacement, layout([place("small", 2, 2, 0, 0), place("large", 10, 2, 3, 0)]), "rows"),
+  call("planTilePlacement", planTilePlacement, layout([place("b", 4, 4, 0, 0), place("a", 4, 4, 0, 0)]), "columns"),
+  call("openingPlacement", openingPlacement, "rows"),
+  call("openingPlacement", openingPlacement, "columns"),
+  call("openingPlacement", openingPlacement, "longest-edge"),
+]);

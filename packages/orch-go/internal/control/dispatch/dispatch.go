@@ -17,7 +17,7 @@ import (
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
-	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
+	"github.com/BryanCE/orch/packages/orch-go/internal/policy/placement"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
@@ -326,7 +326,7 @@ func deliverModel(ctx context.Context, db *store.Store, settings types.OrchSetti
 	}
 	// The daemon admits every caller's spec itself, so a short name from any RPC
 	// client expands here exactly as it does at the CLI.
-	model, err := authority.AdmitModel(settings, adapter, catalogue, requested)
+	model, err := placement.AdmitModel(settings, adapter, catalogue, requested)
 	if err != nil {
 		return nil, err
 	}

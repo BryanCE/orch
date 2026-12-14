@@ -14,7 +14,7 @@ import (
 type fixedSettings struct{ current types.OrchSettings }
 
 func (f fixedSettings) File() types.SettingsFilePath                               { return "" }
-func (f fixedSettings) Scope() types.SettingsScope                                 { return types.InstallSettingsScope{} }
+func (f fixedSettings) Scope() types.SettingsScope                                 { return types.GlobalSettingsScope{} }
 func (f fixedSettings) Current() (types.OrchSettings, error)                       { return f.current, nil }
 func (f fixedSettings) CurrentOrNull() (*types.OrchSettings, error)                { return &f.current, nil }
 func (f fixedSettings) Effective() types.TunedSettings                             { return types.TunedSettings{} }

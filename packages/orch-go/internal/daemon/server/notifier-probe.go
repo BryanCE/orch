@@ -4,13 +4,13 @@ import (
 	"context"
 	"sync"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/notify"
+	"github.com/BryanCE/orch/packages/orch-go/internal/notify/sinks"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 // ProbeNotifiers probes each built-in integration; rejected probes are reported as unavailable.
-func ProbeNotifiers(ctx context.Context, settings *types.InstallSettings, notifiers []types.Notifier) ([]orchd.NotifierChoice, error) {
+func ProbeNotifiers(ctx context.Context, settings *types.GlobalSettings, notifiers []types.Notifier) ([]orchd.NotifierChoice, error) {
 	choices := make([]orchd.NotifierChoice, len(notifiers))
 	var wait sync.WaitGroup
 	for index, notifier := range notifiers {
@@ -36,7 +36,7 @@ func ProbeNotifiers(ctx context.Context, settings *types.InstallSettings, notifi
 					Secret      *bool   `json:"secret,omitempty"`
 				}{Description: field.Description, Label: field.Label, Name: field.Name, Secret: field.Secret}
 			}
-			remediation := notify.NotifierRemediation(notifier.Id(), map[string]any{}, notifier.Remediation())
+			remediation := sinks.NotifierRemediation(notifier.Id(), map[string]any{}, notifier.Remediation())
 			choices[index] = orchd.NotifierChoice{
 				Id:             notifier.Id(),
 				Label:          notifier.Label(),

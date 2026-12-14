@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -77,10 +78,10 @@ func ParseNumberSetting(kind types.SettingKind, input string) SettingValueResult
 		return rejected("expected a safe integer")
 	}
 	if kind.Min != nil && value < *kind.Min {
-		return rejected("expected " + noun + " >= " + jsNumber(*kind.Min))
+		return rejected("expected " + noun + " >= " + schema.JSNumber(*kind.Min))
 	}
 	if kind.Max != nil && value > *kind.Max {
-		return rejected("expected " + noun + " <= " + jsNumber(*kind.Max))
+		return rejected("expected " + noun + " <= " + schema.JSNumber(*kind.Max))
 	}
 	return accepted(value)
 }
@@ -88,19 +89,6 @@ func ParseNumberSetting(kind types.SettingKind, input string) SettingValueResult
 // isSafeInteger reports whether value is an integer JavaScript holds exactly: |value| <= 2^53 - 1.
 func isSafeInteger(value float64) bool {
 	return value == math.Trunc(value) && math.Abs(value) <= 1<<53-1
-}
-
-// jsNumber writes a number the way JavaScript's String does: zero without a sign, and an exponent
-// only outside the range 1e-6 to 1e21 with no zero padding.
-func jsNumber(value float64) string {
-	if value == 0 {
-		return "0"
-	}
-	if abs := math.Abs(value); abs >= 1e-6 && abs < 1e21 {
-		return strconv.FormatFloat(value, 'f', -1, 64)
-	}
-	mantissa, exponent, _ := strings.Cut(strconv.FormatFloat(value, 'e', -1, 64), "e")
-	return mantissa + "e" + exponent[:1] + strings.TrimLeft(exponent[1:], "0")
 }
 
 // parseChoiceSetting reads exactly one of the kind's choices.

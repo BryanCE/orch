@@ -242,7 +242,7 @@ func writeValue(out *strings.Builder, v *Value, indent string, depth int) {
 	case Number:
 		out.WriteString(javascriptNumber(v.Num))
 	case String:
-		out.WriteString(javascriptString(v.Str))
+		out.WriteString(JavaScriptString(v.Str))
 	case Array:
 		if len(v.Items) == 0 {
 			out.WriteString("[]")
@@ -269,7 +269,7 @@ func writeValue(out *strings.Builder, v *Value, indent string, depth int) {
 				out.WriteByte(',')
 			}
 			writeLineBreak(out, indent, depth+1)
-			out.WriteString(javascriptString(key))
+			out.WriteString(JavaScriptString(key))
 			out.WriteByte(':')
 			if indent != "" {
 				out.WriteByte(' ')
@@ -290,32 +290,39 @@ func writeLineBreak(out *strings.Builder, indent string, depth int) {
 	out.WriteString(strings.Repeat(indent, depth))
 }
 
-// javascriptNumber prints a number as JavaScript's Number.prototype.toString does. A number JSON
-// cannot hold prints as null, as JSON.stringify prints it.
+// javascriptNumber prints a number as JSON.stringify prints it: a number JSON cannot hold prints as null,
+// and every other number prints as JSNumber does.
 func javascriptNumber(number float64) string {
 	if math.IsInf(number, 0) || math.IsNaN(number) {
 		return "null"
 	}
-	if number == 0 {
-		return "0"
-	}
-	magnitude := math.Abs(number)
-	if magnitude >= 1e-6 && magnitude < 1e21 {
-		return strconv.FormatFloat(number, 'f', -1, 64)
-	}
-	text := strconv.FormatFloat(number, 'e', -1, 64)
-	mantissa, exponent, _ := strings.Cut(text, "e")
-	sign := "+"
-	if strings.HasPrefix(exponent, "-") {
-		sign = "-"
-	}
-	exponent = strings.TrimLeft(exponent, "+-0")
-	return mantissa + "e" + sign + exponent
+	return JSNumber(number)
 }
 
-// javascriptString quotes text as JSON.stringify does: it escapes the quote, the backslash and the
+// JSNumber prints a number as JavaScript's String gives it: NaN, Infinity or -Infinity for the values with no
+// digits, zero without a sign, and an exponent only outside the range 1e-6 to 1e21 with no zero padding.
+func JSNumber(value float64) string {
+	switch {
+	case math.IsNaN(value):
+		return "NaN"
+	case math.IsInf(value, 1):
+		return "Infinity"
+	case math.IsInf(value, -1):
+		return "-Infinity"
+	case value == 0:
+		return "0"
+	}
+	magnitude := math.Abs(value)
+	if magnitude >= 1e-6 && magnitude < 1e21 {
+		return strconv.FormatFloat(value, 'f', -1, 64)
+	}
+	mantissa, exponent, _ := strings.Cut(strconv.FormatFloat(value, 'e', -1, 64), "e")
+	return mantissa + "e" + exponent[:1] + strings.TrimLeft(exponent[1:], "0")
+}
+
+// JavaScriptString quotes text as JSON.stringify does: it escapes the quote, the backslash and the
 // control characters, and nothing else.
-func javascriptString(text string) string {
+func JavaScriptString(text string) string {
 	var out strings.Builder
 	out.WriteByte('"')
 	for _, char := range text {

@@ -22,19 +22,64 @@ var (
 	openedFilesMu sync.Mutex
 	// openedFiles is the file each orch dir's store was opened on, to spot a store replaced under it.
 	openedFiles  = map[types.OrchDir]os.FileInfo{}
+	openStoresMu sync.Mutex
+	// openStores is every store opened for writing that is not closed yet: the memo CloseAllStores clears.
+	openStores   = map[*Store]struct{}{}
 	memoResetsMu sync.Mutex
 	memoResets   []func()
 )
 
-// recordOpenedFile remembers the file the store of orchDir was just opened on.
-func recordOpenedFile(orchDir types.OrchDir) {
+// recordOpenedFile remembers the file the store of orchDir was just opened on, and returns that
+// file's identity. It returns nil when the file cannot be stat'ed, and then nothing is remembered.
+func recordOpenedFile(orchDir types.OrchDir) os.FileInfo {
 	info, err := os.Stat(DatabasePath(orchDir))
 	if err != nil {
-		return
+		return nil
 	}
 	openedFilesMu.Lock()
 	defer openedFilesMu.Unlock()
 	openedFiles[orchDir] = info
+	return info
+}
+
+// registerOpenStore adds a store opened for writing to the memo.
+func registerOpenStore(s *Store) {
+	openStoresMu.Lock()
+	defer openStoresMu.Unlock()
+	openStores[s] = struct{}{}
+}
+
+// forgetStore removes one closed store's entries: its place in the memo, and the file identity it
+// was opened on, unless a later open of the same orch dir has recorded a newer file since.
+func forgetStore(s *Store) {
+	openStoresMu.Lock()
+	delete(openStores, s)
+	openStoresMu.Unlock()
+	openedFilesMu.Lock()
+	defer openedFilesMu.Unlock()
+	if held, ok := openedFiles[s.orchDir]; ok && held == s.opened {
+		delete(openedFiles, s.orchDir)
+	}
+}
+
+// CloseAllStores closes every store opened for writing and clears the memo: the file identities
+// they were opened on and every registered memo reset. It closes every store even when one fails,
+// and returns the first error.
+func CloseAllStores() error {
+	openStoresMu.Lock()
+	stores := make([]*Store, 0, len(openStores))
+	for s := range openStores {
+		stores = append(stores, s)
+	}
+	openStoresMu.Unlock()
+	var first error
+	for _, s := range stores {
+		if err := s.Close(); err != nil && first == nil {
+			first = err
+		}
+	}
+	resetMemos()
+	return first
 }
 
 // StoreReplaced reports whether the store file this process holds open is gone or replaced, as a reset
@@ -133,8 +178,11 @@ func Open(ctx context.Context, orchDir string, busyTimeout time.Duration) (*Stor
 		_ = db.Close()
 		return nil, fmt.Errorf("set store synchronous mode: %w", err)
 	}
-	recordOpenedFile(types.OrchDir(orchDir))
-	return newStore(db, true), nil
+	s := newStore(db, true)
+	s.orchDir = types.OrchDir(orchDir)
+	s.opened = recordOpenedFile(s.orchDir)
+	registerOpenStore(s)
+	return s, nil
 }
 
 func openSQLite(ctx context.Context, path string, busyTimeout time.Duration, extra url.Values) (*sql.DB, error) {

@@ -93,9 +93,13 @@ func shellPath() string {
 // ShellRunner runs the command under the caller's shell and returns its exit code.
 type ShellRunner func(ctx context.Context, command string, held []string) int
 
+// startShell builds the process RunShell runs under the shell. It is exec.CommandContext, and a test
+// replaces it so that no test starts a real shell.
+var startShell = exec.CommandContext
+
 // RunShell runs the command under the caller's shell, passing signals through; it returns its exit code.
 func RunShell(ctx context.Context, command string, held []string) int {
-	child := exec.CommandContext(ctx, shellPath(), "-c", command)
+	child := startShell(ctx, shellPath(), "-c", command)
 	child.Stdin, child.Stdout, child.Stderr = os.Stdin, os.Stdout, os.Stderr
 	child.Env = append(os.Environ(), policy.HeldLocksEnv+"="+strings.Join(held, "\n"))
 	signals := make(chan os.Signal, 1)

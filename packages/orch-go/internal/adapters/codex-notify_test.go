@@ -1,25 +1,46 @@
 package adapters
 
 import (
-	"os"
+	"errors"
+	"slices"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
-	"github.com/BryanCE/orch/packages/orch-go/internal/runtime"
-	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 func TestCodexNotifyParity(t *testing.T) {
 	for _, recorded := range parity.Calls(t, "scripts/parity/adapters/codex-notify.ts") {
 		switch recorded.Fn {
-		case "codexNotifyShimPath":
-			parity.Same(t, recorded, CodexNotifyShimPath(parity.Arg[string](t, recorded, 0)))
-		case "codexNotifyArgv":
-			parity.Same(t, recorded, CodexNotifyArgv(os.Getenv, parity.Arg[string](t, recorded, 0), parity.Arg[runtime.OrchRuntime](t, recorded, 1), parity.Arg[types.ShimScope](t, recorded, 2)))
 		case "editCodexNotifyConfig":
 			parity.Same(t, recorded, EditCodexNotifyConfig(parity.Arg[string](t, recorded, 0), parity.Arg[[]string](t, recorded, 1)))
+		// The TypeScript install runs a script under a JavaScript runtime; the Go install runs its own binary. The Go command line has its own tests below.
+		case "codexNotifyShimPath", "codexNotifyArgv":
 		default:
 			t.Fatalf("unknown parity function %q", recorded.Fn)
 		}
+	}
+}
+
+func TestCodexNotifyArgvIsTheGoBinary(t *testing.T) {
+	stubSibling(t)
+	got, err := CodexNotifyArgv()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"/opt/orch/bin/orch-codex-notify"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("CodexNotifyArgv = %q, want %q", got, want)
+	}
+}
+
+func TestCodexNotifyArgvReturnsSiblingError(t *testing.T) {
+	previous := siblingBinary
+	t.Cleanup(func() { siblingBinary = previous })
+	siblingBinary = func(util.Binary) (string, error) {
+		return "", errors.New("not an orch binary")
+	}
+	if _, err := CodexNotifyArgv(); err == nil {
+		t.Fatal("CodexNotifyArgv returned no error when the notify binary is not found")
 	}
 }

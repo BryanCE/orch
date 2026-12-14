@@ -4,13 +4,13 @@ import (
 	"context"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
-	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
-	"github.com/BryanCE/orch/packages/orch-go/internal/commands/status"
+	"github.com/BryanCE/orch/packages/orch-go/internal/agentstate"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
+	"github.com/BryanCE/orch/packages/orch-go/internal/text"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
@@ -202,7 +202,7 @@ func deriveViewTask(pres *orchd.PresenceEntry, sview *orchd.SessionView, questio
 	if sview != nil {
 		sessionTask = sview.Task
 	}
-	return commands.FirstNonEmptyText(asking, task, sessionTask), nil
+	return text.FirstNonEmptyText(asking, task, sessionTask), nil
 }
 
 // deriveViewLast is the last text a row shows: what the agent reports, else its result, else its session's.
@@ -217,7 +217,7 @@ func deriveViewLast(pres *orchd.PresenceEntry, sview *orchd.SessionView) string 
 	if sview != nil {
 		sessionText = sview.LastText
 	}
-	return commands.FirstNonEmptyText(lastText, result, sessionText)
+	return text.FirstNonEmptyText(lastText, result, sessionText)
 }
 
 // viewProvenance is where the agent of a view came from; nil facts for no view.
@@ -413,7 +413,7 @@ func liveFacts(row *orchd.StatusRow, db *store.Store, packageRoot string, entity
 	collapsedTask := util.Collapse(task)
 	collapsedLast := util.Collapse(deriveViewLast(pres, sview))
 	row.Model = deriveModelString(pres, sview, adapter, launched)
-	row.State = status.DisplayStatusState(orchd.StatusRow{State: derived.state, Alive: alive, Exited: derived.exited})
+	row.State = agentstate.DisplayStatusState(orchd.StatusRow{State: derived.state, Alive: alive, Exited: derived.exited})
 	row.StateFallback = derived.stateFallback
 	row.Exited = derived.exited
 	row.Alive = alive

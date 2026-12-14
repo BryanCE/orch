@@ -221,17 +221,17 @@ function hasFallbackShape<T>(value: unknown, fallback: T): value is T {
 }
 
 /** Resolve a setting with its winning source. The ONE precedence order: flag, then the project
- *  file, then the install file, then the default. `resolveSetting` delegates here so the two
+ *  file, then the global file, then the default. `resolveSetting` delegates here so the two
  *  can never drift. A value of the wrong shape is skipped. */
-export function resolveWithSource<T>(opts: { flag?: T; project?: unknown; install?: unknown; fallback: T }): { value: T; source: SettingSource } {
+export function resolveWithSource<T>(opts: { flag?: T; project?: unknown; global?: unknown; fallback: T }): { value: T; source: SettingSource } {
   if (opts.flag !== undefined) return { value: opts.flag, source: "flag" };
   if (opts.project !== undefined && hasFallbackShape(opts.project, opts.fallback)) return { value: opts.project, source: "project" };
-  if (opts.install !== undefined && hasFallbackShape(opts.install, opts.fallback)) return { value: opts.install, source: "install" };
+  if (opts.global !== undefined && hasFallbackShape(opts.global, opts.fallback)) return { value: opts.global, source: "global" };
   return { value: opts.fallback, source: "default" };
 }
 
-/** Resolve a setting with flag, project, install, and fallback precedence. */
-export function resolveSetting<T>(opts: { flag?: T; project?: T; install?: T; fallback: T }): T {
+/** Resolve a setting with flag, project, global, and fallback precedence. */
+export function resolveSetting<T>(opts: { flag?: T; project?: T; global?: T; fallback: T }): T {
   return resolveWithSource(opts).value;
 }
 

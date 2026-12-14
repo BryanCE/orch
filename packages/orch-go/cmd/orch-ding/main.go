@@ -21,7 +21,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/notify"
+	"github.com/BryanCE/orch/packages/orch-go/internal/notify/sinks"
+	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 const untitled = "orch notification"
@@ -44,16 +45,10 @@ func titleOf(payload string) string {
 	return untitled
 }
 
-// isTerminal says whether a standard stream is a terminal.
-func isTerminal(file *os.File) bool {
-	info, err := file.Stat()
-	return err == nil && info.Mode()&os.ModeCharDevice != 0
-}
-
 // readPayload reads the event from stdin. A terminal stdin means nobody piped an event in;
 // reading it would hang.
 func readPayload() string {
-	if isTerminal(os.Stdin) {
+	if util.IsTerminal(os.Stdin) {
 		return ""
 	}
 	payload, _ := io.ReadAll(os.Stdin)
@@ -82,12 +77,12 @@ func main() {
 			os.Exit(1)
 		}
 	}
-	if isTerminal(os.Stdout) {
+	if util.IsTerminal(os.Stdout) {
 		fmt.Fprintf(os.Stdout, "ding: %s\n", title)
 	}
 	exists := func(path string) bool { _, err := os.Stat(path); return err == nil }
 	run := func(ctx context.Context, name string, args ...string) ([]byte, error) {
 		return exec.CommandContext(ctx, name, args...).CombinedOutput()
 	}
-	notify.PlayDing(context.Background(), os.Getenv, exists, run, func(bell string) { fmt.Fprint(os.Stderr, bell) })
+	sinks.PlayDing(context.Background(), os.Getenv, exists, run, func(bell string) { fmt.Fprint(os.Stderr, bell) })
 }

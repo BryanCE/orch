@@ -22,6 +22,44 @@ describe("matchedPatterns", () => {
     expect(matchedPatterns("echo git pushed", patterns)).toEqual([]);
   });
 
+  test("matches command words, never plain quoted or heredoc text that merely contains the pattern", () => {
+    const gated = ["bun test", "bunx tsc"];
+    const cases: [string, string[]][] = [
+      ['echo "remember to run bun test"', []],
+      ['grep -r "bunx tsc" docs/', []],
+      ["cat > s.sh <<'EOF'\nbun test\nEOF\n", []],
+      ["bun test && x", ["bun test"]],
+      ["true | bun test", ["bun test"]],
+      ["echo $(bun test)", ["bun test"]],
+      ['echo "x $(bun test)"', ["bun test"]],
+      ["echo `bun test`", ["bun test"]],
+      ["bash -c \"bun test\"", ["bun test"]],
+      ["sh -c 'cd a && bun test'", ["bun test"]],
+      ['cmd /c "bun test"', ["bun test"]],
+      ["wsl -e bun test", ["bun test"]],
+      ["sudo -u x env FOO=1 timeout 60 bun test", ["bun test"]],
+      ["sudo env FOO=1 bun test", ["bun test"]],
+      ["FOO=1 bun test", ["bun test"]],
+      ["env bun test packages/orch/test/a.test.ts", ["bun test"]],
+      ["nice -n 10 bun test", ["bun test"]],
+      ["timeout 60 bun  test", ["bun test"]],
+      ["if bun test; then echo ok; fi", ["bun test"]],
+      ["find . -name x | xargs -n 1 bun test", ["bun test"]],
+      ["bun test packages/orch/test/a.test.ts", ["bun test"]],
+      ["bun testing", []],
+      ["echo bun test", []],
+      ["echo 'bash -c \"bun test\"'", []],
+      ['git commit -m "bun test passes"', []],
+      ["bunx tsc", ["bunx tsc"]],
+      ["bunx tsc --noEmit", ["bunx tsc"]],
+      ["bun test 2>&1 | tail -20", ["bun test"]],
+      ["# bun test", []],
+    ];
+    for (const [command, expected] of cases) {
+      expect(matchedPatterns(command, gated), command).toEqual(expected);
+    }
+  });
+
   test("ignores a blank pattern", () => {
     expect(matchedPatterns("anything", ["", "  "])).toEqual([]);
   });
@@ -30,6 +68,7 @@ describe("matchedPatterns", () => {
     expect(matchedPatterns("/usr/bin/bun test src", patterns)).toEqual(["bun test"]);
     expect(matchedPatterns("C:\\tools\\bun test", patterns)).toEqual(["bun test"]);
   });
+
 });
 
 describe("gated_commands", () => {

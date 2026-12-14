@@ -1,6 +1,8 @@
 // Package types holds the shapes that orch's TypeScript types declare, one Go file per TypeScript file: this one is packages/orch/src/types/worktree.ts.
 package types
 
+import "github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+
 // WorktreeProviderId is every tool orch can make an agent's worktree with.
 type WorktreeProviderId string
 
@@ -70,20 +72,15 @@ type WorktreeRemoveRequest struct {
 }
 
 // WorktreeLanding is every way a provider lands a branch on its base.
-type WorktreeLanding string
+type WorktreeLanding = orchd.WorktreeLanding
 
 var WorktreeLandings = [...]WorktreeLanding{WorktreeLandingFastForward, WorktreeLandingMergeCommit, WorktreeLandingRebase}
 
 const (
-	WorktreeLandingFastForward WorktreeLanding = "fast-forward"
-	WorktreeLandingMergeCommit WorktreeLanding = "merge-commit"
-	WorktreeLandingRebase      WorktreeLanding = "rebase"
+	WorktreeLandingFastForward = orchd.FastForward
+	WorktreeLandingMergeCommit = orchd.MergeCommit
+	WorktreeLandingRebase      = orchd.Rebase
 )
-
-// Valid reports whether the worktree landing is declared.
-func (v WorktreeLanding) Valid() bool {
-	return v == WorktreeLandingFastForward || v == WorktreeLandingMergeCommit || v == WorktreeLandingRebase
-}
 
 // WorktreeProvider is one tool's whole surface. A method that the TypeScript throws from returns its error last.
 type WorktreeProvider interface {

@@ -22,11 +22,11 @@ type SettingResolution[T any] struct {
 type ResolveOptions[T any] struct {
 	Flag     *T   `json:"flag,omitempty"`
 	Project  *any `json:"project,omitempty"`
-	Install  *any `json:"install,omitempty"`
+	Global   *any `json:"global,omitempty"`
 	Fallback T    `json:"fallback"`
 }
 
-// ResolveWithSource resolves a setting with flag, project, install, and fallback precedence.
+// ResolveWithSource resolves a setting with flag, project, global, and fallback precedence.
 func ResolveWithSource[T any](opts ResolveOptions[T]) SettingResolution[T] {
 	if opts.Flag != nil {
 		return SettingResolution[T]{Value: *opts.Flag, Source: types.SettingSourceFlag}
@@ -36,15 +36,15 @@ func ResolveWithSource[T any](opts ResolveOptions[T]) SettingResolution[T] {
 			return SettingResolution[T]{Value: value, Source: types.SettingSourceProject}
 		}
 	}
-	if opts.Install != nil && hasFallbackShape(*opts.Install, opts.Fallback) {
-		if value, ok := (*opts.Install).(T); ok {
-			return SettingResolution[T]{Value: value, Source: types.SettingSourceInstall}
+	if opts.Global != nil && hasFallbackShape(*opts.Global, opts.Fallback) {
+		if value, ok := (*opts.Global).(T); ok {
+			return SettingResolution[T]{Value: value, Source: types.SettingSourceGlobal}
 		}
 	}
 	return SettingResolution[T]{Value: opts.Fallback, Source: types.SettingSourceDefault}
 }
 
-// ResolveSetting resolves a setting with flag, project, install, and fallback precedence.
+// ResolveSetting resolves a setting with flag, project, global, and fallback precedence.
 func ResolveSetting[T any](opts ResolveOptions[T]) T {
 	return ResolveWithSource(opts).Value
 }

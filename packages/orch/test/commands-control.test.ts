@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { dispatchFlags, pipedText, promptBody } from "../src/commands/control.ts";
-import { displayName } from "../src/commands/resolve.ts";
+import { displayName } from "../src/shared/display-name.ts";
 import { parseCommand } from "../src/commands/registry.ts";
 import { workerPrompt } from "../src/worker-prompt.ts";
 

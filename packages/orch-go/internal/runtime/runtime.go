@@ -11,15 +11,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
-// OrchRuntime is a runtime orch can use.
-type OrchRuntime = orchd.OrchRuntime
-
-// ORCH_RUNTIMES lists every runtime orch supports.
-var ORCH_RUNTIMES = []orchd.OrchRuntime{orchd.Node, orchd.Deno, orchd.Bun}
-
-// DEFAULT_RUNTIME is the runtime a fresh install records absent an explicit choice.
-const DEFAULT_RUNTIME orchd.OrchRuntime = orchd.Node
-
 var denoFullAccess = []string{"run", "-A"}
 
 // RunningRuntime returns the runtime THIS process runs under, from its own version table: a process cannot be wrong about its interpreter.

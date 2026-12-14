@@ -3,6 +3,8 @@ package council
 import (
 	"fmt"
 	"sort"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 )
 
 // CouncilStop is the stop rule the council settings name.
@@ -107,7 +109,7 @@ func StopReason(stop CouncilStopResult, run int, means []RoundMeanRecord) *strin
 	}
 	last := means[len(means)-1]
 	if last.Mean >= stop.TargetScore {
-		message := fmt.Sprintf("reached %.1f, at or above council.target_score %s. Close it, or raise council.target_score to go on", last.Mean, jsNumber(stop.TargetScore))
+		message := fmt.Sprintf("reached %.1f, at or above council.target_score %s. Close it, or raise council.target_score to go on", last.Mean, schema.JSNumber(stop.TargetScore))
 		return &message
 	}
 	streak := flatStreak(means)
@@ -131,7 +133,6 @@ func StopRule(stop CouncilStopResult) string {
 	if stop.Stop == "rounds" {
 		return fmt.Sprintf("after %d rounds", stop.Rounds)
 	}
-	return fmt.Sprintf("at a mean of %s, or after %d rounds in a row without a rise", jsNumber(stop.TargetScore), stop.Patience+1)
+	return fmt.Sprintf("at a mean of %s, or after %d rounds in a row without a rise", schema.JSNumber(stop.TargetScore), stop.Patience+1)
 }
 
-func jsNumber(value float64) string { return fmt.Sprintf("%g", value) }

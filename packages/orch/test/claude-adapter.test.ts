@@ -18,7 +18,7 @@ import type { ThinkingLevel } from "../src/types/policy.ts";
 import "../src/adapters/registry.ts";
 import { claudeAdapter, diagnoseClaudeShim } from "../src/adapters/claude.ts";
 import { removeTempDir, tempOrchDir } from "../test/helpers/tempdir.ts";
-import { writeSettingsFixture, writeClaudeInstallSettings } from "./helpers/settings.ts";
+import { writeSettingsFixture, writeClaudeGlobalSettings } from "./helpers/settings.ts";
 import { claudeSettingsPath, claudePluginDir, claudeUserSettingsPath, claudeMarketplaceDir, CLAUDE_MOD_FILE } from "../src/adapters/claude-plugin.ts";
 import { CLAUDE_HOOK_EVENTS, claudeHooksSettingsPath } from "../src/adapters/claude-hooks.ts";
 import { z } from "zod";
@@ -33,7 +33,7 @@ const orchDir: OrchDir = tempOrchDir("orch-claude-adapter-");
 writeSettingsFixture(orchDir, { daemon: { report_timeout_ms: 2000 } });
 const previousOrchDir = process.env.ORCH_DIR;
 const previousAgentKey = process.env[LAUNCH_ENV];
-writeClaudeInstallSettings(orchDir);
+writeClaudeGlobalSettings(orchDir);
 
 function agentDir(key: string): string {
   const directory = join(orchDir, "agents", key);
@@ -198,7 +198,7 @@ describe("Claude adapter", () => {
   test("a launch without the plugin module requires setup", () => {
     const dir = tempOrchDir("orch-claude-missing-plugin-");
     try {
-      writeClaudeInstallSettings(dir);
+      writeClaudeGlobalSettings(dir);
       fs.rmSync(join(claudePluginDir(dir), CLAUDE_MOD_FILE));
       for (const launch of [
         () => claudeAdapter.interactiveArgv({ orchDir: dir }),
@@ -222,9 +222,9 @@ describe("worker settings snapshots", () => {
     if (!file) throw new Error("missing --settings file");
     return file;
   }
-  function writeInstall(value: unknown = install): void {
+  function writeGlobal(value: unknown = install): void {
     const file = claudeSettingsPath(dir);
-    writeClaudeInstallSettings(dir);
+    writeClaudeGlobalSettings(dir);
     fs.writeFileSync(file, JSON.stringify(value));
   }
   const snapshotSchema = z.object({ model: z.string().optional(), hooks: z.never().optional(), env: z.record(z.string(), z.string()).optional(), enabledPlugins: z.record(z.string(), z.boolean()).optional() });
@@ -234,7 +234,7 @@ describe("worker settings snapshots", () => {
   afterEach(() => { removeTempDir(dir); });
 
   test("policies that differ get two files, each with the install's keys", () => {
-    writeInstall();
+    writeGlobal();
     const a = settingsFileOf(claudeAdapter.interactiveArgv({ orchDir: dir, workers: withMcp(false) }));
     const b = settingsFileOf(claudeAdapter.interactiveArgv({ orchDir: dir, workers: withMcp(true) }));
     expect(a).not.toBe(b);
@@ -248,23 +248,23 @@ describe("worker settings snapshots", () => {
     }
   });
   test("equal policies share a file; a changed install file gives a new one and leaves the old", () => {
-    writeInstall();
+    writeGlobal();
     const launch = () => settingsFileOf(claudeAdapter.interactiveArgv({ orchDir: dir, workers: withMcp(false) }));
     const first = launch();
     const text = fs.readFileSync(first, "utf8");
     expect(launch()).toBe(first);
-    writeInstall({ ...install, model: "y" });
+    writeGlobal({ ...install, model: "y" });
     expect(launch()).not.toBe(first);
     expect(fs.readFileSync(first, "utf8")).toBe(text);
   });
   test("a read-only policy turns the account's connectors off, an inheriting one does not", () => {
-    writeInstall();
+    writeGlobal();
     const read = (inheritMcp: boolean) => readSnapshot(settingsFileOf(claudeAdapter.interactiveArgv({ orchDir: dir, workers: { ...base, inheritMcp } })));
     expect(read(false).env?.ENABLE_CLAUDEAI_MCP_SERVERS).toBe("false");
     expect(read(true).env?.ENABLE_CLAUDEAI_MCP_SERVERS).toBeUndefined();
   });
   test("a launch never changes the install file", () => {
-    writeInstall();
+    writeGlobal();
     const before = fs.readFileSync(claudeSettingsPath(dir), "utf8");
     for (const inheritMcp of [false, true]) claudeAdapter.interactiveArgv({ orchDir: dir, workers: withMcp(inheritMcp) });
     expect(fs.readFileSync(claudeSettingsPath(dir), "utf8")).toBe(before);
@@ -272,7 +272,7 @@ describe("worker settings snapshots", () => {
   test("a launch refuses a bad install file", () => {
     const launch = () => claudeAdapter.interactiveArgv({ orchDir: dir, workers: base });
     expect(launch).toThrow("run orch setup");
-    writeInstall({});
+    writeGlobal({});
     expect(launch).not.toThrow();
     fs.writeFileSync(claudeSettingsPath(dir), "{not json");
     expect(launch).toThrow("fix the JSON by hand");
@@ -281,17 +281,17 @@ describe("worker settings snapshots", () => {
     expect(launch).toThrow("fix the JSON by hand");
   });
   test("headless and resume launches pass a worker file too", () => {
-    writeInstall();
+    writeGlobal();
     expect(settingsFileOf(claudeAdapter.headlessCmd("reply", { orchDir: dir, workers: base }))).toMatch(digest);
     if (claudeAdapter.resume) expect(settingsFileOf(claudeAdapter.resume.argv({ orchDir: dir, workers: base, key: "k" }, "s1"))).toMatch(digest);
   });
   test("an argv with no orchDir writes nothing", () => {
-    writeInstall();
+    writeGlobal();
     expect(claudeAdapter.interactiveArgv({ workers: base })).not.toContain("--settings");
     expect(fs.readdirSync(path.dirname(claudeSettingsPath(dir)))).toEqual(["plugin", "settings.json"]);
   });
   test("a second publish of the same snapshot succeeds and leaves no temp file", () => {
-    writeInstall();
+    writeGlobal();
     const launch = () => settingsFileOf(claudeAdapter.interactiveArgv({ orchDir: dir, workers: base }));
     const first = launch();
     expect(launch()).toBe(first);
@@ -320,7 +320,7 @@ describe("worker settings snapshots", () => {
   });
 
   test("setup removes hooks and keeps the user's other keys", () => {
-    writeInstall({ ...install, hooks: { Stop: [] } });
+    writeGlobal({ ...install, hooks: { Stop: [] } });
     const settings = settingsFromFile("settings.json", SETTINGS_FILE_SCHEMA.parse({ schemaVersion: SETTINGS_SCHEMA, runtime: "node" }));
     claudeAdapter.settingsFile.sync(dir, settings);
     const data = readSnapshot(claudeSettingsPath(dir));
@@ -332,21 +332,21 @@ describe("worker settings snapshots", () => {
   const orchHooks = () => Object.fromEntries(CLAUDE_HOOK_EVENTS.map((event) => [event, []]));
 
   test("a mod launch loads the plugin and the install file; a hooks launch loads the hooks file and no plugin", () => {
-    writeInstall();
+    writeGlobal();
     fs.writeFileSync(claudeHooksSettingsPath(dir), JSON.stringify({ ...install, hooks: orchHooks() }));
     expect(claudeAdapter.interactiveArgv({ orchDir: dir, extension: "mod" })).toEqual(["claude", "--settings", claudeSettingsPath(dir), "--plugin-dir", claudePluginDir(dir)]);
     expect(claudeAdapter.interactiveArgv({ orchDir: dir, extension: "hooks" })).toEqual(["claude", "--settings", claudeHooksSettingsPath(dir)]);
     expect(claudeAdapter.headlessCmd("reply", { orchDir: dir, extension: "hooks" })).toEqual(["claude", "-p", "--settings", claudeHooksSettingsPath(dir), "reply"]);
   });
   test("a hooks launch refuses a hooks file without every orch hook", () => {
-    writeInstall();
+    writeGlobal();
     const launch = () => claudeAdapter.interactiveArgv({ orchDir: dir, extension: "hooks" });
     expect(launch).toThrow("run orch setup");
     fs.writeFileSync(claudeHooksSettingsPath(dir), JSON.stringify({ hooks: { Stop: [] } }));
     expect(launch).toThrow("lacks orch's hooks; run orch setup");
   });
   test("a hooks worker snapshot keeps orch's hooks and sits beside the hooks file", () => {
-    writeInstall();
+    writeGlobal();
     fs.writeFileSync(claudeHooksSettingsPath(dir), JSON.stringify({ ...install, hooks: orchHooks() }));
     const file = settingsFileOf(claudeAdapter.interactiveArgv({ orchDir: dir, extension: "hooks", workers: base }));
     expect(file).toMatch(/settings\.hooks\.[0-9a-f]{64}\.json$/);
@@ -356,7 +356,7 @@ describe("worker settings snapshots", () => {
     expect(data.enabledPlugins?.["orch@orch"]).toBe(false);
   });
   test("setup writes the hooks file from the install file's keys and orch's hooks", () => {
-    writeInstall();
+    writeGlobal();
     const settings = settingsFromFile("settings.json", SETTINGS_FILE_SCHEMA.parse({ schemaVersion: SETTINGS_SCHEMA, runtime: "node" }));
     claudeAdapter.settingsFile.sync(dir, settings);
     const data = readHooksFile(claudeHooksSettingsPath(dir));

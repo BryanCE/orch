@@ -14,7 +14,7 @@ import type { SettingsChange, SettingsHandler } from "../../../src/types/service
 const CHANGE_WAIT_MS = 5_000;
 
 interface Scene {
-  readonly install: string;
+  readonly global: string;
   readonly project: string;
   readonly handler: SettingsHandler;
 }
@@ -24,8 +24,8 @@ function writeJson(file: string, settings: Record<string, unknown>): void {
   writeFileSync(file, `${JSON.stringify({ schemaVersion: SETTINGS_SCHEMA, ...settings }, null, 2)}\n`);
 }
 
-function writeInstall(scene: Scene, settings: Record<string, unknown>): void {
-  writeJson(settingsPath(orchDirAt(scene.install)), { runtime: "node", ...settings });
+function writeGlobal(scene: Scene, settings: Record<string, unknown>): void {
+  writeJson(settingsPath(orchDirAt(scene.global)), { runtime: "node", ...settings });
 }
 
 function writeProject(scene: Scene, settings: Record<string, unknown>): void {
@@ -35,7 +35,7 @@ function writeProject(scene: Scene, settings: Record<string, unknown>): void {
 /** The change as a scenario records it: the project directory by its role, not its temp path. */
 function changeOf(scene: Scene, change: SettingsChange | null): unknown {
   if (change === null) return null;
-  if (change.kind === "install") return { kind: "install" };
+  if (change.kind === "global") return { kind: "global" };
   return { kind: "project", directory: change.directory === path.resolve(scene.project) ? "<project>" : change.directory };
 }
 
@@ -53,11 +53,11 @@ function nextChange(scene: Scene): Promise<unknown> {
   });
 }
 
-async function scenario(fn: string, run: (scene: Scene) => Promise<unknown[]>, install: Record<string, unknown>): Promise<ParityCall> {
+async function scenario(fn: string, run: (scene: Scene) => Promise<unknown[]>, global: Record<string, unknown>): Promise<ParityCall> {
   const root = mkdtempSync(path.join(tmpdir(), "orch-parity-handler-"));
-  const scene: Scene = { install: path.join(root, "orch"), project: path.join(root, "project"), handler: createSettingsHandler(fileSettingsManager(orchDirAt(path.join(root, "orch"))), () => undefined) };
+  const scene: Scene = { global: path.join(root, "orch"), project: path.join(root, "project"), handler: createSettingsHandler(fileSettingsManager(orchDirAt(path.join(root, "orch"))), () => undefined) };
   mkdirSync(scene.project, { recursive: true });
-  writeInstall(scene, install);
+  writeGlobal(scene, global);
   try {
     return { fn, args: [], result: await run(scene) };
   } finally {
@@ -80,22 +80,22 @@ const calls: ParityCall[] = [
     writeProject(scene, { fleet: { max_depth: 4 } });
     return [before, await changed, scene.handler.forProject(scene.project).settings.fleet.max_depth];
   }, { fleet: { max_depth: 2 } }),
-  await scenario("InstallEdit", async (scene) => {
+  await scenario("GlobalEdit", async (scene) => {
     writeProject(scene, { fleet: { max_depth: 3 } });
-    scene.handler.followInstall();
+    scene.handler.followGlobal();
     const following = scene.handler.following();
     const before = scene.handler.forProject(scene.project).settings.fleet.max_agents_per_tab;
     const changed = nextChange(scene);
-    writeInstall(scene, { fleet: { max_depth: 2, max_agents_per_tab: 7 } });
+    writeGlobal(scene, { fleet: { max_depth: 2, max_agents_per_tab: 7 } });
     const change = await changed;
     const merged = scene.handler.forProject(scene.project).settings.fleet;
     return [following, before, change, merged.max_agents_per_tab, merged.max_depth];
   }, { fleet: { max_depth: 2, max_agents_per_tab: 4 } }),
   await scenario("MalformedInstallKeepsLastGood", (scene) => {
     writeProject(scene, { fleet: { max_depth: 3 } });
-    scene.handler.followInstall();
+    scene.handler.followGlobal();
     const before = [scene.handler.forProject(null).settings.fleet.max_agents_per_tab, scene.handler.forProject(scene.project).settings.fleet.max_depth];
-    writeFileSync(settingsPath(orchDirAt(scene.install)), "{not json");
+    writeFileSync(settingsPath(orchDirAt(scene.global)), "{not json");
     scene.handler.reload();
     const after = [scene.handler.forProject(null).settings.fleet.max_agents_per_tab, scene.handler.forProject(scene.project).settings.fleet.max_depth];
     return Promise.resolve([before, after]);

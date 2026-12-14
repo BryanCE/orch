@@ -6,7 +6,7 @@ import (
 	"fmt"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
-	grantrefusal "github.com/BryanCE/orch/packages/orch-go/internal/grants/refusal"
+	"github.com/BryanCE/orch/packages/orch-go/internal/grants"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -89,7 +89,7 @@ func DecideGrant(ctx context.Context, state *server.DaemonState, settings types.
 
 // signingRefused is what a challenge or signed approval refused by garm means for grant `id`.
 func signingRefused(err error, id string) error {
-	var refused grantrefusal.GuardRefusal
+	var refused grants.GuardRefusal
 	if !errors.As(err, &refused) {
 		return err
 	}
@@ -107,7 +107,7 @@ func signingRefused(err error, id string) error {
 func ApproveFor(ctx context.Context, guard types.Guard, id string, shown string) (float64, error) {
 	expiresAt, err := guard.Approve(ctx, id)
 	if err != nil {
-		var refused grantrefusal.GuardRefusal
+		var refused grants.GuardRefusal
 		if errors.As(err, &refused) && refused.Code == "signature-required" {
 			return 0, fmt.Errorf("approving grant %s takes your signature: run 'orch grant %s' in your own terminal.", shown, shown)
 		}

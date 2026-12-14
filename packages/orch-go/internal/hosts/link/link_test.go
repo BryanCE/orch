@@ -145,8 +145,8 @@ func (q quietLogger) ForAgent(string) types.Logger                             {
 
 // testSettings gives one host and link timers long enough that no test sees a ping, a silence or a
 // redial it did not ask for.
-func testSettings() types.InstallSettings {
-	return types.InstallSettings{
+func testSettings() types.GlobalSettings {
+	return types.GlobalSettings{
 		Hosts: map[string]types.HostSettings{"far": {Dest: "far.example"}},
 		Links: types.OrchSettingsLinks{
 			RequestTimeoutMS:  5000,

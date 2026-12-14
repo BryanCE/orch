@@ -11,6 +11,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings/shell"
+	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 // captureStdout runs write and returns what it wrote to standard output.
@@ -51,6 +52,25 @@ func TestSettingsEditorMode(t *testing.T) {
 		if mode != c.mode || ok != c.ok {
 			t.Errorf("SettingsEditorMode(%v, %v) = %q, %v; want %q, %v", c.args, c.tty, mode, ok, c.mode, c.ok)
 		}
+	}
+}
+
+// TestBareSettingsWithoutTerminalTakesPrintPath sets stdin to a character device that is not a terminal,
+// as /dev/null is: the decision must answer no, so the bare call prints and makes no terminal ioctl.
+func TestBareSettingsWithoutTerminalTakesPrintPath(t *testing.T) {
+	devNull, err := os.Open(os.DevNull)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = devNull.Close() }()
+	saved := os.Stdin
+	os.Stdin = devNull
+	defer func() { os.Stdin = saved }()
+	if util.IsTerminal(os.Stdin) {
+		t.Fatal("stdin is a terminal for /dev/null")
+	}
+	if mode, ok := SettingsEditorMode(nil, util.IsTerminal(os.Stdin)); ok {
+		t.Fatalf("a bare call without a terminal opens the editor in mode %q", mode)
 	}
 }
 

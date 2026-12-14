@@ -201,7 +201,7 @@ func DeliverWrite(ctx context.Context, state *server.DaemonState, agent types.He
 		return "", err
 	}
 	if write.Action == "message" {
-		settings, err := server.InstallSettings(ctx, state)
+		settings, err := server.GlobalSettings(ctx, state)
 		if err != nil {
 			return "", err
 		}
@@ -644,7 +644,7 @@ func replyHint(ctx context.Context, db *store.Store, row TextPayload, target str
 // paired leading orchs, up to the sender's lead, or down, where the drive gate rules as it does on
 // dispatch.
 func messageEdge(ctx context.Context, state *server.DaemonState, from string, target string, params orchd.Governance) (server.MessageEdge, error) {
-	settings, err := server.InstallSettings(ctx, state)
+	settings, err := server.GlobalSettings(ctx, state)
 	if err != nil {
 		return "", err
 	}

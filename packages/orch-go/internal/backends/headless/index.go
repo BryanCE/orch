@@ -22,7 +22,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
 	"github.com/BryanCE/orch/packages/orch-go/internal/localprocess"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
+	"github.com/BryanCE/orch/packages/orch-go/internal/policy/placement"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared/session"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
@@ -427,7 +427,7 @@ func (b *HeadlessBackend) Launch(ctx context.Context, adapter types.AgentAdapter
 	if opts.Cwd != nil {
 		cmd.Dir = *opts.Cwd
 	}
-	cmd.Env = environmentWith(authority.AgentLaunchEnv(launchOpts, extra))
+	cmd.Env = environmentWith(placement.AgentLaunchEnv(launchOpts, extra))
 	// stdin MUST reach EOF: a harness reads its prompt from an open
 	// stdin and blocks there before starting a session, so it never registers.
 	cmd.Stdin = nil

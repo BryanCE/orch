@@ -1,6 +1,8 @@
 // Package types holds the shapes that orch's TypeScript types declare, one Go file per TypeScript file: this one is packages/orch/src/types/form.ts.
 package types
 
+import "github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+
 // StdioKind is the stdio a harness process is started on.
 type StdioKind string
 
@@ -17,22 +19,18 @@ func (v StdioKind) Valid() bool {
 	return v == StdioKindTerminal || v == StdioKindPipes || v == StdioKindNone
 }
 
-// FormId is one way a harness runs.
-type FormId string
+// FormId is one way a harness runs, declared once in orchd.
+type FormId = orchd.FormId
 
 var FormIds = [...]FormId{FormIdTui, FormIdOneshot, FormIdAcp, FormIdServer}
 
+// Values of FormId.
 const (
-	FormIdTui     FormId = "tui"
-	FormIdOneshot FormId = "oneshot"
-	FormIdAcp     FormId = "acp"
-	FormIdServer  FormId = "server"
+	FormIdTui     = orchd.Tui
+	FormIdOneshot = orchd.Oneshot
+	FormIdAcp     = orchd.Acp
+	FormIdServer  = orchd.Server
 )
-
-// Valid reports whether the form id is declared.
-func (v FormId) Valid() bool {
-	return v == FormIdTui || v == FormIdOneshot || v == FormIdAcp || v == FormIdServer
-}
 
 // FormSessionOwner says who holds each form's session.
 var FormSessionOwner = map[FormId]string{FormIdTui: "harness", FormIdOneshot: "harness", FormIdAcp: "orchd", FormIdServer: "orchd"}

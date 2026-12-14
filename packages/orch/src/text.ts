@@ -31,3 +31,8 @@ export function truncateOptional(value: unknown, max: number): string | undefine
 export function isNameUnderAny(name: string, roots: readonly string[], separator: string): boolean {
   return roots.some((root) => name === root || name.startsWith(`${root}${separator}`));
 }
+
+/** The first value that is a non-empty string, or the empty string when none is. */
+export function firstNonEmptyText(...values: (string | null | undefined)[]): string {
+  return values.find((value) => Boolean(value)) ?? "";
+}

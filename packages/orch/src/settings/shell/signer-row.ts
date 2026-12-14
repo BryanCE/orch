@@ -32,7 +32,7 @@ const SIGNER_SPEC: SettingSpec = {
   group: "grants",
   help: "How you approve a grant. Until you choose, no grant is approved. orch is level 1: orch's own grants, approved by your answer in your own terminal. tpm, pin and hello are level 2, recommended: garm, a separate program, holds every grant and your key, and only your signature approves. Enter picks one and asks for its PIN here. Once a garm signer is set, changing it or going back to orch's own grants takes its signature first.",
   type: { kind: "signer" },
-  scope: "install",
+  scope: "global",
   read: () => undefined,
   write: () => {
     throw new Error(SIGNER_FIXED);

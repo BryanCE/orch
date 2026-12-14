@@ -1,7 +1,7 @@
 import { SETTINGS_HELP } from "./help.ts";
 import { schemaNode, jsonSchemaNode, type JsonSchemaNode } from "./schema-tree.ts";
 import { clearSettingsValue, writeSettingsDefault, writeSettingsValue } from "./write.ts";
-import { isInstallOnlyKey, NOTIFY_DEFAULT_ON, NOTIFY_IDS, NOTIFY_SINK_FIELD, NotifyEntrySchema } from "./schema.ts";
+import { isGlobalOnlyKey, NOTIFY_DEFAULT_ON, NOTIFY_IDS, NOTIFY_SINK_FIELD, NotifyEntrySchema } from "./schema.ts";
 import { isRecord, valueAtPath } from "../util.ts";
 import { isAdapterId } from "../shared/harness.ts";
 import { isBackendId } from "../shared/plexer.ts";
@@ -165,7 +165,7 @@ function setting(key: string, group: string, help: string, writable = true, writ
     group,
     help,
     type: kindFor(key),
-    scope: isInstallOnlyKey(key) ? "install" : "project",
+    scope: isGlobalOnlyKey(key) ? "global" : "project",
     read: readerFor(key) ?? ((settings) => readAt(settings, key)),
     ...(writable ? {
       write: writer ?? ((settings: SettingsManager, value: unknown) => writeSettingsValue(settings, key, value)),

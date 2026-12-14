@@ -1,15 +1,15 @@
-import type { InstallSettings, OrchSettings } from "./settings.ts";
+import type { GlobalSettings, OrchSettings } from "./settings.ts";
 import type { ProjectSettings } from "../settings/project.ts";
 import type { Logger, OrchDir } from "./core.ts";
 import type { Host } from "./host.ts";
 import type { SettingsFilePath, TunedSettings } from "../settings/schema.ts";
 import type { ModelCatalogue } from "./adapter.ts";
 
-/** Which file a manager writes: the install file; one project directory's file over its install's; or, for a view, the install file under a project's merged reads. */
+/** Which file a manager writes: the global file; one project directory's file over its global file's; or, for a view, the global file under a project's merged reads. */
 export type SettingsScope =
-  | { readonly kind: "install" }
-  | { readonly kind: "project"; readonly directory: string; readonly install: SettingsManager }
-  | { readonly kind: "view"; readonly directory: string; readonly install: SettingsManager };
+  | { readonly kind: "global" }
+  | { readonly kind: "project"; readonly directory: string; readonly global: SettingsManager }
+  | { readonly kind: "view"; readonly directory: string; readonly global: SettingsManager };
 
 /** Parsed settings for one process. `current()` is cheap after the first call:
  * the parsed value is held until `reload()`. The daemon's file watcher calls
@@ -45,44 +45,44 @@ export interface Services {
   readonly host: Host;
 }
 
-/** orchd's view of the install file: its install-only keys alone. orchd serves every project at
+/** orchd's view of the global file: its global-only keys alone. orchd serves every project at
  *  once, so it holds no one merged value, and a read of a project key through it does not compile. */
-export interface InstallSettingsManager extends Pick<SettingsManager, "file" | "scope" | "update"> {
-  current(): InstallSettings;
-  currentOrNull(): InstallSettings | null;
+export interface GlobalSettingsManager extends Pick<SettingsManager, "file" | "scope" | "update"> {
+  current(): GlobalSettings;
+  currentOrNull(): GlobalSettings | null;
   /** The file's settings, or the defaults when there is no settings file. */
   effective(): TunedSettings;
-  reload(): InstallSettings | null;
+  reload(): GlobalSettings | null;
 }
 
-/** Which settings changed: the install file, which every project's settings rest on, or one
+/** Which settings changed: the global file, which every project's settings rest on, or one
  *  project directory's file. */
 export type SettingsChange =
-  | { readonly kind: "install" }
+  | { readonly kind: "global" }
   | { readonly kind: "project"; readonly directory: string };
 
 /**
- * The base layer of orchd's runtime: settings held as state. It loads the install settings at
+ * The base layer of orchd's runtime: settings held as state. It loads the global settings at
  * start and holds each project's settings from the first time the project is asked for. A
  * settings file's directory event is the one thing that changes that state; the new value takes
  * effect at once and every subscriber is told. Nothing above it reads a settings file.
  */
 export interface SettingsHandler {
-  /** The held settings of `directory`'s project file over the install file. Null: the install
+  /** The held settings of `directory`'s project file over the global file. Null: the global
    *  file alone, every key, for a read that serves no one project. */
   readonly forProject: (directory: string | null) => ProjectSettings;
-  /** The install file's manager, for an edit of the file itself: its text as it stands, and a
+  /** The global file's manager, for an edit of the file itself: its text as it stands, and a
    *  write. A read of a setting goes through `forProject`. */
-  readonly editInstall: () => SettingsManager;
+  readonly editGlobal: () => SettingsManager;
   /** `directory`'s project file's manager, for an edit of that file: its text as it stands, and a
-   *  write. Null where `directory` holds the install file, which has no project file. */
+   *  write. Null where `directory` holds the global file, which has no project file. */
   readonly editProject: (directory: string) => SettingsManager | null;
   /** Be told of every change after it has taken effect. Returns the unsubscribe. */
   readonly subscribe: (listener: (change: SettingsChange) => void) => () => void;
-  /** Follow the install file's directory events. orchd's root does it once; a handler over
+  /** Follow the global file's directory events. orchd's root does it once; a handler over
    *  in-memory settings never does. */
-  readonly followInstall: () => void;
-  /** True while the install file's events are followed. */
+  readonly followGlobal: () => void;
+  /** True while the global file's events are followed. */
   readonly following: () => boolean;
   /** Load every settings file now, as an edit would: `orch reload` asks for it. */
   readonly reload: () => void;
@@ -90,20 +90,20 @@ export interface SettingsHandler {
   readonly stop: () => void;
 }
 
-/** orchd's services: a client's, with the install settings alone, the merged settings of any
+/** orchd's services: a client's, with the global settings alone, the merged settings of any
  *  project directory, and the model catalogue only orchd builds, because it runs the harnesses
  *  to ask what they can run. */
 export interface DaemonServices extends Omit<Services, "settings"> {
-  readonly settings: InstallSettingsManager;
+  readonly settings: GlobalSettingsManager;
   /** The settings handler every setting is served from. */
   readonly settingsHandler: SettingsHandler;
-  /** The handler's `forProject`: the project file of `directory` over the install file, as
-   *  held. Null: the install file alone. */
+  /** The handler's `forProject`: the project file of `directory` over the global file, as
+   *  held. Null: the global file alone. */
   readonly settingsFor: (directory: string | null) => ProjectSettings;
   readonly models: ModelCatalogue;
 }
 
-/** What server code needs to reach orchd or a plexer: the root, the install settings, a logger. */
+/** What server code needs to reach orchd or a plexer: the root, the global settings, a logger. */
 export type DaemonContext = Pick<DaemonServices, "orchDir" | "settings" | "logger">;
 
 export type SettingsService = Pick<Services, "settings">;

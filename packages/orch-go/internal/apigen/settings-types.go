@@ -12,7 +12,7 @@ import (
 const settingsFileType = "SettingsFile"
 
 // SettingsTypes returns the generated file of package types that declares settings.json as it is
-// written, from the "install" schema in packages/orch/protocol/settings-schema.json.
+// written, from the "global" schema in packages/orch/protocol/settings-schema.json.
 //
 // Every key of the file is optional, so a field is a pointer, a slice or a map, and nil means the
 // file leaves that key out. How a schema node becomes a Go type:
@@ -31,16 +31,16 @@ func SettingsTypes(schemaPath string) (map[string][]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	install := document.Get("install")
-	if install == nil {
-		return nil, fmt.Errorf("%s has no install schema", schemaPath)
+	global := document.Get("global")
+	if global == nil {
+		return nil, fmt.Errorf("%s has no global schema", schemaPath)
 	}
 	types := newShapes(shapeRules{
 		comment:  "is part of settings.json as it is written. A nil field is a key the file leaves out.",
 		optional: func(*schema.Value, string) bool { return true },
 		nullable: func(inner string) string { return "Null[" + inner + "]" },
 		reference: func(shapes *shapes, name string, node *schema.Value) string {
-			target := install.Get("$defs").Get(name)
+			target := global.Get("$defs").Get(name)
 			if target == nil {
 				shapes.fail("%s names no schema", node.Text("$ref"))
 				return "json.RawMessage"
@@ -48,8 +48,8 @@ func SettingsTypes(schemaPath string) (map[string][]byte, error) {
 			return shapes.typeOf(settingsFileType+pascal(name), target)
 		},
 	})
-	if root := types.structOf(settingsFileType, install); root != settingsFileType {
-		return nil, fmt.Errorf("%s: the install schema is not an object with properties", schemaPath)
+	if root := types.structOf(settingsFileType, global); root != settingsFileType {
+		return nil, fmt.Errorf("%s: the global schema is not an object with properties", schemaPath)
 	}
 	if types.err != nil {
 		return nil, fmt.Errorf("%s: %w", schemaPath, types.err)

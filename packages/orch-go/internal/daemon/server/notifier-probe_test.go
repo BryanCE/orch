@@ -21,11 +21,11 @@ func (notifier probeNotifier) Remediation() *string { return nil }
 func (notifier probeNotifier) Metadata() types.NotifierMetadata {
 	return types.NotifierMetadata{RequiredConfig: notifier.fields}
 }
-func (notifier probeNotifier) Available(*types.InstallSettings) (bool, error) {
+func (notifier probeNotifier) Available(*types.GlobalSettings) (bool, error) {
 	return notifier.available, notifier.failure
 }
-func (notifier probeNotifier) Dormant(*types.InstallSettings) *string { return nil }
-func (notifier probeNotifier) Deliver(context.Context, types.NotifyEvent, map[string]any, types.InstallSettings) (bool, error) {
+func (notifier probeNotifier) Dormant(*types.GlobalSettings) *string { return nil }
+func (notifier probeNotifier) Deliver(context.Context, types.NotifyEvent, map[string]any, types.GlobalSettings) (bool, error) {
 	return false, nil
 }
 

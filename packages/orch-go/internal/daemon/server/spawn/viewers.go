@@ -55,7 +55,7 @@ type ViewerPlanRequest struct {
 	Environment store.AgentEnvironment
 	// Actor is the agent the caller resolved to, which asks for a new home; nil for one with no row.
 	Actor *string
-	// Guard returns the grant system for the install's grant settings. It is called only when the
+	// Guard returns the grant system for the global file's grant settings. It is called only when the
 	// caller's plexer owes the fleet a new home.
 	Guard func(ctx context.Context, grants types.GrantSettings) (types.Guard, error)
 }
@@ -223,20 +223,17 @@ func PlanViewers(ctx context.Context, request ViewerPlanRequest) (*ViewerPlan, e
 	}, nil
 }
 
-// AttachCommand is the command a viewer pane runs: this install's orch attaching to one agent.
-// root is the installed package directory.
-func AttachCommand(root, key string) []string {
-	return []string{util.OrchEntrypoint(root), "attach", key}
+// AttachCommand is the command a viewer pane runs: the orch binary at entrypoint attaching to one agent.
+func AttachCommand(entrypoint, key string) []string {
+	return []string{entrypoint, "attach", key}
 }
 
 // ViewerContext is what opening the viewer panes needs.
 type ViewerContext struct {
 	OrchDir types.OrchDir
-	// Root is the installed package directory the attach command runs from.
-	Root   string
-	Logger types.Logger
-	Cwd    string
-	Notes  *SpawnNotes
+	Logger  types.Logger
+	Cwd     string
+	Notes   *SpawnNotes
 }
 
 // OpenViewers opens one place per started agent, each running `orch attach <agent>`. A pane that
@@ -253,8 +250,11 @@ func OpenViewers(ctx context.Context, plan ViewerPlan, where ViewerContext, host
 		group = &id
 	}
 	for _, agent := range agents {
-		command := AttachCommand(where.Root, agent.Key)
-		handle, err := openViewer(ctx, plan, &group, cwd, env, command)
+		entrypoint, err := util.OrchEntrypoint()
+		var handle string
+		if err == nil {
+			handle, err = openViewer(ctx, plan, &group, cwd, env, AttachCommand(entrypoint, agent.Key))
+		}
 		if err != nil {
 			message := util.ErrorMessage(err)
 			logger.Warn("spawn.viewer-failed", orchlog.Fields(map[string]any{"backend": string(plan.Backend.ID()), "name": agent.Name, "error": message}), nil)

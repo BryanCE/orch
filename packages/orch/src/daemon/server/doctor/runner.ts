@@ -95,7 +95,7 @@ export interface DoctorContext extends Pick<DaemonServices, "orchDir" | "logger"
  *  never refuses to run for want of configuration. */
 interface DoctorSettings {
   readonly settings: OrchSettings | null;
-  /** The asking CLI's project file over the install's, for the checks project overrides apply to. */
+  /** The asking CLI's project file over the global file's, for the checks project overrides apply to. */
   readonly projectFile: ProjectSettings | null;
   readonly enabledAdapters: AdapterId[];
   readonly enabledBackends: string[];

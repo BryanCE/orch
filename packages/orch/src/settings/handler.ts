@@ -1,7 +1,7 @@
 import * as path from "node:path";
 import { errorMessage, isDirectory } from "../util.ts";
 import { absentSettingsMessage } from "./read.ts";
-import { installOnlySettings, projectFilePath, projectSettings, validProjectSettings, type ProjectSettings } from "./project.ts";
+import { globalOnlySettings, projectFilePath, projectSettings, validProjectSettings, type ProjectSettings } from "./project.ts";
 import { projectSettingsManager } from "./manager.ts";
 import { watchFile, watchSettings } from "./watch.ts";
 import type { SettingsChange, SettingsHandler, SettingsManager } from "../types/services.ts";
@@ -14,13 +14,13 @@ interface HeldProject {
 }
 
 /**
- * The settings handler over `install`: see {@link SettingsHandler}. `onWarn` hears a settings
+ * The settings handler over `global`: see {@link SettingsHandler}. `onWarn` hears a settings
  * file that failed to load (the last good value stays) and a subscriber that threw.
  */
-export function createSettingsHandler(install: SettingsManager, onWarn: (message: string) => void): SettingsHandler {
+export function createSettingsHandler(global: SettingsManager, onWarn: (message: string) => void): SettingsHandler {
   const listeners = new Set<(change: SettingsChange) => void>();
   const projects = new Map<string, HeldProject>();
-  let installWatch: SettingsWatch | undefined;
+  let globalWatch: SettingsWatch | undefined;
   let stopped = false;
 
   const emit = (change: SettingsChange): void => {
@@ -33,8 +33,8 @@ export function createSettingsHandler(install: SettingsManager, onWarn: (message
     }
   };
 
-  /** The install settings moved, so every project's merge and file path may have: drop them all.
-   *  Each is held again, from the new install settings, the next time it is asked for. */
+  /** The global settings moved, so every project's merge and file path may have: drop them all.
+   *  Each is held again, from the new global settings, the next time it is asked for. */
   const dropProjects = (): void => {
     for (const held of projects.values()) held.watch.stop();
     projects.clear();
@@ -44,8 +44,8 @@ export function createSettingsHandler(install: SettingsManager, onWarn: (message
     const key = path.resolve(directory);
     const held = projects.get(key);
     if (held !== undefined) return held.value;
-    const file = projectFilePath(key, install);
-    const value = projectSettings(key, install);
+    const file = projectFilePath(key, global);
+    const value = projectSettings(key, global);
     // A project directory that is not there has nothing to follow: its value is served as read.
     if (file === null || stopped || !isDirectory(key)) return value;
     const entry: HeldProject = {
@@ -53,7 +53,7 @@ export function createSettingsHandler(install: SettingsManager, onWarn: (message
       watch: watchFile(file, {
         // A file that will not parse, such as one caught mid-save, keeps the last good value.
         load: () => {
-          const next = projectSettings(key, install);
+          const next = projectSettings(key, global);
           validProjectSettings(next);
           return next;
         },
@@ -74,20 +74,20 @@ export function createSettingsHandler(install: SettingsManager, onWarn: (message
   };
 
   return {
-    forProject: (directory) => directory === null ? installOnlySettings(install) : holdProject(directory),
-    editInstall: () => install,
-    editProject: (directory) => projectFilePath(directory, install) === null ? null : projectSettingsManager(directory, install),
+    forProject: (directory) => directory === null ? globalOnlySettings(global) : holdProject(directory),
+    editGlobal: () => global,
+    editProject: (directory) => projectFilePath(directory, global) === null ? null : projectSettingsManager(directory, global),
     subscribe: (listener) => {
       listeners.add(listener);
       return () => { listeners.delete(listener); };
     },
-    followInstall: () => {
-      if (installWatch !== undefined || stopped) return;
+    followGlobal: () => {
+      if (globalWatch !== undefined || stopped) return;
       let started = false;
-      installWatch = watchSettings(install, {
+      globalWatch = watchSettings(global, {
         load: () => {
-          const next = install.reload();
-          if (next === null) throw new Error(absentSettingsMessage(install.file));
+          const next = global.reload();
+          if (next === null) throw new Error(absentSettingsMessage(global.file));
           return next;
         },
         onChange: () => {
@@ -97,25 +97,25 @@ export function createSettingsHandler(install: SettingsManager, onWarn: (message
             return;
           }
           dropProjects();
-          emit({ kind: "install" });
+          emit({ kind: "global" });
         },
         onWarn,
       });
     },
-    following: () => installWatch !== undefined,
+    following: () => globalWatch !== undefined,
     reload: () => {
-      if (installWatch !== undefined) {
-        installWatch.reload();
+      if (globalWatch !== undefined) {
+        globalWatch.reload();
         return;
       }
-      install.reload();
+      global.reload();
       dropProjects();
-      emit({ kind: "install" });
+      emit({ kind: "global" });
     },
     stop: () => {
       stopped = true;
-      installWatch?.stop();
-      installWatch = undefined;
+      globalWatch?.stop();
+      globalWatch = undefined;
       dropProjects();
       listeners.clear();
     },

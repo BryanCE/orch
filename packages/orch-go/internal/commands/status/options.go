@@ -2,26 +2,22 @@ package status
 
 import (
 	"fmt"
-	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"os"
 	"sort"
 	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/agentstate"
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 // IsTTY is whether standard output is a terminal.
-var IsTTY = stdoutIsTerminal()
-
-func stdoutIsTerminal() bool {
-	info, err := os.Stdout.Stat()
-	return err == nil && info.Mode()&os.ModeCharDevice != 0
-}
+var IsTTY = util.IsTerminal(os.Stdout)
 
 // FormatSpace shows a space as its name and id, or whichever it has, or a dash.
 func FormatSpace(id *string, name *string) string {
@@ -75,7 +71,7 @@ type FleetScope struct {
 
 // keepsState is whether a row's state survives `--only` and `--hide`.
 func keepsState(row orchd.StatusRow, only map[string]struct{}, hide map[string]struct{}) bool {
-	state := DisplayStatusState(row)
+	state := agentstate.DisplayStatusState(row)
 	if only != nil {
 		if _, kept := only[state]; !kept {
 			return false
@@ -217,14 +213,6 @@ func FormatNoRowsMessage(info NoRowsInfo) string {
 	return strings.Join(parts, "; ") + "\n"
 }
 
-// DisplayStatusState is a row's state, or "exited" for a row that is gone.
-func DisplayStatusState(row orchd.StatusRow) string {
-	if row.Exited || !row.Alive {
-		return "exited"
-	}
-	return string(row.State)
-}
-
 // ReadNameList is `--hide=a,b`: the trimmed names in the list, lower-cased; nil when the flag is absent.
 // A list that names nothing selects nothing, so it is a typo and refused.
 func ReadNameList(invocation cli.CommandAt, flag string, list *string) ([]string, error) {
@@ -292,15 +280,18 @@ func statusHide(names []string) StatusHide {
 	return hide
 }
 
-// FilterRowKeys is a row without the JSON keys of the hidden columns.
-func FilterRowKeys(row orchd.StatusRow, columns map[string]struct{}) map[string]any {
-	visible, err := orchjson.Reshape[map[string]any](row)
-	if err != nil {
-		return map[string]any{}
-	}
+// FilterRowKeys is a row's keys in the STATUS_ROW schema's order, without the keys of the hidden columns.
+func FilterRowKeys(row orchd.StatusRow, columns map[string]struct{}) orderedObject {
+	hidden := map[string]bool{}
 	for column := range columns {
 		for _, key := range StatusColumnKeys[column] {
-			delete(visible, key)
+			hidden[key] = true
+		}
+	}
+	visible := orderedObject{}
+	for _, field := range statusRowFields(row) {
+		if !hidden[field.Key] {
+			visible = append(visible, field)
 		}
 	}
 	return visible

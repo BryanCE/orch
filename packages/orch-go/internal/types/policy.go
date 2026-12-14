@@ -1,5 +1,7 @@
 package types
 
+import "github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+
 type WallDecision struct {
 	Allowed bool    `json:"allowed"`
 	Reason  *string `json:"reason,omitempty"`
@@ -23,16 +25,19 @@ type ResolvedCallerScope struct {
 	Mine    bool    `json:"mine"`
 	Address *string `json:"address"`
 }
-type ThinkingLevel string
 
+// ThinkingLevel is how hard a model thinks, declared once in orchd.
+type ThinkingLevel = orchd.ThinkingLevel
+
+// Values of ThinkingLevel.
 const (
-	ThinkingLevelOff     ThinkingLevel = "off"
-	ThinkingLevelMinimal ThinkingLevel = "minimal"
-	ThinkingLevelLow     ThinkingLevel = "low"
-	ThinkingLevelMedium  ThinkingLevel = "medium"
-	ThinkingLevelHigh    ThinkingLevel = "high"
-	ThinkingLevelXhigh   ThinkingLevel = "xhigh"
-	ThinkingLevelMax     ThinkingLevel = "max"
+	ThinkingLevelOff     = orchd.ThinkingLevelOff
+	ThinkingLevelMinimal = orchd.ThinkingLevelMinimal
+	ThinkingLevelLow     = orchd.ThinkingLevelLow
+	ThinkingLevelMedium  = orchd.ThinkingLevelMedium
+	ThinkingLevelHigh    = orchd.ThinkingLevelHigh
+	ThinkingLevelXhigh   = orchd.ThinkingLevelXhigh
+	ThinkingLevelMax     = orchd.ThinkingLevelMax
 )
 
 // THINKING_LEVELS lists the thinking levels from least to most effort.
@@ -44,11 +49,14 @@ type ThinkingResolutionInput struct {
 	Harness     string       `json:"harness"`
 	Settings    OrchSettings `json:"settings"`
 }
-type Role string
 
+// Role is the role an agent plays, declared once in orchd.
+type Role = orchd.Role
+
+// Values of Role.
 const (
-	RoleOrch  Role = "orch"
-	RoleSlave Role = "slave"
+	RoleOrch  = orchd.RoleOrch
+	RoleSlave = orchd.RoleSlave
 )
 
 type ContextSwitches struct {

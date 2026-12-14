@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
-	"github.com/BryanCE/orch/packages/orch-go/internal/config"
 	"github.com/BryanCE/orch/packages/orch-go/internal/control"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
@@ -197,7 +196,7 @@ func TestSpawnOpensPaneNamesAgentAndStartsHarness(t *testing.T) {
 	if got != "p9" {
 		t.Fatalf("handle = %q", got)
 	}
-	start := []string{"agent", "start", "pi-k1", "--kind", "pi", "--pane", "p9", "--timeout", fmt.Sprint(config.PlexerTimeouts.AgentStartMs), "--", "--x"}
+	start := []string{"agent", "start", "pi-k1", "--kind", "pi", "--pane", "p9", "--timeout", fmt.Sprint(backends.PlexerTimeouts.AgentStartMs), "--", "--x"}
 	found := false
 	for _, call := range recorder.Calls {
 		if slices.Equal(call.Args, start) {

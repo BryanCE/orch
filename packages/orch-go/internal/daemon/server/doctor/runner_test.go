@@ -55,11 +55,11 @@ func TestReadDoctorSettingsReadsNoneWhenThereIsNoFile(t *testing.T) {
 	}
 }
 
-func TestInstallSettingsOfCarriesTheInstallKeys(t *testing.T) {
+func TestGlobalSettingsOfCarriesTheInstallKeys(t *testing.T) {
 	current := types.OrchSettings{Runtime: "deno"}
 	current.Fleet.CrossSpace = true
 	current.Timeouts.ACPProbeMS = 77
-	install := orchsettings.InstallSettingsOf(current)
+	install := orchsettings.GlobalSettingsOf(current)
 	if install.Runtime != "deno" || !install.Fleet.CrossSpace || install.Timeouts.ACPProbeMS != 77 {
 		t.Fatalf("install = %+v", install)
 	}

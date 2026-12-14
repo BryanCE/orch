@@ -46,8 +46,8 @@ var NOTIFY_SINK_FIELD = map[string]string{"webhook": "url", "command": "command"
 // NOTIFY_SIMPLE_IDS are notification sinks whose entry carries only its id and states.
 var NOTIFY_SIMPLE_IDS = []string{"desktop", "sound", "herdr", "tmux", "orca"}
 
-// INSTALL_ONLY_KEYS are settings that may live only in the install file.
-var INSTALL_ONLY_KEYS = []string{
+// GLOBAL_ONLY_KEYS are settings that may live only in the global file.
+var GLOBAL_ONLY_KEYS = []string{
 	"runtime", "enabled", "skills", "project", "settings_file", "daemon", "links", "hosts", "servers", "lock", "retention", "logging", "doctor", "grants", "update", "timeouts", "queue", "pty", "attach", "notify", "notification", "monitor", "monitor_tool", "counts", "tiling", "spaces", "mail", "questions", "gated_commands", "denied_commands", "agents",
 	"fleet.max_agents_total", "fleet.max_agents_per_space", "fleet.min_free_memory_mb", "fleet.cross_space",
 }
@@ -65,9 +65,9 @@ func SettingsDefaults() types.TunedSettings {
 	return settingsDefaults
 }
 
-// IsInstallOnlyKey reports whether key, a dotted settings path, may live only in the install file.
-func IsInstallOnlyKey(key string) bool {
-	for _, root := range INSTALL_ONLY_KEYS {
+// IsGlobalOnlyKey reports whether key, a dotted settings path, may live only in the global file.
+func IsGlobalOnlyKey(key string) bool {
+	for _, root := range GLOBAL_ONLY_KEYS {
 		if key == root || strings.HasPrefix(key, root+".") {
 			return true
 		}

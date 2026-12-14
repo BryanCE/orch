@@ -52,6 +52,16 @@ func IsNameUnderAny(name string, roots []string, separator string) bool {
 	return false
 }
 
+// FirstNonEmptyText returns the first non-nil, non-empty value, or an empty string.
+func FirstNonEmptyText(values ...*string) string {
+	for _, value := range values {
+		if value != nil && *value != "" {
+			return *value
+		}
+	}
+	return ""
+}
+
 func trim(value string) string {
 	return strings.TrimFunc(value, func(r rune) bool { return unicode.IsSpace(r) || r == '\ufeff' })
 }

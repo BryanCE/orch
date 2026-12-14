@@ -266,8 +266,6 @@ type Deps struct {
 	Cwd    string
 	// Files holds the help documents under help/.
 	Files fs.FS
-	// PackageRoot is the directory the orch package is installed in.
-	PackageRoot string
 	// StdinIsTTY is whether stdin is a terminal.
 	StdinIsTTY bool
 	// Prompter asks the person the questions setup and reap put to them.
@@ -293,7 +291,7 @@ func RunCommand(ctx context.Context, deps Deps, argv []string) {
 		OrchDir:  &orchDir,
 		Settings: settings.ProjectViewSettingsManager(util.ProjectRoot(deps.Getenv, deps.Cwd), installed),
 	})
-	manifest, err := util.PackageManifestAt(deps.PackageRoot)
+	manifest, err := util.PackageManifestAt()
 	if err != nil {
 		reportCommandFailure(created.Logger, err)
 		return
@@ -328,7 +326,12 @@ func RunCommand(ctx context.Context, deps Deps, argv []string) {
 			return
 		}
 	}
-	sanitized, err := preflightSkew(directory, argv, client.DaemonEntrypoint(deps.Getenv, deps.PackageRoot))
+	entrypoint, err := client.DaemonEntrypoint(deps.Getenv)
+	if err != nil {
+		reportCommandFailure(created.Logger, err)
+		return
+	}
+	sanitized, err := preflightSkew(directory, argv, entrypoint)
 	if err != nil {
 		reportCommandFailure(created.Logger, err)
 		return

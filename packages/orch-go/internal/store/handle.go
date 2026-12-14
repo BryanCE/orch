@@ -35,8 +35,8 @@ func OpenHandle(ctx context.Context, orchDir string, busyTimeout time.Duration) 
 func (h *Handle) Get() *Store { return h.current.Load() }
 
 // Reopen opens the store file that is at the orch dir now and closes the connection to the one it
-// replaced. When the new file does not open, the handle keeps the old connection and returns the
-// error.
+// replaced, then clears the memo resets, as the TypeScript reopen does through closeAllStores. When
+// the new file does not open, the handle keeps the old connection and returns the error.
 func (h *Handle) Reopen(ctx context.Context) error {
 	h.reopening.Lock()
 	defer h.reopening.Unlock()
@@ -45,7 +45,9 @@ func (h *Handle) Reopen(ctx context.Context) error {
 		return err
 	}
 	replaced := h.current.Swap(opened)
-	return replaced.Close()
+	closeErr := replaced.Close()
+	resetMemos()
+	return closeErr
 }
 
 // Close closes the open store.

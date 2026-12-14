@@ -13,9 +13,9 @@ func TestRuntimeParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/runtime.ts") {
 		switch call.Fn {
 		case "ORCH_RUNTIMES":
-			parity.Same(t, call, ORCH_RUNTIMES)
+			parity.Same(t, call, OrchRuntimes)
 		case "DEFAULT_RUNTIME":
-			parity.Same(t, call, DEFAULT_RUNTIME)
+			parity.Same(t, call, DefaultRuntime)
 		case "RunningRuntime":
 			parity.Same(t, call, RunningRuntime(map[string]string{"bun": "1.2.3"}))
 		case "ShebangInterpreter":

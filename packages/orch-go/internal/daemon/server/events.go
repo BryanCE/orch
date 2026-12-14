@@ -12,6 +12,7 @@ import (
 	"sync"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/notify"
+	"github.com/BryanCE/orch/packages/orch-go/internal/notify/sinks"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -83,7 +84,7 @@ func notifyEventWithFields(event types.NotifyEvent, fields map[string]any) (type
 	return orchjson.Reshape[types.NotifyEvent](fields)
 }
 
-func deliverEvent(emit func(types.NotifyEvent), sinks []types.NotifyEntry, event types.NotifyEvent, orchDir *types.OrchDir, settings types.InstallSettingsManager, logger types.Logger) {
+func deliverEvent(emit func(types.NotifyEvent), entries []types.NotifyEntry, event types.NotifyEvent, orchDir *types.OrchDir, settings types.GlobalSettingsManager, logger types.Logger) {
 	fields, err := eventObject(event)
 	if err != nil {
 		return
@@ -121,10 +122,10 @@ func deliverEvent(emit func(types.NotifyEvent), sinks []types.NotifyEntry, event
 		return
 	}
 	ctx := context.Background()
-	notify.Notify(ctx, *orchDir, configured, sinks, canonical, logger, os.Getenv, notify.ExistingSoundFile, run.Exec,
-		func() bool { return notify.SoundAvailable(os.Getenv) },
+	sinks.Notify(ctx, *orchDir, configured, entries, canonical, logger, os.Getenv, sinks.ExistingSoundFile, run.Exec,
+		func() bool { return sinks.SoundAvailable(os.Getenv) },
 		func(playCtx context.Context) bool {
-			return notify.PlayDing(playCtx, os.Getenv, notify.ExistingSoundFile, notify.ExecSoundRunner, RingBell)
+			return sinks.PlayDing(playCtx, os.Getenv, sinks.ExistingSoundFile, sinks.ExecSoundRunner, RingBell)
 		},
 		notify.PostWebhook)
 }
@@ -140,11 +141,11 @@ func RingBell(device string) {
 }
 
 // EmitAndNotify publishes one event to the RPC stream and every configured sink.
-func EmitAndNotify(emit func(types.NotifyEvent), sinks []types.NotifyEntry, event types.NotifyEvent, orchDir *types.OrchDir, settings types.InstallSettingsManager, logger types.Logger) {
+func EmitAndNotify(emit func(types.NotifyEvent), entries []types.NotifyEntry, event types.NotifyEvent, orchDir *types.OrchDir, settings types.GlobalSettingsManager, logger types.Logger) {
 	if IsRepeatTransition(event) {
 		return
 	}
-	deliverEvent(emit, sinks, event, orchDir, settings, logger)
+	deliverEvent(emit, entries, event, orchDir, settings, logger)
 }
 
 func eventEmitter(state *DaemonState) func(types.NotifyEvent) {
@@ -159,7 +160,7 @@ func eventEmitter(state *DaemonState) func(types.NotifyEvent) {
 }
 
 // publishAs publishes an event through the configured sinks and the selected delivery function.
-func publishAs(state *DaemonState, event types.NotifyEvent, deliver func(emit func(types.NotifyEvent), sinks []types.NotifyEntry, event types.NotifyEvent, orchDir *types.OrchDir, settings types.InstallSettingsManager, logger types.Logger)) {
+func publishAs(state *DaemonState, event types.NotifyEvent, deliver func(emit func(types.NotifyEvent), entries []types.NotifyEntry, event types.NotifyEvent, orchDir *types.OrchDir, settings types.GlobalSettingsManager, logger types.Logger)) {
 	configured, err := state.Services.Settings.Current()
 	if err != nil {
 		return

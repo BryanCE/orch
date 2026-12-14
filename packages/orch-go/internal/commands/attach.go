@@ -27,6 +27,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/tui"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 const clearScreen = "\x1b[H\x1b[2J\x1b[3J"
@@ -120,7 +121,7 @@ func CmdAttach(ctx context.Context, services types.DaemonClient, args []string) 
 	if len(invocation.Positional) != 1 {
 		return usageError(invocation)
 	}
-	if !IsTerminal(os.Stdin) || !IsTerminal(os.Stdout) {
+	if !util.IsTerminal(os.Stdin) || !util.IsTerminal(os.Stdout) {
 		return Die("orch attach needs a terminal: run it in one")
 	}
 	return AttachTerminal(ctx, services, invocation.Positional[0])

@@ -1,6 +1,7 @@
 import { ARROW, errorMessage } from "../../util.ts";
 import { callDaemon } from "../daemon.ts";
-import { displayName, placeLabel, resolveLifecycle, refuseForeignHolder, type ResolvedLifecycle } from "../resolve.ts";
+import { placeLabel, resolveLifecycle, refuseForeignHolder, type ResolvedLifecycle } from "../resolve.ts";
+import { displayName } from "../../shared/display-name.ts";
 import { whoAmI } from "../self.ts";
 import { hostCallTimeoutMs } from "../host.ts";
 import { die } from "../target.ts";

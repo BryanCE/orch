@@ -1,0 +1,12 @@
+file	primitive	line	waits_for	verdict	reason
+packages/orch-go/internal/settings/storage.go	sleep	106	another orch process to release settings lock	backoff	It retries after lock contention, which another process resolves asynchronously.
+packages/orch-go/internal/settings/storage.go	time.Sleep	106	another orch process to release settings lock	backoff	It retries after lock contention, which another process resolves asynchronously.
+packages/orch-go/internal/setup/io.go	time.NewTicker	500	the spinner's next animation frame	pause	The spinner assumes the fixed interval has elapsed before drawing its next frame.
+packages/orch-go/internal/setup/smoke/smoke.go	sleep	127	polling interval before reading agent result	poll	RunSetupSmoke re-reads the result after the delay; it has no event announcing that result.
+packages/orch-go/internal/setup/smoke/smoke.go	sleep	185	polling interval before reading agent result	poll	RunSetupSmoke re-reads the result after the delay; it has no event announcing that result.
+packages/orch-go/internal/shared/sleep.go	sleep	10	requested delay or context cancellation	deadline	The timer bounds the requested delay while context cancellation arrives through ctx.Done.
+packages/orch-go/internal/shared/sleep.go	time.NewTimer	10	requested delay or context cancellation	deadline	The timer bounds the requested delay while context cancellation arrives through ctx.Done.
+packages/orch-go/internal/util/util.go	sleep	274	requested fixed delay before continuing	pause	The caller assumes the requested delay has elapsed before continuing.
+packages/orch-go/internal/util/util.go	sleep	280	requested fixed delay before continuing	pause	SleepSync delegates to Sleep and assumes the requested delay has elapsed.
+packages/orch-go/internal/util/util.go	time.Sleep	276	requested fixed delay before continuing	pause	The caller assumes the requested delay has elapsed before continuing.
+packages/orch-go/internal/worktrees/repository.go	context.WithTimeout	57	worktree command to finish or timeout to expire	deadline	It bounds the process command; command completion arrives from the runner and the timeout only gives up.

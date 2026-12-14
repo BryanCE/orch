@@ -328,23 +328,6 @@ func TerminateWedgedDaemon(ctx context.Context, getenv func(string) string, dire
 	return nil
 }
 
-// reachEntrypoint is the orchd entrypoint every caller starts, re-execs, or verifies. The package
-// root is read only when ORCHD_ENTRYPOINT does not name one.
-func reachEntrypoint(getenv func(string) string) (string, error) {
-	if value := getenv("ORCHD_ENTRYPOINT"); value != "" {
-		return value, nil
-	}
-	executable, err := os.Executable()
-	if err != nil {
-		return "", err
-	}
-	root, err := util.PackageRoot(executable)
-	if err != nil {
-		return "", err
-	}
-	return DaemonEntrypoint(getenv, root), nil
-}
-
 // reachDaemonEnvironment is the environment orchd starts with: this process's, without the package runner's node_modules/.bin folders on PATH.
 func reachDaemonEnvironment() []string {
 	source := map[string]*string{}
@@ -411,7 +394,7 @@ func EnsureDaemon(ctx context.Context, getenv func(string) string, directory typ
 			return err
 		}
 	}
-	entrypoint, err := reachEntrypoint(getenv)
+	entrypoint, err := DaemonEntrypoint(getenv)
 	if err != nil {
 		return err
 	}

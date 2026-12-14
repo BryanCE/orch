@@ -1,4 +1,4 @@
-import { isNameUnderAny, textValue, truncate, truncateOptional } from "../../src/text.ts";
+import { firstNonEmptyText, isNameUnderAny, textValue, truncate, truncateOptional } from "../../src/text.ts";
 import { call, printCalls } from "./calls.ts";
 
 printCalls([
@@ -11,6 +11,8 @@ printCalls([
   call("truncate", truncate, "café", 3),
   call("truncateOptional", truncateOptional, "  café  ", 4),
   call("truncateOptional", truncateOptional, null, 4),
+  call("firstNonEmptyText", firstNonEmptyText),
+  call("firstNonEmptyText", firstNonEmptyText, "", null, "hello", "later"),
   call("isNameUnderAny", isNameUnderAny, "a", ["a", "c"], "/"),
   call("isNameUnderAny", isNameUnderAny, "a/b", ["a", "c"], "/"),
   call("isNameUnderAny", isNameUnderAny, "ab", ["a", "c"], "/"),

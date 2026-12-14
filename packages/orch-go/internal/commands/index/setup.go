@@ -512,8 +512,8 @@ func SetupRequiredMessage(orchDir types.OrchDir) string {
 	for i, id := range types.PlexerIds {
 		backends[i] = string(id)
 	}
-	runtimes := make([]string, len(orchruntime.ORCH_RUNTIMES))
-	for i, id := range orchruntime.ORCH_RUNTIMES {
+	runtimes := make([]string, len(orchruntime.OrchRuntimes))
+	for i, id := range orchruntime.OrchRuntimes {
 		runtimes[i] = string(id)
 	}
 	return fmt.Sprintf("orch is not set up yet - no harness/backend recorded in %s.\n", settings.SettingsPath(string(orchDir))) +

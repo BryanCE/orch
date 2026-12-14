@@ -202,16 +202,16 @@ export async function startDaemon(): Promise<DaemonState> {
   });
   settingsHandler.subscribe(() => { forgetCapacity(directory); });
   settingsHandler.subscribe((change) => {
-    if (change.kind === "install") state.hosts.reconcile(services.settings.current());
+    if (change.kind === "global") state.hosts.reconcile(services.settings.current());
   });
   settingsHandler.subscribe((change) => {
-    if (change.kind === "install") services.logger.setLevel(logLevelFor(services.settings.current()));
+    if (change.kind === "global") services.logger.setLevel(logLevelFor(services.settings.current()));
   });
   // A model settings change reaches the next spawn, never a running agent: re-asking the
   // harnesses is what lets a newly named model be offered and admitted.
   let modelChoices = modelChoicesOf(services.settings.currentOrNull() === null ? null : services.settingsFor(null).settings);
   settingsHandler.subscribe((change) => {
-    if (change.kind !== "install") return;
+    if (change.kind !== "global") return;
     const nextChoices = modelChoicesOf(services.settingsFor(null).settings);
     if (nextChoices === modelChoices) return;
     modelChoices = nextChoices;
@@ -219,7 +219,7 @@ export async function startDaemon(): Promise<DaemonState> {
       state.services.logger.warn("models.refresh-failed", { error: errorMessage(error) });
     });
   });
-  settingsHandler.followInstall();
+  settingsHandler.followGlobal();
   const paintPane = createPanePainter(directory);
   const publishPresenceEvent = (event: NotifyEvent): void => {
     // The agent no longer paints its own pane: its bundle carries no plexer.

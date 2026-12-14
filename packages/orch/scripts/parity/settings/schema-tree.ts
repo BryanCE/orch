@@ -13,5 +13,11 @@ printCalls([
   call("SchemaNode", schemaNode, "unknown.key"),
   call("SchemaNode", schemaNode, ""),
   call("SchemaKeyPaths", schemaKeyPaths),
+  call("SchemaKeyPaths", schemaKeyPaths),
+  call("SchemaKeyPaths", schemaKeyPaths),
+  call("SchemaKeyPaths", schemaKeyPaths),
   call("PinnedSchemaValue", pinnedSchemaValue, "schemaVersion"),
+  call("PinnedSchemaValue", pinnedSchemaValue, "runtime"),
+  call("PinnedSchemaValue", pinnedSchemaValue, "defaults.thinking"),
+  call("PinnedSchemaValue", pinnedSchemaValue, "unknown.key"),
 ]);

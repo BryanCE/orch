@@ -1,0 +1,32 @@
+package settings
+
+import (
+	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+)
+
+func TestSettingsEditsParity(t *testing.T) {
+	for _, call := range parity.Calls(t, "scripts/parity/settings/edits.ts") {
+		t.Run(call.Fn, func(t *testing.T) {
+			switch call.Fn {
+			case "settingsEdits":
+				file := parity.Arg[string](t, call, 0)
+				base := parity.Arg[*string](t, call, 1)
+				next := parity.Arg[string](t, call, 2)
+				edits, err := SettingsEdits(file, base, next)
+				if err != nil {
+					parity.Same(t, call, err)
+					return
+				}
+				parity.Same(t, call, edits)
+			case "editedKey":
+				parity.Same(t, call, EditedKey(parity.Arg[string](t, call, 0)))
+			case "editedKeys":
+				parity.Same(t, call, EditedKeys(parity.Arg[[]SettingsEdit](t, call, 0)))
+			default:
+				t.Fatalf("unknown parity function %q", call.Fn)
+			}
+		})
+	}
+}

@@ -2,12 +2,10 @@ package adapters
 
 import (
 	"encoding/json"
-	"path/filepath"
 	"regexp"
 	"strings"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/runtime"
-	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 // CodexNotifyEdit is the outcome of a targeted edit of the top-level notify key.
@@ -17,14 +15,18 @@ type CodexNotifyEdit struct {
 	ForeignValue string `json:"foreignValue,omitempty"`
 }
 
-// CodexNotifyShimPath returns the built notify shim inside a package root.
-func CodexNotifyShimPath(root string) string {
-	return filepath.Join(root, "dist", "scripts", "codex-notify.js")
+// CodexNotifyShimPath returns the path of the Codex notify command, orch-codex-notify, beside the running executable.
+func CodexNotifyShimPath() (string, error) {
+	return siblingBinary(util.BinaryCodexNotify)
 }
 
-// CodexNotifyArgv returns argv codex's notify config key should invoke under the declared runtime.
-func CodexNotifyArgv(getenv func(string) string, shim string, runtimeValue runtime.OrchRuntime, scope types.ShimScope) []string {
-	return runtime.RuntimeArgv(getenv, runtimeValue, shim, []string{}, scope)
+// CodexNotifyArgv returns argv codex's notify config key should invoke: the notify binary with no arguments of its own.
+func CodexNotifyArgv() ([]string, error) {
+	binary, err := CodexNotifyShimPath()
+	if err != nil {
+		return nil, err
+	}
+	return []string{binary}, nil
 }
 
 var codexNotifyPattern = regexp.MustCompile(`^notify\s*=\s*(.+)$`)

@@ -55,17 +55,6 @@ func idStrings[T ~string](ids []T) []string {
 	return out
 }
 
-func stdoutIsTTY() bool {
-	info, err := os.Stdout.Stat()
-	return err == nil && info.Mode()&os.ModeCharDevice != 0
-}
-
-// StdinIsTTY is whether standard input is a terminal.
-func StdinIsTTY() bool {
-	info, err := os.Stdin.Stat()
-	return err == nil && info.Mode()&os.ModeCharDevice != 0
-}
-
 func settingsDaemon(services types.Services) types.DaemonClient {
 	return types.DaemonClient{OrchDir: services.OrchDir, Settings: services.Settings, Logger: services.Logger}
 }
@@ -81,8 +70,8 @@ func currentSettings(session *commands.SettingsSession) (types.OrchSettings, err
 }
 
 // rawSetting reads a raw nested setting so normalized defaults do not claim settings.json provenance.
-func rawSetting(install types.SettingsManager, keys ...string) (any, bool) {
-	text := install.Text()
+func rawSetting(global types.SettingsManager, keys ...string) (any, bool) {
+	text := global.Text()
 	if text == nil {
 		return nil, false
 	}
@@ -200,14 +189,14 @@ func projectScopeOf(manager types.SettingsManager) (types.ProjectSettingsScope, 
 	return types.ProjectSettingsScope{}, false
 }
 
-// projectFileOf is the project file this command shows: its project's, or none for the install file alone.
+// projectFileOf is the project file this command shows: its project's, or none for the global file alone.
 func projectFileOf(session *commands.SettingsSession) (types.ProjectSettings, error) {
 	if session.Local != nil {
 		if scope, ok := projectScopeOf(session.Local); ok {
 			return settings.ManagedProjectSettings(session.Local, scope)
 		}
 	}
-	return settings.InstallOnlySettings(session.Install)
+	return settings.GlobalOnlySettings(session.Global)
 }
 
 func requiredLocalManager(session *commands.SettingsSession) (types.SettingsManager, error) {
@@ -220,9 +209,9 @@ func requiredLocalManager(session *commands.SettingsSession) (types.SettingsMana
 // settingsTarget is the file a write of spec lands in: the global file, or with `--local` this project's file.
 func settingsTarget(session *commands.SettingsSession, spec types.SettingSpec, local bool) (types.SettingsManager, error) {
 	if !local {
-		return session.Install, nil
+		return session.Global, nil
 	}
-	if spec.Scope == "install" {
+	if spec.Scope == "global" {
 		return nil, refusal.Die(spec.Key + " is global only: it spans every project, so a project file cannot hold it. Drop --local.")
 	}
 	return requiredLocalManager(session)
@@ -249,7 +238,7 @@ func agentInput(current types.OrchSettings) policy.AgentSettingsInput {
 
 func writeAgentWritable(ctx context.Context, session *commands.SettingsSession, keys []string) error {
 	if err := save(ctx, session, func() error {
-		return settings.WriteRegisteredSetting(session.Install, policy.WritableSettingsKey, keys)
+		return settings.WriteRegisteredSetting(session.Global, policy.WritableSettingsKey, keys)
 	}); err != nil {
 		return err
 	}
@@ -370,13 +359,13 @@ func switchDefault(ctx context.Context, session *commands.SettingsSession, key, 
 			if err != nil {
 				return err
 			}
-			return settings.WriteRegisteredSetting(session.Install, "defaults.adapter", checked)
+			return settings.WriteRegisteredSetting(session.Global, "defaults.adapter", checked)
 		}
 		checked, err := composition.ValidateSetupFlag(key, value, idStrings(types.BACKEND_IDS[:]))
 		if err != nil {
 			return err
 		}
-		return settings.WriteRegisteredSetting(session.Install, "defaults.backend", checked)
+		return settings.WriteRegisteredSetting(session.Global, "defaults.backend", checked)
 	}); err != nil {
 		return err
 	}
@@ -405,7 +394,7 @@ func settingsModels(ctx context.Context, services types.Services, prompter setup
 		}
 		targets = []types.AdapterId{types.AdapterId(checked)}
 	}
-	interactive := stdoutIsTTY()
+	interactive := util.IsTerminal(os.Stdout)
 	model := flags.Value("--model")
 	// With no terminal to pick on, only a named model is written; orch never picks one for the user.
 	if !interactive && model == nil {
@@ -432,7 +421,7 @@ func settingsModels(ctx context.Context, services types.Services, prompter setup
 		return nil
 	}
 	if err := save(ctx, session, func() error {
-		return composition.RecordHarnessModels(ctx, session.Install, current, chosen.HarnessModelChoices)
+		return composition.RecordHarnessModels(ctx, session.Global, current, chosen.HarnessModelChoices)
 	}); err != nil {
 		return err
 	}
@@ -517,16 +506,16 @@ func writeSkillsSettings(ctx context.Context, session *commands.SettingsSession,
 		wanted = *flags.install
 	}
 	if err := save(ctx, session, func() error {
-		if err := settings.WriteRegisteredSetting(session.Install, "skills.install", wanted); err != nil {
+		if err := settings.WriteRegisteredSetting(session.Global, "skills.install", wanted); err != nil {
 			return err
 		}
 		if flags.storeFlag != nil {
-			if err := settings.WriteRegisteredSetting(session.Install, "skills.store", strings.TrimSpace(*flags.storeFlag)); err != nil {
+			if err := settings.WriteRegisteredSetting(session.Global, "skills.store", strings.TrimSpace(*flags.storeFlag)); err != nil {
 				return err
 			}
 		}
 		if flags.link != nil {
-			return settings.WriteRegisteredSetting(session.Install, "skills.link", flags.link)
+			return settings.WriteRegisteredSetting(session.Global, "skills.link", flags.link)
 		}
 		return nil
 	}); err != nil {
@@ -705,7 +694,7 @@ func printNotifyEntries(session *commands.SettingsSession, asJSON bool) error {
 		fmt.Fprintf(os.Stdout, "%s\n", orchjson.TextIndent(configured, ""))
 		return nil
 	}
-	fmt.Fprintf(os.Stdout, "notify  %s%s\n\n", session.Install.File(), onHost(session))
+	fmt.Fprintf(os.Stdout, "notify  %s%s\n\n", session.Global.File(), onHost(session))
 	if len(configured) == 0 {
 		fmt.Fprint(os.Stdout, "  (none configured)\n")
 		return nil
@@ -819,10 +808,10 @@ func addNotifyEntry(ctx context.Context, services types.Services, session *comma
 	if !replaced {
 		merged = append(merged, replacement)
 	}
-	if err := WriteNotifyEntryEdit(ctx, session, session.Install, merged, false); err != nil {
+	if err := WriteNotifyEntryEdit(ctx, session, session.Global, merged, false); err != nil {
 		return err
 	}
-	fmt.Fprintf(os.Stdout, "notify  %s%s\n\n", session.Install.File(), onHost(session))
+	fmt.Fprintf(os.Stdout, "notify  %s%s\n\n", session.Global.File(), onHost(session))
 	for _, entry := range written {
 		fmt.Fprint(os.Stdout, notifyEntryRow(entry))
 	}
@@ -887,10 +876,10 @@ func removeNotifyEntry(ctx context.Context, session *commands.SettingsSession, i
 		}
 		return refusal.Die(fmt.Sprintf("No \"%s\" notify sink is configured. Configured: %s.", id, listed))
 	}
-	if err := WriteNotifyEntryEdit(ctx, session, session.Install, kept, false); err != nil {
+	if err := WriteNotifyEntryEdit(ctx, session, session.Global, kept, false); err != nil {
 		return err
 	}
-	fmt.Fprintf(os.Stdout, "removed notify sink %s from %s%s\n", id, session.Install.File(), onHost(session))
+	fmt.Fprintf(os.Stdout, "removed notify sink %s from %s%s\n", id, session.Global.File(), onHost(session))
 	return nil
 }
 
@@ -1060,7 +1049,7 @@ func launchSettingsEditor(ctx context.Context, services types.Services, session 
 		}
 	}
 	layers := shell.SettingsLayers{
-		Install: session.Install,
+		Global:  session.Global,
 		Project: session.Local,
 		Save:    session.Save,
 		Prompts: func(ctx context.Context, change orchd.PromptChange) (wire.PromptEntriesResult, error) {
@@ -1119,7 +1108,7 @@ func collectSettingsProvenance(session *commands.SettingsSession, current types.
 			held := any(model)
 			installed = &held
 		}
-		resolved := settings.ResolveWithSource(settings.ResolveOptions[string]{Install: installed, Fallback: "(none)"})
+		resolved := settings.ResolveWithSource(settings.ResolveOptions[string]{Global: installed, Fallback: "(none)"})
 		modelRows = append(modelRows, ProvenanceRow{Key: fmt.Sprintf("model (%s)", harness), Value: resolved.Value, Source: resolved.Source, Display: formatValue(resolved.Value)})
 	}
 
@@ -1131,7 +1120,7 @@ func collectSettingsProvenance(session *commands.SettingsSession, current types.
 	for _, spec := range settings.SETTINGS_REGISTRY {
 		value := spec.Read(current)
 		path := strings.Split(spec.Key, ".")
-		_, installed := rawSetting(session.Install, path...)
+		_, installed := rawSetting(session.Global, path...)
 		inProject := false
 		if project.Values != nil {
 			keys := make([]any, len(path))
@@ -1144,7 +1133,7 @@ func collectSettingsProvenance(session *commands.SettingsSession, current types.
 		if inProject {
 			source = types.SettingSourceProject
 		} else if installed {
-			source = types.SettingSourceInstall
+			source = types.SettingSourceGlobal
 		}
 		display := "(none)"
 		if value != nil {
@@ -1180,7 +1169,7 @@ func printSettingsJSON(current types.OrchSettings, provenance []ProvenanceRow, p
 	}
 	enabledSource := "default"
 	if enabledSet {
-		enabledSource = "install"
+		enabledSource = "global"
 	}
 	put("enabled", provenanceEntry{Value: current.Enabled, Source: enabledSource})
 	put("project_file", provenanceEntry{Value: project.File, Source: string(project.State.Kind)})
@@ -1202,7 +1191,7 @@ func printSettingsJSON(current types.OrchSettings, provenance []ProvenanceRow, p
 
 // printSettingsFiles prints the files the table reads: the global one, then the local one over it, and the local one's error.
 func printSettingsFiles(session *commands.SettingsSession, project types.ProjectSettings) {
-	fmt.Fprintf(os.Stdout, "%s  %s%s\n", settings.SourceLabels[types.SettingSourceInstall], session.Install.File(), onHost(session))
+	fmt.Fprintf(os.Stdout, "%s  %s%s\n", settings.SourceLabels[types.SettingSourceGlobal], session.Global.File(), onHost(session))
 	if project.File != nil {
 		none := ""
 		if string(project.State.Kind) == "none" {
@@ -1235,7 +1224,7 @@ func printSettingsRows(session *commands.SettingsSession, provenance []Provenanc
 	fmt.Fprintf(os.Stdout, "\n  %s: an agent may write that row. Change it: orch settings allow|disallow <key>\n", agentColumn)
 }
 
-// printInstallSummary prints the install-wide summary under the table: what is enabled, each harness's model lists, and the counts.
+// printInstallSummary prints the global summary under the table: what is enabled, each harness's model lists, and the counts.
 func printInstallSummary(current types.OrchSettings) {
 	fmt.Fprint(os.Stdout, "\n")
 	adapters, backends := "(none)", "(none)"
@@ -1307,7 +1296,7 @@ func CmdSettings(ctx context.Context, services types.Services, args []string, ru
 
 // runSettingsVerb runs one settings call. A bare call on a TTY opens the editor.
 func runSettingsVerb(ctx context.Context, services types.Services, args []string, runner run.Runner, prompter setup.Prompter) error {
-	mode, editing := SettingsEditorMode(args, StdinIsTTY())
+	mode, editing := SettingsEditorMode(args, util.IsTerminal(os.Stdin))
 	invocation, err := commands.ParseCommand("settings", args)
 	if err != nil {
 		return err
@@ -1466,7 +1455,7 @@ func thinkingByHarness(session *commands.SettingsSession) (map[types.AdapterId]t
 
 func writeThinking(ctx context.Context, session *commands.SettingsSession, key string, value any, output string) error {
 	if err := save(ctx, session, func() error {
-		return settings.WriteRegisteredSetting(session.Install, key, value)
+		return settings.WriteRegisteredSetting(session.Global, key, value)
 	}); err != nil {
 		return err
 	}

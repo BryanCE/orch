@@ -36,6 +36,8 @@ export interface Route {
   readonly tag: RouteTag;
   /** One line: what the call does. */
   readonly summary: string;
+  /** Two sentences at most. The first says what the call does and changes; the second says what the caller must supply or what must hold first, when there is something to say. */
+  readonly description: string;
   /** True for a call only orchd or a harness bridge makes. */
   readonly internal?: true;
 }

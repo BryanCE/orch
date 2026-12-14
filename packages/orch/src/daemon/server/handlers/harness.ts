@@ -1,4 +1,4 @@
-import { installSettings } from "../project-settings.ts";
+import { globalSettings } from "../project-settings.ts";
 import { forwardTo } from "./chained.ts";
 import type { RpcRequestContext } from "../../../types/daemon.ts";
 // Harness questions only an adapter can answer: what each harness can run, and the files orch's
@@ -48,5 +48,5 @@ export async function refreshCatalogues(state: DaemonState, params: ParamsOf<"ca
  *  calls this right after it wrote the file, before orchd's watcher has seen the edit. */
 export function syncHarnessFiles(state: DaemonState): ResultOf<"harness-files-sync"> {
   state.services.settingsHandler.reload();
-  return { written: syncAdapterSettingsFiles(state.directory, installSettings(state)) };
+  return { written: syncAdapterSettingsFiles(state.directory, globalSettings(state)) };
 }

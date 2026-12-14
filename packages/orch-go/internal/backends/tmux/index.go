@@ -12,10 +12,9 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
-	"github.com/BryanCE/orch/packages/orch-go/internal/config"
 	"github.com/BryanCE/orch/packages/orch-go/internal/host"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
+	"github.com/BryanCE/orch/packages/orch-go/internal/policy/placement"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
@@ -106,7 +105,7 @@ func (b *TmuxBackend) Spawn(ctx context.Context, adapter types.AgentAdapter, opt
 	if err != nil {
 		return "", err
 	}
-	envArgs := tmuxEnvArgs(authority.AgentLaunchEnv(opts, tmuxEnvironmentStamp))
+	envArgs := tmuxEnvArgs(placement.AgentLaunchEnv(opts, tmuxEnvironmentStamp))
 
 	// A planned target pane wins over the group: `-t <window>` splits whatever pane happens to be
 	// active there, which makes placement depend on focus.
@@ -304,7 +303,7 @@ func (b *TmuxBackend) awaitStatus(ctx context.Context, handle tmuxHandle, status
 		return false, nil
 	}
 	deadline := time.Now().Add(time.Duration(timeoutMs) * time.Millisecond)
-	poll := time.Duration(config.PlexerTimeouts.StatusPollMs) * time.Millisecond
+	poll := time.Duration(backends.PlexerTimeouts.StatusPollMs) * time.Millisecond
 	for {
 		row, err := db.SelectAgentStatus(ctx, key)
 		if err != nil {

@@ -3,10 +3,10 @@ import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import * as path from "node:path";
 import { tempOrchDir, removeTempDir } from "./helpers/tempdir.ts";
 import { writeSettingsFixture, writeProjectSettingsFixture, writeProjectSettingsText } from "./helpers/settings.ts";
-import { fileSettingsManager, projectSettingsManager, projectViewSettingsManager, installManagerOf } from "../src/settings/manager.ts";
+import { fileSettingsManager, projectSettingsManager, projectViewSettingsManager, globalManagerOf } from "../src/settings/manager.ts";
 import { writeRegisteredSetting, clearRegisteredSetting } from "../src/settings/registry.ts";
 import { projectSettings } from "../src/settings/project.ts";
-import { isInstallOnlyKey, PROJECT_SETTINGS_FILE_SCHEMA } from "../src/settings/schema.ts";
+import { isGlobalOnlyKey, PROJECT_SETTINGS_FILE_SCHEMA } from "../src/settings/schema.ts";
 import { orchDirAt } from "../src/orch-dir.ts";
 import type { OrchDir } from "../src/types/core.ts";
 
@@ -28,7 +28,7 @@ function project(): string {
 }
 
 describe("projectSettings", () => {
-  test("an absent file gives the install's settings", () => {
+  test("an absent file gives the global file's settings", () => {
     const manager = install({});
     const dir = project();
     const result = projectSettings(dir, manager);
@@ -37,7 +37,7 @@ describe("projectSettings", () => {
     expect(result.file).toBe(path.join(dir, ".orch", "settings.json"));
     expect(result.settings).toEqual(manager.current());
   });
-  test("a project key overrides the install's and leaves its siblings", () => {
+  test("a project key overrides the global file's and leaves its siblings", () => {
     const manager = install({ workers: { verify_commands: ["go vet"], inherit_mcp: true } });
     const dir = project();
     writeProjectSettingsFixture(dir, { workers: { verify_commands: ["bunx oxlint"] } });
@@ -58,7 +58,7 @@ describe("projectSettings", () => {
     writeProjectSettingsFixture(dir, { locked_commands: { commands: [] } });
     expect(projectSettings(dir, manager).settings.locked_commands.commands).toEqual([]);
   });
-  test("bad JSON is invalid and leaves the install's settings", () => {
+  test("bad JSON is invalid and leaves the global file's settings", () => {
     const manager = install({});
     const dir = project();
     const file = writeProjectSettingsText(dir, "{ nope");
@@ -70,7 +70,7 @@ describe("projectSettings", () => {
     }
     expect(result.settings).toEqual(manager.current());
   });
-  test("an install-only key is refused by name", () => {
+  test("an global-only key is refused by name", () => {
     const manager = install({});
     const cases: [string, string][] = [
       ['{"runtime":"node"}', "runtime"],
@@ -84,7 +84,7 @@ describe("projectSettings", () => {
       expect(result.state.kind).toBe("invalid");
       if (result.state.kind === "invalid") {
         expect(result.state.message).toContain(key);
-        expect(result.state.message).toContain("install-only");
+        expect(result.state.message).toContain("global-only");
       }
     }
   });
@@ -113,7 +113,7 @@ describe("projectSettings", () => {
     mkdirSync(sub, { recursive: true });
     expect(projectSettings(sub, manager).state).toEqual({ kind: "none" });
   });
-  test("the install's own directory has no project file", () => {
+  test("the global file's own directory has no project file", () => {
     const home = project();
     const orchDir = orchDirAt(path.join(home, ".orch"));
     writeSettingsFixture(orchDir, {});
@@ -128,7 +128,7 @@ describe("projectSettings", () => {
   });
 
   test("a project file never holds what guards agents: gated and denied commands, the agent grant list", () => {
-    for (const section of ["gated_commands", "denied_commands", "agents"]) expect(isInstallOnlyKey(section)).toBe(true);
+    for (const section of ["gated_commands", "denied_commands", "agents"]) expect(isGlobalOnlyKey(section)).toBe(true);
   });
 });
 
@@ -143,25 +143,34 @@ describe("project writes", () => {
     });
     expect(readFileSync(manager.file, "utf8")).not.toContain("bunx oxlint");
   });
-  test("a project write leaves the install file alone and wins over it", () => {
+  test("a project write leaves the global file alone and wins over it", () => {
     const manager = install({ workers: { verify_commands: ["go vet"] } });
     const dir = project();
     writeRegisteredSetting(projectSettingsManager(dir, manager), "workers.verify_commands", ["bunx oxlint"]);
     expect(projectSettingsManager(dir, manager).current().workers.verify_commands).toEqual(["bunx oxlint"]);
     expect(manager.current().workers.verify_commands).toEqual(["go vet"]);
   });
-  test("an install-only key is refused on write, by name", () => {
+  test("an global-only key is refused on write, by name", () => {
     const manager = install({});
     const dir = project();
-    expect(() => writeRegisteredSetting(projectSettingsManager(dir, manager), "daemon.tcp_port", 9)).toThrow("install-only");
+    expect(() => writeRegisteredSetting(projectSettingsManager(dir, manager), "daemon.tcp_port", 9)).toThrow("global-only");
     expect(existsSync(path.join(dir, ".orch", "settings.json"))).toBe(false);
   });
-  test("a clear removes the project's value so the install's applies", () => {
+  test("a clear removes the project's value so the global file's applies", () => {
     const manager = install({ workers: { verify_commands: ["go vet"] } });
     const dir = project();
     writeRegisteredSetting(projectSettingsManager(dir, manager), "workers.verify_commands", ["bunx oxlint"]);
     clearRegisteredSetting(projectSettingsManager(dir, manager), "workers.verify_commands");
     expect(projectSettingsManager(dir, manager).current().workers.verify_commands).toEqual(["go vet"]);
+  });
+  test("an empty list written to the local file stays there and overrides the global list", () => {
+    const manager = install({ workers: { verify_commands: ["go vet"] } });
+    const dir = project();
+    writeRegisteredSetting(projectSettingsManager(dir, manager), "workers.verify_commands", []);
+    expect(JSON.parse(readFileSync(path.join(dir, ".orch", "settings.json"), "utf8"))).toEqual({
+      schemaVersion: 1, workers: { verify_commands: [] },
+    });
+    expect(projectSettingsManager(dir, manager).current().workers.verify_commands).toEqual([]);
   });
   test("a clear removes each section it leaves empty, and keeps a section that still holds a key", () => {
     const manager = install({});
@@ -189,19 +198,19 @@ describe("project writes", () => {
     writeProjectSettingsText(dir, "{ nope");
     expect(() => writeRegisteredSetting(projectSettingsManager(dir, manager), "workers.verify_commands", ["bunx oxlint"])).toThrow("expected valid JSON");
   });
-  test("the install's own directory has no project manager", () => {
+  test("the global file's own directory has no project manager", () => {
     const home = project();
     const orchDir = orchDirAt(path.join(home, ".orch"));
     writeSettingsFixture(orchDir, {});
     expect(() => projectSettingsManager(home, fileSettingsManager(orchDir))).toThrow("no project file");
   });
-  test("a view reads the merged settings and writes the install file", () => {
+  test("a view reads the merged settings and writes the global file", () => {
     const manager = install({ workers: { verify_commands: ["go vet"] } });
     const dir = project();
     writeProjectSettingsFixture(dir, { workers: { verify_commands: ["bunx oxlint"] } });
     const view = projectViewSettingsManager(dir, manager);
     expect(view.current().workers.verify_commands).toEqual(["bunx oxlint"]);
-    expect(installManagerOf(view)).toBe(manager);
+    expect(globalManagerOf(view)).toBe(manager);
     writeRegisteredSetting(view, "fleet.max_agents_per_tab", 6);
     expect(manager.current().fleet.max_agents_per_tab).toBe(6);
   });

@@ -254,11 +254,10 @@ func startDaemon(ctx context.Context, orchDir types.OrchDir, logger types.Logger
 			return err
 		}
 	}
-	root, err := util.PackageRoot(executablePath())
+	entrypoint, err := client.DaemonEntrypoint(os.Getenv)
 	if err != nil {
 		return err
 	}
-	entrypoint := client.DaemonEntrypoint(os.Getenv, root)
 	if foreground {
 		ExitCode = client.RunForeground(entrypoint, []string{}, os.Environ())
 		return nil
@@ -282,14 +281,6 @@ func startDaemon(ctx context.Context, orchDir types.OrchDir, logger types.Logger
 		writeText(fmt.Sprintf("started (pid %v)\n", status.Pid))
 	}
 	return nil
-}
-
-func executablePath() string {
-	path, err := os.Executable()
-	if err != nil {
-		return ""
-	}
-	return path
 }
 
 // heldAgentCount is how many agents' PTYs orchd holds, or nil when it does not answer.

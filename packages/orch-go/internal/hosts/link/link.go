@@ -71,7 +71,7 @@ type HostLinkDeps struct {
 	// Store holds the host rows and the agents' rows.
 	Store *store.Store
 	// Settings reads the settings as they are now.
-	Settings func() types.InstallSettings
+	Settings func() types.GlobalSettings
 	Logger   types.Logger
 	Events   HostEventSink
 	Agents   HostAgentsSink
@@ -1557,7 +1557,7 @@ func (h *HostLinks) Views(ctx context.Context) ([]orchd.HostLinkView, error) {
 }
 
 // Reconcile drops links to hosts settings no longer names, and retargets the rest.
-func (h *HostLinks) Reconcile(settings types.InstallSettings) {
+func (h *HostLinks) Reconcile(settings types.GlobalSettings) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	for name, link := range h.links {

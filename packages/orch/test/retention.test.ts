@@ -297,7 +297,7 @@ describe("retention sweep", () => {
       const settings = baseSettings.current();
       const settingsManager = {
         file: baseSettings.file,
-        scope: { kind: "install" as const },
+        scope: { kind: "global" as const },
         current: () => {
           ticks += 1;
           if (ticks === 2) upsertRun(orchDir, run("inserted-after-sweep", "2020-01-01T00:00:00.000Z"));

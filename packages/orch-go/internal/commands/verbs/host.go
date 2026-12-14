@@ -132,15 +132,7 @@ func FormatHostsTable(hosts []orchd.HostLinkView, local LocalBuild, now float64)
 
 // localBuild reads the version and commit of the orch running here.
 func localBuild() (LocalBuild, error) {
-	executable, err := os.Executable()
-	if err != nil {
-		return LocalBuild{}, err
-	}
-	root, err := util.PackageRoot(executable)
-	if err != nil {
-		return LocalBuild{}, err
-	}
-	manifest, err := util.PackageManifestAt(root)
+	manifest, err := util.PackageManifestAt()
 	if err != nil {
 		return LocalBuild{}, err
 	}
@@ -367,7 +359,7 @@ func addHost(ctx context.Context, services types.DaemonClient, invocation cli.In
 	if self.Kind != "operator" {
 		return commands.Die("orch host add is the human's to run: it decides which machines orch may reach.")
 	}
-	if !commands.IsTerminal(os.Stdin) {
+	if !util.IsTerminal(os.Stdin) {
 		return commands.Die("orch host add asks you to confirm the host's key; run it in a terminal.")
 	}
 	name, err := RequiredWord(invocation, 0)
@@ -428,7 +420,7 @@ func addHost(ctx context.Context, services types.DaemonClient, invocation cli.In
 	if err != nil {
 		return commands.Die(util.ErrorMessage(err))
 	}
-	if err := session.Save(ctx, func() error { return settings.WriteSettingsValue(ctx, session.Install, "hosts."+name, host) }); err != nil {
+	if err := session.Save(ctx, func() error { return settings.WriteSettingsValue(ctx, session.Global, "hosts."+name, host) }); err != nil {
 		return commands.Die(util.ErrorMessage(err))
 	}
 	fmt.Printf("\nLogging in to %s once, as %s, to install orch's key. Type that account's password if ssh asks.\n\n", name, host.Dest)

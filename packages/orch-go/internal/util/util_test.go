@@ -7,8 +7,42 @@ import (
 	"runtime"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/buildstamp"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 )
+
+// stampPackage sets the build stamp for one test and restores the previous stamp when the test ends.
+func stampPackage(t *testing.T, name, version string) {
+	t.Helper()
+	previousName, previousVersion := buildstamp.PackageName, buildstamp.PackageVersion
+	t.Cleanup(func() {
+		buildstamp.PackageName, buildstamp.PackageVersion = previousName, previousVersion
+	})
+	buildstamp.PackageName, buildstamp.PackageVersion = name, version
+}
+
+func TestPackageManifestAtReturnsTheStampedIdentity(t *testing.T) {
+	stampPackage(t, "@bryance/orch", "1.2.3")
+	manifest, err := PackageManifestAt()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if manifest.Name != "@bryance/orch" || manifest.Version != "1.2.3" {
+		t.Fatalf("manifest = %+v", manifest)
+	}
+}
+
+func TestPackageManifestAtErrorsWhenUnstamped(t *testing.T) {
+	stampPackage(t, "", "1.2.3")
+	if _, err := PackageManifestAt(); err == nil || err.Error() != "the binary was built without -ldflags -X for buildstamp.PackageName" {
+		t.Fatalf("missing name stamp: err = %v", err)
+	}
+
+	stampPackage(t, "@bryance/orch", "")
+	if _, err := PackageManifestAt(); err == nil || err.Error() != "the binary was built without -ldflags -X for buildstamp.PackageVersion" {
+		t.Fatalf("missing version stamp: err = %v", err)
+	}
+}
 
 func TestParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/util.ts") {
@@ -66,5 +100,15 @@ func TestRandomUUIDIsAFreshVersion4UUID(t *testing.T) {
 	}
 	if first == second {
 		t.Fatalf("RandomUUID() gave %q twice", first)
+	}
+}
+
+func TestStringSetHoldsEachValueOnce(t *testing.T) {
+	set := StringSet([]string{"a", "b", "a"})
+	if len(set) != 2 {
+		t.Fatalf("StringSet = %v, want two members", set)
+	}
+	if _, ok := set["b"]; !ok {
+		t.Fatalf("StringSet = %v, want b as a member", set)
 	}
 }

@@ -218,7 +218,7 @@ async function addHost(services: Services, invocation: Invocation): Promise<void
   const host: HostSettings = { ...stated, ...(shell === "posix" ? {} : { shell }) };
   await readRpc(services, "host-trust", { caller: callerCredential(), host, keys: scan.keys });
   const settings = await openSettingsSession(services, null, null).catch((error: unknown) => die(errorMessage(error)));
-  await settings.save(() => writeSettingsValue(settings.install, `hosts.${name}`, host)).catch((error: unknown) => die(errorMessage(error)));
+  await settings.save(() => writeSettingsValue(settings.global, `hosts.${name}`, host)).catch((error: unknown) => die(errorMessage(error)));
   process.stdout.write(`\nLogging in to ${name} once, as ${host.dest}, to install orch's key. Type that account's password if ssh asks.\n\n`);
   const output = await installKey(services, host);
   if (output === null) {

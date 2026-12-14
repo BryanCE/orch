@@ -6,12 +6,14 @@ package store
 import (
 	"context"
 	"net/url"
+	"os"
 	"sync"
 	"time"
 
 	_ "modernc.org/sqlite"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 // Store is an open orch store. Its methods are safe to call from many goroutines at once.
@@ -27,6 +29,11 @@ type Store struct {
 	eventSeqValid bool
 	runMu         sync.Mutex
 	runListeners  []func(*Store, orchd.RunRecord)
+
+	// orchDir and opened are set for a store opened for writing: the orch dir it opened and the file
+	// identity recorded then.
+	orchDir types.OrchDir
+	opened  os.FileInfo
 }
 
 // OpenReadOnly opens the store file at path for reading. It never creates or changes the file.
@@ -43,7 +50,8 @@ func OpenReadOnly(ctx context.Context, path string, busyTimeout time.Duration) (
 
 // Close lands the queued writes and releases the store's connections. A store opened for writing
 // leaves WAL mode first: a WAL file can stay locked past close on Windows, and leaving WAL lets
-// the store file be removed the moment Close returns.
+// the store file be removed the moment Close returns. Close removes only this store from the memo;
+// CloseAllStores is the call that closes every store and clears the memo resets.
 func (s *Store) Close() error {
 	s.stopDrainLoop()
 	s.DrainWrites(context.Background())
@@ -53,6 +61,6 @@ func (s *Store) Close() error {
 		_, _ = s.db.raw.Exec("PRAGMA journal_mode = DELETE")
 	}
 	err := s.db.raw.Close()
-	resetMemos()
+	forgetStore(s)
 	return err
 }

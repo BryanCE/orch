@@ -36,3 +36,8 @@ export function isAgentState(value: unknown): value is AgentState {
 export function agentStateFrom(value: unknown): AgentState {
   return isAgentState(value) ? value : "unknown";
 }
+
+/** A row's state, or "exited" for a row that is gone. */
+export function displayStatusState(row: { readonly state: string; readonly alive: boolean; readonly exited: boolean }): string {
+  return row.exited || !row.alive ? "exited" : row.state;
+}

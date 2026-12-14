@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
-	"github.com/BryanCE/orch/packages/orch-go/internal/queue"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -16,7 +15,7 @@ func TestRenderQueueTasks(t *testing.T) {
 		t.Fatalf("got %q", out.String())
 	}
 	out.Reset()
-	RenderQueueTasks([]queue.TaskRec{{Id: "t1", Text: "do it"}})
+	RenderQueueTasks([]types.TaskRec{{Id: "t1", Text: "do it"}})
 	lines := strings.Split(strings.TrimSuffix(out.String(), "\n"), "\n")
 	if len(lines) != 3 || !strings.HasPrefix(lines[0], "ID") || !strings.Contains(lines[2], "t1") || !strings.Contains(lines[2], "do it") {
 		t.Fatalf("got %q", out.String())

@@ -106,7 +106,9 @@ func shutDown(ctx context.Context, state *server.DaemonState, reason string) {
 		_ = state.Server.Close()
 	}
 	presence.FlushPresenceHistory()
-	_ = state.Store.Close()
+	if err := store.CloseAllStores(); err != nil {
+		warnOf(logger, "store.close-failed", err)
+	}
 	if err := releaseOwnership(directory); err != nil {
 		warnOf(logger, "daemon.release-failed", err)
 	}
@@ -243,7 +245,11 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 	// A reset, reload or answer typed into a held agent reaches its PTY through the held backend.
 	registry.BindHeldPtys(held)
 
-	boot, err := server.BootState(os.Getenv, client.DaemonEntrypoint(os.Getenv, root), time.Now())
+	entrypoint, err := client.DaemonEntrypoint(os.Getenv)
+	if err != nil {
+		return nil, err
+	}
+	boot, err := server.BootState(os.Getenv, entrypoint, time.Now())
 	if err != nil {
 		return nil, err
 	}
@@ -271,7 +277,7 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 	state.Hosts = link.NewHostLinks(ctx, link.HostLinkDeps{
 		OrchDir: directory,
 		Store:   db.Get(),
-		Settings: func() types.InstallSettings {
+		Settings: func() types.GlobalSettings {
 			current, _ := daemonServices.Settings.Current()
 			return current
 		},
@@ -424,7 +430,7 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 	})
 	settingsHandler.Subscribe(func(types.SettingsChange) { capacity.ForgetCapacity(directory) })
 	settingsHandler.Subscribe(func(change types.SettingsChange) {
-		if change.Kind != types.SettingsChangeInstall {
+		if change.Kind != types.SettingsChangeGlobal {
 			return
 		}
 		current, err := daemonServices.Settings.Current()
@@ -435,7 +441,7 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 		state.Hosts.Reconcile(current)
 	})
 	settingsHandler.Subscribe(func(change types.SettingsChange) {
-		if change.Kind != types.SettingsChangeInstall {
+		if change.Kind != types.SettingsChangeGlobal {
 			return
 		}
 		current, err := daemonServices.Settings.Current()
@@ -460,7 +466,7 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 		modelChoices = modelChoicesOf(&forProjects.Settings)
 	}
 	settingsHandler.Subscribe(func(change types.SettingsChange) {
-		if change.Kind != types.SettingsChangeInstall {
+		if change.Kind != types.SettingsChangeGlobal {
 			return
 		}
 		forProjects, err := daemonServices.SettingsFor(nil)
@@ -479,7 +485,7 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 			}
 		}()
 	})
-	if err := settingsHandler.FollowInstall(); err != nil {
+	if err := settingsHandler.FollowGlobal(); err != nil {
 		return nil, err
 	}
 

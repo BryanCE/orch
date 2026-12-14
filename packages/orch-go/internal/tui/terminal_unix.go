@@ -8,28 +8,18 @@ import (
 	"sync"
 	"syscall"
 	"unsafe"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
-
-// winsize is the kernel's terminal size record.
-type winsize struct {
-	Rows, Cols, XPixel, YPixel uint16
-}
-
-func ioctl(fd, request, argument uintptr) error {
-	if _, _, errno := syscall.Syscall(syscall.SYS_IOCTL, fd, request, argument); errno != 0 {
-		return errno
-	}
-	return nil
-}
 
 func termiosOf(file *os.File) (syscall.Termios, error) {
 	var state syscall.Termios
-	err := ioctl(file.Fd(), ioctlGetTermios, uintptr(unsafe.Pointer(&state)))
+	err := util.Ioctl(file.Fd(), ioctlGetTermios, uintptr(unsafe.Pointer(&state)))
 	return state, err
 }
 
 func setTermios(file *os.File, state *syscall.Termios) error {
-	return ioctl(file.Fd(), ioctlSetTermios, uintptr(unsafe.Pointer(state)))
+	return util.Ioctl(file.Fd(), ioctlSetTermios, uintptr(unsafe.Pointer(state)))
 }
 
 // SetRawMode puts the terminal file is on in raw mode, the mode Node's setRawMode(true) sets: every
@@ -58,8 +48,8 @@ func SetRawMode(file *os.File) (func(), error) {
 
 // TerminalSize is the columns and rows of the terminal file is on.
 func TerminalSize(file *os.File) (cols, rows int, err error) {
-	var size winsize
-	if err := ioctl(file.Fd(), syscall.TIOCGWINSZ, uintptr(unsafe.Pointer(&size))); err != nil {
+	var size util.Winsize
+	if err := util.Ioctl(file.Fd(), syscall.TIOCGWINSZ, uintptr(unsafe.Pointer(&size))); err != nil {
 		return 0, 0, err
 	}
 	return int(size.Cols), int(size.Rows), nil

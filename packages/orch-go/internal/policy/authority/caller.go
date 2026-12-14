@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
+	selfid "github.com/BryanCE/orch/packages/orch-go/internal/identity/self"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -30,7 +30,7 @@ func CallerKindOf(ctx context.Context, db *store.Store, credential orchd.Caller)
 	if session != nil || id != nil {
 		return types.CallerKindSession, nil
 	}
-	self, err := identity.SelfIdentityOf(ctx, db, credential)
+	self, err := selfid.SelfIdentityOf(ctx, db, credential)
 	if err != nil {
 		return "", err
 	}

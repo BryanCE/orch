@@ -11,7 +11,7 @@ import type { PipesProvider } from "./pipes.ts";
 import type { QuestionOption } from "../protocol/bridge.ts";
 import type { AgentAdapter } from "./adapter.ts";
 import type { SessionView, SessionViewEntry } from "../protocol/shapes/session.ts";
-import type { InstallSettings, OrchSettings } from "./settings.ts";
+import type { GlobalSettings, OrchSettings } from "./settings.ts";
 
 /** How a turn ended, in presence terms. */
 export interface TurnOutcome {
@@ -55,7 +55,7 @@ export type SessionOpen =
 /** What orchd lends a driver while it starts and opens a session. */
 export interface SessionOpenContext {
   readonly logger: Logger;
-  readonly settings: InstallSettings;
+  readonly settings: GlobalSettings;
   readonly pipes: PipesProvider;
 }
 

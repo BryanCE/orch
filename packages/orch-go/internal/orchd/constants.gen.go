@@ -16,7 +16,7 @@ const (
 	NetworkLoopbackHost     = "127.0.0.1"
 	OrchHomeDirectory       = ".orch"
 	OrchHomeEnv             = "ORCH_DIR"
-	SettingsFilesInstall    = "settings.json"
+	SettingsFilesGlobal     = "settings.json"
 	StoreFilesDatabase      = "orch.db"
 )
 

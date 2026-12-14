@@ -5,10 +5,10 @@ import (
 	"maps"
 	"slices"
 	"sort"
-	"strconv"
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -257,13 +257,9 @@ func FormatCapacityLine(capacity FleetCapacity, selfID *string) string {
 func formatCapacityNumber(label string, used float64, cap *float64) string {
 	capText := "unlimited"
 	if cap != nil {
-		capText = numberText(*cap)
+		capText = schema.JSNumber(*cap)
 	}
-	return label + " " + numberText(used) + "/" + capText
-}
-
-func numberText(value float64) string {
-	return strconv.FormatFloat(value, 'f', -1, 64)
+	return label + " " + schema.JSNumber(used) + "/" + capText
 }
 
 func joinCapacity(lines []string) string {

@@ -3,10 +3,13 @@ package commands
 import (
 	"context"
 	"encoding/json"
+	"os"
+	"os/exec"
 	"runtime"
 	"strings"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -35,25 +38,72 @@ func TestShellPathFollowsShell(t *testing.T) {
 	}
 }
 
-func TestRunShellExitCodeAndHeldEnv(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("needs a posix shell")
+// lockHelperEnv marks the test binary as the stand-in for the shell; TestLockHelperProcess does its work only then.
+const lockHelperEnv = "ORCH_LOCK_TEST_HELPER"
+
+// helperShell stands in for the shell: it starts the test binary, which runs TestLockHelperProcess
+// with the command RunShell passed as its last argument.
+func helperShell(ctx context.Context, _ string, args ...string) *exec.Cmd {
+	command := args[len(args)-1]
+	return exec.CommandContext(ctx, os.Args[0], "-test.run=^TestLockHelperProcess$", "--", command)
+}
+
+// TestLockHelperProcess is not a test on its own. It is the program helperShell runs: the command after
+// `--` names what it does, and it exits with the code that command asks for.
+func TestLockHelperProcess(t *testing.T) {
+	if os.Getenv(lockHelperEnv) != "1" {
+		return
 	}
-	t.Setenv("SHELL", "/bin/sh")
+	args := os.Args
+	for len(args) > 0 && args[0] != "--" {
+		args = args[1:]
+	}
+	if len(args) < 2 {
+		os.Exit(2)
+	}
+	switch args[1] {
+	case "exit 3":
+		os.Exit(3)
+	case "held":
+		if os.Getenv(policy.HeldLocksEnv) == "a\nb" {
+			os.Exit(0)
+		}
+		os.Exit(1)
+	case "kill":
+		self, err := os.FindProcess(os.Getpid())
+		if err != nil {
+			os.Exit(2)
+		}
+		_ = self.Kill()
+		os.Exit(1)
+	}
+	os.Exit(2)
+}
+
+func TestRunShellExitCodeAndHeldEnv(t *testing.T) {
+	t.Setenv(lockHelperEnv, "1")
+	previous := startShell
+	startShell = helperShell
+	t.Cleanup(func() { startShell = previous })
 	if code := RunShell(context.Background(), "exit 3", nil); code != 3 {
 		t.Fatalf("code = %d", code)
 	}
-	if code := RunShell(context.Background(), `test "$ORCH_HELD_LOCKS" = "a
-b"`, []string{"a", "b"}); code != 0 {
+	if code := RunShell(context.Background(), "held", []string{"a", "b"}); code != 0 {
 		t.Fatalf("held env code = %d", code)
 	}
-	if code := RunShell(context.Background(), "kill -9 $$", nil); code != ExitSignalBase {
-		t.Fatalf("signal code = %d", code)
+	if runtime.GOOS != "windows" {
+		if code := RunShell(context.Background(), "kill", nil); code != ExitSignalBase {
+			t.Fatalf("signal code = %d", code)
+		}
 	}
 }
 
 func TestRunShellStartFailure(t *testing.T) {
-	t.Setenv("SHELL", "/no/such/shell")
+	previous := startShell
+	startShell = func(ctx context.Context, _ string, _ ...string) *exec.Cmd {
+		return exec.CommandContext(ctx, "/no/such/command")
+	}
+	t.Cleanup(func() { startShell = previous })
 	if code := RunShell(context.Background(), "true", nil); code != ExitCommandNotFound {
 		t.Fatalf("code = %d", code)
 	}

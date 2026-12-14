@@ -13,25 +13,25 @@ import type { DaemonClient, SettingsManager } from "../types/services.ts";
 export interface SettingsSession {
   /** The linked host whose files these are, or null for this machine's. */
   readonly host: string | null;
-  /** The install file every project inherits. */
-  readonly install: SettingsManager;
+  /** The global file every project inherits. */
+  readonly global: SettingsManager;
   /** The project file of the directory this runs in, or null where there is none. */
   readonly local: SettingsManager | null;
-  /** The settings in force here: the project's over the install's, or the install's alone. */
+  /** The settings in force here: the project's over the global file's, or the global file's alone. */
   readonly shown: SettingsManager;
   /** Run `write` against the copy, then have orchd write each file it changed. Throws the
    *  writer's or orchd's refusal; the copy then holds what orchd holds. */
   save(write: () => void): Promise<void>;
 }
 
-/** The project a client acts for: the directory its settings view reads, or none in the install's own. */
+/** The project a client acts for: the directory its settings view reads, or none in the global file's own. */
 export function projectDirectoryOf(settings: SettingsManager): string | null {
-  return settings.scope.kind === "install" ? null : settings.scope.directory;
+  return settings.scope.kind === "global" ? null : settings.scope.directory;
 }
 
 interface HeldFile {
   readonly storage: HeldSettingsStorage;
-  /** The project directory this file belongs to, or null for the install file. */
+  /** The project directory this file belongs to, or null for the global file. */
   readonly project: string | null;
 }
 
@@ -40,7 +40,7 @@ function callTimeout(services: DaemonClient, host: string | null): number | unde
   return host === null ? undefined : services.settings.current().links.deliver_timeout_ms;
 }
 
-/** Each file's change, written by orchd, the install file first. */
+/** Each file's change, written by orchd, the global file first. */
 async function writeChanged(services: DaemonClient, host: string | null, files: readonly HeldFile[]): Promise<void> {
   for (const held of files) {
     const change = held.storage.change();
@@ -58,25 +58,25 @@ async function writeChanged(services: DaemonClient, host: string | null, files: 
 }
 
 /** Read the files from orchd: this machine's, or `host`'s. `project` is the directory whose
- *  project file to read too, or null for the install file alone. */
+ *  project file to read too, or null for the global file alone. */
 export async function openSettingsSession(services: DaemonClient, host: string | null, project: string | null): Promise<SettingsSession> {
   // orchd rules on who writes; it knows a raw terminal as the human only once it has a row.
   await registerCaller(services);
   const read = await callDaemon(services, "settings-read", { ...(host === null ? {} : { host }), ...(project === null ? {} : { project }) }, {}, callTimeout(services, host));
-  const installStorage = inMemorySettingsStorage(read.install.text, reportedSettingsPath(read.install.file));
-  const install = settingsManagerOver(installStorage);
-  const files: HeldFile[] = [{ storage: installStorage, project: null }];
+  const globalStorage = inMemorySettingsStorage(read.global.text, reportedSettingsPath(read.global.file));
+  const global = settingsManagerOver(globalStorage);
+  const files: HeldFile[] = [{ storage: globalStorage, project: null }];
   let local: SettingsManager | null = null;
   if (read.project !== null) {
     const projectStorage = inMemorySettingsStorage(read.project.text, reportedSettingsPath(read.project.file));
-    local = projectSettingsManager(read.project.directory, install, () => projectStorage);
+    local = projectSettingsManager(read.project.directory, global, () => projectStorage);
     files.push({ storage: projectStorage, project: read.project.directory });
   }
   return {
     host: read.host,
-    install,
+    global,
     local,
-    shown: local ?? install,
+    shown: local ?? global,
     save: async (write) => {
       try {
         write();

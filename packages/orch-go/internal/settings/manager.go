@@ -28,7 +28,7 @@ type settingsManager struct {
 // file is an error from CurrentOrNull every time it is asked, never held, so the next call after a fix
 // succeeds. A Reload that meets a malformed file is the error, and the value held before stays.
 func SettingsManagerOver(storage SettingsStorage) types.SettingsManager {
-	manager := &settingsManager{file: storage.File(), scope: types.InstallSettingsScope{}, storage: storage}
+	manager := &settingsManager{file: storage.File(), scope: types.GlobalSettingsScope{}, storage: storage}
 	manager.read = storage.Read
 	load := func() (*types.OrchSettings, error) {
 		text, err := storage.Read()
@@ -93,7 +93,7 @@ func SettingsManagerOver(storage SettingsStorage) types.SettingsManager {
 	return manager
 }
 
-// FileSettingsManager creates a manager for the install settings file.
+// FileSettingsManager creates a manager for the global settings file.
 func FileSettingsManager(orchDir types.OrchDir) types.SettingsManager {
 	return SettingsManagerOver(FileSettingsStorage(orchDir))
 }
@@ -103,41 +103,41 @@ func InMemorySettingsManager(text *string, file types.SettingsFilePath) types.Se
 	return SettingsManagerOver(InMemorySettingsStorage(text, file))
 }
 
-// ProjectSettingsManager creates a manager for one project's settings file over its install's.
-func ProjectSettingsManager(directory string, install types.SettingsManager, storageOf ...func(file types.SettingsFilePath) SettingsStorage) (types.SettingsManager, error) {
-	resolved, err := ProjectFilePath(directory, install)
+// ProjectSettingsManager creates a manager for one project's settings file over its global file's.
+func ProjectSettingsManager(directory string, global types.SettingsManager, storageOf ...func(file types.SettingsFilePath) SettingsStorage) (types.SettingsManager, error) {
+	resolved, err := ProjectFilePath(directory, global)
 	if err != nil {
 		return nil, err
 	}
 	if resolved == nil {
-		return nil, fmt.Errorf("%s is the directory that holds %s, so it has no project file. Write the install file.", directory, install.File())
+		return nil, fmt.Errorf("%s is the directory that holds %s, so it has no project file. Write the global file.", directory, global.File())
 	}
 	makeStorage := ProjectSettingsStorage
 	if len(storageOf) > 0 && storageOf[0] != nil {
 		makeStorage = storageOf[0]
 	}
 	storage := makeStorage(ProjectSettingsPath(*resolved))
-	manager := &settingsManager{file: storage.File(), scope: types.ProjectSettingsScope{Directory: directory, Install: install}, storage: storage}
+	manager := &settingsManager{file: storage.File(), scope: types.ProjectSettingsScope{Directory: directory, Global: global}, storage: storage}
 	manager.read = storage.Read
 	manager.merged = func() (*types.OrchSettings, error) {
-		base, err := install.CurrentOrNull()
+		base, err := global.CurrentOrNull()
 		if err != nil || base == nil {
 			return nil, err
 		}
-		project, err := ProjectSettings(directory, install, func(string) (*string, error) { return storage.Read() })
+		project, err := ProjectSettings(directory, global, func(string) (*string, error) { return storage.Read() })
 		if err != nil {
 			return nil, err
 		}
 		return &project.Settings, nil
 	}
 	manager.reload = func() (*types.OrchSettings, error) {
-		if _, err := install.Reload(); err != nil {
+		if _, err := global.Reload(); err != nil {
 			return nil, err
 		}
 		return manager.merged()
 	}
 	manager.update = func(ctx context.Context, mutate func(*string) string) error {
-		current, err := install.Current()
+		current, err := global.Current()
 		if err != nil {
 			return err
 		}
@@ -150,26 +150,26 @@ func ProjectSettingsManager(directory string, install types.SettingsManager, sto
 
 // ProjectViewSettingsManager creates the settings of a process that acts for one project, the CLI or an
 // agent's own process: a read gives the merged settings of directory, read once and held until Reload or
-// a write; a write goes to the install file.
-func ProjectViewSettingsManager(directory string, install types.SettingsManager) types.SettingsManager {
-	manager := &settingsManager{file: install.File(), scope: types.ViewSettingsScope{Directory: directory, Install: install}}
-	manager.read = func() (*string, error) { return install.Text(), nil }
+// a write; a write goes to the global file.
+func ProjectViewSettingsManager(directory string, global types.SettingsManager) types.SettingsManager {
+	manager := &settingsManager{file: global.File(), scope: types.ViewSettingsScope{Directory: directory, Global: global}}
+	manager.read = func() (*string, error) { return global.Text(), nil }
 	manager.update = func(ctx context.Context, mutate func(*string) string) error {
-		if err := install.Update(ctx, mutate); err != nil {
+		if err := global.Update(ctx, mutate); err != nil {
 			return err
 		}
 		manager.forget()
 		return nil
 	}
 	manager.merged = func() (*types.OrchSettings, error) {
-		base, err := install.CurrentOrNull()
+		base, err := global.CurrentOrNull()
 		if err != nil || base == nil {
 			return nil, err
 		}
 		manager.mu.Lock()
 		defer manager.mu.Unlock()
 		if !manager.loaded {
-			project, err := ProjectSettings(directory, install, nil)
+			project, err := ProjectSettings(directory, global, nil)
 			if err != nil {
 				return nil, err
 			}
@@ -179,7 +179,7 @@ func ProjectViewSettingsManager(directory string, install types.SettingsManager)
 		return cloneSettings(manager.current), nil
 	}
 	manager.reload = func() (*types.OrchSettings, error) {
-		if _, err := install.Reload(); err != nil {
+		if _, err := global.Reload(); err != nil {
 			return nil, err
 		}
 		manager.forget()
@@ -188,17 +188,17 @@ func ProjectViewSettingsManager(directory string, install types.SettingsManager)
 	return manager
 }
 
-// InstallManagerOf returns the install file's own manager behind a manager.
-func InstallManagerOf(settings types.SettingsManager) types.SettingsManager {
+// GlobalManagerOf returns the global file's own manager behind a manager.
+func GlobalManagerOf(settings types.SettingsManager) types.SettingsManager {
 	switch scope := settings.Scope().(type) {
 	case types.ProjectSettingsScope:
-		return scope.Install
+		return scope.Global
 	case *types.ProjectSettingsScope:
-		return scope.Install
+		return scope.Global
 	case types.ViewSettingsScope:
-		return scope.Install
+		return scope.Global
 	case *types.ViewSettingsScope:
-		return scope.Install
+		return scope.Global
 	default:
 		return settings
 	}
@@ -269,13 +269,13 @@ func cloneSettings(value *types.OrchSettings) *types.OrchSettings {
 	return &copy
 }
 
-// InstallSettingsOf is the install keys of the settings orchd holds: what orchd reads of the install file
+// GlobalSettingsOf is the global keys of the settings orchd holds: what orchd reads of the global file
 // alone.
-func InstallSettingsOf(value types.OrchSettings) types.InstallSettings {
-	return types.InstallSettings{
+func GlobalSettingsOf(value types.OrchSettings) types.GlobalSettings {
+	return types.GlobalSettings{
 		Runtime: value.Runtime,
 		Enabled: value.Enabled,
-		Fleet: types.InstallSettingsFleet{
+		Fleet: types.GlobalSettingsFleet{
 			MaxAgentsTotal:    value.Fleet.MaxAgentsTotal,
 			MaxAgentsPerSpace: value.Fleet.MaxAgentsPerSpace,
 			MinFreeMemoryMB:   value.Fleet.MinFreeMemoryMB,
@@ -312,39 +312,39 @@ func InstallSettingsOf(value types.OrchSettings) types.InstallSettings {
 	}
 }
 
-// installSettingsView is a process's settings manager as orchd reads it: the install keys of what the
+// globalSettingsView is a process's settings manager as orchd reads it: the global keys of what the
 // manager holds.
-type installSettingsView struct {
+type globalSettingsView struct {
 	types.SettingsManager
 }
 
-func (m installSettingsView) Current() (types.InstallSettings, error) {
+func (m globalSettingsView) Current() (types.GlobalSettings, error) {
 	value, err := m.SettingsManager.Current()
 	if err != nil {
-		return types.InstallSettings{}, err
+		return types.GlobalSettings{}, err
 	}
-	return InstallSettingsOf(value), nil
+	return GlobalSettingsOf(value), nil
 }
 
-func (m installSettingsView) CurrentOrNull() (*types.InstallSettings, error) {
+func (m globalSettingsView) CurrentOrNull() (*types.GlobalSettings, error) {
 	value, err := m.SettingsManager.CurrentOrNull()
 	if err != nil || value == nil {
 		return nil, err
 	}
-	install := InstallSettingsOf(*value)
-	return &install, nil
+	global := GlobalSettingsOf(*value)
+	return &global, nil
 }
 
-func (m installSettingsView) Reload() (*types.InstallSettings, error) {
+func (m globalSettingsView) Reload() (*types.GlobalSettings, error) {
 	value, err := m.SettingsManager.Reload()
 	if err != nil || value == nil {
 		return nil, err
 	}
-	install := InstallSettingsOf(*value)
-	return &install, nil
+	global := GlobalSettingsOf(*value)
+	return &global, nil
 }
 
-// InstallSettingsView is a process's settings manager as orchd reads it: the install keys alone.
-func InstallSettingsView(manager types.SettingsManager) types.InstallSettingsManager {
-	return installSettingsView{manager}
+// GlobalSettingsView is a process's settings manager as orchd reads it: the global keys alone.
+func GlobalSettingsView(manager types.SettingsManager) types.GlobalSettingsManager {
+	return globalSettingsView{manager}
 }

@@ -1,0 +1,37 @@
+package shared
+
+import (
+	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+)
+
+func TestPrerequisitesParity(t *testing.T) {
+	for _, call := range parity.Calls(t, "scripts/parity/shared/prerequisites.ts") {
+		t.Run(call.Fn, func(t *testing.T) {
+			switch call.Fn {
+			case "posix":
+				command := parity.Arg[string](t, call, 0)
+				parity.Same(t, call, Posix(command))
+			case "everywhere":
+				command := parity.Arg[string](t, call, 0)
+				parity.Same(t, call, Everywhere(command))
+			case "installCommand":
+				entry := parity.Arg[*types.Prerequisite](t, call, 0)
+				nixos := parity.Arg[bool](t, call, 1)
+				os := parity.Arg[types.HostOs](t, call, 2)
+				parity.Same(t, call, InstallCommand(entry, nixos, os))
+			case "repickCommand":
+				harnessID := parity.Arg[string](t, call, 0)
+				parity.Same(t, call, RepickCommand(harnessID))
+			case "signedOutFix":
+				harnessID := parity.Arg[string](t, call, 0)
+				signIn := parity.Arg[*string](t, call, 1)
+				parity.Same(t, call, SignedOutFix(harnessID, signIn))
+			default:
+				t.Fatalf("unknown parity function %q", call.Fn)
+			}
+		})
+	}
+}

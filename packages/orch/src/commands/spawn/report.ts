@@ -3,7 +3,7 @@
 import { rpcCall } from "../../daemon/client/rpc.ts";
 import { maySpawnBelow } from "../../policy/spawner.ts";
 import { dispatchToAgent } from "../control.ts";
-import { writeDelivery } from "../delivery.ts";
+import { writeDelivery } from "../../shared/delivery.ts";
 import { errorMessage, sleep } from "../../util.ts";
 import { daemonOutage } from "../../daemon/client/reach.ts";
 import type { CallerSelf } from "../self.ts";

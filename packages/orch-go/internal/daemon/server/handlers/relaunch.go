@@ -17,7 +17,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/link"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
-	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
+	"github.com/BryanCE/orch/packages/orch-go/internal/policy/placement"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared/session"
@@ -488,7 +488,7 @@ func restartHere(ctx context.Context, state *server.DaemonState, agent types.Her
 		return nil, err
 	}
 	// The pane's shell still holds the old launch's env: the line sets the new one and removes what it dropped.
-	line := session.ShellLaunchLine(pane.Input.Shell(), planned.argv, authority.AgentLaunchEnv(opts, nil), policy.PolicyEnvNames(planned.adapter))
+	line := session.ShellLaunchLine(pane.Input.Shell(), planned.argv, placement.AgentLaunchEnv(opts, nil), policy.PolicyEnvNames(planned.adapter))
 	exited, err := server.QuitToShell(ctx, state, *pane, quitText)
 	if err != nil {
 		return nil, err

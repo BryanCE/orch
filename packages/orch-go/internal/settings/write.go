@@ -9,7 +9,7 @@ import (
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"strings"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/runtimes"
+	"github.com/BryanCE/orch/packages/orch-go/internal/runtime"
 	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
@@ -302,17 +302,17 @@ func writeProjectScopeOf(scope types.SettingsScope) (types.ProjectSettingsScope,
 	return types.ProjectSettingsScope{}, false
 }
 
-// serializeProjectRoot validates and serializes a project file's root. An install-only key is refused by name.
+// serializeProjectRoot validates and serializes a project file's root. A global-only key is refused by name.
+// It writes the root as the write made it, not a typed copy of it: a typed copy drops every empty list and object.
 func serializeProjectRoot(file string, scope types.ProjectSettingsScope, candidate any) (string, error) {
 	shaped, err := writeJSONShape(candidate)
 	if err != nil {
 		return "", err
 	}
-	parsed, err := ParseProjectSettingsRoot(shaped, file, string(scope.Install.File()))
-	if err != nil {
+	if _, err := ParseProjectSettingsRoot(shaped, file, string(scope.Global.File())); err != nil {
 		return "", err
 	}
-	encoded, err := orchjson.Stringify(parsed, false)
+	encoded, err := orchjson.Stringify(shaped, false)
 	if err != nil {
 		return "", err
 	}
@@ -348,17 +348,17 @@ type settingsMutation func(root map[string]any) (map[string]any, error)
 func updateSettingsFile(ctx context.Context, settings SettingsUpdater, mutate settingsMutation) error {
 	file := string(settings.File())
 	if scope, isProject := writeProjectScopeOf(settings.Scope()); isProject {
-		installFile := string(scope.Install.File())
+		globalFile := string(scope.Global.File())
 		return writeUpdateText(ctx, settings, func(current *string) (string, error) {
 			var root map[string]any
 			if current == nil {
 				root = map[string]any{SCHEMA_VERSION_KEY: SETTINGS_SCHEMA}
 			} else {
-				parsed, err := ParseProjectSettingsText(*current, file, installFile)
-				if err != nil {
+				if _, err := ParseProjectSettingsText(*current, file, globalFile); err != nil {
 					return "", err
 				}
-				if root, err = writeToRecord(parsed); err != nil {
+				// The record is the file as written, so an empty list or object already in it survives the write.
+				if err := json.Unmarshal([]byte(*current), &root); err != nil {
 					return "", err
 				}
 			}
@@ -398,7 +398,7 @@ func updateSettingsFile(ctx context.Context, settings SettingsUpdater, mutate se
 }
 
 // withoutEmptySections returns a project root without its empty sections. An empty section overrides nothing, because the
-// merge spreads it over the install's, so a project file never keeps one.
+// merge spreads it over the global file's, so a project file never keeps one.
 func withoutEmptySections(root map[string]any) map[string]any {
 	kept := map[string]any{}
 	for key, value := range root {
@@ -546,7 +546,7 @@ func writeJSONQuote(text string) string {
 }
 
 // ApplySettingsRepairs applies set, drop and rename repairs to a settings file's raw root, validating only after all
-// are made, with the schema of the file it is: the install file's, or a project file's. A file
+// are made, with the schema of the file it is: the global file's, or a project file's. A file
 // that is not there starts empty.
 func ApplySettingsRepairs(ctx context.Context, settings SettingsUpdater, repairs []types.SettingsRepair) error {
 	// Choosing nothing writes nothing. Falling through to the validator would reject the very
@@ -640,7 +640,7 @@ func ClearSettingsValue(ctx context.Context, settings types.SettingsManager, key
 // WriteSettingsRuntime records the declared JS runtime as the top-level `runtime` key. Idempotent: re-recording the
 // same selection leaves the file byte-identical, and a different selection replaces the single
 // scalar in place — the shape has no room to accumulate a second runtime entry.
-func WriteSettingsRuntime(ctx context.Context, settings types.SettingsManager, runtime runtimes.OrchRuntime) error {
+func WriteSettingsRuntime(ctx context.Context, settings types.SettingsManager, runtime runtime.OrchRuntime) error {
 	return updateSettingsFile(ctx, settings, func(root map[string]any) (map[string]any, error) {
 		return writeWith(root, "runtime", string(runtime)), nil
 	})

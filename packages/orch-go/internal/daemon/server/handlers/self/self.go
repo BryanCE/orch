@@ -3,7 +3,7 @@ package self
 import (
 	"context"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
+	selfid "github.com/BryanCE/orch/packages/orch-go/internal/identity/self"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
@@ -18,7 +18,7 @@ type CallerSelfParams struct {
 // CallerSelf says who the caller is: its id, kind, space, view, depth and stored identity.
 func CallerSelf(ctx context.Context, db *store.Store, params CallerSelfParams) (orchd.SelfResult, error) {
 	credential := params.Caller
-	self, err := identity.SelfIdentityOf(ctx, db, credential)
+	self, err := selfid.SelfIdentityOf(ctx, db, credential)
 	if err != nil {
 		return orchd.SelfResult{}, err
 	}
@@ -31,7 +31,7 @@ func CallerSelf(ctx context.Context, db *store.Store, params CallerSelfParams) (
 		return result, nil
 	}
 	result.Id = &self.ID
-	result.Space, err = identity.SpaceOfAgent(ctx, db, self.ID)
+	result.Space, err = selfid.SpaceOfAgent(ctx, db, self.ID)
 	if err != nil {
 		return orchd.SelfResult{}, err
 	}

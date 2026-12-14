@@ -14,7 +14,7 @@ import { isWorkerAgent } from "../../store/worker-rows.ts";
 import { withLaunchPoints } from "../../policy/compaction.ts";
 import { ADAPTER_IDS, type AgentAdapter } from "../../types/adapter.ts";
 import { refreshStaleShims } from "./doctor/runner.ts";
-import { agentProjectDirectory, installSettings } from "./project-settings.ts";
+import { agentProjectDirectory, globalSettings } from "./project-settings.ts";
 import { offeredModels, resolveAdapterOrDie } from "./spawn/models.ts";
 import { spawnExtension } from "../../shared/harness.ts";
 import { agentExtension } from "../../store/extension-rows.ts";
@@ -52,10 +52,10 @@ export function launchPolicy(services: Pick<DaemonServices, "settingsFor" | "mod
   };
 }
 
-/** Bring a harness's shim up to the install's settings. A launch does it through `prepareLaunch`;
+/** Bring a harness's shim up to the global file's settings. A launch does it through `prepareLaunch`;
  *  a reload, which sends a running agent text to pick up new code, does it on its own. */
 export async function refreshShim(state: DaemonState, adapter: AgentAdapter): Promise<void> {
-  await refreshStaleShims(state.directory, state.services.logger, [adapter.id], installSettings(state));
+  await refreshStaleShims(state.directory, state.services.logger, [adapter.id], globalSettings(state));
 }
 
 /** Refresh the harness's shim, then build the launch's policy. Every launch on this host calls it

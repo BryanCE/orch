@@ -9,8 +9,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
-	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity/launch"
+	selfid "github.com/BryanCE/orch/packages/orch-go/internal/identity/self"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
@@ -183,7 +183,7 @@ func RegisterSession(ctx context.Context, state *DaemonState, params orchd.Sessi
 	}
 	var startedInside *string
 	if alreadyRegistered == nil {
-		startedInside, err = identity.EnclosingAgent(ctx, db, process)
+		startedInside, err = selfid.EnclosingAgent(ctx, db, process)
 		if err != nil {
 			return orchd.RegisteredSession{}, err
 		}

@@ -750,7 +750,7 @@ type SettingsWriteParams struct {
 	CrossSpace *bool `json:"crossSpace,omitempty"`
 	// The linked host whose settings file is written, or null for this machine.
 	Host *string `json:"host"`
-	// The project whose settings file is written, or null for the install file.
+	// The project whose settings file is written, or null for the global file.
 	Project *string `json:"project"`
 	// The settings file text the client read, or null when there was none.
 	Base *string `json:"base"`
@@ -794,7 +794,7 @@ type PromptEntriesParams struct {
 	CrossSpace *bool `json:"crossSpace,omitempty"`
 	// The linked host the prompt entries are changed on, or null for this machine.
 	Host *string `json:"host"`
-	// The project whose prompt entries are changed, or null for the install file.
+	// The project whose prompt entries are changed, or null for the global file.
 	Project *string            `json:"project"`
 	Change  orchd.PromptChange `json:"change"`
 }

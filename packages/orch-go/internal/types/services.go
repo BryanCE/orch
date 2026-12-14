@@ -11,35 +11,35 @@ type SettingsScope interface {
 type SettingsScopeKind string
 
 const (
-	SettingsScopeKindInstall SettingsScopeKind = "install"
+	SettingsScopeKindGlobal  SettingsScopeKind = "global"
 	SettingsScopeKindProject SettingsScopeKind = "project"
 	SettingsScopeKindView    SettingsScopeKind = "view"
 )
 
 // Valid reports whether the settings-scope kind is declared.
 func (v SettingsScopeKind) Valid() bool {
-	return v == SettingsScopeKindInstall || v == SettingsScopeKindProject || v == SettingsScopeKindView
+	return v == SettingsScopeKindGlobal || v == SettingsScopeKindProject || v == SettingsScopeKindView
 }
 
-// InstallSettingsScope writes the install settings file.
-type InstallSettingsScope struct{}
+// GlobalSettingsScope writes the global settings file.
+type GlobalSettingsScope struct{}
 
-// Kind identifies the install settings scope.
-func (InstallSettingsScope) Kind() SettingsScopeKind { return SettingsScopeKindInstall }
+// Kind identifies the global settings scope.
+func (GlobalSettingsScope) Kind() SettingsScopeKind { return SettingsScopeKindGlobal }
 
-// ProjectSettingsScope writes a project settings file over its install settings.
+// ProjectSettingsScope writes a project settings file over its global settings.
 type ProjectSettingsScope struct {
 	Directory string          `json:"directory"`
-	Install   SettingsManager `json:"-"`
+	Global    SettingsManager `json:"-"`
 }
 
 // Kind identifies the project settings scope.
 func (ProjectSettingsScope) Kind() SettingsScopeKind { return SettingsScopeKindProject }
 
-// ViewSettingsScope reads merged project settings while writing the install settings file.
+// ViewSettingsScope reads merged project settings while writing the global settings file.
 type ViewSettingsScope struct {
 	Directory string          `json:"directory"`
-	Install   SettingsManager `json:"-"`
+	Global    SettingsManager `json:"-"`
 }
 
 // Kind identifies the view settings scope.
@@ -65,23 +65,23 @@ type Services struct {
 	Host     Host            `json:"host"`
 }
 
-// InstallSettingsManager is orchd's view of the install file.
-type InstallSettingsManager interface {
+// GlobalSettingsManager is orchd's view of the global file.
+type GlobalSettingsManager interface {
 	File() SettingsFilePath
 	Scope() SettingsScope
 	Update(ctx context.Context, mutate func(current *string) string) error
-	Current() (InstallSettings, error)
-	CurrentOrNull() (*InstallSettings, error)
+	Current() (GlobalSettings, error)
+	CurrentOrNull() (*GlobalSettings, error)
 	Effective() TunedSettings
-	Reload() (*InstallSettings, error)
+	Reload() (*GlobalSettings, error)
 }
 
-// SettingsChangeKind is which settings changed: the install file, which every project's settings rest
+// SettingsChangeKind is which settings changed: the global file, which every project's settings rest
 // on, or one project directory's file.
 type SettingsChangeKind string
 
 const (
-	SettingsChangeInstall SettingsChangeKind = "install"
+	SettingsChangeGlobal  SettingsChangeKind = "global"
 	SettingsChangeProject SettingsChangeKind = "project"
 )
 
@@ -91,52 +91,52 @@ type SettingsChange struct {
 	Directory string             `json:"directory,omitempty"`
 }
 
-// SettingsHandler is the base layer of orchd's runtime: settings held as state. It loads the install
+// SettingsHandler is the base layer of orchd's runtime: settings held as state. It loads the global
 // settings at start and holds each project's settings from the first time the project is asked for. A
 // settings file's directory event is the one thing that changes that state; the new value takes effect
 // at once and every subscriber is told. Nothing above it reads a settings file.
 type SettingsHandler interface {
-	// ForProject is the held settings of directory's project file over the install file. Nil: the
-	// install file alone, every key, for a read that serves no one project.
+	// ForProject is the held settings of directory's project file over the global file. Nil: the
+	// global file alone, every key, for a read that serves no one project.
 	ForProject(directory *string) (ProjectSettings, error)
-	// EditInstall is the install file's manager, for an edit of the file itself: its text as it
+	// EditGlobal is the global file's manager, for an edit of the file itself: its text as it
 	// stands, and a write. A read of a setting goes through ForProject.
-	EditInstall() SettingsManager
+	EditGlobal() SettingsManager
 	// EditProject is directory's project file's manager, for an edit of that file: its text as it
-	// stands, and a write. Nil where directory holds the install file, which has no project file.
+	// stands, and a write. Nil where directory holds the global file, which has no project file.
 	EditProject(directory string) (SettingsManager, error)
 	// Subscribe hears every change after it has taken effect. It returns the unsubscribe.
 	Subscribe(listener func(SettingsChange)) func()
-	// FollowInstall follows the install file's directory events. orchd's root does it once; a
+	// FollowGlobal follows the global file's directory events. orchd's root does it once; a
 	// handler over in-memory settings never does.
-	FollowInstall() error
-	// Following reports whether the install file's events are followed.
+	FollowGlobal() error
+	// Following reports whether the global file's events are followed.
 	Following() bool
 	// Reload loads every settings file now, as an edit would: `orch reload` asks for it. A settings
-	// file that will not load is the error, when the install file is not followed.
+	// file that will not load is the error, when the global file is not followed.
 	Reload() error
 	// Stop ends every watch.
 	Stop()
 }
 
-// DaemonServices contains the services orchd uses for install and project settings.
+// DaemonServices contains the services orchd uses for global and project settings.
 type DaemonServices struct {
-	OrchDir         OrchDir                `json:"orchDir"`
-	Logger          Logger                 `json:"-"`
-	Host            Host                   `json:"host"`
-	Settings        InstallSettingsManager `json:"-"`
-	SettingsHandler SettingsHandler        `json:"-"`
-	// SettingsFor is the handler's ForProject: the project file of directory over the install file,
-	// as held. Nil: the install file alone.
+	OrchDir         OrchDir               `json:"orchDir"`
+	Logger          Logger                `json:"-"`
+	Host            Host                  `json:"host"`
+	Settings        GlobalSettingsManager `json:"-"`
+	SettingsHandler SettingsHandler       `json:"-"`
+	// SettingsFor is the handler's ForProject: the project file of directory over the global file,
+	// as held. Nil: the global file alone.
 	SettingsFor func(directory *string) (ProjectSettings, error) `json:"-"`
 	Models      ModelCatalogue                                   `json:"-"`
 }
 
 // DaemonContext is what server code needs to reach orchd or a plexer.
 type DaemonContext struct {
-	OrchDir  OrchDir                `json:"orchDir"`
-	Settings InstallSettingsManager `json:"-"`
-	Logger   Logger                 `json:"-"`
+	OrchDir  OrchDir               `json:"orchDir"`
+	Settings GlobalSettingsManager `json:"-"`
+	Logger   Logger                `json:"-"`
 }
 
 // SettingsService contains the settings manager a command needs.

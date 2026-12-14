@@ -19,7 +19,7 @@ func SettingsFiles(schemaPath string) (map[string][]byte, error) {
 	if err := json.Unmarshal(data, &sections); err != nil {
 		return nil, fmt.Errorf("read %s: %w", schemaPath, err)
 	}
-	for _, name := range []string{"install", "project"} {
+	for _, name := range []string{"global", "project"} {
 		if len(sections[name]) == 0 {
 			return nil, fmt.Errorf("%s has no %s schema", schemaPath, name)
 		}
@@ -39,7 +39,7 @@ package fileschema
 
 import _ "embed"
 
-// SchemaJSON is the settings file schemas as JSON Schema: "install" is settings.json and "project"
+// SchemaJSON is the settings file schemas as JSON Schema: "global" is settings.json and "project"
 // is a project's settings file. A validator loads one to reject what the TypeScript side's schema
 // rejects.
 //

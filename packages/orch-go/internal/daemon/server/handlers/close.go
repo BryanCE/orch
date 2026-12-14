@@ -11,7 +11,7 @@ import (
 
 // CloseTargets answers close-targets: the targets a close names, resolved for the caller.
 func CloseTargets(ctx context.Context, state *server.DaemonState, params wire.CloseTargetsParams) (wire.CloseTargetsResult, error) {
-	settings, err := server.InstallSettings(ctx, state)
+	settings, err := server.GlobalSettings(ctx, state)
 	if err != nil {
 		return wire.CloseTargetsResult{}, err
 	}

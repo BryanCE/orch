@@ -58,16 +58,16 @@ func TestSettingsManagerOverMissingTextAndUpdate(t *testing.T) {
 }
 
 func TestProjectViewScopeAndInstallManager(t *testing.T) {
-	install := SettingsManagerOver(&managerTestStorage{file: "install/settings.json"})
-	view := ProjectViewSettingsManager("/project", install)
+	global := SettingsManagerOver(&managerTestStorage{file: "global/settings.json"})
+	view := ProjectViewSettingsManager("/project", global)
 	if view.Scope().Kind() != types.SettingsScopeKindView {
 		t.Fatalf("view scope = %q", view.Scope().Kind())
 	}
-	if got := InstallManagerOf(view); got != install {
-		t.Fatal("InstallManagerOf(view) did not return its install manager")
+	if got := GlobalManagerOf(view); got != global {
+		t.Fatal("GlobalManagerOf(view) did not return its global manager")
 	}
-	if got := InstallManagerOf(install); got != install {
-		t.Fatal("InstallManagerOf(install) did not return the install manager")
+	if got := GlobalManagerOf(global); got != global {
+		t.Fatal("GlobalManagerOf(global) did not return the global manager")
 	}
 }
 
@@ -90,7 +90,7 @@ func TestSettingsManagerOverReloadOfAMalformedFileKeepsTheHeldValue(t *testing.T
 
 func TestProjectViewHoldsItsMergedSettingsUntilReload(t *testing.T) {
 	text := fmt.Sprintf(`{"schemaVersion": %d, "runtime": "node", "fleet": {"max_depth": 2}}`, SETTINGS_SCHEMA)
-	install := SettingsManagerOver(&managerTestStorage{file: types.SettingsFilePath(filepath.Join(t.TempDir(), "settings.json")), text: &text})
+	global := SettingsManagerOver(&managerTestStorage{file: types.SettingsFilePath(filepath.Join(t.TempDir(), "settings.json")), text: &text})
 	project := t.TempDir()
 	writeProject := func(depth int) {
 		if err := os.MkdirAll(filepath.Join(project, ".orch"), 0o755); err != nil {
@@ -102,7 +102,7 @@ func TestProjectViewHoldsItsMergedSettingsUntilReload(t *testing.T) {
 		}
 	}
 	writeProject(3)
-	view := ProjectViewSettingsManager(project, install)
+	view := ProjectViewSettingsManager(project, global)
 	if current, err := view.Current(); err != nil || current.Fleet.MaxDepth != 3 {
 		t.Fatalf("Current() = %v, %v; want max_depth 3", current.Fleet.MaxDepth, err)
 	}

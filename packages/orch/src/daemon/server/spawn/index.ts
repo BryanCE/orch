@@ -37,7 +37,7 @@ import type { HarnessTraits } from "../../../protocol/shapes/spawn.ts";
 import type { OrchSettings } from "../../../types/settings.ts";
 import type { DaemonState } from "../state.ts";
 import { guardOf } from "../../../grants/registry.ts";
-import { installSettings } from "../project-settings.ts";
+import { globalSettings } from "../project-settings.ts";
 
 type SpawnResult = ResultOf<"spawn">;
 /** A launch that placed its agents. */
@@ -301,7 +301,7 @@ function placeSpawn(state: DaemonState, settings: SpawnSettings, backend: Backen
     packRootId: self.view?.rootAgentId ?? null,
     callerPlexer: environment.plexer,
     callerHandle: environment.handle,
-    grantNewHome: () => assertNewSpaceGranted(state.directory, self.id, settings, backend, guardOf(state.directory, installSettings(state).grants)),
+    grantNewHome: () => assertNewSpaceGranted(state.directory, self.id, settings, backend, guardOf(state.directory, globalSettings(state).grants)),
   });
   const { views, presence } = liveFleet(state.directory);
   // No space is NULL, never "": a sentinel string is a space name nobody created.

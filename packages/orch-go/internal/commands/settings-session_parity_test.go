@@ -1,0 +1,47 @@
+package commands_test
+
+import (
+	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/index"
+	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+)
+
+func TestSettingsSessionParity(t *testing.T) {
+	for _, call := range parity.Calls(t, "scripts/parity/commands/settings-session.ts") {
+		t.Run(call.Fn, func(t *testing.T) {
+			switch call.Fn {
+			case "projectDirectoryOf":
+				kind := parity.Arg[string](t, call, 0)
+				directory := parity.Arg[string](t, call, 1)
+				text := `{"schemaVersion":1,"runtime":"bun","enabled":{"adapters":["pi"],"backends":[]},"defaults":{"adapter":"pi"}}`
+				global := settings.InMemorySettingsManager(&text, settings.ReportedSettingsPath("/tmp/orch/settings.json"))
+				var manager types.SettingsManager = global
+				switch kind {
+				case "global":
+				case "project":
+					project, err := settings.ProjectSettingsManager(directory, global, func(file types.SettingsFilePath) settings.SettingsStorage {
+						return settings.InMemorySettingsStorage(nil, file)
+					})
+					if err != nil {
+						t.Fatalf("create project settings manager: %v", err)
+					}
+					manager = project
+				case "view":
+					manager = settings.ProjectViewSettingsManager(directory, global)
+				default:
+					t.Fatalf("unknown scope kind %q", kind)
+				}
+				parity.Same(t, call, commands.ProjectDirectoryOf(manager))
+			case "setupRequiredMessage":
+				orchDir := types.OrchDir(parity.Arg[string](t, call, 0))
+				parity.Same(t, call, index.SetupRequiredMessage(orchDir))
+			default:
+				t.Fatalf("unknown parity function %q", call.Fn)
+			}
+		})
+	}
+}

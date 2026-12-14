@@ -7,6 +7,7 @@ import (
 
 const sessionEnvDocument = `{
   "x-orch-constants": {"orchHome": {"env": "ORCH_DIR"}},
+  "x-orch-errors": {"statusByCode": {}, "methodsByCode": {}},
   "x-orch-settings-defaults": {"fleet": {"max_depth": 1}},
   "x-orch-session-env": [
     { "harness": "pi", "marker": "PI_CODING_AGENT", "sessionId": "PI_SESSION_ID", "sessionPid": "" },
@@ -41,6 +42,7 @@ func TestConstantsSourceWritesSessionEnvs(t *testing.T) {
 func TestConstantsSourceWithoutSessionEnvsWritesEmptySlice(t *testing.T) {
 	document := `{
   "x-orch-constants": {"orchHome": {"env": "ORCH_DIR"}},
+  "x-orch-errors": {"statusByCode": {}, "methodsByCode": {}},
   "x-orch-settings-defaults": {"fleet": {"max_depth": 1}}
 }`
 	source, err := constantsSource([]byte(document))
@@ -49,5 +51,63 @@ func TestConstantsSourceWithoutSessionEnvsWritesEmptySlice(t *testing.T) {
 	}
 	if text := string(source); !strings.Contains(text, "var SessionEnvs = []SessionEnv{}") {
 		t.Errorf("source lacks an empty SessionEnvs:\n%s", text)
+	}
+}
+
+const errorTablesDocument = `{
+  "x-orch-constants": {"orchHome": {"env": "ORCH_DIR"}},
+  "x-orch-errors": {
+    "statusByCode": {"MONITOR_ARMED": 409, "INVALID_REQUEST": 400, "HANDLER_ERROR": 500},
+    "methodsByCode": {"MONITOR_ARMED": ["subscribe-events", "agent-status"]}
+  },
+  "x-orch-settings-defaults": {"fleet": {"max_depth": 1}}
+}`
+
+// flatSource collapses every run of whitespace, so gofmt's alignment of map values does not matter.
+func flatSource(t *testing.T, document string) string {
+	t.Helper()
+	source, err := constantsSource([]byte(document))
+	if err != nil {
+		t.Fatalf("constantsSource: %v", err)
+	}
+	return strings.Join(strings.Fields(string(source)), " ")
+}
+
+func TestConstantsSourceWritesTheErrorTables(t *testing.T) {
+	text := flatSource(t, errorTablesDocument)
+	for _, want := range []string{
+		"// StatusByCode is the HTTP status a REST call answers each error code with.",
+		"var StatusByCode = map[string]int{",
+		`"HANDLER_ERROR": 500,`,
+		`"INVALID_REQUEST": 400,`,
+		`"MONITOR_ARMED": 409,`,
+		"// MethodsByCode is the methods that answer an error code only some methods answer. Any method may answer a code with no entry.",
+		"var MethodsByCode = map[string][]string{",
+		`"MONITOR_ARMED": {"subscribe-events", "agent-status"},`,
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("source lacks %q:\n%s", want, text)
+		}
+	}
+}
+
+func TestConstantsSourceSortsTheErrorTablesByCode(t *testing.T) {
+	text := flatSource(t, errorTablesDocument)
+	handler := strings.Index(text, `"HANDLER_ERROR": 500,`)
+	invalid := strings.Index(text, `"INVALID_REQUEST": 400,`)
+	monitor := strings.Index(text, `"MONITOR_ARMED": 409,`)
+	if handler < 0 || invalid < 0 || monitor < 0 || !(handler < invalid && invalid < monitor) {
+		t.Errorf("StatusByCode is not in sorted key order:\n%s", text)
+	}
+}
+
+func TestConstantsSourceRefusesADocumentWithoutErrors(t *testing.T) {
+	document := `{
+  "x-orch-constants": {"orchHome": {"env": "ORCH_DIR"}},
+  "x-orch-settings-defaults": {"fleet": {"max_depth": 1}}
+}`
+	_, err := constantsSource([]byte(document))
+	if err == nil || !strings.Contains(err.Error(), "the document has no x-orch-errors") {
+		t.Errorf("want an error naming x-orch-errors, got %v", err)
 	}
 }

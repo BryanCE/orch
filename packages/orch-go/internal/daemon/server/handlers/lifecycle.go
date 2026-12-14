@@ -22,10 +22,11 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn/admission"
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/link"
-	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
+	selfid "github.com/BryanCE/orch/packages/orch-go/internal/identity/self"
 	"github.com/BryanCE/orch/packages/orch-go/internal/localprocess"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
+	"github.com/BryanCE/orch/packages/orch-go/internal/policy/placement"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
@@ -92,7 +93,7 @@ func SpawnHeadless(ctx context.Context, state *server.DaemonState, params wire.S
 	// Required AND ruled on: a launch with no model runs on whatever the harness
 	// defaults to, and a shorthand one gets fuzzy-matched onto whatever registry
 	// entry shares a prefix. Both end with the fleet on a model nobody asked for.
-	model, err := authority.AdmitModel(settings, adapter, state.Services.Models, params.Model)
+	model, err := placement.AdmitModel(settings, adapter, state.Services.Models, params.Model)
 	if err != nil {
 		return wire.SpawnHeadlessResult{}, err
 	}
@@ -726,7 +727,7 @@ func questionVisibleTo(ctx context.Context, db *store.Store, credential orchd.Ca
 	if kind == types.CallerKindOperator {
 		return func(string) (bool, error) { return true, nil }, nil
 	}
-	self, err := identity.SelfIdentityOf(ctx, db, credential)
+	self, err := selfid.SelfIdentityOf(ctx, db, credential)
 	if err != nil {
 		return nil, err
 	}
@@ -752,7 +753,7 @@ func QuestionView(ctx context.Context, db *store.Store, row store.PendingQuestio
 	if err != nil {
 		return orchd.PendingQuestion{}, err
 	}
-	space, err := identity.SpaceOfAgent(ctx, db, row.AgentID)
+	space, err := selfid.SpaceOfAgent(ctx, db, row.AgentID)
 	if err != nil {
 		return orchd.PendingQuestion{}, err
 	}

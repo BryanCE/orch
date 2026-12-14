@@ -17,7 +17,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/control"
 	"github.com/BryanCE/orch/packages/orch-go/internal/host"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
+	"github.com/BryanCE/orch/packages/orch-go/internal/policy/placement"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
@@ -138,7 +138,7 @@ func (b *OrcaBackend) Spawn(ctx context.Context, adapter types.AgentAdapter, opt
 	if err != nil {
 		return "", err
 	}
-	env := authority.AgentLaunchEnv(opts, orcaEnvironmentStamp)
+	env := placement.AgentLaunchEnv(opts, orcaEnvironmentStamp)
 	adopted, isAdopted := placedHandleOf(opts.IntoHandle)
 	var handle orcaHandle
 	if isAdopted {

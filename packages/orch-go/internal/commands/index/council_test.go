@@ -56,10 +56,10 @@ func TestMeanCellAndTotalCost(t *testing.T) {
 }
 
 func TestRenderScoresNoRounds(t *testing.T) {
-	scores := scoresFixture(t, `{"rule":"rounds","rounds":3}`)
+	scores := scoresFixture(t, `{"stop":"rounds","rounds":3}`)
 	got, err := RenderScores(scores)
 	if err != nil {
-		t.Skipf("stop shape differs: %v", err)
+		t.Fatalf("RenderScores: %v", err)
 	}
 	if !strings.HasPrefix(got, "Council c1, open. 0 rounds run. It stops ") || !strings.HasSuffix(got, ". Scores are out of 10.") {
 		t.Fatalf("got %q", got)
@@ -67,7 +67,7 @@ func TestRenderScoresNoRounds(t *testing.T) {
 }
 
 func TestRenderScoresTable(t *testing.T) {
-	scores := scoresFixture(t, `{"rule":"rounds","rounds":3}`)
+	scores := scoresFixture(t, `{"stop":"rounds","rounds":3}`)
 	scores.Reviews = []orchd.CouncilReview{
 		{Member: "elk", Round: 1, Score: intPtr(8), Model: textPtr("opus")},
 		{Member: "fox", Round: 1, ScoredAt: floatPtr(1), Problem: textPtr("no score line")},
@@ -79,7 +79,7 @@ func TestRenderScoresTable(t *testing.T) {
 	scores.Stopped = &stopped
 	got, err := RenderScores(scores)
 	if err != nil {
-		t.Skipf("stop shape differs: %v", err)
+		t.Fatalf("RenderScores: %v", err)
 	}
 	for _, want := range []string{"Council c1, closed. 2 rounds run.", "MEMBER", "R1", "R2", "COST", "elk", "opus", "running", "mean", "Round 1, fox: no score line.", "Council c1 stopped after round 2."} {
 		if !strings.Contains(got, want) {

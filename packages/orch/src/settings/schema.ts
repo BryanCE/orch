@@ -445,7 +445,7 @@ export type SettingsFile = z.infer<typeof SETTINGS_FILE_SCHEMA>;
 
 /** The sections that describe the machine, the install or orchd itself. One orchd reads them
  *  for every project at once, so a project value could not mean anything. */
-const INSTALL_ONLY_SECTIONS = {
+const GLOBAL_ONLY_SECTIONS = {
   runtime: true, enabled: true, skills: true, project: true, settings_file: true,
   daemon: true, links: true, hosts: true, servers: true, lock: true, retention: true,
   logging: true, doctor: true, grants: true, update: true, timeouts: true, queue: true,
@@ -458,30 +458,30 @@ const INSTALL_ONLY_SECTIONS = {
 } as const;
 
 /** The fleet caps that span projects. The rest of `fleet` is a project's. */
-const INSTALL_ONLY_FLEET = {
+const GLOBAL_ONLY_FLEET = {
   max_agents_total: true, max_agents_per_space: true, min_free_memory_mb: true, cross_space: true,
 } as const;
 
-export type InstallOnlySection = keyof typeof INSTALL_ONLY_SECTIONS;
-export type InstallOnlyFleetKey = keyof typeof INSTALL_ONLY_FLEET;
+export type GlobalOnlySection = keyof typeof GLOBAL_ONLY_SECTIONS;
+export type GlobalOnlyFleetKey = keyof typeof GLOBAL_ONLY_FLEET;
 
-/** The one list of install-only settings: a section, or one key of `fleet`. A key under one
- *  of these is install-only too. */
-export const INSTALL_ONLY_KEYS: readonly string[] = [
-  ...Object.keys(INSTALL_ONLY_SECTIONS),
-  ...Object.keys(INSTALL_ONLY_FLEET).map((key) => `fleet.${key}`),
+/** The one list of global-only settings: a section, or one key of `fleet`. A key under one
+ *  of these is global-only too. */
+export const GLOBAL_ONLY_KEYS: readonly string[] = [
+  ...Object.keys(GLOBAL_ONLY_SECTIONS),
+  ...Object.keys(GLOBAL_ONLY_FLEET).map((key) => `fleet.${key}`),
 ];
 
-/** True when `key`, a dotted settings path, may live only in the install file. */
-export function isInstallOnlyKey(key: string): boolean {
-  return isNameUnderAny(key, INSTALL_ONLY_KEYS, ".");
+/** True when `key`, a dotted settings path, may live only in the global file. */
+export function isGlobalOnlyKey(key: string): boolean {
+  return isNameUnderAny(key, GLOBAL_ONLY_KEYS, ".");
 }
 
-/** A project file: the install file's schema without its install-only keys, every key
- *  optional. Strict at each level, so an install-only key fails by name. */
-export const PROJECT_SETTINGS_FILE_SCHEMA = SETTINGS_FILE_SCHEMA.omit(INSTALL_ONLY_SECTIONS).extend({
+/** A project file: the global file's schema without its global-only keys, every key
+ *  optional. Strict at each level, so a global-only key fails by name. */
+export const PROJECT_SETTINGS_FILE_SCHEMA = SETTINGS_FILE_SCHEMA.omit(GLOBAL_ONLY_SECTIONS).extend({
   schemaVersion: z.literal(SETTINGS_SCHEMA).optional(),
-  fleet: FLEET_SCHEMA.omit(INSTALL_ONLY_FLEET).optional(),
+  fleet: FLEET_SCHEMA.omit(GLOBAL_ONLY_FLEET).optional(),
 });
 
 export type ProjectSettingsFile = z.infer<typeof PROJECT_SETTINGS_FILE_SCHEMA>;
@@ -491,7 +491,7 @@ export const SETTINGS_FILE = "settings.json";
 
 /** The path of an orch dir's settings.json. Branded so a bare directory, or any other
  *  string, cannot be handed to code that expects the file. Minted in this file and nowhere else: `settingsPath` for the
- *  install file, `projectSettingsPath` for a project's, `reportedSettingsPath` for one an orchd named. */
+ *  global file, `projectSettingsPath` for a project's, `reportedSettingsPath` for one an orchd named. */
 export type SettingsFilePath = string & { readonly __brand: "SettingsFilePath" };
 
 /** User-editable composition storage: `$orchDir/settings.json`. The one place the brand

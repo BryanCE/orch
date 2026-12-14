@@ -4,7 +4,7 @@ package fileschema
 
 import _ "embed"
 
-// SchemaJSON is the settings file schemas as JSON Schema: "install" is settings.json and "project"
+// SchemaJSON is the settings file schemas as JSON Schema: "global" is settings.json and "project"
 // is a project's settings file. A validator loads one to reject what the TypeScript side's schema
 // rejects.
 //

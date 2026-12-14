@@ -11,18 +11,15 @@ import (
 type HostGreeting = orchd.HostGreeting
 
 // HostOs is an operating system orch can be installed on.
-type HostOs string
+type HostOs = orchd.HostOs
 
 var HostOsValues = [...]HostOs{HostOsLinux, HostOsWindows, HostOsDarwin}
 
 const (
-	HostOsLinux   HostOs = "linux"
-	HostOsWindows HostOs = "windows"
-	HostOsDarwin  HostOs = "darwin"
+	HostOsLinux   = orchd.HostOsLinux
+	HostOsWindows = orchd.HostOsWindows
+	HostOsDarwin  = orchd.HostOsDarwin
 )
-
-// Valid reports whether the operating system is declared.
-func (v HostOs) Valid() bool { return v == HostOsLinux || v == HostOsWindows || v == HostOsDarwin }
 
 // Host is what this process runs on, resolved once at a composition root.
 type Host struct {
@@ -31,20 +28,15 @@ type Host struct {
 }
 
 // HostShell is where orch is installed on a host.
-type HostShell string
+type HostShell = orchd.HostShell
 
 var HostShells = [...]HostShell{HostShellPosix, HostShellWsl, HostShellWindows}
 
 const (
-	HostShellPosix   HostShell = "posix"
-	HostShellWsl     HostShell = "wsl"
-	HostShellWindows HostShell = "windows"
+	HostShellPosix   = orchd.HostShellPosix
+	HostShellWsl     = orchd.HostShellWsl
+	HostShellWindows = orchd.HostShellWindows
 )
-
-// Valid reports whether the host shell is declared.
-func (v HostShell) Valid() bool {
-	return v == HostShellPosix || v == HostShellWsl || v == HostShellWindows
-}
 
 // HostId is a host's opaque identity.
 type HostId string
@@ -62,17 +54,14 @@ type AgentOrigin struct {
 }
 
 // SignalOutcome is what a signal sent over a link found.
-type SignalOutcome string
+type SignalOutcome = orchd.SignalOutcome
 
 var SignalOutcomes = [...]SignalOutcome{SignalOutcomeSignalled, SignalOutcomeGone}
 
 const (
-	SignalOutcomeSignalled SignalOutcome = "signalled"
-	SignalOutcomeGone      SignalOutcome = "gone"
+	SignalOutcomeSignalled = orchd.Signalled
+	SignalOutcomeGone      = orchd.Gone
 )
-
-// Valid reports whether the signal outcome is declared.
-func (v SignalOutcome) Valid() bool { return v == SignalOutcomeSignalled || v == SignalOutcomeGone }
 
 // HostLinkStateKind is the kind of state a host link is in.
 type HostLinkStateKind string

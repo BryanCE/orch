@@ -9,6 +9,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/buildstamp"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -110,7 +111,9 @@ func TestPiExtensionLinkLifecycle(t *testing.T) {
 	root := t.TempDir()
 	bundle := filepath.Join(root, "dist", "extensions", "pi-bridge.js")
 	writeTestFile(t, bundle, "bundle v1")
-	writeTestFile(t, filepath.Join(root, "package.json"), `{"name":"@bryance/orch","version":"0.0.0"}`)
+	previousName, previousVersion := buildstamp.PackageName, buildstamp.PackageVersion
+	t.Cleanup(func() { buildstamp.PackageName, buildstamp.PackageVersion = previousName, previousVersion })
+	buildstamp.PackageName, buildstamp.PackageVersion = "@bryance/orch", "0.0.0"
 	extensionDir := filepath.Join(t.TempDir(), "extensions")
 	destination := filepath.Join(extensionDir, "pi-bridge.js")
 

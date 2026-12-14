@@ -18,7 +18,7 @@ import (
 
 // rawRoot is a settings file's raw root, read through its manager. A project file that is absent or
 // unreadable is empty: fileProblem shows its error, and a write to it is refused. An absent or
-// unreadable install file is an error.
+// unreadable global file is an error.
 func rawRoot(manager types.SettingsManager, absentIsEmpty bool) (map[string]any, error) {
 	root, err := readRoot(manager)
 	if err != nil {
@@ -62,11 +62,11 @@ func holds(root map[string]any, key string) bool {
 	return true
 }
 
-// SettingsLayers are the two files the editor reads and writes: the install file every project
-// inherits, and this directory's project file over it. Project is nil in the install's own
+// SettingsLayers are the two files the editor reads and writes: the global file every project
+// inherits, and this directory's project file over it. Project is nil in the global file's own
 // directory. Signer is the grant signer's row, which orchd holds; nil when orchd did not answer.
 type SettingsLayers struct {
-	Install types.SettingsManager
+	Global  types.SettingsManager
 	Project types.SettingsManager
 	Signer  *SignerRow
 	// Save makes one write: run it against the files, then have orchd write them. It returns the refusal.
@@ -76,12 +76,12 @@ type SettingsLayers struct {
 }
 
 // shownManager is the manager whose reads give the settings in force here: the project's merge, or
-// the install's.
+// the global file's.
 func shownManager(layers SettingsLayers) types.SettingsManager {
 	if layers.Project != nil {
 		return layers.Project
 	}
-	return layers.Install
+	return layers.Global
 }
 
 // SaveModeKind is which file every edit writes.
@@ -117,13 +117,13 @@ func agentSettingsOf(current types.OrchSettings) policy.AgentSettingsInput {
 }
 
 // LoadEntries rebuilds every row from disk: the value in force, the file it comes from, and the
-// install value a project value replaces. Both editors show the same rows.
+// global value a project value replaces. Both editors show the same rows.
 func LoadEntries(layers SettingsLayers) ([]types.EditorSetting, error) {
 	project := map[string]any{}
 	if layers.Project != nil {
 		project, _ = rawRoot(layers.Project, true)
 	}
-	install, err := rawRoot(layers.Install, false)
+	global, err := rawRoot(layers.Global, false)
 	if err != nil {
 		return nil, err
 	}
@@ -131,16 +131,16 @@ func LoadEntries(layers SettingsLayers) ([]types.EditorSetting, error) {
 	if err != nil {
 		return nil, err
 	}
-	installSettings, err := layers.Install.Current()
+	globalSettings, err := layers.Global.Current()
 	if err != nil {
 		return nil, err
 	}
 	sourceOf := func(spec types.SettingSpec) types.RowSource {
 		if holds(project, spec.Key) {
-			return types.RowSource{Kind: "project", Overrides: spec.Read(installSettings)}
+			return types.RowSource{Kind: "project", Overrides: spec.Read(globalSettings)}
 		}
-		if holds(install, spec.Key) {
-			return types.RowSource{Kind: "install"}
+		if holds(global, spec.Key) {
+			return types.RowSource{Kind: "global"}
 		}
 		return types.RowSource{Kind: "default"}
 	}
@@ -155,7 +155,7 @@ func LoadEntries(layers SettingsLayers) ([]types.EditorSetting, error) {
 }
 
 // fileProblem is the project file's error when it is there but invalid, or nil. Its rows show the
-// install's values, and a save to it is refused until it is fixed.
+// global file's values, and a save to it is refused until it is fixed.
 func fileProblem(layers SettingsLayers) (*string, error) {
 	project := layers.Project
 	if project == nil {
@@ -219,13 +219,13 @@ func EditTarget(session *Session) types.SettingsManager {
 	if local, ok := session.Save.(LocalSaveMode); ok {
 		return local.Local
 	}
-	return session.Layers.Install
+	return session.Layers.Global
 }
 
 // LocalRefusal is why the local editor refuses to write spec: a global-only key has no place in a
 // local file. Nil when it does not refuse.
 func LocalRefusal(session *Session, spec types.SettingSpec) *string {
-	if session.Save.Kind() != SaveModeKindLocal || spec.Scope != "install" {
+	if session.Save.Kind() != SaveModeKindLocal || spec.Scope != "global" {
 		return nil
 	}
 	refusal := spec.Key + " is global only. Edit it with orch settings, without --local"
@@ -322,7 +322,7 @@ func ScreenOf(session *Session) (settings.SettingsScreen, error) {
 		Searching:    session.Searching,
 		Status:       session.Status,
 	}
-	screen.Files.Global = string(session.Layers.Install.File())
+	screen.Files.Global = string(session.Layers.Global.File())
 	if session.Layers.Project != nil {
 		local := string(session.Layers.Project.File())
 		screen.Files.Local = &local

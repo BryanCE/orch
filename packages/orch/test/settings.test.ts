@@ -517,7 +517,7 @@ describe("settings precedence", () => {
     writeSettingsFixture(directory);
     const settings = fileSettingsManager(directory).current();
 
-    expect(resolveSetting<number>({ install: settings.fleet.max_agents_total, fallback: 2 })).toBe(2);
+    expect(resolveSetting<number>({ global: settings.fleet.max_agents_total, fallback: 2 })).toBe(2);
   });
 
   test("uses the settings.json value over the fallback", () => {
@@ -525,27 +525,27 @@ describe("settings precedence", () => {
     writeSettingsFixture(directory, { fleet: { max_depth: 4 } });
     const settings = fileSettingsManager(directory).current();
 
-    expect(resolveSetting<number>({ install: settings.fleet.max_depth, fallback: 2 })).toBe(4);
+    expect(resolveSetting<number>({ global: settings.fleet.max_depth, fallback: 2 })).toBe(4);
   });
 
   test("uses an explicit flag over settings.json", () => {
-    expect(resolveSetting({ flag: 9, install: 4, fallback: 2 })).toBe(9);
+    expect(resolveSetting({ flag: 9, global: 4, fallback: 2 })).toBe(9);
   });
 });
 
 describe("resolveWithSource", () => {
-  test("puts the project between the flag and the install", () => {
-    expect(resolveWithSource({ flag: 9, project: 5, install: 3, fallback: 1 })).toEqual({ value: 9, source: "flag" });
-    expect(resolveWithSource({ project: 5, install: 3, fallback: 1 })).toEqual({ value: 5, source: "project" });
-    expect(resolveWithSource({ project: "wrong", install: 3, fallback: 1 })).toEqual({ value: 3, source: "install" });
+  test("puts the project between the flag and the global", () => {
+    expect(resolveWithSource({ flag: 9, project: 5, global: 3, fallback: 1 })).toEqual({ value: 9, source: "flag" });
+    expect(resolveWithSource({ project: 5, global: 3, fallback: 1 })).toEqual({ value: 5, source: "project" });
+    expect(resolveWithSource({ project: "wrong", global: 3, fallback: 1 })).toEqual({ value: 3, source: "global" });
   });
   test("ignores a settings.json value with the wrong shape", () => {
-    expect(resolveWithSource({ install: "not-an-object", fallback: { enabled: true } })).toEqual({ value: { enabled: true }, source: "default" });
+    expect(resolveWithSource({ global: "not-an-object", fallback: { enabled: true } })).toEqual({ value: { enabled: true }, source: "default" });
   });
 
   test("reports the winning source at each precedence level", () => {
-    expect(resolveWithSource({ flag: 9, install: 3, fallback: 1 })).toEqual({ value: 9, source: "flag" });
-    expect(resolveWithSource({ install: 3, fallback: 1 })).toEqual({ value: 3, source: "install" });
+    expect(resolveWithSource({ flag: 9, global: 3, fallback: 1 })).toEqual({ value: 9, source: "flag" });
+    expect(resolveWithSource({ global: 3, fallback: 1 })).toEqual({ value: 3, source: "global" });
     expect(resolveWithSource({ fallback: 1 })).toEqual({ value: 1, source: "default" });
   });
 });

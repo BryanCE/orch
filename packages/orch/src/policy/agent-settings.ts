@@ -9,7 +9,7 @@ export const WRITABLE_SETTINGS_KEY = "agents.writable_settings";
  *  commands an agent may never run, the settings an agent may write, how grants are approved, and
  *  which orch releases install and how.
  *  Only the human writes them: no agent is ever allowed one, an allow list naming one allows
- *  nothing, and a project file never holds one (schema.ts INSTALL_ONLY_SECTIONS). Held to
+ *  nothing, and a project file never holds one (schema.ts GLOBAL_ONLY_SECTIONS). Held to
  *  laws/GuardSettings.bend. */
 export const GUARD_SECTIONS = ["gated_commands", "denied_commands", "agents", "grants", "update"] as const;
 

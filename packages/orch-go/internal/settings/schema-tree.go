@@ -34,9 +34,9 @@ func initializeSettingsSchema() {
 		if err != nil {
 			panic(fmt.Sprintf("settings schema tree: cannot decode embedded settings schema: %v", err))
 		}
-		SETTINGS_JSON_SCHEMA = document.Get("install")
+		SETTINGS_JSON_SCHEMA = document.Get("global")
 		if SETTINGS_JSON_SCHEMA == nil {
-			panic("settings schema tree: embedded settings schema has no install schema")
+			panic("settings schema tree: embedded settings schema has no global schema")
 		}
 		defs = SETTINGS_JSON_SCHEMA.Get("$defs")
 	})

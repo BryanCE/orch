@@ -11,12 +11,11 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
-	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/notify"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
+	"github.com/BryanCE/orch/packages/orch-go/internal/policy/placement"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/queue"
@@ -203,9 +202,9 @@ func buildTaskHeader(ctx context.Context, state *DaemonState, view *orchd.AgentV
 			extension = &role
 		}
 	}
-	var place *authority.WorkerPlace
+	var place *placement.WorkerPlace
 	if view != nil {
-		found, err := orchjson.Reshape[authority.WorkerPlace](view)
+		found, err := orchjson.Reshape[placement.WorkerPlace](view)
 		if err != nil {
 			return "", err
 		}
@@ -282,13 +281,13 @@ func reportTaskDelivery(ctx context.Context, state *DaemonState, options types.W
 	if view != nil {
 		name = &view.Name
 	}
-	return commands.WriteDelivery(commands.Delivery{
+	return shared.WriteDelivery(shared.Delivery{
 		Target: entry.Key,
-		Name:   commands.DisplayName(name, entry.Key),
-		Action: commands.DeliveryAction("task"),
+		Name:   shared.DisplayName(name, entry.Key),
+		Action: shared.DeliveryAction("task"),
 		ID:     task.Id,
 		Ack:    ack,
-	}, commands.DeliveryOptions{JSON: options.JSON != nil && *options.JSON, Suffix: nil})
+	}, shared.DeliveryOptions{JSON: options.JSON != nil && *options.JSON, Suffix: nil})
 }
 
 // dispatchTask sends a task's prompt to its agent once, through its outbox. A delivery that fails
@@ -382,7 +381,7 @@ func taskEvent(ctx context.Context, db *store.Store, entry orchd.PresenceEntry, 
 	})
 }
 
-func settleClaimedTasks(ctx context.Context, state *DaemonState, install types.InstallSettings, emit emitter, logger types.Logger) error {
+func settleClaimedTasks(ctx context.Context, state *DaemonState, install types.GlobalSettings, emit emitter, logger types.Logger) error {
 	db := storeOf(state)
 	presenceByKey, err := presence.LoadPresence(ctx, db)
 	if err != nil {
@@ -537,7 +536,7 @@ func reaskEvent(ctx context.Context, db *store.Store, question store.PendingQues
 	return &asked, nil
 }
 
-func settleAndReport(ctx context.Context, db *store.Store, install types.InstallSettings, taskID string, logger types.Logger, record func() (orchd.Task, error)) (orchd.Task, error) {
+func settleAndReport(ctx context.Context, db *store.Store, install types.GlobalSettings, taskID string, logger types.Logger, record func() (orchd.Task, error)) (orchd.Task, error) {
 	settled, err := record()
 	if err != nil {
 		return orchd.Task{}, err
@@ -548,7 +547,7 @@ func settleAndReport(ctx context.Context, db *store.Store, install types.Install
 	return settled, nil
 }
 
-func settleError(ctx context.Context, state *DaemonState, install types.InstallSettings, task orchd.Task, failure string, entry orchd.PresenceEntry, emit emitter, logger types.Logger) error {
+func settleError(ctx context.Context, state *DaemonState, install types.GlobalSettings, task orchd.Task, failure string, entry orchd.PresenceEntry, emit emitter, logger types.Logger) error {
 	db := storeOf(state)
 	settled, err := settleAndReport(ctx, db, install, task.Id, logger, func() (orchd.Task, error) {
 		return queue.RecordTaskFailure(ctx, db, task.Id, failure)

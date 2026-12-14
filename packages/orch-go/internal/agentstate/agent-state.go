@@ -45,6 +45,14 @@ func AgentStateFrom(value any) orchd.AgentState {
 	return orchd.AgentStateUnknown
 }
 
+// DisplayStatusState is a row's state, or "exited" for a row that is gone.
+func DisplayStatusState(row orchd.StatusRow) string {
+	if row.Exited || !row.Alive {
+		return "exited"
+	}
+	return string(row.State)
+}
+
 func agentState(value any) (orchd.AgentState, bool) {
 	text, ok := value.(string)
 	if !ok {

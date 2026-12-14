@@ -12,7 +12,7 @@ import (
 var SourceLabels = map[types.SettingSource]string{
 	types.SettingSourceFlag:    "flag",
 	types.SettingSourceProject: "local",
-	types.SettingSourceInstall: "global",
+	types.SettingSourceGlobal:  "global",
 	types.SettingSourceDefault: "default",
 }
 
@@ -21,7 +21,7 @@ func LayerLabel(manager types.SettingsManager) string {
 	if manager.Scope().Kind() == types.SettingsScopeKindProject {
 		return SourceLabels[types.SettingSourceProject]
 	}
-	return SourceLabels[types.SettingSourceInstall]
+	return SourceLabels[types.SettingSourceGlobal]
 }
 
 // DisplayValue shows a settings value on one line: scalars bare, shapes as JSON, null or nothing as "(none)".

@@ -11,9 +11,9 @@ import { PROJECT_SETTINGS_FILE_SCHEMA } from "../../src/settings/schema.ts";
 import { SETTINGS_JSON_SCHEMA } from "../../src/settings/schema-tree.ts";
 import { emit, type Exported } from "./emit.ts";
 
-/** The install's settings file and a project's settings file, each as its own JSON Schema. */
+/** The global file's settings file and a project's settings file, each as its own JSON Schema. */
 export function exportSettingsSchema(): Exported {
-  return { text: `${JSON.stringify({ install: SETTINGS_JSON_SCHEMA, project: z.toJSONSchema(PROJECT_SETTINGS_FILE_SCHEMA) }, null, 2)}\n` };
+  return { text: `${JSON.stringify({ global: SETTINGS_JSON_SCHEMA, project: z.toJSONSchema(PROJECT_SETTINGS_FILE_SCHEMA) }, null, 2)}\n` };
 }
 
 if (import.meta.main) {

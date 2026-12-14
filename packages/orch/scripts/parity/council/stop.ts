@@ -15,5 +15,7 @@ const calls = [
   call("stopReason", stopReason, { stop: "score", targetScore: 9, patience: 2 }, 3, [{ round: 1, mean: 5 }, { round: 2, mean: 6 }]),
   call("stopRule", stopRule, { stop: "rounds", rounds: 3 }),
   call("stopRule", stopRule, { stop: "score", targetScore: 9, patience: 1 }),
+  call("stopRule", stopRule, { stop: "score", targetScore: 1000000, patience: 1 }),
+  call("stopRule", stopRule, { stop: "score", targetScore: 0.1, patience: 0 }),
 ];
 printCalls(calls);

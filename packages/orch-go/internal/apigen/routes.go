@@ -10,15 +10,16 @@ import (
 	"strings"
 )
 
-// route is one entry of x-orch-routes: an RPC method and the REST route that reaches it.
+// route is one RPC method and the REST route that reaches it, read from one operation of paths.
 type route struct {
-	Method   string `json:"method"`
-	Verb     string `json:"verb"`
-	Path     string `json:"path"`
-	Tag      string `json:"tag"`
-	Summary  string `json:"summary"`
-	Internal bool   `json:"internal"`
-	Stream   bool   `json:"stream"`
+	Method   string
+	Verb     string
+	Path     string
+	Tag      string
+	Summary  string
+	Internal bool
+	Stream   bool
+	Fields   []field
 }
 
 // field is one top-level field of a method's params: its name, and how a query value for it is
@@ -30,13 +31,18 @@ type field struct {
 	Array bool
 }
 
-// operation is the part of an OpenAPI operation that declares a method's params.
+// componentSchemas is the components section of a document, with its named schemas of type T.
 type componentSchemas[T any] struct {
 	Schemas map[string]T `json:"schemas"`
 }
 
+// operation is the part of an OpenAPI operation that names a method, declares its params, and marks
+// it internal or streamed.
 type operation struct {
-	OperationID string `json:"operationId"`
+	OperationID string   `json:"operationId"`
+	Tags        []string `json:"tags"`
+	Summary     string   `json:"summary"`
+	Internal    bool     `json:"x-internal"`
 	Parameters  []struct {
 		Name   string         `json:"name"`
 		In     string         `json:"in"`
@@ -47,46 +53,129 @@ type operation struct {
 			Schema map[string]any `json:"schema"`
 		} `json:"content"`
 	} `json:"requestBody"`
+	Responses map[string]struct {
+		Content map[string]json.RawMessage `json:"content"`
+	} `json:"responses"`
 }
 
-// fieldsByMethod reads, for each operation of the document, the fields its params declare: its
-// query parameters, then the top-level properties of its JSON body, each once, sorted by name.
-func fieldsByMethod(data []byte) (map[string][]field, error) {
+// operationVerbs are the keys under a path item that name an operation. Every other key is skipped.
+var operationVerbs = map[string]bool{"get": true, "post": true, "put": true, "patch": true, "delete": true}
+
+// members calls each for every member of the JSON object data, in the order the object lists them.
+func members(data []byte, each func(key string, value json.RawMessage) error) error {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	open, err := dec.Token()
+	if err != nil {
+		return err
+	}
+	if delim, ok := open.(json.Delim); !ok || delim != '{' {
+		return fmt.Errorf("want a JSON object, got %v", open)
+	}
+	for dec.More() {
+		token, err := dec.Token()
+		if err != nil {
+			return err
+		}
+		key, ok := token.(string)
+		if !ok {
+			return fmt.Errorf("an object key is %v, not a string", token)
+		}
+		var value json.RawMessage
+		if err := dec.Decode(&value); err != nil {
+			return err
+		}
+		if err := each(key, value); err != nil {
+			return err
+		}
+	}
+	_, err = dec.Token()
+	return err
+}
+
+// routesOf reads one route per operation of the document, in document order: paths in the order they
+// appear, and within a path its verbs in the order they appear. Each route carries the fields its
+// operation's params declare.
+func routesOf(data []byte) ([]route, error) {
 	var document struct {
-		Paths      map[string]map[string]operation  `json:"paths"`
+		Paths      json.RawMessage                  `json:"paths"`
 		Components componentSchemas[map[string]any] `json:"components"`
 	}
 	if err := json.Unmarshal(data, &document); err != nil {
 		return nil, fmt.Errorf("read paths: %w", err)
 	}
+	if len(document.Paths) == 0 {
+		return nil, nil
+	}
 	schemas := document.Components.Schemas
-	out := map[string][]field{}
-	for _, verbs := range document.Paths {
-		for _, op := range verbs {
-			byName := map[string]field{}
-			for _, parameter := range op.Parameters {
-				if parameter.In == "query" {
-					kind, array := fieldKind(parameter.Schema, schemas)
-					byName[parameter.Name] = field{Name: parameter.Name, Kind: kind, Array: array}
-				}
+	var routes []route
+	err := members(document.Paths, func(path string, item json.RawMessage) error {
+		return members(item, func(verb string, raw json.RawMessage) error {
+			if !operationVerbs[verb] {
+				return nil
 			}
-			body := deref(op.RequestBody.Content["application/json"].Schema, schemas)
-			if properties, ok := body["properties"].(map[string]any); ok {
-				for name, raw := range properties {
-					if node, ok := raw.(map[string]any); ok {
-						kind, array := fieldKind(node, schemas)
-						byName[name] = field{Name: name, Kind: kind, Array: array}
-					}
-				}
+			var op operation
+			if err := json.Unmarshal(raw, &op); err != nil {
+				return fmt.Errorf("read %s %s: %w", verb, path, err)
 			}
-			fields := make([]field, 0, len(byName))
-			for _, name := range slices.Sorted(maps.Keys(byName)) {
-				fields = append(fields, byName[name])
+			r, err := routeOf(path, verb, op, schemas)
+			if err != nil {
+				return err
 			}
-			out[op.OperationID] = fields
+			routes = append(routes, r)
+			return nil
+		})
+	})
+	return routes, err
+}
+
+// routeOf is the route of one operation. Its method is its operationId, and an operation without an
+// operationId, a tag or a summary is an error naming its path and verb.
+func routeOf(path, verb string, op operation, schemas map[string]map[string]any) (route, error) {
+	switch {
+	case op.OperationID == "":
+		return route{}, fmt.Errorf("%s %s has no operationId", verb, path)
+	case len(op.Tags) == 0:
+		return route{}, fmt.Errorf("%s %s has no tags", verb, path)
+	case op.Summary == "":
+		return route{}, fmt.Errorf("%s %s has no summary", verb, path)
+	}
+	_, stream := op.Responses["200"].Content["application/x-ndjson"]
+	return route{
+		Method:   op.OperationID,
+		Verb:     verb,
+		Path:     path,
+		Tag:      op.Tags[0],
+		Summary:  op.Summary,
+		Internal: op.Internal,
+		Stream:   stream,
+		Fields:   fieldsOf(op, schemas),
+	}, nil
+}
+
+// fieldsOf is the fields an operation's params declare: its query parameters, then the top-level
+// properties of its JSON body, each once, sorted by name.
+func fieldsOf(op operation, schemas map[string]map[string]any) []field {
+	byName := map[string]field{}
+	for _, parameter := range op.Parameters {
+		if parameter.In == "query" {
+			kind, array := fieldKind(parameter.Schema, schemas)
+			byName[parameter.Name] = field{Name: parameter.Name, Kind: kind, Array: array}
 		}
 	}
-	return out, nil
+	body := deref(op.RequestBody.Content["application/json"].Schema, schemas)
+	if properties, ok := body["properties"].(map[string]any); ok {
+		for name, raw := range properties {
+			if node, ok := raw.(map[string]any); ok {
+				kind, array := fieldKind(node, schemas)
+				byName[name] = field{Name: name, Kind: kind, Array: array}
+			}
+		}
+	}
+	fields := make([]field, 0, len(byName))
+	for _, name := range slices.Sorted(maps.Keys(byName)) {
+		fields = append(fields, byName[name])
+	}
+	return fields
 }
 
 // deref follows $ref to component schemas until the node is not a reference.
@@ -158,17 +247,10 @@ func jsonType(raw any) string {
 	return ""
 }
 
-// routesSource declares every RPC method's name and its route, in the order of x-orch-routes, which
-// is the order of the TypeScript route table. Two methods whose names give the same Go constant are
-// an error.
+// routesSource declares every RPC method's name and its route, in the order of the document's paths.
+// Two methods whose names give the same Go constant are an error.
 func routesSource(data []byte) ([]byte, error) {
-	var document struct {
-		Routes []route `json:"x-orch-routes"`
-	}
-	if err := json.Unmarshal(data, &document); err != nil {
-		return nil, fmt.Errorf("read x-orch-routes: %w", err)
-	}
-	fields, err := fieldsByMethod(data)
+	routes, err := routesOf(data)
 	if err != nil {
 		return nil, err
 	}
@@ -176,10 +258,10 @@ func routesSource(data []byte) ([]byte, error) {
 	out.WriteString(header)
 	fmt.Fprintf(&out, "package %s\n\n", Package)
 	out.WriteString("// RPCMethod is the name of one RPC method.\ntype RPCMethod string\n\n")
-	if len(document.Routes) > 0 {
+	if len(routes) > 0 {
 		out.WriteString("const (\n")
 		owner := map[string]string{}
-		for _, r := range document.Routes {
+		for _, r := range routes {
 			name := "RPCMethod" + pascal(r.Method)
 			if previous, taken := owner[name]; taken {
 				return nil, fmt.Errorf("the methods %q and %q both give the constant %s", previous, r.Method, name)
@@ -194,15 +276,15 @@ func routesSource(data []byte) ([]byte, error) {
 	out.WriteString("type Route struct {\n\tMethod   RPCMethod\n\tVerb     string\n\tPath     string\n\tTag      string\n\tSummary  string\n\tInternal bool\n\tStream   bool\n\tFields   []RouteField\n}\n\n")
 	out.WriteString("// RouteField is one field of a method's params and how a query value for it is converted: Kind is\n// \"number\", \"boolean\" or \"text\", and Array marks a field that takes every value of a repeated key.\n")
 	out.WriteString("type RouteField struct {\n\tName  string\n\tKind  string\n\tArray bool\n}\n\n")
-	out.WriteString("// Routes is every method's route, in the order of the route table.\n")
-	if len(document.Routes) == 0 {
+	out.WriteString("// Routes is every method's route, in the order of the document's paths.\n")
+	if len(routes) == 0 {
 		out.WriteString("var Routes = []Route{}\n")
 		return format.Source(out.Bytes())
 	}
 	out.WriteString("var Routes = []Route{\n")
-	for _, r := range document.Routes {
+	for _, r := range routes {
 		fmt.Fprintf(&out, "\t{Method: %q, Verb: %q, Path: %q, Tag: %q, Summary: %q, Internal: %t, Stream: %t, Fields: []RouteField{", r.Method, r.Verb, r.Path, r.Tag, r.Summary, r.Internal, r.Stream)
-		for i, f := range fields[r.Method] {
+		for i, f := range r.Fields {
 			if i > 0 {
 				out.WriteString(", ")
 			}

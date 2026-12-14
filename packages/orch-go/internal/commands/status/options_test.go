@@ -113,17 +113,6 @@ func TestFormatNoRowsMessage(t *testing.T) {
 	}
 }
 
-func TestDisplayStatusState(t *testing.T) {
-	rows := rowsOf(t, `[
-		{"key":"a","alive":true,"exited":false,"state":"working"},
-		{"key":"b","alive":false,"exited":false,"state":"working"},
-		{"key":"c","alive":true,"exited":true,"state":"working"}
-	]`)
-	if DisplayStatusState(rows[0]) != "working" || DisplayStatusState(rows[1]) != "exited" || DisplayStatusState(rows[2]) != "exited" {
-		t.Fatal("DisplayStatusState")
-	}
-}
-
 func TestReadNameList(t *testing.T) {
 	at := cli.CommandAt{}
 	names, err := ReadNameList(at, "--hide", statusText(" Owner, ENV ,"))
@@ -141,14 +130,18 @@ func TestReadNameList(t *testing.T) {
 func TestFilterRowKeys(t *testing.T) {
 	rows := rowsOf(t, `[{"key":"a","alive":true,"exited":false,"state":"working"}]`)
 	visible := FilterRowKeys(rows[0], map[string]struct{}{"id": {}, "state": {}})
-	if _, has := visible["key"]; has {
-		t.Fatalf("a hidden column's key stayed: %v", visible)
+	text, err := json.Marshal(visible)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if _, has := visible["state"]; has {
-		t.Fatalf("a hidden column's key stayed: %v", visible)
+	keys := keysOf(t, string(text))
+	for _, key := range keys {
+		if key == "key" || key == "agentId" || key == "state" || key == "stateFallback" || key == "exited" {
+			t.Fatalf("a hidden column's key stayed: %v", keys)
+		}
 	}
-	if _, has := visible["alive"]; !has {
-		t.Fatalf("a shown key was dropped: %v", visible)
+	if !containsKey(keys, "alive") {
+		t.Fatalf("a shown key was dropped: %v", keys)
 	}
 }
 

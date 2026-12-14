@@ -15,8 +15,8 @@ func inventoryText(value string) *string { return &value }
 
 // fakeRegistered is a registered backend that holds nothing.
 type fakeRegistered struct {
-	// The roles the inventory never reads are the embedded contract's, which this fake leaves unset.
-	types.Backend[types.BackendHandle]
+	// The roles the inventory never reads fail the test that calls them, through the embedded base.
+	unexpectedBackend
 	id types.BackendId
 }
 
@@ -190,11 +190,11 @@ func TestEntityFromBackendTargetJoinsThePaneToItsAgent(t *testing.T) {
 	}
 	target := types.BackendTarget[types.BackendHandle]{Handle: types.PlacedHandle("%5"), GroupLabel: inventoryText("tab"), Agent: inventoryText("claude"), Focused: true}
 	used := map[string]struct{}{}
-	byHandle := handlesByKey(f, fakeRegistered{id: "tmux"})
+	byHandle := handlesByKey(f, fakeRegistered{unexpectedBackend: unexpectedBackend{t: t}, id: "tmux"})
 	if byHandle["%5"] != shared.AddressOf(view, f.presenceByID) {
 		t.Fatalf("handlesByKey = %v", byHandle)
 	}
-	entity, err := entityFromBackendTarget(fakeRegistered{id: "tmux"}, target, byHandle, f, used)
+	entity, err := entityFromBackendTarget(fakeRegistered{unexpectedBackend: unexpectedBackend{t: t}, id: "tmux"}, target, byHandle, f, used)
 	if err != nil {
 		t.Fatal(err)
 	}

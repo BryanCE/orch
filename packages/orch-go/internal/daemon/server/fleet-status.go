@@ -99,7 +99,7 @@ func FleetStatus(ctx context.Context, state *DaemonState, caller *string) (orchd
 	}
 	facts := agent.FleetLeaseFacts(ctx, db, fleet, linked)
 	clock.Lap("leases")
-	settings, err := InstallSettings(ctx, state)
+	settings, err := GlobalSettings(ctx, state)
 	if err != nil {
 		return orchd.FleetStatus{}, err
 	}

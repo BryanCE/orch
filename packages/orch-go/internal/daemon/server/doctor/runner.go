@@ -173,8 +173,8 @@ type DoctorContext struct {
 	OrchDir types.OrchDir
 	Logger  types.Logger
 	Models  types.ModelCatalogue
-	// SettingsFor is the settings orchd holds: the project file of directory over the install file.
-	// Nil: the install file alone.
+	// SettingsFor is the settings orchd holds: the project file of directory over the global file.
+	// Nil: the global file alone.
 	SettingsFor func(directory *string) (types.ProjectSettings, error)
 	// Project is the project directory doctor checks the project file of: the asking CLI's.
 	Project string
@@ -216,7 +216,7 @@ type DoctorContext struct {
 // doctor never refuses to run for want of configuration.
 type doctorSettings struct {
 	settings *types.OrchSettings
-	// projectFile is the asking CLI's project file over the install's, for the checks project overrides apply to.
+	// projectFile is the asking CLI's project file over the global file's, for the checks project overrides apply to.
 	projectFile       *types.ProjectSettings
 	enabledAdapters   []types.AdapterId
 	enabledBackends   []string
@@ -341,7 +341,7 @@ func RunDoctor(ctx context.Context, services DoctorContext) ([]types.CheckResult
 		}()
 		go func() {
 			defer wait.Done()
-			serverChecks = CheckServerAnswers(ctx, doctors, types.SessionOpenContext{Logger: logger, Settings: orchsettings.InstallSettingsOf(*current), Pipes: services.Pipes})
+			serverChecks = CheckServerAnswers(ctx, doctors, types.SessionOpenContext{Logger: logger, Settings: orchsettings.GlobalSettingsOf(*current), Pipes: services.Pipes})
 		}()
 		go func() {
 			defer wait.Done()
@@ -433,9 +433,13 @@ func RunDoctor(ctx context.Context, services DoctorContext) ([]types.CheckResult
 		return CheckDaemonRegistration(services.Getenv, services.HostOS, services.TempDir, services.Home, services.Alive)
 	}))
 	add("orchd", "orchd presence", runnerPlain(func() types.CheckResult { return CheckDaemonPresence(orchDir, services.Alive) }))
-	add("orchd-staleness", "orchd code", runnerPlain(func() types.CheckResult {
-		return CheckDaemonStaleness(orchDir, util.OrchEntrypoint(services.PackageRoot), services.Alive)
-	}))
+	add("orchd-staleness", "orchd code", func() (types.CheckResult, error) {
+		entrypoint, err := util.OrchEntrypoint()
+		if err != nil {
+			return types.CheckResult{}, err
+		}
+		return CheckDaemonStaleness(orchDir, entrypoint, services.Alive), nil
+	})
 	add("orchd-lock", "orchd lock", runnerPlain(func() types.CheckResult { return CheckDaemonLock(orchDir, services.Alive) }))
 	add("orchd-socket", "orchd socket", runnerPlain(func() types.CheckResult { return CheckDaemonSocket(services.Socket, int64(os.Getpid())) }))
 	add("os-executors", "OS-side executors", runnerPlain(func() types.CheckResult {

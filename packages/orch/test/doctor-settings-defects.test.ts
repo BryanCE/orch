@@ -163,13 +163,13 @@ describe("project settings", () => {
     expect(result.detail.startsWith("no ")).toBe(true);
   });
 
-  test("rejects install-only keys", async () => {
+  test("rejects global-only keys", async () => {
     const { directory, install } = fixture();
     writeProjectSettingsText(directory, '{"runtime":"node"}');
     const result = await checkProjectSettings(projectSettings(directory, install));
     expect(result.status).toBe("fail");
     expect(result.detail).toContain("runtime");
-    expect(result.detail).toContain("install-only");
+    expect(result.detail).toContain("global-only");
   });
 
   test("rejects bad JSON", async () => {

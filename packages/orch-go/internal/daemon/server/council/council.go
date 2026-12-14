@@ -20,7 +20,7 @@ import (
 	selfhandler "github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers/self"
 	spawnindex "github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn/index"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
+	"github.com/BryanCE/orch/packages/orch-go/internal/policy/placement"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
@@ -472,7 +472,7 @@ func CouncilRound(ctx context.Context, state *server.DaemonState, params wire.Co
 			Scale:   int(council.Scale),
 			Subject: params.Subject,
 		})
-		place, err := orchjson.Reshape[authority.WorkerPlace](view)
+		place, err := orchjson.Reshape[placement.WorkerPlace](view)
 		if err != nil {
 			return accepted{}, err
 		}
@@ -480,7 +480,7 @@ func CouncilRound(ctx context.Context, state *server.DaemonState, params wire.Co
 		if shared.IsAdapterId(view.HarnessId) {
 			harness = &view.HarnessId
 		}
-		worker := map[string]any{"harness": harness, "context": authority.WorkerHeaderContextOf(self, settings, &place)}
+		worker := map[string]any{"harness": harness, "context": placement.WorkerHeaderContextOf(self, settings, &place)}
 		dispatching, err := requestFrom[wire.DispatchParams](from, map[string]any{"target": member.AgentId, "text": text, "worker": worker})
 		if err != nil {
 			return accepted{}, err

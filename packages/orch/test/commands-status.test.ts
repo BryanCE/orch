@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { orchDirAt } from "../src/orch-dir.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
-import { displayStatusState, filterRowKeys, formatNoRowsMessage, formatSpace, parseStatusOptions, scopeFleetRows } from "../src/commands/status/options.ts";
+import { filterRowKeys, formatNoRowsMessage, formatSpace, parseStatusOptions, scopeFleetRows } from "../src/commands/status/options.ts";
 import { normalizeStatusRow, readStatusResult, resolveStatusAgent, rowCounts } from "../src/commands/status/fetch.ts";
 import { formatStatusTable } from "../src/commands/status/table.ts";
 import { fleetNames, statusRowFromEntity } from "../src/daemon/server/fleet-rows.ts";
@@ -102,10 +102,6 @@ describe("commands/status", () => {
     expect(formatNoRowsMessage({ otherLive: counts.otherLive, roots: counts.roots })).toBe("you hold 0 agents; 1 terminal: yours; 1 harness session: 1 other; 1 live agent belongs to other orchs\n");
   });
 
-  test("dead rows never display stale live state", () => {
-    expect(displayStatusState({ state: "working", alive: false, exited: false })).toBe("exited");
-    expect(displayStatusState({ state: "working", alive: true, exited: false })).toBe("working");
-  });
   test("shared row boundary normalizes stale state for every renderer", () => {
     const row = statusRowFixture({ key: "dead", state: "working", alive: false, exited: false });
     expect(normalizeStatusRow(row)).toMatchObject({ state: "exited" });

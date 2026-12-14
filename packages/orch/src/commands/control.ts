@@ -1,7 +1,8 @@
 import { ARROW, collapse, errorMessage } from "../util.ts";
 import { truncate } from "../text.ts";
-import { writeDelivery, type Delivery } from "./delivery.ts";
-import { displayName, refuseForeignHolder, resolveEntity, resolveLifecycle, resolveOwnedTarget, targetName, type ResolvedTarget } from "./resolve.ts";
+import { writeDelivery, type Delivery } from "../shared/delivery.ts";
+import { displayName } from "../shared/display-name.ts";
+import { refuseForeignHolder, resolveEntity, resolveLifecycle, resolveOwnedTarget, targetName, type ResolvedTarget } from "./resolve.ts";
 import { renameAgent, renamedLine } from "./lifecycle/rename.ts";
 import type { ResultOf } from "../protocol/methods.ts";
 import type { ChromeOutcome } from "../protocol/shapes/pane.ts";

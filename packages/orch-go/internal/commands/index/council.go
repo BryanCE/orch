@@ -20,6 +20,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
+	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/table"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/workerprompt"
@@ -58,8 +59,8 @@ func stopOf(stop orchd.CouncilStop) (council.CouncilStopResult, error) {
 	return orchjson.Reshape[council.CouncilStopResult](stop)
 }
 
-func deliveryOf(key, member, id string, ack orchd.DeliveryAck, action commands.DeliveryAction) commands.Delivery {
-	return commands.Delivery{Target: key, Name: member, Action: action, ID: id, Ack: types.DeliveryAck(ack)}
+func deliveryOf(key, member, id string, ack orchd.DeliveryAck, action shared.DeliveryAction) shared.Delivery {
+	return shared.Delivery{Target: key, Name: member, Action: action, ID: id, Ack: types.DeliveryAck(ack)}
 }
 
 func sendCouncilRequest[R any, P any](ctx context.Context, client types.DaemonClient, method string, params P) (R, error) {
@@ -72,7 +73,7 @@ func sendRound(ctx context.Context, client types.DaemonClient, params wire.Counc
 	if err != nil {
 		return err
 	}
-	if err := printCouncilDeliveries(sent, sent.Deliveries, asJSON, commands.DeliveryActionDispatch); err != nil {
+	if err := printCouncilDeliveries(sent, sent.Deliveries, asJSON, shared.DeliveryActionDispatch); err != nil {
 		return err
 	}
 	if asJSON {
@@ -140,7 +141,7 @@ func convene(ctx context.Context, services types.Services, invocation cli.Invoca
 	if err != nil {
 		return err
 	}
-	install := settings.InstallManagerOf(services.Settings)
+	install := settings.GlobalManagerOf(services.Settings)
 	project, err := settings.ProjectSettings(cwd, install, nil)
 	if err != nil {
 		return err
@@ -223,7 +224,7 @@ func message(ctx context.Context, services types.Services, invocation cli.Invoca
 		return err
 	}
 	asJSON := invocation.Flags.Has("--json")
-	if err := printCouncilDeliveries(sent, sent.Deliveries, asJSON, commands.DeliveryActionMessage); err != nil {
+	if err := printCouncilDeliveries(sent, sent.Deliveries, asJSON, shared.DeliveryActionMessage); err != nil {
 		return err
 	}
 	if asJSON {
@@ -433,12 +434,12 @@ func closeCommand(ctx context.Context, services types.Services, invocation cli.I
 	return nil
 }
 
-func printCouncilDeliveries[T any](result T, deliveries []orchd.CouncilDelivery, asJSON bool, action commands.DeliveryAction) error {
+func printCouncilDeliveries[T any](result T, deliveries []orchd.CouncilDelivery, asJSON bool, action shared.DeliveryAction) error {
 	if asJSON {
 		return commands.PrintJSON(result, false)
 	}
 	for _, delivery := range deliveries {
-		if err := commands.WriteDelivery(deliveryOf(delivery.Key, delivery.Member, delivery.Id, delivery.Ack, action), commands.DeliveryOptions{JSON: false}); err != nil {
+		if err := shared.WriteDelivery(deliveryOf(delivery.Key, delivery.Member, delivery.Id, delivery.Ack, action), shared.DeliveryOptions{JSON: false}); err != nil {
 			return err
 		}
 	}

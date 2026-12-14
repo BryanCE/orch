@@ -7409,7 +7409,7 @@ type PromptEntriesBody struct {
 	// Host The linked host the prompt entries are changed on, or null for this machine.
 	Host *string `json:"host"`
 
-	// Project The project whose prompt entries are changed, or null for the install file.
+	// Project The project whose prompt entries are changed, or null for the global file.
 	Project *string `json:"project"`
 
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
@@ -8327,19 +8327,19 @@ type SetModelResult struct {
 // SetModelResultOk Whether the operation succeeded.
 type SetModelResultOk bool
 
-// SettingsReadResult The result of settings-read. Read the install settings file and one project file, here or on a linked host.
+// SettingsReadResult The result of settings-read. Read the global settings file and one project file, here or on a linked host.
 type SettingsReadResult struct {
-	// Host The host name.
-	Host *string `json:"host"`
-
-	// Install The install value.
-	Install struct {
+	// Global The global value.
+	Global struct {
 		// File The file path.
 		File string `json:"file"`
 
 		// Text The text.
 		Text *string `json:"text"`
-	} `json:"install"`
+	} `json:"global"`
+
+	// Host The host name.
+	Host *string `json:"host"`
 
 	// Project The project value.
 	Project *struct {
@@ -8368,7 +8368,7 @@ type SettingsWriteBody struct {
 	// Next The settings file text the client wants written.
 	Next string `json:"next"`
 
-	// Project The project whose settings file is written, or null for the install file.
+	// Project The project whose settings file is written, or null for the global file.
 	Project *string `json:"project"`
 
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
@@ -9827,7 +9827,7 @@ type TunedSettings struct {
 
 	// Project The project settings file location relative to the project directory.
 	Project struct {
-		// File Where a project keeps its own settings, relative to the project directory. A key there overrides this file, except an install-only key, which only this file may hold.
+		// File Where a project keeps its own settings, relative to the project directory. A key there overrides this file, except a global-only key, which only this file may hold.
 		File string `json:"file"`
 	} `json:"project"`
 
@@ -15977,7 +15977,7 @@ type ClientInterface interface {
 	// Corresponds with POST /sessions/{id}/claim (the `ClaimIdentity` operationId).
 	ClaimIdentity(ctx context.Context, id string, body ClaimIdentityJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// SettingsRead Read the install settings file and one project file, here or on a linked host.
+	// SettingsRead Read the global settings file and one project file, here or on a linked host.
 	//
 	// Corresponds with GET /settings (the `SettingsRead` operationId).
 	SettingsRead(ctx context.Context, params *SettingsReadParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -18964,7 +18964,7 @@ func (c *Client) ClaimIdentity(ctx context.Context, id string, body ClaimIdentit
 	return c.Client.Do(req)
 }
 
-// SettingsRead Read the install settings file and one project file, here or on a linked host.
+// SettingsRead Read the global settings file and one project file, here or on a linked host.
 //
 // Corresponds with GET /settings (the `SettingsRead` operationId).
 func (c *Client) SettingsRead(ctx context.Context, params *SettingsReadParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -27564,7 +27564,7 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /sessions/{id}/claim (the `ClaimIdentity` operationId).
 	ClaimIdentityWithResponse(ctx context.Context, id string, body ClaimIdentityJSONRequestBody, reqEditors ...RequestEditorFn) (*ClaimIdentityResponse, error)
 
-	// SettingsReadWithResponse Read the install settings file and one project file, here or on a linked host.
+	// SettingsReadWithResponse Read the global settings file and one project file, here or on a linked host.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -40743,7 +40743,7 @@ func (c *ClientWithResponses) ClaimIdentityWithResponse(ctx context.Context, id 
 	return ParseClaimIdentityResponse(rsp)
 }
 
-// SettingsReadWithResponse Read the install settings file and one project file, here or on a linked host.
+// SettingsReadWithResponse Read the global settings file and one project file, here or on a linked host.
 //
 // Returns a wrapper object for the known response body format(s).
 //

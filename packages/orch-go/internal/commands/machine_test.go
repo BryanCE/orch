@@ -14,7 +14,7 @@ import (
 type panickingSettings struct{}
 
 func (panickingSettings) File() types.SettingsFilePath { return "" }
-func (panickingSettings) Scope() types.SettingsScope   { return types.InstallSettingsScope{} }
+func (panickingSettings) Scope() types.SettingsScope   { return types.GlobalSettingsScope{} }
 func (panickingSettings) Current() (types.OrchSettings, error) {
 	return types.OrchSettings{}, nil
 }

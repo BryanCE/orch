@@ -245,7 +245,7 @@ func sourceTag(e ViewEntry) string {
 		tags = append(tags, "[orchd]")
 	} else {
 		label := e.Source.Kind
-		if label == "install" {
+		if label == "global" {
 			label = "global"
 		}
 		if label == "default" {

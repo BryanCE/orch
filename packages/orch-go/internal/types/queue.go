@@ -36,11 +36,11 @@ type TaskRow struct {
 }
 
 // TaskAttemptOutcome is the outcome of one task attempt.
-type TaskAttemptOutcome string
+type TaskAttemptOutcome = orchd.TaskAttemptOutcome
 
 const (
-	TaskAttemptOutcomeDone   TaskAttemptOutcome = "done"
-	TaskAttemptOutcomeFailed TaskAttemptOutcome = "failed"
+	TaskAttemptOutcomeDone   = orchd.TaskAttemptOutcomeDone
+	TaskAttemptOutcomeFailed = orchd.TaskAttemptOutcomeFailed
 )
 
 // AttemptRow is the store shape of a task attempt.
@@ -90,3 +90,6 @@ type TaskScopeSelection struct {
 	PackId  *string `json:"packId,omitempty"`
 	SpaceId *string `json:"spaceId,omitempty"`
 }
+
+// TaskOptions are the validated options for a queued task.
+type TaskOptions = orchd.TaskOptions

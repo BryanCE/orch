@@ -83,28 +83,32 @@ type StoredEvent struct {
 	Ts    float64 `json:"ts"`
 	Event any     `json:"event"`
 }
-type GrantKind string
+
+// GrantKind names one kind of grant.
+type GrantKind = orchd.GrantKind
 
 const (
-	GrantKindSpawnNewSpace GrantKind = "spawn.new-space"
-	GrantKindCommandRun    GrantKind = "command.run"
-	GrantKindGarmSigning   GrantKind = "garm.signing"
-	GrantKindSignerTest    GrantKind = "signer.test"
+	GrantKindSpawnNewSpace = orchd.SpawnNewSpace
+	GrantKindCommandRun    = orchd.CommandRun
+	GrantKindGarmSigning   = orchd.GarmSigning
+	GrantKindSignerTest    = orchd.SignerTest
 )
 
-type SignerKind string
+// SignerKind names one kind of signer.
+type SignerKind = orchd.SignerKind
 
 const (
-	SignerKindTPM   SignerKind = "tpm"
-	SignerKindPIN   SignerKind = "pin"
-	SignerKindHello SignerKind = "hello"
+	SignerKindTPM   = orchd.SignerKindTpm
+	SignerKindPIN   = orchd.SignerKindPin
+	SignerKindHello = orchd.SignerKindHello
 )
 
-type KeyAlgorithm string
+// KeyAlgorithm names one signing key algorithm.
+type KeyAlgorithm = orchd.KeyAlgorithm
 
 const (
-	KeyAlgorithmRSAPKCS1SHA256  KeyAlgorithm = "rsa-pkcs1-sha256"
-	KeyAlgorithmECDSAP256SHA256 KeyAlgorithm = "ecdsa-p256-sha256"
+	KeyAlgorithmRSAPKCS1SHA256  = orchd.RsaPkcs1Sha256
+	KeyAlgorithmECDSAP256SHA256 = orchd.EcdsaP256Sha256
 )
 
 type GrantSigner struct {

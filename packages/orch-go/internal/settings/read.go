@@ -11,7 +11,7 @@ import (
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
-	"github.com/BryanCE/orch/packages/orch-go/internal/runtimes"
+	"github.com/BryanCE/orch/packages/orch-go/internal/runtime"
 	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
@@ -83,8 +83,8 @@ func invalidSettingsError(file string, parsed *schema.Value, issues []schema.Iss
 	// The runtime is declared, never inferred: there is deliberately no default-on-read.
 	for _, path := range paths {
 		if len(path) > 0 && path[0] == "runtime" {
-			accepted := make([]string, len(runtimes.OrchRuntimes))
-			for index, runtime := range runtimes.OrchRuntimes {
+			accepted := make([]string, len(runtime.OrchRuntimes))
+			for index, runtime := range runtime.OrchRuntimes {
 				accepted[index] = string(runtime)
 			}
 			problem := `has no top-level "runtime" key, so orch does not know which JS runtime to run its harness shims under`

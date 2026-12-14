@@ -6,7 +6,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
-	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
+	selfid "github.com/BryanCE/orch/packages/orch-go/internal/identity/self"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
@@ -222,7 +222,7 @@ func namedCloseTargets(ctx context.Context, orchDir types.OrchDir, db *store.Sto
 
 // CloseTargetsFor resolves command-line close targets through the daemon's lifecycle seam.
 func CloseTargetsFor(ctx context.Context, orchDir types.OrchDir, db *store.Store, settings types.OrchSettings, credential orchd.Caller, positional []string, all bool, warn CloseWarn) (orchd.CloseTargetsResult, error) {
-	self, err := identity.SelfIdentityOf(ctx, db, credential)
+	self, err := selfid.SelfIdentityOf(ctx, db, credential)
 	if err != nil {
 		return orchd.CloseTargetsResult{}, err
 	}

@@ -5,21 +5,22 @@ import (
 	"os"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/notify"
+	"github.com/BryanCE/orch/packages/orch-go/internal/notify/sinks"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 )
 
 // NotifierOptions is what this orchd reads of its own machine to deliver a notification: its
 // environment, its files, its processes, its sound player and its network. Doctor's notifier check and
 // every notify delivery build their registry with it.
-func NotifierOptions(state *DaemonState) notify.NotifierRegistryOptions {
-	return notify.NotifierRegistryOptions{
+func NotifierOptions(state *DaemonState) sinks.NotifierRegistryOptions {
+	return sinks.NotifierRegistryOptions{
 		Logger:        state.Services.Logger,
 		Getenv:        os.Getenv,
-		Exists:        notify.ExistingSoundFile,
+		Exists:        sinks.ExistingSoundFile,
 		Runner:        run.Exec,
-		DingAvailable: func() bool { return notify.SoundAvailable(os.Getenv) },
+		DingAvailable: func() bool { return sinks.SoundAvailable(os.Getenv) },
 		PlayDing: func(ctx context.Context) bool {
-			return notify.PlayDing(ctx, os.Getenv, notify.ExistingSoundFile, notify.ExecSoundRunner, RingBell)
+			return sinks.PlayDing(ctx, os.Getenv, sinks.ExistingSoundFile, sinks.ExecSoundRunner, RingBell)
 		},
 		Fetch: notify.PostWebhook,
 	}

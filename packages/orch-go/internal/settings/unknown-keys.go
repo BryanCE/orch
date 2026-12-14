@@ -14,7 +14,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// SettingsFileResult is a settings file checked against the install file schema: the file as the
+// SettingsFileResult is a settings file checked against the global file schema: the file as the
 // schema outputs it when the check passes, and the issues when it does not.
 type SettingsFileResult struct {
 	Success bool
@@ -25,13 +25,13 @@ type SettingsFileResult struct {
 	Issues []schema.Issue
 }
 
-// safeParseSettingsFile checks a raw settings root against the install file schema. A nil raw is an absent value.
+// safeParseSettingsFile checks a raw settings root against the global file schema. A nil raw is an absent value.
 func safeParseSettingsFile(raw *schema.Value) SettingsFileResult {
 	var encoded []byte
 	if raw != nil {
 		encoded = schema.Encode(raw)
 	}
-	output, err := fileschema.Install(encoded)
+	output, err := fileschema.Global(encoded)
 	if err != nil {
 		var invalid *schema.Error
 		if errors.As(err, &invalid) {

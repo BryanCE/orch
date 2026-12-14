@@ -7,6 +7,7 @@ import type { OrchSettings } from "../../types/settings.ts";
 import type { StatusRow } from "../../protocol/shapes/fleet.ts";
 import type { CallerKind } from "../../types/policy.ts";
 import { term } from "../../policy/vocabulary.ts";
+import { displayStatusState } from "../../agent-state.ts";
 
 export const isTTY = process.stdout.isTTY;
 
@@ -121,10 +122,6 @@ export function formatNoRowsMessage(info: { otherLive: number; roots: RootTally 
     `${info.otherLive} ${noun} ${verb} to other ${term("orch")}s`,
   ];
   return `${parts.filter((part): part is string => part !== null).join("; ")}\n`;
-}
-
-export function displayStatusState(row: Pick<StatusRow, "state" | "alive" | "exited">): string {
-  return row.exited || !row.alive ? "exited" : row.state;
 }
 
 /** `--hide=a,b`: the trimmed names in the list, lower-cased; null when the flag is absent.

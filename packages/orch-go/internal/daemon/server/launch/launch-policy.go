@@ -93,10 +93,10 @@ func launchPolicy(services types.DaemonServices, request types.LaunchRequest, re
 	return types.LaunchPolicy{Workers: workers, Tools: tools, Env: env, PreferredModels: preferredModels, Extension: extension.Id, Worker: request.Worker}, nil
 }
 
-// RefreshShim brings a harness's shim up to the install's settings. A launch does it through PrepareLaunch;
+// RefreshShim brings a harness's shim up to the global file's settings. A launch does it through PrepareLaunch;
 // a reload, which sends a running agent text to pick up new code, does it on its own.
 func RefreshShim(ctx context.Context, state *server.DaemonState, adapter types.AgentAdapter) error {
-	install, err := server.InstallSettings(ctx, state)
+	install, err := server.GlobalSettings(ctx, state)
 	if err != nil {
 		return err
 	}

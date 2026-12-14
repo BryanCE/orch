@@ -30,6 +30,11 @@ function walk(path: readonly string[], base: unknown, next: unknown, edits: Sett
       edits.push({ kind: "set", path: path.join("."), value: next });
       return;
     }
+    // An empty object has no leaves to walk, so it is set whole, or the write would drop it.
+    if (path.length > 0 && isRecord(next) && Object.keys(next).length === 0 && !isRecord(base)) {
+      edits.push({ kind: "set", path: path.join("."), value: next });
+      return;
+    }
     const before = isRecord(base) ? base : {};
     const after = isRecord(next) ? next : {};
     if (path.length > 0 && !isRecord(base) && base !== undefined) edits.push({ kind: "drop", path: path.join(".") });

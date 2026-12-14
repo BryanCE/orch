@@ -23,7 +23,7 @@ import { COMMANDS, GLOBAL_FLAGS } from "../../src/commands/registry.ts";
 import { DAEMON_FILES, DAEMON_PORT, DAEMON_REGISTRATION, LOCK_RECORD, LOOPBACK_HOST, ORCH_HOME, STORE_FILE } from "../../src/protocol/discovery.ts";
 import { SETTINGS_DEFAULTS, SETTINGS_FILE, SETTINGS_FILE_SCHEMA } from "../../src/settings/schema.ts";
 import { SETTINGS_REGISTRY } from "../../src/settings/registry.ts";
-import { CALLER_HEADER, CONTENT_TYPES } from "../../src/protocol/http.ts";
+import { CALLER_HEADER, CONTENT_TYPES, METHOD_ERROR_CODES, STATUS_BY_CODE } from "../../src/protocol/http.ts";
 import { LAUNCH_ENV } from "../../src/identity/launch.ts";
 import { AGENT_ID_PATTERN } from "../../src/shared/agent-id.ts";
 import { harnessSessionEnvs } from "../../src/shared/session-env.ts";
@@ -276,14 +276,18 @@ function routeProblems(methods: Record<string, unknown>, defs: Record<string, un
   return problems;
 }
 
-/** Each method's whole params and result schema, by method: what the line protocol carries, where
- *  the paths split the same params across a path, a query and a body. */
-/** Each method's params and result schemas, and whether a request may leave its params out. */
+/** Each method's whole params schema and its result, by method: what the line protocol carries,
+ *  where the paths split the same params across a path, a query and a body. `paramsOptional`
+ *  says whether a request may leave its params out. The result is a reference: to the schema it
+ *  names, or to the `<Method>Result` component openApiDocument() names for the method. */
 function lineSchemas(methods: Record<string, unknown>): Record<string, { params: unknown; result: unknown; paramsOptional: boolean }> {
   return Object.fromEntries(Object.entries(methods).map(([method, entry]) => {
     const properties = isRecord(entry) && isRecord(entry.properties) ? entry.properties : {};
     const required = isRecord(entry) && isUnknownArray(entry.required) ? entry.required : [];
-    return [method, { params: properties.params, result: properties.result, paramsOptional: !required.includes("params") }];
+    const result = isRecord(properties.result) && typeof properties.result.$ref === "string"
+      ? properties.result
+      : { $ref: `#/$defs/${typeName(method)}Result` };
+    return [method, { params: properties.params, result, paramsOptional: !required.includes("params") }];
   }));
 }
 
@@ -337,10 +341,10 @@ export function exportProtocol(): Exported {
     version: packageJson.version,
     tcpPort: SETTINGS_DEFAULTS.daemon.tcp_port,
     extensions: {
-      "x-orch-constants": { orchHome: ORCH_HOME, daemonFiles: DAEMON_FILES, contentTypes: CONTENT_TYPES, settingsFiles: { install: SETTINGS_FILE }, network: { loopbackHost: LOOPBACK_HOST }, storeFiles: { database: STORE_FILE }, http: { callerHeader: CALLER_HEADER }, launch: { env: LAUNCH_ENV }, agentId: { pattern: AGENT_ID_PATTERN.source } },
+      "x-orch-constants": { orchHome: ORCH_HOME, daemonFiles: DAEMON_FILES, contentTypes: CONTENT_TYPES, settingsFiles: { global: SETTINGS_FILE }, network: { loopbackHost: LOOPBACK_HOST }, storeFiles: { database: STORE_FILE }, http: { callerHeader: CALLER_HEADER }, launch: { env: LAUNCH_ENV }, agentId: { pattern: AGENT_ID_PATTERN.source } },
+      "x-orch-errors": { statusByCode: STATUS_BY_CODE, methodsByCode: METHOD_ERROR_CODES },
       "x-orch-settings-defaults": SETTINGS_DEFAULTS,
       "x-orch-session-env": harnessSessionEnvs().map(({ id, marker, sessionId, sessionPid }) => ({ harness: id, marker: marker ?? "", sessionId: sessionId ?? "", sessionPid: sessionPid ?? "" })),
-      "x-orch-routes": Object.entries(ROUTES).map(([method, route]) => ({ method, verb: route.verb, path: route.path, tag: route.tag, summary: route.summary, internal: route.internal === true, stream: Object.hasOwn(RPC_STREAMS, method) })),
       "x-orch-methods": lineSchemas(section(documentProperties, "methods")),
       "x-orch-checks": Object.values(SCHEMA_CHECKS),
       "x-orch-cli": { commands: z.array(COMMAND_SPEC).parse(COMMANDS), globalFlags: z.array(FLAG_SPEC).parse(GLOBAL_FLAGS) },

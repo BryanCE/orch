@@ -1,6 +1,10 @@
 package types
 
-import "regexp"
+import (
+	"regexp"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+)
 
 // CouncilName matches a council's name: one directory name of letters, digits, - and _, starting with a letter or digit.
 var CouncilName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]*$`)
@@ -76,16 +80,14 @@ func (v CouncilStopMode) Valid() bool { return v == CouncilStopModeRounds || v =
 // CouncilContexts lists the council context modes.
 var CouncilContexts = [...]CouncilContext{CouncilContextKeep, CouncilContextFresh}
 
-// CouncilContext controls whether a member keeps its conversation between rounds.
-type CouncilContext string
+// CouncilContext controls whether a member keeps its conversation between rounds, declared once in orchd.
+type CouncilContext = orchd.CouncilContext
 
+// Values of CouncilContext.
 const (
-	CouncilContextKeep  CouncilContext = "keep"
-	CouncilContextFresh CouncilContext = "fresh"
+	CouncilContextKeep  = orchd.Keep
+	CouncilContextFresh = orchd.Fresh
 )
-
-// Valid reports whether the context mode is valid.
-func (v CouncilContext) Valid() bool { return v == CouncilContextKeep || v == CouncilContextFresh }
 
 // CouncilStop describes when a council stops taking rounds.
 type CouncilStop interface{ Kind() CouncilStopMode }

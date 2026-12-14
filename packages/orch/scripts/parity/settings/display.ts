@@ -7,8 +7,8 @@ import type { SettingsManager } from "../../../src/types/services.ts";
 
 const settings: OrchSettings = { ...settingsValues({}), runtime: "node", enabled: { adapters: [], backends: [] } };
 
-const manager = (kind: "project" | "install"): SettingsManager => ({
-  scope: kind === "install" ? { kind: "install" } : { kind: "project", directory: "/tmp/project", install: manager("install") },
+const manager = (kind: "project" | "global"): SettingsManager => ({
+  scope: kind === "global" ? { kind: "global" } : { kind: "project", directory: "/tmp/project", global: manager("global") },
   file: reportedSettingsPath("/tmp/settings.json"),
   current: () => settings,
   currentOrNull: () => settings,
@@ -22,7 +22,7 @@ const ordinary: SettingKind = { kind: "text" };
 
 printCalls([
   call("layerLabel", layerLabel, manager("project")),
-  call("layerLabel", layerLabel, manager("install")),
+  call("layerLabel", layerLabel, manager("global")),
   ...[null, "text", 3, true, { a: [1, "x"] }, ["x", 2]].map((value) => call("displayValue", displayValue, value)),
   call("displaySetting", displaySetting, [], sinks),
   call("displaySetting", displaySetting, [{ id: "desktop", on: ["done"] }, { id: "webhook", url: "https://x", on: ["blocked"] }, { id: "webhook" }, 3], sinks),

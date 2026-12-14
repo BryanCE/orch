@@ -23,7 +23,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
 	"github.com/BryanCE/orch/packages/orch-go/internal/host"
 	"github.com/BryanCE/orch/packages/orch-go/internal/localprocess"
-	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
+	"github.com/BryanCE/orch/packages/orch-go/internal/policy/placement"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
@@ -351,7 +351,7 @@ func HeldLaunchEnv(opts types.BackendSpawnOpts, extra map[string]string) map[str
 // HeldAgentEnv is the agent's own launch variables in a process orchd holds: its credential, the
 // orch dir and the project, without orchd's own environment.
 func HeldAgentEnv(opts types.BackendSpawnOpts) map[string]string {
-	return authority.AgentLaunchEnv(opts, envPointers(heldEnvironmentStamp))
+	return placement.AgentLaunchEnv(opts, envPointers(heldEnvironmentStamp))
 }
 
 func launchedHere(ctx context.Context, pid int64) (backends.LaunchedAgent, error) {

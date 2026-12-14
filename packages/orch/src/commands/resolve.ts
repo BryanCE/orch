@@ -6,13 +6,10 @@ import { refuseNonOperatorOverride, type CallerSelf } from "./self.ts";
 import type { ResultOf } from "../protocol/methods.ts";
 import type { DaemonClient } from "../types/services.ts";
 import { describeHandle } from "../shared/plexer.ts";
+import { displayName } from "../shared/display-name.ts";
 
 export type ResolvedTarget = ResultOf<"resolve-target">;
 export type ResolvedLifecycle = ResultOf<"resolve-lifecycle">;
-
-export function displayName(name: string | null | undefined, key: string): string {
-  return name ?? key;
-}
 
 /** A resolved target's name: its agent row's, else the entity's, else its key. */
 export function targetName(resolved: { readonly view?: { readonly name: string | null } | null; readonly entity: { readonly name?: string | null; readonly key: string } }): string {

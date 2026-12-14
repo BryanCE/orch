@@ -16,7 +16,7 @@ type fixedSettings struct {
 
 func (fixedSettings) File() types.SettingsFilePath { return "settings.json" }
 
-func (fixedSettings) Scope() types.SettingsScope { return types.InstallSettingsScope{} }
+func (fixedSettings) Scope() types.SettingsScope { return types.GlobalSettingsScope{} }
 
 func (f fixedSettings) Current() (types.OrchSettings, error) { return f.settings, nil }
 
@@ -86,7 +86,7 @@ func TestTokensRefusalAcceptsEmptyAndWholePositiveCounts(t *testing.T) {
 }
 
 func TestEditCompactionCancelsWhenNoEnabledHarnessTakesAPoint(t *testing.T) {
-	session := &Session{Layers: SettingsLayers{Install: fixedSettings{}}, Save: GlobalSaveMode{}}
+	session := &Session{Layers: SettingsLayers{Global: fixedSettings{}}, Save: GlobalSaveMode{}}
 	offers := composition.HarnessOffers(func(context.Context, []types.AdapterId) ([]composition.HarnessOffer, error) {
 		return []composition.HarnessOffer{{Id: "claude", Compaction: false}}, nil
 	})

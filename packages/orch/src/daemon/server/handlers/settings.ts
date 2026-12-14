@@ -23,20 +23,20 @@ async function forwardForOperator<M extends RpcMethod>(state: DaemonState, conte
   return { ...await forwardTo(state, context, host, method, forwarded), host };
 }
 
-/** Whether the install file loads, so a project file's path can be read from it. */
-function readable(install: SettingsManager): boolean {
+/** Whether the global file loads, so a project file's path can be read from it. */
+function readable(global: SettingsManager): boolean {
   try {
-    install.current();
+    global.current();
     return true;
   } catch {
     return false;
   }
 }
 
-/** The manager an edit goes through: the install file's for no project, else `project`'s file. */
+/** The manager an edit goes through: the global file's for no project, else `project`'s file. */
 function editTarget(state: DaemonState, project: string | null): SettingsManager {
   const handler = state.services.settingsHandler;
-  if (project === null) return handler.editInstall();
+  if (project === null) return handler.editGlobal();
   const target = handler.editProject(project);
   if (target === null) throw new Error(`${project} is the directory that holds ${state.services.settings.file}, so it has no local file. Drop --local.`);
   return target;
@@ -47,13 +47,13 @@ export async function readSettings(state: DaemonState, params: ParamsOf<"setting
     return forwardForOperator(state, context, params, params.host, "settings-read", params.project === undefined ? {} : { project: params.project });
   }
   const handler = state.services.settingsHandler;
-  const install = handler.editInstall();
-  // A malformed install file names no project file: the client meets that file's error itself,
+  const global = handler.editGlobal();
+  // A malformed global file names no project file: the client meets that file's error itself,
   // in the editor's repair screen or in the refusal a read gives.
-  const project = params.project === undefined || !readable(install) ? null : handler.editProject(params.project);
+  const project = params.project === undefined || !readable(global) ? null : handler.editProject(params.project);
   return {
     host: null,
-    install: { file: install.file, text: install.text() },
+    global: { file: global.file, text: global.text() },
     project: project === null || params.project === undefined ? null : { directory: params.project, file: project.file, text: project.text() },
   };
 }

@@ -12,7 +12,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn"
 	"github.com/BryanCE/orch/packages/orch-go/internal/groups"
-	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
+	selfid "github.com/BryanCE/orch/packages/orch-go/internal/identity/self"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
@@ -34,7 +34,7 @@ func credentialOf(caller *orchd.Caller) (orchd.Caller, error) {
 }
 
 func selfSpace(ctx context.Context, db *store.Store, caller orchd.Caller) (string, types.CallerKind, *string, error) {
-	self, err := identity.SelfIdentityOf(ctx, db, caller)
+	self, err := selfid.SelfIdentityOf(ctx, db, caller)
 	if err != nil {
 		return "", "", nil, err
 	}
@@ -45,7 +45,7 @@ func selfSpace(ctx context.Context, db *store.Store, caller orchd.Caller) (strin
 	if self == nil {
 		return "", kind, nil, nil
 	}
-	space, err := identity.SpaceOfAgent(ctx, db, self.ID)
+	space, err := selfid.SpaceOfAgent(ctx, db, self.ID)
 	return self.ID, kind, space, err
 }
 
@@ -233,7 +233,7 @@ func newTab(ctx context.Context, state *server.DaemonState, backend types.Backen
 
 // TabVerb performs one tab verb on the caller's plexer, the one settings name.
 func TabVerb(ctx context.Context, state *server.DaemonState, params wire.TabParams) (tabResult, error) {
-	settings, err := server.InstallSettings(ctx, state)
+	settings, err := server.GlobalSettings(ctx, state)
 	if err != nil {
 		return tabResult{}, err
 	}

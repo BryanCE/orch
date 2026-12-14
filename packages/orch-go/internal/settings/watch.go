@@ -35,7 +35,7 @@ type settingsWatch struct {
 func (w settingsWatch) Stop()   { w.stop() }
 func (w settingsWatch) Reload() { w.reload() }
 
-// WatchFile is the one file watch every settings file goes through: the install file and each project
+// WatchFile is the one file watch every settings file goes through: the global file and each project
 // file. Event driven only: a directory event is the one trigger, with no timer behind it.
 //
 // It watches a directory, not the file: a settings file is written tmp+rename, so a file watch follows
@@ -201,7 +201,7 @@ func WatchFile[T any](file string, opts FileWatchOptions[T]) (types.SettingsWatc
 	return settingsWatch{stop: stop, reload: func() { reload(true) }}, nil
 }
 
-// WatchSettings watches the install file from its directory, which it makes private. The first load is
+// WatchSettings watches the global file from its directory, which it makes private. The first load is
 // deliberately unguarded: settings that cannot be read at startup is fatal to the caller, not something
 // to warn about and continue on.
 func WatchSettings[T any](file types.SettingsFilePath, opts types.SettingsWatchOptions[T]) (types.SettingsWatch, error) {

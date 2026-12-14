@@ -85,7 +85,7 @@ func DaemonServicesOf(client types.Services, models types.ModelCatalogue) types.
 		OrchDir:         client.OrchDir,
 		Logger:          client.Logger,
 		Host:            client.Host,
-		Settings:        settings.InstallSettingsView(client.Settings),
+		Settings:        settings.GlobalSettingsView(client.Settings),
 		SettingsHandler: handler,
 		SettingsFor:     handler.ForProject,
 		Models:          models,

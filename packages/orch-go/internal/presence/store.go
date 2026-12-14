@@ -19,6 +19,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 // StatusWrite is a recorded status: the row it replaced, when there was one, and the row now held.
@@ -148,16 +149,7 @@ func spawnerIDs(ctx context.Context, db *store.Store) (map[string]struct{}, erro
 	if err != nil {
 		return nil, err
 	}
-	return StringSet(ids), nil
-}
-
-// StringSet returns the strings as a membership set.
-func StringSet(values []string) map[string]struct{} {
-	set := make(map[string]struct{}, len(values))
-	for _, value := range values {
-		set[value] = struct{}{}
-	}
-	return set
+	return util.StringSet(ids), nil
 }
 
 // placeAgentIfAny is where an agent runs, or nil when the store holds no such agent.

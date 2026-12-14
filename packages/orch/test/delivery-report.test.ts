@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { deliveryLine, writeDelivery, type Delivery } from "../src/commands/delivery.ts";
+import { deliveryLine, writeDelivery, type Delivery } from "../src/shared/delivery.ts";
 import { captureCommand } from "./helpers/stdout.ts";
 
 const sent: Delivery = {

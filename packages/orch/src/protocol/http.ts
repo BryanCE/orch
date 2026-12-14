@@ -1,4 +1,5 @@
 import type { RpcErrorCode } from "./enums.ts";
+import type { RpcMethod } from "./methods.ts";
 
 /** The HTTP status a REST call answers each error code with. */
 export const STATUS_BY_CODE = {
@@ -12,6 +13,9 @@ export const STATUS_BY_CODE = {
   HANDLER_ERROR: 500,
   RPC_ERROR: 500,
 } as const satisfies Record<RpcErrorCode, number>;
+
+/** The error codes only some methods answer, each with those methods. Any method may answer every other code. */
+export const METHOD_ERROR_CODES = { MONITOR_ARMED: ["subscribe-events"] } as const satisfies Partial<Record<RpcErrorCode, readonly RpcMethod[]>>;
 
 /** The header a REST call carries its caller credential in, as JSON. */
 export const CALLER_HEADER = "orch-caller";

@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
-	"github.com/BryanCE/orch/packages/orch-go/internal/config"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -89,7 +88,7 @@ func NewHerdrCli(ctx context.Context, executor HerdrExecutor, now func() time.Ti
 
 func (c *cli) herdr(args []string, policy types.RetryPolicy) (json.RawMessage, error) {
 	return backends.CachedRead(c.cache, c.now, args, func() (json.RawMessage, error) {
-		output, err := backends.RunPlexer(c.ctx, c.executor, "herdr", "herdr", args, config.PlexerTimeouts.ListMs, policy)
+		output, err := backends.RunPlexer(c.ctx, c.executor, "herdr", "herdr", args, backends.PlexerTimeouts.ListMs, policy)
 		if err != nil {
 			return nil, err
 		}
@@ -117,7 +116,7 @@ func list[T any](c *cli, args []string, complete func(T) bool) (T, error) {
 
 func (c *cli) herdrOutput(args []string, timeoutMs *int, policy types.RetryPolicy) (string, error) {
 	clear(c.cache)
-	timeout := config.PlexerTimeouts.CommandMs
+	timeout := backends.PlexerTimeouts.CommandMs
 	if timeoutMs != nil {
 		timeout = *timeoutMs
 	}
@@ -158,14 +157,14 @@ func (c *cli) Answer(args []string, timeoutMs *int) (string, error) {
 }
 func (c *cli) StartAgent(args []string, agentArgs []string) error {
 	fullArgs := append([]string{}, args...)
-	fullArgs = append(fullArgs, "--timeout", fmt.Sprint(config.PlexerTimeouts.AgentStartMs))
+	fullArgs = append(fullArgs, "--timeout", fmt.Sprint(backends.PlexerTimeouts.AgentStartMs))
 	if len(agentArgs) > 0 {
 		fullArgs = append(fullArgs, "--")
 		fullArgs = append(fullArgs, agentArgs...)
 	}
 	clear(c.cache)
 	policy := types.RetryPolicy{Attempts: 5, DelayMs: 500, Backoff: 2, Retryable: func(err error) bool { return herdrErrorCode(err) != nil && *herdrErrorCode(err) == "agent_pane_busy" }}
-	_, err := c.executor(c.ctx, "herdr", fullArgs, backends.PlexerExecOptions(config.PlexerTimeouts.AgentStartMs+config.PlexerTimeouts.CommandMs), policy)
+	_, err := c.executor(c.ctx, "herdr", fullArgs, backends.PlexerExecOptions(backends.PlexerTimeouts.AgentStartMs+backends.PlexerTimeouts.CommandMs), policy)
 	if err != nil && herdrErrorCode(err) != nil && *herdrErrorCode(err) == "agent_not_ready" {
 		return nil
 	}

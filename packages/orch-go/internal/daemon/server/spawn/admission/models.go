@@ -8,7 +8,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/control/links"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
-	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
+	"github.com/BryanCE/orch/packages/orch-go/internal/policy/placement"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
@@ -74,7 +74,7 @@ func AdmitLaunchModel(settings types.OrchSettings, adapterID types.AdapterId, ca
 	if err != nil {
 		return "", err
 	}
-	admitted, err := authority.AdmitModel(settings, adapter, catalogue, model)
+	admitted, err := placement.AdmitModel(settings, adapter, catalogue, model)
 	if err != nil {
 		return "", refusal.NewSpawnRefusalError(util.ErrorMessage(err))
 	}
@@ -104,7 +104,7 @@ func otherHarnessFor(settings types.OrchSettings, catalogue types.ModelCatalogue
 		if err != nil {
 			continue
 		}
-		admitted, err := authority.AdmitModel(settings, adapter, catalogue, modelOn(harness, model))
+		admitted, err := placement.AdmitModel(settings, adapter, catalogue, modelOn(harness, model))
 		if err != nil {
 			continue
 		}
@@ -120,7 +120,7 @@ func AdmitAgentModel(settings types.OrchSettings, adapterID types.AdapterId, cat
 	if err != nil {
 		return "", err
 	}
-	admitted, err := authority.AdmitModel(settings, adapter, catalogue, model)
+	admitted, err := placement.AdmitModel(settings, adapter, catalogue, model)
 	if err == nil {
 		return admitted, nil
 	}
@@ -144,7 +144,7 @@ func AdmitModelFor(ctx context.Context, state *server.DaemonState, packageRoot s
 	var current types.OrchSettings
 	var err error
 	if params.Agent == nil {
-		current, err = server.InstallSettings(ctx, state)
+		current, err = server.GlobalSettings(ctx, state)
 	} else {
 		current, err = server.AgentSettings(ctx, state, *params.Agent)
 	}

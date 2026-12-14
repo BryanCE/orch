@@ -8,16 +8,16 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// timeoutSettings is an install settings manager that holds only the reset timeouts.
+// timeoutSettings is an global settings manager that holds only the reset timeouts.
 type timeoutSettings struct {
-	types.InstallSettingsManager
-	settings types.InstallSettings
+	types.GlobalSettingsManager
+	settings types.GlobalSettings
 }
 
-func (m timeoutSettings) Current() (types.InstallSettings, error) { return m.settings, nil }
+func (m timeoutSettings) Current() (types.GlobalSettings, error) { return m.settings, nil }
 
 func stateWithResetTimeouts(readyMs, pollMs int64) *DaemonState {
-	settings := types.InstallSettings{}
+	settings := types.GlobalSettings{}
 	settings.Timeouts.ResetReadyMS = readyMs
 	settings.Timeouts.ResetPollMS = pollMs
 	return &DaemonState{Services: types.DaemonServices{Settings: timeoutSettings{settings: settings}}}

@@ -1,9 +1,10 @@
 // The OpenAPI document orchd's protocol is published as. The zod schemas in src/protocol/ are the
 // source; scripts/protocol/export.ts turns them into JSON Schema and this module lays that out as
 // OpenAPI, so every other language reads one standard document.
+import { STATUS_CODES } from "node:http";
 import { isRecord } from "../../src/json.ts";
 import { BODYLESS_VERBS, pathParamNames, ROUTE_TAGS, type Route } from "../../src/protocol/routes.ts";
-import { CONTENT_TYPES, STATUS_BY_CODE } from "../../src/protocol/http.ts";
+import { CONTENT_TYPES, METHOD_ERROR_CODES, STATUS_BY_CODE } from "../../src/protocol/http.ts";
 import { LOOPBACK_HOST } from "../../src/protocol/discovery.ts";
 
 /** The OpenAPI release the document follows: the newest published one. */
@@ -14,6 +15,34 @@ const SCHEMA_DIALECT = "https://json-schema.org/draft/2020-12/schema";
 
 const DEFS_REF = "#/$defs/";
 const COMPONENTS_REF = "#/components/schemas/";
+const RESPONSES_REF = "#/components/responses/";
+
+/** One error response: its status, its component name, and the error codes that answer with it. */
+interface ErrorResponse { readonly status: number; readonly name: string; readonly codes: readonly string[] }
+
+/** One error response per distinct status, in first-seen order, named by its `node:http` status text. */
+function errorResponses(): readonly ErrorResponse[] {
+  const codesByStatus = new Map<number, string[]>();
+  for (const [code, status] of Object.entries(STATUS_BY_CODE)) {
+    codesByStatus.set(status, [...(codesByStatus.get(status) ?? []), code]);
+  }
+  return [...codesByStatus].map(([status, codes]) => {
+    const text = STATUS_CODES[status];
+    if (text === undefined) throw new Error(`openapi: node:http has no status text for ${status}`);
+    return { status, name: text.replaceAll(" ", ""), codes };
+  });
+}
+
+const ERROR_RESPONSES = errorResponses();
+
+/** The codes that only some methods answer, by code. A code absent here is answered by every method. */
+const ONLY_METHODS: Partial<Record<string, readonly string[]>> = METHOD_ERROR_CODES;
+
+/** Whether a method may answer a code: any method may, unless the code names the methods that do. */
+function answersCode(code: string, method: string): boolean {
+  const onlyMethods = ONLY_METHODS[code];
+  return onlyMethods === undefined || onlyMethods.includes(method);
+}
 
 /** The security scheme every path names: the token in orchd.token, sent as a bearer token. */
 const TOKEN_SCHEME = "orchdToken";
@@ -145,20 +174,14 @@ function methodOperation(method: string, entry: unknown, pushed: unknown, compon
     ? { description: `The result of ${method}.`, content: { [CONTENT_TYPES.json]: { schema: result } } }
     : streamAnswer(method, pushed);
   const responses: Record<string, unknown> = { "200": answer };
-  const codesByStatus = new Map<number, string[]>();
-  for (const [code, status] of Object.entries(STATUS_BY_CODE)) {
-    codesByStatus.set(status, [...(codesByStatus.get(status) ?? []), code]);
-  }
-  for (const [status, codes] of codesByStatus) {
-    responses[String(status)] = {
-      description: codes.join(" or "),
-      content: { [CONTENT_TYPES.json]: { schema: componentRef("RPCError") } },
-    };
+  for (const { status, name, codes } of ERROR_RESPONSES) {
+    if (codes.some((code) => answersCode(code, method))) responses[String(status)] = { $ref: `${RESPONSES_REF}${name}` };
   }
 
   return {
     operationId: method,
     summary: route.summary,
+    description: route.description,
     tags: [route.tag],
     ...(route.internal === true ? { "x-internal": true } : {}),
     ...(parameters.length === 0 ? {} : { parameters }),
@@ -181,6 +204,10 @@ export function openApiDocument(schemas: ProtocolSchemas): unknown {
       [route.verb]: methodOperation(method, entry, schemas.streams[method], components, route),
     };
   }
+  const responses = Object.fromEntries(ERROR_RESPONSES.map(({ name, codes }) => [name, {
+    description: codes.join(" or "),
+    content: { [CONTENT_TYPES.json]: { schema: componentRef("RPCError") } },
+  }]));
   return componentRefs({
     openapi: OPENAPI_VERSION,
     info: {
@@ -195,6 +222,7 @@ export function openApiDocument(schemas: ProtocolSchemas): unknown {
     paths,
     components: {
       schemas: components,
+      responses,
       securitySchemes: { [TOKEN_SCHEME]: { type: "http", scheme: "bearer", description: "The token in the orch dir's orchd.token. orchd asks for it over TCP; the unix socket proves the caller by its permissions." } },
     },
     ...schemas.extensions,

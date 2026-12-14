@@ -29,12 +29,11 @@ func main() {
 		fail(err)
 	}
 	index.RunCommand(context.Background(), index.Deps{
-		Getenv:      os.Getenv,
-		Cwd:         cwd,
-		Files:       os.DirFS(root),
-		PackageRoot: root,
-		StdinIsTTY:  commands.IsTerminal(os.Stdin),
-		Prompter:    setup.DefaultPrompter,
+		Getenv:     os.Getenv,
+		Cwd:        cwd,
+		Files:      os.DirFS(root),
+		StdinIsTTY: util.IsTerminal(os.Stdin),
+		Prompter:   setup.DefaultPrompter,
 	}, os.Args[1:])
 	// The exit code is read after the command unwinds, so buffered output has been written.
 	os.Exit(commands.ExitCode)

@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/config"
 	"github.com/BryanCE/orch/packages/orch-go/internal/retry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -17,7 +16,7 @@ import (
 
 // PlexerExecOptions returns the options a plexer CLI runs with.
 func PlexerExecOptions(timeoutMs ...int) types.ExecFileSyncOptionsWithStringEncoding {
-	timeout := config.PlexerTimeouts.CommandMs
+	timeout := PlexerTimeouts.CommandMs
 	if len(timeoutMs) > 0 {
 		timeout = timeoutMs[0]
 	}

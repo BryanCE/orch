@@ -12,7 +12,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
-	"github.com/BryanCE/orch/packages/orch-go/internal/queue"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/table"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -20,7 +19,7 @@ import (
 )
 
 // RenderQueueTasks prints the queue as a table, or says it is empty.
-func RenderQueueTasks(tasks []queue.TaskRec) {
+func RenderQueueTasks(tasks []types.TaskRec) {
 	if len(tasks) == 0 {
 		writeText("No queue tasks.\n")
 		return
@@ -52,10 +51,10 @@ func RenderQueueTasks(tasks []queue.TaskRec) {
 	writeText(table.RenderTable(headers, rows, caps) + "\n")
 }
 
-func writeQueueTasks(tasks []queue.TaskRec, jsonOut bool) {
+func writeQueueTasks(tasks []types.TaskRec, jsonOut bool) {
 	if jsonOut {
 		if tasks == nil {
-			tasks = []queue.TaskRec{}
+			tasks = []types.TaskRec{}
 		}
 		writeText(orchjson.Text(tasks, true) + "\n")
 	} else {
@@ -63,7 +62,7 @@ func writeQueueTasks(tasks []queue.TaskRec, jsonOut bool) {
 	}
 }
 
-func writeQueueTask(task queue.TaskRec, jsonOut bool, plainText string) {
+func writeQueueTask(task types.TaskRec, jsonOut bool, plainText string) {
 	if jsonOut {
 		writeText(orchjson.Text(task, true) + "\n")
 	} else {
@@ -134,11 +133,11 @@ func scopeFlags(flags cli.ParsedFlags) types.QueueScopeFlags {
 }
 
 // takerOptions are the lane, harness and model an agent must have to take the task, present ones only.
-func takerOptions(flags cli.ParsedFlags) (queue.TaskOptions, error) {
+func takerOptions(flags cli.ParsedFlags) (types.TaskOptions, error) {
 	lane := flags.Value("--lane")
 	harness := flags.Value("--harness")
 	model := flags.Value("--model")
-	options := queue.TaskOptions{}
+	options := types.TaskOptions{}
 	if lane != nil {
 		parsed, ok := protocol.ParseLane(*lane)
 		if !ok {
@@ -164,7 +163,7 @@ func takerOptions(flags cli.ParsedFlags) (queue.TaskOptions, error) {
 }
 
 // enqueueTexts adds the texts as tasks, in order, under the scope and taker the flags name.
-func enqueueTexts(ctx context.Context, services types.DaemonClient, flags cli.ParsedFlags, texts []string) ([]queue.TaskRec, error) {
+func enqueueTexts(ctx context.Context, services types.DaemonClient, flags cli.ParsedFlags, texts []string) ([]types.TaskRec, error) {
 	enqueuedBy, err := CallerId(ctx, services)
 	if err != nil {
 		return nil, err
@@ -264,7 +263,7 @@ func onePositional(invocation cli.Invocation) (string, error) {
 }
 
 // actOnTask runs one verb on the one task the invocation names, as the caller, and prints the task it leaves.
-func actOnTask(ctx context.Context, services types.DaemonClient, invocation cli.Invocation, done string, act func(id, callerID string) (queue.TaskRec, error)) error {
+func actOnTask(ctx context.Context, services types.DaemonClient, invocation cli.Invocation, done string, act func(id, callerID string) (types.TaskRec, error)) error {
 	id, err := onePositional(invocation)
 	if err != nil {
 		return err
@@ -281,12 +280,12 @@ func actOnTask(ctx context.Context, services types.DaemonClient, invocation cli.
 
 func queueTakeOn(ctx context.Context, services types.DaemonClient, invocation cli.Invocation) error {
 	agent := invocation.Flags.Value("--agent")
-	return actOnTask(ctx, services, invocation, "Took on", func(id, callerID string) (queue.TaskRec, error) {
+	return actOnTask(ctx, services, invocation, "Took on", func(id, callerID string) (types.TaskRec, error) {
 		taker := callerID
 		if agent != nil {
 			view, err := orchAgent(ctx, services, *agent)
 			if err != nil {
-				return queue.TaskRec{}, err
+				return types.TaskRec{}, err
 			}
 			taker = view.Id
 		}
@@ -369,7 +368,7 @@ func queueIntake(ctx context.Context, services types.DaemonClient, invocation cl
 }
 
 func queueCancel(ctx context.Context, services types.DaemonClient, invocation cli.Invocation) error {
-	return actOnTask(ctx, services, invocation, "Cancelled", func(id, callerID string) (queue.TaskRec, error) {
+	return actOnTask(ctx, services, invocation, "Cancelled", func(id, callerID string) (types.TaskRec, error) {
 		cancelled, err := CallDaemon[wire.QueueCancelResult](ctx, services, "queue-cancel", map[string]any{"target": id, "by": callerID}, types.WriteGovernance{}, nil)
 		return cancelled.Task, err
 	})

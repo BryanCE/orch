@@ -1,1 +1,446 @@
-{}
+{
+  "packages/orch-go/internal/adapters/claude-version.go": {
+    "context.WithTimeout": {
+      "count": 1,
+      "reason": "deadline: The timer bounds the external command, whose normal completion arrives as a process event but may never arrive."
+    }
+  },
+  "packages/orch-go/internal/adapters/claude.go": {
+    "context.WithTimeout": {
+      "count": 1,
+      "reason": "deadline: The timer bounds the external command, whose normal completion arrives as a process event but may never arrive."
+    }
+  },
+  "packages/orch-go/internal/adapters/model-catalogue.go": {
+    "context.WithTimeout": {
+      "count": 1,
+      "reason": "deadline: The timer bounds an external command that normally exits by process event but could hang indefinitely."
+    },
+    "sleep": {
+      "count": 1,
+      "reason": "backoff: The second catalogue attempt follows an outside command failure; no event indicates that the failed harness is ready to retry."
+    },
+    "time.NewTimer": {
+      "count": 1,
+      "reason": "backoff: The second catalogue attempt follows an outside command failure; no event indicates that the failed harness is ready to retry."
+    }
+  },
+  "packages/orch-go/internal/adapters/opencode-server.go": {
+    "time.After": {
+      "count": 1,
+      "reason": "backoff: The stream has disconnected or failed, and no event announces when the external server is reachable again."
+    },
+    "time.NewTimer": {
+      "count": 1,
+      "reason": "deadline: The server's announcement is an event, while the timer gives up if the external process never becomes ready."
+    }
+  },
+  "packages/orch-go/internal/adapters/opencode-session.go": {
+    "time.NewTimer": {
+      "count": 1,
+      "reason": "sample: The loop re-reads the remote model catalogue, which sends no event when its offered models change."
+    }
+  },
+  "packages/orch-go/internal/agent/daemon-client.go": {
+    "time.NewTimer": {
+      "count": 1,
+      "reason": "backoff: The dial failed externally, and no event indicates when the daemon endpoint becomes reachable again."
+    }
+  },
+  "packages/orch-go/internal/agent/model-control.go": {
+    "sleep": {
+      "count": 1,
+      "reason": "backoff: Registry misses during session startup prompt another lookup, and no event signals when the remote registry is populated."
+    },
+    "time.Sleep": {
+      "count": 1,
+      "reason": "backoff: Registry misses during session startup prompt another lookup, and no event signals when the remote registry is populated."
+    }
+  },
+  "packages/orch-go/internal/backends/tool-exec.go": {
+    "context.WithTimeout": {
+      "count": 1,
+      "reason": "deadline: The timer bounds an external command, whose normal completion arrives as a process event but may never arrive."
+    },
+    "sleep": {
+      "count": 1,
+      "reason": "backoff: A failed external tool call is retried after a delay; no event indicates when the outside failure condition has cleared."
+    },
+    "time.Sleep": {
+      "count": 1,
+      "reason": "backoff: A failed external tool call is retried after a delay; no event indicates when the outside failure condition has cleared."
+    }
+  },
+  "packages/orch-go/internal/commands/daemon.go": {
+    "retrying": {
+      "count": 1,
+      "reason": "backoff: It retries failed status calls because orchd may not yet be accepting requests and exposes no readiness event to this caller."
+    }
+  },
+  "packages/orch-go/internal/commands/spawn/models.go": {
+    "retrying": {
+      "count": 1,
+      "reason": "backoff: The set-model request can fail while the bridge registers, and registration has no event exposed to this caller."
+    }
+  },
+  "packages/orch-go/internal/control/dispatch/dispatch.go": {
+    "context.WithTimeout": {
+      "count": 1,
+      "reason": "deadline: The timeout bounds an adapter process command whose completion arrives through process execution, not a separate completion event."
+    }
+  },
+  "packages/orch-go/internal/control/outcome.go": {
+    "time.NewTimer": {
+      "count": 1,
+      "reason": "deadline: The timer only bounds the wait for an agent report, which arrives through SettleControlOutcome."
+    }
+  },
+  "packages/orch-go/internal/daemon/client/rpc.go": {
+    "context.WithTimeout": {
+      "count": 1,
+      "reason": "deadline: The caller's timeout bounds a connection attempt; the operating system reports connection completion or failure."
+    },
+    "time.AfterFunc": {
+      "count": 2,
+      "reason": "deadline: The timer closes a silent RPC after its response budget; a reply line or connection close already signals completion. backoff: Reconnects are delayed after an outside connection failure; the daemon offers no event over the disconnected link."
+    }
+  },
+  "packages/orch-go/internal/daemon/client/socket.go": {
+    "context.WithTimeout": {
+      "count": 1,
+      "reason": "deadline: The timer bounds the request and connection read; the reply line or context cancellation signals completion."
+    }
+  },
+  "packages/orch-go/internal/daemon/server/acp-probe.go": {
+    "context.WithTimeout": {
+      "count": 1,
+      "reason": "deadline: It bounds how long an external ACP process may take to initialize, and the response is delivered through its output stream."
+    }
+  },
+  "packages/orch-go/internal/daemon/server/handlers/lifecycle.go": {
+    "retrying": {
+      "count": 1,
+      "reason": "backoff: The retry policy spaces repeated attempts after an outside failure; no completion event is available for the operation."
+    }
+  },
+  "packages/orch-go/internal/daemon/server/loop-watchdog.go": {
+    "time.NewTicker": {
+      "count": 1,
+      "reason": "sample: It samples event-loop delay on schedule; no event reports the interval's maximum scheduling delay."
+    }
+  },
+  "packages/orch-go/internal/daemon/server/orchd/orchd.go": {
+    "time.NewTicker": {
+      "count": 1,
+      "reason": "sample: It periodically retries undelivered outbox work, which has no completion event while no caller dispatches it."
+    }
+  },
+  "packages/orch-go/internal/daemon/server/rpc.go": {
+    "time.AfterFunc": {
+      "count": 1,
+      "reason": "deadline: The requested wait bounds the RPC while a push can settle it sooner; the timer only ends the caller's wait when no push arrives."
+    }
+  },
+  "packages/orch-go/internal/daemon/server/session-agents.go": {
+    "time.After": {
+      "count": 1,
+      "reason": "deadline: Session.Close completion or process exit ends the wait first; the timeout only bounds how long shutdown waits for the harness."
+    }
+  },
+  "packages/orch-go/internal/daemon/server/status-report.go": {
+    "time.NewTicker": {
+      "count": 1,
+      "reason": "sample: The tick samples OS process liveness and retention age; neither observation emits an event when it changes."
+    }
+  },
+  "packages/orch-go/internal/daemon/server/terminal-relaunch.go": {
+    "retrying": {
+      "count": 1,
+      "reason": "sample: PollReady samples the terminal's prompt state because the external terminal process sends no event when it reaches its shell prompt."
+    }
+  },
+  "packages/orch-go/internal/daemon/server/wake.go": {
+    "time.NewTimer": {
+      "count": 1,
+      "reason": "deadline: WakeSignal or context cancellation ends the wait by event; the timer only bounds how long Next remains parked."
+    }
+  },
+  "packages/orch-go/internal/grants/garm/index.go": {
+    "context.WithTimeout": {
+      "count": 1,
+      "reason": "deadline: Process completion supplies the reply event; the context timeout only stops a garm call that does not finish."
+    }
+  },
+  "packages/orch-go/internal/hosts/link/link.go": {
+    "time.AfterFunc": {
+      "count": 2,
+      "reason": "deadline: The greeting line arrives by the process reader; this timer only ends a dial whose far orchd never identifies itself. backoff: A dropped link schedules another dial after its randomized retry delay to avoid synchronized reconnects."
+    },
+    "time.NewTicker": {
+      "count": 1,
+      "reason": "sample: It samples elapsed silence and pings the far host; silence has no event until traffic resumes or this check detects it."
+    },
+    "time.NewTimer": {
+      "count": 2,
+      "reason": "deadline: The reader delivers a reply by event; the timer only fails a request when the far orchd does not answer in time. backoff: A failed or unavailable link triggers another delivery attempt after the configured retry-floor delay."
+    }
+  },
+  "packages/orch-go/internal/notify/webhook.go": {
+    "context.WithTimeout": {
+      "count": 1,
+      "reason": "deadline: The HTTP response arrives by network completion; the context timeout only bounds a webhook that does not answer."
+    }
+  },
+  "packages/orch-go/internal/processidentity/process-identity.go": {
+    "context.WithTimeout": {
+      "count": 1,
+      "reason": "deadline: The command's exit supplies completion by event; the context timeout only bounds a stuck OS process probe."
+    }
+  },
+  "packages/orch-go/internal/retry/retry.go": {
+    "sleep": {
+      "count": 1,
+      "reason": "backoff: The operation failed for an outside reason, so the policy spaces its next attempt."
+    },
+    "time.Sleep": {
+      "count": 1,
+      "reason": "backoff: The operation failed for an outside reason, so the policy spaces its next attempt."
+    }
+  },
+  "packages/orch-go/internal/settings/storage.go": {
+    "sleep": {
+      "count": 1,
+      "reason": "backoff: It retries after lock contention, which another process resolves asynchronously."
+    },
+    "time.Sleep": {
+      "count": 1,
+      "reason": "backoff: It retries after lock contention, which another process resolves asynchronously."
+    }
+  },
+  "packages/orch-go/internal/shared/sleep.go": {
+    "sleep": {
+      "count": 1,
+      "reason": "deadline: The timer bounds the requested delay while context cancellation arrives through ctx.Done."
+    },
+    "time.NewTimer": {
+      "count": 1,
+      "reason": "deadline: The timer bounds the requested delay while context cancellation arrives through ctx.Done."
+    }
+  },
+  "packages/orch-go/internal/worktrees/repository.go": {
+    "context.WithTimeout": {
+      "count": 1,
+      "reason": "deadline: It bounds the process command; command completion arrives from the runner and the timeout only gives up."
+    }
+  },
+  "packages/orch/extensions/claude/daemon.ts": {
+    "sleep": {
+      "count": 1,
+      "reason": "backoff: A missing answer may mean orchd restarted, so the session retries after the unanswered request rather than treating the question as dropped."
+    }
+  },
+  "packages/orch/extensions/claude/mod.ts": {
+    "sleep": {
+      "count": 4,
+      "reason": "backoff: The report exchange failed because orchd was unreachable, so the same batch is retried after a delay. debounce: The first event starts a batch window and subsequent events join it; the events themselves do not announce when the window should close. backoff: The session may start before spawn registration lands, so the report is retried after orchd does not accept it. backoff: A failed push request may reflect a daemon restart, so the watch reconnects after a delay."
+    }
+  },
+  "packages/orch/extensions/pi/monitor/watch.ts": {
+    "setTimeout": {
+      "count": 2,
+      "reason": "deadline: The timer bounds the command's requested runtime; command completion arrives through the exec promise, while this timer gives up if it does not. debounce: The timer groups a burst of arriving lines, and no output event says when the burst is complete."
+    }
+  },
+  "packages/orch/extensions/pi/seat/ui/takeover.ts": {
+    "setTimeout": {
+      "count": 1,
+      "reason": "debounce: The timer coalesces frequent subscription-driven render requests so a chatty agent cannot starve input handling."
+    }
+  },
+  "packages/orch/extensions/pi/ui/live-render.ts": {
+    "setInterval": {
+      "count": 1,
+      "reason": "sample: Elapsed time changes with the clock and sends no event, so the view redraws on a schedule."
+    }
+  },
+  "packages/orch/src/adapters/model-catalogue.ts": {
+    "retrying": {
+      "count": 1,
+      "reason": "backoff: A failed external harness query may be transient, so the configured retry policy spaces another attempt."
+    }
+  },
+  "packages/orch/src/adapters/opencode-server.ts": {
+    "setTimeout": {
+      "count": 2,
+      "reason": "deadline: The server announcement arrives on stdout or the process exits; this timer only bounds how long startup waits. deadline: Stream chunks provide activity events, while this timer aborts a stream that stays silent past its configured limit."
+    },
+    "sleep": {
+      "count": 1,
+      "reason": "backoff: The remote event stream may be temporarily unavailable, so reconnection waits the configured delay after a disconnect."
+    }
+  },
+  "packages/orch/src/agent/daemon-client.ts": {
+    "setTimeout": {
+      "count": 1,
+      "reason": "backoff: A dropped or refused connection is an outside failure, so reconnect attempts are spaced by the configured delay."
+    }
+  },
+  "packages/orch/src/agent/model-control.ts": {
+    "retrying": {
+      "count": 1,
+      "reason": "backoff: The harness registry may still be initializing, so lookup failures trigger another delayed attempt."
+    }
+  },
+  "packages/orch/src/agent/tools.ts": {
+    "setInterval": {
+      "count": 1,
+      "reason": "sample: An unanswered question has no event that requests a reminder, so the agent resends its notification on a schedule until the answer settles."
+    }
+  },
+  "packages/orch/src/commands/daemon.ts": {
+    "retrying": {
+      "count": 1,
+      "reason": "deadline: The daemon starts in a separate process and has no event channel to this caller, so the bounded status probes give up at the deadline."
+    }
+  },
+  "packages/orch/src/commands/spawn/models.ts": {
+    "retrying": {
+      "count": 1,
+      "reason": "backoff: A just-created agent's bridge may not yet be registered; retries space failed set-model calls while that external registration completes."
+    }
+  },
+  "packages/orch/src/control/outcome.ts": {
+    "setTimeout": {
+      "count": 1,
+      "reason": "deadline: The agent report arrives by RPC when available, and the timeout only rejects when that external report never arrives."
+    }
+  },
+  "packages/orch/src/daemon/client/process.ts": {
+    "retrying": {
+      "count": 1,
+      "reason": "deadline: The operating system emits no exit event observable here for the pid, so retries bound the wait for process liveness to change."
+    }
+  },
+  "packages/orch/src/daemon/client/reach.ts": {
+    "sleep": {
+      "count": 1,
+      "reason": "deadline: Binding happens in a separate daemon process without a caller event channel, so the grace period bounds repeated probes."
+    }
+  },
+  "packages/orch/src/daemon/client/rpc.ts": {
+    "setTimeout": {
+      "count": 3,
+      "reason": "deadline: The socket connect or error event settles the attempt; the timeout only bounds a native connection that otherwise stays pending. deadline: A reply or socket close arrives through socket events, so the timer only abandons a silent request. backoff: A disconnected daemon may restart without notifying this process, so capped backoff spaces redial attempts."
+    }
+  },
+  "packages/orch/src/daemon/client/socket.ts": {
+    "setTimeout": {
+      "count": 1,
+      "reason": "deadline: The response is delivered as socket data, and the timer bounds a peer that never sends a complete line."
+    }
+  },
+  "packages/orch/src/daemon/server/acp-probe.ts": {
+    "setTimeout": {
+      "count": 1,
+      "reason": "deadline: The child process replies over its pipes when ready, so the timeout only stops a probe whose external process stays silent."
+    }
+  },
+  "packages/orch/src/daemon/server/handlers/lifecycle.ts": {
+    "retrying": {
+      "count": 1,
+      "reason": "deadline: The harness reports status through RPC when it becomes idle, and the retry budget only gives up if that external report does not arrive."
+    }
+  },
+  "packages/orch/src/daemon/server/handlers/wait.ts": {
+    "retrying": {
+      "count": 1,
+      "reason": "deadline: The agent's harness reports state through presence events, while this caller's timeout bounds how long it waits for that external report."
+    }
+  },
+  "packages/orch/src/daemon/server/loop-watchdog.ts": {
+    "setInterval": {
+      "count": 1,
+      "reason": "sample: The event loop's delay histogram and timer lag produce no event when a sample is due, so periodic sampling is required."
+    }
+  },
+  "packages/orch/src/daemon/server/orchd.ts": {
+    "setInterval": {
+      "count": 1,
+      "reason": "sample: The outbox's delivery schedule has no readiness event for retryable rows, so the daemon periodically drains them."
+    }
+  },
+  "packages/orch/src/daemon/server/question-waiters.ts": {
+    "setTimeout": {
+      "count": 1,
+      "reason": "deadline: Question writes wake registered waiters directly; the timer remains only to resolve when the caller's requested wait elapses."
+    }
+  },
+  "packages/orch/src/daemon/server/rpc.ts": {
+    "setTimeout": {
+      "count": 1,
+      "reason": "deadline: The caller's waitMs expires if no push arrives, and the socket has no event indicating that the caller's requested collection window is complete."
+    }
+  },
+  "packages/orch/src/daemon/server/session-agents.ts": {
+    "sleep": {
+      "count": 1,
+      "reason": "deadline: The session close and process exit are event-driven, while the configured timeout bounds how long shutdown waits for them."
+    }
+  },
+  "packages/orch/src/daemon/server/status-report.ts": {
+    "setInterval": {
+      "count": 1,
+      "reason": "sample: Process liveness and retention age have no event source here, so orchd periodically probes process state and applies age-based cleanup."
+    }
+  },
+  "packages/orch/src/daemon/server/terminal-relaunch.ts": {
+    "retrying": {
+      "count": 1,
+      "reason": "deadline: The shell prompt arrives from the terminal process rather than an orch event, and the configured reset wait bounds how long relaunch waits."
+    }
+  },
+  "packages/orch/src/daemon/server/update.ts": {
+    "AbortSignal.timeout": {
+      "count": 1,
+      "reason": "deadline: The registry response is an external network event, and the configured fetch timeout bounds the HTTP request."
+    }
+  },
+  "packages/orch/src/daemon/server/wake.ts": {
+    "setTimeout": {
+      "count": 1,
+      "reason": "deadline: A wake or abort normally resolves the wait, while timeoutMs bounds callers that receive neither event."
+    }
+  },
+  "packages/orch/src/hosts/link.ts": {
+    "setInterval": {
+      "count": 1,
+      "reason": "sample: A silent peer cannot announce its own silence, so periodic pings check traffic and detect the configured silence limit."
+    },
+    "setTimeout": {
+      "count": 4,
+      "reason": "backoff: A refused or unavailable SSH connection is outside orch's control, so the retry floor spaces another connection attempt. deadline: A reply or process exit settles the request by event, and request_timeout_ms bounds an unanswered request. deadline: The greeting arrives from the remote process, and request_timeout_ms bounds how long orch waits before terminating an unresponsive link. backoff: A failed SSH link is an outside failure, so randomized configured backoff spaces the next dial and avoids synchronized retries."
+    }
+  },
+  "packages/orch/src/notify/sinks.ts": {
+    "AbortSignal.timeout": {
+      "count": 1,
+      "reason": "deadline: The webhook response is an external network event, and notify_ms bounds how long delivery waits for it."
+    }
+  },
+  "packages/orch/src/retry.ts": {
+    "sleep": {
+      "count": 2,
+      "reason": "backoff: The operation failed for a condition outside the retry loop's control, so policy delay spaces its next attempt."
+    }
+  },
+  "packages/orch/src/setup/smoke.ts": {
+    "setTimeout": {
+      "count": 1,
+      "reason": "sample: The launched agent reports its result through the store without a wake event to this loop, so the smoke check samples until its deadline."
+    },
+    "sleep": {
+      "count": 1,
+      "reason": "sample: The launched agent reports its result through the store without a wake event to this loop, so the smoke check samples until its deadline."
+    }
+  }
+}

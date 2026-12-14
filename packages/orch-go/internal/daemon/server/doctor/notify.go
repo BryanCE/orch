@@ -12,6 +12,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/host"
 	"github.com/BryanCE/orch/packages/orch-go/internal/notify"
+	"github.com/BryanCE/orch/packages/orch-go/internal/notify/sinks"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -37,7 +38,7 @@ func CheckNotifications(_ types.BinaryStatus) types.CheckResult {
 			return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusOk, Detail: "native backend notification tier is available"}
 		}
 	}
-	if tier := notify.FirstDesktopTier(os.Getenv, notifyExists, run.Exec); tier != nil {
+	if tier := sinks.FirstDesktopTier(os.Getenv, notifyExists, run.Exec); tier != nil {
 		return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusOk, Detail: tier.Name + " tier is available"}
 	}
 	return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusWarn, Detail: "no desktop notification tier is available"}
@@ -70,13 +71,13 @@ func CheckNotifiers(ctx context.Context, orchDir types.OrchDir, current *types.O
 	if len(notifiers) > 0 {
 		replacement = notifiers
 	}
-	notifierRegistry := notify.CreateNotifierRegistry(orchDir, settings.InstallSettingsOf(*current), replacement, notify.NotifierRegistryOptions{
+	notifierRegistry := sinks.CreateNotifierRegistry(orchDir, settings.GlobalSettingsOf(*current), replacement, sinks.NotifierRegistryOptions{
 		Logger: logger,
 		Getenv: os.Getenv,
 		Exists: notifyExists,
 		Runner: run.Exec,
 		DingAvailable: func() bool {
-			return notify.SoundAvailable(os.Getenv)
+			return sinks.SoundAvailable(os.Getenv)
 		},
 		PlayDing: func(context.Context) bool { return false },
 		Fetch:    notify.PostWebhook,
@@ -132,7 +133,7 @@ func CheckNotifiers(ctx context.Context, orchDir types.OrchDir, current *types.O
 			if notifier := notifierRegistry.NotifierFor(entry); notifier != nil {
 				declared = notifier.Remediation()
 			}
-			remediation := notify.NotifierRemediation(adapter, notifyConfigOf(entry), declared)
+			remediation := sinks.NotifierRemediation(adapter, notifyConfigOf(entry), declared)
 			reason := "unavailable"
 			if value, found := result["reason"]; found {
 				reason = notifyText(value)
@@ -161,17 +162,17 @@ func notifyText(value any) string {
 // CheckNotifySinks reports each configured sink that cannot deliver on this host.
 func CheckNotifySinks(current *types.OrchSettings, bins types.BinaryStatus) types.CheckResult {
 	const id, label = "notify-sinks", "Notification sinks"
-	var sinks []types.NotifyEntry
+	var entries []types.NotifyEntry
 	if current != nil {
-		sinks = current.Notify
+		entries = current.Notify
 	}
-	if len(sinks) == 0 {
+	if len(entries) == 0 {
 		return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusOk, Detail: "no notify sinks configured"}
 	}
 
 	desktop := CheckNotifications(bins)
 	unavailable := []string{}
-	for index, sink := range sinks {
+	for index, sink := range entries {
 		name := sink.ID + " sink #" + strconv.Itoa(index+1)
 		switch sink.ID {
 		case "webhook":
@@ -195,15 +196,15 @@ func CheckNotifySinks(current *types.OrchSettings, bins types.BinaryStatus) type
 				}
 			}
 			binary := ""
-			if argv := notify.CommandArgv(command); len(argv) > 0 {
+			if argv := sinks.CommandArgv(command); len(argv) > 0 {
 				binary = argv[0]
 			}
 			if binary == "" || !util.BinaryOnPath(os.Getenv, binary, string(host.HostOsCurrent())) {
 				unavailable = append(unavailable, name+" binary "+orchjson.Quote(binary)+" is not on PATH")
 			}
 		case "sound":
-			if !notify.SoundAvailable(os.Getenv) {
-				unavailable = append(unavailable, name+" has no sound player: install "+strings.Join(notify.SoundTierBinaries(), " or "))
+			if !sinks.SoundAvailable(os.Getenv) {
+				unavailable = append(unavailable, name+" has no sound player: install "+strings.Join(sinks.SoundTierBinaries(), " or "))
 			}
 		default:
 			if desktop.Status != types.CheckStatusOk {
@@ -215,5 +216,5 @@ func CheckNotifySinks(current *types.OrchSettings, bins types.BinaryStatus) type
 	if len(unavailable) > 0 {
 		return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusWarn, Detail: "undeliverable: " + strings.Join(unavailable, "; ")}
 	}
-	return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusOk, Detail: util.CountOf(float64(len(sinks)), "configured sink") + ", all deliverable"}
+	return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusOk, Detail: util.CountOf(float64(len(entries)), "configured sink") + ", all deliverable"}
 }

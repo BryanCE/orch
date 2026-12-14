@@ -2,6 +2,21 @@
 
 Everything here lands before the port is done. Nothing is dropped; an item leaves this file only when its change has landed and `bun check` is clean. Each item names the check that proves it.
 
+## How this job runs
+
+- About 20 agents at once: 8 luna agents through `orch-go`, and haiku subagents of the lead for the rest. luna takes lookups and mechanical edits. haiku takes the harder code.
+- An agent types its task and reports. It runs no check, no vet, no test, no build.
+- The lead runs the checks at a checkpoint: `bun check`, then the tests of the touched files. Each failure goes straight back out as an exact fix task. No checkpoint ends with errors left behind.
+- Between checkpoints nobody waits. While one wave runs, the lead writes the next.
+- Bryan runs `bun run protocol`, `bun run build:orch:dev` and every command Rule 1 names. A wave that needs one is handed over with the one command, and work goes on in the areas that do not depend on it.
+- Evidence for sections 10 to 18 is in `go-port/audit/`: reports `T1` to `T8` and the metric tables.
+
+## Checkpoint owed now
+
+- [ ] `bun check` has not run since the rename of "install" to "global" for the settings file: 172 changed files, `openapi.json` and `settings-schema.json` regenerated, the install rebuilt.
+- [ ] `packages/orch-go/internal/types/settings.go:431`: `SettingSourceGlobal` is `"install"`. TypeScript's `SettingSource` at `packages/orch/src/types/settings.ts:125` says `"global"`. Set it to `"global"`.
+- [ ] `orch settings <key> '[]' --local` deletes the key from the local file. It must write the empty list, so the project overrides the global value with nothing.
+
 ## 00. Settings are the base layer of the runtime
 
 Bryan's design, both sides, TypeScript first and Go in parity:
@@ -81,6 +96,10 @@ Listed with sources in `go-port/findings/open-after-compile.txt`.
 - [ ] Windows: TUI `SetRawMode`, `TerminalSize`, `OnResize` are unimplemented.
 - [ ] Windows pty has no `Pid()`.
 - [ ] Held screen replay drops margins, the saved cursor, protected cells and guest palette colours.
+- [ ] `orch-go settings` with no terminal exits 1 with `inappropriate ioctl for device`. `orch settings` prints the table of every setting and exits 0.
+- [ ] `orch-go settings --json` reports `"source": "install"` on 67 keys where `orch` reports `"global"`: the constant under "Checkpoint owed now".
+- [ ] `orch-go help spawn` lists `--plexer` as `herdr, tmux, orca`. `orch help spawn` lists `herdr, tmux, orca, headless, held`.
+- [ ] Verbs compared so far through both binaries, same output and exit code: `status`, `status --capacity`, `whoami`, `models --search`, `help settings`, `questions`, `orchs`, `runs`, `queue`. Compare every other verb the same way and list each difference here.
 
 ## 3. Exported TypeScript functions with no Go function: 53
 
@@ -127,3 +146,130 @@ The work on this port runs through `orch-go`. Each weak spot it shows goes here.
 - [ ] An agent that edits Go cannot compile it (no go command is its to run), so a wave lands with what only a compiler catches: an import nothing uses, a package used with no import, and a deleted helper still called from another file of the same package (D4 left `viewOf`, `viaJSON`, `asWire` callers in `space.go`, `session.go`, `grant-signer.go`; D5 left `sortedKeys` callers in apigen). Each surfaced one package per `bun check`. A Go verify command that type-checks the edited packages would catch them in the agent's own turn.
 - [ ] Two agents running `bunx tsc` at once queue on the lock, and the second reports `blocked: orch lock: holding "bunx tsc"` though nothing failed. A verify step that waits on a lock should report waiting, not blocked.
 - [ ] While orchd is down, the Claude hook refuses every tool call, edits included, with "orchd did not answer". A build that breaks orchd leaves the agent unable to fix the break. A tool call that changes no agent, process or fleet state must not depend on orchd answering.
+- [ ] After `orch-go close` of a done agent, the monitor printed `EXITED audit-apigen done→exited`, then `DONE audit-apigen exited→done`, then `EXITED` again. An exited agent must not report `done` again.
+
+## 10. The Go orchd runs
+
+The Go orchd is written: about 55,000 lines under `internal/daemon/server`, `store`, `backends`, `adapters`, `hosts`, `presence`, `control`, `entities`, `acp` and `agent`, with a real entrypoint in `cmd/orchd/main.go`. It has never booted on an orch dir. Every `orch-go` command so far was answered by `dist/daemon/orchd.js`.
+
+- [ ] `build:go` in `packages/orch/package.json:32` also builds `./cmd/orchd` to `dist/bin/orchd-go`.
+- [ ] `DaemonEntrypoint` in `internal/daemon/client/process.go:25-30` returns `dist/bin/orchd-go` for the Go CLI. `ORCHD_ENTRYPOINT` still overrides it. `orch` starts `orchd.js` and `orch-go` starts `orchd-go`; either CLI talks to either orchd (plan, spec 4).
+- [ ] Rewrite `go-port/plan.md` "Open: what a Go orch runs under" to that ruling, with what `RunningRuntime` reports for a Go binary.
+- [ ] `DefaultOwnershipDeps.Start` detaches the replacement orchd from the process group (also in section 2).
+- [ ] First boot, Bryan's to run: a scratch `ORCH_DIR`, `ORCHD_ENTRYPOINT=dist/bin/orchd-go`, then every read verb, then one headless spawn, dispatch, result and close. Every failure becomes a line here.
+- [ ] The orchd harness of section 7: the TypeScript CLI tests against the Go orchd, `NOT_PORTED` for a missing route, the passing count as the measure.
+- [ ] The interchange test (plan, spec 7): stop one orchd, start the other on the same orch dir, and every agent, lease, queue task, question and setting carries over. Both directions.
+- [ ] `orchd.lock` holds: a second orchd of either language refuses to start on a held orch dir (plan, spec 8).
+
+## 11. A Go install needs no JavaScript
+
+Done when `orch-go` and `orchd-go` install and run on a machine with no node and no bun. Evidence: `go-port/audit/T4-js-needs.md`.
+
+- [ ] Help text: `cmd/orch/main.go:31-35` and `internal/cli/doc.go:18-25` read `help/<name>.md` from the package tree. Embed it in the binary.
+- [ ] Skills: `internal/setup/skills.go:37-50,116-128` copies from `<packageRoot>/skills`. Embed them.
+- [ ] Package identity and version: `internal/util/util.go:133-146` reads `package.json`. Stamp it at build time through `internal/buildstamp`.
+- [ ] Bridge bundles: `internal/bridge-bundles/metadata.go:16-18` and `internal/adapters/pi.go:455-456,496-505` read `dist/extensions/<name>.js`; `internal/adapters/claude-plugin.go:82-86` and `claude.go:483-484` read `dist/extensions/claude-mod.js`. A pi extension and the Claude mod are TypeScript a harness loads, so they stay JavaScript. Embed the built files in the Go binary and write them out at setup.
+- [ ] Hook shims: `internal/adapters/claude-hooks.go:26-34` and `codex-notify.go:20-28` point at `dist/scripts/claude-hooks.js` and `codex-notify.js` and run them under the configured runtime (`internal/runtime/runtime.go:52-70`). Section 6 ports both to Go commands; the Go adapters then name those.
+- [ ] `orch lock`: `internal/util/util.go:128-129` and `internal/policy/command-gate.go:99-101` name `<packageRoot>/dist/bin/orch.js`. Name the caller's own CLI (also in section 9).
+- [ ] `scripts/wsl-toast.ps1`: `internal/notify/sinks.go:80-104` resolves it from the package tree. Embed it.
+- [ ] Install: the only install path is `npm pack` and `npm install -g` (`packages/orch/package.json:42`), and the package declares a node engine (`:76-77`). Add a Go install: the two binaries, built by `go build`, placed with no npm.
+- [ ] Parity tests start `bun` (`internal/parity/parity.go:22-46`). That stays a test-time need; see section 17.
+
+## 12. Every contract has a spec
+
+A port generates from a spec file. These contracts exist only as TypeScript code today, so Go copied each by hand and a third port would again. Evidence: `go-port/audit/T1-contracts.md`. Each gets a schema in `src/protocol/`, an entry in the export, and generated Go.
+
+- [ ] Socket framing: newline-delimited UTF-8 JSON, and the connection behavior around it (`src/daemon/client/socket.ts:149-175`). State the framing in the protocol document.
+- [ ] Presence files on disk: the record, the JSONL histories and the schema stamp (`src/presence/schema.ts:10-25`).
+- [ ] Host link: the handshake, the SSH command and the link states (`src/hosts/link.ts:36-100`). The greeting shape is exported; the rest is not.
+- [ ] garm's JSON protocol: the requests orch sends and the replies it parses (`src/grants/garm/index.ts:18-50`). garm owns it, so garm publishes the schema and orch generates from it.
+- [ ] CLI `--json` output: one schema per verb. Today each is command code (`src/commands/daemon.ts:135-155` and the rest).
+- [ ] Exit codes: one table of every code each verb exits with (`src/commands/events.ts:131-138`, `src/commands/results.ts:103`).
+- [ ] Help text: `help/*.md` is authored markdown outside `x-orch-cli`. Name each help file in the catalogue, so a port ships the same text.
+- [ ] Monitor and event lines: the rendered `line` is a bare string (`src/protocol/lines.ts:27-32`). State its grammar or carry the fields.
+- [ ] `STATUS_BY_CODE`: `internal/protocol/http.go:6` is a hand copy of `src/protocol/http.ts:4`. Export it in `x-orch-constants` and generate it.
+- [ ] Store migrations: `store-schema.json` lists tables and columns; the migration order and SQL come from `drizzle/*/migration.sql`. State in the plan that the SQL files are the spec.
+
+## 13. The protocol document
+
+`packages/orch/protocol/openapi.json`, written by `scripts/protocol/export.ts` and `scripts/protocol/openapi.ts`. It is 641 KB compact: 130 operations, 330 component schemas. Each item changes the document, so each ends with Bryan's `bun run protocol`.
+
+- [ ] Method results stated twice: `x-orch-methods` writes 84 results inline, and each equals its `<Method>Result` component. `lineSchemas` (`export.ts:282`) writes a `$ref` to that component. Go's generated output does not change.
+- [ ] Method params stated twice: `x-orch-methods` writes 100 params inline, and `<Method>Body` restates their properties (`openapi.ts:127`). Name each whole params schema `<Method>Request` in `components.schemas` and `$ref` it from `x-orch-methods`. In Go, `wire.<Method>Params` becomes an alias of `orchd.<Method>Request` and `methods.gen.go` (3,182 lines) shrinks to aliases and the handler table; handlers move to the generated field types.
+- [ ] Undecided: how `<Method>Body` stops restating the params properties, since a body is a subset of the params and a `$ref` cannot name a subset.
+- [ ] Error responses: every operation lists the same seven statuses with every code (`openapi.ts:147-157`), so `report-result` claims `MONITOR_ARMED`. Put each status in `components.responses` once and `$ref` it. A code only some methods answer is listed for those methods alone, from a table in `src/protocol/http.ts`: `MONITOR_ARMED` is `subscribe-events` only (`src/daemon/server/rpc.ts:357`).
+- [ ] Open objects: 372 of 428 objects accept unknown keys, because `z.object` accepts and strips them. Make every protocol object `z.strictObject` (323 `z.object(` under `src/protocol/`, 41 already strict), so an unknown key is `INVALID_PARAMS` on both sides and the document says `additionalProperties: false`.
+- [ ] Tagged unions: 39 `oneOf` unions are tagged and none says so. 31 write their variants inline: name each variant with `.meta({ id })`. All 39 get `discriminator` with `propertyName` and `mapping`. In Go the numbered variant types take those names.
+- [ ] Stream answers: the two `itemSchema` unions of `ReplyLine`, `ErrorLine` and the pushed line (`openapi.ts:67`) get a discriminator.
+- [ ] Untagged unions: `SigningView` and `WorktreesCleaned` get a tag. `JsonValue` stays untagged.
+- [ ] Property names: the wire is camelCase. The 115 snake_case properties are settings keys (`TunedSettings` 111, `TunedCommandRule` 1, `Host` 1) and `EnrolledKey` (2, as `garm enroll` prints it). Add an export check: a snake_case property anywhere else fails the export.
+- [ ] Components no path names: `RequestLine`, `ServerLine`, `DaemonRegistration`, `LockRecord`, `DaemonPort`, `TunedSettings`, `GuardRefusalCode`, `SubscribeEventsResult`, `WatchResult`, `AttachResult`, `AttachScreenResult`. Each is a real contract: the line protocol, the discovery files, a settings read, a stream's reply. Give each a reference that says what it is, so a generator that prunes keeps it.
+- [ ] Identical components: `SessionClaim` and `RegisterSessionBody`; `RenameBody` and `SpaceRenameBody`; `OrchPairBody` and `OrchUnpairBody`; `ClearSessionBody`, `AbortBody` and `GrantChallengeBody`; `CatalogueRefreshBody` and `NotifierProbeBody`; `LeaseResult`, `SpaceRow` and `Orphan`; `PeerQuestionsResult` and `QuestionsResult`; `PeerReadBody` and `AgentReadBody`; `HostScanBody` and `HostKeyBody`. Where two are one concept, one schema is named and both use it.
+- [ ] Operation descriptions: none of the 130 has one. Each route in `src/protocol/route-table.ts` gets a description, and the export fails on a route without one.
+- [ ] `x-orch-routes` restates `paths` (26 KB): method, verb, path, tag, summary, internal, stream. `apigen/routes.go` reads those from `paths`, and the section goes.
+- [ ] The private sections a stock generator ignores: `x-orch-methods`, `x-orch-constants`, `x-orch-settings-defaults`, `x-orch-session-env`, `x-orch-checks`, `x-orch-cli`, and the per-schema `x-orch-check`, `x-orch-nonoptional`, `x-orch-pattern-message`. Write one page, `docs/protocol-extensions.md`, that defines each: what it holds and what a port's generator does with it.
+- [ ] `OPENAPI_VERSION` is `"3.2.1"` (`openapi.ts:10`). Confirm a stock generator for one more target language loads the document, and record which.
+
+## 14. Layers in Go
+
+Rule 21 holds in TypeScript through `scripts/check-layers.ts`. Nothing holds it in Go. Evidence: `go-port/audit/T5-go-layers.md`, `go-port/audit/go-imports.tsv`.
+
+- [ ] A Go layers check in `check:go`: the client, server and shared lists of `check-layers.ts`, mapped to Go packages, enforced transitively over imports, with a baseline that only shrinks.
+- [ ] The Go CLI links the store. `internal/commands/queue.go:15` imports `internal/queue`, which imports `internal/store`; TypeScript's `src/commands/queue.ts:1` imports types only. Move the queue's types to a shared package.
+- [ ] Eight command files import `internal/identity`, which imports `internal/store`, `localprocess` and `processidentity`: `whoami.go:12`, `agent-read.go:10`, `resolve.go:10`, `orchs.go:14`, `attach.go:25`, `runs.go:13`, `daemon.go:17`, `self.go:12`, and `lifecycle/index.go:16`, `lifecycle/close/close.go:17`, `verbs/host.go:20`. Split `internal/identity` so what a client needs sits in a shared package and `self.go` and `ancestry.go` stay server.
+- [ ] `internal/commands/verbs` imports `internal/presence`.
+- [ ] `internal/setup/composition` imports `internal/policy/authority`, which imports `internal/worktrees`.
+- [ ] `internal/commands/signer.go:18` imports `internal/grants/garm`. Only the terminal PIN flow may: mirror `src/grants/garm/terminal.ts`.
+- [ ] `internal/policy` is one Go package where TypeScript marks `caller`, `close-authority`, `orphan`, `ownership` and `space` server and the rest shared. Split it the same way.
+- [ ] `internal/shared/session` imports `internal/policy`.
+- [ ] The Go orchd links CLI code. `internal/daemon/server/command-names.go`, `fleet-rows.go` and `work-loop.go` import `internal/commands` or `internal/commands/status`, which pulls in `internal/tui`. Move what they need to a shared package.
+- [ ] Client code that acts on the machine itself: `internal/commands/lock.go:98` starts a shell; `internal/daemon/client/process.go:303-326` starts processes; `internal/daemon/client/reach.go:213` opens the orch log. The first two match the four lines left in `packages/orch/layers-baseline.json`; clear them on both sides.
+
+## 15. One declaration per shape
+
+Evidence: `go-port/audit/T2-apigen.md`.
+
+- [ ] Nine enums in `internal/types/` are hand copies of generated ones in `internal/orchd/orchd.gen.go`: `MailDelivery`, `UpdateChannel`, `NotificationPosition` (`types/settings.go:100-121`), `FormId` (`types/form.go:21-36`), `ThinkingLevel`, `Role` (`types/policy.go:26-58`), `BackendId`, `TileFirstSplit` (`types/backend.go:338-352,491-501`), `CouncilContext` and `CouncilStopMode` (`types/council.go:66-88`). Each becomes an alias of the generated type.
+- [ ] `SettingSource` and every other hand-written Go constant whose value TypeScript also declares: export it and generate it.
+- [ ] Settings are declared twice: `OrchSettings` and `GlobalSettings` by hand (`types/settings.go:143-181,374-420`), `SettingsFile` generated (`types/settings-file.gen.go`). Generate the resolved shape from `TunedSettings` and delete the hand one.
+- [ ] JSON round trips between a hand type and a generated one: `settings/read.go:240-249,320`, `settings/project.go:137-169`, `settings/write.go:53-88,348,562-604`, `settings/registry.go:149-169,231-252`, `agent/read.go:353-422`, `acp/session.go:417-421`, `commands/logs.go:105-112`, `hosts/link/link.go:748-755`, `daemon/server/handlers/lifecycle.go:307-323`, `adapters/claude.go:636-645`. Each goes once both sides are one type.
+- [ ] `internal/runtimes` and `internal/runtime` both declare the runtime list and the default. `runtimes` goes; `settings/read.go:14` and `setup/wizard.go:7` import `runtime`.
+- [ ] Hand-built ordered JSON: `settings/write.go:247-291` and `commands/verbs/settings.go:1112,1186` each write key order by hand. Section 2's `status --json` fix, structs in TypeScript's key order, covers every JSON verb; these two use it.
+- [ ] `RetryingAsync` forwards to `RetryingSync` (`internal/retry/retry.go:65`).
+- [ ] The Go and TypeScript duplication baselines are empty. Keep them empty: raise neither gate's threshold, and after sections 13 to 16 run both scans.
+
+## 16. Deep Go packages
+
+113 Go packages. 34 are under 150 lines and 25 of 106 under `internal/` have at most one importer (`go-port/audit/go-packages.tsv`). Go is 104,321 lines without tests or generated code against 56,551 for TypeScript `src/`, about twice in nearly every directory (`go-port/audit/ts-go-loc-by-dir.tsv`). The two audit reports here, `T6` and `T7`, are thin, so the first two items redo them.
+
+- [ ] Open every Go package under 150 lines or with one importer and rule on each: it joins the package that owns its concept, or it stays with the reason.
+- [ ] For the 30 file pairs with the largest Go excess, name each cause with its line count, measured and not estimated.
+- [ ] `internal/config` (13 lines, `PlexerTimeouts`) joins the backend package that uses it.
+- [ ] `internal/sessionview` (35 lines, one getter over `orchd.SessionView`) joins `internal/agent`, its one user.
+- [ ] `internal/table` (54 lines, `RenderTable`) joins `internal/text`.
+- [ ] `internal/bridge-bundles` (19 lines) joins `internal/adapters`.
+- [ ] `internal/protocol/lines` (12 lines) and `internal/protocol/shapes` (32 lines) join `internal/protocol/wire`.
+- [ ] `internal/processidentity`, `internal/processplace` and `internal/localprocess` are one decision chain: where a process runs and whether it lives. One package owns it.
+- [ ] `internal/extensions/pi` (10 lines) and `internal/extensions/claude` (31 lines): rule on each with section 6's hook commands.
+- [ ] Backend role wrappers: `backends/herdr/index.go:203,455`, `backends/orca/index.go:421,529` and `backends/tmux/index.go:190,386` each wrap every role in its own type and method. One role adapter serves the three.
+- [ ] The nullable pointer idiom, unpack, copy to a local, re-address: `backends/orca/index.go:176-190`, `backends/herdr/index.go:190-201`, `adapters/claude.go:70-90`. One helper.
+- [ ] `parity.tsv` requires one Go file per TypeScript file, which is why Go mirrors TypeScript's file layout instead of Go's. Section 17 lifts that, and packages then merge freely.
+
+## 17. Parity for more than two implementations
+
+Evidence: `go-port/audit/T3-parity.md`.
+
+- [ ] The parity cases are the reusable part: `scripts/parity/**` prints `{calls:[{fn,args,result}]}` (`scripts/parity/calls.ts:1-29`). Write that output to committed JSON case files, so a port runs them with no bun and no TypeScript tree.
+- [ ] `internal/parity/parity.go:22-46` starts `bun <script>`. It reads the case file.
+- [ ] `check-parity.ts` fixes two roots, hashes pairs, and looks for PascalCase Go functions and Go test files (`:28-36`, `:165-198`, `:220-263`). Make the map one row per case file with one column per implementation, so a third language adds a column.
+- [ ] The hash stamp records that someone declared a pair matched; it compares no behavior (`check-parity.ts:62-89`, `:238-253`). A pair counts as matched only when a case file covers it and both sides pass.
+- [ ] `parity-baseline.json` accepts the gaps of sections 3, 4 and 7. Done when it is empty.
+
+## 18. Harness and plexer ids
+
+Rule 9: branch on a capability, never on an id. Evidence: `go-port/audit/T8-id-branches.md`.
+
+- [ ] `src/setup/notifiers.ts:356` and `internal/setup/notifiers.go:72` pick by plexer id. Ask for the notification capability.
+- [ ] `src/setup/smoke.ts:16` and `internal/setup/smoke/smoke.go:46` hard-code `headless`. Pick the backend by the capability the smoke form needs.
+- [ ] `src/daemon/server/setup.ts:317` checks the `headless` backend by id, and Go has no matching line: fix the TypeScript, then port it.
+- [ ] `internal/settings/schema.go:41,47` lists `herdr, tmux, orca` by hand. Read the generated registry.

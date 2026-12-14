@@ -88,7 +88,7 @@ function fit(text: string, width: number): string {
 function sourceTag(entry: EditorSetting): string {
   const tags: string[] = [];
   if (entry.spec.write === undefined) tags.push("[read-only]");
-  else if (entry.source.kind === "project") tags.push(`[${SOURCE_LABELS.project} over ${SOURCE_LABELS.install}]`);
+  else if (entry.source.kind === "project") tags.push(`[${SOURCE_LABELS.project} over ${SOURCE_LABELS.global}]`);
   else if (entry.source.kind === "orchd") tags.push("[orchd]");
   else tags.push(`[${SOURCE_LABELS[entry.source.kind]}]`);
   if (entry.agentWritable) tags.push("[agent]");
@@ -284,7 +284,7 @@ function visibleWindow(lines: readonly string[], focusLine: number, budget: numb
 
 /** The header: the file every edit writes, then the other file the rows read. */
 function filesLine(screen: SettingsScreen): string {
-  const global = `${SOURCE_LABELS.install} ${screen.files.global}`;
+  const global = `${SOURCE_LABELS.global} ${screen.files.global}`;
   if (screen.files.local === null) return `editing ${global}`;
   const local = `${SOURCE_LABELS.project} ${screen.files.local}`;
   return screen.editing === "local" ? `editing ${local}  (keys not set here show ${global})` : `editing ${global}  (${local} overrides it here)`;
@@ -327,7 +327,7 @@ export function settingsFrame(
     ...windowed,
     "",
     dim(` ${focused?.spec.help ?? ""}`),
-    focused?.source.kind === "project" ? dim(fit(` ${SOURCE_LABELS.install} value, which the ${SOURCE_LABELS.project} value replaces here: ${displaySetting(focused.source.overrides, focused.spec.type)}`, columns - 1)) : "",
+    focused?.source.kind === "project" ? dim(fit(` ${SOURCE_LABELS.global} value, which the ${SOURCE_LABELS.project} value replaces here: ${displaySetting(focused.source.overrides, focused.spec.type)}`, columns - 1)) : "",
     ...overlayLines,
     dim(` ${keybar}`),
     screen.status === undefined ? "" : yellow(` ${screen.status}`),

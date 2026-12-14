@@ -1,4 +1,4 @@
-import type { InstallSettings, NotificationPosition } from "../../types/settings.ts";
+import type { GlobalSettings, NotificationPosition } from "../../types/settings.ts";
 import type { HerdrCli } from "./cli.ts";
 import { notificationText } from "../../notify/format.ts";
 import { readNotificationAnswer } from "./wire.ts";
@@ -6,7 +6,7 @@ import type { NotificationIo, Notifier } from "../../types/notify.ts";
 import { sleepSync } from "../../util.ts";
 
 /** True when herdr is one of the plexers orch launches agents into. */
-function herdrRunsAgents(settings: InstallSettings | null): boolean {
+function herdrRunsAgents(settings: GlobalSettings | null): boolean {
   return settings?.enabled.backends.includes("herdr") ?? false;
 }
 

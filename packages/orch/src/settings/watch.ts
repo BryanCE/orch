@@ -2,7 +2,7 @@ import * as filesystem from "node:fs";
 import * as path from "node:path";
 import { ensurePrivateDir, errorMessage, isDirectory } from "../util.ts";
 import { namesFile } from "./schema.ts";
-import type { InstallSettings, SettingsWatch, SettingsWatchOptions } from "../types/settings.ts";
+import type { GlobalSettings, SettingsWatch, SettingsWatchOptions } from "../types/settings.ts";
 import type { SettingsManager } from "../types/services.ts";
 
 /** What a file watch loads and hands on. */
@@ -19,7 +19,7 @@ export interface FileWatchOptions<T> {
 }
 
 /**
- * The ONE file watch every settings file goes through: the install file and each project file.
+ * The ONE file watch every settings file goes through: the global file and each project file.
  * Event driven only: a directory event is the one trigger, with no timer behind it.
  *
  * It watches a DIRECTORY, not the file: a settings file is written tmp+rename, so a file watch
@@ -110,10 +110,10 @@ export function watchFile<T>(file: string, opts: FileWatchOptions<T>): SettingsW
   return { stop, reload };
 }
 
-/** Watches the install file the manager reads, from its directory, which it makes private.
+/** Watches the global file the manager reads, from its directory, which it makes private.
  *  Taking the manager, not a path, is what keeps an orch dir from being handed in as the file:
  *  the watch then guards the dir's parent. */
-export function watchSettings<T extends InstallSettings>(settings: Pick<SettingsManager, "file">, opts: SettingsWatchOptions<T>): SettingsWatch {
+export function watchSettings<T extends GlobalSettings>(settings: Pick<SettingsManager, "file">, opts: SettingsWatchOptions<T>): SettingsWatch {
   const directory = path.dirname(settings.file);
   ensurePrivateDir(directory);
   // The first load is deliberately unguarded: settings that cannot be read at startup is fatal

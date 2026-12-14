@@ -32,5 +32,13 @@ const cases: [string, z.ZodType, unknown][] = [
 ];
 printCalls([
   ...cases.map(([fn, schema, data]) => call(fn, (value: unknown) => parsed(schema, value), data)),
-  ...["{\"shown\":true}", "{\"result\":{\"shown\":false,\"reason\":\"no\"}}", "not json", "{\"shown\":1}"].map((output) => call("readNotificationAnswer", readNotificationAnswer, output)),
+  ...[
+    "{\"shown\":true}",
+    "{\"result\":{\"shown\":false,\"reason\":\"no\"}}",
+    "not json",
+    "{\"shown\":1}",
+    "",
+    "{\"shown\":false,\"reason\":\"通知が届きません\"}",
+    "{\"result\":null}",
+  ].map((output) => call("readNotificationAnswer", readNotificationAnswer, output)),
 ]);

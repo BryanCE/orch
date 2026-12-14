@@ -14,15 +14,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
-// IsTerminal reports whether a file is a terminal.
-func IsTerminal(file *os.File) bool {
-	if file == nil {
-		return false
-	}
-	info, err := file.Stat()
-	return err == nil && info.Mode()&os.ModeCharDevice != 0
-}
-
 // failExit makes only a genuine failure exit non-zero. A warning names a situational condition
 // (outside a session, stale daemon code, a dead presence dir) that does not mean the install is
 // broken, so it is reported but never fails the command's exit code.
@@ -120,7 +111,7 @@ func CmdDoctor(ctx context.Context, services types.DaemonClient, args []string) 
 	yes := flags.Has("--yes")
 	// A TTY session that did not demand json or an unattended -y apply gets the interactive fix menu
 	// (bare `doctor` and `doctor --fix` both land here).
-	interactive := !json && !yes && IsTerminal(os.Stdin)
+	interactive := !json && !yes && util.IsTerminal(os.Stdin)
 	// Unattended: -y (or --fix with no TTY to prompt on) applies every fix, and every fix those uncover.
 	fix := !interactive && (flags.Has("--fix") || yes)
 	root, err := currentProjectRoot()

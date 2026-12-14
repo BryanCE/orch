@@ -1,4 +1,4 @@
-import { writeClaudeInstallSettings } from "./helpers/settings.ts";
+import { writeClaudeGlobalSettings } from "./helpers/settings.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { foregroundOf } from "../src/backends/shell-ready.ts";
@@ -89,7 +89,7 @@ describe("commands/lifecycle", () => {
     await withFleet(async (root, key) => {
       seedLiveProcess(root, key);
       // A Claude launch refuses an install with no Claude settings file.
-      writeClaudeInstallSettings(root);
+      writeClaudeGlobalSettings(root);
       const services = await swapServices(root);
       const submitted: string[] = [];
       const backend = new FakePanedBackend();

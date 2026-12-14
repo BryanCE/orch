@@ -201,7 +201,7 @@ func CheckProjectSettings(ctx context.Context, project *types.ProjectSettings) t
 		return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusSkip, Detail: "settings unavailable"}
 	}
 	if project.File == nil {
-		return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusOk, Detail: "this directory holds the install file, so it has no project file"}
+		return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusOk, Detail: "this directory holds the global file, so it has no project file"}
 	}
 	if project.State.Kind == "none" {
 		return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusOk, Detail: "no " + *project.File}
@@ -211,7 +211,7 @@ func CheckProjectSettings(ctx context.Context, project *types.ProjectSettings) t
 		if project.State.Message != nil {
 			message = *project.State.Message
 		}
-		return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusFail, Detail: message + "\nThe install settings apply until it is fixed."}
+		return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusFail, Detail: message + "\nThe global settings apply until it is fixed."}
 	}
 	return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusOk, Detail: *project.File}
 }

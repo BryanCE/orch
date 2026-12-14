@@ -58,7 +58,7 @@ export function writeProjectSettingsFixture(directory: string, settings: Project
 }
 
 /** The settings and plugin module a Claude launch needs. */
-export function writeClaudeInstallSettings(orchDir: OrchDir): string {
+export function writeClaudeGlobalSettings(orchDir: OrchDir): string {
   const file = claudeSettingsPath(orchDir);
   mkdirSync(path.dirname(file), { recursive: true });
   writeFileSync(file, "{}\n");

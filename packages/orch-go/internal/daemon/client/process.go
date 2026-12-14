@@ -18,16 +18,18 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 const hashLength = 12
 
-// DaemonEntrypoint returns the daemon entrypoint configured for this process.
-func DaemonEntrypoint(getenv func(string) string, packageRoot string) string {
+// DaemonEntrypoint returns the orchd this CLI starts: ORCHD_ENTRYPOINT when it is set, else the orchd
+// binary installed beside the running executable.
+func DaemonEntrypoint(getenv func(string) string) (string, error) {
 	if value := getenv("ORCHD_ENTRYPOINT"); value != "" {
-		return value
+		return value, nil
 	}
-	return filepath.Join(packageRoot, "dist", "daemon", "orchd.js")
+	return util.Sibling(util.BinaryOrchd)
 }
 
 // ReadDaemonCodeSkew returns the live daemon code hash difference, when present.

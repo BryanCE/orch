@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
+	selfid "github.com/BryanCE/orch/packages/orch-go/internal/identity/self"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
 	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
@@ -42,7 +42,7 @@ func stampGovernance(ctx context.Context, state *DaemonState, params json.RawMes
 		return nil, operatorOnly("--space")
 	}
 	withoutActor(value)
-	self, err := identity.SelfIdentityOf(ctx, db, credential)
+	self, err := selfid.SelfIdentityOf(ctx, db, credential)
 	if err != nil {
 		return nil, err
 	}
@@ -50,7 +50,7 @@ func stampGovernance(ctx context.Context, state *DaemonState, params json.RawMes
 		return schema.Encode(value), nil
 	}
 	value.Set("actor", &schema.Value{Kind: schema.String, Str: self.ID})
-	space, err := identity.SpaceOfAgent(ctx, db, self.ID)
+	space, err := selfid.SpaceOfAgent(ctx, db, self.ID)
 	if err != nil {
 		return nil, err
 	}

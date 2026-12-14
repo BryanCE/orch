@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
+	selfid "github.com/BryanCE/orch/packages/orch-go/internal/identity/self"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
@@ -72,7 +72,7 @@ func RequirePaired(ctx context.Context, s *store.Store, from, target string) err
 }
 
 func leadingCallerID(ctx context.Context, s *store.Store, credential orchd.Caller) (string, error) {
-	self, err := identity.SelfIdentityOf(ctx, s, credential)
+	self, err := selfid.SelfIdentityOf(ctx, s, credential)
 	if err != nil {
 		return "", err
 	}

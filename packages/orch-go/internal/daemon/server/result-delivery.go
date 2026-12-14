@@ -11,7 +11,7 @@ import (
 )
 
 // DeliverTaskResult sends a settled task's result to its enqueuer, not its runner.
-func DeliverTaskResult(ctx context.Context, db *store.Store, install *types.InstallSettings, taskID string, logger types.Logger) error {
+func DeliverTaskResult(ctx context.Context, db *store.Store, install *types.GlobalSettings, taskID string, logger types.Logger) error {
 	task, err := db.TaskByID(ctx, taskID)
 	if err != nil || task == nil {
 		return err

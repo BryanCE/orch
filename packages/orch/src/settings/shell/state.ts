@@ -16,7 +16,7 @@ import type { BrowsingState, EditingState, EditorSetting, EditorState, RowSource
 
 /** A settings file's raw root, read through its manager. A project file that is absent or
  *  unreadable is empty: `fileProblem` shows its error, and a write to it is refused. An absent or
- *  unreadable install file is an error. */
+ *  unreadable global file is an error. */
 function rawRoot(manager: Pick<SettingsManager, "file" | "text">, absentIsEmpty: boolean): Record<string, unknown> {
   try {
     const text = manager.text();
@@ -34,11 +34,11 @@ function holds(root: Record<string, unknown>, key: string): boolean {
   return valueAtPath(root, key.split(".")) !== undefined;
 }
 
-/** The two files the editor reads and writes: the install file every project inherits, and
- *  this directory's project file over it. `project` is null in the install's own directory.
+/** The two files the editor reads and writes: the global file every project inherits, and
+ *  this directory's project file over it. `project` is null in the global file's own directory.
  *  `signer` is the grant signer's row, which orchd holds; null when orchd did not answer. */
 export interface SettingsLayers {
-  readonly install: SettingsManager;
+  readonly global: SettingsManager;
   readonly project: SettingsManager | null;
   readonly signer: SignerRow | null;
   /** Make one write: run it against the files, then have orchd write them. Throws the refusal. */
@@ -47,30 +47,30 @@ export interface SettingsLayers {
   readonly prompts: (change: PromptChange) => Promise<ResultOf<"prompt-entries">>;
 }
 
-/** The manager whose reads give the settings in force here: the project's merge, or the install's. */
+/** The manager whose reads give the settings in force here: the project's merge, or the global file's. */
 function shownManager(layers: SettingsLayers): SettingsManager {
-  return layers.project ?? layers.install;
+  return layers.project ?? layers.global;
 }
 
 /** Which file every edit writes: the global file (`orch settings`), or the local file (`orch settings --local`). */
 export type SaveMode = { readonly kind: "global" } | { readonly kind: "local"; readonly local: SettingsManager };
 
-/** Rebuild every row from disk: the value in force, the file it comes from, and the install
+/** Rebuild every row from disk: the value in force, the file it comes from, and the global
  *  value a project value replaces. Both editors show the same rows. */
 export function loadEntries(layers: SettingsLayers): EditorSetting[] {
   const project = layers.project === null ? {} : rawRoot(layers.project, true);
-  const install = rawRoot(layers.install, false);
+  const global = rawRoot(layers.global, false);
   const settings = shownManager(layers).current();
-  const installSettings = layers.install.current();
+  const globalSettings = layers.global.current();
   const sourceOf = (spec: SettingSpec): RowSource => {
-    if (holds(project, spec.key)) return { kind: "project", overrides: spec.read(installSettings) };
-    return holds(install, spec.key) ? { kind: "install" } : { kind: "default" };
+    if (holds(project, spec.key)) return { kind: "project", overrides: spec.read(globalSettings) };
+    return holds(global, spec.key) ? { kind: "global" } : { kind: "default" };
   };
   const rows: EditorSetting[] = SETTINGS_REGISTRY.map((spec) => ({ spec, value: spec.read(settings), source: sourceOf(spec), agentWritable: agentMayWriteSetting(settings, spec.key) }));
   return layers.signer === null ? rows : withSignerRow(rows, layers.signer);
 }
 
-/** The project file's error when it is there but invalid. Its rows show the install's values,
+/** The project file's error when it is there but invalid. Its rows show the global file's values,
  *  and a save to it is refused until it is fixed. */
 function fileProblem(layers: SettingsLayers): string | undefined {
   const project = layers.project;
@@ -97,12 +97,12 @@ export interface Session {
 
 /** The file every edit, clear and allow writes, and whose values an edit starts from. */
 export function editTarget(session: Session): SettingsManager {
-  return session.save.kind === "local" ? session.save.local : session.layers.install;
+  return session.save.kind === "local" ? session.save.local : session.layers.global;
 }
 
 /** Why the local editor refuses to write `spec`: a global-only key has no place in a local file. */
 export function localRefusal(session: Session, spec: SettingSpec): string | undefined {
-  return session.save.kind === "local" && spec.scope === "install" ? `${spec.key} is global only. Edit it with orch settings, without --local` : undefined;
+  return session.save.kind === "local" && spec.scope === "global" ? `${spec.key} is global only. Edit it with orch settings, without --local` : undefined;
 }
 
 export function asBrowsing(state: EditorState): BrowsingState {
@@ -147,9 +147,9 @@ export function refocusVisible(session: Session): void {
 }
 
 export function screenOf(session: Session): SettingsScreen {
-  const { install, project } = session.layers;
+  const { global, project } = session.layers;
   return {
-    files: { local: project?.file ?? null, global: install.file },
+    files: { local: project?.file ?? null, global: global.file },
     editing: session.save.kind,
     entries: session.state.settings,
     focusedIndex: session.state.focusedIndex,

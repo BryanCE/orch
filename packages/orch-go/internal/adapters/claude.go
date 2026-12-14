@@ -23,7 +23,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
-	"github.com/BryanCE/orch/packages/orch-go/internal/runtime"
 	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
@@ -299,15 +298,17 @@ func WorkerSettingsFile(install string, current *schema.Value, worker types.Work
 	return file, nil
 }
 
-// claudeHookEventsOf builds orch's hook entries, one per Claude hook event, with the runtime the settings declare.
-func claudeHooks(getenv func(string) string, root string, orchDir types.OrchDir, settingsValue types.OrchSettings) *schema.Value {
-	shim := ClaudeHookShimPath(root)
-	runtimeValue := runtime.OrchRuntime(settings.DeclaredRuntime(settingsValue))
+// claudeHooks builds orch's hook entries, one per Claude hook event, each running the hook binary with its event name.
+func claudeHooks() (*schema.Value, error) {
 	hooks := newObjectValue()
 	for _, event := range ClaudeHookEvents {
+		commandLine, err := ClaudeHookCommand(event)
+		if err != nil {
+			return nil, err
+		}
 		command := newObjectValue()
 		command.Set("type", newStringValue("command"))
-		command.Set("command", newStringValue(ClaudeHookCommand(getenv, shim, event, runtimeValue, orchDir)))
+		command.Set("command", newStringValue(commandLine))
 		entry := newObjectValue()
 		if matcher, ok := ClaudeHookMatchers[event]; ok {
 			entry.Set("matcher", newStringValue(matcher))
@@ -315,7 +316,7 @@ func claudeHooks(getenv func(string) string, root string, orchDir types.OrchDir,
 		entry.Set("hooks", newArrayValue(command))
 		hooks.Set(event, newArrayValue(entry))
 	}
-	return hooks
+	return hooks, nil
 }
 
 // claudeModExtension is the mod: it takes each delivery as a prompt, and an agent asks by ending its turn on a question.
@@ -425,10 +426,14 @@ func expectedWorkerSettings(settingsPath string, settingsValue types.OrchSetting
 }
 
 // expectedHooksSettings is the hooks install file: the mod install file's keys with orch's hook entries.
-func expectedHooksSettings(getenv func(string) string, installed *schema.Value, root string, orchDir types.OrchDir, settingsValue types.OrchSettings) *schema.Value {
+func expectedHooksSettings(installed *schema.Value) (*schema.Value, error) {
+	hooks, err := claudeHooks()
+	if err != nil {
+		return nil, err
+	}
 	out := cloneObject(installed)
-	out.Set("hooks", claudeHooks(getenv, root, orchDir, settingsValue))
-	return out
+	out.Set("hooks", hooks)
+	return out, nil
 }
 
 // syncDerivedFile rewrites a file orch derives whole when its text differs. True when it wrote.
@@ -444,7 +449,7 @@ func syncDerivedFile(file string, contents *schema.Value) (bool, error) {
 
 // SyncWorkerSettings rewrites the worker settings, the hooks file and the plugin files when a settings change left them
 // behind: the settings path written, or nil.
-func SyncWorkerSettings(getenv func(string) string, root string, orchDir types.OrchDir, settingsValue types.OrchSettings) (*string, error) {
+func SyncWorkerSettings(root string, orchDir types.OrchDir, settingsValue types.OrchSettings) (*string, error) {
 	settingsPath := ClaudeSettingsPath(orchDir)
 	current, expected, err := expectedWorkerSettings(settingsPath, settingsValue)
 	if err != nil {
@@ -457,7 +462,11 @@ func SyncWorkerSettings(getenv func(string) string, root string, orchDir types.O
 		}
 		wrote = true
 	}
-	hooksWrote, err := syncDerivedFile(ClaudeHooksSettingsPath(orchDir), expectedHooksSettings(getenv, expected, root, orchDir, settingsValue))
+	expectedHooks, err := expectedHooksSettings(expected)
+	if err != nil {
+		return nil, err
+	}
+	hooksWrote, err := syncDerivedFile(ClaudeHooksSettingsPath(orchDir), expectedHooks)
 	if err != nil {
 		return nil, err
 	}
@@ -484,7 +493,7 @@ func expectedPluginFiles(root string, orchDir types.OrchDir, settingsValue types
 	if err != nil {
 		return nil, err
 	}
-	manifest, err := util.PackageManifestAt(root)
+	manifest, err := util.PackageManifestAt()
 	if err != nil {
 		return nil, err
 	}
@@ -555,8 +564,8 @@ func logPathValue(path string) types.LogValue {
 }
 
 // missingFromInstall reports a file the install lacks, with the command that reinstalls orch.
-func missingFromInstall(out io.Writer, file, pkgRoot string) error {
-	command, err := reinstallCommand(pkgRoot)
+func missingFromInstall(out io.Writer, file string) error {
+	command, err := reinstallCommand()
 	if err != nil {
 		return err
 	}
@@ -575,16 +584,23 @@ func installClaudeExtensions(getenv func(string) string, out io.Writer, logger t
 		return err
 	}
 	hooksPath := ClaudeHooksSettingsPath(orchDir)
-	if err := WriteWorkerSettings(hooksPath, expectedHooksSettings(getenv, expected, pkgRoot, orchDir, settingsValue)); err != nil {
+	hooks, err := expectedHooksSettings(expected)
+	if err != nil {
+		return err
+	}
+	if err := WriteWorkerSettings(hooksPath, hooks); err != nil {
 		return err
 	}
 	if _, err := fmt.Fprintf(out, "Claude Code hooks: wrote %s\n", hooksPath); err != nil {
 		return err
 	}
-	shim := ClaudeHookShimPath(pkgRoot)
+	shim, err := ClaudeHookShimPath()
+	if err != nil {
+		return err
+	}
 	if _, err := os.Stat(shim); err != nil {
 		logger.Warn("claude.shim-missing", map[string]types.LogValue{"path": logPathValue(shim)}, nil)
-		if err := missingFromInstall(out, shim, pkgRoot); err != nil {
+		if err := missingFromInstall(out, shim); err != nil {
 			return err
 		}
 	}
@@ -592,7 +608,7 @@ func installClaudeExtensions(getenv func(string) string, out io.Writer, logger t
 	if errors.Is(err, os.ErrNotExist) {
 		bundle := ClaudeModBundlePath(pkgRoot)
 		logger.Warn("claude.mod-missing", map[string]types.LogValue{"path": logPathValue(bundle)}, nil)
-		return missingFromInstall(out, bundle, pkgRoot)
+		return missingFromInstall(out, bundle)
 	}
 	if err != nil {
 		return err
@@ -681,11 +697,17 @@ func DiagnoseClaudeHooks(getenv func(string) string, root string, orchDir types.
 	if err != nil {
 		return check(types.CheckStatusFail, err.Error()+"; fix the JSON by hand")
 	}
-	shim := ClaudeHookShimPath(root)
+	shim, err := ClaudeHookShimPath()
+	if err != nil {
+		return check(types.CheckStatusFail, err.Error())
+	}
 	if _, err := os.Stat(shim); err != nil {
 		return check(types.CheckStatusWarn, shim+" is missing; fix: run orch setup")
 	}
-	expected := expectedHooksSettings(getenv, WithOrchKeys(fileSettings, settingsValue), root, orchDir, settingsValue)
+	expected, err := expectedHooksSettings(WithOrchKeys(fileSettings, settingsValue))
+	if err != nil {
+		return check(types.CheckStatusFail, err.Error())
+	}
 	if old := ReadTextFile(&hooksPath); old != nil && *old == settingsText(expected) {
 		return check(types.CheckStatusOk, "all orch Claude hooks are current ("+shim+")")
 	}
@@ -1014,7 +1036,7 @@ func (a *ClaudeAdapter) DiagnoseShim(orchDir types.OrchDir, settingsValue types.
 // Sync rewrites the worker connector switch and the plugin derived from orch's settings, returning the path written or nil.
 // A failure panics, as the TypeScript throws, since the role has no error to return.
 func (a *ClaudeAdapter) Sync(orchDir types.OrchDir, settingsValue types.OrchSettings) *string {
-	path, err := SyncWorkerSettings(os.Getenv, a.packageRoot, orchDir, settingsValue)
+	path, err := SyncWorkerSettings(a.packageRoot, orchDir, settingsValue)
 	if err != nil {
 		panic(err)
 	}

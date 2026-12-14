@@ -13,8 +13,8 @@ import (
 
 // censusBackend is a backend that answers one list of panes and counts how often it is asked.
 type censusBackend struct {
-	// The roles the census never reads are the embedded contract's, which this fake leaves unset.
-	types.Backend[types.BackendHandle]
+	// The roles the census never reads fail the test that calls them, through the embedded base.
+	unexpectedBackend
 	id      types.BackendId
 	targets []types.BackendTarget[types.BackendHandle]
 	failure error
@@ -56,8 +56,8 @@ func censusSettings(enabled ...types.BackendId) types.OrchSettings {
 }
 
 func TestEnabledBackends(t *testing.T) {
-	on := &censusBackend{id: "census-enabled"}
-	off := &censusBackend{id: "census-disabled"}
+	on := &censusBackend{unexpectedBackend: unexpectedBackend{t: t}, id: "census-enabled"}
+	off := &censusBackend{unexpectedBackend: unexpectedBackend{t: t}, id: "census-disabled"}
 	registry.RegisterBackend(on)
 	registry.RegisterBackend(off)
 	got := EnabledBackends(censusSettings("census-enabled"))
@@ -72,8 +72,8 @@ func TestEnabledBackends(t *testing.T) {
 func TestHeldCensusListsOncePerPlexerInUse(t *testing.T) {
 	clearHeld()
 	pane := types.BackendTarget[types.BackendHandle]{Handle: types.PlacedHandle("%1"), Focused: true}
-	used := &censusBackend{id: "census-used", targets: []types.BackendTarget[types.BackendHandle]{pane}}
-	idle := &censusBackend{id: "census-idle"}
+	used := &censusBackend{unexpectedBackend: unexpectedBackend{t: t}, id: "census-used", targets: []types.BackendTarget[types.BackendHandle]{pane}}
+	idle := &censusBackend{unexpectedBackend: unexpectedBackend{t: t}, id: "census-idle"}
 	registry.RegisterBackend(used)
 	registry.RegisterBackend(idle)
 
@@ -110,8 +110,8 @@ func TestHeldCensusListsOncePerPlexerInUse(t *testing.T) {
 
 func TestHeldCensusAsksAPlexerALiveAgentSitsIn(t *testing.T) {
 	clearHeld()
-	sitting := &censusBackend{id: "census-sitting"}
-	gone := &censusBackend{id: "census-gone"}
+	sitting := &censusBackend{unexpectedBackend: unexpectedBackend{t: t}, id: "census-sitting"}
+	gone := &censusBackend{unexpectedBackend: unexpectedBackend{t: t}, id: "census-gone"}
 	registry.RegisterBackend(sitting)
 	registry.RegisterBackend(gone)
 	views := map[string]orchd.AgentView{
@@ -132,7 +132,7 @@ func TestHeldCensusAsksAPlexerALiveAgentSitsIn(t *testing.T) {
 
 func TestHeldCensusNamesAPlexerThatCannotList(t *testing.T) {
 	clearHeld()
-	broken := &censusBackend{id: "census-broken", failure: errors.New("boom")}
+	broken := &censusBackend{unexpectedBackend: unexpectedBackend{t: t}, id: "census-broken", failure: errors.New("boom")}
 	registry.RegisterBackend(broken)
 	settings := censusSettings("census-broken")
 	defaultBackend := types.BackendId("census-broken")

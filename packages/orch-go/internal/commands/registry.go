@@ -92,7 +92,7 @@ func joinIds[Id ~string](ids []Id) string {
 }
 
 func adapterIdList() string { return joinIds(types.ADAPTER_IDS[:]) }
-func backendIdList() string { return joinIds(types.PlexerIds[:]) }
+func backendIdList() string { return joinIds(types.BACKEND_IDS[:]) }
 func formIdList() string    { return joinIds(types.FormIds[:]) }
 
 func formIdChoices() string {

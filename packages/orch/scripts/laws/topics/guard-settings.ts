@@ -18,7 +18,7 @@ function projectFileWith(key: string): Record<string, unknown> {
 
 function projectSets(key: string): boolean {
   try {
-    parseProjectSettingsRoot(projectFileWith(key), "project", "install");
+    parseProjectSettingsRoot(projectFileWith(key), "project", "global");
     return true;
   } catch {
     return false;

@@ -2,14 +2,14 @@
 // read the scores, and close it. The CLI parses and reports; orchd launches the members, sends
 // the rounds and scores each review.
 import { usageError } from "../cli/usage.ts";
-import { installManagerOf } from "../settings/manager.ts";
+import { globalManagerOf } from "../settings/manager.ts";
 import { projectSettings } from "../settings/project.ts";
 import { roundMean, stopRule } from "../council/stop.ts";
 import { councilLineup } from "../council/lineup.ts";
 import { renderTable } from "../table.ts";
 import { taskWithReferences } from "../worker-prompt.ts";
 import { readRpc, writeRpc } from "./daemon.ts";
-import { writeDelivery } from "./delivery.ts";
+import { writeDelivery } from "../shared/delivery.ts";
 import { contextReference } from "./prompt-file.ts";
 import { parseCommand } from "./registry.ts";
 import { formatCost } from "./runs.ts";
@@ -68,7 +68,7 @@ async function convene(services: Services, invocation: Invocation): Promise<void
   if (name === undefined) throw usageError(invocation);
   if (prompt === undefined) throw usageError(invocation, "a council reviews a subject; say what it is with --prompt");
   // The lineup, its allowlist and the launch read the council's directory's project settings.
-  const install = installManagerOf(services.settings);
+  const install = globalManagerOf(services.settings);
   const project = projectSettings(councilCwd(invocation), install);
   const settings = project.settings;
   const flags = spawnFlagsOf(invocation);

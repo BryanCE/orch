@@ -16,7 +16,7 @@ const changeWait = 5 * time.Second
 
 type handlerScene struct {
 	t       *testing.T
-	install string
+	global  string
 	project string
 	handler types.SettingsHandler
 }
@@ -39,10 +39,10 @@ func (s handlerScene) writeJSON(file string, settings map[string]any) {
 	}
 }
 
-func (s handlerScene) writeInstall(settings map[string]any) {
+func (s handlerScene) writeGlobal(settings map[string]any) {
 	s.t.Helper()
 	settings["runtime"] = "node"
-	s.writeJSON(string(SettingsPath(s.install)), settings)
+	s.writeJSON(string(SettingsPath(s.global)), settings)
 }
 
 func (s handlerScene) writeProject(settings map[string]any) {
@@ -72,8 +72,8 @@ func (s handlerScene) nextChange() func() any {
 		defer unsubscribe()
 		select {
 		case change := <-heard:
-			if change.Kind == types.SettingsChangeInstall {
-				return map[string]any{"kind": "install"}
+			if change.Kind == types.SettingsChangeGlobal {
+				return map[string]any{"kind": "global"}
 			}
 			directory := change.Directory
 			if absolute, _ := filepath.Abs(s.project); directory == absolute {
@@ -86,14 +86,14 @@ func (s handlerScene) nextChange() func() any {
 	}
 }
 
-func runHandlerScenario(t *testing.T, install map[string]any, run func(handlerScene) []any) []any {
+func runHandlerScenario(t *testing.T, global map[string]any, run func(handlerScene) []any) []any {
 	root := t.TempDir()
 	orchDir := filepath.Join(root, "orch")
-	scene := handlerScene{t: t, install: orchDir, project: filepath.Join(root, "project")}
+	scene := handlerScene{t: t, global: orchDir, project: filepath.Join(root, "project")}
 	if err := os.MkdirAll(scene.project, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	scene.writeInstall(install)
+	scene.writeGlobal(global)
 	scene.handler = CreateSettingsHandler(FileSettingsManager(types.OrchDir(orchDir)), func(string) {})
 	defer scene.handler.Stop()
 	return run(scene)
@@ -119,16 +119,16 @@ var handlerScenarios = map[string]func(*testing.T) []any{
 			return []any{before, change, s.forProject().Settings.Fleet.MaxDepth}
 		})
 	},
-	"InstallEdit": func(t *testing.T) []any {
+	"GlobalEdit": func(t *testing.T) []any {
 		return runHandlerScenario(t, map[string]any{"fleet": map[string]any{"max_depth": 2, "max_agents_per_tab": 4}}, func(s handlerScene) []any {
 			s.writeProject(map[string]any{"fleet": map[string]any{"max_depth": 3}})
-			if err := s.handler.FollowInstall(); err != nil {
+			if err := s.handler.FollowGlobal(); err != nil {
 				t.Fatal(err)
 			}
 			following := s.handler.Following()
 			before := s.forProject().Settings.Fleet.MaxAgentsPerTab
 			changed := s.nextChange()
-			s.writeInstall(map[string]any{"fleet": map[string]any{"max_depth": 2, "max_agents_per_tab": 7}})
+			s.writeGlobal(map[string]any{"fleet": map[string]any{"max_depth": 2, "max_agents_per_tab": 7}})
 			change := changed()
 			merged := s.forProject().Settings.Fleet
 			return []any{following, before, change, merged.MaxAgentsPerTab, merged.MaxDepth}
@@ -137,18 +137,18 @@ var handlerScenarios = map[string]func(*testing.T) []any{
 	"MalformedInstallKeepsLastGood": func(t *testing.T) []any {
 		return runHandlerScenario(t, map[string]any{"fleet": map[string]any{"max_depth": 2, "max_agents_per_tab": 4}}, func(s handlerScene) []any {
 			s.writeProject(map[string]any{"fleet": map[string]any{"max_depth": 3}})
-			if err := s.handler.FollowInstall(); err != nil {
+			if err := s.handler.FollowGlobal(); err != nil {
 				t.Fatal(err)
 			}
 			held := func() []any {
-				install, err := s.handler.ForProject(nil)
+				global, err := s.handler.ForProject(nil)
 				if err != nil {
 					t.Fatal(err)
 				}
-				return []any{install.Settings.Fleet.MaxAgentsPerTab, s.forProject().Settings.Fleet.MaxDepth}
+				return []any{global.Settings.Fleet.MaxAgentsPerTab, s.forProject().Settings.Fleet.MaxDepth}
 			}
 			before := held()
-			if err := os.WriteFile(string(SettingsPath(s.install)), []byte("{not json"), 0o644); err != nil {
+			if err := os.WriteFile(string(SettingsPath(s.global)), []byte("{not json"), 0o644); err != nil {
 				t.Fatal(err)
 			}
 			if err := s.handler.Reload(); err != nil {
@@ -181,7 +181,7 @@ func TestSettingsHandlerParity(t *testing.T) {
 func TestSettingsHandlerStopEndsEveryWatch(t *testing.T) {
 	runHandlerScenario(t, map[string]any{"fleet": map[string]any{"max_depth": 2}}, func(s handlerScene) []any {
 		s.writeProject(map[string]any{"fleet": map[string]any{"max_depth": 3}})
-		if err := s.handler.FollowInstall(); err != nil {
+		if err := s.handler.FollowGlobal(); err != nil {
 			t.Fatal(err)
 		}
 		s.forProject()
@@ -192,7 +192,7 @@ func TestSettingsHandlerStopEndsEveryWatch(t *testing.T) {
 			t.Fatal("still following after Stop")
 		}
 		s.writeProject(map[string]any{"fleet": map[string]any{"max_depth": 6}})
-		s.writeInstall(map[string]any{"fleet": map[string]any{"max_depth": 6}})
+		s.writeGlobal(map[string]any{"fleet": map[string]any{"max_depth": 6}})
 		select {
 		case change := <-heard:
 			t.Fatalf("heard %v after Stop", change)

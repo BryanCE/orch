@@ -48,8 +48,8 @@ func DefaultOwnershipDeps() OwnershipDeps {
 	if err != nil {
 		executable = os.Args[0]
 	}
-	entrypoint := os.Getenv("ORCHD_ENTRYPOINT")
-	if entrypoint == "" {
+	entrypoint, err := client.DaemonEntrypoint(os.Getenv)
+	if err != nil {
 		entrypoint = executable
 	}
 	return OwnershipDeps{
@@ -219,7 +219,9 @@ func AcquireDaemonLock(orchDir types.OrchDir, deps OwnershipDeps) (bool, error) 
 	files := client.DaemonRuntimeFiles(orchDir)
 	entrypoint := deps.EntryPoint
 	if entrypoint == "" {
-		entrypoint = getenv(deps, "ORCHD_ENTRYPOINT")
+		if resolved, err := client.DaemonEntrypoint(func(name string) string { return getenv(deps, name) }); err == nil {
+			entrypoint = resolved
+		}
 	}
 	if entrypoint == "" && len(deps.Args) > 1 {
 		entrypoint = deps.Args[1]

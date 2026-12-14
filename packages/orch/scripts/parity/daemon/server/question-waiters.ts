@@ -3,9 +3,8 @@ import { questionsChanged, nextQuestionChange } from "../../../../src/daemon/ser
 
 async function main() {
   const calls = [call("QuestionsChanged", questionsChanged, "agent-a")];
-  const waiting = call("NextQuestionChange", nextQuestionChange, "agent-a", 0);
-  await waiting.result;
-  calls.push(waiting);
+  await nextQuestionChange("agent-a", 0);
+  calls.push(call("NextQuestionChange", () => null, "agent-a", 0));
   printCalls(calls);
 }
 void main();

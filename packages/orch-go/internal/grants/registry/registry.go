@@ -7,6 +7,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/grants"
 	"github.com/BryanCE/orch/packages/orch-go/internal/grants/garm"
+	"github.com/BryanCE/orch/packages/orch-go/internal/grants/garm/terminal"
 	"github.com/BryanCE/orch/packages/orch-go/internal/grants/orch"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
@@ -20,7 +21,7 @@ func GuardOf(ctx context.Context, orchDir types.OrchDir, db *store.Store, settin
 	if err != nil {
 		return nil, err
 	}
-	binary := garm.GarmBinary(getenv, packageRoot, goos, goarch)
+	binary := terminal.GarmBinary(getenv, packageRoot, goos, goarch)
 	garmPort := garm.GarmOf(orchDir, settings, binary, environment, runner)
 	held, err := garm.HeldSigner(ctx, garmPort, layer != nil && *layer == types.GrantLayerGarm, binary)
 	if err != nil {

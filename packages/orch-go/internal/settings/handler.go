@@ -16,21 +16,21 @@ type heldProject struct {
 }
 
 type settingsHandler struct {
-	install      types.SettingsManager
+	global       types.SettingsManager
 	onWarn       func(string)
 	mu           sync.Mutex
 	listeners    map[int]func(types.SettingsChange)
 	nextListener int
 	projects     map[string]*heldProject
-	installWatch types.SettingsWatch
+	globalWatch  types.SettingsWatch
 	stopped      bool
 }
 
-// CreateSettingsHandler is the settings handler over install: see types.SettingsHandler. onWarn hears a
+// CreateSettingsHandler is the settings handler over global: see types.SettingsHandler. onWarn hears a
 // settings file that failed to load (the last good value stays) and a subscriber that failed.
-func CreateSettingsHandler(install types.SettingsManager, onWarn func(string)) types.SettingsHandler {
+func CreateSettingsHandler(global types.SettingsManager, onWarn func(string)) types.SettingsHandler {
 	return &settingsHandler{
-		install:   install,
+		global:    global,
 		onWarn:    onWarn,
 		listeners: map[int]func(types.SettingsChange){},
 		projects:  map[string]*heldProject{},
@@ -60,8 +60,8 @@ func (h *settingsHandler) notify(listener func(types.SettingsChange), change typ
 	listener(change)
 }
 
-// dropProjects lets go of every project: the install settings moved, so every project's merge and file
-// path may have. Each is held again, from the new install settings, the next time it is asked for.
+// dropProjects lets go of every project: the global settings moved, so every project's merge and file
+// path may have. Each is held again, from the new global settings, the next time it is asked for.
 func (h *settingsHandler) dropProjects() {
 	h.mu.Lock()
 	held := h.projects
@@ -74,7 +74,7 @@ func (h *settingsHandler) dropProjects() {
 
 func (h *settingsHandler) ForProject(directory *string) (types.ProjectSettings, error) {
 	if directory == nil {
-		return InstallOnlySettings(h.install)
+		return GlobalOnlySettings(h.global)
 	}
 	key, err := filepath.Abs(*directory)
 	if err != nil {
@@ -88,11 +88,11 @@ func (h *settingsHandler) ForProject(directory *string) (types.ProjectSettings, 
 	}
 	stopped := h.stopped
 	h.mu.Unlock()
-	file, err := ProjectFilePath(key, h.install)
+	file, err := ProjectFilePath(key, h.global)
 	if err != nil {
 		return types.ProjectSettings{}, err
 	}
-	value, err := ProjectSettings(key, h.install, readProjectFile)
+	value, err := ProjectSettings(key, h.global, readProjectFile)
 	if err != nil {
 		return types.ProjectSettings{}, err
 	}
@@ -104,7 +104,7 @@ func (h *settingsHandler) ForProject(directory *string) (types.ProjectSettings, 
 	watch, err := WatchFile(*file, FileWatchOptions[types.ProjectSettings]{
 		// A file that will not parse, such as one caught mid-save, keeps the last good value.
 		Load: func() (types.ProjectSettings, error) {
-			next, err := ProjectSettings(key, h.install, readProjectFile)
+			next, err := ProjectSettings(key, h.global, readProjectFile)
 			if err != nil {
 				return types.ProjectSettings{}, err
 			}
@@ -145,16 +145,16 @@ func (h *settingsHandler) ForProject(directory *string) (types.ProjectSettings, 
 	return value, nil
 }
 
-func (h *settingsHandler) EditInstall() types.SettingsManager {
-	return h.install
+func (h *settingsHandler) EditGlobal() types.SettingsManager {
+	return h.global
 }
 
 func (h *settingsHandler) EditProject(directory string) (types.SettingsManager, error) {
-	file, err := ProjectFilePath(directory, h.install)
+	file, err := ProjectFilePath(directory, h.global)
 	if err != nil || file == nil {
 		return nil, err
 	}
-	return ProjectSettingsManager(directory, h.install)
+	return ProjectSettingsManager(directory, h.global)
 }
 
 func (h *settingsHandler) Subscribe(listener func(types.SettingsChange)) func() {
@@ -170,22 +170,22 @@ func (h *settingsHandler) Subscribe(listener func(types.SettingsChange)) func() 
 	}
 }
 
-func (h *settingsHandler) FollowInstall() error {
+func (h *settingsHandler) FollowGlobal() error {
 	h.mu.Lock()
-	if h.installWatch != nil || h.stopped {
+	if h.globalWatch != nil || h.stopped {
 		h.mu.Unlock()
 		return nil
 	}
 	h.mu.Unlock()
 	started := false
-	watch, err := WatchSettings(h.install.File(), types.SettingsWatchOptions[types.OrchSettings]{
+	watch, err := WatchSettings(h.global.File(), types.SettingsWatchOptions[types.OrchSettings]{
 		Load: func() (types.OrchSettings, error) {
-			next, err := h.install.Reload()
+			next, err := h.global.Reload()
 			if err != nil {
 				return types.OrchSettings{}, err
 			}
 			if next == nil {
-				return types.OrchSettings{}, errors.New(AbsentSettingsMessage(string(h.install.File())))
+				return types.OrchSettings{}, errors.New(AbsentSettingsMessage(string(h.global.File())))
 			}
 			return *next, nil
 		},
@@ -196,7 +196,7 @@ func (h *settingsHandler) FollowInstall() error {
 				return
 			}
 			h.dropProjects()
-			h.emit(types.SettingsChange{Kind: types.SettingsChangeInstall})
+			h.emit(types.SettingsChange{Kind: types.SettingsChangeGlobal})
 		},
 		OnWarn: h.onWarn,
 	})
@@ -204,7 +204,7 @@ func (h *settingsHandler) FollowInstall() error {
 		return err
 	}
 	h.mu.Lock()
-	h.installWatch = watch
+	h.globalWatch = watch
 	h.mu.Unlock()
 	return nil
 }
@@ -212,30 +212,30 @@ func (h *settingsHandler) FollowInstall() error {
 func (h *settingsHandler) Following() bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	return h.installWatch != nil
+	return h.globalWatch != nil
 }
 
 func (h *settingsHandler) Reload() error {
 	h.mu.Lock()
-	watch := h.installWatch
+	watch := h.globalWatch
 	h.mu.Unlock()
 	if watch != nil {
 		watch.Reload()
 		return nil
 	}
-	if _, err := h.install.Reload(); err != nil {
+	if _, err := h.global.Reload(); err != nil {
 		return err
 	}
 	h.dropProjects()
-	h.emit(types.SettingsChange{Kind: types.SettingsChangeInstall})
+	h.emit(types.SettingsChange{Kind: types.SettingsChangeGlobal})
 	return nil
 }
 
 func (h *settingsHandler) Stop() {
 	h.mu.Lock()
 	h.stopped = true
-	watch := h.installWatch
-	h.installWatch = nil
+	watch := h.globalWatch
+	h.globalWatch = nil
 	h.listeners = map[int]func(types.SettingsChange){}
 	h.mu.Unlock()
 	if watch != nil {

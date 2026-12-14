@@ -51,7 +51,7 @@ async function repairOnce(state: RepairState, file: string, status: string | und
  * was junk.
  */
 export async function repairSettingsFile(layers: SettingsLayers): Promise<boolean> {
-  const manager = layers.install;
+  const manager = layers.global;
   const file = manager.file;
   let status: string | undefined;
   for (;;) {

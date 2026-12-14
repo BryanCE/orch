@@ -5,7 +5,7 @@ import (
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
-	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
+	"github.com/BryanCE/orch/packages/orch-go/internal/policy/placement"
 	"github.com/BryanCE/orch/packages/orch-go/internal/text"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -17,7 +17,7 @@ const contextReferencesLead = "Context for this task lives at the paths below. O
 // workerHeaderLead is the sentence every worker header opens with.
 const workerHeaderLead = "[orch worker] You work for a lead orch. Keep working to the end of the task; every question goes to the orch, not to a person."
 
-func WorkerPlaceContext(place *authority.WorkerPlace) map[string]any {
+func WorkerPlaceContext(place *placement.WorkerPlace) map[string]any {
 	if place == nil {
 		return map[string]any{}
 	}

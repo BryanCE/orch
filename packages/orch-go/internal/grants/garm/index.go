@@ -15,7 +15,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/grants/refusal"
+	"github.com/BryanCE/orch/packages/orch-go/internal/grants"
+	"github.com/BryanCE/orch/packages/orch-go/internal/grants/garm/terminal"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
@@ -147,7 +148,7 @@ type challengeReply struct {
 }
 
 // ask makes one call to garm and parses its ok result as T. A refusal comes back as a
-// refusal.GuardRefusal; a call that cannot answer comes back as an error.
+// grants.GuardRefusal; a call that cannot answer comes back as an error.
 func ask[T any](ctx context.Context, guard garmGuard, body map[string]any) (T, error) {
 	var out T
 	raw, err := guard.call(ctx, body)
@@ -161,7 +162,7 @@ func ask[T any](ctx context.Context, guard garmGuard, body map[string]any) (T, e
 }
 
 // call sends body to `garm call` and returns the ok result of its answer. It returns a
-// refusal.GuardRefusal when garm refuses.
+// grants.GuardRefusal when garm refuses.
 func (g garmGuard) call(ctx context.Context, body map[string]any) (json.RawMessage, error) {
 	input, err := json.Marshal(body)
 	if err != nil {
@@ -173,7 +174,7 @@ func (g garmGuard) call(ctx context.Context, body map[string]any) (json.RawMessa
 		Name:  g.binary,
 		Args:  []string{"call"},
 		Input: string(input),
-		Env:   GarmEnv(g.environment, g.orchDir),
+		Env:   terminal.GarmEnv(g.environment, g.orchDir),
 	})
 	if err != nil {
 		var exited *exec.ExitError
@@ -187,11 +188,11 @@ func (g garmGuard) call(ctx context.Context, body map[string]any) (json.RawMessa
 		return nil, fmt.Errorf("garm answered an unexpected shape: %w", err)
 	}
 	if answer.Refused != nil {
-		code := refusal.GuardRefusalCode(answer.Refused.Code)
-		if !slices.Contains(refusal.GuardRefusalCodes, code) {
+		code := grants.GuardRefusalCode(answer.Refused.Code)
+		if !slices.Contains(grants.GuardRefusalCodes, code) {
 			return nil, fmt.Errorf("garm refused with an unknown code %q", answer.Refused.Code)
 		}
-		return nil, refusal.GuardRefusal{Code: code, Message: answer.Refused.Message}
+		return nil, grants.GuardRefusal{Code: code, Message: answer.Refused.Message}
 	}
 	if answer.Ok == nil {
 		return nil, errors.New("garm answered neither ok nor refused")

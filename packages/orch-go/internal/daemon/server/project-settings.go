@@ -32,7 +32,7 @@ func AgentProjectDirectory(ctx context.Context, state *DaemonState, agentID stri
 }
 
 // AgentProjectSettings returns the settings of the project agentID belongs to, read now. An agent
-// orch has no row for reads the install file alone.
+// orch has no row for reads the global file alone.
 func AgentProjectSettings(ctx context.Context, state *DaemonState, agentID string) (types.ProjectSettings, error) {
 	directory, err := AgentProjectDirectory(ctx, state, agentID)
 	if err != nil {
@@ -42,7 +42,7 @@ func AgentProjectSettings(ctx context.Context, state *DaemonState, agentID strin
 }
 
 // AgentSettings returns the merged settings of agentID's project. An invalid project file leaves
-// the install's.
+// the global file's.
 func AgentSettings(ctx context.Context, state *DaemonState, agentID string) (types.OrchSettings, error) {
 	settings, err := AgentProjectSettings(ctx, state, agentID)
 	if err != nil {
@@ -51,9 +51,9 @@ func AgentSettings(ctx context.Context, state *DaemonState, agentID string) (typ
 	return settings.Settings, nil
 }
 
-// InstallSettings returns every key of the install file alone: for an orchd read that serves no
+// GlobalSettings returns every key of the global file alone: for an orchd read that serves no
 // one project.
-func InstallSettings(ctx context.Context, state *DaemonState) (types.OrchSettings, error) {
+func GlobalSettings(ctx context.Context, state *DaemonState) (types.OrchSettings, error) {
 	settings, err := state.Services.SettingsFor(nil)
 	if err != nil {
 		return types.OrchSettings{}, err
@@ -63,7 +63,7 @@ func InstallSettings(ctx context.Context, state *DaemonState) (types.OrchSetting
 
 // LockRulingSettings returns the lists a lock ruling reads: the asking agent's project's, and the
 // directory asked from when no agent orch knows asks, which is the human's own orch lock.
-// An invalid project file leaves the install's lists.
+// An invalid project file leaves the global file's lists.
 func LockRulingSettings(ctx context.Context, state *DaemonState, agent *string, cwd string) (types.OrchSettings, error) {
 	var directory *string
 	if agent != nil {

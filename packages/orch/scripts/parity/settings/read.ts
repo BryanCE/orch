@@ -16,16 +16,16 @@ const configured = (env: string | undefined, value: typeof logSetting) => {
 };
 const sourceResolutions = [
   { fallback: true },
-  { flag: false, project: true, install: false, fallback: true },
-  { project: "wrong", install: "valid", fallback: true },
+  { flag: false, project: true, global: false, fallback: true },
+  { project: "wrong", global: "valid", fallback: true },
 ];
-const settingResolutions: { flag?: unknown; project?: unknown; install?: unknown; fallback: unknown }[] = [
+const settingResolutions: { flag?: unknown; project?: unknown; global?: unknown; fallback: unknown }[] = [
   { fallback: true },
-  { flag: false, project: true, install: false, fallback: true },
-  { project: "wrong", install: "valid", fallback: true },
-  { project: ["project"], install: ["install"], fallback: emptyStrings },
-  { project: { key: "project" }, install: { key: "install" }, fallback: emptyRecord },
-  { project: 7, install: 3, fallback: 1 },
+  { flag: false, project: true, global: false, fallback: true },
+  { project: "wrong", global: "valid", fallback: true },
+  { project: ["project"], global: ["global"], fallback: emptyStrings },
+  { project: { key: "project" }, global: { key: "global" }, fallback: emptyRecord },
+  { project: 7, global: 3, fallback: 1 },
 ];
 const calls = [
   call("declaredRuntime", declaredRuntime, settings),

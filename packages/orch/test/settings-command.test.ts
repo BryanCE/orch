@@ -134,8 +134,8 @@ describe("orch settings", () => {
     });
 
     const report = settingsReport(await runSettings(directory, {}, "--json"));
-    expect(report["defaults.adapter"]).toEqual({ value: "pi", source: "install", agentWritable: false });
-    expect(report["defaults.backend"]).toEqual({ value: "headless", source: "install", agentWritable: false });
+    expect(report["defaults.adapter"]).toEqual({ value: "pi", source: "global", agentWritable: false });
+    expect(report["defaults.backend"]).toEqual({ value: "headless", source: "global", agentWritable: false });
     expect(report["model (pi)"]!.source).toBe("default");
     expect(report["model (claude)"]!.source).toBe("default");
     expect(report["fleet.max_depth"]).toEqual({ value: 1, source: "default", agentWritable: false });
@@ -452,7 +452,7 @@ describe("orch settings in a project", () => {
 
   test("an invalid project file shows its error and refuses a write", async () => {
     writeProjectSettingsText(project, '{"runtime":"node"}');
-    expect(await runProjectSettings(dir, project, {})).toContain("install-only");
-    expect((await runProjectSettingsExpectingFailure(dir, project, {}, "workers.verify_commands", '["x"]', "--local")).message).toContain("install-only");
+    expect(await runProjectSettings(dir, project, {})).toContain("global-only");
+    expect((await runProjectSettingsExpectingFailure(dir, project, {}, "workers.verify_commands", '["x"]', "--local")).message).toContain("global-only");
   });
 });

@@ -22,3 +22,16 @@ func TestProcessParity(t *testing.T) {
 		}
 	}
 }
+
+func TestDaemonEntrypointHonorsOverride(t *testing.T) {
+	getenv := func(key string) string {
+		if key == "ORCHD_ENTRYPOINT" {
+			return "/custom/orchd"
+		}
+		return ""
+	}
+	got, err := DaemonEntrypoint(getenv)
+	if err != nil || got != "/custom/orchd" {
+		t.Fatalf("DaemonEntrypoint = %q, err = %v, want /custom/orchd", got, err)
+	}
+}

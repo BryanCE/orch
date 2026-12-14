@@ -55,13 +55,13 @@ func (m *stubManager) Update(_ context.Context, mutate func(current *string) str
 
 func stubText(text string) *string { return &text }
 
-func installManager(text string) *stubManager {
-	return &stubManager{file: "/orch/settings.json", scope: types.InstallSettingsScope{}, text: stubText(text)}
+func globalManager(text string) *stubManager {
+	return &stubManager{file: "/orch/settings.json", scope: types.GlobalSettingsScope{}, text: stubText(text)}
 }
 
 // editorRow is one row of the editor, writable unless it is read-only.
 func editorRow(key, group string, writable bool) types.EditorSetting {
-	spec := types.SettingSpec{Key: key, Group: group, Help: "help for " + key, Type: types.SettingKind{Kind: types.SettingKindText}, Scope: "install"}
+	spec := types.SettingSpec{Key: key, Group: group, Help: "help for " + key, Type: types.SettingKind{Kind: types.SettingKindText}, Scope: "global"}
 	if writable {
 		spec.Write = func(types.SettingsManager, any) {}
 	}
@@ -82,32 +82,32 @@ func (s *savedWrites) save(_ context.Context, _ func() error) error {
 func stubSession(mode SaveMode, saved *savedWrites, rows ...types.EditorSetting) *Session {
 	return &Session{
 		State:  settings.CreateEditorState(rows),
-		Layers: SettingsLayers{Install: installManager("{}"), Save: saved.save},
+		Layers: SettingsLayers{Global: globalManager("{}"), Save: saved.save},
 		Save:   mode,
 	}
 }
 
 func TestRawRoot(t *testing.T) {
-	absent := &stubManager{file: "/orch/settings.json", scope: types.InstallSettingsScope{}}
+	absent := &stubManager{file: "/orch/settings.json", scope: types.GlobalSettingsScope{}}
 	root, err := rawRoot(absent, true)
 	if err != nil || len(root) != 0 {
 		t.Fatalf("an absent project file = %v, %v", root, err)
 	}
 	if _, err := rawRoot(absent, false); err == nil || err.Error() != "Could not read /orch/settings.json: it is not there" {
-		t.Fatalf("an absent install file error = %v", err)
+		t.Fatalf("an absent global file error = %v", err)
 	}
-	root, err = rawRoot(installManager(`{"fleet":{"cross_space":true}}`), false)
+	root, err = rawRoot(globalManager(`{"fleet":{"cross_space":true}}`), false)
 	if err != nil || root["fleet"] == nil {
 		t.Fatalf("a settings object = %v, %v", root, err)
 	}
-	root, err = rawRoot(installManager(`[1,2]`), false)
+	root, err = rawRoot(globalManager(`[1,2]`), false)
 	if err != nil || len(root) != 0 {
 		t.Fatalf("a root that is not an object = %v, %v", root, err)
 	}
-	if _, err := rawRoot(installManager(`{broken`), false); err == nil {
+	if _, err := rawRoot(globalManager(`{broken`), false); err == nil {
 		t.Fatal("broken JSON was read")
 	}
-	if root, err := rawRoot(installManager(`{broken`), true); err != nil || len(root) != 0 {
+	if root, err := rawRoot(globalManager(`{broken`), true); err != nil || len(root) != 0 {
 		t.Fatalf("broken project JSON = %v, %v", root, err)
 	}
 }
@@ -122,7 +122,7 @@ func TestHolds(t *testing.T) {
 }
 
 func TestLoadEntriesReadsEveryRegisteredSetting(t *testing.T) {
-	layers := SettingsLayers{Install: installManager(`{}`)}
+	layers := SettingsLayers{Global: globalManager(`{}`)}
 	rows, err := LoadEntries(layers)
 	if err != nil {
 		t.Fatal(err)
@@ -146,9 +146,9 @@ func TestLoadEntriesReadsEveryRegisteredSetting(t *testing.T) {
 }
 
 func TestLoadEntriesRefusesAnUnreadableInstallFile(t *testing.T) {
-	layers := SettingsLayers{Install: &stubManager{file: "/orch/settings.json", scope: types.InstallSettingsScope{}}}
+	layers := SettingsLayers{Global: &stubManager{file: "/orch/settings.json", scope: types.GlobalSettingsScope{}}}
 	if _, err := LoadEntries(layers); err == nil {
-		t.Fatal("an absent install file was read")
+		t.Fatal("an absent global file was read")
 	}
 }
 
@@ -208,10 +208,10 @@ func TestRefocusVisible(t *testing.T) {
 }
 
 func TestEditTargetAndLocalRefusal(t *testing.T) {
-	local := installManager("{}")
+	local := globalManager("{}")
 	global := stubSession(GlobalSaveMode{}, &savedWrites{})
-	if EditTarget(global) != global.Layers.Install {
-		t.Fatal("the global editor does not write the install file")
+	if EditTarget(global) != global.Layers.Global {
+		t.Fatal("the global editor does not write the global file")
 	}
 	scoped := stubSession(LocalSaveMode{Local: local}, &savedWrites{})
 	if EditTarget(scoped) != types.SettingsManager(local) {
@@ -242,7 +242,7 @@ func TestScreenOf(t *testing.T) {
 	}
 	status := "saved"
 	session.Status = &status
-	session.Layers.Project = &stubManager{file: "/project/settings.json", scope: types.InstallSettingsScope{}, text: stubText("{}")}
+	session.Layers.Project = &stubManager{file: "/project/settings.json", scope: types.GlobalSettingsScope{}, text: stubText("{}")}
 	session.Save = LocalSaveMode{Local: session.Layers.Project}
 	screen, err = ScreenOf(session)
 	if err != nil {
@@ -254,10 +254,10 @@ func TestScreenOf(t *testing.T) {
 }
 
 func TestScreenOfShowsAnInvalidProjectFile(t *testing.T) {
-	install := installManager("{}")
+	global := globalManager("{}")
 	project := &stubManager{
 		file:  types.SettingsFilePath(t.TempDir() + "/settings.json"),
-		scope: types.ProjectSettingsScope{Directory: t.TempDir(), Install: install},
+		scope: types.ProjectSettingsScope{Directory: t.TempDir(), Global: global},
 		text:  stubText("{not json"),
 	}
 	session := stubSession(GlobalSaveMode{}, &savedWrites{})
@@ -295,7 +295,7 @@ func TestWritableFocusSaysWhyItRefuses(t *testing.T) {
 	if entry := writableFocus(readOnly, "is read-only"); entry != nil || readOnly.Status == nil || *readOnly.Status != "a.one is read-only" {
 		t.Fatalf("read-only row: entry %v status %v", entry, readOnly.Status)
 	}
-	scoped := stubSession(LocalSaveMode{Local: installManager("{}")}, &savedWrites{}, editorRow("a.one", "a", true))
+	scoped := stubSession(LocalSaveMode{Local: globalManager("{}")}, &savedWrites{}, editorRow("a.one", "a", true))
 	if entry := writableFocus(scoped, "is read-only"); entry != nil || scoped.Status == nil || !strings.Contains(*scoped.Status, "is global only") {
 		t.Fatalf("local editor: entry %v status %v", entry, scoped.Status)
 	}
@@ -422,7 +422,7 @@ func TestShadowNote(t *testing.T) {
 	if !strings.HasPrefix(shadowNote(global), ". The local value still applies here") {
 		t.Fatalf("shadowNote = %q", shadowNote(global))
 	}
-	local := stubSession(LocalSaveMode{Local: installManager("{}")}, &savedWrites{}, row)
+	local := stubSession(LocalSaveMode{Local: globalManager("{}")}, &savedWrites{}, row)
 	if shadowNote(local) != "" {
 		t.Fatalf("the local editor shadowed: %q", shadowNote(local))
 	}

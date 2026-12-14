@@ -33,8 +33,8 @@ func TestSchemaParity(t *testing.T) {
 			parity.Same(t, call, NOTIFY_SINK_FIELD)
 		case "NOTIFY_SIMPLE_IDS":
 			parity.Same(t, call, NOTIFY_SIMPLE_IDS)
-		case "INSTALL_ONLY_KEYS":
-			parity.Same(t, call, INSTALL_ONLY_KEYS)
+		case "GLOBAL_ONLY_KEYS":
+			parity.Same(t, call, GLOBAL_ONLY_KEYS)
 		case "SETTINGS_FILE":
 			parity.Same(t, call, SETTINGS_FILE)
 		case "SettingsDefaults":
@@ -57,8 +57,8 @@ func TestSchemaParity(t *testing.T) {
 			if got.Fleet.MaxAgentsPerPack != expected.Fleet.MaxAgentsPerPack || string(got.Mail.ToWorker) != expected.Mail.ToWorker || got.Queue.MaxRetries != expected.Queue.MaxRetries {
 				t.Fatalf("settings defaults differ from TypeScript: fleet=%d mail=%q queue=%d", got.Fleet.MaxAgentsPerPack, got.Mail.ToWorker, got.Queue.MaxRetries)
 			}
-		case "IsInstallOnlyKey":
-			parity.Same(t, call, IsInstallOnlyKey(parity.Arg[string](t, call, 0)))
+		case "IsGlobalOnlyKey":
+			parity.Same(t, call, IsGlobalOnlyKey(parity.Arg[string](t, call, 0)))
 		case "SettingsPath":
 			parity.Same(t, call, SettingsPath(parity.Arg[string](t, call, 0)))
 		case "ProjectSettingsPath":

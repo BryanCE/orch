@@ -1,6 +1,7 @@
 package schema
 
 import (
+	"math"
 	"testing"
 )
 
@@ -152,6 +153,43 @@ func TestNumbersPrintAsJavaScriptPrintsThem(t *testing.T) {
 	for value, want := range map[float64]string{0: "0", 1: "1", -2.5: "-2.5", 9007199254740991: "9007199254740991", 1e21: "1e+21", 1e-7: "1e-7", 123456789012345680000: "123456789012345680000"} {
 		if got := javascriptNumber(value); got != want {
 			t.Errorf("%v: got %s, want %s", value, got, want)
+		}
+	}
+}
+
+func TestJSNumberPrintsAsJavaScriptStringPrintsIt(t *testing.T) {
+	tests := []struct {
+		value float64
+		want  string
+	}{
+		{120000, "120000"},
+		{1000000, "1000000"},
+		{1.5, "1.5"},
+		{-0.0, "0"},
+		{1e21, "1e+21"},
+		{1e-7, "1e-7"},
+		{0.000001, "0.000001"},
+		{math.NaN(), "NaN"},
+		{math.Inf(1), "Infinity"},
+		{math.Inf(-1), "-Infinity"},
+	}
+	for _, tt := range tests {
+		if got := JSNumber(tt.value); got != tt.want {
+			t.Errorf("JSNumber(%v) = %s, want %s", tt.value, got, tt.want)
+		}
+	}
+}
+
+func TestJavaScriptStringEscapesOnlyWhatJSONStringifyEscapes(t *testing.T) {
+	if got := JavaScriptString("a <&>\x01\b\f\n\r\t\"\\  "); got != "\"a <&>\\u0001\\b\\f\\n\\r\\t\\\"\\\\  \"" {
+		t.Fatalf("JavaScriptString = %q", got)
+	}
+}
+
+func TestDecodeRejectsWhatJSONParseRejects(t *testing.T) {
+	for _, data := range []string{``, `{"a":1} x`, `[1,`} {
+		if _, err := Decode([]byte(data)); err == nil {
+			t.Errorf("Decode(%q) gave no error", data)
 		}
 	}
 }

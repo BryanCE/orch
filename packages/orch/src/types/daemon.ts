@@ -4,7 +4,7 @@ import type { NotifyEvent } from "../protocol/notify.ts";
 import type { OrchDir } from "./core.ts";
 import type { HostOs } from "./host.ts";
 import type { DaemonRegistrationRecord, LockRecord } from "../protocol/discovery.ts";
-import type { DaemonServices, InstallSettingsManager } from "./services.ts";
+import type { DaemonServices, GlobalSettingsManager } from "./services.ts";
 import type { PresenceEntry } from "../protocol/shapes/fleet.ts";
 import type { TaskRec } from "../protocol/shapes/queue.ts";
 import type { ConnectionMethod, ParamsOf, ResultOf, RpcMethod } from "../protocol/methods.ts";
@@ -210,8 +210,8 @@ export interface WorkOptions {
   /** Suppress human progress output for machine-readable callers. */
   json?: boolean;
   /** Settings for each loop iteration. The daemon passes its manager so reloads are seen. */
-  settings: InstallSettingsManager;
-  /** The settings of a project directory, or with null the install's alone. */
+  settings: GlobalSettingsManager;
+  /** The settings of a project directory, or with null the global file's alone. */
   settingsFor: DaemonServices["settingsFor"];
   dispatch?: (entry: PresenceEntry, task: TaskRec) => Promise<void>;
   /** Record a task's prompt as a dispatch in the agent's outbox under its attempt's dispatch id,

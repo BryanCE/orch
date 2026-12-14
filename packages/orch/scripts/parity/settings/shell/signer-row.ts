@@ -3,7 +3,7 @@ import type { EditorSetting, SettingSpec } from "../../../../src/types/settings.
 import { call, printCalls } from "../../calls.ts";
 
 const spec: SettingSpec = {
-  key: "grants.other", group: "grants", help: "example", type: { kind: "text" }, scope: "install",
+  key: "grants.other", group: "grants", help: "example", type: { kind: "text" }, scope: "global",
   read: () => undefined,
 };
 const rows: EditorSetting[] = [{ spec, value: "x", source: { kind: "default" }, agentWritable: false }];

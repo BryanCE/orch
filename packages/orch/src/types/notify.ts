@@ -1,5 +1,5 @@
 import type { NotifyEvent } from "../protocol/notify.ts";
-import type { InstallSettings } from "./settings.ts";
+import type { GlobalSettings } from "./settings.ts";
 
 /** A required configuration value collected for a notifier. */
 export interface NotifierConfigField {
@@ -25,12 +25,12 @@ export interface Notifier {
   remediation?: string;
   metadata: NotifierMetadata;
   /** A rejected availability probe is treated as unavailable by the registry. */
-  available(settings: InstallSettings | null): boolean | Promise<boolean>;
+  available(settings: GlobalSettings | null): boolean | Promise<boolean>;
   /** Why it cannot deliver right now though it is set up to: what it delivers through is
    *  installed and enabled here, and is not running. Null when that is not the reason. Absent
    *  for a notifier that has no such state. */
-  dormant?(settings: InstallSettings | null): string | null;
-  deliver(event: NotifyEvent, config: Record<string, unknown>, settings: InstallSettings): Promise<boolean>;
+  dormant?(settings: GlobalSettings | null): string | null;
+  deliver(event: NotifyEvent, config: Record<string, unknown>, settings: GlobalSettings): Promise<boolean>;
 };
 
 

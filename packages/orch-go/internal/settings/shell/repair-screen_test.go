@@ -64,12 +64,12 @@ func TestRepairOnceShowsTheStatusUntilAKeyIsPressed(t *testing.T) {
 }
 
 func TestRepairSettingsFileNeedsNothingForAFileTheSchemaAccepts(t *testing.T) {
-	layers := SettingsLayers{Install: installManager(`{"schemaVersion":1,"runtime":"node"}`)}
+	layers := SettingsLayers{Global: globalManager(`{"schemaVersion":1,"runtime":"node"}`)}
 	ok, err := RepairSettingsFile(context.Background(), layers)
 	if err != nil || !ok {
 		t.Fatalf("ok %v, err %v", ok, err)
 	}
-	absent := SettingsLayers{Install: &stubManager{file: "/orch/settings.json", scope: types.InstallSettingsScope{}}}
+	absent := SettingsLayers{Global: &stubManager{file: "/orch/settings.json", scope: types.GlobalSettingsScope{}}}
 	if ok, err := RepairSettingsFile(context.Background(), absent); err != nil || !ok {
 		t.Fatalf("an absent file: ok %v, err %v", ok, err)
 	}
@@ -77,7 +77,7 @@ func TestRepairSettingsFileNeedsNothingForAFileTheSchemaAccepts(t *testing.T) {
 
 func TestRepairSettingsFileLeavesTheFileWhenThePersonQuits(t *testing.T) {
 	saved := &savedWrites{}
-	layers := SettingsLayers{Install: installManager("{not json"), Save: saved.save}
+	layers := SettingsLayers{Global: globalManager("{not json"), Save: saved.save}
 	useTerminal(t, named("escape"))
 	ok, err := RepairSettingsFile(context.Background(), layers)
 	if err != nil || ok {
@@ -90,7 +90,7 @@ func TestRepairSettingsFileLeavesTheFileWhenThePersonQuits(t *testing.T) {
 
 func TestRepairSettingsFileAsksAgainWhenNothingIsChosen(t *testing.T) {
 	saved := &savedWrites{}
-	layers := SettingsLayers{Install: installManager("{not json"), Save: saved.save}
+	layers := SettingsLayers{Global: globalManager("{not json"), Save: saved.save}
 	terminal := useTerminal(t, named("return"), named("escape"))
 	ok, err := RepairSettingsFile(context.Background(), layers)
 	if err != nil || ok {
@@ -108,7 +108,7 @@ func TestRepairSettingsFileNeedsATerminal(t *testing.T) {
 	previous := Console
 	Console = nil
 	defer func() { Console = previous }()
-	layers := SettingsLayers{Install: installManager("{not json")}
+	layers := SettingsLayers{Global: globalManager("{not json")}
 	if _, err := RepairSettingsFile(context.Background(), layers); !errors.Is(err, ErrNoTerminal) {
 		t.Fatalf("error = %v", err)
 	}

@@ -23,10 +23,10 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/notify"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
-	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 // EventsTransport is a running event stream.
@@ -318,17 +318,12 @@ func emptyScopeNotice(verb orchd.StreamVerb) string {
 		" It covers whatever you spawn or dispatch to from here on; --all watches the rest of your space now.\n"
 }
 
-func stdoutIsTerminal() bool {
-	info, err := os.Stdout.Stat()
-	return err == nil && info.Mode()&os.ModeCharDevice != 0
-}
-
 // EventsScopeNotice is the banner a person watching a stream is shown, or nil when none is owed. toTerminal nil asks stdout.
 func EventsScopeNotice(options EventsOptions, scope policy.ResolvedCallerScope, toTerminal *bool) *string {
 	if options.SinceSeq != nil || len(options.Targets) > 0 {
 		return nil
 	}
-	terminal := stdoutIsTerminal()
+	terminal := util.IsTerminal(os.Stdout)
 	if toTerminal != nil {
 		terminal = *toTerminal
 	}
@@ -368,7 +363,7 @@ func readStates(invocation cli.Invocation, flag string) (map[string]struct{}, er
 	if names == nil {
 		return nil, nil
 	}
-	return presence.StringSet(names), nil
+	return util.StringSet(names), nil
 }
 
 // namedTarget is a named target, refused when blank so it cannot widen the stream.

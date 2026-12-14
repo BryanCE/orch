@@ -45,17 +45,17 @@ func requireOperatorForHost(governance orchd.Governance, host string) error {
 	return nil
 }
 
-// readable reports whether the install file loads, so a project file's path can be read from it.
-func readable(install types.SettingsManager) bool {
-	_, err := install.Current()
+// readable reports whether the global file loads, so a project file's path can be read from it.
+func readable(global types.SettingsManager) bool {
+	_, err := global.Current()
 	return err == nil
 }
 
-// editTarget is the manager an edit goes through: the install file's for no project, else project's file.
+// editTarget is the manager an edit goes through: the global file's for no project, else project's file.
 func editTarget(state *server.DaemonState, project *string) (types.SettingsManager, error) {
 	handler := state.Services.SettingsHandler
 	if project == nil {
-		return handler.EditInstall(), nil
+		return handler.EditGlobal(), nil
 	}
 	target, err := handler.EditProject(*project)
 	if err != nil {
@@ -72,7 +72,7 @@ func textOrNil(manager types.SettingsManager) *string {
 	return manager.Text()
 }
 
-// ReadSettings answers the text of the install file and of a project's file, here or on a linked host.
+// ReadSettings answers the text of the global file and of a project's file, here or on a linked host.
 func ReadSettings(ctx context.Context, state *server.DaemonState, params wire.SettingsReadParams, request types.RpcRequestContext) (wire.SettingsReadResult, error) {
 	if params.Host != nil {
 		if err := requireOperatorForHost(governanceOfSettingsRead(params), *params.Host); err != nil {
@@ -90,11 +90,11 @@ func ReadSettings(ctx context.Context, state *server.DaemonState, params wire.Se
 		return answer, nil
 	}
 	handler := state.Services.SettingsHandler
-	install := handler.EditInstall()
-	// A malformed install file names no project file: the client meets that file's error itself,
+	global := handler.EditGlobal()
+	// A malformed global file names no project file: the client meets that file's error itself,
 	// in the editor's repair screen or in the refusal a read gives.
 	var project types.SettingsManager
-	if params.Project != nil && readable(install) {
+	if params.Project != nil && readable(global) {
 		manager, err := handler.EditProject(*params.Project)
 		if err != nil {
 			return wire.SettingsReadResult{}, err
@@ -102,8 +102,8 @@ func ReadSettings(ctx context.Context, state *server.DaemonState, params wire.Se
 		project = manager
 	}
 	result := wire.SettingsReadResult{Host: nil}
-	result.Install.File = string(install.File())
-	result.Install.Text = textOrNil(install)
+	result.Global.File = string(global.File())
+	result.Global.Text = textOrNil(global)
 	if project != nil && params.Project != nil {
 		result.Project = &struct {
 			Directory string  `json:"directory"`

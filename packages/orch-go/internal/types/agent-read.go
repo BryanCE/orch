@@ -78,19 +78,14 @@ func ParseSessionLookup(raw json.RawMessage) (SessionLookup, error) {
 var ResultSources = [...]ResultSource{ResultSourcePresence, ResultSourceDispatch, ResultSourceHistory, ResultSourceSession}
 
 // ResultSource is where a result came from.
-type ResultSource string
+type ResultSource = orchd.ResultSource
 
 const (
-	ResultSourcePresence ResultSource = "presence"
-	ResultSourceDispatch ResultSource = "dispatch"
-	ResultSourceHistory  ResultSource = "history"
-	ResultSourceSession  ResultSource = "session"
+	ResultSourcePresence = orchd.ResultSourcePresence
+	ResultSourceDispatch = orchd.ResultSourceDispatch
+	ResultSourceHistory  = orchd.ResultSourceHistory
+	ResultSourceSession  = orchd.ResultSourceSession
 )
-
-// Valid reports whether the result source is declared.
-func (v ResultSource) Valid() bool {
-	return v == ResultSourcePresence || v == ResultSourceDispatch || v == ResultSourceHistory || v == ResultSourceSession
-}
 
 // ResultLookup is an agent result or the reason it is missing.
 type ResultLookup interface{ Kind() ResultLookupKind }

@@ -8,7 +8,7 @@ function completeRouteTable(routes: Partial<Record<RpcMethod, Route>>): RouteTab
   return { ...ROUTES, ...routes };
 }
 
-const route = (verb: Route["verb"], path: string): Route => ({ verb, path, tag: "agents", summary: "test route" });
+const route = (verb: Route["verb"], path: string): Route => ({ verb, path, tag: "agents", summary: "test route", description: "A route the matcher test reaches. It changes nothing." });
 
 describe("HTTP route matching", () => {
   test("reads path parameter names", () => {

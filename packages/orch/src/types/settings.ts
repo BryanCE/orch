@@ -1,4 +1,4 @@
-import type { InstallOnlyFleetKey, InstallOnlySection } from "../settings/schema.ts";
+import type { GlobalOnlyFleetKey, GlobalOnlySection } from "../settings/schema.ts";
 import type { FormId } from "./form.ts";
 import type { AdapterId } from "./adapter.ts";
 import type { AgentState } from "../agent-state.ts";
@@ -98,14 +98,14 @@ export interface OrchSettings {
   skills: { install: boolean; store: string; link: readonly string[] };
 }
 
-/** The install-only settings: all orchd may read with no project in view. A project key is
+/** The global-only settings: all orchd may read with no project in view. A project key is
  *  read through the merged settings of that project's directory. */
-export type InstallSettings = Pick<OrchSettings, InstallOnlySection> & {
-  fleet: Pick<OrchSettings["fleet"], InstallOnlyFleetKey>;
+export type GlobalSettings = Pick<OrchSettings, GlobalOnlySection> & {
+  fleet: Pick<OrchSettings["fleet"], GlobalOnlyFleetKey>;
 };
 
-/** What a settings watch loads and hands on: orchd's install settings, or a client's whole value. */
-export interface SettingsWatchOptions<T extends InstallSettings = InstallSettings> {
+/** What a settings watch loads and hands on: orchd's global settings, or a client's whole value. */
+export interface SettingsWatchOptions<T extends GlobalSettings = GlobalSettings> {
   onChange: (config: T) => void;
   onWarn?: (message: string) => void;
   /** Load the current settings. The daemon passes `() => services.settings.reload()` so the
@@ -120,16 +120,16 @@ export interface SettingsWatch {
 };
 
 /** Where a resolved setting's winning value came from: a flag, the project file, the
- *  install file `$ORCH_DIR/settings.json`, or orch's default. Both files are named
+ *  global file `$ORCH_DIR/settings.json`, or orch's default. Both files are named
  *  settings.json, so the source names which. */
-export type SettingSource = "flag" | "project" | "install" | "default";
+export type SettingSource = "flag" | "project" | "global" | "default";
 
-/** Where an editor row's value comes from. A project value carries the install value it replaces;
+/** Where an editor row's value comes from. A project value carries the global value it replaces;
  *  orchd's comes from its store, as the grant signer does. */
 export type RowSource =
   | { readonly kind: "default" }
   | { readonly kind: "orchd" }
-  | { readonly kind: "install" }
+  | { readonly kind: "global" }
   | { readonly kind: "project"; readonly overrides: unknown };
 
 /**
@@ -179,8 +179,8 @@ export interface SettingSpec {
   /** One line, shown under the cursor. */
   readonly help: string;
   readonly type: SettingKind;
-  /** `install` for a key only the install file may hold; `project` for every other key. */
-  readonly scope: "project" | "install";
+  /** `global` for a key only the global file may hold; `project` for every other key. */
+  readonly scope: "project" | "global";
   readonly read: (config: OrchSettings) => unknown;
   /** Absent means read-only BY DECLARATION — never by omission. */
   readonly write?: (settings: SettingsManager, value: unknown) => void;

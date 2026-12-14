@@ -24,7 +24,7 @@ import (
 	selfhandler "github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers/self"
 	"github.com/BryanCE/orch/packages/orch-go/internal/host"
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
-	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
+	selfid "github.com/BryanCE/orch/packages/orch-go/internal/identity/self"
 	"github.com/BryanCE/orch/packages/orch-go/internal/notify"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
@@ -903,7 +903,7 @@ func (s *rpcServer) subscribeRequest(w *socketWriter, state *connectionState, re
 	}
 	var watcher *string
 	if params.Caller != nil {
-		selfIdentity, err := identity.SelfIdentityOf(s.ctx, s.database(), *params.Caller)
+		selfIdentity, err := selfid.SelfIdentityOf(s.ctx, s.database(), *params.Caller)
 		if err != nil {
 			answer(w, state, wire.ErrorResponse(request.ID, "HANDLER_ERROR", util.ErrorMessage(err)))
 			return false

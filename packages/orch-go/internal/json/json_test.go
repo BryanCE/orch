@@ -8,7 +8,27 @@ import (
 
 func TestJSONParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/json.ts") {
-		parity.Same(t, call, IsRecord(parity.Arg[any](t, call, 0)))
+		switch call.Fn {
+		case "isRecord":
+			parity.Same(t, call, IsRecord(parity.Arg[any](t, call, 0)))
+		case "stringify":
+			got, err := Stringify(parity.Arg[any](t, call, 0), false)
+			if err != nil {
+				t.Fatalf("stringify: %v", err)
+			}
+			parity.Same(t, call, got)
+		default:
+			t.Fatalf("unknown function %q", call.Fn)
+		}
+	}
+}
+
+func TestStringifyKeepsLineSeparatorsAsJSONStringifyDoes(t *testing.T) {
+	if got, err := Stringify("a b ", false); err != nil || got != "\"a b \"" {
+		t.Fatalf("Stringify(U+2028, U+2029) = %q, %v", got, err)
+	}
+	if got, err := Stringify(` `, false); err != nil || got != `"\\u2028"` {
+		t.Fatalf("Stringify of a backslash then u2028 = %q, %v", got, err)
 	}
 }
 

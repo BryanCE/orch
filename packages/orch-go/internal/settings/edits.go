@@ -61,6 +61,11 @@ func walkEdits(path []string, base, next *schema.Value, edits *[]SettingsEdit) {
 			*edits = append(*edits, setEdit(path, next))
 			return
 		}
+		// An empty object has no leaves to walk, so it is set whole, or the write would drop it.
+		if len(path) > 0 && isRecordValue(next) && len(next.Keys) == 0 && !isRecordValue(base) {
+			*edits = append(*edits, setEdit(path, next))
+			return
+		}
 		before := &schema.Value{Kind: schema.Object, Fields: map[string]*schema.Value{}}
 		if isRecordValue(base) {
 			before = base

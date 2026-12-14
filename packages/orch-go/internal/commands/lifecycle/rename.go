@@ -13,6 +13,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/verbs"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
+	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
@@ -131,7 +132,7 @@ func CmdRename(ctx context.Context, services types.Services, args []string) erro
 	handle := commands.PlaceLabel(resolved)
 	targetName := handle
 	if resolved.View != nil {
-		targetName = commands.DisplayName(&resolved.View.Name, resolved.Key)
+		targetName = shared.DisplayName(&resolved.View.Name, resolved.Key)
 	}
 	if err := commands.RefuseForeignHolder(self, target, resolved.Holder, resolved.CallerOwns, steal); err != nil {
 		return err

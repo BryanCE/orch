@@ -65,8 +65,8 @@ func TestProjectSettingsParity(t *testing.T) {
 			} else {
 				parity.Same(t, recorded, got)
 			}
-		case "installOnlySettings":
-			got, err := InstallOnlySettings(testProjectManager(t))
+		case "globalOnlySettings":
+			got, err := GlobalOnlySettings(testProjectManager(t))
 			if err != nil {
 				parity.Same(t, recorded, err)
 			} else {
@@ -120,18 +120,18 @@ func TestProjectFileReadPaths(t *testing.T) {
 		t.Fatal(err)
 	}
 	if file != nil {
-		t.Fatalf("ProjectFilePath() = %q, want nil for install file", *file)
+		t.Fatalf("ProjectFilePath() = %q, want nil for global file", *file)
 	}
-	installOnly, err := InstallOnlySettings(manager)
+	globalOnly, err := GlobalOnlySettings(manager)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if installOnly.State.Kind != "none" || installOnly.File != nil {
-		t.Fatalf("InstallOnlySettings() = %#v, want no project file", installOnly)
+	if globalOnly.State.Kind != "none" || globalOnly.File != nil {
+		t.Fatalf("GlobalOnlySettings() = %#v, want no project file", globalOnly)
 	}
 	settings.Project.File = ".orch/settings.json"
 	manager.settings = settings
-	managed, err := ManagedProjectSettings(manager, types.ProjectSettingsScope{Directory: directory, Install: manager})
+	managed, err := ManagedProjectSettings(manager, types.ProjectSettingsScope{Directory: directory, Global: manager})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -143,7 +143,7 @@ func TestProjectFileReadPaths(t *testing.T) {
 		t.Fatal(err)
 	}
 	if all.State.Kind != "none" || all.File != nil {
-		t.Fatalf("ForProject(nil) = %#v, want install-only settings", all)
+		t.Fatalf("ForProject(nil) = %#v, want global-only settings", all)
 	}
 }
 

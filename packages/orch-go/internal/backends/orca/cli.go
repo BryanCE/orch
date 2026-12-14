@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
-	"github.com/BryanCE/orch/packages/orch-go/internal/config"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -156,12 +155,12 @@ func (c *cli) run(args []string, ms int, policy types.RetryPolicy) (json.RawMess
 }
 func (c *cli) read(args []string, policy types.RetryPolicy) (json.RawMessage, error) {
 	return backends.CachedRead(c.cache, c.now, args, func() (json.RawMessage, error) {
-		return c.run(args, config.PlexerTimeouts.ListMs, policy)
+		return c.run(args, backends.PlexerTimeouts.ListMs, policy)
 	})
 }
 func (c *cli) mutation(args []string, timeout *int, policy *types.RetryPolicy) (json.RawMessage, error) {
 	clear(c.cache)
-	ms := config.PlexerTimeouts.CommandMs
+	ms := backends.PlexerTimeouts.CommandMs
 	if timeout != nil {
 		ms = *timeout
 	}

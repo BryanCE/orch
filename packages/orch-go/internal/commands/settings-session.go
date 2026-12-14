@@ -15,18 +15,18 @@ import (
 type SettingsSession struct {
 	// Host is the linked host whose files these are, or nil for this machine's.
 	Host *string
-	// Install is the install file every project inherits.
-	Install types.SettingsManager
+	// Global is the global file every project inherits.
+	Global types.SettingsManager
 	// Local is the project file of the directory this runs in, or nil where there is none.
 	Local types.SettingsManager
-	// Shown is the settings in force here: the project's over the install's, or the install's alone.
+	// Shown is the settings in force here: the project's over the global file's, or the global file's alone.
 	Shown types.SettingsManager
 	// Save runs write against the copy, then has orchd write each file it changed. It returns the
 	// writer's or orchd's refusal; the copy then holds what orchd holds.
 	Save func(ctx context.Context, write func() error) error
 }
 
-// ProjectDirectoryOf is the project a client acts for: the directory its settings view reads, or nil in the install's own.
+// ProjectDirectoryOf is the project a client acts for: the directory its settings view reads, or nil in the global file's own.
 func ProjectDirectoryOf(manager types.SettingsManager) *string {
 	switch scope := manager.Scope().(type) {
 	case types.ProjectSettingsScope:
@@ -40,7 +40,7 @@ func ProjectDirectoryOf(manager types.SettingsManager) *string {
 
 type heldFile struct {
 	storage settings.HeldSettingsStorage
-	// project is the project directory this file belongs to, or nil for the install file.
+	// project is the project directory this file belongs to, or nil for the global file.
 	project *string
 }
 
@@ -57,7 +57,7 @@ func callTimeout(services types.DaemonClient, host *string) (*int64, error) {
 	return &timeout, nil
 }
 
-// writeChanged has orchd write each file's change, the install file first.
+// writeChanged has orchd write each file's change, the global file first.
 func writeChanged(ctx context.Context, services types.DaemonClient, host *string, files []heldFile) error {
 	for _, held := range files {
 		change := held.storage.Change()
@@ -85,7 +85,7 @@ func writeChanged(ctx context.Context, services types.DaemonClient, host *string
 	return nil
 }
 
-// OpenSettingsSession reads the files from orchd: this machine's, or host's. project is the directory whose project file to read too, or nil for the install file alone.
+// OpenSettingsSession reads the files from orchd: this machine's, or host's. project is the directory whose project file to read too, or nil for the global file alone.
 func OpenSettingsSession(ctx context.Context, services types.DaemonClient, host *string, project *string) (SettingsSession, error) {
 	// orchd rules on who writes; it knows a raw terminal as the human only once it has a row.
 	if err := RegisterCaller(ctx, services); err != nil {
@@ -106,28 +106,28 @@ func OpenSettingsSession(ctx context.Context, services types.DaemonClient, host 
 	if err != nil {
 		return SettingsSession{}, err
 	}
-	installStorage := settings.InMemorySettingsStorage(read.Install.Text, settings.ReportedSettingsPath(read.Install.File))
-	install := settings.SettingsManagerOver(installStorage)
-	files := []heldFile{{storage: installStorage, project: nil}}
+	globalStorage := settings.InMemorySettingsStorage(read.Global.Text, settings.ReportedSettingsPath(read.Global.File))
+	global := settings.SettingsManagerOver(globalStorage)
+	files := []heldFile{{storage: globalStorage, project: nil}}
 	var local types.SettingsManager
 	if read.Project != nil {
 		projectStorage := settings.InMemorySettingsStorage(read.Project.Text, settings.ReportedSettingsPath(read.Project.File))
 		directory := read.Project.Directory
-		local, err = settings.ProjectSettingsManager(directory, install, func(types.SettingsFilePath) settings.SettingsStorage { return projectStorage })
+		local, err = settings.ProjectSettingsManager(directory, global, func(types.SettingsFilePath) settings.SettingsStorage { return projectStorage })
 		if err != nil {
 			return SettingsSession{}, err
 		}
 		files = append(files, heldFile{storage: projectStorage, project: &directory})
 	}
-	shown := install
+	shown := global
 	if local != nil {
 		shown = local
 	}
 	return SettingsSession{
-		Host:    read.Host,
-		Install: install,
-		Local:   local,
-		Shown:   shown,
+		Host:   read.Host,
+		Global: global,
+		Local:  local,
+		Shown:  shown,
 		Save: func(ctx context.Context, write func() error) error {
 			if err := write(); err != nil {
 				for _, held := range files {

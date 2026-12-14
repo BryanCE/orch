@@ -32,7 +32,7 @@ function entry(key: string, value: unknown, options?: {
   return {
     spec,
     value,
-    source: options?.source ?? { kind: "install" },
+    source: options?.source ?? { kind: "global" },
     agentWritable: options?.agentWritable === true,
   };
 }
@@ -100,7 +100,7 @@ describe("settings view", () => {
 
   test("a local value says it overrides the global one, and its focused row shows the global value", () => {
     const frame = stripAnsi(settingsFrame(
-      screen([entry("council.rounds", 2, { source: { kind: "project", overrides: 4 } }), entry("council.scale", 10, { source: { kind: "install" } })]),
+      screen([entry("council.rounds", 2, { source: { kind: "project", overrides: 4 } }), entry("council.scale", 10, { source: { kind: "global" } })]),
       100,
       40,
       undefined,

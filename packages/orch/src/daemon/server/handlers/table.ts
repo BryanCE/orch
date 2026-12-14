@@ -1,7 +1,7 @@
 // The one handler table orchd serves: every RPC method, bound to one daemon state.
 // It lives apart from the boot so a test can serve the real daemon in-process.
 import { MS_PER_SECOND } from "../../../units.ts";
-import { installSettings, lockRulingSettings } from "../project-settings.ts";
+import { globalSettings, lockRulingSettings } from "../project-settings.ts";
 import { bootCodeHash, startedAt } from "../state.ts";
 import type { DaemonState } from "../state.ts";
 import { agentView } from "../../../store/agent-view.ts";
@@ -181,8 +181,8 @@ export function rpcHandlers(state: DaemonState): RpcHandlers {
     "space-create": governed(state, (params) => createSpace(state, params)),
     "space-rename": governed(state, (params) => renameSpace(state, params)),
     "space-delete": governed(state, (params) => deleteSpace(state, params)),
-    grants: () => listGrantsEverywhere(state, installSettings(state).grants),
-    "grant-signer": () => readSigner(directory, installSettings(state).grants),
+    grants: () => listGrantsEverywhere(state, globalSettings(state).grants),
+    "grant-signer": () => readSigner(directory, globalSettings(state).grants),
     hosts: () => ({ hosts: state.hosts.views() }),
     "host-check": (params) => checkHost(state, params),
     "host-forget": (params) => forgetHost(state, params),
@@ -224,18 +224,18 @@ export function rpcHandlers(state: DaemonState): RpcHandlers {
       if (id === null) return await peerDrive(state, params, context);
       return RPC_RESULTS["peer-drive"].parse(await state.receipts.once(id, () => peerDrive(state, params, context)));
     },
-    grant: governed(state, (params) => decideGrantAnywhere(state, installSettings(state).grants, params)),
-    "grant-challenge": governed(state, (params) => challengeGrantAnywhere(state, installSettings(state).grants, params)),
-    "grant-signed": governed(state, (params) => approveSignedAnywhere(state, installSettings(state).grants, params)),
-    "grant-test": governed(state, (params) => testSigner(directory, installSettings(state).grants, params)),
-    "grant-signer-set": governed(state, (params) => setSigner(directory, installSettings(state).grants, params)),
+    grant: governed(state, (params) => decideGrantAnywhere(state, globalSettings(state).grants, params)),
+    "grant-challenge": governed(state, (params) => challengeGrantAnywhere(state, globalSettings(state).grants, params)),
+    "grant-signed": governed(state, (params) => approveSignedAnywhere(state, globalSettings(state).grants, params)),
+    "grant-test": governed(state, (params) => testSigner(directory, globalSettings(state).grants, params)),
+    "grant-signer-set": governed(state, (params) => setSigner(directory, globalSettings(state).grants, params)),
     "queue-list": (params) => listQueued(directory, params),
     "queue-cancel": governed(state, (params) => cancelQueued(directory, params)),
     "queue-edit": governed(state, (params) => editQueued(directory, params)),
     "queue-take-on": governed(state, (params) => takeOnQueued(directory, params)),
     "queue-reap": governed(state, (params) => reapQueued(directory, params)),
     "queue-intake": governed(state, (params) => intakeQueued(directory, params)),
-    clean: governed(state, (params) => cleanStore(directory, installSettings(state).worktrees, services.logger, params)),
+    clean: governed(state, (params) => cleanStore(directory, globalSettings(state).worktrees, services.logger, params)),
     fleet: (params) => fleetSnapshot(state, params),
     capacity: (params) => capacityOf(state, params),
     runs: (params) => runsOf(state, params),
@@ -273,9 +273,9 @@ export function rpcHandlers(state: DaemonState): RpcHandlers {
       restartOrchd(state);
       return { ok: true };
     },
-    "update-check": () => checkRelease(installSettings(state).update, packageManifest(), fetch),
+    "update-check": () => checkRelease(globalSettings(state).update, packageManifest(), fetch),
     update: governed(state, (params) => {
-      const settings = installSettings(state).update;
+      const settings = globalSettings(state).update;
       return updateOrch({ settings, installed: packageManifest(), fetcher: fetch, install: commandInstaller(settings), restart: () => { restartOrchd(state); } }, params);
     }),
   };

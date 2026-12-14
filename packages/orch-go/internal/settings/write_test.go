@@ -6,7 +6,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/runtimes"
+	"github.com/BryanCE/orch/packages/orch-go/internal/runtime"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -20,7 +20,7 @@ type writeTestManager struct {
 }
 
 func newWriteTestManager(text string) *writeTestManager {
-	return &writeTestManager{file: "/tmp/settings.json", scope: types.InstallSettingsScope{}, text: &text}
+	return &writeTestManager{file: "/tmp/settings.json", scope: types.GlobalSettingsScope{}, text: &text}
 }
 
 func (m *writeTestManager) File() types.SettingsFilePath { return types.SettingsFilePath(m.file) }
@@ -97,7 +97,7 @@ func TestWriteSettingsValueAndClear(t *testing.T) {
 
 func TestWriteSettingsRuntime(t *testing.T) {
 	manager := newWriteTestManager(writeTestBase)
-	if err := WriteSettingsRuntime(context.Background(), manager, runtimes.OrchRuntimeBun); err != nil {
+	if err := WriteSettingsRuntime(context.Background(), manager, runtime.OrchRuntimeBun); err != nil {
 		t.Fatal(err)
 	}
 	if got := manager.written(t)["runtime"]; got != "bun" {
@@ -316,6 +316,25 @@ func TestWithoutEmptySectionsAndLists(t *testing.T) {
 	lists := map[types.AdapterId][]string{types.AdapterId("claude"): {"x"}, types.AdapterId("pi"): {}}
 	if got := withoutEmptyLists(lists); !reflect.DeepEqual(got, map[types.AdapterId][]string{types.AdapterId("claude"): {"x"}}) {
 		t.Fatalf("withoutEmptyLists = %v", got)
+	}
+}
+
+func TestWriteEmptyListToLocalFileKeepsKey(t *testing.T) {
+	global := newWriteTestManager(writeTestBase)
+	local := &writeTestManager{file: "/tmp/project/.orch/settings.json", scope: types.ProjectSettingsScope{Directory: "/tmp/project", Global: global}}
+	if err := WriteSettingsValue(context.Background(), local, "workers.allow_tools", []any{}); err != nil {
+		t.Fatal(err)
+	}
+	workers, ok := local.written(t)["workers"].(map[string]any)
+	if !ok {
+		t.Fatal("the local file has no workers section")
+	}
+	allowed, present := workers["allow_tools"]
+	if !present {
+		t.Fatal("writing an empty list to the local file dropped allow_tools")
+	}
+	if !reflect.DeepEqual(allowed, []any{}) {
+		t.Fatalf("allow_tools = %v, want an empty list", allowed)
 	}
 }
 

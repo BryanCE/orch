@@ -21,21 +21,13 @@ type ResolvedTarget = wire.ResolveTargetResult
 // ResolvedLifecycle is what orchd answers to resolve-lifecycle.
 type ResolvedLifecycle = wire.ResolveLifecycleResult
 
-// DisplayName is the name, or the key when there is none.
-func DisplayName(name *string, key string) string {
-	if name != nil {
-		return *name
-	}
-	return key
-}
-
 // TargetName is a resolved target's name: its agent row's, else the entity's, else its key.
 func TargetName(resolved ResolvedTarget) string {
 	name := resolved.Entity.Name
 	if resolved.View != nil {
 		name = &resolved.View.Name
 	}
-	return DisplayName(name, resolved.Entity.Key)
+	return shared.DisplayName(name, resolved.Entity.Key)
 }
 
 // LifecycleTargetName is a resolved lifecycle target's name: its agent row's, else the entity's, else its key.
@@ -44,7 +36,7 @@ func LifecycleTargetName(resolved ResolvedLifecycle) string {
 	if resolved.View != nil {
 		name = &resolved.View.Name
 	}
-	return DisplayName(name, resolved.Entity.Key)
+	return shared.DisplayName(name, resolved.Entity.Key)
 }
 
 // ResolveLifecycle is the lifecycle resolver, answered by orchd: the agent, who holds it, and where

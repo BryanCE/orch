@@ -83,9 +83,17 @@ func apiSource(specPath string) ([]byte, error) {
 // extensions is the part of the document that only orch reads.
 type extensions struct {
 	Constants        map[string]map[string]string `json:"x-orch-constants"`
+	Errors           *errorTables                 `json:"x-orch-errors"`
 	SettingsDefaults json.RawMessage              `json:"x-orch-settings-defaults"`
 	SessionEnv       []sessionEnv                 `json:"x-orch-session-env"`
 	CLI              json.RawMessage              `json:"x-orch-cli"`
+}
+
+// errorTables is x-orch-errors: the HTTP status each error code answers with, and the methods
+// that answer only some error codes.
+type errorTables struct {
+	StatusByCode  map[string]int      `json:"statusByCode"`
+	MethodsByCode map[string][]string `json:"methodsByCode"`
 }
 
 // sessionEnv is one harness's entry in x-orch-session-env: the variables it marks its sessions with.
@@ -96,11 +104,15 @@ type sessionEnv struct {
 	SessionPID string `json:"sessionPid"`
 }
 
-// constantsSource declares every x-orch constant, named group then key, and the settings defaults.
+// constantsSource declares every x-orch constant, named group then key, the error tables, and the
+// settings defaults.
 func constantsSource(data []byte) ([]byte, error) {
 	var document extensions
 	if err := json.Unmarshal(data, &document); err != nil {
 		return nil, fmt.Errorf("read the x-orch extensions: %w", err)
+	}
+	if document.Errors == nil {
+		return nil, fmt.Errorf("the document has no x-orch-errors")
 	}
 	var defaults bytes.Buffer
 	if err := json.Compact(&defaults, document.SettingsDefaults); err != nil {
@@ -114,7 +126,26 @@ func constantsSource(data []byte) ([]byte, error) {
 			fmt.Fprintf(&out, "\t%s = %q\n", pascal(group)+pascal(key), document.Constants[group][key])
 		}
 	}
-	out.WriteString(")\n\n// SettingsDefaultsJSON is SETTINGS_DEFAULTS: the value of each setting a settings.json leaves out.\n")
+	out.WriteString(")\n\n// StatusByCode is the HTTP status a REST call answers each error code with.\n")
+	out.WriteString("var StatusByCode = map[string]int{\n")
+	for _, code := range slices.Sorted(maps.Keys(document.Errors.StatusByCode)) {
+		fmt.Fprintf(&out, "\t%q: %d,\n", code, document.Errors.StatusByCode[code])
+	}
+	out.WriteString("}\n\n")
+	out.WriteString("// MethodsByCode is the methods that answer an error code only some methods answer. Any method may answer a code with no entry.\n")
+	out.WriteString("var MethodsByCode = map[string][]string{\n")
+	for _, code := range slices.Sorted(maps.Keys(document.Errors.MethodsByCode)) {
+		fmt.Fprintf(&out, "\t%q: {", code)
+		for i, method := range document.Errors.MethodsByCode[code] {
+			if i > 0 {
+				out.WriteString(", ")
+			}
+			fmt.Fprintf(&out, "%q", method)
+		}
+		out.WriteString("},\n")
+	}
+	out.WriteString("}\n\n")
+	out.WriteString("// SettingsDefaultsJSON is SETTINGS_DEFAULTS: the value of each setting a settings.json leaves out.\n")
 	fmt.Fprintf(&out, "const SettingsDefaultsJSON = %s\n", strconv.Quote(defaults.String()))
 	out.WriteString("\n// SessionEnv is the environment variables one harness marks its sessions with. An empty name\n// means the harness exports no such variable.\ntype SessionEnv struct {\n\tHarness    string\n\tMarker     string\n\tSessionID  string\n\tSessionPID string\n}\n\n")
 	out.WriteString("// SessionEnvs is every harness's SessionEnv, in the order a caller's session is looked for.\n")

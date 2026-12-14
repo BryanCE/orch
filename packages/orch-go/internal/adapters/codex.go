@@ -10,7 +10,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/extensions/codex"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
-	"github.com/BryanCE/orch/packages/orch-go/internal/runtimes"
+	"github.com/BryanCE/orch/packages/orch-go/internal/runtime"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -166,8 +166,8 @@ func (a *CodexAdapter) DiagnoseShim(orchDir types.OrchDir, settingsValue types.O
 }
 
 // CodexDeclaredRuntime returns the runtime selected for Codex's notify shim.
-func CodexDeclaredRuntime(settingsValue types.OrchSettings) runtimes.OrchRuntime {
-	return runtimes.OrchRuntime(settings.DeclaredRuntime(settingsValue))
+func CodexDeclaredRuntime(settingsValue types.OrchSettings) runtime.OrchRuntime {
+	return runtime.OrchRuntime(settings.DeclaredRuntime(settingsValue))
 }
 
 func stringPtr(value string) *string { return &value }

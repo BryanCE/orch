@@ -35,7 +35,7 @@ type file struct {
 }
 
 type files struct {
-	install file
+	global  file
 	project file
 }
 
@@ -44,7 +44,7 @@ var loaded = sync.OnceValue(func() files {
 	if err != nil {
 		panic(fmt.Sprintf("fileschema: the embedded settings file schemas do not load: %v", err))
 	}
-	return files{install: fileOf(document, "install"), project: fileOf(document, "project")}
+	return files{global: fileOf(document, "global"), project: fileOf(document, "project")}
 })
 
 func fileOf(document *schema.Value, name string) file {
@@ -64,11 +64,11 @@ func fileOf(document *schema.Value, name string) file {
 	return file{document: checked, root: root}
 }
 
-// Install checks the root value of settings.json and returns it as the TypeScript schema's parse
+// Global checks the root value of settings.json and returns it as the TypeScript schema's parse
 // outputs it. The error of a value the schema rejects is a *schema.Error.
-func Install(raw []byte) ([]byte, error) {
+func Global(raw []byte) ([]byte, error) {
 	schemas := loaded()
-	return schemas.install.document.Check(schemas.install.root, raw)
+	return schemas.global.document.Check(schemas.global.root, raw)
 }
 
 // Project checks the root value of a project's settings file the same way.

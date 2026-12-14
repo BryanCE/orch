@@ -24,8 +24,8 @@ type migrationRecord struct {
 func scriptSnapshot(t *testing.T, dir string) ([]json.RawMessage, []migrationRecord) {
 	t.Helper()
 	calls := parity.Calls(t, "scripts/parity/store/connection.ts", dir)
-	if len(calls) != 6 {
-		t.Fatalf("expected schema, migrations, live presence and store utility calls, got %d", len(calls))
+	if len(calls) != 7 {
+		t.Fatalf("expected schema, migrations, live presence, store utility and replaced calls, got %d", len(calls))
 	}
 	var schema []json.RawMessage
 	if err := json.Unmarshal(calls[0].Result, &schema); err != nil {
@@ -145,6 +145,78 @@ func TestLivePresenceHoldersParity(t *testing.T) {
 	parity.Same(t, calls[3], DatabasePath(types.OrchDir(dir)))
 	parity.Same(t, calls[4], StoreFiles(types.OrchDir(dir)))
 	parity.Same(t, calls[5], StoreRebuildRemedy(types.OrchDir(dir)))
+}
+
+func TestCloseAllStoresClearsReplacedTrackingParity(t *testing.T) {
+	dir := t.TempDir()
+	calls := parity.Calls(t, "scripts/parity/store/connection.ts", dir)
+	if _, err := Open(context.Background(), dir, 5*time.Second); err != nil {
+		t.Fatal(err)
+	}
+	if err := CloseAllStores(); err != nil {
+		t.Fatal(err)
+	}
+	parity.Same(t, calls[6], StoreReplaced(types.OrchDir(dir)))
+}
+
+// memoHolds reports whether the memo of open stores holds s.
+func memoHolds(s *Store) bool {
+	openStoresMu.Lock()
+	defer openStoresMu.Unlock()
+	_, ok := openStores[s]
+	return ok
+}
+
+func TestCloseOneStoreKeepsTheOtherInMemo(t *testing.T) {
+	t.Cleanup(func() { _ = CloseAllStores() })
+	first, err := Open(t.Context(), t.TempDir(), time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := Open(t.Context(), t.TempDir(), time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := first.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if memoHolds(first) {
+		t.Fatal("a closed store is still in the memo")
+	}
+	if !memoHolds(second) {
+		t.Fatal("closing one store removed the other from the memo")
+	}
+	var one int
+	if err := second.db.raw.QueryRowContext(t.Context(), "SELECT 1").Scan(&one); err != nil {
+		t.Fatalf("the store the memo still holds cannot be read: %v", err)
+	}
+}
+
+func TestCloseAllStoresClosesEveryStore(t *testing.T) {
+	first, err := Open(t.Context(), t.TempDir(), time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := Open(t.Context(), t.TempDir(), time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resets := 0
+	RegisterMemoReset(func() { resets++ })
+	if err := CloseAllStores(); err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range []*Store{first, second} {
+		if memoHolds(s) {
+			t.Fatal("CloseAllStores left a store in the memo")
+		}
+		if err := s.db.raw.PingContext(t.Context()); err == nil {
+			t.Fatal("CloseAllStores left a store open")
+		}
+	}
+	if resets != 1 {
+		t.Fatalf("CloseAllStores ran the memo resets %d times, want 1", resets)
+	}
 }
 
 func TestAssertStoreRecreatable(t *testing.T) {

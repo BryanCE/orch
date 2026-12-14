@@ -29,7 +29,7 @@
     "build:cli": "bun run retire-daemon && bun run build:dist",
     "build:dist": "rm -rf dist && bun run build:ext && bun run build:bin && bun run build:daemon && bun run build:mod && bun run build:hooks && bun run build:notify && bun run build:garm && bun run build:go",
     "build:garm": "bun scripts/build-garm.ts",
-    "build:go": "go build -C ../orch-go -o ../orch/dist/bin/orch-go ./cmd/orch",
+    "build:go": "bun scripts/build-go.ts",
     "retire-daemon": "bun scripts/retire-daemon.ts",
     "build:mod": "bun build extensions/claude/mod.ts --target=browser --format=esm --outfile dist/extensions/claude-mod.js",
     "build:hooks": "bun build extensions/claude/hooks.ts --target=node --format=esm --outfile dist/scripts/claude-hooks.js",

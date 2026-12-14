@@ -52,7 +52,7 @@ func CheckExtensionStaleness(ctx context.Context, orchDir types.OrchDir, db *sto
 
 	diskHashes, orderedHashes := shippedBundleHashes(packageRoot, bundlePath)
 	if len(diskHashes) == 0 {
-		manifest, err := util.PackageManifestAt(packageRoot)
+		manifest, err := util.PackageManifestAt()
 		if err != nil {
 			return types.CheckResult{}, err
 		}

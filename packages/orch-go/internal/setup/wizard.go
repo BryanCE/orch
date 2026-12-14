@@ -4,18 +4,18 @@ import (
 	"fmt"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
-	"github.com/BryanCE/orch/packages/orch-go/internal/runtimes"
+	"github.com/BryanCE/orch/packages/orch-go/internal/runtime"
 )
 
 const modelPickerMaxItems = 15
 
 // SelectRuntime picks the JS runtime this install executes under. All three are supported: orch's code is runtime-agnostic, so run it with whichever you have. The one real differentiator is deno's sandbox — under deno the harness shims get scoped filesystem access, an enumerated env allowlist, and no network at all. orch does NOT probe PATH here; the recorded value is always a selection, never inferred from what happens to be installed. Nil on cancel.
 func SelectRuntime(p Prompter) (*string, error) {
-	options := make([]PromptOption, len(runtimes.OrchRuntimes))
-	for i, runtime := range runtimes.OrchRuntimes {
+	options := make([]PromptOption, len(runtime.OrchRuntimes))
+	for i, runtime := range runtime.OrchRuntimes {
 		options[i] = PromptOption{Value: string(runtime), Label: string(runtime)}
 	}
-	initial := string(runtimes.DefaultRuntime)
+	initial := string(runtime.DefaultRuntime)
 	return PromptSelect(p, "JS runtime for this orch install - node: the default, most widely present; deno: sandboxed shims (scoped fs + env, no network); bun: fastest startup", options, &initial)
 }
 

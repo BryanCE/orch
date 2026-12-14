@@ -3,8 +3,8 @@ import { agentProjectDirectory } from "./project-settings.ts";
 import type { OrchDir } from "../../types/core.ts";
 import { randomUUID } from "node:crypto";
 import { mapWithLimit } from "../../util.ts";
-import { writeDelivery } from "../../commands/delivery.ts";
-import { displayName } from "../../commands/resolve.ts";
+import { writeDelivery } from "../../shared/delivery.ts";
+import { displayName } from "../../shared/display-name.ts";
 import {
   claimTask,
   listTasks,

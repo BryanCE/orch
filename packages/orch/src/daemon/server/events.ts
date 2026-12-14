@@ -3,7 +3,7 @@ import { notify } from "../../notify/router.ts";
 import { abstractAgentLabel, spaceLabelForKey } from "../../notify/format.ts";
 import type { NotifyEvent } from "../../protocol/notify.ts";
 import type { NotifyEntry } from "../../settings/schema.ts";
-import type { InstallSettingsManager } from "../../types/services.ts";
+import type { GlobalSettingsManager } from "../../types/services.ts";
 import type { DaemonState } from "./state.ts";
 
 /** How many events this daemon has published for each agent. The publish point is the
@@ -61,7 +61,7 @@ export function emitAndNotify(
   sinks: NotifyEntry[],
   event: NotifyEvent,
   orchDir: OrchDir | undefined,
-  settings: InstallSettingsManager,
+  settings: GlobalSettingsManager,
   logger?: Logger,
 ): void {
   if (isRepeatTransition(event)) return;
@@ -74,7 +74,7 @@ function deliverEvent(
   sinks: NotifyEntry[],
   event: NotifyEvent,
   orchDir: OrchDir | undefined,
-  settings: InstallSettingsManager,
+  settings: GlobalSettingsManager,
   logger?: Logger,
 ): void {
   const space = event.space ?? spaceLabelForKey(event.key);

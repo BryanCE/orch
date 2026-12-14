@@ -17,9 +17,9 @@ function tempDir(prefix: string): OrchDir {
   dirs.push(dir);
   return dir;
 }
-function state(install: Record<string, unknown>) {
+function state(global: Record<string, unknown>) {
   const orchDir = tempDir("orch-ps-orchd-");
-  return idleDaemonState(testServices({ orchDir, settings: install }), orchDir);
+  return idleDaemonState(testServices({ orchDir, settings: global }), orchDir);
 }
 function agentIn(s: ReturnType<typeof state>, project: string): string {
   const id = mintAgentId();
@@ -66,7 +66,7 @@ describe("orchd reads an agent's project", () => {
     expect(lockRulingSettings(s, "no-such-agent", project).locked_commands.commands).toEqual(["bun test"]);
     expect(lockRulingSettings(s, null, project).locked_commands.commands).toEqual(["bun test"]);
   });
-  test("an invalid project file leaves the install's lock list", () => {
+  test("an invalid project file leaves the global file's lock list", () => {
     const s = state({ locked_commands: { commands: ["go test"] } });
     const project = tempDir("orch-ps-project-");
     writeProjectSettingsText(project, "{ nope");

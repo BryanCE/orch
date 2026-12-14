@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
-	"github.com/BryanCE/orch/packages/orch-go/internal/config"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -53,7 +52,7 @@ func executeTmux(ctx context.Context, runner run.Runner, args []string, tolerate
 		policy = types.RetryPolicy{Attempts: TmuxRetry.Attempts, DelayMs: TmuxRetry.DelayMs, Backoff: TmuxRetry.Backoff}
 		policy.Retryable = func(err error) bool { return !NoTmuxServer(err) }
 	}
-	output, err := backends.RunTool("tmux", args, policy, backends.PlexerExecOptions(config.PlexerTimeouts.CommandMs), backends.RunnerExec(ctx, runner), nil, nil, nil)
+	output, err := backends.RunTool("tmux", args, policy, backends.PlexerExecOptions(backends.PlexerTimeouts.CommandMs), backends.RunnerExec(ctx, runner), nil, nil, nil)
 	if err != nil {
 		return "", err
 	}

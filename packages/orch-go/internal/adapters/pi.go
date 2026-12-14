@@ -439,8 +439,8 @@ func deployedAsCopy(destination string) bool {
 }
 
 // reinstallCommand is the command that puts a missing shipped file back, naming the installed package.
-func reinstallCommand(packageRoot string) (string, error) {
-	manifest, err := util.PackageManifestAt(packageRoot)
+func reinstallCommand() (string, error) {
+	manifest, err := util.PackageManifestAt()
 	if err != nil {
 		return "", err
 	}
@@ -465,7 +465,7 @@ func DiagnoseExtensionLink(packageRoot, harness, extensionDir string, extension 
 		extensionDirMissing = errors.Is(err, fs.ErrNotExist)
 	}
 	if bundleMissing {
-		fix, err := reinstallCommand(packageRoot)
+		fix, err := reinstallCommand()
 		if err != nil {
 			return types.CheckResult{}, err
 		}
@@ -496,7 +496,7 @@ func InstallExtensionLink(packageRoot, harness, extensionDir string, extension t
 	bundle := bridgebundles.ExtensionBundlePath(packageRoot, extension)
 	info, err := os.Stat(bundle)
 	if err != nil || !info.Mode().IsRegular() {
-		fix, err := reinstallCommand(packageRoot)
+		fix, err := reinstallCommand()
 		if err != nil {
 			return err
 		}

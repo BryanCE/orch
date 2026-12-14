@@ -22,7 +22,7 @@ export function settingsManagerOver(storage: SettingsStorage): SettingsManager {
   };
   return {
     file: storage.file,
-    scope: { kind: "install" },
+    scope: { kind: "global" },
     currentOrNull,
     effective: () => currentOrNull() ?? SETTINGS_DEFAULTS,
     text: () => storage.read(),
@@ -59,63 +59,63 @@ export function inMemorySettingsManager(text: string | null, file: SettingsFileP
   return settingsManagerOver(inMemorySettingsStorage(text, file));
 }
 
-/** One project directory's file over its install's. A read gives the merged settings, read now
+/** One project directory's file over its global file's. A read gives the merged settings, read now
  *  with no cache. A write lands in the project file, validated as a project file, under the
- *  install's lock policy; the first write creates the file and its directory. */
-export function projectSettingsManager(directory: string, install: SettingsManager, storageOf: (file: SettingsFilePath) => SettingsStorage = projectSettingsStorage): SettingsManager {
-  const resolved = projectFilePath(directory, install);
-  if (resolved === null) throw new Error(`${directory} is the directory that holds ${install.file}, so it has no project file. Write the install file.`);
+ *  global file's lock policy; the first write creates the file and its directory. */
+export function projectSettingsManager(directory: string, global: SettingsManager, storageOf: (file: SettingsFilePath) => SettingsStorage = projectSettingsStorage): SettingsManager {
+  const resolved = projectFilePath(directory, global);
+  if (resolved === null) throw new Error(`${directory} is the directory that holds ${global.file}, so it has no project file. Write the global file.`);
   const storage = storageOf(projectSettingsPath(resolved));
   const read = (): string | null => storage.read();
-  const merged = (): OrchSettings | null => install.currentOrNull() === null ? null : projectSettings(directory, install, read).settings;
+  const merged = (): OrchSettings | null => global.currentOrNull() === null ? null : projectSettings(directory, global, read).settings;
   return {
     file: storage.file,
-    scope: { kind: "project", directory, install },
+    scope: { kind: "project", directory, global },
     currentOrNull: merged,
     effective: () => merged() ?? SETTINGS_DEFAULTS,
     text: read,
     current: () => {
-      install.current();
-      return projectSettings(directory, install, read).settings;
+      global.current();
+      return projectSettings(directory, global, read).settings;
     },
     reload: () => {
-      install.reload();
+      global.reload();
       return merged();
     },
-    update: (mutate) => storage.withLock(install.current().lock, mutate),
+    update: (mutate) => storage.withLock(global.current().lock, mutate),
   };
 }
 
 /** The settings of a process that acts for one project, the CLI or an agent's own process: a
  *  read gives the merged settings of `directory`, read once and held until `reload()` or a write;
- *  a write goes to the install file. */
-export function projectViewSettingsManager(directory: string, install: SettingsManager): SettingsManager {
+ *  a write goes to the global file. */
+export function projectViewSettingsManager(directory: string, global: SettingsManager): SettingsManager {
   let held: OrchSettings | undefined;
-  const hold = (): OrchSettings => (held ??= projectSettings(directory, install).settings);
-  const merged = (): OrchSettings | null => install.currentOrNull() === null ? null : hold();
+  const hold = (): OrchSettings => (held ??= projectSettings(directory, global).settings);
+  const merged = (): OrchSettings | null => global.currentOrNull() === null ? null : hold();
   return {
-    file: install.file,
-    scope: { kind: "view", directory, install },
+    file: global.file,
+    scope: { kind: "view", directory, global },
     currentOrNull: merged,
     effective: () => merged() ?? SETTINGS_DEFAULTS,
-    text: () => install.text(),
+    text: () => global.text(),
     current: () => {
-      install.current();
+      global.current();
       return hold();
     },
     reload: () => {
-      install.reload();
+      global.reload();
       held = undefined;
       return merged();
     },
     update: (mutate) => {
-      install.update(mutate);
+      global.update(mutate);
       held = undefined;
     },
   };
 }
 
-/** The install file's own manager behind `settings`: itself, or the install a project manager or a view reads under. */
-export function installManagerOf(settings: SettingsManager): SettingsManager {
-  return settings.scope.kind === "install" ? settings : settings.scope.install;
+/** The global file's own manager behind `settings`: itself, or the global a project manager or a view reads under. */
+export function globalManagerOf(settings: SettingsManager): SettingsManager {
+  return settings.scope.kind === "global" ? settings : settings.scope.global;
 }

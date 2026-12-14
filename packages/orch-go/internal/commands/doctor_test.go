@@ -3,7 +3,6 @@ package commands
 import (
 	"errors"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -15,20 +14,6 @@ func TestUnreachedOrchd(t *testing.T) {
 	}
 	if finding.Detail != "this CLI could not reach orchd: socket gone" {
 		t.Errorf("detail = %q", finding.Detail)
-	}
-}
-
-func TestIsTerminal(t *testing.T) {
-	if IsTerminal(nil) {
-		t.Error("nil file is not a terminal")
-	}
-	file, err := os.Create(filepath.Join(t.TempDir(), "plain"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer file.Close()
-	if IsTerminal(file) {
-		t.Error("a regular file is not a terminal")
 	}
 }
 

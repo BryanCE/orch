@@ -13,6 +13,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/setup"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 // oneTarget is the one target a lease verb names.
@@ -216,12 +217,6 @@ func reapInteractive(ctx context.Context, services types.Services, actor string,
 	return nil
 }
 
-// stdinIsTTY reports whether standard input is a terminal.
-func stdinIsTTY() bool {
-	info, err := os.Stdin.Stat()
-	return err == nil && info.Mode()&os.ModeCharDevice != 0
-}
-
 // CmdReap reaps agents orchd names, or picks them on a terminal.
 func CmdReap(ctx context.Context, services types.Services, args []string, prompter setup.Prompter) error {
 	invocation, err := ParseCommand("reap", args)
@@ -260,7 +255,7 @@ func CmdReap(ctx context.Context, services types.Services, args []string, prompt
 	}
 
 	if len(positional) == 0 {
-		if !stdinIsTTY() {
+		if !util.IsTerminal(os.Stdin) {
 			return usageError(invocation)
 		}
 		actor, err := CallerId(ctx, client)

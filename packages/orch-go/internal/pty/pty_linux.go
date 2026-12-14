@@ -5,6 +5,8 @@ import (
 	"strconv"
 	"syscall"
 	"unsafe"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 // openPty opens a new pseudo-terminal and returns its controlling end and the path of the end
@@ -15,12 +17,12 @@ func openPty() (*os.File, string, error) {
 		return nil, "", err
 	}
 	var unlock int32
-	if err := ioctl(master.Fd(), syscall.TIOCSPTLCK, uintptr(unsafe.Pointer(&unlock))); err != nil {
+	if err := util.Ioctl(master.Fd(), syscall.TIOCSPTLCK, uintptr(unsafe.Pointer(&unlock))); err != nil {
 		_ = master.Close()
 		return nil, "", err
 	}
 	var number uint32
-	if err := ioctl(master.Fd(), syscall.TIOCGPTN, uintptr(unsafe.Pointer(&number))); err != nil {
+	if err := util.Ioctl(master.Fd(), syscall.TIOCGPTN, uintptr(unsafe.Pointer(&number))); err != nil {
 		_ = master.Close()
 		return nil, "", err
 	}

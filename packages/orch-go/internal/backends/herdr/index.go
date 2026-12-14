@@ -14,10 +14,9 @@ import (
 	"unicode/utf16"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
-	"github.com/BryanCE/orch/packages/orch-go/internal/config"
 	"github.com/BryanCE/orch/packages/orch-go/internal/host"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
+	"github.com/BryanCE/orch/packages/orch-go/internal/policy/placement"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
@@ -448,7 +447,7 @@ type herdrAgentStatus struct{ herdr *HerdrBackend }
 
 // Wait blocks until herdr reports the status. Provider failures and timeouts are errors.
 func (r herdrAgentStatus) Wait(ctx context.Context, handle herdrHandle, status string, timeoutMs int64) error {
-	options := backends.PlexerExecOptions(int(timeoutMs) + config.PlexerTimeouts.CommandMs)
+	options := backends.PlexerExecOptions(int(timeoutMs) + backends.PlexerTimeouts.CommandMs)
 	_, err := r.herdr.cli.Exec([]string{"agent", "wait", string(handle), "--until", status, "--timeout", strconv.FormatInt(timeoutMs, 10)}, &options)
 	return err
 }
@@ -722,7 +721,7 @@ func (b *HerdrBackend) Spawn(ctx context.Context, adapter types.AgentAdapter, op
 		Group:        opts.Group,
 		Split:        opts.Split,
 		TargetHandle: target,
-		Env:          authority.AgentLaunchEnv(opts, herdrEnvironmentStamp),
+		Env:          placement.AgentLaunchEnv(opts, herdrEnvironmentStamp),
 	})
 	if err != nil {
 		return "", err

@@ -11,6 +11,7 @@ import (
 	"unsafe"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 // NodePtyProvider is the PTY provider of this operating system.
@@ -29,21 +30,9 @@ type process struct {
 	listeners
 }
 
-// winsize is the kernel's terminal size record.
-type winsize struct {
-	Rows, Cols, XPixel, YPixel uint16
-}
-
-func ioctl(fd, request, argument uintptr) error {
-	if _, _, errno := syscall.Syscall(syscall.SYS_IOCTL, fd, request, argument); errno != 0 {
-		return errno
-	}
-	return nil
-}
-
 func setSize(file *os.File, cols, rows int64) error {
-	size := winsize{Rows: uint16(rows), Cols: uint16(cols)}
-	return ioctl(file.Fd(), syscall.TIOCSWINSZ, uintptr(unsafe.Pointer(&size)))
+	size := util.Winsize{Rows: uint16(rows), Cols: uint16(cols)}
+	return util.Ioctl(file.Fd(), syscall.TIOCSWINSZ, uintptr(unsafe.Pointer(&size)))
 }
 
 func spawn(_ context.Context, request types.PtySpawnRequest) (types.PtyProcess, error) {

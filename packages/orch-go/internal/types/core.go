@@ -14,20 +14,15 @@ type OrchDir string
 var LogLevels = [...]LogLevel{LogLevelError, LogLevelWarn, LogLevelInfo, LogLevelDebug, LogLevelTrace}
 
 // LogLevel is an ordered logging severity.
-type LogLevel string
+type LogLevel = orchd.LogLevel
 
 const (
-	LogLevelError LogLevel = "error"
-	LogLevelWarn  LogLevel = "warn"
-	LogLevelInfo  LogLevel = "info"
-	LogLevelDebug LogLevel = "debug"
-	LogLevelTrace LogLevel = "trace"
+	LogLevelError = orchd.LogLevelError
+	LogLevelWarn  = orchd.LogLevelWarn
+	LogLevelInfo  = orchd.LogLevelInfo
+	LogLevelDebug = orchd.LogLevelDebug
+	LogLevelTrace = orchd.LogLevelTrace
 )
-
-// Valid reports whether the log level is declared.
-func (v LogLevel) Valid() bool {
-	return v == LogLevelError || v == LogLevelWarn || v == LogLevelInfo || v == LogLevelDebug || v == LogLevelTrace
-}
 
 // LogProc identifies which process emitted a log record.
 type LogProc string

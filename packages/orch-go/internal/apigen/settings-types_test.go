@@ -6,7 +6,7 @@ import (
 )
 
 const settingsTypesFixture = `{
-  "install": {
+  "global": {
     "$defs": {
       "CommandRule": {"type": "object", "description": "Commands covered by a rule.", "properties": {"commands": {"type": "array", "items": {"type": "string"}}}, "additionalProperties": false},
       "Role": {"type": "string", "enum": ["orch", "worker"]}
@@ -69,14 +69,14 @@ func TestSettingsTypesDeclareTheFile(t *testing.T) {
 }
 
 func TestSettingsTypesRejectASchemaThatIsNotAnObject(t *testing.T) {
-	_, err := SettingsTypes(writeSettingsSchema(t, `{"install": {"type": "string"}, "project": {}}`))
+	_, err := SettingsTypes(writeSettingsSchema(t, `{"global": {"type": "string"}, "project": {}}`))
 	if err == nil || !strings.Contains(err.Error(), "not an object with properties") {
 		t.Fatalf("error: %v", err)
 	}
 }
 
 func TestSettingsTypesRejectAReferenceToNothing(t *testing.T) {
-	_, err := SettingsTypes(writeSettingsSchema(t, `{"install": {"type": "object", "properties": {"a": {"$ref": "#/$defs/Missing"}}}, "project": {}}`))
+	_, err := SettingsTypes(writeSettingsSchema(t, `{"global": {"type": "object", "properties": {"a": {"$ref": "#/$defs/Missing"}}}, "project": {}}`))
 	if err == nil || !strings.Contains(err.Error(), "names no schema") {
 		t.Fatalf("error: %v", err)
 	}

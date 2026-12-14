@@ -117,8 +117,8 @@ func projectPromptLevel(project types.ProjectSettings) *promptLevel {
 	return &level
 }
 
-func installPromptLevel(project types.ProjectSettings, installFile string) promptLevel {
-	return promptLevelFor(installFile, &project.Settings.Orchs.AppendSystemPrompt)
+func globalPromptLevel(project types.ProjectSettings, globalFile string) promptLevel {
+	return promptLevelFor(globalFile, &project.Settings.Orchs.AppendSystemPrompt)
 }
 
 var blankPromptLine = regexp.MustCompile(`\n\s*\n`)
@@ -185,8 +185,8 @@ func promptEntryStrings(entries []PromptEntry) []string {
 	return result
 }
 
-// AppendedEntries returns the entries for this project's agents, falling back to the install level when appropriate.
-func AppendedEntries(project types.ProjectSettings, installFile string) ([]PromptEntry, error) {
+// AppendedEntries returns the entries for this project's agents, falling back to the global level when appropriate.
+func AppendedEntries(project types.ProjectSettings, globalFile string) ([]PromptEntry, error) {
 	own := projectPromptLevel(project)
 	if own != nil {
 		entries, err := readPromptEntries(own.file)
@@ -197,19 +197,19 @@ func AppendedEntries(project types.ProjectSettings, installFile string) ([]Promp
 			return entries, nil
 		}
 	}
-	return readPromptEntries(installPromptLevel(project, installFile).file)
+	return readPromptEntries(globalPromptLevel(project, globalFile).file)
 }
 
 func managedPromptLevel(manager types.SettingsManager) (promptLevel, error) {
 	scope := manager.Scope()
 	switch scope.Kind() {
-	case types.SettingsScopeKindInstall, types.SettingsScopeKindView:
-		install := InstallManagerOf(manager)
-		project, err := InstallOnlySettings(install)
+	case types.SettingsScopeKindGlobal, types.SettingsScopeKindView:
+		global := GlobalManagerOf(manager)
+		project, err := GlobalOnlySettings(global)
 		if err != nil {
 			return promptLevel{}, err
 		}
-		return installPromptLevel(project, string(install.File())), nil
+		return globalPromptLevel(project, string(global.File())), nil
 	case types.SettingsScopeKindProject:
 		projectScope, ok := scope.(types.ProjectSettingsScope)
 		if !ok {
@@ -226,7 +226,7 @@ func managedPromptLevel(manager types.SettingsManager) (promptLevel, error) {
 		if level := projectPromptLevel(project); level != nil {
 			return *level, nil
 		}
-		return installPromptLevel(project, string(projectScope.Install.File())), nil
+		return globalPromptLevel(project, string(projectScope.Global.File())), nil
 	default:
 		return promptLevel{}, fmt.Errorf("unknown settings scope %q", scope.Kind())
 	}
@@ -273,7 +273,7 @@ func RemovePromptEntry(manager types.SettingsManager, position int) (PromptEntri
 	return writePromptEntries(current.File, entries)
 }
 
-// ClearPromptEntries drops every entry this level adds and makes a project level fall back to the install level.
+// ClearPromptEntries drops every entry this level adds and makes a project level fall back to the global level.
 func ClearPromptEntries(ctx context.Context, manager types.SettingsManager) (PromptEntries, error) {
 	level, err := managedPromptLevel(manager)
 	if err != nil {

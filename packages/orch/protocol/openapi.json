@@ -2531,7 +2531,7 @@
     "/settings": {
       "get": {
         "operationId": "settings-read",
-        "summary": "Read the install settings file and one project file, here or on a linked host.",
+        "summary": "Read the global settings file and one project file, here or on a linked host.",
         "tags": [
           "settings"
         ],
@@ -21576,7 +21576,7 @@
                 "type": "string",
                 "minLength": 1,
                 "x-orch-check": "relative-path",
-                "description": "Where a project keeps its own settings, relative to the project directory. A key there overrides this file, except an install-only key, which only this file may hold."
+                "description": "Where a project keeps its own settings, relative to the project directory. A key there overrides this file, except a global-only key, which only this file may hold."
               }
             },
             "required": [
@@ -23496,7 +23496,7 @@
         ]
       },
       "SettingsReadResult": {
-        "description": "The result of settings-read. Read the install settings file and one project file, here or on a linked host.",
+        "description": "The result of settings-read. Read the global settings file and one project file, here or on a linked host.",
         "type": "object",
         "properties": {
           "host": {
@@ -23506,7 +23506,7 @@
               "null"
             ]
           },
-          "install": {
+          "global": {
             "type": "object",
             "properties": {
               "file": {
@@ -23525,7 +23525,7 @@
               "file",
               "text"
             ],
-            "description": "The install value."
+            "description": "The global value."
           },
           "project": {
             "anyOf": [
@@ -23563,7 +23563,7 @@
         },
         "required": [
           "host",
-          "install",
+          "global",
           "project"
         ]
       },
@@ -23601,7 +23601,7 @@
                 "type": "null"
               }
             ],
-            "description": "The project whose settings file is written, or null for the install file."
+            "description": "The project whose settings file is written, or null for the global file."
           },
           "base": {
             "description": "The settings file text the client read, or null when there was none.",
@@ -23758,7 +23758,7 @@
                 "type": "null"
               }
             ],
-            "description": "The project whose prompt entries are changed, or null for the install file."
+            "description": "The project whose prompt entries are changed, or null for the global file."
           },
           "change": {
             "$ref": "#/components/schemas/PromptChange"
@@ -27722,7 +27722,7 @@
       "json": "application/json"
     },
     "settingsFiles": {
-      "install": "settings.json"
+      "global": "settings.json"
     },
     "network": {
       "loopbackHost": "127.0.0.1"
@@ -28758,7 +28758,7 @@
       "verb": "get",
       "path": "/settings",
       "tag": "settings",
-      "summary": "Read the install settings file and one project file, here or on a linked host.",
+      "summary": "Read the global settings file and one project file, here or on a linked host.",
       "internal": false,
       "stream": false
     },
@@ -30269,7 +30269,7 @@
               "null"
             ]
           },
-          "install": {
+          "global": {
             "type": "object",
             "properties": {
               "file": {
@@ -30288,7 +30288,7 @@
               "file",
               "text"
             ],
-            "description": "The install value."
+            "description": "The global value."
           },
           "project": {
             "anyOf": [
@@ -30326,7 +30326,7 @@
         },
         "required": [
           "host",
-          "install",
+          "global",
           "project"
         ]
       },
@@ -30382,7 +30382,7 @@
                 "type": "null"
               }
             ],
-            "description": "The project whose settings file is written, or null for the install file."
+            "description": "The project whose settings file is written, or null for the global file."
           },
           "base": {
             "description": "The settings file text the client read, or null when there was none.",
@@ -30573,7 +30573,7 @@
                 "type": "null"
               }
             ],
-            "description": "The project whose prompt entries are changed, or null for the install file."
+            "description": "The project whose prompt entries are changed, or null for the global file."
           },
           "change": {
             "$ref": "#/components/schemas/PromptChange"

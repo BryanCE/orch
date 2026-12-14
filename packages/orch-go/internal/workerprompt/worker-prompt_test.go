@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
-	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
+	"github.com/BryanCE/orch/packages/orch-go/internal/policy/placement"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -22,9 +22,9 @@ func TestWorkerPromptParity(t *testing.T) {
 	for _, c := range parity.Calls(t, "scripts/parity/worker-prompt.ts") {
 		switch c.Fn {
 		case "workerPlaceContext":
-			var place *authority.WorkerPlace
+			var place *placement.WorkerPlace
 			if len(c.Args) > 0 && string(c.Args[0]) != "null" {
-				place = parity.Arg[*authority.WorkerPlace](t, c, 0)
+				place = parity.Arg[*placement.WorkerPlace](t, c, 0)
 			}
 			parity.Same(t, c, WorkerPlaceContext(place))
 		case "workerRules":

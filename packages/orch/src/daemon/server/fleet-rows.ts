@@ -1,10 +1,10 @@
 import { modelSpec } from "../../policy/thinking.ts";
 import { getAdapter } from "../../adapters/registry.ts";
 import { spaceName as resolveSpaceName } from "../../shared/space.ts";
-import { firstNonEmptyText } from "../../commands/target.ts";
+import { firstNonEmptyText } from "../../text.ts";
 import { viewForKey } from "../../shared/lookup.ts";
 import { collapse } from "../../util.ts";
-import { displayStatusState } from "../../commands/status/options.ts";
+import { displayStatusState } from "../../agent-state.ts";
 import { ownsAgent } from "../../policy/close-authority.ts";
 import type { OrchDir } from "../../types/core.ts";
 import type { LeaseFacts } from "../../shared/drive-state.ts";

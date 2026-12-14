@@ -26,9 +26,9 @@ type Notifier interface {
 	Label() string
 	Remediation() *string
 	Metadata() NotifierMetadata
-	Available(settings *InstallSettings) (bool, error)
-	Dormant(settings *InstallSettings) *string
-	Deliver(ctx context.Context, event NotifyEvent, config map[string]any, settings InstallSettings) (bool, error)
+	Available(settings *GlobalSettings) (bool, error)
+	Dormant(settings *GlobalSettings) *string
+	Deliver(ctx context.Context, event NotifyEvent, config map[string]any, settings GlobalSettings) (bool, error)
 }
 
 // NotifyEvent is the notification event declared by the protocol.

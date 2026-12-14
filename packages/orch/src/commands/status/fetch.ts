@@ -1,6 +1,7 @@
 import { readRpc } from "../daemon.ts";
 import { resolveEntity } from "../resolve.ts";
-import { scopeFleetRows, displayStatusState } from "./options.ts";
+import { scopeFleetRows } from "./options.ts";
+import { displayStatusState } from "../../agent-state.ts";
 import type { CallerScope, FleetScope, RootCount, RootTally, StatusOptions } from "./options.ts";
 import type { OrchSettings } from "../../types/settings.ts";
 import type { StatusRow } from "../../protocol/shapes/fleet.ts";

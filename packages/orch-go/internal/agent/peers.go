@@ -13,7 +13,6 @@ import (
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
-	"github.com/BryanCE/orch/packages/orch-go/internal/recipient"
 	"github.com/BryanCE/orch/packages/orch-go/internal/text"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
@@ -372,7 +371,7 @@ func SendPeerMessage(ctx context.Context, daemon types.DaemonLink, target, messa
 	if err := json.Unmarshal(data, &response); err != nil {
 		return "", err
 	}
-	label := recipient.RecipientLabel(types.Recipient{Name: peer.Name, Harness: nullableString(peer.Harness), TransportID: peer.Key})
+	label := RecipientLabel(types.Recipient{Name: peer.Name, Harness: nullableString(peer.Harness), TransportID: peer.Key})
 	if response.Ack == "sent" {
 		return "sent to " + label, nil
 	}

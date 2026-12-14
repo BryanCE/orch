@@ -78,9 +78,9 @@ func looseFloats(pkg *packages.Package, body *ast.BlockStmt) []ast.Expr {
 		if !isFormat {
 			return true
 		}
-		for index, verb := range verbs(format) {
-			if verb == 'v' && index < len(arguments) && isFloat(pkg.TypesInfo.TypeOf(arguments[index])) {
-				loose = append(loose, arguments[index])
+		for _, each := range placedVerbs(format) {
+			if each.verb == 'v' && each.argument < len(arguments) && isFloat(pkg.TypesInfo.TypeOf(arguments[each.argument])) {
+				loose = append(loose, arguments[each.argument])
 			}
 		}
 		return true
@@ -120,26 +120,58 @@ func formatIndex(name string) (int, bool) {
 	return 0, false
 }
 
-// verbs is the verb of each argument a format consumes, in argument order. A star width consumes an
-// argument and counts as the verb '*'.
-func verbs(format string) []rune {
-	var found []rune
-	inVerb := false
-	for _, char := range format {
+// placed is one verb of a format and the index of the argument it prints.
+type placed struct {
+	argument int
+	verb     rune
+}
+
+// placedVerbs is each verb of format with the argument it prints. A star width takes one argument, and
+// an explicit index such as %[2]v names the argument. It stops at an index that is no number.
+func placedVerbs(format string) []placed {
+	var found []placed
+	chars := []rune(format)
+	next, inVerb := 0, false
+	for at := 0; at < len(chars); at++ {
+		char := chars[at]
 		switch {
 		case !inVerb:
 			inVerb = char == '%'
 		case char == '%':
 			inVerb = false
 		case char == '*':
-			found = append(found, '*')
-		case strings.ContainsRune("+-# 0123456789.[]", char):
+			next++
+		case char == '[':
+			index, end, isIndex := explicitIndex(chars, at)
+			if !isIndex {
+				return found
+			}
+			next, at = index, end
+		case strings.ContainsRune("+-# 0123456789.", char):
 		default:
-			found = append(found, char)
+			found = append(found, placed{argument: next, verb: char})
+			next++
 			inVerb = false
 		}
 	}
 	return found
+}
+
+// explicitIndex reads the [n] that opens at chars[open]: the argument index it names, counted from zero,
+// and the position of its closing bracket.
+func explicitIndex(chars []rune, open int) (index int, end int, isIndex bool) {
+	end = open + 1
+	for end < len(chars) && chars[end] != ']' {
+		end++
+	}
+	if end == len(chars) {
+		return 0, 0, false
+	}
+	number, err := strconv.Atoi(string(chars[open+1 : end]))
+	if err != nil || number < 1 {
+		return 0, 0, false
+	}
+	return number - 1, end, true
 }
 
 func isFloat(printed types.Type) bool {

@@ -1,6 +1,6 @@
 import type { OrchDir } from "../../../types/core.ts";
 import * as filesystem from "node:fs";
-import { daemonEntrypoint, liveDaemonRegistration, onOsSide, readDaemonCodeSkew, readDaemonLock, readDaemonRegistration } from "../../../daemon/client/process.ts";
+import { liveDaemonRegistration, onOsSide, readDaemonCodeSkew, readDaemonLock, readDaemonRegistration } from "../../../daemon/client/process.ts";
 import { daemonDiscoveryFiles, daemonRuntimeFiles } from "../../../daemon/client/runtime-files.ts";
 import { pidAlive } from "../../../util.ts";
 import { hostOs } from "../../../host.ts";
@@ -111,7 +111,7 @@ export async function checkDaemonStaleness(orchDir: OrchDir): Promise<CheckResul
   if (!lock || !pidAlive(lock.pid)) {
     return { id: "orchd-staleness", label: "orchd code", status: "skip", detail: "orchd is not running" };
   }
-  const skew = readDaemonCodeSkew(orchDir, daemonEntrypoint());
+  const skew = readDaemonCodeSkew(orchDir);
   if (skew) {
     return {
       id: "orchd-staleness",

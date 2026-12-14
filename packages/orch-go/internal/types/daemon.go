@@ -92,6 +92,7 @@ type EventSubscription interface {
 type DaemonLock struct {
 	Pid        int64  `json:"pid"`
 	CodeHash   string `json:"codeHash"`
+	Entrypoint string `json:"entrypoint"`
 	StartToken string `json:"startToken"`
 }
 

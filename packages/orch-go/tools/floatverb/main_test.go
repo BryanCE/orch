@@ -21,6 +21,9 @@ func TestAFloatPrintedWithTheLooseVerbFails(t *testing.T) {
 	if code != 1 || !strings.Contains(printed, "check:floatverb FAIL internal/sample/sample.go Running: %v of status.Pid.") {
 		t.Fatalf("the loose float fails: %d %s", code, printed)
 	}
+	if !strings.Contains(printed, "check:floatverb FAIL internal/sample/sample.go Indexed: %v of status.Pid.") {
+		t.Fatalf("a float that an explicit index names fails: %s", printed)
+	}
 	if strings.Contains(printed, "status.Held") || strings.Contains(printed, "status.Socket") || strings.Contains(printed, "Exact") {
 		t.Fatalf("an integer, a string and an exact verb pass: %s", printed)
 	}

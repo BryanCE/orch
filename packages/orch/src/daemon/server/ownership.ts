@@ -88,10 +88,10 @@ export function releaseDaemonRegistration(): void {
   }
 }
 
-function currentCodeHash(): string {
-  const entrypoint = process.env.ORCHD_ENTRYPOINT ?? process.argv[1];
-  if (!entrypoint || !existsSync(entrypoint)) return "unknown";
-  return computeCodeHash(entrypoint);
+/** The orchd file this process runs, and its hash: what the lock states about the code. */
+function runningCode(): Pick<LockRecord, "entrypoint" | "codeHash"> {
+  const entrypoint = process.env.ORCHD_ENTRYPOINT ?? process.argv[1] ?? process.execPath;
+  return { entrypoint, codeHash: existsSync(entrypoint) ? computeCodeHash(entrypoint) : "unknown" };
 }
 
 /** A lock whose holder is proven live is never reclaimed, and only a live socket can
@@ -112,7 +112,7 @@ export function acquireDaemonLock(orchDir: OrchDir, socketProbe: SocketProbe = (
   const file = daemonRuntimeFiles(orchDir).lock;
   const record: LockRecord = {
     pid: process.pid,
-    codeHash: currentCodeHash(),
+    ...runningCode(),
     startedAt: new Date().toISOString(),
     startToken: processStartToken(process.pid),
   };

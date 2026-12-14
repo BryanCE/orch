@@ -242,7 +242,7 @@ func AcquireDaemonLock(orchDir types.OrchDir, deps OwnershipDeps) (bool, error) 
 	if deps.Now != nil {
 		now = deps.Now
 	}
-	record := orchd.LockRecord{Pid: deps.Pid, CodeHash: codeHash, StartedAt: now().UTC().Format(time.RFC3339Nano), StartToken: processStartToken(deps, int(deps.Pid))}
+	record := orchd.LockRecord{Pid: deps.Pid, CodeHash: codeHash, Entrypoint: entrypoint, StartedAt: now().UTC().Format(time.RFC3339Nano), StartToken: processStartToken(deps, int(deps.Pid))}
 	payload, err := json.Marshal(record)
 	if err != nil {
 		return false, err

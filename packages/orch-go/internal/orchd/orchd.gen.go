@@ -6260,13 +6260,13 @@ type DaemonReloadOutput struct {
 	Reloaded DaemonReloadOutputReloaded `json:"reloaded"`
 
 	// Pid The process identifier of the reloaded daemon.
-	Pid float64 `json:"pid"`
+	Pid int64 `json:"pid"`
 
 	// CodeHash The hash of the code running in the reloaded daemon.
 	CodeHash string `json:"codeHash"`
 
 	// Held How many agents were held by the daemon before it reloaded.
-	Held float64 `json:"held"`
+	Held int64 `json:"held"`
 }
 
 // DaemonReloadOutputReloaded Whether orchd was reloaded.
@@ -6278,7 +6278,7 @@ type DaemonStartOutput struct {
 	Running DaemonStartOutputRunning `json:"running"`
 
 	// Pid The daemon process identifier.
-	Pid float64 `json:"pid"`
+	Pid int64 `json:"pid"`
 
 	// Started Whether this command started the daemon.
 	Started bool `json:"started"`
@@ -6293,13 +6293,13 @@ type DaemonStatusRequest = any
 // DaemonStatusResult The result of daemon-status. Report orchd's pid, start time, uptime, code hash, socket and subsystems.
 type DaemonStatusResult struct {
 	// Pid The daemon process identifier.
-	Pid float64 `json:"pid"`
+	Pid int64 `json:"pid"`
 
 	// StartedAt The time the daemon started.
 	StartedAt string `json:"startedAt"`
 
 	// UptimeSec The daemon uptime in seconds.
-	UptimeSec float64 `json:"uptimeSec"`
+	UptimeSec int64 `json:"uptimeSec"`
 
 	// CodeHash The hash of the running daemon code.
 	CodeHash string `json:"codeHash"`
@@ -6335,10 +6335,10 @@ type DaemonStopOutput struct {
 	Stopped bool `json:"stopped"`
 
 	// Pid The process identifier of the daemon that was stopped.
-	Pid *float64 `json:"pid,omitempty"`
+	Pid *int64 `json:"pid,omitempty"`
 
 	// Held How many held agents ended when the daemon stopped, or null when unknown.
-	Held Patch[float64] `json:"held,omitzero"`
+	Held Patch[int64] `json:"held,omitzero"`
 }
 
 // DaemonStopOutputRunning Whether the daemon is running.
@@ -7607,6 +7607,9 @@ type LockRecord struct {
 
 	// CodeHash The hash of the orchd code running in this process.
 	CodeHash string `json:"codeHash"`
+
+	// Entrypoint The orchd file this process runs: the file codeHash is the hash of.
+	Entrypoint string `json:"entrypoint"`
 
 	// StartedAt The time this process started.
 	StartedAt string `json:"startedAt"`

@@ -60,13 +60,13 @@ func CheckDaemonPresence(orchDir types.OrchDir, alive func(int64) bool) types.Ch
 	return types.CheckResult{ID: "orchd", Label: "orchd presence", Status: types.CheckStatusOk, Detail: "orchd is running (pid " + itoa(lock.Pid) + ")"}
 }
 
-// CheckDaemonStaleness reports whether the running daemon's code differs from disk.
-func CheckDaemonStaleness(orchDir types.OrchDir, entrypoint string, alive func(int64) bool) types.CheckResult {
+// CheckDaemonStaleness reports whether the running daemon's code differs from the file it runs from.
+func CheckDaemonStaleness(orchDir types.OrchDir, alive func(int64) bool) types.CheckResult {
 	lock := client.ReadDaemonLock(orchDir)
 	if lock == nil || !alive(lock.Pid) {
 		return types.CheckResult{ID: "orchd-staleness", Label: "orchd code", Status: types.CheckStatusSkip, Detail: "orchd is not running"}
 	}
-	skew := client.ReadDaemonCodeSkew(orchDir, entrypoint)
+	skew := client.ReadDaemonCodeSkew(orchDir)
 	if skew != nil {
 		return types.CheckResult{ID: "orchd-staleness", Label: "orchd code", Status: types.CheckStatusWarn, Detail: "orchd code is stale (lock " + skew.DaemonHash + ", disk " + skew.DiskHash + "); run orch daemon reload"}
 	}

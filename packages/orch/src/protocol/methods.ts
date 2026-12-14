@@ -328,9 +328,9 @@ const PENDING_QUESTIONS_RESULT = z.strictObject({ questions: z.array(PENDING_QUE
 
 export const RPC_RESULTS = {
   "daemon-status": z.strictObject({
-    pid: z.number().describe("The daemon process identifier."),
+    pid: positiveInt.describe("The daemon process identifier."),
     startedAt: z.string().describe("The time the daemon started."),
-    uptimeSec: z.number().describe("The daemon uptime in seconds."),
+    uptimeSec: z.number().int().nonnegative().describe("The daemon uptime in seconds."),
     codeHash: z.string().describe("The hash of the running daemon code."),
     socket: z.string().describe("The daemon socket path."),
     tcpEndpoint: z.string().optional().describe("The daemon TCP endpoint, when one is configured."),

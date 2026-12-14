@@ -39,6 +39,7 @@ export type DaemonRegistrationRecord = z.infer<typeof DAEMON_REGISTRATION>;
 export const LOCK_RECORD = z.strictObject({
   pid: positiveInt.describe("The process ID holding the orch directory."),
   codeHash: z.string().describe("The hash of the orchd code running in this process."),
+  entrypoint: z.string().min(1).describe("The orchd file this process runs: the file codeHash is the hash of."),
   startedAt: z.string().describe("The time this process started."),
   startToken: z.string().optional().describe("The token identifying this process start."),
 }).meta({ id: "LockRecord", description: "The orchd process holding an orch directory." });

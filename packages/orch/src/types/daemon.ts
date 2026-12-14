@@ -105,7 +105,7 @@ export interface EventSubscription {
   readonly lastSeq: () => number;
 }
 
-export type DaemonLock = Pick<LockRecord, "pid" | "codeHash" | "startToken">;
+export type DaemonLock = Pick<LockRecord, "pid" | "codeHash" | "entrypoint" | "startToken">;
 
 /** The machine-wide rendezvous record. Its endpoint paths are the only address
  *  clients discover; orchDir scopes those endpoints to the owning store, and

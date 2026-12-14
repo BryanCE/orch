@@ -258,15 +258,6 @@ func startTasks(wait *sync.WaitGroup, tasks []func() types.CheckResult) []types.
 	return results
 }
 
-// checkOrchdStaleness compares the lock's code hash with the orchd binary a daemon start runs.
-func checkOrchdStaleness(orchDir types.OrchDir, services DoctorContext) (types.CheckResult, error) {
-	entrypoint, err := client.DaemonEntrypoint(services.Getenv)
-	if err != nil {
-		return types.CheckResult{}, err
-	}
-	return CheckDaemonStaleness(orchDir, entrypoint, services.Alive), nil
-}
-
 // RunDoctor runs every check and returns their results in the order doctor reports them.
 func RunDoctor(ctx context.Context, services DoctorContext) ([]types.CheckResult, error) {
 	orchDir, logger, db := services.OrchDir, services.Logger, services.Store
@@ -441,7 +432,7 @@ func RunDoctor(ctx context.Context, services DoctorContext) ([]types.CheckResult
 		return CheckDaemonRegistration(services.Getenv, services.HostOS, services.TempDir, services.Home, services.Alive)
 	}))
 	add("orchd", "orchd presence", runnerPlain(func() types.CheckResult { return CheckDaemonPresence(orchDir, services.Alive) }))
-	add("orchd-staleness", "orchd code", func() (types.CheckResult, error) { return checkOrchdStaleness(orchDir, services) })
+	add("orchd-staleness", "orchd code", func() (types.CheckResult, error) { return CheckDaemonStaleness(orchDir, services.Alive), nil })
 	add("orchd-lock", "orchd lock", runnerPlain(func() types.CheckResult { return CheckDaemonLock(orchDir, services.Alive) }))
 	add("orchd-socket", "orchd socket", runnerPlain(func() types.CheckResult { return CheckDaemonSocket(services.Socket, int64(os.Getpid())) }))
 	add("os-executors", "OS-side executors", runnerPlain(func() types.CheckResult {

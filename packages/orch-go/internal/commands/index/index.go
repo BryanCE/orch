@@ -63,7 +63,7 @@ func runAsCaller(ctx context.Context, services types.Services, cmd string, handl
 }
 
 // preflightSkew refuses writes sent to a live daemon from a stale installed CLI.
-func preflightSkew(directory types.OrchDir, argv []string, entrypoint string) ([]string, error) {
+func preflightSkew(directory types.OrchDir, argv []string) ([]string, error) {
 	staleOk := false
 	sanitized := []string{}
 	for _, arg := range argv {
@@ -86,7 +86,7 @@ func preflightSkew(directory types.OrchDir, argv []string, entrypoint string) ([
 	if !mutates || staleOk {
 		return sanitized, nil
 	}
-	if skew := client.ReadDaemonCodeSkew(directory, entrypoint); skew != nil {
+	if skew := client.ReadDaemonCodeSkew(directory); skew != nil {
 		return nil, commands.Die("Refusing orch " + cmd + ": daemon hash=" + skew.DaemonHash + " differs from installed hash=" + skew.DiskHash + "; fix: orch daemon reload; override: --stale-ok")
 	}
 	return sanitized, nil
@@ -338,12 +338,7 @@ func RunCommand(ctx context.Context, deps Deps, argv []string) {
 			return
 		}
 	}
-	entrypoint, err := client.DaemonEntrypoint(deps.Getenv)
-	if err != nil {
-		reportCommandFailure(created.Logger, err)
-		return
-	}
-	sanitized, err := preflightSkew(directory, argv, entrypoint)
+	sanitized, err := preflightSkew(directory, argv)
 	if err != nil {
 		reportCommandFailure(created.Logger, err)
 		return

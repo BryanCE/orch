@@ -34,13 +34,14 @@ func DaemonEntrypoint(getenv func(string) string) (string, error) {
 	return util.Sibling(util.BinaryOrchd)
 }
 
-// ReadDaemonCodeSkew returns the live daemon code hash difference, when present.
-func ReadDaemonCodeSkew(orchDir types.OrchDir, entrypoint string) *types.DaemonCodeSkew {
+// ReadDaemonCodeSkew returns the difference between the code the live orchd runs and the file it runs
+// from, as that file is on disk now. The lock names the file, so either CLI gets the same answer.
+func ReadDaemonCodeSkew(orchDir types.OrchDir) *types.DaemonCodeSkew {
 	lock := ReadDaemonLock(orchDir)
 	if lock == nil || !util.PIDAlive(int(lock.Pid)) {
 		return nil
 	}
-	disk, err := ComputeCodeHash(entrypoint)
+	disk, err := ComputeCodeHash(lock.Entrypoint)
 	if err != nil || lock.CodeHash == disk {
 		return nil
 	}
@@ -138,7 +139,7 @@ func ReadDaemonLock(orchDir types.OrchDir) *types.DaemonLock {
 			return nil
 		}
 	}
-	lock := &types.DaemonLock{Pid: record.Pid, CodeHash: record.CodeHash}
+	lock := &types.DaemonLock{Pid: record.Pid, CodeHash: record.CodeHash, Entrypoint: record.Entrypoint}
 	if record.StartToken != nil {
 		lock.StartToken = *record.StartToken
 	}

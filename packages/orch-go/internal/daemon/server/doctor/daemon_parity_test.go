@@ -22,7 +22,7 @@ func TestDaemonChecksParity(t *testing.T) {
 				got := doctor.CheckDaemonLock(orchDir, func(int64) bool { return false })
 				parity.Same(t, call, got)
 			case "checkDaemonStaleness":
-				got := doctor.CheckDaemonStaleness(orchDir, "", func(int64) bool { return false })
+				got := doctor.CheckDaemonStaleness(orchDir, func(int64) bool { return false })
 				parity.Same(t, call, got)
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)

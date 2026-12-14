@@ -17490,6 +17490,11 @@
             "type": "string",
             "description": "The hash of the orchd code running in this process."
           },
+          "entrypoint": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The orchd file this process runs: the file codeHash is the hash of."
+          },
           "startedAt": {
             "type": "string",
             "description": "The time this process started."
@@ -17502,6 +17507,7 @@
         "required": [
           "pid",
           "codeHash",
+          "entrypoint",
           "startedAt"
         ],
         "additionalProperties": false,
@@ -19469,7 +19475,9 @@
             "description": "Whether orchd was reloaded."
           },
           "pid": {
-            "type": "number",
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
             "description": "The process identifier of the reloaded daemon."
           },
           "codeHash": {
@@ -19477,7 +19485,9 @@
             "description": "The hash of the code running in the reloaded daemon."
           },
           "held": {
-            "type": "number",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
             "description": "How many agents were held by the daemon before it reloaded."
           }
         },
@@ -19499,7 +19509,9 @@
             "description": "Whether the daemon is running."
           },
           "pid": {
-            "type": "number",
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
             "description": "The daemon process identifier."
           },
           "started": {
@@ -19529,13 +19541,21 @@
           },
           "pid": {
             "description": "The process identifier of the daemon that was stopped.",
-            "type": "number"
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
           },
           "held": {
             "description": "How many held agents ended when the daemon stopped, or null when unknown.",
-            "type": [
-              "number",
-              "null"
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
             ]
           }
         },
@@ -25134,7 +25154,9 @@
         "type": "object",
         "properties": {
           "pid": {
-            "type": "number",
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
             "description": "The daemon process identifier."
           },
           "startedAt": {
@@ -25142,7 +25164,9 @@
             "description": "The time the daemon started."
           },
           "uptimeSec": {
-            "type": "number",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
             "description": "The daemon uptime in seconds."
           },
           "codeHash": {

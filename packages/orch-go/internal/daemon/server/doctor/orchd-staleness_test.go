@@ -1,4 +1,4 @@
-package doctor
+package doctor_test
 
 import (
 	"encoding/json"
@@ -7,16 +7,18 @@ import (
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/doctor"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// The staleness check hashes the orchd binary a daemon start runs, the one the lock's code hash came
-// from. Hashing the orch binary reads every fresh daemon as stale.
-func TestOrchdStalenessHashesTheDaemonEntrypoint(t *testing.T) {
+// lockedOrchDir is an orch dir whose lock says a live orchd runs the code file, with the hash the file
+// had when the lock was written.
+func lockedOrchDir(t *testing.T, code string) (types.OrchDir, string, string) {
+	t.Helper()
 	dir := t.TempDir()
-	entrypoint := filepath.Join(dir, "orchd.js")
-	if err := os.WriteFile(entrypoint, []byte("daemon code"), 0o600); err != nil {
+	entrypoint := filepath.Join(dir, "orchd-of-either-language")
+	if err := os.WriteFile(entrypoint, []byte(code), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	hash, err := client.ComputeCodeHash(entrypoint)
@@ -27,27 +29,41 @@ func TestOrchdStalenessHashesTheDaemonEntrypoint(t *testing.T) {
 	if err := os.MkdirAll(string(orchDir), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	record, err := json.Marshal(orchd.LockRecord{Pid: int64(os.Getpid()), CodeHash: hash, StartedAt: "2026-01-01T00:00:00.000Z"})
+	record, err := json.Marshal(orchd.LockRecord{Pid: int64(os.Getpid()), CodeHash: hash, Entrypoint: entrypoint, StartedAt: "2026-01-01T00:00:00.000Z"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(client.DaemonRuntimeFiles(orchDir).Lock, record, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	services := DoctorContext{
-		Getenv: func(name string) string {
-			if name == "ORCHD_ENTRYPOINT" {
-				return entrypoint
-			}
-			return ""
-		},
-		Alive: func(int64) bool { return true },
+	return orchDir, entrypoint, hash
+}
+
+func alive(int64) bool { return true }
+
+// The lock names the file its hash is of. An orchd that runs that file unchanged is current, whichever
+// CLI asks and whichever orchd that CLI would start itself.
+func TestAnOrchdThatRunsItsFileUnchangedIsCurrent(t *testing.T) {
+	t.Setenv("ORCHD_ENTRYPOINT", filepath.Join(t.TempDir(), "the-orchd-this-cli-starts"))
+	orchDir, _, hash := lockedOrchDir(t, "daemon code")
+	if got := doctor.CheckDaemonStaleness(orchDir, alive); got.Status != types.CheckStatusOk || got.Detail != "orchd code is current ("+hash+")" {
+		t.Fatalf("CheckDaemonStaleness = %#v", got)
 	}
-	got, err := checkOrchdStaleness(orchDir, services)
-	if err != nil {
+	if skew := client.ReadDaemonCodeSkew(orchDir); skew != nil {
+		t.Fatalf("a current orchd has no skew: %#v", skew)
+	}
+}
+
+func TestAnOrchdWhoseFileChangedIsStale(t *testing.T) {
+	orchDir, entrypoint, hash := lockedOrchDir(t, "daemon code")
+	if err := os.WriteFile(entrypoint, []byte("rebuilt daemon code"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if got.Status != types.CheckStatusOk || got.Detail != "orchd code is current ("+hash+")" {
-		t.Fatalf("checkOrchdStaleness = %#v", got)
+	skew := client.ReadDaemonCodeSkew(orchDir)
+	if skew == nil || skew.DaemonHash != hash || skew.DiskHash == hash {
+		t.Fatalf("a rebuilt file is a skew: %#v", skew)
+	}
+	if got := doctor.CheckDaemonStaleness(orchDir, alive); got.Status != types.CheckStatusWarn {
+		t.Fatalf("CheckDaemonStaleness = %#v", got)
 	}
 }

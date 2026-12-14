@@ -29,10 +29,12 @@ export function daemonEntrypoint(): string {
   return process.env.ORCHD_ENTRYPOINT ?? path.join(packageRoot(), "dist", "daemon", "orchd.js");
 }
 
-export function readDaemonCodeSkew(orchDir: OrchDir, entrypoint: string): DaemonCodeSkew | null {
+/** The difference between the code the live orchd runs and the file it runs from, as that file is on
+ *  disk now. The lock names the file, so the answer is the same from either CLI and for either orchd. */
+export function readDaemonCodeSkew(orchDir: OrchDir): DaemonCodeSkew | null {
   const lock = readDaemonLock(orchDir);
   if (!lock || !pidAlive(lock.pid)) return null;
-  const diskHash = computeCodeHash(entrypoint);
+  const diskHash = computeCodeHash(lock.entrypoint);
   return lock.codeHash === diskHash ? null : { daemonHash: lock.codeHash, diskHash };
 }
 
@@ -117,7 +119,7 @@ function readLock(file: string): LockRecord | undefined {
 export function readDaemonLock(orchDir: OrchDir): DaemonLock | null {
   const record = readLock(lockPath(orchDir));
   if (!record || pidAlive(record.pid) && !processIdentityMatches(record)) return null;
-  const lock: DaemonLock = { pid: record.pid, codeHash: record.codeHash };
+  const lock: DaemonLock = { pid: record.pid, codeHash: record.codeHash, entrypoint: record.entrypoint };
   if (record.startToken !== undefined) lock.startToken = record.startToken;
   return lock;
 }

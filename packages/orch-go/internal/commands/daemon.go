@@ -308,15 +308,12 @@ func stopDaemon(ctx context.Context, orchDir types.OrchDir, jsonOut bool, confir
 		return fmt.Errorf("timed out stopping orchd (pid %d)", *pid)
 	}
 	if jsonOut {
-		pidNumber := float64(*pid)
-		var heldOutput orchd.Patch[float64]
-		if held == nil {
-			heldOutput = orchd.PatchReset[float64]()
-		} else {
-			heldNumber := float64(*held)
-			heldOutput = orchd.PatchSet(heldNumber)
+		stopped := int64(*pid)
+		heldOutput := orchd.PatchReset[int64]()
+		if held != nil {
+			heldOutput = orchd.PatchSet(int64(*held))
 		}
-		writeText(orchjson.Text(orchd.DaemonStopOutput{Running: false, Stopped: true, Pid: &pidNumber, Held: heldOutput}, false) + "\n")
+		writeText(orchjson.Text(orchd.DaemonStopOutput{Running: false, Stopped: true, Pid: &stopped, Held: heldOutput}, false) + "\n")
 	} else {
 		writeText(fmt.Sprintf("stopped (pid %d%s)\n", *pid, endedText(held)))
 	}
@@ -379,7 +376,7 @@ func reloadDaemon(ctx context.Context, orchDir types.OrchDir, jsonOut bool, conf
 		return err
 	}
 	if jsonOut {
-		writeText(orchjson.Text(orchd.DaemonReloadOutput{Reloaded: true, Pid: after.Pid, CodeHash: after.CodeHash, Held: float64(held)}, false) + "\n")
+		writeText(orchjson.Text(orchd.DaemonReloadOutput{Reloaded: true, Pid: after.Pid, CodeHash: after.CodeHash, Held: int64(held)}, false) + "\n")
 	} else {
 		writeText(fmt.Sprintf("reloaded (pid %v, hash %v%s)\n", after.Pid, after.CodeHash, endedText(&held)))
 	}

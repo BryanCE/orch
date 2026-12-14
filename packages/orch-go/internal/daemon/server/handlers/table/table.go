@@ -175,9 +175,9 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 				return orchd.Subsystem("stopped")
 			}
 			result := wire.DaemonStatusResult{
-				Pid:       float64(os.Getpid()),
+				Pid:       int64(os.Getpid()),
 				StartedAt: state.Boot.StartedAt.UTC().Format("2006-01-02T15:04:05.000Z"),
-				UptimeSec: float64(int64(time.Since(state.Boot.StartedAt).Milliseconds() / units.MSPerSecond)),
+				UptimeSec: time.Since(state.Boot.StartedAt).Milliseconds() / units.MSPerSecond,
 				CodeHash:  state.Boot.CodeHash,
 				Socket:    "unknown",
 				Held:      state.Held.Count(),

@@ -41,11 +41,11 @@ func TestExemptFromSetupGate(t *testing.T) {
 }
 
 func TestPreflightSkew(t *testing.T) {
-	got, err := preflightSkew("/orch", []string{"queue", "list", "--stale-ok"}, "/entry")
+	got, err := preflightSkew("/orch", []string{"queue", "list", "--stale-ok"})
 	if err != nil || len(got) != 2 || got[0] != "queue" || got[1] != "list" {
 		t.Fatalf("got %v %v", got, err)
 	}
-	got, err = preflightSkew("/orch", []string{"status"}, "/entry")
+	got, err = preflightSkew("/orch", []string{"status"})
 	if err != nil || len(got) != 1 {
 		t.Fatalf("a read is never guarded: %v %v", got, err)
 	}

@@ -2,7 +2,7 @@ import { errorMessage, packageManifest, projectRoot } from "../util.ts";
 import { EXIT_CODES } from "../protocol/cli.ts";
 import { envOrchDir } from "../orch-dir.ts";
 import { fileSettingsManager, projectViewSettingsManager } from "../settings/manager.ts";
-import { daemonEntrypoint, readDaemonCodeSkew } from "../daemon/client/process.ts";
+import { readDaemonCodeSkew } from "../daemon/client/process.ts";
 import { cmdStatusVerb } from "./status/verb.ts";
 import { cmdSpawn, cmdTile } from "./spawn/index.ts";
 import { cmdCouncil } from "./council.ts";
@@ -84,7 +84,7 @@ function preflightSkew(directory: OrchDir, argv: string[]): string[] {
     ? sanitized[1] === "add" || sanitized[1] === "load" || sanitized[1] === "cancel"
     : Boolean(cmd && STALE_GUARD_COMMANDS.has(cmd));
   if (!mutates || staleOk) return sanitized;
-  const skew = readDaemonCodeSkew(directory, daemonEntrypoint());
+  const skew = readDaemonCodeSkew(directory);
   if (skew) {
     die(`Refusing orch ${cmd}: daemon hash=${skew.daemonHash} differs from installed hash=${skew.diskHash}; fix: orch daemon reload; override: --stale-ok`);
   }

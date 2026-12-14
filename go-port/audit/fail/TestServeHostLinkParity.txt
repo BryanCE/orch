@@ -1,0 +1,14 @@
+--- FAIL: TestServeHostLinkParity (0.00s)
+    --- FAIL: TestServeHostLinkParity/serveHostLink (0.00s)
+        serve_parity_test.go:42: serveHostLink([])
+             got: {
+              "output": "",
+              "sent": [
+                "{\"id\":0,\"method\":\"peer-hello\",\"params\":{\"origin\":\"host-origin\",\"token\":\"peer-token\"}}"
+              ]
+            }
+            want: {
+              "output": "",
+              "sent": []
+            }
+FAIL

@@ -1,5 +1,6 @@
 import { GRANT_KIND, KEY_ALGORITHM, SIGNER_KIND } from "../enums.ts";
 import { z } from "zod";
+import { union } from "./text.ts";
 
 export const GRANT_REQUEST = z.strictObject({
   id: z.string().describe("The id of the recorded request."),
@@ -23,9 +24,9 @@ export const SIGNER_VIEW = z.strictObject({
   keyName: z.string().describe("The name of the key the signer uses."),
 }).meta({ id: "SignerView", description: "The signer that proves the human, and the name of its key." });
 
-export const SIGNING_VIEW = z.discriminatedUnion("kind", [
+export const SIGNING_VIEW = union("kind", [
   z.strictObject({ kind: z.literal("orch").describe("Discriminator: grants are approved by orch's own grants.") }).meta({ id: "SigningViewOrch", description: "Grants are approved by orch's own grants." }),
   SIGNER_VIEW,
-]).meta({ id: "SigningView", description: "How grants are approved, as a client sees it: orch's own grants, or garm's signer and its key's name." });
+], "SigningView", "How grants are approved, as a client sees it: orch's own grants, or garm's signer and its key's name.");
 
 export type SigningView = z.infer<typeof SIGNING_VIEW>;

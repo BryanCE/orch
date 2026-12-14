@@ -1,5 +1,5 @@
 import { DELIVERY_ACK } from "../enums.ts";
-import { nonBlank } from "./text.ts";
+import { nonBlank, union, positiveInt } from "./text.ts";
 import { COUNCIL_NAME } from "../../types/council.ts";
 import { z } from "zod";
 
@@ -33,7 +33,7 @@ export const COUNCIL = {
 };
 
 export const COUNCIL_REVIEW = z.strictObject({
-  round: z.number().int().positive().describe("The round the review scored, counted from 1."),
+  round: positiveInt.describe("The round the review scored, counted from 1."),
   member: z.string().describe("The name of the council member that ran the review."),
   score: z.number().int().nullable().describe("The whole-number score the round file gave, or null while the run is unfinished or the file carries no score."),
   problem: z.string().nullable().describe("What is wrong with the round file when no score could be read from it, or null when nothing is wrong."),
@@ -42,14 +42,14 @@ export const COUNCIL_REVIEW = z.strictObject({
   cost: z.number().nullable().describe("What the review's run cost, or null when it is not known."),
 }).meta({ id: "CouncilReview", description: "One member's review of one round, with what its run cost. A review still running has no score and no problem." });
 
-export const COUNCIL_STOP = z.discriminatedUnion("stop", [
+export const COUNCIL_STOP = union("stop", [
   z.strictObject({
     stop: z.literal("rounds").describe("Discriminator: the council stops after a set number of rounds."),
-    rounds: z.number().int().positive().describe("The number of rounds to run before the council stops."),
+    rounds: positiveInt.describe("The number of rounds to run before the council stops."),
   }).meta({ id: "CouncilStopRounds", description: "The council stops after the stated number of rounds." }),
   z.strictObject({
     stop: z.literal("score").describe("Discriminator: the council stops once a round's mean reaches a target score."),
     targetScore: z.number().positive().describe("The mean score a round must reach for the council to stop."),
     patience: z.number().int().nonnegative().describe("How many rounds in a row the score may fail to rise before the council stops."),
   }).meta({ id: "CouncilStopScore", description: "The council stops when a round's mean reaches the target score, accounting for patience." }),
-]).meta({ id: "CouncilStop", description: "When a council stops, as the `council.stop` setting gives it." });
+], "CouncilStop", "When a council stops, as the `council.stop` setting gives it.");

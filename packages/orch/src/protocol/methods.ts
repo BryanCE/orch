@@ -15,7 +15,7 @@ import { PACK_INTAKE_REC, QUEUE_TASK_REQUEST, TASK, TASK_OPTIONS, TASK_REC } fro
 import { BRIDGE_NOTIFICATION, PROMPT_CHANGE, RESULT_REPORT, STATUS_PATCH } from "./shapes/reports.ts";
 import { AGENT_READ, AGENT_READING } from "./shapes/session.ts";
 import { BACKEND_GROUP, ENVIRONMENT_ANSWER, HARNESS_MODEL, HARNESS_TRAITS, LEASE_RESULT, ORIGIN_DECISION, RELAUNCH, SPAWNED, SPAWNED_AGENT, SPAWN_AGENT, SPAWN_REGISTRATION, SPAWN_WORKTREE, agentWorktreeSchema, environmentAnswerFields } from "./shapes/spawn.ts";
-import { nonBlank, optionalText } from "./shapes/text.ts";
+import { nonBlank, optionalText, union, variantMeta, positiveInt } from "./shapes/text.ts";
 import { REVIEW_ITEM, WORKTREES_CLEANED, WORKTREE_ACTED } from "./shapes/worktree.ts";
 import { SIGNER_KINDS } from "../types/store.ts";
 import { JSON_VALUE } from "./shapes/json.ts";
@@ -47,7 +47,7 @@ export const RPC_PARAMS = {
   "daemon-status": z.undefined(),
   // `caller` names who watches, so orchd knows which agent has a stream open, and `verb` which
   // stream it is: a caller holds one `monitor` stream at a time.
-  "subscribe-events": z.strictObject({ place: EVENT_LOG_PLACE.optional(), stream: z.number().int().positive().optional().describe("The pid, on this machine, of a CLI stream (`orch events`, `orch monitor`) that `orch close --stream` ends; a subscriber that is not one leaves it out."), verb: STREAM_VERB.optional(), caller: CALLER.optional() }),
+  "subscribe-events": z.strictObject({ place: EVENT_LOG_PLACE.optional(), stream: positiveInt.optional().describe("The pid, on this machine, of a CLI stream (`orch events`, `orch monitor`) that `orch close --stream` ends; a subscriber that is not one leaves it out."), verb: STREAM_VERB.optional(), caller: CALLER.optional() }),
   watch: WATCH,
   "environment-labels": z.strictObject({ id: nonBlank.describe("The id of the environment whose labels are read.") }),
   "peer-view": z.strictObject({
@@ -66,8 +66,8 @@ export const RPC_PARAMS = {
   "report-harness-event": z.strictObject({ key: nonBlank.describe("The key of the agent whose harness produced the events."), events: z.array(z.strictObject({ event: nonBlank.describe("The event's name, in the harness's own words."), at: z.number().int().describe("When the event happened, in epoch milliseconds."), summary: z.string().describe("A summary of the event.") })).min(1).describe("The harness events the agent's extension saw, at least one.") }),
   /** One tool call an agent is about to make. */
   "tool-gate": z.strictObject({ key: nonBlank.describe("The key of the agent about to make the tool call."), cwd: nonBlank.describe("The directory the tool call runs in."), tool: nonBlank.describe("The name of the tool the agent is about to call."), input: JSON_VALUE, command: z.string().nullable().describe("The shell command line of the tool call, or null for a tool that runs none."), env: z.record(z.string(), z.string()).describe("The read-only env of the agent's launch, raw; orchd reads it.") }),
-  "command-lock": z.strictObject({ command: nonBlank.describe("The command the lock is taken for."), cwd: nonBlank.describe("The directory the command runs in."), pid: z.number().int().positive().describe("The caller's own process on this machine: orchd reads its identity from the OS."), agent: z.string().nullable().describe("The agent the caller runs as, or null when it runs as none."), held: z.array(z.string()).describe("The command patterns the caller is waiting for, held by other live processes."), waitingSince: z.number().describe("When the caller began waiting for the lock, in epoch milliseconds."), hold: z.boolean().describe("True: the reply comes when the command may run or the wait limit has passed.") }),
-  "command-unlock": z.strictObject({ pid: z.number().int().positive().describe("The caller's own process on this machine, whose locks are released.") }),
+  "command-lock": z.strictObject({ command: nonBlank.describe("The command the lock is taken for."), cwd: nonBlank.describe("The directory the command runs in."), pid: positiveInt.describe("The caller's own process on this machine: orchd reads its identity from the OS."), agent: z.string().nullable().describe("The agent the caller runs as, or null when it runs as none."), held: z.array(z.string()).describe("The command patterns the caller is waiting for, held by other live processes."), waitingSince: z.number().describe("When the caller began waiting for the lock, in epoch milliseconds."), hold: z.boolean().describe("True: the reply comes when the command may run or the wait limit has passed.") }),
+  "command-unlock": z.strictObject({ pid: positiveInt.describe("The caller's own process on this machine, whose locks are released.") }),
   /** Add each text as one task, in order, under one scope and one set of options. All land or none do. */
   enqueue: z.strictObject({
     enqueuedBy: nonBlank.describe("Who adds the tasks."),
@@ -233,7 +233,7 @@ export const RPC_PARAMS = {
   /** Work the pane an agent sits in, wherever it runs: here, or through its host's orchd. */
   "agent-pane": GOVERNANCE.extend({ target: nonBlank.describe("The agent whose pane is worked, as the caller names it."), action: PANE_ACTION }),
   /** Answer once an agent reports a state, or once the timeout passes, wherever it runs. */
-  "agent-wait": z.strictObject({ caller: CALLER, target: nonBlank.describe("The agent to wait for, as the caller names it."), until: WAIT_UNTIL.describe("What the wait holds for."), timeoutMs: z.number().int().positive().describe("How long to wait, in milliseconds, before answering.") }),
+  "agent-wait": z.strictObject({ caller: CALLER, target: nonBlank.describe("The agent to wait for, as the caller names it."), until: WAIT_UNTIL.describe("What the wait holds for."), timeoutMs: positiveInt.describe("How long to wait, in milliseconds, before answering.") }),
   /** Every finished agent's branch waiting for review, read on the host its worktree is on. */
   reviews: z.undefined(),
   /** Land an agent's branch on its base, or remove its worktree, on the host the worktree is on. */
@@ -274,7 +274,7 @@ export const RPC_PARAMS = {
   clean: GOVERNANCE.extend({ all: z.boolean().describe("Whether the clean discards the work an orphan still holds."), worktreesIn: nonBlank.nullable().describe("The directory whose repository's orphan worktrees orchd cleans as well, or null to leave worktrees alone.") }),
   fleet: z.strictObject({ skipBackends: z.boolean().optional().describe("Whether the plexer backends are skipped when the fleet is read.") }).optional(),
   capacity: z.strictObject({ packRootId: z.string().optional().describe("The pack root whose capacity is read; absent reads every pack."), packSpace: z.string().optional().describe("Reads only the packs with members in this space; absent reads every pack.") }),
-  runs: z.strictObject({ caller: CALLER, target: nonBlank.optional().describe("The agent whose runs are listed, when one is named."), limit: z.number().int().positive().optional().describe("The most runs to list.") }),
+  runs: z.strictObject({ caller: CALLER, target: nonBlank.optional().describe("The agent whose runs are listed, when one is named."), limit: positiveInt.optional().describe("The most runs to list.") }),
   run: z.strictObject({ dispatchId: nonBlank.describe("The id of the dispatch whose run is read.") }),
   "agent-status": z.strictObject({ target: nonBlank.describe("The agent whose status is read, as the caller names it.") }),
   "process-live": z.strictObject({ target: nonBlank.describe("The agent whose process is checked for liveness, as the caller names it.") }),
@@ -294,13 +294,13 @@ export const RPC_PARAMS = {
   "mail-text": z.strictObject({ caller: CALLER, code: nonBlank.describe("The id of the mail, or the start of it.") }),
   question: AGENT_NOTICE,
   "drop-question": z.strictObject({ agentId: nonBlank.describe("The id of the agent that asked the question."), questionId: nonBlank.describe("The id of the question to drop.") }),
-  "await-answer": z.strictObject({ agentId: nonBlank.describe("The id of the agent that asked the question."), questionId: nonBlank.describe("The id of the question awaiting an answer."), waitMs: z.number().int().positive().describe("How long to wait for the answer, in milliseconds.") }),
+  "await-answer": z.strictObject({ agentId: nonBlank.describe("The id of the agent that asked the question."), questionId: nonBlank.describe("The id of the question awaiting an answer."), waitMs: positiveInt.describe("How long to wait for the answer, in milliseconds.") }),
   /** One long poll for a session: the first monitor lines its watch renders and the first deliveries
    *  to its agent, answered together, or none once `waitMs` passes. */
   "await-pushes": z.strictObject({
     watch: WATCH.optional(),
     attach: z.strictObject({ key: nonBlank.describe("The key of the agent whose deliveries are awaited.") }).optional().describe("The agent whose deliveries are awaited, when one is named."),
-    waitMs: z.number().int().positive().describe("How long to wait, in milliseconds, before answering with none."),
+    waitMs: positiveInt.describe("How long to wait, in milliseconds, before answering with none."),
   }),
   questions: z.strictObject({ caller: CALLER, all: z.boolean().optional().describe("Whether the questions of every agent are listed, not only the caller's.") }),
   ack: z.strictObject({ id: nonBlank.describe("The id of the notice to acknowledge.") }),
@@ -346,17 +346,17 @@ export const RPC_RESULTS = {
   "report-result": OK,
   "report-prompt": OK,
   "report-harness-event": OK,
-  "tool-gate": z.discriminatedUnion("ruling", [
+  "tool-gate": union("ruling", [
     z.strictObject({ ruling: z.literal("run").describe("Discriminator: the call may run.") }).meta({ id: "ToolGateResultRun", description: "The tool call is allowed to run." }),
     z.strictObject({ ruling: z.literal("refuse").describe("Discriminator: the call is refused."), reason: z.string().describe("The reason the operation was refused.") }).meta({ id: "ToolGateResultRefuse", description: "The tool call is refused with a reason." }),
     /** The call runs `command` in place of its own, and may wait `lockWaitMs` for the lock first. */
     z.strictObject({ ruling: z.literal("lock").describe("Discriminator: the call runs a locked command."), command: z.string().describe("The shell command line."), lockWaitMs: z.number().describe("The time in milliseconds spent waiting for the command lock.") }).meta({ id: "ToolGateResultLock", description: "The tool call runs a command under the command lock." }),
-  ]).meta({ id: "ToolGateResult", description: "The ruling orch gives on a tool call." }),
-  "command-lock": z.discriminatedUnion("verdict", [
+  ], "ToolGateResult", "The ruling orch gives on a tool call."),
+  "command-lock": union("verdict", [
     z.strictObject({ verdict: z.literal("run").describe("Discriminator: the command may run."), patterns: z.array(z.string()).describe("The command patterns the lock protects.") }).meta({ id: "CommandLockResultRun", description: "The command may run under the lock." }),
     z.strictObject({ verdict: z.literal("wait").describe("Discriminator: the command waits for a lock."), pattern: z.string().describe("The command pattern."), holder: z.string().describe("The lock holder."), since: z.number().describe("The time the lock wait began.") }).meta({ id: "CommandLockResultWait", description: "The command waits for a lock held by another caller." }),
     z.strictObject({ verdict: z.literal("gave-up").describe("Discriminator: the command gave up waiting."), pattern: z.string().describe("The command pattern."), holder: z.string().describe("The lock holder."), waitedMs: z.number().describe("The time spent waiting for the lock in milliseconds.") }).meta({ id: "CommandLockResultGaveUp", description: "The command gave up waiting for a lock." }),
-  ]).meta({ id: "CommandLockResult", description: "The result of requesting a command lock." }),
+  ], "CommandLockResult", "The result of requesting a command lock."),
   "command-unlock": OK,
   enqueue: z.strictObject({ tasks: z.tuple([TASK.shape.task]).rest(TASK.shape.task).describe("The tasks added to the queue.") }),
   status: FLEET_STATUS,
@@ -398,26 +398,26 @@ export const RPC_RESULTS = {
   "notify-test": z.strictObject({ results: z.array(z.strictObject({ sink: z.string().describe("The sink value."), ok: z.boolean().describe("Whether the sink took the test event.") }).meta({ id: "NotifySinkOutcome", description: "What one notification sink answered to a test event." })).describe("What each configured sink answered.") }),
   "clear-session": OK,
   abort: ABORTED,
-  spawn: z.discriminatedUnion("outcome", [ENVIRONMENT_ANSWER, SPAWNED]).meta({ id: "SpawnResult", description: "The answer to a spawn request, whether refused or launched." }),
-  "council-convene": z.discriminatedUnion("outcome", [
+  spawn: union("outcome", [ENVIRONMENT_ANSWER, SPAWNED], "SpawnResult", "The answer to a spawn request, whether refused or launched."),
+  "council-convene": union("outcome", [
     ENVIRONMENT_ANSWER,
-    z.strictObject({ outcome: z.literal("convened").describe("Discriminator: the council was convened."), directory: z.string().describe("The directory path."), scale: z.number().int().positive().describe("The scale value."), spawned: SPAWNED }).meta({ id: "CouncilConveneResultConvened", description: "The council was convened with its members launched." }),
-  ]).meta({ id: "CouncilConveneResult", description: "The answer to a council convene request." }),
+    z.strictObject({ outcome: z.literal("convened").describe("Discriminator: the council was convened."), directory: z.string().describe("The directory path."), scale: positiveInt.describe("The scale value."), spawned: SPAWNED }).meta({ id: "CouncilConveneResultConvened", description: "The council was convened with its members launched." }),
+  ], "CouncilConveneResult", "The answer to a council convene request."),
   "council-round": z.strictObject({
-    round: z.number().int().positive().describe("The round value."),
+    round: positiveInt.describe("The round value."),
     stop: COUNCIL_STOP,
     ...COUNCIL_SENT,
   }),
   "council-message": z.strictObject({
-    round: z.number().int().positive().describe("The round value."),
+    round: positiveInt.describe("The round value."),
     ...COUNCIL_SENT,
 
     finished: z.array(z.string()).describe("The members that had finished the round already, so the message did not go to them."),
   }),
   "council-close": z.strictObject({ closed: z.array(z.string()).describe("The number of agents closed.") }),
-  "council-scores": z.strictObject({ name: z.string().describe("The name."), directory: z.string().describe("The directory path."), scale: z.number().int().positive().describe("The scale value."), stop: COUNCIL_STOP, stopped: z.string().nullable().describe("The stopped value."), closedAt: z.number().nullable().describe("The closed at value."), members: z.array(z.string()).describe("The council members."), reviews: z.array(COUNCIL_REVIEW).describe("The worktrees waiting for review.") }),
+  "council-scores": z.strictObject({ name: z.string().describe("The name."), directory: z.string().describe("The directory path."), scale: positiveInt.describe("The scale value."), stop: COUNCIL_STOP, stopped: z.string().nullable().describe("The stopped value."), closedAt: z.number().nullable().describe("The closed at value."), members: z.array(z.string()).describe("The council members."), reviews: z.array(COUNCIL_REVIEW).describe("The worktrees waiting for review.") }),
   /** The tab's tiling after the agent landed: each place, the name it shows, and its size. */
-  tile: z.discriminatedUnion("outcome", [
+  tile: union("outcome", [
     ENVIRONMENT_ANSWER,
     z.strictObject({
       outcome: z.literal("tiled").describe("Discriminator: the agent was tiled."),
@@ -426,14 +426,14 @@ export const RPC_RESULTS = {
       harness: HARNESS_TRAITS,
       layout: z.array(z.strictObject({ handle: z.string().describe("The pane's plexer handle."), name: z.string().describe("The name of the agent the pane shows."), size: z.string().describe("The pane's size, as the plexer reports it.") }).meta({ id: "TabLayoutPlace", description: "One pane of a tab's layout: its handle, the agent it shows and its size." })).describe("The tab layout after the agent landed."),
     }).meta({ id: "TileResultTiled", description: "The agent was tiled into the tab." }),
-  ]).meta({ id: "TileResult", description: "The answer to a tile request." }),
+  ], "TileResult", "The answer to a tile request."),
   /** `done` names the tab a rename, close or focus acted on, with its label before the act. */
-  tab: z.discriminatedUnion("kind", [
-    z.strictObject({ kind: z.literal("answer").describe("Discriminator: the tab operation was refused."), ...environmentAnswerFields("The reason the operation was refused.", "The text.") }).meta({ id: "TabResultAnswer", description: "The tab operation was refused with an answer." }),
-    z.strictObject({ kind: z.literal("list").describe("Discriminator: the tabs were listed."), tabs: z.array(BACKEND_GROUP).describe("The tabs in the plexer.") }).meta({ id: "TabResultList", description: "The tabs in the plexer were listed." }),
-    z.strictObject({ kind: z.literal("created").describe("Discriminator: a tab was created."), group: BACKEND_GROUP, rootHandle: z.string().describe("The root handle value.") }).meta({ id: "TabResultCreated", description: "A tab was created in the plexer." }),
-    z.strictObject({ kind: z.literal("done").describe("Discriminator: the tab operation completed."), tab: z.strictObject({ id: z.string().describe("The identifier."), label: z.string().nullable().describe("The label value.") }).describe("The tab value.") }).meta({ id: "TabResultDone", description: "A tab operation completed on the named tab." }),
-  ]).meta({ id: "TabResult", description: "The result of a tab operation." }),
+  tab: union("kind", [
+    variantMeta("answer", "Discriminator: the tab operation was refused.", { ...environmentAnswerFields("The reason the operation was refused.", "The text.") }, "TabResultAnswer", "The tab operation was refused with an answer."),
+    variantMeta("list", "Discriminator: the tabs were listed.", { tabs: z.array(BACKEND_GROUP).describe("The tabs in the plexer.") }, "TabResultList", "The tabs in the plexer were listed."),
+    variantMeta("created", "Discriminator: a tab was created.", { group: BACKEND_GROUP, rootHandle: z.string().describe("The root handle value.") }, "TabResultCreated", "A tab was created in the plexer."),
+    variantMeta("done", "Discriminator: the tab operation completed.", { tab: z.strictObject({ id: z.string().describe("The identifier."), label: z.string().nullable().describe("The label value.") }).describe("The tab value.") }, "TabResultDone", "A tab operation completed on the named tab."),
+  ], "TabResult", "The result of a tab operation."),
   "agent-closed": z.strictObject({ outcome: SIGNAL_OUTCOME }),
   "adopt-agent": OK,
   detach: LEASE_RESULT.extend({ released: z.boolean().describe("The released value.") }),
@@ -444,10 +444,10 @@ export const RPC_RESULTS = {
   reclaim: OK,
   "set-handle": OK,
   spaces: z.strictObject({ spaces: z.array(SPACE_LISTING).describe("The spaces and their homes.") }),
-  "space-focus": z.discriminatedUnion("outcome", [
+  "space-focus": union("outcome", [
     ENVIRONMENT_ANSWER,
     z.strictObject({ outcome: z.literal("focused").describe("Discriminator: the space was focused."), space: SPACE_ROW }).meta({ id: "SpaceFocusResultFocused", description: "The space was focused." }),
-  ]).meta({ id: "SpaceFocusResult", description: "The answer to a space focus request." }),
+  ], "SpaceFocusResult", "The answer to a space focus request."),
   /** `home` says what became of the space's home in the caller's plexer. */
   "space-create": SPACE_ROW.extend({ home: SPACE_HOME_CREATE.describe("What happened to the space's home.") }),
   "space-rename": SPACE_ROW.extend({ previousName: z.string().describe("The previous name value."), home: SPACE_HOME_RENAME.describe("What happened to the space's home.") }),
@@ -486,17 +486,17 @@ export const RPC_RESULTS = {
   grant: z.strictObject({ id: z.string().describe("The identifier."), decision: GRANT_DECISION, expiresAt: z.number().nullable().describe("The expires at value.") }),
   "grant-challenge": z.strictObject({ id: z.string().describe("The identifier."), nonce: z.string().describe("The nonce value."), action: z.strictObject({ kind: z.string().describe("The kind value."), params: z.record(z.string(), z.string()).describe("The params value.") }).describe("The action value."), expiresAt: z.number().describe("The expires at value."), signer: SIGNER_VIEW }),
   "grant-signed": z.strictObject({ id: z.string().describe("The identifier."), expiresAt: z.number().describe("The expires at value.") }),
-  "grant-test": z.discriminatedUnion("state", [
+  "grant-test": union("state", [
     z.strictObject({ state: z.literal("asked").describe("Discriminator: a grant test was asked."), requestId: z.string().describe("The request id value."), test: z.string().describe("The test value."), signer: SIGNER_KIND }).meta({ id: "GrantTestResultAsked", description: "A grant test request was created." }),
     z.strictObject({ state: z.literal("used").describe("Discriminator: a grant test was used."), accepted: z.boolean().describe("The accepted value.") }).meta({ id: "GrantTestResultUsed", description: "A grant test approval was used." }),
-  ]).meta({ id: "GrantTestResult", description: "The result of a grant test operation." }),
+  ], "GrantTestResult", "The result of a grant test operation."),
   /** null: the human has not chosen, and no grant is approved. */
   "grant-signer": z.strictObject({ signing: SIGNING_VIEW.nullable() }),
-  "grant-signer-set": z.discriminatedUnion("state", [
+  "grant-signer-set": union("state", [
     z.strictObject({ state: z.literal("needs-approval").describe("Discriminator: signer setup needs approval."), requestId: z.string().describe("The request id value.") }).meta({ id: "GrantSignerSetResultNeedsApproval", description: "Signer setup requires an approval request." }),
     z.strictObject({ state: z.literal("ready").describe("Discriminator: the signer is ready to set."), keyName: z.string().describe("The key name value.") }).meta({ id: "GrantSignerSetResultReady", description: "The signer is ready to be set using the named key." }),
     z.strictObject({ state: z.literal("set").describe("Discriminator: the signer was set."), signing: SIGNING_VIEW }).meta({ id: "GrantSignerSetResultSet", description: "The signer was set." }),
-  ]).meta({ id: "GrantSignerSetResult", description: "The result of setting the grant signer." }),
+  ], "GrantSignerSetResult", "The result of setting the grant signer."),
   "queue-list": z.strictObject({ tasks: z.array(TASK_REC).describe("The queued tasks.") }),
   "queue-cancel": TASK,
   "queue-edit": TASK,
@@ -522,11 +522,11 @@ export const RPC_RESULTS = {
   "mail-text": z.strictObject({ id: z.string().describe("The identifier."), text: z.string().describe("The text.") }),
   question: OK,
   "drop-question": OK,
-  "await-answer": z.discriminatedUnion("state", [
+  "await-answer": union("state", [
     z.strictObject({ state: z.literal("answered").describe("Discriminator: the question was answered."), answer: z.string().describe("The answer value."), optionId: z.string().nullable().describe("The option id value.") }).meta({ id: "AwaitAnswerResultAnswered", description: "The question was answered." }),
     z.strictObject({ state: z.literal("dropped").describe("Discriminator: the question was dropped.") }).meta({ id: "AwaitAnswerResultDropped", description: "The question was dropped before it was answered." }),
     z.strictObject({ state: z.literal("pending").describe("Discriminator: no answer arrived before the wait ended.") }).meta({ id: "AwaitAnswerResultPending", description: "The question had no answer before the wait ended." }),
-  ]).meta({ id: "AwaitAnswerResult", description: "The result of waiting for an answer to a question." }),
+  ], "AwaitAnswerResult", "The result of waiting for an answer to a question."),
   /** `place` is where the watch stands now, null without a watch. A watch whose place the log no
    *  longer holds goes on from the current place. */
   "await-pushes": z.strictObject({

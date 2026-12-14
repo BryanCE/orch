@@ -1,0 +1,58 @@
+{
+  "calls": [
+    {
+      "fn": "attachHeld",
+      "args": [],
+      "result": {
+        "opened": {
+          "key": "screen-parity",
+          "queueBytes": 4096
+        },
+        "sizes": [
+          {
+            "cols": 80,
+            "rows": 24
+          },
+          {
+            "cols": 90,
+            "rows": 30
+          }
+        ],
+        "input": [
+          "keys"
+        ],
+        "snapshots": 2,
+        "chunks": [
+          {
+            "key": "screen-parity",
+            "chunk": {
+              "kind": "snapshot",
+              "data": "first"
+            }
+          },
+          {
+            "key": "screen-parity",
+            "chunk": {
+              "kind": "data",
+              "data": "second"
+            }
+          },
+          {
+            "key": "screen-parity",
+            "chunk": {
+              "kind": "snapshot",
+              "data": "firstsecond"
+            }
+          },
+          {
+            "key": "screen-parity",
+            "chunk": {
+              "kind": "end",
+              "reason": "the agent exited with code 3"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

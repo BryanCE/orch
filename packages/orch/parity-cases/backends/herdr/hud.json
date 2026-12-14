@@ -1,0 +1,32 @@
+{
+  "calls": [
+    {
+      "fn": "paneHandle",
+      "args": [
+        null
+      ],
+      "result": null
+    },
+    {
+      "fn": "paneHandle",
+      "args": [
+        "not-an-agent-id"
+      ],
+      "result": null
+    },
+    {
+      "fn": "hudActive",
+      "args": [
+        null
+      ],
+      "result": false
+    },
+    {
+      "fn": "hudActive",
+      "args": [
+        "not-an-agent-id"
+      ],
+      "result": false
+    }
+  ]
+}

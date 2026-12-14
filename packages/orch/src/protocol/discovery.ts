@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { positiveInt } from "./shapes/text.ts";
 import { HOST_OS } from "./enums.ts";
 
 /** Where an orch dir is when `ORCH_DIR` names none: `directory` under the user's home. */
@@ -25,7 +26,7 @@ export const STORE_FILE = "orch.db";
 /** `orchd.registration`: the one live orchd on this machine and the paths to dial it. */
 export const DAEMON_REGISTRATION = z.strictObject({
   orchDir: z.string().min(1).describe("The orch directory served by this daemon."),
-  pid: z.number().int().positive().describe("The daemon process ID."),
+  pid: positiveInt.describe("The daemon process ID."),
   startToken: z.string().min(1).describe("The token identifying this process start."),
   osSide: HOST_OS,
   socket: z.string().min(1).describe("The Unix socket path clients use to reach the daemon."),
@@ -36,7 +37,7 @@ export type DaemonRegistrationRecord = z.infer<typeof DAEMON_REGISTRATION>;
 
 /** `orchd.lock`: the orchd process that holds an orch dir. */
 export const LOCK_RECORD = z.strictObject({
-  pid: z.number().int().positive().describe("The process ID holding the orch directory."),
+  pid: positiveInt.describe("The process ID holding the orch directory."),
   codeHash: z.string().describe("The hash of the orchd code running in this process."),
   startedAt: z.string().describe("The time this process started."),
   startToken: z.string().optional().describe("The token identifying this process start."),

@@ -1,0 +1,83 @@
+{
+  "calls": [
+    {
+      "fn": "cmdRestart",
+      "args": [
+        [
+          "agent-a"
+        ],
+        0
+      ],
+      "result": {
+        "exitCode": 0,
+        "output": "restarted agent-a.\n1/1 restarted.\n",
+        "sent": [
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"self\",\"params\":{\"caller\":\"<caller>\"}}",
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"resolve-lifecycle\",\"params\":{\"caller\":\"<caller>\",\"target\":\"agent-a\"}}",
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"lifecycle\",\"params\":{\"caller\":\"<caller>\",\"request\":{\"form\":null,\"harness\":null,\"model\":null,\"thinking\":null,\"verb\":\"restart\"},\"target\":\"agent-a\"}}"
+        ]
+      }
+    },
+    {
+      "fn": "cmdRestart",
+      "args": [
+        [
+          "agent-a",
+          "--json"
+        ],
+        1
+      ],
+      "result": {
+        "exitCode": 0,
+        "output": "{\"results\":[{\"handle\":\"agent-a\",\"ok\":true}],\"targets\":[\"agent-a\"],\"ok\":1,\"total\":1,\"hard\":true}\n",
+        "sent": [
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"self\",\"params\":{\"caller\":\"<caller>\"}}",
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"resolve-lifecycle\",\"params\":{\"caller\":\"<caller>\",\"target\":\"agent-a\"}}",
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"lifecycle\",\"params\":{\"caller\":\"<caller>\",\"request\":{\"form\":null,\"harness\":null,\"model\":null,\"thinking\":null,\"verb\":\"restart\"},\"target\":\"agent-a\"}}"
+        ]
+      }
+    },
+    {
+      "fn": "cmdRestart",
+      "args": [
+        [
+          "agent-a"
+        ],
+        2
+      ],
+      "result": {
+        "exitCode": 1,
+        "output": "FAILED agent-a: refused\n0/1 restarted.\n",
+        "sent": [
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"self\",\"params\":{\"caller\":\"<caller>\"}}",
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"resolve-lifecycle\",\"params\":{\"caller\":\"<caller>\",\"target\":\"agent-a\"}}",
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"lifecycle\",\"params\":{\"caller\":\"<caller>\",\"request\":{\"form\":null,\"harness\":null,\"model\":null,\"thinking\":null,\"verb\":\"restart\"},\"target\":\"agent-a\"}}"
+        ]
+      }
+    },
+    {
+      "fn": "cmdRestart",
+      "args": [
+        [
+          "--bogus"
+        ],
+        3
+      ],
+      "result": {
+        "error": "unknown flag --bogus\nusage: orch restart <target>... | --all [--harness <harness>] [--model <model[:thinking]>] [--form <tui|acp|server>] [--steal]",
+        "exitCode": 0,
+        "output": "",
+        "sent": []
+      }
+    }
+  ]
+}

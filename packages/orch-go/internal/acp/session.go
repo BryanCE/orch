@@ -262,15 +262,15 @@ func optionKind(kind acpgo.PermissionOptionKind) string {
 // AcpAgentProbe is what an agent says about itself at initialization.
 type AcpAgentProbe struct {
 	// Name is the agent's name, nil when it gave none.
-	Name *string
+	Name *string `json:"name"`
 	// Version is the agent's version, nil when it gave none.
-	Version *string
+	Version *string `json:"version"`
 	// ProtocolVersion is the protocol version the agent answered with.
-	ProtocolVersion int64
+	ProtocolVersion int64 `json:"protocolVersion"`
 	// Load is whether the agent offers `session/load`.
-	Load bool
+	Load bool `json:"load"`
 	// Resume is whether the agent offers `session/resume`.
-	Resume bool
+	Resume bool `json:"resume"`
 }
 
 // initializeAgent sends initialize and returns the agent's answer. Every ACP entry point shares this request.

@@ -4,7 +4,7 @@ import { EVENT_LOG_PLACE } from "../event-log-place.ts";
 import { PROCESS_INSTANCE } from "./caller.ts";
 import { HOST_IDENTITY } from "./host.ts";
 import { TOKEN_TOTALS } from "../token-totals.ts";
-import { namedId } from "./text.ts";
+import { namedId, union } from "./text.ts";
 import { z } from "zod";
 import { JSON_VALUE } from "./json.ts";
 
@@ -207,10 +207,10 @@ export const REAP_CANDIDATE = z.strictObject({
   name: z.string().describe("The name of the agent."),
   harnessId: z.string().describe("The id of the harness the agent runs under."),
   createdAt: z.number().describe("When the agent was created, as a Unix time in milliseconds."),
-  ownership: z.discriminatedUnion("kind", [
+  ownership: union("kind", [
     z.strictObject({ kind: z.literal("leased").describe("Discriminator: a holder leases the agent."), holder: z.string().describe("The holder that leases the agent.") }).meta({ id: "ReapOwnershipLeased", description: "A holder leases the agent." }),
     z.strictObject({ kind: z.literal("unleased").describe("Discriminator: no holder leases the agent."), reason: z.enum(["none", "holder-gone"]).describe("Why the agent is unleased: no holder was ever set, or its holder is gone.") }).meta({ id: "ReapOwnershipUnleased", description: "No holder leases the agent, with the reason it is unleased." }),
-  ]).meta({ id: "ReapOwnership", description: "Who owns the agent: a holder that leases it, or no holder at all." }),
+  ], "ReapOwnership", "Who owns the agent: a holder that leases it, or no holder at all."),
   processLive: z.boolean().describe("Whether the agent's process is still running."),
   classification: z.enum(["dead", "held", "idle"]).describe("How the reap sees the agent: dead, held by a holder, or idle."),
 }).meta({ id: "ReapCandidate", description: "One agent that a reap could remove, with what it is and why it could go." });

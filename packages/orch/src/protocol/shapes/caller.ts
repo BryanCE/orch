@@ -1,6 +1,6 @@
 import { ADAPTER_ID, LIVENESS_STATE } from "../enums.ts";
 import { HOST_ID, HOST_IDENTITY } from "./host.ts";
-import { nonBlank } from "./text.ts";
+import { nonBlank, positiveInt } from "./text.ts";
 import { z } from "zod";
 
 /** What a launched agent is: a lead has the tools that drive and watch other agents, a worker does not. */
@@ -34,7 +34,7 @@ export type CallerSession = z.infer<typeof CALLER_SESSION>;
 /** What a caller says about itself with no store; orchd resolves it to an agent. */
 
 export const PROCESS_INSTANCE = z.strictObject({
-  pid: z.number().int().positive().describe("The process id."),
+  pid: positiveInt.describe("The process id."),
   startToken: z.string().nullable().describe("A token that tells this process apart from a later one that reuses its pid, or null when none was read."),
 }).meta({ id: "ProcessInstance", description: "A pid and its start token, meaningless without the host it runs on." });
 
@@ -45,7 +45,7 @@ export type HostedProcess = z.infer<typeof HOSTED_PROCESS>;
 export const CALLER = z.strictObject({
   launch: z.string().nullable().describe("The id of the agent that launched this process, or null when orch did not launch it."),
   session: CALLER_SESSION.nullable(),
-  pid: z.number().int().positive().describe("The process id of the calling process."),
+  pid: positiveInt.describe("The process id of the calling process."),
 }).meta({ id: "Caller", description: "What a calling process says about itself: the id it was launched with, the harness session it sits in, and its process id." });
 /** What a calling process can say about itself with no store: the id it was
  *  launched with, the harness session it sits in, and the process it is. orchd
@@ -95,7 +95,7 @@ export type WorkerRequest = z.infer<typeof WORKER_REQUEST>;
 
 export const SESSION_CLAIM = z.strictObject({
   token: z.string().describe("The daemon token the caller read from its orch directory."),
-  pid: z.number().int().positive().describe("The process id of the harness session the caller sits in."),
+  pid: positiveInt.describe("The process id of the harness session the caller sits in."),
   sessionToken: z.string().nullish().describe("The session token the harness reports for the caller, or null or absent when it reports none."),
   harness: z.string().describe("The id of the harness the caller runs under."),
   cwd: z.string().describe("The directory the caller runs in."),

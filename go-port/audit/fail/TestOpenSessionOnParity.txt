@@ -1,0 +1,62 @@
+--- FAIL: TestOpenSessionOnParity (0.00s)
+    opencode-session_parity_test.go:44: OpenSessionOn([{"kind":"new","cwd":"/work"},{"model":"vendor/model","thinking":"high","env":{"TOKEN":"secret"}}])
+         got: {
+          "calls": [
+            {
+              "method": "GET",
+              "path": "/api/model"
+            },
+            {
+              "body": {
+                "location": {
+                  "directory": "/work"
+                },
+                "model": {
+                  "id": "model",
+                  "providerID": "vendor",
+                  "variant": "high"
+                }
+              },
+              "method": "POST",
+              "path": "/api/session"
+            },
+            {
+              "body": {
+                "variables": {
+                  "TOKEN": "secret"
+                }
+              },
+              "method": "PUT",
+              "path": "/api/session/session%201/environment"
+            }
+          ],
+          "sessionId": "session 1"
+        }
+        want: {
+          "calls": [],
+          "error": "settings.json: this settings file has invalid values:\n✖ Too small: expected number to be \u003e0\n  → at timeouts.server_ready_ms\nFix those keys by hand, or re-record the file with: orch setup"
+        }
+    opencode-session_parity_test.go:41: OpenSessionOn([{"kind":"new","cwd":"/work"},{"model":"vendor/missing","env":{}}])
+         got: {
+          "calls": [
+            {
+              "method": "GET",
+              "path": "/api/model"
+            }
+          ],
+          "error": "opencode offers no model vendor/missing; it offers "
+        }
+        want: {
+          "calls": [],
+          "error": "settings.json: this settings file has invalid values:\n✖ Too small: expected number to be \u003e0\n  → at timeouts.server_ready_ms\nFix those keys by hand, or re-record the file with: orch setup"
+        }
+Pre-trusted /tmp/TestPiWriteTrustEntry2647589699/002 in /tmp/TestPiWriteTrustEntry2647589699/001/agent/trust.json
+pi extensions:
+  /tmp/TestPiExtensionLinkLifecycle4227850943/002/extensions/pi-bridge.js (copy)
+pi extensions:
+  /tmp/TestPiExtensionLinkLifecycle4227850943/002/extensions/pi-bridge.js (copy)
+pi extensions:
+  /tmp/TestPiExtensionLinkLifecycle4227850943/002/extensions/pi-bridge.js → /tmp/TestPiExtensionLinkLifecycle4227850943/001/dist/extensions/pi-bridge.js
+pi extensions:
+Pre-trusted /tmp/TestPiTrustFileKeepsKeyOrder3286180650/002 in /tmp/TestPiTrustFileKeepsKeyOrder3286180650/001/trust.json
+FAIL

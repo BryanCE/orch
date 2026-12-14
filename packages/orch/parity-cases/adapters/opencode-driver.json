@@ -1,0 +1,14 @@
+{
+  "calls": [
+    {
+      "fn": "SharesSessions",
+      "args": [],
+      "result": true
+    },
+    {
+      "fn": "Reopens",
+      "args": [],
+      "result": true
+    }
+  ]
+}

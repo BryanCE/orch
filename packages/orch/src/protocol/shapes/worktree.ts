@@ -1,5 +1,6 @@
 import { WORKTREE_LANDING, WORKTREE_PROVIDER } from "../enums.ts";
 import { z } from "zod";
+import { union } from "./text.ts";
 
 const WORKTREE_REVIEW = z.strictObject({
   summary: z.string().describe("The subject of the agent's last commit on its branch."),
@@ -21,11 +22,11 @@ export const REVIEW_ITEM = WORKTREE_REVIEW.extend({
   host: z.string().nullable().describe("The linked host the worktree is on, or null when it is on this host."),
 }).meta({ id: "ReviewItem", description: "One finished agent's branch waiting for review. `key` is the address the agent answers to; `host` names the linked host its worktree is on, null when it is on this one." });
 
-export const WORKTREE_ACTED = z.discriminatedUnion("action", [
+export const WORKTREE_ACTED = union("action", [
   z.strictObject({ action: z.literal("review").describe("Discriminator: orchd reviewed the worktree."), review: WORKTREE_REVIEW }).meta({ id: "WorktreeActedReview", description: "An action that reviewed the worktree." }),
   z.strictObject({ action: z.literal("land").describe("Discriminator: orchd landed the worktree's branch."), strategy: WORKTREE_LANDING }).meta({ id: "WorktreeActedLand", description: "An action that landed the worktree's branch." }),
   z.strictObject({ action: z.literal("remove").describe("Discriminator: orchd removed the worktree.") }).meta({ id: "WorktreeActedRemove", description: "An action that removed the worktree." }),
-]).meta({ id: "WorktreeActed", description: "What orchd did with an agent's worktree, on the host the worktree is on." });
+], "WorktreeActed", "What orchd did with an agent's worktree, on the host the worktree is on.");
 
 export type WorktreeActed = z.infer<typeof WORKTREE_ACTED>;
 
@@ -38,11 +39,11 @@ const WORKTREE_CLEANED = z.strictObject({
   reason: z.string().nullable().describe("What work a kept or discarded worktree held, or why it failed; null when it was removed clean."),
 }).meta({ id: "WorktreeCleaned", description: "One orphan worktree `orch clean --worktrees` looked at, and what it did with it. `reason` says what work a kept or discarded one held, or why it failed; null when it was removed clean." });
 
-export const WORKTREES_CLEANED = z.discriminatedUnion("outcome", [
+export const WORKTREES_CLEANED = union("outcome", [
   z.strictObject({ outcome: z.literal("refused").describe("Discriminator: the directory was refused."), refused: z.string().describe("Why the directory was refused: it is outside a repository.") }).meta({ id: "WorktreesRefused", description: "A worktree clean that was refused: the directory is outside a repository." }),
   z.strictObject({
     outcome: z.literal("cleaned").describe("Discriminator: the orphan worktrees were looked for and handled."),
     found: z.number().int().nonnegative().describe("How many orphan worktrees orch made in the repository."),
     cleaned: z.array(WORKTREE_CLEANED).describe("Each orphan worktree that was looked at, and what was done to it."),
   }).meta({ id: "WorktreesCleanedDone", description: "A worktree clean that ran: how many orphan worktrees were found, and what was done to each." }),
-]).meta({ id: "WorktreesCleaned", description: "The orphan worktrees of one repository: how many orch made there, and each one cleaned. A directory outside a repository is refused with why." });
+], "WorktreesCleaned", "The orphan worktrees of one repository: how many orch made there, and each one cleaned. A directory outside a repository is refused with why.");

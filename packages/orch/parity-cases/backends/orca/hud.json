@@ -1,0 +1,33 @@
+{
+  "calls": [
+    {
+      "fn": "inactiveWithoutId",
+      "args": [
+        null,
+        "pane-1",
+        "working"
+      ],
+      "result": {
+        "hudActive": false,
+        "asked": []
+      }
+    },
+    {
+      "fn": "inactiveWithoutPane",
+      "args": [
+        null,
+        null,
+        "working"
+      ],
+      "result": {
+        "hudActive": false,
+        "asked": []
+      }
+    },
+    {
+      "fn": "readLabels",
+      "args": [],
+      "result": false
+    }
+  ]
+}

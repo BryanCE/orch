@@ -1,0 +1,11 @@
+{
+  "calls": [
+    {
+      "fn": "activePaneHud",
+      "args": [],
+      "result": {
+        "labels": false
+      }
+    }
+  ]
+}

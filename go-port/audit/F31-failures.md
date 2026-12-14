@@ -181,3 +181,21 @@ the script calls it (most likely the link has not connected yet, or the script r
 the request arrives). Edit only the script so the link is connected before `postAck` and `sent` is read
 after the answer. If the TypeScript module itself cannot send here while the Go one can, report
 `bug: <file:line> <what differs>` and change nothing.
+
+# Fifth sheet: a new parity test fails
+
+For each section: the file named holds the test's whole output, `got` (Go) and `want` (the TypeScript case).
+Read it, then read the script, the Go test, and BOTH source modules, and decide which is wrong:
+- the script or the Go test sets the two sides up differently (a different fake, a different order, a value read too early): fix that file so both sides do the same thing;
+- the Go source behaves differently from the TypeScript source for the same input: fix the Go source to do what TypeScript does and report `bug: <go file:line> <what differed>`.
+Never change the TypeScript source. Never weaken a case to make it pass. Run nothing.
+Report: `done: <files>` then any `bug:` line.
+
+## F15 TestOpenSessionOnParity
+Output: `go-port/audit/fail/TestOpenSessionOnParity.txt`. Script `packages/orch/scripts/parity/adapters/opencode-session.ts`, test `packages/orch-go/internal/adapters/opencode-session_parity_test.go`, sources `packages/orch/src/adapters/opencode-session.ts` and `packages/orch-go/internal/adapters/opencode-session.go`.
+
+## F16 TestServeHostLinkParity
+Output: `go-port/audit/fail/TestServeHostLinkParity.txt`. Go sent `peer-hello` to the fake orchd; the TypeScript case recorded nothing sent. Script `packages/orch/scripts/parity/daemon/client/serve.ts`, test `packages/orch-go/internal/daemon/client/serve_parity_test.go`, sources `packages/orch/src/daemon/client/serve.ts` and `packages/orch-go/internal/daemon/client/serve.go`. The script ends the input before the link has dialed: make both sides wait until the fake has taken the hello (or until the link has returned) before `sent` is read, so the case records what the link really sends.
+
+## F17 TestProbeNotifiersParity
+Output: `go-port/audit/fail/TestProbeNotifiersParity.txt`. Script `packages/orch/scripts/parity/daemon/server/notifier-probe.ts`, test `packages/orch-go/internal/daemon/server/notifier-probe_parity_test.go`, sources `packages/orch/src/daemon/server/notifier-probe.ts`, `packages/orch/src/notify/sinks.ts`, `packages/orch/src/notify/remediation.ts` and their Go ports under `packages/orch-go/internal/notify/` and `packages/orch-go/internal/daemon/server/notifier-probe.go`.

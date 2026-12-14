@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { union } from "./shapes/text.ts";
 import { QUESTION_OPTION_KIND } from "./enums.ts";
 
 export const QUESTION_OPTION = z.strictObject({
@@ -19,7 +20,7 @@ const ABORT = z.strictObject({ action: z.literal("abort").describe("Discriminato
  * A leaf module: the daemon pushes it down a bridge link and the bridge applies it,
  * so both sides import this and neither knows the other's wire format.
  */
-export const BRIDGE_MESSAGE = z.discriminatedUnion("action", [DISPATCH, MESSAGE, ANSWER, MODEL, ABORT]).meta({ id: "BridgeMessage", description: "A message orch sends to an agent over its bridge." });
+export const BRIDGE_MESSAGE = union("action", [DISPATCH, MESSAGE, ANSWER, MODEL, ABORT], "BridgeMessage", "A message orch sends to an agent over its bridge.");
 export type BridgeMessage = z.infer<typeof BRIDGE_MESSAGE>;
 export type BridgeAction = BridgeMessage["action"];
 
@@ -34,7 +35,7 @@ export const MESSAGE_ROW = z.strictObject({
 export type MessageRow = z.infer<typeof MESSAGE_ROW>;
 
 /** Everything an outbox row may carry: a task, a message awaiting its route, an answer, a model change, an abort. */
-export const OUTBOX_PAYLOAD = z.discriminatedUnion("action", [DISPATCH, MESSAGE_ROW, ANSWER, MODEL, ABORT]).meta({ id: "OutboxPayload", description: "A payload an outbox row may carry to an agent." });
+export const OUTBOX_PAYLOAD = union("action", [DISPATCH, MESSAGE_ROW, ANSWER, MODEL, ABORT], "OutboxPayload", "A payload an outbox row may carry to an agent.");
 export type OutboxPayload = z.infer<typeof OUTBOX_PAYLOAD>;
 
 /** The reverse of BridgeMessage: the agent publishes over its live link instead of writing a file the daemon has to watch. */

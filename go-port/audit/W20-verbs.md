@@ -243,3 +243,8 @@ Never write a case with valid arguments for these commands.
 ## M39 cmdStatusLive (argument errors only)
 - TypeScript: `cmdStatusLive` in `packages/orch/src/commands/status/live.ts`. Script: `packages/orch/scripts/parity/commands/status-live-command.ts`.
 - Go: `CmdStatusLive` in `packages/orch-go/internal/commands/status/live.go`. Test: `packages/orch-go/internal/commands/status/status_live_command_parity_test.go`.
+
+## M40 cmdRestart (the script must exit)
+- TypeScript: `cmdRestart` in `packages/orch/src/commands/lifecycle/reload.ts`. Script: `packages/orch/scripts/parity/commands/restart-command.ts`.
+- Go: `CmdRestart` in `packages/orch-go/internal/commands/lifecycle/reload.go`. Test: `packages/orch-go/internal/commands/lifecycle/restart_command_parity_test.go`.
+- An earlier script for this command printed its cases and then never exited: something it started stayed open. Read every call `cmdRestart` makes (`resolveLifecycle`, `writeRpc` with `lifecycleWaitMs`, any watch or subscription) and give the fake an answer for each, so no request waits. The script must end on its own with nothing left open: no timer, no socket, no subscription. If the command keeps a handle open by design after it returns, record argument errors only and say which handle, file:line.

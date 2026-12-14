@@ -68,6 +68,17 @@ func LiveCalls(t *testing.T, script string, args ...string) []Call {
 	return decodeCalls(t, script, "bun output", stdout.Bytes())
 }
 
+// ScriptPath is the absolute path of a script under packages/orch, named as Calls names it. It is for a
+// script a Go test starts itself, as the child a module under test talks to.
+func ScriptPath(t *testing.T, script string) string {
+	t.Helper()
+	root, err := moduleRoot()
+	if err != nil {
+		t.Fatalf("find the Go module root: %v", err)
+	}
+	return filepath.Join(root, "..", "orch", filepath.FromSlash(script))
+}
+
 func decodeCalls(t *testing.T, script, source string, data []byte) []Call {
 	t.Helper()
 	var out struct {

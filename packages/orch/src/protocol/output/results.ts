@@ -39,13 +39,23 @@ export const QUESTIONS_OUTPUT = z.array(QUESTIONS_ROW_OUTPUT).meta({
   description: "The pending questions, in display order.",
 });
 
+function sessionModelFields(model: string, provider: string, thinking: string) {
+  return {
+    model: z.unknown().describe(model),
+    provider: z.unknown().describe(provider),
+    thinking: z.unknown().describe(thinking),
+  };
+}
+
 export const TAIL_OUTPUT = z.strictObject({
   target: z.string().describe("The target whose session was read."),
   host: z.string().nullable().describe("The host the session came from, or null when it came from this host."),
   sessionPath: z.string().nullable().describe("The path of the session file, or null when none was recorded."),
-  model: z.unknown().describe("The model in the session view, or null when absent."),
-  provider: z.unknown().describe("The provider in the session view, or null when absent."),
-  thinking: z.unknown().describe("The thinking level in the session view, or null when absent."),
+  ...sessionModelFields(
+    "The model in the session view, or null when absent.",
+    "The provider in the session view, or null when absent.",
+    "The thinking level in the session view, or null when absent.",
+  ),
   cost: z.unknown().describe("The cost in the session view, or null when absent."),
   tokens: z.unknown().describe("The token totals in the session view, or null when absent."),
   turns: z.unknown().describe("The turn count in the session view, or null when absent."),
@@ -62,9 +72,11 @@ export const SESSION_OUTPUT = z.strictObject({
   turns: z.number().describe("The number of turns, or zero when absent."),
   cost: z.number().describe("The session cost, or zero when absent."),
   tokens: z.unknown().describe("The token totals, or null when absent."),
-  model: z.unknown().describe("The model, or null when absent."),
-  provider: z.unknown().describe("The provider, or null when absent."),
-  thinking: z.unknown().describe("The thinking level, or null when absent."),
+  ...sessionModelFields(
+    "The model, or null when absent.",
+    "The provider, or null when absent.",
+    "The thinking level, or null when absent.",
+  ),
 }).meta({ id: "SessionOutput", description: "The session file and summary fields reported by the session command." });
 
 export const REVIEW_LIST_OUTPUT = z.array(REVIEW_ITEM).meta({

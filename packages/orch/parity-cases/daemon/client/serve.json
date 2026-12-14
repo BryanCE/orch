@@ -1,0 +1,14 @@
+{
+  "calls": [
+    {
+      "fn": "serveHostLink",
+      "args": [],
+      "result": {
+        "output": "{\"kind\":\"reply\",\"id\":0,\"result\":{\"ok\":true}}\n",
+        "sent": [
+          "{\"id\":0,\"method\":\"peer-hello\",\"params\":{\"origin\":\"host-origin\",\"token\":\"peer-token\"}}"
+        ]
+      }
+    }
+  ]
+}

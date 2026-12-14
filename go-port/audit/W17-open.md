@@ -333,3 +333,90 @@ Question: what does each remaining `orchjson.Reshape[` call in `packages/orch-go
 For each call: read the type of its argument and its target type.
 Answer shape, one line per call: `<file>:<line> <argument type> -> <target type> : <kind>` where kind is one of
 `parse` (argument is JSON bytes, `json.RawMessage` or `any` decoded from a wire line), `fields` (a typed value to a `map` for access by key name), `typed` (one Go struct type to another Go struct type).
+
+# Fourth pass: modules that need a child process or a local listener
+
+Read `go-port/audit/AGENT-RULES.md`. New files only: one parity script and one Go test per module.
+Change no source file. Run nothing.
+
+Safety for this pass, binding: a test may start a child process ONLY from a fixture the repo already
+holds for that purpose (`packages/orch/test/helpers/fake-acp-agent.ts`, `fake-opencode.ts`, or a script
+of your own under `packages/orch/scripts/parity/`), and may listen ONLY on `127.0.0.1` port 0 or a unix
+socket in a temp directory it made. Never `orch`, `orchd`, a harness binary (`pi`, `claude`, `codex`,
+`opencode`), a plexer, `ssh`, `git`, `garm`, or anything found on PATH. Every child and listener is
+closed before the script prints. A value that differs per run (a port, a pid, a temp path) is replaced
+by a fixed mark before it is recorded, and the script carries the line `// parity: live` when its output
+still depends on the machine.
+
+How: read the module's TypeScript test under `packages/orch/test/` (grep the module's name) and the Go
+package's own tests. They already build the fake the module needs. Build the same in the script and the
+Go test, and record what the module returned and what the fake saw.
+A module with nothing callable under these rules: `none: <module>: <what it needs, file:line>`.
+Report: `done: <script>, <go test>`, `none: ...`, then any `bug:` line.
+
+## V1
+- `packages/orch/src/adapters/opencode-driver.ts` with Go `packages/orch-go/internal/adapters/opencode-driver.go`. Fake: `packages/orch/test/helpers/fake-opencode.ts`; TypeScript tests: `packages/orch/test/opencode-server.test.ts`.
+
+## V2
+- `packages/orch/src/adapters/opencode-session.ts` with Go `packages/orch-go/internal/adapters/opencode-session.go`. Same fake as V1.
+
+## V3
+- `packages/orch/src/daemon/server/acp-driver.ts` with Go `packages/orch-go/internal/daemon/server/acp-driver.go`
+- `packages/orch/src/daemon/server/acp-probe.ts` with Go `packages/orch-go/internal/daemon/server/acp-probe.go`
+  The child is a fake ACP agent: a script of your own under `packages/orch/scripts/parity/` that speaks the lines `packages/orch/test/helpers/fake-acp-agent.ts` speaks, over its stdin and stdout.
+
+## V4
+- `packages/orch/src/daemon/server/ownership.ts` with Go `packages/orch-go/internal/daemon/server/ownership.go`. The process is the test's own; runtime files go in a temp orch dir. Leave out the export that re-executes orchd.
+
+## V5
+- `packages/orch/src/daemon/server/notifier-probe.ts` with Go `packages/orch-go/internal/daemon/server/notifier-probe.go`. Only notifiers whose binary is a path that does not exist, so nothing starts: record the probe's answer for each.
+
+## V6
+- `packages/orch/src/daemon/client/serve.ts` with Go `packages/orch-go/internal/daemon/client/serve.go`. The orchd side is the kit's fake orchd on a unix socket (`scripts/parity/daemon/client/fake-orchd.ts`, model pair `scripts/parity/daemon/client/rpc.ts`); the link's stdin and stdout are two `PassThrough`s. End the input stream so `serveHostLink` returns, and only then read what it wrote. A script that can wait forever is wrong: every wait has an end the script itself causes.
+
+# Fifth pass: the modules that act through a backend, a screen or a binary
+
+Read `go-port/audit/AGENT-RULES.md`. New files only: one parity script and one Go test per module.
+Change no source file. Run nothing.
+
+Safety, binding: this machine runs a real plexer and real agents. A script or test NEVER calls
+`selectBackend`, never calls `getBackend` or a registry lookup with a real backend id, never imports a
+backend's `index.ts` to call its role, never starts a process, never opens a terminal, never runs `git`,
+`garm`, `ssh`, a harness or a plexer binary. The backend, the runner, the pty and the screen a module
+needs are FAKES the script builds as plain objects: the ones `packages/orch/test/helpers/` already has
+(`backend.ts`, `fake-pty.ts`, `fake-pipes.ts`, `screen-holder.ts`, `daemon-state.ts`, `services.ts`) and,
+on the Go side, the ones the package's own `_test.go` files already build.
+
+How: read the module's TypeScript test under `packages/orch/test/` (grep the module's file name) and the
+Go package's own tests. Build the same fake on both sides, call each exported function with fixed
+input, and record what it returned together with what the fake was asked to do, in order.
+An export that cannot run under these rules is left out and named: `none: <function>: <what it needs, file:line>`.
+A module with nothing callable under these rules: `none: <module>: <why>` and no files.
+Report: `done: <script>, <go test>, <n> cases`, each `none:` line, then any `bug:` line where the two
+sources differ for the same input (Go file:line, what differs).
+
+## X1
+- `packages/orch/src/backends/hud.ts` with Go `packages/orch-go/internal/backends/registry/hud.go`
+## X2
+- `packages/orch/src/backends/herdr/hud.ts` with its Go file (find the row in `packages/orch-go/parity.tsv`)
+## X3
+- `packages/orch/src/backends/orca/hud.ts` with Go `packages/orch-go/internal/backends/orca/hud.go`
+## X4
+- `packages/orch/src/backends/orca/index.ts` with Go `packages/orch-go/internal/backends/orca/index.go`. The orca CLI is a fake runner: no `orca` binary is started.
+## X5
+- `packages/orch/src/daemon/server/handlers/screen.ts` with Go `packages/orch-go/internal/daemon/server/handlers/screen.go`
+## X6
+- `packages/orch/src/daemon/server/pane-painter.ts` with Go `packages/orch-go/internal/daemon/server/pane-painter.go`
+## X7
+- `packages/orch/src/daemon/server/tabs.ts` with Go `packages/orch-go/internal/daemon/server/tabs/tabs.go`
+## X8
+- `packages/orch/src/daemon/server/terminal-relaunch.ts` with Go `packages/orch-go/internal/daemon/server/terminal-relaunch.go`
+## X9
+- `packages/orch/src/grants/garm/index.ts` with Go `packages/orch-go/internal/grants/garm/index.go`. garm is a fake runner that answers fixed JSON lines: no `garm` binary is started. If the module gives no seam to pass a runner in, answer `none:` with the line that starts the binary.
+## X10
+- `packages/orch/src/setup/smoke.ts` with Go `packages/orch-go/internal/setup/smoke/smoke.go`
+## X11
+- `resolveTabFor` only, in `packages/orch/src/daemon/server/tabs.ts:39` with Go `ResolveTabFor` in `packages/orch-go/internal/daemon/server/tabs/tabs.go:69`. `tabVerb` is left out (it selects the real backend).
+  Both take the backend and its group-home role as ARGUMENTS, so the test passes fakes: in TypeScript `FakePanedBackend` from `packages/orch/test/helpers/backend.ts` (read it for how to seed its groups) and the state from `seededState()` in `packages/orch/scripts/parity/daemon/server/parity-state.ts`; in Go the fake backend the tests in `packages/orch-go/internal/daemon/server/tabs/tabs_test.go` already build (reuse it in a new `tabs_parity_test.go` in the same package) and the seeded state the other `_parity_test.go` files of `packages/orch-go/internal/daemon/server/` open (read one for the helper).
+  Cases: a target that is a tab id the fake lists, a target that is a label the fake lists, a target nothing matches (record the error text), and an ambiguous label if the function refuses one. Record the returned group or the error text.
+  Script: `packages/orch/scripts/parity/daemon/server/tabs.ts`. Go test: `packages/orch-go/internal/daemon/server/tabs/tabs_parity_test.go`.

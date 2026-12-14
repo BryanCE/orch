@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { union } from "./shapes/text.ts";
 import { AGENT_STATE, TASK_STATE, TRANSITION_STATE } from "./enums.ts";
 import { HOST_IDENTITY } from "./shapes/host.ts";
 import { TOKEN_TOTALS } from "./token-totals.ts";
@@ -52,7 +53,7 @@ const activitySchema = z.strictObject(activity).readonly();
 export const NOTIFY_MAIL = z.strictObject({ id: z.string().describe("The id of the mail."), from: z.string().nullable().describe("The sender's name, or null when a message or dispatch was typed at a raw session, which has none."), text: z.string().describe("The mail text.") }).readonly().meta({ id: "NotifyMail", description: "One mail an event delivers: its id, who sent it, and its text." });
 export type NotifyMail = z.infer<typeof NOTIFY_MAIL>;
 
-export const NOTIFY_EVENT = z.discriminatedUnion("type", [
+export const NOTIFY_EVENT = union("type", [
   activeEventArm("transition", "Discriminator: the agent changed state.", {
     oldState: AGENT_STATE,
     newState: TRANSITION_STATE,
@@ -83,7 +84,7 @@ export const NOTIFY_EVENT = z.discriminatedUnion("type", [
     task: z.string().describe("The task that changed state."),
     lastError: z.string().optional().describe("The task's last error, when it has one."),
   }).meta({ id: "NotifyEventTask", description: "A task changed state." }),
-]).meta({ id: "NotifyEvent", description: "One event the daemon publishes about an agent or a task: a state change, a question, a mail, a close, a harness event, or a task change." });
+], "NotifyEvent", "One event the daemon publishes about an agent or a task: a state change, a question, a mail, a close, a harness event, or a task change.");
 
 export type NotifyEvent = z.infer<typeof NOTIFY_EVENT>;
 export type EventIdentity = z.infer<typeof identitySchema>;

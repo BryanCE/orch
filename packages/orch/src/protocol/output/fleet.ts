@@ -2,24 +2,26 @@ import { z } from "zod";
 import { DELIVERY_ACK, PANE_ANSWER_REASON, SPACE_HOME_CREATE, SPACE_HOME_DELETE, SPACE_HOME_RENAME, ZOOM_MODE } from "../enums.ts";
 import { HOST_LINK_VIEW } from "../shapes/host.ts";
 import { TASK_REC } from "../shapes/queue.ts";
-import { BACKEND_GROUP } from "../shapes/spawn.ts";
+import { BACKEND_GROUP, spawnedAgentFields, spawnedPane } from "../shapes/spawn.ts";
 import { SPACE_ROW } from "../shapes/fleet.ts";
 
 export const SPAWN_CREATED_AGENT = z.strictObject({
-  key: z.string().describe("The key that identifies the agent."),
-  handle: z.string().describe("The handle of the agent's place."),
-  name: z.string().describe("The name of the agent."),
-  cwd: z.string().describe("The working directory of the agent."),
-  branch: z.string().nullable().describe("The agent's branch, or null when it has none."),
+  ...spawnedAgentFields("The key that identifies the agent.", "The handle of the agent's place.", "The name of the agent.", "The working directory of the agent.", "The agent's branch, or null when it has none."),
 }).meta({ id: "SpawnCreatedAgent", description: "One agent named in the spawn output." });
+
+function spawnSummaryFields() {
+  return {
+    agents: z.array(SPAWN_CREATED_AGENT).describe("The agents launched."),
+    requested: z.number().describe("The number of agents requested."),
+    created: z.number().describe("The number of agents created."),
+    registered: z.number().nullable().describe("The number of agents confirmed registered, or null when unknown."),
+  };
+}
 
 const SPAWN_PLACED_OUTPUT = z.strictObject({
   backend: z.string().describe("The backend the fleet launched in."),
   tab: z.string().nullable().describe("The tab the fleet launched in, or null when none."),
-  agents: z.array(SPAWN_CREATED_AGENT).describe("The agents launched."),
-  requested: z.number().describe("The number of agents requested."),
-  created: z.number().describe("The number of agents created."),
-  registered: z.number().nullable().describe("The number of agents confirmed registered, or null when unknown."),
+  ...spawnSummaryFields(),
   warnings: z.array(z.string()).describe("The warnings from pinning models."),
   dispatches: z.array(z.strictObject({
     name: z.string().describe("The name of the agent receiving the dispatch."),
@@ -34,7 +36,7 @@ export const SPAWN_REMOTE_OUTPUT = z.strictObject({
   backend: z.string().describe("The backend the fleet launched in."),
   host: z.string().describe("The host running the agents."),
   agents: z.array(SPAWN_CREATED_AGENT).describe("The agents launched."),
-  panes: z.array(z.strictObject({ key: z.string().describe("The agent key."), handle: z.string().describe("The pane handle.") }).meta({ id: "SpawnPaneOutput", description: "A local pane showing an agent on the remote host." })).describe("Local panes showing agents on the host."),
+  panes: z.array(spawnedPane("The agent key.", "The pane handle.", "SpawnPaneOutput", "A local pane showing an agent on the remote host.")).describe("Local panes showing agents on the host."),
   requested: z.number().describe("The number of agents requested."),
   created: z.number().describe("The number of agents created."),
   registered: z.null().describe("Remote agent registration is not confirmed locally."),
@@ -42,10 +44,7 @@ export const SPAWN_REMOTE_OUTPUT = z.strictObject({
 
 export const SPAWN_HEADLESS_OUTPUT = z.strictObject({
   backend: z.string().describe("The backend the fleet launched in."),
-  agents: z.array(SPAWN_CREATED_AGENT).describe("The agents launched."),
-  requested: z.number().describe("The number of agents requested."),
-  created: z.number().describe("The number of agents created."),
-  registered: z.number().nullable().describe("The number of agents confirmed registered, or null when unknown."),
+  ...spawnSummaryFields(),
 }).meta({ id: "SpawnHeadless", description: "The result of a headless spawn on this host." });
 
 export const SPAWN_OUTPUT = z.union([SPAWN_PLACED_OUTPUT, SPAWN_REMOTE_OUTPUT, SPAWN_HEADLESS_OUTPUT]).meta({ id: "SpawnOutput", description: "The result of a spawn, placed, remote or headless." });

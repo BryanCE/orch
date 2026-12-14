@@ -1,7 +1,8 @@
 import { z } from "zod";
+import { positiveInt } from "./shapes/text.ts";
 import { HOST_SHELL } from "./enums.ts";
 
-const PositiveInt = z.number().int().positive();
+const PositiveInt = positiveInt;
 export const HOST_SETTINGS = z.strictObject({
   dest: z.string().min(1).describe("The SSH destination as user@host, an IP address, a tailnet name, or a DNS name."),
   port: PositiveInt.optional().describe("The SSH port on the host."),

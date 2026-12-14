@@ -1,0 +1,79 @@
+package smoke
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"strconv"
+	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
+	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+)
+
+type smokeParityResult struct {
+	OK     bool     `json:"ok"`
+	Output string   `json:"output"`
+	Trace  []string `json:"trace"`
+}
+
+func TestRunSetupSmokeParity(t *testing.T) {
+	for _, call := range parity.LiveCalls(t, "scripts/parity/setup/smoke.ts") {
+		name := parity.Arg[string](t, call, 0)
+		got := runSmokeParityCase(t, name)
+		parity.Same(t, call, got)
+	}
+}
+
+func runSmokeParityCase(t *testing.T, name string) smokeParityResult {
+	t.Helper()
+	var output bytes.Buffer
+	previous := commands.Stdout
+	commands.Stdout = &output
+	t.Cleanup(func() { commands.Stdout = previous })
+	logger := &recordingLogger{}
+	services := types.Services{Logger: logger, Settings: setupSmokeSettings(1_000)}
+	trace := []string{}
+	steps := types.SmokeSteps{TimeoutMs: new(int64(1_000))}
+	steps.SpawnHeadless = func(_ string, prompt string) (string, error) {
+		trace = append(trace, "spawn:"+prompt)
+		if name == "spawn-failed" {
+			return "", errors.New("spawn refused")
+		}
+		return "agent-1", nil
+	}
+	steps.BuildPrompt = func() string { return "ready" }
+	nowReads := 0
+	steps.Now = func() int64 {
+		nowReads++
+		if nowReads == 1 {
+			return 0
+		}
+		if name == "expired" {
+			return 1_000
+		}
+		return 0
+	}
+	steps.AwaitResult = func(key string, waitMs int64) (bool, error) {
+		trace = append(trace, "wait:"+key+":"+strconv.FormatInt(waitMs, 10))
+		return name != "timeout" && name != "expired", nil
+	}
+	steps.ReadResultText = func(key string) (*string, error) {
+		trace = append(trace, "read:"+key)
+		if name == "empty" {
+			return nil, nil
+		}
+		text := "ready"
+		return &text, nil
+	}
+	steps.Cleanup = func(key string) error {
+		trace = append(trace, "cleanup:"+key)
+		return nil
+	}
+	ok, err := RunSetupSmoke(context.Background(), func(string) string { return "" }, services, "/work", steps)
+	if err != nil {
+		t.Fatalf("RunSetupSmoke: %v", err)
+	}
+	return smokeParityResult{OK: ok, Output: output.String(), Trace: trace}
+}

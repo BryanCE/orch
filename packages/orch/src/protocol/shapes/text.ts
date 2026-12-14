@@ -14,6 +14,19 @@ export function variant<K extends string, S extends z.ZodRawShape>(kind: K, desc
   return z.strictObject({ kind: z.literal(kind).describe(description), ...shape });
 }
 
+/** One arm of a kind-discriminated union as a named component: the arm, with its id and description. */
+export function variantMeta<K extends string, S extends z.ZodRawShape>(kind: K, discriminatorDescription: string, shape: S, id: string, description: string) {
+  return variant(kind, discriminatorDescription, shape).meta({ id, description });
+}
+
+/** A discriminated union as a named component: every union of the protocol carries an id and a description. */
+export function union<Options extends readonly [z.core.$ZodTypeDiscriminable, ...z.core.$ZodTypeDiscriminable[]], Discriminator extends string>(discriminator: Discriminator, options: Options, id: string, description: string) {
+  return z.discriminatedUnion(discriminator, options).meta({ id, description });
+}
+
+/** A whole number above zero. */
+export const positiveInt = z.number().int().positive();
+
 export function namedId(idDescription: string, nameDescription: string) {
   return {
     id: z.string().describe(idDescription),

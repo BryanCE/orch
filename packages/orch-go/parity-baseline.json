@@ -1,20 +1,5 @@
 [
-  "src/adapters/opencode-driver.ts: no parity test",
-  "src/adapters/opencode-session.ts: no parity test",
-  "src/backends/herdr/hud.ts: no parity test",
-  "src/backends/hud.ts: no parity test",
-  "src/backends/orca/hud.ts: no parity test",
-  "src/backends/orca/index.ts: no parity test",
-  "src/daemon/client/serve.ts: no parity test",
-  "src/daemon/server/acp-driver.ts: no parity test",
-  "src/daemon/server/acp-probe.ts: no parity test",
-  "src/daemon/server/handlers/screen.ts: no parity test",
-  "src/daemon/server/notifier-probe.ts: no parity test",
   "src/daemon/server/orchd.ts: no parity test",
-  "src/daemon/server/ownership.ts: no parity test",
-  "src/daemon/server/pane-painter.ts: no parity test",
-  "src/daemon/server/tabs.ts: no parity test",
-  "src/daemon/server/terminal-relaunch.ts: no parity test",
   "src/grants/garm/index.ts: no parity test",
   "src/grants/garm/terminal.ts: no parity test",
   "src/settings/shell/compaction.ts: no parity test",
@@ -26,6 +11,5 @@
   "src/settings/shell/repair-screen.ts: no parity test",
   "src/settings/shell/signer.ts: no parity test",
   "src/settings/shell/sinks.ts: no parity test",
-  "src/setup/smoke.ts: no parity test",
   "src/worktrees/agent.ts: no parity test"
 ]

@@ -42,8 +42,7 @@ export interface ReviewRecord {
 export type ReviewOutcome = { readonly score: number } | { readonly problem: string };
 
 /** How a council stops: the `council.stop` setting. */
-export const COUNCIL_STOPS = ["rounds", "score"] as const;
-export type CouncilStopMode = (typeof COUNCIL_STOPS)[number];
+export type { CouncilStopMode } from "../protocol/enums.ts";
 
 /** Whether a member keeps its conversation between rounds: the `council.context` setting. */
 export const COUNCIL_CONTEXTS = ["keep", "fresh"] as const;

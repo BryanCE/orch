@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/assets"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
@@ -183,7 +184,7 @@ func InstallSkillsOn(ctx context.Context, state *server.DaemonState, params wire
 		answer.Host = params.Host
 		return answer, nil
 	}
-	placements, err := setup.InstallSkills(os.Getenv, setup.SkillRoots{Store: params.Store, Link: params.Link}, state.PackageRoot())
+	placements, err := setup.InstallSkills(os.Getenv, setup.SkillRoots{Store: params.Store, Link: params.Link}, assets.Files)
 	if err != nil {
 		return wire.SkillsInstallResult{}, err
 	}

@@ -24,7 +24,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers/table"
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/link"
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity/launch"
-	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	proto "github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
@@ -220,12 +219,64 @@ type presenceEvent struct {
 	Task     *string  `json:"task"`
 }
 
+// presenceEventOf reads the presence fields of one notify event, by the variant it holds.
+func presenceEventOf(event proto.NotifyEvent) (presenceEvent, error) {
+	kind, err := event.Kind()
+	if err != nil {
+		return presenceEvent{}, err
+	}
+	switch kind {
+	case proto.NotifyEventKindTransition:
+		variant, err := event.AsTransition()
+		if err != nil {
+			return presenceEvent{}, err
+		}
+		return presenceEvent{Key: variant.Key, Type: string(variant.Type), NewState: string(variant.NewState), Cost: variant.Cost, Task: variant.Task}, nil
+	case proto.NotifyEventKindAsking:
+		variant, err := event.AsAsking()
+		if err != nil {
+			return presenceEvent{}, err
+		}
+		return presenceEvent{Key: variant.Key, Type: string(variant.Type), NewState: string(variant.NewState), Cost: variant.Cost, Task: variant.Task}, nil
+	case proto.NotifyEventKindMessage:
+		variant, err := event.AsMessage()
+		if err != nil {
+			return presenceEvent{}, err
+		}
+		return presenceEvent{Key: variant.Key, Type: string(variant.Type), NewState: string(variant.NewState)}, nil
+	case proto.NotifyEventKindClosed:
+		variant, err := event.AsClosed()
+		if err != nil {
+			return presenceEvent{}, err
+		}
+		return presenceEvent{Key: variant.Key, Type: string(variant.Type), NewState: string(variant.NewState)}, nil
+	case proto.NotifyEventKindHarness:
+		variant, err := event.AsHarness()
+		if err != nil {
+			return presenceEvent{}, err
+		}
+		return presenceEvent{Key: variant.Key, Type: string(variant.Type), NewState: string(variant.NewState)}, nil
+	case proto.NotifyEventKindTask:
+		variant, err := event.AsTask()
+		if err != nil {
+			return presenceEvent{}, err
+		}
+		task := variant.Task
+		return presenceEvent{Key: variant.Key, Type: string(variant.Type), NewState: string(variant.NewState), Task: &task}, nil
+	default:
+		return presenceEvent{}, fmt.Errorf("notify event kind %q has no presence fields", kind)
+	}
+}
+
 // StartDaemon boots orchd and returns its state. A daemon that another holds, or that is refused its
 // claim, comes back with nothing started. asMain is whether this process is the daemon itself: only
 // then do crashes end the process.
 func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) {
 	proc := types.LogProcOrchd
-	clientServices := services.CreateServices(services.ServicesOptions{Proc: &proc})
+	clientServices, err := services.CreateServices(services.ServicesOptions{Proc: &proc})
+	if err != nil {
+		return nil, err
+	}
 	directory := clientServices.OrchDir
 	root, err := daemonPackageRoot()
 	if err != nil {
@@ -324,12 +375,7 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 			}
 		},
 		Events: func(host types.LinkedHost, event types.NotifyEvent) {
-			converted, err := orchjson.Reshape[proto.NotifyEvent](event)
-			if err != nil {
-				warnOf(daemonServices.Logger, "host.event-unreadable", err)
-				return
-			}
-			if err := server.ApplyHostEvent(ctx, state, host, converted, time.Now()); err != nil {
+			if err := server.ApplyHostEvent(ctx, state, host, event, time.Now()); err != nil {
 				warnOf(daemonServices.Logger, "host.event-failed", err)
 			}
 		},
@@ -522,16 +568,12 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 
 	paintPane := server.CreatePanePainter(ctx, directory, db.Get())
 	publishPresenceEvent := func(event proto.NotifyEvent) {
-		fields, err := orchjson.Reshape[presenceEvent](event)
+		fields, err := presenceEventOf(event)
 		if err != nil {
 			warnOf(state.Services.Logger, "event.unreadable", err)
 			return
 		}
-		published, err := orchjson.Reshape[types.NotifyEvent](event)
-		if err != nil {
-			warnOf(state.Services.Logger, "event.unreadable", err)
-			return
-		}
+		published := event
 		// The agent no longer paints its own pane: its bundle carries no plexer.
 		if shared.IsAgentId(fields.Key) {
 			var paint *types.PaneStatusSnapshot

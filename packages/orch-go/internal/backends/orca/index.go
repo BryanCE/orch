@@ -508,8 +508,7 @@ func (r orcaIdentity) Current(id *string) *types.AgentId {
 	if CallerOrcaPaneKey(r.orca.env()) == nil || id == nil || !shared.IsAgentId(*id) {
 		return nil
 	}
-	agent := types.AgentId(*id)
-	return &agent
+	return js.Convert(id, func(value string) types.AgentId { return types.AgentId(value) })
 }
 
 // orcaVersion reports the installed Orca and the oldest one supported.
@@ -599,8 +598,7 @@ func (r orcaForeground) Read(ctx context.Context, handle orcaHandle) (types.Fore
 	}
 	var shellPID *int64
 	if pid := processidentity.PidStampedWith(OrcaPaneKey, row.TabID+":"+row.LeafID); pid != nil && *pid > 0 && int64(*pid) <= js.MaxSafeInteger {
-		value := int64(*pid)
-		shellPID = &value
+		shellPID = js.Convert(pid, func(value int) int64 { return int64(value) })
 	}
 	return types.ForegroundProcesses{ShellPID: shellPID, ForegroundPID: nil, Processes: []string{}}, nil
 }

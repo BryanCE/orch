@@ -1,4 +1,5 @@
 import { errorMessage } from "../../util.ts";
+import { EXIT_CODES } from "../../protocol/cli.ts";
 import { callDaemon, readRpc } from "../daemon.ts";
 import { hostCallTimeoutMs } from "../host.ts";
 import { cmdMessage } from "../control.ts";
@@ -91,7 +92,7 @@ async function reportClose(
   // `process.exitCode`, never `process.exit()`: the JSON above is buffered, and
   // exiting here truncates the very payload a caller reads to find out WHICH
   // target failed (src/commands/index.ts:272 states the same rule).
-  if (requested && ok !== requested) process.exitCode = 1;
+  if (requested && ok !== requested) process.exitCode = EXIT_CODES.failure.code;
 }
 
 /** Close one agent as another command's step: refused or failed ends that command. */

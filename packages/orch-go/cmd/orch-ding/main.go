@@ -22,6 +22,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/notify/sinks"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
@@ -74,7 +75,7 @@ func main() {
 		stamp := time.Now().UTC().Format("2006-01-02T15:04:05.000Z")
 		if err := appendLine(log, stamp+" "+title+"\n"); err != nil {
 			fmt.Fprintln(os.Stderr, err)
-			os.Exit(1)
+			os.Exit(orchd.ExitCodeFailure)
 		}
 	}
 	if util.IsTerminal(os.Stdout) {

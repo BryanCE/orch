@@ -257,7 +257,7 @@ type PeerReadResult = orchd.AgentReading
 type PeerQuestionsParams = map[string]json.RawMessage
 
 // PeerQuestionsResult is the result of peer-questions.
-type PeerQuestionsResult = orchd.PeerQuestionsResult
+type PeerQuestionsResult = orchd.QuestionsResult
 
 // PeerGrantsParams is the params of peer-grants.
 type PeerGrantsParams = map[string]json.RawMessage

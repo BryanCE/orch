@@ -1,6 +1,7 @@
 // After orchd launched a fleet: wait for each agent to come up, pin its model, hand it its first
 // task, and report. Everything here asks orchd; nothing touches an agent.
 import { maySpawnBelow } from "../../policy/spawner.ts";
+import { EXIT_CODES } from "../../protocol/cli.ts";
 import { dispatchToAgent } from "../control.ts";
 import { writeDelivery } from "../../shared/delivery.ts";
 import { errorMessage } from "../../util.ts";
@@ -42,7 +43,7 @@ async function awaitAgentsUp(services: DaemonClient, created: readonly SpawnedAg
     spawnLogger(services.logger, agent.key).error("spawn.stalled", { handle: agent.handle, name: agent.name });
     process.stdout.write(`STALLED ${agent.handle}  ${agent.name} - never came up; try: orch restart ${agent.name}\n`);
   }
-  if (pending.length) process.exitCode = 1;
+  if (pending.length) process.exitCode = EXIT_CODES.failure.code;
   return answers.filter((answer) => answer.up).map((answer) => answer.agent);
 }
 
@@ -52,7 +53,7 @@ function reportShortfall(logger: Logger, requested: number, placed: number): voi
   if (placed >= requested) return;
   logger.error("spawn.shortfall", { requested, placed });
   process.stdout.write(`placed ${placed} of ${requested} requested agent(s)\n`);
-  process.exitCode = 1;
+  process.exitCode = EXIT_CODES.failure.code;
 }
 
 /** How many agents actually came up, or `null` when the harness cannot say.
@@ -102,7 +103,7 @@ async function reportControlPlaneOutage(orchDir: OrchDir, logger: Logger, placem
   if (!outage) return null;
   logger.error("spawn.control-plane-unreachable", { panes: placementCount, error: outage });
   process.stdout.write(`CONTROL PLANE UNREACHABLE - ${placementCount} pane(s) are UNMANAGED: ${outage}\n`);
-  process.exitCode = 1;
+  process.exitCode = EXIT_CODES.failure.code;
   return outage;
 }
 

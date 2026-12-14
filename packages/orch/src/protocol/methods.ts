@@ -324,6 +324,8 @@ export const RPC_PARAMS = {
   "peer-hello": z.object({ origin: HOST_ID, token: z.string().min(1).describe("The token this orchd gave for the link.") }),
 } as const;
 
+const PENDING_QUESTIONS_RESULT = z.object({ questions: z.array(PENDING_QUESTION_VIEW).describe("The pending questions.") }).meta({ id: "QuestionsResult", description: "Pending questions for the caller or the asking host." });
+
 export const RPC_RESULTS = {
   "daemon-status": z.object({
     pid: z.number().describe("The daemon process identifier."),
@@ -463,7 +465,7 @@ export const RPC_RESULTS = {
   "peer-alive": z.object({ alive: z.array(z.boolean()).describe("Whether each requested process is alive.") }),
   "peer-drive": PEER_DRIVE_RESULT,
   "peer-read": AGENT_READING,
-  "peer-questions": z.object({ questions: z.array(PENDING_QUESTION_VIEW).describe("The pending questions.") }),
+  "peer-questions": PENDING_QUESTIONS_RESULT,
   "peer-grants": z.object({ requests: z.array(GRANT_REQUEST).describe("The grant requests.") }),
   "peer-grant": z.object({ id: z.string().describe("The identifier."), expiresAt: z.number().nullable().describe("The expires at value.") }),
   "peer-status": PEER_FLEET_STATUS,
@@ -537,7 +539,7 @@ export const RPC_RESULTS = {
   reload: OK,
   "update-check": z.object({ name: z.string().describe("The name."), installed: z.string().describe("The installed version."), latest: z.string().describe("The latest available version."), channel: z.string().describe("The release channel."), newer: z.boolean().describe("Whether a newer version is available.") }),
   update: z.object({ installed: z.string().describe("The installed version."), updated: z.boolean().describe("Whether the update was installed.") }),
-  questions: z.object({ questions: z.array(PENDING_QUESTION_VIEW).describe("The pending questions.") }),
+  questions: PENDING_QUESTIONS_RESULT,
   "register-session": registerSessionResponse,
   "claim-identity": z.object({ id: z.string().describe("The identifier.") }),
   "peer-hello": HOST_GREETING,

@@ -9,7 +9,7 @@ import type { OrchDir } from "../../types/core.ts";
 import { daemonResult, type ParamsOf, type ResultOf, type RpcMethod } from "../../protocol/methods.ts";
 import { LOOPBACK_HOST } from "../../protocol/discovery.ts";
 import { decodeLine, encodeRequest } from "../../protocol/codec.ts";
-import type { RpcLine } from "../../protocol/lines.ts";
+import { SOCKET_FRAMING, type RpcLine } from "../../protocol/lines.ts";
 import type { CallerCredential } from "../../protocol/shapes/caller.ts";
 import { framedLineReader, readRpcLines } from "./wire.ts";
 
@@ -215,7 +215,7 @@ export function openJsonLineLink(
  * line, or when `timeoutMs` elapses.
  */
 export function requestJsonLine(endpoint: string | number, payload: unknown, timeoutMs: number): Promise<string | undefined> {
-  return requestEncodedLine(endpoint, `${JSON.stringify(payload)}\n`, timeoutMs);
+  return requestEncodedLine(endpoint, `${JSON.stringify(payload)}${SOCKET_FRAMING.delimiter}`, timeoutMs);
 }
 
 function requestEncodedLine(endpoint: string | number, encoded: string, timeoutMs: number): Promise<string | undefined> {
@@ -231,7 +231,7 @@ function requestEncodedLine(endpoint: string | number, encoded: string, timeoutM
     };
     const timeout = setTimeout(() => finish(undefined), timeoutMs);
     timeout.unref?.();
-    socket.setEncoding("utf8");
+    socket.setEncoding(SOCKET_FRAMING.encoding);
     socket.on("error", () => finish(undefined));
     socket.on("end", () => finish(undefined));
     socket.on("connect", () => socket.write(encoded));

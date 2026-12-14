@@ -5,7 +5,7 @@ import type { EndpointPaths } from "../../types/daemon.ts";
 import { liveDaemonRegistration } from "./process.ts";
 import { daemonRuntimeFiles } from "./runtime-files.ts";
 import { decodeLine, encodeLine } from "../../protocol/codec.ts";
-import type { RpcLine } from "../../protocol/lines.ts";
+import { SOCKET_FRAMING, type RpcLine } from "../../protocol/lines.ts";
 import type { RpcErrorCode } from "../../protocol/enums.ts";
 
 /** Nothing holds the endpoint: every dial was refused or found no endpoint at all. */
@@ -67,15 +67,15 @@ export function responseError(line: Extract<RpcLine, { kind: "error" }>): RpcErr
 /** Call `onLine` with each newline-terminated line a stream carries. */
 export function framedLineReader(stream: Readable, onLine: (line: string) => void): void {
   let buffer = "";
-  stream.setEncoding("utf8");
+  stream.setEncoding(SOCKET_FRAMING.encoding);
   stream.on("data", (chunk: string) => {
     buffer += chunk;
-    let newline = buffer.indexOf("\n");
+    let newline = buffer.indexOf(SOCKET_FRAMING.delimiter);
     while (newline >= 0) {
       const line = buffer.slice(0, newline);
-      buffer = buffer.slice(newline + 1);
+      buffer = buffer.slice(newline + SOCKET_FRAMING.delimiter.length);
       onLine(line);
-      newline = buffer.indexOf("\n");
+      newline = buffer.indexOf(SOCKET_FRAMING.delimiter);
     }
   });
 }

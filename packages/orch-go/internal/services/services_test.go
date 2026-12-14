@@ -13,7 +13,10 @@ func TestCreateServicesUsesProvidedServices(t *testing.T) {
 	manager := settings.FileSettingsManager(orchDir)
 	logger := log.CreateLogger(types.LoggerOptions{File: log.LogFile(orchDir), Level: types.LogLevelInfo, Proc: types.LogProcCli}, types.LogContext{})
 	host := types.Host{Os: types.HostOsLinux, Wsl: true}
-	services := CreateServices(ServicesOptions{OrchDir: &orchDir, Settings: manager, Logger: logger, Host: &host})
+	services, err := CreateServices(ServicesOptions{OrchDir: &orchDir, Settings: manager, Logger: logger, Host: &host})
+	if err != nil {
+		t.Fatal(err)
+	}
 	if services.OrchDir != orchDir {
 		t.Fatalf("orch dir %q", services.OrchDir)
 	}
@@ -29,7 +32,10 @@ func TestCreateServicesUsesProvidedServices(t *testing.T) {
 }
 
 func TestCreateServicesBuildsMissingServices(t *testing.T) {
-	services := CreateServices()
+	services, err := CreateServices()
+	if err != nil {
+		t.Fatal(err)
+	}
 	if services.OrchDir == "" || services.Settings == nil || services.Logger == nil || services.Host.Os == "" {
 		t.Fatalf("incomplete services: %#v", services)
 	}

@@ -63,19 +63,17 @@ type ReviewOutcomeProblemValue struct {
 
 func (ReviewOutcomeProblemValue) Kind() ReviewOutcomeKind { return ReviewOutcomeProblem }
 
-// CouncilStops lists the council stop modes.
-var CouncilStops = [...]CouncilStopMode{CouncilStopModeRounds, CouncilStopModeScore}
+// CouncilStopMode controls how a council stops, declared once in orchd.
+type CouncilStopMode = orchd.CouncilStopKind
 
-// CouncilStopMode controls how a council stops.
-type CouncilStopMode string
-
+// Values of CouncilStopMode.
 const (
-	CouncilStopModeRounds CouncilStopMode = "rounds"
-	CouncilStopModeScore  CouncilStopMode = "score"
+	CouncilStopModeRounds = orchd.CouncilStopKindRounds
+	CouncilStopModeScore  = orchd.CouncilStopKindScore
 )
 
-// Valid reports whether the stop mode is valid.
-func (v CouncilStopMode) Valid() bool { return v == CouncilStopModeRounds || v == CouncilStopModeScore }
+// CouncilStops lists the council stop modes.
+var CouncilStops = [...]CouncilStopMode{CouncilStopModeRounds, CouncilStopModeScore}
 
 // CouncilContexts lists the council context modes.
 var CouncilContexts = [...]CouncilContext{CouncilContextKeep, CouncilContextFresh}

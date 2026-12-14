@@ -1,5 +1,11 @@
 import { z } from "zod";
 
+/** Process status values the CLI assigns. */
+export const EXIT_CODES = {
+  success: { name: "success", code: 0, meaning: "The command completed successfully." },
+  failure: { name: "failure", code: 1, meaning: "The command could not complete successfully." },
+} as const;
+
 /** How many values a flag takes: none (`--json`), one (`--tab api`), or many (`--file a --file b`). */
 export const FLAG_ARITY = z.enum(["none", "one", "many"]).meta({ id: "FlagArity", description: "The number of values a flag takes: none, one, or many." });
 export type FlagArity = z.infer<typeof FLAG_ARITY>;

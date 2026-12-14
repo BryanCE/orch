@@ -12,6 +12,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
 	"github.com/BryanCE/orch/packages/orch-go/internal/extensions/codex"
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity/launch"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchdir"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
@@ -32,7 +33,7 @@ type resultParams struct {
 func main() {
 	if err := run(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		os.Exit(orchd.ExitCodeFailure)
 	}
 }
 
@@ -45,7 +46,10 @@ func run() error {
 	if key == nil {
 		return nil
 	}
-	orchDir := orchdir.EnvOrchDir(os.Getenv)
+	orchDir, err := orchdir.EnvOrchDir(os.Getenv)
+	if err != nil {
+		return err
+	}
 	settingsFile := string(settings.SettingsPath(string(orchDir)))
 	root, err := settings.ReadSettingsFile(settingsFile)
 	if err != nil {

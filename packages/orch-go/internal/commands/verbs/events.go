@@ -299,7 +299,7 @@ func CmdNotify(ctx context.Context, services types.Services, args []string) erro
 	if len(settings.Notify) == 0 {
 		services.Logger.Error("notify.no-sinks", orchlog.Fields(map[string]any{"sinkCount": 0}), nil)
 		commands.WriteStdout("notify test: no sinks configured\n")
-		commands.ExitCode = 1
+		commands.ExitCode = orchd.ExitCodeFailure
 		return nil
 	}
 	// The sinks run where notifications are delivered: in orchd.
@@ -321,7 +321,7 @@ func CmdNotify(ctx context.Context, services types.Services, args []string) erro
 	}
 	for _, result := range tested.Results {
 		if !result.Ok {
-			commands.ExitCode = 1
+			commands.ExitCode = orchd.ExitCodeFailure
 			break
 		}
 	}

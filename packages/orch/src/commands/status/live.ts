@@ -1,4 +1,5 @@
 import { subscribeEvents } from "../../daemon/client/rpc.ts";
+import { EXIT_CODES } from "../../protocol/cli.ts";
 import { ensureDaemon } from "../../daemon/client/reach.ts";
 import { registerCaller, whoAmI, refuseNonOperatorOverride } from "../self.ts";
 import { CLEAR_SCREEN, CTRL_C, ENTER_ALT_SCREEN, EXIT_ALT_SCREEN, dim } from "../../tui/screen.ts";
@@ -142,7 +143,7 @@ export async function cmdStatusLive(services: Services, options: StatusOptions):
     process.on("SIGTERM", onSignal);
     refresh();
     await done;
-    process.exitCode = 0;
+    process.exitCode = EXIT_CODES.success.code;
   } finally {
     subscription?.close();
     process.stdin.off("data", onKey);

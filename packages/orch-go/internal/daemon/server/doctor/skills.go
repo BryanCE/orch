@@ -1,6 +1,7 @@
 package doctor
 
 import (
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -12,7 +13,7 @@ import (
 const installSkillsHint = "fix: orch settings skills --skills"
 
 // CheckSkillLinks verifies the skill store and every harness directory link it references.
-func CheckSkillLinks(settings *types.OrchSettings, pkgRoot string, getenv func(string) string) types.CheckResult {
+func CheckSkillLinks(settings *types.OrchSettings, files fs.FS, getenv func(string) string) types.CheckResult {
 	id, label := "skill-links", "Skill links"
 	if settings == nil {
 		return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusSkip, Detail: "no settings.json; orch has installed no skills"}
@@ -21,7 +22,7 @@ func CheckSkillLinks(settings *types.OrchSettings, pkgRoot string, getenv func(s
 	if !skills.Install {
 		return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusSkip, Detail: "orch does not install skills; skills.install is off"}
 	}
-	names := setup.PackagedSkillNames(pkgRoot)
+	names := setup.PackagedSkillNames(files)
 	if len(names) == 0 {
 		return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusSkip, Detail: "this build packaged no skills"}
 	}
@@ -34,7 +35,7 @@ func CheckSkillLinks(settings *types.OrchSettings, pkgRoot string, getenv func(s
 			continue
 		}
 		storedDigest, storedErr := setup.SkillDigest(stored)
-		packagedDigest, packagedErr := setup.SkillDigest(filepath.Join(pkgRoot, "skills", name))
+		packagedDigest, packagedErr := setup.SkillDigestFS(files, "skills/"+name)
 		if storedErr != nil || packagedErr != nil || storedDigest != packagedDigest {
 			defects = append(defects, stored+" is stale: the installed build packages a newer "+name)
 		}
@@ -53,7 +54,7 @@ func CheckSkillLinks(settings *types.OrchSettings, pkgRoot string, getenv func(s
 		store := skills.Store
 		fix := &types.FixDescriptor{Description: "Reinstall " + skillCount(len(names)) + " into " + store + " and relink " + links}
 		fix.Apply = func() error {
-			_, err := setup.InstallSkills(getenv, setup.SkillRoots{Store: skills.Store, Link: skills.Link}, pkgRoot)
+			_, err := setup.InstallSkills(getenv, setup.SkillRoots{Store: skills.Store, Link: skills.Link}, files)
 			return err
 		}
 		return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusWarn, Detail: strings.Join(defects, "; ") + "; " + installSkillsHint, Fix: fix}

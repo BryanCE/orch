@@ -122,7 +122,7 @@ func reportReloads(results []ReloadResult, asJSON bool) {
 	// exiting here truncates the very payload a caller reads to find out WHICH
 	// target failed.
 	if ok != len(results) {
-		commands.ExitCode = 1
+		commands.ExitCode = orchd.ExitCodeFailure
 	}
 }
 
@@ -218,7 +218,7 @@ func CmdRestart(ctx context.Context, services types.Services, args []string) err
 	}
 	// The exit code is set, never exited on: same rule as reload above.
 	if ok != len(required.Targets) {
-		commands.ExitCode = 1
+		commands.ExitCode = orchd.ExitCodeFailure
 	}
 	return nil
 }

@@ -13,11 +13,12 @@ import (
 	"os"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/extensions/claude"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 )
 
 func main() {
 	if err := claude.RunHook(context.Background(), os.Args[1:], os.Stdin, os.Stdout); err != nil {
 		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		os.Exit(orchd.ExitCodeFailure)
 	}
 }

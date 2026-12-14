@@ -8,6 +8,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/assets"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/verbs"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -21,21 +22,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
-// packageRoot is the installed package directory, or empty when it cannot be found.
 // unreadableSettingsSuffix names the copy an unreadable settings file is moved aside to.
 const unreadableSettingsSuffix = "invalid"
-
-func packageRoot() string {
-	executable, err := os.Executable()
-	if err != nil {
-		return ""
-	}
-	root, err := util.PackageRoot(executable)
-	if err != nil {
-		return ""
-	}
-	return root
-}
 
 // confirm asks a yes or no question through the prompter. A cancelled prompt answers no.
 func confirm(prompter setup.Prompter, message string, initial bool) (bool, error) {
@@ -62,7 +50,7 @@ func askSkillsConsent(prompter setup.Prompter, roots setup.SkillRoots, recorded 
 	if len(roots.Link) > 0 {
 		linked = ", linked into " + strings.Join(roots.Link, " and ")
 	}
-	message := fmt.Sprintf("Install orch's skills (%s) into %s%s?", strings.Join(setup.PackagedSkillNames(packageRoot()), ", "), roots.Store, linked)
+	message := fmt.Sprintf("Install orch's skills (%s) into %s%s?", strings.Join(setup.PackagedSkillNames(assets.Files), ", "), roots.Store, linked)
 	return confirm(prompter, message, recorded)
 }
 
@@ -76,7 +64,7 @@ func OfferSkills(
 ) error {
 	// A build that packaged no skills has nothing to consent to; asking would offer an
 	// empty list and then write nothing.
-	if len(setup.PackagedSkillNames(packageRoot())) == 0 {
+	if len(setup.PackagedSkillNames(assets.Files)) == 0 {
 		return nil
 	}
 	current, err := services.Settings.Current()
@@ -104,7 +92,7 @@ func OfferSkills(
 		commands.Stdout.Write([]byte("  not installed - turn it back on with: orch settings skills --skills\n"))
 		return nil
 	}
-	placements, err := setup.InstallSkills(os.Getenv, roots, packageRoot())
+	placements, err := setup.InstallSkills(os.Getenv, roots, assets.Files)
 	if err != nil {
 		return err
 	}
@@ -359,7 +347,7 @@ func finishSetup(ctx context.Context, services types.Services, options compositi
 			lines[i] = "  - " + gap
 		}
 		commands.Stdout.Write([]byte("Setup incomplete:\n" + strings.Join(lines, "\n") + "\n"))
-		commands.ExitCode = 1
+		commands.ExitCode = orchd.ExitCodeFailure
 		return nil
 	}
 	// The smoke spawns a real agent and spends real tokens, so it runs only when asked for.
@@ -536,7 +524,7 @@ func RunFirstTimeSetup(ctx context.Context, services types.Services, argv []stri
 		return err
 	}
 	if composition.CompositionUnrecorded(current) {
-		commands.ExitCode = 1
+		commands.ExitCode = orchd.ExitCodeFailure
 		return nil
 	}
 	dispatch(argv)

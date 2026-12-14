@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -2346,16 +2347,16 @@ func (e PromptChange4Kind) Valid() bool {
 
 // Defines values for PromptEntriesResultFileKind.
 const (
-	Default PromptEntriesResultFileKind = "default"
-	Named   PromptEntriesResultFileKind = "named"
+	PromptEntriesResultFileKindDefault PromptEntriesResultFileKind = "default"
+	PromptEntriesResultFileKindNamed   PromptEntriesResultFileKind = "named"
 )
 
 // Valid indicates whether the value is a known member of the PromptEntriesResultFileKind enum.
 func (e PromptEntriesResultFileKind) Valid() bool {
 	switch e {
-	case Default:
+	case PromptEntriesResultFileKindDefault:
 		return true
-	case Named:
+	case PromptEntriesResultFileKindNamed:
 		return true
 	default:
 		return false
@@ -2686,6 +2687,30 @@ const (
 func (e SetModelResultOk) Valid() bool {
 	switch e {
 	case SetModelResultOkTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SettingSource.
+const (
+	SettingSourceDefault SettingSource = "default"
+	SettingSourceFlag    SettingSource = "flag"
+	SettingSourceGlobal  SettingSource = "global"
+	SettingSourceProject SettingSource = "project"
+)
+
+// Valid indicates whether the value is a known member of the SettingSource enum.
+func (e SettingSource) Valid() bool {
+	switch e {
+	case SettingSourceDefault:
+		return true
+	case SettingSourceFlag:
+		return true
+	case SettingSourceGlobal:
+		return true
+	case SettingSourceProject:
 		return true
 	default:
 		return false
@@ -3466,15 +3491,6 @@ func (e WorktreeProvider) Valid() bool {
 	}
 }
 
-// AbortBody The request body of abort. Cancel an agent's current turn wherever it runs.
-type AbortBody struct {
-	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
-
-	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
-}
-
 // Aborted What an abort did: the turn cancelled, or why abort does not apply to that agent.
 type Aborted struct {
 	union json.RawMessage
@@ -3751,12 +3767,6 @@ type AgentRead4 struct {
 
 // AgentRead4Kind Reads the agent's log records.
 type AgentRead4Kind string
-
-// AgentReadBody The request body of agent-read. Read an agent's result, tail or session, here or over its host's link.
-type AgentReadBody struct {
-	// Read What a caller asks to read of one agent.
-	Read AgentRead `json:"read"`
-}
 
 // AgentReadResult The result of agent-read. Read an agent's result, tail or session, here or over its host's link.
 type AgentReadResult struct {
@@ -5323,15 +5333,6 @@ type GrantBody struct {
 	Steal *bool `json:"steal,omitempty"`
 }
 
-// GrantChallengeBody The request body of grant-challenge. Issue the challenge the human signs to approve a grant request.
-type GrantChallengeBody struct {
-	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
-
-	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
-}
-
 // GrantChallengeResult The result of grant-challenge. Issue the challenge the human signs to approve a grant request.
 type GrantChallengeResult struct {
 	// Action The action value.
@@ -5697,12 +5698,6 @@ type HostKey struct {
 
 	// Line The known_hosts line that records this key.
 	Line string `json:"line"`
-}
-
-// HostKeyBody The request body of host-key. Give orch's public key for a host, and how to authorize it there by hand.
-type HostKeyBody struct {
-	// Host Connection settings for one configured host.
-	Host Host `json:"host"`
 }
 
 // HostKeyResult The result of host-key. Give orch's public key for a host, and how to authorize it there by hand.
@@ -6081,12 +6076,6 @@ type NotifierChoice struct {
 		// Secret Whether setup and doctor redact this value.
 		Secret *bool `json:"secret,omitempty"`
 	} `json:"requiredFields,omitempty"`
-}
-
-// NotifierProbeBody The request body of notifier-probe. Report which notifiers a host can deliver through.
-type NotifierProbeBody struct {
-	// Host The linked host to probe, or null for this machine.
-	Host *string `json:"host"`
 }
 
 // NotifierProbeResult The result of notifier-probe. Report which notifiers a host can deliver through.
@@ -6579,12 +6568,6 @@ type OrchPairRequest struct {
 
 // OrchRuntime A JavaScript runtime orch can run under: node, deno, or bun.
 type OrchRuntime string
-
-// OrchUnpairBody The request body of orch-unpair. End a pair between two leading orchs.
-type OrchUnpairBody struct {
-	// Orchs The ids of the two leading orchs.
-	Orchs []string `json:"orchs"`
-}
 
 // OrchsResult The result of orchs. List the leading orchs the caller may see, with their pairs.
 type OrchsResult struct {
@@ -7256,12 +7239,6 @@ type PeerOrch struct {
 	Space *string `json:"space"`
 }
 
-// PeerQuestionsResult The result of peer-questions. List the pending questions of the agents this host runs for the asking host.
-type PeerQuestionsResult struct {
-	// Questions The pending questions.
-	Questions []PendingQuestion `json:"questions"`
-}
-
 // PeerReadBody The request body of peer-read. Read an agent's result or session tail for the asking host.
 type PeerReadBody struct {
 	// Read What a caller asks to read of one agent.
@@ -7551,7 +7528,7 @@ type QuestionOption struct {
 // QuestionOptionKind What choosing a question option does: allow-once, allow-always, reject-once, reject-always, or choice.
 type QuestionOptionKind string
 
-// QuestionsResult The result of questions. List the pending questions for the caller.
+// QuestionsResult Pending questions for the caller or the asking host.
 type QuestionsResult struct {
 	// Questions The pending questions.
 	Questions []PendingQuestion `json:"questions"`
@@ -7779,33 +7756,6 @@ type ReclaimBody struct {
 
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
 	Steal *bool `json:"steal,omitempty"`
-}
-
-// RegisterSessionBody The request body of register-session. Register a session's identity from its claim.
-type RegisterSessionBody struct {
-	// Cwd The directory the caller runs in.
-	Cwd string `json:"cwd"`
-
-	// Harness The id of the harness the caller runs under.
-	Harness string `json:"harness"`
-
-	// Label A name the caller gives itself, for people to read.
-	Label *string `json:"label,omitempty"`
-
-	// Pid The process id of the harness session the caller sits in.
-	Pid int64 `json:"pid"`
-
-	// PlexerEnv The plexer env vars set in the caller's environment, raw. orchd runs plexer detection over them; the caller never probes a plexer itself.
-	PlexerEnv map[string]string `json:"plexerEnv"`
-
-	// SessionToken The session token the harness reports for the caller, or null or absent when it reports none.
-	SessionToken Patch[string] `json:"sessionToken,omitzero"`
-
-	// Space The space the caller sits in, or null or absent when it sits in none.
-	Space Patch[string] `json:"space,omitzero"`
-
-	// Token The daemon token the caller read from its orch directory.
-	Token string `json:"token"`
 }
 
 // RegisteredSession The reply to registering a session: its id, its label, and the agents that have no holder.
@@ -8405,6 +8355,9 @@ type SetModelResult struct {
 // SetModelResultOk Whether the operation succeeded.
 type SetModelResultOk bool
 
+// SettingSource Where a resolved setting's winning value came from.
+type SettingSource string
+
 // SettingsReadResult The result of settings-read. Read the global settings file and one project file, here or on a linked host.
 type SettingsReadResult struct {
 	// Global The global value.
@@ -8665,18 +8618,6 @@ type SpaceListing struct {
 
 	// Name The name of the space.
 	Name string `json:"name"`
-}
-
-// SpaceRenameBody The request body of space-rename. Rename a space and the label of its home.
-type SpaceRenameBody struct {
-	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
-
-	// Name The new name the target is given.
-	Name string `json:"name"`
-
-	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
 }
 
 // SpaceRenameResult The result of space-rename. Rename a space and the label of its home.
@@ -10829,7 +10770,7 @@ type NotifyJSONRequestBody = NotifyBody
 type ReportPromptJSONRequestBody = ReportPromptBody
 
 // AgentReadJSONRequestBody defines body for AgentRead for application/json ContentType.
-type AgentReadJSONRequestBody = AgentReadBody
+type AgentReadJSONRequestBody = PeerReadBody
 
 // ReportResultJSONRequestBody defines body for ReportResult for application/json ContentType.
 type ReportResultJSONRequestBody = ReportResultBody
@@ -10850,7 +10791,7 @@ type ToolGateJSONRequestBody = ToolGateBody
 type AgentWorktreeJSONRequestBody = AgentWorktreeBody
 
 // AbortJSONRequestBody defines body for Abort for application/json ContentType.
-type AbortJSONRequestBody = AbortBody
+type AbortJSONRequestBody = ClearSessionBody
 
 // ClearSessionJSONRequestBody defines body for ClearSession for application/json ContentType.
 type ClearSessionJSONRequestBody = ClearSessionBody
@@ -10919,7 +10860,7 @@ type GrantSignerSetJSONRequestBody = GrantSignerSetBody
 type GrantTestJSONRequestBody = GrantTestBody
 
 // GrantChallengeJSONRequestBody defines body for GrantChallenge for application/json ContentType.
-type GrantChallengeJSONRequestBody = GrantChallengeBody
+type GrantChallengeJSONRequestBody = ClearSessionBody
 
 // GrantJSONRequestBody defines body for Grant for application/json ContentType.
 type GrantJSONRequestBody = GrantBody
@@ -10931,7 +10872,7 @@ type GrantSignedJSONRequestBody = GrantSignedBody
 type HostAuthorizeJSONRequestBody = HostAuthorizeBody
 
 // HostKeyJSONRequestBody defines body for HostKey for application/json ContentType.
-type HostKeyJSONRequestBody = HostKeyBody
+type HostKeyJSONRequestBody = HostScanBody
 
 // HostScanJSONRequestBody defines body for HostScan for application/json ContentType.
 type HostScanJSONRequestBody = HostScanBody
@@ -10955,13 +10896,13 @@ type WatchJSONRequestBody = WatchBody
 type NotifyTestJSONRequestBody = NotifyTestBody
 
 // NotifierProbeJSONRequestBody defines body for NotifierProbe for application/json ContentType.
-type NotifierProbeJSONRequestBody = NotifierProbeBody
+type NotifierProbeJSONRequestBody = CatalogueRefreshBody
 
 // OrchPairJSONRequestBody defines body for OrchPair for application/json ContentType.
 type OrchPairJSONRequestBody = OrchPairBody
 
 // OrchUnpairJSONRequestBody defines body for OrchUnpair for application/json ContentType.
-type OrchUnpairJSONRequestBody = OrchUnpairBody
+type OrchUnpairJSONRequestBody = OrchPairBody
 
 // PeerReadJSONRequestBody defines body for PeerRead for application/json ContentType.
 type PeerReadJSONRequestBody = PeerReadBody
@@ -10982,7 +10923,7 @@ type PeerAliveJSONRequestBody = PeerAliveBody
 type AwaitPushesJSONRequestBody = AwaitPushesBody
 
 // RegisterSessionJSONRequestBody defines body for RegisterSession for application/json ContentType.
-type RegisterSessionJSONRequestBody = RegisterSessionBody
+type RegisterSessionJSONRequestBody = SessionClaim
 
 // ClaimIdentityJSONRequestBody defines body for ClaimIdentity for application/json ContentType.
 type ClaimIdentityJSONRequestBody = ClaimIdentityBody
@@ -11006,7 +10947,7 @@ type SkillsInstallJSONRequestBody = SkillsInstallBody
 type SpaceCreateJSONRequestBody = SpaceCreateBody
 
 // SpaceRenameJSONRequestBody defines body for SpaceRename for application/json ContentType.
-type SpaceRenameJSONRequestBody = SpaceRenameBody
+type SpaceRenameJSONRequestBody = RenameBody
 
 // TabJSONRequestBody defines body for Tab for application/json ContentType.
 type TabJSONRequestBody = TabBody
@@ -13946,6 +13887,10 @@ func (t ServerLine) AsReplyLine() (ReplyLine, error) {
 // FromReplyLine overwrites any union data inside the ServerLine as the provided ReplyLine
 func (t *ServerLine) FromReplyLine(v ReplyLine) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"reply"}`))
 	t.union = b
 	return err
 }
@@ -13953,6 +13898,10 @@ func (t *ServerLine) FromReplyLine(v ReplyLine) error {
 // MergeReplyLine performs a merge with any union data inside the ServerLine, using the provided ReplyLine
 func (t *ServerLine) MergeReplyLine(v ReplyLine) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"reply"}`))
 	if err != nil {
 		return err
 	}
@@ -13972,6 +13921,10 @@ func (t ServerLine) AsErrorLine() (ErrorLine, error) {
 // FromErrorLine overwrites any union data inside the ServerLine as the provided ErrorLine
 func (t *ServerLine) FromErrorLine(v ErrorLine) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"error"}`))
 	t.union = b
 	return err
 }
@@ -13979,6 +13932,10 @@ func (t *ServerLine) FromErrorLine(v ErrorLine) error {
 // MergeErrorLine performs a merge with any union data inside the ServerLine, using the provided ErrorLine
 func (t *ServerLine) MergeErrorLine(v ErrorLine) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"error"}`))
 	if err != nil {
 		return err
 	}
@@ -13998,6 +13955,10 @@ func (t ServerLine) AsEventLine() (EventLine, error) {
 // FromEventLine overwrites any union data inside the ServerLine as the provided EventLine
 func (t *ServerLine) FromEventLine(v EventLine) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"event"}`))
 	t.union = b
 	return err
 }
@@ -14005,6 +13966,10 @@ func (t *ServerLine) FromEventLine(v EventLine) error {
 // MergeEventLine performs a merge with any union data inside the ServerLine, using the provided EventLine
 func (t *ServerLine) MergeEventLine(v EventLine) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"event"}`))
 	if err != nil {
 		return err
 	}
@@ -14024,6 +13989,10 @@ func (t ServerLine) AsDeliveryLine() (DeliveryLine, error) {
 // FromDeliveryLine overwrites any union data inside the ServerLine as the provided DeliveryLine
 func (t *ServerLine) FromDeliveryLine(v DeliveryLine) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"delivery"}`))
 	t.union = b
 	return err
 }
@@ -14031,6 +14000,10 @@ func (t *ServerLine) FromDeliveryLine(v DeliveryLine) error {
 // MergeDeliveryLine performs a merge with any union data inside the ServerLine, using the provided DeliveryLine
 func (t *ServerLine) MergeDeliveryLine(v DeliveryLine) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"delivery"}`))
 	if err != nil {
 		return err
 	}
@@ -14050,6 +14023,10 @@ func (t ServerLine) AsMonitorLine() (MonitorLine, error) {
 // FromMonitorLine overwrites any union data inside the ServerLine as the provided MonitorLine
 func (t *ServerLine) FromMonitorLine(v MonitorLine) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"monitor"}`))
 	t.union = b
 	return err
 }
@@ -14057,6 +14034,10 @@ func (t *ServerLine) FromMonitorLine(v MonitorLine) error {
 // MergeMonitorLine performs a merge with any union data inside the ServerLine, using the provided MonitorLine
 func (t *ServerLine) MergeMonitorLine(v MonitorLine) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"monitor"}`))
 	if err != nil {
 		return err
 	}
@@ -14076,6 +14057,10 @@ func (t ServerLine) AsSnapshotRequiredLine() (SnapshotRequiredLine, error) {
 // FromSnapshotRequiredLine overwrites any union data inside the ServerLine as the provided SnapshotRequiredLine
 func (t *ServerLine) FromSnapshotRequiredLine(v SnapshotRequiredLine) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"snapshot-required"}`))
 	t.union = b
 	return err
 }
@@ -14083,6 +14068,10 @@ func (t *ServerLine) FromSnapshotRequiredLine(v SnapshotRequiredLine) error {
 // MergeSnapshotRequiredLine performs a merge with any union data inside the ServerLine, using the provided SnapshotRequiredLine
 func (t *ServerLine) MergeSnapshotRequiredLine(v SnapshotRequiredLine) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"snapshot-required"}`))
 	if err != nil {
 		return err
 	}
@@ -14102,6 +14091,10 @@ func (t ServerLine) AsScreenLine() (ScreenLine, error) {
 // FromScreenLine overwrites any union data inside the ServerLine as the provided ScreenLine
 func (t *ServerLine) FromScreenLine(v ScreenLine) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"screen"}`))
 	t.union = b
 	return err
 }
@@ -14112,10 +14105,47 @@ func (t *ServerLine) MergeScreenLine(v ScreenLine) error {
 	if err != nil {
 		return err
 	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"screen"}`))
+	if err != nil {
+		return err
+	}
 
 	merged, err := runtime.JSONMerge(t.union, b)
 	t.union = merged
 	return err
+}
+
+func (t ServerLine) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"kind"`
+	}
+	err := runtime.JSONUnmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t ServerLine) ValueByDiscriminator() (any, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "delivery":
+		return t.AsDeliveryLine()
+	case "error":
+		return t.AsErrorLine()
+	case "event":
+		return t.AsEventLine()
+	case "monitor":
+		return t.AsMonitorLine()
+	case "reply":
+		return t.AsReplyLine()
+	case "screen":
+		return t.AsScreenLine()
+	case "snapshot-required":
+		return t.AsSnapshotRequiredLine()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
 }
 
 func (t ServerLine) MarshalJSON() ([]byte, error) {
@@ -14262,6 +14292,10 @@ func (t SpawnResult) AsEnvironmentAnswer() (EnvironmentAnswer, error) {
 // FromEnvironmentAnswer overwrites any union data inside the SpawnResult as the provided EnvironmentAnswer
 func (t *SpawnResult) FromEnvironmentAnswer(v EnvironmentAnswer) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"outcome":"answer"}`))
 	t.union = b
 	return err
 }
@@ -14269,6 +14303,10 @@ func (t *SpawnResult) FromEnvironmentAnswer(v EnvironmentAnswer) error {
 // MergeEnvironmentAnswer performs a merge with any union data inside the SpawnResult, using the provided EnvironmentAnswer
 func (t *SpawnResult) MergeEnvironmentAnswer(v EnvironmentAnswer) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"outcome":"answer"}`))
 	if err != nil {
 		return err
 	}
@@ -14288,6 +14326,10 @@ func (t SpawnResult) AsSpawned() (Spawned, error) {
 // FromSpawned overwrites any union data inside the SpawnResult as the provided Spawned
 func (t *SpawnResult) FromSpawned(v Spawned) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"outcome":"spawned"}`))
 	t.union = b
 	return err
 }
@@ -14298,10 +14340,37 @@ func (t *SpawnResult) MergeSpawned(v Spawned) error {
 	if err != nil {
 		return err
 	}
+	b, err = runtime.JSONMerge(b, []byte(`{"outcome":"spawned"}`))
+	if err != nil {
+		return err
+	}
 
 	merged, err := runtime.JSONMerge(t.union, b)
 	t.union = merged
 	return err
+}
+
+func (t SpawnResult) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"outcome"`
+	}
+	err := runtime.JSONUnmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t SpawnResult) ValueByDiscriminator() (any, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "answer":
+		return t.AsEnvironmentAnswer()
+	case "spawned":
+		return t.AsSpawned()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
 }
 
 func (t SpawnResult) MarshalJSON() ([]byte, error) {
@@ -14324,6 +14393,10 @@ func (t SubscribeEventsLine) AsEventLine() (EventLine, error) {
 // FromEventLine overwrites any union data inside the SubscribeEventsLine as the provided EventLine
 func (t *SubscribeEventsLine) FromEventLine(v EventLine) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"event"}`))
 	t.union = b
 	return err
 }
@@ -14331,6 +14404,10 @@ func (t *SubscribeEventsLine) FromEventLine(v EventLine) error {
 // MergeEventLine performs a merge with any union data inside the SubscribeEventsLine, using the provided EventLine
 func (t *SubscribeEventsLine) MergeEventLine(v EventLine) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"event"}`))
 	if err != nil {
 		return err
 	}
@@ -14350,6 +14427,10 @@ func (t SubscribeEventsLine) AsSnapshotRequiredLine() (SnapshotRequiredLine, err
 // FromSnapshotRequiredLine overwrites any union data inside the SubscribeEventsLine as the provided SnapshotRequiredLine
 func (t *SubscribeEventsLine) FromSnapshotRequiredLine(v SnapshotRequiredLine) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"snapshot-required"}`))
 	t.union = b
 	return err
 }
@@ -14360,10 +14441,37 @@ func (t *SubscribeEventsLine) MergeSnapshotRequiredLine(v SnapshotRequiredLine) 
 	if err != nil {
 		return err
 	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"snapshot-required"}`))
+	if err != nil {
+		return err
+	}
 
 	merged, err := runtime.JSONMerge(t.union, b)
 	t.union = merged
 	return err
+}
+
+func (t SubscribeEventsLine) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"kind"`
+	}
+	err := runtime.JSONUnmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t SubscribeEventsLine) ValueByDiscriminator() (any, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "event":
+		return t.AsEventLine()
+	case "snapshot-required":
+		return t.AsSnapshotRequiredLine()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
 }
 
 func (t SubscribeEventsLine) MarshalJSON() ([]byte, error) {
@@ -14904,6 +15012,10 @@ func (t WatchLine) AsMonitorLine() (MonitorLine, error) {
 // FromMonitorLine overwrites any union data inside the WatchLine as the provided MonitorLine
 func (t *WatchLine) FromMonitorLine(v MonitorLine) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"monitor"}`))
 	t.union = b
 	return err
 }
@@ -14911,6 +15023,10 @@ func (t *WatchLine) FromMonitorLine(v MonitorLine) error {
 // MergeMonitorLine performs a merge with any union data inside the WatchLine, using the provided MonitorLine
 func (t *WatchLine) MergeMonitorLine(v MonitorLine) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"monitor"}`))
 	if err != nil {
 		return err
 	}
@@ -14930,6 +15046,10 @@ func (t WatchLine) AsSnapshotRequiredLine() (SnapshotRequiredLine, error) {
 // FromSnapshotRequiredLine overwrites any union data inside the WatchLine as the provided SnapshotRequiredLine
 func (t *WatchLine) FromSnapshotRequiredLine(v SnapshotRequiredLine) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"snapshot-required"}`))
 	t.union = b
 	return err
 }
@@ -14940,10 +15060,37 @@ func (t *WatchLine) MergeSnapshotRequiredLine(v SnapshotRequiredLine) error {
 	if err != nil {
 		return err
 	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"snapshot-required"}`))
+	if err != nil {
+		return err
+	}
 
 	merged, err := runtime.JSONMerge(t.union, b)
 	t.union = merged
 	return err
+}
+
+func (t WatchLine) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"kind"`
+	}
+	err := runtime.JSONUnmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t WatchLine) ValueByDiscriminator() (any, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "monitor":
+		return t.AsMonitorLine()
+	case "snapshot-required":
+		return t.AsSnapshotRequiredLine()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
 }
 
 func (t WatchLine) MarshalJSON() ([]byte, error) {
@@ -36618,7 +36765,7 @@ type PeerQuestionsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *PeerQuestionsResult
+	JSON200 *QuestionsResult
 	// JSON400 the response for an HTTP 400 `application/json` response
 	JSON400 *BadRequest
 	// JSON403 the response for an HTTP 403 `application/json` response
@@ -36632,7 +36779,7 @@ type PeerQuestionsResponse struct {
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r PeerQuestionsResponse) GetJSON200() *PeerQuestionsResult {
+func (r PeerQuestionsResponse) GetJSON200() *QuestionsResult {
 	return r.JSON200
 }
 
@@ -48109,7 +48256,7 @@ func ParsePeerQuestionsResponse(rsp *http.Response) (*PeerQuestionsResponse, err
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest PeerQuestionsResult
+		var dest QuestionsResult
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

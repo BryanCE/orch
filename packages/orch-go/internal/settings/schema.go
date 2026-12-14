@@ -34,8 +34,16 @@ const (
 // NOTIFY_DEFAULT_ON are the states a notify entry delivers on when it declares no on list.
 var NOTIFY_DEFAULT_ON = []string{"blocked", "error", "done"}
 
-// NOTIFY_IDS are every notification sink id, in schema order.
-var NOTIFY_IDS = []string{"desktop", "webhook", "command", "sound", "herdr", "tmux", "orca"}
+// NOTIFY_IDS are every notification sink id, in schema order: orch's own sinks, then each plexer.
+var NOTIFY_IDS = notifyIDs()
+
+func notifyIDs() []string {
+	ids := []string{"desktop", "webhook", "command", "sound"}
+	for _, plexer := range types.PlexerIds {
+		ids = append(ids, string(plexer))
+	}
+	return ids
+}
 
 // NOTIFY_SINK_FIELD maps each notification sink with an additional field to that field's name.
 var NOTIFY_SINK_FIELD = map[string]string{"webhook": "url", "command": "command"}

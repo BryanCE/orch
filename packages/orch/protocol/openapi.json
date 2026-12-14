@@ -1131,7 +1131,15 @@
                     {
                       "$ref": "#/components/schemas/DeliveryLine"
                     }
-                  ]
+                  ],
+                  "discriminator": {
+                    "propertyName": "kind",
+                    "mapping": {
+                      "reply": "#/components/schemas/ReplyLine",
+                      "error": "#/components/schemas/ErrorLine",
+                      "delivery": "#/components/schemas/DeliveryLine"
+                    }
+                  }
                 }
               }
             }
@@ -2144,7 +2152,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/NotifierProbeBody"
+                "$ref": "#/components/schemas/CatalogueRefreshBody"
               }
             }
           }
@@ -2370,7 +2378,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AbortBody"
+                "$ref": "#/components/schemas/ClearSessionBody"
               }
             }
           }
@@ -3757,7 +3765,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SpaceRenameBody"
+                "$ref": "#/components/schemas/RenameBody"
               }
             }
           }
@@ -4175,7 +4183,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/HostKeyBody"
+                "$ref": "#/components/schemas/HostScanBody"
               }
             }
           }
@@ -4257,7 +4265,15 @@
                     {
                       "$ref": "#/components/schemas/ScreenLine"
                     }
-                  ]
+                  ],
+                  "discriminator": {
+                    "propertyName": "kind",
+                    "mapping": {
+                      "reply": "#/components/schemas/ReplyLine",
+                      "error": "#/components/schemas/ErrorLine",
+                      "screen": "#/components/schemas/ScreenLine"
+                    }
+                  }
                 }
               }
             }
@@ -4441,7 +4457,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PeerQuestionsResult"
+                  "$ref": "#/components/schemas/QuestionsResult"
                 }
               }
             }
@@ -4637,7 +4653,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AgentReadBody"
+                "$ref": "#/components/schemas/PeerReadBody"
               }
             }
           }
@@ -5051,7 +5067,15 @@
                     {
                       "$ref": "#/components/schemas/ScreenLine"
                     }
-                  ]
+                  ],
+                  "discriminator": {
+                    "propertyName": "kind",
+                    "mapping": {
+                      "reply": "#/components/schemas/ReplyLine",
+                      "error": "#/components/schemas/ErrorLine",
+                      "screen": "#/components/schemas/ScreenLine"
+                    }
+                  }
                 }
               }
             }
@@ -5180,7 +5204,15 @@
                     {
                       "$ref": "#/components/schemas/ScreenLine"
                     }
-                  ]
+                  ],
+                  "discriminator": {
+                    "propertyName": "kind",
+                    "mapping": {
+                      "reply": "#/components/schemas/ReplyLine",
+                      "error": "#/components/schemas/ErrorLine",
+                      "screen": "#/components/schemas/ScreenLine"
+                    }
+                  }
                 }
               }
             }
@@ -5429,7 +5461,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/GrantChallengeBody"
+                "$ref": "#/components/schemas/ClearSessionBody"
               }
             }
           }
@@ -6939,7 +6971,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/OrchUnpairBody"
+                "$ref": "#/components/schemas/OrchPairBody"
               }
             }
           }
@@ -7589,7 +7621,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RegisterSessionBody"
+                "$ref": "#/components/schemas/SessionClaim"
               }
             }
           }
@@ -12502,6 +12534,22 @@
         ],
         "description": "One line of orch's log, as a log read returns it."
       },
+      "QuestionsResult": {
+        "type": "object",
+        "properties": {
+          "questions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PendingQuestion"
+            },
+            "description": "The pending questions."
+          }
+        },
+        "required": [
+          "questions"
+        ],
+        "description": "Pending questions for the caller or the asking host."
+      },
       "PendingQuestion": {
         "type": "object",
         "properties": {
@@ -14654,7 +14702,19 @@
             "$ref": "#/components/schemas/ScreenLine"
           }
         ],
-        "description": "Any line the daemon sends a client: a reply, an error, or a stream line."
+        "description": "Any line the daemon sends a client: a reply, an error, or a stream line.",
+        "discriminator": {
+          "propertyName": "kind",
+          "mapping": {
+            "reply": "#/components/schemas/ReplyLine",
+            "error": "#/components/schemas/ErrorLine",
+            "event": "#/components/schemas/EventLine",
+            "delivery": "#/components/schemas/DeliveryLine",
+            "monitor": "#/components/schemas/MonitorLine",
+            "snapshot-required": "#/components/schemas/SnapshotRequiredLine",
+            "screen": "#/components/schemas/ScreenLine"
+          }
+        }
       },
       "EventLine": {
         "type": "object",
@@ -16999,6 +17059,16 @@
         ],
         "description": "Whether a council member keeps its conversation between rounds: keep or fresh."
       },
+      "SettingSource": {
+        "type": "string",
+        "enum": [
+          "flag",
+          "project",
+          "global",
+          "default"
+        ],
+        "description": "Where a resolved setting's winning value came from."
+      },
       "SubscribeEventsLine": {
         "oneOf": [
           {
@@ -17008,7 +17078,14 @@
             "$ref": "#/components/schemas/SnapshotRequiredLine"
           }
         ],
-        "description": "A line the subscribe-events stream pushes: an event, or a request to take a snapshot."
+        "description": "A line the subscribe-events stream pushes: an event, or a request to take a snapshot.",
+        "discriminator": {
+          "propertyName": "kind",
+          "mapping": {
+            "event": "#/components/schemas/EventLine",
+            "snapshot-required": "#/components/schemas/SnapshotRequiredLine"
+          }
+        }
       },
       "WatchLine": {
         "oneOf": [
@@ -17019,7 +17096,14 @@
             "$ref": "#/components/schemas/SnapshotRequiredLine"
           }
         ],
-        "description": "A line the watch stream pushes: a monitor line, or a request to take a snapshot."
+        "description": "A line the watch stream pushes: a monitor line, or a request to take a snapshot.",
+        "discriminator": {
+          "propertyName": "kind",
+          "mapping": {
+            "monitor": "#/components/schemas/MonitorLine",
+            "snapshot-required": "#/components/schemas/SnapshotRequiredLine"
+          }
+        }
       },
       "CommandSpec": {
         "type": "object",
@@ -18614,27 +18698,6 @@
           "smokeBlocker"
         ]
       },
-      "NotifierProbeBody": {
-        "description": "The request body of notifier-probe. Report which notifiers a host can deliver through.",
-        "type": "object",
-        "properties": {
-          "host": {
-            "anyOf": [
-              {
-                "type": "string",
-                "minLength": 1
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The linked host to probe, or null for this machine."
-          }
-        },
-        "required": [
-          "host"
-        ]
-      },
       "NotifierProbeResult": {
         "description": "The result of notifier-probe. Report which notifiers a host can deliver through.",
         "type": "object",
@@ -18719,20 +18782,6 @@
       },
       "ClearSessionBody": {
         "description": "The request body of clear-session. Give an agent a clean session and answer once it is back.",
-        "type": "object",
-        "properties": {
-          "steal": {
-            "description": "Whether the write takes over an agent another actor holds. Only the operator may steal.",
-            "type": "boolean"
-          },
-          "crossSpace": {
-            "description": "Whether the write reaches across spaces. Only the operator may.",
-            "type": "boolean"
-          }
-        }
-      },
-      "AbortBody": {
-        "description": "The request body of abort. Cancel an agent's current turn wherever it runs.",
         "type": "object",
         "properties": {
           "steal": {
@@ -19031,7 +19080,14 @@
           {
             "$ref": "#/components/schemas/Spawned"
           }
-        ]
+        ],
+        "discriminator": {
+          "propertyName": "outcome",
+          "mapping": {
+            "answer": "#/components/schemas/EnvironmentAnswer",
+            "spawned": "#/components/schemas/Spawned"
+          }
+        }
       },
       "CouncilConveneBody": {
         "description": "The request body of council-convene. Convene a council: launch each member read-only and record the council.",
@@ -20064,28 +20120,6 @@
           "home"
         ]
       },
-      "SpaceRenameBody": {
-        "description": "The request body of space-rename. Rename a space and the label of its home.",
-        "type": "object",
-        "properties": {
-          "steal": {
-            "description": "Whether the write takes over an agent another actor holds. Only the operator may steal.",
-            "type": "boolean"
-          },
-          "crossSpace": {
-            "description": "Whether the write reaches across spaces. Only the operator may.",
-            "type": "boolean"
-          },
-          "name": {
-            "type": "string",
-            "x-orch-check": "non-blank",
-            "description": "The new name the target is given."
-          }
-        },
-        "required": [
-          "name"
-        ]
-      },
       "SpaceRenameResult": {
         "description": "The result of space-rename. Rename a space and the label of its home.",
         "type": "object",
@@ -20310,18 +20344,6 @@
           "keys"
         ]
       },
-      "HostKeyBody": {
-        "description": "The request body of host-key. Give orch's public key for a host, and how to authorize it there by hand.",
-        "type": "object",
-        "properties": {
-          "host": {
-            "$ref": "#/components/schemas/Host"
-          }
-        },
-        "required": [
-          "host"
-        ]
-      },
       "HostKeyResult": {
         "description": "The result of host-key. Give orch's public key for a host, and how to authorize it there by hand.",
         "type": "object",
@@ -20421,22 +20443,6 @@
           "read"
         ]
       },
-      "PeerQuestionsResult": {
-        "description": "The result of peer-questions. List the pending questions of the agents this host runs for the asking host.",
-        "type": "object",
-        "properties": {
-          "questions": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PendingQuestion"
-            },
-            "description": "The pending questions."
-          }
-        },
-        "required": [
-          "questions"
-        ]
-      },
       "PeerGrantsResult": {
         "description": "The result of peer-grants. List the grant requests this host holds for the asking host's human.",
         "type": "object",
@@ -20519,18 +20525,6 @@
         "required": [
           "id",
           "expiresAt"
-        ]
-      },
-      "AgentReadBody": {
-        "description": "The request body of agent-read. Read an agent's result, tail or session, here or over its host's link.",
-        "type": "object",
-        "properties": {
-          "read": {
-            "$ref": "#/components/schemas/AgentRead"
-          }
-        },
-        "required": [
-          "read"
         ]
       },
       "AgentReadResult": {
@@ -20764,20 +20758,6 @@
           "decision",
           "expiresAt"
         ]
-      },
-      "GrantChallengeBody": {
-        "description": "The request body of grant-challenge. Issue the challenge the human signs to approve a grant request.",
-        "type": "object",
-        "properties": {
-          "steal": {
-            "description": "Whether the write takes over an agent another actor holds. Only the operator may steal.",
-            "type": "boolean"
-          },
-          "crossSpace": {
-            "description": "Whether the write reaches across spaces. Only the operator may.",
-            "type": "boolean"
-          }
-        }
       },
       "GrantChallengeResult": {
         "description": "The result of grant-challenge. Issue the challenge the human signs to approve a grant request.",
@@ -21637,32 +21617,6 @@
           "orchs"
         ]
       },
-      "OrchUnpairBody": {
-        "description": "The request body of orch-unpair. End a pair between two leading orchs.",
-        "type": "object",
-        "properties": {
-          "orchs": {
-            "type": "array",
-            "prefixItems": [
-              {
-                "type": "string",
-                "x-orch-check": "non-blank"
-              },
-              {
-                "type": "string",
-                "x-orch-check": "non-blank"
-              }
-            ],
-            "items": false,
-            "minItems": 2,
-            "maxItems": 2,
-            "description": "The ids of the two leading orchs."
-          }
-        },
-        "required": [
-          "orchs"
-        ]
-      },
       "MailTextResult": {
         "description": "The result of mail-text. Read one mail the caller sent or received, by its id or the start of it.",
         "type": "object",
@@ -21843,22 +21797,6 @@
           "monitor"
         ]
       },
-      "QuestionsResult": {
-        "description": "The result of questions. List the pending questions for the caller.",
-        "type": "object",
-        "properties": {
-          "questions": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PendingQuestion"
-            },
-            "description": "The pending questions."
-          }
-        },
-        "required": [
-          "questions"
-        ]
-      },
       "ControlOutcomeBody": {
         "description": "The request body of control-outcome. Record the outcome of a control command an agent's harness applied.",
         "type": "object",
@@ -21985,65 +21923,6 @@
         "required": [
           "installed",
           "updated"
-        ]
-      },
-      "RegisterSessionBody": {
-        "description": "The request body of register-session. Register a session's identity from its claim.",
-        "type": "object",
-        "properties": {
-          "token": {
-            "type": "string",
-            "description": "The daemon token the caller read from its orch directory."
-          },
-          "pid": {
-            "type": "integer",
-            "exclusiveMinimum": 0,
-            "maximum": 9007199254740991,
-            "description": "The process id of the harness session the caller sits in."
-          },
-          "sessionToken": {
-            "description": "The session token the harness reports for the caller, or null or absent when it reports none.",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "harness": {
-            "type": "string",
-            "description": "The id of the harness the caller runs under."
-          },
-          "cwd": {
-            "type": "string",
-            "description": "The directory the caller runs in."
-          },
-          "label": {
-            "description": "A name the caller gives itself, for people to read.",
-            "type": "string"
-          },
-          "space": {
-            "description": "The space the caller sits in, or null or absent when it sits in none.",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "plexerEnv": {
-            "type": "object",
-            "propertyNames": {
-              "type": "string"
-            },
-            "additionalProperties": {
-              "type": "string"
-            },
-            "description": "The plexer env vars set in the caller's environment, raw. orchd runs plexer detection over them; the caller never probes a plexer itself."
-          }
-        },
-        "required": [
-          "token",
-          "pid",
-          "harness",
-          "cwd",
-          "plexerEnv"
         ]
       },
       "ClaimIdentityBody": {
@@ -22239,6 +22118,11 @@
     "agentId": {
       "pattern": "^[0123456789abcdefghijklmnopqrstuvwxyz]{10}$"
     }
+  },
+  "x-orch-framing": {
+    "encoding": "utf-8",
+    "delimiter": "\n",
+    "unit": "one JSON value per line"
   },
   "x-orch-errors": {
     "statusByCode": {
@@ -25281,7 +25165,7 @@
         "properties": {}
       },
       "result": {
-        "$ref": "#/components/schemas/PeerQuestionsResult"
+        "$ref": "#/components/schemas/QuestionsResult"
       },
       "paramsOptional": false
     },
@@ -26896,13 +26780,15 @@
             "arity": "none",
             "help": "Full-screen table redrawn on every daemon event. TTY only; q or esc quits."
           }
-        ]
+        ],
+        "help": "help/status.md"
       },
       {
         "name": "whoami",
         "section": "observe",
         "summary": "Who orch sees as the caller in this terminal.",
-        "flags": []
+        "flags": [],
+        "help": "help/whoami.md"
       },
       {
         "name": "orchs",
@@ -26922,7 +26808,8 @@
             "summary": "End the pair of two leading orchs. The human runs it.",
             "flags": []
           }
-        ]
+        ],
+        "help": "help/orchs.md"
       },
       {
         "name": "monitor",
@@ -26963,7 +26850,8 @@
             "arity": "none",
             "help": "Print what is buffered and exit instead of streaming."
           }
-        ]
+        ],
+        "help": "help/monitor.md"
       },
       {
         "name": "events",
@@ -27004,7 +26892,8 @@
             "arity": "none",
             "help": "Print what is buffered and exit instead of streaming."
           }
-        ]
+        ],
+        "help": "help/events.md"
       },
       {
         "name": "questions",
@@ -27016,7 +26905,8 @@
             "arity": "none",
             "help": "Operator-only. Every agent on the machine."
           }
-        ]
+        ],
+        "help": "help/questions.md"
       },
       {
         "name": "runs",
@@ -27030,7 +26920,8 @@
             "placeholder": "<count>",
             "help": "How many rows."
           }
-        ]
+        ],
+        "help": "help/runs.md"
       },
       {
         "name": "logs",
@@ -27061,7 +26952,8 @@
             "placeholder": "<id>",
             "help": "Only that dispatch's records."
           }
-        ]
+        ],
+        "help": "help/logs.md"
       },
       {
         "name": "dispatch",
@@ -27126,7 +27018,8 @@
             "placeholder": "<space>",
             "help": "Resolve the target in that space. Operator-only outside your own."
           }
-        ]
+        ],
+        "help": "help/dispatch.md"
       },
       {
         "name": "message",
@@ -27158,14 +27051,16 @@
             "summary": "The full text of a message sent to or by you, by the code its monitor line names.",
             "flags": []
           }
-        ]
+        ],
+        "help": "help/message.md"
       },
       {
         "name": "pipe",
         "section": "dispatch",
         "args": "<target> <target> [\"<instruction>\"]",
         "summary": "Hand the first agent's result to the second.",
-        "flags": []
+        "flags": [],
+        "help": "help/pipe.md"
       },
       {
         "name": "model",
@@ -27189,7 +27084,8 @@
             "placeholder": "<space>",
             "help": "Resolve the target in that space. Operator-only outside your own."
           }
-        ]
+        ],
+        "help": "help/model.md"
       },
       {
         "name": "wait",
@@ -27209,7 +27105,8 @@
             "placeholder": "<duration>",
             "help": "Give up after this long: milliseconds, a date/time, or an age like 30s, 10m, 2h, 1d. A date/time gives up at that instant."
           }
-        ]
+        ],
+        "help": "help/wait.md"
       },
       {
         "name": "result",
@@ -27222,7 +27119,8 @@
             "arity": "none",
             "help": "Read an agent a live foreign holder leases."
           }
-        ]
+        ],
+        "help": "help/result.md"
       },
       {
         "name": "tail",
@@ -27236,7 +27134,8 @@
             "placeholder": "<count>",
             "help": "How many entries. Default: the counts.tail setting."
           }
-        ]
+        ],
+        "help": "help/tail.md"
       },
       {
         "name": "peek",
@@ -27250,21 +27149,24 @@
             "placeholder": "<count>",
             "help": "How many screen lines. Default: the counts.peek setting."
           }
-        ]
+        ],
+        "help": "help/peek.md"
       },
       {
         "name": "attach",
         "section": "collect",
         "args": "<target>",
         "summary": "Watch and type into an agent's live screen, wherever it runs. The detach key leaves it running.",
-        "flags": []
+        "flags": [],
+        "help": "help/attach.md"
       },
       {
         "name": "session",
         "section": "collect",
         "args": "<target>",
         "summary": "Session path and stats.",
-        "flags": []
+        "flags": [],
+        "help": "help/session.md"
       },
       {
         "name": "queue",
@@ -27417,7 +27319,8 @@
               }
             ]
           }
-        ]
+        ],
+        "help": "help/queue.md"
       },
       {
         "name": "work",
@@ -27429,7 +27332,8 @@
             "arity": "none",
             "help": "One assignment pass instead of the daemon's loop."
           }
-        ]
+        ],
+        "help": "help/work.md"
       },
       {
         "name": "review",
@@ -27461,7 +27365,8 @@
               }
             ]
           }
-        ]
+        ],
+        "help": "help/review.md"
       },
       {
         "name": "spawn",
@@ -27575,7 +27480,8 @@
             "placeholder": "<git|worktrunk>",
             "help": "The tool that makes it. Implies --worktree. Default: the worktrees.provider setting."
           }
-        ]
+        ],
+        "help": "help/spawn.md"
       },
       {
         "name": "tile",
@@ -27624,7 +27530,8 @@
             "placeholder": "<git|worktrunk>",
             "help": "The tool that makes it. Implies --worktree. Default: the worktrees.provider setting."
           }
-        ]
+        ],
+        "help": "help/tile.md"
       },
       {
         "name": "council",
@@ -27757,7 +27664,8 @@
               }
             ]
           }
-        ]
+        ],
+        "help": "help/council.md"
       },
       {
         "name": "rename",
@@ -27775,7 +27683,8 @@
             "arity": "none",
             "help": "Act on an agent a live foreign holder leases."
           }
-        ]
+        ],
+        "help": "help/rename.md"
       },
       {
         "name": "reset",
@@ -27808,7 +27717,8 @@
             "arity": "none",
             "help": "Act on an agent a live foreign holder leases."
           }
-        ]
+        ],
+        "help": "help/reset.md"
       },
       {
         "name": "reload",
@@ -27826,7 +27736,8 @@
             "arity": "none",
             "help": "Act on an agent a live foreign holder leases."
           }
-        ]
+        ],
+        "help": "help/reload.md"
       },
       {
         "name": "restart",
@@ -27862,7 +27773,8 @@
             "arity": "none",
             "help": "Act on an agent a live foreign holder leases."
           }
-        ]
+        ],
+        "help": "help/restart.md"
       },
       {
         "name": "close",
@@ -27883,14 +27795,16 @@
             "arity": "none",
             "help": "Also kill your 'orch monitor' or 'orch events' stream."
           }
-        ]
+        ],
+        "help": "help/close.md"
       },
       {
         "name": "abort",
         "section": "agents",
         "args": "<target> [<text...>]",
         "summary": "Cancel the current turn, then message the text.",
-        "flags": []
+        "flags": [],
+        "help": "help/abort.md"
       },
       {
         "name": "detach",
@@ -27903,7 +27817,8 @@
             "arity": "none",
             "help": "Operator-only. Take the lease from a live holder."
           }
-        ]
+        ],
+        "help": "help/detach.md"
       },
       {
         "name": "adopt",
@@ -27921,7 +27836,8 @@
             "arity": "none",
             "help": "Operator-only. Take the lease from a live holder."
           }
-        ]
+        ],
+        "help": "help/adopt.md"
       },
       {
         "name": "reap",
@@ -27934,7 +27850,8 @@
             "arity": "none",
             "help": "Sweep every provably dead agent without asking."
           }
-        ]
+        ],
+        "help": "help/reap.md"
       },
       {
         "name": "grant",
@@ -27953,14 +27870,16 @@
             "summary": "Check that your signer works: sign a request that approves nothing.",
             "flags": []
           }
-        ]
+        ],
+        "help": "help/grant.md"
       },
       {
         "name": "lock",
         "section": "agents",
         "args": "-- '<command>'",
         "summary": "Run a locked or gated command once orchd allows it.",
-        "flags": []
+        "flags": [],
+        "help": "help/lock.md"
       },
       {
         "name": "focus",
@@ -27973,7 +27892,8 @@
             "arity": "none",
             "help": "Act on an agent a live foreign holder leases."
           }
-        ]
+        ],
+        "help": "help/focus.md"
       },
       {
         "name": "zoom",
@@ -27996,7 +27916,8 @@
             "arity": "none",
             "help": "Act on an agent a live foreign holder leases."
           }
-        ]
+        ],
+        "help": "help/zoom.md"
       },
       {
         "name": "move",
@@ -28032,7 +27953,8 @@
             "arity": "none",
             "help": "Act on an agent a live foreign holder leases."
           }
-        ]
+        ],
+        "help": "help/move.md"
       },
       {
         "name": "keys",
@@ -28045,7 +27967,8 @@
             "arity": "none",
             "help": "Act on an agent a live foreign holder leases."
           }
-        ]
+        ],
+        "help": "help/keys.md"
       },
       {
         "name": "pane",
@@ -28064,7 +27987,8 @@
               }
             ]
           }
-        ]
+        ],
+        "help": "help/pane.md"
       },
       {
         "name": "tab",
@@ -28143,7 +28067,8 @@
               }
             ]
           }
-        ]
+        ],
+        "help": "help/tab.md"
       },
       {
         "name": "space",
@@ -28180,7 +28105,8 @@
             "summary": "Focus a space's home.",
             "flags": []
           }
-        ]
+        ],
+        "help": "help/space.md"
       },
       {
         "name": "daemon",
@@ -28235,7 +28161,8 @@
               }
             ]
           }
-        ]
+        ],
+        "help": "help/daemon.md"
       },
       {
         "name": "host",
@@ -28303,7 +28230,8 @@
               }
             ]
           }
-        ]
+        ],
+        "help": "help/host.md"
       },
       {
         "name": "doctor",
@@ -28323,7 +28251,8 @@
             "arity": "none",
             "help": "Apply every fix unattended. How CI and non-TTY repairs run."
           }
-        ]
+        ],
+        "help": "help/doctor.md"
       },
       {
         "name": "update",
@@ -28343,7 +28272,8 @@
             "arity": "none",
             "help": "Go ahead even though it ends every agent whose PTY orchd holds."
           }
-        ]
+        ],
+        "help": "help/update.md"
       },
       {
         "name": "clean",
@@ -28360,7 +28290,8 @@
             "arity": "none",
             "help": "Also remove orphaned worktrees that are empty or merged."
           }
-        ]
+        ],
+        "help": "help/clean.md"
       },
       {
         "name": "setup",
@@ -28434,7 +28365,8 @@
             "arity": "none",
             "help": "Spawn one headless agent at the end to prove the install."
           }
-        ]
+        ],
+        "help": "help/setup.md"
       },
       {
         "name": "settings",
@@ -28733,7 +28665,8 @@
               }
             ]
           }
-        ]
+        ],
+        "help": "help/settings.md"
       },
       {
         "name": "models",
@@ -28763,7 +28696,8 @@
             "placeholder": "<index|spec>",
             "help": "Print one full spec for scripting."
           }
-        ]
+        ],
+        "help": "help/models.md"
       },
       {
         "name": "notify",
@@ -28783,7 +28717,8 @@
               }
             ]
           }
-        ]
+        ],
+        "help": "help/notify.md"
       },
       {
         "name": "version",
@@ -28793,7 +28728,8 @@
         ],
         "section": "maintenance",
         "summary": "Installed version.",
-        "flags": []
+        "flags": [],
+        "help": "help/version.md"
       },
       {
         "name": "help",
@@ -28804,7 +28740,8 @@
         "section": "maintenance",
         "args": "[<command>]",
         "summary": "This map, or one command's detail.",
-        "flags": []
+        "flags": [],
+        "help": "help/help.md"
       }
     ],
     "globalFlags": [
@@ -28825,6 +28762,18 @@
         "name": "--stale-ok",
         "arity": "none",
         "help": "Run against a daemon whose code hash differs from the installed build."
+      }
+    ],
+    "exitCodes": [
+      {
+        "name": "success",
+        "code": 0,
+        "meaning": "The command completed successfully."
+      },
+      {
+        "name": "failure",
+        "code": 1,
+        "meaning": "The command could not complete successfully."
       }
     ]
   }

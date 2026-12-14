@@ -6,18 +6,17 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/assets"
 	"github.com/BryanCE/orch/packages/orch-go/internal/host"
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/notify"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
-	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 var notifierMu sync.RWMutex
@@ -79,20 +78,35 @@ func runCommand(ctx context.Context, runner run.Runner, command []string, stdin 
 	return err == nil
 }
 
-func toastScript() (string, error) {
-	source := filepath.Join(filepath.Dir(sourceFilePath()), "../../../../orch/src/notify/sinks.ts")
-	root, err := util.PackageRoot(source)
+func toastScript() (path string, remove func(), err error) {
+	script, err := assets.Files.ReadFile("scripts/wsl-toast.ps1")
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
-	return filepath.Join(root, "scripts", "wsl-toast.ps1"), nil
+	file, err := os.CreateTemp("", "orch-toast-*.ps1")
+	if err != nil {
+		return "", nil, err
+	}
+	path = file.Name()
+	remove = func() { _ = os.Remove(path) }
+	if _, err := file.Write(script); err != nil {
+		_ = file.Close()
+		remove()
+		return "", nil, err
+	}
+	if err := file.Close(); err != nil {
+		remove()
+		return "", nil, err
+	}
+	return path, remove, nil
 }
 
 func windowsToast(ctx context.Context, title, body string, runner run.Runner) bool {
-	script, err := toastScript()
+	script, remove, err := toastScript()
 	if err != nil {
 		return false
 	}
+	defer remove()
 	output, err := runner(ctx, run.Command{Name: "wslpath", Args: []string{"-w", script}})
 	if err != nil {
 		return false
@@ -132,10 +146,11 @@ func desktopTiers(getenv func(string) string, exists func(string) bool, runner r
 			if !available("powershell.exe") || !available("wslpath") {
 				return false
 			}
-			script, err := toastScript()
+			script, remove, err := toastScript()
 			if err != nil {
 				return false
 			}
+			defer remove()
 			return exists(script)
 		}, Deliver: func(ctx context.Context, title, body string) bool {
 			return windowsToast(ctx, title, body, runner)
@@ -291,11 +306,3 @@ func CreateBuiltinNotifiers(getenv func(string) string, exists func(string) bool
 }
 
 func stringPtr(value string) *string { return &value }
-
-func sourceFilePath() string {
-	_, file, _, ok := runtime.Caller(0)
-	if !ok {
-		return ""
-	}
-	return file
-}

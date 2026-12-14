@@ -13,7 +13,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
 	"github.com/BryanCE/orch/packages/orch-go/internal/host"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"github.com/BryanCE/orch/packages/orch-go/internal/orchdir"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -129,7 +128,7 @@ func AcquireDaemonRegistration(orchDir types.OrchDir, deps OwnershipDeps) (types
 	if err != nil {
 		return types.DaemonRegistrationResult{}, err
 	}
-	registration := types.DaemonRegistration{OrchDir: string(orchdir.OrchDirAt(absolute)), Pid: deps.Pid, StartToken: *token, OsSide: orchd.HostOs(deps.HostOS), Socket: runtime.Socket, Token: runtime.Token, Port: runtime.Port}
+	registration := types.DaemonRegistration{OrchDir: absolute, Pid: deps.Pid, StartToken: *token, OsSide: orchd.HostOs(deps.HostOS), Socket: runtime.Socket, Token: runtime.Token, Port: runtime.Port}
 	file := registrationPath(deps)
 	if err := os.MkdirAll(filepath.Dir(file), units.PrivateDirMode); err != nil {
 		return types.DaemonRegistrationResult{}, err

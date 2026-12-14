@@ -59,7 +59,7 @@ func awaitAgentsUp(ctx context.Context, services types.DaemonClient, created []S
 		// agents that never came up.
 		spawnLogger(services.Logger, agent.Key).Error("spawn.stalled", orchlog.Fields(map[string]any{"handle": agent.Handle, "name": agent.Name}), nil)
 		fmt.Fprintf(commands.Stdout, "STALLED %s  %s - never came up; try: orch restart %s\n", agent.Handle, agent.Name, agent.Name)
-		commands.ExitCode = 1
+		commands.ExitCode = orchd.ExitCodeFailure
 	}
 	return up, nil
 }
@@ -78,7 +78,7 @@ func reportShortfall(logger types.Logger, requested, placed int64) {
 func failLaunch(logger types.Logger, event string, fields map[string]any, line string) {
 	logger.Error(event, orchlog.Fields(fields), nil)
 	fmt.Fprintln(commands.Stdout, line)
-	commands.ExitCode = 1
+	commands.ExitCode = orchd.ExitCodeFailure
 }
 
 // confirmAgentsCameUp says how many agents actually came up, and whether the harness could say. A

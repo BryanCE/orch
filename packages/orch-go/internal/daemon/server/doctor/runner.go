@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
+	"github.com/BryanCE/orch/packages/orch-go/internal/assets"
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity/launch"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
@@ -381,7 +382,7 @@ func RunDoctor(ctx context.Context, services DoctorContext) ([]types.CheckResult
 		return CheckRuntime(*current, services.Observations, services.Getenv, services.Running)
 	}))
 	addSettingsDependent(current, "skill-links", "Skill links", func(settings *types.OrchSettings) (types.CheckResult, error) {
-		return CheckSkillLinks(settings, services.PackageRoot, services.Getenv), nil
+		return CheckSkillLinks(settings, assets.Files, services.Getenv), nil
 	})
 	addSettingsDependent(current, "spawn-limits", "Spawn limits", func(settings *types.OrchSettings) (types.CheckResult, error) {
 		return CheckSpawnLimits(ctx, settings), nil

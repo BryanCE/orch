@@ -79,28 +79,14 @@ type councilRef struct {
 
 // accepted is the write that carried a text to a member.
 type accepted struct {
-	ID  string          `json:"id"`
-	Ack json.RawMessage `json:"ack"`
-}
-
-// councilDelivery is one council member that took a text, and how the member acknowledged it.
-type councilDelivery struct {
-	Member string          `json:"member"`
-	Key    string          `json:"key"`
-	ID     string          `json:"id"`
-	Ack    json.RawMessage `json:"ack"`
-}
-
-// councilRefusal is one council member that did not take a text, and why.
-type councilRefusal struct {
-	Member string `json:"member"`
-	Reason string `json:"reason"`
+	ID  string            `json:"id"`
+	Ack orchd.DeliveryAck `json:"ack"`
 }
 
 // councilSent is what sending one text to a council's members came to.
 type councilSent struct {
-	Deliveries []councilDelivery `json:"deliveries"`
-	Refused    []councilRefusal  `json:"refused"`
+	Deliveries []orchd.CouncilDelivery `json:"deliveries"`
+	Refused    []orchd.CouncilRefusal  `json:"refused"`
 }
 
 // SittingMember is a member that still runs, with the name it sits under.
@@ -116,20 +102,20 @@ func dbOf(state *server.DaemonState) *store.Store {
 
 // sendToEach sends to each member on its own, so one member's refusal never hides what reached the others.
 func sendToEach(ctx context.Context, members []SittingMember, send func(ctx context.Context, sitting SittingMember) (accepted, error)) councilSent {
-	deliveries, errs := util.Concurrently(members, func(_ int, sitting SittingMember) (councilDelivery, error) {
+	deliveries, errs := util.Concurrently(members, func(_ int, sitting SittingMember) (orchd.CouncilDelivery, error) {
 		member := sitting.Member
 		taken, err := send(ctx, sitting)
 		if err != nil {
-			return councilDelivery{}, err
+			return orchd.CouncilDelivery{}, err
 		}
-		return councilDelivery{Member: member.Name, Key: member.AgentId, ID: taken.ID, Ack: taken.Ack}, nil
+		return orchd.CouncilDelivery{Member: member.Name, Key: member.AgentId, Id: taken.ID, Ack: taken.Ack}, nil
 	})
-	sent := councilSent{Deliveries: []councilDelivery{}, Refused: []councilRefusal{}}
+	sent := councilSent{Deliveries: []orchd.CouncilDelivery{}, Refused: []orchd.CouncilRefusal{}}
 	for index, delivery := range deliveries {
 		if errs[index] == nil {
 			sent.Deliveries = append(sent.Deliveries, delivery)
 		} else {
-			sent.Refused = append(sent.Refused, councilRefusal{Member: members[index].Member.Name, Reason: util.ErrorMessage(errs[index])})
+			sent.Refused = append(sent.Refused, orchd.CouncilRefusal{Member: members[index].Member.Name, Reason: util.ErrorMessage(errs[index])})
 		}
 	}
 	return sent
@@ -222,6 +208,13 @@ func openCouncil(ctx context.Context, state *server.DaemonState, ref councilRef)
 // councilSettingsOf is the settings the stop rule reads.
 func councilSettingsOf(settings types.OrchSettingsCouncil) lib.CouncilSettings {
 	return lib.CouncilSettings{Stop: string(settings.Stop), Rounds: int(settings.Rounds), TargetScore: settings.TargetScore, Patience: int(settings.Patience)}
+}
+
+func wireStop(stop lib.CouncilStopResult) (orchd.CouncilStop, error) {
+	if stop.Stop == string(types.CouncilStopModeRounds) {
+		return orchd.NewCouncilStopRounds(orchd.CouncilStopRounds{Stop: orchd.CouncilStop0Stop(stop.Stop), Rounds: int64(stop.Rounds)})
+	}
+	return orchd.NewCouncilStopScore(orchd.CouncilStopScore{Stop: orchd.CouncilStop1Stop(stop.Stop), TargetScore: stop.TargetScore, Patience: int64(stop.Patience)})
 }
 
 // stoppedBecause is why a council takes no next round, or nil while it goes on. A round still
@@ -357,7 +350,11 @@ func ConveneCouncil(ctx context.Context, state *server.DaemonState, deps spawnin
 			if err := unseat(ctx, state, from, seated); err != nil {
 				return none, err
 			}
-			return orchjson.Reshape[wire.CouncilConveneResult](fleet)
+			answer, err := fleet.AsAnswer()
+			if err != nil {
+				return none, err
+			}
+			return orchd.NewCouncilConveneResultAnswer(answer)
 		}
 		spawnedFleet, err := fleet.AsSpawned()
 		if err != nil {
@@ -392,7 +389,12 @@ func ConveneCouncil(ctx context.Context, state *server.DaemonState, deps spawnin
 	if err := db.InsertCouncil(ctx, record, members); err != nil {
 		return none, err
 	}
-	return orchjson.Reshape[wire.CouncilConveneResult](map[string]any{"outcome": "convened", "directory": directory, "scale": scale, "spawned": spawned})
+	return orchd.NewCouncilConveneResultConvened(orchd.CouncilConveneResultConvened{
+		Outcome:   orchd.Convened,
+		Directory: directory,
+		Scale:     int64(scale),
+		Spawned:   spawned,
+	})
 }
 
 // CouncilRound answers `council-round`: send the next round onto each sitting member's
@@ -472,10 +474,9 @@ func CouncilRound(ctx context.Context, state *server.DaemonState, params wire.Co
 			Scale:   int(council.Scale),
 			Subject: params.Subject,
 		})
-		place, err := orchjson.Reshape[placement.WorkerPlace](view)
-		if err != nil {
-			return accepted{}, err
-		}
+		place := placement.WorkerPlace{}
+		place.Environment.Cwd = view.Environment.Cwd
+		place.Environment.Branch = view.Environment.Branch
 		var harness *string
 		if shared.IsAdapterId(view.HarnessId) {
 			harness = &view.HarnessId
@@ -489,10 +490,7 @@ func CouncilRound(ctx context.Context, state *server.DaemonState, params wire.Co
 		if err != nil {
 			return accepted{}, err
 		}
-		result, err := orchjson.Reshape[accepted](taken)
-		if err != nil {
-			return accepted{}, err
-		}
+		result := accepted{ID: taken.Id, Ack: taken.Ack}
 		if err := db.AskReview(ctx, store.ReviewRequest{DispatchID: result.ID, CouncilID: council.Id, Round: round, Member: member.Name, AskedAt: time.Now().UnixMilli()}); err != nil {
 			return accepted{}, err
 		}
@@ -505,7 +503,11 @@ func CouncilRound(ctx context.Context, state *server.DaemonState, params wire.Co
 		}
 		return none, refusal.Die(fmt.Sprintf("round %d of council %s reached no member. %s", round, council.Name, strings.Join(reasons, ". ")))
 	}
-	return orchjson.Reshape[wire.CouncilRoundResult](map[string]any{"round": round, "stop": stop, "deliveries": sent.Deliveries, "refused": sent.Refused})
+	wireStop, err := wireStop(stop)
+	if err != nil {
+		return none, err
+	}
+	return orchd.CouncilRoundResult{Round: round, Stop: wireStop, Deliveries: sent.Deliveries, Refused: sent.Refused}, nil
 }
 
 // CouncilMessage answers `council-message`: one message to every member still writing the
@@ -551,9 +553,9 @@ func CouncilMessage(ctx context.Context, state *server.DaemonState, params wire.
 		if err != nil {
 			return accepted{}, err
 		}
-		return orchjson.Reshape[accepted](sentMessage)
+		return accepted{ID: sentMessage.Id, Ack: sentMessage.Ack}, nil
 	})
-	return orchjson.Reshape[wire.CouncilMessageResult](map[string]any{"round": round, "deliveries": sent.Deliveries, "refused": sent.Refused, "finished": finished})
+	return orchd.CouncilMessageResult{Round: round, Deliveries: sent.Deliveries, Refused: sent.Refused, Finished: finished}, nil
 }
 
 // councilReview is one member's review of one round, with what its run cost.
@@ -609,16 +611,30 @@ func CouncilScores(ctx context.Context, state *server.DaemonState, params wire.C
 	for index, member := range members {
 		names[index] = member.Name
 	}
-	return orchjson.Reshape[wire.CouncilScoresResult](map[string]any{
-		"name":      council.Name,
-		"directory": council.Directory,
-		"scale":     council.Scale,
-		"stop":      stop,
-		"stopped":   stopped,
-		"closedAt":  council.ClosedAt,
-		"members":   names,
-		"reviews":   reviews,
-	})
+	wireStop, err := wireStop(stop)
+	if err != nil {
+		return none, err
+	}
+	wireReviews := make([]orchd.CouncilReview, len(reviews))
+	for index, review := range reviews {
+		var score *int64
+		if review.Score != nil {
+			converted := int64(*review.Score)
+			score = &converted
+		}
+		var scoredAt *float64
+		if review.ScoredAt != nil {
+			converted := float64(*review.ScoredAt)
+			scoredAt = &converted
+		}
+		wireReviews[index] = orchd.CouncilReview{Round: review.Round, Member: review.Member, Score: score, Problem: review.Problem, ScoredAt: scoredAt, Model: review.Model, Cost: review.Cost}
+	}
+	var closedAt *float64
+	if council.ClosedAt != nil {
+		converted := float64(*council.ClosedAt)
+		closedAt = &converted
+	}
+	return orchd.CouncilScoresResult{Name: council.Name, Directory: council.Directory, Scale: int64(council.Scale), Stop: wireStop, Stopped: stopped, ClosedAt: closedAt, Members: names, Reviews: wireReviews}, nil
 }
 
 // CloseCouncilNamed answers `council-close`: close every member still running, then the council.
@@ -652,7 +668,7 @@ func CloseCouncilNamed(ctx context.Context, state *server.DaemonState, params wi
 		return none, err
 	}
 	state.Wake.Wake()
-	return orchjson.Reshape[wire.CouncilCloseResult](map[string]any{"closed": closed})
+	return orchd.CouncilCloseResult{Closed: closed}, nil
 }
 
 // problemOutcome is a review that could not be scored, and why.

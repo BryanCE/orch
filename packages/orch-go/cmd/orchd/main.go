@@ -8,13 +8,14 @@ import (
 	"os"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/orchd"
+	protocolorchd "github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 )
 
 func main() {
 	state, err := orchd.StartDaemon(context.Background(), true)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		os.Exit(protocolorchd.ExitCodeFailure)
 	}
 	if state.Server == nil {
 		return

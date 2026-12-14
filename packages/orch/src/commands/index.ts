@@ -1,4 +1,5 @@
 import { errorMessage, packageManifest, projectRoot } from "../util.ts";
+import { EXIT_CODES } from "../protocol/cli.ts";
 import { envOrchDir } from "../orch-dir.ts";
 import { fileSettingsManager, projectViewSettingsManager } from "../settings/manager.ts";
 import { daemonEntrypoint, readDaemonCodeSkew } from "../daemon/client/process.ts";
@@ -129,7 +130,7 @@ type Handler = (services: Services, args: string[]) => void | Promise<void>;
 function reportCommandFailure(logger: Logger, error: unknown): void {
   logger.error("command.failed", { error: errorMessage(error) });
   process.stdout.write(errorMessage(error) + "\n");
-  process.exitCode = 1;
+  process.exitCode = EXIT_CODES.failure.code;
 }
 
 function dispatchAsync(logger: Logger, task: Promise<unknown>): void {
@@ -234,7 +235,7 @@ export function runCommand(argv: string[]): void {
       services.logger.error("command.unknown", { command: cmd });
       process.stdout.write(`Unknown command: ${cmd}\n\n`);
       usage();
-      process.exitCode = 1;
+      process.exitCode = EXIT_CODES.failure.code;
     }
   } catch (error: unknown) {
     reportCommandFailure(services.logger, error);

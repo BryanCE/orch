@@ -8,7 +8,7 @@ const calls: ParityCall[] = [];
     { name: "empty", answer: { spaces: [] } },
     { name: "refusal", answer: null },
   ];
-  for (const [index, scenario] of scenarios.entries()) {
+  for (const scenario of scenarios) {
     const run = await againstFake(scenario.answer === null ? {} : { spaces: scenario.answer }, async (services) => runSpace(services, []));
     const sent = run.sent.map((line) => {
       const request: unknown = JSON.parse(line);

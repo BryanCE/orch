@@ -15,6 +15,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
 	"github.com/BryanCE/orch/packages/orch-go/internal/host"
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/placement"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
@@ -150,11 +151,7 @@ func groupFromTab(tab HerdrTab) orchd.BackendGroup {
 
 // optionalPid is the pid as an integer, or nil when herdr reports none.
 func optionalPid(value *float64) *int64 {
-	if value == nil {
-		return nil
-	}
-	pid := int64(*value)
-	return &pid
+	return js.Convert(value, func(value float64) int64 { return int64(value) })
 }
 
 // herdrJSON runs a herdr command and parses its reply with parse. The CLI unwraps the result envelope
@@ -326,8 +323,7 @@ func (r herdrPlacement) Open(ctx context.Context, request types.PlacementRequest
 	}
 	var target *herdrHandle
 	if request.TargetHandle != nil {
-		handle := *request.TargetHandle
-		target = &handle
+		target = js.Copy(request.TargetHandle)
 	} else if request.Group != nil {
 		panes, err := r.herdr.panesWithMetadata(ctx)
 		if err != nil {

@@ -8,8 +8,6 @@ import (
 
 	"errors"
 	"fmt"
-	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
-
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/entities"
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
@@ -28,23 +26,31 @@ func exitReason(exit types.PtyExit) string {
 	return fmt.Sprintf("the agent was ended by signal %d", *exit.Signal)
 }
 
-// screenChunk is one piece of a screen as the protocol carries it: a kind and the fields that kind has.
-func screenChunk(fields any) orchd.ScreenChunk {
-	chunk, err := orchjson.Reshape[orchd.ScreenChunk](fields)
+// screenTextChunk builds a snapshot or data screen chunk.
+func screenTextChunk(kind orchd.ScreenChunkKind, data string) orchd.ScreenChunk {
+	var chunk orchd.ScreenChunk
+	var err error
+	switch kind {
+	case orchd.ScreenChunkKindSnapshot:
+		chunk, err = orchd.NewScreenChunkSnapshot(orchd.ScreenChunkSnapshot{Data: data})
+	case orchd.ScreenChunkKindData:
+		chunk, err = orchd.NewScreenChunkData(orchd.ScreenChunkData{Data: data})
+	default:
+		panic(fmt.Sprintf("unknown text screen chunk kind %q", kind))
+	}
 	if err != nil {
 		panic(fmt.Sprintf("a screen chunk of strings cannot fail to encode: %v", err))
 	}
 	return chunk
 }
 
-type screenText struct {
-	Kind string `json:"kind"`
-	Data string `json:"data"`
-}
-
-type screenEnd struct {
-	Kind   string `json:"kind"`
-	Reason string `json:"reason"`
+// screenEndChunk builds a screen-ending chunk.
+func screenEndChunk(reason string) orchd.ScreenChunk {
+	chunk, err := orchd.NewScreenChunkEnd(orchd.ScreenChunkEnd{Reason: reason})
+	if err != nil {
+		panic(fmt.Sprintf("a screen chunk of strings cannot fail to encode: %v", err))
+	}
+	return chunk
 }
 
 // settled is a channel that already holds the outcome of work done.
@@ -126,10 +132,10 @@ func AttachHeld(holder types.PtyHolder, screens types.ScreenConnection, terminal
 		refresh: func() {
 			snapshot, err := holder.Snapshot(terminal)
 			if err != nil {
-				screens.Push(key, screenChunk(screenEnd{Kind: "end", Reason: err.Error()}))
+				screens.Push(key, screenEndChunk(err.Error()))
 				return
 			}
-			screens.Push(key, screenChunk(screenText{Kind: "snapshot", Data: snapshot}))
+			screens.Push(key, screenTextChunk(orchd.ScreenChunkKindSnapshot, snapshot))
 		},
 		release: func() {
 			if unsubscribe != nil {
@@ -150,15 +156,15 @@ func AttachHeld(holder types.PtyHolder, screens types.ScreenConnection, terminal
 	if err != nil {
 		return err
 	}
-	screens.Push(key, screenChunk(screenText{Kind: "snapshot", Data: snapshot}))
+	screens.Push(key, screenTextChunk(orchd.ScreenChunkKindSnapshot, snapshot))
 	reason := exitReason
 	if ending != nil {
 		reason = ending.Reason
 	}
 	unsubscribe, err = holder.Subscribe(
 		terminal,
-		func(data string) { screens.Push(key, screenChunk(screenText{Kind: "data", Data: data})) },
-		func(exit types.PtyExit) { screens.Push(key, screenChunk(screenEnd{Kind: "end", Reason: reason(exit)})) },
+		func(data string) { screens.Push(key, screenTextChunk(orchd.ScreenChunkKindData, data)) },
+		func(exit types.PtyExit) { screens.Push(key, screenEndChunk(reason(exit))) },
 	)
 	return err
 }

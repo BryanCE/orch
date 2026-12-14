@@ -7,6 +7,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/spawn"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/verbs"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared/session"
@@ -169,7 +170,7 @@ func CmdNew(ctx context.Context, services types.DaemonClient, args []string) err
 	// A reset that could not re-pin its model left the agent on the wrong one, and re-running reset is
 	// idempotent — unlike a spawn, nothing duplicates on retry.
 	if warnings := spawn.PinModels(ctx, services, services.Logger, pins); len(warnings) > 0 {
-		commands.ExitCode = 1
+		commands.ExitCode = orchd.ExitCodeFailure
 	}
 	if json {
 		return commands.PrintJSON(resetResults(cleared), false)

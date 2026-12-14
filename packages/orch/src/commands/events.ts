@@ -1,4 +1,5 @@
 import { scopeToSpace, spaceOfIn } from "../shared/space.ts";
+import { EXIT_CODES } from "../protocol/cli.ts";
 import { agentInMineScope, agentInScope, resolveCallerScopeOf } from "../policy/scope.ts";
 import { isAgentId } from "../shared/agent-id.ts";
 import { rpcCall, subscribeEvents } from "../daemon/client/rpc.ts";
@@ -128,14 +129,14 @@ export async function cmdNotify(services: Services, args: string[]) {
   if (!services.settings.current().notify.length) {
     services.logger.error("notify.no-sinks", { sinkCount: 0 });
     process.stdout.write("notify test: no sinks configured\n");
-    process.exitCode = 1;
+    process.exitCode = EXIT_CODES.failure.code;
     return;
   }
   // The sinks run where notifications are delivered: in orchd.
   const { results } = await readRpc(services, "notify-test", { state });
   if (json) process.stdout.write(JSON.stringify(results) + "\n");
   else for (const { sink, ok } of results) process.stdout.write(`notify ${sink}: ${ok ? "ok" : "fail"}\n`);
-  if (results.some((result) => !result.ok)) process.exitCode = 1;
+  if (results.some((result) => !result.ok)) process.exitCode = EXIT_CODES.failure.code;
 }
 
 export interface EventsLiveStreamPorts {

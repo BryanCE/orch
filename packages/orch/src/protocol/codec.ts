@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { RPC_PARAMS, type ParamsOf, type RpcMethod, isRpcMethod } from "./methods.ts";
-import { REQUEST_LINE, SERVER_LINE } from "./lines.ts";
+import { REQUEST_LINE, SERVER_LINE, SOCKET_FRAMING } from "./lines.ts";
 import type { RpcErrorCode } from "./enums.ts";
 import type { RpcLine } from "./lines.ts";
 
@@ -23,7 +23,7 @@ export function parseRpcLine(value: unknown): RpcLine | null {
 }
 
 export function encodeLine(line: RpcLine): string {
-  return `${JSON.stringify(line)}\n`;
+  return `${JSON.stringify(line)}${SOCKET_FRAMING.delimiter}`;
 }
 
 
@@ -38,7 +38,7 @@ export type RpcRequest<M extends RpcMethod = RpcMethod> = { [P in M]: { id: numb
 const PARAMS_BY_METHOD: { [M in RpcMethod]: z.ZodType<ParamsOf<M>> } = RPC_PARAMS;
 
 export function encodeRequest<M extends RpcMethod>(id: number, method: M, params: ParamsOf<M>, once?: string): string {
-  return `${JSON.stringify(once === undefined ? { id, method, params } : { id, method, params, once })}\n`;
+  return `${JSON.stringify(once === undefined ? { id, method, params } : { id, method, params, once })}${SOCKET_FRAMING.delimiter}`;
 }
 
 const ENVELOPE_MESSAGES: Record<string, string> = {

@@ -143,6 +143,18 @@ func GetBackend(id types.BackendId) (Backend, bool) {
 	return backend, found
 }
 
+// GetBackendOffering finds a registered backend that offers the given stdio kind.
+func GetBackendOffering(stdio types.StdioKind) (Backend, bool) {
+	for _, backend := range AllBackends() {
+		for _, offer := range backend.Offers() {
+			if offer == stdio {
+				return backend, true
+			}
+		}
+	}
+	return nil, false
+}
+
 // AllBackends returns all registered backends in registration order.
 func AllBackends() []Backend {
 	mu.Lock()

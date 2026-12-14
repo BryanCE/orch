@@ -3,9 +3,12 @@ package setup
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"sort"
+	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
@@ -32,15 +35,9 @@ func ResolveSkillRoot(getenv func(string) string, root string) string {
 	return filepath.Clean(filepath.Join(shared.HomeDir(getenv), expanded))
 }
 
-// PackagedSkillNames returns the packaged skill directory names in disk order.
-func PackagedSkillNames(pkgRoot string) []string {
-	dir := filepath.Join(pkgRoot, "skills")
-	opened, err := os.Open(dir)
-	if err != nil {
-		return []string{}
-	}
-	defer opened.Close()
-	entries, err := opened.Readdir(-1)
+// PackagedSkillNames returns the packaged skill directory names in sorted order.
+func PackagedSkillNames(files fs.FS) []string {
+	entries, err := fs.ReadDir(files, "skills")
 	if err != nil {
 		return []string{}
 	}
@@ -62,37 +59,31 @@ func SkillLinkTarget(entry string) *string {
 	return &target
 }
 
-func skillFiles(dir, prefix string) ([]string, error) {
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		return nil, err
-	}
-	sort.Slice(entries, func(i, j int) bool { return entries[i].Name() < entries[j].Name() })
-	var result []string
-	for _, entry := range entries {
-		relative := filepath.ToSlash(filepath.Join(prefix, entry.Name()))
-		if entry.IsDir() {
-			nested, err := skillFiles(filepath.Join(dir, entry.Name()), relative)
-			if err != nil {
-				return nil, err
-			}
-			result = append(result, nested...)
-		} else {
-			result = append(result, relative)
-		}
-	}
-	return result, nil
-}
-
 // SkillDigest returns one digest over a skill directory's paths and bytes.
 func SkillDigest(dir string) (string, error) {
-	paths, err := skillFiles(dir, "")
+	return SkillDigestFS(os.DirFS(filepath.Dir(dir)), filepath.Base(dir))
+}
+
+// SkillDigestFS returns one digest over a packaged skill's paths and bytes.
+func SkillDigestFS(files fs.FS, source string) (string, error) {
+	var paths []string
+	err := fs.WalkDir(files, source, func(file string, entry fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		if !entry.IsDir() {
+			relative := strings.TrimPrefix(file, source+"/")
+			paths = append(paths, relative)
+		}
+		return nil
+	})
 	if err != nil {
 		return "", err
 	}
+	sort.Strings(paths)
 	hash := sha256.New()
 	for _, relative := range paths {
-		data, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(relative)))
+		data, err := fs.ReadFile(files, path.Join(source, relative))
 		if err != nil {
 			return "", err
 		}
@@ -113,10 +104,10 @@ func DescribeSkillPlacement(placement SkillPlacement) string {
 }
 
 // InstallSkills writes packaged skills into the store and links each into every harness directory.
-func InstallSkills(getenv func(string) string, roots SkillRoots, pkgRoot string) ([]SkillPlacement, error) {
+func InstallSkills(getenv func(string) string, roots SkillRoots, files fs.FS) ([]SkillPlacement, error) {
 	store := ResolveSkillRoot(getenv, roots.Store)
 	placements := []SkillPlacement{}
-	for _, name := range PackagedSkillNames(pkgRoot) {
+	for _, name := range PackagedSkillNames(files) {
 		stored := filepath.Join(store, name)
 		if err := os.MkdirAll(store, 0o755); err != nil {
 			return nil, err
@@ -124,7 +115,7 @@ func InstallSkills(getenv func(string) string, roots SkillRoots, pkgRoot string)
 		if err := os.RemoveAll(stored); err != nil {
 			return nil, err
 		}
-		if err := copySkill(filepath.Join(pkgRoot, "skills", name), stored); err != nil {
+		if err := copySkill(files, path.Join("skills", name), stored); err != nil {
 			return nil, err
 		}
 		placements = append(placements, SkillPlacement{Path: stored})
@@ -146,27 +137,23 @@ func InstallSkills(getenv func(string) string, roots SkillRoots, pkgRoot string)
 	return placements, nil
 }
 
-func copySkill(source, destination string) error {
-	return filepath.WalkDir(source, func(path string, entry os.DirEntry, walkErr error) error {
+func copySkill(files fs.FS, source, destination string) error {
+	return fs.WalkDir(files, source, func(file string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
 		}
-		rel, err := filepath.Rel(source, path)
-		if err != nil {
-			return err
+		rel := strings.TrimPrefix(file, source+"/")
+		target := destination
+		if rel != "" {
+			target = filepath.Join(destination, filepath.FromSlash(rel))
 		}
-		target := filepath.Join(destination, rel)
 		if entry.IsDir() {
 			return os.MkdirAll(target, 0o755)
 		}
-		data, err := os.ReadFile(path)
+		data, err := fs.ReadFile(files, file)
 		if err != nil {
 			return err
 		}
-		info, err := entry.Info()
-		if err != nil {
-			return err
-		}
-		return os.WriteFile(target, data, info.Mode().Perm())
+		return os.WriteFile(target, data, 0o644)
 	})
 }

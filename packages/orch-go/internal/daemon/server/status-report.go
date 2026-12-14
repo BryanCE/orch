@@ -503,8 +503,8 @@ func runFromResult(ctx context.Context, db *store.Store, dispatchID string, key 
 		run = *recorded
 		startedAt = recorded.StartedAt
 	}
-	value, err := orchjson.Reshape[orchd.JsonValue](result.Text)
-	if err != nil {
+	var value orchd.JsonValue
+	if err := value.FromJsonValue3(result.Text); err != nil {
 		return orchd.RunRecord{}, err
 	}
 	run.DispatchId, run.AgentKey, run.State, run.StartedAt, run.Result = dispatchID, key, "done", startedAt, &value

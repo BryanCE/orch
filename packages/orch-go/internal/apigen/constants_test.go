@@ -9,6 +9,7 @@ const sessionEnvDocument = `{
   "x-orch-constants": {"orchHome": {"env": "ORCH_DIR"}},
   "x-orch-errors": {"statusByCode": {}, "methodsByCode": {}},
   "x-orch-settings-defaults": {"fleet": {"max_depth": 1}},
+  "x-orch-cli": {"exitCodes": [{"name":"success","code":0,"meaning":"The command completed successfully."},{"name":"failure","code":1,"meaning":"The command could not complete successfully."}]},
   "x-orch-session-env": [
     { "harness": "pi", "marker": "PI_CODING_AGENT", "sessionId": "PI_SESSION_ID", "sessionPid": "" },
     { "harness": "claude", "marker": "CLAUDECODE", "sessionId": "CLAUDE_CODE_SESSION_ID", "sessionPid": "CLAUDE_PID" }
@@ -43,7 +44,8 @@ func TestConstantsSourceWithoutSessionEnvsWritesEmptySlice(t *testing.T) {
 	document := `{
   "x-orch-constants": {"orchHome": {"env": "ORCH_DIR"}},
   "x-orch-errors": {"statusByCode": {}, "methodsByCode": {}},
-  "x-orch-settings-defaults": {"fleet": {"max_depth": 1}}
+  "x-orch-settings-defaults": {"fleet": {"max_depth": 1}},
+  "x-orch-cli": {"exitCodes": [{"name":"success","code":0,"meaning":"ok"}]}
 }`
 	source, err := constantsSource([]byte(document))
 	if err != nil {
@@ -56,6 +58,7 @@ func TestConstantsSourceWithoutSessionEnvsWritesEmptySlice(t *testing.T) {
 
 const errorTablesDocument = `{
   "x-orch-constants": {"orchHome": {"env": "ORCH_DIR"}},
+  "x-orch-cli": {"exitCodes": [{"name":"success","code":0,"meaning":"ok"}]},
   "x-orch-errors": {
     "statusByCode": {"MONITOR_ARMED": 409, "INVALID_REQUEST": 400, "HANDLER_ERROR": 500},
     "methodsByCode": {"MONITOR_ARMED": ["subscribe-events", "agent-status"]}
@@ -98,6 +101,24 @@ func TestConstantsSourceSortsTheErrorTablesByCode(t *testing.T) {
 	monitor := strings.Index(text, `"MONITOR_ARMED": 409,`)
 	if handler < 0 || invalid < 0 || monitor < 0 || !(handler < invalid && invalid < monitor) {
 		t.Errorf("StatusByCode is not in sorted key order:\n%s", text)
+	}
+}
+
+func TestConstantsSourceWritesExitCodesInDocumentOrder(t *testing.T) {
+	document := `{"x-orch-errors":{"statusByCode":{},"methodsByCode":{}},"x-orch-settings-defaults":{},"x-orch-cli":{"exitCodes":[{"name":"success","code":0,"meaning":"The command completed successfully."},{"name":"failure","code":1,"meaning":"The command could not complete successfully."}]}}`
+	text := flatSource(t, document)
+	success := strings.Index(text, "// ExitCodeSuccess The command completed successfully. ExitCodeSuccess = 0")
+	failure := strings.Index(text, "// ExitCodeFailure The command could not complete successfully. ExitCodeFailure = 1")
+	if success < 0 || failure < 0 || success >= failure {
+		t.Errorf("exit codes are missing or out of document order:\\n%s", text)
+	}
+}
+
+func TestConstantsSourceRefusesADocumentWithoutExitCodes(t *testing.T) {
+	document := `{"x-orch-errors":{"statusByCode":{},"methodsByCode":{}},"x-orch-settings-defaults":{},"x-orch-cli":{"commands":[]}}`
+	_, err := constantsSource([]byte(document))
+	if err == nil || !strings.Contains(err.Error(), "exitCodes") {
+		t.Errorf("want an error naming exitCodes, got %v", err)
 	}
 }
 

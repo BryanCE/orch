@@ -5,9 +5,9 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"fmt"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
-	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -62,9 +62,9 @@ func SetSigner(ctx context.Context, state *server.DaemonState, settings types.Gr
 		if err != nil {
 			return wire.GrantSignerSetResult{}, err
 		}
-		return orchjson.Reshape[wire.GrantSignerSetResult](signerSetStep{State: "set", Signing: &view})
+		return signerSetResultOf(signerSetStep{State: "set", Signing: &view})
 	}
-	return orchjson.Reshape[wire.GrantSignerSetResult](signerSetStep{State: step.State, RequestID: step.RequestID, KeyName: step.KeyName})
+	return signerSetResultOf(signerSetStep{State: step.State, RequestID: step.RequestID, KeyName: step.KeyName})
 }
 
 // signerSetStep is one step of setting the signer, as the protocol carries it: the request a set
@@ -76,6 +76,29 @@ type signerSetStep struct {
 	Signing   *orchd.SigningView `json:"signing,omitempty"`
 }
 
+// signerSetResultOf builds the protocol result for the signer's current state.
+func signerSetResultOf(step signerSetStep) (wire.GrantSignerSetResult, error) {
+	switch step.State {
+	case "needs-approval":
+		return orchd.NewGrantSignerSetResultNeedsApproval(orchd.GrantSignerSetResultNeedsApproval{
+			RequestId: step.RequestID, State: orchd.GrantSignerSetResult0State(step.State),
+		})
+	case "ready":
+		return orchd.NewGrantSignerSetResultReady(orchd.GrantSignerSetResultReady{
+			KeyName: step.KeyName, State: orchd.GrantSignerSetResult1State(step.State),
+		})
+	case "set":
+		if step.Signing == nil {
+			return wire.GrantSignerSetResult{}, errors.New("signer result is missing its signing view")
+		}
+		return orchd.NewGrantSignerSetResultSet(orchd.GrantSignerSetResultSet{
+			Signing: *step.Signing, State: orchd.GrantSignerSetResult2State(step.State),
+		})
+	default:
+		return wire.GrantSignerSetResult{}, fmt.Errorf("unknown signer state %q", step.State)
+	}
+}
+
 // signerTestOutcome is one step of testing the signer, as the protocol carries it.
 type signerTestOutcome struct {
 	State     string  `json:"state"`
@@ -83,6 +106,29 @@ type signerTestOutcome struct {
 	Test      *string `json:"test,omitempty"`
 	Signer    *string `json:"signer,omitempty"`
 	Accepted  *bool   `json:"accepted,omitempty"`
+}
+
+// signerTestResultOf builds the protocol result for the grant test's current state.
+func signerTestResultOf(outcome signerTestOutcome) (wire.GrantTestResult, error) {
+	switch outcome.State {
+	case "asked":
+		if outcome.RequestID == nil || outcome.Test == nil || outcome.Signer == nil {
+			return wire.GrantTestResult{}, errors.New("asked signer test result is missing a required value")
+		}
+		return orchd.NewGrantTestResultAsked(orchd.GrantTestResultAsked{
+			RequestId: *outcome.RequestID, Signer: orchd.SignerKind(*outcome.Signer),
+			State: orchd.GrantTestResult0State(outcome.State), Test: *outcome.Test,
+		})
+	case "used":
+		if outcome.Accepted == nil {
+			return wire.GrantTestResult{}, errors.New("used signer test result is missing its acceptance")
+		}
+		return orchd.NewGrantTestResultUsed(orchd.GrantTestResultUsed{
+			Accepted: *outcome.Accepted, State: orchd.GrantTestResult1State(outcome.State),
+		})
+	default:
+		return wire.GrantTestResult{}, fmt.Errorf("unknown signer test state %q", outcome.State)
+	}
 }
 
 // signerTestAction is the action `orch grant test` has the human sign: it approves nothing.
@@ -121,13 +167,13 @@ func TestSigner(ctx context.Context, state *server.DaemonState, settings types.G
 		if err != nil {
 			return wire.GrantTestResult{}, err
 		}
-		return orchjson.Reshape[wire.GrantTestResult](signerTestOutcome{State: "asked", RequestID: &request.Id, Test: &test, Signer: ptrOf(string(signing.Kind))})
+		return signerTestResultOf(signerTestOutcome{State: "asked", RequestID: &request.Id, Test: &test, Signer: ptrOf(string(signing.Kind))})
 	}
 	accepted, err := guard.Spend(ctx, signerTestAction(*params.Test), nil)
 	if err != nil {
 		return wire.GrantTestResult{}, err
 	}
-	return orchjson.Reshape[wire.GrantTestResult](signerTestOutcome{State: "used", Accepted: &accepted})
+	return signerTestResultOf(signerTestOutcome{State: "used", Accepted: &accepted})
 }
 
 func ptrOf[T any](value T) *T { return &value }

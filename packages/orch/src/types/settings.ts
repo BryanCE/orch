@@ -119,10 +119,8 @@ export interface SettingsWatch {
   reload: () => void;
 };
 
-/** Where a resolved setting's winning value came from: a flag, the project file, the
- *  global file `$ORCH_DIR/settings.json`, or orch's default. Both files are named
- *  settings.json, so the source names which. */
-export type SettingSource = "flag" | "project" | "global" | "default";
+/** Where a resolved setting's winning value came from. */
+export type { SettingSource } from "../protocol/enums.ts";
 
 /** Where an editor row's value comes from. A project value carries the global value it replaces;
  *  orchd's comes from its store, as the grant signer does. */

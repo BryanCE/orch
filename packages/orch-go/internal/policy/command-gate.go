@@ -50,6 +50,10 @@ var shellKeywords = map[string]bool{"if": true, "then": true, "else": true, "eli
 // shellRunners are programs that run their argument as a command line, matched without case and without a `.exe` suffix.
 var shellRunners = map[string]bool{"sh": true, "bash": true, "zsh": true, "dash": true, "pwsh": true, "powershell": true, "cmd": true, "wsl": true}
 
+// lockPrograms are the names orch's own CLIs run under, whose `lock --` runs its arguments as a command: the two
+// binaries and the entry script of the JavaScript build.
+var lockPrograms = map[string]bool{"orch": true, "orch-go": true, "orch.js": true}
+
 // shellEscapable is the set a backslash escapes outside quotes. Before any other, a backslash is literal, so Windows paths keep their separators.
 const shellEscapable = " \t\\;&|()<>'\"`$"
 
@@ -285,18 +289,31 @@ func afterRunnerFlags(words []string) int {
 	return i
 }
 
-// addCommand records the simple command words starts with, and when it is a shell runner, the command its arguments run.
+// lockedWords returns the words `orch lock --` runs: every word after the `--`. ok is false when cmd is not a
+// lock. Either CLI counts, named bare or by path.
+func lockedWords(cmd []string) (rest []string, ok bool) {
+	if len(cmd) < 3 || cmd[1] != "lock" || cmd[2] != "--" || !lockPrograms[runnerName(cmd[0])] {
+		return nil, false
+	}
+	return cmd[3:], true
+}
+
+// addCommand records the simple command words starts with, and when it runs its arguments as a command, a shell
+// runner or `orch lock --`, the command they run. A gated command stays gated inside either.
 func addCommand(words []string, found *[][]string) {
 	cmd := words[commandStart(words):]
 	if len(cmd) == 0 {
 		return
 	}
 	*found = append(*found, cmd)
-	if !shellRunners[runnerName(cmd[0])] {
-		return
+	rest, locked := lockedWords(cmd)
+	if !locked {
+		if !shellRunners[runnerName(cmd[0])] {
+			return
+		}
+		args := cmd[1:]
+		rest = args[afterRunnerFlags(args):]
 	}
-	args := cmd[1:]
-	rest := args[afterRunnerFlags(args):]
 	addCommand(rest, found)
 	for _, word := range rest {
 		scanCommandLine(word, found)

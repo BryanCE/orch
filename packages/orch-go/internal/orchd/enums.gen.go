@@ -92,6 +92,9 @@ var ResultSourceValues = []ResultSource{"presence", "dispatch", "history", "sess
 // RoleValues is every Role, in the order the protocol declares them.
 var RoleValues = []Role{"orch", "slave"}
 
+// SettingSourceValues is every SettingSource, in the order the protocol declares them.
+var SettingSourceValues = []SettingSource{"flag", "project", "global", "default"}
+
 // SignalOutcomeValues is every SignalOutcome, in the order the protocol declares them.
 var SignalOutcomeValues = []SignalOutcome{"signalled", "gone"}
 

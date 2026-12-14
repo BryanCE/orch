@@ -53,7 +53,10 @@ func ResolvePresenceSession(getenv func(string) string) (PresenceSession, error)
 	if key == nil {
 		return PresenceSessionNotOrch{}, nil
 	}
-	orchDir := orchdir.EnvOrchDir(getenv)
+	orchDir, err := orchdir.EnvOrchDir(getenv)
+	if err != nil {
+		return nil, err
+	}
 	values, err := settings.FileSettingsManager(orchDir).CurrentOrNull()
 	if err != nil {
 		return nil, fmt.Errorf("read reporting settings: %w", err)

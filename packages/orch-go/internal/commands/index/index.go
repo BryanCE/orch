@@ -16,6 +16,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/status"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/verbs"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchdir"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/services"
@@ -150,7 +151,7 @@ type Handler func(ctx context.Context, services types.Services, args []string) e
 func reportCommandFailure(logger types.Logger, err error) {
 	logger.Error("command.failed", orchlog.Fields(map[string]any{"error": util.ErrorMessage(err)}), nil)
 	commands.WriteStdout(util.ErrorMessage(err) + "\n")
-	commands.ExitCode = 1
+	commands.ExitCode = orchd.ExitCodeFailure
 }
 
 func printVersion(version string) Handler {
@@ -285,12 +286,23 @@ func RunCommand(ctx context.Context, deps Deps, argv []string) {
 		commands.WriteStdout(*topic)
 		return
 	}
-	orchDir := orchdir.EnvOrchDir(deps.Getenv)
+	// No logger exists before the orch dir is known, so a bad ORCH_DIR is printed and nothing else.
+	orchDir, err := orchdir.EnvOrchDir(deps.Getenv)
+	if err != nil {
+		commands.WriteStdout(util.ErrorMessage(err) + "\n")
+		commands.ExitCode = orchd.ExitCodeFailure
+		return
+	}
 	installed := settings.FileSettingsManager(orchDir)
-	created := services.CreateServices(services.ServicesOptions{
+	created, err := services.CreateServices(services.ServicesOptions{
 		OrchDir:  &orchDir,
 		Settings: settings.ProjectViewSettingsManager(util.ProjectRoot(deps.Getenv, deps.Cwd), installed),
 	})
+	if err != nil {
+		commands.WriteStdout(util.ErrorMessage(err) + "\n")
+		commands.ExitCode = orchd.ExitCodeFailure
+		return
+	}
 	manifest, err := util.PackageManifestAt()
 	if err != nil {
 		reportCommandFailure(created.Logger, err)
@@ -358,5 +370,5 @@ func RunCommand(ctx context.Context, deps Deps, argv []string) {
 	created.Logger.Error("command.unknown", orchlog.Fields(map[string]any{"command": *cmd}), nil)
 	commands.WriteStdout("Unknown command: " + *cmd + "\n\n")
 	usage()
-	commands.ExitCode = 1
+	commands.ExitCode = orchd.ExitCodeFailure
 }

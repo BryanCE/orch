@@ -9,21 +9,15 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/assets"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/index"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/setup"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 func main() {
-	executable, err := os.Executable()
-	if err != nil {
-		fail(err)
-	}
-	root, err := util.PackageRoot(executable)
-	if err != nil {
-		fail(err)
-	}
 	cwd, err := os.Getwd()
 	if err != nil {
 		fail(err)
@@ -31,7 +25,7 @@ func main() {
 	index.RunCommand(context.Background(), index.Deps{
 		Getenv:     os.Getenv,
 		Cwd:        cwd,
-		Files:      os.DirFS(root),
+		Files:      assets.Files,
 		StdinIsTTY: util.IsTerminal(os.Stdin),
 		Prompter:   setup.DefaultPrompter,
 	}, os.Args[1:])
@@ -41,5 +35,5 @@ func main() {
 
 func fail(err error) {
 	fmt.Fprintln(os.Stderr, err)
-	os.Exit(1)
+	os.Exit(orchd.ExitCodeFailure)
 }

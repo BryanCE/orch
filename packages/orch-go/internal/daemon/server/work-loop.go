@@ -12,10 +12,8 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
-	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/notify"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"github.com/BryanCE/orch/packages/orch-go/internal/policy/placement"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/queue"
@@ -131,37 +129,6 @@ func StatusSpeaksForTask(status *StatusStamp, task orchd.Task) bool {
 	return attempt != nil && *status.DispatchId == attempt.DispatchId
 }
 
-// jsonObject is a value as the JSON object its fields make.
-func jsonObject(value any) (map[string]json.RawMessage, error) {
-	encoded, err := json.Marshal(value)
-	if err != nil {
-		return nil, err
-	}
-	object := map[string]json.RawMessage{}
-	if string(encoded) == "null" {
-		return object, nil
-	}
-	if err := json.Unmarshal(encoded, &object); err != nil {
-		return nil, err
-	}
-	return object, nil
-}
-
-// mergedHeaderContext is the header context the objects make, a later object's field over an earlier one's.
-func mergedHeaderContext(parts ...any) (types.WorkerHeaderContext, error) {
-	merged := map[string]json.RawMessage{}
-	for _, part := range parts {
-		object, err := jsonObject(part)
-		if err != nil {
-			return types.WorkerHeaderContext{}, err
-		}
-		for key, value := range object {
-			merged[key] = value
-		}
-	}
-	return orchjson.Reshape[types.WorkerHeaderContext](merged)
-}
-
 func buildTaskHeader(ctx context.Context, state *DaemonState, view *orchd.AgentView, options types.WorkOptions, runnerID *string) (string, error) {
 	db := storeOf(state)
 	// The daemon is not this agent's spawner; provenance names it. Only a spawner
@@ -202,25 +169,21 @@ func buildTaskHeader(ctx context.Context, state *DaemonState, view *orchd.AgentV
 			extension = &role
 		}
 	}
-	var place *placement.WorkerPlace
+	headerContext := types.WorkerHeaderContext{
+		WorkerCallerContext: orchd.WorkerCallerContext{SpawnerRepliable: &spawnerRepliable},
+		WorkerRules:         rules,
+	}
 	if view != nil {
-		found, err := orchjson.Reshape[placement.WorkerPlace](view)
-		if err != nil {
-			return "", err
-		}
-		place = &found
+		cwd := view.Environment.Cwd
+		headerContext.Cwd = &cwd
+		headerContext.WorktreeBranch = view.Environment.Branch
 	}
-	var stored any
 	if runnerID != nil {
-		header, err := StoredHeaderContext(ctx, state.Directory, *runnerID, db)
+		stored, err := StoredHeaderContext(ctx, state.Directory, *runnerID, db)
 		if err != nil {
 			return "", err
 		}
-		stored = header
-	}
-	headerContext, err := mergedHeaderContext(map[string]any{"spawnerRepliable": spawnerRepliable}, workerprompt.WorkerPlaceContext(place), rules, stored)
-	if err != nil {
-		return "", err
+		headerContext.ReadOnly = stored.ReadOnly
 	}
 	return workerprompt.WorkerHeaderFor(os.Getenv, extension, headerContext), nil
 }
@@ -520,16 +483,13 @@ func reaskEvent(ctx context.Context, db *store.Store, question store.PendingQues
 	if err != nil {
 		return nil, err
 	}
-	fields, err := orchjson.Reshape[map[string]json.RawMessage](event)
+	asking, err := event.AsAsking()
 	if err != nil {
 		return nil, err
 	}
-	task, err := json.Marshal("Q: " + question.Question)
-	if err != nil {
-		return nil, err
-	}
-	fields["task"] = task
-	asked, err := makeNotifyEvent(fields)
+	task := "Q: " + question.Question
+	asking.Task = &task
+	asked, err := orchd.NewNotifyEventAsking(asking)
 	if err != nil {
 		return nil, err
 	}

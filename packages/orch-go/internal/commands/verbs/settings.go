@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"maps"
 	"math"
 	"os"
@@ -19,6 +18,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
@@ -657,9 +657,27 @@ func readNotifyStates(flag *string) ([]orchd.AgentState, error) {
 
 // entryRecord is a notify entry as the record it is written as.
 func entryRecord(entry types.NotifyEntry) map[string]any {
-	record, err := orchjson.Reshape[map[string]any](entry)
-	if err != nil {
-		return map[string]any{}
+	record := map[string]any{"id": entry.ID}
+	if entry.On != nil {
+		states := make([]any, len(entry.On))
+		for index, state := range entry.On {
+			states[index] = state
+		}
+		record["on"] = states
+	}
+	if entry.URL != nil {
+		record["url"] = *entry.URL
+	}
+	if entry.Command != nil {
+		if entry.Command.Argv != nil {
+			parts := make([]any, len(entry.Command.Argv))
+			for index, part := range entry.Command.Argv {
+				parts[index] = part
+			}
+			record["command"] = parts
+		} else {
+			record["command"] = entry.Command.Line
+		}
 	}
 	return record
 }
@@ -1174,13 +1192,15 @@ type provenanceEntry struct {
 
 func printSettingsJSON(current types.OrchSettings, provenance []ProvenanceRow, project types.ProjectSettings) {
 	enabledSet := len(current.Enabled.Adapters) > 0 || len(current.Enabled.Backends) > 0
-	keys := []string{}
-	values := map[string]provenanceEntry{}
+	out := orchjson.OrderedObject{}
+	positions := map[string]int{}
 	put := func(key string, entry provenanceEntry) {
-		if _, present := values[key]; !present {
-			keys = append(keys, key)
+		if position, present := positions[key]; present {
+			out[position].Value = entry
+			return
 		}
-		values[key] = entry
+		positions[key] = len(out)
+		out = append(out, orchjson.OrderedField{Key: key, Value: entry})
 	}
 	for _, row := range provenance {
 		put(row.Key, provenanceEntry{Value: row.Value, Source: string(row.Source), AgentWritable: row.AgentWritable})
@@ -1194,17 +1214,7 @@ func printSettingsJSON(current types.OrchSettings, provenance []ProvenanceRow, p
 	if string(project.State.Kind) == "invalid" {
 		put("project_error", provenanceEntry{Value: project.State.Message, Source: "invalid"})
 	}
-	var out strings.Builder
-	out.WriteString("{\n")
-	for index, key := range keys {
-		out.WriteString("  " + quoted(key) + ": " + orchjson.TextIndent(values[key], "  "))
-		if index < len(keys)-1 {
-			out.WriteString(",")
-		}
-		out.WriteString("\n")
-	}
-	out.WriteString("}\n")
-	fmt.Fprint(commands.Stdout, out.String())
+	fmt.Fprintln(commands.Stdout, orchjson.Text(out, true))
 }
 
 // printSettingsFiles prints the files the table reads: the global one, then the local one over it, and the local one's error.

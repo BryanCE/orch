@@ -2,6 +2,7 @@
 // and restarts itself; this command asks, confirms what ends, and runs doctor's fixes after, as a
 // fresh install does.
 import { usageError } from "../cli/usage.ts";
+import { EXIT_CODES } from "../protocol/cli.ts";
 import { projectRoot } from "../util.ts";
 import { confirmEndsHeld, fetchDaemonStatus, readRpc, waitForDaemon, writeRpc } from "./daemon.ts";
 import { askDoctor } from "./doctor.ts";
@@ -43,6 +44,6 @@ export async function cmdUpdate(services: Services, args: string[]): Promise<voi
   const failed = doctor.results.filter((result) => result.status === "fail");
   if (failed.length > 0) {
     writeLine(`orch doctor still finds ${failed.length} problem${failed.length === 1 ? "" : "s"} after the update; run orch doctor to see them.`);
-    process.exitCode = 1;
+    process.exitCode = EXIT_CODES.failure.code;
   }
 }

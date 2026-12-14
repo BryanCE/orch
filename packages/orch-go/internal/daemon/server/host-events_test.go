@@ -33,7 +33,7 @@ func TestActivityPatch(t *testing.T) {
 	input, output := 12.0, 8.0
 	event := transitionEvent(t, orchd.NotifyEventTransition{
 		Type: orchd.Transition, NewState: orchd.TransitionStateWorking,
-		Task: hostEventStringPointer("task"), Tokens: &orchd.TokenTotals{Input: &input, Output: &output},
+		Task: stringPointer("task"), Tokens: &orchd.TokenTotals{Input: &input, Output: &output},
 	})
 	patch, err := activityPatch(event)
 	if err != nil {

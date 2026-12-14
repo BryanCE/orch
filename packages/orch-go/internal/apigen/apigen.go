@@ -99,6 +99,16 @@ type extensions struct {
 	CLI              json.RawMessage              `json:"x-orch-cli"`
 }
 
+type cliExtension struct {
+	ExitCodes *[]exitCode `json:"exitCodes"`
+}
+
+type exitCode struct {
+	Name    string `json:"name"`
+	Code    int    `json:"code"`
+	Meaning string `json:"meaning"`
+}
+
 // errorTables is x-orch-errors: the HTTP status each error code answers with, and the methods
 // that answer only some error codes.
 type errorTables struct {
@@ -124,6 +134,15 @@ func constantsSource(data []byte) ([]byte, error) {
 	if document.Errors == nil {
 		return nil, fmt.Errorf("the document has no x-orch-errors")
 	}
+	var cli cliExtension
+	if len(document.CLI) > 0 {
+		if err := json.Unmarshal(document.CLI, &cli); err != nil {
+			return nil, fmt.Errorf("read x-orch-cli: %w", err)
+		}
+	}
+	if cli.ExitCodes == nil {
+		return nil, fmt.Errorf("the document has no x-orch-cli exitCodes")
+	}
 	var defaults bytes.Buffer
 	if err := json.Compact(&defaults, document.SettingsDefaults); err != nil {
 		return nil, fmt.Errorf("read x-orch-settings-defaults: %w", err)
@@ -135,6 +154,12 @@ func constantsSource(data []byte) ([]byte, error) {
 		for _, key := range slices.Sorted(maps.Keys(document.Constants[group])) {
 			fmt.Fprintf(&out, "\t%s = %q\n", pascal(group)+pascal(key), document.Constants[group][key])
 		}
+	}
+	out.WriteString(")\n\nconst (\n")
+	for _, exit := range *cli.ExitCodes {
+		name := pascal(exit.Name)
+		fmt.Fprintf(&out, "\t// ExitCode%s %s\n", name, exit.Meaning)
+		fmt.Fprintf(&out, "\tExitCode%s = %d\n", name, exit.Code)
 	}
 	out.WriteString(")\n\n// StatusByCode is the HTTP status a REST call answers each error code with.\n")
 	out.WriteString("var StatusByCode = map[string]int{\n")

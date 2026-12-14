@@ -18,7 +18,7 @@ func TestSkillsParity(t *testing.T) {
 			if err := os.MkdirAll(filepath.Join(pkg, "skills", "alpha"), 0o755); err != nil {
 				t.Fatal(err)
 			}
-			parity.Same(t, c, PackagedSkillNames(pkg))
+			parity.Same(t, c, PackagedSkillNames(os.DirFS(pkg)))
 		case "SkillLinkTarget":
 			entry := parity.Arg[string](t, c, 0)
 			if err := os.MkdirAll(filepath.Dir(entry), 0o755); err != nil {
@@ -38,7 +38,7 @@ func TestSkillsParity(t *testing.T) {
 			if err := os.WriteFile(filepath.Join(pkg, "skills", "alpha", "SKILL.md"), []byte("hello"), 0o644); err != nil {
 				t.Fatal(err)
 			}
-			got, err := InstallSkills(func(string) string { return "" }, roots, pkg)
+			got, err := InstallSkills(func(string) string { return "" }, roots, os.DirFS(pkg))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -82,10 +82,10 @@ func TestSkillHelpersAndInstall(t *testing.T) {
 	if got := ResolveSkillRoot(getenv, "~/store"); got != filepath.Join(root, "store") {
 		t.Fatal(got)
 	}
-	if names := PackagedSkillNames(pkg); len(names) != 1 || names[0] != "alpha" {
+	if names := PackagedSkillNames(os.DirFS(pkg)); len(names) != 1 || names[0] != "alpha" {
 		t.Fatalf("names %v", names)
 	}
-	placements, err := InstallSkills(getenv, SkillRoots{Store: "~/store", Link: []string{"~/harness/skills"}}, pkg)
+	placements, err := InstallSkills(getenv, SkillRoots{Store: "~/store", Link: []string{"~/harness/skills"}}, os.DirFS(pkg))
 	if err != nil {
 		t.Fatal(err)
 	}

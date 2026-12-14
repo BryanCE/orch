@@ -11,13 +11,14 @@
  * schema with `.meta({ id })` lands in `components.schemas` under that name. A schema used at two
  * places must carry `.meta({ id })`. A `z.custom` states its JSON shape in its meta, or the export fails.
  */
+import { readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { z } from "zod";
 import { RPC_PARAMS, RPC_RESULTS, isRpcMethod } from "../../src/protocol/methods.ts";
 import { isRecord } from "../../src/json.ts";
-import { ERROR_LINE, REPLY_LINE, REQUEST_LINE, RPC_STREAMS, SERVER_LINE } from "../../src/protocol/lines.ts";
-import { COMMAND_SPEC, FLAG_SPEC } from "../../src/protocol/cli.ts";
-import { GUARD_REFUSAL_CODE } from "../../src/protocol/enums.ts";
+import { ERROR_LINE, REPLY_LINE, REQUEST_LINE, RPC_STREAMS, SERVER_LINE, SOCKET_FRAMING } from "../../src/protocol/lines.ts";
+import { COMMAND_SPEC, EXIT_CODES, FLAG_SPEC } from "../../src/protocol/cli.ts";
+import { GUARD_REFUSAL_CODE, SETTING_SOURCE } from "../../src/protocol/enums.ts";
 import { SCHEMA_CHECKS } from "../../src/protocol/shapes/text.ts";
 import { COMMANDS, GLOBAL_FLAGS } from "../../src/commands/registry.ts";
 import { DAEMON_FILES, DAEMON_PORT, DAEMON_REGISTRATION, LOCK_RECORD, LOOPBACK_HOST, ORCH_HOME, STORE_FILE } from "../../src/protocol/discovery.ts";
@@ -35,6 +36,21 @@ import packageJson from "../../package.json" with { type: "json" };
 
 const packageRoot = resolve(import.meta.dirname, "..", "..");
 const target = join(packageRoot, "protocol", "openapi.json");
+
+/** Top-level commands without a standalone help file. */
+const COMMANDS_WITHOUT_HELP = new Set<string>([]);
+
+function cliCommands(): unknown[] {
+  const helpFiles = new Set(readdirSync(join(packageRoot, "help")));
+  return z.array(COMMAND_SPEC).parse(COMMANDS).map((command) => {
+    const help = `help/${command.name}.md`;
+    if (!helpFiles.has(`${command.name}.md`)) {
+      if (!COMMANDS_WITHOUT_HELP.has(command.name)) throw new Error(`CLI command ${command.name} has no help file: ${help}`);
+      return command;
+    }
+    return { ...command, help };
+  });
+}
 
 /** Every method's params, null when it takes none, and its result, as one zod object, so the
  *  export shares one `$defs` across them. */
@@ -98,7 +114,7 @@ function protocolRoot(): z.ZodObject {
     methods: methodsSchema(),
     lines: z.object({ reply: REPLY_LINE, error: ERROR_LINE, request: REQUEST_LINE, server: SERVER_LINE }),
     discovery: z.object({ registration: DAEMON_REGISTRATION, lock: LOCK_RECORD, port: DAEMON_PORT }),
-    settings: z.object({ tuned: tunedSettingsSchema() }),
+    settings: z.object({ tuned: tunedSettingsSchema(), source: SETTING_SOURCE }),
     streams: z.object(RPC_STREAMS),
     cli: z.object({ commands: z.array(COMMAND_SPEC), globalFlags: z.array(FLAG_SPEC) }),
     grants: z.object({ refusal: GUARD_REFUSAL_CODE }),
@@ -365,14 +381,17 @@ export function exportProtocol(): Exported {
     tcpPort: SETTINGS_DEFAULTS.daemon.tcp_port,
     extensions: {
       "x-orch-constants": { orchHome: ORCH_HOME, daemonFiles: DAEMON_FILES, contentTypes: CONTENT_TYPES, settingsFiles: { global: SETTINGS_FILE }, network: { loopbackHost: LOOPBACK_HOST }, storeFiles: { database: STORE_FILE }, http: { callerHeader: CALLER_HEADER }, launch: { env: LAUNCH_ENV }, agentId: { pattern: AGENT_ID_PATTERN.source } },
+      "x-orch-framing": SOCKET_FRAMING,
       "x-orch-errors": { statusByCode: STATUS_BY_CODE, methodsByCode: METHOD_ERROR_CODES },
       "x-orch-settings-defaults": SETTINGS_DEFAULTS,
       "x-orch-session-env": harnessSessionEnvs().map(({ id, marker, sessionId, sessionPid }) => ({ harness: id, marker: marker ?? "", sessionId: sessionId ?? "", sessionPid: sessionPid ?? "" })),
       "x-orch-methods": lineSchemas(section(documentProperties, "methods")),
       "x-orch-checks": Object.values(SCHEMA_CHECKS),
-      "x-orch-cli": { commands: z.array(COMMAND_SPEC).parse(COMMANDS), globalFlags: z.array(FLAG_SPEC).parse(GLOBAL_FLAGS) },
+      "x-orch-cli": { commands: cliCommands(), globalFlags: z.array(FLAG_SPEC).parse(GLOBAL_FLAGS), exitCodes: Object.values(EXIT_CODES) },
     },
   });
+  const snakeCaseProblems = snakeCasePropertyProblems(document);
+  if (snakeCaseProblems.length > 0) return { problems: snakeCaseProblems };
   return { text: `${JSON.stringify(document, null, 2)}\n` };
 }
 

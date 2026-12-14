@@ -97,6 +97,17 @@ type RepairAction struct {
 	Choice    RepairChoice     `json:"choice,omitempty"`
 }
 
+// SettingSource is where a resolved setting's winning value came from, declared once in orchd.
+type SettingSource = orchd.SettingSource
+
+// Values of SettingSource.
+const (
+	SettingSourceFlag    = orchd.SettingSourceFlag
+	SettingSourceProject = orchd.SettingSourceProject
+	SettingSourceGlobal  = orchd.SettingSourceGlobal
+	SettingSourceDefault = orchd.SettingSourceDefault
+)
+
 // MailDelivery is how mail reaches an agent, declared once in orchd.
 type MailDelivery = orchd.MailDelivery
 
@@ -439,14 +450,6 @@ type SettingsWatch interface {
 	Stop()
 	Reload()
 }
-type SettingSource string
-
-const (
-	SettingSourceFlag    SettingSource = "flag"
-	SettingSourceProject SettingSource = "project"
-	SettingSourceGlobal  SettingSource = "global"
-	SettingSourceDefault SettingSource = "default"
-)
 
 type RowSource struct {
 	Kind      string `json:"kind"`

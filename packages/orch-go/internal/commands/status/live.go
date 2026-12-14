@@ -270,6 +270,6 @@ func CmdStatusLive(ctx context.Context, services types.Services, options StatusO
 	case <-ctx.Done():
 		stop()
 	}
-	commands.ExitCode = 0
+	commands.ExitCode = orchd.ExitCodeSuccess
 	return nil
 }

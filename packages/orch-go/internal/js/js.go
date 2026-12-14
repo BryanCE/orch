@@ -151,6 +151,24 @@ func ArrayIndex(key string) (index uint32, ok bool) {
 	return uint32(number), true
 }
 
+// Copy returns nil for a missing value and a pointer to a copy otherwise.
+func Copy[T any](value *T) *T {
+	if value == nil {
+		return nil
+	}
+	copy := *value
+	return &copy
+}
+
+// Convert returns nil for a missing value and a pointer to its converted value otherwise.
+func Convert[T, U any](value *T, convert func(T) U) *U {
+	if value == nil {
+		return nil
+	}
+	converted := convert(*value)
+	return &converted
+}
+
 // SameOptional is `a === b` for two optional values: true when both are absent, or both are present and
 // hold equal values. Two present pointers compare by what they point at, never by address.
 func SameOptional[T comparable](a, b *T) bool {

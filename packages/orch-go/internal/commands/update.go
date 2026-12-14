@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
@@ -85,7 +86,7 @@ func CmdUpdate(ctx context.Context, services types.Services, args []string) erro
 			suffix = ""
 		}
 		writeText(fmt.Sprintf("orch doctor still finds %d problem%s after the update; run orch doctor to see them.\n", failed, suffix))
-		ExitCode = 1
+		ExitCode = orchd.ExitCodeFailure
 	}
 	return nil
 }

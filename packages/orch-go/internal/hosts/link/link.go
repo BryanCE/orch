@@ -1255,12 +1255,7 @@ func (l *HostLink) receive(line wire.Line) {
 		}
 		l.settlePending(*typed.Id, pendingOutcome{err: client.ResponseError(orchd.ServerLineError(typed))})
 	case wire.EventLine:
-		event, err := notifyEventOf(typed.Event)
-		if err != nil {
-			l.logWarn("host.event-unreadable", map[string]any{"host": l.name, "error": err.Error()})
-			return
-		}
-		l.take(event, typed.Seq)
+		l.take(typed.Event, typed.Seq)
 	case wire.SnapshotRequiredLine:
 		l.dropPlace()
 	case wire.MonitorLine, wire.DeliveryLine:
@@ -1270,11 +1265,6 @@ func (l *HostLink) receive(line wire.Line) {
 	default:
 		l.logWarn("host.unknown-line", map[string]any{"host": l.name, "line": fmt.Sprintf("%T", line)})
 	}
-}
-
-// notifyEventOf reads an event the far orchd sent, in the shape its schema gives it.
-func notifyEventOf(value any) (types.NotifyEvent, error) {
-	return orchjson.Reshape[types.NotifyEvent](value)
 }
 
 // startPinging proves the link carries traffic. Each tick: a far side that sent nothing for

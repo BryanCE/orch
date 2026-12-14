@@ -1,4 +1,5 @@
 import { parseCommandWithoutPositionals } from "./registry.ts";
+import { EXIT_CODES } from "../protocol/cli.ts";
 import { askDaemon } from "./daemon.ts";
 import { renderDoctorResults, pickFixes } from "../setup/doctor-wizard.ts";
 import { withSpinner } from "../setup/io.ts";
@@ -13,7 +14,7 @@ import type { ParamsOf, ResultOf } from "../protocol/methods.ts";
  * (outside a session, stale daemon code, a dead presence dir) that does not mean the install is
  * broken, so it is reported but never fails the command's exit code. */
 function failExit(results: readonly CheckFinding[]): void {
-  if (results.some((result) => result.status === "fail")) process.exitCode = 1;
+  if (results.some((result) => result.status === "fail")) process.exitCode = EXIT_CODES.failure.code;
 }
 
 /** Run doctor's checks in orchd, which checks itself and this machine; with `fix`, its fixes too. */

@@ -1,4 +1,5 @@
 import { isRecord } from "../util.ts";
+import { EXIT_CODES } from "../protocol/cli.ts";
 import { renderViewEntry } from "../shared/render-view-entry.ts";
 import { die, resultText } from "./target.ts";
 import { readRpc } from "./daemon.ts";
@@ -100,7 +101,7 @@ function printResults(entries: readonly ResultEntry[], json: boolean): void {
       printHumanBody(entry);
     }
   }
-  if (entries.length > 1 && entries.some((entry) => entry.lookup.kind === "missing")) process.exitCode = 1;
+  if (entries.length > 1 && entries.some((entry) => entry.lookup.kind === "missing")) process.exitCode = EXIT_CODES.failure.code;
 }
 
 export async function cmdResult(services: Services, args: string[]): Promise<void> {

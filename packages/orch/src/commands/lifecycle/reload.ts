@@ -1,4 +1,5 @@
 import { errorMessage } from "../../util.ts";
+import { EXIT_CODES } from "../../protocol/cli.ts";
 import { askDaemon, writeRpc } from "../daemon.ts";
 import { hostCallTimeoutMs } from "../host.ts";
 import { placeLabel, resolveLifecycle, refuseForeignHolder, targetName } from "../resolve.ts";
@@ -53,7 +54,7 @@ function reportReloads(results: readonly ReloadResult[], json: boolean): void {
   // `process.exitCode`, never `process.exit()`: the JSON above is buffered, so
   // exiting here truncates the very payload a caller reads to find out WHICH
   // target failed (src/commands/index.ts:272 states the same rule).
-  if (ok !== results.length) process.exitCode = 1;
+  if (ok !== results.length) process.exitCode = EXIT_CODES.failure.code;
 }
 
 export async function cmdReload(services: Services, args: string[]): Promise<void> {
@@ -106,5 +107,5 @@ export async function cmdRestart(services: Services, args: string[]): Promise<vo
   if (json) process.stdout.write(JSON.stringify({ results, targets, ok, total: targets.length, hard: true }) + "\n");
   else process.stdout.write(`${ok}/${targets.length} restarted.\n`);
   // `process.exitCode`, never `process.exit()` — same rule as reload above.
-  if (ok !== targets.length) process.exitCode = 1;
+  if (ok !== targets.length) process.exitCode = EXIT_CODES.failure.code;
 }

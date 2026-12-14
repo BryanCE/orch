@@ -1,4 +1,5 @@
 import { ARROW, collapse, errorMessage } from "../util.ts";
+import { EXIT_CODES } from "../protocol/cli.ts";
 import { truncate } from "../text.ts";
 import { writeDelivery, type Delivery } from "../shared/delivery.ts";
 import { displayName } from "../shared/display-name.ts";
@@ -178,7 +179,7 @@ export async function cmdMessage(services: Services, args: string[]): Promise<vo
     services.logger.forAgent(outcome.key).warn("message.refused", { reason: outcome.reason, target: outcome.key });
     process.stdout.write(json ? JSON.stringify({ target: outcome.key, name: outcome.name, refused: outcome.reason }) + "\n" : `Refused ${outcome.name}: ${outcome.reason}\n`);
   }
-  if (outcomes.every((outcome) => outcome.kind === "refused")) process.exitCode = 1;
+  if (outcomes.every((outcome) => outcome.kind === "refused")) process.exitCode = EXIT_CODES.failure.code;
 }
 
 export async function cmdModel(services: Services, args: string[]): Promise<void> {
@@ -293,7 +294,7 @@ async function prepareSession(services: Services, dispatchSettings: DispatchSett
   if (!dispatchSettings.keepContext) await clearSession(services, target.key, target.steal);
   if (!admitted.takesModel) return tuning;
   const pinWarnings = await pinModels(services, services.logger, [{ key: target.key, handle: dispatchSettings.handle, name: target.name, ...tuning }]);
-  if (pinWarnings.length > 0) process.exitCode = 1;
+  if (pinWarnings.length > 0) process.exitCode = EXIT_CODES.failure.code;
   return tuning;
 }
 

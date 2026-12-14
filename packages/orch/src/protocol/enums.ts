@@ -17,7 +17,7 @@ import { CHECK_STATUSES } from "../types/doctor.ts";
 import { RESULT_SOURCES } from "../types/agent-read.ts";
 import { GUARD_REFUSAL_CODES } from "../grants/refusal.ts";
 import { QUESTION_OPTION_KINDS } from "../types/question.ts";
-import { COUNCIL_STOPS, COUNCIL_CONTEXTS } from "../types/council.ts";
+import { COUNCIL_CONTEXTS } from "../types/council.ts";
 
 /** Each value list the wire or the settings carry, as its one zod enum and its one name. */
 export const ADAPTER_ID = z.enum(ADAPTER_IDS).meta({ id: "AdapterId", description: "The id of one harness adapter an agent runs under." });
@@ -62,5 +62,8 @@ export const QUESTION_OPTION_KIND = z.enum(QUESTION_OPTION_KINDS).meta({ id: "Qu
 export const NOTIFICATION_POSITION = z.enum(NOTIFICATION_POSITIONS).meta({ id: "NotificationPosition", description: "The screen corner a plexer shows a notification in." });
 export const UPDATE_CHANNEL = z.enum(UPDATE_CHANNELS).meta({ id: "UpdateChannel", description: "The release channel orch follows: stable releases only, or betas too." });
 export const TILE_FIRST_SPLIT = z.enum(TILE_FIRST_SPLITS).meta({ id: "TileFirstSplit", description: "How a tab's first split runs: rows, columns, or longest-edge." });
-export const COUNCIL_STOP_KIND = z.enum(COUNCIL_STOPS).meta({ id: "CouncilStopKind", description: "How a council stops: rounds or score, from the council.stop setting." });
+export const COUNCIL_STOP_KIND = z.enum(["rounds", "score"]).meta({ id: "CouncilStopKind", description: "How a council stops: rounds or score, from the council.stop setting." });
+export const SETTING_SOURCE = z.enum(["flag", "project", "global", "default"]).meta({ id: "SettingSource", description: "Where a resolved setting's winning value came from." });
+export type SettingSource = z.infer<typeof SETTING_SOURCE>;
+export type CouncilStopMode = z.infer<typeof COUNCIL_STOP_KIND>;
 export const COUNCIL_CONTEXT = z.enum(COUNCIL_CONTEXTS).meta({ id: "CouncilContext", description: "Whether a council member keeps its conversation between rounds: keep or fresh." });

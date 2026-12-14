@@ -20,7 +20,7 @@ import (
 func failExit(results []orchd.CheckFinding) {
 	for _, result := range results {
 		if string(result.Status) == "fail" {
-			ExitCode = 1
+			ExitCode = orchd.ExitCodeFailure
 			return
 		}
 	}

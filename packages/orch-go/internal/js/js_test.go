@@ -154,6 +154,32 @@ func TestArrayIndex(t *testing.T) {
 	}
 }
 
+func TestCopy(t *testing.T) {
+	if Copy[string](nil) != nil {
+		t.Fatal("Copy(nil) is not nil")
+	}
+	value := "token"
+	copy := Copy(&value)
+	if copy == nil || *copy != value {
+		t.Fatalf("Copy(value) = %v, want %q", copy, value)
+	}
+	*copy = "changed"
+	if value != "token" {
+		t.Fatalf("Copy aliases input: value = %q", value)
+	}
+}
+
+func TestConvert(t *testing.T) {
+	if Convert[int, string](nil, func(value int) string { return Number(float64(value)) }) != nil {
+		t.Fatal("Convert(nil) is not nil")
+	}
+	value := 42
+	converted := Convert(&value, func(value int) string { return Number(float64(value)) })
+	if converted == nil || *converted != "42" {
+		t.Fatalf("Convert(value) = %v, want %q", converted, "42")
+	}
+}
+
 func TestSameOptional(t *testing.T) {
 	value := "token"
 	same := "token"

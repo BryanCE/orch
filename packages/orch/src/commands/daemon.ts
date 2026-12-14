@@ -1,4 +1,5 @@
 import { logFile } from "../log.ts";
+import { EXIT_CODES } from "../protocol/cli.ts";
 import * as path from "node:path";
 import {
   clearDaemonRuntime,
@@ -196,7 +197,7 @@ async function stopDaemon(orchDir: OrchDir, json: boolean, confirmed: boolean, t
  *  caller gets JSON on this path too: a parse error is not a diagnosis. */
 function reportDaemonDown(json: boolean, reason: string): void {
   process.stdout.write(json ? `${JSON.stringify({ running: false, reason })}\n` : `${reason}\n`);
-  process.exitCode = 1;
+  process.exitCode = EXIT_CODES.failure.code;
 }
 
 async function statusDaemon(orchDir: OrchDir, json: boolean, timeoutMs: number): Promise<void> {

@@ -23,6 +23,9 @@ const SHELL_KEYWORDS = new Set(["if", "then", "else", "elif", "do", "while", "un
 const DURATION_WORD = /^\d+[smhd]?$/;
 /** Programs that run their argument as a command line, compared without case and without a `.exe` suffix. */
 const SHELL_RUNNERS = new Set(["sh", "bash", "zsh", "dash", "pwsh", "powershell", "cmd", "wsl"]);
+/** The names orch's own CLIs run under, whose `lock --` runs its arguments as a command: the two binaries and the
+ *  entry script of the JavaScript build. */
+const LOCK_PROGRAMS = new Set(["orch", "orch-go", "orch.js"]);
 const ASSIGNMENT_WORD = /^[A-Za-z_][A-Za-z0-9_]*=/;
 /** Characters a backslash escapes outside quotes. Before any other, a backslash is literal, so Windows paths keep their separators. */
 const ESCAPABLE = " \t\\;&|()<>'\"`$";
@@ -160,15 +163,25 @@ function afterRunnerFlags(words: readonly string[]): number {
   return i;
 }
 
-/** Records the simple command `words` starts with, and when it is a shell runner, the command its arguments run. */
+/** The words `orch lock --` runs: every word after the `--`, or undefined when `cmd` is not a lock. Either CLI
+ *  counts, named bare or by path. */
+function lockedWords(cmd: readonly string[]): readonly string[] | undefined {
+  const [program, verb, dashes] = cmd;
+  if (program === undefined || verb !== "lock" || dashes !== "--" || !LOCK_PROGRAMS.has(runnerName(program))) return undefined;
+  return cmd.slice(3);
+}
+
+/** Records the simple command `words` starts with, and when it runs its arguments as a command, a shell runner
+ *  or `orch lock --`, the command they run. A gated command stays gated inside either. */
 function addCommand(words: readonly string[], found: string[][]): void {
   const cmd = words.slice(commandStart(words));
   if (cmd.length === 0) return;
   found.push(cmd);
   const program = cmd[0];
-  if (program === undefined || !SHELL_RUNNERS.has(runnerName(program))) return;
+  if (program === undefined) return;
   const args = cmd.slice(1);
-  const rest = args.slice(afterRunnerFlags(args));
+  const rest = lockedWords(cmd) ?? (SHELL_RUNNERS.has(runnerName(program)) ? args.slice(afterRunnerFlags(args)) : undefined);
+  if (rest === undefined) return;
   addCommand(rest, found);
   for (const word of rest) scanCommandLine(word, found);
 }

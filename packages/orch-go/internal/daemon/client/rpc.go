@@ -221,11 +221,7 @@ func SubscribeEvents(ctx context.Context, orchDir string, options SubscribeOptio
 	handle := func(reply wire.Line, id int64) (done bool) {
 		switch held := reply.(type) {
 		case wire.EventLine:
-			event, err := orchjson.Reshape[types.NotifyEvent](held.Event)
-			if err != nil {
-				logFailure("events.handler-failed", err)
-				return false
-			}
+			event := held.Event
 			sub.mu.Lock()
 			if held.Seq != nil {
 				sub.lastSeq = *held.Seq

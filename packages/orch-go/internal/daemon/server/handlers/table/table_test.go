@@ -64,18 +64,18 @@ func TestReceiptID(t *testing.T) {
 }
 
 func TestOnceResultReadsTheAnswerAsTheMethodsResult(t *testing.T) {
-	got, err := onceResult[wire.ProcessLiveResult]("process-live", map[string]any{"live": true})
+	got, err := onceResult[wire.ProcessLiveResult]("process-live", wire.ProcessLiveResult{Live: true})
 	if err != nil || !got.Live {
 		t.Fatalf("onceResult = %+v, %v", got, err)
 	}
 	if _, err := onceResult[wire.ProcessLiveResult]("process-live", "not an object"); err == nil {
-		t.Fatal("a malformed answer was read")
+		t.Fatal("an answer of another type was read")
 	}
 }
 
 func TestNotifyEventLaysOrchdsFieldsOverTheReport(t *testing.T) {
 	params := wire.NotifyParams{Key: "agent-a", OldState: orchd.AgentState("idle"), NewState: orchd.AgentState("asking"), Ts: "2026-01-01T00:00:00.000Z"}
-	event, err := notifyEvent(params, map[string]any{"type": "asking", "askCount": 1})
+	event, err := notifyEvent(params, orchd.HostIdentity{Id: "host-a", Name: "a", Os: "linux"}, true)
 	if err != nil {
 		t.Fatal(err)
 	}

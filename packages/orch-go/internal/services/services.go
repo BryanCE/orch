@@ -31,7 +31,7 @@ func settingsForLogLevel(manager types.SettingsManager) (value types.TunedSettin
 }
 
 // CreateServices builds a process's services once, at a root. Nothing below a root calls this. A client (the CLI, the web UI) runs on these; orchd adds what only it holds, its model catalogue, at its own root.
-func CreateServices(options ...ServicesOptions) types.Services {
+func CreateServices(options ...ServicesOptions) (types.Services, error) {
 	var opts ServicesOptions
 	if len(options) != 0 {
 		opts = options[0]
@@ -40,7 +40,11 @@ func CreateServices(options ...ServicesOptions) types.Services {
 	if opts.OrchDir != nil {
 		orchDir = *opts.OrchDir
 	} else {
-		orchDir = orchdir.EnvOrchDir(os.Getenv)
+		fromEnv, err := orchdir.EnvOrchDir(os.Getenv)
+		if err != nil {
+			return types.Services{}, err
+		}
+		orchDir = fromEnv
 	}
 	manager := opts.Settings
 	if manager == nil {
@@ -63,7 +67,7 @@ func CreateServices(options ...ServicesOptions) types.Services {
 		value := types.Host{Os: types.HostOs(detected.Os), Wsl: detected.Wsl}
 		resolvedHost = &value
 	}
-	return types.Services{OrchDir: orchDir, Settings: manager, Logger: logger, Host: *resolvedHost}
+	return types.Services{OrchDir: orchDir, Settings: manager, Logger: logger, Host: *resolvedHost}, nil
 }
 
 // DaemonServicesOf is orchd's services over a client's: the settings handler composed first, as the

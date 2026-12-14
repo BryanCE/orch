@@ -3,6 +3,7 @@ package setup
 import (
 	"fmt"
 	"net/url"
+	"slices"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -69,9 +70,11 @@ func RenderNotifyEntry(id string, config map[string]any) (map[string]any, error)
 			return nil, fmt.Errorf("command notifier requires a command")
 		}
 		entry["command"] = command
-	case "herdr", "tmux", "orca":
 	default:
-		return nil, fmt.Errorf("unknown notifier: %s", id)
+		// Any plexer may carry a notification; no other id names a sink.
+		if !slices.Contains(types.PlexerIds[:], types.BackendId(id)) {
+			return nil, fmt.Errorf("unknown notifier: %s", id)
+		}
 	}
 	if on, exists := config["on"]; exists {
 		states, ok := on.([]any)

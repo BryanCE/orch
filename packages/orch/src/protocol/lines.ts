@@ -5,6 +5,9 @@ import { BRIDGE_DELIVERY } from "./bridge.ts";
 import { NOTIFY_EVENT } from "./notify.ts";
 import { SCREEN_CHUNK } from "./screen.ts";
 
+/** The byte framing shared by every socket line. */
+export const SOCKET_FRAMING = { encoding: "utf-8", delimiter: "\n", unit: "one JSON value per line" } as const;
+
 export const RPC_ERROR = z.object({
   code: RPC_ERROR_CODE,
   message: z.string().describe("The human-readable message that says what went wrong."),

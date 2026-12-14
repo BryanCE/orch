@@ -328,7 +328,7 @@ func CmdMessage(ctx context.Context, services types.DaemonClient, args []string)
 		}
 	}
 	if allRefused {
-		commands.ExitCode = 1
+		commands.ExitCode = orchd.ExitCodeFailure
 	}
 	return nil
 }
@@ -583,7 +583,7 @@ func prepareSession(ctx context.Context, services types.DaemonClient, settings d
 	pin := spawn.ModelPin{Key: key, Handle: settings.Handle, Name: name, Model: tuning.Model, Thinking: types.ThinkingLevel(tuning.Thinking)}
 	warnings := spawn.PinModels(ctx, services, services.Logger, []spawn.ModelPin{pin})
 	if len(warnings) > 0 {
-		commands.ExitCode = 1
+		commands.ExitCode = orchd.ExitCodeFailure
 	}
 	return tuning, nil
 }

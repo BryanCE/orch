@@ -3,12 +3,13 @@ package notify
 
 import (
 	"fmt"
-	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"regexp"
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/text"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
@@ -274,22 +275,22 @@ func NotificationText(event map[string]any, colorize bool, summaryChars int) map
 }
 
 // NotifySinkLabel returns the display label for a notification sink.
-func NotifySinkLabel(sink map[string]any) string {
-	id := stringField(sink, "id")
-	switch id {
+func NotifySinkLabel(sink types.NotifyEntry) string {
+	switch sink.ID {
 	case "webhook":
-		return "webhook " + stringField(sink, "url")
+		if sink.URL == nil {
+			return "webhook "
+		}
+		return "webhook " + *sink.URL
 	case "command":
-		parts, ok := sink["command"].([]any)
-		if !ok {
+		if sink.Command == nil {
 			return "command "
 		}
-		values := make([]string, 0, len(parts))
-		for _, part := range parts {
-			values = append(values, fmt.Sprint(part))
+		if sink.Command.Argv != nil {
+			return "command " + strings.Join(sink.Command.Argv, " ")
 		}
-		return "command " + strings.Join(values, " ")
+		return "command "
 	default:
-		return id
+		return sink.ID
 	}
 }

@@ -1,47 +1,19 @@
 package status
 
 import (
-	"bytes"
 	"sort"
 
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 )
 
-// orderedField is one key of a JSON object and the value it holds.
-type orderedField struct {
-	Key   string
-	Value any
-}
-
-// orderedObject is a JSON object whose keys are written in the order they are listed.
-type orderedObject []orderedField
-
-// MarshalJSON writes the object with its keys in the order they are listed.
-func (object orderedObject) MarshalJSON() ([]byte, error) {
-	var buffer bytes.Buffer
-	buffer.WriteByte('{')
-	for i, field := range object {
-		if i > 0 {
-			buffer.WriteByte(',')
-		}
-		value, err := orchjson.Stringify(field.Value, false)
-		if err != nil {
-			return nil, err
-		}
-		buffer.WriteString(orchjson.Quote(field.Key) + ":" + value)
-	}
-	buffer.WriteByte('}')
-	return buffer.Bytes(), nil
-}
-
 // statusJSONText is the `--json` payload: the names, then the rows, each row without the hidden columns.
 func statusJSONText(names orchd.FleetNames, rows []orchd.StatusRow, hide map[string]struct{}) string {
-	visible := make([]orderedObject, len(rows))
+	visible := make([]orchjson.OrderedObject, len(rows))
 	for i, row := range rows {
 		visible[i] = FilterRowKeys(row, hide)
 	}
-	return orchjson.Text(orderedObject{
+	return orchjson.Text(orchjson.OrderedObject{
 		{Key: "names", Value: statusNames(rows, names)},
 		{Key: "rows", Value: visible},
 	}, true)
@@ -49,7 +21,7 @@ func statusJSONText(names orchd.FleetNames, rows []orchd.StatusRow, hide map[str
 
 // statusNames is the names object: each map's entries in the order the rows first name them, then any
 // name no row names, sorted by id.
-func statusNames(rows []orchd.StatusRow, names orchd.FleetNames) orderedObject {
+func statusNames(rows []orchd.StatusRow, names orchd.FleetNames) orchjson.OrderedObject {
 	agentIds := []string{}
 	spaceIds := []string{}
 	for _, row := range rows {
@@ -66,7 +38,7 @@ func statusNames(rows []orchd.StatusRow, names orchd.FleetNames) orderedObject {
 			spaceIds = append(spaceIds, *row.SpaceId.Ptr())
 		}
 	}
-	return orderedObject{
+	return orchjson.OrderedObject{
 		{Key: "agents", Value: namedEntries(agentIds, names.Agents)},
 		{Key: "spaces", Value: namedEntries(spaceIds, names.Spaces)},
 	}
@@ -74,8 +46,8 @@ func statusNames(rows []orchd.StatusRow, names orchd.FleetNames) orderedObject {
 
 // namedEntries is one names map as an object: the ids in the order given, each once, when the map names
 // them; then the rest of the map, sorted by id.
-func namedEntries(ids []string, names map[string]string) orderedObject {
-	entries := orderedObject{}
+func namedEntries(ids []string, names map[string]string) orchjson.OrderedObject {
+	entries := orchjson.OrderedObject{}
 	seen := map[string]bool{}
 	add := func(id string) {
 		name, named := names[id]
@@ -83,7 +55,7 @@ func namedEntries(ids []string, names map[string]string) orderedObject {
 			return
 		}
 		seen[id] = true
-		entries = append(entries, orderedField{Key: id, Value: name})
+		entries = append(entries, orchjson.OrderedField{Key: id, Value: name})
 	}
 	for _, id := range ids {
 		add(id)
@@ -104,8 +76,8 @@ func namedEntries(ids []string, names map[string]string) orderedObject {
 // handler built the row in: ENTITY's picked keys come first, then the keys STATUS_ROW extends with.
 // Optional keys are present only when the row has them. Nested objects follow their own schemas the same
 // way: host, lease, hostOffline and tokens each list their keys in schema order.
-func statusRowFields(row orchd.StatusRow) orderedObject {
-	fields := orderedObject{
+func statusRowFields(row orchd.StatusRow) orchjson.OrderedObject {
+	fields := orchjson.OrderedObject{
 		{Key: "key", Value: row.Key},
 		{Key: "paneId", Value: row.PaneId},
 		{Key: "managed", Value: row.Managed},
@@ -142,34 +114,34 @@ func statusRowFields(row orchd.StatusRow) orderedObject {
 		{Key: "rootAgentId", Value: row.RootAgentId},
 	}
 	if row.HostOffline != nil {
-		fields = append(fields, orderedField{Key: "hostOffline", Value: orderedObject{
+		fields = append(fields, orchjson.OrderedField{Key: "hostOffline", Value: orchjson.OrderedObject{
 			{Key: "lastSeen", Value: row.HostOffline.LastSeen},
 		}})
 	}
 	fields = append(fields,
-		orderedField{Key: "askedBy", Value: row.AskedBy},
-		orderedField{Key: "endReason", Value: row.EndReason},
+		orchjson.OrderedField{Key: "askedBy", Value: row.AskedBy},
+		orchjson.OrderedField{Key: "endReason", Value: row.EndReason},
 	)
 	if row.Warning != nil {
-		fields = append(fields, orderedField{Key: "warning", Value: row.Warning})
+		fields = append(fields, orchjson.OrderedField{Key: "warning", Value: row.Warning})
 	}
 	// The lease lists holderId then holderAlive, as STATUS_ROW's lease object does, or is null when unheld.
 	var lease any
 	if row.Lease != nil {
-		lease = orderedObject{
+		lease = orchjson.OrderedObject{
 			{Key: "holderId", Value: row.Lease.HolderId},
 			{Key: "holderAlive", Value: row.Lease.HolderAlive},
 		}
 	}
 	return append(fields,
-		orderedField{Key: "lease", Value: lease},
-		orderedField{Key: "leaseKnown", Value: row.LeaseKnown},
+		orchjson.OrderedField{Key: "lease", Value: lease},
+		orchjson.OrderedField{Key: "leaseKnown", Value: row.LeaseKnown},
 	)
 }
 
 // hostFields is a host identity as the HOST_IDENTITY schema emits it: id, name, os.
-func hostFields(host orchd.HostIdentity) orderedObject {
-	return orderedObject{
+func hostFields(host orchd.HostIdentity) orchjson.OrderedObject {
+	return orchjson.OrderedObject{
 		{Key: "id", Value: host.Id},
 		{Key: "name", Value: host.Name},
 		{Key: "os", Value: host.Os},
@@ -182,18 +154,18 @@ func tokenFields(tokens *orchd.TokenTotals) any {
 	if tokens == nil {
 		return nil
 	}
-	fields := orderedObject{}
+	fields := orchjson.OrderedObject{}
 	if tokens.Input != nil {
-		fields = append(fields, orderedField{Key: "input", Value: *tokens.Input})
+		fields = append(fields, orchjson.OrderedField{Key: "input", Value: *tokens.Input})
 	}
 	if tokens.Output != nil {
-		fields = append(fields, orderedField{Key: "output", Value: *tokens.Output})
+		fields = append(fields, orchjson.OrderedField{Key: "output", Value: *tokens.Output})
 	}
 	if tokens.CacheRead != nil {
-		fields = append(fields, orderedField{Key: "cacheRead", Value: *tokens.CacheRead})
+		fields = append(fields, orchjson.OrderedField{Key: "cacheRead", Value: *tokens.CacheRead})
 	}
 	if tokens.CacheWrite != nil {
-		fields = append(fields, orderedField{Key: "cacheWrite", Value: *tokens.CacheWrite})
+		fields = append(fields, orchjson.OrderedField{Key: "cacheWrite", Value: *tokens.CacheWrite})
 	}
 	return fields
 }

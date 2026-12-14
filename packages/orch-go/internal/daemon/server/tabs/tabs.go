@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 
 	"fmt"
-	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers"
@@ -106,7 +105,7 @@ func ResolveTabFor(ctx context.Context, state *server.DaemonState, backend types
 	if err != nil {
 		return orchd.BackendGroup{}, err
 	}
-	paneAction, err := orchjson.Reshape[orchd.PaneAction](map[string]string{"kind": "group"})
+	paneAction, err := orchd.NewPaneActionGroup(orchd.PaneActionGroup{Kind: orchd.Group})
 	if err != nil {
 		return orchd.BackendGroup{}, err
 	}
@@ -114,15 +113,19 @@ func ResolveTabFor(ctx context.Context, state *server.DaemonState, backend types
 	if err != nil {
 		return orchd.BackendGroup{}, err
 	}
-	result, err := orchjson.Reshape[map[string]json.RawMessage](outcome)
+	outcomeKind, err := outcome.Kind()
 	if err != nil {
 		return orchd.BackendGroup{}, fmt.Errorf("invalid pane result")
 	}
-	var outcomeKind string
-	_ = json.Unmarshal(result["kind"], &outcomeKind)
-	var groupID string
-	_ = json.Unmarshal(result["group"], &groupID)
-	if outcomeKind == "done" {
+	if outcomeKind == orchd.PaneOutcomeKindDone {
+		done, err := outcome.AsDone()
+		if err != nil {
+			return orchd.BackendGroup{}, fmt.Errorf("invalid pane result")
+		}
+		var groupID string
+		if done.Group != nil {
+			groupID = *done.Group
+		}
 		for _, group := range groupsInHome {
 			if group.Id == groupID {
 				return group, nil
@@ -195,7 +198,7 @@ func listTabs(ctx context.Context, state *server.DaemonState, backend types.Back
 		}
 		groupsInHome = filtered
 	}
-	return tabResultOf(map[string]any{"kind": "list", "tabs": groupsInHome})
+	return orchd.NewTabResultList(orchd.TabResultList{Kind: orchd.TabResult1KindList, Tabs: groupsInHome})
 }
 
 func newTab(ctx context.Context, state *server.DaemonState, backend types.Backend[types.BackendHandle], home types.GroupHomeRole[types.BackendHandle], caller orchd.Caller, action orchd.TabActionNew) (tabResult, error) {
@@ -215,7 +218,7 @@ func newTab(ctx context.Context, state *server.DaemonState, backend types.Backen
 			return tabResult{}, err
 		}
 		if listed.Home == nil {
-			return tabResultOf(map[string]any{"kind": "answer", "reason": "no-environment-role", "text": listed.Name + " has no home in this environment; tab new does not apply."})
+			return orchd.NewTabResultAnswer(orchd.TabResultAnswer{Kind: orchd.TabResult0KindAnswer, Reason: orchd.TabResult0ReasonNoEnvironmentRole, Text: listed.Name + " has no home in this environment; tab new does not apply."})
 		}
 		coordinate = listed.Home
 	}
@@ -228,7 +231,7 @@ func newTab(ctx context.Context, state *server.DaemonState, backend types.Backen
 			return tabResult{}, err
 		}
 	}
-	return tabResultOf(map[string]any{"kind": "created", "group": created.Group, "rootHandle": fmt.Sprint(created.RootHandle)})
+	return orchd.NewTabResultCreated(orchd.TabResultCreated{Kind: orchd.TabResult2KindCreated, Group: created.Group, RootHandle: fmt.Sprint(created.RootHandle)})
 }
 
 // TabVerb performs one tab verb on the caller's plexer, the one settings name.
@@ -243,7 +246,7 @@ func TabVerb(ctx context.Context, state *server.DaemonState, params wire.TabPara
 	}
 	homePointer := backend.GroupHome()
 	if homePointer == nil || *homePointer == nil {
-		return tabResultOf(map[string]any{"kind": "answer", "reason": "no-environment-role", "text": "this environment does not provide groups"})
+		return orchd.NewTabResultAnswer(orchd.TabResultAnswer{Kind: orchd.TabResult0KindAnswer, Reason: orchd.TabResult0ReasonNoEnvironmentRole, Text: "this environment does not provide groups"})
 	}
 	caller := params.Caller
 	actionData, err := json.Marshal(params.Action)
@@ -327,15 +330,15 @@ func TabVerb(ctx context.Context, state *server.DaemonState, params wire.TabPara
 				return tabResult{}, err
 			}
 		}
-		return tabResultOf(map[string]any{"kind": "done", "tab": map[string]any{"id": group.Id, "label": group.Label}})
+		done := orchd.TabResultDone{Kind: orchd.TabResult3KindDone}
+		done.Tab.Id = group.Id
+		done.Tab.Label = group.Label
+		return orchd.NewTabResultDone(done)
 	default:
 		return tabResult{}, fmt.Errorf("unknown tab action %s", action.Kind)
 	}
 }
 
-func tabResultOf(value any) (tabResult, error) {
-	return orchjson.Reshape[tabResult](value)
-}
 func jsonValue(value any) types.LogValue {
 	result, _ := json.Marshal(value)
 	return types.LogValue(result)

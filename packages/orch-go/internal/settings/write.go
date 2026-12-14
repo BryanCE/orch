@@ -1,14 +1,13 @@
 package settings
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"strings"
 
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/runtime"
 	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -234,37 +233,8 @@ func serializeSettingsRoot(file string, candidate any) (string, error) {
 	return writeEncodeValue(WithKeys(updated, parsed.Ignored)), nil
 }
 
-// writeOrderedField is one key of a JSON object with its encoded value.
-type writeOrderedField struct {
-	key   string
-	value json.RawMessage
-}
-
-// writeOrderedObject is a JSON object that encodes its keys in the order it holds them.
-type writeOrderedObject []writeOrderedField
-
-// MarshalJSON encodes the object with its keys in order.
-func (object writeOrderedObject) MarshalJSON() ([]byte, error) {
-	var buffer bytes.Buffer
-	buffer.WriteByte('{')
-	for index, field := range object {
-		if index > 0 {
-			buffer.WriteByte(',')
-		}
-		key, err := orchjson.Stringify(field.key, false)
-		if err != nil {
-			return nil, err
-		}
-		buffer.WriteString(key)
-		buffer.WriteByte(':')
-		buffer.Write(field.value)
-	}
-	buffer.WriteByte('}')
-	return buffer.Bytes(), nil
-}
-
 // writeDecodeOrdered reads the top level of a JSON object, keeping its key order.
-func writeDecodeOrdered(encoded string) (writeOrderedObject, error) {
+func writeDecodeOrdered(encoded string) (orchjson.OrderedObject, error) {
 	decoder := json.NewDecoder(strings.NewReader(encoded))
 	token, err := decoder.Token()
 	if err != nil {
@@ -273,7 +243,7 @@ func writeDecodeOrdered(encoded string) (writeOrderedObject, error) {
 	if delimiter, ok := token.(json.Delim); !ok || delimiter != '{' {
 		return nil, errors.New("settings root must be an object")
 	}
-	object := writeOrderedObject{}
+	object := orchjson.OrderedObject{}
 	for decoder.More() {
 		keyToken, err := decoder.Token()
 		if err != nil {
@@ -284,7 +254,7 @@ func writeDecodeOrdered(encoded string) (writeOrderedObject, error) {
 		if err := decoder.Decode(&raw); err != nil {
 			return nil, err
 		}
-		object = append(object, writeOrderedField{key: key, value: raw})
+		object = append(object, orchjson.OrderedField{Key: key, Value: raw})
 	}
 	return object, nil
 }
@@ -326,13 +296,13 @@ func serializeProjectRoot(file string, scope types.ProjectSettingsScope, candida
 	}
 	replaced := false
 	for index := range object {
-		if object[index].key == SCHEMA_VERSION_KEY {
-			object[index].value = json.RawMessage(version)
+		if object[index].Key == SCHEMA_VERSION_KEY {
+			object[index].Value = json.RawMessage(version)
 			replaced = true
 		}
 	}
 	if !replaced {
-		object = append(object, writeOrderedField{key: SCHEMA_VERSION_KEY, value: json.RawMessage(version)})
+		object = append(object, orchjson.OrderedField{Key: SCHEMA_VERSION_KEY, Value: json.RawMessage(version)})
 	}
 	text, err := orchjson.Stringify(object, true)
 	if err != nil {

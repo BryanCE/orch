@@ -1,4 +1,5 @@
 import { confirm, isCancel } from "@clack/prompts";
+import { EXIT_CODES } from "../protocol/cli.ts";
 import { reapUnreadableSettings } from "../settings/read.ts";
 import { automaticSettingsRepair } from "../settings/auto-repair.ts";
 import { settingsPath } from "../settings/schema.ts";
@@ -179,7 +180,7 @@ async function runDoctorPass(services: Services, interactive: boolean): Promise<
 async function finishSetup(services: Services, options: SetupOptions, integration: Integration): Promise<void> {
   if (integration.gaps.length) {
     process.stdout.write("Setup incomplete:\n" + integration.gaps.map((gap) => `  - ${gap}`).join("\n") + "\n");
-    process.exitCode = 1;
+    process.exitCode = EXIT_CODES.failure.code;
     return;
   }
   // The smoke spawns a real agent and spends real tokens, so it runs only when asked for.
@@ -266,7 +267,7 @@ export async function runFirstTimeSetup(services: Services, argv: string[], disp
   // `process.exitCode`, never `process.exit()`: exiting truncates whatever the
   // wizard already wrote (src/commands/index.ts:272 states the same rule).
   if (compositionUnrecorded(services.settings.currentOrNull())) {
-    process.exitCode = 1;
+    process.exitCode = EXIT_CODES.failure.code;
     return;
   }
   dispatch(argv);

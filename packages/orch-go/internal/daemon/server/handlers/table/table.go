@@ -4,10 +4,7 @@ package table
 
 import (
 	"context"
-
 	"fmt"
-	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
-	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"os"
 	"time"
 
@@ -63,13 +60,12 @@ func ReceiptID(context types.RpcRequestContext) *string {
 	return &id
 }
 
-// reshape reads one value as another shape that carries the same JSON.
-
 // onceResult reads what a request answered under a receipt as the result its method gives.
 func onceResult[R any](method string, answer any) (R, error) {
-	result, err := orchjson.Reshape[R](answer)
-	if err != nil {
-		return result, fmt.Errorf("%s: orchd answered a result this orch cannot read: %w", method, err)
+	result, ok := answer.(R)
+	if !ok {
+		var zero R
+		return zero, fmt.Errorf("%s: orchd answered a result this orch cannot read", method)
 	}
 	return result, nil
 }
@@ -133,15 +129,23 @@ func bare[R any](handler func(ctx context.Context) (R, error)) func(context.Cont
 }
 
 // notifyEvent composes the event a hud shows from what a harness reported and what orchd adds to it.
-func notifyEvent(params wire.NotifyParams, added map[string]any) (types.BridgeNotifyEvent, error) {
-	fields, err := orchjson.Reshape[map[string]any](params)
-	if err != nil {
-		return types.BridgeNotifyEvent{}, err
+func notifyEvent(params wire.NotifyParams, host orchd.HostIdentity, asking bool) (types.BridgeNotifyEvent, error) {
+	if asking {
+		return orchd.NewNotifyEventAsking(orchd.NotifyEventAsking{
+			Agent: params.Agent, AskCount: 1, Cost: params.Cost, GaveUp: false, Host: host,
+			Key: params.Key, LastError: params.LastError, Model: params.Model,
+			NewState: orchd.NotifyEvent1NewState(params.NewState), OldState: params.OldState,
+			Space: params.Space, Tab: params.Tab, Task: params.Task, Ts: params.Ts,
+			Type: orchd.NotifyEvent1Type("asking"),
+		})
 	}
-	for name, value := range added {
-		fields[name] = value
-	}
-	return orchjson.Reshape[types.BridgeNotifyEvent](fields)
+	return orchd.NewNotifyEventTransition(orchd.NotifyEventTransition{
+		Agent: params.Agent, Cost: params.Cost, Host: host, Key: params.Key,
+		LastError: params.LastError, Model: params.Model,
+		NewState: orchd.TransitionState(params.NewState), OldState: params.OldState,
+		Space: params.Space, Tab: params.Tab, Task: params.Task, Ts: params.Ts,
+		Type: orchd.NotifyEvent0Type("transition"),
+	})
 }
 
 // RpcHandlers is the handler of every RPC method, bound to one daemon state.
@@ -149,12 +153,7 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 	directory := state.Directory
 	services := state.Services
 	publish := func(event orchd.NotifyEvent) {
-		converted, err := orchjson.Reshape[types.NotifyEvent](event)
-		if err != nil {
-			services.Logger.Error("notify.publish_failed", orchlog.Fields(map[string]any{"message": err.Error()}), nil)
-			return
-		}
-		server.PublishFromOrchd(state, converted)
+		server.PublishFromOrchd(state, event)
 	}
 	installGrants := func(ctx context.Context) (types.GrantSettings, error) {
 		install, err := server.GlobalSettings(ctx, state)
@@ -216,7 +215,7 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 			if labels == nil {
 				return none, nil
 			}
-			return orchjson.Reshape[wire.EnvironmentLabelsResult](*labels)
+			return *labels, nil
 		},
 		PeerView: func(ctx context.Context, params wire.PeerViewParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.PeerViewResult, error) {
 			allSpaces := params.AllSpaces != nil && *params.AllSpaces
@@ -234,14 +233,14 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 			}
 			hud := activeHud(ctx, params.Key)
 			if params.NewState == orchd.AgentStateAsking {
-				composed, err := notifyEvent(params, map[string]any{"host": host, "type": "asking", "newState": "asking", "askCount": 1, "gaveUp": false})
+				composed, err := notifyEvent(params, host, true)
 				if err != nil {
 					return wire.NotifyResult{}, err
 				}
 				hud.Notify(composed, display)
 				return wire.NotifyResult{Ok: true}, nil
 			}
-			composed, err := notifyEvent(params, map[string]any{"host": host, "type": "transition", "newState": params.NewState})
+			composed, err := notifyEvent(params, host, false)
 			if err != nil {
 				return wire.NotifyResult{}, err
 			}
@@ -518,7 +517,7 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 			if err != nil {
 				return wire.MailTextResult{}, err
 			}
-			return orchjson.Reshape[wire.MailTextResult](mail)
+			return wire.MailTextResult{Id: mail.ID, Text: mail.Text}, nil
 		}),
 		Question:     withStore(state, handlers.RecordAgentQuestion),
 		AwaitAnswer:  withStore(state, handlers.AwaitAnswer),

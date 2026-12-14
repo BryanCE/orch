@@ -4,7 +4,7 @@ import type { OrchDir } from "../../types/core.ts";
 import { execFileSync } from "node:child_process";
 import * as files from "node:fs";
 import * as path from "node:path";
-import { getBackend, resolveBackend } from "../../backends/registry.ts";
+import { getBackend, getBackendOffering } from "../../backends/registry.ts";
 import { resolveAdapter } from "../../adapters/registry.ts";
 import { bindingPrerequisites, installCommand, PREREQUISITES } from "../../shared/prerequisites.ts";
 import { hostOs, isNixOs } from "../../host.ts";
@@ -315,7 +315,7 @@ async function diagnoseAdapters(orchDir: OrchDir, settings: OrchSettings, logger
  */
 function smokeBlocker(settings: OrchSettings): string | null {
   try {
-    if (!resolveBackend({ configured: "headless" }).isAvailable()) return "headless backend is unavailable here";
+    if (!getBackendOffering("none")?.isAvailable()) return "headless backend is unavailable here";
   } catch {
     return "headless backend is unavailable here";
   }

@@ -17,6 +17,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/host"
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
 	logpkg "github.com/BryanCE/orch/packages/orch-go/internal/log"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
@@ -352,7 +353,7 @@ func reportDaemonDown(jsonOut bool, reason string) {
 	} else {
 		writeText(reason + "\n")
 	}
-	ExitCode = 1
+	ExitCode = orchd.ExitCodeFailure
 }
 
 func statusDaemon(ctx context.Context, orchDir types.OrchDir, jsonOut bool, timeoutMs int64) error {

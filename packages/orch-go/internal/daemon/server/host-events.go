@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/agentstate"
-	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
@@ -86,8 +85,6 @@ func floatOrZero(value *float64) float64 {
 	return *value
 }
 
-func hostEventStringPointer(value string) *string { return &value }
-
 // stringPointer returns a pointer to a copy of value.
 func stringPointer(value string) *string { return &value }
 
@@ -127,8 +124,12 @@ func ApplyHostEvent(ctx context.Context, state *DaemonState, host types.LinkedHo
 					return err
 				}
 			}
+			agent, err := eventAgent(event)
+			if err != nil {
+				return err
+			}
 			name := eventKey(event)
-			if agent := eventAgent(event); agent != nil {
+			if agent != nil {
 				name = *agent
 			}
 			newState, err := eventNewState(event)
@@ -153,25 +154,78 @@ func RelayedEvent(ctx context.Context, db *store.Store, event orchd.NotifyEvent)
 	if err != nil {
 		return orchd.NotifyEvent{}, err
 	}
-	fields, err := orchjson.Reshape[map[string]json.RawMessage](event)
+	var spawnedBy, spawnedByLabel, holder *string
+	if view != nil {
+		spawnedBy = view.SpawnedBy
+		spawnedByLabel = view.SpawnedByName
+		if view.HeldBy != nil {
+			holder = stringPointer(view.HeldBy.OrchId)
+		}
+	}
+	kind, err := event.Kind()
 	if err != nil {
 		return orchd.NotifyEvent{}, err
 	}
-	delete(fields, "spawnedBy")
-	delete(fields, "holder")
-	delete(fields, "spawnedByLabel")
-	if view != nil {
-		if view.SpawnedBy != nil {
-			fields["spawnedBy"], _ = json.Marshal(*view.SpawnedBy)
+	var relayed orchd.NotifyEvent
+	switch kind {
+	case orchd.NotifyEventKindTransition:
+		value, err := event.AsTransition()
+		if err != nil {
+			return orchd.NotifyEvent{}, err
 		}
-		if view.SpawnedByName != nil {
-			fields["spawnedByLabel"], _ = json.Marshal(*view.SpawnedByName)
+		value.SpawnedBy, value.SpawnedByLabel, value.Holder = spawnedBy, spawnedByLabel, holder
+		if err := relayed.FromNotifyEvent0(value); err != nil {
+			return orchd.NotifyEvent{}, err
 		}
-		if view.HeldBy != nil {
-			fields["holder"], _ = json.Marshal(view.HeldBy.OrchId)
+	case orchd.NotifyEventKindAsking:
+		value, err := event.AsAsking()
+		if err != nil {
+			return orchd.NotifyEvent{}, err
 		}
+		value.SpawnedBy, value.SpawnedByLabel, value.Holder = spawnedBy, spawnedByLabel, holder
+		if err := relayed.FromNotifyEvent1(value); err != nil {
+			return orchd.NotifyEvent{}, err
+		}
+	case orchd.NotifyEventKindMessage:
+		value, err := event.AsMessage()
+		if err != nil {
+			return orchd.NotifyEvent{}, err
+		}
+		value.SpawnedBy, value.SpawnedByLabel, value.Holder = spawnedBy, spawnedByLabel, holder
+		if err := relayed.FromNotifyEvent2(value); err != nil {
+			return orchd.NotifyEvent{}, err
+		}
+	case orchd.NotifyEventKindClosed:
+		value, err := event.AsClosed()
+		if err != nil {
+			return orchd.NotifyEvent{}, err
+		}
+		value.SpawnedBy, value.SpawnedByLabel, value.Holder = spawnedBy, spawnedByLabel, holder
+		if err := relayed.FromNotifyEvent3(value); err != nil {
+			return orchd.NotifyEvent{}, err
+		}
+	case orchd.NotifyEventKindHarness:
+		value, err := event.AsHarness()
+		if err != nil {
+			return orchd.NotifyEvent{}, err
+		}
+		value.SpawnedBy, value.SpawnedByLabel, value.Holder = spawnedBy, spawnedByLabel, holder
+		if err := relayed.FromNotifyEvent4(value); err != nil {
+			return orchd.NotifyEvent{}, err
+		}
+	case orchd.NotifyEventKindTask:
+		value, err := event.AsTask()
+		if err != nil {
+			return orchd.NotifyEvent{}, err
+		}
+		value.SpawnedBy, value.SpawnedByLabel, value.Holder = spawnedBy, spawnedByLabel, holder
+		if err := relayed.FromNotifyEvent5(value); err != nil {
+			return orchd.NotifyEvent{}, err
+		}
+	default:
+		return orchd.NotifyEvent{}, fmt.Errorf("event kind %s is not relayed", kind)
 	}
-	return orchjson.Reshape[orchd.NotifyEvent](fields)
+	return relayed, nil
 }
 
 // ReconcileHostAgents brings this host's references level with what a linked host's orchd holds now of the agents
@@ -249,10 +303,10 @@ func eventFromRow(view orchd.AgentView, host types.LinkedHost, row *orchd.Status
 			lastError = row.EndReason
 		}
 	} else {
-		lastError = hostEventStringPointer(fmt.Sprintf("%s no longer holds this agent", host.Name))
+		lastError = stringPointer(fmt.Sprintf("%s no longer holds this agent", host.Name))
 	}
 	base := orchd.NotifyEventTransition{
-		Agent: hostEventStringPointer(view.Name), Cost: cost, DispatchId: dispatchID,
+		Agent: stringPointer(view.Name), Cost: cost, DispatchId: dispatchID,
 		Host: view.Environment.Host, Key: view.Id, LastError: lastError, LastText: lastText,
 		Model: model, Name: orchd.PatchSet(view.Name), OldState: oldState, Space: view.Environment.Space,
 		Tab: nil, Task: task, Ts: now.UTC().Truncate(time.Millisecond).Format("2006-01-02T15:04:05.000Z"),
@@ -265,7 +319,7 @@ func eventFromRow(view orchd.AgentView, host types.LinkedHost, row *orchd.Status
 		base.SpawnedByLabel = view.SpawnedByName
 	}
 	if view.HeldBy != nil {
-		base.Holder = hostEventStringPointer(view.HeldBy.OrchId)
+		base.Holder = stringPointer(view.HeldBy.OrchId)
 	}
 	if newState == orchd.AgentStateAsking {
 		asking := orchd.NotifyEventAsking{
@@ -329,28 +383,64 @@ func eventKey(event orchd.NotifyEvent) string {
 	return ""
 }
 
-func eventAgent(event orchd.NotifyEvent) *string {
-	fields, err := orchjson.Reshape[map[string]json.RawMessage](event)
-	if err != nil || len(fields["agent"]) == 0 || string(fields["agent"]) == "null" {
-		return nil
+// eventAgent is the id of the agent the event is about, or nil when its session has none.
+func eventAgent(event orchd.NotifyEvent) (*string, error) {
+	kind, err := event.Kind()
+	if err != nil {
+		return nil, err
 	}
-	var agent string
-	if json.Unmarshal(fields["agent"], &agent) != nil {
-		return nil
+	switch kind {
+	case orchd.NotifyEventKindTransition:
+		value, err := event.AsTransition()
+		return value.Agent, err
+	case orchd.NotifyEventKindAsking:
+		value, err := event.AsAsking()
+		return value.Agent, err
+	case orchd.NotifyEventKindMessage:
+		value, err := event.AsMessage()
+		return value.Agent, err
+	case orchd.NotifyEventKindClosed:
+		value, err := event.AsClosed()
+		return value.Agent, err
+	case orchd.NotifyEventKindHarness:
+		value, err := event.AsHarness()
+		return value.Agent, err
+	case orchd.NotifyEventKindTask:
+		value, err := event.AsTask()
+		return value.Agent, err
+	default:
+		return nil, fmt.Errorf("event kind %s names no agent", kind)
 	}
-	return &agent
 }
 
+// eventNewState is the state the event moves the agent into.
 func eventNewState(event orchd.NotifyEvent) (string, error) {
-	fields, err := orchjson.Reshape[map[string]json.RawMessage](event)
+	kind, err := event.Kind()
 	if err != nil {
 		return "", err
 	}
-	var state string
-	if err := json.Unmarshal(fields["newState"], &state); err != nil {
-		return "", err
+	switch kind {
+	case orchd.NotifyEventKindTransition:
+		value, err := event.AsTransition()
+		return string(value.NewState), err
+	case orchd.NotifyEventKindAsking:
+		value, err := event.AsAsking()
+		return string(value.NewState), err
+	case orchd.NotifyEventKindMessage:
+		value, err := event.AsMessage()
+		return string(value.NewState), err
+	case orchd.NotifyEventKindClosed:
+		value, err := event.AsClosed()
+		return string(value.NewState), err
+	case orchd.NotifyEventKindHarness:
+		value, err := event.AsHarness()
+		return string(value.NewState), err
+	case orchd.NotifyEventKindTask:
+		value, err := event.AsTask()
+		return string(value.NewState), err
+	default:
+		return "", fmt.Errorf("event kind %s has no new state", kind)
 	}
-	return state, nil
 }
 
 func logHostAgentReconciled(logger types.Logger, host, agent string, from, to orchd.AgentState) {

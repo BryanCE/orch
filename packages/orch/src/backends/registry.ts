@@ -3,6 +3,7 @@ import { heldBackend } from "./held/index.ts";
 import { herdrBackend } from "./herdr/index.ts";
 import { tmuxBackend } from "./tmux/index.ts";
 import { orcaBackend } from "./orca/index.ts";
+import type { StdioKind } from "../types/form.ts";
 import type { Backend } from "../types/backend.ts";
 
 /** The environment that places an agent nowhere, which a daemon-owned launch
@@ -27,6 +28,11 @@ export function registerBackend(backend: Backend): void {
 /** Find a backend by id. */
 export function getBackend(id: string): Backend | undefined {
   return backends.get(id);
+}
+
+/** Find a registered backend that offers the given stdio kind. */
+export function getBackendOffering(stdio: StdioKind): Backend | undefined {
+  return allBackends().find((backend) => backend.offers.includes(stdio));
 }
 
 /** Return all registered backends in registration order. */

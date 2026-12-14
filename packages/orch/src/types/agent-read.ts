@@ -2,7 +2,6 @@
 // tail of its session. The same shapes answer a caller here and a linked host's orchd.
 import type { SessionView } from "../protocol/shapes/session.ts";
 import type { JsonValue } from "../protocol/shapes/json.ts";
-import type { LogLevel } from "./core.ts";
 
 /** Where a result came from: the run that settled, the status report, the run history, or
  *  the harness's own session. */

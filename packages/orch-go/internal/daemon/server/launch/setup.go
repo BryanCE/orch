@@ -551,9 +551,8 @@ func diagnoseAdapters(orchDir types.OrchDir, settings types.OrchSettings, logger
 // smokeBlocker is why a headless smoke round-trip cannot run here, or nil when it can. The smoke launches the default
 // adapter's binary, so a missing harness is as disqualifying as a missing backend.
 func smokeBlocker(ctx context.Context, getenv func(string) string, settings types.OrchSettings) *string {
-	headless := string(types.BackendIdHeadless)
-	backend, err := registry.ResolveBackend(ctx, registry.ResolveBackendOptions{Configured: &headless})
-	if err != nil {
+	backend, found := registry.GetBackendOffering(types.StdioKindNone)
+	if !found {
 		return stringPtr("headless backend is unavailable here")
 	}
 	available, err := backend.IsAvailable(ctx)

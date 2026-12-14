@@ -112,12 +112,12 @@ func TestConstantsSourceWritesTheCLI(t *testing.T) {
 		"x-orch-constants": {"orchHome": {"env": "ORCH_DIR"}},
 		"x-orch-errors": {"statusByCode": {}, "methodsByCode": {}},
 		"x-orch-settings-defaults": {},
-		"x-orch-cli": { "commands": [ {"name": "status"} ], "globalFlags": [] }
+		"x-orch-cli": { "commands": [ {"name": "status"} ], "globalFlags": [], "exitCodes": [{"name":"success","code":0,"meaning":"ok"}] }
 	}`))
 	if err != nil {
 		t.Fatal(err)
 	}
-	assertContains(t, string(source), `const CLIJSON = "{\"commands\":[{\"name\":\"status\"}],\"globalFlags\":[]}"`)
+	assertContains(t, string(source), `const CLIJSON = "{\"commands\":[{\"name\":\"status\"}],\"globalFlags\":[],\"exitCodes\":[{\"name\":\"success\",\"code\":0,\"meaning\":\"ok\"}]}"`)
 }
 
 func TestRoutesSourceReadsTheFieldsOfAMethod(t *testing.T) {

@@ -73,7 +73,8 @@ function componentRef(name: string): Record<string, string> {
   return { $ref: `${COMPONENTS_REF}${name}` };
 }
 
-/** Add OpenAPI discriminators to unions whose object variants share a required, distinct const tag. */
+/** Add an OpenAPI discriminator to each union whose variants are all named components that share a required
+ *  property with a different const in each. A union with an inline variant gets none: OpenAPI does not allow it. */
 function addDiscriminators(document: unknown): void {
   if (!isRecord(document) || !isRecord(document.components) || !isRecord(document.components.schemas)) return;
   const components = document.components.schemas;
@@ -103,17 +104,14 @@ function addDiscriminators(document: unknown): void {
       if (!requiredProperties(first).has(property)) continue;
       const values = objects.map((schema) => schema === undefined || !isRecord(schema.properties) ? undefined : tagValue(schema.properties[property]));
       if (values.some((value) => value === undefined) || new Set(values).size !== variants.length) continue;
-      const result: Record<string, unknown> = { propertyName: property };
-      if (variants.every((variant) => isRecord(variant) && typeof variant.$ref === "string")) {
-        const mapping: Record<string, string> = {};
-        for (const [index, variant] of variants.entries()) {
-          const value = values[index];
-          if (typeof value !== "string" || !isRecord(variant) || typeof variant.$ref !== "string") return undefined;
-          mapping[value] = variant.$ref;
-        }
-        result.mapping = mapping;
+      // OpenAPI allows a discriminator only over named variants, so every variant must be a $ref.
+      const mapping: Record<string, string> = {};
+      for (const [index, variant] of variants.entries()) {
+        const value = values[index];
+        if (typeof value !== "string" || !isRecord(variant) || typeof variant.$ref !== "string") return undefined;
+        mapping[value] = variant.$ref;
       }
-      return result;
+      return { propertyName: property, mapping };
     }
     return undefined;
   }
@@ -150,6 +148,24 @@ function named(components: Record<string, unknown>, name: string, schema: unknow
   if (Object.hasOwn(components, name)) throw new Error(`openapi: ${name} is already a component`);
   components[name] = isRecord(schema) && typeof schema.description !== "string" ? { description, ...schema } : schema;
   return componentRef(name);
+}
+
+/** Compare schemas without documentation text, which describes a use rather than its shape. */
+function withoutDescriptions(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(withoutDescriptions);
+  if (!isRecord(value)) return value;
+  return Object.fromEntries(Object.entries(value)
+    .filter(([key]) => key !== "description")
+    .map(([key, child]) => [key, withoutDescriptions(child)]));
+}
+
+/** Reuse a named component when a method body has the same structural schema. */
+function namedBody(components: Record<string, unknown>, name: string, schema: unknown, description: string): unknown {
+  const shape = JSON.stringify(withoutDescriptions(schema));
+  for (const [componentName, component] of Object.entries(components)) {
+    if (JSON.stringify(withoutDescriptions(component)) === shape) return componentRef(componentName);
+  }
+  return named(components, name, schema, description);
 }
 
 /** A stream method's 200 answer: its reply or error line, then each line it pushes, one per line. */
@@ -223,7 +239,7 @@ function methodOperation(method: string, entry: unknown, pushed: unknown, compon
   const body = Object.keys(bodyProperties).length === 0 ? {} : {
     requestBody: {
       required: bodyRequired.length > 0,
-      content: { [CONTENT_TYPES.json]: { schema: named(components, `${typeName(method)}Body`, {
+      content: { [CONTENT_TYPES.json]: { schema: namedBody(components, `${typeName(method)}Body`, {
         type: "object",
         properties: bodyProperties,
         ...(bodyRequired.length === 0 ? {} : { required: bodyRequired }),

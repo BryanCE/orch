@@ -10,7 +10,6 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn"
-	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
@@ -57,19 +56,6 @@ func homePlexer(ctx context.Context, state *server.DaemonState) (string, spaceHo
 
 // spaceHomeRole is the role that holds a space as a home in a plexer.
 type spaceHomeRole = types.SpaceHomeRole[types.BackendHandle]
-
-// spaceFocusAnswer is the answer to focusing a space with no home to focus.
-type spaceFocusAnswer struct {
-	Outcome string `json:"outcome"`
-	Reason  string `json:"reason"`
-	Text    string `json:"text"`
-}
-
-// spaceFocusFocused is the answer to focusing a space's home.
-type spaceFocusFocused struct {
-	Outcome string         `json:"outcome"`
-	Space   orchd.SpaceRow `json:"space"`
-}
 
 // drivableHome is the home a recorded coordinate names, when this plexer composes the role that
 // opened it.
@@ -233,10 +219,10 @@ func FocusSpace(ctx context.Context, state *server.DaemonState, params wire.Spac
 	}
 	role, coordinate, ok := drivableHome(plexerHome, space)
 	if !ok {
-		return orchjson.Reshape[wire.SpaceFocusResult](spaceFocusAnswer{Outcome: "answer", Reason: "no-environment-role", Text: fmt.Sprintf("%s has no home in this environment; focus does not apply.", space.Name)})
+		return orchd.NewSpaceFocusResultAnswer(orchd.EnvironmentAnswer{Outcome: orchd.EnvironmentAnswerOutcomeAnswer, Reason: orchd.EnvironmentAnswerReasonNoEnvironmentRole, Text: fmt.Sprintf("%s has no home in this environment; focus does not apply.", space.Name)})
 	}
 	if err := role.Focus(ctx, coordinate); err != nil {
 		return wire.SpaceFocusResult{}, err
 	}
-	return orchjson.Reshape[wire.SpaceFocusResult](spaceFocusFocused{Outcome: "focused", Space: orchd.SpaceRow{Id: space.Id, Name: space.Name}})
+	return orchd.NewSpaceFocusResultFocused(orchd.SpaceFocusResult1{Outcome: orchd.Focused, Space: orchd.SpaceRow{Id: space.Id, Name: space.Name}})
 }

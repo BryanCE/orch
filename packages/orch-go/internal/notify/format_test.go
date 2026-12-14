@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 func TestFormatParity(t *testing.T) {
@@ -25,7 +26,7 @@ func TestFormatParity(t *testing.T) {
 		case "payload":
 			Payload(parity.Arg[map[string]any](t, call, 0), int(parity.Arg[float64](t, call, 1)))
 		case "notifySinkLabel":
-			NotifySinkLabel(parity.Arg[map[string]any](t, call, 0))
+			NotifySinkLabel(parity.Arg[types.NotifyEntry](t, call, 0))
 		default:
 			t.Fatalf("unknown parity function %q", call.Fn)
 		}
@@ -45,7 +46,7 @@ func TestFormatParity(t *testing.T) {
 			case "payload":
 				got = Payload(parity.Arg[map[string]any](t, call, 0), int(parity.Arg[float64](t, call, 1)))
 			case "notifySinkLabel":
-				got = NotifySinkLabel(parity.Arg[map[string]any](t, call, 0))
+				got = NotifySinkLabel(parity.Arg[types.NotifyEntry](t, call, 0))
 			}
 			parity.Same(t, call, got)
 		}

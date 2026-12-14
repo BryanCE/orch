@@ -10,6 +10,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
@@ -282,14 +283,14 @@ func statusHide(names []string) StatusHide {
 }
 
 // FilterRowKeys is a row's keys in the STATUS_ROW schema's order, without the keys of the hidden columns.
-func FilterRowKeys(row orchd.StatusRow, columns map[string]struct{}) orderedObject {
+func FilterRowKeys(row orchd.StatusRow, columns map[string]struct{}) orchjson.OrderedObject {
 	hidden := map[string]bool{}
 	for column := range columns {
 		for _, key := range StatusColumnKeys[column] {
 			hidden[key] = true
 		}
 	}
-	visible := orderedObject{}
+	visible := orchjson.OrderedObject{}
 	for _, field := range statusRowFields(row) {
 		if !hidden[field.Key] {
 			visible = append(visible, field)

@@ -80,6 +80,33 @@ func unescapeLineSeparators(text string) string {
 	return out.String()
 }
 
+// OrderedField is one key of a JSON object and the value it holds.
+type OrderedField struct {
+	Key   string
+	Value any
+}
+
+// OrderedObject is a JSON object whose keys are written in the order they are listed.
+type OrderedObject []OrderedField
+
+// MarshalJSON writes the object with its keys in the order they are listed.
+func (object OrderedObject) MarshalJSON() ([]byte, error) {
+	var buffer bytes.Buffer
+	buffer.WriteByte('{')
+	for index, field := range object {
+		if index > 0 {
+			buffer.WriteByte(',')
+		}
+		value, err := Stringify(field.Value, false)
+		if err != nil {
+			return nil, err
+		}
+		buffer.WriteString(Quote(field.Key) + ":" + value)
+	}
+	buffer.WriteByte('}')
+	return buffer.Bytes(), nil
+}
+
 // Stringify is JSON.stringify(value), or JSON.stringify(value, null, 2) when indent is set.
 func Stringify(value any, indent bool) (string, error) {
 	if indent {

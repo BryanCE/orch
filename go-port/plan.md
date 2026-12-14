@@ -129,8 +129,10 @@ The goal is the full port, so work always moves forward. A checkpoint is where t
 | 5 | `status`, `result` and `questions` in `cmd/orch`, each with its verb parity test; `cmd/orch-status` deleted | `go build ./cmd/orch`, then each verb beside its TypeScript verb on a live fleet | `bun check` is clean; every verb parity test passes; the live outputs match |
 | 6 | The spec for slice 3, the Go orchd, written into this file | reads it | Bryan agrees to it |
 
-## Open: what a Go orch runs under
-`runtime.ts` reads which JavaScript runtime orch runs under, and `daemon/client/process.ts` starts orchd as that runtime plus the entry script. A Go orch is one binary with no interpreter. The Go port of `runningRuntime` takes the versions table as a parameter so its logic is in parity. Undecided: what the Go binary passes there, how it starts its own orchd, and whether `OrchRuntime` gains a value for it. This is settled with the Go `cmd/orch` and orchd slice.
+## What a Go orch runs under
+A Go orch is one binary with no interpreter. `orch-go` starts the `orchd` binary that sits beside it, with the same name suffix: `internal/daemon/client/process.go` `DaemonEntrypoint` returns `ORCHD_ENTRYPOINT` when it is set, else the sibling binary. `orch` starts `dist/daemon/orchd.js` under its JavaScript runtime. Either CLI talks to either orchd.
+
+`OrchRuntime` has no value for Go. The `runtime` setting names the JavaScript runtime that runs the harness-side TypeScript orch still ships: the pi extension and the Claude mod. The Go port of `runningRuntime` takes the versions table as a parameter so its logic matches TypeScript; a Go binary passes an empty table and reads `node`.
 
 ## Open: the code under `extensions/`
 `packages/orch/extensions/` holds 3,393 lines of per-harness code. `src/` imports nine of its files, 286 lines: the session-env files, which the generated `orchd.SessionEnvs` already covers, three tool vocabularies, and the codex event reader. Those port to `internal/extensions/<harness>/`. The rest runs inside a harness: a pi extension is TypeScript that pi loads, and it cannot be Go. Undecided: which of the remaining extension code a Go orch ships as it is and which it replaces with a Go program, such as a hook that a harness starts as a command.

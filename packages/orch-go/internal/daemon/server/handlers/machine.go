@@ -2,8 +2,6 @@ package handlers
 
 import (
 	"context"
-
-	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"os"
 	"sync"
 	"time"
@@ -41,14 +39,93 @@ func builtinNotifiers() []types.Notifier {
 	return sinks.CreateBuiltinNotifiers(os.Getenv, sinks.ExistingSoundFile, run.Exec, soundPlayable, playSound, notify.PostWebhook)
 }
 
-// sinkFields is one configured sink as the notify label reads it.
-func sinkFields(sink types.NotifyEntry) (map[string]any, error) {
-	return orchjson.Reshape[map[string]any](sink)
+// checkFindings is what doctor's results read as over the socket: each fix described, never carried.
+func checkFindings(results []types.CheckResult) []orchd.CheckFinding {
+	if results == nil {
+		return nil
+	}
+	findings := make([]orchd.CheckFinding, len(results))
+	for index, result := range results {
+		findings[index] = orchd.CheckFinding{
+			Backends:       checkBackendsOf(result.Backends),
+			Detail:         result.Detail,
+			Fix:            checkFixOf(result.Fix),
+			Id:             result.ID,
+			IgnoredRecords: checkIgnoredOf(result.IgnoredRecords),
+			Label:          result.Label,
+			Status:         result.Status,
+		}
+	}
+	return findings
 }
 
-// checkFindings is what doctor's results read as over the socket: each fix described, never carried.
-func checkFindings(results []types.CheckResult) ([]orchd.CheckFinding, error) {
-	return orchjson.Reshape[[]orchd.CheckFinding](results)
+// checkBackendsOf is the backend reports one check looked at, nil when the check carries none.
+func checkBackendsOf(reports []types.DoctorBackendReport) *[]struct {
+	Active        *bool     `json:"active,omitempty"`
+	Detected      *bool     `json:"detected,omitempty"`
+	Enabled       *bool     `json:"enabled,omitempty"`
+	Id            string    `json:"id"`
+	InsideSession bool      `json:"insideSession"`
+	Roles         *[]string `json:"roles,omitempty"`
+	Space         *string   `json:"space"`
+} {
+	if reports == nil {
+		return nil
+	}
+	backends := make([]struct {
+		Active        *bool     `json:"active,omitempty"`
+		Detected      *bool     `json:"detected,omitempty"`
+		Enabled       *bool     `json:"enabled,omitempty"`
+		Id            string    `json:"id"`
+		InsideSession bool      `json:"insideSession"`
+		Roles         *[]string `json:"roles,omitempty"`
+		Space         *string   `json:"space"`
+	}, len(reports))
+	for index, report := range reports {
+		backends[index].Active = report.Active
+		backends[index].Detected = report.Detected
+		backends[index].Enabled = report.Enabled
+		backends[index].Id = report.ID
+		backends[index].InsideSession = report.InsideSession
+		if report.Roles != nil {
+			backends[index].Roles = &report.Roles
+		}
+		backends[index].Space = report.Space
+	}
+	return &backends
+}
+
+// checkFixOf is the fix one check offers, nil when it offers none.
+func checkFixOf(fix *types.FixDescriptor) *struct {
+	Description string `json:"description"`
+	Destructive *bool  `json:"destructive,omitempty"`
+} {
+	if fix == nil {
+		return nil
+	}
+	return &struct {
+		Description string `json:"description"`
+		Destructive *bool  `json:"destructive,omitempty"`
+	}{Description: fix.Description, Destructive: fix.Destructive}
+}
+
+// checkIgnoredOf is the malformed records one check skipped, nil when it skipped none.
+func checkIgnoredOf(records []types.IgnoredPresenceRecord) *[]struct {
+	Path   string `json:"path"`
+	Reason string `json:"reason"`
+} {
+	if len(records) == 0 {
+		return nil
+	}
+	ignored := make([]struct {
+		Path   string `json:"path"`
+		Reason string `json:"reason"`
+	}, len(records))
+	for index, record := range records {
+		ignored[index].Path = record.Path
+		ignored[index].Reason = record.Reason
+	}
+	return &ignored
 }
 
 // doctorContextOf is what orchd runs doctor with on this machine, for the project the asking CLI sits
@@ -99,22 +176,14 @@ func DoctorRun(ctx context.Context, state *server.DaemonState, params wire.Docto
 		return wire.DoctorResult{}, err
 	}
 	if !params.Fix {
-		findings, err := checkFindings(initial)
-		if err != nil {
-			return wire.DoctorResult{}, err
-		}
-		return wire.DoctorResult{Results: findings, Changes: []string{}}, nil
+		return wire.DoctorResult{Results: checkFindings(initial), Changes: []string{}}, nil
 	}
 	if params.Only == nil {
 		settled, err := doctor.ApplyFixesUntilSettled(initial, rerun)
 		if err != nil {
 			return wire.DoctorResult{}, err
 		}
-		findings, err := checkFindings(settled.Results)
-		if err != nil {
-			return wire.DoctorResult{}, err
-		}
-		return wire.DoctorResult{Results: findings, Changes: settled.Applied}, nil
+		return wire.DoctorResult{Results: checkFindings(settled.Results), Changes: settled.Applied}, nil
 	}
 	named := map[string]bool{}
 	for _, id := range params.Only {
@@ -134,11 +203,7 @@ func DoctorRun(ctx context.Context, state *server.DaemonState, params wire.Docto
 	if err != nil {
 		return wire.DoctorResult{}, err
 	}
-	findings, err := checkFindings(results)
-	if err != nil {
-		return wire.DoctorResult{}, err
-	}
-	return wire.DoctorResult{Results: findings, Changes: fixed.Applied}, nil
+	return wire.DoctorResult{Results: checkFindings(results), Changes: fixed.Applied}, nil
 }
 
 // NotifyTest sends one test event in `state` to every configured sink; each answers whether it delivered.
@@ -172,27 +237,16 @@ func NotifyTest(ctx context.Context, state *server.DaemonState, params wire.Noti
 		return wire.NotifyTestResult{}, err
 	}
 	results := make([]notifyTestOutcome, len(settings.Notify))
-	failures := make([]error, len(settings.Notify))
 	var group sync.WaitGroup
 	for index, sink := range settings.Notify {
 		group.Add(1)
 		go func() {
 			defer group.Done()
-			fields, err := sinkFields(sink)
-			if err != nil {
-				failures[index] = err
-				return
-			}
 			delivered, err := sinks.Deliver(ctx, services.OrchDir, settings, sink, types.NotifyEvent(event), services.Logger, os.Getenv, sinks.ExistingSoundFile, run.Exec, soundPlayable, playSound, notify.PostWebhook)
-			results[index] = notifyTestOutcome{Sink: notify.NotifySinkLabel(fields), Ok: err == nil && delivered}
+			results[index] = notifyTestOutcome{Sink: notify.NotifySinkLabel(sink), Ok: err == nil && delivered}
 		}()
 	}
 	group.Wait()
-	for _, failure := range failures {
-		if failure != nil {
-			return wire.NotifyTestResult{}, failure
-		}
-	}
 	return wire.NotifyTestResult{Results: results}, nil
 }
 

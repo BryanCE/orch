@@ -143,7 +143,7 @@ func reportClose(ctx context.Context, services CloseServices, outcome closeSweep
 	// The exit code is set, never exited on: the JSON above is buffered, and exiting here
 	// truncates the very payload a caller reads to find out WHICH target failed.
 	if requested > 0 && outcome.ok != requested {
-		commands.ExitCode = 1
+		commands.ExitCode = orchd.ExitCodeFailure
 	}
 	return nil
 }

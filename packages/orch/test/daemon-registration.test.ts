@@ -10,6 +10,8 @@ import { endpointPaths } from "../src/daemon/client/wire.ts";
 import { daemonDiscoveryFiles, daemonRuntimeFiles } from "../src/daemon/client/runtime-files.ts";
 import { hostOs } from "../src/host.ts";
 import { removeTempDir, tempOrchDir } from "../test/helpers/tempdir.ts";
+import { writeLock } from "./helpers/lock.ts";
+import { posixOnlyTest } from "./helpers/host.ts";
 
 import type { OrchDir } from "../src/types/core.ts";
 const oldDiscovery = process.env.ORCH_DAEMON_DISCOVERY_DIR;
@@ -74,11 +76,7 @@ describe("machine daemon registration", () => {
     const other = spawn(process.execPath, [keepalive], { stdio: "ignore" });
     if (other.pid === undefined) throw new Error("could not start a second live process");
     try {
-      writeFileSync(join(orchDir, "orchd.lock"), JSON.stringify({
-        pid: other.pid,
-        codeHash: "h",
-        startedAt: "2026-01-01T00:00:00.000Z",
-      }));
+      writeLock(orchDir, { pid: other.pid });
 
       const check = await checkDaemonPresence(orchDir);
 
@@ -133,7 +131,7 @@ describe("machine daemon registration", () => {
     expect(checkDaemonRegistration().detail).toContain("live-and-registered");
   });
 
-  test("the discovery directory is created with mode 0700", () => {
+  posixOnlyTest("the discovery directory is created with mode 0700", () => {
     const orchDir = tempOrchDir("orch-registration-store-");
     roots.push(orchDir);
     const parent = mkdtempSync(join(tmpdir(), "orch-registration-parent-"));

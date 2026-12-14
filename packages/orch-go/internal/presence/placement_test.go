@@ -1,0 +1,48 @@
+package presence_test
+
+import (
+	"testing"
+	"time"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store/registration"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+)
+
+// A commit publishes the fleet before the presence's refresh listener places the agents it wrote. A reader in that
+// gap, such as a bridge that reports the moment its agent starts, gets the agent's presence and no error.
+func TestAReaderBetweenCommitAndPlacementGetsThePresence(t *testing.T) {
+	ctx := t.Context()
+	db, err := store.Open(ctx, t.TempDir(), time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	here, err := hosts.HostIdentity()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var read *types.PresenceEntry
+	var readErr error
+	// Registered before the presence loads, this listener runs before the presence's own: inside the gap.
+	db.OnAgentRefreshed(func(agentID string) {
+		if read == nil && readErr == nil {
+			read, readErr = presence.PresenceEntry(ctx, db, agentID)
+		}
+	})
+	if _, err := presence.PresenceList(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := registration.RegisterSpawnedAgent(ctx, db, types.SpawnRegistration{
+		Form: types.FormIdOneshot, Key: "agent-one", HarnessID: "pi", Placed: false, Cwd: "/work", Name: "one", Model: "fake/model",
+		Process: orchd.HostedProcess{Host: here.Id, Pid: 999999999},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if readErr != nil || read == nil || read.Key != "agent-one" {
+		t.Fatalf("PresenceEntry in the gap = %+v, %v", read, readErr)
+	}
+}

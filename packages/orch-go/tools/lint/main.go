@@ -71,7 +71,7 @@ func lint(root string) ([]issue, error) {
 		return nil, err
 	}
 	var printed, failure bytes.Buffer
-	command := exec.Command("go", "run", linter, "run", "--output.json.path", "stdout", "--output.text.path", "/dev/null", "./...")
+	command := exec.Command("go", "run", linter, "run", "--output.json.path", "stdout", "--output.text.path", os.DevNull, "./...")
 	command.Dir = root
 	command.Env = append(os.Environ(), "GOTOOLCHAIN="+version)
 	command.Stdout, command.Stderr = &printed, &failure

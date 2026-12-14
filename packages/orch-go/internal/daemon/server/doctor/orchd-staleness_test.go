@@ -46,11 +46,11 @@ func alive(int64) bool { return true }
 func TestAnOrchdThatRunsItsFileUnchangedIsCurrent(t *testing.T) {
 	t.Setenv("ORCHD_ENTRYPOINT", filepath.Join(t.TempDir(), "the-orchd-this-cli-starts"))
 	orchDir, _, hash := lockedOrchDir(t, "daemon code")
-	if got := doctor.CheckDaemonStaleness(orchDir, alive); got.Status != types.CheckStatusOk || got.Detail != "orchd code is current ("+hash+")" {
-		t.Fatalf("CheckDaemonStaleness = %#v", got)
+	if got, err := doctor.CheckDaemonStaleness(orchDir, alive); err != nil || got.Status != types.CheckStatusOk || got.Detail != "orchd code is current ("+hash+")" {
+		t.Fatalf("CheckDaemonStaleness = %#v, %v", got, err)
 	}
-	if skew := client.ReadDaemonCodeSkew(orchDir); skew != nil {
-		t.Fatalf("a current orchd has no skew: %#v", skew)
+	if skew, err := client.ReadDaemonCodeSkew(orchDir); err != nil || skew != nil {
+		t.Fatalf("a current orchd has no skew: %#v, %v", skew, err)
 	}
 }
 
@@ -59,11 +59,23 @@ func TestAnOrchdWhoseFileChangedIsStale(t *testing.T) {
 	if err := os.WriteFile(entrypoint, []byte("rebuilt daemon code"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	skew := client.ReadDaemonCodeSkew(orchDir)
-	if skew == nil || skew.DaemonHash != hash || skew.DiskHash == hash {
-		t.Fatalf("a rebuilt file is a skew: %#v", skew)
+	skew, err := client.ReadDaemonCodeSkew(orchDir)
+	if err != nil || skew == nil || skew.DaemonHash != hash || skew.DiskHash == hash {
+		t.Fatalf("a rebuilt file is a skew: %#v, %v", skew, err)
 	}
-	if got := doctor.CheckDaemonStaleness(orchDir, alive); got.Status != types.CheckStatusWarn {
-		t.Fatalf("CheckDaemonStaleness = %#v", got)
+	if got, err := doctor.CheckDaemonStaleness(orchDir, alive); err != nil || got.Status != types.CheckStatusWarn {
+		t.Fatalf("CheckDaemonStaleness = %#v, %v", got, err)
+	}
+}
+
+// A file the lock names that is gone is stale code: an install was removed under a running orchd.
+func TestAnOrchdWhoseFileIsGoneIsStale(t *testing.T) {
+	orchDir, entrypoint, hash := lockedOrchDir(t, "daemon code")
+	if err := os.Remove(entrypoint); err != nil {
+		t.Fatal(err)
+	}
+	skew, err := client.ReadDaemonCodeSkew(orchDir)
+	if err != nil || skew == nil || skew.DaemonHash != hash || skew.DiskHash != "missing" {
+		t.Fatalf("a removed file is a skew: %#v, %v", skew, err)
 	}
 }

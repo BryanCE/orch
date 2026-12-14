@@ -43,7 +43,7 @@ A guard is a lint rule or a check. No hook runs a guard. A ready-made linter doe
 | An interface with one implementation | `tools/oneimpl` | 61 |
 | An exported name with no user in another package | `tools/exported` | 91 packages |
 | `nil` for a function parameter | `tools/nilfunc` | 26 |
-| A float printed with `%v` | `tools/floatverb` | 8 |
+| A float printed with `%v` | `tools/floatverb` | 3 |
 | A store call outside its unit of work | `tools/unitctx` | 0 |
 | A client import of server code, SQL outside the store | `tools/layers` | 1 |
 | Two functions with the same body | `tools/dupes` | 0 |
@@ -62,7 +62,7 @@ Check: `tools/twins` fails when a hand-written struct has 80% or more of the JSO
 
 - [x] 1a. Write the check.
 - [ ] 1b. Alias the twins with the same fields. Known: `CreatedAgent`, `CreatedGroup`, `FleetNames`, `GuardSigner`, `ModelRow`, `NotifierConfigField`, `HarnessResolvedModel`, `IgnoredPresenceRecord`, `DoctorBackendReport`.
-- [ ] 1c. Alias the twins that drifted, and change their callers: `Peer` (callers move to `PeerStatus`), `AgentWorktree` (delete `WorktreeProviderId`), `HarnessContextUsage`, `DaemonLock`, `GuardChallenge`, `SpawnRegistration`.
+- [ ] 1c. Alias the twins that drifted, and change their callers: `Peer` (callers move to `PeerStatus`), `AgentWorktree` (delete `WorktreeProviderId`), `HarnessContextUsage`, `GuardChallenge`, `SpawnRegistration`.
 - [ ] Final: tests, checks, fix, commit.
 
 Stays hand-written, with the reason:

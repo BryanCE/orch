@@ -2,7 +2,7 @@
 // It lives apart from the boot so a test can serve the real daemon in-process.
 import { MS_PER_SECOND } from "../../../units.ts";
 import { globalSettings, lockRulingSettings } from "../project-settings.ts";
-import { bootCodeHash, startedAt } from "../state.ts";
+import { boot } from "../boot.ts";
 import type { DaemonState } from "../state.ts";
 import { agentView } from "../../../store/agent-view.ts";
 import { FORM_SESSION_OWNER } from "../../../types/form.ts";
@@ -92,9 +92,9 @@ export function rpcHandlers(state: DaemonState): RpcHandlers {
   return {
     "daemon-status": () => ({
       pid: process.pid,
-      startedAt: startedAt.toISOString(),
-      uptimeSec: Math.floor((Date.now() - startedAt.getTime()) / MS_PER_SECOND),
-      codeHash: bootCodeHash,
+      startedAt: boot.startedAt.toISOString(),
+      uptimeSec: Math.floor((Date.now() - boot.startedAt.getTime()) / MS_PER_SECOND),
+      codeHash: boot.codeHash,
       socket: state.server?.transport ?? "unknown",
       tcpEndpoint: state.server?.tcpEndpoint,
       subsystems: {

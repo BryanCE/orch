@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -36,16 +37,28 @@ func DaemonEntrypoint(getenv func(string) string) (string, error) {
 
 // ReadDaemonCodeSkew returns the difference between the code the live orchd runs and the file it runs
 // from, as that file is on disk now. The lock names the file, so either CLI gets the same answer.
-func ReadDaemonCodeSkew(orchDir types.OrchDir) *types.DaemonCodeSkew {
+func ReadDaemonCodeSkew(orchDir types.OrchDir) (*types.DaemonCodeSkew, error) {
 	lock := ReadDaemonLock(orchDir)
 	if lock == nil || !util.PIDAlive(int(lock.Pid)) {
-		return nil
+		return nil, nil
 	}
-	disk, err := ComputeCodeHash(lock.Entrypoint)
+	disk, err := diskCodeHash(lock.Entrypoint)
 	if err != nil || lock.CodeHash == disk {
-		return nil
+		return nil, err
 	}
-	return &types.DaemonCodeSkew{DaemonHash: lock.CodeHash, DiskHash: disk}
+	return &types.DaemonCodeSkew{DaemonHash: lock.CodeHash, DiskHash: disk}, nil
+}
+
+// missingCode is the disk hash of a file the lock names that is gone: a deleted install is stale code.
+const missingCode = "missing"
+
+// diskCodeHash is the hash of an orchd file as it is on disk now, or missingCode when it is gone.
+func diskCodeHash(entrypoint string) (string, error) {
+	hash, err := ComputeCodeHash(entrypoint)
+	if errors.Is(err, fs.ErrNotExist) {
+		return missingCode, nil
+	}
+	return hash, err
 }
 
 // ReadDaemonRegistration reads the machine-wide daemon registration without checking liveness.
@@ -128,7 +141,7 @@ func readLock(file string) *orchd.LockRecord {
 }
 
 // ReadDaemonLock reads the lock identity, returning nil when absent or recycled.
-func ReadDaemonLock(orchDir types.OrchDir) *types.DaemonLock {
+func ReadDaemonLock(orchDir types.OrchDir) *orchd.LockRecord {
 	record := readLock(DaemonRuntimeFiles(orchDir).Lock)
 	if record == nil {
 		return nil
@@ -139,11 +152,7 @@ func ReadDaemonLock(orchDir types.OrchDir) *types.DaemonLock {
 			return nil
 		}
 	}
-	lock := &types.DaemonLock{Pid: record.Pid, CodeHash: record.CodeHash, Entrypoint: record.Entrypoint}
-	if record.StartToken != nil {
-		lock.StartToken = *record.StartToken
-	}
-	return lock
+	return record
 }
 
 // LockHolderIsLive reports whether a readable lock names a live process. A lock without a start

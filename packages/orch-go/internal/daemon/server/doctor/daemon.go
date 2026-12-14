@@ -61,16 +61,19 @@ func CheckDaemonPresence(orchDir types.OrchDir, alive func(int64) bool) types.Ch
 }
 
 // CheckDaemonStaleness reports whether the running daemon's code differs from the file it runs from.
-func CheckDaemonStaleness(orchDir types.OrchDir, alive func(int64) bool) types.CheckResult {
+func CheckDaemonStaleness(orchDir types.OrchDir, alive func(int64) bool) (types.CheckResult, error) {
 	lock := client.ReadDaemonLock(orchDir)
 	if lock == nil || !alive(lock.Pid) {
-		return types.CheckResult{ID: "orchd-staleness", Label: "orchd code", Status: types.CheckStatusSkip, Detail: "orchd is not running"}
+		return types.CheckResult{ID: "orchd-staleness", Label: "orchd code", Status: types.CheckStatusSkip, Detail: "orchd is not running"}, nil
 	}
-	skew := client.ReadDaemonCodeSkew(orchDir)
+	skew, err := client.ReadDaemonCodeSkew(orchDir)
+	if err != nil {
+		return types.CheckResult{}, err
+	}
 	if skew != nil {
-		return types.CheckResult{ID: "orchd-staleness", Label: "orchd code", Status: types.CheckStatusWarn, Detail: "orchd code is stale (lock " + skew.DaemonHash + ", disk " + skew.DiskHash + "); run orch daemon reload"}
+		return types.CheckResult{ID: "orchd-staleness", Label: "orchd code", Status: types.CheckStatusWarn, Detail: "orchd code is stale (lock " + skew.DaemonHash + ", disk " + skew.DiskHash + "); run orch daemon reload"}, nil
 	}
-	return types.CheckResult{ID: "orchd-staleness", Label: "orchd code", Status: types.CheckStatusOk, Detail: "orchd code is current (" + lock.CodeHash + ")"}
+	return types.CheckResult{ID: "orchd-staleness", Label: "orchd code", Status: types.CheckStatusOk, Detail: "orchd code is current (" + lock.CodeHash + ")"}, nil
 }
 
 func staleLockResult(lockFile, why string) types.CheckResult {

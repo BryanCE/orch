@@ -4,7 +4,7 @@
  */
 import type { OrchDir } from "../../types/core.ts";
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, unlinkSync } from "node:fs";
+import { mkdirSync, unlinkSync } from "node:fs";
 import * as path from "node:path";
 import { processStartToken, recordedInstanceIsLive } from "../../process-identity.ts";
 import { observedHere } from "../../local-process.ts";
@@ -14,7 +14,8 @@ import { hostOs } from "../../host.ts";
 import { orchDirAt } from "../../orch-dir.ts";
 import { PRIVATE_DIR_MODE } from "../../units.ts";
 import { daemonDiscoveryFiles, daemonRuntimeFiles } from "../client/runtime-files.ts";
-import { computeCodeHash, lockHolderIsLive, readDaemonRegistration } from "../client/process.ts";
+import { lockHolderIsLive, readDaemonRegistration } from "../client/process.ts";
+import { boot } from "./boot.ts";
 import type { DaemonRegistration, DaemonRegistrationResult, SocketProbe } from "../../types/daemon.ts";
 import type { LockRecord } from "../../protocol/discovery.ts";
 
@@ -88,12 +89,6 @@ export function releaseDaemonRegistration(): void {
   }
 }
 
-/** The orchd file this process runs, and its hash: what the lock states about the code. */
-function runningCode(): Pick<LockRecord, "entrypoint" | "codeHash"> {
-  const entrypoint = process.env.ORCHD_ENTRYPOINT ?? process.argv[1] ?? process.execPath;
-  return { entrypoint, codeHash: existsSync(entrypoint) ? computeCodeHash(entrypoint) : "unknown" };
-}
-
 /** A lock whose holder is proven live is never reclaimed, and only a live socket can
  *  still veto reclaiming one that is not. */
 function canReclaim(probe: SocketProbe, orchDir: OrchDir): boolean {
@@ -112,8 +107,9 @@ export function acquireDaemonLock(orchDir: OrchDir, socketProbe: SocketProbe = (
   const file = daemonRuntimeFiles(orchDir).lock;
   const record: LockRecord = {
     pid: process.pid,
-    ...runningCode(),
-    startedAt: new Date().toISOString(),
+    entrypoint: boot.entrypoint,
+    codeHash: boot.codeHash,
+    startedAt: boot.startedAt.toISOString(),
     startToken: processStartToken(process.pid),
   };
 

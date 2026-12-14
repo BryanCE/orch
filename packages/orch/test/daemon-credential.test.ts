@@ -8,6 +8,7 @@ import { removeTempDir, tempOrchDir as makeTempOrchDir } from "./helpers/tempdir
 import type { RpcServer } from "../src/types/daemon.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import { stubRpcHandlers } from "./helpers/rpc-handlers.ts";
+import { posixOnlyTest } from "./helpers/host.ts";
 
 /**
  * Credential is the `0600` token file in `$ORCH_DIR`; same-uid is the whole
@@ -43,10 +44,6 @@ async function start(orchDir: OrchDir): Promise<RpcServer> {
 function mode(path: string): number {
   return statSync(path).mode & 0o777;
 }
-
-/** NTFS carries no owner/group/other bits — statSync reports 0o666 whatever chmod did — so
- *  the filesystem boundary below is a POSIX fact. It stays asserted on every POSIX run. */
-const posixOnlyTest = test.skipIf(process.platform === "win32");
 
 describe("the token file is the whole credential", () => {
   posixOnlyTest("the token is 0600", async () => {

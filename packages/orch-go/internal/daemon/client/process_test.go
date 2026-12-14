@@ -19,12 +19,13 @@ func TestReadDaemonLockChecksEveryField(t *testing.T) {
 		body string
 		ok   bool
 	}{
-		{"valid without a start token", `{"pid":%[1]d,"codeHash":"abc","startedAt":"2026-01-01T00:00:00.000Z"}`, true},
-		{"start token that is another instance", `{"pid":%[1]d,"codeHash":"abc","startedAt":"2026-01-01T00:00:00.000Z","startToken":"not-this-process"}`, false},
-		{"missing codeHash", `{"pid":%[1]d,"startedAt":"2026-01-01T00:00:00.000Z"}`, false},
-		{"startedAt that is not a string", `{"pid":%[1]d,"codeHash":"abc","startedAt":5}`, false},
-		{"start token that is null", `{"pid":%[1]d,"codeHash":"abc","startedAt":"2026-01-01T00:00:00.000Z","startToken":null}`, false},
-		{"pid zero", `{"pid":0,"codeHash":"abc","startedAt":"2026-01-01T00:00:00.000Z"}`, false},
+		{"valid without a start token", `{"pid":%[1]d,"codeHash":"abc","entrypoint":"/orchd","startedAt":"2026-01-01T00:00:00.000Z"}`, true},
+		{"start token that is another instance", `{"pid":%[1]d,"codeHash":"abc","entrypoint":"/orchd","startedAt":"2026-01-01T00:00:00.000Z","startToken":"not-this-process"}`, false},
+		{"missing codeHash", `{"pid":%[1]d,"entrypoint":"/orchd","startedAt":"2026-01-01T00:00:00.000Z"}`, false},
+		{"startedAt that is not a string", `{"pid":%[1]d,"codeHash":"abc","entrypoint":"/orchd","startedAt":5}`, false},
+		{"start token that is null", `{"pid":%[1]d,"codeHash":"abc","entrypoint":"/orchd","startedAt":"2026-01-01T00:00:00.000Z","startToken":null}`, false},
+		{"missing entrypoint", `{"pid":%[1]d,"codeHash":"abc","startedAt":"2026-01-01T00:00:00.000Z"}`, false},
+		{"pid zero", `{"pid":0,"codeHash":"abc","entrypoint":"/orchd","startedAt":"2026-01-01T00:00:00.000Z"}`, false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			dir := types.OrchDir(t.TempDir())
@@ -44,9 +45,9 @@ func TestLockHolderIsLive(t *testing.T) {
 		body string
 		want bool
 	}{
-		{"live pid without a start token", `{"pid":%[1]d,"codeHash":"abc","startedAt":"2026-01-01T00:00:00.000Z"}`, true},
-		{"live pid with another instance's start token", `{"pid":%[1]d,"codeHash":"abc","startedAt":"2026-01-01T00:00:00.000Z","startToken":"not-this-process"}`, false},
-		{"dead pid", `{"pid":999999999,"codeHash":"abc","startedAt":"2026-01-01T00:00:00.000Z"}`, false},
+		{"live pid without a start token", `{"pid":%[1]d,"codeHash":"abc","entrypoint":"/orchd","startedAt":"2026-01-01T00:00:00.000Z"}`, true},
+		{"live pid with another instance's start token", `{"pid":%[1]d,"codeHash":"abc","entrypoint":"/orchd","startedAt":"2026-01-01T00:00:00.000Z","startToken":"not-this-process"}`, false},
+		{"dead pid", `{"pid":999999999,"codeHash":"abc","entrypoint":"/orchd","startedAt":"2026-01-01T00:00:00.000Z"}`, false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			dir := types.OrchDir(t.TempDir())

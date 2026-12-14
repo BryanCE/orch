@@ -1,7 +1,5 @@
 import { globalSettings } from "./project-settings.ts";
 import type { OrchDir } from "../../types/core.ts";
-import { computeCodeHash } from "../client/process.ts";
-import { fileURLToPath } from "node:url";
 import { rpcCall } from "../client/rpc.ts";
 import { agentViewIndex } from "../../store/agent-view.ts";
 import { fleetLeaseFacts } from "../../agent/drive-state.ts";
@@ -26,9 +24,6 @@ export function leaseHolderIsAlive(directory: OrchDir, holderId: string): boolea
   return recordedProcessIsLive(directory, holderId);
 }
 
-const entrypoint = process.env.ORCHD_ENTRYPOINT ?? fileURLToPath(import.meta.url);
-export const bootCodeHash = computeCodeHash(entrypoint);
-export const startedAt = new Date();
 export interface DaemonState {
   readonly services: DaemonServices;
   readonly directory: OrchDir;

@@ -1,10 +1,5 @@
 [
   "internal/backends/tool-exec.go ToolErrorDetail: %v of status",
-  "internal/commands/daemon.go reloadDaemon: %v of after.Pid",
-  "internal/commands/daemon.go startDaemon: %v of status.Pid",
-  "internal/commands/daemon.go statusDaemon: %v of status.Pid",
-  "internal/commands/daemon.go statusDaemon: %v of status.UptimeSec",
-  "internal/commands/update.go CmdUpdate: %v of after.Pid",
   "internal/settings/editor.go refusalOfNumber: %v of *kind.Max",
   "internal/settings/editor.go refusalOfNumber: %v of *kind.Min"
 ]

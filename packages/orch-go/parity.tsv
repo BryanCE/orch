@@ -183,6 +183,7 @@ src/daemon/client/wire.ts	internal/daemon/client
 src/daemon/server/acp-driver.ts	internal/daemon/server	
 src/daemon/server/acp-probe.ts	internal/daemon/server	
 src/daemon/server/agent-policy.ts	internal/daemon/server	
+src/daemon/server/boot.ts	internal/daemon/server	
 src/daemon/server/capacity.ts	internal/daemon/server	
 src/daemon/server/control-outcomes.ts	internal/daemon/server	
 src/daemon/server/council.ts	internal/daemon/server/council	
@@ -562,4 +563,5 @@ src/commands/spawn/up.ts	internal/commands/spawn
 -	internal/run	Go only: Package run starts a process and returns what it printed. Go only: starts a command in its own session on Linux and macOS, so it outlives its parent's process group. Go only: starts a command in its own process group on Windows, so it outlives its parent's.
 -	internal/schema	Go only: Issue is one problem zod reports, with its keys in zod's order. Go only: Package schema rejects what the TypeScript side's zod schemas reject, with the same error text. `scripts/parity/schema/validate.ts` holds it to zod. Go only: Kind is the JSON type of a Value.
 -	internal/settings/fileschema	Go only: Package fileschema rejects what the TypeScript side's settings file schemas reject, with the same error text.
+-	internal/testenv	Go only: the environment a Go test runs in, without the caller's plexer and harness session variables. TypeScript's is test/preload.ts.
 src/json.ts	-	TypeScript only: its one helper, isRecord, is a type guard that Go states with typed maps.

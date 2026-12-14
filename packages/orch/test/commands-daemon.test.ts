@@ -6,6 +6,7 @@ import { parseCommand } from "../src/commands/registry.ts";
 import { RPC_RESULTS } from "../src/protocol/methods.ts";
 import { daemonLockPid } from "../src/daemon/client/reach.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
+import { lockRecord } from "./helpers/lock.ts";
 
 describe("commands/daemon", () => {
   test("parses governance and validates daemon status", () => {
@@ -33,9 +34,9 @@ describe("commands/daemon", () => {
     const lock = join(dir, "orchd.lock");
     const write = (record: unknown) => writeFileSync(lock, JSON.stringify(record));
     try {
-      write({ pid: 321, codeHash: "h", startedAt: "2026-01-01T00:00:00.000Z" });
+      write(lockRecord({ pid: 321 }));
       expect(daemonLockPid(dir)).toBe(321);
-      write({ pid: 0, codeHash: "h", startedAt: "2026-01-01T00:00:00.000Z" });
+      write(lockRecord({ pid: 0 }));
       expect(daemonLockPid(dir)).toBeUndefined();
       // A bare pid is not a lock orch wrote; there is exactly one record shape.
       write({ pid: 321 });

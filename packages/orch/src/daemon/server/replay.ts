@@ -3,7 +3,7 @@ import { appendEvent, newestEventSeq, oldestEventSeq, selectEventsSince } from "
 import type { NotifyEvent } from "../../protocol/notify.ts";
 import { NOTIFY_EVENT } from "../../protocol/notify.ts";
 import { storeId } from "../../store/store-identity.ts";
-import { bootCodeHash } from "./state.ts";
+import { boot } from "./boot.ts";
 import type { StoredEvent } from "../../types/store.ts";
 import type { BufferedEvent } from "../../types/daemon.ts";
 import type { EventLogPlace } from "../../protocol/event-log-place.ts";
@@ -13,7 +13,7 @@ import type { HostId } from "../../types/host.ts";
  *  it. A place held in a log continues only in that same log: a rebuilt store numbers its
  *  events from the start again, and another build may not write what the old one did. */
 export function eventLogId(orchDir: OrchDir): string {
-  return `${storeId(orchDir)}@${bootCodeHash}`;
+  return `${storeId(orchDir)}@${boot.codeHash}`;
 }
 
 /** Stored rows as the events a subscriber is sent; a row this build cannot read is left out. */

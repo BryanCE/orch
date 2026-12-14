@@ -162,7 +162,7 @@ func claimDaemonOwnership(ctx context.Context, state *server.DaemonState) (bool,
 		return false, nil
 	}
 	deps.SocketProbe = func(string) bool { return answers }
-	locked, err := server.AcquireDaemonLock(directory, deps)
+	locked, err := server.AcquireDaemonLock(directory, state.Boot, deps)
 	if err != nil {
 		return false, errors.Join(err, server.ReleaseDaemonRegistration(deps))
 	}

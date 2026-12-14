@@ -86,7 +86,11 @@ func preflightSkew(directory types.OrchDir, argv []string) ([]string, error) {
 	if !mutates || staleOk {
 		return sanitized, nil
 	}
-	if skew := client.ReadDaemonCodeSkew(directory); skew != nil {
+	skew, err := client.ReadDaemonCodeSkew(directory)
+	if err != nil {
+		return nil, err
+	}
+	if skew != nil {
 		return nil, commands.Die("Refusing orch " + cmd + ": daemon hash=" + skew.DaemonHash + " differs from installed hash=" + skew.DiskHash + "; fix: orch daemon reload; override: --stale-ok")
 	}
 	return sanitized, nil

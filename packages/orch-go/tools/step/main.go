@@ -16,6 +16,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/testenv"
 )
 
 // check is one command of the gate.
@@ -97,6 +99,7 @@ func execute(root string, each check) outcome {
 	started := time.Now()
 	command := exec.Command(each.argv[0], each.argv[1:]...)
 	command.Dir = root
+	command.Env = testenv.Isolated(os.Environ())
 	printed, err := command.CombinedOutput()
 	var exited *exec.ExitError
 	if err != nil && !errors.As(err, &exited) {

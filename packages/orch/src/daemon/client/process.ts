@@ -4,6 +4,7 @@ import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   closeSync,
+  existsSync,
   openSync,
   readFileSync,
   unlinkSync,
@@ -22,6 +23,8 @@ import { DAEMON_REGISTRATION, LOCK_RECORD, type LockRecord } from "../../protoco
 import type { HostOs } from "../../types/host.ts";
 
 const HASH_LENGTH = 12;
+/** The disk hash of a file the lock names that is gone: a deleted install is stale code. */
+const MISSING_CODE = "missing";
 
 /** Read the exact live-daemon code-hash skew used by doctor. */
 /** The orchd entrypoint every caller starts, re-execs, or verifies. */
@@ -34,7 +37,7 @@ export function daemonEntrypoint(): string {
 export function readDaemonCodeSkew(orchDir: OrchDir): DaemonCodeSkew | null {
   const lock = readDaemonLock(orchDir);
   if (!lock || !pidAlive(lock.pid)) return null;
-  const diskHash = computeCodeHash(lock.entrypoint);
+  const diskHash = existsSync(lock.entrypoint) ? computeCodeHash(lock.entrypoint) : MISSING_CODE;
   return lock.codeHash === diskHash ? null : { daemonHash: lock.codeHash, diskHash };
 }
 

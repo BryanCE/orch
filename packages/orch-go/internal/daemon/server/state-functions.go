@@ -12,19 +12,21 @@ import (
 
 const socketAnswerTimeoutMs int64 = 200
 
-// Boot holds values computed once when orchd starts.
+// Boot is what this orchd process is, read once when it starts: the file it runs, that file's hash,
+// and when it started. The lock, the status reply and the event log id all state these values.
 type Boot struct {
-	CodeHash  string
-	StartedAt time.Time
+	Entrypoint string
+	CodeHash   string
+	StartedAt  time.Time
 }
 
-// BootState computes the entrypoint hash and records the daemon's start time.
+// BootState reads the hash of the orchd file this process runs and records the start time.
 func BootState(entrypoint string, now time.Time) (Boot, error) {
 	hash, err := daemonclient.ComputeCodeHash(entrypoint)
 	if err != nil {
 		return Boot{}, err
 	}
-	return Boot{CodeHash: hash, StartedAt: now}, nil
+	return Boot{Entrypoint: entrypoint, CodeHash: hash, StartedAt: now}, nil
 }
 
 // LeaseHolderIsAlive reports whether the orchestrator holding a lease is still alive.

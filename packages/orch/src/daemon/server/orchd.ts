@@ -3,7 +3,8 @@ import "../../store/suppress-sqlite-warning.ts";
 import { HostLinks } from "../../hosts/link.ts";
 import { closeOrphanedHostLinks } from "../../store/host-rows.ts";
 import { setLinkedProcessProbe } from "../../process-place.ts";
-import { bootCodeHash, socketAnswers } from "./state.ts";
+import { socketAnswers } from "./state.ts";
+import { boot } from "./boot.ts";
 import { PtyHold } from "./held.ts";
 import { endHeldAgents } from "./held-ending.ts";
 import { endSessionAgent, endSessionAgents } from "./session-agents.ts";
@@ -36,6 +37,7 @@ import { isAgentId } from "../../shared/agent-id.ts";
 import { LAUNCH_ENV, readLaunchCredential } from "../../identity/launch.ts";
 import { refreshAdapterCatalogues, warmAdapterCatalogues } from "../../adapters/registry.ts";
 import type { NotifyEvent } from "../../protocol/notify.ts";
+import type { PaneStatusSnapshot } from "../../types/plexer.ts";
 import type { OrchSettings } from "../../types/settings.ts";
 import { createPanePainter } from "./pane-painter.ts";
 import { createWakeSignal } from "./wake.ts";
@@ -101,6 +103,25 @@ async function shutDown(state: DaemonState, reason: string): Promise<void> {
 }
 
 /** The model settings a harness catalogue answers for, as one comparable value. */
+/** What an agent's pane shows after one event, or null for an event that leaves the pane as it is. */
+function paneShownFor(event: NotifyEvent): PaneStatusSnapshot | null {
+  switch (event.type) {
+    case "transition":
+    case "asking":
+      return { state: event.newState, cost: event.cost ?? 0, ...(event.task === undefined ? {} : { task: event.task }) };
+    case "closed":
+      return { state: "closed", cost: 0 };
+    case "message":
+    case "harness":
+    case "task":
+      return null;
+    default: {
+      const exhaustive: never = event;
+      return exhaustive;
+    }
+  }
+}
+
 function modelChoicesOf(settings: OrchSettings | null): string {
   return JSON.stringify([settings?.defaults.models, settings?.models]);
 }
@@ -251,26 +272,8 @@ export async function startDaemon(): Promise<DaemonState> {
   const paintPane = createPanePainter(directory);
   const publishPresenceEvent = (event: NotifyEvent): void => {
     // The agent no longer paints its own pane: its bundle carries no plexer.
-    const painted = isAgentId(event.key) ? event.key : undefined;
-    if (painted !== undefined) {
-      switch (event.type) {
-        case "transition":
-        case "asking":
-          paintPane(painted, { state: event.newState, cost: event.cost ?? 0, ...(event.task === undefined ? {} : { task: event.task }) });
-          break;
-        case "closed":
-          paintPane(painted, { state: "closed", cost: 0 });
-          break;
-        case "message":
-        case "harness":
-        case "task":
-          break;
-        default: {
-          const exhaustive: never = event;
-          return exhaustive;
-        }
-      }
-    }
+    const shown = paneShownFor(event);
+    if (isAgentId(event.key) && shown !== null) paintPane(event.key, shown);
     // An agent whose process is gone lets go of the session orchd held for it, and of the server
     // that session borrowed.
     if (event.type === "transition" && event.newState === "exited") {
@@ -300,7 +303,7 @@ export async function startDaemon(): Promise<DaemonState> {
   process.once("SIGTERM", () => void shutDown(state, "SIGTERM"));
   process.once("SIGINT", () => void shutDown(state, "SIGINT"));
   const tcp = state.server?.tcpEndpoint;
-  state.services.logger.info("daemon.started", { pid: process.pid, hash: bootCodeHash, transport: state.server?.transport ?? "unknown", tcp: tcp ?? null });
+  state.services.logger.info("daemon.started", { pid: process.pid, hash: boot.codeHash, transport: state.server?.transport ?? "unknown", tcp: tcp ?? null });
   return state;
 }
 

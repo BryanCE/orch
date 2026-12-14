@@ -604,8 +604,22 @@ func applyRun(ctx context.Context, db *store.Store, run orchd.RunRecord) error {
 	return nil
 }
 
+// placedEntry is one agent's presence entry. A unit's commit publishes the fleet before its refresh listeners
+// place the agents it wrote, so a live agent the fleet holds and this presence has not placed is placed here first.
+func placedEntry(ctx context.Context, db *store.Store, view orchd.AgentView, current *heldPresence) (types.PresenceEntry, error) {
+	current.mu.Lock()
+	_, placed := current.liveness[view.Id]
+	current.mu.Unlock()
+	if view.EndedAt == nil && !placed {
+		if err := RefreshProcess(ctx, db, view.Id); err != nil {
+			return types.PresenceEntry{}, err
+		}
+	}
+	return entryFor(view, current)
+}
+
 // entryFor is one agent's presence entry. An ended agent is dead. A live one reads what was last learned of it
-// where it runs. Every agent row is placed as it is written (RefreshProcess), so a live one always has a liveness.
+// where it runs; one with no place in the store has no presence.
 func entryFor(view orchd.AgentView, current *heldPresence) (types.PresenceEntry, error) {
 	current.mu.Lock()
 	liveness, placed := current.liveness[view.Id]
@@ -640,7 +654,7 @@ func PresenceList(ctx context.Context, db *store.Store) ([]types.PresenceEntry, 
 	}
 	entries := make([]types.PresenceEntry, 0, len(views))
 	for _, view := range views {
-		entry, err := entryFor(view, current)
+		entry, err := placedEntry(ctx, db, view, current)
 		if err != nil {
 			return nil, err
 		}
@@ -675,7 +689,7 @@ func PresenceEntry(ctx context.Context, db *store.Store, agentID string) (*types
 	if err != nil {
 		return nil, err
 	}
-	entry, err := entryFor(*view, current)
+	entry, err := placedEntry(ctx, db, *view, current)
 	if err != nil {
 		return nil, err
 	}

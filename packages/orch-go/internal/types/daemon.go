@@ -88,14 +88,6 @@ type EventSubscription interface {
 	LastSeq() int64
 }
 
-// DaemonLock contains the fields retained from a lock record.
-type DaemonLock struct {
-	Pid        int64  `json:"pid"`
-	CodeHash   string `json:"codeHash"`
-	Entrypoint string `json:"entrypoint"`
-	StartToken string `json:"startToken"`
-}
-
 // DaemonRegistration is the machine-wide daemon registration.
 type DaemonRegistration = orchd.DaemonRegistration
 

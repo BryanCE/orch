@@ -28,7 +28,7 @@
   "internal/council 7",
   "internal/daemon/client 63",
   "internal/daemon/client/clienttest 17",
-  "internal/daemon/server 149",
+  "internal/daemon/server 147",
   "internal/daemon/server/council 5",
   "internal/daemon/server/doctor 85",
   "internal/daemon/server/handlers 107",

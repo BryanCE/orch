@@ -34,10 +34,10 @@ func TestAcquireExclusiveFile(t *testing.T) {
 
 func TestDefaultOwnershipDepsAreThisMachinesOwn(t *testing.T) {
 	deps := DefaultOwnershipDeps()
-	if deps.Pid != int64(os.Getpid()) || deps.Executable == "" || deps.EntryPoint == "" || deps.HostOS == "" {
+	if deps.Pid != int64(os.Getpid()) || deps.Executable == "" || deps.HostOS == "" {
 		t.Fatalf("deps = %+v", deps)
 	}
-	if deps.Getenv == nil || deps.StartToken == nil || deps.ComputeCodeHash == nil || deps.Start == nil || deps.Exit == nil || deps.Now == nil {
+	if deps.Getenv == nil || deps.StartToken == nil || deps.Start == nil || deps.Exit == nil {
 		t.Fatalf("a machine value is missing: %+v", deps)
 	}
 	if len(deps.Args) != len(os.Args)-1 || len(deps.Environment) != len(os.Environ()) {
@@ -45,17 +45,32 @@ func TestDefaultOwnershipDepsAreThisMachinesOwn(t *testing.T) {
 	}
 }
 
+// testBoot is the boot of an orchd that runs a code file in the test's temp dir.
+func testBoot(t *testing.T) Boot {
+	t.Helper()
+	entrypoint := filepath.Join(t.TempDir(), "orchd")
+	if err := os.WriteFile(entrypoint, []byte("daemon code"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	boot, err := BootState(entrypoint, time.Date(2025, 1, 2, 3, 4, 5, 0, time.UTC))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return boot
+}
+
+// The lock states the boot: the file this orchd runs, its hash and its start time.
 func TestAcquireDaemonLock(t *testing.T) {
 	dir := types.OrchDir(t.TempDir())
 	deps := OwnershipDeps{
 		Pid:        123,
 		StartToken: func(int) (string, bool) { return "start", true },
-		Now:        func() time.Time { return time.Date(2025, 1, 2, 3, 4, 5, 0, time.UTC) },
 		LockHolderIsLive: func(types.OrchDir) bool {
 			return false
 		},
 	}
-	acquired, err := AcquireDaemonLock(dir, deps)
+	boot := testBoot(t)
+	acquired, err := AcquireDaemonLock(dir, boot, deps)
 	if err != nil || !acquired {
 		t.Fatalf("acquired=%v err=%v", acquired, err)
 	}
@@ -67,7 +82,8 @@ func TestAcquireDaemonLock(t *testing.T) {
 	if err := json.Unmarshal(data, &record); err != nil {
 		t.Fatal(err)
 	}
-	if record.Pid != deps.Pid || record.CodeHash != "unknown" || record.StartToken == nil || *record.StartToken != "start" {
+	want := orchd.LockRecord{Pid: deps.Pid, CodeHash: boot.CodeHash, Entrypoint: boot.Entrypoint, StartedAt: "2025-01-02T03:04:05Z", StartToken: record.StartToken}
+	if !reflect.DeepEqual(record, want) || record.StartToken == nil || *record.StartToken != "start" {
 		t.Fatalf("unexpected lock record: %+v", record)
 	}
 }
@@ -77,10 +93,9 @@ func TestAcquireDaemonLockOmitsUnknownStartToken(t *testing.T) {
 	deps := OwnershipDeps{
 		Pid:              123,
 		StartToken:       func(int) (string, bool) { return "", false },
-		Now:              func() time.Time { return time.Date(2025, 1, 2, 3, 4, 5, 0, time.UTC) },
 		LockHolderIsLive: func(types.OrchDir) bool { return false },
 	}
-	acquired, err := AcquireDaemonLock(dir, deps)
+	acquired, err := AcquireDaemonLock(dir, testBoot(t), deps)
 	if err != nil || !acquired {
 		t.Fatalf("acquired=%v err=%v", acquired, err)
 	}

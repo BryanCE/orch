@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
-import { isRecord } from "../src/util.ts";
+import { readLock, writeLock } from "./helpers/lock.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import {
   clearDaemonRuntime,
@@ -10,31 +10,10 @@ import {
   daemonize,
   provenDaemonPid,
   runForeground,
+  readDaemonCodeSkew,
   readDaemonLock,
 } from "../src/daemon/client/process";
 import { acquireDaemonLock, acquireDaemonRegistration, releaseDaemonLock, releaseDaemonRegistration, reexecSelf } from "../src/daemon/server/ownership.ts";
-
-interface LockData {
-  pid?: number;
-  codeHash?: string;
-  startedAt?: string;
-  startToken?: string;
-}
-
-function readLockData(path: string): LockData {
-  const value: unknown = JSON.parse(readFileSync(path, "utf8"));
-  if (!isRecord(value)) throw new Error("lock is not an object");
-  if (value.pid !== undefined && typeof value.pid !== "number") throw new Error("lock pid is invalid");
-  if (value.codeHash !== undefined && typeof value.codeHash !== "string") throw new Error("lock codeHash is invalid");
-  if (value.startedAt !== undefined && typeof value.startedAt !== "string") throw new Error("lock startedAt is invalid");
-  if (value.startToken !== undefined && typeof value.startToken !== "string") throw new Error("lock startToken is invalid");
-  return {
-    pid: value.pid,
-    codeHash: value.codeHash,
-    startedAt: value.startedAt,
-    startToken: value.startToken,
-  };
-}
 
 const tempDirs: OrchDir[] = [];
 
@@ -55,28 +34,21 @@ describe("daemon lifecycle", () => {
     expect(acquireDaemonLock(orchDir, () => false)).toBe(true);
     expect(acquireDaemonLock(orchDir, () => false)).toBe(false);
 
-    const lock = readLockData(join(orchDir, "orchd.lock"));
+    const lock = readLock(orchDir);
     expect(lock.pid).toBe(process.pid);
-    expect(typeof lock.codeHash).toBe("string");
-    expect(typeof lock.startedAt).toBe("string");
+    expect(lock.codeHash).toBe(computeCodeHash(lock.entrypoint));
     expect(typeof lock.startToken).toBe("string");
     releaseDaemonLock(orchDir);
   });
 
   test("reclaims a dead lock only when its socket does not answer", () => {
     const orchDir = makeOrchDir();
-    writeFileSync(
-      join(orchDir, "orchd.lock"),
-      JSON.stringify({ pid: 999999999, codeHash: "old", startedAt: "2026-01-01T00:00:00.000Z" }),
-    );
+    writeLock(orchDir, { pid: 999999999 });
 
     expect(acquireDaemonLock(orchDir)).toBe(true);
     releaseDaemonLock(orchDir);
 
-    writeFileSync(
-      join(orchDir, "orchd.lock"),
-      JSON.stringify({ pid: 999999999, codeHash: "old", startedAt: "2026-01-01T00:00:00.000Z" }),
-    );
+    writeLock(orchDir, { pid: 999999999 });
     expect(acquireDaemonLock(orchDir, () => true)).toBe(false);
   });
 
@@ -111,14 +83,14 @@ describe("daemon lifecycle", () => {
 
   test("refuses a stale lock when the socket probe cannot answer", () => {
     const orchDir = makeOrchDir();
-    writeFileSync(join(orchDir, "orchd.lock"), JSON.stringify({ pid: 0, codeHash: "old", startedAt: "now" }));
+    writeLock(orchDir, { pid: 0 });
     expect(acquireDaemonLock(orchDir, () => { /* noop before throwing */ throw new Error("probe failed"); })).toBe(false);
     releaseDaemonLock(orchDir);
   });
 
   test("retries if a stale lock disappears during reclaim", () => {
     const orchDir = makeOrchDir();
-    writeFileSync(join(orchDir, "orchd.lock"), JSON.stringify({ pid: 999999999, codeHash: "old", startedAt: "now" }));
+    writeLock(orchDir, { pid: 999999999 });
     expect(acquireDaemonLock(orchDir, (socket) => {
       rmSync(join(orchDir, "orchd.lock"));
       expect(socket).toBe(join(orchDir, "orchd.sock"));
@@ -169,12 +141,16 @@ describe("daemon lifecycle", () => {
     }
   });
 
+  test("a lock whose orchd file is gone reads as stale code", () => {
+    const orchDir = makeOrchDir();
+    writeLock(orchDir, { entrypoint: join(orchDir, "removed-orchd.js") });
+    expect(readDaemonCodeSkew(orchDir)).toEqual({ daemonHash: "old", diskHash: "missing" });
+  });
+
   test("rejects a recycled pid identity", () => {
     const orchDir = makeOrchDir();
     expect(acquireDaemonLock(orchDir)).toBe(true);
-    const lock = readLockData(join(orchDir, "orchd.lock"));
-    lock.startToken = "not-the-current-process";
-    writeFileSync(join(orchDir, "orchd.lock"), JSON.stringify(lock));
+    writeLock(orchDir, { ...readLock(orchDir), startToken: "not-the-current-process" });
 
     expect(readDaemonLock(orchDir)).toBeNull();
     expect(acquireDaemonLock(orchDir, () => false)).toBe(true);
@@ -206,17 +182,11 @@ describe("daemon lifecycle", () => {
 
     // A live pid with no identity token is a stranger the OS may have handed
     // the number to — exactly the lock that made orch SIGTERM its own caller.
-    writeFileSync(
-      join(orchDir, "orchd.lock"),
-      JSON.stringify({ pid: process.pid, codeHash: "x", startedAt: "2026-01-01T00:00:00.000Z" }),
-    );
+    writeLock(orchDir);
     expect(provenDaemonPid(orchDir)).toBeUndefined();
 
     // So is a live pid whose token belongs to a different instance.
-    writeFileSync(
-      join(orchDir, "orchd.lock"),
-      JSON.stringify({ pid: process.pid, codeHash: "x", startedAt: "2026-01-01T00:00:00.000Z", startToken: "someone-else" }),
-    );
+    writeLock(orchDir, { startToken: "someone-else" });
     expect(provenDaemonPid(orchDir)).toBeUndefined();
     releaseDaemonLock(orchDir);
   });

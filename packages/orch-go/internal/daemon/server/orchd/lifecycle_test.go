@@ -19,6 +19,7 @@ import (
 	proto "github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/services"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
+	"github.com/BryanCE/orch/packages/orch-go/internal/testenv"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
@@ -127,6 +128,13 @@ const fakeModelEnv = "ORCH_TEST_FAKE_MODEL"
 func TestMain(m *testing.M) {
 	if os.Getenv(fakeHarnessEnv) == "pi" {
 		os.Exit(fakePi(os.Args[1:]))
+	}
+	// The suite stands in for a human at a terminal: the session that runs it is no caller of its orchd.
+	kept := testenv.Isolated(os.Environ())
+	os.Clearenv()
+	for _, entry := range kept {
+		name, value, _ := strings.Cut(entry, "=")
+		_ = os.Setenv(name, value)
 	}
 	os.Exit(m.Run())
 }

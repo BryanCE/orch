@@ -123,7 +123,7 @@
   "internal/daemon/server/doctor errcheck 7",
   "internal/daemon/server/doctor forbidigo 3",
   "internal/daemon/server/doctor ireturn 3",
-  "internal/daemon/server/doctor testpackage 26",
+  "internal/daemon/server/doctor testpackage 25",
   "internal/daemon/server/handlers errcheck 1",
   "internal/daemon/server/handlers exhaustive 2",
   "internal/daemon/server/handlers forbidigo 5",

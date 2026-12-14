@@ -15,6 +15,7 @@ import { runTestDoctor } from "./helpers/doctor.ts";
 import { writeSettingsFixture } from "./helpers/settings.ts";
 import { seedStatus } from "./helpers/presence.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
+import { lockRecord, writeLock } from "./helpers/lock.ts";
 
 import type { OrchDir } from "../src/types/core.ts";
 const directories: OrchDir[] = [];
@@ -124,7 +125,7 @@ describe("runDoctor", () => {
   test("reports and fixes a stale daemon lock", async () => {
     const directory = tempDir();
     const lockFile = path.join(directory, "orchd.lock");
-    fs.writeFileSync(lockFile, JSON.stringify({ pid: 99999999, codeHash: "old", startedAt: "now" }));
+    writeLock(directory, { pid: 99999999 });
 
     const result = check(await runTestDoctor(directory), "orchd-lock");
     expect(result.status).toBe("fail");
@@ -136,12 +137,8 @@ describe("runDoctor", () => {
 
   test("accepts a live daemon and the socket it serves", async () => {
     const directory = tempDir();
-    const entrypoint = path.join(import.meta.dir, "../src/daemon/server/orchd.ts");
-    fs.writeFileSync(path.join(directory, "orchd.lock"), JSON.stringify({
-      pid: process.pid,
-      codeHash: computeCodeHash(entrypoint),
-      startedAt: new Date().toISOString(),
-    }));
+    const lock = lockRecord();
+    writeLock(directory, { codeHash: computeCodeHash(lock.entrypoint) });
 
     expect(check(await runTestDoctor(directory), "orchd")).toMatchObject({ status: "ok" });
     const socketResult = checkDaemonSocket("orchd.sock");
@@ -151,11 +148,7 @@ describe("runDoctor", () => {
 
   test("warns when the live daemon code hash is stale", async () => {
     const directory = tempDir();
-    fs.writeFileSync(path.join(directory, "orchd.lock"), JSON.stringify({
-      pid: process.pid,
-      codeHash: "oldagent01",
-      startedAt: new Date().toISOString(),
-    }));
+    writeLock(directory);
 
     const result = check(await runTestDoctor(directory), "orchd-staleness");
     expect(result.status).toBe("warn");

@@ -31,12 +31,9 @@ type OwnershipDeps struct {
 	ProcessLive      func(types.LocalProcess) bool
 	LockHolderIsLive func(types.OrchDir) bool
 	SocketProbe      types.SocketProbe
-	ComputeCodeHash  func(string) (string, error)
-	EntryPoint       string
 	Args             []string
 	Executable       string
 	Environment      []string
-	Now              func() time.Time
 	Start            func(executable string, args []string, env []string) error
 	Exit             func(code int)
 }
@@ -48,23 +45,16 @@ func DefaultOwnershipDeps() OwnershipDeps {
 	if err != nil {
 		executable = os.Args[0]
 	}
-	entrypoint, err := client.DaemonEntrypoint(os.Getenv)
-	if err != nil {
-		entrypoint = executable
-	}
 	return OwnershipDeps{
-		Getenv:          os.Getenv,
-		HostOS:          string(host.HostOsCurrent()),
-		TempDir:         os.TempDir(),
-		Home:            shared.HomeDir(os.Getenv),
-		Pid:             int64(os.Getpid()),
-		StartToken:      processidentity.ProcessStartToken,
-		ComputeCodeHash: client.ComputeCodeHash,
-		EntryPoint:      entrypoint,
-		Args:            os.Args[1:],
-		Executable:      executable,
-		Environment:     os.Environ(),
-		Now:             time.Now,
+		Getenv:      os.Getenv,
+		HostOS:      string(host.HostOsCurrent()),
+		TempDir:     os.TempDir(),
+		Home:        shared.HomeDir(os.Getenv),
+		Pid:         int64(os.Getpid()),
+		StartToken:  processidentity.ProcessStartToken,
+		Args:        os.Args[1:],
+		Executable:  executable,
+		Environment: os.Environ(),
 		Start: func(executable string, args []string, env []string) error {
 			replacement := exec.Command(executable, args...)
 			replacement.Env = env
@@ -213,36 +203,14 @@ func acquireExclusiveFile(file, payload string, mayEvict func() (bool, error)) (
 	return false, false, fmt.Errorf("ownership file acquisition exhausted")
 }
 
-// AcquireDaemonLock acquires the one-per-host daemon lock, returning false when another instance owns it.
-func AcquireDaemonLock(orchDir types.OrchDir, deps OwnershipDeps) (bool, error) {
+// AcquireDaemonLock acquires the one-per-host daemon lock for the orchd boot describes, returning false
+// when another instance owns it.
+func AcquireDaemonLock(orchDir types.OrchDir, boot Boot, deps OwnershipDeps) (bool, error) {
 	if err := util.EnsurePrivateDir(string(orchDir), units.PrivateDirMode); err != nil {
 		return false, err
 	}
 	files := client.DaemonRuntimeFiles(orchDir)
-	entrypoint := deps.EntryPoint
-	if entrypoint == "" {
-		if resolved, err := client.DaemonEntrypoint(func(name string) string { return getenv(deps, name) }); err == nil {
-			entrypoint = resolved
-		}
-	}
-	if entrypoint == "" && len(deps.Args) > 1 {
-		entrypoint = deps.Args[1]
-	}
-	codeHash := "unknown"
-	if entrypoint != "" {
-		if _, err := os.Stat(entrypoint); err == nil && deps.ComputeCodeHash != nil {
-			value, hashErr := deps.ComputeCodeHash(entrypoint)
-			if hashErr != nil {
-				return false, hashErr
-			}
-			codeHash = value
-		}
-	}
-	now := time.Now
-	if deps.Now != nil {
-		now = deps.Now
-	}
-	record := orchd.LockRecord{Pid: deps.Pid, CodeHash: codeHash, Entrypoint: entrypoint, StartedAt: now().UTC().Format(time.RFC3339Nano), StartToken: processStartToken(deps, int(deps.Pid))}
+	record := orchd.LockRecord{Pid: deps.Pid, CodeHash: boot.CodeHash, Entrypoint: boot.Entrypoint, StartedAt: boot.StartedAt.UTC().Format(time.RFC3339Nano), StartToken: processStartToken(deps, int(deps.Pid))}
 	payload, err := json.Marshal(record)
 	if err != nil {
 		return false, err

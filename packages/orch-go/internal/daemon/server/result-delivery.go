@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
@@ -48,8 +50,13 @@ func DeliverTaskResult(ctx context.Context, wake *WakeSignal, db *store.Store, i
 		return nil
 	}
 	fleet := types.OrchSettingsFleet{CrossSpace: install.Fleet.CrossSpace}
-	_, _ = queueMessage(ctx, wake, db, fleet, task.EnqueuedBy, messageBody{From: settled.AgentId, Sender: runnerName, Text: body}, logger)
-	return nil
+	_, err = queueMessage(ctx, wake, db, fleet, task.EnqueuedBy, messageBody{From: settled.AgentId, Sender: runnerName, Text: body}, logger)
+	// A walled enqueuer has nowhere to receive: an answer, and the settlement stands. Any other error is a fault.
+	var refusal *authority.WallRefusal
+	if errors.As(err, &refusal) {
+		return nil
+	}
+	return err
 }
 
 func taskResultBody(runnerName, taskText string, settled orchd.TaskAttempt) (string, error) {

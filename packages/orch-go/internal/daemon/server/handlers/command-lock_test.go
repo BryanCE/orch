@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
 	"context"
 	"fmt"
 	"os"
@@ -45,14 +46,12 @@ func TestLockHandlersHaveTheirSignatures(t *testing.T) {
 	var _ func(context.Context, *store.Store, orchd.HostedProcess) (wire.CommandUnlockResult, error) = UnlockCommand
 }
 
-func lockStore(t *testing.T) *store.Store {
+// lockStore opens a store for one test, and the presence book over the same store.
+func lockStore(t *testing.T) (*store.Store, *presence.Book) {
 	t.Helper()
-	db, err := store.Open(context.Background(), t.TempDir(), time.Second)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
-	return db
+	dir := t.TempDir()
+	handle := storetest.Handle(t, dir)
+	return handle.Get(), presence.NewBook(handle, types.OrchDir(dir), func(error) {})
 }
 
 func lockSettings(waitMs int64) LockSettings {
@@ -123,8 +122,7 @@ func wantRun(t *testing.T, reply lockReply, patterns []string) {
 
 func TestHeldRequestRunsWhenTheHolderUnlocks(t *testing.T) {
 	ctx := context.Background()
-	db := lockStore(t)
-	book := presence.NewBook(func(error) {})
+	db, book := lockStore(t)
 	settings := lockSettings(180_000)
 	holder := testHolder(t)
 	if _, err := testLockCommand(ctx, db, book, settings, holder, false, noPublish); err != nil {
@@ -139,8 +137,7 @@ func TestHeldRequestRunsWhenTheHolderUnlocks(t *testing.T) {
 
 func TestHeldRequestFollowsItsBlockingLockToAnotherPattern(t *testing.T) {
 	ctx := context.Background()
-	db := lockStore(t)
-	book := presence.NewBook(func(error) {})
+	db, book := lockStore(t)
 	settings := lockSettings(180_000)
 	// The parent process holds bun lint, the test process holds bun test: a request for both waits on
 	// whichever is held, so its blocking pattern can change while it waits.
@@ -166,8 +163,7 @@ func TestHeldRequestFollowsItsBlockingLockToAnotherPattern(t *testing.T) {
 
 func TestHeldRequestGivesUpAtASmallLimit(t *testing.T) {
 	ctx := context.Background()
-	db := lockStore(t)
-	book := presence.NewBook(func(error) {})
+	db, book := lockStore(t)
 	holder := testHolder(t)
 	if _, err := testLockCommand(ctx, db, book, lockSettings(180_000), holder, false, noPublish); err != nil {
 		t.Fatal(err)
@@ -194,8 +190,7 @@ func TestHeldRequestGivesUpAtASmallLimit(t *testing.T) {
 
 func TestHolderThatDiedWakesHeldRequest(t *testing.T) {
 	ctx := context.Background()
-	db := lockStore(t)
-	book := presence.NewBook(func(error) {})
+	db, book := lockStore(t)
 	settings := lockSettings(180_000)
 	holder := testHolder(t)
 	if _, err := testLockCommand(ctx, db, book, settings, holder, false, noPublish); err != nil {

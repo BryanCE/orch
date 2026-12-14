@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
 	"context"
 	"github.com/BryanCE/orch/packages/orch-go/internal/control"
 	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
@@ -27,10 +28,8 @@ func TestCleanParity(t *testing.T) {
 			parity.Same(t, call, got)
 		case "cleanStore":
 			params := parity.Arg[orchd.CleanBody](t, call, 3)
-			opened, err := store.Open(context.Background(), dir, time.Second)
-			if err != nil {
-				t.Fatal(err)
-			}
+			handle := storetest.Handle(t, dir)
+			opened := handle.Get()
 			defaults := settings.SettingsDefaults().Worktrees
 			worktreeConfig := types.WorktreeConfig{
 				Provider:          types.WorktreeProviderId(defaults.Provider),
@@ -40,7 +39,7 @@ func TestCleanParity(t *testing.T) {
 				CopyIgnored:       defaults.CopyIgnored,
 				TimeoutMs:         defaults.TimeoutMs,
 			}
-			got, err := CleanStore(context.Background(), types.OrchDir(dir), opened, testprobe.Process{}, presence.NewBook(func(error) {}), control.NewPrompts(), worktreeConfig, logtest.Discard{}, params, time.UnixMilli(1_800_000_000_000), run.Exec)
+			got, err := CleanStore(context.Background(), types.OrchDir(dir), opened, testprobe.Process{}, presence.NewBook(handle, types.OrchDir(dir), func(error) {}), control.NewPrompts(), worktreeConfig, logtest.Discard{}, params, time.UnixMilli(1_800_000_000_000), run.Exec)
 			if err != nil {
 				t.Fatal(err)
 			}

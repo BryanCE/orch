@@ -75,26 +75,11 @@ func PeerEdge(ctx context.Context, db *store.Store, fleet types.OrchSettingsFlee
 	if lead == nil || *lead != target {
 		return nil, nil
 	}
-	if err := passWall(ctx, db, from, target, fleet.CrossSpace); err != nil {
+	if err := authority.PassWall(ctx, db, &from, &target, fleet.CrossSpace, authority.WallSubjectMessage); err != nil {
 		return nil, err
 	}
 	edge := MessageEdgeUp
 	return &edge, nil
-}
-
-// passWall refuses a message the space wall does not let through.
-func passWall(ctx context.Context, db *store.Store, from, target string, crossSpace bool) error {
-	wall, err := authority.CheckWall(ctx, db, &from, &target, crossSpace)
-	if err != nil {
-		return err
-	}
-	if wall.Allowed {
-		return nil
-	}
-	if wall.Reason != nil {
-		return errors.New(*wall.Reason)
-	}
-	return errors.New("space wall denied the message")
 }
 
 // landingSetting is the landing setting one message follows: `to_orch` across, `to_spawner` up,
@@ -229,7 +214,7 @@ type queuedMessage struct {
 // enqueuer. The task was ruled on when it was queued, so only the space wall rules here. The outbox
 // drain delivers the row, and MessageLanding picks its route then. The logger may be nil.
 func queueMessage(ctx context.Context, wake *WakeSignal, db *store.Store, fleet types.OrchSettingsFleet, target string, row messageBody, logger types.Logger) (queuedMessage, error) {
-	if err := passWall(ctx, db, row.From, target, fleet.CrossSpace); err != nil {
+	if err := authority.PassWall(ctx, db, &row.From, &target, fleet.CrossSpace, authority.WallSubjectMessage); err != nil {
 		return queuedMessage{}, err
 	}
 	id := util.RandomUUID()

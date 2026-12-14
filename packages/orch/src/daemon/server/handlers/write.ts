@@ -7,7 +7,7 @@ import { currentLease } from "../../../store/lease-rows.ts";
 import { insertOutboxMessage, outboxMessageState } from "../../../store/outbox-rows.ts";
 import { echoAwaited } from "../../../control/echo.ts";
 import type { DeliveryAck, WriteAck } from "../../../types/control.ts";
-import { checkWall, operatorControls } from "../../../policy/space.ts";
+import { operatorControls, passWall } from "../../../policy/space.ts";
 import { publishFromOrchd } from "../events.ts";
 import { deliverOutboxMessage } from "../outbox.ts";
 import { leadOf, messageLanding, peerEdge, type MessageEdge } from "../mail.ts";
@@ -204,8 +204,7 @@ export function outboxDeps(state: DaemonState): OutboxDeps {
 export function governWrite(state: DaemonState, target: string, params: Governance, context: LogContext = {}): void {
   const directory = state.directory;
   const actor = params.actor && params.actor.length > 0 ? params.actor : null;
-  const wall = checkWall(directory, actor, target, { crossSpace: crossesSpaces(state, params) });
-  if (!wall.allowed) throw new Error(wall.reason ?? "space wall denied the write");
+  passWall(directory, actor, target, { crossSpace: crossesSpaces(state, params) }, "write");
   const lease = currentLease(directory, target);
   const holderAlive = lease !== null && leaseHolderIsAlive(directory, lease.orchId);
   const log = { ...context, agentId: target };

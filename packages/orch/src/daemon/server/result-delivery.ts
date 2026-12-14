@@ -1,5 +1,6 @@
 import type { Logger, OrchDir } from "../../types/core.ts";
 import { queueMessage } from "./mail.ts";
+import { WallRefusal } from "../../policy/space.ts";
 import { attemptsOf, taskById, type AttemptRow } from "../../store/task-rows.ts";
 import { agentById } from "../../store/agent-rows.ts";
 import type { GlobalSettings } from "../../types/settings.ts";
@@ -40,8 +41,8 @@ export function deliverTaskResult(orchDir: OrchDir, settings: GlobalSettings | n
   if (settings === null) return;
   try {
     queueMessage(orchDir, { ...SETTINGS_DEFAULTS.fleet, ...settings.fleet }, task.enqueuedBy, { from: settled.agentId, sender: runnerName, text: body }, logger);
-  } catch {
-    // A walled enqueuer has nowhere to receive; that is an answer, not a failure, and the
-    // settlement stands either way.
+  } catch (error) {
+    // A walled enqueuer has nowhere to receive: an answer, and the settlement stands. Any other error is a fault.
+    if (!(error instanceof WallRefusal)) throw error;
   }
 }

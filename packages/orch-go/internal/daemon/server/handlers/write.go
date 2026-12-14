@@ -338,15 +338,8 @@ func GovernWrite(ctx context.Context, state *server.DaemonState, target string, 
 	if err != nil {
 		return err
 	}
-	wall, err := authority.CheckWall(ctx, db, actor, &target, cross)
-	if err != nil {
+	if err := authority.PassWall(ctx, db, actor, &target, cross, authority.WallSubjectWrite); err != nil {
 		return err
-	}
-	if !wall.Allowed {
-		if wall.Reason != nil {
-			return errors.New(*wall.Reason)
-		}
-		return errors.New("space wall denied the write")
 	}
 	lease, err := db.CurrentLease(ctx, target)
 	if err != nil {

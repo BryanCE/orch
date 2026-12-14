@@ -1,6 +1,7 @@
 package server_test
 
 import (
+	"os"
 	"sort"
 	"testing"
 	"time"
@@ -59,7 +60,7 @@ func TestCommandLockHoldersParity(t *testing.T) {
 				continue
 			}
 			// The row is built here, not read from the store, because the script's release already deleted it.
-			dead, err := server.HolderIsDead(nil, store.CommandLockRow{
+			dead, err := server.HolderIsDead(processidentity.OSProbe{}, nil, store.CommandLockRow{
 				Pattern:    pattern,
 				HostID:     string(own.Host),
 				Pid:        goneHolderPid,

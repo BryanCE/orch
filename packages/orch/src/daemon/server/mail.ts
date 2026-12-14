@@ -2,7 +2,7 @@
 import type { Logger, OrchDir } from "../../types/core.ts";
 import type { CallerCredential } from "../../protocol/shapes/caller.ts";
 import { randomUUID } from "node:crypto";
-import { checkWall } from "../../policy/space.ts";
+import { passWall } from "../../policy/space.ts";
 import { insertOutboxMessage, selectOutboxByIdPrefix } from "../../store/outbox-rows.ts";
 import { currentLease } from "../../store/lease-rows.ts";
 import { selfIdentityOf } from "../../identity/self.ts";
@@ -32,8 +32,7 @@ export function peerEdge(directory: OrchDir, fleet: Pick<OrchSettings["fleet"], 
     return "across";
   }
   if (leadOf(directory, from) !== target) return null;
-  const wall = checkWall(directory, from, target, { crossSpace: fleet.cross_space });
-  if (!wall.allowed) throw new Error(wall.reason ?? "space wall denied the message");
+  passWall(directory, from, target, { crossSpace: fleet.cross_space }, "message");
   return "up";
 }
 
@@ -78,8 +77,7 @@ export function readMail(directory: OrchDir, credential: CallerCredential, code:
  *  The task was ruled on when it was queued, so only the space wall rules here. The outbox drain
  *  delivers the row, and `messageLanding` picks its route then. */
 export function queueMessage(directory: OrchDir, fleet: Pick<OrchSettings["fleet"], "cross_space">, target: string, row: Omit<MessageRow, "action">, logger?: Logger): { id: string } {
-  const wall = checkWall(directory, row.from, target, { crossSpace: fleet.cross_space });
-  if (!wall.allowed) throw new Error(wall.reason ?? "space wall denied the message");
+  passWall(directory, row.from, target, { crossSpace: fleet.cross_space }, "message");
   const id = randomUUID();
   insertOutboxMessage(directory, { id, target, payload: { action: "message", ...row } });
   wakeOutbox();

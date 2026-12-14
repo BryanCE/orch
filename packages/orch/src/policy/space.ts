@@ -48,6 +48,24 @@ function repoRootFor(orchDir: OrchDir, key: string | null | undefined): string |
   return repoRootOf(agentLocation(orchDir, here.id)?.cwd);
 }
 
+/** The space wall's answer that a message or write may not cross: an answer, not a fault. */
+export class WallRefusal extends Error {}
+
+/** What crosses the wall, named in the refusal when the wall gives no reason. */
+export type WallSubject = "message" | "write";
+
+/** Returns when the wall lets `subject` through, and throws the wall's refusal when it does not. */
+export function passWall(
+  orchDir: OrchDir,
+  ownKey: string | null | undefined,
+  targetKey: string | null | undefined,
+  opts: { crossSpace: boolean },
+  subject: WallSubject,
+): void {
+  const wall = checkWall(orchDir, ownKey, targetKey, opts);
+  if (!wall.allowed) throw new WallRefusal(wall.reason ?? `space wall denied the ${subject}`);
+}
+
 /** Decide whether a caller may cross the space wall. */
 export function checkWall(
   orchDir: OrchDir,

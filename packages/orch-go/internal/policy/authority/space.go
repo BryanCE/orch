@@ -66,6 +66,37 @@ func repoRootFor(ctx context.Context, db *store.Store, key *string) (*string, er
 	return RepoRootOf(&location.Cwd)
 }
 
+// WallRefusal is the space wall's answer that a message or write may not cross: an answer, not a fault.
+type WallRefusal struct {
+	Reason string
+}
+
+func (r *WallRefusal) Error() string { return r.Reason }
+
+// WallSubject is what crosses the wall, named in the refusal when the wall gives no reason.
+type WallSubject string
+
+const (
+	WallSubjectMessage WallSubject = "message"
+	WallSubjectWrite   WallSubject = "write"
+)
+
+// PassWall is nil when the wall lets subject through, and the wall's *WallRefusal when it does not.
+func PassWall(ctx context.Context, db *store.Store, ownKey, targetKey *string, crossSpace bool, subject WallSubject) error {
+	wall, err := CheckWall(ctx, db, ownKey, targetKey, crossSpace)
+	if err != nil {
+		return err
+	}
+	if wall.Allowed {
+		return nil
+	}
+	reason := "space wall denied the " + string(subject)
+	if wall.Reason != nil {
+		reason = *wall.Reason
+	}
+	return &WallRefusal{Reason: reason}
+}
+
 // CheckWall decides whether a caller may cross the space wall.
 func CheckWall(ctx context.Context, db *store.Store, ownKey, targetKey *string, crossSpace bool) (types.WallDecision, error) {
 	ownSpace, err := SpaceOf(ctx, db, ownKey)

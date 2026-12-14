@@ -15,6 +15,7 @@ import { agentStateFrom } from "../agent-state.ts";
 import { buildHeadlessArgv, buildInteractiveArgv, exitedState, launchCompaction, shimRole, type AgentState } from "../shared/harness.ts";
 import { lastAssistantFromJsonl } from "../shared/transcript.ts";
 import { HARNESS_SESSION_ENV } from "../shared/session-env.ts";
+import { resumeBy } from "./resume-argv.ts";
 import { posix } from "../shared/prerequisites.ts";
 import type { AdapterCommand, AgentAdapter, ExtensionRole, Extensions, LifecycleVerb, ModelCatalogue, Prerequisite, ResultExtractionInput, SessionViewInput, ShimInstallOpts, SpawnOpts, StateDetectionInput, MessageRequest, ThinkingStrategy } from "../types/adapter.ts";
 import type { SessionView } from "../protocol/shapes/session.ts";
@@ -489,9 +490,7 @@ class ClaudeAdapter implements AgentAdapter {
   readonly version = { installed: (timeoutMs: number): string | null => installedBinaryVersion(CLAUDE_BIN, timeoutMs) };
   readonly acp = null;
   readonly server = null;
-  readonly resume = {
-    argv: (opts: SpawnOpts, sessionId: string): readonly string[] => [...this.interactiveArgv(opts), "--resume", sessionId],
-  };
+  readonly resume = resumeBy(this, "--resume");
   readonly commandGate = true;
   readonly readOnly = { tools: CLAUDE_TOOLS };
 

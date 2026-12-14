@@ -117,6 +117,12 @@ async function planRelaunch(state: DaemonState, agent: HereAgent, recorded: Agen
   return { adapter, relaunch, view, launch, argv, command: shellCommand("posix", argv) };
 }
 
+/** Plan the target launch and its place-specific options before ending the running agent. */
+async function planPlacedRelaunch(state: DaemonState, agent: HereAgent, recorded: AgentAdapter, request: RestartRequest): Promise<Awaited<ReturnType<typeof planRelaunch>> & { readonly opts: ReturnType<typeof restartOpts> }> {
+  const plan = await planRelaunch(state, agent, recorded, request);
+  return { ...plan, opts: placeRestartOpts(state, agent, plan) };
+}
+
 /** The planned harness may need its workspace trusted before it starts there. */
 function preTrust(state: DaemonState, agent: HereAgent, adapter: AgentAdapter): void {
   const cwd = agentLocation(state.directory, agent.id)?.cwd;
@@ -132,15 +138,19 @@ async function awaitRelaunchedBridge(state: DaemonState, agent: HereAgent, wasUp
   return outcomeOf(state, agent, { ok: false, reason: `relaunched but bridge status did not refresh within ${readySeconds(state)}s`, command, relaunched: relaunch, bridge: false });
 }
 
+/** The planned restart options for a place, after trusting its workspace. */
+function placeRestartOpts(state: DaemonState, agent: HereAgent, plan: { readonly adapter: AgentAdapter; readonly view: AgentView; readonly launch: LaunchPolicy; readonly relaunch: Relaunch }): ReturnType<typeof restartOpts> {
+  preTrust(state, agent, plan.adapter);
+  if (plan.view.form === null) throw new Error(`${plan.view.name} records no form to relaunch in`);
+  return restartOpts(state, agent, plan.view, plan.launch, plan.relaunch, plan.view.form);
+}
+
 /** Restart an agent whose place is its harness's own program: the environment ends it and runs
  *  the planned harness in a fresh place for the same agent, whose process and handle the store
  *  then records. The relaunched harness claims the row afresh, so the old claim goes first. */
 async function relaunchInPlace(state: DaemonState, agent: HereAgent, recorded: AgentAdapter, request: RestartRequest, place: { readonly role: RelaunchRole; readonly handle: BackendHandle }): Promise<LifecycleOutcome> {
   const key = agent.id;
-  const { adapter, relaunch, view, launch, argv, command } = await planRelaunch(state, agent, recorded, request);
-  if (view.form === null) throw new Error(`${view.name} records no form to relaunch in`);
-  const opts = restartOpts(state, agent, view, launch, relaunch, view.form);
-  preTrust(state, agent, adapter);
+  const { relaunch, argv, command, opts } = await planPlacedRelaunch(state, agent, recorded, request);
   const wasUpdatedAt = selectAgentStatus(state.directory, key)?.updatedAt;
   reclaim(state.directory, { target: key, relaunch });
   try {
@@ -220,11 +230,8 @@ async function restartHere(state: DaemonState, agent: HereAgent, request: Restar
     reclaim(state.directory, { target: key });
     return verbAndAwaitBridge(state, agent, "restart", null);
   }
-  const { adapter, relaunch, view, launch, argv, command } = await planRelaunch(state, agent, recorded, request);
-  preTrust(state, agent, adapter);
-  if (view.form === null) throw new Error(`${view.name} records no form to relaunch in`);
+  const { adapter, relaunch, argv, command, opts } = await planPlacedRelaunch(state, agent, recorded, request);
   // The pane's shell still holds the old launch's env: the line sets the new one and removes what it dropped.
-  const opts = restartOpts(state, agent, view, launch, relaunch, view.form);
   const line = shellLaunchLine(pane.input.shell, argv, agentLaunchEnv(opts), policyEnvNames(adapter));
   if (!await quitToShell(state, pane, quitText)) {
     state.services.logger.warn("lifecycle.restart-exit-timeout", { command: quitText }, { agentId: key });

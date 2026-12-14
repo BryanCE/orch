@@ -9,7 +9,7 @@
 // ever appears outside `src/backends/herdr/`.
 import { execFile } from "node:child_process";
 import { PLEXER_TIMEOUTS } from "../../config.ts";
-import { isHudPaneActive, resolveHudPane, type PaneHudProvider } from "../shared-hud.ts";
+import { hudPaneRoles, resolveHudPane, type PaneHudProvider } from "../shared-hud.ts";
 import { requestJsonLine } from "../../daemon/client/socket.ts";
 import type { HerdrCli } from "./cli.ts";
 import { herdrBackend } from "./index.ts";
@@ -52,32 +52,6 @@ function herdrSocketPath(state: HudState, cli: HerdrCli): string | undefined {
   return herdrEnvironmentPresent() ? process.env.HERDR_SOCKET_PATH : serverSocketPath(state, cli);
 }
 
-/**
- * Herdr pane handle for this process, or null when this is not a herdr pane.
- *
- * A1 / CLAUDE.md Rule 11: the plexer and the handle are ENVIRONMENT, composed
- * from `agent_plexers` and `agent_handles`. They used to be two segments of the
- * identity key, so the HUD reported against the pane the agent was BORN in and
- * an agent that moved kept writing into a pane it had left. Environment is
- * mutable, so it is asked for on every call and never frozen at import.
- */
-function paneHandle(id: string | null, orchDir: OrchDir): string | null {
-  return resolveHudPane(id, orchDir, "herdr");
-}
-
-/**
- * Capability probe for the pane-HUD port (`src/backends/hud.ts`): true when this
- * process is a herdr pane.
- *
- * Deliberately the BROADEST gate any HUD entry point applies — placement alone.
- * The socket- and env-dependent entry points keep their own stricter checks
- * internally, so selecting this provider never allows more than each function
- * already allowed itself.
- */
-function hudActive(id: string | null, orchDir: OrchDir): boolean {
-  return isHudPaneActive(id, orchDir, "herdr");
-}
-
 // ---- pane custom-status metadata ----
 
 function sendHerdrMetadata(state: HudState, cli: HerdrCli, paneId: string, customStatus: string): void {
@@ -108,7 +82,7 @@ function createPaneStatusReporterInternal(state: HudState, cli: HerdrCli, id: st
   // stale handle would paint someone else's pane with this agent's status.
   function reportablePane(): string | null {
     if (!herdrSocketPath(state, cli) || paneId === null) return null;
-    return paneId === paneHandle(id, orchDir) ? paneId : null;
+    return paneId === resolveHudPane(id, orchDir, "herdr") ? paneId : null;
   }
 
   function currentCustomStatus(snapshot: PaneStatusSnapshot): string | undefined {
@@ -165,7 +139,7 @@ function findPaneTab(tabs: readonly HerdrTab[], pane: HerdrPane | undefined): He
  * place but still reports true.
  */
 async function readPaneLabelsInternal(id: string | null, apply: (labels: PaneLabels) => void, orchDir: OrchDir): Promise<boolean> {
-  const handle = paneHandle(id, orchDir);
+  const handle = resolveHudPane(id, orchDir, "herdr");
   if (handle === null) return false;
   try {
     const [paneOutput, tabOutput] = await Promise.all([
@@ -207,8 +181,7 @@ interface HerdrHud extends PaneHudProvider {
 function createHerdrHud(cli: HerdrCli): HerdrHud {
   const state: HudState = { reportedSocket: undefined, metadataSeq: Date.now() * 1000 };
   return {
-    paneHandle: (id, orchDir) => paneHandle(id, orchDir),
-    hudActive: (id, orchDir) => hudActive(id, orchDir),
+    ...hudPaneRoles("herdr"),
     createPaneStatusReporter: (id, paneId, orchDir) => createPaneStatusReporterInternal(state, cli, id, paneId, orchDir),
     readPaneLabels: (id, apply, orchDir) => readPaneLabelsInternal(id, apply, orchDir),
     notify: notifyInternal,

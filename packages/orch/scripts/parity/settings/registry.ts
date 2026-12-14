@@ -1,5 +1,6 @@
 import { call, printCalls } from "../calls.ts";
 import { registeredSetting } from "../../../src/settings/registry.ts";
+import { SETTINGS_HELP } from "../../../src/settings/help.ts";
 
 const keys = [
   "runtime",
@@ -15,4 +16,7 @@ const keys = [
   "",
 ];
 
-printCalls(keys.map((key) => call("registeredSetting", registeredSetting, key)));
+printCalls([
+  ...keys.map((key) => call("registeredSetting", registeredSetting, key)),
+  call("settingsHelp", () => Object.entries(SETTINGS_HELP)),
+]);

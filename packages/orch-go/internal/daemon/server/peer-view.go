@@ -18,10 +18,7 @@ func PeerView(ctx context.Context, db *store.Store, ownKey string, keys []string
 	if err != nil {
 		return orchd.PeerView{}, err
 	}
-	views := make(map[string]orchd.AgentView, len(viewList))
-	for _, view := range viewList {
-		views[view.Id] = view
-	}
+	views := store.ViewsByID(viewList)
 	presenceByID, err := presence.LoadPresence(ctx, db)
 	if err != nil {
 		return orchd.PeerView{}, err
@@ -65,13 +62,7 @@ func PeerView(ctx context.Context, db *store.Store, ownKey string, keys []string
 	spaces := make(map[string]*string, len(visible))
 	drive := make(map[string]orchd.DriveState, len(visible))
 	leaseFacts := shared.LeaseFacts{
-		ViewOf: func(id string) (*orchd.AgentView, error) {
-			view, ok := views[id]
-			if !ok {
-				return nil, nil
-			}
-			return &view, nil
-		},
+		ViewOf:      shared.ViewLookup(views),
 		HolderAlive: func(id string) (bool, error) { return alive(id), nil },
 	}
 	driveState := agent.FleetDriveStates(leaseFacts, stringPointer(ownKey))

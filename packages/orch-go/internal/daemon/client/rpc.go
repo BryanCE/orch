@@ -13,6 +13,7 @@ import (
 	"time"
 
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
@@ -123,15 +124,7 @@ func RpcCall[R any](ctx context.Context, orchDir, method string, params any, tim
 	if failure != nil {
 		return zero, failure
 	}
-	decoded, err := wire.DaemonResult(method, result, wire.Protocol())
-	if err != nil {
-		return zero, err
-	}
-	var answer R
-	if err := json.Unmarshal(decoded, &answer); err != nil {
-		return zero, err
-	}
-	return answer, nil
+	return wire.DecodeResult[R](method, result)
 }
 
 // SubscribeOptions are what a subscription takes beyond the daemon it follows. Place resumes
@@ -147,19 +140,6 @@ type SubscribeOptions struct {
 	TimeoutMs       int64
 	ReconnectBaseMs *int64
 	ReconnectCapMs  *int64
-}
-
-// subscriptionFields are a log line's fields.
-func subscriptionFields(fields map[string]any) map[string]types.LogValue {
-	out := make(map[string]types.LogValue, len(fields))
-	for key, value := range fields {
-		encoded, err := json.Marshal(value)
-		if err != nil {
-			encoded = []byte(`null`)
-		}
-		out[key] = types.LogValue(encoded)
-	}
-	return out
 }
 
 // subscription is a live event subscription: the connection it holds, the retry it waits on, and
@@ -228,7 +208,7 @@ func SubscribeEvents(ctx context.Context, orchDir string, options SubscribeOptio
 		if options.Logger == nil {
 			return
 		}
-		options.Logger.Info(event, subscriptionFields(map[string]any{"error": util.ErrorMessage(err)}), nil)
+		options.Logger.Info(event, log.Fields(map[string]any{"error": util.ErrorMessage(err)}), nil)
 	}
 	var connect func()
 	scheduleRetry := func() {

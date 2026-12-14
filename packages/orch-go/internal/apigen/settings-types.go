@@ -3,7 +3,6 @@ package apigen
 import (
 	"fmt"
 	"go/format"
-	"os"
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
@@ -28,13 +27,9 @@ const settingsFileType = "SettingsFile"
 //   - A value that may be null is a Null of its type, which keeps null apart from absent.
 //   - A choice between other shapes is the value's own JSON.
 func SettingsTypes(schemaPath string) (map[string][]byte, error) {
-	data, err := os.ReadFile(schemaPath)
+	document, err := readDocument(schemaPath)
 	if err != nil {
 		return nil, err
-	}
-	document, err := schema.Decode(data)
-	if err != nil {
-		return nil, fmt.Errorf("read %s: %w", schemaPath, err)
 	}
 	install := document.Get("install")
 	if install == nil {

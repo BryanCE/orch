@@ -9,18 +9,14 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"os"
-	"runtime"
 	"sort"
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/grants"
-	grantregistry "github.com/BryanCE/orch/packages/orch-go/internal/grants/registry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/link"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
-	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -74,12 +70,6 @@ func linkedRequests(ctx context.Context, state *server.DaemonState) ([]LinkedReq
 	return linked, unreachable, nil
 }
 
-// guardHere is the grant system that guards this orchd's directory.
-func guardHere(ctx context.Context, state *server.DaemonState, settings types.GrantSettings) (types.Guard, error) {
-	now := func() float64 { return float64(time.Now().UnixMilli()) }
-	return grantregistry.GuardOf(ctx, state.Directory, state.Store.Get(), settings, now, os.Getenv, os.Environ(), state.PackageRoot(), runtime.GOOS, runtime.GOARCH, run.Exec)
-}
-
 // waiting is where request `target` waits: on this host's own grants, or on a linked host for the
 // operator to decide here.
 type waiting struct {
@@ -90,7 +80,7 @@ type waiting struct {
 
 // waitingOn finds where `target` waits. A linked host's request is the operator's alone to decide.
 func waitingOn(ctx context.Context, state *server.DaemonState, settings types.GrantSettings, target string, actorIsOperator *bool) (waiting, error) {
-	guard, err := guardHere(ctx, state, settings)
+	guard, err := server.GuardOf(ctx, state, settings)
 	if err != nil {
 		return waiting{}, err
 	}
@@ -124,6 +114,15 @@ func askedHere(ctx context.Context, guard types.Guard, linked LinkedRequest) (or
 	return guard.Request(ctx, grants.ForHostAction(linked.Request, linked.Host), nil, true)
 }
 
+func decideOnHost(ctx context.Context, state *server.DaemonState, linked LinkedRequest, decided map[string]any) error {
+	hostLink, err := state.Hosts.Link(linked.Host)
+	if err != nil {
+		return err
+	}
+	_, err = link.Call[orchd.PeerGrantResult](ctx, hostLink, "peer-grant", map[string]any{"id": linked.Request.Id, "decided": decided}, 0)
+	return err
+}
+
 // approveLinked approves here the request that answers `linked` with `approve`, spends that approval at
 // once, and has the linked host record it for the same time to live. Answers when it expires.
 func approveLinked(ctx context.Context, state *server.DaemonState, guard types.Guard, linked LinkedRequest, approve func(id string) (float64, error)) (float64, error) {
@@ -146,11 +145,7 @@ func approveLinked(ctx context.Context, state *server.DaemonState, guard types.G
 	if ttlMs <= 0 {
 		return 0, fmt.Errorf("grant %s expired before it reached %s: approve it again.", linked.Request.Id, linked.Host)
 	}
-	hostLink, err := state.Hosts.Link(linked.Host)
-	if err != nil {
-		return 0, err
-	}
-	if _, err := link.Call[orchd.PeerGrantResult](ctx, hostLink, "peer-grant", map[string]any{"id": linked.Request.Id, "decided": map[string]any{"decision": "approve", "ttlMs": ttlMs}}, 0); err != nil {
+	if err := decideOnHost(ctx, state, linked, map[string]any{"decision": "approve", "ttlMs": ttlMs}); err != nil {
 		return 0, err
 	}
 	return expiresAt, nil
@@ -199,11 +194,7 @@ func DecideGrantAnywhere(ctx context.Context, state *server.DaemonState, setting
 		func() (wire.GrantResult, error) { return DecideGrant(ctx, state, settings, params) },
 		func(guard types.Guard, linked LinkedRequest) (wire.GrantResult, error) {
 			if params.Decision == orchd.GrantDecisionDeny {
-				hostLink, err := state.Hosts.Link(linked.Host)
-				if err != nil {
-					return wire.GrantResult{}, err
-				}
-				if _, err := link.Call[orchd.PeerGrantResult](ctx, hostLink, "peer-grant", map[string]any{"id": linked.Request.Id, "decided": map[string]any{"decision": "deny"}}, 0); err != nil {
+				if err := decideOnHost(ctx, state, linked, map[string]any{"decision": "deny"}); err != nil {
 					return wire.GrantResult{}, err
 				}
 				return wire.GrantResult{Id: params.Target, Decision: orchd.GrantDecisionDeny, ExpiresAt: nil}, nil

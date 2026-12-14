@@ -14,7 +14,7 @@ import { ABORTED, CHROME_OUTCOME, LIFECYCLE_OUTCOME, LIFECYCLE_PLACE, LIFECYCLE_
 import { PACK_INTAKE_REC, QUEUE_TASK_REQUEST, TASK, TASK_OPTIONS, TASK_REC } from "./shapes/queue.ts";
 import { BRIDGE_NOTIFICATION, PROMPT_CHANGE, RESULT_REPORT, STATUS_PATCH } from "./shapes/reports.ts";
 import { AGENT_READ, AGENT_READING } from "./shapes/session.ts";
-import { BACKEND_GROUP, ENVIRONMENT_ANSWER, HARNESS_MODEL, HARNESS_TRAITS, LEASE_RESULT, ORIGIN_DECISION, RELAUNCH, SPAWNED, SPAWNED_AGENT, SPAWN_AGENT, SPAWN_REGISTRATION, SPAWN_WORKTREE, agentWorktreeSchema } from "./shapes/spawn.ts";
+import { BACKEND_GROUP, ENVIRONMENT_ANSWER, HARNESS_MODEL, HARNESS_TRAITS, LEASE_RESULT, ORIGIN_DECISION, RELAUNCH, SPAWNED, SPAWNED_AGENT, SPAWN_AGENT, SPAWN_REGISTRATION, SPAWN_WORKTREE, agentWorktreeSchema, environmentAnswerFields } from "./shapes/spawn.ts";
 import { nonBlank, optionalText } from "./shapes/text.ts";
 import { REVIEW_ITEM, WORKTREES_CLEANED, WORKTREE_ACTED } from "./shapes/worktree.ts";
 import { SIGNER_KINDS } from "../types/store.ts";
@@ -24,6 +24,24 @@ import { z } from "zod";
 const WATCH = z.object({ caller: CALLER, place: EVENT_LOG_PLACE.optional() }).meta({ id: "WatchRequest", description: "A session's watch: who watches, and the event place it goes on from." });
 
 const ORCH_PAIR = z.object({ caller: CALLER, orchs: z.tuple([nonBlank, nonBlank]).describe("The ids of the two leading orchs.") }).meta({ id: "OrchPairRequest", description: "Two leading orchs, by id, that the human pairs or parts." });
+
+function adaptersOf(description: string) {
+  return z.array(ADAPTER_ID).describe(description);
+}
+
+function backendsOf(description: string) {
+  return z.array(BACKEND_ID).describe(description);
+}
+
+/** A linked host's name, as a request names the host it acts on. */
+const HOST_NAME = z.string().min(1);
+
+/** A governed request on a linked host, or on this machine when `host` is null. */
+function onHost<S extends z.ZodRawShape>(hostDescription: string, shape: S) {
+  return GOVERNANCE.extend({ host: HOST_NAME.nullable().describe(hostDescription), ...shape });
+}
+
+const PROJECT_NAME = z.string().min(1);
 
 export const RPC_PARAMS = {
   "daemon-status": z.undefined(),
@@ -69,16 +87,16 @@ export const RPC_PARAMS = {
   "settings-reload": z.undefined(),
   /** The settings files as they stand: the install file, and `project`'s file when it has one.
    *  With `host`, that linked host's, read by its orchd. */
-  "settings-read": GOVERNANCE.extend({ host: z.string().min(1).optional().describe("The linked host whose settings file is read, or absent for this machine."), project: z.string().min(1).optional().describe("The project whose settings file is read, when one is given.") }),
+  "settings-read": GOVERNANCE.extend({ host: HOST_NAME.optional().describe("The linked host whose settings file is read, or absent for this machine."), project: PROJECT_NAME.optional().describe("The project whose settings file is read, when one is given.") }),
   /** One file's change: the text the client read and the text it made. orchd applies the keys
    *  that changed to the file as it is now. Null `project` is the install file. */
-  "settings-write": GOVERNANCE.extend({ host: z.string().min(1).nullable().describe("The linked host whose settings file is written, or null for this machine."), project: z.string().min(1).nullable().describe("The project whose settings file is written, or null for the install file."), base: z.string().nullable().describe("The settings file text the client read, or null when there was none."), next: z.string().describe("The settings file text the client wants written.") }),
-  "skills-install": GOVERNANCE.extend({ host: z.string().min(1).nullable().describe("The linked host the skills are installed on, or null for this machine."), store: z.string().min(1).describe("The directory the skills are stored in."), link: z.array(z.string().min(1)).describe("The skill paths to link into the harnesses.") }),
-  "prompt-entries": GOVERNANCE.extend({ host: z.string().min(1).nullable().describe("The linked host the prompt entries are changed on, or null for this machine."), project: z.string().min(1).nullable().describe("The project whose prompt entries are changed, or null for the install file."), change: PROMPT_CHANGE }),
+  "settings-write": onHost("The linked host whose settings file is written, or null for this machine.", { project: PROJECT_NAME.nullable().describe("The project whose settings file is written, or null for the install file."), base: z.string().nullable().describe("The settings file text the client read, or null when there was none."), next: z.string().describe("The settings file text the client wants written.") }),
+  "skills-install": onHost("The linked host the skills are installed on, or null for this machine.", { store: z.string().min(1).describe("The directory the skills are stored in."), link: z.array(z.string().min(1)).describe("The skill paths to link into the harnesses.") }),
+  "prompt-entries": onHost("The linked host the prompt entries are changed on, or null for this machine.", { project: PROJECT_NAME.nullable().describe("The project whose prompt entries are changed, or null for the install file."), change: PROMPT_CHANGE }),
   /** What each named harness says it can run, read by orchd through that harness's adapter. */
-  "harness-catalogues": z.object({ harnesses: z.array(ADAPTER_ID).describe("The harnesses whose catalogues are read."), host: z.string().min(1).nullable().describe("The linked host the catalogues are read from, or null for this machine.") }),
+  "harness-catalogues": z.object({ harnesses: adaptersOf("The harnesses whose catalogues are read."), host: HOST_NAME.nullable().describe("The linked host the catalogues are read from, or null for this machine.") }),
   /** Forget every stored model catalogue and ask the harnesses again; answers once all have. */
-  "catalogue-refresh": z.object({ host: z.string().min(1).nullable().describe("The linked host whose catalogues are refreshed, or null for this machine.") }),
+  "catalogue-refresh": z.object({ host: HOST_NAME.nullable().describe("The linked host whose catalogues are refreshed, or null for this machine.") }),
   /** Admit a model on a harness by orch's policy and orchd's catalogue. `agent` names the running
    *  agent the model is for, whose refusal points at a harness that offers it; null for a launch. */
   "admit-model": z.object({ harness: ADAPTER_ID, model: nonBlank.describe("The model to admit."), agent: nonBlank.nullable().describe("The running agent the model is for, or null for a launch.") }),
@@ -88,13 +106,13 @@ export const RPC_PARAMS = {
    *  `only` narrows it to the named checks' fixes, destructive ones included, applied once. */
   doctor: z.object({ fix: z.boolean().describe("Whether doctor applies every safe fix, and each one those uncover."), only: z.array(nonBlank).optional().describe("The checks whose fixes are applied, when the run is narrowed to some."), project: nonBlank.describe("The CLI's project directory: doctor checks its project file, never orchd's own directory.") }),
   /** Probe this machine for the selected harnesses' and plexers' binaries. */
-  "setup-prerequisites": z.object({ adapters: z.array(ADAPTER_ID).describe("The harnesses whose binaries are probed."), backends: z.array(BACKEND_ID).describe("The plexers whose binaries are probed.") }),
+  "setup-prerequisites": z.object({ adapters: adaptersOf("The harnesses whose binaries are probed."), backends: backendsOf("The plexers whose binaries are probed.") }),
   /** Install the named missing prerequisites of the selected harnesses and plexers, in order. */
-  "setup-install": z.object({ adapters: z.array(ADAPTER_ID).describe("The harnesses whose missing prerequisites are installed."), backends: z.array(BACKEND_ID).describe("The plexers whose missing prerequisites are installed."), bins: z.array(nonBlank).describe("The named missing prerequisites to install, in order.") }),
+  "setup-install": z.object({ adapters: adaptersOf("The harnesses whose missing prerequisites are installed."), backends: backendsOf("The plexers whose missing prerequisites are installed."), bins: z.array(nonBlank).describe("The named missing prerequisites to install, in order.") }),
   /** Install each harness's integration, wire orch's bins onto PATH, point the entrypoint at the runtime. */
-  "setup-integrate": z.object({ adapters: z.array(ADAPTER_ID).describe("The harnesses whose integration is installed."), runtime: ORCH_RUNTIME, copy: z.boolean().describe("Whether shims are copied into place instead of symlinked.") }),
+  "setup-integrate": z.object({ adapters: adaptersOf("The harnesses whose integration is installed."), runtime: ORCH_RUNTIME, copy: z.boolean().describe("Whether shims are copied into place instead of symlinked.") }),
   /** Which notifiers this machine can deliver through. */
-  "notifier-probe": z.object({ host: z.string().min(1).nullable().describe("The linked host to probe, or null for this machine.") }),
+  "notifier-probe": z.object({ host: HOST_NAME.nullable().describe("The linked host to probe, or null for this machine.") }),
   /** Which plexers are installed and usable on this machine. */
   "plexers-available": z.undefined(),
   /** Send a test event in this state to every configured sink. */
@@ -409,7 +427,7 @@ export const RPC_RESULTS = {
   ]),
   /** `done` names the tab a rename, close or focus acted on, with its label before the act. */
   tab: z.discriminatedUnion("kind", [
-    z.object({ kind: z.literal("answer").describe("The kind value."), reason: z.literal("no-environment-role").describe("The reason the operation was refused."), text: z.string().describe("The text.") }),
+    z.object({ kind: z.literal("answer").describe("The kind value."), ...environmentAnswerFields("The reason the operation was refused.", "The text.") }),
     z.object({ kind: z.literal("list").describe("The kind value."), tabs: z.array(BACKEND_GROUP).describe("The tabs in the plexer.") }),
     z.object({ kind: z.literal("created").describe("The kind value."), group: BACKEND_GROUP, rootHandle: z.string().describe("The root handle value.") }),
     z.object({ kind: z.literal("done").describe("The kind value."), tab: z.object({ id: z.string().describe("The identifier."), label: z.string().nullable().describe("The label value.") }).describe("The tab value.") }),

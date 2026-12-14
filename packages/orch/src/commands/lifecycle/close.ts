@@ -5,7 +5,7 @@ import { cmdMessage } from "../control.ts";
 import { die } from "../target.ts";
 import { resolveLifecycle, targetName } from "../resolve.ts";
 import { callerCredential } from "../../identity/credential.ts";
-import { parseCommand } from "../registry.ts";
+import { firstPositional, parseCommand, parseCommandJson } from "../registry.ts";
 import { usageError } from "../../cli/usage.ts";
 import type { Services } from "../../types/services.ts";
 import type { ResultOf } from "../../protocol/methods.ts";
@@ -116,12 +116,10 @@ export async function cmdClose(services: Services, args: string[]): Promise<void
 }
 
 export async function cmdAbort(services: Services, args: string[]): Promise<void> {
-  const invocation = parseCommand("abort", args);
-  const { flags, positional } = invocation;
-  const json = flags.has("--json");
-  const target = positional[0];
+  const { invocation, json } = parseCommandJson("abort", args);
+  const { positional } = invocation;
+  const target = firstPositional(invocation);
   const text = positional.slice(1).join(" ");
-  if (!target) throw usageError(invocation);
   // Abort itself has no close-authority gate. Lifecycle resolution still scopes a
   // driving session by its open lease; the operator remains unscoped.
   // orchd aborts it where it runs: here, or on its linked host over the link.

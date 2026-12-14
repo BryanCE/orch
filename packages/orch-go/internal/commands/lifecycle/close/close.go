@@ -198,22 +198,21 @@ func CmdClose(ctx context.Context, services types.Services, args []string) error
 
 // CmdAbort is `orch abort`.
 func CmdAbort(ctx context.Context, services types.Services, args []string) error {
-	invocation, err := commands.ParseCommand("abort", args)
+	invocation, asJSON, err := commands.ParseCommandJson("abort", args)
 	if err != nil {
 		return err
 	}
-	flags, positional := invocation.Flags, invocation.Positional
-	asJSON := flags.Has("--json")
-	if len(positional) == 0 || positional[0] == "" {
-		return cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
+	positional := invocation.Positional
+	target, err := commands.FirstPositional(invocation)
+	if err != nil {
+		return err
 	}
-	target := positional[0]
 	text := strings.Join(positional[1:], " ")
 	client := commands.DaemonClientOf(services)
 	// Abort itself has no close-authority gate. Lifecycle resolution still scopes a
 	// driving session by its open lease; the operator remains unscoped.
 	// orchd aborts it where it runs: here, or on its linked host over the link.
-	resolved, err := commands.ResolveLifecycle(ctx, client, target)
+	resolved, err := commands.ResolveLifecycleArgument(ctx, client, invocation)
 	if err != nil {
 		return err
 	}

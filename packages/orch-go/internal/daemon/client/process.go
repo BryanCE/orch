@@ -2,8 +2,6 @@
 package client
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -18,6 +16,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/host"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -344,10 +343,5 @@ func RunForeground(entrypoint string, args, env []string) int {
 
 // ComputeCodeHash returns the leading twelve hexadecimal characters of the entrypoint SHA-256.
 func ComputeCodeHash(entryFile string) (string, error) {
-	data, err := os.ReadFile(entryFile)
-	if err != nil {
-		return "", err
-	}
-	sum := sha256.Sum256(data)
-	return hex.EncodeToString(sum[:])[:hashLength], nil
+	return shared.CodeHash(entryFile, hashLength)
 }

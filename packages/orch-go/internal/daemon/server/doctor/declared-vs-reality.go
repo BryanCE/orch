@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -199,8 +198,9 @@ func nullableText(value *string) string {
 // CheckDeclaredVsReality compares recorded state with the process, plexer, and harness facts that
 // can be observed now.
 func CheckDeclaredVsReality(ctx context.Context, orchDir types.OrchDir, db *store.Store, dependencies *types.DeclaredVsRealityDependencies) (types.CheckResult, error) {
+	c := check{"declared-vs-reality", "Declared vs reality"}
 	if _, err := os.Stat(store.DatabasePath(orchDir)); os.IsNotExist(err) {
-		return types.CheckResult{ID: "declared-vs-reality", Label: "Declared vs reality", Status: types.CheckStatusOk, Detail: "no store to compare"}, nil
+		return c.verdict(nil, "no store to compare"), nil
 	} else if err != nil {
 		return types.CheckResult{}, err
 	}
@@ -227,8 +227,5 @@ func CheckDeclaredVsReality(ctx context.Context, orchDir types.OrchDir, db *stor
 	findings := append(lease, environment...)
 	findings = append(findings, orphan...)
 	findings = append(findings, tuning...)
-	if len(findings) == 0 {
-		return types.CheckResult{ID: "declared-vs-reality", Label: "Declared vs reality", Status: types.CheckStatusOk, Detail: "no declared-vs-reality mismatches"}, nil
-	}
-	return types.CheckResult{ID: "declared-vs-reality", Label: "Declared vs reality", Status: types.CheckStatusWarn, Detail: "" + strings.Join(findings, "\n    ")}, nil
+	return c.verdict(findings, "no declared-vs-reality mismatches"), nil
 }

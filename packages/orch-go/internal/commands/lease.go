@@ -17,10 +17,14 @@ import (
 
 // oneTarget is the one target a lease verb names.
 func oneTarget(invocation cli.Invocation) (string, error) {
+	target, err := FirstPositional(invocation)
+	if err != nil {
+		return "", err
+	}
 	if len(invocation.Positional) != 1 {
 		return "", usageError(invocation)
 	}
-	return invocation.Positional[0], nil
+	return target, nil
 }
 
 // CmdDetach releases the lease on one agent.
@@ -83,12 +87,11 @@ func printOrphans(agents []orchd.Orphan, jsonOut bool) {
 
 // CmdAdopt takes orphan agents, or lists them when none is named.
 func CmdAdopt(ctx context.Context, services types.Services, args []string) error {
-	invocation, err := ParseCommand("adopt", args)
+	invocation, jsonOut, err := ParseCommandJson("adopt", args)
 	if err != nil {
 		return err
 	}
 	flags, positional := invocation.Flags, invocation.Positional
-	jsonOut := flags.Has("--json")
 	all := flags.Has("--all")
 	steal := flags.Has("--steal")
 	if all && len(positional) > 0 {
@@ -170,6 +173,18 @@ func printReaped(reaped []orchd.LeaseResult) {
 	}
 }
 
+func reapOne(ctx context.Context, client types.DaemonClient, target, actor string) ([]orchd.LeaseResult, error) {
+	params := map[string]any{"target": target}
+	if actor != "" {
+		params["actor"] = actor
+	}
+	result, err := WriteRpc[wire.ReapResult](ctx, client, "reap", params, types.WriteGovernance{}, nil)
+	if err != nil {
+		return nil, err
+	}
+	return result.Reaped, nil
+}
+
 func reapInteractive(ctx context.Context, services types.Services, actor string, prompter setup.Prompter) error {
 	client := DaemonClientOf(services)
 	listed, err := WriteRpc[wire.ReapCandidatesResult](ctx, client, "reap-candidates", map[string]any{"actor": actor}, types.WriteGovernance{}, nil)
@@ -191,11 +206,11 @@ func reapInteractive(ctx context.Context, services types.Services, actor string,
 	}
 	reaped := []orchd.LeaseResult{}
 	for _, target := range selected {
-		one, err := WriteRpc[wire.ReapResult](ctx, client, "reap", map[string]any{"target": target, "actor": actor}, types.WriteGovernance{}, nil)
+		one, err := reapOne(ctx, client, target, actor)
 		if err != nil {
 			return err
 		}
-		reaped = append(reaped, one.Reaped...)
+		reaped = append(reaped, one...)
 	}
 	printReaped(reaped)
 	return nil
@@ -259,11 +274,11 @@ func CmdReap(ctx context.Context, services types.Services, args []string, prompt
 	if err != nil {
 		return err
 	}
-	done, err := WriteRpc[wire.ReapResult](ctx, client, "reap", map[string]any{"target": target}, types.WriteGovernance{}, nil)
+	reaped, err := reapOne(ctx, client, target, "")
 	if err != nil {
 		return err
 	}
-	result := done.Reaped[0]
+	result := reaped[0]
 	if jsonOut {
 		writeText(orchjson.Text(struct {
 			Target string `json:"target"`

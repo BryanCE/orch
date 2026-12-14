@@ -1,6 +1,6 @@
 import { askDaemon, callDaemon } from "./daemon.ts";
 import { die } from "./target.ts";
-import { parseCommand } from "./registry.ts";
+import { parseCommandJson } from "./registry.ts";
 import { usageError } from "../cli/usage.ts";
 import { requiredWord } from "./panes.ts";
 import { errorMessage } from "../util.ts";
@@ -69,8 +69,7 @@ async function focusSpace(services: DaemonClient, target: string, json: boolean)
 /** Run one `orch space` subcommand. Refusals throw; {@link cmdSpace} is the single place that
  *  turns one into an exit code. */
 export async function runSpace(services: DaemonClient, args: string[]): Promise<void> {
-  const invocation = parseCommand("space", args);
-  const json = invocation.flags.has("--json");
+  const { invocation, json } = parseCommandJson("space", args);
   switch (invocation.command.name) {
     case "create": return createSpace(services, requiredWord(invocation, 0), json);
     case "rename": return renameSpace(services, requiredWord(invocation, 0), requiredWord(invocation, 1), json);

@@ -59,6 +59,35 @@ func (s *Store) taskIDsInState(ctx context.Context, state types.TaskState) ([]st
 	return queryRows(ctx, s.db, "SELECT task_id FROM task_states WHERE state = ?", []any{state}, scanValue[string])
 }
 
+func (s *Store) execOne(ctx context.Context, statement string, args []any, refusal string) error {
+	result, err := s.db.ExecContext(ctx, statement, args...)
+	if err != nil {
+		return err
+	}
+	count, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if count != 1 {
+		return errors.New(refusal)
+	}
+	return nil
+}
+
+func (s *Store) changeUnrunnable(ctx context.Context, statement string, args ...any) error {
+	ids, err := s.taskIDsInState(ctx, types.TaskStateUnrunnable)
+	if err != nil {
+		return err
+	}
+	if len(ids) == 0 {
+		return errors.New("task is not unrunnable")
+	}
+	for _, id := range ids {
+		args = append(args, id)
+	}
+	return s.execOne(ctx, statement+placeholders(len(ids))+")", args, "task is not unrunnable")
+}
+
 // EnqueueTask stores a task in the queue.
 func (s *Store) EnqueueTask(ctx context.Context, input types.NewTask) error {
 	opts, err := encodeTaskJSON(input.Opts)
@@ -110,74 +139,20 @@ func (s *Store) UpdateTask(ctx context.Context, taskID, byAgentID string, change
 	for _, id := range ids {
 		args = append(args, id)
 	}
-	result, err := s.db.ExecContext(ctx, query, args...)
-	if err != nil {
-		return err
-	}
-	count, err := result.RowsAffected()
-	if err != nil {
-		return err
-	}
-	if count != 1 {
-		return errors.New("task is not editable by this enqueuer")
-	}
-	return nil
+	return s.execOne(ctx, query, args, "task is not editable by this enqueuer")
 }
 
 func placeholders(count int) string { return strings.TrimRight(strings.Repeat("?,", count), ",") }
 
 // RescopeTask re-scopes an unrunnable task to a live taker's pack.
 func (s *Store) RescopeTask(ctx context.Context, taskID, packID string) error {
-	ids, err := s.taskIDsInState(ctx, types.TaskStateUnrunnable)
-	if err != nil {
-		return err
-	}
-	if len(ids) == 0 {
-		return errors.New("task is not unrunnable")
-	}
-	args := []any{packID, taskID}
-	for _, id := range ids {
-		args = append(args, id)
-	}
-	result, err := s.db.ExecContext(ctx, "UPDATE tasks SET scope_agent_id = NULL, scope_pack_id = ?, scope_space_id = NULL WHERE id = ? AND id IN ("+placeholders(len(ids))+")", args...)
-	if err != nil {
-		return err
-	}
-	count, err := result.RowsAffected()
-	if err != nil {
-		return err
-	}
-	if count != 1 {
-		return errors.New("task is not unrunnable")
-	}
-	return nil
+	return s.changeUnrunnable(ctx, "UPDATE tasks SET scope_agent_id = NULL, scope_pack_id = ?, scope_space_id = NULL WHERE id = ? AND id IN (", packID, taskID)
 }
 
 // DeleteUnrunnableTask explicitly removes an unrunnable task.
 func (s *Store) DeleteUnrunnableTask(ctx context.Context, taskID string) (bool, error) {
-	ids, err := s.taskIDsInState(ctx, types.TaskStateUnrunnable)
-	if err != nil {
-		return false, err
-	}
-	if len(ids) == 0 {
-		return false, errors.New("task is not unrunnable")
-	}
-	args := []any{taskID}
-	for _, id := range ids {
-		args = append(args, id)
-	}
-	result, err := s.db.ExecContext(ctx, "DELETE FROM tasks WHERE id = ? AND id IN ("+placeholders(len(ids))+")", args...)
-	if err != nil {
-		return false, err
-	}
-	count, err := result.RowsAffected()
-	if err != nil {
-		return false, err
-	}
-	if count != 1 {
-		return false, errors.New("task is not unrunnable")
-	}
-	return true, nil
+	err := s.changeUnrunnable(ctx, "DELETE FROM tasks WHERE id = ? AND id IN (", taskID)
+	return err == nil, err
 }
 
 // InsertAttempt records a task attempt.
@@ -206,18 +181,7 @@ func (s *Store) SettleAttempt(ctx context.Context, taskID string, since, until i
 	if outcome == types.TaskAttemptOutcomeFailed && values.Error != nil {
 		storedError = *values.Error
 	}
-	changed, err := s.db.ExecContext(ctx, "UPDATE task_attempts SET until = ?, outcome = ?, result = ?, error = ? WHERE task_id = ? AND since = ? AND until IS NULL", until, outcome, resultText, storedError, taskID, since)
-	if err != nil {
-		return err
-	}
-	n, err := changed.RowsAffected()
-	if err != nil {
-		return err
-	}
-	if n != 1 {
-		return errors.New("open task attempt not found")
-	}
-	return nil
+	return s.execOne(ctx, "UPDATE task_attempts SET until = ?, outcome = ?, result = ?, error = ? WHERE task_id = ? AND since = ? AND until IS NULL", []any{until, outcome, resultText, storedError, taskID, since}, "open task attempt not found")
 }
 
 // InsertCancellation records task cancellation.

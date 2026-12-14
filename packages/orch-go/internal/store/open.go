@@ -5,8 +5,6 @@ package store
 
 import (
 	"context"
-	"database/sql"
-	"fmt"
 	"net/url"
 	"sync"
 	"time"
@@ -34,20 +32,11 @@ type Store struct {
 // OpenReadOnly opens the store file at path for reading. It never creates or changes the file.
 // busyTimeout is how long a read waits on the writer's lock before it fails.
 func OpenReadOnly(ctx context.Context, path string, busyTimeout time.Duration) (*Store, error) {
-	u := url.URL{Scheme: "file", Path: path}
-	query := url.Values{}
-	query.Set("mode", "ro")
-	query.Add("_pragma", fmt.Sprintf("busy_timeout(%d)", busyTimeout.Milliseconds()))
-	query.Add("_pragma", "foreign_keys(1)")
-	u.RawQuery = query.Encode()
-
-	db, err := sql.Open("sqlite", u.String())
+	extra := url.Values{}
+	extra.Set("mode", "ro")
+	db, err := openSQLite(ctx, path, busyTimeout, extra)
 	if err != nil {
-		return nil, fmt.Errorf("open store %s: %w", path, err)
-	}
-	if err := db.PingContext(ctx); err != nil {
-		_ = db.Close()
-		return nil, fmt.Errorf("open store %s: %w", path, err)
+		return nil, err
 	}
 	return newStore(db, false), nil
 }

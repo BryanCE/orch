@@ -12,6 +12,7 @@ import { isAgentId } from "../../shared/agent-id.ts";
 import { OrcaCommandError, GONE_HANDLE_CODES, ORCA_INPUT_RETRY, createOrcaCli, orcaBinary, type OrcaCli, type OrcaExecutor, type OrcaTerminal } from "./cli.ts";
 import { launchProgram } from "../backend.ts";
 import { shellCommand } from "../../shared/shell.ts";
+import { placeCommand } from "../command-placement.ts";
 import type { AgentInputRole } from "../../types/backend.ts";
 import { createBackendCaptureRole } from "../../presence/roles.ts";
 import type { AgentNamingRole, AgentStatusRole, Backend, BackendGroupLayout, BackendId, BackendSpawnOpts, BackendTarget, CaptureRole, CommandPlacementRole, CreatedGroup, EnvironmentIdentityRole, ForegroundRole, GroupHomeRole, GroupLayoutRole, LabelRole, MoveRequest, PlacementInventoryRole, PlacementRole, ScreenRole, ServerInfoRole, SpaceHomeRole, VersionRole } from "../../types/backend.ts";
@@ -164,17 +165,9 @@ export class OrcaBackend implements Backend<OrcaHandle> {
   /** Orca opens no terminal with a command, so the line is typed into its shell the
    *  way an agent's launch is. A terminal this opened is closed again when that fails. */
   readonly commandPlacement: CommandPlacementRole<OrcaHandle> = {
-    open: (request) => {
-      const adopted = typeof request.intoHandle === "string" ? request.intoHandle : null;
-      const handle = adopted ?? this.placement.open(request).handle;
-      try {
-        this.agentInput.submit(handle, launchLine(request.cwd, request.env ?? {}, shellLine(request.command)));
-      } catch (error: unknown) {
-        if (adopted === null) this.placement.close(handle);
-        throw error;
-      }
-      return { handle };
-    },
+    open: (request) => placeCommand(request, this.placement, (handle, command) => {
+      this.agentInput.submit(handle, launchLine(command.cwd, command.env ?? {}, shellLine(command.command)));
+    }),
   };
   readonly placementInventory: PlacementInventoryRole<OrcaHandle> = {
     current: () => {

@@ -294,6 +294,25 @@ func statusUpdatedAt(ctx context.Context, db *store.Store, agentID string) (*flo
 	return &status.UpdatedAt, nil
 }
 
+func planPlacedRelaunch(ctx context.Context, state *server.DaemonState, agent types.HereAgent, recorded types.AgentAdapter, request orchd.LifecycleRequest1) (plannedRelaunch, types.BackendSpawnOpts, error) {
+	planned, err := planRelaunch(ctx, state, agent, recorded, request)
+	if err != nil {
+		return plannedRelaunch{}, types.BackendSpawnOpts{}, err
+	}
+	opts, err := restartOptsForPlan(ctx, state, agent, planned)
+	return planned, opts, err
+}
+
+func restartOptsForPlan(ctx context.Context, state *server.DaemonState, agent types.HereAgent, planned plannedRelaunch) (types.BackendSpawnOpts, error) {
+	if planned.view.Form == nil {
+		return types.BackendSpawnOpts{}, fmt.Errorf("%s records no form to relaunch in", planned.view.Name)
+	}
+	if err := preTrust(ctx, state, agent, planned.adapter); err != nil {
+		return types.BackendSpawnOpts{}, err
+	}
+	return launch.RestartOpts(ctx, state, agent, planned.view, planned.launch, relaunchTuning(planned.relaunch), *planned.view.Form)
+}
+
 // relaunchInPlace restarts an agent whose place is its harness's own program: the environment
 // ends it and runs the planned harness in a fresh place for the same agent, whose process and
 // handle the store then records. The relaunched harness claims the row afresh, so the old claim
@@ -301,18 +320,8 @@ func statusUpdatedAt(ctx context.Context, db *store.Store, agentID string) (*flo
 func relaunchInPlace(ctx context.Context, state *server.DaemonState, agent types.HereAgent, recorded types.AgentAdapter, request orchd.LifecycleRequest1, role types.RelaunchRole[types.PlacedHandle], handle types.PlacedHandle) (*orchd.LifecycleOutcome, error) {
 	db := state.Store.Get()
 	key := string(agent.ID)
-	planned, err := planRelaunch(ctx, state, agent, recorded, request)
+	planned, opts, err := planPlacedRelaunch(ctx, state, agent, recorded, request)
 	if err != nil {
-		return nil, err
-	}
-	if planned.view.Form == nil {
-		return nil, fmt.Errorf("%s records no form to relaunch in", planned.view.Name)
-	}
-	opts, err := launch.RestartOpts(ctx, state, agent, planned.view, planned.launch, relaunchTuning(planned.relaunch), *planned.view.Form)
-	if err != nil {
-		return nil, err
-	}
-	if err := preTrust(ctx, state, agent, planned.adapter); err != nil {
 		return nil, err
 	}
 	wasUpdatedAt, err := statusUpdatedAt(ctx, db, key)
@@ -474,21 +483,11 @@ func restartHere(ctx context.Context, state *server.DaemonState, agent types.Her
 		}
 		return verbAndAwaitBridge(ctx, state, agent, types.LifecycleVerbRestart, nil)
 	}
-	planned, err := planRelaunch(ctx, state, agent, recorded, request)
+	planned, opts, err := planPlacedRelaunch(ctx, state, agent, recorded, request)
 	if err != nil {
 		return nil, err
-	}
-	if err := preTrust(ctx, state, agent, planned.adapter); err != nil {
-		return nil, err
-	}
-	if planned.view.Form == nil {
-		return nil, fmt.Errorf("%s records no form to relaunch in", planned.view.Name)
 	}
 	// The pane's shell still holds the old launch's env: the line sets the new one and removes what it dropped.
-	opts, err := launch.RestartOpts(ctx, state, agent, planned.view, planned.launch, relaunchTuning(planned.relaunch), *planned.view.Form)
-	if err != nil {
-		return nil, err
-	}
 	line := session.ShellLaunchLine(pane.Input.Shell(), planned.argv, authority.AgentLaunchEnv(opts, nil), policy.PolicyEnvNames(planned.adapter))
 	exited, err := server.QuitToShell(ctx, state, *pane, quitText)
 	if err != nil {

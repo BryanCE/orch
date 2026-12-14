@@ -37,7 +37,7 @@ func soundPlayable() bool { return notify.SoundAvailable(os.Getenv) }
 
 // builtinNotifiers are the notifiers orchd delivers through on this machine.
 func builtinNotifiers() []types.Notifier {
-	return notify.CreateBuiltinNotifiers(os.Getenv, notify.ExistingSoundFile, run.Exec, soundPlayable, playSound, server.PostWebhook)
+	return notify.CreateBuiltinNotifiers(os.Getenv, notify.ExistingSoundFile, run.Exec, soundPlayable, playSound, notify.PostWebhook)
 }
 
 // sinkFields is one configured sink as the notify label reads it.
@@ -183,7 +183,7 @@ func NotifyTest(ctx context.Context, state *server.DaemonState, params wire.Noti
 				failures[index] = err
 				return
 			}
-			delivered, err := notify.Deliver(ctx, services.OrchDir, settings, sink, types.NotifyEvent(event), services.Logger, os.Getenv, notify.ExistingSoundFile, run.Exec, soundPlayable, playSound, server.PostWebhook)
+			delivered, err := notify.Deliver(ctx, services.OrchDir, settings, sink, types.NotifyEvent(event), services.Logger, os.Getenv, notify.ExistingSoundFile, run.Exec, soundPlayable, playSound, notify.PostWebhook)
 			results[index] = notifyTestOutcome{Sink: notify.NotifySinkLabel(fields), Ok: err == nil && delivered}
 		}()
 	}
@@ -206,29 +206,6 @@ type MachineHandlerSet struct {
 	NotifierProbe      func(ctx context.Context, params wire.NotifierProbeParams, emit types.RpcEventEmitter, request types.RpcRequestContext) (wire.NotifierProbeResult, error)
 	PlexersAvailable   func(ctx context.Context, emit types.RpcEventEmitter, request types.RpcRequestContext) (wire.PlexersAvailableResult, error)
 	NotifyTestMethod   func(ctx context.Context, params wire.NotifyTestParams, emit types.RpcEventEmitter, request types.RpcRequestContext) (wire.NotifyTestResult, error)
-}
-
-// currentInstall is the install settings a probe reads out of a settings file, or nil when the file
-// does not load.
-func currentInstall(current *types.OrchSettings) *types.InstallSettings {
-	if current == nil {
-		return nil
-	}
-	return &types.InstallSettings{
-		Runtime: current.Runtime, Enabled: current.Enabled,
-		Fleet: types.InstallSettingsFleet{
-			MaxAgentsTotal: current.Fleet.MaxAgentsTotal, MaxAgentsPerSpace: current.Fleet.MaxAgentsPerSpace,
-			MinFreeMemoryMB: current.Fleet.MinFreeMemoryMB, CrossSpace: current.Fleet.CrossSpace,
-		},
-		Mail: current.Mail, Queue: current.Queue, Retention: current.Retention, Logging: current.Logging,
-		Timeouts: current.Timeouts, Servers: current.Servers, Notify: current.Notify, Notification: current.Notification,
-		Agents: current.Agents, DeniedCommands: current.DeniedCommands, SettingsFile: current.SettingsFile,
-		Project: current.Project, Hosts: current.Hosts, Links: current.Links, Spaces: current.Spaces,
-		Daemon: current.Daemon, Pty: current.Pty, Attach: current.Attach, Doctor: current.Doctor,
-		Grants: current.Grants, Update: current.Update, Tiling: current.Tiling, Counts: current.Counts,
-		Monitor: current.Monitor, MonitorTool: current.MonitorTool, GatedCommands: current.GatedCommands,
-		Questions: current.Questions, Skills: current.Skills,
-	}
 }
 
 // backendInstaller is a backend as it declares what it needs installed.

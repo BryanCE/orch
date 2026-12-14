@@ -109,23 +109,14 @@ func AssertStoreRecreatable(orchDir types.OrchDir) error {
 // Open opens the store of an orch dir for reading and writing, applying every migration first.
 func Open(ctx context.Context, orchDir string, busyTimeout time.Duration) (*Store, error) {
 	path := filepath.Join(orchDir, orchd.StoreFilesDatabase)
-	u := url.URL{Scheme: "file", Path: path}
-	query := url.Values{}
-	query.Add("_pragma", "foreign_keys(1)")
-	query.Add("_pragma", fmt.Sprintf("busy_timeout(%d)", busyTimeout.Milliseconds()))
+	extra := url.Values{}
 	// Every transaction takes the write lock when it begins, as the TypeScript BEGIN IMMEDIATE does.
-	query.Set("_txlock", "immediate")
-	u.RawQuery = query.Encode()
-
-	db, err := sql.Open("sqlite", u.String())
+	extra.Set("_txlock", "immediate")
+	db, err := openSQLite(ctx, path, busyTimeout, extra)
 	if err != nil {
-		return nil, fmt.Errorf("open store %s: %w", path, err)
+		return nil, err
 	}
 	db.SetMaxOpenConns(1)
-	if err := db.PingContext(ctx); err != nil {
-		_ = db.Close()
-		return nil, fmt.Errorf("open store %s: %w", path, err)
-	}
 	if err := rejectPredatingMigrations(ctx, db); err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("open store %s: %w", path, err)
@@ -144,6 +135,28 @@ func Open(ctx context.Context, orchDir string, busyTimeout time.Duration) (*Stor
 	}
 	recordOpenedFile(types.OrchDir(orchDir))
 	return newStore(db, true), nil
+}
+
+func openSQLite(ctx context.Context, path string, busyTimeout time.Duration, extra url.Values) (*sql.DB, error) {
+	u := url.URL{Scheme: "file", Path: path}
+	query := url.Values{}
+	query.Add("_pragma", "foreign_keys(1)")
+	query.Add("_pragma", fmt.Sprintf("busy_timeout(%d)", busyTimeout.Milliseconds()))
+	for key, values := range extra {
+		for _, value := range values {
+			query.Add(key, value)
+		}
+	}
+	u.RawQuery = query.Encode()
+	db, err := sql.Open("sqlite", u.String())
+	if err != nil {
+		return nil, fmt.Errorf("open store %s: %w", path, err)
+	}
+	if err := db.PingContext(ctx); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("open store %s: %w", path, err)
+	}
+	return db, nil
 }
 
 func rejectPredatingMigrations(ctx context.Context, db *sql.DB) error {

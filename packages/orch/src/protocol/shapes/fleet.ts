@@ -4,6 +4,7 @@ import { EVENT_LOG_PLACE } from "../event-log-place.ts";
 import { PROCESS_INSTANCE } from "./caller.ts";
 import { HOST_IDENTITY } from "./host.ts";
 import { TOKEN_TOTALS } from "../token-totals.ts";
+import { namedId } from "./text.ts";
 import { z } from "zod";
 import { JSON_VALUE } from "./json.ts";
 
@@ -77,8 +78,7 @@ export const PRESENCE_ENTRY = z.object({
 export type PresenceEntry = z.infer<typeof PRESENCE_ENTRY>;
 
 export const AGENT_VIEW = z.object({
-  id: z.string().describe("The id of the agent."),
-  name: z.string().describe("The name of the agent."),
+  ...namedId("The id of the agent.", "The name of the agent."),
   label: z.string().nullable().describe("The label the agent was given, or null when none."),
   harnessId: z.string().describe("The id of the harness the agent runs under."),
   createdAt: z.number().describe("When the agent was created, as a Unix time in milliseconds."),
@@ -217,8 +217,7 @@ export const REAP_CANDIDATE = z.object({
 export type ReapCandidate = z.infer<typeof REAP_CANDIDATE>;
 
 export const SPACE_ROW = z.object({
-  id: z.string().describe("The id of the space."),
-  name: z.string().describe("The name of the space."),
+  ...namedId("The id of the space.", "The name of the space."),
 }).meta({ id: "SpaceRow", description: "A space, by id and name." });
 export type SpaceRow = z.infer<typeof SPACE_ROW>;
 
@@ -227,8 +226,7 @@ export const SPACE_LISTING = SPACE_ROW.extend({ home: z.string().nullable().desc
 export type SpaceListing = z.infer<typeof SPACE_LISTING>;
 
 export const ORPHAN = z.object({
-  id: z.string().describe("The id of the unleased agent."),
-  name: z.string().describe("The name of the unleased agent."),
+  ...namedId("The id of the unleased agent.", "The name of the unleased agent."),
 }).meta({ id: "Orphan", description: "An unleased agent, by id and name." });
 
 export const registerSessionResponse = z.object({
@@ -291,6 +289,10 @@ export const PEER_FLEET_STATUS = FLEET_STATUS.extend({ place: EVENT_LOG_PLACE })
  *  holds that place and follows the log from exactly there. */
 export type PeerFleetStatus = z.infer<typeof PEER_FLEET_STATUS>;
 
+function capped(usedDescription: string, capDescription: string) {
+  return { used: z.number().describe(usedDescription), cap: z.number().nullable().describe(capDescription) };
+}
+
 export const FLEET_CAPACITY = z.object({
   packs: z.array(z.object({
     root: z.object({
@@ -302,13 +304,11 @@ export const FLEET_CAPACITY = z.object({
   })).readonly().describe("Each pack, with the agents it holds and its cap."),
   spaces: z.array(z.object({
     name: z.string().describe("The name of the space."),
-    used: z.number().describe("How many agents the space holds."),
-    cap: z.number().nullable().describe("The most agents the space may hold, or null when it has no cap."),
+    ...capped("How many agents the space holds.", "The most agents the space may hold, or null when it has no cap."),
   })).readonly().describe("Each space, with the agents it holds and its cap."),
   total: z.object({
     host: z.string().describe("The id of the host this total counts."),
-    used: z.number().describe("How many agents the host holds in all."),
-    cap: z.number().nullable().describe("The most agents the host may hold, or null when it has no cap."),
+    ...capped("How many agents the host holds in all.", "The most agents the host may hold, or null when it has no cap."),
   }).describe("The agents the host holds in all, against its cap."),
 }).meta({ id: "FleetCapacity", description: "How many agents each pack and space holds, and how many the host holds in all, against their caps." });
 export type FleetCapacity = z.infer<typeof FLEET_CAPACITY>;

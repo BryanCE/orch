@@ -4,6 +4,8 @@ package herdr
 import (
 	"encoding/json"
 	"fmt"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 type HerdrHandle string
@@ -14,6 +16,11 @@ type Rect struct {
 	X      float64 `json:"x"`
 	Y      float64 `json:"y"`
 }
+
+func (r Rect) BackendRect() types.BackendRect {
+	return types.BackendRect{Width: r.Width, Height: r.Height, X: r.X, Y: r.Y}
+}
+
 type AgentSession struct {
 	Kind  string `json:"kind"`
 	Value string `json:"value"`

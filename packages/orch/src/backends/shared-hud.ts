@@ -16,3 +16,10 @@ export function resolveHudPane(id: string | null, orchDir: OrchDir, plexer: Back
 export function isHudPaneActive(id: string | null, orchDir: OrchDir, plexer: BackendId): boolean {
   return hasPaneHandle(id, orchDir, plexer);
 }
+
+export function hudPaneRoles(plexer: BackendId): Pick<PaneHudProvider, "paneHandle" | "hudActive"> {
+  return {
+    paneHandle: (id, orchDir) => resolveHudPane(id, orchDir, plexer),
+    hudActive: (id, orchDir) => isHudPaneActive(id, orchDir, plexer),
+  };
+}

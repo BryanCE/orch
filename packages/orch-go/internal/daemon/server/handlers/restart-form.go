@@ -152,6 +152,15 @@ func recordedSessionID(ctx context.Context, state *server.DaemonState, agentID s
 	return status.SessionId, nil
 }
 
+func prepareFormRestart(ctx context.Context, state *server.DaemonState, agent types.HereAgent, view orchd.AgentView, adapter types.AgentAdapter, form types.FormId) (types.LaunchPolicy, types.BackendSpawnOpts, error) {
+	relaunch, err := launch.PrepareRelaunch(ctx, state, view, adapter, view.Tuning.Model)
+	if err != nil {
+		return types.LaunchPolicy{}, types.BackendSpawnOpts{}, err
+	}
+	opts, err := launch.RestartOpts(ctx, state, agent, view, relaunch, view.Tuning, orchd.FormId(form))
+	return relaunch, opts, err
+}
+
 // RestartPipes starts an agent that runs on pipes again, on its recorded session when it has one.
 func RestartPipes(ctx context.Context, state *server.DaemonState, agent types.HereAgent, adapter types.AgentAdapter) (FormRestart, error) {
 	view, err := viewOf(ctx, state, agent)
@@ -161,15 +170,11 @@ func RestartPipes(ctx context.Context, state *server.DaemonState, agent types.He
 	if view.Form == nil {
 		return FormRestart{}, fmt.Errorf("%s records no form to restart in", view.Name)
 	}
+	_, opts, err := prepareFormRestart(ctx, state, agent, view, adapter, types.FormId(*view.Form))
+	if err != nil {
+		return FormRestart{}, err
+	}
 	sessionID, err := recordedSessionID(ctx, state, string(agent.ID))
-	if err != nil {
-		return FormRestart{}, err
-	}
-	relaunch, err := launch.PrepareRelaunch(ctx, state, view, adapter, view.Tuning.Model)
-	if err != nil {
-		return FormRestart{}, err
-	}
-	opts, err := launch.RestartOpts(ctx, state, agent, view, relaunch, view.Tuning, *view.Form)
 	if err != nil {
 		return FormRestart{}, err
 	}
@@ -256,21 +261,22 @@ func planSwitch(ctx context.Context, state *server.DaemonState, view orchd.Agent
 	return switchPlan{target: *target, sessionID: *sessionID}, nil
 }
 
-// SwitchForm relaunches an agent in another form, on its recorded session.
-func SwitchForm(ctx context.Context, state *server.DaemonState, agent types.HereAgent, adapter types.AgentAdapter, form types.FormId) (FormRestart, error) {
+func prepareSwitch(ctx context.Context, state *server.DaemonState, agent types.HereAgent, adapter types.AgentAdapter, form types.FormId) (orchd.AgentView, types.BackendSpawnOpts, switchPlan, error) {
 	view, err := viewOf(ctx, state, agent)
 	if err != nil {
-		return FormRestart{}, err
+		return orchd.AgentView{}, types.BackendSpawnOpts{}, switchPlan{}, err
 	}
-	relaunch, err := launch.PrepareRelaunch(ctx, state, view, adapter, view.Tuning.Model)
+	_, opts, err := prepareFormRestart(ctx, state, agent, view, adapter, form)
 	if err != nil {
-		return FormRestart{}, err
-	}
-	opts, err := launch.RestartOpts(ctx, state, agent, view, relaunch, view.Tuning, orchd.FormId(form))
-	if err != nil {
-		return FormRestart{}, err
+		return orchd.AgentView{}, types.BackendSpawnOpts{}, switchPlan{}, err
 	}
 	plan, err := planSwitch(ctx, state, view, adapter, form)
+	return view, opts, plan, err
+}
+
+// SwitchForm relaunches an agent in another form, on its recorded session.
+func SwitchForm(ctx context.Context, state *server.DaemonState, agent types.HereAgent, adapter types.AgentAdapter, form types.FormId) (FormRestart, error) {
+	_, opts, plan, err := prepareSwitch(ctx, state, agent, adapter, form)
 	if err != nil {
 		return FormRestart{}, err
 	}

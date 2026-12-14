@@ -518,12 +518,17 @@ func placedKey(ctx context.Context, state *server.DaemonState, target string) st
 	return key
 }
 
+// writeGovernance is the governance a write request carries.
+func writeGovernance(caller *orchd.Caller, actor, actorSpace *string, actorIsOperator, steal, crossSpace *bool) orchd.Governance {
+	return orchd.Governance{Caller: caller, Actor: actor, ActorSpace: actorSpace, ActorIsOperator: actorIsOperator, Steal: steal, CrossSpace: crossSpace}
+}
+
 func governanceOfDispatch(params wire.DispatchParams) orchd.Governance {
-	return orchd.Governance{Caller: params.Caller, Actor: params.Actor, ActorSpace: params.ActorSpace, ActorIsOperator: params.ActorIsOperator, Steal: params.Steal, CrossSpace: params.CrossSpace}
+	return writeGovernance(params.Caller, params.Actor, params.ActorSpace, params.ActorIsOperator, params.Steal, params.CrossSpace)
 }
 
 func governanceOfMessage(params wire.MessageParams) orchd.Governance {
-	return orchd.Governance{Caller: params.Caller, Actor: params.Actor, ActorSpace: params.ActorSpace, ActorIsOperator: params.ActorIsOperator, Steal: params.Steal, CrossSpace: params.CrossSpace}
+	return writeGovernance(params.Caller, params.Actor, params.ActorSpace, params.ActorIsOperator, params.Steal, params.CrossSpace)
 }
 
 // Dispatch is work for an agent, ruled on here and delivered where the agent runs: by this orchd,
@@ -554,19 +559,11 @@ func Dispatch(ctx context.Context, state *server.DaemonState, params wire.Dispat
 			if err := GovernWrite(ctx, state, target, governance, types.LogContext{}); err != nil {
 				return Accepted{}, err
 			}
-			var drive orchd.PeerDrive
-			if err := drive.FromPeerDrive0(orchd.PeerDrive0{Action: orchd.PeerDrive0ActionDispatch, Actor: params.Actor, Key: key, Text: text, Worker: params.Worker}); err != nil {
-				return Accepted{}, err
-			}
-			driven, err := DriveOnHost(ctx, state, hostLink, drive)
-			if err != nil {
-				return Accepted{}, err
-			}
-			result, err := driven.AsPeerDriveResult0()
-			if err != nil {
-				return Accepted{}, err
-			}
-			return Accepted{Accepted: orchd.AcceptedAccepted(result.Accepted), Id: result.Id, Ack: result.Ack}, nil
+			return driveThere(state, func(drive *orchd.PeerDrive) error {
+				return drive.FromPeerDrive0(orchd.PeerDrive0{Action: orchd.PeerDrive0ActionDispatch, Actor: params.Actor, Key: key, Text: text, Worker: params.Worker})
+			}, orchd.PeerDriveResult.AsPeerDriveResult0, func(result orchd.PeerDriveResult0) Accepted {
+				return Accepted{Accepted: orchd.AcceptedAccepted(result.Accepted), Id: result.Id, Ack: result.Ack}
+			})(ctx, hostLink, host)
 		},
 	})
 }
@@ -686,21 +683,11 @@ func Message(ctx context.Context, state *server.DaemonState, params wire.Message
 		Here: func(_ context.Context, agent types.HereAgent) (MessageSent, error) {
 			return MessageHere(ctx, state, agent, MessageBody{From: from, Sender: sender, Text: text}, down, params.QuestionID)
 		},
-		There: func(ctx context.Context, hostLink *link.HostLink, host types.LinkedHost) (MessageSent, error) {
-			var drive orchd.PeerDrive
-			if err := drive.FromPeerDrive1(orchd.PeerDrive1{Action: orchd.PeerDrive1ActionMessage, Actor: &from, Down: down, From: from, Key: key, QuestionId: params.QuestionID, Sender: sender, Text: text}); err != nil {
-				return MessageSent{}, err
-			}
-			driven, err := DriveOnHost(ctx, state, hostLink, drive)
-			if err != nil {
-				return MessageSent{}, err
-			}
-			result, err := driven.AsPeerDriveResult1()
-			if err != nil {
-				return MessageSent{}, err
-			}
-			return MessageSent{Accepted: orchd.MessageSentAccepted(result.Accepted), Id: result.Id, Ack: result.Ack, Answered: result.Answered}, nil
-		},
+		There: driveThere(state, func(drive *orchd.PeerDrive) error {
+			return drive.FromPeerDrive1(orchd.PeerDrive1{Action: orchd.PeerDrive1ActionMessage, Actor: &from, Down: down, From: from, Key: key, QuestionId: params.QuestionID, Sender: sender, Text: text})
+		}, orchd.PeerDriveResult.AsPeerDriveResult1, func(result orchd.PeerDriveResult1) MessageSent {
+			return MessageSent{Accepted: orchd.MessageSentAccepted(result.Accepted), Id: result.Id, Ack: result.Ack, Answered: result.Answered}
+		}),
 	})
 }
 

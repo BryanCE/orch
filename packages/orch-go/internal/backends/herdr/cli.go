@@ -77,25 +77,21 @@ type cli struct {
 
 // CreateHerdrCli creates a herdr CLI backed by the supplied process runner.
 func CreateHerdrCli(ctx context.Context, runner run.Runner, now func() time.Time) HerdrCli {
-	if now == nil {
-		now = time.Now
-	}
-	return &cli{ctx: ctx, executor: backends.RunnerPlexerExecutor(runner, now), now: now, cache: map[string]backends.CliCacheEntry{}}
+	now = backends.DefaultCliNow(now)
+	return &cli{ctx: ctx, executor: backends.RunnerPlexerExecutor(runner, now), now: now, cache: backends.NewCliCache()}
 }
 
 // NewHerdrCli creates a herdr CLI using a supplied executor, useful when the command boundary is already adapted.
 func NewHerdrCli(ctx context.Context, executor HerdrExecutor, now func() time.Time) HerdrCli {
-	if now == nil {
-		now = time.Now
-	}
-	return &cli{ctx: ctx, executor: executor, now: now, cache: map[string]backends.CliCacheEntry{}}
+	now = backends.DefaultCliNow(now)
+	return &cli{ctx: ctx, executor: executor, now: now, cache: backends.NewCliCache()}
 }
 
 func (c *cli) herdr(args []string, policy types.RetryPolicy) (json.RawMessage, error) {
 	return backends.CachedRead(c.cache, c.now, args, func() (json.RawMessage, error) {
-		output, err := c.executor(c.ctx, "herdr", args, backends.PlexerExecOptions(config.PlexerTimeouts.ListMs), policy)
+		output, err := backends.RunPlexer(c.ctx, c.executor, "herdr", "herdr", args, config.PlexerTimeouts.ListMs, policy)
 		if err != nil {
-			return nil, errors.New(backends.BuildCommandFailure("herdr", args, backends.ToolErrorDetail(backends.ToolErrorRecord(err))))
+			return nil, err
 		}
 		var value json.RawMessage
 		if err := json.Unmarshal([]byte(output), &value); err != nil {

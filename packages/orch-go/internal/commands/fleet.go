@@ -12,6 +12,21 @@ import (
 // FleetSnapshot is the fleet as orchd answers one read of it.
 type FleetSnapshot = wire.FleetResult
 
+// ReadCallerFleet resolves the caller and reads the fleet, enforcing the operator-only all override.
+func ReadCallerFleet(ctx context.Context, services types.DaemonClient, all bool) (CallerSelf, FleetSnapshot, error) {
+	self, err := WhoAmI(ctx, services)
+	if err != nil {
+		return CallerSelf{}, FleetSnapshot{}, err
+	}
+	if all {
+		if err := RefuseNonOperatorOverride(self, "--all"); err != nil {
+			return CallerSelf{}, FleetSnapshot{}, err
+		}
+	}
+	fleet, err := ReadFleet(ctx, services, true)
+	return self, fleet, err
+}
+
 // ReadFleet reads the fleet from orchd once.
 func ReadFleet(ctx context.Context, services types.DaemonClient, skipBackends bool) (FleetSnapshot, error) {
 	if skipBackends {

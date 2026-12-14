@@ -22,6 +22,7 @@ import type { OrchSettings } from "../types/settings.ts";
 
 type CouncilScores = ResultOf<"council-scores">;
 type CouncilReview = CouncilScores["reviews"][number];
+type CouncilDelivery = ResultOf<"council-round">["deliveries"][number];
 
 /** The directory a council is named from: `--dir`, or this one. */
 function councilCwd(invocation: Invocation): string {
@@ -33,14 +34,20 @@ function subjectOf(invocation: Invocation, text: string): string {
   return taskWithReferences(text, invocation.flags.values("--with").map(contextReference));
 }
 
+/** Print a council send: the whole answer as JSON, or one line per delivery. True when it printed JSON. */
+function printSent(sent: { readonly deliveries: readonly CouncilDelivery[] }, json: boolean, action: "dispatch" | "message"): boolean {
+  if (json) {
+    process.stdout.write(JSON.stringify(sent) + "\n");
+    return true;
+  }
+  for (const delivery of sent.deliveries) writeDelivery({ target: delivery.key, name: delivery.member, action, id: delivery.id, ack: delivery.ack }, { json: false });
+  return false;
+}
+
 /** Send a round and report each member's delivery. */
 async function sendRound(services: Services, params: Pick<ParamsOf<"council-round">, "name" | "cwd" | "subject">, json: boolean): Promise<void> {
   const sent = await writeRpc(services, "council-round", params);
-  if (json) {
-    process.stdout.write(JSON.stringify(sent) + "\n");
-    return;
-  }
-  for (const delivery of sent.deliveries) writeDelivery({ target: delivery.key, name: delivery.member, action: "dispatch", id: delivery.id, ack: delivery.ack }, { json: false });
+  if (printSent(sent, json, "dispatch")) return;
   process.stdout.write(`Round ${sent.round} of council ${params.name} went to ${sent.deliveries.length} of its members. The council stops ${stopRule(sent.stop)}.\n`);
   for (const refusal of sent.refused) process.stdout.write(`Round ${sent.round} did not reach ${refusal.member}: ${refusal.reason}\n`);
 }
@@ -79,22 +86,22 @@ async function convene(services: Services, invocation: Invocation): Promise<void
   await sendRound(services, { name, cwd, subject }, request.json);
 }
 
-async function round(services: Services, invocation: Invocation): Promise<void> {
+function councilTextRequest(invocation: Invocation): { name: string; cwd: string; text: string } {
   const [name, ...words] = invocation.positional;
   if (name === undefined || words.length === 0) throw usageError(invocation);
-  await sendRound(services, { name, cwd: councilCwd(invocation), subject: subjectOf(invocation, words.join(" ")) }, invocation.flags.has("--json"));
+  return { name, cwd: councilCwd(invocation), text: words.join(" ") };
+}
+
+async function round(services: Services, invocation: Invocation): Promise<void> {
+  const request = councilTextRequest(invocation);
+  await sendRound(services, { name: request.name, cwd: request.cwd, subject: subjectOf(invocation, request.text) }, invocation.flags.has("--json"));
 }
 
 /** `orch council message`: one message to every member still writing the current round. */
 async function message(services: Services, invocation: Invocation): Promise<void> {
-  const [name, ...words] = invocation.positional;
-  if (name === undefined || words.length === 0) throw usageError(invocation);
-  const sent = await writeRpc(services, "council-message", { name, cwd: councilCwd(invocation), text: words.join(" ") });
-  if (invocation.flags.has("--json")) {
-    process.stdout.write(JSON.stringify(sent) + "\n");
-    return;
-  }
-  for (const delivery of sent.deliveries) writeDelivery({ target: delivery.key, name: delivery.member, action: "message", id: delivery.id, ack: delivery.ack }, { json: false });
+  const request = councilTextRequest(invocation);
+  const sent = await writeRpc(services, "council-message", request);
+  if (printSent(sent, invocation.flags.has("--json"), "message")) return;
   for (const refusal of sent.refused) process.stdout.write(`The message did not reach ${refusal.member}: ${refusal.reason}\n`);
   if (sent.finished.length > 0) process.stdout.write(`Finished round ${sent.round} already, so not messaged: ${sent.finished.join(", ")}. Say it to them in the text of the next round.\n`);
 }

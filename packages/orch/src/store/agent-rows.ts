@@ -1,11 +1,12 @@
 import type { OrchDir } from "../types/core.ts";
-import { and, eq, isNotNull, isNull, type SQL } from "drizzle-orm";
+import { and, eq, isNull, type SQL } from "drizzle-orm";
 import { agentIdFromRow, mintAgentId } from "../shared/agent-id.ts";
 import { isRecord } from "../util.ts";
 import { orm, storeExists, withTransaction } from "./connection.ts";
 import { ensureHost, ensureHostPlexer } from "./host-rows.ts";
-import { agentEndings, agentHosts, agentOrigins, agentProcesses, agentProjects, agentWorktrees, agents, harnesses, hosts, plexers } from "../db/schema.ts";
+import { agentEndings, agentHosts, agentOrigins, agentProjects, agentWorktrees, agents, harnesses, hosts, plexers } from "../db/schema.ts";
 import { refreshAgent } from "./agent-view.ts";
+import { openAgentProcessRows } from "./process-rows.ts";
 import { agentLocation, callerProcess, openLocationIn, recordCallerProcessIn, relocateIn } from "./interval-rows.ts";
 import { closeOutboxForTarget } from "./outbox-rows.ts";
 import { acquireLease } from "./lease-rows.ts";
@@ -223,26 +224,19 @@ export function isLiveAgentIdentity(orchDir: OrchDir, value: unknown): value is 
 
 /** A process instance names an agent only on its own host, and only with a start token:
  *  the same pid on two hosts is two processes, and a bare pid proves nothing. */
-function liveProcessAgentId(orchDir: OrchDir, process: HostedProcess, extra: SQL | undefined): string | null {
+function liveProcessAgentId(orchDir: OrchDir, process: HostedProcess, harnessId?: string): string | null {
   if (process.startToken === null) return null;
-  const row = orm(orchDir).select({ id: agents.id }).from(agents)
-    .innerJoin(agentProcesses, and(eq(agentProcesses.agentId, agents.id), isNull(agentProcesses.until)))
-    .innerJoin(agentHosts, and(eq(agentHosts.agentId, agents.id), isNull(agentHosts.until)))
-    .leftJoin(agentEndings, eq(agentEndings.agentId, agents.id))
-    .where(and(
-      eq(agentHosts.hostId, process.host), eq(agentProcesses.pid, process.pid), eq(agentProcesses.startToken, process.startToken),
-      isNull(agentEndings.agentId), extra,
-    ))
-    .limit(1).get();
-  return row?.id ?? null;
+  const row = openAgentProcessRows(orchDir).find((entry) => entry.host === process.host
+    && entry.pid === process.pid && entry.startToken === process.startToken
+    && entry.endingAgentId === null
+    && (harnessId === undefined || (entry.harnessId === harnessId && entry.sessionToken !== null)));
+  return row?.agentId ?? null;
 }
 
 /** Every pid an un-ended agent row runs as now on one host. */
 export function liveProcessPids(orchDir: OrchDir, host: HostId): Set<number> {
-  return new Set(orm(orchDir).select({ pid: agentProcesses.pid }).from(agentProcesses)
-    .innerJoin(agentHosts, and(eq(agentHosts.agentId, agentProcesses.agentId), isNull(agentHosts.until)))
-    .leftJoin(agentEndings, eq(agentEndings.agentId, agentProcesses.agentId))
-    .where(and(eq(agentHosts.hostId, host), isNull(agentProcesses.until), isNull(agentEndings.agentId))).all().map((row) => row.pid));
+  return new Set(openAgentProcessRows(orchDir)
+    .filter((row) => row.host === host && row.endingAgentId === null).map((row) => row.pid));
 }
 
 /** The live agent registered as this process instance, or null. */
@@ -254,8 +248,7 @@ export function agentIdByProcess(orchDir: OrchDir, process: HostedProcess): stri
  * share a process-shaped record, so the session token and harness facts are
  * both part of this continuity lookup. */
 function sessionAgentIdByProcess(orchDir: OrchDir, process: HostedProcess, harnessId: string): string | null {
-  return liveProcessAgentId(orchDir, process,
-    and(eq(agents.harnessId, harnessId), isNotNull(agents.sessionToken)));
+  return liveProcessAgentId(orchDir, process, harnessId);
 }
 
 /** Register a caller as an agent.

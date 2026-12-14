@@ -148,14 +148,13 @@ func RegisterPeerTools(harness types.HarnessApi, presence peerToolsPresence, dae
 		if err != nil {
 			return "", err
 		}
-		resolved, err := ResolvePeer(ctx, daemon, options.Target, ownKey, peerToolEnabled(options.CrossSpaces), os.Getenv)
+		peer, failure, err := resolveLivePeer(ctx, daemon, options.Target, ownKey, peerToolEnabled(options.CrossSpaces), os.Getenv)
 		if err != nil {
 			return "", err
 		}
-		if failure, ok := resolved.(types.PeerResolutionError); ok {
-			return failure.Error, nil
+		if failure != "" {
+			return failure, nil
 		}
-		peer := resolved.(types.PeerResolutionPeer).Peer
 		value := ""
 		if peer.Result != nil {
 			value = *peer.Result

@@ -54,3 +54,11 @@ func LaunchCommand(adapter types.AgentAdapter, opts types.BackendSpawnOpts) (str
 	}
 	return session.ShellCommand(types.ShellDialectPosix, argv), nil
 }
+
+// LabelArgs returns the requested plexer label flag and value, when present.
+func LabelArgs(flag string, label *string) []string {
+	if label == nil || *label == "" {
+		return nil
+	}
+	return []string{flag, *label}
+}

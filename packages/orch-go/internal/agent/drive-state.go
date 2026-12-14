@@ -70,13 +70,7 @@ func FleetLeaseFacts(ctx context.Context, s *store.Store, views map[string]orchd
 	liveness := map[string]bool{}
 	known := map[string]bool{}
 	return shared.LeaseFacts{
-		ViewOf: func(id string) (*orchd.AgentView, error) {
-			view, ok := views[id]
-			if !ok {
-				return nil, nil
-			}
-			return &view, nil
-		},
+		ViewOf: shared.ViewLookup(views),
 		HolderAlive: func(holderID string) (bool, error) {
 			if known[holderID] {
 				return liveness[holderID], nil

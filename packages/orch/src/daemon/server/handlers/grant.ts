@@ -36,6 +36,11 @@ function operatorsRequest(guard: Guard, target: string, actorIsOperator: boolean
   return request;
 }
 
+function operatorGrant(directory: OrchDir, settings: GrantSettings, target: string, actorIsOperator: boolean | undefined): { readonly guard: Guard; readonly request: GrantRequest } {
+  const guard = guardOf(directory, settings);
+  return { guard, request: operatorsRequest(guard, target, actorIsOperator) };
+}
+
 export function decideGrant(directory: OrchDir, settings: GrantSettings, params: ParamsOf<"grant">): ResultOf<"grant"> {
   const guard = guardOf(directory, settings);
   const request = pending(guard, params.target);
@@ -91,15 +96,13 @@ export function approveSignedFor(guard: Guard, id: string, shown: string, nonce:
 /** Issue the challenge the human signs with garm to approve one pending request, and name
  *  the signer that signs it. */
 export function challengeGrant(directory: OrchDir, settings: GrantSettings, params: ParamsOf<"grant-challenge">): ResultOf<"grant-challenge"> {
-  const guard = guardOf(directory, settings);
-  const request = operatorsRequest(guard, params.target, params.actorIsOperator);
+  const { guard, request } = operatorGrant(directory, settings, params.target, params.actorIsOperator);
   return challengeFor(guard, request.id, request.id);
 }
 
 /** Approve a request with the human's signature over its challenge; garm records it only
  *  when the signer's key consented to exactly this action, unanswered and in time. */
 export function approveSignedGrantRpc(directory: OrchDir, settings: GrantSettings, params: ParamsOf<"grant-signed">): ResultOf<"grant-signed"> {
-  const guard = guardOf(directory, settings);
-  const request = operatorsRequest(guard, params.target, params.actorIsOperator);
+  const { guard, request } = operatorGrant(directory, settings, params.target, params.actorIsOperator);
   return { id: request.id, expiresAt: approveSignedFor(guard, request.id, request.id, params.nonce, params.signature) };
 }

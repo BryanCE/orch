@@ -37,7 +37,6 @@ func OpencodeAdapterValue() types.AgentAdapter {
 			SignIn:  stringPtr("opencode auth login"),
 		},
 		PreferredForm:    &form,
-		SkillsDir:        nil,
 		Models:           &opencodeModels{adapter: &OpencodeAdapter{StateFallback: true}},
 		ModelWarm:        &opencodeModels{adapter: &OpencodeAdapter{StateFallback: true}},
 		LifecycleControl: opencodeLifecycle{},
@@ -45,8 +44,6 @@ func OpencodeAdapterValue() types.AgentAdapter {
 		Acp:              opencodeACP{},
 		Server:           OpencodeServerDriver(),
 		Resume:           opencodeResume{},
-		CommandGate:      false,
-		ReadOnly:         types.ReadOnlyRole{},
 		SessionEnvMarker: marker,
 		SessionIdEnv:     sessionID,
 	}

@@ -68,15 +68,9 @@ func ResolveProviderSet[Id ~string](kind string, flagName string, flag *string, 
 		if len(list) == 0 {
 			return nil, refusal.Die(fmt.Sprintf("%s needs at least one %s id.", flagName, kind))
 		}
-		validated := make([]Id, 0, len(list))
-		for _, id := range list {
-			valid, err := ValidateSetupFlag(kind, id, ids)
-			if err != nil {
-				return nil, err
-			}
-			validated = append(validated, valid)
-		}
-		return validated, nil
+		return util.MapErr(list, func(id string) (Id, error) {
+			return ValidateSetupFlag(kind, id, ids)
+		})
 	}
 	if interactive {
 		picked, err := pick(ids)

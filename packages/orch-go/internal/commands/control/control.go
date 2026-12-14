@@ -208,12 +208,12 @@ func heldTargets(ctx context.Context, services types.DaemonClient, self commands
 	if err != nil {
 		return nil, err
 	}
-	owned, err := commands.ReadRpc[wire.OwnedAgentsResult](ctx, services, "owned-agents", map[string]any{"caller": identity.CallerCredential(os.Getenv), "live": true}, nil)
+	keys, err := commands.OwnedAgentKeys(ctx, services, true)
 	if err != nil {
 		return nil, err
 	}
-	targets := make([]namedTarget, len(owned.Keys))
-	for i, key := range owned.Keys {
+	targets := make([]namedTarget, len(keys))
+	for i, key := range keys {
 		var name *string
 		for _, view := range fleet.Views {
 			if view.Id == key {

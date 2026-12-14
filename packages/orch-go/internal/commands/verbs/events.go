@@ -23,6 +23,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/notify"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
+	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -160,16 +161,7 @@ func streamEvents(ctx context.Context, services types.Services, verb orchd.Strea
 		return err
 	}
 	daemon := commands.DaemonClientOf(services)
-	self, err := commands.WhoAmI(ctx, daemon)
-	if err != nil {
-		return err
-	}
-	if options.Scope == policy.CallerScopeAny {
-		if err := commands.RefuseNonOperatorOverride(self, "--all"); err != nil {
-			return err
-		}
-	}
-	fleet, err := commands.ReadFleet(ctx, daemon, true)
+	self, fleet, err := commands.ReadCallerFleet(ctx, daemon, options.Scope == policy.CallerScopeAny)
 	if err != nil {
 		return err
 	}
@@ -376,11 +368,7 @@ func readStates(invocation cli.Invocation, flag string) (map[string]struct{}, er
 	if names == nil {
 		return nil, nil
 	}
-	set := make(map[string]struct{}, len(names))
-	for _, name := range names {
-		set[name] = struct{}{}
-	}
-	return set, nil
+	return presence.StringSet(names), nil
 }
 
 // namedTarget is a named target, refused when blank so it cannot widen the stream.
@@ -399,13 +387,9 @@ func ParseEventsOptions(args []string, verb orchd.StreamVerb) (EventsOptions, er
 	// self-contained enough to act on without a second command. Flags narrow the states
 	// (`--only`, `--hide`) or widen it to the rest of your space (`--all`).
 	// `orch monitor` takes the same flags over the `monitor.on` states.
-	invocation, err := commands.ParseCommand(string(verb), args)
+	invocation, flags, err := commands.ParseCommandWithoutPositionals(string(verb), args)
 	if err != nil {
 		return EventsOptions{}, err
-	}
-	flags := invocation.Flags
-	if len(invocation.Positional) > 0 {
-		return EventsOptions{}, cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
 	}
 	sinceSeq, err := readSinceSeq(invocation, flags.Value("--since-seq"))
 	if err != nil {

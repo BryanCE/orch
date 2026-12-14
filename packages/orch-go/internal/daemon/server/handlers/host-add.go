@@ -9,6 +9,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/link"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
@@ -67,7 +68,7 @@ func HostKey(ctx context.Context, state *server.DaemonState, params wire.HostKey
 	if err != nil {
 		return wire.HostKeyResult{}, err
 	}
-	step, err := hosts.AuthorizeStep(hostSettingsOf(params.Host), publicKey, types.HostId(identity.Id))
+	step, err := hosts.AuthorizeStep(link.HostSettingsOf(params.Host), publicKey, types.HostId(identity.Id))
 	if err != nil {
 		return wire.HostKeyResult{}, err
 	}
@@ -144,7 +145,7 @@ func AuthorizeHostHandler(state *server.DaemonState) func(ctx context.Context, p
 		if err != nil {
 			return wire.HostAuthorizeResult{}, err
 		}
-		argv, err := hosts.AuthorizeArgv(state.Directory, hostSettingsOf(params.Host), sshLinksOf(settings), publicKey, types.HostId(identity.Id))
+		argv, err := hosts.AuthorizeArgv(state.Directory, link.HostSettingsOf(params.Host), sshLinksOf(settings), publicKey, types.HostId(identity.Id))
 		if err != nil {
 			return wire.HostAuthorizeResult{}, err
 		}

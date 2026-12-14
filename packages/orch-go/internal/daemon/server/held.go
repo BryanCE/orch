@@ -186,24 +186,24 @@ func (h *PtyHold) Has(terminal types.HeldTerminal) bool {
 	return held
 }
 
-func (h *PtyHold) Snapshot(terminal types.HeldTerminal) (string, error) {
+func (h *PtyHold) readScreen(terminal types.HeldTerminal, read func(*heldEntry) string) (string, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	entry, err := h.entry(types.HeldId(terminal))
 	if err != nil {
 		return "", err
 	}
-	return entry.screen.Serialize(h.settings().ScrollbackLines), nil
+	return read(entry), nil
+}
+
+func (h *PtyHold) Snapshot(terminal types.HeldTerminal) (string, error) {
+	return h.readScreen(terminal, func(entry *heldEntry) string {
+		return entry.screen.Serialize(h.settings().ScrollbackLines)
+	})
 }
 
 func (h *PtyHold) Text(terminal types.HeldTerminal, lines int64) (string, error) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	entry, err := h.entry(types.HeldId(terminal))
-	if err != nil {
-		return "", err
-	}
-	return entry.screen.LastLines(lines), nil
+	return h.readScreen(terminal, func(entry *heldEntry) string { return entry.screen.LastLines(lines) })
 }
 
 // Subscribe hears a terminal's output and its end. The function it returns stops the hearing.

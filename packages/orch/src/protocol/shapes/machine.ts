@@ -1,4 +1,5 @@
 import { CHECK_STATUS, DELIVERY_ACK } from "../enums.ts";
+import { namedId } from "./text.ts";
 import { z } from "zod";
 
 export const OK = z.object({ ok: z.literal(true).describe("Always true: the call did what it was asked.") }).meta({ id: "Ok", description: "A bare success reply." });
@@ -57,8 +58,7 @@ export const NOTIFIER_CHOICE = z.object({
 export type NotifierChoice = z.infer<typeof NOTIFIER_CHOICE>;
 
 export const PEER_ORCH = z.object({
-  id: z.string().describe("The id of the other orch."),
-  name: z.string().describe("The name of the other orch."),
+  ...namedId("The id of the other orch.", "The name of the other orch."),
   label: z.string().nullable().describe("The label the human gave the other orch, or null when it has none."),
   harness: z.string().describe("The harness the other orch runs under."),
   space: z.string().nullable().describe("The space the other orch sits in, or null when it has none."),

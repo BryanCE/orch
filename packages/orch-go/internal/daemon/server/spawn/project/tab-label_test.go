@@ -13,6 +13,9 @@ func TestTabLabelParity(t *testing.T) {
 		index := 0
 		var values []float64
 		switch c.Fn {
+		case "tabWords":
+			parity.Same(t, c, map[string][]string{"first": TabFirstWords, "second": TabSecondWords})
+			continue
 		case "TAB_LABEL_ATTEMPTS":
 			parity.Same(t, c, TabLabelAttempts)
 			continue

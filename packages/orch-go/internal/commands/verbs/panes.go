@@ -108,6 +108,18 @@ func readPaneOptions(invocation cli.Invocation) (paneOptions, error) {
 	return paneOptions{json: invocation.Flags.Has("--json"), steal: invocation.Flags.Has("--steal"), target: target}, nil
 }
 
+func paneInvocation(verb string, args []string) (cli.Invocation, paneOptions, error) {
+	invocation, err := parseVerbInvocation(verb, args)
+	if err != nil {
+		return cli.Invocation{}, paneOptions{}, err
+	}
+	options, err := readPaneOptions(invocation)
+	if err != nil {
+		return cli.Invocation{}, paneOptions{}, err
+	}
+	return invocation, options, nil
+}
+
 // CmdPane is orch pane list: the raw panes, for scripts.
 func CmdPane(ctx context.Context, services types.Services, args []string) error {
 	invocation, err := commands.ParseCommand("pane", args)
@@ -131,16 +143,7 @@ func listPanes(ctx context.Context, services types.Services, flags cli.ParsedFla
 	all := flags.Has("--all")
 	jsonOut := flags.Has("--json")
 	client := commands.DaemonClientOf(services)
-	self, err := commands.WhoAmI(ctx, client)
-	if err != nil {
-		return err
-	}
-	if all {
-		if err := commands.RefuseNonOperatorOverride(self, "--all"); err != nil {
-			return err
-		}
-	}
-	fleet, err := commands.ReadFleet(ctx, client, true)
+	self, fleet, err := commands.ReadCallerFleet(ctx, client, all)
 	if err != nil {
 		return err
 	}
@@ -253,12 +256,44 @@ func actOnPane(ctx context.Context, services types.Services, options paneOptions
 }
 
 // CmdKeys sends keys to an agent's pane.
-func CmdKeys(ctx context.Context, services types.Services, args []string) error {
-	invocation, err := commands.ParseCommand("keys", args)
+func parseVerbInvocation(name string, args []string) (cli.Invocation, error) {
+	return commands.ParseCommand(name, args)
+}
+
+// runPaneAction acts on the pane and writes what report gives for it: the JSON value under --json,
+// else the line.
+// countOr is the count --count asks for, else the one the verb's setting gives.
+func countOr(services types.Services, invocation cli.Invocation, setting func(types.OrchSettingsCounts) int64) (float64, error) {
+	given, err := cli.ReadCount(invocation)
 	if err != nil {
+		return 0, err
+	}
+	if given != nil {
+		return *given, nil
+	}
+	current, err := services.Settings.Current()
+	if err != nil {
+		return 0, err
+	}
+	return float64(setting(current.Counts)), nil
+}
+
+func runPaneAction(ctx context.Context, services types.Services, options paneOptions, action map[string]any, report func(*actedPane) (any, string)) error {
+	acted, err := actOnPane(ctx, services, options, action)
+	if err != nil || acted == nil {
 		return err
 	}
-	options, err := readPaneOptions(invocation)
+	value, line := report(acted)
+	if options.json {
+		write(orchjson.Text(value, false) + "\n")
+	} else {
+		write(line)
+	}
+	return nil
+}
+
+func CmdKeys(ctx context.Context, services types.Services, args []string) error {
+	invocation, options, err := paneInvocation("keys", args)
 	if err != nil {
 		return err
 	}
@@ -266,45 +301,24 @@ func CmdKeys(ctx context.Context, services types.Services, args []string) error 
 	if len(keys) == 0 {
 		return usageError(invocation)
 	}
-	acted, err := actOnPane(ctx, services, options, map[string]any{"kind": "keys", "keys": keys})
-	if err != nil || acted == nil {
-		return err
-	}
-	if options.json {
-		write(orchjson.Text(struct {
+	return runPaneAction(ctx, services, options, map[string]any{"kind": "keys", "keys": keys}, func(acted *actedPane) (any, string) {
+		return struct {
 			Target string   `json:"target"`
 			Keys   []string `json:"keys"`
 			Sent   bool     `json:"sent"`
-		}{acted.done.Handle, keys, true}, false) + "\n")
-	} else {
-		write("Sent keys to " + acted.name + ": " + strings.Join(keys, " ") + "\n")
-	}
-	return nil
+		}{acted.done.Handle, keys, true}, "Sent keys to " + acted.name + ": " + strings.Join(keys, " ") + "\n"
+	})
 }
 
 // CmdPeek prints what an agent's screen shows.
 func CmdPeek(ctx context.Context, services types.Services, args []string) error {
-	invocation, err := commands.ParseCommand("peek", args)
+	invocation, options, err := paneInvocation("peek", args)
 	if err != nil {
 		return err
 	}
-	options, err := readPaneOptions(invocation)
+	n, err := countOr(services, invocation, func(counts types.OrchSettingsCounts) int64 { return counts.Peek })
 	if err != nil {
 		return err
-	}
-	given, err := cli.ReadCount(invocation)
-	if err != nil {
-		return err
-	}
-	var n float64
-	if given != nil {
-		n = *given
-	} else {
-		current, err := services.Settings.Current()
-		if err != nil {
-			return err
-		}
-		n = float64(current.Counts.Peek)
 	}
 	client := commands.DaemonClientOf(services)
 	resolved, err := commands.ResolveLifecycle(ctx, client, options.target)
@@ -559,27 +573,16 @@ func CmdTab(ctx context.Context, services types.Services, args []string) error {
 
 // CmdFocus focuses an agent's pane.
 func CmdFocus(ctx context.Context, services types.Services, args []string) error {
-	invocation, err := commands.ParseCommand("focus", args)
+	_, options, err := paneInvocation("focus", args)
 	if err != nil {
 		return err
 	}
-	options, err := readPaneOptions(invocation)
-	if err != nil {
-		return err
-	}
-	acted, err := actOnPane(ctx, services, options, map[string]any{"kind": "focus"})
-	if err != nil || acted == nil {
-		return err
-	}
-	if options.json {
-		write(orchjson.Text(struct {
+	return runPaneAction(ctx, services, options, map[string]any{"kind": "focus"}, func(acted *actedPane) (any, string) {
+		return struct {
 			Target  string `json:"target"`
 			Focused bool   `json:"focused"`
-		}{acted.done.Handle, true}, false) + "\n")
-	} else {
-		write("Focused " + acted.name + ".\n")
-	}
-	return nil
+		}{acted.done.Handle, true}, "Focused " + acted.name + ".\n"
+	})
 }
 
 // readZoomMode reads --zoom as zoom in, --no-zoom as zoom out, neither as flip.
@@ -600,11 +603,7 @@ func readZoomMode(invocation cli.Invocation) (types.BackendZoomMode, error) {
 
 // CmdZoom zooms an agent's pane.
 func CmdZoom(ctx context.Context, services types.Services, args []string) error {
-	invocation, err := commands.ParseCommand("zoom", args)
-	if err != nil {
-		return err
-	}
-	options, err := readPaneOptions(invocation)
+	invocation, options, err := paneInvocation("zoom", args)
 	if err != nil {
 		return err
 	}
@@ -612,20 +611,13 @@ func CmdZoom(ctx context.Context, services types.Services, args []string) error 
 	if err != nil {
 		return err
 	}
-	acted, err := actOnPane(ctx, services, options, map[string]any{"kind": "zoom", "mode": zoomMode})
-	if err != nil || acted == nil {
-		return err
-	}
-	if options.json {
-		write(orchjson.Text(struct {
+	return runPaneAction(ctx, services, options, map[string]any{"kind": "zoom", "mode": zoomMode}, func(acted *actedPane) (any, string) {
+		return struct {
 			Target string                `json:"target"`
 			Mode   types.BackendZoomMode `json:"mode"`
 			Zoomed bool                  `json:"zoomed"`
-		}{acted.done.Handle, zoomMode, true}, false) + "\n")
-	} else {
-		write(fmt.Sprintf("Set zoom %s on %s.\n", zoomMode, acted.name))
-	}
-	return nil
+		}{acted.done.Handle, zoomMode, true}, fmt.Sprintf("Set zoom %s on %s.\n", zoomMode, acted.name)
+	})
 }
 
 func isBackendSplit(value string) bool {
@@ -643,15 +635,11 @@ func readSplit(invocation cli.Invocation) (*string, error) {
 
 // CmdMove moves an agent's pane to a group.
 func CmdMove(ctx context.Context, services types.Services, args []string) error {
-	invocation, err := commands.ParseCommand("move", args)
+	invocation, options, err := paneInvocation("move", args)
 	if err != nil {
 		return err
 	}
 	flags := invocation.Flags
-	options, err := readPaneOptions(invocation)
-	if err != nil {
-		return err
-	}
 	tab := flags.Value("--tab")
 	newTab := flags.Has("--new-tab")
 	var label any

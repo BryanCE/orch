@@ -193,19 +193,7 @@ func containsIndex(indices []int64, wanted int64) bool {
 }
 
 func visibleSettingsIndices(entries []types.EditorSetting, filter string) []int64 {
-	views := make([]settings.ViewEntry, len(entries))
-	for i, entry := range entries {
-		views[i] = settings.ViewEntry{
-			Spec: settings.ViewSpec{
-				Key: entry.Spec.Key, Group: entry.Spec.Group, Help: entry.Spec.Help,
-				Type: entry.Spec.Type, Write: entry.Spec.Write != nil,
-			},
-			Value:         entry.Value,
-			Source:        settings.ViewSource{Kind: entry.Source.Kind, Overrides: entry.Source.Overrides},
-			AgentWritable: entry.AgentWritable,
-		}
-	}
-	indices := settings.VisibleEntryIndices(views, filter)
+	indices := settings.VisibleEntryIndices(viewEntries(entries), filter)
 	result := make([]int64, len(indices))
 	for i, index := range indices {
 		result[i] = int64(index)

@@ -6,7 +6,6 @@ import (
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/spawn"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/verbs"
@@ -52,11 +51,8 @@ type relaunched struct {
 // relaunch resolves one target, refuses a foreign holder, and has orchd reload or restart it where it runs.
 func relaunch(ctx context.Context, services types.Services, self commands.CallerSelf, target string, steal bool, request LifecycleRequest) (relaunched, error) {
 	client := commands.DaemonClientOf(services)
-	resolved, err := commands.ResolveLifecycle(ctx, client, target)
+	resolved, err := commands.ResolveOwnedLifecycle(ctx, client, self, target, steal)
 	if err != nil {
-		return relaunched{}, err
-	}
-	if err := commands.RefuseForeignHolder(self, target, resolved.Holder, resolved.CallerOwns, steal); err != nil {
 		return relaunched{}, err
 	}
 	wait, err := lifecycleWaitMs(client, request)
@@ -125,26 +121,12 @@ func reportReloads(results []ReloadResult, asJSON bool) {
 
 // CmdReload is `orch reload`: live-reload code after a rebuild.
 func CmdReload(ctx context.Context, services types.Services, args []string) error {
-	invocation, err := commands.ParseCommand("reload", args)
+	required, err := LifecycleCall(ctx, commands.DaemonClientOf(services), "reload", args)
 	if err != nil {
 		return err
 	}
-	asJSON := invocation.Flags.Has("--json")
-	steal := invocation.Flags.Has("--steal")
+	asJSON, steal, self, targets := required.JSON, required.Steal, required.Self, required.Targets
 	client := commands.DaemonClientOf(services)
-	self, err := commands.WhoAmI(ctx, client)
-	if err != nil {
-		return err
-	}
-	targets, all, err := LifecycleTargets(ctx, client, self, invocation)
-	if err != nil {
-		return err
-	}
-	// `--all` is a valid invocation even with zero live agents: orchd still re-reads its
-	// settings (SIGNALED). Only a bare call with neither --all nor a target is a usage error.
-	if !all && len(targets) == 0 {
-		return cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
-	}
 	results := []ReloadResult{}
 	// orchd reloads each agent where it runs, redeploying that harness's stale shims there first.
 	for _, target := range targets {

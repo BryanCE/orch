@@ -791,12 +791,7 @@ func addNotifyEntry(ctx context.Context, services types.Services, session *comma
 		config["on"] = recorded
 	}
 
-	requiredFields := []types.NotifierConfigField{}
-	if choice.RequiredFields != nil {
-		for _, field := range *choice.RequiredFields {
-			requiredFields = append(requiredFields, types.NotifierConfigField{Name: field.Name, Label: field.Label, Description: field.Description, Secret: field.Secret})
-		}
-	}
+	requiredFields := NotifierFields(choice)
 	written, missing, err := builtNotifyEntries(setup.BuildSelectedNotifyEntries([]setup.NotifierSelection{{ID: id, RequiredFields: requiredFields, Config: config}}))
 	if err != nil {
 		return err
@@ -824,7 +819,7 @@ func addNotifyEntry(ctx context.Context, services types.Services, session *comma
 	if !replaced {
 		merged = append(merged, replacement)
 	}
-	if err := save(ctx, session, func() error { return settings.WriteNotifyEntries(ctx, session.Install, merged) }); err != nil {
+	if err := WriteNotifyEntryEdit(ctx, session, session.Install, merged, false); err != nil {
 		return err
 	}
 	fmt.Fprintf(os.Stdout, "notify  %s%s\n\n", session.Install.File(), onHost(session))
@@ -836,6 +831,31 @@ func addNotifyEntry(ctx context.Context, services types.Services, session *comma
 	}
 	fmt.Fprint(os.Stdout, "\nverify delivery with: orch doctor\n")
 	return nil
+}
+
+// WriteNotifyEntryEdit persists notifier entries for settings verbs and first-time setup.
+func WriteNotifyEntryEdit(ctx context.Context, session *commands.SettingsSession, manager types.SettingsManager, entries []types.NotifyEntry, upsert bool) error {
+	write := func() error {
+		if upsert {
+			return settings.WriteSettingsNotify(ctx, manager, entries)
+		}
+		return settings.WriteNotifyEntries(ctx, manager, entries)
+	}
+	if session == nil {
+		return write()
+	}
+	return save(ctx, session, write)
+}
+
+// NotifierFields builds the declared configuration fields for a notifier choice.
+func NotifierFields(choice *orchd.NotifierChoice) []types.NotifierConfigField {
+	fields := []types.NotifierConfigField{}
+	if choice.RequiredFields != nil {
+		for _, field := range *choice.RequiredFields {
+			fields = append(fields, types.NotifierConfigField{Name: field.Name, Label: field.Label, Description: field.Description, Secret: field.Secret})
+		}
+	}
+	return fields
 }
 
 func removeNotifyEntry(ctx context.Context, session *commands.SettingsSession, invocation cli.Invocation) error {
@@ -867,7 +887,7 @@ func removeNotifyEntry(ctx context.Context, session *commands.SettingsSession, i
 		}
 		return refusal.Die(fmt.Sprintf("No \"%s\" notify sink is configured. Configured: %s.", id, listed))
 	}
-	if err := save(ctx, session, func() error { return settings.WriteNotifyEntries(ctx, session.Install, kept) }); err != nil {
+	if err := WriteNotifyEntryEdit(ctx, session, session.Install, kept, false); err != nil {
 		return err
 	}
 	fmt.Fprintf(os.Stdout, "removed notify sink %s from %s%s\n", id, session.Install.File(), onHost(session))
@@ -1377,22 +1397,12 @@ func clearThinkingOverride(ctx context.Context, session *commands.SettingsSessio
 	if harness == nil {
 		return errors.New("--clear needs --harness <harness>: the global default always has a value")
 	}
-	current, err := currentSettings(session)
+	byHarness, err := thinkingByHarness(session)
 	if err != nil {
 		return err
 	}
-	byHarness := map[types.AdapterId]types.ThinkingLevel{}
-	for key, value := range current.Defaults.ThinkingByHarness {
-		byHarness[key] = value
-	}
 	delete(byHarness, *harness)
-	if err := save(ctx, session, func() error {
-		return settings.WriteRegisteredSetting(session.Install, "defaults.thinking_by_harness", byHarness)
-	}); err != nil {
-		return err
-	}
-	fmt.Fprintf(os.Stdout, "cleared the thinking override for %s\n", *harness)
-	return nil
+	return writeThinking(ctx, session, "defaults.thinking_by_harness", byHarness, fmt.Sprintf("cleared the thinking override for %s\n", *harness))
 }
 
 // defaultThinking is the thinking level the settings default to.
@@ -1432,28 +1442,34 @@ func printThinking(session *commands.SettingsSession) error {
 // setThinking sets the global thinking default, or with a harness, that harness's override.
 func setThinking(ctx context.Context, session *commands.SettingsSession, harness *types.AdapterId, level types.ThinkingLevel) error {
 	if harness == nil {
-		if err := save(ctx, session, func() error {
-			return settings.WriteRegisteredSetting(session.Install, "defaults.thinking", level)
-		}); err != nil {
-			return err
-		}
-		fmt.Fprintf(os.Stdout, "thinking  %s\n", level)
-		return nil
+		return writeThinking(ctx, session, "defaults.thinking", level, fmt.Sprintf("thinking  %s\n", level))
 	}
-	current, err := currentSettings(session)
+	byHarness, err := thinkingByHarness(session)
 	if err != nil {
 		return err
+	}
+	byHarness[*harness] = level
+	return writeThinking(ctx, session, "defaults.thinking_by_harness", byHarness, fmt.Sprintf("thinking (%s)  %s\n", *harness, level))
+}
+
+func thinkingByHarness(session *commands.SettingsSession) (map[types.AdapterId]types.ThinkingLevel, error) {
+	current, err := currentSettings(session)
+	if err != nil {
+		return nil, err
 	}
 	byHarness := map[types.AdapterId]types.ThinkingLevel{}
 	for key, value := range current.Defaults.ThinkingByHarness {
 		byHarness[key] = value
 	}
-	byHarness[*harness] = level
+	return byHarness, nil
+}
+
+func writeThinking(ctx context.Context, session *commands.SettingsSession, key string, value any, output string) error {
 	if err := save(ctx, session, func() error {
-		return settings.WriteRegisteredSetting(session.Install, "defaults.thinking_by_harness", byHarness)
+		return settings.WriteRegisteredSetting(session.Install, key, value)
 	}); err != nil {
 		return err
 	}
-	fmt.Fprintf(os.Stdout, "thinking (%s)  %s\n", *harness, level)
+	fmt.Fprint(os.Stdout, output)
 	return nil
 }

@@ -69,6 +69,10 @@ const (
 	definitionPrefix = "#/$defs/"
 )
 
+func newDocument() *Document {
+	return &Document{schemas: map[string]*Value{}, methods: map[string]methodSchemas{}, checks: map[string]string{}, custom: map[string][]Check{}}
+}
+
 // Load reads a protocol document: its `components.schemas`, each method's params and result under
 // `x-orch-methods`, and the named checks under `x-orch-checks`. A document without the last two
 // loads with no methods and no check messages.
@@ -77,7 +81,7 @@ func Load(document []byte) (*Document, error) {
 	if err != nil {
 		return nil, fmt.Errorf("schema: read the document: %w", err)
 	}
-	loaded := &Document{schemas: map[string]*Value{}, methods: map[string]methodSchemas{}, checks: map[string]string{}, custom: map[string][]Check{}}
+	loaded := newDocument()
 	if schemas := root.Get("components").Get("schemas"); schemas != nil {
 		loaded.schemas = schemas.Fields
 	}
@@ -99,7 +103,7 @@ func Load(document []byte) (*Document, error) {
 // New is the document of one JSON Schema that stands alone: root's `$defs` are its named schemas.
 // It has no methods. root itself is the schema to check values against.
 func New(root *Value) *Document {
-	loaded := &Document{schemas: map[string]*Value{}, methods: map[string]methodSchemas{}, checks: map[string]string{}, custom: map[string][]Check{}}
+	loaded := newDocument()
 	if definitions := root.Get("$defs"); definitions != nil {
 		loaded.schemas = definitions.Fields
 	}

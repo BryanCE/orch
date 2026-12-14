@@ -2,7 +2,6 @@ package handlers
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -12,6 +11,7 @@ import (
 	dispatch "github.com/BryanCE/orch/packages/orch-go/internal/control/dispatch"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/link"
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
@@ -52,16 +52,6 @@ type ReapOwnershipUnleased struct {
 
 // Kind names the ownership as unleased.
 func (ReapOwnershipUnleased) Kind() string { return "unleased" }
-
-// leaseLogFields encodes log fields the way a logger takes them.
-func leaseLogFields(fields map[string]any) map[string]types.LogValue {
-	encoded := make(map[string]types.LogValue, len(fields))
-	for name, value := range fields {
-		raw, _ := json.Marshal(value)
-		encoded[name] = types.LogValue(raw)
-	}
-	return encoded
-}
 
 // liveRecordedProcess reports whether the process recorded for an agent is alive, wherever it runs.
 func liveRecordedProcess(ctx context.Context, db *store.Store, agentID string) (bool, error) {
@@ -544,21 +534,11 @@ func Rename(ctx context.Context, state *server.DaemonState, params wire.RenamePa
 		Here: func(ctx context.Context, here types.HereAgent) (ChromeOutcome, error) {
 			return showName(ctx, state, here, renamed.Name)
 		},
-		There: func(ctx context.Context, hostLink *link.HostLink, _ types.LinkedHost) (ChromeOutcome, error) {
-			var request orchd.PeerDrive
-			if err := request.FromPeerDrive5(orchd.PeerDrive5{Action: orchd.PeerDrive5ActionRename, Key: renamed.Id, Name: renamed.Name, Actor: params.Actor}); err != nil {
-				return ChromeOutcome{}, err
-			}
-			answer, err := DriveOnHost(ctx, state, hostLink, request)
-			if err != nil {
-				return ChromeOutcome{}, err
-			}
-			shown, err := answer.AsRename()
-			if err != nil {
-				return ChromeOutcome{}, err
-			}
-			return ChromeOutcome{Chrome: shown.Chrome, ChromeError: shown.ChromeError}, nil
-		},
+		There: driveThere(state, func(drive *orchd.PeerDrive) error {
+			return drive.FromPeerDrive5(orchd.PeerDrive5{Action: orchd.PeerDrive5ActionRename, Key: renamed.Id, Name: renamed.Name, Actor: params.Actor})
+		}, orchd.PeerDriveResult.AsRename, func(shown orchd.PeerDriveResult5) ChromeOutcome {
+			return ChromeOutcome{Chrome: shown.Chrome, ChromeError: shown.ChromeError}
+		}),
 	})
 	if err != nil {
 		return wire.RenameResult{}, err
@@ -608,7 +588,7 @@ func showName(ctx context.Context, state *server.DaemonState, here types.HereAge
 
 func chromeFailed(state *server.DaemonState, here types.HereAgent, route *dispatch.TargetRoute, cause error) ChromeOutcome {
 	message := util.ErrorMessage(cause)
-	state.Services.Logger.Warn("rename.chrome-failed", leaseLogFields(map[string]any{"handle": fmt.Sprint(route.Handle), "error": message}), &types.LogContext{AgentID: leasePtr(string(here.ID))})
+	state.Services.Logger.Warn("rename.chrome-failed", orchlog.Fields(map[string]any{"handle": fmt.Sprint(route.Handle), "error": message}), &types.LogContext{AgentID: leasePtr(string(here.ID))})
 	return ChromeOutcome{Chrome: orchd.ChromeStateFailed, ChromeError: &message}
 }
 

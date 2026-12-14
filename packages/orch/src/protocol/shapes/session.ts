@@ -1,7 +1,7 @@
 import { AGENT_STATE, LOG_LEVEL, RESULT_SOURCE } from "../enums.ts";
 import { LOG_RECORD } from "./log.ts";
 import { PANE_ANSWER } from "./pane.ts";
-import { nonBlank } from "./text.ts";
+import { nonBlank, variant } from "./text.ts";
 import { TOKEN_TOTALS } from "../token-totals.ts";
 import { z } from "zod";
 import { JSON_VALUE } from "./json.ts";
@@ -46,18 +46,15 @@ const READ_MISSING = z.object({
 }).meta({ id: "ReadMissing", description: "A lookup that found nothing, and why." });
 
 export const AGENT_READ =z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("result").describe("Reads the agent's result.") }),
-  z.object({
-    kind: z.literal("tail").describe("Reads the last lines of the agent's session."),
+  variant("result", "Reads the agent's result.", {}),
+  variant("tail", "Reads the last lines of the agent's session.", {
     lines: z.number().int().positive().describe("How many lines to read."),
   }),
-  z.object({ kind: z.literal("session").describe("Reads the agent's session view.") }),
-  z.object({
-    kind: z.literal("screen").describe("Reads the agent's screen."),
+  variant("session", "Reads the agent's session view.", {}),
+  variant("screen", "Reads the agent's screen.", {
     lines: z.number().int().positive().describe("How many lines of the screen to read."),
   }),
-  z.object({
-    kind: z.literal("log").describe("Reads the agent's log records."),
+  variant("log", "Reads the agent's log records.", {
     since: z.number().optional().describe("Only the records written at or after this time, in milliseconds since the epoch."),
     level: LOG_LEVEL.optional(),
     dispatch: nonBlank.optional().describe("Only the records of this dispatch."),
@@ -66,53 +63,42 @@ export const AGENT_READ =z.discriminatedUnion("kind", [
 /** What a caller asks to read. */
 export type AgentRead = z.infer<typeof AGENT_READ>;
 
+function lookupOf<S extends z.ZodRawShape>(foundDescription: string, foundShape: S, description: string) {
+  return z.discriminatedUnion("kind", [
+    variant("found", foundDescription, foundShape),
+    READ_MISSING,
+  ]).describe(description);
+}
+
 export const AGENT_READING =z.discriminatedUnion("kind", [
-  z.object({
-    kind: z.literal("result").describe("The answer to a result read."),
-    lookup: z.discriminatedUnion("kind", [
-      z.object({
-        kind: z.literal("found").describe("Marks a lookup that found the result."),
-        source: RESULT_SOURCE,
-        payload: JSON_VALUE.describe("The result, in the shape its source gave it."),
-      }),
-      READ_MISSING,
-    ]).describe("Whether the agent's result was found."),
+  variant("result", "The answer to a result read.", {
+    lookup: lookupOf("Marks a lookup that found the result.", {
+      source: RESULT_SOURCE,
+      payload: JSON_VALUE.describe("The result, in the shape its source gave it."),
+    }, "Whether the agent's result was found."),
   }),
-  z.object({
-    kind: z.literal("tail").describe("The answer to a tail read."),
-    lookup: z.discriminatedUnion("kind", [
-      z.object({
-        kind: z.literal("found").describe("Marks a lookup that found the session."),
-        sessionPath: z.string().nullable().describe("The path of the agent's session file, or null when it has none."),
-        view: SESSION_VIEW,
-      }),
-      READ_MISSING,
-    ]).describe("Whether the agent's session was found for the tail."),
+  variant("tail", "The answer to a tail read.", {
+    lookup: lookupOf("Marks a lookup that found the session.", {
+      sessionPath: z.string().nullable().describe("The path of the agent's session file, or null when it has none."),
+      view: SESSION_VIEW,
+    }, "Whether the agent's session was found for the tail."),
   }),
-  z.object({
-    kind: z.literal("session").describe("The answer to a session read."),
-    lookup: z.discriminatedUnion("kind", [
-      z.object({
-        kind: z.literal("found").describe("Marks a lookup that found the session."),
-        sessionPath: z.string().describe("The path of the agent's session file."),
-        view: SESSION_VIEW.nullable(),
-      }),
-      READ_MISSING,
-    ]).describe("Whether the agent's session was found."),
+  variant("session", "The answer to a session read.", {
+    lookup: lookupOf("Marks a lookup that found the session.", {
+      sessionPath: z.string().describe("The path of the agent's session file."),
+      view: SESSION_VIEW.nullable(),
+    }, "Whether the agent's session was found."),
   }),
-  z.object({
-    kind: z.literal("screen").describe("The answer to a screen read."),
+  variant("screen", "The answer to a screen read.", {
     lookup: z.discriminatedUnion("kind", [
-      z.object({
-        kind: z.literal("found").describe("Marks a lookup that found the screen."),
+      variant("found", "Marks a lookup that found the screen.", {
         handle: z.string().describe("The handle of the pane the screen was read from."),
         text: z.string().describe("The text on the screen."),
       }),
       PANE_ANSWER,
     ]).describe("Whether the agent's screen was read."),
   }),
-  z.object({
-    kind: z.literal("log").describe("The answer to a log read."),
+  variant("log", "The answer to a log read.", {
     records: z.array(LOG_RECORD).describe("The log records read, oldest first."),
   }),
 ]).meta({ id: "AgentReading", description: "The answer to an agent read, from the orchd whose store holds the agent." });

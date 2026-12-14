@@ -475,11 +475,7 @@ func CancelEdit(session *Session, editing types.EditingState, status *string) {
 	if status != nil {
 		session.Status = status
 	}
-	focused := editing.Focused
-	session.State = AsBrowsing(settings.EditorReducer(types.EditorState{
-		Mode: editing.Mode, Settings: editing.Settings, FocusedIndex: editing.FocusedIndex, Focused: &focused,
-		Draft: editing.Draft, PendingWrites: editing.PendingWrites, Reason: editing.Reason,
-	}, types.EditorAction{Type: "cancel"}))
+	session.State = AsBrowsing(reduceEditing(editing, types.EditorAction{Type: "cancel"}))
 }
 
 // WriteCommitted writes a committed edit's values to this editor's file, says which file took

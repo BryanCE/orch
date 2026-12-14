@@ -139,11 +139,18 @@ func ParseSettingsRoot(raw any, file string) (ParsedSettings, error) {
 	return parseSettingsValue(value, file)
 }
 
+func validateSettingsJSON(text, file string) error {
+	var value json.RawMessage
+	if err := json.Unmarshal([]byte(text), &value); err != nil {
+		return fmt.Errorf("%s: expected valid JSON, found %s", file, util.ErrorMessage(err))
+	}
+	return nil
+}
+
 // ParseSettingsText parses and validates settings text. file is only used in messages. Fails loudly on any defect.
 func ParseSettingsText(text string, file string) (ParsedSettings, error) {
-	var syntax any
-	if err := json.Unmarshal([]byte(text), &syntax); err != nil {
-		return ParsedSettings{}, fmt.Errorf("%s: expected valid JSON, found %s", file, util.ErrorMessage(err))
+	if err := validateSettingsJSON(text, file); err != nil {
+		return ParsedSettings{}, err
 	}
 	value, err := schema.Decode([]byte(text))
 	if err != nil {

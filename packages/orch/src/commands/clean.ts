@@ -1,8 +1,7 @@
 import { writeRpc } from "./daemon.ts";
 import { die } from "./target.ts";
 import { whoAmI } from "./self.ts";
-import { parseCommand } from "./registry.ts";
-import { usageError } from "../cli/usage.ts";
+import { parseCommandWithoutPositionals } from "./registry.ts";
 import type { ResultOf } from "../protocol/methods.ts";
 import type { Services } from "../types/services.ts";
 
@@ -75,9 +74,8 @@ export async function cmdClean(services: Services, args: string[]): Promise<void
   // slave's. It refuses before reading anything, so nothing is mutated.
   const self = await whoAmI(services);
   if (self.kind === "agent") die("orch clean is operator-only: a spawned agent never reaps records it does not own. Ask the user or your orch to run it.");
-  const invocation = parseCommand("clean", args);
+  const invocation = parseCommandWithoutPositionals("clean", args);
   const { flags } = invocation;
-  if (invocation.positional.length > 0) throw usageError(invocation);
   const json = flags.has("--json");
   const all = flags.has("--all");
   const swept = await writeRpc(services, "clean", { all, worktreesIn: flags.has("--worktrees") ? process.cwd() : null });

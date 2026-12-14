@@ -3,7 +3,6 @@ package apigen
 import (
 	"fmt"
 	"go/format"
-	"os"
 	"regexp"
 	"strings"
 	"unicode"
@@ -27,13 +26,9 @@ import (
 // function from that method's params to its result. Table gives each one under its method's name
 // as a types.RpcHandler, which takes the request's raw params.
 func WireFiles(specPath string) (map[string][]byte, error) {
-	data, err := os.ReadFile(specPath)
+	document, err := readDocument(specPath)
 	if err != nil {
 		return nil, err
-	}
-	document, err := schema.Decode(data)
-	if err != nil {
-		return nil, fmt.Errorf("read %s: %w", specPath, err)
 	}
 	methods := document.Get("x-orch-methods")
 	if methods == nil || len(methods.Keys) == 0 {

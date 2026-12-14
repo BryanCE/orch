@@ -101,18 +101,14 @@ func OrcaBinary() string {
 
 // CreateOrcaCli creates an Orca CLI backed by the supplied process runner.
 func CreateOrcaCli(ctx context.Context, runner run.Runner, now func() time.Time) OrcaCli {
-	if now == nil {
-		now = time.Now
-	}
-	return &cli{ctx: ctx, executor: backends.RunnerPlexerExecutor(runner, now), now: now, cache: map[string]backends.CliCacheEntry{}}
+	now = backends.DefaultCliNow(now)
+	return &cli{ctx: ctx, executor: backends.RunnerPlexerExecutor(runner, now), now: now, cache: backends.NewCliCache()}
 }
 
 // NewOrcaCli creates an Orca CLI using a supplied executor.
 func NewOrcaCli(ctx context.Context, executor OrcaExecutor, now func() time.Time) OrcaCli {
-	if now == nil {
-		now = time.Now
-	}
-	return &cli{ctx: ctx, executor: executor, now: now, cache: map[string]backends.CliCacheEntry{}}
+	now = backends.DefaultCliNow(now)
+	return &cli{ctx: ctx, executor: executor, now: now, cache: backends.NewCliCache()}
 }
 
 func withJSON(args []string) []string {
@@ -150,17 +146,17 @@ func envelope(output string) (json.RawMessage, *string, error) {
 	}
 	return result, nil, nil
 }
+func (c *cli) run(args []string, ms int, policy types.RetryPolicy) (json.RawMessage, error) {
+	output, err := backends.RunPlexer(c.ctx, c.executor, OrcaBinary(), "orca", withJSON(args), ms, policy)
+	if err != nil {
+		return nil, err
+	}
+	result, _, err := envelope(output)
+	return result, err
+}
 func (c *cli) read(args []string, policy types.RetryPolicy) (json.RawMessage, error) {
 	return backends.CachedRead(c.cache, c.now, args, func() (json.RawMessage, error) {
-		output, err := c.executor(c.ctx, OrcaBinary(), withJSON(args), backends.PlexerExecOptions(config.PlexerTimeouts.ListMs), policy)
-		if err != nil {
-			return nil, errors.New(backends.BuildCommandFailure("orca", args, backends.ToolErrorDetail(backends.ToolErrorRecord(err))))
-		}
-		result, _, err := envelope(output)
-		if err != nil {
-			return nil, err
-		}
-		return result, nil
+		return c.run(args, config.PlexerTimeouts.ListMs, policy)
 	})
 }
 func (c *cli) mutation(args []string, timeout *int, policy *types.RetryPolicy) (json.RawMessage, error) {
@@ -173,12 +169,7 @@ func (c *cli) mutation(args []string, timeout *int, policy *types.RetryPolicy) (
 	if policy != nil {
 		selected = *policy
 	}
-	output, err := c.executor(c.ctx, OrcaBinary(), withJSON(args), backends.PlexerExecOptions(ms), selected)
-	if err != nil {
-		return nil, errors.New(backends.BuildCommandFailure("orca", args, backends.ToolErrorDetail(backends.ToolErrorRecord(err))))
-	}
-	result, _, err := envelope(output)
-	return result, err
+	return c.run(args, ms, selected)
 }
 func (c *cli) JSON(args []string, schema OrcaSchema) (any, error) {
 	raw, err := c.read(args, types.RetryPolicy{})

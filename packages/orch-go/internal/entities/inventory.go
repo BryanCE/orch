@@ -327,20 +327,14 @@ func BuildEntities(ctx context.Context, root types.OrchDir, db *store.Store, set
 	if err != nil {
 		return nil, err
 	}
-	views := make(map[string]orchd.AgentView, len(order))
-	for _, view := range order {
-		views[view.Id] = view
-	}
-	held, err := presence.LoadPresence(ctx, db)
+	views := store.ViewsByID(order)
+	entries, err := presence.PresenceList(ctx, db)
 	if err != nil {
 		return nil, err
 	}
+	held := shared.IndexPresenceByID(entries)
 	// The map holds no order of its own, so the presence is read in key order.
 	keys := slices.Sorted(maps.Keys(held))
-	entries := make([]orchd.PresenceEntry, 0, len(keys))
-	for _, key := range keys {
-		entries = append(entries, held[key])
-	}
 	census, err := HeldCensus(ctx, db, settings, views)
 	if err != nil {
 		return nil, err

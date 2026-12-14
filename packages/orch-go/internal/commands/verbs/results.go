@@ -10,7 +10,6 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
@@ -23,6 +22,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/sessionview"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared/session"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 // HostedResult is a result lookup, and the linked host it came from: nil when the agent runs here.
@@ -198,23 +198,14 @@ func CmdResult(ctx context.Context, services types.Services, args []string) erro
 	// The targets are looked up together and reported in the order they were named.
 	lookups, cancel := context.WithCancel(ctx)
 	defer cancel()
-	entries := make([]ResultEntry, len(positional))
-	errs := make([]error, len(positional))
-	var group sync.WaitGroup
-	for i, target := range positional {
-		group.Add(1)
-		go func() {
-			defer group.Done()
-			hosted, err := lookupResult(lookups, client, self, target, steal)
-			if err != nil {
-				errs[i] = err
-				cancel()
-				return
-			}
-			entries[i] = ResultEntry{HostedResult: hosted, Target: target}
-		}()
-	}
-	group.Wait()
+	entries, errs := util.Concurrently(positional, func(_ int, target string) (ResultEntry, error) {
+		hosted, err := lookupResult(lookups, client, self, target, steal)
+		if err != nil {
+			cancel()
+			return ResultEntry{}, err
+		}
+		return ResultEntry{HostedResult: hosted, Target: target}, nil
+	})
 	for _, err := range errs {
 		if err != nil {
 			return err
@@ -456,28 +447,15 @@ func writeTailText(host, sessionPath *string, view orchd.SessionView, lines int6
 
 // CmdTail is `orch tail`: the last session entries.
 func CmdTail(ctx context.Context, services types.Services, args []string) error {
-	invocation, err := commands.ParseCommand("tail", args)
+	invocation, target, err := sessionInvocation("tail", args)
 	if err != nil {
 		return err
 	}
-	target, err := requireSessionTarget(invocation)
+	count, err := countOr(services, invocation, func(counts types.OrchSettingsCounts) int64 { return counts.Tail })
 	if err != nil {
 		return err
 	}
-	counted, err := cli.ReadCount(invocation)
-	if err != nil {
-		return err
-	}
-	var lines int64
-	if counted != nil {
-		lines = int64(*counted)
-	} else {
-		settings, err := services.Settings.Current()
-		if err != nil {
-			return err
-		}
-		lines = settings.Counts.Tail
-	}
+	lines := int64(count)
 	client := commands.DaemonClientOf(services)
 	resolved, err := commands.ResolveEntity(ctx, client, target, commands.ResolveOptions{})
 	if err != nil {
@@ -495,11 +473,16 @@ func CmdTail(ctx context.Context, services types.Services, args []string) error 
 	return nil
 }
 
-func requireSessionTarget(invocation cli.Invocation) (string, error) {
-	if len(invocation.Positional) == 0 || invocation.Positional[0] == "" {
-		return "", cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
+func sessionInvocation(verb string, args []string) (cli.Invocation, string, error) {
+	invocation, err := parseVerbInvocation(verb, args)
+	if err != nil {
+		return cli.Invocation{}, "", err
 	}
-	return invocation.Positional[0], nil
+	target, err := commands.FirstPositional(invocation)
+	if err != nil {
+		return cli.Invocation{}, "", err
+	}
+	return invocation, target, nil
 }
 
 func entryCount(view *orchd.SessionView) int {
@@ -563,7 +546,7 @@ func CmdSession(ctx context.Context, services types.Services, args []string) err
 	if err != nil {
 		return err
 	}
-	target, err := requireSessionTarget(invocation)
+	target, err := commands.FirstPositional(invocation)
 	if err != nil {
 		return err
 	}

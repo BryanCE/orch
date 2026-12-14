@@ -28,11 +28,8 @@ func ClearSession(ctx context.Context, services types.DaemonClient, target strin
 	if err != nil {
 		return ClearedAgent{}, err
 	}
-	resolved, err := commands.ResolveLifecycle(ctx, services, target)
+	resolved, err := commands.ResolveOwnedLifecycle(ctx, services, self, target, steal)
 	if err != nil {
-		return ClearedAgent{}, err
-	}
-	if err := commands.RefuseForeignHolder(self, target, resolved.Holder, resolved.CallerOwns, steal); err != nil {
 		return ClearedAgent{}, err
 	}
 	settings, err := services.Settings.Current()
@@ -113,11 +110,8 @@ func CmdNew(ctx context.Context, services types.DaemonClient, args []string) err
 	// Check ownership before resolving model configuration: a driving verb must name a live foreign
 	// holder even when this caller has no model selected.
 	owned, err := util.MapWithLimit(ctx.Done(), targets, max(1, len(targets)), func(target string) (ownedTarget, error) {
-		resolved, err := commands.ResolveLifecycle(ctx, services, target)
+		resolved, err := commands.ResolveOwnedLifecycle(ctx, services, self, target, steal)
 		if err != nil {
-			return ownedTarget{}, err
-		}
-		if err := commands.RefuseForeignHolder(self, target, resolved.Holder, resolved.CallerOwns, steal); err != nil {
 			return ownedTarget{}, err
 		}
 		tuning := policy.NoTuning

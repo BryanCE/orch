@@ -9,7 +9,6 @@ import (
 	"math"
 	"os"
 	"sort"
-	"sync"
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
@@ -348,13 +347,16 @@ func spawnOnHost(ctx context.Context, state *server.DaemonState, hostName string
 	return launched, nil
 }
 
+func governLifecycle(ctx context.Context, state *server.DaemonState, target string, caller *orchd.Caller, actor, actorSpace *string, operator, steal, crossSpace *bool) error {
+	return GovernWrite(ctx, state, target, writeGovernance(caller, actor, actorSpace, operator, steal, crossSpace), types.LogContext{})
+}
+
 // SetModel switches the model of an agent, here or on its host. It errors when the agent refuses
 // or never confirms; the RPC error carries that reason to the caller, so `orch model` can never
 // print "accepted" for a model the agent did not take.
 func SetModel(ctx context.Context, state *server.DaemonState, params wire.SetModelParams) (wire.SetModelResult, error) {
 	target, model := params.Target, params.Model
-	governance := orchd.Governance{Caller: params.Caller, Actor: params.Actor, ActorSpace: params.ActorSpace, ActorIsOperator: params.ActorIsOperator, Steal: params.Steal, CrossSpace: params.CrossSpace}
-	if err := GovernWrite(ctx, state, target, governance, types.LogContext{}); err != nil {
+	if err := governLifecycle(ctx, state, target, params.Caller, params.Actor, params.ActorSpace, params.ActorIsOperator, params.Steal, params.CrossSpace); err != nil {
 		return wire.SetModelResult{}, err
 	}
 	return AtAgentHost(ctx, state, target, AgentHostActs[wire.SetModelResult]{
@@ -471,8 +473,7 @@ func CloseAgent(ctx context.Context, state *server.DaemonState, params wire.Agen
 // its own agent.
 func ClearSession(ctx context.Context, state *server.DaemonState, params wire.ClearSessionParams) (wire.ClearSessionResult, error) {
 	target := params.Target
-	governance := orchd.Governance{Caller: params.Caller, Actor: params.Actor, ActorSpace: params.ActorSpace, ActorIsOperator: params.ActorIsOperator, Steal: params.Steal, CrossSpace: params.CrossSpace}
-	if err := GovernWrite(ctx, state, target, governance, types.LogContext{}); err != nil {
+	if err := governLifecycle(ctx, state, target, params.Caller, params.Actor, params.ActorSpace, params.ActorIsOperator, params.Steal, params.CrossSpace); err != nil {
 		return wire.ClearSessionResult{}, err
 	}
 	return AtAgentHost(ctx, state, target, AgentHostActs[wire.ClearSessionResult]{
@@ -818,29 +819,15 @@ func AskLinkedHosts[T any](ctx context.Context, state *server.DaemonState, ask f
 	if err != nil {
 		return LinkedAnswers[T]{}, err
 	}
-	answers := make([]*HostAnswer[T], len(asked))
-	failures := make([]*HostUnreachable, len(asked))
-	var group sync.WaitGroup
-	for index, host := range asked {
-		group.Add(1)
-		go func() {
-			defer group.Done()
-			answer, err := ask(ctx, host)
-			if err != nil {
-				failures[index] = &HostUnreachable{Host: host.Name, Reason: err.Error()}
-				return
-			}
-			answers[index] = &HostAnswer[T]{Host: host.Name, Answer: answer}
-		}()
-	}
-	group.Wait()
+	answers, errs := util.Concurrently(asked, func(_ int, host store.LinkedHost) (T, error) {
+		return ask(ctx, host)
+	})
 	result := LinkedAnswers[T]{Answers: []HostAnswer[T]{}, Unreachable: []HostUnreachable{}}
-	for index := range asked {
-		if answers[index] != nil {
-			result.Answers = append(result.Answers, *answers[index])
-		}
-		if failures[index] != nil {
-			result.Unreachable = append(result.Unreachable, *failures[index])
+	for index, host := range asked {
+		if errs[index] == nil {
+			result.Answers = append(result.Answers, HostAnswer[T]{Host: host.Name, Answer: answers[index]})
+		} else {
+			result.Unreachable = append(result.Unreachable, HostUnreachable{Host: host.Name, Reason: errs[index].Error()})
 		}
 	}
 	return result, nil

@@ -55,14 +55,21 @@ export async function lifecycleTargets(services: DaemonClient, self: CallerSelf,
   return { targets, all };
 }
 
-/** A drive verb's caller, its targets, and the flags every drive verb reads. A verb given no target is a usage error. */
-export async function requireLifecycleTargets(services: DaemonClient, verb: string, args: readonly string[]): Promise<{ invocation: Invocation; self: CallerSelf; targets: string[]; json: boolean; steal: boolean; selection: AgentFlags }> {
+/** Parse lifecycle targets and the flags every lifecycle verb reads. A verb given no target is a usage error. */
+export async function lifecycleCall(services: DaemonClient, verb: string, args: readonly string[]): Promise<{ invocation: Invocation; self: CallerSelf; targets: string[]; all: boolean; json: boolean; steal: boolean; selection: AgentFlags }> {
   const invocation = parseCommand(verb, args);
   const self = await whoAmI(services);
   const { targets, all } = await lifecycleTargets(services, self, invocation);
   if (!all && !targets.length) throw usageError(invocation);
-  if (!targets.length) die(`orch ${verb} --all: you own no agents. Name the agent instead: orch ${verb} <target>.`);
   const { flags } = invocation;
-  return { invocation, self, targets, json: flags.has("--json"), steal: flags.has("--steal"), selection: agentFlags(flags) };
+  return { invocation, self, targets, all, json: flags.has("--json"), steal: flags.has("--steal"), selection: agentFlags(flags) };
+}
+
+/** A drive verb's caller, its targets, and the flags every drive verb reads. */
+export async function requireLifecycleTargets(services: DaemonClient, verb: string, args: readonly string[]): Promise<{ invocation: Invocation; self: CallerSelf; targets: string[]; json: boolean; steal: boolean; selection: AgentFlags }> {
+  const result = await lifecycleCall(services, verb, args);
+  if (!result.targets.length) die(`orch ${verb} --all: you own no agents. Name the agent instead: orch ${verb} <target>.`);
+  const { invocation, self, targets, json, steal, selection } = result;
+  return { invocation, self, targets, json, steal, selection };
 }
 

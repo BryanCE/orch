@@ -338,15 +338,11 @@ type StatusOptions struct {
 
 // ParseStatusOptions reads the flags of one `status` call.
 func ParseStatusOptions(args []string) (StatusOptions, error) {
-	invocation, err := commands.ParseCommand("status", args)
+	invocation, flags, err := commands.ParseCommandWithoutPositionals("status", args)
 	if err != nil {
 		return StatusOptions{}, err
 	}
 	at := cli.CommandAt{Command: invocation.Command, Path: invocation.Path}
-	flags := invocation.Flags
-	if len(invocation.Positional) > 0 {
-		return StatusOptions{}, cli.UsageErrorFor(at.Command, at.Path, nil)
-	}
 	agent, err := readAgentTarget(at, flags.Value("--agent"))
 	if err != nil {
 		return StatusOptions{}, err

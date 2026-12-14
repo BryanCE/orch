@@ -2,6 +2,7 @@
 package wire
 
 import (
+	"encoding/json"
 	"fmt"
 	"math"
 	"net/url"
@@ -10,8 +11,23 @@ import (
 	"strconv"
 	"strings"
 
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 )
+
+// DecodeResult checks a daemon result against the protocol and decodes it into its result type.
+func DecodeResult[T any](method string, raw json.RawMessage) (T, error) {
+	var zero T
+	checked, err := DaemonResult(method, raw, Protocol())
+	if err != nil {
+		return zero, err
+	}
+	result, err := orchjson.Decode[T](checked)
+	if err != nil {
+		return zero, fmt.Errorf("%s: orchd answered a result this orch cannot read: %w", method, err)
+	}
+	return result, nil
+}
 
 // HTTP_VERBS lists the verbs used by REST routes.
 var HTTP_VERBS = []string{"get", "post", "put", "patch", "delete"}
@@ -184,29 +200,8 @@ func firstValue(values []string) string {
 func queryValue(kind, value string) any {
 	switch kind {
 	case "number":
-		text := strings.TrimSpace(value)
-		if text == "" {
-			return float64(0)
-		}
-		if len(text) > 2 && text[0] == '0' {
-			base := 0
-			switch text[1] {
-			case 'x', 'X':
-				base = 16
-			case 'b', 'B':
-				base = 2
-			case 'o', 'O':
-				base = 8
-			}
-			if base != 0 {
-				integer, err := strconv.ParseUint(text[2:], base, 64)
-				if err == nil {
-					return float64(integer)
-				}
-			}
-		}
-		number, err := strconv.ParseFloat(text, 64)
-		if err == nil && !math.IsInf(number, 0) && !math.IsNaN(number) {
+		number, valid, rangeError := queryNumber(value)
+		if valid && !rangeError && !math.IsInf(number, 0) && !math.IsNaN(number) {
 			return number
 		}
 	case "boolean":
@@ -218,6 +213,54 @@ func queryValue(kind, value string) any {
 		}
 	}
 	return value
+}
+
+// QueryNumber is Number(text): the number the text spells, and false when it is NaN.
+func QueryNumber(text string) (float64, bool) {
+	number, valid, _ := queryNumber(text)
+	return number, valid
+}
+
+func queryNumber(text string) (float64, bool, bool) {
+	trimmed := strings.TrimSpace(text)
+	if trimmed == "" {
+		return 0, true, false
+	}
+	if len(trimmed) > 2 && trimmed[0] == '0' {
+		base := 0
+		switch trimmed[1] {
+		case 'x', 'X':
+			base = 16
+		case 'o', 'O':
+			base = 8
+		case 'b', 'B':
+			base = 2
+		}
+		if base != 0 {
+			parsed, err := strconv.ParseUint(trimmed[2:], base, 64)
+			if err != nil {
+				return 0, false, false
+			}
+			return float64(parsed), true, false
+		}
+	}
+	switch trimmed {
+	case "Infinity", "+Infinity":
+		return math.Inf(1), true, false
+	case "-Infinity":
+		return math.Inf(-1), true, false
+	}
+	if strings.ContainsAny(strings.ToLower(trimmed), "nixp_") {
+		return 0, false, false
+	}
+	parsed, err := strconv.ParseFloat(trimmed, 64)
+	if err != nil {
+		if numError, ok := err.(*strconv.NumError); ok && numError.Err == strconv.ErrRange {
+			return parsed, true, true
+		}
+		return 0, false, false
+	}
+	return parsed, true, false
 }
 
 // RouteParams merges the query, body, path params and caller in that order.

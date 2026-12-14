@@ -2,7 +2,7 @@ import { AGENT_STATE, FORM_ID, SIGNAL_OUTCOME } from "../enums.ts";
 import { WORKER_REQUEST } from "./caller.ts";
 import { ACCEPTED, MESSAGE_SENT } from "./machine.ts";
 import { LEASE_RESULT, RELAUNCH, SPAWN_AGENT } from "./spawn.ts";
-import { nonBlank } from "./text.ts";
+import { nonBlank, variant } from "./text.ts";
 import { z } from "zod";
 
 export const TAB_ACTION = z.discriminatedUnion("kind", [
@@ -37,15 +37,15 @@ export const ABORTED = z.discriminatedUnion("outcome", [
   z.object({ outcome: z.literal("answer").describe("Selects the answer outcome."), reason: PANE_ANSWER_REASON, text: z.string().describe("The message explaining why abort does not apply to the agent.") }),
 ]).meta({ id: "Aborted", description: "What an abort did: the turn cancelled, or why abort does not apply to that agent." });
 
-export const PANE_ANSWER = z.object({ kind: z.literal("answer").describe("Selects the answer kind."), reason: PANE_ANSWER_REASON, text: z.string().describe("The message explaining why the pane verb does not apply to the agent.") }).meta({ id: "PaneAnswer", description: "Why a pane verb does not apply to an agent." });
+export const PANE_ANSWER = variant("answer", "Selects the answer kind.", { reason: PANE_ANSWER_REASON, text: z.string().describe("The message explaining why the pane verb does not apply to the agent.") }).meta({ id: "PaneAnswer", description: "Why a pane verb does not apply to an agent." });
 
 export const PANE_ACTION = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("keys").describe("Selects the keys action."), keys: z.array(nonBlank).min(1).describe("The keys to send to the pane, at least one.") }),
-  z.object({ kind: z.literal("focus").describe("Selects the focus action.") }),
-  z.object({ kind: z.literal("zoom").describe("Selects the zoom action."), mode: z.enum(["on", "off", "toggle"]).describe("Whether to zoom the pane on, off, or toggle its zoom.") }),
-  z.object({ kind: z.literal("label").describe("Selects the label action."), label: nonBlank.describe("The new label for the pane.") }),
-  z.object({ kind: z.literal("move").describe("Selects the move action."), tab: nonBlank.nullable().describe("The tab to move the pane to, or null to open a new tab."), split: z.enum(["down", "right"]).nullable().describe("The direction of the split the pane is placed by, or null to let the tiling planner pick."), label: z.string().nullable().describe("The label for the pane after the move, or null when none is named.") }),
-  z.object({ kind: z.literal("group").describe("Selects the group action.") }),
+  variant("keys", "Selects the keys action.", { keys: z.array(nonBlank).min(1).describe("The keys to send to the pane, at least one.") }),
+  variant("focus", "Selects the focus action.", {}),
+  variant("zoom", "Selects the zoom action.", { mode: z.enum(["on", "off", "toggle"]).describe("Whether to zoom the pane on, off, or toggle its zoom.") }),
+  variant("label", "Selects the label action.", { label: nonBlank.describe("The new label for the pane.") }),
+  variant("move", "Selects the move action.", { tab: nonBlank.nullable().describe("The tab to move the pane to, or null to open a new tab."), split: z.enum(["down", "right"]).nullable().describe("The direction of the split the pane is placed by, or null to let the tiling planner pick."), label: z.string().nullable().describe("The label for the pane after the move, or null when none is named.") }),
+  variant("group", "Selects the group action.", {}),
 ]).meta({ id: "PaneAction", description: "What a pane verb does to the pane an agent sits in, where the agent runs. `move` to a null tab opens a new one; a null split lets the tiling planner pick. `group` only reads which group the pane is in." });
 
 export type PaneAction = z.infer<typeof PANE_ACTION>;

@@ -2,7 +2,6 @@ package agent
 
 import (
 	"context"
-	"crypto/rand"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -15,6 +14,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/shapes"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
+	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared/session"
 	"github.com/BryanCE/orch/packages/orch-go/internal/text"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -454,15 +454,7 @@ func sameOptional(a, b *string) bool {
 
 // newQuestionID mints the random id of one question: questionIDLength base-36 digits.
 func newQuestionID() (string, error) {
-	random := make([]byte, questionIDLength)
-	if _, err := rand.Read(random); err != nil {
-		return "", err
-	}
-	id := make([]byte, questionIDLength)
-	for i, b := range random {
-		id[i] = base36Digits[int(b)%len(base36Digits)]
-	}
-	return string(id), nil
+	return shared.MintRandomID(questionIDLength, base36Digits)
 }
 
 // repeatNotification sends notification again every reNotifyInterval until the returned stop function is called.

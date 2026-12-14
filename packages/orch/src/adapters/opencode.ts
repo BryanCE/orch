@@ -1,5 +1,6 @@
 import { buildHeadlessArgv, exitedState, type AgentState } from "../shared/harness.ts";
 import { HARNESS_SESSION_ENV } from "../shared/session-env.ts";
+import { resumeBy } from "./resume-argv.ts";
 import { posix } from "../shared/prerequisites.ts";
 import { isRecord } from "../util.ts";
 import { textValue } from "../text.ts";
@@ -73,9 +74,7 @@ class OpencodeAdapter implements AgentAdapter {
     install: OPENCODE_INSTALL,
   };
   readonly server = opencodeServerDriver;
-  readonly resume = {
-    argv: (opts: SpawnOpts, sessionId: string): readonly string[] => [...this.interactiveArgv(opts), "--session", sessionId],
-  };
+  readonly resume = resumeBy(this, "--session");
   readonly commandGate = false;
   readonly readOnly = null;
 

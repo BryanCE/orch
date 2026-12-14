@@ -47,14 +47,5 @@ func (w *QuestionWaiters) NextQuestionChange(ctx context.Context, agentID string
 		}
 		w.mu.Unlock()
 	}()
-	timer := time.NewTimer(wait)
-	defer timer.Stop()
-	select {
-	case <-ch:
-		return nil
-	case <-timer.C:
-		return nil
-	case <-ctx.Done():
-		return ctx.Err()
-	}
+	return waitForSignal(ctx, ch, wait)
 }

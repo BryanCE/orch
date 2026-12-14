@@ -48,10 +48,10 @@ func TestIdentityNeedsPaneKeyAndAgentID(t *testing.T) {
 	inside := newBackend(&fakeOrca{}, map[string]string{OrcaPaneKey: "t1:l1"})
 	outside := newBackend(&fakeOrca{}, nil)
 	bad := "nope"
-	if got := inside.identity.Current(&bad); got != nil {
+	if got := (*inside.Identity()).Current(&bad); got != nil {
 		t.Fatalf("malformed id = %v", *got)
 	}
-	if got := outside.identity.Current(&bad); got != nil {
+	if got := (*outside.Identity()).Current(&bad); got != nil {
 		t.Fatalf("outside = %v", *got)
 	}
 	if !inside.IsInsideSession() || outside.IsInsideSession() {
@@ -63,10 +63,10 @@ func TestVersionAndServerInfo(t *testing.T) {
 	version := `{"appVersion":"1.5.0"}`
 	f := &fakeOrca{answers: map[string]string{"status": version}}
 	backend := newBackend(f, nil)
-	if backend.versionInfo.Supported() != ">=1.4.0" {
-		t.Fatalf("supported = %q", backend.versionInfo.Supported())
+	if (*backend.VersionInfo()).Supported() != ">=1.4.0" {
+		t.Fatalf("supported = %q", (*backend.VersionInfo()).Supported())
 	}
-	report, err := backend.serverInfo.Running(context.Background())
+	report, err := (*backend.ServerInfo()).Running(context.Background())
 	if err != nil || report == nil || report.Version == nil || *report.Version != "1.5.0" || report.Compatible != nil {
 		t.Fatalf("report = %#v, err = %v", report, err)
 	}
@@ -76,16 +76,16 @@ func TestSubmitAndKeys(t *testing.T) {
 	f := &fakeOrca{}
 	backend := newBackend(f, nil)
 	ctx := context.Background()
-	if err := backend.agentInput.Submit(ctx, "h1", "hello"); err != nil {
+	if err := (*backend.AgentInput()).Submit(ctx, "h1", "hello"); err != nil {
 		t.Fatal(err)
 	}
-	if err := backend.agentInput.SendKeys(ctx, "h1", []string{"C-c"}); err != nil {
+	if err := (*backend.AgentInput()).SendKeys(ctx, "h1", []string{"C-c"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := backend.agentInput.SendKeys(ctx, "h1", []string{"Escape", "C-a", "x"}); err != nil {
+	if err := (*backend.AgentInput()).SendKeys(ctx, "h1", []string{"Escape", "C-a", "x"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := backend.agentInput.Focus(ctx, "h1"); err != nil {
+	if err := (*backend.AgentInput()).Focus(ctx, "h1"); err != nil {
 		t.Fatal(err)
 	}
 	want := [][]string{
@@ -111,7 +111,7 @@ func TestGoneHandleBecomesAgentGone(t *testing.T) {
 		return `{"id":"1","ok":false,"error":{"code":"terminal_gone","message":"gone"}}`, nil
 	}, nil)
 	backend.cli = failing
-	err := backend.agentInput.Focus(context.Background(), "h9")
+	err := (*backend.AgentInput()).Focus(context.Background(), "h9")
 	if !control.IsAgentGone(err) || err.Error() != "cannot reach h9: orca reports terminal_gone" {
 		t.Fatalf("err = %v", err)
 	}
@@ -120,11 +120,11 @@ func TestGoneHandleBecomesAgentGone(t *testing.T) {
 func TestForegroundOfUnlistedTerminalIsGone(t *testing.T) {
 	f := &fakeOrca{answers: map[string]string{"terminal list": terminalList}}
 	backend := newBackend(f, nil)
-	_, err := backend.foreground.Read(context.Background(), "missing")
+	_, err := (*backend.Foreground()).Read(context.Background(), "missing")
 	if !control.IsAgentGone(err) || err.Error() != "cannot reach missing: orca terminal is not listed" {
 		t.Fatalf("err = %v", err)
 	}
-	got, err := backend.foreground.Read(context.Background(), "h1")
+	got, err := (*backend.Foreground()).Read(context.Background(), "h1")
 	if err != nil || got.ForegroundPID != nil || len(got.Processes) != 0 {
 		t.Fatalf("foreground = %#v, err = %v", got, err)
 	}
@@ -139,7 +139,7 @@ func TestPlacementOpenCreatesSplitsAndFindsTab(t *testing.T) {
 	backend := newBackend(f, nil)
 	ctx := context.Background()
 	workspace := "w1"
-	created, err := backend.placement.Open(ctx, types.PlacementRequest[orcaHandle]{Cwd: "/work", Workspace: &workspace})
+	created, err := (*backend.Placement()).Open(ctx, types.PlacementRequest[orcaHandle]{Cwd: "/work", Workspace: &workspace})
 	if err != nil || created.Handle != "hNew" {
 		t.Fatalf("created = %#v, err = %v", created, err)
 	}
@@ -148,7 +148,7 @@ func TestPlacementOpenCreatesSplitsAndFindsTab(t *testing.T) {
 	}
 	target := orcaHandle("h1")
 	right := types.BackendSplitRight
-	split, err := backend.placement.Open(ctx, types.PlacementRequest[orcaHandle]{Cwd: "/work", TargetHandle: &target, Split: &right})
+	split, err := (*backend.Placement()).Open(ctx, types.PlacementRequest[orcaHandle]{Cwd: "/work", TargetHandle: &target, Split: &right})
 	if err != nil || split.Handle != "hSplit" {
 		t.Fatalf("split = %#v, err = %v", split, err)
 	}
@@ -156,12 +156,12 @@ func TestPlacementOpenCreatesSplitsAndFindsTab(t *testing.T) {
 		t.Fatalf("split call = %#v", f.calls[1])
 	}
 	group := "t1"
-	below, err := backend.placement.Open(ctx, types.PlacementRequest[orcaHandle]{Cwd: "/work", Group: &group})
+	below, err := (*backend.Placement()).Open(ctx, types.PlacementRequest[orcaHandle]{Cwd: "/work", Group: &group})
 	if err != nil || below.Handle != "hSplit" {
 		t.Fatalf("below = %#v, err = %v", below, err)
 	}
 	missing := "tX"
-	_, err = backend.placement.Open(ctx, types.PlacementRequest[orcaHandle]{Cwd: "/work", Group: &missing})
+	_, err = (*backend.Placement()).Open(ctx, types.PlacementRequest[orcaHandle]{Cwd: "/work", Group: &missing})
 	if !control.IsAgentGone(err) || err.Error() != "cannot reach tX: orca tab is not listed" {
 		t.Fatalf("err = %v", err)
 	}
@@ -170,7 +170,7 @@ func TestPlacementOpenCreatesSplitsAndFindsTab(t *testing.T) {
 func TestPlacementCloseIsBestEffort(t *testing.T) {
 	f := &fakeOrca{fail: func([]string) error { return context.Canceled }}
 	backend := newBackend(f, nil)
-	if err := backend.placement.Close(context.Background(), "h1"); err != nil {
+	if err := (*backend.Placement()).Close(context.Background(), "h1"); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -179,7 +179,7 @@ func TestCommandPlacementTypesLaunchLineIntoAdoptedTerminal(t *testing.T) {
 	f := &fakeOrca{}
 	backend := newBackend(f, nil)
 	into := orcaHandle("h1")
-	got, err := backend.command.Open(context.Background(), types.CommandPlacementRequest[orcaHandle]{
+	got, err := (*backend.CommandPlacement()).Open(context.Background(), types.CommandPlacementRequest[orcaHandle]{
 		PlacementRequest: types.PlacementRequest[orcaHandle]{Cwd: "/work dir", Env: map[string]string{"B": "2", "A": "1"}},
 		Command:          []string{"pi", "--x"},
 		IntoHandle:       &into,
@@ -198,19 +198,19 @@ func TestInventoryListsCurrentAndCoordinates(t *testing.T) {
 	f := &fakeOrca{answers: map[string]string{"terminal list": terminalList}}
 	backend := newBackend(f, map[string]string{OrcaPaneKey: "t1:l2"})
 	ctx := context.Background()
-	current, err := backend.inventory.Current(ctx)
+	current, err := (*backend.PlacementInventory()).Current(ctx)
 	if err != nil || current == nil || current.Handle != orcaHandle("h2") || *current.Group != "t1" || *current.Workspace != "w1" {
 		t.Fatalf("current = %#v, err = %v", current, err)
 	}
-	list, err := backend.inventory.List(ctx)
+	list, err := (*backend.PlacementInventory()).List(ctx)
 	if err != nil || len(list) != 2 || list[0].Name == nil || *list[0].Name != "one" || list[1].Name != nil || list[0].Status != nil {
 		t.Fatalf("list = %#v, err = %v", list, err)
 	}
-	workspace, err := backend.inventory.CoordinateOf(ctx, "h2")
+	workspace, err := (*backend.PlacementInventory()).CoordinateOf(ctx, "h2")
 	if err != nil || workspace == nil || *workspace != "w1" {
 		t.Fatalf("workspace = %v, err = %v", workspace, err)
 	}
-	none, err := backend.inventory.CoordinateOf(ctx, "zzz")
+	none, err := (*backend.PlacementInventory()).CoordinateOf(ctx, "zzz")
 	if err != nil || none != nil {
 		t.Fatalf("none = %v, err = %v", none, err)
 	}
@@ -220,11 +220,11 @@ func TestScreenReadsTail(t *testing.T) {
 	f := &fakeOrca{answers: map[string]string{"terminal read": `{"tail":["a","b","c"]}`}}
 	backend := newBackend(f, nil)
 	ctx := context.Background()
-	got, err := backend.screen.Read(ctx, "h1", 2)
+	got, err := (*backend.Screen()).Read(ctx, "h1", 2)
 	if err != nil || got != "b\nc" {
 		t.Fatalf("got = %q, err = %v", got, err)
 	}
-	none, err := backend.screen.Read(ctx, "h1", 0)
+	none, err := (*backend.Screen()).Read(ctx, "h1", 0)
 	if err != nil || none != "" {
 		t.Fatalf("none = %q, err = %v", none, err)
 	}
@@ -233,7 +233,7 @@ func TestScreenReadsTail(t *testing.T) {
 func TestLabelRenamesTerminal(t *testing.T) {
 	f := &fakeOrca{}
 	backend := newBackend(f, nil)
-	if err := backend.labeling.SetLabel(context.Background(), "h1", "name"); err != nil {
+	if err := (*backend.Labeling()).SetLabel(context.Background(), "h1", "name"); err != nil {
 		t.Fatal(err)
 	}
 	if !slices.Equal(f.calls[0], []string{"terminal", "rename", "--terminal", "h1", "--title", "name", "--json"}) {
@@ -248,12 +248,12 @@ func TestGroupHome(t *testing.T) {
 	}}
 	backend := newBackend(f, nil)
 	ctx := context.Background()
-	groups, err := backend.groupHome.List(ctx)
+	groups, err := (*backend.GroupHome()).List(ctx)
 	if err != nil || len(groups) != 1 || groups[0].Id != "t1" || *groups[0].PlacementCount != 2 || groups[0].Focused {
 		t.Fatalf("groups = %#v, err = %v", groups, err)
 	}
 	label := "lead"
-	created, err := backend.groupHome.Create(ctx, types.CreateGroupRequest{Cwd: "/work", Label: &label})
+	created, err := (*backend.GroupHome()).Create(ctx, types.CreateGroupRequest{Cwd: "/work", Label: &label})
 	if err != nil || created.RootHandle != "h1" || created.Group.Id != "t1" {
 		t.Fatalf("created = %#v, err = %v", created, err)
 	}
@@ -261,19 +261,19 @@ func TestGroupHome(t *testing.T) {
 	if !slices.ContainsFunc(f.calls, func(call []string) bool { return slices.Equal(call, wantCreate) }) {
 		t.Fatalf("calls = %#v", f.calls)
 	}
-	if err := backend.groupHome.Rename(ctx, "t1", "new"); err != nil {
+	if err := (*backend.GroupHome()).Rename(ctx, "t1", "new"); err != nil {
 		t.Fatal(err)
 	}
-	if err := backend.groupHome.Close(ctx, "t1"); err != nil {
+	if err := (*backend.GroupHome()).Close(ctx, "t1"); err != nil {
 		t.Fatal(err)
 	}
-	if err := backend.groupHome.Focus(ctx, "t1"); err != nil {
+	if err := (*backend.GroupHome()).Focus(ctx, "t1"); err != nil {
 		t.Fatal(err)
 	}
-	if err := backend.groupHome.Focus(ctx, "tX"); !control.IsAgentGone(err) {
+	if err := (*backend.GroupHome()).Focus(ctx, "tX"); !control.IsAgentGone(err) {
 		t.Fatalf("err = %v", err)
 	}
-	if err := backend.groupHome.Move(ctx, types.MoveRequest[orcaHandle]{}); err == nil || err.Error() != "orca cannot move a terminal between tabs" {
+	if err := (*backend.GroupHome()).Move(ctx, types.MoveRequest[orcaHandle]{}); err == nil || err.Error() != "orca cannot move a terminal between tabs" {
 		t.Fatalf("err = %v", err)
 	}
 }
@@ -281,7 +281,7 @@ func TestGroupHome(t *testing.T) {
 func TestGroupLayoutStacksEqualRects(t *testing.T) {
 	f := &fakeOrca{answers: map[string]string{"terminal list": terminalList}}
 	backend := newBackend(f, nil)
-	layout, err := backend.groupLayout.Read(context.Background(), "t1")
+	layout, err := (*backend.GroupLayout()).Read(context.Background(), "t1")
 	if err != nil || layout.Group != "t1" || len(layout.Placements) != 2 {
 		t.Fatalf("layout = %#v, err = %v", layout, err)
 	}
@@ -289,7 +289,7 @@ func TestGroupLayoutStacksEqualRects(t *testing.T) {
 	if string(raw) != `{"width":1,"height":1,"x":0,"y":1}` {
 		t.Fatalf("rect = %s", raw)
 	}
-	if _, err := backend.groupLayout.Read(context.Background(), "tX"); err == nil || err.Error() != "no terminals on tab tX" {
+	if _, err := (*backend.GroupLayout()).Read(context.Background(), "tX"); err == nil || err.Error() != "no terminals on tab tX" {
 		t.Fatalf("err = %v", err)
 	}
 }

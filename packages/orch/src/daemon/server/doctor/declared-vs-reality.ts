@@ -2,11 +2,12 @@ import type { OrchDir } from "../../../types/core.ts";
 import { existsSync } from "node:fs";
 import { getBackend } from "../../../backends/registry.ts";
 import { placeAgentIfAny, processLiveness } from "../../../process-place.ts";
-import { and, asc, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, asc, eq, isNull } from "drizzle-orm";
 import { databasePath, orm } from "../../../store/connection.ts";
-import { agentEndings, agentHandles, agentLeases, agentPlexers, agentProcesses, agents } from "../../../db/schema.ts";
+import { agentEndings, agentHandles, agentLeases, agentPlexers } from "../../../db/schema.ts";
 import { currentProcess, currentTuning } from "../../../store/interval-rows.ts";
 import { liveAgentViews } from "../../../store/agent-view.ts";
+import { openAgentProcessRows } from "../../../store/process-rows.ts";
 import { modelSpec } from "../../../policy/thinking.ts";
 import { selectAgentStatus } from "../../../store/status-rows.ts";
 import type { CheckResult, DeclaredVsRealityDependencies, PlexerInventoryEntry } from "../../../types/doctor.ts";
@@ -73,13 +74,11 @@ function environmentFindings(orchDir: OrchDir, dependencies: DeclaredVsRealityDe
 }
 
 function orphanFindings(orchDir: OrchDir, dependencies: DeclaredVsRealityDependencies): string[] {
-  const rows = orm(orchDir).select({ agentId: agents.id, spawnerId: agents.spawnedBy })
-    .from(agents)
-    .innerJoin(agentProcesses, and(eq(agentProcesses.agentId, agents.id), isNull(agentProcesses.until)))
-    .leftJoin(agentEndings, eq(agentEndings.agentId, agents.id))
-    .leftJoin(agentLeases, and(eq(agentLeases.agentId, agents.id), isNull(agentLeases.until)))
-    .where(and(isNull(agentEndings.agentId), isNull(agentLeases.agentId), isNotNull(agents.spawnedBy)))
-    .orderBy(asc(agents.id)).all();
+  const leased = new Set(orm(orchDir).select({ agentId: agentLeases.agentId }).from(agentLeases)
+    .where(isNull(agentLeases.until)).all().map((row) => row.agentId));
+  const rows = openAgentProcessRows(orchDir)
+    .filter((row) => row.endingAgentId === null && row.spawnerId !== null && !leased.has(row.agentId))
+    .sort((left, right) => left.agentId < right.agentId ? -1 : left.agentId > right.agentId ? 1 : 0);
   return rows.flatMap(({ agentId, spawnerId }) => {
     if (spawnerId === null) return [];
     if (!recordedProcessAlive(orchDir, agentId, dependencies)) return [];

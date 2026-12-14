@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 // GroupsNamed returns every exact id or label match, else every case-insensitive label match.
@@ -29,4 +30,17 @@ func GroupsNamed(groups []orchd.BackendGroup, target string) []orchd.BackendGrou
 		}
 	}
 	return folded
+}
+
+// AmbiguousGroups is each group a target named, as an ambiguity candidate under its label, else its id.
+func AmbiguousGroups(candidates []orchd.BackendGroup) []types.AmbiguousCandidate {
+	ambiguous := make([]types.AmbiguousCandidate, 0, len(candidates))
+	for _, group := range candidates {
+		name := group.Id
+		if group.Label != nil {
+			name = *group.Label
+		}
+		ambiguous = append(ambiguous, types.AmbiguousCandidate{Key: group.Id, Name: &name})
+	}
+	return ambiguous
 }

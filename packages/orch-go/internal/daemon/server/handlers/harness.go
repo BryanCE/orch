@@ -8,6 +8,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -62,7 +63,7 @@ func HarnessCatalogues(ctx context.Context, state *server.DaemonState, params wi
 			}
 			if warmed != nil {
 				message := util.ErrorMessage(warmed)
-				logger.Error("models.catalogue-failed", leaseLogFields(map[string]any{"adapter": id, "error": message}), nil)
+				logger.Error("models.catalogue-failed", orchlog.Fields(map[string]any{"adapter": id, "error": message}), nil)
 				catalogues[index] = harnessCatalogue{Id: id, Models: []orchd.HarnessModel{}, Suggested: suggested, Compaction: compaction, SignIn: signIn, Error: &message}
 				return
 			}

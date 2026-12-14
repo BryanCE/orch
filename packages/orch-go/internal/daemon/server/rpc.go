@@ -651,6 +651,15 @@ func (s *rpcServer) missedSince(w *socketWriter, place orchd.EventLogPlace, orig
 	return missed, true
 }
 
+func (s *rpcServer) replayPlace(w *socketWriter, state *connectionState, request rpcRequest) (orchd.EventLogPlace, bool) {
+	place, err := s.shared.replayBuffer.Place(s.ctx)
+	if err != nil {
+		answer(w, state, wire.ErrorResponse(request.ID, "HANDLER_ERROR", util.ErrorMessage(err)))
+		return orchd.EventLogPlace{}, false
+	}
+	return place, true
+}
+
 // watchRequest starts a connection's watch, then replays the events it missed when it names a place.
 func (s *rpcServer) watchRequest(w *socketWriter, state *connectionState, request rpcRequest) {
 	params, err := paramsOf[orchd.WatchRequest](request.Params)
@@ -658,9 +667,8 @@ func (s *rpcServer) watchRequest(w *socketWriter, state *connectionState, reques
 		answer(w, state, wire.ErrorResponse(request.ID, "INVALID_PARAMS", err.Error()))
 		return
 	}
-	place, err := s.shared.replayBuffer.Place(s.ctx)
-	if err != nil {
-		answer(w, state, wire.ErrorResponse(request.ID, "HANDLER_ERROR", util.ErrorMessage(err)))
+	place, ok := s.replayPlace(w, state, request)
+	if !ok {
 		return
 	}
 	watch := &watchState{caller: params.Caller}
@@ -782,9 +790,8 @@ func (s *rpcServer) awaitPushesRequest(w *socketWriter, state *connectionState, 
 		result: orchd.AwaitPushesResult{Deliveries: []orchd.BridgeDelivery{}, Monitor: []orchd.MonitorEntry{}},
 	}
 	if params.Watch != nil {
-		place, err := s.shared.replayBuffer.Place(s.ctx)
-		if err != nil {
-			answer(w, state, wire.ErrorResponse(request.ID, "HANDLER_ERROR", util.ErrorMessage(err)))
+		place, ok := s.replayPlace(w, state, request)
+		if !ok {
 			return
 		}
 		pending.result.Place = &place

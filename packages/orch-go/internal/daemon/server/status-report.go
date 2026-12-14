@@ -195,6 +195,18 @@ func lockWaitKept(ctx context.Context, db *store.Store, key string, patch types.
 	return patch, nil
 }
 
+// existingAgentView is the agent's view, or an error naming the key when no such agent exists.
+func existingAgentView(ctx context.Context, db *store.Store, key string) (*orchd.AgentView, error) {
+	view, err := db.AgentView(ctx, key)
+	if err != nil {
+		return nil, err
+	}
+	if view == nil {
+		return nil, fmt.Errorf("agent %s does not exist", key)
+	}
+	return view, nil
+}
+
 // ReportAccepted is the answer to a report orchd took.
 type ReportAccepted struct {
 	Ok bool `json:"ok"`
@@ -203,12 +215,9 @@ type ReportAccepted struct {
 // AcceptStatusReport records the status an agent's harness reports, logs a change of state, opens or
 // updates the agent's run, and publishes the transition.
 func AcceptStatusReport(ctx context.Context, orchDir types.OrchDir, db *store.Store, key string, patch types.StatusPatch, publish func(orchd.NotifyEvent), now int64) (ReportAccepted, error) {
-	view, err := db.AgentView(ctx, key)
+	_, err := existingAgentView(ctx, db, key)
 	if err != nil {
 		return ReportAccepted{}, err
-	}
-	if view == nil {
-		return ReportAccepted{}, fmt.Errorf("agent %s does not exist", key)
 	}
 	// An agent reports to the orchd on its own host; a report about one elsewhere is refused.
 	here, err := processplace.PlaceHere(ctx, db, key)
@@ -391,12 +400,9 @@ func AcceptPromptReport(ctx context.Context, orchDir types.OrchDir, db *store.St
 
 // AcceptResultReport records the result an agent reports and settles the run it belongs to.
 func AcceptResultReport(ctx context.Context, orchDir types.OrchDir, db *store.Store, key string, result types.ResultReport, now int64) (ReportAccepted, error) {
-	view, err := db.AgentView(ctx, key)
+	_, err := existingAgentView(ctx, db, key)
 	if err != nil {
 		return ReportAccepted{}, err
-	}
-	if view == nil {
-		return ReportAccepted{}, fmt.Errorf("agent %s does not exist", key)
 	}
 	record, err := resultRecord(key, result, now)
 	if err != nil {

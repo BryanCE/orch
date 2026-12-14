@@ -11,6 +11,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/link"
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
@@ -90,7 +91,7 @@ func hostRows(ctx context.Context, state *server.DaemonState, rows []orchd.Statu
 			}
 			answer, err := link.Call[orchd.PeerFleetStatus](ctx, hostLink, "peer-status", map[string]any{}, 0)
 			if err != nil {
-				state.Services.Logger.Warn("status.host-rows-failed", leaseLogFields(map[string]any{"host": host.Name, "error": util.ErrorMessage(err)}), nil)
+				state.Services.Logger.Warn("status.host-rows-failed", orchlog.Fields(map[string]any{"host": host.Name, "error": util.ErrorMessage(err)}), nil)
 				return
 			}
 			answers[index] = answer.Rows

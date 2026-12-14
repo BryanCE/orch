@@ -100,15 +100,9 @@ func locationOf(row AgentHostsRow) types.AgentLocation {
 
 // openLocationOf returns agentID's open agent_hosts row as a location, or nil when it has none.
 func openLocationOf(ctx context.Context, q queryer, agentID string) (*types.AgentLocation, error) {
-	row, found, err := queryRow(ctx, q, "SELECT "+AgentHostsColumns+" FROM "+AgentHostsTable+" WHERE agent_id = ? AND until IS NULL", []any{agentID}, ScanAgentHosts)
-	if err != nil || !found {
-		return nil, err
-	}
-	if err != nil {
-		return nil, err
-	}
-	location := locationOf(row)
-	return &location, nil
+	return agentRecord(ctx, q, AgentHostsTable, AgentHostsColumns, " AND until IS NULL", agentID, ScanAgentHosts, func(row AgentHostsRow) (types.AgentLocation, error) {
+		return locationOf(row), nil
+	})
 }
 
 // OpenLocationIn opens an agent's first agent_hosts row: the host it runs on and the directory it runs in
@@ -341,27 +335,21 @@ func (s *Store) CurrentProcesses(ctx context.Context) (map[string]StoredProcess,
 
 // CurrentHandle returns agentID's open handle, or nil when it has none.
 func (s *Store) CurrentHandle(ctx context.Context, agentID string) (*HandleRow, error) {
-	row, found, err := queryRow(ctx, s.db, "SELECT "+AgentHandlesColumns+" FROM "+AgentHandlesTable+" WHERE agent_id = ? AND until IS NULL", []any{agentID}, ScanAgentHandles)
-	if err != nil || !found {
-		return nil, err
-	}
-	return &HandleRow{AgentID: row.AgentID, Since: row.Since, Until: row.Until, Handle: row.Handle}, nil
+	return agentRecord(ctx, s.db, AgentHandlesTable, AgentHandlesColumns, " AND until IS NULL", agentID, ScanAgentHandles, func(row AgentHandlesRow) (HandleRow, error) {
+		return HandleRow(row), nil
+	})
 }
 
 // CurrentSpace returns agentID's open space, or nil when it has none.
 func (s *Store) CurrentSpace(ctx context.Context, agentID string) (*AgentSpaceRow, error) {
-	row, found, err := queryRow(ctx, s.db, "SELECT "+AgentSpacesColumns+" FROM "+AgentSpacesTable+" WHERE agent_id = ? AND until IS NULL", []any{agentID}, ScanAgentSpaces)
-	if err != nil || !found {
-		return nil, err
-	}
-	return &AgentSpaceRow{AgentID: row.AgentID, Since: row.Since, Until: row.Until, SpaceID: row.SpaceID}, nil
+	return agentRecord(ctx, s.db, AgentSpacesTable, AgentSpacesColumns, " AND until IS NULL", agentID, ScanAgentSpaces, func(row AgentSpacesRow) (AgentSpaceRow, error) {
+		return AgentSpaceRow(row), nil
+	})
 }
 
 // CurrentTuning returns agentID's open tuning, or nil when it has none.
 func (s *Store) CurrentTuning(ctx context.Context, agentID string) (*TuningRow, error) {
-	row, found, err := queryRow(ctx, s.db, "SELECT "+AgentTuningsColumns+" FROM "+AgentTuningsTable+" WHERE agent_id = ? AND until IS NULL", []any{agentID}, ScanAgentTunings)
-	if err != nil || !found {
-		return nil, err
-	}
-	return &TuningRow{AgentID: row.AgentID, Since: row.Since, Until: row.Until, Model: row.Model, Thinking: row.Thinking}, nil
+	return agentRecord(ctx, s.db, AgentTuningsTable, AgentTuningsColumns, " AND until IS NULL", agentID, ScanAgentTunings, func(row AgentTuningsRow) (TuningRow, error) {
+		return TuningRow(row), nil
+	})
 }

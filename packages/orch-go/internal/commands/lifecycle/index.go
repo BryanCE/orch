@@ -25,7 +25,7 @@ func CmdWait(ctx context.Context, services types.Services, args []string) error 
 	if err != nil {
 		return err
 	}
-	flags, positional := invocation.Flags, invocation.Positional
+	flags := invocation.Flags
 	status := "done"
 	if value := flags.Value("--status"); value != nil {
 		status = *value
@@ -50,12 +50,8 @@ func CmdWait(ctx context.Context, services types.Services, args []string) error 
 		}
 	}
 	asJSON := flags.Has("--json")
-	if len(positional) == 0 || positional[0] == "" {
-		return cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
-	}
-	target := positional[0]
 	client := commands.DaemonClientOf(services)
-	resolved, err := commands.ResolveLifecycle(ctx, client, target)
+	resolved, err := commands.ResolveLifecycleArgument(ctx, client, invocation)
 	if err != nil {
 		return err
 	}
@@ -96,11 +92,7 @@ func CmdWait(ctx context.Context, services types.Services, args []string) error 
 func OwnedAgentKeys(ctx context.Context, services types.DaemonClient) ([]string, error) {
 	// Ownership is the OPEN lease (Rule 11). A released one is history and must
 	// stop answering here, or `--all` keeps messaging agents this orch let go.
-	owned, err := commands.ReadRpc[wire.OwnedAgentsResult](ctx, services, "owned-agents", map[string]any{"caller": identity.CallerCredential(os.Getenv), "live": false}, nil)
-	if err != nil {
-		return nil, err
-	}
-	return owned.Keys, nil
+	return commands.OwnedAgentKeys(ctx, services, false)
 }
 
 // LifecycleTargets is the targets a lifecycle command was given: the positionals, plus every agent
@@ -129,13 +121,14 @@ type RequiredTargets struct {
 	Invocation cli.Invocation
 	Self       commands.CallerSelf
 	Targets    []string
+	All        bool
 	JSON       bool
 	Steal      bool
 	Selection  types.AgentFlags
 }
 
-// RequireLifecycleTargets is a drive verb's caller, its targets, and the flags every drive verb reads. A verb given no target is a usage error.
-func RequireLifecycleTargets(ctx context.Context, services types.DaemonClient, verb string, args []string) (RequiredTargets, error) {
+// LifecycleCall parses a lifecycle call, resolves its caller and targets, and gathers its flags.
+func LifecycleCall(ctx context.Context, services types.DaemonClient, verb string, args []string) (RequiredTargets, error) {
 	invocation, err := commands.ParseCommand(verb, args)
 	if err != nil {
 		return RequiredTargets{}, err
@@ -151,12 +144,21 @@ func RequireLifecycleTargets(ctx context.Context, services types.DaemonClient, v
 	if !all && len(targets) == 0 {
 		return RequiredTargets{}, cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
 	}
-	if len(targets) == 0 {
-		return RequiredTargets{}, commands.Die(fmt.Sprintf("orch %s --all: you own no agents. Name the agent instead: orch %s <target>.", verb, verb))
-	}
 	flags := invocation.Flags
 	return RequiredTargets{
-		Invocation: invocation, Self: self, Targets: targets,
+		Invocation: invocation, Self: self, Targets: targets, All: all,
 		JSON: flags.Has("--json"), Steal: flags.Has("--steal"), Selection: commands.AgentFlags(flags),
 	}, nil
+}
+
+// RequireLifecycleTargets is a drive verb's caller, its targets, and the flags every drive verb reads.
+func RequireLifecycleTargets(ctx context.Context, services types.DaemonClient, verb string, args []string) (RequiredTargets, error) {
+	required, err := LifecycleCall(ctx, services, verb, args)
+	if err != nil {
+		return RequiredTargets{}, err
+	}
+	if len(required.Targets) == 0 {
+		return RequiredTargets{}, commands.Die(fmt.Sprintf("orch %s --all: you own no agents. Name the agent instead: orch %s <target>.", verb, verb))
+	}
+	return required, nil
 }

@@ -9,7 +9,8 @@
 import { errorMessage, isRecord, sleep } from "../util.ts";
 import { textValue } from "../text.ts";
 import { dataOf, recordAt, type OpencodeServer, type ServerEvent } from "./opencode-server.ts";
-import { closedLinkError, type AgentLink } from "../control/agent-links.ts";
+import { type AgentLink } from "../control/agent-links.ts";
+import { pushByAction } from "../control/closed-link.ts";
 import { applyLinkModel } from "../control/link-model.ts";
 import type { BridgeDelivery } from "../protocol/bridge.ts";
 import type { SessionViewEntry } from "../protocol/shapes/session.ts";
@@ -326,48 +327,38 @@ export function driveSession(server: OpencodeServer, openedId: string, cwd: stri
     events.onApplied(delivery.id);
   };
 
+  const push = pushByAction(() => closed, "opencode", reportError, {
+    dispatch: (delivery, message) => {
+      void prompt(delivery, message.text, "queue").catch(reportError);
+    },
+    message: (delivery, message) => {
+      void prompt(delivery, message.text, "steer").catch(reportError);
+    },
+    answer: (delivery, message) => {
+      const requestId = asks.get(message.questionId);
+      if (requestId === undefined || message.optionId === null) {
+        reportError(new Error(`No open opencode permission for ${message.questionId}`));
+        return;
+      }
+      asks.delete(message.questionId);
+      void server.call("POST", sessionPath(sessionId, `/permission/${encodeURIComponent(requestId)}/reply`), { decision: message.optionId })
+        .then(() => {
+          events.onApplied(delivery.id);
+          if (asks.size === 0) events.onAsksSettled();
+        }, reportError);
+    },
+    model: (delivery, message) => {
+      applyLinkModel(delivery, message.model, async (bare, thinking) => {
+        const next = { ...parseModel(bare), ...(thinking === undefined ? {} : { variant: variantName(thinking) }) };
+        await server.call("POST", sessionPath(sessionId, "/model"), { model: next });
+        current = { ...current, model: bare, thinking };
+        return { model: bare, ...(thinking === undefined ? {} : { thinking }) };
+      }, events);
+    },
+  });
   const link: AgentLink = {
     takes: ["dispatch", "message", "answer", "model"],
-    push(delivery: BridgeDelivery) {
-      if (closed) return reportError(closedLinkError("opencode", delivery));
-      const { message } = delivery;
-      switch (message.action) {
-        case "abort":
-          return;
-        case "dispatch":
-          void prompt(delivery, message.text, "queue").catch(reportError);
-          return;
-        case "message":
-          void prompt(delivery, message.text, "steer").catch(reportError);
-          return;
-        case "answer": {
-          const requestId = asks.get(message.questionId);
-          if (requestId === undefined || message.optionId === null) {
-            reportError(new Error(`No open opencode permission for ${message.questionId}`));
-            return;
-          }
-          asks.delete(message.questionId);
-          void server.call("POST", sessionPath(sessionId, `/permission/${encodeURIComponent(requestId)}/reply`), { decision: message.optionId })
-            .then(() => {
-              events.onApplied(delivery.id);
-              if (asks.size === 0) events.onAsksSettled();
-            }, reportError);
-          return;
-        }
-        case "model":
-          applyLinkModel(delivery, message.model, async (bare, thinking) => {
-            const next = { ...parseModel(bare), ...(thinking === undefined ? {} : { variant: variantName(thinking) }) };
-            await server.call("POST", sessionPath(sessionId, "/model"), { model: next });
-            current = { ...current, model: bare, thinking };
-            return { model: bare, ...(thinking === undefined ? {} : { thinking }) };
-          }, events);
-          return;
-        default: {
-          const exhaustive: never = message;
-          return exhaustive;
-        }
-      }
-    },
+    push,
     abort() {
       dropAsks();
       void server.call("POST", sessionPath(sessionId, "/interrupt")).catch((error: unknown) => { reportError(new Error(`opencode interrupt failed: ${errorMessage(error)}`)); });

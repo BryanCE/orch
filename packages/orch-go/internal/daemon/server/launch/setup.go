@@ -92,45 +92,9 @@ func runInstall(ctx context.Context, logger types.Logger, bin, cmd string, say S
 	}
 }
 
-// copyTree copies a file, or a directory tree, from src to dest, as Node's recursive cpSync does. A symlink is copied as a link.
-func copyTree(src, dest string) error {
-	info, err := os.Lstat(src)
-	if err != nil {
-		return err
-	}
-	switch {
-	case info.Mode()&os.ModeSymlink != 0:
-		target, err := os.Readlink(src)
-		if err != nil {
-			return err
-		}
-		return os.Symlink(target, dest)
-	case info.IsDir():
-		if err := os.MkdirAll(dest, 0o777); err != nil {
-			return err
-		}
-		entries, err := os.ReadDir(src)
-		if err != nil {
-			return err
-		}
-		for _, entry := range entries {
-			if err := copyTree(filepath.Join(src, entry.Name()), filepath.Join(dest, entry.Name())); err != nil {
-				return err
-			}
-		}
-		return nil
-	default:
-		data, err := os.ReadFile(src)
-		if err != nil {
-			return err
-		}
-		return os.WriteFile(dest, data, info.Mode().Perm())
-	}
-}
-
 // copyBin copies src to dest, and reports the copy as the way the bin was wired.
 func copyBin(src, dest string) (string, error) {
-	if err := copyTree(src, dest); err != nil {
+	if err := util.CopyTree(src, dest); err != nil {
 		return "", err
 	}
 	return "copy", nil

@@ -5,6 +5,7 @@ package types
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -377,6 +378,9 @@ func (v BackendZoomMode) Valid() bool {
 	return v == BackendZoomModeOn || v == BackendZoomModeOff || v == BackendZoomModeToggle
 }
 
+// RoleOf is a role value as a backend's accessor hands it out.
+func RoleOf[R any](role R) *R { return &role }
+
 // BackendRect is the geometry of one place inside a group layout.
 type BackendRect struct {
 	Width  float64 `json:"width"`
@@ -411,12 +415,25 @@ type BackendGroupLayout[Handle BackendHandle] struct {
 }
 
 // LayoutOf is group's layout with one placement for each item, in order, as place gives it.
-func LayoutOf[Handle BackendHandle, Item any](group string, items []Item, place func(index int, item Item) BackendPlacement[Handle]) BackendGroupLayout[Handle] {
+func LayoutOf[Handle BackendHandle, Item any](group string, items []Item, place func(index int, item Item) (Handle, BackendRect)) BackendGroupLayout[Handle] {
 	placements := make([]BackendPlacement[Handle], 0, len(items))
 	for index, item := range items {
-		placements = append(placements, place(index, item))
+		handle, rect := place(index, item)
+		placements = append(placements, BackendPlacement[Handle]{Handle: handle, Rect: rect})
 	}
 	return BackendGroupLayout[Handle]{Group: group, Placements: placements}
+}
+
+// NonEmptyLayout returns a group's layout from the items a read gave, or the read's error, or
+// reports the named empty group.
+func NonEmptyLayout[Handle BackendHandle, Item any](group string, items []Item, readErr error, empty string, place func(index int, item Item) (Handle, BackendRect)) (BackendGroupLayout[Handle], error) {
+	if readErr != nil {
+		return BackendGroupLayout[Handle]{}, readErr
+	}
+	if len(items) == 0 {
+		return BackendGroupLayout[Handle]{}, fmt.Errorf("%s %s", empty, group)
+	}
+	return LayoutOf(group, items, place), nil
 }
 
 // Backend is the lifecycle, identity, and control contract shared by every environment.

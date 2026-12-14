@@ -51,18 +51,7 @@ func parseRecords(output *string) []map[string]any {
 	if json.Unmarshal([]byte(strings.TrimSpace(*output)), &whole) == nil {
 		appendValue(whole)
 	}
-	for _, line := range strings.Split(*output, "\n") {
-		line = strings.TrimSuffix(line, "\r")
-		if strings.TrimSpace(line) == "" {
-			continue
-		}
-		var value any
-		if json.Unmarshal([]byte(line), &value) == nil {
-			if record, ok := value.(map[string]any); ok {
-				records = append(records, record)
-			}
-		}
-	}
+	shared.VisitJsonlValues(*output, appendValue)
 	return records
 }
 
@@ -183,15 +172,7 @@ func transcriptResult(path *string) *string {
 		return nil
 	}
 	var last *string
-	for _, line := range strings.Split(*raw, "\n") {
-		line = strings.TrimSuffix(line, "\r")
-		if strings.TrimSpace(line) == "" {
-			continue
-		}
-		var value any
-		if json.Unmarshal([]byte(line), &value) != nil {
-			continue
-		}
+	shared.VisitJsonlValues(*raw, func(value any) {
 		values, ok := value.([]any)
 		if !ok {
 			values = []any{value}
@@ -208,7 +189,7 @@ func transcriptResult(path *string) *string {
 				last = text
 			}
 		}
-	}
+	})
 	return last
 }
 

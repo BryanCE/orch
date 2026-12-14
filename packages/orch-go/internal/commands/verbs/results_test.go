@@ -123,7 +123,7 @@ func TestHeadlessSessionText(t *testing.T) {
 }
 
 func TestRequireSessionTarget(t *testing.T) {
-	if _, err := requireSessionTarget(cli.Invocation{}); err == nil {
+	if _, err := commands.FirstPositional(cli.Invocation{}); err == nil {
 		t.Fatal("expected usage error")
 	}
 }

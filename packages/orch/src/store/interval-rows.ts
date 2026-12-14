@@ -3,6 +3,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import { orm, withTransaction, type Orm } from "./connection.ts";
 import { refreshAgent } from "./agent-view.ts";
 import { agentForms, agentHandles, agentHosts, agentPlexers, agentProcesses, agentSpaces, agentProjects, agentTunings, agentWorktrees } from "../db/schema.ts";
+import { openAgentProcessRows } from "./process-rows.ts";
 import type { TuningValues } from "../types/store.ts";
 import type { FormId } from "../types/form.ts";
 import type { ProcessInstance } from "../types/process.ts";
@@ -170,13 +171,8 @@ export function setAgentPlexer(orchDir: OrchDir, agent: HereAgent, plexerId: str
 /** Every open process row joined to its agent's open host row: a process runs where its agent
  *  runs. `agentId` narrows to one agent. */
 function openProcesses(orchDir: OrchDir, agentId?: string): Map<string, StoredProcess> {
-  const open = and(isNull(agentProcesses.until), agentId === undefined ? undefined : eq(agentProcesses.agentId, agentId));
-  const rows = orm(orchDir)
-    .select({ agentId: agentProcesses.agentId, host: agentHosts.hostId, pid: agentProcesses.pid, startToken: agentProcesses.startToken, since: agentProcesses.since })
-    .from(agentProcesses)
-    .innerJoin(agentHosts, and(eq(agentHosts.agentId, agentProcesses.agentId), isNull(agentHosts.until)))
-    .where(open).all();
-  return new Map(rows.map(({ agentId: id, ...process }) => [id, process]));
+  const rows = openAgentProcessRows(orchDir).filter((row) => agentId === undefined || row.agentId === agentId);
+  return new Map(rows.map(({ agentId: id, host, pid, startToken, since }) => [id, { host, pid, startToken, since }]));
 }
 
 /** The process an agent this orchd runs runs as now. */

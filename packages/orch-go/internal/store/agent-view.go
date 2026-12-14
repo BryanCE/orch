@@ -110,6 +110,15 @@ func (v *viewIndex) all() []orchd.AgentView {
 	return views
 }
 
+// ViewsByID indexes agent views by their id.
+func ViewsByID(views []orchd.AgentView) map[string]orchd.AgentView {
+	byID := make(map[string]orchd.AgentView, len(views))
+	for _, view := range views {
+		byID[view.Id] = view
+	}
+	return byID
+}
+
 // environmentAxis is one fact of where an agent runs. fleet reads it for every agent; one reads it for one agent.
 type environmentAxis struct {
 	key   types.EnvironmentAxisKey
@@ -237,6 +246,20 @@ func queryRecord[T, R any](ctx context.Context, q queryer, query string, args []
 		return nil, err
 	}
 	return &record, nil
+}
+
+// agentRecord reads the one row of table that agentID holds, narrowed by where (appended after `WHERE agent_id = ?`, may be ""), through scan and convert; nil when it holds none.
+func agentRecord[T, R any](ctx context.Context, q queryer, table, columns, where, agentID string, scan func(func(dest ...any) error) (T, error), convert func(T) (R, error)) (*R, error) {
+	return queryRecord(ctx, q, "SELECT "+columns+" FROM "+table+" WHERE agent_id = ?"+where, []any{agentID}, scan, convert)
+}
+
+// scanInto is a scan for a T whose columns fields names, in select order.
+func scanInto[T any](fields func(row *T) []any) func(scan func(dest ...any) error) (T, error) {
+	return func(scan func(dest ...any) error) (T, error) {
+		var row T
+		err := scan(fields(&row)...)
+		return row, err
+	}
 }
 
 // scanValue scans a row of one column: the scan queryRows and queryRow take for a query that selects one

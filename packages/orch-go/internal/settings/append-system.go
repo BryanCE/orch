@@ -127,6 +127,9 @@ func parsePromptEntries(text string) []PromptEntry {
 	chunks := blankPromptLine.Split(text, -1)
 	entries := make([]PromptEntry, 0, len(chunks))
 	for _, chunk := range chunks {
+		if shared.ContentText(chunk) == nil {
+			continue
+		}
 		if entry := PromptEntryFromText(chunk); entry != nil {
 			entries = append(entries, *entry)
 		}

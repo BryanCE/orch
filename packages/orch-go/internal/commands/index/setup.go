@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/verbs"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	orchruntime "github.com/BryanCE/orch/packages/orch-go/internal/runtime"
@@ -454,12 +455,7 @@ func configureNotifiers(ctx context.Context, services types.Services, prompter s
 			continue
 		}
 		config := map[string]any{}
-		fields := []types.NotifierConfigField{}
-		if choice.RequiredFields != nil {
-			for _, declared := range *choice.RequiredFields {
-				fields = append(fields, types.NotifierConfigField{Name: declared.Name, Label: declared.Label, Description: declared.Description, Secret: declared.Secret})
-			}
-		}
+		fields := verbs.NotifierFields(choice)
 		for _, field := range fields {
 			label := field.Label
 			if label == "" {
@@ -492,7 +488,7 @@ func configureNotifiers(ctx context.Context, services types.Services, prompter s
 		if err != nil {
 			return err
 		}
-		if err := settings.WriteSettingsNotify(ctx, services.Settings, written); err != nil {
+		if err := verbs.WriteNotifyEntryEdit(ctx, nil, services.Settings, written, true); err != nil {
 			return err
 		}
 		ids := make([]string, len(entries))

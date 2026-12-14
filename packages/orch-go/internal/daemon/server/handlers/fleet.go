@@ -4,14 +4,13 @@ package handlers
 
 import (
 	"context"
-	"maps"
-	"slices"
 	"time"
 
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/entities"
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
@@ -34,15 +33,11 @@ func FleetSnapshot(ctx context.Context, state *server.DaemonState, params wire.F
 		return wire.FleetResult{}, err
 	}
 	clock.Lap("views")
-	loaded, err := presence.LoadPresence(ctx, db)
+	held, err := presence.PresenceList(ctx, db)
 	if err != nil {
 		return wire.FleetResult{}, err
 	}
-	keys := slices.Sorted(maps.Keys(loaded))
-	held := make([]orchd.PresenceEntry, 0, len(keys))
-	for _, key := range keys {
-		held = append(held, loaded[key])
-	}
+	// The response's presence order follows the store's agent order.
 	clock.Lap("presence")
 	built, err := entities.BuildEntities(ctx, state.Directory, db, settings, entities.BuildEntitiesOptions{SkipBackends: params.SkipBackends != nil && *params.SkipBackends})
 	if err != nil {
@@ -54,7 +49,7 @@ func FleetSnapshot(ctx context.Context, state *server.DaemonState, params wire.F
 	for name, took := range clock.Phases() {
 		phases[name] = took
 	}
-	state.Services.Logger.Trace("fleet.phases", leaseLogFields(phases), nil)
+	state.Services.Logger.Trace("fleet.phases", orchlog.Fields(phases), nil)
 	return wire.FleetResult{Views: views, Presence: held, Entities: sorted}, nil
 }
 

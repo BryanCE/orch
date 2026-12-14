@@ -6,6 +6,19 @@ import (
 	"time"
 )
 
+func waitForSignal(ctx context.Context, signal <-chan struct{}, timeout time.Duration) error {
+	timer := time.NewTimer(timeout)
+	defer timer.Stop()
+	select {
+	case <-signal:
+		return nil
+	case <-timer.C:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
 // WakeSignal broadcasts a wake to every goroutine parked on Next.
 type WakeSignal struct {
 	mu      sync.Mutex
@@ -30,14 +43,5 @@ func (w *WakeSignal) Next(ctx context.Context, timeout time.Duration) error {
 	w.mu.Lock()
 	pending := w.pending
 	w.mu.Unlock()
-	timer := time.NewTimer(timeout)
-	defer timer.Stop()
-	select {
-	case <-pending:
-		return nil
-	case <-timer.C:
-		return nil
-	case <-ctx.Done():
-		return ctx.Err()
-	}
+	return waitForSignal(ctx, pending, timeout)
 }

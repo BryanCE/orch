@@ -4,6 +4,7 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"sort"
 	"strings"
@@ -66,11 +67,15 @@ func livePeers(ctx context.Context, daemon types.DaemonLink, ownKey string, allS
 			if peer.Key == ownKey {
 				continue
 			}
-			peers = append(peers, types.Peer{Key: peer.Key, Name: peer.Name, Harness: peer.Harness, SpawnedBy: peer.SpawnedBy, SpawnedByName: peer.SpawnedByName, Worktree: peer.Worktree, Branch: peer.Branch, Status: peerStatus(peer.Status), Result: peer.Result})
+			peers = append(peers, peerOf(peer))
 		}
 	}
 	sort.Slice(peers, func(i, j int) bool { return peers[i].Key < peers[j].Key })
 	return peers, view, nil
+}
+
+func peerOf(item orchd.PeerViewPeer) types.Peer {
+	return types.Peer{Key: item.Key, Name: item.Name, Harness: item.Harness, SpawnedBy: item.SpawnedBy, SpawnedByName: item.SpawnedByName, Worktree: item.Worktree, Branch: item.Branch, Status: peerStatus(item.Status), Result: item.Result}
 }
 
 func peerStatus(status *orchd.PeerStatus) *types.JsonRecord {
@@ -124,7 +129,7 @@ func liveSpawnerPeer(ctx context.Context, daemon types.DaemonLink, ownKey, key s
 	}
 	for _, item := range *view.Peers {
 		if item.Key == key {
-			peer := types.Peer{Key: key, Name: item.Name, Harness: item.Harness, SpawnedBy: item.SpawnedBy, SpawnedByName: item.SpawnedByName, Worktree: item.Worktree, Branch: item.Branch, Status: peerStatus(item.Status), Result: item.Result}
+			peer := peerOf(item)
 			return &peer, nil
 		}
 	}
@@ -279,6 +284,22 @@ func orString(s *string, fallback string) string {
 	return *s
 }
 
+// resolveLivePeer returns the resolved peer, or the resolution failure text.
+func resolveLivePeer(ctx context.Context, daemon types.DaemonLink, target, ownKey string, allSpaces bool, getenv func(string) string) (*types.Peer, string, error) {
+	resolved, err := ResolvePeer(ctx, daemon, target, ownKey, allSpaces, getenv)
+	if err != nil {
+		return nil, "", err
+	}
+	switch result := resolved.(type) {
+	case types.PeerResolutionPeer:
+		return &result.Peer, "", nil
+	case types.PeerResolutionError:
+		return nil, result.Error, nil
+	default:
+		return nil, "", fmt.Errorf("unknown peer resolution %T", resolved)
+	}
+}
+
 // PeerSummaries returns live peers and, when needed, the caller's hidden spawner.
 func PeerSummaries(ctx context.Context, daemon types.DaemonLink, ownKey string, allSpaces bool, getenv func(string) string) ([]types.PeerSummary, error) {
 	peers, view, err := livePeers(ctx, daemon, ownKey, allSpaces)
@@ -323,14 +344,13 @@ func PeerSummaries(ctx context.Context, daemon types.DaemonLink, ownKey string, 
 
 // SendPeerMessage resolves a peer and sends its message through orchd.
 func SendPeerMessage(ctx context.Context, daemon types.DaemonLink, target, message, ownKey string, allSpaces bool, getenv func(string) string) (string, error) {
-	resolved, err := ResolvePeer(ctx, daemon, target, ownKey, allSpaces, getenv)
+	peer, failure, err := resolveLivePeer(ctx, daemon, target, ownKey, allSpaces, getenv)
 	if err != nil {
 		return "", err
 	}
-	if failure, ok := resolved.(types.PeerResolutionError); ok {
-		return failure.Error, nil
+	if failure != "" {
+		return failure, nil
 	}
-	peer := resolved.(types.PeerResolutionPeer).Peer
 	caller, err := json.Marshal(identity.CallerCredential(getenv))
 	if err != nil {
 		return "", err

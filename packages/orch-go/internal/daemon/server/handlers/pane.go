@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
 	"github.com/BryanCE/orch/packages/orch-go/internal/control"
 	dispatch "github.com/BryanCE/orch/packages/orch-go/internal/control/dispatch"
 	"github.com/BryanCE/orch/packages/orch-go/internal/control/links"
@@ -152,15 +153,7 @@ func destinationGroup(ctx context.Context, state *server.DaemonState, backend ty
 	}
 	candidates := groups.GroupsNamed(listed, tab)
 	if len(candidates) > 1 {
-		ambiguous := make([]types.AmbiguousCandidate, 0, len(candidates))
-		for _, group := range candidates {
-			name := group.Id
-			if group.Label != nil {
-				name = *group.Label
-			}
-			ambiguous = append(ambiguous, types.AmbiguousCandidate{Key: group.Id, Name: &name, Detail: nil})
-		}
-		return "", refusals.AmbiguousTargetRefusal(tab, ambiguous)
+		return "", refusals.AmbiguousTargetRefusal(tab, groups.AmbiguousGroups(candidates))
 	}
 	if len(candidates) == 1 {
 		return candidates[0].Id, nil
@@ -196,17 +189,6 @@ func destinationGroup(ctx context.Context, state *server.DaemonState, backend ty
 	return *group, nil
 }
 
-// tilePlacementOf is a planned placement with its target handle, found by the name the planner gave it.
-func tilePlacementOf(planned shared.TilePlacement, handles map[string]types.BackendHandle) types.TilePlacement {
-	placement := types.TilePlacement{Split: types.BackendSplit(planned.Split)}
-	if planned.TargetHandle != nil {
-		if handle, ok := handles[*planned.TargetHandle]; ok {
-			placement.TargetHandle = &handle
-		}
-	}
-	return placement
-}
-
 // placementBesides is where a pane should land in a group, ignoring the pane itself: a pane already
 // in that group is never planned as its own split target.
 func placementBesides(ctx context.Context, state *server.DaemonState, backend types.Backend[types.PlacedHandle], group string, mover types.PlacedHandle) (types.TilePlacement, error) {
@@ -217,23 +199,13 @@ func placementBesides(ctx context.Context, state *server.DaemonState, backend ty
 	firstSplit := string(settings.Tiling.FirstSplit)
 	role := backend.GroupLayout()
 	if role == nil {
-		return tilePlacementOf(shared.OpeningPlacement(firstSplit), nil), nil
+		return backends.TilePlacementFor(types.BackendGroupLayout[types.PlacedHandle]{Group: group}, types.TileFirstSplit(firstSplit), ""), nil
 	}
 	layout, err := (*role).Read(ctx, group)
 	if err != nil {
 		return types.TilePlacement{}, err
 	}
-	kept := shared.BackendGroupLayout{Group: layout.Group, Placements: make([]shared.LayoutPlacement, 0, len(layout.Placements))}
-	handles := make(map[string]types.BackendHandle, len(layout.Placements))
-	for _, place := range layout.Placements {
-		name := fmt.Sprint(place.Handle)
-		if name == fmt.Sprint(mover) {
-			continue
-		}
-		kept.Placements = append(kept.Placements, shared.LayoutPlacement{Handle: name, Rect: shared.BackendRect(place.Rect)})
-		handles[name] = place.Handle
-	}
-	return tilePlacementOf(shared.PlanTilePlacement(kept, firstSplit), handles), nil
+	return backends.TilePlacementFor(layout, types.TileFirstSplit(firstSplit), fmt.Sprint(mover)), nil
 }
 
 // movePane moves a pane to a group, or to a new one. The pane moved; the agent did not become

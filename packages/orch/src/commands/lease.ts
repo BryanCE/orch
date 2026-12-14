@@ -1,7 +1,7 @@
 import { formatTimestamp } from "../format.ts";
 import { callerId } from "./self.ts";
 import { promptMultiselect } from "../setup/io.ts";
-import { parseCommand } from "./registry.ts";
+import { firstPositional, parseCommand, parseCommandJson } from "./registry.ts";
 import { readRpc, writeRpc } from "./daemon.ts";
 import { usageError } from "../cli/usage.ts";
 import type { Invocation } from "../cli/spec.ts";
@@ -11,8 +11,8 @@ import type { ResultOf } from "../protocol/methods.ts";
 
 /** The one target a lease verb names. */
 function oneTarget(invocation: Invocation): string {
-  const target = invocation.positional[0];
-  if (target === undefined || invocation.positional.length !== 1) throw usageError(invocation);
+  const target = firstPositional(invocation);
+  if (invocation.positional.length !== 1) throw usageError(invocation);
   return target;
 }
 
@@ -35,9 +35,8 @@ function printOrphans(agents: ResultOf<"orphans">["agents"], json: boolean): voi
 }
 
 export async function cmdAdopt(services: Services, args: string[]): Promise<void> {
-  const invocation = parseCommand("adopt", args);
+  const { invocation, json } = parseCommandJson("adopt", args);
   const { flags, positional } = invocation;
-  const json = flags.has("--json");
   const all = flags.has("--all");
   const steal = flags.has("--steal");
   if (all && positional.length) throw usageError(invocation);

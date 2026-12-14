@@ -35,11 +35,9 @@ func (s *Store) OpenEnvironmentRows(ctx context.Context) ([]EnvironmentRow, erro
 	return queryRows(ctx, s.db, "SELECT p.agent_id, p.plexer_id, h.handle FROM "+AgentPlexersTable+" p"+
 		" INNER JOIN "+AgentHandlesTable+" h ON h.agent_id = p.agent_id AND h.until IS NULL"+
 		" LEFT JOIN "+AgentEndingsTable+" e ON e.agent_id = p.agent_id"+
-		" WHERE e.agent_id IS NULL ORDER BY p.agent_id ASC", nil, func(scan func(dest ...any) error) (EnvironmentRow, error) {
-		var row EnvironmentRow
-		err := scan(&row.AgentID, &row.PlexerID, &row.Handle)
-		return row, err
-	})
+		" WHERE e.agent_id IS NULL ORDER BY p.agent_id ASC", nil, scanInto(func(row *EnvironmentRow) []any {
+		return []any{&row.AgentID, &row.PlexerID, &row.Handle}
+	}))
 }
 
 // OpenOrphanRows returns every agent with an open process, no ending, no open lease and a spawner,
@@ -49,11 +47,9 @@ func (s *Store) OpenOrphanRows(ctx context.Context) ([]OrphanRow, error) {
 		" INNER JOIN "+AgentProcessesTable+" p ON p.agent_id = a.id AND p.until IS NULL"+
 		" LEFT JOIN "+AgentEndingsTable+" e ON e.agent_id = a.id"+
 		" LEFT JOIN "+AgentLeasesTable+" l ON l.agent_id = a.id AND l.until IS NULL"+
-		" WHERE e.agent_id IS NULL AND l.agent_id IS NULL AND a.spawned_by IS NOT NULL ORDER BY a.id ASC", nil, func(scan func(dest ...any) error) (OrphanRow, error) {
-		var row OrphanRow
-		err := scan(&row.AgentID, &row.SpawnerID)
-		return row, err
-	})
+		" WHERE e.agent_id IS NULL AND l.agent_id IS NULL AND a.spawned_by IS NOT NULL ORDER BY a.id ASC", nil, scanInto(func(row *OrphanRow) []any {
+		return []any{&row.AgentID, &row.SpawnerID}
+	}))
 }
 
 // AgentIDsByName returns the ids of every agent with that name, ended ones included, ordered by id.

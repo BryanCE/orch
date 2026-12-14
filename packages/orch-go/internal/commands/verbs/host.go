@@ -485,28 +485,27 @@ func pinnedOrigin(invocation cli.Invocation) (types.HostId, error) {
 
 // CmdHost is `orch host`.
 func CmdHost(ctx context.Context, services types.DaemonClient, args []string) error {
-	invocation, err := commands.ParseCommand("host", args)
+	invocation, json, err := commands.ParseCommandJson("host", args)
 	if err != nil {
 		return err
 	}
-	json := invocation.Flags.Has("--json")
 	switch invocation.Command.Name {
 	case "add":
 		return addHost(ctx, services, invocation)
 	case "key":
-		name, err := RequiredWord(invocation, 0)
+		name, err := commands.FirstPositional(invocation)
 		if err != nil {
 			return err
 		}
 		return printHostKey(ctx, services, name)
 	case "check":
-		name, err := RequiredWord(invocation, 0)
+		name, err := commands.FirstPositional(invocation)
 		if err != nil {
 			return err
 		}
 		return checkHost(ctx, services, name, json)
 	case "forget":
-		name, err := RequiredWord(invocation, 0)
+		name, err := commands.FirstPositional(invocation)
 		if err != nil {
 			return err
 		}

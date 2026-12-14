@@ -211,10 +211,10 @@ func newArrayValue(items ...*schema.Value) *schema.Value {
 // WithConnectorSwitch installs the worker policy's Claude connector setting.
 func WithConnectorSwitch(current *schema.Value, worker types.WorkerPolicy) *schema.Value {
 	out := cloneObject(current)
-	deleteField(out, "env")
+	util.RemoveObjectField(out, "env")
 	env := cloneObject(current.Get("env"))
-	deleteField(env, ClaudeCompactWindowEnv)
-	deleteField(env, ClaudeAIMCPEnv)
+	util.RemoveObjectField(env, ClaudeCompactWindowEnv)
+	util.RemoveObjectField(env, ClaudeAIMCPEnv)
 	if !worker.InheritMcp {
 		env.Set(ClaudeAIMCPEnv, newStringValue("false"))
 	}
@@ -222,19 +222,6 @@ func WithConnectorSwitch(current *schema.Value, worker types.WorkerPolicy) *sche
 		out.Set("env", env)
 	}
 	return out
-}
-
-func deleteField(value *schema.Value, key string) {
-	if value == nil || value.Kind != schema.Object {
-		return
-	}
-	delete(value.Fields, key)
-	for i, present := range value.Keys {
-		if present == key {
-			value.Keys = append(value.Keys[:i], value.Keys[i+1:]...)
-			break
-		}
-	}
 }
 
 func cloneObject(value *schema.Value) *schema.Value {
@@ -259,7 +246,7 @@ func withWorkerPlugin(current *schema.Value) *schema.Value {
 // WithOrchKeys returns worker settings without hooks and with orch's plugin disabled and its connector policy.
 func WithOrchKeys(current *schema.Value, settingsValue types.OrchSettings) *schema.Value {
 	out := cloneObject(current)
-	deleteField(out, "hooks")
+	util.RemoveObjectField(out, "hooks")
 	return WithConnectorSwitch(withWorkerPlugin(out), policy.WorkerPolicyFrom(settingsValue))
 }
 
@@ -627,13 +614,19 @@ func installClaudeExtensions(getenv func(string) string, out io.Writer, logger t
 	return err
 }
 
+func claudeDiagnostic(id, label string, status types.CheckStatus, detail string) types.CheckResult {
+	return types.CheckResult{ID: id, Label: label, Status: status, Detail: detail}
+}
+
+func claudeDiagnosticCheck(id, label string) func(types.CheckStatus, string) types.CheckResult {
+	return func(status types.CheckStatus, detail string) types.CheckResult {
+		return claudeDiagnostic(id, label, status, detail)
+	}
+}
+
 // DiagnoseClaudeShim checks orch's private Claude settings file, plugin and user settings against what setup would write.
 func DiagnoseClaudeShim(getenv func(string) string, root string, orchDir types.OrchDir, settingsValue types.OrchSettings, logger types.Logger) types.CheckResult {
-	const id = "claude-plugin"
-	const label = "Claude plugin"
-	check := func(status types.CheckStatus, detail string) types.CheckResult {
-		return types.CheckResult{ID: id, Label: label, Status: status, Detail: detail}
-	}
+	check := claudeDiagnosticCheck("claude-plugin", "Claude plugin")
 	rewrite := func(detail string) types.CheckResult {
 		result := check(types.CheckStatusWarn, detail)
 		result.Fix = &types.FixDescriptor{
@@ -682,11 +675,7 @@ func DiagnoseClaudeShim(getenv func(string) string, root string, orchDir types.O
 
 // DiagnoseClaudeHooks checks orch's hooks settings file and the hook shim it runs against what setup would write.
 func DiagnoseClaudeHooks(getenv func(string) string, root string, orchDir types.OrchDir, settingsValue types.OrchSettings, logger types.Logger) types.CheckResult {
-	const id = "claude-hooks"
-	const label = "Claude hooks shim"
-	check := func(status types.CheckStatus, detail string) types.CheckResult {
-		return types.CheckResult{ID: id, Label: label, Status: status, Detail: detail}
-	}
+	check := claudeDiagnosticCheck("claude-hooks", "Claude hooks shim")
 	hooksPath := ClaudeHooksSettingsPath(orchDir)
 	fileSettings, err := installSettingsOrEmpty(ClaudeSettingsPath(orchDir))
 	if err != nil {
@@ -837,24 +826,17 @@ func (a *ClaudeAdapter) Declared() types.AgentAdapter {
 		Id:               orchd.Claude,
 		Harness:          a,
 		Install:          types.Prerequisite{Install: &installCommands, SignIn: stringPtr("claude auth")},
-		PreferredForm:    nil,
 		SkillsDir:        stringPtr("~/.claude/skills"),
 		Thinking:         a,
-		WorkerLaunch:     nil,
-		ModelControl:     nil,
 		LifecycleControl: a,
 		SessionView:      a,
-		WorkspaceTrust:   nil,
 		Shim:             a,
 		SettingsFile:     a,
-		DefaultModel:     nil,
 		Models:           a,
 		ModelWarm:        a,
 		Compaction:       claudeCompaction,
 		Extensions:       types.Extensions{claudeModExtension, claudeHooksExtension},
 		Version:          a,
-		Acp:              nil,
-		Server:           nil,
 		Resume:           a,
 		CommandGate:      true,
 		ReadOnly:         types.ReadOnlyRole{Tools: claude.ClaudeTools},
@@ -883,6 +865,21 @@ func (a *ClaudeAdapter) LifecycleCmd(verb types.LifecycleVerb) *types.LifecycleC
 
 // interactiveArgv builds Claude Code's interactive launch command. It fails when the install file a launch reads is missing or malformed.
 func (a *ClaudeAdapter) interactiveArgv(opts types.SpawnOpts) ([]string, error) {
+	return a.claudeArgv(opts, false, "")
+}
+
+func (a *ClaudeAdapter) claudeArgv(opts types.SpawnOpts, headless bool, prompt string) ([]string, error) {
+	flags, err := claudeLaunchFlags(a, opts)
+	if err != nil {
+		return nil, err
+	}
+	if headless {
+		return shared.BuildHeadlessArgv(ClaudeBin, append([]string{"-p"}, flags...), opts, prompt), nil
+	}
+	return append(shared.BuildInteractiveArgv(ClaudeBin, opts), flags...), nil
+}
+
+func claudeLaunchFlags(a *ClaudeAdapter, opts types.SpawnOpts) ([]string, error) {
 	settingsFlags, err := settingsArgv(opts)
 	if err != nil {
 		return nil, err
@@ -891,14 +888,13 @@ func (a *ClaudeAdapter) interactiveArgv(opts types.SpawnOpts) ([]string, error) 
 	if err != nil {
 		return nil, err
 	}
-	argv := append(shared.BuildInteractiveArgv(ClaudeBin, opts), settingsFlags...)
-	argv = append(argv, pluginFlags...)
-	argv = append(argv, policy.ContextArgv(claudeContextSwitches, opts)...)
-	argv = append(argv, readOnlyArgv(opts)...)
+	flags := append(settingsFlags, pluginFlags...)
+	flags = append(flags, policy.ContextArgv(claudeContextSwitches, opts)...)
+	flags = append(flags, readOnlyArgv(opts)...)
 	if opts.Thinking != nil {
-		argv = append(argv, a.LaunchArgs(*opts.Thinking)...)
+		flags = append(flags, a.LaunchArgs(*opts.Thinking)...)
 	}
-	return argv, nil
+	return flags, nil
 }
 
 // InteractiveArgv builds Claude Code's interactive launch command. A launch whose install file is missing or malformed
@@ -919,22 +915,11 @@ func (a *ClaudeAdapter) Argv(opts types.SpawnOpts, sessionID string) []string {
 
 // HeadlessCmd runs Claude Code's print mode for detached workers. A launch that fails panics, as InteractiveArgv does.
 func (a *ClaudeAdapter) HeadlessCmd(prompt string, opts types.SpawnOpts) []string {
-	settingsFlags, err := settingsArgv(opts)
+	argv, err := a.claudeArgv(opts, true, prompt)
 	if err != nil {
 		panic(err)
 	}
-	pluginFlags, err := pluginArgv(opts)
-	if err != nil {
-		panic(err)
-	}
-	flags := append([]string{"-p"}, settingsFlags...)
-	flags = append(flags, pluginFlags...)
-	flags = append(flags, policy.ContextArgv(claudeContextSwitches, opts)...)
-	flags = append(flags, readOnlyArgv(opts)...)
-	if opts.Thinking != nil {
-		flags = append(flags, a.LaunchArgs(*opts.Thinking)...)
-	}
-	return shared.BuildHeadlessArgv(ClaudeBin, flags, opts, prompt)
+	return argv
 }
 
 // DetectState reads the status reported by Claude's mod or hook shim. A process that signalled or exited non-zero is an error;

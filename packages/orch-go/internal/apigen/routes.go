@@ -31,6 +31,10 @@ type field struct {
 }
 
 // operation is the part of an OpenAPI operation that declares a method's params.
+type componentSchemas[T any] struct {
+	Schemas map[string]T `json:"schemas"`
+}
+
 type operation struct {
 	OperationID string `json:"operationId"`
 	Parameters  []struct {
@@ -49,10 +53,8 @@ type operation struct {
 // query parameters, then the top-level properties of its JSON body, each once, sorted by name.
 func fieldsByMethod(data []byte) (map[string][]field, error) {
 	var document struct {
-		Paths      map[string]map[string]operation `json:"paths"`
-		Components struct {
-			Schemas map[string]map[string]any `json:"schemas"`
-		} `json:"components"`
+		Paths      map[string]map[string]operation  `json:"paths"`
+		Components componentSchemas[map[string]any] `json:"components"`
 	}
 	if err := json.Unmarshal(data, &document); err != nil {
 		return nil, fmt.Errorf("read paths: %w", err)

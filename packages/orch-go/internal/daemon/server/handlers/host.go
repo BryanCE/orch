@@ -7,7 +7,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/agent"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/entities"
-	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/link"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
@@ -134,6 +133,27 @@ func DriveOnHost(ctx context.Context, state *server.DaemonState, hostLink *link.
 	return answer, nil
 }
 
+// driveThere is an AgentHostActs There arm: it sends one drive to the agent's host, reads the answer
+// as its arm R, and shapes that as T.
+func driveThere[R, T any](state *server.DaemonState, set func(drive *orchd.PeerDrive) error, read func(orchd.PeerDriveResult) (R, error), shape func(R) T) func(context.Context, *link.HostLink, types.LinkedHost) (T, error) {
+	return func(ctx context.Context, hostLink *link.HostLink, _ types.LinkedHost) (T, error) {
+		var zero T
+		var drive orchd.PeerDrive
+		if err := set(&drive); err != nil {
+			return zero, err
+		}
+		answer, err := DriveOnHost(ctx, state, hostLink, drive)
+		if err != nil {
+			return zero, err
+		}
+		arm, err := read(answer)
+		if err != nil {
+			return zero, err
+		}
+		return shape(arm), nil
+	}
+}
+
 // hostLinkName is the name of the host a link goes to, read from its view.
 func hostLinkName(hostLink *link.HostLink) string {
 	view, err := hostLink.View(context.Background())
@@ -199,15 +219,4 @@ func ForgetHost(ctx context.Context, state *server.DaemonState, params wire.Host
 		return wire.HostForgetResult{}, err
 	}
 	return wire.HostForgetResult{Name: params.Name}, nil
-}
-
-// hostSettingsOf is the host a link dials, as the hosts package reads it: the same fields, with the
-// shell kept as the hosts package's own type.
-func hostSettingsOf(host orchd.Host) hosts.HostSettings {
-	out := hosts.HostSettings{Dest: host.Dest, Port: host.Port, OrchDir: host.OrchDir}
-	if host.Shell != nil {
-		shell := types.HostShell(*host.Shell)
-		out.Shell = &shell
-	}
-	return out
 }

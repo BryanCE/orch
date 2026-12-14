@@ -17,13 +17,19 @@ func IsRecord(value any) bool {
 // as the struct it decodes into, one generated type as another of the same shape. Every conversion that
 // goes through JSON goes through it.
 func Reshape[T any](value any) (T, error) {
-	var result T
 	encoded, err := json.Marshal(value)
 	if err != nil {
-		return result, err
+		var zero T
+		return zero, err
 	}
-	err = json.Unmarshal(encoded, &result)
-	return result, err
+	return Decode[T](encoded)
+}
+
+// Decode is data read as a T.
+func Decode[T any](data []byte) (T, error) {
+	var value T
+	err := json.Unmarshal(data, &value)
+	return value, err
 }
 
 // encode is JSON.stringify: <, > and & are left as they are, and there is no trailing newline.

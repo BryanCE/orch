@@ -19,21 +19,25 @@ func splitAssignment(token string) (string, *string) {
 	assigned := token[index+1:]
 	return token[:index], &assigned
 }
-func findFlag(flags []orchd.FlagSpec, name string) *orchd.FlagSpec {
-	for i := range flags {
-		flag := &flags[i]
-		if flag.Name == name {
-			return flag
+func FindByNameOrAlias[T any](items []T, name string, itemName func(T) string, itemAliases func(T) *[]string) *T {
+	for i := range items {
+		item := &items[i]
+		if itemName(*item) == name {
+			return item
 		}
-		if flag.Aliases != nil {
-			for _, alias := range *flag.Aliases {
+		if aliases := itemAliases(*item); aliases != nil {
+			for _, alias := range *aliases {
 				if alias == name {
-					return flag
+					return item
 				}
 			}
 		}
 	}
 	return nil
+}
+
+func findFlag(flags []orchd.FlagSpec, name string) *orchd.FlagSpec {
+	return FindByNameOrAlias(flags, name, func(flag orchd.FlagSpec) string { return flag.Name }, func(flag orchd.FlagSpec) *[]string { return flag.Aliases })
 }
 func findSubcommand(spec orchd.CommandSpec, word *string) *orchd.CommandSpec {
 	if word == nil || spec.Subcommands == nil {

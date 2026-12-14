@@ -6,6 +6,7 @@ import (
 	"context"
 	"os"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
@@ -50,6 +51,35 @@ func LifecycleTargetName(resolved ResolvedLifecycle) string {
 // it runs. It hands out no backend. A verb that acts on the agent asks orchd, which acts where it runs.
 func ResolveLifecycle(ctx context.Context, services types.DaemonClient, target string) (ResolvedLifecycle, error) {
 	return ReadRpc[ResolvedLifecycle](ctx, services, "resolve-lifecycle", map[string]any{"caller": identity.CallerCredential(os.Getenv), "target": target}, nil)
+}
+
+// ResolveLifecycleArgument validates and resolves the first target in a lifecycle invocation.
+func ResolveLifecycleArgument(ctx context.Context, services types.DaemonClient, invocation cli.Invocation) (ResolvedLifecycle, error) {
+	if len(invocation.Positional) == 0 || invocation.Positional[0] == "" {
+		return ResolvedLifecycle{}, cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
+	}
+	return ResolveLifecycle(ctx, services, invocation.Positional[0])
+}
+
+// ResolveOwnedLifecycle resolves a target and refuses a foreign holder unless the caller steals it.
+func ResolveOwnedLifecycle(ctx context.Context, services types.DaemonClient, self CallerSelf, target string, steal bool) (ResolvedLifecycle, error) {
+	resolved, err := ResolveLifecycle(ctx, services, target)
+	if err != nil {
+		return ResolvedLifecycle{}, err
+	}
+	if err := RefuseForeignHolder(self, target, resolved.Holder, resolved.CallerOwns, steal); err != nil {
+		return ResolvedLifecycle{}, err
+	}
+	return resolved, nil
+}
+
+// OwnedAgentKeys returns the identity keys held by this orch, optionally limited to live agents.
+func OwnedAgentKeys(ctx context.Context, services types.DaemonClient, live bool) ([]string, error) {
+	owned, err := ReadRpc[wire.OwnedAgentsResult](ctx, services, "owned-agents", map[string]any{"caller": identity.CallerCredential(os.Getenv), "live": live}, nil)
+	if err != nil {
+		return nil, err
+	}
+	return owned.Keys, nil
 }
 
 // PlaceLabel is how a resolved agent is addressed in output: its pane handle here, else its key.

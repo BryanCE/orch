@@ -6,10 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"maps"
 	"math"
-	"os"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -56,22 +53,6 @@ type TmuxBackendDeps struct {
 // TmuxBackend is the backend for panes managed by a tmux session.
 type TmuxBackend struct {
 	deps TmuxBackendDeps
-
-	process     types.ProcessRole[tmuxHandle]
-	capture     types.CaptureRole
-	identity    types.EnvironmentIdentityRole
-	agentInput  types.AgentInputRole[tmuxHandle]
-	foreground  types.ForegroundRole[tmuxHandle]
-	placement   types.PlacementRole[tmuxHandle]
-	command     types.CommandPlacementRole[tmuxHandle]
-	inventory   types.PlacementInventoryRole[tmuxHandle]
-	screen      types.ScreenRole[tmuxHandle]
-	labeling    types.LabelRole[tmuxHandle]
-	agentNaming types.AgentNamingRole[tmuxHandle]
-	agentStatus types.AgentStatusRole[tmuxHandle]
-	groupHome   types.GroupHomeRole[tmuxHandle]
-	groupLayout types.GroupLayoutRole[tmuxHandle]
-	spaceHome   types.SpaceHomeRole[tmuxHandle]
 }
 
 var _ types.Backend[tmuxHandle] = (*TmuxBackend)(nil)
@@ -79,21 +60,6 @@ var _ types.Backend[tmuxHandle] = (*TmuxBackend)(nil)
 // NewTmuxBackend composes the tmux backend from its dependencies.
 func NewTmuxBackend(deps TmuxBackendDeps) *TmuxBackend {
 	b := &TmuxBackend{deps: deps}
-	b.process = backends.ShellProcessRole(b.readForeground)
-	b.capture = presence.CreateBackendCaptureRole("tmux", b.orchStore)
-	b.identity = tmuxIdentity{tmux: b}
-	b.agentInput = tmuxAgentInput{tmux: b}
-	b.foreground = tmuxForeground{tmux: b}
-	b.placement = tmuxPlacement{tmux: b}
-	b.command = tmuxCommandPlacement{tmux: b}
-	b.inventory = tmuxPlacementInventory{tmux: b}
-	b.screen = tmuxScreen{tmux: b}
-	b.labeling = tmuxLabel{tmux: b}
-	b.agentNaming = tmuxAgentNaming{tmux: b}
-	b.agentStatus = tmuxAgentStatus{tmux: b}
-	b.groupHome = tmuxGroupHome{tmux: b}
-	b.groupLayout = tmuxGroupLayout{tmux: b}
-	b.spaceHome = tmuxSpaceHome{tmux: b}
 	return b
 }
 
@@ -136,19 +102,9 @@ func (b *TmuxBackend) Spawn(ctx context.Context, adapter types.AgentAdapter, opt
 	if !b.IsInsideSession() {
 		return "", errors.New("tmux spawn requires running inside a tmux session")
 	}
-	command, err := backends.LaunchCommand(adapter, opts)
+	command, cwd, err := backends.LaunchIn(adapter, opts)
 	if err != nil {
 		return "", err
-	}
-
-	cwd := ""
-	if opts.Cwd != nil {
-		cwd = *opts.Cwd
-	} else {
-		cwd, err = os.Getwd()
-		if err != nil {
-			return "", err
-		}
 	}
 	envArgs := tmuxEnvArgs(authority.AgentLaunchEnv(opts, tmuxEnvironmentStamp))
 
@@ -180,13 +136,19 @@ func (b *TmuxBackend) Spawn(ctx context.Context, adapter types.AgentAdapter, opt
 }
 
 // Process is the process role over the panes' own shells.
-func (b *TmuxBackend) Process() types.ProcessRole[tmuxHandle] { return b.process }
+func (b *TmuxBackend) Process() types.ProcessRole[tmuxHandle] {
+	return backends.ShellProcessRole(b.readForeground)
+}
 
 // Capture is the presence capture role for tmux panes.
-func (b *TmuxBackend) Capture() types.CaptureRole { return b.capture }
+func (b *TmuxBackend) Capture() types.CaptureRole {
+	return presence.CreateBackendCaptureRole("tmux", b.orchStore)
+}
 
 // Identity is the role that reads the calling agent's identity from the environment.
-func (b *TmuxBackend) Identity() *types.EnvironmentIdentityRole { return &b.identity }
+func (b *TmuxBackend) Identity() *types.EnvironmentIdentityRole {
+	return types.RoleOf[types.EnvironmentIdentityRole](tmuxIdentity{tmux: b})
+}
 
 // HandleLookup is nil: a pane is addressed by its own handle here.
 func (b *TmuxBackend) HandleLookup() *types.HandleLookupRole[tmuxHandle] { return nil }
@@ -201,48 +163,70 @@ func (b *TmuxBackend) VersionInfo() *types.VersionRole { return nil }
 func (b *TmuxBackend) ServerInfo() *types.ServerInfoRole { return nil }
 
 // Placement opens and closes panes.
-func (b *TmuxBackend) Placement() *types.PlacementRole[tmuxHandle] { return &b.placement }
+func (b *TmuxBackend) Placement() *types.PlacementRole[tmuxHandle] {
+	return types.RoleOf[types.PlacementRole[tmuxHandle]](tmuxPlacement{tmux: b})
+}
 
 // CommandPlacement opens panes that run a command.
-func (b *TmuxBackend) CommandPlacement() *types.CommandPlacementRole[tmuxHandle] { return &b.command }
+func (b *TmuxBackend) CommandPlacement() *types.CommandPlacementRole[tmuxHandle] {
+	return types.RoleOf[types.CommandPlacementRole[tmuxHandle]](tmuxCommandPlacement{tmux: b})
+}
 
 // PlacementInventory lists the orch panes and the caller's own pane.
 func (b *TmuxBackend) PlacementInventory() *types.PlacementInventoryRole[tmuxHandle] {
-	return &b.inventory
+	return types.RoleOf[types.PlacementInventoryRole[tmuxHandle]](tmuxPlacementInventory{tmux: b})
 }
 
 // AgentInput sends input to a pane.
-func (b *TmuxBackend) AgentInput() *types.AgentInputRole[tmuxHandle] { return &b.agentInput }
+func (b *TmuxBackend) AgentInput() *types.AgentInputRole[tmuxHandle] {
+	return types.RoleOf[types.AgentInputRole[tmuxHandle]](tmuxAgentInput{tmux: b})
+}
 
 // Foreground reads the processes a pane runs.
-func (b *TmuxBackend) Foreground() *types.ForegroundRole[tmuxHandle] { return &b.foreground }
+func (b *TmuxBackend) Foreground() *types.ForegroundRole[tmuxHandle] {
+	return types.RoleOf[types.ForegroundRole[tmuxHandle]](tmuxForeground{tmux: b})
+}
 
 // Relaunching is nil: a shell sits under the harness in its place, so a relaunch is typed at it.
 func (b *TmuxBackend) Relaunching() *types.RelaunchRole[tmuxHandle] { return nil }
 
 // Screen reads a pane's screen.
-func (b *TmuxBackend) Screen() *types.ScreenRole[tmuxHandle] { return &b.screen }
+func (b *TmuxBackend) Screen() *types.ScreenRole[tmuxHandle] {
+	return types.RoleOf[types.ScreenRole[tmuxHandle]](tmuxScreen{tmux: b})
+}
 
 // Zooming is nil: tmux panes have no zoom role here.
 func (b *TmuxBackend) Zooming() *types.ZoomRole[tmuxHandle] { return nil }
 
 // Labeling sets a pane's border label.
-func (b *TmuxBackend) Labeling() *types.LabelRole[tmuxHandle] { return &b.labeling }
+func (b *TmuxBackend) Labeling() *types.LabelRole[tmuxHandle] {
+	return types.RoleOf[types.LabelRole[tmuxHandle]](tmuxLabel{tmux: b})
+}
 
 // AgentNaming renames the agent shown for a pane.
-func (b *TmuxBackend) AgentNaming() *types.AgentNamingRole[tmuxHandle] { return &b.agentNaming }
+func (b *TmuxBackend) AgentNaming() *types.AgentNamingRole[tmuxHandle] {
+	return types.RoleOf[types.AgentNamingRole[tmuxHandle]](tmuxAgentNaming{tmux: b})
+}
 
 // AgentStatus waits for an agent's presence status.
-func (b *TmuxBackend) AgentStatus() *types.AgentStatusRole[tmuxHandle] { return &b.agentStatus }
+func (b *TmuxBackend) AgentStatus() *types.AgentStatusRole[tmuxHandle] {
+	return types.RoleOf[types.AgentStatusRole[tmuxHandle]](tmuxAgentStatus{tmux: b})
+}
 
 // GroupHome inventories and changes tmux windows.
-func (b *TmuxBackend) GroupHome() *types.GroupHomeRole[tmuxHandle] { return &b.groupHome }
+func (b *TmuxBackend) GroupHome() *types.GroupHomeRole[tmuxHandle] {
+	return types.RoleOf[types.GroupHomeRole[tmuxHandle]](tmuxGroupHome{tmux: b})
+}
 
 // GroupLayout reads a window's pane geometry.
-func (b *TmuxBackend) GroupLayout() *types.GroupLayoutRole[tmuxHandle] { return &b.groupLayout }
+func (b *TmuxBackend) GroupLayout() *types.GroupLayoutRole[tmuxHandle] {
+	return types.RoleOf[types.GroupLayoutRole[tmuxHandle]](tmuxGroupLayout{tmux: b})
+}
 
 // SpaceHome inventories and changes tmux sessions.
-func (b *TmuxBackend) SpaceHome() *types.SpaceHomeRole[tmuxHandle] { return &b.spaceHome }
+func (b *TmuxBackend) SpaceHome() *types.SpaceHomeRole[tmuxHandle] {
+	return types.RoleOf[types.SpaceHomeRole[tmuxHandle]](tmuxSpaceHome{tmux: b})
+}
 
 // env is the caller's environment as the tmux helpers read it: TMUX and TMUX_PANE, when set.
 func (b *TmuxBackend) env() map[string]string {
@@ -366,17 +350,19 @@ func (b *TmuxBackend) readForeground(ctx context.Context, handle tmuxHandle) (ty
 // placeInGroup splits the target pane to place a new pane running the command.
 func (b *TmuxBackend) placeInGroup(ctx context.Context, target string, split *types.BackendSplit, cwd string, envArgs []string, command string) (tmuxHandle, error) {
 	args := []string{"split-window", "-t", target, splitFlag(isRight(split)), "-P", "-F", "#{pane_id}", "-c", cwd}
-	args = append(args, envArgs...)
-	args = append(args, "--", "bash", "-lc", command)
-	return requirePaneHandle(b.best(ctx, args), "split-window")
+	return b.placeCommand(ctx, "split-window", args, envArgs, command)
 }
 
 // placeInNewWindow opens a fresh window whose pane runs the command.
 func (b *TmuxBackend) placeInNewWindow(ctx context.Context, cwd string, envArgs []string, command string) (tmuxHandle, error) {
 	args := []string{"new-window", "-P", "-F", "#{pane_id}", "-c", cwd}
+	return b.placeCommand(ctx, "new-window", args, envArgs, command)
+}
+
+func (b *TmuxBackend) placeCommand(ctx context.Context, name string, args, envArgs []string, command string) (tmuxHandle, error) {
 	args = append(args, envArgs...)
 	args = append(args, "--", "bash", "-lc", command)
-	return requirePaneHandle(b.best(ctx, args), "new-window")
+	return requirePaneHandle(b.best(ctx, args), name)
 }
 
 // runInPane replaces a pane's shell with the command, so a window's own pane becomes the agent's
@@ -632,9 +618,7 @@ func (r tmuxGroupHome) Create(ctx context.Context, request types.CreateGroupRequ
 		args = append(args, "-t", *request.Workspace)
 	}
 	args = append(args, "-c", request.Cwd)
-	if request.Label != nil && *request.Label != "" {
-		args = append(args, "-n", *request.Label)
-	}
+	args = append(args, backends.LabelArgs("-n", request.Label)...)
 	args = append(args, tmuxEnvArgs(request.Env)...)
 	output, err := r.tmux.exec(ctx, args)
 	if err != nil {
@@ -698,23 +682,12 @@ type tmuxGroupLayout struct{ tmux *TmuxBackend }
 // Read returns every pane of the window with its geometry. A window with no panes is an error.
 func (r tmuxGroupLayout) Read(ctx context.Context, coordinate string) (types.BackendGroupLayout[tmuxHandle], error) {
 	panes, err := WindowPaneRects(ctx, r.tmux.deps.Runner, coordinate)
-	if err != nil {
-		return types.BackendGroupLayout[tmuxHandle]{}, err
-	}
-	if len(panes) == 0 {
-		return types.BackendGroupLayout[tmuxHandle]{}, fmt.Errorf("no panes on window %s", coordinate)
-	}
-	return types.LayoutOf(coordinate, panes, func(_ int, pane TmuxPaneRect) types.BackendPlacement[tmuxHandle] {
-		return types.BackendPlacement[tmuxHandle]{
-			Handle: tmuxHandle(pane.PaneID),
-			Rect: types.BackendRect{
-				Width:  float64(pane.Rect.Width),
-				Height: float64(pane.Rect.Height),
-				X:      float64(pane.Rect.X),
-				Y:      float64(pane.Rect.Y),
-			},
+	return types.NonEmptyLayout(coordinate, panes, err, "no panes on window", func(_ int, pane TmuxPaneRect) (tmuxHandle, types.BackendRect) {
+		return tmuxHandle(pane.PaneID), types.BackendRect{
+			Width: float64(pane.Rect.Width), Height: float64(pane.Rect.Height),
+			X: float64(pane.Rect.X), Y: float64(pane.Rect.Y),
 		}
-	}), nil
+	})
 }
 
 // tmuxSpaceHome inventories and changes tmux sessions, which are the homes here.
@@ -825,12 +798,7 @@ func numberOf(text string) *float64 {
 
 // tmuxEnvArgs turns an environment into tmux's `-e NAME=value` flags, in name order.
 func tmuxEnvArgs(env map[string]string) []string {
-	names := slices.Sorted(maps.Keys(env))
-	args := make([]string, 0, 2*len(names))
-	for _, name := range names {
-		args = append(args, "-e", name+"="+env[name])
-	}
-	return args
+	return backends.PlexerEnvArgs("-e", env)
 }
 
 // requirePaneHandle returns the pane id tmux printed, or an error when it printed none.

@@ -1,16 +1,14 @@
 package worktrees
 
 import (
-	"errors"
 	"fmt"
-	"io"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 // includeFileName is the file that names the gitignored files a new worktree gets.
@@ -75,62 +73,6 @@ func validName(name string) error {
 func exists(path string) bool {
 	_, err := os.Lstat(path)
 	return err == nil
-}
-
-// CopyFile copies source to a new file at destination with the same permission bits.
-func CopyFile(source, destination string, mode fs.FileMode) error {
-	in, err := os.Open(source)
-	if err != nil {
-		return err
-	}
-	defer in.Close()
-	out, err := os.OpenFile(destination, os.O_CREATE|os.O_EXCL|os.O_WRONLY, mode)
-	if err != nil {
-		return err
-	}
-	if _, err := io.Copy(out, in); err != nil {
-		out.Close()
-		return err
-	}
-	return out.Close()
-}
-
-// copyPath copies source to destination the way Node's cpSync does with recursive and verbatimSymlinks and
-// without force: a symlink is copied as the same link, and what already exists at destination is left as it is.
-func copyPath(source, destination string) error {
-	info, err := os.Lstat(source)
-	if err != nil {
-		return err
-	}
-	if info.Mode()&os.ModeSymlink != 0 {
-		if exists(destination) {
-			return nil
-		}
-		target, err := os.Readlink(source)
-		if err != nil {
-			return err
-		}
-		return os.Symlink(target, destination)
-	}
-	if info.IsDir() {
-		if err := os.Mkdir(destination, info.Mode().Perm()); err != nil && !errors.Is(err, fs.ErrExist) {
-			return err
-		}
-		entries, err := os.ReadDir(source)
-		if err != nil {
-			return err
-		}
-		for _, entry := range entries {
-			if err := copyPath(filepath.Join(source, entry.Name()), filepath.Join(destination, entry.Name())); err != nil {
-				return err
-			}
-		}
-		return nil
-	}
-	if exists(destination) {
-		return nil
-	}
-	return CopyFile(source, destination, info.Mode().Perm())
 }
 
 // gitProvider is plain `git worktree`, in a directory orch keeps under the repository root.
@@ -199,7 +141,7 @@ func (p *gitProvider) Provision(request types.WorktreeProvisionRequest) error {
 		if err := os.MkdirAll(filepath.Dir(destination), os.ModePerm); err != nil {
 			return err
 		}
-		if err := copyPath(filepath.Join(request.Source, entry), destination); err != nil {
+		if err := util.CopyTree(filepath.Join(request.Source, entry), destination); err != nil {
 			return err
 		}
 	}

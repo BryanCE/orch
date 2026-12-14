@@ -12,6 +12,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 // stubShim is a shim role whose calls succeed; PlanShimInstall only needs its presence.
@@ -118,7 +119,7 @@ func TestCopyTreeCopiesNestedFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	dest := filepath.Join(dir, "dest")
-	if err := copyTree(src, dest); err != nil {
+	if err := util.CopyTree(src, dest); err != nil {
 		t.Fatal(err)
 	}
 	if data, err := os.ReadFile(filepath.Join(dest, "inner", "file.txt")); err != nil || string(data) != "nested" {

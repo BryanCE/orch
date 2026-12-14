@@ -556,6 +556,13 @@ export function commandSpec(word: string): CommandSpec | undefined {
   return COMMANDS.find((spec) => spec.name === word || spec.aliases?.includes(word));
 }
 
+/** A command's own argv for a command that takes no positional, refused with its usage when one is given. */
+export function parseCommandWithoutPositionals(name: string, args: readonly string[]): Invocation {
+  const invocation = parseCommand(name, args);
+  if (invocation.positional.length > 0) throw usageError(invocation);
+  return invocation;
+}
+
 /** A command's own argv, parsed against its spec. The one parse every `cmd*` does first. */
 export function parseCommand(name: string, args: readonly string[]): Invocation {
   const spec = commandSpec(name);
@@ -568,4 +575,17 @@ export function twoWords(invocation: Invocation): [string, string] {
   const [first, second] = invocation.positional;
   if (!first || !second) throw usageError(invocation);
   return [first, second];
+}
+
+/** A command's own argv, and whether it asked for --json. */
+export function parseCommandJson(name: string, args: readonly string[]): { invocation: Invocation; json: boolean } {
+  const invocation = parseCommand(name, args);
+  return { invocation, json: invocation.flags.has("--json") };
+}
+
+/** The first positional, refused with the command's usage when it is missing or empty. */
+export function firstPositional(invocation: Invocation): string {
+  const target = invocation.positional[0];
+  if (target === undefined || target === "") throw usageError(invocation);
+  return target;
 }

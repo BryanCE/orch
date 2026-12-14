@@ -31,17 +31,15 @@ func CodexAdapterValue() types.AgentAdapter {
 	marker, pid := "CODEX_PID", "CODEX_PID"
 	adapter := &CodexAdapter{}
 	return types.AgentAdapter{
-		Id:       orchd.Codex,
-		Harness:  adapter,
-		Install:  types.Prerequisite{DocsUrl: stringPtr("https://github.com/openai/codex"), SignIn: stringPtr("codex login")},
-		Thinking: nil, WorkerLaunch: nil, ModelControl: nil, LifecycleControl: nil,
-		SessionView: adapter, WorkspaceTrust: nil, Shim: adapter, SettingsFile: nil,
-		DefaultModel: nil, Models: adapter, ModelWarm: nil,
+		Id:          orchd.Codex,
+		Harness:     adapter,
+		Install:     types.Prerequisite{DocsUrl: stringPtr("https://github.com/openai/codex"), SignIn: stringPtr("codex login")},
+		SessionView: adapter, Shim: adapter, Models: adapter,
 		Compaction: shared.LaunchCompaction(func(tokens float64) types.CompactionLaunch {
 			return types.CompactionLaunch{Env: map[string]string{}, Args: []string{"-c", codexCompactKey + "=" + formatTokens(tokens)}}
 		}, []string{}),
 		Extensions: types.Extensions{{Id: "notify"}}, Acp: codexACP{adapter}, Resume: codexResume{adapter},
-		CommandGate: false, ReadOnly: types.ReadOnlyRole{}, SessionEnvMarker: &marker, SessionPidEnv: &pid,
+		SessionEnvMarker: &marker, SessionPidEnv: &pid,
 	}
 }
 

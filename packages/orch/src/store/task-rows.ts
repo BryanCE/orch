@@ -16,8 +16,17 @@ function encodeJson(value: unknown): string {
   return encoded;
 }
 
-function requireOneChange(changed: number | bigint, message: string): void {
+interface ChangedRows { changes: number | bigint }
+
+function execOne(run: () => ChangedRows, message: string): void {
+  const changed = run().changes;
   if (changed !== 1 && changed !== 1n) throw new Error(message);
+}
+
+function changeUnrunnable(dir: OrchDir, change: (ids: string[]) => ChangedRows): void {
+  const ids = idsInState(dir, "unrunnable");
+  if (ids.length === 0) throw new Error("task is not unrunnable");
+  execOne(() => change(ids), "task is not unrunnable");
 }
 
 /** The stored JSON of a task. The COLUMN is text, so this is the one place that
@@ -87,27 +96,24 @@ export function updateTask(dir: OrchDir, taskId: string, byAgentId: string, chan
     ...(changes.opts === undefined ? {} : { opts: encodeJson(changes.opts) }),
   };
   if (Object.keys(values).length === 0) return;
-  const changed = orm(dir).update(tasks).set(values)
+  execOne(() => orm(dir).update(tasks).set(values)
     .where(and(eq(tasks.id, taskId), eq(tasks.enqueuedBy, byAgentId), inArray(tasks.id, idsInState(dir, "queued"))))
-    .run().changes;
-  requireOneChange(changed, "task is not editable by this enqueuer");
+    .run(), "task is not editable by this enqueuer");
 }
 
 /** Re-scope an unrunnable task to a live taker's pack. */
 export function rescopeTask(dir: OrchDir, taskId: string, packId: string): void {
-  const changed = orm(dir).update(tasks)
+  changeUnrunnable(dir, (ids) => orm(dir).update(tasks)
     .set({ scopeAgentId: null, scopePackId: packId, scopeSpaceId: null })
-    .where(and(eq(tasks.id, taskId), inArray(tasks.id, idsInState(dir, "unrunnable"))))
-    .run().changes;
-  requireOneChange(changed, "task is not unrunnable");
+    .where(and(eq(tasks.id, taskId), inArray(tasks.id, ids)))
+    .run());
 }
 
 /** Explicitly remove an unrunnable task; queued/claimable work is never reapable. */
 export function deleteUnrunnableTask(dir: OrchDir, taskId: string): boolean {
-  const changed = orm(dir).delete(tasks)
-    .where(and(eq(tasks.id, taskId), inArray(tasks.id, idsInState(dir, "unrunnable"))))
-    .run().changes;
-  requireOneChange(changed, "task is not unrunnable");
+  changeUnrunnable(dir, (ids) => orm(dir).delete(tasks)
+    .where(and(eq(tasks.id, taskId), inArray(tasks.id, ids)))
+    .run());
   return true;
 }
 
@@ -123,14 +129,13 @@ export function settleAttempt(
   outcome: "done" | "failed",
   values: { result?: unknown; error?: string } = {},
 ): void {
-  const changed = orm(dir).update(taskAttempts).set({
+  execOne(() => orm(dir).update(taskAttempts).set({
     until,
     outcome,
     result: outcome === "done" && values.result !== undefined ? encodeJson(values.result) : null,
     error: outcome === "failed" ? values.error ?? null : null,
   }).where(and(eq(taskAttempts.taskId, taskId), eq(taskAttempts.since, since), isNull(taskAttempts.until)))
-    .run().changes;
-  if (changed !== 1) throw new Error("open task attempt not found");
+    .run(), "open task attempt not found");
 }
 
 export function insertCancellation(dir: OrchDir, taskId: string, cancelledBy: string, cancelledAt = Date.now()): void {

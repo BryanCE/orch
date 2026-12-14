@@ -46,9 +46,8 @@ type ReapQueuedParams struct {
 	By     string `json:"by"`
 }
 
-// CancelQueued cancels a task at the caller's request.
-func CancelQueued(ctx context.Context, s *store.Store, params CancelQueuedParams) (orchd.TaskEnvelope, error) {
-	task, err := queue.CancelTask(ctx, s, params.Target, params.By, true)
+func queuedTask(run func() (orchd.Task, error)) (orchd.TaskEnvelope, error) {
+	task, err := run()
 	if err != nil {
 		return orchd.TaskEnvelope{}, err
 	}
@@ -58,16 +57,16 @@ func CancelQueued(ctx context.Context, s *store.Store, params CancelQueuedParams
 	return orchd.TaskEnvelope{Task: task}, nil
 }
 
+// CancelQueued cancels a task at the caller's request.
+func CancelQueued(ctx context.Context, s *store.Store, params CancelQueuedParams) (orchd.TaskEnvelope, error) {
+	return queuedTask(func() (orchd.Task, error) { return queue.CancelTask(ctx, s, params.Target, params.By, true) })
+}
+
 // EditQueued replaces a queued task's text.
 func EditQueued(ctx context.Context, s *store.Store, params EditQueuedParams) (orchd.TaskEnvelope, error) {
-	task, err := queue.EditTask(ctx, s, params.Target, params.By, store.TaskChanges{Text: &params.Text})
-	if err != nil {
-		return orchd.TaskEnvelope{}, err
-	}
-	if task.Error != nil {
-		return orchd.TaskEnvelope{}, fmt.Errorf("%s", *task.Error)
-	}
-	return orchd.TaskEnvelope{Task: task}, nil
+	return queuedTask(func() (orchd.Task, error) {
+		return queue.EditTask(ctx, s, params.Target, params.By, store.TaskChanges{Text: &params.Text})
+	})
 }
 
 // TakeOnQueued assigns an unrunnable task to the taker's existing pack.

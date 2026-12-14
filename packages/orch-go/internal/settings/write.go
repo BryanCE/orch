@@ -155,18 +155,20 @@ func withoutEmptyLists(lists map[types.AdapterId][]string) map[types.AdapterId][
 	return kept
 }
 
+func writeModelPatterns(ctx context.Context, manager types.SettingsManager, key string, patterns map[types.AdapterId][]string) error {
+	return updateSettingsFile(ctx, manager, func(root map[string]any) (map[string]any, error) {
+		return writeWith(root, "models", writeWith(writeSection(root, "models"), key, withoutEmptyLists(patterns))), nil
+	})
+}
+
 // WriteSettingsAllowedModels records which models each harness may launch, replacing any previous set.
 func WriteSettingsAllowedModels(ctx context.Context, settings types.SettingsManager, allowed map[types.AdapterId][]string) error {
-	return updateSettingsFile(ctx, settings, func(root map[string]any) (map[string]any, error) {
-		return writeWith(root, "models", writeWith(writeSection(root, "models"), "allowed", withoutEmptyLists(allowed))), nil
-	})
+	return writeModelPatterns(ctx, settings, "allowed", allowed)
 }
 
 // WriteSettingsPreferredModels records the preferred quicklist each harness exposes to its native picker.
 func WriteSettingsPreferredModels(ctx context.Context, settings types.SettingsManager, preferred map[types.AdapterId][]string) error {
-	return updateSettingsFile(ctx, settings, func(root map[string]any) (map[string]any, error) {
-		return writeWith(root, "models", writeWith(writeSection(root, "models"), "preferred", withoutEmptyLists(preferred))), nil
-	})
+	return writeModelPatterns(ctx, settings, "preferred", preferred)
 }
 
 // withDefaultsAllowed adds each harness's default model to its allowlist. An empty list already allows every model.

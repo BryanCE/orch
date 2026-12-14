@@ -23,6 +23,7 @@ import { createBackendCaptureRole } from "../../presence/roles.ts";
 import { isAgentId } from "../../shared/agent-id.ts";
 import { LocalProcessRole, placedShellPid } from "../process.ts";
 import { plexerExecOptions } from "../tool-exec.ts";
+import { placeCommand } from "../command-placement.ts";
 import { PLEXER_TIMEOUTS } from "../../config.ts";
 import type { AgentNamingRole, AgentStatusRole, Backend, BackendGroupLayout, BackendId, BackendSpawnOpts, BackendSplit, BackendTarget, BackendZoomMode, CaptureRole, CommandPlacementRole, CreateGroupRequest, CreatedGroup, CreatedHome, EnvironmentIdentityRole, GroupHomeRole, GroupLayoutRole, HomeSubject, MoveRequest, PlacementRequest, ForegroundRole, PlacementRole, PlacementInventoryRole, LabelRole, ScreenRole, ZoomRole, PlexerHome, ServerInfoRole, ServerReport, SpaceHomeRole, VersionRole } from "../../types/backend.ts";
 import type { BackendGroup } from "../../protocol/shapes/spawn.ts";
@@ -182,17 +183,9 @@ export class HerdrBackend implements Backend<HerdrHandle> {
    *  the command does, the way a tmux pane opened with a command does. A pane this
    *  opened is closed again when typing fails. */
   readonly commandPlacement: CommandPlacementRole<HerdrHandle> = {
-    open: (request) => {
-      const adopted = typeof request.intoHandle === "string" ? request.intoHandle : null;
-      const handle = adopted ?? this.placement.open(request).handle;
-      try {
-        this.cli.ack(["pane", "run", handle, `exec ${shellLine(request.command)}`], undefined, HERDR_INPUT_RETRY);
-      } catch (error: unknown) {
-        if (adopted === null) this.placement.close(handle);
-        throw error;
-      }
-      return { handle };
-    },
+    open: (request) => placeCommand(request, this.placement, (handle, command) => {
+      this.cli.ack(["pane", "run", handle, `exec ${shellLine(command.command)}`], undefined, HERDR_INPUT_RETRY);
+    }),
   };
   readonly placementInventory: PlacementInventoryRole<HerdrHandle> = {
     current: () => {

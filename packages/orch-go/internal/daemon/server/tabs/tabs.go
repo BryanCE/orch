@@ -81,15 +81,7 @@ func ResolveTabFor(ctx context.Context, state *server.DaemonState, backend types
 	}
 	if len(candidates) > 1 {
 		state.Services.Logger.Error("tabs.ambiguous", map[string]types.LogValue{"target": jsonValue(target), "candidates": jsonValue(candidateIds(candidates))}, nil)
-		refusalCandidates := make([]types.AmbiguousCandidate, 0, len(candidates))
-		for _, candidate := range candidates {
-			name := candidate.Id
-			if candidate.Label != nil {
-				name = *candidate.Label
-			}
-			refusalCandidates = append(refusalCandidates, types.AmbiguousCandidate{Key: candidate.Id, Name: &name})
-		}
-		return orchd.BackendGroup{}, refusal.AmbiguousTargetRefusal(target, refusalCandidates)
+		return orchd.BackendGroup{}, refusal.AmbiguousTargetRefusal(target, groups.AmbiguousGroups(candidates))
 	}
 	credential, err := credentialOf(caller)
 	if err != nil {

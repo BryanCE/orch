@@ -42,6 +42,10 @@ function branches(repo: string): string[] {
 
 const CONFIG: WorktreeConfig = { ...SETTINGS_DEFAULTS.worktrees, worktrunk_commands: [...SETTINGS_DEFAULTS.worktrees.worktrunk_commands] };
 
+function holds(worktree: ReturnType<typeof createAgentWorktree>["worktree"], ...path: string[]): boolean {
+  return existsSync(join(worktree.path, ...path));
+}
+
 function git(directory: string, ...args: string[]): string {
   return execFileSync("git", ["-C", directory, "-c", "user.name=orch-test", "-c", "user.email=orch-test@localhost", ...args], { encoding: "utf8" }).trim();
 }
@@ -53,6 +57,16 @@ function commitFile(directory: string, file: string, text: string, message: stri
   git(directory, "commit", "-qm", message);
 }
 
+/** Add ignored files to the throwaway repository. */
+function ignoredFiles(repo: string, patterns: string, files: readonly (readonly [string, string])[]): void {
+  commitFile(repo, ".gitignore", patterns, "ignore");
+  for (const [file, text] of files) {
+    const path = join(repo, file);
+    mkdirSync(join(path, ".."), { recursive: true });
+    writeFileSync(path, text);
+  }
+}
+
 /** Worktrunk's template points beside the repository, so it stays in the temp dir too. */
 function worktrunkConfigured(repo: string): void {
   mkdirSync(join(repo, ".config"), { recursive: true });
@@ -60,6 +74,10 @@ function worktrunkConfigured(repo: string): void {
 }
 
 describe.each<WorktreeProviderId>(["git", "worktrunk"])("agent worktrees through %s, inside a throwaway repository", (provider) => {
+  function worktreeOf(repo: string) {
+    return createAgentWorktree({ provider, config: CONFIG }, repo, "alpha").worktree;
+  }
+
   function fixture(prefix: string): string {
     const repo = tempGitRepo(prefix);
     tempDirs.push(repo);
@@ -67,9 +85,17 @@ describe.each<WorktreeProviderId>(["git", "worktrunk"])("agent worktrees through
     return repo;
   }
 
+  /** A worktree of a fresh repository holding ignored files, with a .worktreeinclude when include is given. */
+  function worktreeWithIgnored(prefix: string, patterns: string, files: readonly (readonly [string, string])[], include: string | null) {
+    const repo = fixture(prefix);
+    ignoredFiles(repo, patterns, files);
+    if (include !== null) commitFile(repo, ".worktreeinclude", include, "include");
+    return worktreeOf(repo);
+  }
+
   test("create, list and discard one worktree and its branch", () => {
     const repo = fixture("orch-worktree-");
-    const { worktree } = createAgentWorktree({ provider, config: CONFIG }, repo, "alpha");
+    const worktree = worktreeOf(repo);
     expect(worktree.base).toBe("main");
     expect(worktree.provider).toBe(provider);
     expect(listAgentWorktrees(repo, CONFIG.branch_prefix)).toEqual([worktree.path]);
@@ -78,7 +104,7 @@ describe.each<WorktreeProviderId>(["git", "worktrunk"])("agent worktrees through
 
     discardFreshWorktree(worktree, CONFIG, (message) => { throw new Error(message); });
     expect(listAgentWorktrees(repo, CONFIG.branch_prefix)).toEqual([]);
-    expect(existsSync(worktree.path)).toBe(false);
+    expect(holds(worktree)).toBe(false);
     expect(branches(repo)).toEqual(["main"]);
   });
 
@@ -92,38 +118,31 @@ describe.each<WorktreeProviderId>(["git", "worktrunk"])("agent worktrees through
   });
 
   test(".worktreeinclude brings gitignored files in, and only those", () => {
-    const repo = fixture("orch-worktree-include-");
-    mkdirSync(join(repo, "pkg"));
-    commitFile(repo, ".gitignore", ".env\ndist/\npkg/gen.ts\n", "ignore");
-    writeFileSync(join(repo, ".env"), "SECRET=1\n");
-    writeFileSync(join(repo, "pkg", "gen.ts"), "generated\n");
-    mkdirSync(join(repo, "dist"));
-    writeFileSync(join(repo, "dist", "out.js"), "built\n");
-    commitFile(repo, ".worktreeinclude", ".env\npkg/gen.ts\n", "include");
-    const { worktree } = createAgentWorktree({ provider, config: CONFIG }, repo, "alpha");
-    expect(existsSync(join(worktree.path, ".env"))).toBe(true);
-    expect(existsSync(join(worktree.path, "pkg", "gen.ts"))).toBe(true);
-    expect(existsSync(join(worktree.path, "dist"))).toBe(false);
+    const worktree = worktreeWithIgnored("orch-worktree-include-", ".env\ndist/\npkg/gen.ts\n", [
+      [".env", "SECRET=1\n"],
+      ["pkg/gen.ts", "generated\n"],
+      ["dist/out.js", "built\n"],
+    ], ".env\npkg/gen.ts\n");
+    expect(holds(worktree, ".env")).toBe(true);
+    expect(holds(worktree, "pkg", "gen.ts")).toBe(true);
+    expect(holds(worktree, "dist")).toBe(false);
   });
 
   test("no .worktreeinclude brings nothing in", () => {
-    const repo = fixture("orch-worktree-no-include-");
-    commitFile(repo, ".gitignore", ".env\n", "ignore");
-    writeFileSync(join(repo, ".env"), "SECRET=1\n");
-    const { worktree } = createAgentWorktree({ provider, config: CONFIG }, repo, "alpha");
-    expect(existsSync(join(worktree.path, ".env"))).toBe(false);
+    const worktree = worktreeWithIgnored("orch-worktree-no-include-", ".env\n", [[".env", "SECRET=1\n"]], null);
+    expect(holds(worktree, ".env")).toBe(false);
   });
 
   test("a leftover branch is refused with what to do about it", () => {
     const repo = fixture("orch-worktree-leftover-");
-    createAgentWorktree({ provider, config: CONFIG }, repo, "alpha");
+    worktreeOf(repo);
     expect(() => createAgentWorktree({ provider, config: CONFIG }, repo, "alpha")).toThrow("orch clean --worktrees");
   });
 
   test("a landing reaches the base it forked from, whatever the root has checked out", () => {
     const repo = fixture("orch-worktree-land-");
     git(repo, "checkout", "-qb", "feature");
-    const { worktree } = createAgentWorktree({ provider, config: CONFIG }, repo, "alpha");
+    const worktree = worktreeOf(repo);
     commitFile(worktree.path, "work.txt", "done\n", "work");
     git(repo, "checkout", "-q", "main");
 
@@ -132,14 +151,14 @@ describe.each<WorktreeProviderId>(["git", "worktrunk"])("agent worktrees through
     tool.remove({ root: repo, worktree: worktree.path, branch: worktree.branch, discard: true });
 
     expect(git(repo, "log", "-1", "--format=%s", "feature")).toBe("work");
-    expect(existsSync(worktree.path)).toBe(false);
+    expect(holds(worktree)).toBe(false);
     expect(branches(repo)).not.toContain("orch/alpha");
   });
 
   test("a conflicted landing leaves both branches as they were", () => {
     const repo = fixture("orch-worktree-conflict-");
     commitFile(repo, "shared.txt", "root\n", "shared");
-    const { worktree } = createAgentWorktree({ provider, config: CONFIG }, repo, "alpha");
+    const worktree = worktreeOf(repo);
     commitFile(worktree.path, "shared.txt", "agent\n", "agent edit");
     commitFile(repo, "shared.txt", "human\n", "human edit");
     const agentHead = git(worktree.path, "rev-parse", "HEAD");

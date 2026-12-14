@@ -9,6 +9,7 @@ import { packageRoot, reinstallCommand } from "../util.ts";
 import { agentStateFrom } from "../agent-state.ts";
 import { NO_COMPACTION, type AgentState } from "../shared/harness.ts";
 import { HARNESS_SESSION_ENV } from "../shared/session-env.ts";
+import { resumeBy } from "./resume-argv.ts";
 import { everywhere } from "../shared/prerequisites.ts";
 import type { AdapterCommand, AgentAdapter, CompactionLaunch, Extensions, LifecycleVerb, ModelCatalogue, ModelRequest, Prerequisite, ReadOnlyRole, ResultExtractionInput, SessionViewInput, ShimInstallOpts, SpawnOpts, StateDetectionInput, MessageRequest, ThinkingStrategy } from "../types/adapter.ts";
 import type { SessionView, SessionViewEntry } from "../protocol/shapes/session.ts";
@@ -311,9 +312,9 @@ export abstract class PiBridgeAdapter {
   readonly version = null;
   readonly acp = null;
   readonly server = null;
-  readonly resume = {
-    argv: (opts: SpawnOpts, sessionId: string): readonly string[] => [...this.interactiveArgv(opts), this.resumeFlag, sessionId],
-  };
+  get resume() {
+    return resumeBy(this, this.resumeFlag);
+  }
   readonly settingsFile = null;
   readonly commandGate = true;
   abstract readonly readOnly: ReadOnlyRole;

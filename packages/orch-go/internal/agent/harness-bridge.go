@@ -9,13 +9,12 @@ package agent
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"os"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity/launch"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
+	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared/session"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
@@ -27,12 +26,7 @@ const hashLength = 12
 // HashExtensionFile is the digest of the extension file. It must stay byte-identical to
 // computeCodeHash in src/daemon/lifecycle.ts; doctor compares the two.
 func HashExtensionFile(file string) (string, error) {
-	content, err := os.ReadFile(file)
-	if err != nil {
-		return "", err
-	}
-	sum := sha256.Sum256(content)
-	return hex.EncodeToString(sum[:])[:hashLength], nil
+	return shared.CodeHash(file, hashLength)
 }
 
 // harnessBridge is what a composition root gets back from RegisterHarnessBridge.

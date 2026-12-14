@@ -72,16 +72,9 @@
   },
   "packages/orch-go/internal/daemon/client/socket.go": {
     "context.WithTimeout": 1,
-    "sleep": 2,
-    "time.NewTimer": 1
+    "sleep": 1
   },
   "packages/orch-go/internal/daemon/server/acp-probe.go": {
-    "context.WithTimeout": 1
-  },
-  "packages/orch-go/internal/daemon/server/doctor/notify.go": {
-    "context.WithTimeout": 1
-  },
-  "packages/orch-go/internal/daemon/server/events.go": {
     "context.WithTimeout": 1
   },
   "packages/orch-go/internal/daemon/server/handlers/lifecycle.go": {
@@ -98,9 +91,6 @@
   },
   "packages/orch-go/internal/daemon/server/orchd/orchd.go": {
     "time.NewTicker": 1
-  },
-  "packages/orch-go/internal/daemon/server/question-waiters.go": {
-    "time.NewTimer": 1
   },
   "packages/orch-go/internal/daemon/server/rpc.go": {
     "time.AfterFunc": 1
@@ -126,6 +116,9 @@
     "time.NewTicker": 1,
     "time.NewTimer": 2
   },
+  "packages/orch-go/internal/notify/webhook.go": {
+    "context.WithTimeout": 1
+  },
   "packages/orch-go/internal/processidentity/process-identity.go": {
     "context.WithTimeout": 1
   },
@@ -141,7 +134,10 @@
     "time.NewTicker": 1
   },
   "packages/orch-go/internal/setup/smoke/smoke.go": {
-    "sleep": 3,
+    "sleep": 2
+  },
+  "packages/orch-go/internal/shared/sleep.go": {
+    "sleep": 1,
     "time.NewTimer": 1
   },
   "packages/orch-go/internal/util/util.go": {

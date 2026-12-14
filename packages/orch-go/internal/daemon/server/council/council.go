@@ -12,7 +12,6 @@ import (
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"os"
 	"strings"
-	"sync"
 	"time"
 
 	lib "github.com/BryanCE/orch/packages/orch-go/internal/council"
@@ -117,30 +116,20 @@ func dbOf(state *server.DaemonState) *store.Store {
 
 // sendToEach sends to each member on its own, so one member's refusal never hides what reached the others.
 func sendToEach(ctx context.Context, members []SittingMember, send func(ctx context.Context, sitting SittingMember) (accepted, error)) councilSent {
-	deliveries := make([]*councilDelivery, len(members))
-	refused := make([]*councilRefusal, len(members))
-	var group sync.WaitGroup
-	for index, sitting := range members {
-		group.Add(1)
-		go func() {
-			defer group.Done()
-			member := sitting.Member
-			taken, err := send(ctx, sitting)
-			if err != nil {
-				refused[index] = &councilRefusal{Member: member.Name, Reason: util.ErrorMessage(err)}
-				return
-			}
-			deliveries[index] = &councilDelivery{Member: member.Name, Key: member.AgentId, ID: taken.ID, Ack: taken.Ack}
-		}()
-	}
-	group.Wait()
-	sent := councilSent{Deliveries: []councilDelivery{}, Refused: []councilRefusal{}}
-	for index := range members {
-		if deliveries[index] != nil {
-			sent.Deliveries = append(sent.Deliveries, *deliveries[index])
+	deliveries, errs := util.Concurrently(members, func(_ int, sitting SittingMember) (councilDelivery, error) {
+		member := sitting.Member
+		taken, err := send(ctx, sitting)
+		if err != nil {
+			return councilDelivery{}, err
 		}
-		if refused[index] != nil {
-			sent.Refused = append(sent.Refused, *refused[index])
+		return councilDelivery{Member: member.Name, Key: member.AgentId, ID: taken.ID, Ack: taken.Ack}, nil
+	})
+	sent := councilSent{Deliveries: []councilDelivery{}, Refused: []councilRefusal{}}
+	for index, delivery := range deliveries {
+		if errs[index] == nil {
+			sent.Deliveries = append(sent.Deliveries, delivery)
+		} else {
+			sent.Refused = append(sent.Refused, councilRefusal{Member: members[index].Member.Name, Reason: util.ErrorMessage(errs[index])})
 		}
 	}
 	return sent
@@ -206,6 +195,8 @@ type openCouncilState struct {
 	council types.CouncilRecord
 	last    int64
 	reviews []types.ReviewRecord
+	// writing is every member still writing the last round.
+	writing []string
 }
 
 // openCouncil is an open council a request names, with its last round and every review. A closed one is refused.
@@ -225,7 +216,7 @@ func openCouncil(ctx context.Context, state *server.DaemonState, ref councilRef)
 	if err != nil {
 		return openCouncilState{}, err
 	}
-	return openCouncilState{council: council, last: last, reviews: reviews}, nil
+	return openCouncilState{council: council, last: last, reviews: reviews, writing: stillWriting(reviews, last)}, nil
 }
 
 // councilSettingsOf is the settings the stop rule reads.
@@ -417,7 +408,7 @@ func CouncilRound(ctx context.Context, state *server.DaemonState, params wire.Co
 		return none, err
 	}
 	council, last, reviews := open.council, open.last, open.reviews
-	running := stillWriting(reviews, last)
+	running := open.writing
 	if len(running) > 0 {
 		return none, refusal.Die(fmt.Sprintf("round %d of council %s is still running. Not finished: %s", last, council.Name, strings.Join(running, ", ")))
 	}
@@ -526,9 +517,9 @@ func CouncilMessage(ctx context.Context, state *server.DaemonState, params wire.
 	if err != nil {
 		return none, err
 	}
-	council, round, reviews := open.council, open.last, open.reviews
+	council, round := open.council, open.last
 	writing := map[string]bool{}
-	for _, name := range stillWriting(reviews, round) {
+	for _, name := range open.writing {
 		writing[name] = true
 	}
 	sitting, err := sittingMembers(ctx, dbOf(state), council)

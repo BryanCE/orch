@@ -46,6 +46,7 @@ type HerdrHudDeps struct {
 
 // HerdrHud is the Herdr plexer-side pane HUD provider.
 type HerdrHud struct {
+	backends.HudPaneRoleSet
 	cli   HerdrCli
 	deps  HerdrHudDeps
 	state *HudState
@@ -61,7 +62,12 @@ func CreateHerdrHud(cli HerdrCli, deps HerdrHudDeps) *HerdrHud {
 			return client.RequestJsonLine(ctx, client.SocketPath(socket), payload, timeoutMs)
 		}
 	}
-	return &HerdrHud{cli: cli, deps: deps, state: &HudState{metadataSeq: deps.Now().UnixMilli() * 1000}}
+	return &HerdrHud{
+		HudPaneRoleSet: backends.HudPaneRoles(types.BackendIdHerdr, deps.Linked),
+		cli:            cli,
+		deps:           deps,
+		state:          &HudState{metadataSeq: deps.Now().UnixMilli() * 1000},
+	}
 }
 
 // DefaultHerdrHud builds the HUD over the real herdr binary and this process's environment, as the
@@ -74,16 +80,6 @@ func DefaultHerdrHud() *HerdrHud {
 		}
 	}
 	return CreateHerdrHud(CreateHerdrCli(context.Background(), run.Exec, nil), HerdrHudDeps{Environment: environment})
-}
-
-// PaneHandle returns the handle of this agent's Herdr pane, if present.
-func (h *HerdrHud) PaneHandle(ctx context.Context, s *store.Store, id *string) *string {
-	return backendsResolveHudPane(ctx, s, id, h.deps.Linked)
-}
-
-// HudActive reports whether this agent has a Herdr pane.
-func (h *HerdrHud) HudActive(ctx context.Context, s *store.Store, id *string) bool {
-	return h.PaneHandle(ctx, s, id) != nil
 }
 
 // CreatePaneStatusReporter builds a reporter that sends changed status metadata to the current Herdr pane.
@@ -211,8 +207,4 @@ func findHerdrPane(panes []HerdrPane, handle string) *HerdrPane {
 		}
 	}
 	return nil
-}
-
-func backendsResolveHudPane(ctx context.Context, s *store.Store, id *string, linked map[orchd.HostId]store.LinkedHost) *string {
-	return backends.ResolvePaneHandle(ctx, s, id, types.BackendIdHerdr, linked)
 }

@@ -2,11 +2,12 @@ package apigen
 
 import (
 	"bytes"
-	"encoding/json"
 	"fmt"
 	"go/format"
 	"os"
 	"strings"
+
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 )
 
 // StorePackage is the name of the generated store package.
@@ -36,8 +37,8 @@ func StoreFiles(schemaPath string) (map[string][]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	var schema storeSchema
-	if err := json.Unmarshal(data, &schema); err != nil {
+	schema, err := orchjson.Decode[storeSchema](data)
+	if err != nil {
 		return nil, fmt.Errorf("read %s: %w", schemaPath, err)
 	}
 	if len(schema.Tables) == 0 {

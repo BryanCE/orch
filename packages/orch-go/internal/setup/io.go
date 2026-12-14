@@ -143,8 +143,28 @@ func optionValues(options []PromptOption) []string {
 	return ids
 }
 
+func checkedValues(options []PromptOption) []string {
+	values := make([]string, 0, len(options))
+	for _, option := range options {
+		if checkedByDefault(option) {
+			values = append(values, option.Value)
+		}
+	}
+	return values
+}
+
 // checkedByDefault reports whether an option starts checked: every option does unless Checked is false.
 func checkedByDefault(option PromptOption) bool { return option.Checked == nil || *option.Checked }
+
+func optionFrame(phase tui.Phase, message string, options []PromptOption, line func(i int, option PromptOption) string) string {
+	var frame strings.Builder
+	frame.WriteString(promptTitle(phase, message))
+	for i, option := range options {
+		frame.WriteString(cyan(markBar) + "  " + line(i, option) + "\n")
+	}
+	frame.WriteString(cyan(markBarEnd))
+	return frame.String()
+}
 
 // The marks @clack/prompts draws its guide rail and its options with.
 const (
@@ -268,30 +288,38 @@ type defaultPrompter struct{}
 // terminal already shows and left there once answered.
 var DefaultPrompter Prompter = defaultPrompter{}
 
-// onTerminal opens the terminal for one prompt, runs it, writes the cancel line when it was
-// cancelled, and puts the terminal back.
-func onTerminal(ask func(screen tui.Screen) (bool, error)) error {
+// onTerminal opens the terminal for one prompt, runs it, writes the cancel line when answered says
+// it was cancelled, and puts the terminal back. It returns the answer, or the zero answer and the error.
+func onTerminal[T any](ask func(screen tui.Screen) (T, error), answered func(T) bool) (T, error) {
+	var zero T
 	terminal, restore, err := tui.OpenTerminal()
 	if err != nil {
-		return err
+		return zero, err
 	}
 	defer restore()
-	answered, err := ask(tui.Screen{Terminal: terminal, Inline: true})
-	if err == nil && !answered {
+	answer, err := ask(tui.Screen{Terminal: terminal, Inline: true})
+	if err != nil {
+		return zero, err
+	}
+	if !answered(answer) {
 		terminal.Write(gray(markBarEnd) + "  " + red(cancelLine) + "\r\n\r\n")
 	}
-	return err
+	return answer, nil
 }
+
+// textAnswered is whether a text or select prompt was answered.
+func textAnswered(answer *string) bool { return answer != nil }
+
+// listAnswered is whether a multiselect prompt was answered.
+func listAnswered(answer []string) bool { return answer != nil }
 
 func (defaultPrompter) PromptText(message string, suggested *string) (*string, error) {
 	placeholder := ""
 	if suggested != nil {
 		placeholder = *suggested
 	}
-	var answer *string
-	err := onTerminal(func(screen tui.Screen) (bool, error) {
-		var err error
-		answer, err = tui.Input(context.Background(), screen, "", nil, func(phase tui.Phase, line string, cursor int, _ *string) string {
+	answer, err := onTerminal(func(screen tui.Screen) (*string, error) {
+		return tui.Input(context.Background(), screen, "", nil, func(phase tui.Phase, line string, cursor int, _ *string) string {
 			if phase != tui.Active {
 				shown := line
 				if shown == "" && phase == tui.Submitted {
@@ -301,8 +329,7 @@ func (defaultPrompter) PromptText(message string, suggested *string) (*string, e
 			}
 			return promptTitle(phase, message) + cyan(markBar) + "  " + lineWithCursor(line, cursor, placeholder) + "\n" + cyan(markBarEnd)
 		})
-		return answer != nil, err
-	})
+	}, textAnswered)
 	if err != nil || answer == nil {
 		return nil, err
 	}
@@ -315,10 +342,8 @@ func (defaultPrompter) PromptText(message string, suggested *string) (*string, e
 
 func (defaultPrompter) PromptSelect(message string, options []PromptOption, initial *string) (*string, error) {
 	values := optionValues(options)
-	var answer *string
-	err := onTerminal(func(screen tui.Screen) (bool, error) {
-		var err error
-		answer, err = tui.Select(context.Background(), screen, values, initial, func(phase tui.Phase, cursor int) string {
+	return onTerminal(func(screen tui.Screen) (*string, error) {
+		return tui.Select(context.Background(), screen, values, initial, func(phase tui.Phase, cursor int) string {
 			if phase != tui.Active {
 				chosen := ""
 				if cursor < len(options) {
@@ -326,74 +351,48 @@ func (defaultPrompter) PromptSelect(message string, options []PromptOption, init
 				}
 				return answeredFrame(phase, message, chosen)
 			}
-			var frame strings.Builder
-			frame.WriteString(promptTitle(phase, message))
-			for i, option := range options {
-				frame.WriteString(cyan(markBar) + "  ")
+			return optionFrame(phase, message, options, func(i int, option PromptOption) string {
 				if i == cursor {
-					frame.WriteString(green(markRadioOn) + " " + optionLabel(option) + optionHint(option))
-				} else {
-					frame.WriteString(tui.Dim(markRadioOff) + " " + tui.Dim(optionLabel(option)))
+					return green(markRadioOn) + " " + optionLabel(option) + optionHint(option)
 				}
-				frame.WriteString("\n")
-			}
-			frame.WriteString(cyan(markBarEnd))
-			return frame.String()
+				return tui.Dim(markRadioOff) + " " + tui.Dim(optionLabel(option))
+			})
 		})
-		return answer != nil, err
-	})
-	if err != nil {
-		return nil, err
-	}
-	return answer, nil
+	}, textAnswered)
 }
 
 func (defaultPrompter) PromptMultiselect(message string, options []PromptOption) ([]string, error) {
 	values := optionValues(options)
 	disabled := make([]bool, len(options))
-	initial := []string{}
+	initial := checkedValues(options)
 	for i, option := range options {
 		disabled[i] = option.Disabled != nil && *option.Disabled
-		if checkedByDefault(option) {
-			initial = append(initial, option.Value)
-		}
 	}
-	var answer []string
-	err := onTerminal(func(screen tui.Screen) (bool, error) {
-		var err error
-		answer, err = tui.MultiSelect(context.Background(), screen, values, disabled, initial, func(phase tui.Phase, cursor int, selected []string) string {
+	return onTerminal(func(screen tui.Screen) ([]string, error) {
+		return tui.MultiSelect(context.Background(), screen, values, disabled, initial, func(phase tui.Phase, cursor int, selected []string) string {
 			if phase != tui.Active {
 				return answeredFrame(phase, message, labelsOf(options, selected))
 			}
-			var frame strings.Builder
-			frame.WriteString(promptTitle(phase, message))
-			for i, option := range options {
-				frame.WriteString(cyan(markBar) + "  ")
+			return optionFrame(phase, message, options, func(i int, option PromptOption) string {
 				checked := tui.Holds(selected, option.Value)
+				var line string
 				switch {
 				case disabled[i]:
-					frame.WriteString(gray(markBoxOff) + " " + strike(gray(optionLabel(option))))
+					line = gray(markBoxOff) + " " + strike(gray(optionLabel(option)))
 				case checked:
-					frame.WriteString(green(markBoxOn) + " " + optionLabel(option))
+					line = green(markBoxOn) + " " + optionLabel(option)
 				case i == cursor:
-					frame.WriteString(cyan(markBoxOff) + " " + optionLabel(option))
+					line = cyan(markBoxOff) + " " + optionLabel(option)
 				default:
-					frame.WriteString(tui.Dim(markBoxOff) + " " + tui.Dim(optionLabel(option)))
+					line = tui.Dim(markBoxOff) + " " + tui.Dim(optionLabel(option))
 				}
 				if i == cursor {
-					frame.WriteString(optionHint(option))
+					line += optionHint(option)
 				}
-				frame.WriteString("\n")
-			}
-			frame.WriteString(cyan(markBarEnd))
-			return frame.String()
+				return line
+			})
 		})
-		return answer != nil, err
-	})
-	if err != nil {
-		return nil, err
-	}
-	return answer, nil
+	}, listAnswered)
 }
 
 // searchOptions are the options as the autocomplete engine finds them.
@@ -455,46 +454,26 @@ func plural(count int, suffix string) string {
 	return suffix
 }
 
-func (defaultPrompter) PromptAutocomplete(message string, options []PromptOption, initial *string, maxItems int) (*string, error) {
-	var answer *string
-	err := onTerminal(func(screen tui.Screen) (bool, error) {
-		var err error
-		answer, err = tui.Autocomplete(context.Background(), screen, searchOptions(options), initial, func(phase tui.Phase, view tui.AutocompleteView) string {
-			if phase != tui.Active {
-				return answeredFrame(phase, message, labelsOf(options, view.Selected))
-			}
-			return autocompleteFrame(phase, message, options, view, maxItems, false)
-		})
-		return answer != nil, err
-	})
-	if err != nil {
-		return nil, err
+func autocompleteRender(message string, options []PromptOption, maxItems int, multi bool) func(tui.Phase, tui.AutocompleteView) string {
+	return func(phase tui.Phase, view tui.AutocompleteView) string {
+		if phase != tui.Active {
+			return answeredFrame(phase, message, labelsOf(options, view.Selected))
+		}
+		return autocompleteFrame(phase, message, options, view, maxItems, multi)
 	}
-	return answer, nil
+}
+
+func (defaultPrompter) PromptAutocomplete(message string, options []PromptOption, initial *string, maxItems int) (*string, error) {
+	return onTerminal(func(screen tui.Screen) (*string, error) {
+		return tui.Autocomplete(context.Background(), screen, searchOptions(options), initial, autocompleteRender(message, options, maxItems, false))
+	}, textAnswered)
 }
 
 func (defaultPrompter) PromptAutocompleteMultiselect(message string, options []PromptOption, maxItems int) ([]string, error) {
-	initial := []string{}
-	for _, option := range options {
-		if checkedByDefault(option) {
-			initial = append(initial, option.Value)
-		}
-	}
-	var answer []string
-	err := onTerminal(func(screen tui.Screen) (bool, error) {
-		var err error
-		answer, err = tui.AutocompleteMulti(context.Background(), screen, searchOptions(options), initial, func(phase tui.Phase, view tui.AutocompleteView) string {
-			if phase != tui.Active {
-				return answeredFrame(phase, message, labelsOf(options, view.Selected))
-			}
-			return autocompleteFrame(phase, message, options, view, maxItems, true)
-		})
-		return answer != nil, err
-	})
-	if err != nil {
-		return nil, err
-	}
-	return answer, nil
+	initial := checkedValues(options)
+	return onTerminal(func(screen tui.Screen) ([]string, error) {
+		return tui.AutocompleteMulti(context.Background(), screen, searchOptions(options), initial, autocompleteRender(message, options, maxItems, true))
+	}, listAnswered)
 }
 
 // WithSpinner wraps a side-effecting call in a spinner, marking the stop line failed if it returns an error.

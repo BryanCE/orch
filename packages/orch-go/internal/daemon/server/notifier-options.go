@@ -21,6 +21,6 @@ func NotifierOptions(state *DaemonState) notify.NotifierRegistryOptions {
 		PlayDing: func(ctx context.Context) bool {
 			return notify.PlayDing(ctx, os.Getenv, notify.ExistingSoundFile, notify.ExecSoundRunner, RingBell)
 		},
-		Fetch: PostWebhook,
+		Fetch: notify.PostWebhook,
 	}
 }

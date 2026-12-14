@@ -6,8 +6,6 @@ import (
 	"io"
 	"math"
 	"os"
-	"strconv"
-	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
@@ -26,45 +24,7 @@ func DaemonClientOf(services types.Services) types.DaemonClient {
 
 // JsNumber is Number(text): the number the text spells, and false when it is NaN.
 func JsNumber(text string) (float64, bool) {
-	trimmed := strings.TrimSpace(text)
-	if trimmed == "" {
-		return 0, true
-	}
-	if len(trimmed) > 2 && trimmed[0] == '0' {
-		base := 0
-		switch trimmed[1] {
-		case 'x', 'X':
-			base = 16
-		case 'o', 'O':
-			base = 8
-		case 'b', 'B':
-			base = 2
-		}
-		if base != 0 {
-			parsed, err := strconv.ParseUint(trimmed[2:], base, 64)
-			if err != nil {
-				return 0, false
-			}
-			return float64(parsed), true
-		}
-	}
-	switch trimmed {
-	case "Infinity", "+Infinity":
-		return math.Inf(1), true
-	case "-Infinity":
-		return math.Inf(-1), true
-	}
-	if strings.ContainsAny(strings.ToLower(trimmed), "nixp_") {
-		return 0, false
-	}
-	parsed, err := strconv.ParseFloat(trimmed, 64)
-	if err != nil {
-		if numError, ok := err.(*strconv.NumError); ok && numError.Err == strconv.ErrRange {
-			return parsed, true
-		}
-		return 0, false
-	}
-	return parsed, true
+	return wire.QueryNumber(text)
 }
 
 // IsSafeInteger is Number.isSafeInteger.

@@ -322,11 +322,7 @@ func (r placementInventoryRole[Handle]) Current(ctx context.Context) (*types.Pla
 	return r.role.Current(ctx)
 }
 
-func (r placementInventoryRole[Handle]) List(ctx context.Context) ([]types.BackendTarget[types.BackendHandle], error) {
-	listed, err := r.role.List(ctx)
-	if err != nil {
-		return nil, err
-	}
+func eraseTargets[Handle types.BackendHandle](listed []types.BackendTarget[Handle]) []types.BackendTarget[types.BackendHandle] {
 	targets := make([]types.BackendTarget[types.BackendHandle], 0, len(listed))
 	for _, target := range listed {
 		targets = append(targets, types.BackendTarget[types.BackendHandle]{
@@ -334,7 +330,15 @@ func (r placementInventoryRole[Handle]) List(ctx context.Context) ([]types.Backe
 			Name: target.Name, Agent: target.Agent, Focused: target.Focused, Status: target.Status, SessionPath: target.SessionPath,
 		})
 	}
-	return targets, nil
+	return targets
+}
+
+func (r placementInventoryRole[Handle]) List(ctx context.Context) ([]types.BackendTarget[types.BackendHandle], error) {
+	listed, err := r.role.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return eraseTargets(listed), nil
 }
 
 func (r placementInventoryRole[Handle]) CoordinateOf(ctx context.Context, handle types.BackendHandle) (*string, error) {
@@ -502,8 +506,8 @@ func (r groupLayoutRole[Handle]) Read(ctx context.Context, coordinate string) (t
 	if err != nil {
 		return types.BackendGroupLayout[types.BackendHandle]{}, err
 	}
-	erased := types.LayoutOf(layout.Group, layout.Placements, func(_ int, placement types.BackendPlacement[Handle]) types.BackendPlacement[types.BackendHandle] {
-		return types.BackendPlacement[types.BackendHandle]{Handle: placement.Handle, Rect: placement.Rect}
+	erased := types.LayoutOf(layout.Group, layout.Placements, func(_ int, placement types.BackendPlacement[Handle]) (types.BackendHandle, types.BackendRect) {
+		return placement.Handle, placement.Rect
 	})
 	return erased, nil
 }

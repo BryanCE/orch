@@ -2,11 +2,9 @@ import { errorMessage } from "../../util.ts";
 import { askDaemon, writeRpc } from "../daemon.ts";
 import { hostCallTimeoutMs } from "../host.ts";
 import { placeLabel, resolveLifecycle, refuseForeignHolder, targetName } from "../resolve.ts";
-import { whoAmI, type CallerSelf } from "../self.ts";
-import { lifecycleTargets, requireLifecycleTargets } from "./index.ts";
-import { parseCommand } from "../registry.ts";
+import type { CallerSelf } from "../self.ts";
+import { lifecycleCall, requireLifecycleTargets } from "./index.ts";
 import { formFlag } from "../spawn/flags.ts";
-import { usageError } from "../../cli/usage.ts";
 import type { LifecycleOutcome, LifecycleRequest } from "../../protocol/shapes/pane.ts";
 import type { AgentFlags } from "../../types/command.ts";
 import type { FormId } from "../../types/form.ts";
@@ -59,14 +57,9 @@ function reportReloads(results: readonly ReloadResult[], json: boolean): void {
 }
 
 export async function cmdReload(services: Services, args: string[]): Promise<void> {
-  const invocation = parseCommand("reload", args);
-  const json = invocation.flags.has("--json");
-  const steal = invocation.flags.has("--steal");
-  const self = await whoAmI(services);
-  const { targets, all } = await lifecycleTargets(services, self, invocation);
+  const { self, targets, json, steal } = await lifecycleCall(services, "reload", args);
   // `--all` is a valid invocation even with zero live agents: orchd still re-reads its
   // settings (SIGNALED). Only a bare call with neither --all nor a target is a usage error.
-  if (!all && !targets.length) throw usageError(invocation);
   const results: ReloadResult[] = [];
   // orchd reloads each agent where it runs, redeploying that harness's stale shims there first.
   for (const target of targets) results.push(await reloadOne(services, self, target, steal));

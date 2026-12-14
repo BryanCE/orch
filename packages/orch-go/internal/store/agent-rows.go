@@ -76,15 +76,9 @@ func rowExists(ctx context.Context, q queryer, table, id string) (bool, error) {
 
 // agentByIDIn returns the agent with this id, or nil when the store holds none.
 func agentByIDIn(ctx context.Context, q queryer, id string) (*types.AgentRow, error) {
-	joined, found, err := queryRow(ctx, q, selectAgentsQuery+" WHERE "+AgentsTable+".id = ?", []any{id}, scanJoinedAgent)
-	if err != nil || !found {
-		return nil, err
-	}
-	if err != nil {
-		return nil, err
-	}
-	row := agentRowOf(joined)
-	return &row, nil
+	return queryRecord(ctx, q, selectAgentsQuery+" WHERE "+AgentsTable+".id = ?", []any{id}, scanJoinedAgent, func(joined joinedAgent) (types.AgentRow, error) {
+		return agentRowOf(joined), nil
+	})
 }
 
 // AgentByIDIn returns the agent with this id inside tx, or nil when the store holds none.
@@ -446,14 +440,9 @@ func OriginOfIn(ctx context.Context, tx *sql.Tx, agentID string) (*types.AgentOr
 
 // originOf reads the origin row of agentID, or nil when it has none.
 func originOf(ctx context.Context, q queryer, agentID string) (*types.AgentOrigin, error) {
-	row, found, err := queryRow(ctx, q, "SELECT "+AgentOriginsColumns+" FROM "+AgentOriginsTable+" WHERE agent_id = ?", []any{agentID}, ScanAgentOrigins)
-	if err != nil || !found {
-		return nil, err
-	}
-	if err != nil {
-		return nil, err
-	}
-	return &types.AgentOrigin{AskedBy: types.HostId(row.AskedByHostID), Spawner: row.SpawnerID}, nil
+	return agentRecord(ctx, q, AgentOriginsTable, AgentOriginsColumns, "", agentID, ScanAgentOrigins, func(row AgentOriginsRow) (types.AgentOrigin, error) {
+		return types.AgentOrigin{AskedBy: types.HostId(row.AskedByHostID), Spawner: row.SpawnerID}, nil
+	})
 }
 
 // askingHostRow is one agent another host asked this one to run, with that host's name when this store knows it.
@@ -511,11 +500,9 @@ func SetProjectIn(ctx context.Context, tx *sql.Tx, agentID, path string) error {
 
 // ProjectOf returns the project directory agentID was launched for. Nil for an agent orch did not launch.
 func (s *Store) ProjectOf(ctx context.Context, agentID string) (*string, error) {
-	row, found, err := queryRow(ctx, s.db, "SELECT "+AgentProjectsColumns+" FROM "+AgentProjectsTable+" WHERE agent_id = ?", []any{agentID}, ScanAgentProjects)
-	if err != nil || !found {
-		return nil, err
-	}
-	return &row.Path, nil
+	return agentRecord(ctx, s.db, AgentProjectsTable, AgentProjectsColumns, "", agentID, ScanAgentProjects, func(row AgentProjectsRow) (string, error) {
+		return row.Path, nil
+	})
 }
 
 // RenameAgent relabels an agent by its immutable id; names are intentionally non-unique. It answers whether the
@@ -778,15 +765,10 @@ func HostByIDIn(ctx context.Context, tx *sql.Tx, id orchd.HostId) (*orchd.HostId
 
 // hostByID reads one registered host, or nil when it has none.
 func hostByID(ctx context.Context, q queryer, id orchd.HostId) (*orchd.HostIdentity, error) {
-	row, found, err := queryRow(ctx, q, "SELECT "+HostsColumns+" FROM "+HostsTable+" WHERE id = ?", []any{id}, ScanHosts)
-	if err != nil || !found {
-		return nil, err
-	}
-	if err != nil {
-		return nil, err
-	}
-	if !host.IsHostOs(row.Os) {
-		return nil, fmt.Errorf("host %s has an unknown os %s", id, row.Os)
-	}
-	return &orchd.HostIdentity{Id: row.ID, Name: row.Name, Os: orchd.HostOs(row.Os)}, nil
+	return queryRecord(ctx, q, "SELECT "+HostsColumns+" FROM "+HostsTable+" WHERE id = ?", []any{id}, ScanHosts, func(row HostsRow) (orchd.HostIdentity, error) {
+		if !host.IsHostOs(row.Os) {
+			return orchd.HostIdentity{}, fmt.Errorf("host %s has an unknown os %s", id, row.Os)
+		}
+		return orchd.HostIdentity{Id: row.ID, Name: row.Name, Os: orchd.HostOs(row.Os)}, nil
+	})
 }

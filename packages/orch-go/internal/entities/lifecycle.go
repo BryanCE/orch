@@ -28,35 +28,53 @@ func AgentTargetMatches(view orchd.AgentView, panes HerePanes, target string) bo
 // ResolveAgentView resolves a target against composed agent views, preferring live matches and
 // refusing an ambiguous target.
 func ResolveAgentView(views []orchd.AgentView, panes HerePanes, presence map[string]orchd.PresenceEntry, target string) (*orchd.AgentView, error) {
-	candidates := make([]orchd.AgentView, 0)
-	for _, view := range views {
-		entry, hasPresence := presence[view.Id]
-		address := shared.AddressOf(view, presence)
-		if AgentTargetMatches(view, panes, target) || address == target {
-			if !hasPresence || entry.Liveness != "dead" {
-				candidates = append(candidates, view)
-			}
+	return oneTarget(views, target,
+		func(view orchd.AgentView) bool {
+			return AgentTargetMatches(view, panes, target) || shared.AddressOf(view, presence) == target
+		},
+		func(view orchd.AgentView) bool {
+			entry, found := presence[view.Id]
+			return !found || entry.Liveness != "dead"
+		},
+		func(view orchd.AgentView) types.AmbiguousCandidate {
+			return types.AmbiguousCandidate{Key: view.Id, Name: &view.Name}
+		},
+	)
+}
+
+// oneTarget is the item a target names: the live matches when any are live, else every match. None
+// is nil, and two or more is an ambiguity refusal naming each.
+func oneTarget[T any](items []T, target string, matches func(T) bool, live func(T) bool, candidate func(T) types.AmbiguousCandidate) (*T, error) {
+	found := targetMatches(items, matches, live)
+	if len(found) > 1 {
+		candidates := make([]types.AmbiguousCandidate, 0, len(found))
+		for _, item := range found {
+			candidates = append(candidates, candidate(item))
 		}
+		return nil, refusal.AmbiguousTargetRefusal(target, candidates)
 	}
-	if len(candidates) == 0 {
-		for _, view := range views {
-			entry, hasPresence := presence[view.Id]
-			if (AgentTargetMatches(view, panes, target) || shared.AddressOf(view, presence) == target) && hasPresence && entry.Liveness == "dead" {
-				candidates = append(candidates, view)
-			}
-		}
-	}
-	if len(candidates) > 1 {
-		ambiguous := make([]types.AmbiguousCandidate, 0, len(candidates))
-		for _, view := range candidates {
-			ambiguous = append(ambiguous, types.AmbiguousCandidate{Key: view.Id, Name: &view.Name})
-		}
-		return nil, refusal.AmbiguousTargetRefusal(target, ambiguous)
-	}
-	if len(candidates) == 0 {
+	if len(found) == 0 {
 		return nil, nil
 	}
-	return &candidates[0], nil
+	return &found[0], nil
+}
+
+func targetMatches[T any](items []T, matches func(T) bool, live func(T) bool) []T {
+	all := make([]T, 0)
+	active := make([]T, 0)
+	for _, item := range items {
+		if !matches(item) {
+			continue
+		}
+		all = append(all, item)
+		if live(item) {
+			active = append(active, item)
+		}
+	}
+	if len(active) > 0 {
+		return active
+	}
+	return all
 }
 
 // TargetResolution is one resolution step's answer: the inventory row it found, the composed
@@ -70,33 +88,17 @@ type TargetResolution struct {
 // DirectEntity finds a direct inventory hit by key, pane id, or name. A live row beats a dead
 // one; two live rows is an ambiguity, never a guess.
 func directEntity(entities []orchd.Entity, target string) (*orchd.Entity, error) {
-	direct := make([]orchd.Entity, 0)
-	live := make([]orchd.Entity, 0)
-	for _, entity := range entities {
-		match := entity.Key == target || entity.PaneId != nil && *entity.PaneId == target || entity.Name != nil && *entity.Name == target
-		if !match {
-			continue
-		}
-		direct = append(direct, entity)
-		if entity.Presence == nil || entity.Presence.Liveness != "dead" {
-			live = append(live, entity)
-		}
-	}
-	matches := direct
-	if len(live) > 0 {
-		matches = live
-	}
-	if len(matches) > 1 {
-		candidates := make([]types.AmbiguousCandidate, 0, len(matches))
-		for _, entity := range matches {
-			candidates = append(candidates, types.AmbiguousCandidate{Key: entity.Key, Name: entity.Name, Detail: entity.TabLabel})
-		}
-		return nil, refusal.AmbiguousTargetRefusal(target, candidates)
-	}
-	if len(matches) == 0 {
-		return nil, nil
-	}
-	return &matches[0], nil
+	return oneTarget(entities, target,
+		func(entity orchd.Entity) bool {
+			return entity.Key == target || entity.PaneId != nil && *entity.PaneId == target || entity.Name != nil && *entity.Name == target
+		},
+		func(entity orchd.Entity) bool {
+			return entity.Presence == nil || entity.Presence.Liveness != "dead"
+		},
+		func(entity orchd.Entity) types.AmbiguousCandidate {
+			return types.AmbiguousCandidate{Key: entity.Key, Name: entity.Name, Detail: entity.TabLabel}
+		},
+	)
 }
 
 // CanonicalForStalePane prefers the bridge's canonical presence identity for a pane whose
@@ -225,13 +227,9 @@ func LifecycleResolutionFor(ctx context.Context, orchDir types.OrchDir, db *stor
 			views[key] = view
 		}
 	}
-	loadedPresence, err := presence.LoadPresence(ctx, db)
+	loadedEntries, err := presence.PresenceList(ctx, db)
 	if err != nil {
 		return LifecycleResolution{}, err
-	}
-	loadedEntries := make([]orchd.PresenceEntry, 0, len(loadedPresence))
-	for _, entry := range loadedPresence {
-		loadedEntries = append(loadedEntries, entry)
 	}
 	presence := shared.IndexPresenceByID(loadedEntries)
 	panes, err := backends.HerePanes(ctx, db, mapKeys(views))

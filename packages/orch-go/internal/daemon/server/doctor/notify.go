@@ -3,13 +3,11 @@ package doctor
 import (
 	"context"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
-	"net/http"
 	"net/url"
 	"os"
 	"regexp"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/host"
@@ -28,23 +26,6 @@ var notifyRequiredField = regexp.MustCompile(`requires (\\w+)$`)
 func notifyExists(path string) bool {
 	_, err := os.Stat(path)
 	return err == nil
-}
-
-// notifyPost posts a body to a URL, for the webhook notifier the doctor probes.
-func notifyPost(ctx context.Context, target string, contentType string, body string, timeout time.Duration) (bool, error) {
-	ctx, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, target, strings.NewReader(body))
-	if err != nil {
-		return false, err
-	}
-	request.Header.Set("Content-Type", contentType)
-	response, err := http.DefaultClient.Do(request)
-	if err != nil {
-		return false, err
-	}
-	defer response.Body.Close()
-	return response.StatusCode >= 200 && response.StatusCode < 300, nil
 }
 
 // CheckNotifications reports whether this host has a way to show a desktop notification.
@@ -98,7 +79,7 @@ func CheckNotifiers(ctx context.Context, orchDir types.OrchDir, current *types.O
 			return notify.SoundAvailable(os.Getenv)
 		},
 		PlayDing: func(context.Context) bool { return false },
-		Fetch:    notifyPost,
+		Fetch:    notify.PostWebhook,
 	})
 	failures := []string{}
 	warnings := []string{}

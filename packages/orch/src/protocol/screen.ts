@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { variant } from "./shapes/text.ts";
 
 /**
  *  `snapshot` is the whole screen and its scrollback, serialized: a viewer resets its terminal
@@ -9,16 +10,13 @@ import { z } from "zod";
  *  UTF-8 with a streaming decoder, so a chunk never splits a character, and JSON carries any
  *  string. */
 export const SCREEN_CHUNK = z.discriminatedUnion("kind", [
-  z.object({
-    kind: z.literal("snapshot").describe("The piece contains a full screen snapshot and scrollback."),
+  variant("snapshot", "The piece contains a full screen snapshot and scrollback.", {
     data: z.string().describe("The serialized screen snapshot and scrollback."),
   }).strict().readonly(),
-  z.object({
-    kind: z.literal("data").describe("The piece contains screen output since the previous piece."),
+  variant("data", "The piece contains screen output since the previous piece.", {
     data: z.string().describe("The agent's screen output since the previous piece."),
   }).strict().readonly(),
-  z.object({
-    kind: z.literal("end").describe("The piece marks the end of the screen stream."),
+  variant("end", "The piece marks the end of the screen stream.", {
     reason: z.string().describe("Why the screen stream ended."),
   }).strict().readonly(),
 ]).meta({ id: "ScreenChunk", description: "One piece of an agent's screen as it reaches a viewer." });

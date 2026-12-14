@@ -69,16 +69,7 @@ func SelectDefaultModel(p Prompter, harnessID string, offered []orchd.HarnessMod
 	if len(offered) == 0 {
 		return nil, fmt.Errorf("%s enumerated no models", harnessID)
 	}
-	specs := make([]string, len(offered))
-	options := make([]PromptOption, len(offered))
-	for i, model := range offered {
-		specs[i] = model.Spec
-		label := model.Spec
-		if model.Label != nil && *model.Label != "" {
-			label = *model.Label + " · " + model.Spec
-		}
-		options[i] = PromptOption{Value: model.Spec, Label: label}
-	}
+	specs, options := modelOptions(offered)
 	initial := specs[0]
 	var restored *string
 	if suggested != nil {
@@ -127,6 +118,20 @@ func SelectCouncilModels(p Prompter, harnessID string, offered []orchd.HarnessMo
 	return pickFromCatalogue(p, harnessID, "Council members on "+harnessID+", one per model", "none = no member on "+harnessID, offered, already)
 }
 
+func modelOptions(offered []orchd.HarnessModel) ([]string, []PromptOption) {
+	specs := make([]string, len(offered))
+	options := make([]PromptOption, len(offered))
+	for i, model := range offered {
+		specs[i] = model.Spec
+		label := model.Spec
+		if model.Label != nil && *model.Label != "" {
+			label = *model.Label + " · " + model.Spec
+		}
+		options[i] = PromptOption{Value: model.Spec, Label: label}
+	}
+	return specs, options
+}
+
 func pickFromCatalogue(p Prompter, harnessID, message, none string, offered []orchd.HarnessModel, already []string) (*[]string, error) {
 	if len(offered) == 0 {
 		return &[]string{}, nil
@@ -135,21 +140,15 @@ func pickFromCatalogue(p Prompter, harnessID, message, none string, offered []or
 	for _, entry := range already {
 		checked[entry] = struct{}{}
 	}
-	options := make([]PromptOption, len(offered))
-	specs := make([]string, len(offered))
+	specs, options := modelOptions(offered)
 	for i, model := range offered {
-		specs[i] = model.Spec
-		label := model.Spec
-		if model.Label != nil && *model.Label != "" {
-			label = *model.Label + " · " + model.Spec
-		}
 		isChecked := false
 		for _, name := range modelNames(model) {
 			if _, ok := checked[name]; ok {
 				isChecked = true
 			}
 		}
-		options[i] = PromptOption{Value: model.Spec, Label: label, Checked: &isChecked}
+		options[i].Checked = &isChecked
 	}
 	if len(offered) > modelPickerMaxItems {
 		message += fmt.Sprintf(" (%d available; type to search or browse, %s)", len(offered), none)

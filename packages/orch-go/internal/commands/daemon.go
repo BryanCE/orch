@@ -139,20 +139,27 @@ func requestTimeoutMs(services types.DaemonClient, timeoutMs *int64) (int64, err
 
 // CallDaemon makes one write to orchd, carrying the caller's credential; orchd stamps the actor from it. It returns the refusal text a human should read; the caller owns what an unreachable daemon costs. Use WriteRpc when that cost is the whole command.
 func CallDaemon[R any](ctx context.Context, services types.DaemonClient, method string, params any, gov types.WriteGovernance, timeoutMs *int64) (R, error) {
+	return daemonCall[R](ctx, services, method, params, &gov, timeoutMs)
+}
+
+func daemonCall[R any](ctx context.Context, services types.DaemonClient, method string, params any, gov *types.WriteGovernance, timeoutMs *int64) (R, error) {
 	var zero R
 	directory := services.OrchDir
 	limit, err := requestTimeoutMs(services, timeoutMs)
 	if err != nil {
 		return zero, err
 	}
-	enriched, err := governed(params, gov)
-	if err != nil {
-		return zero, err
+	request := params
+	if gov != nil {
+		request, err = governed(params, *gov)
+		if err != nil {
+			return zero, err
+		}
 	}
 	if err := client.EnsureDaemon(ctx, os.Getenv, directory, services.Logger, Stdout); err != nil {
 		return zero, client.TranslateDaemonError(os.Getenv, directory, err)
 	}
-	result, err := client.RpcCall[R](ctx, string(directory), method, enriched, limit)
+	result, err := client.RpcCall[R](ctx, string(directory), method, request, limit)
 	if err != nil {
 		return zero, client.TranslateDaemonError(os.Getenv, directory, err)
 	}
@@ -171,20 +178,7 @@ func WriteRpc[R any](ctx context.Context, services types.DaemonClient, method st
 
 // AskDaemon makes one read from orchd. Nothing is stamped: a read carries no governance. It returns the refusal text; the caller owns what an unreachable daemon costs.
 func AskDaemon[R any](ctx context.Context, services types.DaemonClient, method string, params any, timeoutMs *int64) (R, error) {
-	var zero R
-	directory := services.OrchDir
-	limit, err := requestTimeoutMs(services, timeoutMs)
-	if err != nil {
-		return zero, err
-	}
-	if err := client.EnsureDaemon(ctx, os.Getenv, directory, services.Logger, Stdout); err != nil {
-		return zero, client.TranslateDaemonError(os.Getenv, directory, err)
-	}
-	result, err := client.RpcCall[R](ctx, string(directory), method, params, limit)
-	if err != nil {
-		return zero, client.TranslateDaemonError(os.Getenv, directory, err)
-	}
-	return result, nil
+	return daemonCall[R](ctx, services, method, params, nil, timeoutMs)
 }
 
 // ReadRpc is the daemon read whose failure ends the command.

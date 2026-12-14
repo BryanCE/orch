@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
 	"github.com/BryanCE/orch/packages/orch-go/internal/config"
 	"github.com/BryanCE/orch/packages/orch-go/internal/control"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -66,7 +67,7 @@ func TestPaneNameFromAdapterAndKey(t *testing.T) {
 
 func TestForegroundReadsProcessInfo(t *testing.T) {
 	backend, _ := newTestBackend(replyWith(`{"result":{"process_info":{"shell_pid":123,"foreground_process_group_id":456,"foreground_processes":[{"name":"vim"},{}]}}}`))
-	got, err := backend.foreground.Read(context.Background(), "p1")
+	got, err := (*backend.Foreground()).Read(context.Background(), "p1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,7 +83,7 @@ func TestPlacementOpenSplitsTargetPane(t *testing.T) {
 	backend, recorder := newTestBackend(replyWith(`{"pane":{"pane_id":"p9"}}`))
 	target := herdrHandle("p1")
 	right := types.BackendSplitRight
-	got, err := backend.placementR.Open(context.Background(), types.PlacementRequest[herdrHandle]{
+	got, err := (*backend.Placement()).Open(context.Background(), types.PlacementRequest[herdrHandle]{
 		Cwd:          "/w",
 		Workspace:    testString("ws"),
 		Split:        &right,
@@ -102,7 +103,7 @@ func TestPlacementOpenSplitsTargetPane(t *testing.T) {
 
 func TestPlacementOpenNeedsWorkspaceForNewTab(t *testing.T) {
 	backend, _ := newTestBackend(nil)
-	_, err := backend.placementR.Open(context.Background(), types.PlacementRequest[herdrHandle]{Cwd: "/w"})
+	_, err := (*backend.Placement()).Open(context.Background(), types.PlacementRequest[herdrHandle]{Cwd: "/w"})
 	if err == nil || err.Error() != "no herdr workspace was resolved for this placement" {
 		t.Fatalf("err = %v", err)
 	}
@@ -111,7 +112,7 @@ func TestPlacementOpenNeedsWorkspaceForNewTab(t *testing.T) {
 func TestGroupHomeCreateReadsTabAndRootPane(t *testing.T) {
 	backend, recorder := newTestBackend(replyWith(`{"tab":{"tab_id":"t1","label":"work"},"root_pane":{"pane_id":"p1"}}`))
 	label := "work"
-	got, err := backend.groupHome.Create(context.Background(), types.CreateGroupRequest{Workspace: testString("ws"), Cwd: "/w", Label: &label})
+	got, err := (*backend.GroupHome()).Create(context.Background(), types.CreateGroupRequest{Workspace: testString("ws"), Cwd: "/w", Label: &label})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,7 +128,7 @@ func TestGroupHomeCreateReadsTabAndRootPane(t *testing.T) {
 func TestSpaceHomeCreateLabelsWorkspaceForSubject(t *testing.T) {
 	backend, recorder := newTestBackend(replyWith(`{"workspace":{"workspace_id":"w1"},"root_pane":{"tab_id":"t1","pane_id":"p1"}}`))
 	subject := types.HomeSubject{Kind: types.HomeSubjectSpace, ID: "Alpha Team"}
-	got, err := backend.spaceHome.Create(context.Background(), subject, types.CreateHomeRequest{Cwd: "/w"})
+	got, err := (*backend.SpaceHome()).Create(context.Background(), subject, types.CreateHomeRequest{Cwd: "/w"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -141,9 +142,7 @@ func TestSpaceHomeCreateLabelsWorkspaceForSubject(t *testing.T) {
 
 func TestReportGoneHandleBecomesAgentGone(t *testing.T) {
 	code := "pane_not_found"
-	err := reportGoneHandle("p1", func() error {
-		return &HerdrCommandError{Code: &code, Message: "gone"}
-	})
+	err := backends.GoneHandle[*HerdrCommandError](func() error { return &HerdrCommandError{Code: &code, Message: "gone"} }, "p1", "herdr", GoneHandleCodes, func(command *HerdrCommandError) *string { return command.Code })
 	var gone *control.AgentGoneError
 	if !errors.As(err, &gone) {
 		t.Fatalf("err = %#v, want an AgentGoneError", err)
@@ -152,7 +151,7 @@ func TestReportGoneHandleBecomesAgentGone(t *testing.T) {
 
 func TestSubmitRunsTextInPane(t *testing.T) {
 	backend, recorder := newTestBackend(nil)
-	if err := backend.agentInput.Submit(context.Background(), "p1", "hello"); err != nil {
+	if err := (*backend.AgentInput()).Submit(context.Background(), "p1", "hello"); err != nil {
 		t.Fatal(err)
 	}
 	if !slices.Equal(recorder.Calls[0].Args, []string{"pane", "run", "p1", "hello"}) {

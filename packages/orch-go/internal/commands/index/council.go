@@ -62,19 +62,21 @@ func deliveryOf(key, member, id string, ack orchd.DeliveryAck, action commands.D
 	return commands.Delivery{Target: key, Name: member, Action: action, ID: id, Ack: types.DeliveryAck(ack)}
 }
 
+func sendCouncilRequest[R any, P any](ctx context.Context, client types.DaemonClient, method string, params P) (R, error) {
+	return commands.WriteRpc[R](ctx, client, method, params, types.WriteGovernance{}, nil)
+}
+
 // sendRound sends a round and reports each member's delivery.
 func sendRound(ctx context.Context, client types.DaemonClient, params wire.CouncilRoundParams, asJSON bool) error {
-	sent, err := commands.WriteRpc[wire.CouncilRoundResult](ctx, client, "council-round", params, types.WriteGovernance{}, nil)
+	sent, err := sendCouncilRequest[wire.CouncilRoundResult, wire.CouncilRoundParams](ctx, client, "council-round", params)
 	if err != nil {
 		return err
 	}
-	if asJSON {
-		return commands.PrintJSON(sent, false)
+	if err := printCouncilDeliveries(sent, sent.Deliveries, asJSON, commands.DeliveryActionDispatch); err != nil {
+		return err
 	}
-	for _, delivery := range sent.Deliveries {
-		if err := commands.WriteDelivery(deliveryOf(delivery.Key, delivery.Member, delivery.Id, delivery.Ack, commands.DeliveryActionDispatch), commands.DeliveryOptions{JSON: false}); err != nil {
-			return err
-		}
+	if asJSON {
+		return nil
 	}
 	stop, err := stopOf(sent.Stop)
 	if err != nil {
@@ -186,16 +188,24 @@ func convene(ctx context.Context, services types.Services, invocation cli.Invoca
 	return sendRound(ctx, client, wire.CouncilRoundParams{Name: name, Cwd: params.Cwd, Subject: subject}, request.JSON)
 }
 
-func round(ctx context.Context, services types.Services, invocation cli.Invocation) error {
+func councilTextRequest(invocation cli.Invocation) (name, cwd, text string, err error) {
 	if len(invocation.Positional) < 2 {
-		return usageError(invocation, nil)
+		return "", "", "", usageError(invocation, nil)
 	}
-	name, words := invocation.Positional[0], invocation.Positional[1:]
-	cwd, err := councilCwd(invocation)
+	name = invocation.Positional[0]
+	cwd, err = councilCwd(invocation)
+	if err != nil {
+		return "", "", "", err
+	}
+	return name, cwd, strings.Join(invocation.Positional[1:], " "), nil
+}
+
+func round(ctx context.Context, services types.Services, invocation cli.Invocation) error {
+	name, cwd, text, err := councilTextRequest(invocation)
 	if err != nil {
 		return err
 	}
-	subject, err := subjectOf(invocation, strings.Join(words, " "))
+	subject, err := subjectOf(invocation, text)
 	if err != nil {
 		return err
 	}
@@ -204,25 +214,20 @@ func round(ctx context.Context, services types.Services, invocation cli.Invocati
 
 // message sends `orch council message`: one message to every member still writing the current round.
 func message(ctx context.Context, services types.Services, invocation cli.Invocation) error {
-	if len(invocation.Positional) < 2 {
-		return usageError(invocation, nil)
-	}
-	name, words := invocation.Positional[0], invocation.Positional[1:]
-	cwd, err := councilCwd(invocation)
+	name, cwd, text, err := councilTextRequest(invocation)
 	if err != nil {
 		return err
 	}
-	sent, err := commands.WriteRpc[wire.CouncilMessageResult](ctx, commands.DaemonClientOf(services), "council-message", wire.CouncilMessageParams{Name: name, Cwd: cwd, Text: strings.Join(words, " ")}, types.WriteGovernance{}, nil)
+	sent, err := sendCouncilRequest[wire.CouncilMessageResult, wire.CouncilMessageParams](ctx, commands.DaemonClientOf(services), "council-message", wire.CouncilMessageParams{Name: name, Cwd: cwd, Text: text})
 	if err != nil {
 		return err
 	}
-	if invocation.Flags.Has("--json") {
-		return commands.PrintJSON(sent, false)
+	asJSON := invocation.Flags.Has("--json")
+	if err := printCouncilDeliveries(sent, sent.Deliveries, asJSON, commands.DeliveryActionMessage); err != nil {
+		return err
 	}
-	for _, delivery := range sent.Deliveries {
-		if err := commands.WriteDelivery(deliveryOf(delivery.Key, delivery.Member, delivery.Id, delivery.Ack, commands.DeliveryActionMessage), commands.DeliveryOptions{JSON: false}); err != nil {
-			return err
-		}
+	if asJSON {
+		return nil
 	}
 	for _, refusal := range sent.Refused {
 		fmt.Fprintf(os.Stdout, "The message did not reach %s: %s\n", refusal.Member, refusal.Reason)
@@ -428,24 +433,25 @@ func closeCommand(ctx context.Context, services types.Services, invocation cli.I
 	return nil
 }
 
+func printCouncilDeliveries[T any](result T, deliveries []orchd.CouncilDelivery, asJSON bool, action commands.DeliveryAction) error {
+	if asJSON {
+		return commands.PrintJSON(result, false)
+	}
+	for _, delivery := range deliveries {
+		if err := commands.WriteDelivery(deliveryOf(delivery.Key, delivery.Member, delivery.Id, delivery.Ack, action), commands.DeliveryOptions{JSON: false}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // CmdCouncil runs `orch council <convene|round|message|scores|close>`.
 func CmdCouncil(ctx context.Context, services types.Services, args []string) error {
-	invocation, err := commands.ParseCommand("council", args)
-	if err != nil {
-		return err
-	}
-	switch invocation.Command.Name {
-	case "convene":
-		return convene(ctx, services, invocation)
-	case "round":
-		return round(ctx, services, invocation)
-	case "message":
-		return message(ctx, services, invocation)
-	case "scores":
-		return scoresCommand(ctx, services, invocation)
-	case "close":
-		return closeCommand(ctx, services, invocation)
-	default:
-		return usageError(invocation, nil)
-	}
+	return commands.RunSubcommand(ctx, services, "council", args, commands.Subcommands{
+		"convene": convene,
+		"round":   round,
+		"message": message,
+		"scores":  scoresCommand,
+		"close":   closeCommand,
+	})
 }

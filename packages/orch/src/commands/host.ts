@@ -3,7 +3,7 @@
 // types it.
 import { confirm, isCancel } from "@clack/prompts";
 import { askDaemon, readRpc } from "./daemon.ts";
-import { parseCommand } from "./registry.ts";
+import { parseCommandJson } from "./registry.ts";
 import { whoAmI } from "./self.ts";
 import { die } from "./target.ts";
 import { openSettingsSession } from "./settings-session.ts";
@@ -248,8 +248,7 @@ function pinnedOrigin(invocation: Invocation): HostId {
 }
 
 export async function cmdHost(services: Services, args: string[]): Promise<void> {
-  const invocation = parseCommand("host", args);
-  const json = invocation.flags.has("--json");
+  const { invocation, json } = parseCommandJson("host", args);
   switch (invocation.command.name) {
     case "add": return addHost(services, invocation);
     case "key": return printHostKey(services, requiredWord(invocation, 0));

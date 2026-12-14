@@ -111,21 +111,25 @@ func indent(out *strings.Builder, depth int) {
 	out.WriteString(strings.Repeat(issueIndent, depth))
 }
 
-func writeIssues(out *strings.Builder, issues []Issue, depth int) {
-	if len(issues) == 0 {
+func writeList[T any](out *strings.Builder, items []T, depth int, write func(out *strings.Builder, item T, depth int)) {
+	if len(items) == 0 {
 		out.WriteString("[]")
 		return
 	}
 	out.WriteByte('[')
-	for index, each := range issues {
+	for index, item := range items {
 		if index > 0 {
 			out.WriteByte(',')
 		}
 		indent(out, depth+1)
-		writeIssue(out, each, depth+1)
+		write(out, item, depth+1)
 	}
 	indent(out, depth)
 	out.WriteByte(']')
+}
+
+func writeIssues(out *strings.Builder, issues []Issue, depth int) {
+	writeList(out, issues, depth, writeIssue)
 }
 
 func writeIssue(out *strings.Builder, each Issue, depth int) {
@@ -140,20 +144,7 @@ func writeIssue(out *strings.Builder, each Issue, depth int) {
 		case []Issue:
 			writeIssues(out, value, depth+1)
 		case [][]Issue:
-			if len(value) == 0 {
-				out.WriteString("[]")
-				break
-			}
-			out.WriteByte('[')
-			for index, group := range value {
-				if index > 0 {
-					out.WriteByte(',')
-				}
-				indent(out, depth+2)
-				writeIssues(out, group, depth+2)
-			}
-			indent(out, depth+1)
-			out.WriteByte(']')
+			writeList(out, value, depth+1, writeIssues)
 		}
 		out.WriteByte(',')
 	}

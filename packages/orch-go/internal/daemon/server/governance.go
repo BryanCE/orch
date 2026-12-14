@@ -10,6 +10,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
 	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 // stampGovernance resolves who a governed write comes from and stamps its raw params.
@@ -100,16 +101,7 @@ func GovernedOrPeer(state *DaemonState, handler types.RpcHandler) types.RpcHandl
 
 func withoutActor(value *schema.Value) {
 	for _, key := range []string{"actor", "actorSpace", "actorIsOperator"} {
-		if _, exists := value.Fields[key]; !exists {
-			continue
-		}
-		delete(value.Fields, key)
-		for index, current := range value.Keys {
-			if current == key {
-				value.Keys = append(value.Keys[:index], value.Keys[index+1:]...)
-				break
-			}
-		}
+		util.RemoveObjectField(value, key)
 	}
 }
 

@@ -5,7 +5,6 @@ package index
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"math/rand/v2"
@@ -25,6 +24,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn/project"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/tabs"
 	grantsregistry "github.com/BryanCE/orch/packages/orch-go/internal/grants/registry"
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
@@ -66,15 +66,6 @@ func callerProject(ctx context.Context, state *server.DaemonState, caller *strin
 	}
 	settings, err := state.Services.SettingsFor(&directory)
 	return directory, settings, err
-}
-
-func spawnLogFields(values map[string]string) map[string]types.LogValue {
-	fields := make(map[string]types.LogValue, len(values))
-	for key, value := range values {
-		encoded, _ := json.Marshal(value)
-		fields[key] = types.LogValue(encoded)
-	}
-	return fields
 }
 
 // daemonContext is what server code needs to reach orchd or a plexer.
@@ -319,6 +310,27 @@ func fleetSettings(settings spawn.SpawnSettings) types.OrchSettings {
 	return types.OrchSettings{Fleet: settings.Fleet}
 }
 
+// admit loads the live fleet and applies the spawn policy.
+func admit(ctx context.Context, db *store.Store, settingsFile types.OrchSettings, space *string, count int64, callerID *string) (admission.LiveFleet, error) {
+	fleet, err := admission.LiveFleetOf(ctx, db)
+	if err != nil {
+		return admission.LiveFleet{}, err
+	}
+	if err := admission.AssertSpawnPolicy(settingsFile, space, count, fleet.Views, fleet.Presence, callerID); err != nil {
+		return admission.LiveFleet{}, err
+	}
+	return fleet, nil
+}
+
+// claimNames claims each planned agent name in the fleet's space.
+func claimNames(fleet admission.LiveFleet, agents []spawn.SpawnAgentPlan, space *string) ([]string, error) {
+	names := make([]string, len(agents))
+	for index, agent := range agents {
+		names[index] = agent.Name
+	}
+	return admission.ClaimSpawnNames(fleet.Views, fleet.Presence, names, space)
+}
+
 // executeHeadlessSpawn launches headless agents. Headless agents run their prompt and exit. An agent
 // in a process orchd holds, on a linked host or here, is shown in a pane of the caller's own plexer.
 func executeHeadlessSpawn(ctx context.Context, state *server.DaemonState, deps Deps, params wire.SpawnParams, caller admission.CallerSelf, settings spawn.SpawnSettings, environment agentEnvironment, notes *spawn.SpawnNotes) (SpawnResult, error) {
@@ -335,11 +347,8 @@ func executeHeadlessSpawn(ctx context.Context, state *server.DaemonState, deps D
 	// Headless agents have no placement environment; without an explicit space, use NULL rather
 	// than inventing a space that the caller's environment does not belong to.
 	space := settings.Space
-	fleet, err := admission.LiveFleetOf(ctx, db)
+	fleet, err := admit(ctx, db, settingsFile, space, int64(len(settings.Agents)), caller.Id)
 	if err != nil {
-		return SpawnResult{}, err
-	}
-	if err := admission.AssertSpawnPolicy(settingsFile, space, int64(len(settings.Agents)), fleet.Views, fleet.Presence, caller.Id); err != nil {
 		return SpawnResult{}, err
 	}
 	if err := assertHeadlessCapacity(settingsFile, settings, space, fleet); err != nil {
@@ -351,11 +360,7 @@ func executeHeadlessSpawn(ctx context.Context, state *server.DaemonState, deps D
 		return SpawnResult{}, err
 	}
 	created := []types.CreatedAgent{}
-	agentNames := make([]string, len(settings.Agents))
-	for i, agent := range settings.Agents {
-		agentNames[i] = agent.Name
-	}
-	names, err := admission.ClaimSpawnNames(fleet.Views, fleet.Presence, agentNames, space)
+	names, err := claimNames(fleet, settings.Agents, space)
 	if err != nil {
 		return SpawnResult{}, err
 	}
@@ -383,7 +388,7 @@ func executeHeadlessSpawn(ctx context.Context, state *server.DaemonState, deps D
 			// "failed" retries the whole spawn and ends up with a duplicate fleet.
 			message := util.ErrorMessage(err)
 			spawn.DiscardUnusedWorkspace(deps.Process, services.Logger, settings.Worktree, worktree)
-			services.Logger.Error("spawn.failed", spawnLogFields(map[string]string{"backend": settings.Backend, "name": name, "error": message}), nil)
+			services.Logger.Error("spawn.failed", orchlog.Fields(map[string]any{"backend": settings.Backend, "name": name, "error": message}), nil)
 			notes.Push(settings.Backend + " spawn failed for " + name + ": " + message)
 			break
 		}
@@ -553,6 +558,16 @@ type groupPlace struct {
 	firstSplit types.TileFirstSplit
 }
 
+// recordFailure reports one failed spawn step and adds its note and failure text.
+// recordFailure records one agent's failed step: log gets its name and error, the notes a warning
+// that the step named noted failed, and failures the line that the step named failed failed.
+func recordFailure(log func(fields map[string]types.LogValue), name string, err error, noted, failed string, notes *spawn.SpawnNotes, failures *[]string) {
+	message := util.ErrorMessage(err)
+	log(orchlog.Fields(map[string]any{"name": name, "error": message}))
+	notes.Push("warning: could not " + noted + " " + name + ": " + message)
+	*failures = append(*failures, "could not "+failed+" "+name+": "+message)
+}
+
 // placeRemainingAgents places every prepared agent after the first, which already holds the group's
 // root. A place that fails to open costs that agent, never the group. It returns each failure.
 func placeRemainingAgents(ctx context.Context, state *server.DaemonState, backend types.Backend[types.BackendHandle], prepared []types.PreparedAgent, place groupPlace, notes *spawn.SpawnNotes) []string {
@@ -561,10 +576,9 @@ func placeRemainingAgents(ctx context.Context, state *server.DaemonState, backen
 		item := &prepared[index]
 		handle, skipped, err := placeOne(ctx, backend, item, place)
 		if err != nil {
-			message := util.ErrorMessage(err)
-			state.Services.Logger.Warn("spawn.place-failed", spawnLogFields(map[string]string{"name": item.Name, "error": message}), nil)
-			notes.Push("warning: could not place " + item.Name + ": " + message)
-			failures = append(failures, "could not place "+item.Name+": "+message)
+			recordFailure(func(fields map[string]types.LogValue) {
+				state.Services.Logger.Warn("spawn.place-failed", fields, nil)
+			}, item.Name, err, "place", "place", notes, &failures)
 			item.Handle = nil
 			continue
 		}
@@ -628,10 +642,9 @@ func launchPrepared(ctx context.Context, state *server.DaemonState, prepared []t
 		}
 		agent, err := launchOne(ctx, state, item, plan, where)
 		if err != nil {
-			message := util.ErrorMessage(err)
-			state.Services.Logger.ForAgent(item.Key).Error("spawn.launch-failed", spawnLogFields(map[string]string{"name": item.Name, "error": message}), nil)
-			notes.Push("warning: could not launch agent " + item.Name + ": " + message)
-			failures = append(failures, "could not launch "+item.Name+": "+message)
+			recordFailure(func(fields map[string]types.LogValue) {
+				state.Services.Logger.ForAgent(item.Key).Error("spawn.launch-failed", fields, nil)
+			}, item.Name, err, "launch agent", "launch", notes, &failures)
 			continue
 		}
 		created = append(created, agent)
@@ -826,15 +839,11 @@ func SpawnAgents(ctx context.Context, state *server.DaemonState, deps Deps, para
 	}
 	// Provenance depth and pack size refuse first: before a model is admitted, a backend is resolved
 	// or any space is allocated.
-	fleet, err := admission.LiveFleetOf(ctx, db)
-	if err != nil {
-		return SpawnResult{}, err
-	}
 	space := params.Space
 	if space == nil {
 		space = caller.Space
 	}
-	if err := admission.AssertSpawnPolicy(settingsFile, space, int64(len(params.Agents)), fleet.Views, fleet.Presence, caller.Id); err != nil {
+	if _, err := admit(ctx, db, settingsFile, space, int64(len(params.Agents)), caller.Id); err != nil {
 		return SpawnResult{}, err
 	}
 	environment, err := callerEnvironment(caller)
@@ -953,11 +962,7 @@ func spawnPartition(ctx context.Context, state *server.DaemonState, deps Deps, p
 	if err != nil {
 		return SpawnResult{}, err
 	}
-	agentNames := make([]string, len(settings.Agents))
-	for i, agent := range settings.Agents {
-		agentNames[i] = agent.Name
-	}
-	names, err := admission.ClaimSpawnNames(fleet.Views, fleet.Presence, agentNames, space)
+	names, err := claimNames(fleet, settings.Agents, space)
 	if err != nil {
 		return SpawnResult{}, err
 	}
@@ -1029,19 +1034,17 @@ func growExistingTab(ctx context.Context, state *server.DaemonState, deps Deps, 
 // tabLayout returns the tab's tiling as it reads now: each place, the name the plexer shows for it,
 // and its size.
 func tabLayout(ctx context.Context, backend types.Backend[types.BackendHandle], role types.GroupLayoutRole[types.BackendHandle], group string) ([]tileLayoutPlace, error) {
+	targets, err := spawn.InventoryTargets(ctx, backend)
+	if err != nil {
+		return nil, err
+	}
 	names := map[string]string{}
-	if inventory := backend.PlacementInventory(); inventory != nil {
-		targets, err := (*inventory).List(ctx)
-		if err != nil {
-			return nil, err
+	for _, target := range targets {
+		name := "-"
+		if target.Name != nil {
+			name = *target.Name
 		}
-		for _, target := range targets {
-			name := "-"
-			if target.Name != nil {
-				name = *target.Name
-			}
-			names[fmt.Sprint(target.Handle)] = name
-		}
+		names[fmt.Sprint(target.Handle)] = name
 	}
 	layout, err := backends.ReadGroupLayout(ctx, role, group)
 	if err != nil {

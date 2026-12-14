@@ -148,11 +148,16 @@ func spawnerIDs(ctx context.Context, db *store.Store) (map[string]struct{}, erro
 	if err != nil {
 		return nil, err
 	}
-	set := make(map[string]struct{}, len(ids))
-	for _, id := range ids {
-		set[id] = struct{}{}
+	return StringSet(ids), nil
+}
+
+// StringSet returns the strings as a membership set.
+func StringSet(values []string) map[string]struct{} {
+	set := make(map[string]struct{}, len(values))
+	for _, value := range values {
+		set[value] = struct{}{}
 	}
-	return set, nil
+	return set
 }
 
 // placeAgentIfAny is where an agent runs, or nil when the store holds no such agent.
@@ -188,7 +193,7 @@ func reapedHere(ctx context.Context, db *store.Store, agentID string) (bool, err
 // long as another row points at them. One that still owns a running agent stays open, so the same session coming
 // back finds its fleet. Only an agent here is ever dead without an ending. It answers with the ids ended.
 func EndDeadAgents(ctx context.Context, db *store.Store, now int64) ([]string, error) {
-	presence, err := presenceList(ctx, db)
+	presence, err := PresenceList(ctx, db)
 	if err != nil {
 		return nil, err
 	}
@@ -249,7 +254,7 @@ func keptAfterEnding(ctx context.Context, db *store.Store, agentID string, keepM
 // now, children before parents. An agent a remaining row still points at stays for a later sweep; that is a
 // reference holding, never a failure. It answers with the ids removed.
 func ReapDeadAgentRecords(ctx context.Context, db *store.Store, keepMs, now int64) ([]string, error) {
-	presence, err := presenceList(ctx, db)
+	presence, err := PresenceList(ctx, db)
 	if err != nil {
 		return nil, err
 	}
@@ -434,7 +439,7 @@ func ReapExpiredPresenceDirs(ctx context.Context, root types.OrchDir, db *store.
 	if err != nil {
 		return nil, err
 	}
-	presence, err := presenceList(ctx, db)
+	presence, err := PresenceList(ctx, db)
 	if err != nil {
 		return nil, err
 	}
@@ -656,8 +661,8 @@ func entryFor(view orchd.AgentView, current *heldPresence) (types.PresenceEntry,
 	return entry, nil
 }
 
-// presenceList is the presence entry of every agent, in the order the store lists the agents.
-func presenceList(ctx context.Context, db *store.Store) ([]types.PresenceEntry, error) {
+// PresenceList is the presence entry of every agent, in the order the store lists the agents.
+func PresenceList(ctx context.Context, db *store.Store) ([]types.PresenceEntry, error) {
 	current, err := heldPresenceOf(ctx, db)
 	if err != nil {
 		return nil, err
@@ -679,7 +684,7 @@ func presenceList(ctx context.Context, db *store.Store) ([]types.PresenceEntry, 
 
 // LoadPresence is the presence entry of every agent, by its id.
 func LoadPresence(ctx context.Context, db *store.Store) (map[string]types.PresenceEntry, error) {
-	entries, err := presenceList(ctx, db)
+	entries, err := PresenceList(ctx, db)
 	if err != nil {
 		return nil, err
 	}

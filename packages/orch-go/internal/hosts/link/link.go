@@ -416,7 +416,7 @@ func Call[T any](ctx context.Context, l *HostLink, method string, params any, wa
 	if err != nil {
 		return zero, err
 	}
-	return parseResult[T](method, raw)
+	return wire.DecodeResult[T](method, raw)
 }
 
 // ask asks the host's orchd whatever the link state is.
@@ -426,7 +426,7 @@ func ask[T any](ctx context.Context, l *HostLink, method string, params any) (T,
 	if err != nil {
 		return zero, err
 	}
-	return parseResult[T](method, raw)
+	return wire.DecodeResult[T](method, raw)
 }
 
 // Deliver asks the host's orchd to do something once. A request the link dropped under, or that got
@@ -462,26 +462,13 @@ func Deliver[T any](ctx context.Context, l *HostLink, method string, params any,
 		}
 		raw, err := l.request(ctx, method, params, waitMs, &once)
 		if err == nil {
-			return parseResult[T](method, raw)
+			return wire.DecodeResult[T](method, raw)
 		}
 		var unanswered *LinkUnanswered
 		if !errors.As(err, &unanswered) || l.now() >= *deadline {
 			return zero, err
 		}
 	}
-}
-
-func parseResult[T any](method string, raw json.RawMessage) (T, error) {
-	var zero T
-	checked, err := wire.DaemonResult(method, raw, wire.Protocol())
-	if err != nil {
-		return zero, err
-	}
-	var out T
-	if err := json.Unmarshal(checked, &out); err != nil {
-		return zero, fmt.Errorf("%s: orchd answered a result this orch cannot read: %w", method, err)
-	}
-	return out, nil
 }
 
 func sleep(ctx context.Context, wait time.Duration) error {
@@ -582,14 +569,18 @@ type screenSource struct {
 	viewerID int64
 }
 
-// Input sends keystrokes to the screen on the far host.
-func (s *screenSource) Input(data string) <-chan error {
+func (s *screenSource) sendScreenRequest(method string, params map[string]any) <-chan error {
 	out := make(chan error, 1)
 	go func() {
-		_, err := Call[json.RawMessage](s.ctx, s.link, "screen-input", map[string]any{"key": s.key, "data": data}, 0)
+		_, err := Call[json.RawMessage](s.ctx, s.link, method, params, 0)
 		out <- err
 	}()
 	return out
+}
+
+// Input sends keystrokes to the screen on the far host.
+func (s *screenSource) Input(data string) <-chan error {
+	return s.sendScreenRequest("screen-input", map[string]any{"key": s.key, "data": data})
 }
 
 // Resize asks the far terminal for a new size.
@@ -600,12 +591,7 @@ func (s *screenSource) Resize(cols int64, rows int64) <-chan error {
 		current.rows = rows
 	}
 	s.link.mu.Unlock()
-	out := make(chan error, 1)
-	go func() {
-		_, err := Call[json.RawMessage](s.ctx, s.link, "screen-resize", map[string]any{"key": s.key, "cols": cols, "rows": rows}, 0)
-		out <- err
-	}()
-	return out
+	return s.sendScreenRequest("screen-resize", map[string]any{"key": s.key, "cols": cols, "rows": rows})
 }
 
 // Refresh asks the far orchd to stream the screen again, which starts with a fresh snapshot.
@@ -943,7 +929,7 @@ func (l *HostLink) startProcess(d *dial, host types.HostSettings, links types.Or
 
 // sshSpawner starts the far orchd over ssh, with its three pipes held here.
 func sshSpawner(orchDir types.OrchDir, host types.HostSettings, links types.OrchSettingsLinks, args []string) (LinkProcess, error) {
-	argv, err := hosts.SshArgv(orchDir, hostSettingsOf(host), sshLinksOf(links), args)
+	argv, err := hosts.SshArgv(orchDir, HostSettingsOf(host), sshLinksOf(links), args)
 	if err != nil {
 		return nil, err
 	}
@@ -1013,7 +999,7 @@ func exitCodeOf(err error) *int64 {
 	return nil
 }
 
-func hostSettingsOf(host types.HostSettings) hosts.HostSettings {
+func HostSettingsOf(host types.HostSettings) hosts.HostSettings {
 	out := hosts.HostSettings{Dest: host.Dest, Port: host.Port, OrchDir: host.OrchDir}
 	if host.Shell != nil {
 		shell := types.HostShell(*host.Shell)

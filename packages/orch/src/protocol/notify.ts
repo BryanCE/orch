@@ -33,6 +33,18 @@ const activity = {
   filesTouched: z.array(z.string()).readonly().optional().describe("The files the agent has touched."),
 };
 
+/** An event arm: the agent's identity, its type, then the arm's own fields. */
+const eventArm = <Type extends string, Fields extends z.ZodRawShape>(type: Type, typeDescription: string, fields: Fields) =>
+  z.object({ ...identity, type: z.literal(type).describe(typeDescription), ...fields }).readonly();
+
+/** An event arm that also carries the agent's activity, ahead of its type as the protocol orders it. */
+const activeEventArm = <Type extends string, Fields extends z.ZodRawShape>(type: Type, typeDescription: string, fields: Fields) =>
+  z.object({ ...identity, ...activity, type: z.literal(type).describe(typeDescription), ...fields }).readonly();
+
+/** The newState literal of an event that moves the agent into one state. */
+const movesInto = <State extends string>(state: State) =>
+  z.literal(state).describe(`The state the agent moves into: ${state}.`);
+
 const identitySchema = z.object(identity).readonly();
 const activitySchema = z.object(activity).readonly();
 
@@ -40,50 +52,36 @@ export const NOTIFY_MAIL = z.object({ id: z.string().describe("The id of the mai
 export type NotifyMail = z.infer<typeof NOTIFY_MAIL>;
 
 export const NOTIFY_EVENT = z.discriminatedUnion("type", [
-  z.object({
-    ...identity,
-    ...activity,
-    type: z.literal("transition").describe("The event kind: the agent changed state."),
+  activeEventArm("transition", "The event kind: the agent changed state.", {
     oldState: AGENT_STATE,
     newState: TRANSITION_STATE,
-  }).readonly(),
-  z.object({
-    ...identity,
-    ...activity,
-    type: z.literal("asking").describe("The event kind: the agent is asking a question."),
+  }),
+  activeEventArm("asking", "The event kind: the agent is asking a question.", {
     oldState: AGENT_STATE,
-    newState: z.literal("asking").describe("The state the agent moves into: asking."),
+    newState: movesInto("asking"),
     askCount: z.number().describe("How many times the agent has asked."),
     gaveUp: z.boolean().describe("Whether the agent gave up on the question, with no answer."),
-  }).readonly(),
-  z.object({
-    ...identity,
-    type: z.literal("message").describe("The event kind: a mail message for the agent."),
-    newState: z.literal("message").describe("The state the agent moves into: message."),
+  }),
+  eventArm("message", "The event kind: a mail message for the agent.", {
+    newState: movesInto("message"),
     dispatchId: z.string().describe("The id of the dispatch the message belongs to."),
     mail: NOTIFY_MAIL.describe("The mail the event delivers."),
-  }).readonly(),
-  z.object({
-    ...identity,
-    type: z.literal("closed").describe("The event kind: the agent closed."),
+  }),
+  eventArm("closed", "The event kind: the agent closed.", {
     oldState: AGENT_STATE,
-    newState: z.literal("closed").describe("The state the agent moves into: closed."),
-  }).readonly(),
-  z.object({
-    ...identity,
-    type: z.literal("harness").describe("The event kind: an event from the agent's harness."),
-    newState: z.literal("harness").describe("The state the agent moves into: harness."),
+    newState: movesInto("closed"),
+  }),
+  eventArm("harness", "The event kind: an event from the agent's harness.", {
+    newState: movesInto("harness"),
     event: z.string().describe("The harness's own name for the event, as its extension reported it."),
     summary: z.string().describe("A capped summary of the harness event."),
-  }).readonly(),
-  z.object({
-    ...identity,
-    type: z.literal("task").describe("The event kind: a task changed state."),
+  }),
+  eventArm("task", "The event kind: a task changed state.", {
     oldState: TASK_STATE,
     newState: TASK_STATE,
     task: z.string().describe("The task that changed state."),
     lastError: z.string().optional().describe("The task's last error, when it has one."),
-  }).readonly(),
+  }),
 ]).meta({ id: "NotifyEvent", description: "One event the daemon publishes about an agent or a task: a state change, a question, a mail, a close, a harness event, or a task change." });
 
 export type NotifyEvent = z.infer<typeof NOTIFY_EVENT>;

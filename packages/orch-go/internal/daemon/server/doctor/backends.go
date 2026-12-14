@@ -49,6 +49,23 @@ func containsRole(roles []string, target string) bool {
 	return false
 }
 
+func backendVerdict(id, label string, rows, failures, warnings []string, empty string, backends []types.DoctorBackendReport) types.CheckResult {
+	reasons := append(append(make([]string, 0, len(failures)+len(warnings)), failures...), warnings...)
+	status := backendVerdictStatus(len(failures), len(warnings))
+	detail := strings.Join(rows, "\n    ")
+	if detail == "" {
+		detail = empty
+	}
+	if len(reasons) != 0 {
+		detail = strings.Join(reasons, "; ") + "\n    " + detail
+	}
+	result := types.CheckResult{ID: id, Label: label, Status: status, Detail: detail}
+	if backends != nil {
+		result.Backends = append([]types.DoctorBackendReport{}, backends...)
+	}
+	return result
+}
+
 // BackendCapabilitiesVerdict checks that enabled backends are detected and the active backend is inside its session.
 func BackendCapabilitiesVerdict(backends []types.DoctorBackendReport, configured *string) types.CheckResult {
 	active := activeBackend(backends, configured)
@@ -74,22 +91,17 @@ func BackendCapabilitiesVerdict(backends []types.DoctorBackendReport, configured
 		isActive := &backends[index] == active || (backend.Active != nil && *backend.Active)
 		rows = append(rows, fmt.Sprintf("%s%s: detected=%t, enabled=%t, active=%t, insideSession=%t, roles=%s", backend.ID, activeMarker(isActive), detected, enabled, isActive, backend.InsideSession, rolesText(backend.Roles)))
 	}
-	summary := strings.Join(rows, "\n    ")
-	if summary == "" {
-		summary = "no supported backends"
+	return backendVerdict("backend-environments", "Backend environments", rows, failReasons, warnReasons, "no supported backends", backends)
+}
+
+func backendVerdictStatus(failures, warnings int) types.CheckStatus {
+	if failures != 0 {
+		return types.CheckStatusFail
 	}
-	reasons := append(append(make([]string, 0, len(failReasons)+len(warnReasons)), failReasons...), warnReasons...)
-	status := types.CheckStatusOk
-	if len(failReasons) != 0 {
-		status = types.CheckStatusFail
-	} else if len(warnReasons) != 0 {
-		status = types.CheckStatusWarn
+	if warnings != 0 {
+		return types.CheckStatusWarn
 	}
-	detail := summary
-	if len(reasons) != 0 {
-		detail = strings.Join(reasons, "; ") + "\n    " + summary
-	}
-	return types.CheckResult{ID: "backend-environments", Label: "Backend environments", Status: status, Detail: detail, Backends: append([]types.DoctorBackendReport{}, backends...)}
+	return types.CheckStatusOk
 }
 
 func activeMarker(isActive bool) string {
@@ -181,21 +193,7 @@ func BackendVersionsVerdict(observations []types.BackendVersionObservation) type
 			failures = append(failures, *mismatch)
 		}
 	}
-	reasons := append(append(make([]string, 0, len(failures)+len(unreadable)), failures...), unreadable...)
-	status := types.CheckStatusOk
-	if len(failures) != 0 {
-		status = types.CheckStatusFail
-	} else if len(unreadable) != 0 {
-		status = types.CheckStatusWarn
-	}
-	detail := strings.Join(rows, "\n    ")
-	if len(reasons) != 0 {
-		detail = strings.Join(reasons, "; ") + "\n    " + detail
-	}
-	if detail == "" {
-		detail = "no supported plexers"
-	}
-	return types.CheckResult{ID: "backend-versions", Label: "Backend versions", Status: status, Detail: detail}
+	return backendVerdict("backend-versions", "Backend versions", rows, failures, unreadable, "no supported plexers", nil)
 }
 
 // CheckBackendVersions asks each backend for its supported and installed version observations.

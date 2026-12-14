@@ -93,20 +93,16 @@ func (s *Store) SettleQuestion(ctx context.Context, id, answer string, answeredA
 
 // QuestionByID returns one question by id, including questions that have already settled.
 func (s *Store) QuestionByID(ctx context.Context, id string) (*QuestionRow, error) {
-	row, found, err := queryRow(ctx, s.db, "SELECT "+QuestionsColumns+" FROM questions WHERE id = ? LIMIT 1", []any{id}, ScanQuestions)
-	if err != nil || !found {
-		return nil, err
-	}
-	return questionRow(row), nil
+	return queryRecord(ctx, s.db, "SELECT "+QuestionsColumns+" FROM questions WHERE id = ? LIMIT 1", []any{id}, ScanQuestions, func(row QuestionsRow) (QuestionRow, error) {
+		return *questionRow(row), nil
+	})
 }
 
 // PendingQuestion returns the oldest question this agent has open.
 func (s *Store) PendingQuestion(ctx context.Context, agentID string) (*QuestionRow, error) {
-	row, found, err := queryRow(ctx, s.db, "SELECT "+QuestionsColumns+" FROM questions WHERE agent_id = ? AND answered_at IS NULL ORDER BY asked_at ASC, id ASC LIMIT 1", []any{agentID}, ScanQuestions)
-	if err != nil || !found {
-		return nil, err
-	}
-	return questionRow(row), nil
+	return agentRecord(ctx, s.db, "questions", QuestionsColumns, " AND answered_at IS NULL ORDER BY asked_at ASC, id ASC LIMIT 1", agentID, ScanQuestions, func(row QuestionsRow) (QuestionRow, error) {
+		return *questionRow(row), nil
+	})
 }
 
 // PendingQuestions returns all open questions with their choices in stored order.

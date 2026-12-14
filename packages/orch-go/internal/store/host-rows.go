@@ -133,26 +133,21 @@ func closeOpenLink(ctx context.Context, tx *sql.Tx, hostID orchd.HostId, at int6
 
 // OpenHostLink records that the link to a host came up.
 func (s *Store) OpenHostLink(ctx context.Context, hostID orchd.HostId, now int64) error {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
+	return s.WithTransaction(ctx, func(tx *sql.Tx) error {
+		if err := closeOpenLink(ctx, tx, hostID, now); err != nil {
+			return err
+		}
+		since, found, err := queryRow(ctx, tx, "SELECT until FROM host_links WHERE host_id = ? ORDER BY since DESC LIMIT 1", []any{hostID}, scanValue[sql.NullInt64])
+		if err != nil {
+			return err
+		}
+		openedAt := now
+		if found && since.Valid && since.Int64 > openedAt {
+			openedAt = since.Int64
+		}
+		_, err = tx.ExecContext(ctx, "INSERT INTO host_links (host_id, since, until, last_seen) VALUES (?, ?, NULL, ?)", hostID, openedAt, openedAt)
 		return err
-	}
-	defer rollback(tx)
-	if err := closeOpenLink(ctx, tx, hostID, now); err != nil {
-		return err
-	}
-	since, found, err := queryRow(ctx, tx, "SELECT until FROM host_links WHERE host_id = ? ORDER BY since DESC LIMIT 1", []any{hostID}, scanValue[sql.NullInt64])
-	if err != nil {
-		return err
-	}
-	openedAt := now
-	if found && since.Valid && since.Int64 > openedAt {
-		openedAt = since.Int64
-	}
-	if _, err := tx.ExecContext(ctx, "INSERT INTO host_links (host_id, since, until, last_seen) VALUES (?, ?, NULL, ?)", hostID, openedAt, openedAt); err != nil {
-		return err
-	}
-	return tx.Commit()
+	})
 }
 
 // TouchHostLink records that the far side of an open link answered at now.
@@ -163,42 +158,33 @@ func (s *Store) TouchHostLink(ctx context.Context, hostID orchd.HostId, now int6
 
 // CloseHostLink records that the link to a host went down at now.
 func (s *Store) CloseHostLink(ctx context.Context, hostID orchd.HostId, now int64) error {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer rollback(tx)
-	if err := closeOpenLink(ctx, tx, hostID, now); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return s.WithTransaction(ctx, func(tx *sql.Tx) error {
+		return closeOpenLink(ctx, tx, hostID, now)
+	})
 }
 
 // CloseOrphanedHostLinks closes every link a previous orchd left open at the last instant each was seen.
 func (s *Store) CloseOrphanedHostLinks(ctx context.Context) error {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer rollback(tx)
-	type openLink struct {
-		id       orchd.HostId
-		lastSeen int64
-	}
-	links, err := queryRows(ctx, tx, "SELECT host_id, last_seen FROM host_links WHERE until IS NULL", nil, func(scan func(dest ...any) error) (openLink, error) {
-		var link openLink
-		err := scan(&link.id, &link.lastSeen)
-		return link, err
-	})
-	if err != nil {
-		return err
-	}
-	for _, link := range links {
-		if err := closeOpenLink(ctx, tx, link.id, link.lastSeen); err != nil {
+	return s.WithTransaction(ctx, func(tx *sql.Tx) error {
+		type openLink struct {
+			id       orchd.HostId
+			lastSeen int64
+		}
+		links, err := queryRows(ctx, tx, "SELECT host_id, last_seen FROM host_links WHERE until IS NULL", nil, func(scan func(dest ...any) error) (openLink, error) {
+			var link openLink
+			err := scan(&link.id, &link.lastSeen)
+			return link, err
+		})
+		if err != nil {
 			return err
 		}
-	}
-	return tx.Commit()
+		for _, link := range links {
+			if err := closeOpenLink(ctx, tx, link.id, link.lastSeen); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 // EnsureHost records a host if it has not already been recorded.

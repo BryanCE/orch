@@ -15,6 +15,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
+	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -113,7 +114,7 @@ func ReportUntilAccepted(ctx context.Context, orchDir types.OrchDir, method Repo
 		if !time.Now().Before(deadline) {
 			return false, nil
 		}
-		if err := sleepWithin(ctx, timing.PollMs); err != nil {
+		if err := shared.SleepWithin(ctx, timing.PollMs); err != nil {
 			return false, err
 		}
 	}
@@ -231,18 +232,6 @@ func encodeRequestLine(id int64, method string, params any) (string, error) {
 		raw = data
 	}
 	return wire.EncodeRequest(id, method, raw, nil), nil
-}
-
-// sleepWithin waits the given milliseconds, or returns the context's error when ctx ends first.
-func sleepWithin(ctx context.Context, ms int64) error {
-	timer := time.NewTimer(time.Duration(ms) * time.Millisecond)
-	defer timer.Stop()
-	select {
-	case <-ctx.Done():
-		return ctx.Err()
-	case <-timer.C:
-		return nil
-	}
 }
 
 // jsonLineLink is the connection behind a JsonLineLink. Writes from any goroutine are safe: each request is one write.

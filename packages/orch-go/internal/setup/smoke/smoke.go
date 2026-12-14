@@ -13,6 +13,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	spawnindex "github.com/BryanCE/orch/packages/orch-go/internal/commands/spawn/index"
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/units"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
@@ -119,18 +120,6 @@ func closeSmokeAgent(ctx context.Context, services types.Services, key string) e
 	return nil
 }
 
-// sleepFor waits the milliseconds, or until the context ends.
-func sleepFor(ctx context.Context, ms int64) error {
-	timer := time.NewTimer(time.Duration(ms) * time.Millisecond)
-	defer timer.Stop()
-	select {
-	case <-ctx.Done():
-		return ctx.Err()
-	case <-timer.C:
-		return nil
-	}
-}
-
 // defaultSmokeSteps are the steps the smoke runs against a real orchd.
 func defaultSmokeSteps(ctx context.Context, getenv func(string) string, services types.Services) types.SmokeSteps {
 	return types.SmokeSteps{
@@ -139,7 +128,7 @@ func defaultSmokeSteps(ctx context.Context, getenv func(string) string, services
 		ReadResultText: func(key string) (*string, error) { return readSmokeResult(ctx, getenv, services, key) },
 		Cleanup:        func(key string) error { return closeSmokeAgent(ctx, services, key) },
 		Now:            func() int64 { return time.Now().UnixMilli() },
-		Sleep:          func(ms int64) error { return sleepFor(ctx, ms) },
+		Sleep:          func(ms int64) error { return shared.SleepWithin(ctx, ms) },
 		TimeoutMs:      defaultTimeoutMs,
 	}
 }

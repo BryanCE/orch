@@ -6,7 +6,6 @@ import (
 	"os"
 	"strings"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/setup"
@@ -112,14 +111,11 @@ type doctorReport struct {
 
 // CmdDoctor checks the install and, on request, fixes it.
 func CmdDoctor(ctx context.Context, services types.DaemonClient, args []string) error {
-	invocation, err := ParseCommand("doctor", args)
+	invocation, err := parseNoPositionals("doctor", args)
 	if err != nil {
 		return err
 	}
 	flags := invocation.Flags
-	if len(invocation.Positional) > 0 {
-		return cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
-	}
 	json := flags.Has("--json")
 	yes := flags.Has("--yes")
 	// A TTY session that did not demand json or an unattended -y apply gets the interactive fix menu

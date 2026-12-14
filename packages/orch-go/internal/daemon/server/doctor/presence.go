@@ -87,9 +87,10 @@ func CheckMalformedPresenceRecords(orchDir types.OrchDir) (types.CheckResult, er
 
 // CheckUnscopedTasks reports queue tasks that do not have exactly one typed scope.
 func CheckUnscopedTasks(ctx context.Context, db *store.Store, now time.Time) types.CheckResult {
+	c := check{"unscoped-tasks", "Unscoped queue tasks"}
 	tasks, err := queue.ListTasks(ctx, db)
 	if err != nil {
-		return types.CheckResult{ID: "unscoped-tasks", Label: "Unscoped queue tasks", Status: types.CheckStatusOk, Detail: "no queue"}
+		return c.verdict(nil, "no queue")
 	}
 	unscoped := make([]orchd.Task, 0)
 	for _, task := range tasks {
@@ -108,16 +109,13 @@ func CheckUnscopedTasks(ctx context.Context, db *store.Store, now time.Time) typ
 		}
 	}
 	if len(unscoped) == 0 {
-		return types.CheckResult{ID: "unscoped-tasks", Label: "Unscoped queue tasks", Status: types.CheckStatusOk, Detail: "no unscoped tasks"}
+		return c.verdict(nil, "no unscoped tasks")
 	}
 	lines := make([]string, 0, len(unscoped))
 	for _, task := range unscoped {
 		lines = append(lines, describeUnscopedTask(task, now))
 	}
-	return types.CheckResult{
-		ID: "unscoped-tasks", Label: "Unscoped queue tasks", Status: types.CheckStatusWarn,
-		Detail: fmt.Sprintf("%s (exactly one scope is required; orch clean can reap them):\n    %s", util.CountOf(float64(len(unscoped)), "malformed-scope task"), strings.Join(lines, "\n    ")),
-	}
+	return c.warn(fmt.Sprintf("%s (exactly one scope is required; orch clean can reap them):\n    %s", util.CountOf(float64(len(unscoped)), "malformed-scope task"), strings.Join(lines, "\n    ")))
 }
 
 func describeUnscopedTask(task orchd.Task, now time.Time) string {
@@ -131,6 +129,7 @@ func describeUnscopedTask(task orchd.Task, now time.Time) string {
 
 // CheckDeadAgents reports dead agents whose rows remain in the store.
 func CheckDeadAgents(ctx context.Context, db *store.Store, now time.Time) (types.CheckResult, error) {
+	c := check{"dead-agents", "Dead agent rows"}
 	entries, err := presence.LoadPresence(ctx, db)
 	if err != nil {
 		return types.CheckResult{}, err
@@ -142,7 +141,7 @@ func CheckDeadAgents(ctx context.Context, db *store.Store, now time.Time) (types
 		}
 	}
 	if len(dead) == 0 {
-		return types.CheckResult{ID: "dead-agents", Label: "Dead agent rows", Status: types.CheckStatusOk, Detail: "no dead agents in the store"}, nil
+		return c.verdict(nil, "no dead agents in the store"), nil
 	}
 	lines := make([]string, 0, len(dead))
 	for _, entry := range dead {
@@ -165,8 +164,5 @@ func CheckDeadAgents(ctx context.Context, db *store.Store, now time.Time) (types
 		}
 		lines = append(lines, fmt.Sprintf("%s | project %s | last seen %s", name, project, seen))
 	}
-	return types.CheckResult{
-		ID: "dead-agents", Label: "Dead agent rows", Status: types.CheckStatusWarn,
-		Detail: fmt.Sprintf("%s still in the store; orchd reaps each one once no queued task or open grant holds it:\n    %s", util.CountOf(float64(len(dead)), "dead agent"), strings.Join(lines, "\n    ")),
-	}, nil
+	return c.warn(fmt.Sprintf("%s still in the store; orchd reaps each one once no queued task or open grant holds it:\n    %s", util.CountOf(float64(len(dead)), "dead agent"), strings.Join(lines, "\n    "))), nil
 }

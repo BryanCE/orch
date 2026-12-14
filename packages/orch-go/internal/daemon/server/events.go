@@ -6,12 +6,10 @@ import (
 
 	"fmt"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
-	"net/http"
 	"os"
 	"strconv"
 	"strings"
 	"sync"
-	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/notify"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
@@ -128,7 +126,7 @@ func deliverEvent(emit func(types.NotifyEvent), sinks []types.NotifyEntry, event
 		func(playCtx context.Context) bool {
 			return notify.PlayDing(playCtx, os.Getenv, notify.ExistingSoundFile, notify.ExecSoundRunner, RingBell)
 		},
-		PostWebhook)
+		notify.PostWebhook)
 }
 
 // RingBell writes the terminal bell to a terminal device, as the sound notifier's last resort.
@@ -141,26 +139,6 @@ func RingBell(device string) {
 	_ = file.Close()
 }
 
-// PostWebhook posts a notification payload to a webhook and reports whether it answered with a success status.
-func PostWebhook(ctx context.Context, url, contentType, body string, timeout time.Duration) (bool, error) {
-	if timeout > 0 {
-		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, timeout)
-		defer cancel()
-	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, url, strings.NewReader(body))
-	if err != nil {
-		return false, err
-	}
-	request.Header.Set("Content-Type", contentType)
-	response, err := http.DefaultClient.Do(request)
-	if err != nil {
-		return false, err
-	}
-	defer response.Body.Close()
-	return response.StatusCode >= 200 && response.StatusCode < 300, nil
-}
-
 // EmitAndNotify publishes one event to the RPC stream and every configured sink.
 func EmitAndNotify(emit func(types.NotifyEvent), sinks []types.NotifyEntry, event types.NotifyEvent, orchDir *types.OrchDir, settings types.InstallSettingsManager, logger types.Logger) {
 	if IsRepeatTransition(event) {
@@ -169,13 +147,8 @@ func EmitAndNotify(emit func(types.NotifyEvent), sinks []types.NotifyEntry, even
 	deliverEvent(emit, sinks, event, orchDir, settings, logger)
 }
 
-// PublishFromOrchd publishes one event as orchd: to every subscriber on its socket and every configured sink.
-func PublishFromOrchd(state *DaemonState, event types.NotifyEvent) {
-	configured, err := state.Services.Settings.Current()
-	if err != nil {
-		return
-	}
-	emitAndNotify := func(value types.NotifyEvent) {
+func eventEmitter(state *DaemonState) func(types.NotifyEvent) {
+	return func(value types.NotifyEvent) {
 		state.Mu.Lock()
 		server := state.Server
 		state.Mu.Unlock()
@@ -183,22 +156,23 @@ func PublishFromOrchd(state *DaemonState, event types.NotifyEvent) {
 			server.Emit(value)
 		}
 	}
-	EmitAndNotify(emitAndNotify, configured.Notify, event, &state.Directory, state.Services.Settings, state.Services.Logger)
+}
+
+// publishAs publishes an event through the configured sinks and the selected delivery function.
+func publishAs(state *DaemonState, event types.NotifyEvent, deliver func(emit func(types.NotifyEvent), sinks []types.NotifyEntry, event types.NotifyEvent, orchDir *types.OrchDir, settings types.InstallSettingsManager, logger types.Logger)) {
+	configured, err := state.Services.Settings.Current()
+	if err != nil {
+		return
+	}
+	deliver(eventEmitter(state), configured.Notify, event, &state.Directory, state.Services.Settings, state.Services.Logger)
+}
+
+// PublishFromOrchd publishes one event as orchd: to every subscriber on its socket and every configured sink.
+func PublishFromOrchd(state *DaemonState, event types.NotifyEvent) {
+	publishAs(state, event, EmitAndNotify)
 }
 
 // PublishRelayed publishes, as orchd, an event a linked host's orchd published about its own agent.
 func PublishRelayed(state *DaemonState, event types.NotifyEvent) {
-	configured, err := state.Services.Settings.Current()
-	if err != nil {
-		return
-	}
-	emit := func(value types.NotifyEvent) {
-		state.Mu.Lock()
-		server := state.Server
-		state.Mu.Unlock()
-		if server != nil {
-			server.Emit(value)
-		}
-	}
-	deliverEvent(emit, configured.Notify, event, &state.Directory, state.Services.Settings, state.Services.Logger)
+	publishAs(state, event, deliverEvent)
 }

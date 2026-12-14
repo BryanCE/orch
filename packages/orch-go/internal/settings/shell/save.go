@@ -32,9 +32,13 @@ func CommitPick(ctx context.Context, session *Session, editing types.EditingStat
 }
 
 func commitEditorValue(editing types.EditingState, value any) types.EditorState {
+	return reduceEditing(editing, types.EditorAction{Type: "commit", Value: value})
+}
+
+func reduceEditing(editing types.EditingState, action types.EditorAction) types.EditorState {
 	focused := editing.Focused
 	return settings.EditorReducer(types.EditorState{
 		Mode: editing.Mode, Settings: editing.Settings, FocusedIndex: editing.FocusedIndex,
 		Focused: &focused, Draft: editing.Draft, PendingWrites: editing.PendingWrites, Reason: editing.Reason,
-	}, types.EditorAction{Type: "commit", Value: value})
+	}, action)
 }

@@ -32,28 +32,24 @@ func linuxMachineID() string {
 	return ""
 }
 
-func windowsMachineID(command string) (string, error) {
-	output, err := exec.Command(command, "query", `HKLM\SOFTWARE\Microsoft\Cryptography`, "/v", "MachineGuid").Output()
+func commandMachineID(command string, args []string, pattern *regexp.Regexp) (string, error) {
+	output, err := exec.Command(command, args...).Output()
 	if err != nil {
 		return "", err
 	}
-	match := machineGuidPattern.FindStringSubmatch(string(output))
+	match := pattern.FindStringSubmatch(string(output))
 	if len(match) < 2 {
 		return "", nil
 	}
 	return match[1], nil
 }
 
+func windowsMachineID(command string) (string, error) {
+	return commandMachineID(command, []string{"query", `HKLM\SOFTWARE\Microsoft\Cryptography`, "/v", "MachineGuid"}, machineGuidPattern)
+}
+
 func darwinMachineID() (string, error) {
-	output, err := exec.Command("ioreg", "-rd1", "-c", "IOPlatformExpertDevice").Output()
-	if err != nil {
-		return "", err
-	}
-	match := platformUUIDPattern.FindStringSubmatch(string(output))
-	if len(match) < 2 {
-		return "", nil
-	}
-	return match[1], nil
+	return commandMachineID("ioreg", []string{"-rd1", "-c", "IOPlatformExpertDevice"}, platformUUIDPattern)
 }
 
 func publishedHostID(machine string) types.HostId {

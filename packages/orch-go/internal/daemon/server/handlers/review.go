@@ -11,6 +11,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/link"
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
@@ -163,13 +164,9 @@ func reviewTarget(key, branch, prefix string) string {
 // read, or is on a host orch cannot reach now, is not reviewable.
 func ReviewsOf(ctx context.Context, state *server.DaemonState, runner run.Runner) (wire.ReviewsResult, error) {
 	db := state.Store.Get()
-	entries, err := presence.LoadPresence(ctx, db)
+	all, err := presence.PresenceList(ctx, db)
 	if err != nil {
 		return wire.ReviewsResult{}, err
-	}
-	all := make([]orchd.PresenceEntry, 0, len(entries))
-	for _, entry := range entries {
-		all = append(all, entry)
 	}
 	byID := shared.IndexPresenceByID(all)
 	views, err := db.AgentViews(ctx)
@@ -205,7 +202,7 @@ func ReviewsOf(ctx context.Context, state *server.DaemonState, runner run.Runner
 		}
 		read, err := actOnWorktree(ctx, state, view.Id, worktreeActionReview, runner)
 		if err != nil {
-			state.Services.Logger.Debug("review.unreadable", leaseLogFields(map[string]any{"key": view.Id, "error": util.ErrorMessage(err)}), nil)
+			state.Services.Logger.Debug("review.unreadable", orchlog.Fields(map[string]any{"key": view.Id, "error": util.ErrorMessage(err)}), nil)
 			continue
 		}
 		kind, err := read.Acted.Kind()

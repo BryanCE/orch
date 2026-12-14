@@ -49,6 +49,18 @@ type readSubject struct {
 	db          *store.Store
 }
 
+func (subject readSubject) sessionAdapterMissing() (string, bool) {
+	adapter := subject.adapter
+	if subject.transcript != "harness" || adapter != nil && adapter.SessionView != nil {
+		return "", false
+	}
+	adapterID := "unknown adapter"
+	if adapter != nil {
+		adapterID = string(adapter.Id)
+	}
+	return adapterID, true
+}
+
 // AgentLogger returns the logger for lines about one agent: its own when the key is an agent id.
 func AgentLogger(logger types.Logger, key string) types.Logger {
 	if shared.IsAgentId(key) {
@@ -247,12 +259,8 @@ func ReadAgentTail(ctx context.Context, orchDir types.OrchDir, packageRoot strin
 	if err != nil {
 		return nil, err
 	}
-	adapter := subject.adapter
-	if subject.transcript == "harness" && (adapter == nil || adapter.SessionView == nil) {
-		adapterID := "unknown adapter"
-		if adapter != nil {
-			adapterID = string(adapter.Id)
-		}
+	adapterID, missing := subject.sessionAdapterMissing()
+	if missing {
 		return types.MissingTailLookup{Reason: fmt.Sprintf("Target %q (%s) exposes no session tail; a session is read only through an adapter that declares one.", subject.label, adapterID)}, nil
 	}
 	view, err := readSession(subject)
@@ -292,12 +300,8 @@ func readAgentSession(ctx context.Context, orchDir types.OrchDir, packageRoot st
 	if subject.sessionPath == nil {
 		return types.MissingSessionLookup{Reason: fmt.Sprintf("No session path known for %q.", subject.label)}, nil
 	}
-	adapter := subject.adapter
-	if subject.transcript == "harness" && (adapter == nil || adapter.SessionView == nil) {
-		adapterID := "unknown adapter"
-		if adapter != nil {
-			adapterID = string(adapter.Id)
-		}
+	adapterID, missing := subject.sessionAdapterMissing()
+	if missing {
 		return types.MissingSessionLookup{Reason: fmt.Sprintf("Target %q (%s) exposes no session tail; a session is read only through an adapter that declares one.", subject.label, adapterID)}, nil
 	}
 	view, err := readSession(subject)

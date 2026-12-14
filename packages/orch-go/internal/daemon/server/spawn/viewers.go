@@ -314,6 +314,15 @@ func handleString(handle types.BackendHandle) string { return fmt.Sprint(handle)
 // randomUnit is the random source tab labels roll from.
 func randomUnit() float64 { return rand.Float64() }
 
+// InventoryTargets returns the plexer targets, or none when the backend has no inventory.
+func InventoryTargets(ctx context.Context, backend types.Backend[types.BackendHandle]) ([]types.BackendTarget[types.BackendHandle], error) {
+	inventory := backend.PlacementInventory()
+	if inventory == nil {
+		return nil, nil
+	}
+	return (*inventory).List(ctx)
+}
+
 // LiveTabLabelsOf returns the labels of tabs on this plexer that hold an alive agent presence.
 func LiveTabLabelsOf(ctx context.Context, backend types.Backend[types.BackendHandle], fleet admission.LiveFleet) (map[string]struct{}, error) {
 	views := make([]project.AgentView, 0, len(fleet.Views))
@@ -333,15 +342,13 @@ func LiveTabLabelsOf(ctx context.Context, backend types.Backend[types.BackendHan
 			states[id] = string(entry.Liveness)
 		}
 	}
-	targets := []project.PlacementTarget{}
-	if inventory := backend.PlacementInventory(); inventory != nil {
-		listed, err := (*inventory).List(ctx)
-		if err != nil {
-			return nil, err
-		}
-		for _, target := range listed {
-			targets = append(targets, project.PlacementTarget{Handle: handleString(target.Handle), GroupLabel: target.GroupLabel})
-		}
+	listed, err := InventoryTargets(ctx, backend)
+	if err != nil {
+		return nil, err
+	}
+	targets := make([]project.PlacementTarget, 0, len(listed))
+	for _, target := range listed {
+		targets = append(targets, project.PlacementTarget{Handle: handleString(target.Handle), GroupLabel: target.GroupLabel})
 	}
 	return project.LiveTabLabels(string(backend.ID()), views, states, targets), nil
 }

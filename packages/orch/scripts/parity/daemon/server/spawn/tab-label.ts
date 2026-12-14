@@ -2,6 +2,7 @@ import { call, printCalls } from "../../../calls.ts";
 import { getBackend } from "../../../../../src/backends/registry.ts";
 import { hostIdFrom } from "../../../../../src/host.ts";
 import { TAB_LABEL_ATTEMPTS, freeTabLabel, liveTabLabels, rollTabLabel } from "../../../../../src/daemon/server/spawn/tab-label.ts";
+import { TAB_FIRST_WORDS, TAB_SECOND_WORDS } from "../../../../../src/daemon/server/spawn/tab-words.ts";
 import type { BackendTarget } from "../../../../../src/types/backend.ts";
 import type { AgentView, PresenceEntry } from "../../../../../src/protocol/shapes/fleet.ts";
 const sequence = (values: number[]) => { let i = 0; return () => values[i++] ?? 0; };
@@ -21,6 +22,7 @@ const live = (views: AgentView[], presences: [string, PresenceEntry][], inventor
   return liveTabLabels(backend, new Map(views.map((entry) => [entry.id, entry])), new Map(presences));
 };
 printCalls([
+  call("tabWords", () => ({ first: TAB_FIRST_WORDS, second: TAB_SECOND_WORDS })),
   call("TAB_LABEL_ATTEMPTS", () => TAB_LABEL_ATTEMPTS),
   call("RollTabLabel", roll, [0, 0, 0]),
   call("RollTabLabel", roll, [0.999, 0.999, 0.999]),

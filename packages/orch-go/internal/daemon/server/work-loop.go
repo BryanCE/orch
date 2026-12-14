@@ -437,11 +437,10 @@ func settleClaimedTasks(ctx context.Context, state *DaemonState, install types.I
 				}
 				result = encoded
 			}
-			settled, err := queue.RecordTaskDone(ctx, db, task.Id, result)
+			settled, err := settleAndReport(ctx, db, install, task.Id, logger, func() (orchd.Task, error) {
+				return queue.RecordTaskDone(ctx, db, task.Id, result)
+			})
 			if err != nil {
-				return err
-			}
-			if err := DeliverTaskResult(ctx, db, &install, task.Id, logger); err != nil {
 				return err
 			}
 			event, err := taskEvent(ctx, db, agent, settled, task.State, settled.State, nil)
@@ -538,17 +537,23 @@ func reaskEvent(ctx context.Context, db *store.Store, question store.PendingQues
 	return &asked, nil
 }
 
+func settleAndReport(ctx context.Context, db *store.Store, install types.InstallSettings, taskID string, logger types.Logger, record func() (orchd.Task, error)) (orchd.Task, error) {
+	settled, err := record()
+	if err != nil {
+		return orchd.Task{}, err
+	}
+	if err := DeliverTaskResult(ctx, db, &install, taskID, logger); err != nil {
+		return orchd.Task{}, err
+	}
+	return settled, nil
+}
+
 func settleError(ctx context.Context, state *DaemonState, install types.InstallSettings, task orchd.Task, failure string, entry orchd.PresenceEntry, emit emitter, logger types.Logger) error {
 	db := storeOf(state)
-	// A failed attempt remains derived as failed until the next attempt INSERT.
-	// Selection policy below enforces max_retries + 1 total attempts.
-	settled, err := queue.RecordTaskFailure(ctx, db, task.Id, failure)
+	settled, err := settleAndReport(ctx, db, install, task.Id, logger, func() (orchd.Task, error) {
+		return queue.RecordTaskFailure(ctx, db, task.Id, failure)
+	})
 	if err != nil {
-		return err
-	}
-	// Cq4: a failure reports back too — silence is the worst outcome for the
-	// orch that asked, and it may be in another pack with nothing else to read.
-	if err := DeliverTaskResult(ctx, db, &install, task.Id, logger); err != nil {
 		return err
 	}
 	event, err := taskEvent(ctx, db, entry, settled, task.State, settled.State, &failure)

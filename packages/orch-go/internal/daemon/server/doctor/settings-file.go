@@ -22,6 +22,7 @@ import (
 // CheckSpawnLimits reports whether the configured per-space caps fit under the total fleet cap.
 func CheckSpawnLimits(ctx context.Context, configured *types.OrchSettings) types.CheckResult {
 	_ = ctx
+	c := check{"spawn-limits", "Spawn limits"}
 	violations := make([]string, 0)
 	if configured != nil && configured.Fleet.MaxAgentsTotal != nil {
 		spaces := slices.Sorted(maps.Keys(configured.Fleet.MaxAgentsPerSpace))
@@ -33,9 +34,9 @@ func CheckSpawnLimits(ctx context.Context, configured *types.OrchSettings) types
 		}
 	}
 	if len(violations) == 0 {
-		return types.CheckResult{ID: "spawn-limits", Label: "Spawn limits", Status: types.CheckStatusOk, Detail: "spawn limits are satisfiable"}
+		return c.verdict(nil, "spawn limits are satisfiable")
 	}
-	return types.CheckResult{ID: "spawn-limits", Label: "Spawn limits", Status: types.CheckStatusWarn, Detail: strings.Join(violations, "; ")}
+	return c.warn(strings.Join(violations, "; "))
 }
 
 // CheckCommandLocks reports whether every enabled harness asks orchd's tool gate before a shell command runs.
@@ -133,6 +134,7 @@ func IsDrvFsPath(resolved string) bool {
 // CheckOrchDirLocation reports whether ORCH_DIR is on a filesystem suitable for SQLite WAL.
 func CheckOrchDirLocation(ctx context.Context, getenv func(string) string, orchDir types.OrchDir) types.CheckResult {
 	_ = ctx
+	c := check{"orchdir-location", "ORCH_DIR location"}
 	resolved, err := filepath.EvalSymlinks(string(orchDir))
 	if err != nil {
 		resolved, _ = filepath.Abs(string(orchDir))
@@ -141,50 +143,53 @@ func CheckOrchDirLocation(ctx context.Context, getenv func(string) string, orchD
 		resolved = filepath.Clean(string(orchDir))
 	}
 	if !host.IsWsl(host.Release(), getenv("WSL_DISTRO_NAME")) || !IsDrvFsPath(resolved) {
-		return types.CheckResult{ID: "orchdir-location", Label: "ORCH_DIR location", Status: types.CheckStatusOk, Detail: "ORCH_DIR is on the Linux filesystem"}
+		return c.verdict(nil, "ORCH_DIR is on the Linux filesystem")
 	}
-	return types.CheckResult{ID: "orchdir-location", Label: "ORCH_DIR location", Status: types.CheckStatusWarn, Detail: fmt.Sprintf("ORCH_DIR resolves to %s; move $ORCH_DIR onto the Linux filesystem (e.g. under $HOME) because SQLite WAL on DrvFs (/mnt) is slow and unsafe", resolved)}
+	return c.warn(fmt.Sprintf("ORCH_DIR resolves to %s; move $ORCH_DIR onto the Linux filesystem (e.g. under $HOME) because SQLite WAL on DrvFs (/mnt) is slow and unsafe", resolved))
 }
 
-// CheckWorktreeProvider reports whether the configured worktree tool is available on this machine.
-func CheckWorktreeProvider(ctx context.Context, getenv func(string) string, configured *types.OrchSettings, runner run.Runner) (types.CheckResult, error) {
-	label := "Worktree provider"
+// onWorktreeProvider runs a worktree check on the configured provider, skipped when there is no settings.json.
+func onWorktreeProvider(c check, getenv func(string) string, configured *types.OrchSettings, runner run.Runner, judge func(types.WorktreeProvider) types.CheckResult) (types.CheckResult, error) {
 	if configured == nil {
-		return types.CheckResult{ID: "worktree-provider", Label: label, Status: types.CheckStatusSkip, Detail: "no settings.json"}, nil
+		return c.skip("no settings.json"), nil
 	}
 	provider, err := worktrees.WorktreeProvider(getenv, configured.Worktrees.Provider, configured.Worktrees, worktrees.RunWorktreeCommand(runner))
 	if err != nil {
 		return types.CheckResult{}, err
 	}
-	reason := provider.Unavailable()
-	if reason == nil {
-		return types.CheckResult{ID: "worktree-provider", Label: label, Status: types.CheckStatusOk, Detail: string(provider.ID()) + " is available"}, nil
-	}
-	return types.CheckResult{ID: "worktree-provider", Label: label, Status: types.CheckStatusFail, Detail: *reason}, nil
+	return judge(provider), nil
+}
+
+// CheckWorktreeProvider reports whether the configured worktree tool is available on this machine.
+func CheckWorktreeProvider(ctx context.Context, getenv func(string) string, configured *types.OrchSettings, runner run.Runner) (types.CheckResult, error) {
+	c := check{"worktree-provider", "Worktree provider"}
+	return onWorktreeProvider(c, getenv, configured, runner, func(provider types.WorktreeProvider) types.CheckResult {
+		reason := provider.Unavailable()
+		if reason == nil {
+			return c.verdict(nil, string(provider.ID())+" is available")
+		}
+		return c.fail(*reason)
+	})
 }
 
 // CheckWorktreeGitignore reports whether the configured repository-local worktree directory is ignored by git.
 func CheckWorktreeGitignore(ctx context.Context, getenv func(string) string, configured *types.OrchSettings, project string, runner run.Runner) (types.CheckResult, error) {
-	if configured == nil {
-		return types.CheckResult{ID: "worktree-gitignore", Label: "Worktree gitignore", Status: types.CheckStatusSkip, Detail: "no settings.json"}, nil
-	}
-	worktreeProvider, err := worktrees.WorktreeProvider(getenv, configured.Worktrees.Provider, configured.Worktrees, worktrees.RunWorktreeCommand(runner))
-	if err != nil {
-		return types.CheckResult{}, err
-	}
-	directory := worktreeProvider.RepositoryDirectory()
-	if directory == nil {
-		return types.CheckResult{ID: "worktree-gitignore", Label: "Worktree gitignore", Status: types.CheckStatusSkip, Detail: fmt.Sprintf("%s keeps worktrees outside the repository", configured.Worktrees.Provider)}, nil
-	}
-	worktreesPath := filepath.Join(project, *directory)
-	if _, err := os.Stat(worktreesPath); err != nil {
-		return types.CheckResult{ID: "worktree-gitignore", Label: "Worktree gitignore", Status: types.CheckStatusSkip, Detail: fmt.Sprintf("%s does not exist", *directory)}, nil
-	}
-	ok, _ := CommandOutput(ctx, "git", []string{"-C", project, "check-ignore", "-q", *directory}, runner)
-	if ok {
-		return types.CheckResult{ID: "worktree-gitignore", Label: "Worktree gitignore", Status: types.CheckStatusOk, Detail: *directory + " is gitignored"}, nil
-	}
-	return types.CheckResult{ID: "worktree-gitignore", Label: "Worktree gitignore", Status: types.CheckStatusWarn, Detail: fmt.Sprintf("%s is not gitignored; fix: printf '\\n%s/\\n' >> .gitignore", *directory, *directory)}, nil
+	c := check{"worktree-gitignore", "Worktree gitignore"}
+	return onWorktreeProvider(c, getenv, configured, runner, func(worktreeProvider types.WorktreeProvider) types.CheckResult {
+		directory := worktreeProvider.RepositoryDirectory()
+		if directory == nil {
+			return c.skip(fmt.Sprintf("%s keeps worktrees outside the repository", configured.Worktrees.Provider))
+		}
+		worktreesPath := filepath.Join(project, *directory)
+		if _, err := os.Stat(worktreesPath); err != nil {
+			return c.skip(fmt.Sprintf("%s does not exist", *directory))
+		}
+		ok, _ := CommandOutput(ctx, "git", []string{"-C", project, "check-ignore", "-q", *directory}, runner)
+		if ok {
+			return c.verdict(nil, *directory+" is gitignored")
+		}
+		return c.warn(fmt.Sprintf("%s is not gitignored; fix: printf '\\n%s/\\n' >> .gitignore", *directory, *directory))
+	})
 }
 
 // CheckProjectSettings reports whether the asking CLI's project settings are valid.

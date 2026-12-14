@@ -1,14 +1,14 @@
 import { AGENT_STATE } from "../enums.ts";
-import { nonBlank, optionalText } from "./text.ts";
+import { nonBlank, optionalText, variant } from "./text.ts";
 import { REPORTED_TOKENS } from "../token-totals.ts";
 import { z } from "zod";
 
 export const PROMPT_CHANGE = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("list").describe("Lists the prompt entries without changing them.") }),
-  z.object({ kind: z.literal("add").describe("Appends one entry to the prompt entries."), entry: nonBlank.describe("The prompt entry to append.") }),
-  z.object({ kind: z.literal("remove").describe("Removes the entry at a position."), position: z.number().int().positive().describe("The position of the entry to remove, counted from one.") }),
-  z.object({ kind: z.literal("clear").describe("Removes every prompt entry.") }),
-  z.object({ kind: z.literal("set").describe("Replaces the prompt value."), value: nonBlank.describe("The new prompt value."), base: z.string().min(1).nullable().describe("The directory the value is resolved against, or null when the host resolves it.") }),
+  variant("list", "Lists the prompt entries without changing them.", {}),
+  variant("add", "Appends one entry to the prompt entries.", { entry: nonBlank.describe("The prompt entry to append.") }),
+  variant("remove", "Removes the entry at a position.", { position: z.number().int().positive().describe("The position of the entry to remove, counted from one.") }),
+  variant("clear", "Removes every prompt entry.", {}),
+  variant("set", "Replaces the prompt value.", { value: nonBlank.describe("The new prompt value."), base: z.string().min(1).nullable().describe("The directory the value is resolved against, or null when the host resolves it.") }),
 ]).meta({ id: "PromptChange", description: "A change to the prompt entries: list, add, remove, clear, or set." });
 
 export type PromptChange = z.infer<typeof PROMPT_CHANGE>;

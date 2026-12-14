@@ -11,6 +11,19 @@ import (
 )
 
 // IsOwnProcess reports whether pid is this process or its parent.
+// LaunchIn builds an adapter command and selects its working directory.
+func LaunchIn(adapter types.AgentAdapter, opts types.BackendSpawnOpts) (command, cwd string, err error) {
+	command, err = LaunchCommand(adapter, opts)
+	if err != nil {
+		return "", "", err
+	}
+	if opts.Cwd != nil {
+		return command, *opts.Cwd, nil
+	}
+	cwd, err = os.Getwd()
+	return command, cwd, err
+}
+
 func IsOwnProcess(pid int64) bool { return pid == int64(os.Getpid()) || pid == int64(os.Getppid()) }
 
 // SignalOtherProcess signals a process that is not orch or its parent.

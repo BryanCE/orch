@@ -68,12 +68,16 @@ func listSpaces(ctx context.Context, services types.DaemonClient, asJSON bool) e
 	return nil
 }
 
+func changeSpace[T any](ctx context.Context, services types.DaemonClient, method string, params map[string]any) (T, error) {
+	return commands.CallDaemon[T](ctx, services, method, params, types.WriteGovernance{}, nil)
+}
+
 func createSpace(ctx context.Context, services types.DaemonClient, name string, asJSON bool) error {
 	cwd, err := os.Getwd()
 	if err != nil {
 		return err
 	}
-	created, err := commands.CallDaemon[wire.SpaceCreateResult](ctx, services, "space-create", map[string]any{"name": name, "cwd": cwd}, types.WriteGovernance{}, nil)
+	created, err := changeSpace[wire.SpaceCreateResult](ctx, services, "space-create", map[string]any{"name": name, "cwd": cwd})
 	if err != nil {
 		return err
 	}
@@ -85,7 +89,7 @@ func createSpace(ctx context.Context, services types.DaemonClient, name string, 
 }
 
 func renameSpace(ctx context.Context, services types.DaemonClient, target, name string, asJSON bool) error {
-	renamed, err := commands.CallDaemon[wire.SpaceRenameResult](ctx, services, "space-rename", map[string]any{"target": target, "name": name}, types.WriteGovernance{}, nil)
+	renamed, err := changeSpace[wire.SpaceRenameResult](ctx, services, "space-rename", map[string]any{"target": target, "name": name})
 	if err != nil {
 		return err
 	}
@@ -139,14 +143,13 @@ func focusSpace(ctx context.Context, services types.DaemonClient, target string,
 // RunSpace runs one `orch space` subcommand. Refusals are returned; CmdSpace is the single place that
 // turns one into an exit code.
 func RunSpace(ctx context.Context, services types.DaemonClient, args []string) error {
-	invocation, err := commands.ParseCommand("space", args)
+	invocation, asJSON, err := commands.ParseCommandJson("space", args)
 	if err != nil {
 		return err
 	}
-	asJSON := invocation.Flags.Has("--json")
 	switch invocation.Command.Name {
 	case "create", "rename", "delete", "focus":
-		first, err := RequiredWord(invocation, 0)
+		first, err := commands.FirstPositional(invocation)
 		if err != nil {
 			return err
 		}

@@ -25,7 +25,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
-	"github.com/BryanCE/orch/packages/orch-go/internal/worktrees"
 )
 
 // piModelRowColumns is the fewest columns a pi model row has.
@@ -512,7 +511,7 @@ func InstallExtensionLink(packageRoot, harness, extensionDir string, extension t
 	}
 	copied := opts != nil && opts.Copy != nil && *opts.Copy
 	if copied {
-		if err := worktrees.CopyFile(bundle, destination, info.Mode().Perm()); err != nil {
+		if err := util.CopyFile(bundle, destination, info.Mode().Perm()); err != nil {
 			return err
 		}
 	} else if err := os.Symlink(bundle, destination); err != nil {
@@ -608,10 +607,10 @@ func (a *PiAdapter) Declared() types.AgentAdapter {
 		Harness:  a,
 		Install:  types.Prerequisite{Install: &installCommands, Needs: []string{"bun"}, SignIn: stringPtr("pi auth")},
 		Thinking: piThinking{}, WorkerLaunch: a, ModelControl: a, LifecycleControl: a, SessionView: a,
-		WorkspaceTrust: a, Shim: a, SettingsFile: nil, DefaultModel: a, Models: a, ModelWarm: a,
+		WorkspaceTrust: a, Shim: a, DefaultModel: a, Models: a, ModelWarm: a,
 		Compaction: piCompactionLaunch,
 		Extensions: types.Extensions{{Id: "extension", Bridge: &types.BridgeRole{Takes: []types.BridgeAction{"dispatch", "message", "answer", "model"}, Asks: types.BridgeAskModeTool}}},
-		Acp:        nil, Server: nil, Resume: a, CommandGate: true,
+		Resume:     a, CommandGate: true,
 		ReadOnly:         types.ReadOnlyRole{Tools: piext.PiTools},
 		SessionEnvMarker: marker, SessionIdEnv: sessionID,
 	}

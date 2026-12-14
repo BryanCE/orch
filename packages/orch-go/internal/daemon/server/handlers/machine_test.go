@@ -26,12 +26,3 @@ func TestNotifierProbeRefusesChainedHost(t *testing.T) {
 		t.Error("notifier-probe accepted a chained host")
 	}
 }
-
-func TestCurrentInstallNilWhenUnreadable(t *testing.T) {
-	if currentInstall(nil) != nil {
-		t.Error("an unreadable file produced install settings")
-	}
-	if currentInstall(&types.OrchSettings{}) == nil {
-		t.Error("a readable file produced no install settings")
-	}
-}

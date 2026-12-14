@@ -4,7 +4,7 @@ import { linuxTtyOf } from "../../process-identity.ts";
 import type { OrchDir } from "../../types/core.ts";
 import type { BridgeNotifyEvent, PaneStatusSnapshot } from "../../types/plexer.ts";
 import type { PaneLabels } from "../../protocol/shapes/fleet.ts";
-import { isHudPaneActive, resolveHudPane, type PaneHudProvider } from "../shared-hud.ts";
+import { hudPaneRoles, resolveHudPane, type PaneHudProvider } from "../shared-hud.ts";
 import { orcaBackend } from "./index.ts";
 
 const OSC_AGENT_STATUS_PREFIX = "\x1b]9999;";
@@ -21,14 +21,6 @@ const ORCA_STATE: Readonly<Partial<Record<AgentState, "working" | "blocked" | "w
   aborted: "done",
   exited: "done",
 };
-
-function paneHandle(id: string | null, orchDir: OrchDir): string | null {
-  return resolveHudPane(id, orchDir, "orca");
-}
-
-function hudActive(id: string | null, orchDir: OrchDir): boolean {
-  return isHudPaneActive(id, orchDir, "orca");
-}
 
 function frameFor(snapshot: PaneStatusSnapshot): string | null {
   if (!isAgentState(snapshot.state)) return null;
@@ -47,7 +39,7 @@ function createPaneStatusReporterInternal(
   let tty: string | undefined;
 
   function reportablePane(): string | null {
-    return paneId !== null && paneId === paneHandle(id, orchDir) ? paneId : null;
+    return paneId !== null && paneId === resolveHudPane(id, orchDir, "orca") ? paneId : null;
   }
 
   function resolveTty(pane: string): string | null {
@@ -91,8 +83,7 @@ export interface OrcaHudDeps {
 
 export function createOrcaHud(deps: OrcaHudDeps): OrcaHud {
   return {
-    paneHandle,
-    hudActive,
+    ...hudPaneRoles("orca"),
     createPaneStatusReporter: (id, paneId, orchDir) => createPaneStatusReporterInternal(deps, id, paneId, orchDir),
     notify: () => { /* Orca has no notification verb. */ },
     readLabels: () => Promise.resolve(false),

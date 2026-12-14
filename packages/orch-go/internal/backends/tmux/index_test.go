@@ -42,7 +42,7 @@ func replyWith(output string) func(run.Command) ([]byte, error) {
 
 func TestSubmitTypesTextThenEnter(t *testing.T) {
 	backend, recorder := newTestBackend(nil)
-	if err := backend.agentInput.Submit(context.Background(), "%1", "hello"); err != nil {
+	if err := (*backend.AgentInput()).Submit(context.Background(), "%1", "hello"); err != nil {
 		t.Fatal(err)
 	}
 	if len(recorder.Calls) != 2 {
@@ -63,7 +63,7 @@ func TestForegroundReadsShellPidAndCommand(t *testing.T) {
 		}
 		return []byte("vim\n"), nil
 	})
-	got, err := backend.foreground.Read(context.Background(), "%1")
+	got, err := (*backend.Foreground()).Read(context.Background(), "%1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +79,7 @@ func TestPlacementOpenSplitsTargetWithSortedEnv(t *testing.T) {
 	backend, recorder := newTestBackend(replyWith("%7\n"))
 	target := tmuxHandle("%1")
 	right := types.BackendSplitRight
-	got, err := backend.placement.Open(context.Background(), types.PlacementRequest[tmuxHandle]{
+	got, err := (*backend.Placement()).Open(context.Background(), types.PlacementRequest[tmuxHandle]{
 		Cwd:          "/work",
 		Split:        &right,
 		TargetHandle: &target,
@@ -100,7 +100,7 @@ func TestPlacementOpenSplitsTargetWithSortedEnv(t *testing.T) {
 func TestPlacementOpenFailsWhenTmuxPrintsNoPane(t *testing.T) {
 	backend, _ := newTestBackend(nil)
 	target := tmuxHandle("%1")
-	_, err := backend.placement.Open(context.Background(), types.PlacementRequest[tmuxHandle]{Cwd: "/work", TargetHandle: &target})
+	_, err := (*backend.Placement()).Open(context.Background(), types.PlacementRequest[tmuxHandle]{Cwd: "/work", TargetHandle: &target})
 	if err == nil || err.Error() != "tmux split-window returned no pane id" {
 		t.Fatalf("err = %v", err)
 	}
@@ -109,7 +109,7 @@ func TestPlacementOpenFailsWhenTmuxPrintsNoPane(t *testing.T) {
 func TestCommandPlacementRunsCommandInGivenPane(t *testing.T) {
 	backend, recorder := newTestBackend(nil)
 	into := tmuxHandle("%1")
-	got, err := backend.command.Open(context.Background(), types.CommandPlacementRequest[tmuxHandle]{
+	got, err := (*backend.CommandPlacement()).Open(context.Background(), types.CommandPlacementRequest[tmuxHandle]{
 		PlacementRequest: types.PlacementRequest[tmuxHandle]{Cwd: "/work"},
 		Command:          []string{"pi", "--x"},
 		IntoHandle:       &into,
@@ -161,7 +161,7 @@ func TestGroupHomeListGroupsPanesByWindow(t *testing.T) {
 		"%2\tmain\t@1\t2\tbuild\tt\t0\t1\t1\tk2\tpi\t",
 		"%3\tmain\t@2\t3\tlogs\tt\t1\t0\t1\t\t\t",
 	}, "\n") + "\n"))
-	groups, err := backend.groupHome.List(context.Background())
+	groups, err := (*backend.GroupHome()).List(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -180,7 +180,7 @@ func TestGroupHomeListGroupsPanesByWindow(t *testing.T) {
 func TestSpaceHomeCreateNamesSessionFromSubject(t *testing.T) {
 	backend, recorder := newTestBackend(replyWith("orch-space-alpha-team\t@3\t%4\n"))
 	subject := types.HomeSubject{Kind: types.HomeSubjectSpace, ID: "Alpha Team"}
-	got, err := backend.spaceHome.Create(context.Background(), subject, types.CreateHomeRequest{Cwd: "/w"})
+	got, err := (*backend.SpaceHome()).Create(context.Background(), subject, types.CreateHomeRequest{Cwd: "/w"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -194,7 +194,7 @@ func TestSpaceHomeCreateNamesSessionFromSubject(t *testing.T) {
 
 func TestWaitWithoutOrchStoreTimesOut(t *testing.T) {
 	backend, _ := newTestBackend(replyWith("k1\n"))
-	err := backend.agentStatus.Wait(context.Background(), "%1", "idle", 1000)
+	err := (*backend.AgentStatus()).Wait(context.Background(), "%1", "idle", 1000)
 	if err == nil || err.Error() != `wait for %1 → "idle" timed out` {
 		t.Fatalf("err = %v", err)
 	}
@@ -211,7 +211,7 @@ func TestSpaceHomeListUsesInjectedHomeExec(t *testing.T) {
 			return "alpha\n\nbeta\n", nil
 		},
 	})
-	homes, err := backend.spaceHome.List(context.Background())
+	homes, err := (*backend.SpaceHome()).List(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}

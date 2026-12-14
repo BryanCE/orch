@@ -44,9 +44,7 @@ type variant struct {
 // document, sorted by name. A union with no tag property is skipped.
 func unionsSource(data []byte) ([]byte, error) {
 	var document struct {
-		Components struct {
-			Schemas map[string]schemaNode `json:"schemas"`
-		} `json:"components"`
+		Components componentSchemas[schemaNode] `json:"components"`
 	}
 	if err := json.Unmarshal(data, &document); err != nil {
 		return nil, fmt.Errorf("read components.schemas: %w", err)

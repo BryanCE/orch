@@ -301,15 +301,9 @@ func AddTasks(ctx context.Context, s *store.Store, texts []string, opts orchd.Ta
 	if err != nil {
 		return nil, err
 	}
-	result := make([]orchd.Task, 0, len(ids))
-	for _, id := range ids {
-		task, err := RequireTask(ctx, s, id)
-		if err != nil {
-			return nil, err
-		}
-		result = append(result, task)
-	}
-	return result, nil
+	return util.MapErr(ids, func(id string) (orchd.Task, error) {
+		return RequireTask(ctx, s, id)
+	})
 }
 
 // ListTasks returns all tasks in queue order.

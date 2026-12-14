@@ -3,7 +3,7 @@ import { LANE } from "../lane.ts";
 import { HOSTED_PROCESS } from "./caller.ts";
 import { AGENT_VIEW } from "./fleet.ts";
 import { HOST_ID } from "./host.ts";
-import { nonBlank } from "./text.ts";
+import { namedId, nonBlank } from "./text.ts";
 import { z } from "zod";
 
 export const agentWorktreeSchema = z.object({
@@ -62,8 +62,7 @@ export const SPAWN_REGISTRATION = z.object({
 export type SpawnRegistration = z.infer<typeof SPAWN_REGISTRATION>;
 
 export const LEASE_RESULT = z.object({
-  id: z.string().describe("Id of the agent the lease operation acted on."),
-  name: z.string().describe("Name of the agent the lease operation acted on."),
+  ...namedId("Id of the agent the lease operation acted on.", "Name of the agent the lease operation acted on."),
 }).meta({ id: "LeaseResult", description: "One agent a lease operation acted on, named by its id and name." });
 
 export const SPAWN_AGENT = z.object({
@@ -108,10 +107,16 @@ export const BACKEND_GROUP = z.object({
 /** One group (a plexer's tab or window) reported by a backend. */
 export type BackendGroup = z.infer<typeof BACKEND_GROUP>;
 
+export function environmentAnswerFields(reasonDescription: string, textDescription: string) {
+  return {
+    reason: z.literal("no-environment-role").describe(reasonDescription),
+    text: z.string().describe(textDescription),
+  };
+}
+
 export const ENVIRONMENT_ANSWER = z.object({
   outcome: z.literal("answer").describe("Discriminator: the spawn answered instead of launching."),
-  reason: z.literal("no-environment-role").describe("Why the spawn answered: the caller holds no environment role."),
-  text: z.string().describe("The text the answer gives the caller."),
+  ...environmentAnswerFields("Why the spawn answered: the caller holds no environment role.", "The text the answer gives the caller."),
 }).meta({ id: "EnvironmentAnswer", description: "The answer a spawn gives, in place of a launch, when the caller holds no environment role." });
 
 export const SPAWNED = z.object({

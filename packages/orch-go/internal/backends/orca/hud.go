@@ -33,7 +33,10 @@ type OrcaHudDeps struct {
 	WriteTTY   func(string, string) error
 }
 
-type orcaHud struct{ deps OrcaHudDeps }
+type orcaHud struct {
+	backends.HudPaneRoleSet
+	deps OrcaHudDeps
+}
 
 var orcaState = map[orchd.AgentState]string{
 	orchd.AgentStateWorking: "working",
@@ -45,14 +48,6 @@ var orcaState = map[orchd.AgentState]string{
 	orchd.AgentStateError:   "done",
 	orchd.AgentStateAborted: "done",
 	orchd.AgentStateExited:  "done",
-}
-
-func paneHandle(ctx context.Context, db *store.Store, id *string) *string {
-	return backends.ResolveHudPane(ctx, db, id, types.BackendIdOrca, nil)
-}
-
-func hudActive(ctx context.Context, db *store.Store, id *string) bool {
-	return backends.IsHudPaneActive(ctx, db, id, types.BackendIdOrca, nil)
 }
 
 func frameFor(snapshot types.PaneStatusSnapshot) *string {
@@ -86,7 +81,7 @@ func createPaneStatusReporterInternal(ctx context.Context, db *store.Store, deps
 		mu.Lock()
 		defer mu.Unlock()
 		pane := paneID
-		current := paneHandle(ctx, db, id)
+		current := backends.ResolveHudPane(ctx, db, id, types.BackendIdOrca, nil)
 		if pane == nil || current == nil || *pane != *current {
 			return
 		}
@@ -115,15 +110,7 @@ func createPaneStatusReporterInternal(ctx context.Context, db *store.Store, deps
 
 // CreateOrcaHud builds the Orca HUD provider with its machine operations.
 func CreateOrcaHud(deps OrcaHudDeps) OrcaHud {
-	return &orcaHud{deps: deps}
-}
-
-func (h *orcaHud) PaneHandle(ctx context.Context, db *store.Store, id *string) *string {
-	return paneHandle(ctx, db, id)
-}
-
-func (h *orcaHud) HudActive(ctx context.Context, db *store.Store, id *string) bool {
-	return hudActive(ctx, db, id)
+	return &orcaHud{HudPaneRoleSet: backends.HudPaneRoles(types.BackendIdOrca, nil), deps: deps}
 }
 
 func (h *orcaHud) CreatePaneStatusReporter(ctx context.Context, db *store.Store, id *string, paneID *string) func(types.PaneStatusSnapshot) {

@@ -59,14 +59,7 @@ func (r registered[Handle]) Inventory(ctx context.Context) ([]types.BackendTarge
 	if err != nil {
 		return nil, true, err
 	}
-	targets := make([]types.BackendTarget[types.BackendHandle], 0, len(listed))
-	for _, target := range listed {
-		targets = append(targets, types.BackendTarget[types.BackendHandle]{
-			Handle: target.Handle, Workspace: target.Workspace, Group: target.Group, GroupLabel: target.GroupLabel,
-			Name: target.Name, Agent: target.Agent, Focused: target.Focused, Status: target.Status, SessionPath: target.SessionPath,
-		})
-	}
-	return targets, true, nil
+	return eraseTargets(listed), true, nil
 }
 
 func (r registered[Handle]) Unwrap() any { return r.backend }

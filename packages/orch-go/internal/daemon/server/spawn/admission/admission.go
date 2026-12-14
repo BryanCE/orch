@@ -40,13 +40,9 @@ func LiveFleetOf(ctx context.Context, db *store.Store) (LiveFleet, error) {
 			views[view.Id] = view
 		}
 	}
-	loaded, err := presence.LoadPresence(ctx, db)
+	entries, err := presence.PresenceList(ctx, db)
 	if err != nil {
 		return LiveFleet{}, err
-	}
-	entries := make([]orchd.PresenceEntry, 0, len(loaded))
-	for _, entry := range loaded {
-		entries = append(entries, entry)
 	}
 	byID := shared.IndexPresenceByID(entries)
 	pointers := make(map[string]*orchd.PresenceEntry, len(byID))

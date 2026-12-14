@@ -17,14 +17,58 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 )
 
 // ARROW is the right arrow used in display text.
 const ARROW = "→"
 
+// RemoveObjectField removes a key from a JSON object value and its ordered keys.
+func RemoveObjectField(value *schema.Value, key string) {
+	if value == nil || value.Kind != schema.Object {
+		return
+	}
+	delete(value.Fields, key)
+	for index, current := range value.Keys {
+		if current == key {
+			value.Keys = append(value.Keys[:index], value.Keys[index+1:]...)
+			break
+		}
+	}
+}
+
 const modeBitsMask = 0o777
 const waitCellBytes = 4
+
+// MapErr converts each item in order and stops at the first error.
+func MapErr[T, R any](items []T, convert func(T) (R, error)) ([]R, error) {
+	results := make([]R, len(items))
+	for index, item := range items {
+		result, err := convert(item)
+		if err != nil {
+			return nil, err
+		}
+		results[index] = result
+	}
+	return results, nil
+}
+
+// Concurrently runs run over every item at once and returns each result and error at its item's index.
+func Concurrently[T, R any](items []T, run func(index int, item T) (R, error)) ([]R, []error) {
+	results := make([]R, len(items))
+	errs := make([]error, len(items))
+	var group sync.WaitGroup
+	for index, item := range items {
+		group.Add(1)
+		go func(index int, item T) {
+			defer group.Done()
+			results[index], errs[index] = run(index, item)
+		}(index, item)
+	}
+	group.Wait()
+	return results, errs
+}
 
 // PackageManifest is the installed package's published name and version.
 type PackageManifest struct {

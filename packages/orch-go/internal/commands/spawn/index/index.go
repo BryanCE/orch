@@ -73,6 +73,15 @@ func outcomeOf(raw json.RawMessage) (outcome, text string, err error) {
 	return head.Outcome, head.Text, nil
 }
 
+func launchResponse[P any](ctx context.Context, services types.Services, method string, params P, budget int64) (json.RawMessage, string, string, error) {
+	raw, err := commands.WriteRpc[json.RawMessage](ctx, daemonClientOf(services), method, params, types.WriteGovernance{}, &budget)
+	if err != nil {
+		return nil, "", "", err
+	}
+	outcome, text, err := outcomeOf(raw)
+	return raw, outcome, text, err
+}
+
 func executeSpawn(ctx context.Context, services types.Services, request spawn.SpawnRequest) error {
 	settings, err := services.Settings.Current()
 	if err != nil {
@@ -80,11 +89,7 @@ func executeSpawn(ctx context.Context, services types.Services, request spawn.Sp
 	}
 	params := request.Params
 	budget := LaunchBudgetMs(settings, len(params.Agents), params.Worktree != nil)
-	raw, err := commands.WriteRpc[json.RawMessage](ctx, daemonClientOf(services), "spawn", params, types.WriteGovernance{}, &budget)
-	if err != nil {
-		return err
-	}
-	outcome, text, err := outcomeOf(raw)
+	raw, outcome, text, err := launchResponse(ctx, services, "spawn", params, budget)
 	if err != nil {
 		return err
 	}
@@ -206,11 +211,7 @@ func CmdTile(ctx context.Context, services types.Services, args []string) error 
 		params.Worktree = &orchd.SpawnWorktree{Provider: orchd.WorktreeProvider(worktree.Provider)}
 	}
 	budget := LaunchBudgetMs(settings, 1, worktree != nil)
-	raw, err := commands.WriteRpc[json.RawMessage](ctx, daemonClientOf(services), "tile", params, types.WriteGovernance{}, &budget)
-	if err != nil {
-		return err
-	}
-	outcome, text, err := outcomeOf(raw)
+	raw, outcome, text, err := launchResponse(ctx, services, "tile", params, budget)
 	if err != nil {
 		return err
 	}

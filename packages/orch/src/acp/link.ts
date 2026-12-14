@@ -1,6 +1,6 @@
-import { closedLinkError, type AgentLink } from "../control/agent-links.ts";
+import { type AgentLink } from "../control/agent-links.ts";
+import { pushByAction } from "../control/closed-link.ts";
 import { applyLinkModel } from "../control/link-model.ts";
-import type { BridgeDelivery } from "../protocol/bridge.ts";
 import type { SessionViewEntry } from "../protocol/shapes/session.ts";
 import type { SessionLinkEvents, TurnOutcome } from "../types/held-session.ts";
 import { acpEntryBuilder, outcomeOf } from "./entries.ts";
@@ -95,46 +95,39 @@ export async function openAcpLink(
     void nextPrompt();
   }
 
+  const push = pushByAction(() => closed, "ACP", reportError, {
+    dispatch: (delivery, message) => {
+      prompts.push({ id: delivery.id, text: message.text });
+      void nextPrompt();
+    },
+    message: (delivery, message) => {
+      prompts.push({ id: delivery.id, text: message.text });
+      void nextPrompt();
+    },
+    answer: (delivery, message) => {
+      const resolve = asks.get(message.questionId);
+      if (!resolve || message.optionId === null) {
+        reportError(new Error(`No selectable ACP ask for ${message.questionId}`));
+        return;
+      }
+      asks.delete(message.questionId);
+      resolve(message.optionId);
+      events.onApplied(delivery.id);
+      if (asks.size === 0) events.onAsksSettled();
+    },
+    model: (delivery, message) => {
+      applyLinkModel(delivery, message.model, async (bare, thinking) => {
+        await session.setModel(bare);
+        // A level the binding does not offer is skipped; the outcome then reports no level.
+        return thinking !== undefined && await session.setThinking(thinking) ? { model: bare, thinking } : { model: bare };
+      }, events);
+    },
+  });
   const link: AgentLink = {
     takes: session.offer.modelOption === null
       ? ["dispatch", "message", "answer"]
       : ["dispatch", "message", "answer", "model"],
-    push(delivery: BridgeDelivery) {
-      if (closed) return reportError(closedLinkError("ACP", delivery));
-      const { message } = delivery;
-      switch (message.action) {
-        case "abort":
-          return;
-        case "dispatch":
-        case "message":
-          prompts.push({ id: delivery.id, text: message.text });
-          void nextPrompt();
-          return;
-        case "answer": {
-          const resolve = asks.get(message.questionId);
-          if (!resolve || message.optionId === null) {
-            reportError(new Error(`No selectable ACP ask for ${message.questionId}`));
-            return;
-          }
-          asks.delete(message.questionId);
-          resolve(message.optionId);
-          events.onApplied(delivery.id);
-          if (asks.size === 0) events.onAsksSettled();
-          return;
-        }
-        case "model":
-          applyLinkModel(delivery, message.model, async (bare, thinking) => {
-            await session.setModel(bare);
-            // A level the binding does not offer is skipped; the outcome then reports no level.
-            return thinking !== undefined && await session.setThinking(thinking) ? { model: bare, thinking } : { model: bare };
-          }, events);
-          return;
-        default: {
-          const exhaustive: never = message;
-          return exhaustive;
-        }
-      }
-    },
+    push,
     async reset() {
       if (running) throw new Error("a turn is running; abort it before starting a new conversation");
       prompts.length = 0;

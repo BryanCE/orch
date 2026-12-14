@@ -48,3 +48,11 @@ type CommandAt struct {
 	Command orchd.CommandSpec
 	Path    []string
 }
+
+// NoPositionals returns the parsed flags when an invocation has no positional arguments.
+func NoPositionals(invocation Invocation) (ParsedFlags, error) {
+	if len(invocation.Positional) > 0 {
+		return ParsedFlags{}, UsageErrorFor(invocation.Command, invocation.Path, nil)
+	}
+	return invocation.Flags, nil
+}

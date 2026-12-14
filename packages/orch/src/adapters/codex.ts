@@ -7,6 +7,7 @@ import { codexNotifyArgv, codexNotifyShimPath, editCodexNotifyConfig } from "./c
 import { detectCodexState, extractCodexResult, readCodexSessionView, type CodexResultExtractionInput } from "../../extensions/codex/events.ts";
 import { buildHeadlessArgv, buildInteractiveArgv, launchCompaction, shimRole, type AgentState } from "../shared/harness.ts";
 import { HARNESS_SESSION_ENV } from "../shared/session-env.ts";
+import { resumeBy } from "./resume-argv.ts";
 import { compactionArgs, contextArgv } from "../policy/workers.ts";
 import type { ContextSwitches } from "../types/policy.ts";
 import type { AdapterCommand, AgentAdapter, Extensions, Prerequisite, SessionViewInput, ShimInstallOpts, SpawnOpts, StateDetectionInput, MessageRequest } from "../types/adapter.ts";
@@ -129,9 +130,7 @@ export class CodexAdapter implements AgentAdapter {
     install: { install: { linux: CODEX_ACP_INSTALL, darwin: CODEX_ACP_INSTALL, windows: CODEX_ACP_INSTALL }, needs: ["bun"] },
   };
   readonly server = null;
-  readonly resume = {
-    argv: (opts: SpawnOpts, sessionId: string): readonly string[] => [...this.interactiveArgv(opts), "resume", sessionId],
-  };
+  readonly resume = resumeBy(this, "resume");
   readonly commandGate = false;
   readonly readOnly = null;
 

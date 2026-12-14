@@ -24,3 +24,24 @@ func ResolveHudPane(ctx context.Context, s *store.Store, id *string, plexer type
 func IsHudPaneActive(ctx context.Context, s *store.Store, id *string, plexer types.BackendId, linked map[orchd.HostId]store.LinkedHost) bool {
 	return HasPaneHandle(ctx, s, id, plexer, linked)
 }
+
+// HudPaneRoleSet holds the pane handle and HUD-active roles for one plexer.
+type HudPaneRoleSet struct {
+	plexer types.BackendId
+	linked map[orchd.HostId]store.LinkedHost
+}
+
+// HudPaneRoles builds the pane handle and HUD-active roles for a plexer.
+func HudPaneRoles(plexer types.BackendId, linked map[orchd.HostId]store.LinkedHost) HudPaneRoleSet {
+	return HudPaneRoleSet{plexer: plexer, linked: linked}
+}
+
+// PaneHandle returns the agent's pane handle under this role set's plexer.
+func (roles HudPaneRoleSet) PaneHandle(ctx context.Context, s *store.Store, id *string) *string {
+	return ResolveHudPane(ctx, s, id, roles.plexer, roles.linked)
+}
+
+// HudActive reports whether the agent has a pane under this role set's plexer.
+func (roles HudPaneRoleSet) HudActive(ctx context.Context, s *store.Store, id *string) bool {
+	return IsHudPaneActive(ctx, s, id, roles.plexer, roles.linked)
+}

@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 
@@ -111,9 +110,12 @@ func ParseProjectSettingsRoot(raw any, file string, installFile string) (Project
 
 // ParseProjectSettingsText parses and validates a project file's text.
 func ParseProjectSettingsText(text string, file string, installFile string) (ProjectSettingsFile, error) {
+	if err := validateSettingsJSON(text, file); err != nil {
+		return ProjectSettingsFile{}, err
+	}
 	var raw any
 	if err := json.Unmarshal([]byte(text), &raw); err != nil {
-		return ProjectSettingsFile{}, fmt.Errorf("%s: expected valid JSON, found %s", file, util.ErrorMessage(err))
+		return ProjectSettingsFile{}, err
 	}
 	return ParseProjectSettingsRoot(raw, file, installFile)
 }
@@ -176,17 +178,7 @@ func InstallOnlySettings(install types.SettingsManager) (types.ProjectSettings, 
 	return types.ProjectSettings{File: nil, State: types.ProjectSettingsState{Kind: "none"}, Settings: current}, nil
 }
 
-func readProjectFile(file string) (*string, error) {
-	data, err := os.ReadFile(file)
-	if errors.Is(err, os.ErrNotExist) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	text := string(data)
-	return &text, nil
-}
+func readProjectFile(file string) (*string, error) { return readSettingsText(file) }
 
 // ProjectSettingsFor reads a project's file now, without a cache, and merges it over the install's settings.
 func ProjectSettings(directory string, install types.SettingsManager, read func(file string) (*string, error)) (types.ProjectSettings, error) {

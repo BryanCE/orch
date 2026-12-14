@@ -130,16 +130,9 @@ func EndSessionAgents(ctx context.Context) error {
 	}
 	heldSessionsMu.Unlock()
 	slices.Sort(keys)
-	errs := make([]error, len(keys))
-	var wg sync.WaitGroup
-	for i, key := range keys {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			errs[i] = EndSessionAgent(ctx, key)
-		}()
-	}
-	wg.Wait()
+	_, errs := util.Concurrently(keys, func(_ int, key string) (struct{}, error) {
+		return struct{}{}, EndSessionAgent(ctx, key)
+	})
 	return errors.Join(errs...)
 }
 

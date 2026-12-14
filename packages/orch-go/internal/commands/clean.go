@@ -13,6 +13,17 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
+func parseNoPositionals(name string, args []string) (cli.Invocation, error) {
+	invocation, err := ParseCommand(name, args)
+	if err != nil {
+		return cli.Invocation{}, err
+	}
+	if len(invocation.Positional) > 0 {
+		return cli.Invocation{}, cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
+	}
+	return invocation, nil
+}
+
 // worktreeLine is what orchd did with one orphan worktree, as a line.
 func worktreeLine(worktree orchd.WorktreeCleaned) (string, error) {
 	branch := "no branch"
@@ -148,14 +159,11 @@ func CmdClean(ctx context.Context, services types.DaemonClient, args []string) e
 	if self.Kind == "agent" {
 		return Die("orch clean is operator-only: a spawned agent never reaps records it does not own. Ask the user or your orch to run it.")
 	}
-	invocation, err := ParseCommand("clean", args)
+	invocation, err := parseNoPositionals("clean", args)
 	if err != nil {
 		return err
 	}
 	flags := invocation.Flags
-	if len(invocation.Positional) > 0 {
-		return cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
-	}
 	json := flags.Has("--json")
 	all := flags.Has("--all")
 	var worktreesIn any

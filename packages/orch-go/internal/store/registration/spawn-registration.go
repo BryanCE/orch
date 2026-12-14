@@ -54,9 +54,7 @@ func RegisterSpawnedAgent(ctx context.Context, s *store.Store, input types.Spawn
 func RegisterHostedAgent(ctx context.Context, s *store.Store, input types.HostedSpawnRegistration) (string, error) {
 	err := s.WithTransaction(ctx, func(tx *sql.Tx) error {
 		now := nowOf(input.Now)
-		spawnerID, err := insertSpawnedRow(ctx, tx, spawnRow{
-			Key: input.Key, HarnessID: input.HarnessID, Cwd: input.Cwd, Project: input.Project, Name: input.Name, Spawner: input.Spawner,
-		}, input.Host, now)
+		spawnerID, err := insertSpawnedAgentRow(ctx, tx, input.Key, input.HarnessID, input.Cwd, input.Project, input.Name, input.Spawner, input.Host, now)
 		if err != nil {
 			return err
 		}
@@ -111,9 +109,7 @@ func writeSpawnedAgent(ctx context.Context, tx *sql.Tx, input types.SpawnRegistr
 			return "", err
 		}
 	}
-	spawnerID, err := insertSpawnedRow(ctx, tx, spawnRow{
-		Key: input.Key, HarnessID: input.HarnessID, Cwd: input.Cwd, Project: input.Project, Name: input.Name, Spawner: input.Spawner,
-	}, host, now)
+	spawnerID, err := insertSpawnedAgentRow(ctx, tx, input.Key, input.HarnessID, input.Cwd, input.Project, input.Name, input.Spawner, host, now)
 	if err != nil {
 		return "", err
 	}
@@ -150,6 +146,12 @@ func writeSpawnedAgent(ctx context.Context, tx *sql.Tx, input types.SpawnRegistr
 		return "", err
 	}
 	return agentID, nil
+}
+
+// insertSpawnedAgentRow builds the common spawn row from the registration fields and writes it.
+func insertSpawnedAgentRow(ctx context.Context, tx *sql.Tx, key, harnessID, cwd string, project *string, name string, spawner *string, host orchd.HostIdentity, now int64) (*string, error) {
+	row := spawnRow{Key: key, HarnessID: harnessID, Cwd: cwd, Project: project, Name: name, Spawner: spawner}
+	return insertSpawnedRow(ctx, tx, row, host, now)
 }
 
 // insertSpawnedRow writes the agent row every spawn writes, wherever the agent runs, with its harness and the host it

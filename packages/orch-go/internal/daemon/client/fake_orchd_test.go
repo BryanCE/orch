@@ -26,12 +26,23 @@ const (
 	fakeRefuse fakeMode = "refuse"
 	fakeSilent fakeMode = "silent"
 	fakeClose  fakeMode = "close"
+	// fakeAnswers answers each request by its method, through the answer the test gives. The TypeScript fake has no such
+	// mode: the parity cases use the four above.
+	fakeAnswers fakeMode = "answers"
 )
+
+// fakeReply is what a fakeAnswers orchd gives one request: a result, a refusal, or a hang up before any reply.
+type fakeReply struct {
+	Hangup  bool
+	Refused bool
+	Result  string
+}
 
 // fakeOrchd listens where orchd would, answers each request line from its mode, and keeps the request lines it was
 // sent.
 type fakeOrchd struct {
 	mode     fakeMode
+	answer   func(method string) fakeReply
 	listener net.Listener
 	mu       sync.Mutex
 	sent     []string
@@ -42,7 +53,18 @@ type fakeOrchd struct {
 // orchd.port for "tcp". The fake stops when the test ends.
 func serveFake(t *testing.T, dir string, mode fakeMode, transport string) *fakeOrchd {
 	t.Helper()
-	fake := &fakeOrchd{mode: mode}
+	return serveFakeOrchd(t, dir, &fakeOrchd{mode: mode}, transport)
+}
+
+// serveAnswers starts a fake orchd on orchd.sock in dir that answers each request by its method.
+func serveAnswers(t *testing.T, dir string, answer func(method string) fakeReply) *fakeOrchd {
+	t.Helper()
+	return serveFakeOrchd(t, dir, &fakeOrchd{mode: fakeAnswers, answer: answer}, "unix")
+}
+
+// serveFakeOrchd starts fake on the transport, as serveFake describes.
+func serveFakeOrchd(t *testing.T, dir string, fake *fakeOrchd, transport string) *fakeOrchd {
+	t.Helper()
 	var err error
 	if transport == "unix" {
 		fake.listener, err = net.Listen("unix", filepath.Join(dir, orchd.DaemonFilesSocket))
@@ -97,6 +119,17 @@ func (f *fakeOrchd) handle(conn net.Conn) {
 		case fakeClose:
 			_ = conn.Close()
 			return
+		case fakeAnswers:
+			reply := f.answer(requestMethod(line))
+			if reply.Hangup {
+				_ = conn.Close()
+				return
+			}
+			if reply.Refused {
+				fmt.Fprintf(conn, "{\"kind\":\"error\",\"id\":%s,\"error\":{\"code\":\"INVALID_PARAMS\",\"message\":\"refused\"}}\n", id)
+				continue
+			}
+			fmt.Fprintf(conn, "{\"kind\":\"reply\",\"id\":%s,\"result\":%s}\n", id, reply.Result)
 		}
 	}
 }
@@ -116,6 +149,17 @@ func (f *fakeOrchd) Close() {
 	for _, conn := range f.conns {
 		_ = conn.Close()
 	}
+}
+
+// requestMethod is the method of a request line, or the empty string when the line names none.
+func requestMethod(line string) string {
+	var request struct {
+		Method string `json:"method"`
+	}
+	if err := json.Unmarshal([]byte(line), &request); err != nil {
+		return ""
+	}
+	return request.Method
 }
 
 // requestID is the id of a request line as JSON text, or null when the line has none.

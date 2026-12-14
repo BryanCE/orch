@@ -10,4 +10,5 @@ const { state } = seededState();
 printCalls([
   call("closeTargets", (params: ParamsOf<"close-targets">) => closeTargets(state, params), { caller: launched("lead"), targets: [], all: false }),
   call("closeTargets", (params: ParamsOf<"close-targets">) => closeTargets(state, params), { caller: launched("lead"), targets: ["nobody"], all: false }),
+  call("closeTargets", (params: ParamsOf<"close-targets">) => closeTargets(state, params), { caller: launched("lead"), targets: [], all: true }),
 ]);

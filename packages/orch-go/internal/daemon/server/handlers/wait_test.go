@@ -1,11 +1,128 @@
 package handlers
 
-import "testing"
+import (
+	"context"
+	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/control/links"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/servertest"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+)
 
 func TestReportedStateOfAnAgentThatReportedNothing(t *testing.T) {
 	ctx, state := leaseTestState(t)
 	got, err := reportedState(ctx, state, "agent-a")
 	if err != nil || got != nil {
 		t.Fatalf("reportedState = %v, %v", got, err)
+	}
+}
+
+// waitTestLink is an agent link that takes nothing and does nothing when pushed to.
+type waitTestLink struct{}
+
+func (*waitTestLink) Takes() []types.BridgeAction { return nil }
+func (*waitTestLink) Push(orchd.BridgeDelivery) {}
+func (*waitTestLink) Abort() func() { return nil }
+func (*waitTestLink) Reset() func() error { return nil }
+func (*waitTestLink) Close() {}
+
+// waitOutcome is what a held wait answered.
+type waitOutcome struct {
+	result wire.AgentWaitResult
+	err    error
+}
+
+// waitAsync holds WaitHere in its own goroutine, so a test can change what it waits on while it holds.
+func waitAsync(ctx context.Context, state *server.DaemonState, key string, until orchd.WaitUntil, timeoutMs int64) <-chan waitOutcome {
+	outcome := make(chan waitOutcome, 1)
+	go func() {
+		result, err := WaitHere(ctx, state, key, until, timeoutMs)
+		outcome <- waitOutcome{result: result, err: err}
+	}()
+	return outcome
+}
+
+// untilResult is the wait for a stored result of an agent.
+func untilResult(t *testing.T) orchd.WaitUntil {
+	t.Helper()
+	var until orchd.WaitUntil
+	if err := until.FromWaitUntil2(orchd.WaitUntil2{Kind: orchd.WaitUntil2KindResult}); err != nil {
+		t.Fatal(err)
+	}
+	return until
+}
+
+// untilRegistered is the wait for an agent's row to exist.
+func untilRegistered(t *testing.T) orchd.WaitUntil {
+	t.Helper()
+	var until orchd.WaitUntil
+	if err := until.FromWaitUntil3(orchd.WaitUntil3{Kind: orchd.Registered}); err != nil {
+		t.Fatal(err)
+	}
+	return until
+}
+
+// untilBridgeUp is the wait for an agent whose bridge is attached.
+func untilBridgeUp(t *testing.T) orchd.WaitUntil {
+	t.Helper()
+	var until orchd.WaitUntil
+	if err := until.FromWaitUntil1(orchd.WaitUntil1{Kind: orchd.WaitUntil1KindUp, Startup: orchd.Bridge}); err != nil {
+		t.Fatal(err)
+	}
+	return until
+}
+
+func TestWaitHereResultResolvesOnceAResultIsStored(t *testing.T) {
+	ctx, state := servertest.IdleState(t, t.TempDir())
+	leaseTestAgent(t, ctx, state.Store.Get(), "agent-result", nil)
+	waited := waitAsync(ctx, state, "agent-result", untilResult(t), 2000)
+	dispatchID := "dispatch-1"
+	if _, err := server.AcceptResultReport(ctx, state.Directory, state.Store.Get(), "agent-result", types.ResultReport{Text: "done", FinishedAt: 1, DispatchId: &dispatchID}, 1); err != nil {
+		t.Fatal(err)
+	}
+	if got := <-waited; got.err != nil || !got.result.Reached {
+		t.Fatalf("WaitHere(result) = %+v, %v; want reached", got.result, got.err)
+	}
+}
+
+func TestWaitHereRegisteredResolvesForAnAgentThatExistsOnly(t *testing.T) {
+	ctx, state := servertest.IdleState(t, t.TempDir())
+	leaseTestAgent(t, ctx, state.Store.Get(), "agent-registered", nil)
+	got, err := WaitHere(ctx, state, "agent-registered", untilRegistered(t), 2000)
+	if err != nil || !got.Reached {
+		t.Fatalf("WaitHere(registered) for an agent that exists = %+v, %v; want reached", got, err)
+	}
+	got, err = WaitHere(ctx, state, "agent-missing", untilRegistered(t), 0)
+	if err != nil || got.Reached {
+		t.Fatalf("WaitHere(registered) for an agent that does not exist = %+v, %v; want not reached", got, err)
+	}
+}
+
+func TestWaitAnywhereRegisteredAnswersWithoutACallerCheck(t *testing.T) {
+	ctx, state := servertest.IdleState(t, t.TempDir())
+	leaseTestAgent(t, ctx, state.Store.Get(), "agent-anywhere", nil)
+	got, err := WaitAnywhere(ctx, state, wire.AgentWaitParams{Caller: orchd.Caller{Pid: 1}, Target: "agent-anywhere", Until: untilRegistered(t), TimeoutMs: 2000})
+	if err != nil || !got.Reached {
+		t.Fatalf("WaitAnywhere(registered) = %+v, %v; want reached", got, err)
+	}
+}
+
+func TestWaitHereBridgeUpResolvesOnceALinkAttaches(t *testing.T) {
+	ctx, state := servertest.IdleState(t, t.TempDir())
+	db := state.Store.Get()
+	leaseTestAgent(t, ctx, db, "agent-bridge", nil)
+	link := &waitTestLink{}
+	t.Cleanup(func() { links.DetachLink(ctx, db, "agent-bridge", link) })
+	waited := waitAsync(ctx, state, "agent-bridge", untilBridgeUp(t), 2000)
+	attached, err := links.AttachLink(ctx, db, "agent-bridge", link)
+	if err != nil {
+		t.Fatal(err)
+	}
+	server.StatusWaiters.Changed(attached)
+	if got := <-waited; got.err != nil || !got.result.Reached {
+		t.Fatalf("WaitHere(up, bridge) = %+v, %v; want reached", got.result, got.err)
 	}
 }

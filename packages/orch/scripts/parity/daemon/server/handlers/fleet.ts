@@ -11,6 +11,7 @@ printCalls([
   call("fleetSnapshot", (params: ParamsOf<"fleet">) => fleetSnapshot(state, params), { skipBackends: true }),
   call("capacityOf", (params: ParamsOf<"capacity">) => capacityOf(state, params), {}),
   call("runsOf", (params: ParamsOf<"runs">) => runsOf(state, params), { caller: launched("lead") }),
+  call("runsOf", (params: ParamsOf<"runs">) => runsOf(state, params), { caller: launched("lead"), target: "worker-a" }),
   call("runOf", (params: ParamsOf<"run">) => runOf(orchDir, params), { dispatchId: "run-0" }),
   call("runOf", (params: ParamsOf<"run">) => runOf(orchDir, params), { dispatchId: "nope" }),
   call("agentStatusOf", (params: ParamsOf<"agent-status">) => agentStatusOf(orchDir, params), { target: "worker-a" }),

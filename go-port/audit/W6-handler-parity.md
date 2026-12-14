@@ -45,7 +45,9 @@ has exited when the Go test reads the store.
 Go test, `<go file name without .go>_parity_test.go` beside the Go file the module's row in
 `packages/orch-go/parity.tsv` names. It is `package handlers` for a file in
 `internal/daemon/server/handlers`, the file's own package elsewhere under `handlers/`, and
-`package server_test` for a file in `internal/daemon/server`.
+`package server_test` for a file in `internal/daemon/server`, and `package <name>_test` for a file in
+`internal/daemon/server/spawn/` or any other package that `internal/daemon/server` imports: an
+in-package test there cannot import `servertest`.
 1. `dir := t.TempDir()`, then `calls := parity.Calls(t, "scripts/parity/daemon/server/<module path>.ts", dir)`.
    This comes first: the script seeds the store, and the store must not open before it.
 2. `ctx, state := servertest.IdleState(t, dir)` from `internal/daemon/server/servertest`.

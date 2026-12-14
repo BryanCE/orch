@@ -5,12 +5,6 @@
   "packages/orch-go/internal/agent/tools.go": {
     "time.NewTicker": 1
   },
-  "packages/orch-go/internal/commands/lock.go": {
-    "time.After": 1
-  },
-  "packages/orch-go/internal/commands/spawn/index/report.go": {
-    "sleep": 1
-  },
   "packages/orch-go/internal/control/dispatch/dispatch.go": {
     "sleep": 1
   },
@@ -33,9 +27,6 @@
   },
   "packages/orch-go/internal/setup/io.go": {
     "time.NewTicker": 1
-  },
-  "packages/orch-go/internal/setup/smoke/smoke.go": {
-    "sleep": 2
   },
   "packages/orch-go/internal/util/util.go": {
     "sleep": 2,

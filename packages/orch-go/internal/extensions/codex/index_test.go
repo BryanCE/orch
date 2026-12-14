@@ -96,7 +96,7 @@ func TestNotifyReports(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got := NotifyReports(tc.output, tc.sessionPath, "/repo", tc.finishedAt)
+			got := NotifyReports(tc.output, tc.sessionPath, "/repo", tc.finishedAt, 400)
 			if !reflect.DeepEqual(got, tc.want) {
 				t.Fatalf("NotifyReports() = %#v, want %#v", got, tc.want)
 			}

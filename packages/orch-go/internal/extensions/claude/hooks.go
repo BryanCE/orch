@@ -10,6 +10,7 @@ import (
 	"time"
 
 	client "github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
+	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
@@ -18,9 +19,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
-
-// maxText is the longest text a hook reports, in characters.
-const maxText = 400
 
 // hook is one run of the hook command: the event's payload, the session that reports it, and the settings it
 // reports with.
@@ -204,17 +202,17 @@ func ReadOnlyLaunchEnv() map[string]string {
 	return env
 }
 
-// truncatedText is a text field shortened to maxText, or nil when the field is absent or blank.
-func truncatedText(value *string) *string {
+// truncatedText is a text field shortened to the report text cap, or nil when the field is absent or blank.
+func (h *hook) truncatedText(value *string) *string {
 	if value == nil {
 		return nil
 	}
-	return text.TruncateOptional(*value, maxText)
+	return text.TruncateOptional(*value, int(h.settings.Daemon.ReportTextChars))
 }
 
-// truncatedOrNull is a text field shortened to maxText, or null when the field is absent or blank.
-func truncatedOrNull(value *string) any {
-	if shortened := truncatedText(value); shortened != nil {
+// truncatedOrNull is a text field shortened to the report text cap, or null when the field is absent or blank.
+func (h *hook) truncatedOrNull(value *string) any {
+	if shortened := h.truncatedText(value); shortened != nil {
 		return *shortened
 	}
 	return nil
@@ -304,7 +302,7 @@ func (h *hook) ReportStart() error {
 	params := NewRecord()
 	params.Set("key", h.key)
 	params.Set("status", Spread(h.sessionRefs, waiting, model))
-	_, err := client.ReportUntilAccepted(h.ctx, h.orchDir, client.ReportMethodReportStatus, params, client.ReportTiming{
+	_, err := client.ReportUntilAccepted(h.ctx, h.orchDir, client.Reporter{Key: h.key, Caller: identity.CallerCredential(os.Getenv)}, client.ReportMethodReportStatus, params, client.ReportTiming{
 		TimeoutMs: h.settings.Daemon.ReportTimeoutMS,
 		WaitMs:    h.settings.Timeouts.SpawnAttachMS,
 		PollMs:    h.settings.Timeouts.SpawnAttachPollMS,
@@ -357,7 +355,7 @@ func (h *hook) ReportStop() error {
 	case StopWakesLater(h.input):
 		status := NewRecord()
 		status.Set("state", "working")
-		status.Set("lastText", truncatedOrNull(final))
+		status.Set("lastText", h.truncatedOrNull(final))
 		return h.reportStatus(Spread(status, usageFields(usage)))
 	default:
 		return h.ReportDone(final, usage)
@@ -366,7 +364,7 @@ func (h *hook) ReportStop() error {
 
 // ReportQuestion records the question a turn ends on and marks the session as asking it.
 func (h *hook) ReportQuestion(question, reply string, usage *TranscriptUsageTotals) error {
-	asked := text.Truncate(question, maxText)
+	asked := text.Truncate(question, int(h.settings.Daemon.ReportTextChars))
 	notice := NewRecord()
 	notice.Set("notice", "question")
 	notice.Set("agentId", h.key)
@@ -380,7 +378,7 @@ func (h *hook) ReportQuestion(question, reply string, usage *TranscriptUsageTota
 	status := NewRecord()
 	status.Set("state", "asking")
 	status.Set("blockedMessage", asked)
-	if last := truncatedText(&reply); last != nil {
+	if last := h.truncatedText(&reply); last != nil {
 		status.Set("lastText", *last)
 	}
 	return h.reportStatus(Spread(status, usageFields(usage)))
@@ -393,7 +391,7 @@ func (h *hook) ReportDone(reply *string, usage *TranscriptUsageTotals) error {
 	status.Set("state", "done")
 	status.Set("finishedAt", finishedAt)
 	status.Set("blockedMessage", nil)
-	status.Set("lastText", truncatedOrNull(reply))
+	status.Set("lastText", h.truncatedOrNull(reply))
 	if err := h.reportStatus(Spread(status, usageFields(usage))); err != nil {
 		return err
 	}
@@ -430,7 +428,7 @@ func (h *hook) ReportStopFailure() error {
 	status := NewRecord()
 	status.Set("state", "error")
 	status.Set("lastError", reason)
-	status.Set("lastText", truncatedOrNull(text.TextValue(h.input.Get("last_assistant_message"))))
+	status.Set("lastText", h.truncatedOrNull(text.TextValue(h.input.Get("last_assistant_message"))))
 	status.Set("finishedAt", time.Now().UnixMilli())
 	return h.reportStatus(status)
 }

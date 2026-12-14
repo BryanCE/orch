@@ -652,3 +652,20 @@ and field by field. Write:
 4. What else the hand file declares that the generated type has no counterpart for: methods on the
    types, constructors, and types that are not settings sections, each as file:line.
 Do not fix anything.
+
+# Group L: differences the specs list. Read-only. One sheet, `go-port/audit/<section>-bugs.md`.
+
+Each spec under `packages/orch/docs/protocol/` ends with a list, "Differences in the Go port". Each
+entry claims the Go port does something the TypeScript does not. For every entry of the specs your
+section names, open the TypeScript and the Go it talks about as they are now, and write one line:
+`BUG | <spec file> entry <n> | ts <file:line> does <x> | go <file:line> does <y> | the exact change that makes Go equal`
+or `GONE | <spec file> entry <n> | <go file:line> now does the same as <ts file:line>`
+or `UNSURE | <spec file> entry <n> | <what you could not read>`.
+TypeScript is the source of truth: the change is always to the Go. Do not fix anything.
+
+## SB1
+`packages/orch/docs/protocol/exit-codes.md` and `packages/orch/docs/protocol/presence-files.md`.
+
+## SB2
+`packages/orch/docs/protocol/event-lines.md`, and every other `.md` file under
+`packages/orch/docs/protocol/` that has such a list.

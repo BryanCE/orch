@@ -6,9 +6,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// notifyMaxText is the most characters of the final text a notify status carries, the ellipsis included.
-const notifyMaxText = 400
-
 // NotifyStatus is the status a Codex notify event reports to orchd. Absent fields are left out of the JSON,
 // as the TypeScript leaves undefined fields out.
 type NotifyStatus struct {
@@ -39,8 +36,9 @@ func NotifySessionPath(getenv func(string) string) *string {
 }
 
 // NotifyReports builds what a Codex notify event reports from its payload. The event settles a turn, so its
-// exit code is always 0: that is what makes the state "done" rather than "idle".
-func NotifyReports(output *string, sessionPath *string, project string, finishedAt int64) NotifyReport {
+// exit code is always 0: that is what makes the state "done" rather than "idle". The status's final text is cut to
+// reportTextChars characters, the ellipsis included.
+func NotifyReports(output *string, sessionPath *string, project string, finishedAt int64, reportTextChars int64) NotifyReport {
 	exitCode := 0
 	state := DetectCodexState(types.StateDetectionInput{Output: output, ExitCode: &exitCode})
 	resultText := ExtractCodexResult(CodexResultExtractionInput{Output: output})
@@ -51,7 +49,7 @@ func NotifyReports(output *string, sessionPath *string, project string, finished
 		FinishedAt:  finishedAt,
 	}}
 	if resultText != nil {
-		report.Status.LastText = text.TruncateOptional(*resultText, notifyMaxText)
+		report.Status.LastText = text.TruncateOptional(*resultText, int(reportTextChars))
 		report.Result = &NotifyResult{Text: *resultText, SessionPath: sessionPath, FinishedAt: finishedAt}
 	}
 	return report

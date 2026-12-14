@@ -2,9 +2,8 @@
 /** Seeds a store in a directory, then prints what the owned-agents handler returns from it. The Go
  *  test in packages/orch-go/internal/daemon/server/handlers compares its own answers with this output;
  *  it starts no process. Run with `bun scripts/parity/daemon/server/handlers/owned.ts <empty directory>`.
- *  Calls that need a live process are not recorded: `live: true` keeps only agents whose process is
- *  alive, and the process storeFixture records is this script's own, gone when the Go test reads. The
- *  operator caller needs this script's own process row too, so it is not recorded either. */
+ *  The fixture's worker-a process is alive in both this script and the Go test, so `live: true`
+ *  records answers that depend on a live agent.
 import { ownedAgents } from "../../../../../src/daemon/server/handlers/owned.ts";
 import type { ParamsOf } from "../../../../../src/protocol/methods.ts";
 import { call, printCalls } from "../../../calls.ts";

@@ -67,7 +67,7 @@ func run() error {
 		raw := os.Args[1]
 		output = &raw
 	}
-	report := codex.NotifyReports(output, codex.NotifySessionPath(os.Getenv), util.ProjectRoot(os.Getenv, cwd), time.Now().UnixMilli())
+	report := codex.NotifyReports(output, codex.NotifySessionPath(os.Getenv), util.ProjectRoot(os.Getenv, cwd), time.Now().UnixMilli(), current.Daemon.ReportTextChars)
 	ctx := context.Background()
 	timeoutMs := current.Daemon.ReportTimeoutMS
 	if _, err := client.ReportOnce(ctx, orchDir, client.ReportMethodReportStatus, statusParams{Key: *key, Status: report.Status}, timeoutMs); err != nil {

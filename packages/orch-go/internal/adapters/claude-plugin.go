@@ -97,6 +97,7 @@ func ClaudePluginFiles(orchDir types.OrchDir, settings types.OrchSettings, versi
 		RequestTimeoutMS: pluginOption{"number", "Request timeout", "Milliseconds to wait for orchd to answer a request.", settings.Daemon.RequestTimeoutMS},
 		EventBatchMS:     pluginOption{"number", "Event batch delay", "Milliseconds the session's events gather before one report carries them to orchd.", settings.Daemon.HarnessEventBatchMS},
 		EventChars:       pluginOption{"number", "Event summary length", "Characters of one event's summary sent to orchd.", settings.Daemon.HarnessEventChars},
+		ReportTextChars:  pluginOption{"number", "Report text length", "Characters of a report's text or a question sent to orchd.", settings.Daemon.ReportTextChars},
 	}
 	manifest := pluginManifest{Name: "orch", Version: version, Description: "Reports this session to orch and applies what orch delivers", UserConfig: userConfig}
 	hooks := map[string]any{"description": "orch's hooks module", "modules": []string{"./register.js"}}
@@ -121,6 +122,7 @@ type pluginUserConfig struct {
 	RequestTimeoutMS pluginOption `json:"request_timeout_ms"`
 	EventBatchMS     pluginOption `json:"event_batch_ms"`
 	EventChars       pluginOption `json:"event_chars"`
+	ReportTextChars  pluginOption `json:"report_text_chars"`
 }
 
 // pluginManifest is plugin.json, its keys in the order the TypeScript writes them.

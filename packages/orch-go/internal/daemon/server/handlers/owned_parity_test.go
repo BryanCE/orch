@@ -9,7 +9,7 @@ import (
 )
 
 // TestOwnedAgentsParity compares OwnedAgents with the TypeScript owned-agents handler over the store
-// the script seeds. The live-process and operator calls are not recorded, so they are not here.
+// the script seeds, including answers that depend on worker-a being live.
 func TestOwnedAgentsParity(t *testing.T) {
 	dir := t.TempDir()
 	calls := parity.Calls(t, "scripts/parity/daemon/server/handlers/owned.ts", dir)

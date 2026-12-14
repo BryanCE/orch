@@ -11,6 +11,7 @@ const { state } = seededState();
 const calls = [
   await callAsync("checkHost", (params: ParamsOf<"host-check">) => checkHost(state, params), { name: "ghost" }),
   call("forgetHost", (params: ParamsOf<"host-forget">) => forgetHost(state, params), { name: "ghost" }),
-  await callAsync("atAgentHost", () => atAgentHost(state, "ghost", { here: () => null, there: async () => null })),
+  await callAsync("atAgentHost", (key: string) => atAgentHost(state, key, { here: (agent) => agent.id, there: async () => "unreachable" }), "ghost"),
+  await callAsync("atAgentHost", (key: string) => atAgentHost(state, key, { here: (agent) => agent.id, there: async () => "unreachable" }), "worker-a"),
 ];
 printCalls(calls);

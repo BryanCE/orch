@@ -2,9 +2,8 @@
 /** Seeds a store in a directory, then prints what the resolve handlers return from it. The Go test in
  *  packages/orch-go/internal/daemon/server/handlers compares its own answers with this output; it starts
  *  no process. Run with `bun scripts/parity/daemon/server/handlers/resolve.ts <empty directory>`.
- *  Only the unknown target is recorded. Every other target resolves through the agents' process rows
- *  and the plexer's panes, which hold this script's own process, gone when the Go test reads. The
- *  operator caller needs this script's own process row too, so it is not recorded either. */
+ *  Unknown and fixture-backed worker-a targets are recorded. The worker-a process is live in both
+ *  this script and the Go test; its lifecycle place needs no live plexer call. */
 import { resolveLifecycleEntity, resolveTargetEntity } from "../../../../../src/daemon/server/handlers/resolve.ts";
 import type { ParamsOf } from "../../../../../src/protocol/methods.ts";
 import { call, printCalls } from "../../../calls.ts";

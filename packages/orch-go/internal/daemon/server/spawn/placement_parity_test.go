@@ -1,0 +1,30 @@
+package spawn
+
+import (
+	"context"
+	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
+	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+)
+
+func TestPlacementDirectParity(t *testing.T) {
+	calls := parity.Calls(t, "scripts/parity/daemon/server/spawn/placement.ts")
+	ctx := context.Background()
+	backend, err := registry.AgentBackend(ctx, registry.HeadlessBackend)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, call := range calls {
+		t.Run(call.Fn, func(t *testing.T) {
+			switch call.Fn {
+			case "findGroupInSpace":
+				target := parity.Arg[string](t, call, 0)
+				got, err := FindGroupInSpace(ctx, backend, nil, target)
+				parity.SameResult(t, call, got, err)
+			default:
+				t.Fatalf("unknown parity function %q", call.Fn)
+			}
+		})
+	}
+}

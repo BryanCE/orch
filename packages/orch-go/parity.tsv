@@ -4,7 +4,7 @@ bin/orch.ts	cmd/orch/main.go	73ca0b9c65f0	88622f31141b
 extensions/claude/asks.ts	-	-	-	TypeScript only: the Claude mod, which runs inside Claude Code.
 extensions/claude/daemon.ts	-	-	-	TypeScript only: the Claude mod, which runs inside Claude Code.
 extensions/claude/event-summary.ts	internal/extensions/claude/event-summary.go	0ce1c5ca336f	5c5a2cbfaa77	
-extensions/claude/hooks.ts	internal/extensions/claude/hooks.go internal/extensions/claude/record.go cmd/orch-claude-hook/main.go	92a80ab8dc19	52ec6e51e4ca	
+extensions/claude/hooks.ts	internal/extensions/claude/hooks.go internal/extensions/claude/record.go cmd/orch-claude-hook/main.go	92a80ab8dc19	dc23b890d337	
 extensions/claude/mod-api.ts	-	-	-	TypeScript only: the Claude mod, which runs inside Claude Code.
 extensions/claude/mod.ts	-	-	-	TypeScript only: the Claude mod, which runs inside Claude Code.
 extensions/claude/session-env.ts	-	-	-	Constants only: src/shared/session-env.ts reads them, and its Go port, internal/shared, carries them.
@@ -13,7 +13,7 @@ extensions/claude/tool-gate.ts	internal/extensions/claude/tool-gate.go	234b71c0f
 extensions/claude/transcript-usage.ts	internal/extensions/claude/transcript-usage.go	754014e8282b	93364833fd48	
 extensions/claude/vocabulary.ts	internal/extensions/claude/vocabulary.go	2a7ea5e4166e	526c818c4d8d	
 extensions/codex/events.ts	internal/extensions/codex/events.go	b12639c564ee	500802e9598c	
-extensions/codex/index.ts	internal/extensions/codex/index.go cmd/orch-codex-notify/main.go	1d44fb5d493d	76e5fa8d4d10	
+extensions/codex/index.ts	internal/extensions/codex/index.go cmd/orch-codex-notify/main.go	1d44fb5d493d	b27226ae3ed0	
 extensions/codex/session-env.ts	-	-	-	Constants only: src/shared/session-env.ts reads them, and its Go port, internal/shared, carries them.
 extensions/omp/index.ts	-	-	-	TypeScript only: the omp extension, which loads inside omp.
 extensions/omp/session-env.ts	-	-	-	Constants only: src/shared/session-env.ts reads them, and its Go port, internal/shared, carries them.
@@ -40,7 +40,7 @@ src/acp/entries.ts	internal/acp/entries.go	84eb89875c25	27a124dceaa7
 src/acp/link.ts	internal/acp/link.go	101e49a6ec84	c0864ead6892	
 src/acp/session.ts	internal/acp/session.go	0f27f930d989	d50d9446d860	
 src/adapters/claude-hooks.ts	internal/adapters/claude-hooks.go	b74d85f79c06	b5bd2067e1b3	
-src/adapters/claude-plugin.ts	internal/adapters/claude-plugin.go	b86e375f5bee	da29f4b79c14	
+src/adapters/claude-plugin.ts	internal/adapters/claude-plugin.go	b86e375f5bee	c5e02f778a90	
 src/adapters/claude-version.ts	internal/adapters/claude-version.go	1fd4777dd319	f92f9ecfa74e	
 src/adapters/claude.ts	internal/adapters/claude.go	1305b80c3ea9	455ab4c45d67	
 src/adapters/codex-notify.ts	internal/adapters/codex-notify.go	1705f544f49f	0bcbec9b0e79	
@@ -53,7 +53,7 @@ src/adapters/opencode-session.ts	internal/adapters/opencode-session.go	c4fc301db
 src/adapters/opencode.ts	internal/adapters/opencode.go	7badd22d90f2	a692767bb02e	
 src/adapters/pi.ts	internal/adapters/pi.go	240600820081	951307e4f732	
 src/adapters/registry.ts	internal/adapters/registry.go	d11044377e39	3bd202da8456	
-src/agent-state.ts	internal/agentstate/agent-state.go	14c3eccaa314	60e3e6c8d6eb	
+src/agent-state.ts	internal/agentstate/agent-state.go	14c3eccaa314	89ee1e0bfb22	
 src/agent/compaction.ts	internal/agent/compaction.go	d7efaa579cde	cc41ee1a4f21	
 src/agent/daemon-client.ts	internal/agent/daemon-client.go	e4a039c71492	68e85b0ae1d6	
 src/agent/drive-state.ts	internal/agent/drive-state.go	2496b834216c	71d2b2dec6d9	
@@ -117,11 +117,11 @@ src/commands/host.ts	internal/commands/verbs/host.go	97bfb5559bb1	f323ea470319
 src/commands/index.ts	internal/commands/index/index.go	4225e415d3be	377539fe54e4	
 src/commands/lease.ts	internal/commands/lease.go	4327f6b92c2b	f576d631ff69	
 src/commands/lifecycle/close.ts	internal/commands/lifecycle/close/close.go	7473bf24bb31	f5cab47d9a9b	
-src/commands/lifecycle/index.ts	internal/commands/lifecycle/index.go	ec637e750fbc	e2494ecbaf21	
+src/commands/lifecycle/index.ts	internal/commands/lifecycle/index.go	ec637e750fbc	79b9a1c05e83	
 src/commands/lifecycle/reload.ts	internal/commands/lifecycle/reload.go	482c19e11619	9eb52284f8e3	
 src/commands/lifecycle/rename.ts	internal/commands/lifecycle/rename.go	31153c8eb5bf	3250a7b9f1d4	
 src/commands/lifecycle/reset.ts	internal/commands/lifecycle/reset.go	596c1a9eda65	f79b5fd2e9c2	
-src/commands/lock.ts	internal/commands/lock.go	7292b8db4fd3	8725ff6e500a	
+src/commands/lock.ts	internal/commands/lock.go	7292b8db4fd3	576f3b322859	
 src/commands/logs.ts	internal/commands/logs.go	a93ed088ae49	a123bfc0aec4	
 src/commands/machine.ts	internal/commands/machine.go	5b6c32984024	97c73ac824d8	
 src/commands/models.ts	internal/commands/verbs/models.go	f78fdec07b10	abc40fe7e76e	
@@ -146,7 +146,7 @@ src/commands/spawn/flags.ts	internal/commands/spawn/flags.go	d31a4a9f71a5	7e5b08
 src/commands/spawn/index.ts	internal/commands/spawn/index/index.go	74fa0ff48c13	0fa62274f492	
 src/commands/spawn/models.ts	internal/commands/spawn/models.go	056fc0166ed0	a2b377098964	
 src/commands/spawn/names.ts	internal/commands/spawn/names.go	157acda08165	0366fa88bfdc	
-src/commands/spawn/report.ts	internal/commands/spawn/index/report.go	fbd269201746	507233077cf8	
+src/commands/spawn/report.ts	internal/commands/spawn/index/report.go	fbd269201746	617806c58382	
 src/commands/status/fetch.ts	internal/commands/status/fetch.go	e8b2abb1fbac	b837919f73c1	
 src/commands/status/index.ts	internal/commands/status/index.go internal/commands/status/ordered.go	53cb1a57b5ef	58499e0555cd	
 src/commands/status/live.ts	internal/commands/status/live.go	28d64136df9d	6bb3e85b31f2	
@@ -158,7 +158,7 @@ src/commands/update.ts	internal/commands/update.go	b5d846622f7c	24e38755bad5
 src/commands/whoami.ts	internal/commands/whoami.go	9f2f51eae9b6	43048779d095	
 src/config.ts	internal/backends/config.go	a0742401e763	3bb2237c64ed	
 src/control/agent-gone.ts	internal/control/agent-gone.go	43f6a696e85e	742ced69626e	
-src/control/agent-links.ts	internal/control/links/agent-links.go internal/types/control-agent-links.go	64aa135bbd42	e1850bb19ca5	
+src/control/agent-links.ts	internal/control/links/agent-links.go internal/types/control-agent-links.go	64aa135bbd42	78f91d58f3fe	
 src/control/close-attempt.ts	internal/control/links/close-attempt.go	213caa35d023	50d9b4e1128e	
 src/control/dispatch.ts	internal/control/dispatch/dispatch.go	546f34982f22	27510622c876	
 src/control/echo.ts	internal/control/echo.go	3be90c39daff	c363b19bb882	
@@ -178,7 +178,7 @@ src/daemon/client/report-session.ts	internal/daemon/client/report-session.go	29f
 src/daemon/client/rpc.ts	internal/daemon/client/rpc.go	b2c157ce66fd	ec432412a343	
 src/daemon/client/runtime-files.ts	internal/daemon/client/runtime-files.go	3347a5c405f1	13673c0f7b00	
 src/daemon/client/serve.ts	internal/daemon/client/serve.go	154d62863c51	d2e579a12c63	
-src/daemon/client/socket.ts	internal/daemon/client/socket.go	867958179bcd	3da9b55a603f	
+src/daemon/client/socket.ts	internal/daemon/client/socket.go	867958179bcd	af95296fa6e8	
 src/daemon/client/wire.ts	internal/daemon/client/wire.go	6238a0b032b2	72eb7498473a	
 src/daemon/server/acp-driver.ts	internal/daemon/server/acp-driver.go	808606d1a717	fe75025efe57	
 src/daemon/server/acp-probe.ts	internal/daemon/server/acp-probe.go	d93562c7a61f	5c57484624c3	
@@ -199,7 +199,7 @@ src/daemon/server/doctor/presence.ts	internal/daemon/server/doctor/presence.go	4
 src/daemon/server/doctor/provenance-depth.ts	internal/daemon/server/doctor/provenance-depth.go	7e37b2133c75	c3e57be3397a	
 src/daemon/server/doctor/release.ts	internal/daemon/server/doctor/release.go	29371fcd4a9c	4ada4ef3f204	
 src/daemon/server/doctor/runner.ts	internal/daemon/server/doctor/runner.go	2c9ad4261ddb	023ec52485f9	
-src/daemon/server/doctor/runtime.ts	internal/daemon/server/doctor/runtime.go	26d2107ad711	0ca242b5ab4d	
+src/daemon/server/doctor/runtime.ts	internal/daemon/server/doctor/runtime.go	26d2107ad711	18c6d2cf3325	
 src/daemon/server/doctor/settings-file.ts	internal/daemon/server/doctor/settings-file.go	0a7f4f80c229	d480e5ec633d	
 src/daemon/server/doctor/shared.ts	internal/daemon/server/doctor/shared.go	cb8698e6689d	5a5b42c34c67	
 src/daemon/server/doctor/skills.ts	internal/daemon/server/doctor/skills.go	ad0ddabdcbd2	4b44f6ef36e8	
@@ -211,12 +211,12 @@ src/daemon/server/events.ts	internal/daemon/server/events.go	f25e7f8059b1	32f978
 src/daemon/server/fleet-rows.ts	internal/daemon/server/fleet-rows.go	1dbd652b72d5	d8bcf9a58320	
 src/daemon/server/fleet-status.ts	internal/daemon/server/fleet-status.go	04f7630b61ed	baa0f9a6da9e	
 src/daemon/server/governance.ts	internal/daemon/server/governance.go	c3f1f5f97662	539681824541	
-src/daemon/server/handlers/adopt.ts	internal/daemon/server/handlers/adopt.go	3ac93bd98c76	453f46b03746	
+src/daemon/server/handlers/adopt.ts	internal/daemon/server/handlers/adopt.go	3ac93bd98c76	8ab93c63fbc2	
 src/daemon/server/handlers/chained.ts	internal/daemon/server/handlers/chained.go	1964ac97c25d	2ee5cb034ecd	
 src/daemon/server/handlers/clean.ts	internal/daemon/server/handlers/clean.go	efd067d8be28	d58631abfaaf	
 src/daemon/server/handlers/close.ts	internal/daemon/server/handlers/close.go	0388c51a28c3	023dc8e50d78	
 src/daemon/server/handlers/command-lock.ts	internal/daemon/server/handlers/command-lock.go	fe0c3b890911	71a7fa662dda	
-src/daemon/server/handlers/drive.ts	internal/daemon/server/handlers/drive.go	be03485e5d2b	24dd5ba59c2c	
+src/daemon/server/handlers/drive.ts	internal/daemon/server/handlers/drive.go	be03485e5d2b	95b440bd7a80	
 src/daemon/server/handlers/fleet.ts	internal/daemon/server/handlers/fleet.go	b6bd1738c17c	3708da5f63f1	
 src/daemon/server/handlers/grant-linked.ts	internal/daemon/server/handlers/grant-linked.go	ad9f777ce02b	e6468efee20b	
 src/daemon/server/handlers/grant-signer.ts	internal/daemon/server/handlers/grant-signer.go	e81a0e591dad	d76d9ec11945	
@@ -225,7 +225,7 @@ src/daemon/server/handlers/harness.ts	internal/daemon/server/handlers/harness.go
 src/daemon/server/handlers/host-add.ts	internal/daemon/server/handlers/host-add.go	a2f13474a31f	1f7932dd22d4	
 src/daemon/server/handlers/host.ts	internal/daemon/server/handlers/host.go	aaec77806adc	9c4ef772061d	
 src/daemon/server/handlers/lease.ts	internal/daemon/server/handlers/lease.go	1834bf7440c1	e2e24986da88	
-src/daemon/server/handlers/lifecycle.ts	internal/daemon/server/handlers/lifecycle.go	5c9ef79e32c1	da690bf5a8c2	
+src/daemon/server/handlers/lifecycle.ts	internal/daemon/server/handlers/lifecycle.go	5c9ef79e32c1	dd38d119a829	
 src/daemon/server/handlers/machine.ts	internal/daemon/server/handlers/machine.go	aeabd78128f8	787d73cb5feb	
 src/daemon/server/handlers/owned.ts	internal/daemon/server/handlers/owned.go	1c8d5383d640	1b277d86ea22	
 src/daemon/server/handlers/pane.ts	internal/daemon/server/handlers/pane.go	7d4d6343587a	ead4955fe932	
@@ -242,9 +242,9 @@ src/daemon/server/handlers/settings.ts	internal/daemon/server/handlers/settings.
 src/daemon/server/handlers/space.ts	internal/daemon/server/handlers/space.go	cbcb60237dd0	c0fafa68ed27	
 src/daemon/server/handlers/status.ts	internal/daemon/server/handlers/status.go	80fb65e0dcb0	85b54c05bb6b	
 src/daemon/server/handlers/streams.ts	internal/daemon/server/handlers/streams.go	17e8d1983230	b2dab45b5b83	
-src/daemon/server/handlers/table.ts	internal/daemon/server/handlers/table/table.go	140da9d548cf	bb588d4199bf	
+src/daemon/server/handlers/table.ts	internal/daemon/server/handlers/table/table.go	140da9d548cf	e342c2ee5597	
 src/daemon/server/handlers/tool-gate.ts	internal/daemon/server/handlers/tool-gate.go	a477eeea1985	738e29d12a20	
-src/daemon/server/handlers/wait.ts	internal/daemon/server/handlers/wait.go	b3fd932fe5bb	adc292208ccd	
+src/daemon/server/handlers/wait.ts	internal/daemon/server/handlers/wait.go	b3fd932fe5bb	459791798104	
 src/daemon/server/handlers/write.ts	internal/daemon/server/handlers/write.go	1e545b688f61	7b40012f36ed	
 src/daemon/server/held-ending.ts	internal/daemon/server/held-ending.go	a4f96d07017a	89260f306b1b	
 src/daemon/server/held.ts	internal/daemon/server/held.go	e35b6cbce80c	9f4bdbf6fc2c	
@@ -268,22 +268,22 @@ src/daemon/server/receipts.ts	internal/daemon/server/receipts.go	e76e785cb43d	10
 src/daemon/server/replay.ts	internal/daemon/server/replay.go	72ac8bcc7ad7	5f98422f1dc1	
 src/daemon/server/result-delivery.ts	internal/daemon/server/result-delivery.go	f5665e84677b	8fab3a48e7ee	
 src/daemon/server/retention.ts	internal/daemon/server/retention.go	ac1ea1b7ebb5	4d31cc303a22	
-src/daemon/server/rpc.ts	internal/daemon/server/rpc.go	5f3410639ff0	40bc90341a9a	
+src/daemon/server/rpc.ts	internal/daemon/server/rpc.go	5f3410639ff0	92df498649d0	
 src/daemon/server/screens.ts	internal/daemon/server/screens.go	aefd3863d8ac	fea914629e8e	
-src/daemon/server/session-agents.ts	internal/daemon/server/session-agents.go	2fb45916d188	477b847b1d88	
+src/daemon/server/session-agents.ts	internal/daemon/server/session-agents.go	2fb45916d188	20bbd087186d	
 src/daemon/server/session-registry.ts	internal/daemon/server/session-registry.go	d84d7cb7d80d	bf6ff18d86c1	
 src/daemon/server/setup.ts	internal/daemon/server/launch/setup.go	6324d74a837a	48ed4a2d3bd5	
 src/daemon/server/spawn/admission.ts	internal/daemon/server/spawn/admission/admission.go	1506bfeb60b6	369657c13fc5	
-src/daemon/server/spawn/index.ts	internal/daemon/server/spawn/index/index.go	9fe978ce4735	d0fe07f7bccb	
+src/daemon/server/spawn/index.ts	internal/daemon/server/spawn/index/index.go	9fe978ce4735	24f8225d7259	
 src/daemon/server/spawn/models.ts	internal/daemon/server/spawn/admission/models.go	5f95d2135d93	a425763d7801	
-src/daemon/server/spawn/placement.ts	internal/daemon/server/spawn/placement.go	776893e58c1d	835d3584019c	
+src/daemon/server/spawn/placement.ts	internal/daemon/server/spawn/placement.go	776893e58c1d	37379961dc09	
 src/daemon/server/spawn/plan.ts	internal/daemon/server/spawn/plan.go internal/types/spawn-plan.go	6ab5c742686b	9ea99d43cf0e	
 src/daemon/server/spawn/project.ts	internal/daemon/server/spawn/project/project.go	debeb18edc15	38efcd949931	
 src/daemon/server/spawn/tab-label.ts	internal/daemon/server/spawn/project/tab-label.go	51cf22f64e07	b16816e465ea	
 src/daemon/server/spawn/viewers.ts	internal/daemon/server/spawn/viewers.go	2438002f8126	72abb8ec5fb2	
 src/daemon/server/state.ts	internal/daemon/server/state.go	210820b744fc	f35f5fb4699d	
 src/daemon/server/status-events.ts	internal/daemon/server/status-events.go	bda02b40cca1	ecc5c81331bf	
-src/daemon/server/status-report.ts	internal/daemon/server/status-report.go	918b14e705d8	683686d05bcc	
+src/daemon/server/status-report.ts	internal/daemon/server/status-report.go	918b14e705d8	d1bee14bd7ea	
 src/daemon/server/store-recovery.ts	internal/daemon/server/store-recovery.go	8dd604a70d46	6c2534cc8388	
 src/daemon/server/tabs.ts	internal/daemon/server/tabs/tabs.go	8e8f40c9e6f2	6b6ddfd6184a	
 src/daemon/server/terminal-relaunch.ts	internal/daemon/server/terminal-relaunch.go	29fee9fdb5c6	a63516e1ff87	
@@ -350,7 +350,7 @@ src/policy/read-only.ts	internal/policy/read-only.go internal/types/policy-read-
 src/policy/scope.ts	internal/policy/scope.go	1810f3d932e0	742c123ec070	
 src/policy/space.ts	internal/policy/authority/space.go	04cb0b3b87a1	c2464bd95c1e	
 src/policy/spawner.ts	internal/policy/placement/spawner.go	031e5994dc3c	874f2e464cef	
-src/policy/thinking.ts	internal/policy/thinking.go	f0129136e46f	101826882ebd	
+src/policy/thinking.ts	internal/policy/thinking.go	f0129136e46f	de88fb9fcd58	
 src/policy/tool-gate-text.ts	internal/policy/tool-gate-text.go	ac200a65e413	e7d905114a02	
 src/policy/tuning.ts	internal/policy/tuning.go	b4cc58994a1d	fcfcddb78dc4	
 src/policy/vocabulary.ts	internal/policy/vocabulary.go	8c4bde993a35	e55896f8d440	
@@ -400,7 +400,7 @@ src/recipient.ts	internal/agent/recipient.go	065a2c91d092	a7592c2699ff
 src/refusal.ts	internal/refusal/refusal.go	ca2fca2426b6	0e517f3d67f7	
 src/retry.ts	internal/retry/retry.go	08c0bd649af0	4b866909200b	
 src/runtime.ts	internal/runtime/runtime.go	0e154da3dcca	3580c362232f	
-src/runtimes.ts	internal/runtime/runtimes.go	a6ee901598b2	8f0abd1640ce	
+src/runtimes.ts	internal/runtime/runtimes.go	a6ee901598b2	65bc34a0964b	
 src/services.ts	internal/services/services.go	860c74177408	3a8f7060d35a	
 src/session-view.ts	internal/shared/session-view.go	94656e15dbbd	626e44dec427	
 src/session.ts	internal/session/session.go	f97155d63a54	03f53bf92ed6	
@@ -415,7 +415,7 @@ src/settings/manager.ts	internal/settings/manager.go	68b5b1d8c60c	89ff8c1726e2
 src/settings/nearest.ts	internal/settings/nearest.go	245b298c6a1c	5cf44b1a1260	
 src/settings/parse.ts	internal/settings/parse.go	55f0d573137a	5d47959a249f	
 src/settings/project.ts	internal/settings/project.go internal/types/settings-project.go	3f67c7a8e9c8	114ff3ee4b4e	
-src/settings/read.ts	internal/settings/read.go	d85490f76f3a	60c8f5fb5971	
+src/settings/read.ts	internal/settings/read.go	d85490f76f3a	680f07b3bdba	
 src/settings/registry.ts	internal/settings/registry.go	d3acd9eed95f	79d46478391f	
 src/settings/repair.ts	internal/settings/repair.go	8277e6f70281	5a24e86cfd74	
 src/settings/schema-tree.ts	internal/settings/schema-tree.go	eecd0d5ca6c4	3f383e09dce3	
@@ -424,13 +424,13 @@ src/settings/shell/ask.ts	internal/settings/shell/ask.go	3203b9cef322	fdcbeb3947
 src/settings/shell/compaction.ts	internal/settings/shell/compaction.go	28a7d9a6a8ec	7d16f2355854	
 src/settings/shell/edit.ts	internal/settings/shell/edit.go	ad5217441f2d	4f475517377d	
 src/settings/shell/index.ts	internal/settings/shell/index.go	05220ddc1d31	51f7c26ab33f	
-src/settings/shell/lineup.ts	internal/settings/shell/lineup.go	7b8a3fc82bc5	111b8e16ce60	
+src/settings/shell/lineup.ts	internal/settings/shell/lineup.go	7b8a3fc82bc5	5e91827231ce	
 src/settings/shell/models.ts	internal/settings/shell/models.go	b99ccdab70d5	16b8c2fb330a	
 src/settings/shell/prompt.ts	internal/settings/shell/prompt.go	40cf1d6d2a34	24e5c28b534b	
 src/settings/shell/repair-screen.ts	internal/settings/shell/repair-screen.go	8d1bcaad5df2	95b18ca0a725	
 src/settings/shell/save.ts	internal/settings/shell/save.go	1f25a922c6f6	ce5de604088d	
 src/settings/shell/signer-row.ts	internal/settings/shell/signer-row.go	989cdb42c57f	e4a9eaeb0660	
-src/settings/shell/signer.ts	internal/settings/shell/signer.go	146f7cc635a3	73d6c7ed787a	
+src/settings/shell/signer.ts	internal/settings/shell/signer.go	146f7cc635a3	99a2fb1e929f	
 src/settings/shell/sinks.ts	internal/settings/shell/sinks.go	b5b2138ae4b0	c1a8ccaef184	
 src/settings/shell/state.ts	internal/settings/shell/state.go	e5de80f0c4e2	98efb7a7da14	
 src/settings/storage.ts	internal/settings/storage.go	abf0fd9c5e77	91f636b73fb4	
@@ -444,7 +444,7 @@ src/setup/flags.ts	internal/setup/composition/flags.go	a72ecfcf2212	97ea06a5550b
 src/setup/io.ts	internal/setup/io.go	6f32a22dd4f1	d57984ed67c7	
 src/setup/notifiers.ts	internal/setup/notifiers.go	86f236d3a2ac	230472fb6f66	
 src/setup/skills.ts	internal/setup/skills.go	ce4837116e40	2763b3727012	
-src/setup/smoke.ts	internal/setup/smoke/smoke.go	df975dfadb0a	1dbdf0daa9b2	
+src/setup/smoke.ts	internal/setup/smoke/smoke.go	df975dfadb0a	08002701b1cf	
 src/setup/wizard.ts	internal/setup/wizard.go	0e2efcb69f0d	b0e31a78fe97	
 src/shared/agent-id.ts	internal/shared/agent-id.go	5f7d2142cb11	3239a5bf1340	
 src/shared/drive-state.ts	internal/shared/drive-state.go internal/types/shared-drive-state.go	55f0f0590ef6	8a901cf73839	
@@ -498,35 +498,35 @@ src/store/worker-rows.ts	internal/store/worker-rows.go	59e8c7d2ac75	78b9881bce29
 src/table.ts	internal/text/table.go	4b558c64d20b	80e351f83454	
 src/text.ts	internal/text/text.go	dc255fecb2c8	28d34a579ab0	
 src/tui/screen.ts	internal/tui/screen.go internal/tui/terminal.go internal/tui/terminal_darwin.go internal/tui/terminal_linux.go internal/tui/terminal_unix.go internal/tui/terminal_windows.go	550f209ba5e3	fdb81a17e08b	
-src/types/adapter.ts	internal/types/adapter.go	b913de3c3584	321acc6bf38b	
+src/types/adapter.ts	internal/types/adapter.go	b913de3c3584	22a3503b3390	
 src/types/agent-place.ts	internal/types/agent-place.go	b3b6755d5e90	3040446b58d1	
-src/types/agent-read.ts	internal/types/agent-read.go	f712828b451e	69a4623fd4c4	
+src/types/agent-read.ts	internal/types/agent-read.go	f712828b451e	f5747de008e6	
 src/types/agent.ts	internal/types/agent.go	dfa20deb6a1a	48203818a039	
-src/types/backend.ts	internal/types/backend.go	27a402b47aa1	90b7e0c7dc76	
-src/types/command.ts	internal/types/command.go	e23c828b8aa2	5bd22046e582	
-src/types/control.ts	internal/types/control.go	614bacd447d3	f5480a2b818e	
-src/types/core.ts	internal/types/core.go	62271e265314	c2a8c331bd82	
+src/types/backend.ts	internal/types/backend.go	27a402b47aa1	1f3504969a96	
+src/types/command.ts	internal/types/command.go	e23c828b8aa2	7f281068c2fb	
+src/types/control.ts	internal/types/control.go	614bacd447d3	5c87d6b241a6	
+src/types/core.ts	internal/types/core.go	62271e265314	b80ab453b7f0	
 src/types/council.ts	internal/types/council.go	b065711d47ce	9be4d0a68e46	
 src/types/daemon.ts	internal/types/daemon.go	ece191976c1c	addacf5d1a8c	
 src/types/doctor.ts	internal/types/doctor.go	aa1b8ca154f5	789038105683	
-src/types/form.ts	internal/types/form.go	d2307e2c1ee5	fd4d7d6e7ebf	
+src/types/form.ts	internal/types/form.go	d2307e2c1ee5	8143e489847b	
 src/types/grants.ts	internal/types/grants.go	82f31cc0731c	27abe79b4ebc	
 src/types/held-session.ts	internal/types/held-session.go	0c968bdb7878	e38b05ccb63a	
-src/types/host.ts	internal/types/host.go	a709d925d2c0	f2feb083171b	
+src/types/host.ts	internal/types/host.go	a709d925d2c0	43c6226a242f	
 src/types/notify.ts	internal/types/notify.go	790b5eed9579	79082cff1d5f	
 src/types/pipes.ts	internal/types/pipes.go	69ae65b32065	e36258226797	
 src/types/plexer.ts	internal/types/plexer.go	1380104f1759	3c534afb7532	
-src/types/policy.ts	internal/types/policy.go	c582fe27ded4	bdd4c114b59f	
+src/types/policy.ts	internal/types/policy.go	c582fe27ded4	b358f622cde2	
 src/types/presence.ts	internal/types/presence.go	a096bd781322	497c45901223	
 src/types/process.ts	internal/types/process.go	ce02de64452f	7a5d06cdcfee	
 src/types/pty.ts	internal/types/pty.go	fb384b6ce48a	2c20ebebb5ec	
-src/types/question.ts	internal/types/question.go	e00419933642	0fd5bb1a6883	
-src/types/queue.ts	internal/types/queue.go	be6c9517b5d1	d7c956b4422b	
+src/types/question.ts	internal/types/question.go	e00419933642	f4b0de0986c6	
+src/types/queue.ts	internal/types/queue.go	be6c9517b5d1	76af4e783957	
 src/types/screen.ts	internal/types/screen.go	77eb718495a3	b037e528bc34	
 src/types/services.ts	internal/types/services.go	104df6ecb5ab	118e5e0fe303	
-src/types/settings.ts	internal/types/settings.go	b0ebdce8118a	07d3d62e2941	
+src/types/settings.ts	internal/types/settings.go	b0ebdce8118a	19ab93485eba	
 src/types/store.ts	internal/types/store.go	f59767159a31	0a62a0476ed6	
-src/types/worktree.ts	internal/types/worktree.go	f419df9eaee7	07f3555e5364	
+src/types/worktree.ts	internal/types/worktree.go	f419df9eaee7	e54d9f7ba04e	
 src/units.ts	internal/units/units.go	0a5992afe92a	f66a677ec88c	
 src/util.ts	internal/util/util.go	0c9bbdb4e062	d4018ff3b3b4	
 src/worker-prompt.ts	internal/workerprompt/worker-prompt.go	749e179c86f1	cf148f9075f4	
@@ -576,7 +576,7 @@ src/worktrees/worktrunk.ts	internal/worktrees/worktrunk.go	8692d6209ab8	c27cb2d6
 -	internal/store/write-queue.go	-	-	Go only: RowWrite is one queued row write.
 -	internal/tui/prompt.go	-	-	Go only: the prompts TypeScript takes from @clack/prompts.
 src/council/checks.ts	internal/council/checks.go	09c82af84c2c	cc5bb6fcb1eb	
-src/settings/help.ts	internal/settings/help.go	ebe823afd649	9c1463f726a6	
+src/settings/help.ts	internal/settings/help.go	ebe823afd649	e19e17991202	
 src/daemon/server/spawn/tab-words.ts	internal/daemon/server/spawn/project/tab-words.go	fc1cef4bda5c	59e56407da59	
 src/control/closed-link.ts	-	-	-	TypeScript only: the push that acp/link.ts and adapters/opencode-session.ts share; their Go ports, internal/acp/link.go and internal/adapters/opencode-session.go, keep it in each.
 src/backends/command-placement.ts	-	-	-	TypeScript only: the command placement herdr/index.ts and orca/index.ts share; their Go ports keep it in each backend.
@@ -588,7 +588,7 @@ src/store/process-rows.ts	-	-	-	TypeScript only: the open-process read agent-row
 -	internal/shared/code-hash.go	-	-	Go only: the code hash the harness bridge and the daemon client share; TypeScript computes it where each needs it.
 -	internal/daemon/server/doctor/verdict.go	-	-	Go only: the skip/ok/warn/fail results every Go doctor check returns through; the TypeScript checks build each result in place.
 -	internal/util/copy.go	-	-	Go only: the tree copy that daemon launch setup and git worktrees share; TypeScript copies with fs.cpSync where each needs it.
-src/shared/startup.ts	internal/shared/startup.go	e01151337791	71e492b4192a	
+src/shared/startup.ts	internal/shared/startup.go	e01151337791	7b2a693ad6a8	
 src/daemon/server/command-lock-holders.ts	internal/daemon/server/command-lock-holders.go	2e239ec3b5d4	5f674f013b4c	
 -	internal/orchd/cli.go	-	-	Go only: the one decoder of the generated command catalogue.
 -	internal/daemon/server/servertest/servertest.go	-	-	Go only: the daemon state the handler parity tests share.

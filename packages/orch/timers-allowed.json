@@ -33,6 +33,10 @@
     "time.NewTimer": {
       "count": 1,
       "reason": "deadline: The server's announcement is an event, while the timer gives up if the external process never becomes ready."
+    },
+    "time.AfterFunc": {
+      "count": 1,
+      "reason": "deadline: A lent server no borrower holds is closed after the idle limit; a new borrower cancels the timer."
     }
   },
   "packages/orch-go/internal/adapters/opencode-session.go": {
@@ -87,6 +91,10 @@
     "context.WithTimeout": {
       "count": 1,
       "reason": "deadline: The timeout bounds an adapter process command whose completion arrives through process execution, not a separate completion event."
+    },
+    "sleep": {
+      "count": 1,
+      "reason": "pacing: A terminal program reads two key presses that arrive together as one sequence, and nothing says it took the first, so the second waits the configured gap."
     }
   },
   "packages/orch-go/internal/control/outcome.go": {
@@ -109,6 +117,10 @@
     "context.WithTimeout": {
       "count": 1,
       "reason": "deadline: The timer bounds the request and connection read; the reply line or context cancellation signals completion."
+    },
+    "sleep": {
+      "count": 1,
+      "reason": "backoff: orchd could not be reached and nothing there can wake the caller, so the connection is tried again after the poll interval."
     }
   },
   "packages/orch-go/internal/daemon/server/acp-probe.go": {
@@ -157,6 +169,10 @@
     "retrying": {
       "count": 1,
       "reason": "sample: PollReady samples the terminal's prompt state because the external terminal process sends no event when it reaches its shell prompt."
+    },
+    "sleep": {
+      "count": 1,
+      "reason": "pacing: A terminal program reads two key presses that arrive together as one sequence, and nothing says it took the first, so the second waits the configured gap."
     }
   },
   "packages/orch-go/internal/daemon/server/wake.go": {
@@ -271,8 +287,8 @@
   },
   "packages/orch/src/adapters/opencode-server.ts": {
     "setTimeout": {
-      "count": 2,
-      "reason": "deadline: The server announcement arrives on stdout or the process exits; this timer only bounds how long startup waits. deadline: Stream chunks provide activity events, while this timer aborts a stream that stays silent past its configured limit."
+      "count": 3,
+      "reason": "deadline: The server announcement arrives on stdout or the process exits; this timer only bounds how long startup waits. deadline: Stream chunks provide activity events, while this timer aborts a stream that stays silent past its configured limit. deadline: A lent server no borrower holds is closed after the idle limit; a new borrower cancels the timer."
     },
     "sleep": {
       "count": 1,
@@ -337,6 +353,10 @@
     "setTimeout": {
       "count": 1,
       "reason": "deadline: The response is delivered as socket data, and the timer bounds a peer that never sends a complete line."
+    },
+    "sleep": {
+      "count": 1,
+      "reason": "backoff: orchd could not be reached and nothing there can wake the caller, so the connection is tried again after the poll interval."
     }
   },
   "packages/orch/src/daemon/server/acp-probe.ts": {
@@ -391,6 +411,10 @@
     "retrying": {
       "count": 1,
       "reason": "deadline: The shell prompt arrives from the terminal process rather than an orch event, and the configured reset wait bounds how long relaunch waits."
+    },
+    "sleep": {
+      "count": 1,
+      "reason": "pacing: A terminal program reads two key presses that arrive together as one sequence, and nothing says it took the first, so the second waits the configured gap."
     }
   },
   "packages/orch/src/daemon/server/update.ts": {
@@ -441,6 +465,68 @@
     "sleep": {
       "count": 1,
       "reason": "sample: The launched agent reports its result through the store without a wake event to this loop, so the smoke check samples until its deadline."
+    }
+  },
+  "packages/orch/extensions/claude/mod-api.ts": {
+    "sleep": {
+      "count": 1,
+      "reason": "declaration: The line declares the clock.sleep of Claude Code's own mod interface; no timer runs here."
+    }
+  },
+  "packages/orch/src/adapters/opencode-session.ts": {
+    "sleep": {
+      "count": 1,
+      "reason": "backoff: opencode loads its model list after it starts listening and says nothing when it has, so the list is asked again until the deadline."
+    }
+  },
+  "packages/orch/src/control/dispatch.ts": {
+    "sleep": {
+      "count": 1,
+      "reason": "pacing: A terminal program reads two key presses that arrive together as one sequence, and nothing says it took the first, so the second waits the configured gap."
+    }
+  },
+  "packages/orch/src/settings/storage.ts": {
+    "sleep": {
+      "count": 1,
+      "reason": "backoff: Another process holds the settings file lock, and a file lock announces no release, so the lock is tried again."
+    }
+  },
+  "packages/orch/src/util.ts": {
+    "setTimeout": {
+      "count": 1,
+      "reason": "definition: The sleep helpers are defined here; each caller carries its own reason."
+    },
+    "sleep": {
+      "count": 2,
+      "reason": "definition: The sleep helpers are defined here; each caller carries its own reason."
+    }
+  },
+  "packages/orch-go/internal/agent/tools.go": {
+    "time.NewTicker": {
+      "count": 1,
+      "reason": "sample: An unanswered question has no event that requests a reminder, so the agent resends its notification on a schedule until the answer settles."
+    }
+  },
+  "packages/orch-go/internal/daemon/client/reach.go": {
+    "sleep": {
+      "count": 1,
+      "reason": "deadline: Binding happens in a separate daemon process without a caller event channel, so the grace period bounds repeated probes."
+    }
+  },
+  "packages/orch-go/internal/setup/io.go": {
+    "time.NewTicker": {
+      "count": 1,
+      "reason": "sample: The spinner redraws on a schedule while a setup step runs; nothing else asks for a frame."
+    }
+  },
+  "packages/orch-go/internal/util/util.go": {
+    "sleep": {
+      "count": 2,
+      "reason": "definition: The sleep helpers are defined here; each caller carries its own reason."
+    },
+    "time.Sleep": {
+      "count": 1,
+      "reason": "definition: The sleep helpers are defined here; each caller carries its own reason."
     }
   }
 }

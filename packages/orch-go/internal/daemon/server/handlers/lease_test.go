@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
 	"context"
 	"strings"
 	"testing"
@@ -21,11 +22,7 @@ func leaseTestState(t *testing.T) (context.Context, *server.DaemonState) {
 	t.Helper()
 	ctx := context.Background()
 	dir := t.TempDir()
-	handle, err := store.OpenHandle(ctx, dir, time.Second, testprobe.Process{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = handle.Close() })
+	handle := storetest.Handle(t, dir)
 	return ctx, &server.DaemonState{Directory: types.OrchDir(dir), Store: handle, Control: control.NewPrompts()}
 }
 

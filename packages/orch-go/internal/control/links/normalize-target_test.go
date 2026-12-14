@@ -2,6 +2,7 @@ package links
 
 import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
+	"github.com/BryanCE/orch/packages/orch-go/internal/testprobe"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"testing"
 
@@ -19,7 +20,7 @@ func TestNormalizeControlTargetParity(t *testing.T) {
 		if call.Fn != "normalizeControlTarget" {
 			t.Fatalf("unknown parity function %q", call.Fn)
 		}
-		got, err := NormalizeControlTarget(ctx, db, presence.NewBook(handle, types.OrchDir(dir), func(error) {}), parity.Arg[string](t, call, 1))
+		got, err := NormalizeControlTarget(ctx, db, presence.NewBook(handle, types.OrchDir(dir), testprobe.Process{}, func(error) {}), parity.Arg[string](t, call, 1))
 		if err != nil {
 			parity.Same(t, call, err)
 		} else {

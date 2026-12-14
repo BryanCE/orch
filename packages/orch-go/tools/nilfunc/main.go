@@ -20,7 +20,7 @@ import (
 func check(root string, baselinePath string, prune bool, out io.Writer) int {
 	module, err := loader.LoadModule(root)
 	if err != nil {
-		fmt.Fprintf(out, "check:nilfunc FAIL %v\n", err)
+		gate.Say(out, "check:nilfunc FAIL %v\n", err)
 		return 1
 	}
 	return Check(module, baselinePath, prune, out)
@@ -30,7 +30,7 @@ func check(root string, baselinePath string, prune bool, out io.Writer) int {
 func Check(module loader.Module, baselinePath string, prune bool, out io.Writer) int {
 	found, err := nilFunctionCalls(module)
 	if err != nil {
-		fmt.Fprintf(out, "check:nilfunc FAIL %v\n", err)
+		gate.Say(out, "check:nilfunc FAIL %v\n", err)
 		return 1
 	}
 	if !filepath.IsAbs(baselinePath) {

@@ -4,7 +4,6 @@
 package oneimpl
 
 import (
-	"fmt"
 	"go/types"
 	"io"
 	"path/filepath"
@@ -22,7 +21,7 @@ import (
 func check(root string, baselinePath string, prune bool, out io.Writer) int {
 	module, err := loader.LoadModule(root)
 	if err != nil {
-		fmt.Fprintf(out, "check:oneimpl FAIL %v\n", err)
+		gate.Say(out, "check:oneimpl FAIL %v\n", err)
 		return 1
 	}
 	return Check(module, baselinePath, prune, out)
@@ -35,7 +34,7 @@ func Check(module loader.Module, baselinePath string, prune bool, out io.Writer)
 	}
 	found, err := soleAdapters(module.Root, module.All)
 	if err != nil {
-		fmt.Fprintf(out, "check:oneimpl FAIL %v\n", err)
+		gate.Say(out, "check:oneimpl FAIL %v\n", err)
 		return 1
 	}
 	return gate.Run(out, gate.Report{

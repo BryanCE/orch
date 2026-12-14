@@ -21,7 +21,7 @@ import (
 func check(root string, out io.Writer) int {
 	module, err := loader.LoadModule(root)
 	if err != nil {
-		fmt.Fprintf(out, "check:unitctx FAIL %v\n", err)
+		gate.Say(out, "check:unitctx FAIL %v\n", err)
 		return 1
 	}
 	return Check(module, out)
@@ -31,17 +31,17 @@ func check(root string, out io.Writer) int {
 func Check(module loader.Module, out io.Writer) int {
 	found, err := foreignContexts(module)
 	if err != nil {
-		fmt.Fprintf(out, "check:unitctx FAIL %v\n", err)
+		gate.Say(out, "check:unitctx FAIL %v\n", err)
 		return 1
 	}
 	for _, line := range found {
-		fmt.Fprintf(out, "check:unitctx FAIL %s: not the unit's context\n", line)
+		gate.Say(out, "check:unitctx FAIL %s: not the unit's context\n", line)
 	}
 	if len(found) > 0 {
 		gate.Explain(out, "unitctx", gate.CheckUnitctx)
 		return 1
 	}
-	fmt.Fprintln(out, "check:unitctx ok")
+	gate.Say(out, "check:unitctx ok\n")
 	return 0
 }
 

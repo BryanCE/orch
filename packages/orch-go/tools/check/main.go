@@ -1,5 +1,5 @@
-// Command check is the Go gate: the type check, then each ratchet at the same time, then the pairing
-// checks and the tests of every package. With -changed it checks one edit: it skips the pairing checks
+// Command check is the Go gate: the type check, then, at the same time, each ratchet, the parity cases
+// and the tests of every package. With -changed it checks one edit: it skips the parity cases
 // and tests only the packages the edit touched and their importers.
 package main
 
@@ -30,22 +30,24 @@ type check struct {
 var typeCheck = check{"vet", []string{"go", "vet", "./..."}}
 
 // ratchets are the checks that hold what earlier edits won. They read the tree and run at the same time.
+// Their order is the order of the work: the gate shows the findings of the first one that fails.
 var ratchets = []check{
 	{"apigen", []string{"go", "run", "./cmd/apigen", "-check"}},
-	{"dupes", []string{"go", "run", "./tools/dupes"}},
-	{"habits", []string{"go", "run", "./tools/habits"}},
+	{"parity", []string{"bun", "../orch/scripts/check-parity.ts"}},
 	{"layers", []string{"go", "run", "./tools/layers"}},
+	{"twins", []string{"go", "run", "./tools/twins"}},
+	{"habits", []string{"go", "run", "./tools/habits"}},
+	{"typed", []string{"go", "run", "./tools/typed"}},
 	{"lint", []string{"go", "run", "./tools/lint"}},
+	{"dupes", []string{"go", "run", "./tools/dupes"}},
 	{"seams", []string{"go", "run", "./tools/seams"}},
 	{"timers", []string{"bun", "../orch/scripts/check-timers.ts"}},
-	{"twins", []string{"go", "run", "./tools/twins"}},
-	{"typed", []string{"go", "run", "./tools/typed"}},
 }
 
-// pairing are the checks that hold Go to TypeScript. They read what a Go edit does not change and take
-// more than a minute each, so only the full gate runs them.
+// pairing is the check that holds the committed parity cases to what TypeScript prints. It runs every
+// parity script, which takes about ten seconds and reads nothing a Go edit changes, so only the full
+// gate runs it.
 var pairing = []check{
-	{"parity", []string{"bun", "../orch/scripts/check-parity.ts"}},
 	{"parity-cases", []string{"bun", "../orch/scripts/parity-cases.ts"}},
 }
 
@@ -58,42 +60,49 @@ type outcome struct {
 }
 
 func main() {
-	changed := flag.Bool("changed", false, "check one edit: skip the pairing checks, and test only the packages that changed and their importers")
+	changed := flag.Bool("changed", false, "check one edit: skip the parity cases, and test only the packages that changed and their importers")
 	flag.Parse()
 	os.Exit(run(".", !*changed, os.Stdout))
 }
 
 // run runs the gate on the module at root and returns the exit code. A tree that does not type-check
-// stops the gate: no later check reads it right.
+// stops the gate: no later check reads it right. The gate shows one piece of work: the findings of the
+// first check that fails, in the order tests, ratchets, parity cases. Each later failed check gets one line.
 func run(root string, full bool, out io.Writer) int {
 	started := time.Now()
-	if report(out, execute(root, typeCheck)) {
+	if report(out, execute(root, typeCheck), true) {
+		fmt.Fprintln(out, "check NEXT: make the module compile. Fix the errors above, then run the check again. Nothing else is work.")
 		return 1
-	}
-	failed := false
-	checks := ratchets
-	if full {
-		checks = slices.Concat(ratchets, pairing)
-	}
-	for _, each := range executeAll(root, checks) {
-		failed = report(out, each) || failed
 	}
 	tested, err := packagesUnderTest(root, full)
 	if err != nil {
-		fmt.Fprintf(out, "gate FAIL %v\n", err)
+		fmt.Fprintf(out, "check FAIL %v\n", err)
 		return 1
 	}
-	if len(tested) == 0 {
-		fmt.Fprintln(out, "gate: ok    test          no Go package changed")
+	checks := []check{}
+	if len(tested) > 0 {
+		checks = append(checks, check{"test", append([]string{"go", "test"}, tested...)})
 	} else {
-		failed = report(out, execute(root, check{"test", append([]string{"go", "test"}, tested...)})) || failed
+		fmt.Fprintln(out, "check: ok    test          no Go package changed")
 	}
-	if failed {
-		fmt.Fprintf(out, "gate FAIL in %s\n", time.Since(started).Round(time.Second))
-		return 1
+	checks = append(checks, ratchets...)
+	if full {
+		checks = append(checks, pairing...)
 	}
-	fmt.Fprintf(out, "gate ok in %s\n", time.Since(started).Round(time.Second))
-	return 0
+	work := []string{}
+	for _, each := range executeAll(root, checks) {
+		if report(out, each, len(work) == 0) {
+			work = append(work, each.check.name)
+		}
+	}
+	elapsed := time.Since(started).Round(time.Second)
+	if len(work) == 0 {
+		fmt.Fprintf(out, "check ok in %s\n", elapsed)
+		return 0
+	}
+	fmt.Fprintf(out, "check NEXT: fix %s, with its findings above, then run the check again. %d more checks fail, and each waits for its turn.\n", work[0], len(work)-1)
+	fmt.Fprintf(out, "check FAIL in %s\n", elapsed)
+	return 1
 }
 
 func execute(root string, each check) outcome {
@@ -120,15 +129,20 @@ func executeAll(root string, checks []check) []outcome {
 	return outcomes
 }
 
-// report writes one line for a check that passed, with each summary line it printed, and everything a
-// failed check printed. It returns whether the check failed.
-func report(out io.Writer, done outcome) bool {
+// report writes one line for a check that passed, with each summary line it printed. For a failed check
+// it writes everything the check printed when shown is set, else one line with the command that shows
+// it. It returns whether the check failed.
+func report(out io.Writer, done outcome, shown bool) bool {
 	seconds := done.elapsed.Round(100 * time.Millisecond)
-	if done.failed {
-		fmt.Fprintf(out, "gate: FAIL  %-13s %s\n%s\n", done.check.name, seconds, done.printed)
+	if done.failed && shown {
+		fmt.Fprintf(out, "check: FAIL  %-13s %s\n%s\n", done.check.name, seconds, done.printed)
 		return true
 	}
-	fmt.Fprintf(out, "gate: ok    %-13s %s\n", done.check.name, seconds)
+	if done.failed {
+		fmt.Fprintf(out, "check: FAIL  %-13s %s  later: %d lines, shown by `%s`\n", done.check.name, seconds, strings.Count(done.printed, "\n")+1, strings.Join(done.check.argv, " "))
+		return true
+	}
+	fmt.Fprintf(out, "check: ok    %-13s %s\n", done.check.name, seconds)
 	for line := range strings.Lines(done.printed) {
 		if summary, isSummary := strings.CutPrefix(strings.TrimSpace(line), "check:"); isSummary {
 			fmt.Fprintf(out, "            %s\n", summary)

@@ -3,22 +3,16 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
 	"testing"
-	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"github.com/BryanCE/orch/packages/orch-go/internal/store"
-	"github.com/BryanCE/orch/packages/orch-go/internal/testprobe"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 func TestGovernanceStampsRawParamsAgainstStore(t *testing.T) {
 	ctx := context.Background()
-	handle, err := store.OpenHandle(ctx, t.TempDir(), time.Second, testprobe.Process{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = handle.Close() }()
+	handle := storetest.Handle(t, t.TempDir())
 	state := &DaemonState{Store: handle}
 	enabledAt := int64(1)
 	if err := handle.Get().EnsureHarness(ctx, "pi", "pi", &enabledAt); err != nil {
@@ -54,12 +48,8 @@ func TestGovernanceStampsRawParamsAgainstStore(t *testing.T) {
 
 func TestGovernanceRequiresCallerCredential(t *testing.T) {
 	ctx := context.Background()
-	handle, err := store.OpenHandle(ctx, t.TempDir(), time.Second, testprobe.Process{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = handle.Close() }()
-	_, err = stampGovernance(ctx, &DaemonState{Store: handle}, json.RawMessage(`{"value":1}`))
+	handle := storetest.Handle(t, t.TempDir())
+	_, err := stampGovernance(ctx, &DaemonState{Store: handle}, json.RawMessage(`{"value":1}`))
 	if err == nil || err.Error() != "a governed write must carry the caller's credential: orchd stamps who it comes from, and a client never says it." {
 		t.Fatalf("missing caller error = %v", err)
 	}

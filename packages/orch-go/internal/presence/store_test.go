@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
+	"github.com/BryanCE/orch/packages/orch-go/internal/testprobe"
 	"os"
 	"path/filepath"
 	"testing"
@@ -26,7 +27,7 @@ func TestStorePresenceParity(t *testing.T) {
 	calls := parity.Calls(t, "scripts/parity/presence/store.ts", root)
 	handle := storetest.Handle(t, root)
 	db := handle.Get()
-	book := NewBook(handle, types.OrchDir(root), func(error) {})
+	book := NewBook(handle, types.OrchDir(root), testprobe.Process{}, func(error) {})
 	for _, call := range calls {
 		var got any
 		switch call.Fn {
@@ -131,7 +132,7 @@ func TestReapMalformedPresenceDirs(t *testing.T) {
 // older than the cutoff, after the malformed directories.
 func TestReapExpiredPresenceDirs(t *testing.T) {
 	root := types.OrchDir(t.TempDir())
-	book := NewBook(storetest.Handle(t, string(root)), root, func(error) {})
+	book := NewBook(storetest.Handle(t, string(root)), root, testprobe.Process{}, func(error) {})
 	if err := os.MkdirAll(filepath.Join(PresenceRoot(root), "junk"), 0o755); err != nil {
 		t.Fatalf("make junk dir: %v", err)
 	}

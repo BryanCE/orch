@@ -222,7 +222,7 @@ func RegisterSession(ctx context.Context, state *DaemonState, params orchd.Sessi
 	warning := plexerRegistrationWarning(state.Backends, facts.environment.plexerID, facts.environment.plexerVersion)
 	unleased := []orchd.Orphan{}
 	if alreadyRegistered == nil {
-		orphans, err := authority.OrphanAgents(ctx, db)
+		orphans, err := authority.OrphanAgents(ctx, state.Probe, db)
 		if err != nil {
 			return orchd.RegisteredSession{}, err
 		}

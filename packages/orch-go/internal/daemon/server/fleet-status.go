@@ -3,6 +3,7 @@ package server
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/agent"
@@ -19,6 +20,7 @@ import (
 type Fleet struct {
 	handle      *store.Handle
 	book        *presence.Book
+	probe       processidentity.InstanceProbe
 	census      *entities.Census
 	settings    func() (types.OrchSettings, error)
 	packageRoot string
@@ -29,8 +31,8 @@ type Fleet struct {
 // NewFleet builds the fleet status over orchd's store, presence and backend census. settings reads the
 // current global settings, so an edit counts at the next status. packageRoot is where the harness
 // adapters load from; now times the phases of each status.
-func NewFleet(handle *store.Handle, book *presence.Book, census *entities.Census, settings func() (types.OrchSettings, error), packageRoot string, logger types.Logger, now func() time.Time) *Fleet {
-	return &Fleet{handle: handle, book: book, census: census, settings: settings, packageRoot: packageRoot, logger: logger, now: now}
+func NewFleet(handle *store.Handle, book *presence.Book, probe processidentity.InstanceProbe, census *entities.Census, settings func() (types.OrchSettings, error), packageRoot string, logger types.Logger, now func() time.Time) *Fleet {
+	return &Fleet{handle: handle, book: book, probe: probe, census: census, settings: settings, packageRoot: packageRoot, logger: logger, now: now}
 }
 
 // processLookup returns each agent row's open process, read once on the first row that has one, so a
@@ -118,7 +120,7 @@ func (fleet *Fleet) Build(ctx context.Context, caller *string, lap func(phase st
 	if err != nil {
 		return orchd.FleetStatus{}, err
 	}
-	leaseFacts := agent.FleetLeaseFacts(ctx, db, index, linked)
+	leaseFacts := agent.FleetLeaseFacts(ctx, fleet.probe, db, index, linked)
 	lap("leases")
 	views := store.LiveViews(index)
 	processOf := processLookup(ctx, db, views, linked)

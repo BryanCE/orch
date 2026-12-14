@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
 	"time"
 
 	selfid "github.com/BryanCE/orch/packages/orch-go/internal/identity/self"
@@ -118,7 +119,7 @@ func peerOrchOf(ctx context.Context, s *store.Store, id string) (*orchd.PeerOrch
 }
 
 // PeerOrchs lists the live leading orchs a caller may see: every one for the operator, and the ones paired with it for a leading orch.
-func PeerOrchs(ctx context.Context, s *store.Store, credential orchd.Caller) ([]orchd.PeerOrch, error) {
+func PeerOrchs(ctx context.Context, probe processidentity.InstanceProbe, s *store.Store, credential orchd.Caller) ([]orchd.PeerOrch, error) {
 	kind, err := authority.CallerKindOf(ctx, s, credential)
 	if err != nil {
 		return nil, err
@@ -160,7 +161,7 @@ func PeerOrchs(ctx context.Context, s *store.Store, credential orchd.Caller) ([]
 				continue
 			}
 		}
-		live, err := processplace.RecordedProcessIsLive(s.ProcessProbe(), ctx, s, row.ID, linked)
+		live, err := processplace.RecordedProcessIsLive(probe, ctx, s, row.ID, linked)
 		if err != nil {
 			return nil, err
 		}

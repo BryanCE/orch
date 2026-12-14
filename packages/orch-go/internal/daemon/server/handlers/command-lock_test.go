@@ -1,9 +1,10 @@
 package handlers
 
 import (
-	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
 	"context"
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
+	"github.com/BryanCE/orch/packages/orch-go/internal/testprobe"
 	"os"
 	"slices"
 	"testing"
@@ -51,7 +52,7 @@ func lockStore(t *testing.T) (*store.Store, *presence.Book) {
 	t.Helper()
 	dir := t.TempDir()
 	handle := storetest.Handle(t, dir)
-	return handle.Get(), presence.NewBook(handle, types.OrchDir(dir), func(error) {})
+	return handle.Get(), presence.NewBook(handle, types.OrchDir(dir), testprobe.Process{}, func(error) {})
 }
 
 func lockSettings(waitMs int64) LockSettings {
@@ -202,7 +203,7 @@ func TestHolderThatDiedWakesHeldRequest(t *testing.T) {
 	if err := db.TakeCommandLocks(ctx, []store.CommandLockRow{{Pattern: "bun test", HostID: string(holder.Process.Host), Pid: 999_999, StartToken: &gone, Command: "bun test", AcquiredAt: 1}}, []string{"bun test"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := server.ReleaseDeadHolders(ctx, db); err != nil {
+	if err := server.ReleaseDeadHolders(ctx, testprobe.Process{}, db); err != nil {
 		t.Fatal(err)
 	}
 	wantRun(t, <-reply, []string{"bun test"})

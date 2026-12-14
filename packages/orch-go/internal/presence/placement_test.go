@@ -2,6 +2,7 @@ package presence_test
 
 import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
+	"github.com/BryanCE/orch/packages/orch-go/internal/testprobe"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
@@ -22,7 +23,7 @@ func TestAReaderBetweenCommitAndPlacementGetsThePresence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	book := presence.NewBook(handle, types.OrchDir(dir), func(error) {})
+	book := presence.NewBook(handle, types.OrchDir(dir), testprobe.Process{}, func(error) {})
 	var read *types.PresenceEntry
 	var readErr error
 	// Registered before the presence loads, this listener runs before the presence's own: inside the gap.

@@ -7,6 +7,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client/clienttest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/entities"
 	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
+	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
 	"os"
 	"testing"
@@ -27,7 +28,7 @@ func IdleState(t *testing.T, dir string) (context.Context, *server.DaemonState) 
 	ctx := context.Background()
 	handle := storetest.Handle(t, dir)
 	orchDir := types.OrchDir(dir)
-	book := presence.NewBook(handle, orchDir, func(error) {})
+	book := presence.NewBook(handle, orchDir, processidentity.OSProbe{}, func(error) {})
 	backends := registry.NewRegistry(ctx, os.Getenv, time.Now, book.Records(), nil, func() {}, func(types.ToolExecRecord) {})
 	// The text testServices in test/helpers/services.ts gives for `settings: {}`: every default.
 	global := clienttest.DefaultSettings(dir)
@@ -37,6 +38,6 @@ func IdleState(t *testing.T, dir string) (context.Context, *server.DaemonState) 
 	}
 	daemon := services.DaemonServicesOf(client, nil)
 	census := entities.NewCensus(backends)
-	fleet := server.NewFleet(handle, book, census, daemon.GlobalSettings, "", daemon.Logger, time.Now)
+	fleet := server.NewFleet(handle, book, processidentity.OSProbe{}, census, daemon.GlobalSettings, "", daemon.Logger, time.Now)
 	return ctx, &server.DaemonState{Services: daemon, Directory: orchDir, Store: handle, Wake: server.CreateWakeSignal(), Events: server.NewEvents(), StatusLog: server.NewStatusLog(), Capacity: server.NewCapacityCache(orchDir, handle.Get(), book), Presence: book, Backends: backends, Census: census, Fleet: fleet, Control: control.NewPrompts()}
 }

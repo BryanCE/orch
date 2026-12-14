@@ -3,7 +3,6 @@ package store
 import (
 	"context"
 	"database/sql"
-	"path/filepath"
 )
 
 // migrationsTable is the table the migrations record themselves in.
@@ -19,7 +18,11 @@ type storeInspection struct {
 
 // InspectStoreFile reads the tables of a store file and the migrations it records, read-only.
 func InspectStoreFile(file string) (storeInspection, error) {
-	db, err := sql.Open("sqlite", "file:"+filepath.ToSlash(file)+"?mode=ro")
+	address, err := storeAddress(file, readOnly())
+	if err != nil {
+		return storeInspection{}, err
+	}
+	db, err := sql.Open("sqlite", address)
 	if err != nil {
 		return storeInspection{}, err
 	}

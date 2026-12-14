@@ -3,12 +3,10 @@ package server
 import (
 	"context"
 	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
 	"testing"
-	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
-	"github.com/BryanCE/orch/packages/orch-go/internal/store"
-	"github.com/BryanCE/orch/packages/orch-go/internal/testprobe"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -16,11 +14,7 @@ func TestReopenReplacedStoreParity(t *testing.T) {
 	dir := t.TempDir()
 	calls := parity.Calls(t, "scripts/parity/daemon/server/store-recovery.ts", dir)
 	ctx := context.Background()
-	handle, err := store.OpenHandle(ctx, dir, time.Second, testprobe.Process{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = handle.Close() })
+	handle := storetest.Handle(t, dir)
 	for _, call := range calls {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {

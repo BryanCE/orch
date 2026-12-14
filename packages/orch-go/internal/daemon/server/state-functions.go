@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
 	"time"
 
 	daemonclient "github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
@@ -31,12 +32,12 @@ func BootState(entrypoint string, now time.Time) (Boot, error) {
 }
 
 // LeaseHolderIsAlive reports whether the orchestrator holding a lease is still alive.
-func LeaseHolderIsAlive(ctx context.Context, db *store.Store, holderID string) (bool, error) {
+func LeaseHolderIsAlive(ctx context.Context, probe processidentity.InstanceProbe, db *store.Store, holderID string) (bool, error) {
 	linked, err := db.LinkedHosts(ctx)
 	if err != nil {
 		return false, err
 	}
-	return processplace.RecordedProcessIsLive(db.ProcessProbe(), ctx, db, holderID, linked)
+	return processplace.RecordedProcessIsLive(probe, ctx, db, holderID, linked)
 }
 
 // SocketAnswers reports whether orchd answers a daemon-status request on its socket.

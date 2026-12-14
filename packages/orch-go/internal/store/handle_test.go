@@ -8,13 +8,12 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"github.com/BryanCE/orch/packages/orch-go/internal/testprobe"
 )
 
 func TestHandleReopenFollowsTheReplacedFile(t *testing.T) {
 	ctx := context.Background()
 	orchDir := t.TempDir()
-	handle, err := OpenHandle(ctx, orchDir, time.Second, testprobe.Process{})
+	handle, err := OpenHandle(ctx, orchDir, time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,7 +53,7 @@ func TestHandleReopenFollowsTheReplacedFile(t *testing.T) {
 func TestHandleReopenKeepsTheConnectionWhenTheNewFileDoesNotOpen(t *testing.T) {
 	ctx := context.Background()
 	orchDir := t.TempDir()
-	handle, err := OpenHandle(ctx, orchDir, time.Second, testprobe.Process{})
+	handle, err := OpenHandle(ctx, orchDir, time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}

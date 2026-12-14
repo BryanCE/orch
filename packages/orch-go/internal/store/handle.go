@@ -7,7 +7,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -25,12 +24,11 @@ type Handle struct {
 	orchDir     string
 	busyTimeout time.Duration
 	current     atomic.Pointer[openedStore]
-	probe       processidentity.InstanceProbe
 	// reopening keeps two Reopen calls from opening the file at once.
 	reopening sync.Mutex
 }
 
-func openStore(ctx context.Context, orchDir string, busyTimeout time.Duration, probe processidentity.InstanceProbe) (*openedStore, error) {
+func openStore(ctx context.Context, orchDir string, busyTimeout time.Duration) (*openedStore, error) {
 	opened, err := Open(ctx, orchDir, busyTimeout)
 	if err != nil {
 		return nil, err
@@ -40,17 +38,16 @@ func openStore(ctx context.Context, orchDir string, busyTimeout time.Duration, p
 		_ = opened.Close()
 		return nil, err
 	}
-	opened.probe = probe
 	return &openedStore{store: opened, file: file}, nil
 }
 
 // OpenHandle opens the store of an orch dir, as Open does, and returns the handle that holds it.
-func OpenHandle(ctx context.Context, orchDir string, busyTimeout time.Duration, probe processidentity.InstanceProbe) (*Handle, error) {
-	opened, err := openStore(ctx, orchDir, busyTimeout, probe)
+func OpenHandle(ctx context.Context, orchDir string, busyTimeout time.Duration) (*Handle, error) {
+	opened, err := openStore(ctx, orchDir, busyTimeout)
 	if err != nil {
 		return nil, err
 	}
-	handle := &Handle{orchDir: orchDir, busyTimeout: busyTimeout, probe: probe}
+	handle := &Handle{orchDir: orchDir, busyTimeout: busyTimeout}
 	handle.current.Store(opened)
 	return handle, nil
 }
@@ -70,7 +67,7 @@ func (h *Handle) StoreReplaced() bool {
 func (h *Handle) Reopen(ctx context.Context) error {
 	h.reopening.Lock()
 	defer h.reopening.Unlock()
-	opened, err := openStore(ctx, h.orchDir, h.busyTimeout, h.probe)
+	opened, err := openStore(ctx, h.orchDir, h.busyTimeout)
 	if err != nil {
 		return err
 	}

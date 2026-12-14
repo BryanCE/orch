@@ -100,3 +100,13 @@ func TestStoreConcurrentReads(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+func TestTheStoreAddressOfAnAbsolutePathHasNoHost(t *testing.T) {
+	address, err := storeAddress(filepath.Join(t.TempDir(), "orch.db"), readOnly())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(address, "file:///") || strings.Contains(address, "%5C") || !strings.HasSuffix(address, "/orch.db?mode=ro") {
+		t.Fatalf("address %q", address)
+	}
+}

@@ -57,7 +57,7 @@ func main() {
 func check(root string, baselinePath string, prune bool, out io.Writer) int {
 	hand, generated, err := shapesUnder(root)
 	if err != nil {
-		fmt.Fprintf(out, "check:twins FAIL %v\n", err)
+		gate.Say(out, "check:twins FAIL %v\n", err)
 		return 1
 	}
 	if !filepath.IsAbs(baselinePath) {

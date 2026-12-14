@@ -165,7 +165,7 @@ func TestLivePresenceHoldersParity(t *testing.T) {
 
 func TestHandleTracksItsStoreFile(t *testing.T) {
 	dir := t.TempDir()
-	handle, err := OpenHandle(context.Background(), dir, 5*time.Second, testprobe.Process{})
+	handle, err := OpenHandle(context.Background(), dir, 5*time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}

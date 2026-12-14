@@ -24,7 +24,7 @@ import (
 func check(root string, baselinePath string, prune bool, out io.Writer) int {
 	module, err := loader.LoadModule(root)
 	if err != nil {
-		fmt.Fprintf(out, "check:sumswitch FAIL %v\n", err)
+		gate.Say(out, "check:sumswitch FAIL %v\n", err)
 		return 1
 	}
 	return Check(module, baselinePath, prune, out)
@@ -39,7 +39,7 @@ func Check(module loader.Module, baselinePath string, prune bool, out io.Writer)
 	scan := newScan(loaded)
 	found, counts, err := scan.findings(root, loaded)
 	if err != nil {
-		fmt.Fprintf(out, "check:sumswitch FAIL %v\n", err)
+		gate.Say(out, "check:sumswitch FAIL %v\n", err)
 		return 1
 	}
 	return gate.Run(out, gate.Report{

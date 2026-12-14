@@ -45,7 +45,7 @@ func TestLeaseHolderIsAliveUnknownAgent(t *testing.T) {
 			t.Errorf("close store: %v", err)
 		}
 	}()
-	alive, err := LeaseHolderIsAlive(ctx, db, "missing")
+	alive, err := LeaseHolderIsAlive(ctx, testprobe.Process{}, db, "missing")
 	if err != nil {
 		t.Fatal(err)
 	}

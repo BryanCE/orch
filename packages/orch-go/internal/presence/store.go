@@ -453,7 +453,7 @@ func (book *Book) livenessOf(ctx context.Context, db *store.Store, agentID strin
 	if swapped {
 		return orchd.LivenessUnknown, nil
 	}
-	return processplace.PlacedLiveness(db.ProcessProbe(), ctx, db, place, process, linked)
+	return processplace.PlacedLiveness(book.probe, ctx, db, place, process, linked)
 }
 
 // WhileSwappingProcess swaps an agent's program: swap ends the old process and records the new one. Until it

@@ -3,6 +3,7 @@ package table
 import (
 	"context"
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
 	"testing"
 	"time"
 
@@ -11,7 +12,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
-	"github.com/BryanCE/orch/packages/orch-go/internal/testprobe"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -19,11 +19,7 @@ func tableTestState(t *testing.T) (context.Context, *server.DaemonState) {
 	t.Helper()
 	ctx := context.Background()
 	dir := t.TempDir()
-	handle, err := store.OpenHandle(ctx, dir, time.Second, testprobe.Process{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = handle.Close() })
+	handle := storetest.Handle(t, dir)
 	return ctx, &server.DaemonState{Directory: types.OrchDir(dir), Store: handle, Wake: server.CreateWakeSignal(), Control: control.NewPrompts()}
 }
 

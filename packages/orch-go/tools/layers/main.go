@@ -194,7 +194,7 @@ func check(root string, opts options, out io.Writer) int {
 		if err := baseline.Write(baselinePath, kept); err != nil {
 			return failWith(out, err)
 		}
-		fmt.Fprintf(out, "check:layers pruned %d loads gone from the code\n", len(stale))
+		gate.Say(out, "check:layers pruned %d loads gone from the code\n", len(stale))
 		stale = nil
 	}
 	databaseFound, err := databaseLoads(root)
@@ -202,13 +202,13 @@ func check(root string, opts options, out io.Writer) int {
 		return failWith(out, err)
 	}
 	for _, l := range databaseFound {
-		fmt.Fprintf(out, "check:layers FAIL %s\n", l.failure())
+		gate.Say(out, "check:layers FAIL %s\n", l.failure())
 	}
 	for _, line := range added {
-		fmt.Fprintf(out, "check:layers FAIL %s\n", byLine[line].failure())
+		gate.Say(out, "check:layers FAIL %s\n", byLine[line].failure())
 	}
 	for _, line := range stale {
-		fmt.Fprintf(out, "check:layers FAIL %s: gone from the code; run go run ./tools/layers -prune\n", line)
+		gate.Say(out, "check:layers FAIL %s: gone from the code; run go run ./tools/layers -prune\n", line)
 	}
 	if len(added) > 0 || len(databaseFound) > 0 {
 		gate.Explain(out, "layers", gate.CheckLayers)
@@ -216,13 +216,13 @@ func check(root string, opts options, out io.Writer) int {
 	if len(added) > 0 || len(stale) > 0 || len(databaseFound) > 0 {
 		return 1
 	}
-	fmt.Fprintf(out, "check:layers ok: %d files, %d baseline loads left\n", len(files), len(current))
+	gate.Say(out, "check:layers ok: %d files, %d baseline loads left\n", len(files), len(current))
 	return 0
 }
 
 // failWith reports err as a failed check and returns the exit code.
 func failWith(out io.Writer, err error) int {
-	fmt.Fprintf(out, "check:layers FAIL %s\n", err)
+	gate.Say(out, "check:layers FAIL %s\n", err)
 	return 1
 }
 
@@ -230,7 +230,7 @@ func failWith(out io.Writer, err error) int {
 func initBaseline(baselinePath, name string, current []string, out io.Writer) int {
 	_, err := os.Stat(baselinePath)
 	if err == nil {
-		fmt.Fprintf(out, "check:layers FAIL %s already exists; delete it before -init writes it again\n", name)
+		gate.Say(out, "check:layers FAIL %s already exists; delete it before -init writes it again\n", name)
 		return 1
 	}
 	if !os.IsNotExist(err) {
@@ -241,7 +241,7 @@ func initBaseline(baselinePath, name string, current []string, out io.Writer) in
 	if err := baseline.Write(baselinePath, lines); err != nil {
 		return failWith(out, err)
 	}
-	fmt.Fprintf(out, "check:layers wrote %d loads to %s\n", len(lines), name)
+	gate.Say(out, "check:layers wrote %d loads to %s\n", len(lines), name)
 	return 0
 }
 

@@ -91,8 +91,23 @@ func Open(ctx context.Context, orchDir string, busyTimeout time.Duration) (*Stor
 	return s, nil
 }
 
+// storeAddress is the address SQLite opens the database file at path by, with query. The path part is
+// absolute and starts with a slash on every system: a Windows path with a drive reads `file:///C:/…`,
+// where a path with no leading slash would read the drive as a host name.
+func storeAddress(path string, query url.Values) (string, error) {
+	absolute, err := filepath.Abs(path)
+	if err != nil {
+		return "", fmt.Errorf("store path %s: %w", path, err)
+	}
+	slashed := filepath.ToSlash(absolute)
+	if !strings.HasPrefix(slashed, "/") {
+		slashed = "/" + slashed
+	}
+	address := url.URL{Scheme: "file", Path: slashed, RawQuery: query.Encode()}
+	return address.String(), nil
+}
+
 func openSQLite(ctx context.Context, path string, busyTimeout time.Duration, extra url.Values) (*sql.DB, error) {
-	u := url.URL{Scheme: "file", Path: path}
 	query := url.Values{}
 	query.Add("_pragma", "foreign_keys(1)")
 	query.Add("_pragma", fmt.Sprintf("busy_timeout(%d)", busyTimeout.Milliseconds()))
@@ -101,8 +116,11 @@ func openSQLite(ctx context.Context, path string, busyTimeout time.Duration, ext
 			query.Add(key, value)
 		}
 	}
-	u.RawQuery = query.Encode()
-	db, err := sql.Open("sqlite", u.String())
+	address, err := storeAddress(path, query)
+	if err != nil {
+		return nil, err
+	}
+	db, err := sql.Open("sqlite", address)
 	if err != nil {
 		return nil, fmt.Errorf("open store %s: %w", path, err)
 	}
@@ -175,7 +193,11 @@ type liveHolders struct {
 func LivePresenceHolders(orchDir types.OrchDir, probe processidentity.InstanceProbe) liveHolders {
 	result := liveHolders{Workers: []string{}, Registered: []string{}}
 	path := filepath.Join(string(orchDir), orchd.StoreFilesDatabase)
-	db, err := sql.Open("sqlite", readOnlyStoreURL(path))
+	address, err := storeAddress(path, readOnly())
+	if err != nil {
+		return result
+	}
+	db, err := sql.Open("sqlite", address)
 	if err != nil {
 		return result
 	}
@@ -218,10 +240,7 @@ func connectionNullableString(value sql.NullString) *string {
 	return &value.String
 }
 
-func readOnlyStoreURL(path string) string {
-	u := url.URL{Scheme: "file", Path: path}
-	query := url.Values{}
-	query.Set("mode", "ro")
-	u.RawQuery = query.Encode()
-	return u.String()
+// readOnly is the query that opens a database file for reading only.
+func readOnly() url.Values {
+	return url.Values{"mode": {"ro"}}
 }

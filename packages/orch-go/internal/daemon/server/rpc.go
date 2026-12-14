@@ -729,6 +729,11 @@ func (r *afterReplyRecord) add(work func()) {
 
 // written is the callback that runs the queued work once the reply is written. With no work queued, it runs nothing.
 func (r *afterReplyRecord) written() func() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if len(r.work) == 0 {
+		return nil
+	}
 	return r.run
 }
 

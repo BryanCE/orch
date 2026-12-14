@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
+	"github.com/BryanCE/orch/packages/orch-go/internal/testprobe"
 	"os"
 	"strings"
 	"testing"
@@ -20,7 +21,7 @@ func openRetentionStore(t *testing.T) (types.OrchDir, *store.Store, *presence.Bo
 	t.Helper()
 	dir := types.OrchDir(t.TempDir())
 	handle := storetest.Handle(t, string(dir))
-	return dir, handle.Get(), presence.NewBook(handle, dir, func(error) {})
+	return dir, handle.Get(), presence.NewBook(handle, dir, testprobe.Process{}, func(error) {})
 }
 
 func TestSweepExpiredRowsRemovesAnExpiredLog(t *testing.T) {

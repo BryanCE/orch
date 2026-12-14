@@ -9,7 +9,7 @@ import (
 )
 
 func TestCheckDeclaredVsRealityWithoutStore(t *testing.T) {
-	result, err := CheckDeclaredVsReality(context.Background(), registry.NewRegistryOf(), types.OrchDir(t.TempDir()), nil, nil)
+	result, err := CheckDeclaredVsReality(context.Background(), testprobe.Process{}, registry.NewRegistryOf(), types.OrchDir(t.TempDir()), nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

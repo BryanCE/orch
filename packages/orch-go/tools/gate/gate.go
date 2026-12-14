@@ -27,14 +27,14 @@ func File(root string, filename string) (string, error) {
 	return filepath.ToSlash(name), err
 }
 
-// say writes one report line. A write that fails has no reader left to tell.
-func say(out io.Writer, format string, parts ...any) {
+// Say writes one report line. A write that fails has no reader left to tell.
+func Say(out io.Writer, format string, parts ...any) {
 	_, _ = fmt.Fprintf(out, format, parts...)
 }
 
 // Fail writes that the check of tool could not run, and returns the exit code of a failed check.
 func Fail(out io.Writer, tool string, err error) int {
-	say(out, "check:%s FAIL %v\n", tool, err)
+	Say(out, "check:%s FAIL %v\n", tool, err)
 	return 1
 }
 
@@ -79,7 +79,7 @@ func Run(out io.Writer, report Report, prune bool) int {
 		if err := baseline.Write(report.Path, slices.Compact(keys)); err != nil {
 			return Fail(out, tool, err)
 		}
-		say(out, "check:%s baseline written: %d lines\n", tool, len(report.Found))
+		Say(out, "check:%s baseline written: %d lines\n", tool, len(report.Found))
 		return 0
 	}
 	added, stale := baseline.Ratchet(keys, held)
@@ -88,7 +88,7 @@ func Run(out io.Writer, report Report, prune bool) int {
 		if err := baseline.Write(report.Path, kept); err != nil {
 			return Fail(out, tool, err)
 		}
-		say(out, "check:%s pruned %d lines gone from the code\n", tool, len(stale))
+		Say(out, "check:%s pruned %d lines gone from the code\n", tool, len(stale))
 		stale = nil
 	}
 	return verdict(out, report, added, stale)
@@ -100,20 +100,20 @@ func verdict(out io.Writer, report Report, added, stale []string) int {
 	tool := string(report.Check)
 	for _, finding := range report.Found {
 		if slices.Contains(added, finding.Key) {
-			say(out, "check:%s FAIL %s\n", tool, finding.Message)
+			Say(out, "check:%s FAIL %s\n", tool, finding.Message)
 		}
 	}
 	if len(added) > 0 {
 		Explain(out, tool, report.Check)
 	}
 	for _, line := range stale {
-		say(out, "check:%s FAIL %s: gone from the code; run %s\n", tool, line, report.PruneCmd)
+		Say(out, "check:%s FAIL %s: gone from the code; run %s\n", tool, line, report.PruneCmd)
 	}
 	if len(added) > 0 || len(stale) > 0 {
-		say(out, "check:%s FAIL %d new findings, %d stale baseline lines. A baseline never gains a line.\n", tool, len(added), len(stale))
+		Say(out, "check:%s FAIL %d new findings, %d stale baseline lines. A baseline never gains a line.\n", tool, len(added), len(stale))
 		return 1
 	}
-	say(out, "check:%s ok: %s\n", tool, report.Summary)
+	Say(out, "check:%s ok: %s\n", tool, report.Summary)
 	return 0
 }
 
@@ -174,7 +174,7 @@ func RunCounts(out io.Writer, report Counts, prune bool) int {
 		if err := baseline.Write(report.Path, tallyLines(report.Found)); err != nil {
 			return Fail(out, report.Tool, err)
 		}
-		say(out, "check:%s baseline written: %d lines, %d lower\n", report.Tool, len(report.Found), len(fell))
+		Say(out, "check:%s baseline written: %d lines, %d lower\n", report.Tool, len(report.Found), len(fell))
 		return 0
 	}
 	return countVerdict(out, report, rose, fell)
@@ -184,18 +184,18 @@ func RunCounts(out io.Writer, report Counts, prune bool) int {
 // fell, and returns the exit code.
 func countVerdict(out io.Writer, report Counts, rose []Counted, fell []Tally) int {
 	for _, counted := range rose {
-		say(out, "check:%s FAIL %s: above the baseline. Never raise the baseline.\n", report.Tool, counted.line())
+		Say(out, "check:%s FAIL %s: above the baseline. Never raise the baseline.\n", report.Tool, counted.line())
 	}
 	for _, guard := range guardsOf(rose) {
 		Explain(out, report.Tool, guard)
 	}
 	for _, tally := range fell {
-		say(out, "check:%s FAIL %s: the count fell; run %s\n", report.Tool, tally.line(), report.PruneCmd)
+		Say(out, "check:%s FAIL %s: the count fell; run %s\n", report.Tool, tally.line(), report.PruneCmd)
 	}
 	if len(rose) > 0 || len(fell) > 0 {
 		return 1
 	}
-	say(out, "check:%s ok: %s\n", report.Tool, report.Summary)
+	Say(out, "check:%s ok: %s\n", report.Tool, report.Summary)
 	return 0
 }
 
@@ -220,7 +220,7 @@ func LandCounts(out io.Writer, report Counts, guard Guard) int {
 			continue
 		}
 		if _, holds := heldCounts[each.Key]; holds {
-			say(out, "check:%s FAIL %v holds the baseline line %q. A guard lands one time.\n", report.Tool, guard, each.Key)
+			Say(out, "check:%s FAIL %v holds the baseline line %q. A guard lands one time.\n", report.Tool, guard, each.Key)
 			Explain(out, report.Tool, guard)
 			return 1
 		}
@@ -231,7 +231,7 @@ func LandCounts(out io.Writer, report Counts, guard Guard) int {
 	if err := baseline.Write(report.Path, lines); err != nil {
 		return Fail(out, report.Tool, err)
 	}
-	say(out, "check:%s landed %v: %d lines. Each later finding fails.\n", report.Tool, guard, landed)
+	Say(out, "check:%s landed %v: %d lines. Each later finding fails.\n", report.Tool, guard, landed)
 	return 0
 }
 

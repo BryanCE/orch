@@ -271,7 +271,7 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 		return nil, err
 	}
 	var probe processidentity.InstanceProbe = processidentity.OSProbe{}
-	db, err := store.OpenHandle(ctx, string(directory), storeBusyTimeout, probe)
+	db, err := store.OpenHandle(ctx, string(directory), storeBusyTimeout)
 	if err != nil {
 		return nil, err
 	}
@@ -338,7 +338,7 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 	}
 	// orchd is where the backends are composed: each one reads and records its agents through these records,
 	// a held agent reaches its PTY through the held PTYs, and a headless exit wakes the liveness pass.
-	book := presence.NewBook(db, directory, func(err error) {
+	book := presence.NewBook(db, directory, probe, func(err error) {
 		daemonServices.Logger.Error("history.append-failed", orchlog.Text("error", util.ErrorMessage(err)))
 	})
 	backends := registry.NewRegistry(ctx, os.Getenv, time.Now, book.Records(), held, processEnded, observeToolExec)
@@ -382,7 +382,7 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 	capacity := server.NewCapacityCache(directory, db.Get(), book)
 	state.Capacity = capacity
 	state.Presence = book
-	state.Fleet = server.NewFleet(db, book, state.Census, daemonServices.GlobalSettings, root, daemonServices.Logger, time.Now)
+	state.Fleet = server.NewFleet(db, book, probe, state.Census, daemonServices.GlobalSettings, root, daemonServices.Logger, time.Now)
 	state.Hosts = link.NewHostLinks(ctx, link.HostLinkDeps{
 		OrchDir: directory,
 		Store:   db.Get(),

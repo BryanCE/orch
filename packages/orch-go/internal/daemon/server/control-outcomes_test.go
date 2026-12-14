@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
+	"github.com/BryanCE/orch/packages/orch-go/internal/testprobe"
 	"os"
 	"testing"
 	"time"
@@ -25,7 +26,7 @@ func TestRecordControlOutcomeParity(t *testing.T) {
 		switch call.Fn {
 		case "RecordControlOutcome":
 			report := parity.Arg[types.ControlOutcomeReport](t, call, 0)
-			if err := RecordControlOutcome(context.Background(), report, db, presence.NewBook(handle, types.OrchDir(directory), func(error) {}), control.NewPrompts(), func() time.Time {
+			if err := RecordControlOutcome(context.Background(), report, db, presence.NewBook(handle, types.OrchDir(directory), testprobe.Process{}, func(error) {}), control.NewPrompts(), func() time.Time {
 				return time.UnixMilli(100)
 			}); err != nil {
 				t.Fatalf("%s: %v", call.Fn, err)

@@ -275,7 +275,7 @@ func deliverControlledWrite(ctx context.Context, state *server.DaemonState, agen
 	if kind == "run" {
 		action = types.ControlRun{Text: text, Id: id}
 	}
-	outcome, err := dispatch.DeliverControl(ctx, state.Backends, state.Directory, dbOf(state), state.Presence, state.Control, state.PackageRoot(), settings, state.Services.Models, agent, action, time.Now, run.Exec)
+	outcome, err := dispatch.DeliverControl(ctx, state.Probe, state.Backends, state.Directory, dbOf(state), state.Presence, state.Control, state.PackageRoot(), settings, state.Services.Models, agent, action, time.Now, run.Exec)
 	if err != nil {
 		if control.IsAgentGone(err) {
 			log.Warn("dispatch.gone", orchlog.Text("target", canonicalTarget), orchlog.Text("reason", err.Error()))
@@ -347,7 +347,7 @@ func GovernWrite(ctx context.Context, state *server.DaemonState, target string, 
 	}
 	holderAlive := false
 	if lease != nil {
-		holderAlive, err = server.LeaseHolderIsAlive(ctx, db, lease.OrchID)
+		holderAlive, err = server.LeaseHolderIsAlive(ctx, state.Probe, db, lease.OrchID)
 		if err != nil {
 			return err
 		}
@@ -740,7 +740,7 @@ func answerHere(ctx context.Context, state *server.DaemonState, agent types.Here
 	if err != nil {
 		return Accepted{}, err
 	}
-	outcome, err := dispatch.DeliverControl(ctx, state.Backends, state.Directory, db, state.Presence, state.Control, state.PackageRoot(), settings, state.Services.Models, agent, types.ControlAnswer{Text: text, OptionId: optionID, Id: id}, time.Now, run.Exec)
+	outcome, err := dispatch.DeliverControl(ctx, state.Probe, state.Backends, state.Directory, db, state.Presence, state.Control, state.PackageRoot(), settings, state.Services.Models, agent, types.ControlAnswer{Text: text, OptionId: optionID, Id: id}, time.Now, run.Exec)
 	if err != nil {
 		return Accepted{}, err
 	}

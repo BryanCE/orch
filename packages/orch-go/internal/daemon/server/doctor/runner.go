@@ -3,6 +3,7 @@ package doctor
 import (
 	"context"
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
 	"maps"
 	"net/http"
 	"os"
@@ -215,12 +216,14 @@ type doctorSettings struct {
 	enabledAdapters   []types.AdapterId
 	enabledBackends   []string
 	configuredBackend *string
+	// loadErr is why orchd's settings could not be read: the settings check reports it.
+	loadErr error
 }
 
 func readDoctorSettings(services DoctorContext) (doctorSettings, error) {
 	install, err := services.SettingsFor(nil)
 	if err != nil {
-		return doctorSettings{enabledAdapters: []types.AdapterId{}, enabledBackends: []string{}}, nil
+		return doctorSettings{enabledAdapters: []types.AdapterId{}, enabledBackends: []string{}, loadErr: err}, nil
 	}
 	current := &install.Settings
 	project := services.Project
@@ -254,7 +257,7 @@ func startTasks(wait *sync.WaitGroup, tasks []func() types.CheckResult) []types.
 }
 
 // RunDoctor runs every check and returns their results in the order doctor reports them.
-func RunDoctor(ctx context.Context, services DoctorContext) ([]types.CheckResult, error) {
+func RunDoctor(ctx context.Context, probe processidentity.InstanceProbe, services DoctorContext) ([]types.CheckResult, error) {
 	orchDir, logger, db := services.OrchDir, services.Logger, services.Store
 	read, err := readDoctorSettings(services)
 	if err != nil {
@@ -359,7 +362,7 @@ func RunDoctor(ctx context.Context, services DoctorContext) ([]types.CheckResult
 	}))
 	add("backend-versions", "Backend versions", runnerPlain(func() types.CheckResult { return checkBackendVersions(ctx, services.Backends) }))
 	add("declared-vs-reality", "Declared vs reality", func() (types.CheckResult, error) {
-		return CheckDeclaredVsReality(ctx, services.Backends, orchDir, db, nil)
+		return CheckDeclaredVsReality(ctx, probe, services.Backends, orchDir, db, nil)
 	})
 	add("malformed-presence", "Malformed presence records", func() (types.CheckResult, error) { return checkMalformedPresenceRecords(orchDir) })
 	add("dead-agents", "Dead agent rows", func() (types.CheckResult, error) { return checkDeadAgents(ctx, db, services.Presence, now()) })
@@ -370,7 +373,7 @@ func RunDoctor(ctx context.Context, services DoctorContext) ([]types.CheckResult
 		return CheckExtensionStaleness(ctx, orchDir, services.Presence, services.PackageRoot, services.BundlePath)
 	})
 	add("help-docs", "Help docs", runnerPlain(func() types.CheckResult { return CheckHelpDocs(services.PackageRoot, services.CommandNames) }))
-	add("settings", "Settings validity", runnerPlain(func() types.CheckResult { return checkSettingsFile(ctx, orchDir) }))
+	add("settings", "Settings validity", runnerPlain(func() types.CheckResult { return withLoadError(checkSettingsFile(ctx, orchDir), read.loadErr) }))
 	add("project-settings", "Project settings", runnerPlain(func() types.CheckResult { return CheckProjectSettings(ctx, projectFile) }))
 	add("runtime", "Declared runtime", runnerPlain(func() types.CheckResult {
 		if current == nil {
@@ -573,4 +576,12 @@ func refreshShim(orchDir types.OrchDir, logger types.Logger, id string, current 
 	}
 	*refreshed = append(*refreshed, id)
 	return nil
+}
+
+// withLoadError fails the settings check with the reason orchd could not read its settings, when the file check found nothing wrong.
+func withLoadError(result types.CheckResult, loadErr error) types.CheckResult {
+	if loadErr == nil || result.Status == types.CheckStatusFail {
+		return result
+	}
+	return types.CheckResult{ID: result.ID, Label: result.Label, Status: types.CheckStatusFail, Detail: "orchd could not read its settings: " + util.ErrorMessage(loadErr)}
 }

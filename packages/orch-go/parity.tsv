@@ -565,3 +565,4 @@ src/commands/spawn/up.ts	internal/commands/spawn
 -	internal/settings/fileschema	Go only: Package fileschema rejects what the TypeScript side's settings file schemas reject, with the same error text.
 -	internal/testenv	Go only: the environment a Go test runs in, without the caller's plexer and harness session variables. TypeScript's is test/preload.ts.
 src/json.ts	-	TypeScript only: its one helper, isRecord, is a type guard that Go states with typed maps.
+-	internal/testprobe	Go only: the test fake of the process probe; no TypeScript module.

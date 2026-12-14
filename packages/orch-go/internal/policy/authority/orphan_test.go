@@ -29,7 +29,7 @@ func TestOrphanParity(t *testing.T) {
 				ID        string  `json:"id"`
 				SpawnedBy *string `json:"spawnedBy"`
 			}](t, call, 0)
-			got, err := IsOrphan(ctx, db, types.AgentRow{ID: input.ID, SpawnedBy: input.SpawnedBy})
+			got, err := IsOrphan(ctx, testprobe.Process{}, db, types.AgentRow{ID: input.ID, SpawnedBy: input.SpawnedBy})
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -3,6 +3,7 @@ package doctor
 import (
 	"context"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
+	"github.com/BryanCE/orch/packages/orch-go/internal/testprobe"
 	"math"
 	"os"
 	"path/filepath"
@@ -62,7 +63,7 @@ func TestPresenceDoctorParity(t *testing.T) {
 			parity.Same(t, call, checkUnscopedTasks(ctx, db, now))
 		case "CheckDeadAgents":
 			now := time.UnixMilli(int64(parity.Arg[float64](t, call, 0)))
-			got, err := checkDeadAgents(ctx, db, presence.NewBook(handle, types.OrchDir(dir), func(error) {}), now)
+			got, err := checkDeadAgents(ctx, db, presence.NewBook(handle, types.OrchDir(dir), testprobe.Process{}, func(error) {}), now)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -83,7 +84,7 @@ func TestPresenceDoctorEmptyStore(t *testing.T) {
 	if unscoped.Status != types.CheckStatusOk || unscoped.Detail != "no unscoped tasks" {
 		t.Fatalf("unscoped result = %#v", unscoped)
 	}
-	dead, err := checkDeadAgents(ctx, db, presence.NewBook(handle, types.OrchDir(dir), func(error) {}), now)
+	dead, err := checkDeadAgents(ctx, db, presence.NewBook(handle, types.OrchDir(dir), testprobe.Process{}, func(error) {}), now)
 	if err != nil {
 		t.Fatal(err)
 	}

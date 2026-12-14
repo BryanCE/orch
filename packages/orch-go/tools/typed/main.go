@@ -3,12 +3,12 @@ package main
 
 import (
 	"flag"
-	"fmt"
 	"io"
 	"os"
 
 	"github.com/BryanCE/orch/packages/orch-go/tools/exported"
 	"github.com/BryanCE/orch/packages/orch-go/tools/floatverb"
+	"github.com/BryanCE/orch/packages/orch-go/tools/gate"
 	"github.com/BryanCE/orch/packages/orch-go/tools/loader"
 	"github.com/BryanCE/orch/packages/orch-go/tools/nilfunc"
 	"github.com/BryanCE/orch/packages/orch-go/tools/oneimpl"
@@ -27,7 +27,7 @@ func main() {
 func run(root string, prune bool, list bool, out io.Writer) int {
 	module, err := loader.LoadModule(root)
 	if err != nil {
-		fmt.Fprintf(out, "check:typed FAIL %v\n", err)
+		gate.Say(out, "check:typed FAIL %v\n", err)
 		return 1
 	}
 	return max(

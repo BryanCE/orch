@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/testprobe"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -68,7 +67,7 @@ func TestDoctorRows(t *testing.T) {
 
 func TestStoreHandleDetectsReplacement(t *testing.T) {
 	dir := t.TempDir()
-	handle, err := OpenHandle(t.Context(), dir, time.Second, testprobe.Process{})
+	handle, err := OpenHandle(t.Context(), dir, time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}

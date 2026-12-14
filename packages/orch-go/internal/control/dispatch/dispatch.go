@@ -7,6 +7,7 @@ package dispatch
 import (
 	"context"
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
 	"slices"
 	"time"
 
@@ -117,8 +118,8 @@ func runAdapterCommand(ctx context.Context, command types.AdapterCommand, timeou
 // generic RPC timeout further up. Orch owns this ruling for every harness; the adapter is named in the
 // message, never branched on. The store decides liveness; a live agent whose bridge is not yet attached
 // queues, it is not gone.
-func requireLiveAgent(ctx context.Context, db *store.Store, agent types.HereAgent, adapter types.AgentAdapter, action string) error {
-	live, err := processplace.HereIsLive(db.ProcessProbe(), ctx, db, agent)
+func requireLiveAgent(ctx context.Context, probe processidentity.InstanceProbe, db *store.Store, agent types.HereAgent, adapter types.AgentAdapter, action string) error {
+	live, err := processplace.HereIsLive(probe, ctx, db, agent)
 	if err != nil {
 		return err
 	}
@@ -198,7 +199,7 @@ func answer(reason, text string) types.ControlBoundaryOutcome {
 	return types.ControlBoundaryAnswerOutcome{Reason: reason, Text: text}
 }
 
-func deliverPrompt(ctx context.Context, backends *registry.Registry, db *store.Store, book *presence.Book, prompts *control.Prompts, agent types.HereAgent, driven driven, action promptAction, timeouts types.OrchSettingsTimeouts, runner run.Runner) (types.ControlBoundaryOutcome, error) {
+func deliverPrompt(ctx context.Context, probe processidentity.InstanceProbe, backends *registry.Registry, db *store.Store, book *presence.Book, prompts *control.Prompts, agent types.HereAgent, driven driven, action promptAction, timeouts types.OrchSettingsTimeouts, runner run.Runner) (types.ControlBoundaryOutcome, error) {
 	adapter, extension := driven.adapter, driven.extension
 	if err := refuseMessageWhileAsking(ctx, book, agent.ID, action); err != nil {
 		return nil, err
@@ -208,7 +209,7 @@ func deliverPrompt(ctx context.Context, backends *registry.Registry, db *store.S
 		bridgeAction = "dispatch"
 	}
 	if takesLinkAction(agent, extension, bridgeAction) {
-		if err := requireLiveAgent(ctx, db, agent, adapter, string(action.kind)); err != nil {
+		if err := requireLiveAgent(ctx, probe, db, agent, adapter, string(action.kind)); err != nil {
 			return nil, err
 		}
 		var delivery orchd.BridgeDelivery
@@ -290,13 +291,13 @@ func RetypeOnReady(ctx context.Context, backends *registry.Registry, db *store.S
 
 // deliverAnswer: a link applies the answer to the blocked tool call. A session whose question ends its
 // turn takes it as its next prompt.
-func deliverAnswer(ctx context.Context, backends *registry.Registry, db *store.Store, prompts *control.Prompts, agent types.HereAgent, driven driven, action types.ControlAnswer) (types.ControlBoundaryOutcome, error) {
+func deliverAnswer(ctx context.Context, probe processidentity.InstanceProbe, backends *registry.Registry, db *store.Store, prompts *control.Prompts, agent types.HereAgent, driven driven, action types.ControlAnswer) (types.ControlBoundaryOutcome, error) {
 	adapter, extension := driven.adapter, driven.extension
 	bridged := takesLinkAction(agent, extension, "answer")
 	if !bridged && !shared.EchoesPrompts(extension) {
 		return answer("no-environment-role", fmt.Sprintf("cannot answer %s: adapter %s takes no answers", agent.ID, adapter.Id)), nil
 	}
-	if err := requireLiveAgent(ctx, db, agent, adapter, "answer"); err != nil {
+	if err := requireLiveAgent(ctx, probe, db, agent, adapter, "answer"); err != nil {
 		return nil, err
 	}
 	question, err := db.PendingQuestion(ctx, string(agent.ID))
@@ -322,7 +323,7 @@ func deliverAnswer(ctx context.Context, backends *registry.Registry, db *store.S
 // deliverModel retargets an agent's model, then confirms the agent actually took it. Orch rules on the
 // allowlist here, once, for every harness, and the agent reports back through the presence control
 // outcome, so a model the harness could not resolve surfaces as an error instead of a false "accepted".
-func deliverModel(ctx context.Context, db *store.Store, prompts *control.Prompts, settings types.OrchSettings, catalogue types.ModelCatalogue, agent types.HereAgent, driven driven, requested, id string, timeoutMs int64, now func() time.Time, runner run.Runner) (types.ControlBoundaryOutcome, error) {
+func deliverModel(ctx context.Context, probe processidentity.InstanceProbe, db *store.Store, prompts *control.Prompts, settings types.OrchSettings, catalogue types.ModelCatalogue, agent types.HereAgent, driven driven, requested, id string, timeoutMs int64, now func() time.Time, runner run.Runner) (types.ControlBoundaryOutcome, error) {
 	adapter, extension := driven.adapter, driven.extension
 	if !shared.TakesModel(adapter, extension) && !takesLinkAction(agent, extension, "model") {
 		return answer("no-environment-role", fmt.Sprintf("cannot set the model on %s: adapter %s has no running-session model control and no link that takes one", agent.ID, adapter.Id)), nil
@@ -333,7 +334,7 @@ func deliverModel(ctx context.Context, db *store.Store, prompts *control.Prompts
 	if err != nil {
 		return nil, err
 	}
-	if err := requireLiveAgent(ctx, db, agent, adapter, "set model on"); err != nil {
+	if err := requireLiveAgent(ctx, probe, db, agent, adapter, "set model on"); err != nil {
 		return nil, err
 	}
 	if adapter.ModelControl != nil {
@@ -507,7 +508,7 @@ func deliverAbort(ctx context.Context, backends *registry.Registry, db *store.St
 
 // DeliverControl applies one control action to an agent this orchd runs through its recorded adapter,
 // failing loudly on any gap.
-func DeliverControl(ctx context.Context, backends *registry.Registry, orchDir types.OrchDir, db *store.Store, book *presence.Book, prompts *control.Prompts, packageRoot string, settings types.OrchSettings, catalogue types.ModelCatalogue, agent types.HereAgent, action types.ControlAction, now func() time.Time, runner run.Runner) (types.ControlBoundaryOutcome, error) {
+func DeliverControl(ctx context.Context, probe processidentity.InstanceProbe, backends *registry.Registry, orchDir types.OrchDir, db *store.Store, book *presence.Book, prompts *control.Prompts, packageRoot string, settings types.OrchSettings, catalogue types.ModelCatalogue, agent types.HereAgent, action types.ControlAction, now func() time.Time, runner run.Runner) (types.ControlBoundaryOutcome, error) {
 	if _, abort := action.(types.ControlAbort); abort {
 		return deliverAbort(ctx, backends, db, agent, settings.Timeouts)
 	}
@@ -527,18 +528,18 @@ func DeliverControl(ctx context.Context, backends *registry.Registry, orchDir ty
 	target := driven{adapter: adapter, extension: extension}
 	switch value := action.(type) {
 	case types.ControlRun:
-		return deliverPrompt(ctx, backends, db, book, prompts, agent, target, promptAction{kind: types.ControlActionRun, id: value.Id, text: value.Text}, settings.Timeouts, runner)
+		return deliverPrompt(ctx, probe, backends, db, book, prompts, agent, target, promptAction{kind: types.ControlActionRun, id: value.Id, text: value.Text}, settings.Timeouts, runner)
 	case types.ControlMessage:
-		return deliverPrompt(ctx, backends, db, book, prompts, agent, target, promptAction{kind: types.ControlActionMessage, id: value.Id, text: value.Text}, settings.Timeouts, runner)
+		return deliverPrompt(ctx, probe, backends, db, book, prompts, agent, target, promptAction{kind: types.ControlActionMessage, id: value.Id, text: value.Text}, settings.Timeouts, runner)
 	// Return what deliverAnswer decided. Discarding it and reporting "invoke"
 	// regardless turned every boundary answer into a silent success, which is the
 	// one thing E14 says an absence must never become.
 	case types.ControlAnswer:
-		return deliverAnswer(ctx, backends, db, prompts, agent, target, value)
+		return deliverAnswer(ctx, probe, backends, db, prompts, agent, target, value)
 	case types.ControlLifecycle:
 		return deliverLifecycle(ctx, backends, orchDir, db, agent, adapter, value.Verb)
 	case types.ControlModel:
-		return deliverModel(ctx, db, prompts, settings, catalogue, agent, target, value.Model, value.Id, timeoutMs, now, runner)
+		return deliverModel(ctx, probe, db, prompts, settings, catalogue, agent, target, value.Model, value.Id, timeoutMs, now, runner)
 	}
 	return nil, fmt.Errorf("unknown control action %s", action.Kind())
 }

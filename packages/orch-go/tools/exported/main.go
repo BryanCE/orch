@@ -17,7 +17,7 @@ import (
 func check(root string, baselinePath string, prune bool, list bool, out io.Writer) int {
 	module, err := loader.LoadModule(root)
 	if err != nil {
-		fmt.Fprintf(out, "check:exported FAIL %v\n", err)
+		gate.Say(out, "check:exported FAIL %v\n", err)
 		return 1
 	}
 	return Check(module, baselinePath, prune, list, out)
@@ -28,7 +28,7 @@ func check(root string, baselinePath string, prune bool, list bool, out io.Write
 func Check(module loader.Module, baselinePath string, prune bool, list bool, out io.Writer) int {
 	names, err := measure(module)
 	if err != nil {
-		fmt.Fprintf(out, "check:exported FAIL %v\n", err)
+		gate.Say(out, "check:exported FAIL %v\n", err)
 		return 1
 	}
 	if list {
@@ -66,7 +66,7 @@ func writeReport(out io.Writer, names []name) {
 	table.Flush()
 	for _, leaked := range names {
 		if leaked.class != used {
-			fmt.Fprintf(out, "%s:%d %s %s\n", leaked.file, leaked.line, leaked.class, leaked.label)
+			gate.Say(out, "%s:%d %s %s\n", leaked.file, leaked.line, leaked.class, leaked.label)
 		}
 	}
 }

@@ -271,12 +271,12 @@ func consumerInterface() Pattern {
 func Explain(out io.Writer, tool string, guard Guard) bool {
 	pattern, known := guard.Pattern()
 	if !known {
-		say(out, "check:%s FAIL %v has no pattern in tools/gate/pattern.go. A guard lands with its pattern.\n", tool, guard)
+		Say(out, "check:%s FAIL %v has no pattern in tools/gate/pattern.go. A guard lands with its pattern.\n", tool, guard)
 		return false
 	}
-	say(out, "check:%s FIX %v with %q: %s\n", tool, guard, pattern.Name, pattern.Shape)
+	Say(out, "check:%s FIX %v with %q: %s\n", tool, guard, pattern.Name, pattern.Shape)
 	if pattern.NotFix != "" {
-		say(out, "check:%s NOT A FIX for %v: %s\n", tool, guard, pattern.NotFix)
+		Say(out, "check:%s NOT A FIX for %v: %s\n", tool, guard, pattern.NotFix)
 	}
 	return true
 }

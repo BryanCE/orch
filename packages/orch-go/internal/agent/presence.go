@@ -145,7 +145,6 @@ type presenceOptions struct {
 	ExtensionHash    string
 	Daemon           types.DaemonLink
 	Now              func() time.Time
-	Pid              int64
 	Getenv           func(string) string
 	Cwd              string
 	Project          *string
@@ -273,7 +272,6 @@ func (p *agentPresence) OwnPresenceKey(ctx context.Context, harness types.Harnes
 // LoadName loads orch's recorded display name when a pane label has not arrived first.
 func (p *agentPresence) LoadName(ctx context.Context) error {
 	credential := identity.CallerCredential(p.options.Getenv)
-	credential.Pid = p.options.Pid
 	data, err := json.Marshal(struct {
 		Caller orchd.Caller `json:"caller"`
 	}{credential})

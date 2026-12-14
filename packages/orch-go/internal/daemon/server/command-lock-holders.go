@@ -21,7 +21,7 @@ func HolderIsDead(probe processidentity.InstanceProbe, linked map[orchd.HostId]s
 
 // ReleaseDeadHolders releases every lock whose holder is dead, and wakes the requests waiting on each
 // pattern released.
-func ReleaseDeadHolders(ctx context.Context, db *store.Store) error {
+func ReleaseDeadHolders(ctx context.Context, probe processidentity.InstanceProbe, db *store.Store) error {
 	rows, err := db.SelectAllCommandLocks(ctx)
 	if err != nil {
 		return err
@@ -31,7 +31,7 @@ func ReleaseDeadHolders(ctx context.Context, db *store.Store) error {
 		return err
 	}
 	for _, row := range rows {
-		dead, err := HolderIsDead(db.ProcessProbe(), linked, row)
+		dead, err := HolderIsDead(probe, linked, row)
 		if err != nil {
 			return err
 		}

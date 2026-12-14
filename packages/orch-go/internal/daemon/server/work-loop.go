@@ -136,7 +136,7 @@ func buildTaskHeader(ctx context.Context, state *DaemonState, view *orchd.AgentV
 	// a presence key is that spawner's minted id.
 	spawnerRepliable := false
 	if view != nil && view.SpawnedBy != nil {
-		live, err := processplace.RecordedProcessIsLive(db.ProcessProbe(), ctx, db, *view.SpawnedBy, nil)
+		live, err := processplace.RecordedProcessIsLive(state.Probe, ctx, db, *view.SpawnedBy, nil)
 		if err != nil {
 			return "", err
 		}

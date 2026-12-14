@@ -4,6 +4,7 @@ package handlers
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
@@ -127,7 +128,7 @@ func AgentStatusOf(ctx context.Context, db *store.Store, params wire.AgentStatus
 }
 
 // ProcessLive reports whether the process recorded for an agent is alive.
-func ProcessLive(ctx context.Context, db *store.Store, params wire.ProcessLiveParams) (wire.ProcessLiveResult, error) {
-	live, err := liveRecordedProcess(ctx, db, params.Target)
+func ProcessLive(ctx context.Context, probe processidentity.InstanceProbe, db *store.Store, params wire.ProcessLiveParams) (wire.ProcessLiveResult, error) {
+	live, err := liveRecordedProcess(ctx, probe, db, params.Target)
 	return wire.ProcessLiveResult{Live: live}, err
 }

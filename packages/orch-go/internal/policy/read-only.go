@@ -4,14 +4,15 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 // ReadOnlyEnv is the env var orchd sets on a read-only agent.
-const ReadOnlyEnvName = "ORCH_READ_ONLY"
+const ReadOnlyEnvName = orchd.EnvReadOnly
 
 // OutDirEnv is the env var orchd sets on a read-only agent that has an output directory.
-const OutDirEnv = "ORCH_OUT_DIR"
+const OutDirEnv = orchd.EnvOutDir
 
 // ReadOnly is what a read-only agent is held to.
 type ReadOnly = types.ReadOnly

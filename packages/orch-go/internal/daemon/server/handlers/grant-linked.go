@@ -7,7 +7,6 @@ package handlers
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"sort"
 	"time"
@@ -252,10 +251,25 @@ func PeerGrants(ctx context.Context, db *store.Store, request types.RpcRequestCo
 	return wire.PeerGrantsResult{Requests: requests}, err
 }
 
-// peerDecision is the human's decision on a request: approve for a time to live, or deny.
-type peerDecision struct {
-	Decision string  `json:"decision"`
-	TtlMs    float64 `json:"ttlMs"`
+// peerDecisionOf reads the human's decision on a request: approve for a time to live, or deny, whose
+// time to live is zero.
+func peerDecisionOf(decided orchd.OriginDecision) (decision string, ttlMs float64, err error) {
+	kind, err := decided.Kind()
+	if err != nil {
+		return "", 0, err
+	}
+	switch kind {
+	case orchd.OriginDecisionKindApprove:
+		approved, err := decided.AsApprove()
+		if err != nil {
+			return "", 0, err
+		}
+		return string(kind), float64(approved.TtlMs), nil
+	case orchd.OriginDecisionKindDeny:
+		return string(kind), 0, nil
+	default:
+		return "", 0, fmt.Errorf("unknown decision %q", kind)
+	}
 }
 
 // PeerGrant records the asking host's human's decision on one of those requests. Only that host decides it.
@@ -264,13 +278,13 @@ func PeerGrant(ctx context.Context, db *store.Store, params wire.PeerGrantParams
 	if err != nil {
 		return wire.PeerGrantResult{}, err
 	}
-	var decided peerDecision
-	if err := json.Unmarshal(params.Decided, &decided); err != nil {
-		return wire.PeerGrantResult{}, err
-	}
-	expiresAt, err := grants.DecideOriginRequest(ctx, db, params.ID, peer, decided.Decision, decided.TtlMs, float64(now.UnixMilli()))
+	decision, ttlMs, err := peerDecisionOf(params.Decided)
 	if err != nil {
 		return wire.PeerGrantResult{}, err
 	}
-	return wire.PeerGrantResult{Id: params.ID, ExpiresAt: expiresAt}, nil
+	expiresAt, err := grants.DecideOriginRequest(ctx, db, params.Id, peer, decision, ttlMs, float64(now.UnixMilli()))
+	if err != nil {
+		return wire.PeerGrantResult{}, err
+	}
+	return wire.PeerGrantResult{Id: params.Id, ExpiresAt: expiresAt}, nil
 }

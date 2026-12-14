@@ -17,7 +17,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
 	"github.com/BryanCE/orch/packages/orch-go/internal/format"
-	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
@@ -289,11 +288,7 @@ func installKey(ctx context.Context, services types.DaemonClient, host types.Hos
 	var output strings.Builder
 	view := commands.ScreenView{Key: key, Replace: false}
 	view.Open = func(send commands.ScreenSend, size commands.ScreenSize) {
-		wireHost, err := orchjson.Reshape[orchd.Host](host)
-		if err != nil {
-			return
-		}
-		send(commands.NewScreenRequest("host-authorize", wire.HostAuthorizeParams{Caller: commands.CallerParam(), Host: wireHost, Key: key, Cols: int64(size.Cols), Rows: int64(size.Rows)}))
+		send(commands.NewScreenRequest("host-authorize", wire.HostAuthorizeParams{Caller: commands.CallerParam(), Host: host, Key: key, Cols: int64(size.Cols), Rows: int64(size.Rows)}))
 	}
 	view.Opened = func(orchd.AttachScreenResult) {}
 	view.Output = func(data string) { output.WriteString(data) }

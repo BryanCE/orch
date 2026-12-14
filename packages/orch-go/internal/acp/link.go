@@ -10,7 +10,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/control"
 	"github.com/BryanCE/orch/packages/orch-go/internal/control/links"
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
-	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -33,15 +32,6 @@ type queuedPrompt struct {
 type pendingAsk struct {
 	id     string
 	answer chan *string
-}
-
-// bridgeMessage is the members of a bridge message the link reads, whichever action it carries.
-type bridgeMessage struct {
-	Action     string  `json:"action"`
-	Text       string  `json:"text"`
-	QuestionID string  `json:"questionId"`
-	OptionID   *string `json:"optionId"`
-	Model      string  `json:"model"`
 }
 
 // acpLink is the AgentLink over one ACP session. The ctx it was opened with bounds every call it
@@ -221,50 +211,79 @@ func (l *acpLink) Push(delivery orchd.BridgeDelivery) {
 		l.reportError(links.ClosedLinkError("ACP", delivery))
 		return
 	}
-	message, err := orchjson.Reshape[bridgeMessage](delivery.Message)
+	kind, err := delivery.Message.Kind()
 	if err != nil {
 		l.reportError(err)
 		return
 	}
-	switch message.Action {
-	case "abort":
-		return
-	case "dispatch", "message":
-		l.mu.Lock()
-		l.prompts = append(l.prompts, queuedPrompt{id: delivery.Id, text: message.Text})
-		l.mu.Unlock()
-		if prompt, ok := l.begin(); ok {
-			go l.turn(prompt)
+	switch kind {
+	case orchd.BridgeMessageKindAbort:
+		if _, err := delivery.Message.AsAbort(); err != nil {
+			l.reportError(err)
 		}
-	case "answer":
+	case orchd.BridgeMessageKindDispatch:
+		message, err := delivery.Message.AsDispatch()
+		if err != nil {
+			l.reportError(err)
+			return
+		}
+		l.queuePrompt(delivery.Id, message.Text)
+	case orchd.BridgeMessageKindMessage:
+		message, err := delivery.Message.AsMessage()
+		if err != nil {
+			l.reportError(err)
+			return
+		}
+		l.queuePrompt(delivery.Id, message.Text)
+	case orchd.BridgeMessageKindAnswer:
+		message, err := delivery.Message.AsAnswer()
+		if err != nil {
+			l.reportError(err)
+			return
+		}
 		l.answer(delivery, message)
-	case "model":
+	case orchd.BridgeMessageKindModel:
+		message, err := delivery.Message.AsModel()
+		if err != nil {
+			l.reportError(err)
+			return
+		}
 		control.ApplyLinkModel(l.ctx, delivery, message.Model, l.applyModel, l.events)
 	default:
-		l.reportError(fmt.Errorf("unknown bridge action %q", message.Action))
+		l.reportError(fmt.Errorf("unknown bridge action %q", kind))
+	}
+}
+
+// queuePrompt adds a prompt to the queue and starts it when the link is idle.
+func (l *acpLink) queuePrompt(id string, text string) {
+	l.mu.Lock()
+	l.prompts = append(l.prompts, queuedPrompt{id: id, text: text})
+	l.mu.Unlock()
+	if prompt, ok := l.begin(); ok {
+		go l.turn(prompt)
 	}
 }
 
 // answer resolves the ask a delivery names.
-func (l *acpLink) answer(delivery orchd.BridgeDelivery, message bridgeMessage) {
+func (l *acpLink) answer(delivery orchd.BridgeDelivery, message orchd.BridgeMessageAnswer) {
 	l.mu.Lock()
 	index := -1
 	for i, ask := range l.asks {
-		if ask.id == message.QuestionID {
+		if ask.id == message.QuestionId {
 			index = i
 			break
 		}
 	}
-	if index < 0 || message.OptionID == nil {
+	if index < 0 || message.OptionId == nil {
 		l.mu.Unlock()
-		l.reportError(fmt.Errorf("No selectable ACP ask for %s", message.QuestionID))
+		l.reportError(fmt.Errorf("No selectable ACP ask for %s", message.QuestionId))
 		return
 	}
 	ask := l.asks[index]
 	l.asks = append(l.asks[:index], l.asks[index+1:]...)
 	remaining := len(l.asks)
 	l.mu.Unlock()
-	ask.answer <- message.OptionID
+	ask.answer <- message.OptionId
 	l.events.OnApplied(delivery.Id)
 	if remaining == 0 {
 		l.events.OnAsksSettled()

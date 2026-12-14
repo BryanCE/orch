@@ -54,7 +54,7 @@ func abortHere(ctx context.Context, state *server.DaemonState, agent types.HereA
 		if o.Reason != "no-pane" && o.Reason != "no-environment-role" {
 			return wire.AbortResult{}, fmt.Errorf("%s", o.Text)
 		}
-		answer, err := orchd.NewAbortedAnswer(orchd.AbortedAnswer{Outcome: orchd.Aborted1OutcomeAnswer, Reason: orchd.PaneAnswerReason(o.Reason), Text: o.Text})
+		answer, err := orchd.NewAbortedAnswer(orchd.AbortedAnswer{Outcome: orchd.AbortedAnswerOutcomeAnswer, Reason: orchd.PaneAnswerReason(o.Reason), Text: o.Text})
 		if err != nil {
 			return wire.AbortResult{}, err
 		}
@@ -65,7 +65,7 @@ func abortHere(ctx context.Context, state *server.DaemonState, agent types.HereA
 				return wire.AbortResult{}, err
 			}
 		}
-		aborted, err := orchd.NewAbortedAborted(orchd.AbortedAborted{Outcome: orchd.Aborted0OutcomeAborted})
+		aborted, err := orchd.NewAbortedAborted(orchd.AbortedAborted{Outcome: orchd.AbortedAbortedOutcomeAborted})
 		if err != nil {
 			return wire.AbortResult{}, err
 		}

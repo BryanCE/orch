@@ -117,12 +117,6 @@
       "reason": "deadline: It bounds how long an external ACP process may take to initialize, and the response is delivered through its output stream."
     }
   },
-  "packages/orch-go/internal/daemon/server/loop-watchdog.go": {
-    "time.NewTicker": {
-      "count": 1,
-      "reason": "sample: It samples event-loop delay on schedule; no event reports the interval's maximum scheduling delay."
-    }
-  },
   "packages/orch-go/internal/daemon/server/rpc.go": {
     "time.AfterFunc": {
       "count": 1,
@@ -309,12 +303,6 @@
     "setTimeout": {
       "count": 1,
       "reason": "deadline: The child process replies over its pipes when ready, so the timeout only stops a probe whose external process stays silent."
-    }
-  },
-  "packages/orch/src/daemon/server/loop-watchdog.ts": {
-    "setInterval": {
-      "count": 1,
-      "reason": "sample: The event loop's delay histogram and timer lag produce no event when a sample is due, so periodic sampling is required."
     }
   },
   "packages/orch/src/daemon/server/rpc.ts": {

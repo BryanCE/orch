@@ -44,7 +44,6 @@ import { flushPresenceHistory, reportHistoryFailures } from "../../presence/hist
 import { onRunUpserted } from "../../store/run-rows.ts";
 import { scoreFinishedRun } from "./council.ts";
 import { observeToolExec } from "../../backends/tool-exec.ts";
-import { startLoopWatchdog } from "./loop-watchdog.ts";
 
 /**
  * Drains the outbox, then waits until it is woken or until the next retry comes due, until orchd
@@ -84,7 +83,6 @@ async function shutDown(state: DaemonState, reason: string): Promise<void> {
   state.outboxController.abort();
   wakeOutbox();
   state.livenessTick?.stop();
-  state.loopWatchdog?.stop();
   state.services.settingsHandler.stop();
   state.hosts.closeAll();
   // Stopping ends every agent whose PTY this orchd holds; `orch daemon stop` asked first.
@@ -159,7 +157,6 @@ export async function startDaemon(): Promise<DaemonState> {
     workLoopRunning: false,
     outboxController: new AbortController(),
     livenessTick: undefined,
-    loopWatchdog: undefined,
     receipts: new Receipts(() => services.settings.current().links.receipt_ttl_ms),
     hosts: new HostLinks({
       orchDir: directory,
@@ -284,8 +281,6 @@ export async function startDaemon(): Promise<DaemonState> {
   };
   const livenessPollMs = services.settings.current().daemon.liveness_poll_ms;
   state.livenessTick = startLivenessTick(directory, livenessPollMs, publishPresenceEvent, services.logger, () => services.settings.current().retention.ended_agent_rows_ms);
-  const logging = services.settings.current().logging;
-  state.loopWatchdog = startLoopWatchdog(services.logger, logging.stall_ms, logging.stall_poll_ms);
   state.workLoopRunning = true;
   state.workLoop = runWorkLoop({
     orchDir: directory,

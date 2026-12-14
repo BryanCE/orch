@@ -5,6 +5,7 @@ package table
 import (
 	"context"
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"os"
 	"time"
 
@@ -206,7 +207,7 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 		EnvironmentLabels: func(ctx context.Context, params wire.EnvironmentLabelsParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.EnvironmentLabelsResult, error) {
 			var none wire.EnvironmentLabelsResult
 			var labels *orchd.PaneLabels
-			read := activeHud(ctx, params.ID).ReadLabels(func(applied orchd.PaneLabels) { labels = &applied })
+			read := activeHud(ctx, params.Id).ReadLabels(func(applied orchd.PaneLabels) { labels = &applied })
 			select {
 			case <-read:
 			case <-ctx.Done():
@@ -219,7 +220,7 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 		},
 		PeerView: func(ctx context.Context, params wire.PeerViewParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.PeerViewResult, error) {
 			allSpaces := params.AllSpaces != nil && *params.AllSpaces
-			return server.PeerView(ctx, state.Store.Get(), params.OwnKey, params.Keys, allSpaces, params.ProjectRoot, nil)
+			return server.PeerView(ctx, state.Store.Get(), params.OwnKey, js.Elements(params.Keys), allSpaces, params.ProjectRoot, nil)
 		},
 		Notify: func(ctx context.Context, params wire.NotifyParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.NotifyResult, error) {
 			current, err := services.Settings.Current()
@@ -269,7 +270,7 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 			defer state.Wake.Wake()
 			var delivery server.PromptDelivery
 			if params.Delivery != nil {
-				delivery = &server.PromptDeliveryValue{Action: orchd.ReportPromptBodyDeliveryAction(params.Delivery.Action), Id: params.Delivery.ID}
+				delivery = &server.PromptDeliveryValue{Action: orchd.ReportPromptBodyDeliveryAction(params.Delivery.Action), Id: params.Delivery.Id}
 			}
 			accepted, err := server.AcceptPromptReport(ctx, directory, state.Store.Get(), params.Key, params.Prompt, delivery, publish, time.Now().UnixMilli())
 			return wire.ReportPromptResult{Ok: orchd.OkOk(accepted.Ok)}, err
@@ -524,7 +525,7 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 		DropQuestion: withStore(state, handlers.DropAgentQuestion),
 		Questions:    withState(state, handlers.ListPendingQuestions),
 		Ack: withState(state, func(ctx context.Context, state *server.DaemonState, params wire.AckParams) (wire.AckResult, error) {
-			acked, err := server.AckOutboxRow(ctx, state, params.ID)
+			acked, err := server.AckOutboxRow(ctx, state, params.Id)
 			if err != nil {
 				return wire.AckResult{}, err
 			}
@@ -540,7 +541,7 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 				}
 			}
 			report := types.ControlOutcomeReport{
-				ControlOutcome: types.ControlOutcome{ID: params.ID, Command: params.Command, Requested: types.ControlRequested{Model: params.Requested.Model}, Applied: applied, Error: params.Error},
+				ControlOutcome: types.ControlOutcome{ID: params.Id, Command: params.Command, Requested: types.ControlRequested{Model: params.Requested.Model}, Applied: applied, Error: params.Error},
 				Key:            params.Key,
 			}
 			if err := server.RecordControlOutcome(ctx, directory, report, db, time.Now); err != nil {

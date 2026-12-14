@@ -177,3 +177,11 @@ func SameOptional[T comparable](a, b *T) bool {
 	}
 	return *a == *b
 }
+
+// Elements is the slice an optional slice holds, and nil for a missing one.
+func Elements[T any](value *[]T) []T {
+	if value == nil {
+		return nil
+	}
+	return *value
+}

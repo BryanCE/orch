@@ -9,7 +9,7 @@ import (
 func TestRunOfAndAgentStatusOfMissing(t *testing.T) {
 	ctx, state := leaseTestState(t)
 	db := state.Store.Get()
-	run, err := RunOf(ctx, db, wire.RunParams{DispatchID: "none"})
+	run, err := RunOf(ctx, db, wire.RunParams{DispatchId: "none"})
 	if err != nil || run.Run != nil {
 		t.Fatalf("RunOf = %+v, %v", run, err)
 	}

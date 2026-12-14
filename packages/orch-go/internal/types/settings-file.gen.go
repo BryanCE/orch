@@ -53,7 +53,7 @@ type SettingsFile struct {
 	Agents *SettingsFileAgents `json:"agents,omitempty"`
 	// Retry limits and concurrent dispatch capacity for queued tasks.
 	Queue *SettingsFileQueue `json:"queue,omitempty"`
-	// Log verbosity and thresholds for slow tools and stalled work.
+	// Log verbosity and thresholds for slow tools.
 	Logging *SettingsFileLogging `json:"logging,omitempty"`
 	// Retention periods for ended agents, queue tasks, events, runs, messages, and logs.
 	Retention *SettingsFileRetention `json:"retention,omitempty"`
@@ -187,12 +187,10 @@ type SettingsFileQueue struct {
 }
 
 // SettingsFileLogging is part of settings.json as it is written. A nil field is a key the file leaves out.
-// Log verbosity and thresholds for slow tools and stalled work.
+// Log verbosity and thresholds for slow tools.
 type SettingsFileLogging struct {
-	Level       *string `json:"level,omitempty"`
-	SlowToolMs  *int64  `json:"slow_tool_ms,omitempty"`
-	StallMs     *int64  `json:"stall_ms,omitempty"`
-	StallPollMs *int64  `json:"stall_poll_ms,omitempty"`
+	Level      *string `json:"level,omitempty"`
+	SlowToolMs *int64  `json:"slow_tool_ms,omitempty"`
 }
 
 // SettingsFileRetention is part of settings.json as it is written. A nil field is a key the file leaves out.

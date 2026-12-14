@@ -11,7 +11,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"io"
 	"net"
@@ -36,19 +35,41 @@ const popTitle = "\x1b[23;0t"
 const resetModes = "\x1b[?1049l\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1006l\x1b[?2004l\x1b[?25h\x1b[0m"
 const attachID int64 = 1
 
-// screenPiece is one screen chunk as the wire carries it.
+// screenPiece is one screen chunk: a snapshot or output carries Data, the end of the stream carries Reason.
 type screenPiece struct {
-	Kind   string `json:"kind"`
-	Data   string `json:"data"`
-	Reason string `json:"reason"`
+	Kind   string
+	Data   string
+	Reason string
 }
 
+// pieceOf reads one screen chunk as the piece the viewer writes. A chunk it cannot read gives false.
 func pieceOf(chunk orchd.ScreenChunk) (screenPiece, bool) {
-	piece, err := orchjson.Reshape[screenPiece](chunk)
+	kind, err := chunk.Kind()
 	if err != nil {
 		return screenPiece{}, false
 	}
-	return piece, true
+	switch kind {
+	case orchd.ScreenChunkKindSnapshot:
+		snapshot, err := chunk.AsSnapshot()
+		if err != nil {
+			return screenPiece{}, false
+		}
+		return screenPiece{Kind: string(kind), Data: snapshot.Data}, true
+	case orchd.ScreenChunkKindData:
+		data, err := chunk.AsData()
+		if err != nil {
+			return screenPiece{}, false
+		}
+		return screenPiece{Kind: string(kind), Data: data.Data}, true
+	case orchd.ScreenChunkKindEnd:
+		end, err := chunk.AsEnd()
+		if err != nil {
+			return screenPiece{}, false
+		}
+		return screenPiece{Kind: string(kind), Reason: end.Reason}, true
+	default:
+		return screenPiece{}, false
+	}
 }
 
 // ScreenOutput is what one screen chunk writes to the viewer's terminal.

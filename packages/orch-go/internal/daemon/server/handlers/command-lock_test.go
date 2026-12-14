@@ -111,7 +111,7 @@ func wantRun(t *testing.T, reply lockReply, patterns []string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if run.Verdict != orchd.CommandLockResult0VerdictRun || !slices.Equal(run.Patterns, patterns) {
+	if run.Verdict != orchd.CommandLockResultRunVerdictRun || !slices.Equal(run.Patterns, patterns) {
 		t.Fatalf("reply = %+v, want run of %v", run, patterns)
 	}
 }

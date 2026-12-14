@@ -1,6 +1,6 @@
 The file at `packages/orch/protocol/openapi.json` is orch's protocol written as an OpenAPI 3.2.1 document, produced by `packages/orch/scripts/protocol/export.ts` from the zod schemas in `packages/orch/src/protocol/`. A stock OpenAPI generator ignores every key listed here, because each one starts with `x-orch-` and OpenAPI treats the `x-` prefix as an extension.
 
-Eight keys sit at the root of the document, and three keys sit inside schema nodes. The root keys are `x-orch-methods`, `x-orch-constants`, `x-orch-errors`, `x-orch-settings-defaults`, `x-orch-session-env`, `x-orch-checks`, `x-orch-framing` and `x-orch-cli`. The schema keys are `x-orch-check`, `x-orch-nonoptional` and `x-orch-pattern-message`.
+Nine keys sit at the root of the document, and three keys sit inside schema nodes. The root keys are `x-orch-methods`, `x-orch-constants`, `x-orch-errors`, `x-orch-settings-defaults`, `x-orch-session-env`, `x-orch-checks`, `x-orch-framing`, `x-orch-host-link` and `x-orch-cli`. The schema keys are `x-orch-check`, `x-orch-nonoptional` and `x-orch-pattern-message`.
 
 Counts from the current document: `x-orch-check` 312 times, `x-orch-pattern-message` 10 times, `x-orch-nonoptional` 4 times, and each root key once.
 
@@ -31,7 +31,7 @@ Written by `lineSchemas()` in `packages/orch/scripts/protocol/export.ts`. Its re
 
 ### x-orch-constants
 
-It holds groups of string constants. Each group is an object whose keys are constant names. The groups are `orchHome`, `daemonFiles`, `contentTypes`, `settingsFiles`, `network`, `storeFiles`, `http`, `launch` and `agentId`. Each group's keys are listed in the excerpt below. `orchHome` holds `env` and `directory`, `daemonFiles` holds the five file names orchd writes, and `contentTypes` holds `lines` and `json`.
+It holds groups of string constants. Each group is an object whose keys are constant names. The groups are `orchHome`, `daemonFiles`, `contentTypes`, `settingsFiles`, `network`, `storeFiles`, `http`, `launch`, `agentId` and `presenceFiles`. Each group's keys are listed in the excerpt below. `orchHome` holds `env` and `directory`, `daemonFiles` holds the five file names orchd writes, and `contentTypes` holds `lines` and `json`. `presenceFiles` holds the string schema number and the status and append-only history file names.
 
 ```json
   "x-orch-constants": {
@@ -160,6 +160,24 @@ It holds the socket line framing: UTF-8 encoding, newline delimiter, and one JSO
 A port writes and reads each socket message using this encoding and delimiter.
 
 Written by `exportProtocol()` in `packages/orch/scripts/protocol/export.ts`, from `SOCKET_FRAMING` in `packages/orch/src/protocol/lines.ts`. Read by socket clients that exchange protocol lines.
+
+### x-orch-host-link
+
+It holds the host link's remote command as argv after the host, and the line order of its handshake. Each handshake step names its sender and the protocol line schema it sends.
+
+```json
+  "x-orch-host-link": {
+    "command": ["host", "serve"],
+    "handshake": [
+      { "from": "dialer", "sends": "RequestLine" },
+      { "from": "server", "sends": "ReplyLine" }
+    ]
+  }
+```
+
+A port runs this command over SSH and follows the declared handshake order: the dialer sends its request, then the server sends its reply carrying the greeting. The greeting and the link state schemas are under `hosts` in the protocol root.
+
+Written by `exportProtocol()` in `packages/orch/scripts/protocol/export.ts`, from `HOST_LINK` in `packages/orch/src/protocol/shapes/host.ts`. Read by ports that implement the host link.
 
 ### x-orch-cli
 

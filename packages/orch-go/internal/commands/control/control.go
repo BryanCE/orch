@@ -99,7 +99,7 @@ func CmdPipe(ctx context.Context, services types.DaemonClient, args []string) er
 		return err
 	}
 	sourceKey := resolvedSource.Entity.Key
-	request, err := orchd.NewAgentReadResultVariant(orchd.AgentReadResultVariant{Kind: orchd.AgentRead0KindResult})
+	request, err := orchd.NewAgentReadResultVariant(orchd.AgentReadResultVariant{Kind: orchd.AgentReadResultVariantKindResult})
 	if err != nil {
 		return err
 	}
@@ -503,7 +503,7 @@ func recordAdoptedAgent(ctx context.Context, services types.DaemonClient, self c
 	if ent.Name != nil {
 		name = *ent.Name
 	}
-	params := wire.AdoptAgentParams{Form: orchd.Tui, Key: key, HarnessID: string(settings.Adapter), BackendID: *ent.Backend, Handle: *ent.PaneId, Cwd: cwd, Name: name, Model: tuning.Model, Thinking: &tuning.Thinking, Spawner: self.Id}
+	params := wire.AdoptAgentParams{Form: orchd.Tui, Key: key, HarnessId: string(settings.Adapter), BackendId: *ent.Backend, Handle: *ent.PaneId, Cwd: cwd, Name: name, Model: tuning.Model, Thinking: &tuning.Thinking, Spawner: self.Id}
 	if ent.Space != nil {
 		params.Space = ent.Space
 	}

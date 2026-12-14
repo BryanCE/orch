@@ -61,7 +61,7 @@ func ActOnWorktreeHere(ctx context.Context, db *store.Store, config types.Worktr
 			return orchd.WorktreeActed{}, err
 		}
 		return orchd.NewWorktreeActedReview(orchd.WorktreeActedReview{
-			Action: orchd.WorktreeActed0Action(action),
+			Action: orchd.WorktreeActedReviewAction(action),
 			Review: orchd.WorktreeReview{Summary: review.Summary, Diff: review.Diff, CommitsAhead: int64(review.CommitsAhead)},
 		})
 	case worktreeActionLand:
@@ -76,12 +76,12 @@ func ActOnWorktreeHere(ctx context.Context, db *store.Store, config types.Worktr
 		if err != nil {
 			return orchd.WorktreeActed{}, err
 		}
-		return orchd.NewWorktreeActedLand(orchd.WorktreeActedLand{Action: orchd.WorktreeActed1Action(action), Strategy: orchd.WorktreeLanding(strategy)})
+		return orchd.NewWorktreeActedLand(orchd.WorktreeActedLand{Action: orchd.WorktreeActedLandAction(action), Strategy: orchd.WorktreeLanding(strategy)})
 	case worktreeActionRemove:
 		if err := provider.Remove(types.WorktreeRemoveRequest{Root: root, Worktree: worktree.Path, Branch: worktree.Branch, Discard: true}); err != nil {
 			return orchd.WorktreeActed{}, err
 		}
-		return orchd.NewWorktreeActedRemove(orchd.WorktreeActedRemove{Action: orchd.WorktreeActed2Action(action)})
+		return orchd.NewWorktreeActedRemove(orchd.WorktreeActedRemove{Action: orchd.WorktreeActedRemoveAction(action)})
 	default:
 		return orchd.WorktreeActed{}, fmt.Errorf("unknown worktree action %s", action)
 	}
@@ -251,7 +251,7 @@ func ReviewsOf(ctx context.Context, state *server.DaemonState, runner run.Runner
 
 // AgentWorktree lands an agent's branch, or removes its worktree, where the worktree is.
 func AgentWorktree(ctx context.Context, state *server.DaemonState, params wire.AgentWorktreeParams, runner run.Runner) (wire.AgentWorktreeResult, error) {
-	acted, err := actOnWorktree(ctx, state, params.Key, params.Action, runner)
+	acted, err := actOnWorktree(ctx, state, params.Key, string(params.Action), runner)
 	return acted.Acted, err
 }
 
@@ -271,6 +271,6 @@ func PeerWorktreeHandler(state *server.DaemonState, runner run.Runner) func(ctx 
 		if err != nil {
 			return wire.PeerWorktreeResult{}, err
 		}
-		return ActOnWorktreeHere(ctx, db, settings.Worktrees, here, params.Action, runner)
+		return ActOnWorktreeHere(ctx, db, settings.Worktrees, here, string(params.Action), runner)
 	}
 }

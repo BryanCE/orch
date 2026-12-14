@@ -313,34 +313,10 @@ func taskEvent(ctx context.Context, db *store.Store, entry orchd.PresenceEntry, 
 		agent = *name
 	}
 	// Cq4: the lifecycle/result event belongs to the enqueuer, not the runner.
-	return makeNotifyEvent(struct {
-		Type      string             `json:"type"`
-		Key       string             `json:"key"`
-		Host      orchd.HostIdentity `json:"host"`
-		Space     *string            `json:"space,omitempty"`
-		Agent     *string            `json:"agent"`
-		Name      *string            `json:"name"`
-		Tab       *string            `json:"tab"`
-		Model     *string            `json:"model"`
-		OldState  orchd.TaskState    `json:"oldState"`
-		NewState  orchd.TaskState    `json:"newState"`
-		Task      string             `json:"task"`
-		Ts        string             `json:"ts"`
-		LastError *string            `json:"lastError,omitempty"`
-	}{
-		Type:      "task",
-		Key:       task.EnqueuedBy,
-		Host:      *host,
-		Space:     space,
-		Agent:     &agent,
-		Name:      name,
-		Tab:       nil,
-		Model:     nil,
-		OldState:  oldState,
-		NewState:  newState,
-		Task:      task.Text,
-		Ts:        taskTimestamp(task.UpdatedAt),
-		LastError: lastError,
+	return orchd.NewNotifyEventTask(orchd.NotifyEventTask{
+		Key: task.EnqueuedBy, Host: *host, Space: space, Agent: &agent, Name: orchd.PatchSetOrReset(name),
+		Tab: nil, Model: nil, OldState: oldState, NewState: newState, Task: task.Text,
+		Ts: taskTimestamp(task.UpdatedAt), LastError: lastError,
 	})
 }
 

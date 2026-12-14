@@ -19,7 +19,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
-	"github.com/BryanCE/orch/packages/orch-go/internal/session"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	sessionenv "github.com/BryanCE/orch/packages/orch-go/internal/shared/session"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
@@ -249,7 +248,7 @@ func (p PiBridgeAdapter) ExtractResult(ctx context.Context, input types.ResultEx
 	if input.SessionPath == nil || *input.SessionPath == "" {
 		return nil, nil
 	}
-	data := session.ParseSession(input.SessionPath)
+	data := ParseSession(input.SessionPath)
 	if data.LastAssistant == nil {
 		return nil, nil
 	}
@@ -262,7 +261,7 @@ func (PiBridgeAdapter) ReadSessionView(input types.SessionViewInput) *orchd.Sess
 	if input.SessionPath == nil || *input.SessionPath == "" {
 		return nil
 	}
-	data := session.ParseSession(input.SessionPath)
+	data := ParseSession(input.SessionPath)
 	if !data.Exists {
 		return nil
 	}
@@ -295,12 +294,12 @@ func piViewEntries(entries []*schema.Value) []orchd.SessionViewEntry {
 		}
 		switch message.Text("role") {
 		case "user":
-			text := session.BlockText(message.Get("content"))
+			text := BlockText(message.Get("content"))
 			if js.Trim(text) != "" {
 				items = append(items, orchd.SessionViewEntry{Role: orchd.User, Text: &text, Timestamp: timestamp})
 			}
 		case "assistant":
-			text := session.BlockText(message.Get("content"))
+			text := BlockText(message.Get("content"))
 			if js.Trim(text) != "" {
 				items = append(items, orchd.SessionViewEntry{Role: orchd.Assistant, Text: &text, Timestamp: timestamp})
 				continue
@@ -319,7 +318,7 @@ func piViewEntries(entries []*schema.Value) []orchd.SessionViewEntry {
 				items = append(items, orchd.SessionViewEntry{Role: orchd.Assistant, Timestamp: timestamp, ToolCalls: &calls})
 			}
 		case "toolResult":
-			text := session.BlockText(message.Get("content"))
+			text := BlockText(message.Get("content"))
 			tool := stringOr(message, "toolName", "tool")
 			var isError *bool
 			if value := message.Get("isError"); value != nil && value.Kind == schema.Bool {
@@ -339,7 +338,7 @@ func toolCallBlocks(content *schema.Value) []*schema.Value {
 		return blocks
 	}
 	for _, item := range content.Items {
-		if session.IsToolCallContentBlock(item) {
+		if IsToolCallContentBlock(item) {
 			blocks = append(blocks, item)
 		}
 	}

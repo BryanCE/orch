@@ -19,11 +19,11 @@ const READ_ONLY_SPAWN = z.object({
 
 export const ORIGIN_DECISION = z.discriminatedUnion("decision", [
   z.object({
-    decision: z.literal("approve").describe("Discriminator: the human approved the request."),
+    decision: z.literal("approve").describe("Discriminator: the human approves the request."),
     ttlMs: z.number().int().positive().describe("How long the approval lasts, in milliseconds."),
-  }),
-  z.object({ decision: z.literal("deny").describe("Discriminator: the human denied the request.") }),
-]).meta({ description: "The human's decision on a request a linked host holds for this host's work: approve for `ttlMs`, or deny." });
+  }).meta({ id: "OriginDecisionApprove", description: "The human approves a request held by a linked host for this host's work, for the stated duration." }),
+  z.object({ decision: z.literal("deny").describe("Discriminator: the human denies the request.") }).meta({ id: "OriginDecisionDeny", description: "The human denies a request held by a linked host for this host's work." }),
+]).meta({ id: "OriginDecision", description: "The human's decision on a request a linked host holds for this host's work: approve for `ttlMs`, or deny." });
 
 export const RELAUNCH = z.object({
   harnessId: nonBlank.describe("Id of the harness the restarted agent launches on."),

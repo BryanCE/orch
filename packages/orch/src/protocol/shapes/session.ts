@@ -41,66 +41,66 @@ export const SESSION_VIEW = z.object({
 export type SessionView = z.infer<typeof SESSION_VIEW>;
 
 const READ_MISSING = z.object({
-  kind: z.literal("missing").describe("Marks a lookup that found nothing."),
+  kind: z.literal("missing").describe("Discriminator: marks a lookup that found nothing."),
   reason: z.string().describe("Why nothing was found."),
 }).meta({ id: "ReadMissing", description: "A lookup that found nothing, and why." });
 
 export const AGENT_READ =z.discriminatedUnion("kind", [
-  variant("result", "Reads the agent's result.", {}),
-  variant("tail", "Reads the last lines of the agent's session.", {
+  variant("result", "Discriminator: reads the agent's result.", {}).meta({ id: "AgentReadResultVariant", description: "A request to read the agent's result." }),
+  variant("tail", "Discriminator: reads the last lines of the agent's session.", {
     lines: z.number().int().positive().describe("How many lines to read."),
-  }),
-  variant("session", "Reads the agent's session view.", {}),
-  variant("screen", "Reads the agent's screen.", {
+  }).meta({ id: "AgentReadTail", description: "A request to read the last lines of the agent's session." }),
+  variant("session", "Discriminator: reads the agent's session view.", {}).meta({ id: "AgentReadSession", description: "A request to read the agent's session view." }),
+  variant("screen", "Discriminator: reads the agent's screen.", {
     lines: z.number().int().positive().describe("How many lines of the screen to read."),
-  }),
-  variant("log", "Reads the agent's log records.", {
+  }).meta({ id: "AgentReadScreen", description: "A request to read the agent's screen." }),
+  variant("log", "Discriminator: reads the agent's log records.", {
     since: z.number().optional().describe("Only the records written at or after this time, in milliseconds since the epoch."),
     level: LOG_LEVEL.optional(),
     dispatch: nonBlank.optional().describe("Only the records of this dispatch."),
-  }),
+  }).meta({ id: "AgentReadLog", description: "A request to read the agent's log records." }),
 ]).meta({ id: "AgentRead", description: "What a caller asks to read of one agent." });
 /** What a caller asks to read. */
 export type AgentRead = z.infer<typeof AGENT_READ>;
 
-function lookupOf<S extends z.ZodRawShape>(foundDescription: string, foundShape: S, description: string) {
+function lookupOf<S extends z.ZodRawShape>(foundDescription: string, foundShape: S, description: string, id: string) {
   return z.discriminatedUnion("kind", [
-    variant("found", foundDescription, foundShape),
+    variant("found", `Discriminator: ${foundDescription}`, foundShape).meta({ id: `${id}Found`, description: foundDescription }),
     READ_MISSING,
   ]).describe(description);
 }
 
 export const AGENT_READING =z.discriminatedUnion("kind", [
-  variant("result", "The answer to a result read.", {
+  variant("result", "Discriminator: the answer to a result read.", {
     lookup: lookupOf("Marks a lookup that found the result.", {
       source: RESULT_SOURCE,
       payload: JSON_VALUE.describe("The result, in the shape its source gave it."),
-    }, "Whether the agent's result was found."),
-  }),
-  variant("tail", "The answer to a tail read.", {
+    }, "Whether the agent's result was found.", "AgentResultLookup").meta({ id: "AgentResultLookup", description: "Whether the agent's result was found." }),
+  }).meta({ id: "AgentReadingResult", description: "The answer to a result read." }),
+  variant("tail", "Discriminator: the answer to a tail read.", {
     lookup: lookupOf("Marks a lookup that found the session.", {
       sessionPath: z.string().nullable().describe("The path of the agent's session file, or null when it has none."),
       view: SESSION_VIEW,
-    }, "Whether the agent's session was found for the tail."),
-  }),
-  variant("session", "The answer to a session read.", {
+    }, "Whether the agent's session was found for the tail.", "AgentTailLookup").meta({ id: "AgentTailLookup", description: "Whether the agent's session was found for the tail." }),
+  }).meta({ id: "AgentReadingTail", description: "The answer to a tail read." }),
+  variant("session", "Discriminator: the answer to a session read.", {
     lookup: lookupOf("Marks a lookup that found the session.", {
       sessionPath: z.string().describe("The path of the agent's session file."),
       view: SESSION_VIEW.nullable(),
-    }, "Whether the agent's session was found."),
-  }),
-  variant("screen", "The answer to a screen read.", {
+    }, "Whether the agent's session was found.", "AgentSessionLookup").meta({ id: "AgentSessionLookup", description: "Whether the agent's session was found." }),
+  }).meta({ id: "AgentReadingSession", description: "The answer to a session read." }),
+  variant("screen", "Discriminator: the answer to a screen read.", {
     lookup: z.discriminatedUnion("kind", [
-      variant("found", "Marks a lookup that found the screen.", {
+      variant("found", "Discriminator: marks a lookup that found the screen.", {
         handle: z.string().describe("The handle of the pane the screen was read from."),
         text: z.string().describe("The text on the screen."),
-      }),
+      }).meta({ id: "AgentScreenLookupFound", description: "A lookup that found the screen." }),
       PANE_ANSWER,
-    ]).describe("Whether the agent's screen was read."),
-  }),
-  variant("log", "The answer to a log read.", {
+    ]).meta({ id: "AgentScreenLookup", description: "Whether the agent's screen was read." }),
+  }).meta({ id: "AgentReadingScreen", description: "The answer to a screen read." }),
+  variant("log", "Discriminator: the answer to a log read.", {
     records: z.array(LOG_RECORD).describe("The log records read, oldest first."),
-  }),
+  }).meta({ id: "AgentReadingLog", description: "The answer to a log read." }),
 ]).meta({ id: "AgentReading", description: "The answer to an agent read, from the orchd whose store holds the agent." });
 /** The answer to an {@link AgentRead}, of the same kind. */
 export type AgentReading = z.infer<typeof AGENT_READING>;

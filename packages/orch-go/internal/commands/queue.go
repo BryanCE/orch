@@ -180,12 +180,9 @@ func enqueueTexts(ctx context.Context, services types.DaemonClient, flags cli.Pa
 	if err != nil {
 		return nil, err
 	}
-	call := wire.EnqueueCall(wire.EnqueueParams{
-		EnqueuedBy: enqueuedBy,
-		Texts:      texts,
-		Opts:       options,
-		Scope:      wire.EnqueueParamsScope{AgentID: scope.AgentId, PackID: scope.PackId, SpaceID: scope.SpaceId},
-	})
+	params := wire.EnqueueParams{EnqueuedBy: enqueuedBy, Texts: texts, Opts: options}
+	params.Scope.AgentId, params.Scope.PackId, params.Scope.SpaceId = scope.AgentId, scope.PackId, scope.SpaceId
+	call := wire.EnqueueCall(params)
 	enqueued, err := client.RpcCall(ctx, string(services.OrchDir), call, settings.Daemon.RequestTimeoutMS)
 	if err != nil {
 		return nil, err

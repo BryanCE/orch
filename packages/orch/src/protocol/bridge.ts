@@ -8,33 +8,33 @@ export const QUESTION_OPTION = z.object({
 }).readonly().meta({ id: "QuestionOption", description: "One choice an agent offered with a question." });
 export type QuestionOption = z.infer<typeof QUESTION_OPTION>;
 
-const DISPATCH = z.object({ action: z.literal("dispatch").describe("Dispatches a new task to the agent."), text: z.string().describe("The task text the agent receives.") }).strict().readonly();
-const MESSAGE = z.object({ action: z.literal("message").describe("Puts text in front of the agent: its next prompt when idle, its next tool-call boundary mid-turn."), text: z.string().describe("The text, its sender header in front.") }).strict().readonly();
-const ANSWER = z.object({ action: z.literal("answer").describe("Answers a question the agent asked."), text: z.string().describe("The answer text."), questionId: z.string().describe("The id of the question being answered."), optionId: z.string().nullable().describe("The id of the chosen option, or null when none was chosen.") }).strict().readonly();
-const MODEL = z.object({ action: z.literal("model").describe("Switches the agent to another model."), model: z.string().describe("The id of the model the agent switches to.") }).strict().readonly();
-const ABORT = z.object({ action: z.literal("abort").describe("Aborts the agent's current run.") }).strict().readonly();
+const DISPATCH = z.object({ action: z.literal("dispatch").describe("Discriminator: dispatches a new task to the agent."), text: z.string().describe("The task text the agent receives.") }).strict().readonly().meta({ id: "BridgeMessageDispatch", description: "A bridge message that dispatches a new task." });
+const MESSAGE = z.object({ action: z.literal("message").describe("Discriminator: puts text in front of the agent: its next prompt when idle, its next tool-call boundary mid-turn."), text: z.string().describe("The text, its sender header in front.") }).strict().readonly().meta({ id: "BridgeMessageMessage", description: "A bridge message that puts text in front of the agent." });
+const ANSWER = z.object({ action: z.literal("answer").describe("Discriminator: answers a question the agent asked."), text: z.string().describe("The answer text."), questionId: z.string().describe("The id of the question being answered."), optionId: z.string().nullable().describe("The id of the chosen option, or null when none was chosen.") }).strict().readonly().meta({ id: "BridgeMessageAnswer", description: "A bridge message that answers a question." });
+const MODEL = z.object({ action: z.literal("model").describe("Discriminator: switches the agent to another model."), model: z.string().describe("The id of the model the agent switches to.") }).strict().readonly().meta({ id: "BridgeMessageModel", description: "A bridge message that switches the agent to another model." });
+const ABORT = z.object({ action: z.literal("abort").describe("Discriminator: aborts the agent's current run.") }).strict().readonly().meta({ id: "BridgeMessageAbort", description: "A bridge message that aborts the agent's current run." });
 /**
  * The one shape every orch → agent write has on the wire.
  *
  * A leaf module: the daemon pushes it down a bridge link and the bridge applies it,
  * so both sides import this and neither knows the other's wire format.
  */
-export const BRIDGE_MESSAGE = z.discriminatedUnion("action", [DISPATCH, MESSAGE, ANSWER, MODEL, ABORT]);
+export const BRIDGE_MESSAGE = z.discriminatedUnion("action", [DISPATCH, MESSAGE, ANSWER, MODEL, ABORT]).meta({ id: "BridgeMessage", description: "A message orch sends to an agent over its bridge." });
 export type BridgeMessage = z.infer<typeof BRIDGE_MESSAGE>;
 export type BridgeAction = BridgeMessage["action"];
 
 /** A message as its outbox row holds it: who sent it and the bare text. The daemon puts the
  *  header in front at delivery, when it knows the recipient's route. */
 export const MESSAGE_ROW = z.object({
-  action: z.literal("message").describe("Puts text in front of the agent."),
+  action: z.literal("message").describe("Discriminator: puts text in front of the agent."),
   from: z.string().describe("The id of the agent that sent it."),
   sender: z.string().describe("The sender's name when it sent it."),
   text: z.string().describe("The text, without its header."),
-}).strict().readonly();
+}).strict().readonly().meta({ id: "OutboxMessage", description: "An outbox message with its sender and text, before its route is known." });
 export type MessageRow = z.infer<typeof MESSAGE_ROW>;
 
 /** Everything an outbox row may carry: a task, a message awaiting its route, an answer, a model change, an abort. */
-export const OUTBOX_PAYLOAD = z.discriminatedUnion("action", [DISPATCH, MESSAGE_ROW, ANSWER, MODEL, ABORT]);
+export const OUTBOX_PAYLOAD = z.discriminatedUnion("action", [DISPATCH, MESSAGE_ROW, ANSWER, MODEL, ABORT]).meta({ id: "OutboxPayload", description: "A payload an outbox row may carry to an agent." });
 export type OutboxPayload = z.infer<typeof OUTBOX_PAYLOAD>;
 
 /** The reverse of BridgeMessage: the agent publishes over its live link instead of writing a file the daemon has to watch. */

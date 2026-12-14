@@ -333,6 +333,9 @@ func writeUnion(out *bytes.Buffer, u union, declared bool, schemas map[string]sc
 			if _, held := schemas[alias]; held || taken[alias] {
 				alias += "Variant"
 			}
+		}
+		// A variant the document already names as the union names it needs no second name.
+		if alias != v.goType {
 			if err := claimName(u, literal, alias, schemas, taken); err != nil {
 				return false, err
 			}

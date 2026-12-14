@@ -139,7 +139,7 @@ func OfferReapMalformedRecords(
 		return nil, nil
 	}
 	project := util.ProjectRoot(os.Getenv, workingDirectory())
-	after, err := commands.AskDoctor(ctx, commands.DaemonClientOf(services), wire.DoctorParams{Fix: true, Only: []string{malformed.Id}, Project: project})
+	after, err := commands.AskDoctor(ctx, commands.DaemonClientOf(services), wire.DoctorParams{Fix: true, Only: &[]string{malformed.Id}, Project: project})
 	if err != nil {
 		return nil, err
 	}

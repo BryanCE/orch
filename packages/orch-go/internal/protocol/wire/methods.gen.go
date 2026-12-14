@@ -13,6 +13,9 @@ import (
 // DaemonStatusResult is the result of daemon-status.
 type DaemonStatusResult = orchd.DaemonStatusResult
 
+// SubscribeEventsParams is the params of subscribe-events.
+type SubscribeEventsParams = orchd.SubscribeEventsRequest
+
 // SubscribeEventsResult is the result of subscribe-events.
 type SubscribeEventsResult = orchd.SubscribeEventsResult
 
@@ -22,53 +25,104 @@ type WatchParams = orchd.WatchRequest
 // WatchResult is the result of watch.
 type WatchResult = orchd.WatchResult
 
+// EnvironmentLabelsParams is the params of environment-labels.
+type EnvironmentLabelsParams = orchd.EnvironmentLabelsRequest
+
 // EnvironmentLabelsResult is the result of environment-labels.
 type EnvironmentLabelsResult = orchd.EnvironmentLabelsResult
+
+// PeerViewParams is the params of peer-view.
+type PeerViewParams = orchd.PeerViewRequest
 
 // PeerViewResult is the result of peer-view.
 type PeerViewResult = orchd.PeerView
 
+// NotifyParams is the params of notify.
+type NotifyParams = orchd.NotifyRequest
+
 // NotifyResult is the result of notify.
 type NotifyResult = orchd.Ok
+
+// ReportStatusParams is the params of report-status.
+type ReportStatusParams = orchd.ReportStatusRequest
 
 // ReportStatusResult is the result of report-status.
 type ReportStatusResult = orchd.Ok
 
+// ReportResultParams is the params of report-result.
+type ReportResultParams = orchd.ReportResultRequest
+
 // ReportResultResult is the result of report-result.
 type ReportResultResult = orchd.Ok
+
+// ReportPromptParams is the params of report-prompt.
+type ReportPromptParams = orchd.ReportPromptRequest
 
 // ReportPromptResult is the result of report-prompt.
 type ReportPromptResult = orchd.Ok
 
+// ReportHarnessEventParams is the params of report-harness-event.
+type ReportHarnessEventParams = orchd.ReportHarnessEventRequest
+
 // ReportHarnessEventResult is the result of report-harness-event.
 type ReportHarnessEventResult = orchd.Ok
+
+// ToolGateParams is the params of tool-gate.
+type ToolGateParams = orchd.ToolGateRequest
 
 // ToolGateResult is the result of tool-gate.
 type ToolGateResult = orchd.ToolGateResult
 
+// CommandLockParams is the params of command-lock.
+type CommandLockParams = orchd.CommandLockRequest
+
 // CommandLockResult is the result of command-lock.
 type CommandLockResult = orchd.CommandLockResult
+
+// CommandUnlockParams is the params of command-unlock.
+type CommandUnlockParams = orchd.CommandUnlockRequest
 
 // CommandUnlockResult is the result of command-unlock.
 type CommandUnlockResult = orchd.Ok
 
+// EnqueueParams is the params of enqueue.
+type EnqueueParams = orchd.EnqueueRequest
+
 // EnqueueResult is the result of enqueue.
 type EnqueueResult = orchd.EnqueueResult
+
+// StatusParams is the params of status.
+type StatusParams = orchd.StatusRequest
 
 // StatusResult is the result of status.
 type StatusResult = orchd.FleetStatus
 
+// AttachParams is the params of attach.
+type AttachParams = orchd.AttachRequest
+
 // AttachResult is the result of attach.
 type AttachResult = orchd.AttachResult
+
+// DispatchParams is the params of dispatch.
+type DispatchParams = orchd.DispatchRequest
 
 // DispatchResult is the result of dispatch.
 type DispatchResult = orchd.Accepted
 
+// MessageParams is the params of message.
+type MessageParams = orchd.MessageRequest
+
 // MessageResult is the result of message.
 type MessageResult = orchd.MessageSent
 
+// SetModelParams is the params of set-model.
+type SetModelParams = orchd.SetModelRequest
+
 // SetModelResult is the result of set-model.
 type SetModelResult = orchd.SetModelResult
+
+// LifecycleParams is the params of lifecycle.
+type LifecycleParams = orchd.LifecycleMethodRequest
 
 // LifecycleResult is the result of lifecycle.
 type LifecycleResult = orchd.LifecycleOutcome
@@ -76,23 +130,44 @@ type LifecycleResult = orchd.LifecycleOutcome
 // SettingsReloadResult is the result of settings-reload.
 type SettingsReloadResult = orchd.Ok
 
+// SettingsReadParams is the params of settings-read.
+type SettingsReadParams = orchd.SettingsReadRequest
+
 // SettingsReadResult is the result of settings-read.
 type SettingsReadResult = orchd.SettingsReadResult
+
+// SettingsWriteParams is the params of settings-write.
+type SettingsWriteParams = orchd.SettingsWriteRequest
 
 // SettingsWriteResult is the result of settings-write.
 type SettingsWriteResult = orchd.SettingsWriteResult
 
+// SkillsInstallParams is the params of skills-install.
+type SkillsInstallParams = orchd.SkillsInstallRequest
+
 // SkillsInstallResult is the result of skills-install.
 type SkillsInstallResult = orchd.SkillsInstallResult
+
+// PromptEntriesParams is the params of prompt-entries.
+type PromptEntriesParams = orchd.PromptEntriesRequest
 
 // PromptEntriesResult is the result of prompt-entries.
 type PromptEntriesResult = orchd.PromptEntriesResult
 
+// HarnessCataloguesParams is the params of harness-catalogues.
+type HarnessCataloguesParams = orchd.HarnessCataloguesRequest
+
 // HarnessCataloguesResult is the result of harness-catalogues.
 type HarnessCataloguesResult = orchd.HarnessCataloguesResult
 
+// CatalogueRefreshParams is the params of catalogue-refresh.
+type CatalogueRefreshParams = orchd.CatalogueRefreshRequest
+
 // CatalogueRefreshResult is the result of catalogue-refresh.
 type CatalogueRefreshResult = orchd.Ok
+
+// AdmitModelParams is the params of admit-model.
+type AdmitModelParams = orchd.AdmitModelRequest
 
 // AdmitModelResult is the result of admit-model.
 type AdmitModelResult = orchd.AdmitModelResult
@@ -100,23 +175,41 @@ type AdmitModelResult = orchd.AdmitModelResult
 // HarnessFilesSyncResult is the result of harness-files-sync.
 type HarnessFilesSyncResult = orchd.HarnessFilesSyncResult
 
+// DoctorParams is the params of doctor.
+type DoctorParams = orchd.DoctorRequest
+
 // DoctorResult is the result of doctor.
 type DoctorResult = orchd.DoctorResult
+
+// SetupPrerequisitesParams is the params of setup-prerequisites.
+type SetupPrerequisitesParams = orchd.SetupPrerequisitesRequest
 
 // SetupPrerequisitesResult is the result of setup-prerequisites.
 type SetupPrerequisitesResult = orchd.SetupPrerequisitesResult
 
+// SetupInstallParams is the params of setup-install.
+type SetupInstallParams = orchd.SetupInstallRequest
+
 // SetupInstallResult is the result of setup-install.
 type SetupInstallResult = orchd.SetupInstallResult
 
+// SetupIntegrateParams is the params of setup-integrate.
+type SetupIntegrateParams = orchd.SetupIntegrateRequest
+
 // SetupIntegrateResult is the result of setup-integrate.
 type SetupIntegrateResult = orchd.SetupIntegrateResult
+
+// NotifierProbeParams is the params of notifier-probe.
+type NotifierProbeParams = orchd.NotifierProbeRequest
 
 // NotifierProbeResult is the result of notifier-probe.
 type NotifierProbeResult = orchd.NotifierProbeResult
 
 // PlexersAvailableResult is the result of plexers-available.
 type PlexersAvailableResult = orchd.PlexersAvailableResult
+
+// NotifyTestParams is the params of notify-test.
+type NotifyTestParams = orchd.NotifyTestRequest
 
 // NotifyTestResult is the result of notify-test.
 type NotifyTestResult = orchd.NotifyTestResult
@@ -133,35 +226,68 @@ type AbortParams = orchd.TargetRequest
 // AbortResult is the result of abort.
 type AbortResult = orchd.Aborted
 
+// SpawnHeadlessParams is the params of spawn-headless.
+type SpawnHeadlessParams = orchd.SpawnHeadlessRequest
+
 // SpawnHeadlessResult is the result of spawn-headless.
 type SpawnHeadlessResult = orchd.SpawnHeadlessResult
+
+// SpawnParams is the params of spawn.
+type SpawnParams = orchd.SpawnRequest
 
 // SpawnResult is the result of spawn.
 type SpawnResult = orchd.SpawnResult
 
+// CouncilConveneParams is the params of council-convene.
+type CouncilConveneParams = orchd.CouncilConveneRequest
+
 // CouncilConveneResult is the result of council-convene.
 type CouncilConveneResult = orchd.CouncilConveneResult
+
+// CouncilRoundParams is the params of council-round.
+type CouncilRoundParams = orchd.CouncilRoundRequest
 
 // CouncilRoundResult is the result of council-round.
 type CouncilRoundResult = orchd.CouncilRoundResult
 
+// CouncilMessageParams is the params of council-message.
+type CouncilMessageParams = orchd.CouncilMessageRequest
+
 // CouncilMessageResult is the result of council-message.
 type CouncilMessageResult = orchd.CouncilMessageResult
+
+// CouncilCloseParams is the params of council-close.
+type CouncilCloseParams = orchd.CouncilCloseRequest
 
 // CouncilCloseResult is the result of council-close.
 type CouncilCloseResult = orchd.CouncilCloseResult
 
+// CouncilScoresParams is the params of council-scores.
+type CouncilScoresParams = orchd.CouncilScoresRequest
+
 // CouncilScoresResult is the result of council-scores.
 type CouncilScoresResult = orchd.CouncilScoresResult
+
+// TileParams is the params of tile.
+type TileParams = orchd.TileRequest
 
 // TileResult is the result of tile.
 type TileResult = orchd.TileResult
 
+// TabParams is the params of tab.
+type TabParams = orchd.TabRequest
+
 // TabResult is the result of tab.
 type TabResult = orchd.TabResult
 
+// AgentClosedParams is the params of agent-closed.
+type AgentClosedParams = orchd.AgentClosedRequest
+
 // AgentClosedResult is the result of agent-closed.
 type AgentClosedResult = orchd.AgentClosedResult
+
+// AdoptAgentParams is the params of adopt-agent.
+type AdoptAgentParams = orchd.AdoptAgentRequest
 
 // AdoptAgentResult is the result of adopt-agent.
 type AdoptAgentResult = orchd.Ok
@@ -172,6 +298,9 @@ type DetachParams = orchd.TargetRequest
 // DetachResult is the result of detach.
 type DetachResult = orchd.DetachResult
 
+// AdoptParams is the params of adopt.
+type AdoptParams = orchd.AdoptRequest
+
 // AdoptResult is the result of adopt.
 type AdoptResult = orchd.AdoptResult
 
@@ -180,6 +309,9 @@ type RenameParams = orchd.RenameRequest
 
 // RenameResult is the result of rename.
 type RenameResult = orchd.RenameResult
+
+// ReapParams is the params of reap.
+type ReapParams = orchd.ReapRequest
 
 // ReapResult is the result of reap.
 type ReapResult = orchd.ReapResult
@@ -190,8 +322,14 @@ type ReapCandidatesParams = orchd.Governance
 // ReapCandidatesResult is the result of reap-candidates.
 type ReapCandidatesResult = orchd.ReapCandidatesResult
 
+// ReclaimParams is the params of reclaim.
+type ReclaimParams = orchd.ReclaimRequest
+
 // ReclaimResult is the result of reclaim.
 type ReclaimResult = orchd.Ok
+
+// SetHandleParams is the params of set-handle.
+type SetHandleParams = orchd.SetHandleRequest
 
 // SetHandleResult is the result of set-handle.
 type SetHandleResult = orchd.Ok
@@ -199,8 +337,14 @@ type SetHandleResult = orchd.Ok
 // SpacesResult is the result of spaces.
 type SpacesResult = orchd.SpacesResult
 
+// SpaceFocusParams is the params of space-focus.
+type SpaceFocusParams = orchd.SpaceFocusRequest
+
 // SpaceFocusResult is the result of space-focus.
 type SpaceFocusResult = orchd.SpaceFocusResult
+
+// SpaceCreateParams is the params of space-create.
+type SpaceCreateParams = orchd.SpaceCreateRequest
 
 // SpaceCreateResult is the result of space-create.
 type SpaceCreateResult = orchd.SpaceCreateResult
@@ -223,23 +367,44 @@ type GrantsResult = orchd.GrantsResult
 // HostsResult is the result of hosts.
 type HostsResult = orchd.HostsResult
 
+// HostCheckParams is the params of host-check.
+type HostCheckParams = orchd.HostCheckRequest
+
 // HostCheckResult is the result of host-check.
 type HostCheckResult = orchd.HostLinkView
+
+// HostForgetParams is the params of host-forget.
+type HostForgetParams = orchd.HostForgetRequest
 
 // HostForgetResult is the result of host-forget.
 type HostForgetResult = orchd.HostForgetResult
 
+// HostScanParams is the params of host-scan.
+type HostScanParams = orchd.HostScanRequest
+
 // HostScanResult is the result of host-scan.
 type HostScanResult = orchd.HostScanResult
+
+// HostTrustParams is the params of host-trust.
+type HostTrustParams = orchd.HostTrustRequest
 
 // HostTrustResult is the result of host-trust.
 type HostTrustResult = orchd.Ok
 
+// HostKeyParams is the params of host-key.
+type HostKeyParams = orchd.HostKeyRequest
+
 // HostKeyResult is the result of host-key.
 type HostKeyResult = orchd.HostKeyResult
 
+// HostAuthorizeParams is the params of host-authorize.
+type HostAuthorizeParams = orchd.HostAuthorizeRequest
+
 // HostAuthorizeResult is the result of host-authorize.
 type HostAuthorizeResult = orchd.Ok
+
+// PeerAliveParams is the params of peer-alive.
+type PeerAliveParams = orchd.PeerAliveRequest
 
 // PeerAliveResult is the result of peer-alive.
 type PeerAliveResult = orchd.PeerAliveResult
@@ -250,35 +415,50 @@ type PeerDriveParams = orchd.PeerDrive
 // PeerDriveResult is the result of peer-drive.
 type PeerDriveResult = orchd.PeerDriveResult
 
+// PeerReadParams is the params of peer-read.
+type PeerReadParams = orchd.PeerReadRequest
+
 // PeerReadResult is the result of peer-read.
 type PeerReadResult = orchd.AgentReading
 
 // PeerQuestionsParams is the params of peer-questions.
-type PeerQuestionsParams = map[string]json.RawMessage
+type PeerQuestionsParams = orchd.PeerQuestionsRequest
 
 // PeerQuestionsResult is the result of peer-questions.
 type PeerQuestionsResult = orchd.QuestionsResult
 
 // PeerGrantsParams is the params of peer-grants.
-type PeerGrantsParams = map[string]json.RawMessage
+type PeerGrantsParams = orchd.PeerGrantsRequest
 
 // PeerGrantsResult is the result of peer-grants.
 type PeerGrantsResult = orchd.PeerGrantsResult
+
+// PeerGrantParams is the params of peer-grant.
+type PeerGrantParams = orchd.PeerGrantRequest
 
 // PeerGrantResult is the result of peer-grant.
 type PeerGrantResult = orchd.PeerGrantResult
 
 // PeerStatusParams is the params of peer-status.
-type PeerStatusParams = map[string]json.RawMessage
+type PeerStatusParams = orchd.PeerStatusRequest
 
 // PeerStatusResult is the result of peer-status.
 type PeerStatusResult = orchd.PeerFleetStatus
 
+// AgentReadParams is the params of agent-read.
+type AgentReadParams = orchd.AgentReadRequest
+
 // AgentReadResult is the result of agent-read.
 type AgentReadResult = orchd.AgentReadResult
 
+// AgentPaneParams is the params of agent-pane.
+type AgentPaneParams = orchd.AgentPaneRequest
+
 // AgentPaneResult is the result of agent-pane.
 type AgentPaneResult = orchd.PaneOutcome
+
+// AgentWaitParams is the params of agent-wait.
+type AgentWaitParams = orchd.AgentWaitRequest
 
 // AgentWaitResult is the result of agent-wait.
 type AgentWaitResult = orchd.Waited
@@ -286,14 +466,23 @@ type AgentWaitResult = orchd.Waited
 // ReviewsResult is the result of reviews.
 type ReviewsResult = orchd.ReviewsResult
 
+// AgentWorktreeParams is the params of agent-worktree.
+type AgentWorktreeParams = orchd.AgentWorktreeRequest
+
 // AgentWorktreeResult is the result of agent-worktree.
 type AgentWorktreeResult = orchd.WorktreeActed
+
+// PeerWorktreeParams is the params of peer-worktree.
+type PeerWorktreeParams = orchd.PeerWorktreeRequest
 
 // PeerWorktreeResult is the result of peer-worktree.
 type PeerWorktreeResult = orchd.WorktreeActed
 
 // EndStreamsResult is the result of end-streams.
 type EndStreamsResult = orchd.EndStreamsResult
+
+// AttachScreenParams is the params of attach-screen.
+type AttachScreenParams = orchd.AttachScreenRequest
 
 // AttachScreenResult is the result of attach-screen.
 type AttachScreenResult = orchd.AttachScreenResult
@@ -304,6 +493,9 @@ type PeerAttachScreenParams = orchd.ScreenRequest
 // PeerAttachScreenResult is the result of peer-attach-screen.
 type PeerAttachScreenResult = orchd.Ok
 
+// ScreenInputParams is the params of screen-input.
+type ScreenInputParams = orchd.ScreenInputRequest
+
 // ScreenInputResult is the result of screen-input.
 type ScreenInputResult = orchd.Ok
 
@@ -313,8 +505,14 @@ type ScreenResizeParams = orchd.ScreenRequest
 // ScreenResizeResult is the result of screen-resize.
 type ScreenResizeResult = orchd.Ok
 
+// ScreenDetachParams is the params of screen-detach.
+type ScreenDetachParams = orchd.ScreenDetachRequest
+
 // ScreenDetachResult is the result of screen-detach.
 type ScreenDetachResult = orchd.Ok
+
+// GrantParams is the params of grant.
+type GrantParams = orchd.GrantMethodRequest
 
 // GrantResult is the result of grant.
 type GrantResult = orchd.GrantResult
@@ -325,8 +523,14 @@ type GrantChallengeParams = orchd.TargetRequest
 // GrantChallengeResult is the result of grant-challenge.
 type GrantChallengeResult = orchd.GrantChallengeResult
 
+// GrantTestParams is the params of grant-test.
+type GrantTestParams = orchd.GrantTestRequest
+
 // GrantTestResult is the result of grant-test.
 type GrantTestResult = orchd.GrantTestResult
+
+// GrantSignedParams is the params of grant-signed.
+type GrantSignedParams = orchd.GrantSignedRequest
 
 // GrantSignedResult is the result of grant-signed.
 type GrantSignedResult = orchd.GrantSignedResult
@@ -334,8 +538,14 @@ type GrantSignedResult = orchd.GrantSignedResult
 // GrantSignerResult is the result of grant-signer.
 type GrantSignerResult = orchd.GrantSignerResult
 
+// GrantSignerSetParams is the params of grant-signer-set.
+type GrantSignerSetParams = orchd.GrantSignerSetRequest
+
 // GrantSignerSetResult is the result of grant-signer-set.
 type GrantSignerSetResult = orchd.GrantSignerSetResult
+
+// QueueListParams is the params of queue-list.
+type QueueListParams = orchd.QueueListRequest
 
 // QueueListResult is the result of queue-list.
 type QueueListResult = orchd.QueueListResult
@@ -346,8 +556,14 @@ type QueueCancelParams = orchd.QueueTaskRequest
 // QueueCancelResult is the result of queue-cancel.
 type QueueCancelResult = orchd.TaskEnvelope
 
+// QueueEditParams is the params of queue-edit.
+type QueueEditParams = orchd.QueueEditRequest
+
 // QueueEditResult is the result of queue-edit.
 type QueueEditResult = orchd.TaskEnvelope
+
+// QueueTakeOnParams is the params of queue-take-on.
+type QueueTakeOnParams = orchd.QueueTakeOnRequest
 
 // QueueTakeOnResult is the result of queue-take-on.
 type QueueTakeOnResult = orchd.TaskEnvelope
@@ -358,50 +574,92 @@ type QueueReapParams = orchd.QueueTaskRequest
 // QueueReapResult is the result of queue-reap.
 type QueueReapResult = orchd.Ok
 
+// QueueIntakeParams is the params of queue-intake.
+type QueueIntakeParams = orchd.QueueIntakeRequest
+
 // QueueIntakeResult is the result of queue-intake.
 type QueueIntakeResult = orchd.QueueIntakeResult
+
+// CleanParams is the params of clean.
+type CleanParams = orchd.CleanRequest
 
 // CleanResult is the result of clean.
 type CleanResult = orchd.CleanResult
 
+// FleetParams is the params of fleet.
+type FleetParams = orchd.FleetRequest
+
 // FleetResult is the result of fleet.
 type FleetResult = orchd.FleetResult
+
+// CapacityParams is the params of capacity.
+type CapacityParams = orchd.CapacityRequest
 
 // CapacityResult is the result of capacity.
 type CapacityResult = orchd.FleetCapacity
 
+// RunsParams is the params of runs.
+type RunsParams = orchd.RunsRequest
+
 // RunsResult is the result of runs.
 type RunsResult = orchd.RunsResult
+
+// RunParams is the params of run.
+type RunParams = orchd.RunRequest
 
 // RunResult is the result of run.
 type RunResult = orchd.RunResult
 
+// AgentStatusParams is the params of agent-status.
+type AgentStatusParams = orchd.AgentStatusRequest
+
 // AgentStatusResult is the result of agent-status.
 type AgentStatusResult = orchd.AgentStatusResult
+
+// ProcessLiveParams is the params of process-live.
+type ProcessLiveParams = orchd.ProcessLiveRequest
 
 // ProcessLiveResult is the result of process-live.
 type ProcessLiveResult = orchd.ProcessLiveResult
 
+// ResolveTargetParams is the params of resolve-target.
+type ResolveTargetParams = orchd.ResolveTargetRequest
+
 // ResolveTargetResult is the result of resolve-target.
 type ResolveTargetResult = orchd.ResolveTargetResult
+
+// SelfParams is the params of self.
+type SelfParams = orchd.SelfRequest
 
 // SelfResult is the result of self.
 type SelfResult = orchd.SelfResult
 
+// ResolveLifecycleParams is the params of resolve-lifecycle.
+type ResolveLifecycleParams = orchd.ResolveLifecycleRequest
+
 // ResolveLifecycleResult is the result of resolve-lifecycle.
 type ResolveLifecycleResult = orchd.ResolveLifecycleResult
 
+// CloseTargetsParams is the params of close-targets.
+type CloseTargetsParams = orchd.CloseTargetsRequest
+
 // CloseTargetsResult is the result of close-targets.
 type CloseTargetsResult = orchd.CloseTargetsResult
+
+// OwnedAgentsParams is the params of owned-agents.
+type OwnedAgentsParams = orchd.OwnedAgentsRequest
 
 // OwnedAgentsResult is the result of owned-agents.
 type OwnedAgentsResult = orchd.OwnedAgentsResult
 
 // OrphansParams is the params of orphans.
-type OrphansParams = map[string]json.RawMessage
+type OrphansParams = orchd.OrphansRequest
 
 // OrphansResult is the result of orphans.
 type OrphansResult = orchd.OrphansResult
+
+// OrchsParams is the params of orchs.
+type OrchsParams = orchd.OrchsRequest
 
 // OrchsResult is the result of orchs.
 type OrchsResult = orchd.OrchsResult
@@ -418,6 +676,9 @@ type OrchUnpairParams = orchd.OrchPairRequest
 // OrchUnpairResult is the result of orch-unpair.
 type OrchUnpairResult = orchd.Ok
 
+// MailTextParams is the params of mail-text.
+type MailTextParams = orchd.MailTextRequest
+
 // MailTextResult is the result of mail-text.
 type MailTextResult = orchd.MailTextResult
 
@@ -427,20 +688,38 @@ type QuestionParams = orchd.AgentNotice
 // QuestionResult is the result of question.
 type QuestionResult = orchd.Ok
 
+// DropQuestionParams is the params of drop-question.
+type DropQuestionParams = orchd.DropQuestionRequest
+
 // DropQuestionResult is the result of drop-question.
 type DropQuestionResult = orchd.Ok
+
+// AwaitAnswerParams is the params of await-answer.
+type AwaitAnswerParams = orchd.AwaitAnswerRequest
 
 // AwaitAnswerResult is the result of await-answer.
 type AwaitAnswerResult = orchd.AwaitAnswerResult
 
+// AwaitPushesParams is the params of await-pushes.
+type AwaitPushesParams = orchd.AwaitPushesRequest
+
 // AwaitPushesResult is the result of await-pushes.
 type AwaitPushesResult = orchd.AwaitPushesResult
+
+// QuestionsParams is the params of questions.
+type QuestionsParams = orchd.QuestionsRequest
 
 // QuestionsResult is the result of questions.
 type QuestionsResult = orchd.QuestionsResult
 
+// AckParams is the params of ack.
+type AckParams = orchd.AckRequest
+
 // AckResult is the result of ack.
 type AckResult = orchd.Ok
+
+// ControlOutcomeParams is the params of control-outcome.
+type ControlOutcomeParams = orchd.ControlOutcomeRequest
 
 // ControlOutcomeResult is the result of control-outcome.
 type ControlOutcomeResult = orchd.Ok
@@ -451,6 +730,9 @@ type ReloadResult = orchd.Ok
 // UpdateCheckResult is the result of update-check.
 type UpdateCheckResult = orchd.UpdateCheckResult
 
+// UpdateParams is the params of update.
+type UpdateParams = orchd.UpdateRequest
+
 // UpdateResult is the result of update.
 type UpdateResult = orchd.UpdateResult
 
@@ -460,1334 +742,17 @@ type RegisterSessionParams = orchd.SessionClaim
 // RegisterSessionResult is the result of register-session.
 type RegisterSessionResult = orchd.RegisteredSession
 
+// ClaimIdentityParams is the params of claim-identity.
+type ClaimIdentityParams = orchd.ClaimIdentityRequest
+
 // ClaimIdentityResult is the result of claim-identity.
 type ClaimIdentityResult = orchd.ClaimIdentityResult
 
+// PeerHelloParams is the params of peer-hello.
+type PeerHelloParams = orchd.PeerHelloRequest
+
 // PeerHelloResult is the result of peer-hello.
 type PeerHelloResult = orchd.HostGreeting
-
-// SubscribeEventsParams is one shape of a method's params on the line protocol.
-type SubscribeEventsParams struct {
-	Place *orchd.EventLogPlace `json:"place,omitempty"`
-	// The pid, on this machine, of a CLI stream (`orch events`, `orch monitor`) that `orch close --stream` ends; a subscriber that is not one leaves it out.
-	Stream *int64            `json:"stream,omitempty"`
-	Verb   *orchd.StreamVerb `json:"verb,omitempty"`
-	Caller *orchd.Caller     `json:"caller,omitempty"`
-}
-
-// EnvironmentLabelsParams is one shape of a method's params on the line protocol.
-type EnvironmentLabelsParams struct {
-	// The id of the environment whose labels are read.
-	ID string `json:"id"`
-}
-
-// PeerViewParams is one shape of a method's params on the line protocol.
-type PeerViewParams struct {
-	// The key of the caller's own agent.
-	OwnKey string `json:"ownKey"`
-	// The keys of the agents to view, when some are named.
-	Keys []string `json:"keys,omitempty"`
-	// Whether the view covers every space, not only the caller's.
-	AllSpaces *bool `json:"allSpaces,omitempty"`
-	// The project root the view is limited to, when one is given.
-	ProjectRoot *string `json:"projectRoot,omitempty"`
-}
-
-// NotifyParams is one shape of a method's params on the line protocol.
-type NotifyParams struct {
-	// The key of the agent whose state changed.
-	Key string `json:"key"`
-	// The agent's id, or null when the session has none.
-	Agent *string `json:"agent"`
-	// The tab the agent runs in, or null when it has none.
-	Tab *string `json:"tab"`
-	// The model the agent runs, or null when none is known.
-	Model    *string          `json:"model"`
-	OldState orchd.AgentState `json:"oldState"`
-	NewState orchd.AgentState `json:"newState"`
-	// When the state changed.
-	Ts string `json:"ts"`
-	// The space the agent belongs to, when it has one.
-	Space *string `json:"space,omitempty"`
-	// The task the agent is working on, when it has one.
-	Task *string `json:"task,omitempty"`
-	// The agent's last error, when it has one.
-	LastError *string `json:"lastError,omitempty"`
-	// The run's cost, when the agent reported one.
-	Cost *float64 `json:"cost,omitempty"`
-}
-
-// ReportStatusParams is one shape of a method's params on the line protocol.
-type ReportStatusParams struct {
-	// The key of the agent reporting its status.
-	Key    string            `json:"key"`
-	Status orchd.StatusPatch `json:"status"`
-}
-
-// ReportResultParams is one shape of a method's params on the line protocol.
-type ReportResultParams struct {
-	// The key of the agent reporting its result.
-	Key    string             `json:"key"`
-	Result orchd.ResultReport `json:"result"`
-}
-
-// ReportPromptParams is one shape of a method's params on the line protocol.
-type ReportPromptParams struct {
-	// The key of the agent whose session took the prompt.
-	Key string `json:"key"`
-	// The text of the prompt the session took.
-	Prompt string `json:"prompt"`
-	// The delivery that carried the prompt, or null when it came from somewhere else.
-	Delivery *ReportPromptParamsDelivery `json:"delivery"`
-}
-
-// ReportPromptParamsDelivery is one shape of a method's params on the line protocol.
-type ReportPromptParamsDelivery struct {
-	// The id of the delivery that carried the prompt.
-	ID string `json:"id"`
-	// What the delivery asked the agent to do: dispatch, message or answer.
-	Action string `json:"action"`
-}
-
-// ReportHarnessEventParams is one shape of a method's params on the line protocol.
-type ReportHarnessEventParams struct {
-	// The key of the agent whose harness produced the events.
-	Key string `json:"key"`
-	// The harness events the agent's extension saw, at least one.
-	Events []ReportHarnessEventParamsEventsItem `json:"events"`
-}
-
-// ReportHarnessEventParamsEventsItem is one shape of a method's params on the line protocol.
-type ReportHarnessEventParamsEventsItem struct {
-	// The event's name, in the harness's own words.
-	Event string `json:"event"`
-	// When the event happened, in epoch milliseconds.
-	At int64 `json:"at"`
-	// A summary of the event.
-	Summary string `json:"summary"`
-}
-
-// ToolGateParams is one shape of a method's params on the line protocol.
-type ToolGateParams struct {
-	// The key of the agent about to make the tool call.
-	Key string `json:"key"`
-	// The directory the tool call runs in.
-	Cwd string `json:"cwd"`
-	// The name of the tool the agent is about to call.
-	Tool  string          `json:"tool"`
-	Input orchd.JsonValue `json:"input"`
-	// The shell command line of the tool call, or null for a tool that runs none.
-	Command *string `json:"command"`
-	// The read-only env of the agent's launch, raw; orchd reads it.
-	Env map[string]string `json:"env"`
-}
-
-// CommandLockParams is one shape of a method's params on the line protocol.
-type CommandLockParams struct {
-	// The command the lock is taken for.
-	Command string `json:"command"`
-	// The directory the command runs in.
-	Cwd string `json:"cwd"`
-	// The caller's own process on this machine: orchd reads its identity from the OS.
-	Pid int64 `json:"pid"`
-	// The agent the caller runs as, or null when it runs as none.
-	Agent *string `json:"agent"`
-	// The command patterns the caller is waiting for, held by other live processes.
-	Held []string `json:"held"`
-	// When the caller began waiting for the lock, in epoch milliseconds.
-	WaitingSince float64 `json:"waitingSince"`
-	// True: the reply comes when the command may run or the wait limit has passed.
-	Hold bool `json:"hold"`
-}
-
-// CommandUnlockParams is one shape of a method's params on the line protocol.
-type CommandUnlockParams struct {
-	// The caller's own process on this machine, whose locks are released.
-	Pid int64 `json:"pid"`
-}
-
-// EnqueueParams is one shape of a method's params on the line protocol.
-type EnqueueParams struct {
-	// Who adds the tasks.
-	EnqueuedBy string `json:"enqueuedBy"`
-	// The text of each task, in order, at least one.
-	Texts []string          `json:"texts"`
-	Opts  orchd.TaskOptions `json:"opts"`
-	// Where the tasks are queued: an agent, a pack, or a space.
-	Scope EnqueueParamsScope `json:"scope"`
-}
-
-// EnqueueParamsScope is one shape of a method's params on the line protocol.
-// Where the tasks are queued: an agent, a pack, or a space.
-type EnqueueParamsScope struct {
-	// The agent the tasks are queued for.
-	AgentID *string `json:"agentId,omitempty"`
-	// The pack the tasks are queued in.
-	PackID *string `json:"packId,omitempty"`
-	// The space the tasks are queued in.
-	SpaceID *string `json:"spaceId,omitempty"`
-}
-
-// StatusParams is one shape of a method's params on the line protocol.
-type StatusParams struct {
-	// The caller whose status is read, or null for none.
-	Caller *string `json:"caller"`
-}
-
-// AttachParams is one shape of a method's params on the line protocol.
-type AttachParams struct {
-	// The key of the agent to attach to.
-	Key string `json:"key"`
-}
-
-// DispatchParams is one shape of a method's params on the line protocol.
-type DispatchParams struct {
-	Caller *orchd.Caller `json:"caller,omitempty"`
-	// The id of the agent making the write, stamped by orchd from the caller's credential.
-	Actor *string `json:"actor,omitempty"`
-	// The space the acting agent sits in, when it sits in one.
-	ActorSpace *string `json:"actorSpace,omitempty"`
-	// Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
-	// Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
-	// Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
-	// The agent the text is dispatched to, as the caller names it.
-	Target string `json:"target"`
-	// The text dispatched to the agent.
-	Text   string               `json:"text"`
-	Worker *orchd.WorkerRequest `json:"worker,omitempty"`
-}
-
-// MessageParams is one shape of a method's params on the line protocol.
-type MessageParams struct {
-	Caller *orchd.Caller `json:"caller,omitempty"`
-	// The id of the agent making the write, stamped by orchd from the caller's credential.
-	Actor *string `json:"actor,omitempty"`
-	// The space the acting agent sits in, when it sits in one.
-	ActorSpace *string `json:"actorSpace,omitempty"`
-	// Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
-	// Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
-	// Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
-	// The agent the message is sent to, as the caller names it.
-	Target string `json:"target"`
-	// The text of the message.
-	Text string `json:"text"`
-	// When the target is asking, the question this answers. Refused unless it is the one pending.
-	QuestionID *string `json:"questionId,omitempty"`
-}
-
-// SetModelParams is one shape of a method's params on the line protocol.
-type SetModelParams struct {
-	Caller *orchd.Caller `json:"caller,omitempty"`
-	// The id of the agent making the write, stamped by orchd from the caller's credential.
-	Actor *string `json:"actor,omitempty"`
-	// The space the acting agent sits in, when it sits in one.
-	ActorSpace *string `json:"actorSpace,omitempty"`
-	// Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
-	// Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
-	// Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
-	// The agent whose model is set, as the caller names it.
-	Target string `json:"target"`
-	// The model to set on the agent.
-	Model string `json:"model"`
-}
-
-// LifecycleParams is one shape of a method's params on the line protocol.
-type LifecycleParams struct {
-	Caller *orchd.Caller `json:"caller,omitempty"`
-	// The id of the agent making the write, stamped by orchd from the caller's credential.
-	Actor *string `json:"actor,omitempty"`
-	// The space the acting agent sits in, when it sits in one.
-	ActorSpace *string `json:"actorSpace,omitempty"`
-	// Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
-	// Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
-	// Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
-	// The agent whose harness is reloaded or restarted, as the caller names it.
-	Target  string                 `json:"target"`
-	Request orchd.LifecycleRequest `json:"request"`
-}
-
-// SettingsReadParams is one shape of a method's params on the line protocol.
-type SettingsReadParams struct {
-	Caller *orchd.Caller `json:"caller,omitempty"`
-	// The id of the agent making the write, stamped by orchd from the caller's credential.
-	Actor *string `json:"actor,omitempty"`
-	// The space the acting agent sits in, when it sits in one.
-	ActorSpace *string `json:"actorSpace,omitempty"`
-	// Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
-	// Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
-	// Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
-	// The linked host whose settings file is read, or absent for this machine.
-	Host *string `json:"host,omitempty"`
-	// The project whose settings file is read, when one is given.
-	Project *string `json:"project,omitempty"`
-}
-
-// SettingsWriteParams is one shape of a method's params on the line protocol.
-type SettingsWriteParams struct {
-	Caller *orchd.Caller `json:"caller,omitempty"`
-	// The id of the agent making the write, stamped by orchd from the caller's credential.
-	Actor *string `json:"actor,omitempty"`
-	// The space the acting agent sits in, when it sits in one.
-	ActorSpace *string `json:"actorSpace,omitempty"`
-	// Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
-	// Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
-	// Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
-	// The linked host whose settings file is written, or null for this machine.
-	Host *string `json:"host"`
-	// The project whose settings file is written, or null for the global file.
-	Project *string `json:"project"`
-	// The settings file text the client read, or null when there was none.
-	Base *string `json:"base"`
-	// The settings file text the client wants written.
-	Next string `json:"next"`
-}
-
-// SkillsInstallParams is one shape of a method's params on the line protocol.
-type SkillsInstallParams struct {
-	Caller *orchd.Caller `json:"caller,omitempty"`
-	// The id of the agent making the write, stamped by orchd from the caller's credential.
-	Actor *string `json:"actor,omitempty"`
-	// The space the acting agent sits in, when it sits in one.
-	ActorSpace *string `json:"actorSpace,omitempty"`
-	// Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
-	// Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
-	// Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
-	// The linked host the skills are installed on, or null for this machine.
-	Host *string `json:"host"`
-	// The directory the skills are stored in.
-	Store string `json:"store"`
-	// The skill paths to link into the harnesses.
-	Link []string `json:"link"`
-}
-
-// PromptEntriesParams is one shape of a method's params on the line protocol.
-type PromptEntriesParams struct {
-	Caller *orchd.Caller `json:"caller,omitempty"`
-	// The id of the agent making the write, stamped by orchd from the caller's credential.
-	Actor *string `json:"actor,omitempty"`
-	// The space the acting agent sits in, when it sits in one.
-	ActorSpace *string `json:"actorSpace,omitempty"`
-	// Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
-	// Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
-	// Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
-	// The linked host the prompt entries are changed on, or null for this machine.
-	Host *string `json:"host"`
-	// The project whose prompt entries are changed, or null for the global file.
-	Project *string            `json:"project"`
-	Change  orchd.PromptChange `json:"change"`
-}
-
-// HarnessCataloguesParams is one shape of a method's params on the line protocol.
-type HarnessCataloguesParams struct {
-	// The harnesses whose catalogues are read.
-	Harnesses []orchd.AdapterId `json:"harnesses"`
-	// The linked host the catalogues are read from, or null for this machine.
-	Host *string `json:"host"`
-}
-
-// CatalogueRefreshParams is one shape of a method's params on the line protocol.
-type CatalogueRefreshParams struct {
-	// The linked host whose catalogues are refreshed, or null for this machine.
-	Host *string `json:"host"`
-}
-
-// AdmitModelParams is one shape of a method's params on the line protocol.
-type AdmitModelParams struct {
-	Harness orchd.AdapterId `json:"harness"`
-	// The model to admit.
-	Model string `json:"model"`
-	// The running agent the model is for, or null for a launch.
-	Agent *string `json:"agent"`
-}
-
-// DoctorParams is one shape of a method's params on the line protocol.
-type DoctorParams struct {
-	// Whether doctor applies every safe fix, and each one those uncover.
-	Fix bool `json:"fix"`
-	// The checks whose fixes are applied, when the run is narrowed to some.
-	Only []string `json:"only,omitempty"`
-	// The CLI's project directory: doctor checks its project file, never orchd's own directory.
-	Project string `json:"project"`
-}
-
-// SetupPrerequisitesParams is one shape of a method's params on the line protocol.
-type SetupPrerequisitesParams struct {
-	// The harnesses whose binaries are probed.
-	Adapters []orchd.AdapterId `json:"adapters"`
-	// The plexers whose binaries are probed.
-	Backends []orchd.BackendId `json:"backends"`
-}
-
-// SetupInstallParams is one shape of a method's params on the line protocol.
-type SetupInstallParams struct {
-	// The harnesses whose missing prerequisites are installed.
-	Adapters []orchd.AdapterId `json:"adapters"`
-	// The plexers whose missing prerequisites are installed.
-	Backends []orchd.BackendId `json:"backends"`
-	// The named missing prerequisites to install, in order.
-	Bins []string `json:"bins"`
-}
-
-// SetupIntegrateParams is one shape of a method's params on the line protocol.
-type SetupIntegrateParams struct {
-	// The harnesses whose integration is installed.
-	Adapters []orchd.AdapterId `json:"adapters"`
-	Runtime  orchd.OrchRuntime `json:"runtime"`
-	// Whether shims are copied into place instead of symlinked.
-	Copy bool `json:"copy"`
-}
-
-// NotifierProbeParams is one shape of a method's params on the line protocol.
-type NotifierProbeParams struct {
-	// The linked host to probe, or null for this machine.
-	Host *string `json:"host"`
-}
-
-// NotifyTestParams is one shape of a method's params on the line protocol.
-type NotifyTestParams struct {
-	State orchd.TransitionState `json:"state"`
-}
-
-// SpawnHeadlessParams is one shape of a method's params on the line protocol.
-type SpawnHeadlessParams struct {
-	Caller *orchd.Caller `json:"caller,omitempty"`
-	// The id of the agent making the write, stamped by orchd from the caller's credential.
-	Actor *string `json:"actor,omitempty"`
-	// The space the acting agent sits in, when it sits in one.
-	ActorSpace *string `json:"actorSpace,omitempty"`
-	// Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
-	// Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
-	// Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
-	// The form the launched agent takes, or null when it has none.
-	Form *orchd.FormId `json:"form"`
-	// The key the launched agent is registered under.
-	Key string `json:"key"`
-	// The name to give the launched agent.
-	Name string `json:"name"`
-	// The spawning agent, or null when none spawns it.
-	Spawner  *string              `json:"spawner"`
-	Worktree *orchd.AgentWorktree `json:"worktree,omitempty"`
-	// The adapter that drives the launched agent's harness.
-	Adapter string `json:"adapter"`
-	// The model the launched agent runs on.
-	Model    string              `json:"model"`
-	Thinking orchd.ThinkingLevel `json:"thinking"`
-	// The first prompt. Null only for a spawn on a linked host, whose agent idles there for a dispatch.
-	Prompt *string              `json:"prompt"`
-	Worker *orchd.WorkerRequest `json:"worker,omitempty"`
-	// The directory the launched agent starts in, or absent when none is given.
-	Cwd *string `json:"cwd,omitempty"`
-	// The agent's project directory on the host that launches it.
-	Project string `json:"project"`
-	// Set for a read-only agent: the request. The host that launches builds its policy from its project.
-	ReadOnly *orchd.ReadOnlySpawn `json:"readOnly"`
-	Role     orchd.AgentRole      `json:"role"`
-	// The queue lane the agent drains; null for no lane.
-	Lane *string `json:"lane"`
-	// A host from settings.hosts to run the agent on, over its link; absent runs it here.
-	Host *string `json:"host,omitempty"`
-}
-
-// SpawnParams is one shape of a method's params on the line protocol.
-type SpawnParams struct {
-	Caller *orchd.Caller `json:"caller,omitempty"`
-	// The id of the agent making the write, stamped by orchd from the caller's credential.
-	Actor *string `json:"actor,omitempty"`
-	// The space the acting agent sits in, when it sits in one.
-	ActorSpace *string `json:"actorSpace,omitempty"`
-	// Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
-	// Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
-	// Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
-	// The form the launched agents take, or null when they have none.
-	Form *orchd.FormId `json:"form"`
-	// The agents to launch, at least one.
-	Agents []orchd.SpawnAgent `json:"agents"`
-	// The plexer the agents launch in, or null when none is named.
-	Plexer *string `json:"plexer"`
-	// The directory the agents start in.
-	Cwd string `json:"cwd"`
-	// The plexer tab the agents launch in, or null when none is named.
-	Tab *string `json:"tab"`
-	// The space the agents are grouped under, or null for none.
-	Space *string `json:"space"`
-	// The linked host the agents launch on, or null to launch here.
-	Host     *string              `json:"host"`
-	Worktree *orchd.SpawnWorktree `json:"worktree"`
-	// The queue lane every agent drains, or null for no lane.
-	Lane *string `json:"lane"`
-}
-
-// CouncilConveneParams is one shape of a method's params on the line protocol.
-type CouncilConveneParams struct {
-	Caller *orchd.Caller `json:"caller,omitempty"`
-	// The id of the agent making the write, stamped by orchd from the caller's credential.
-	Actor *string `json:"actor,omitempty"`
-	// The space the acting agent sits in, when it sits in one.
-	ActorSpace *string `json:"actorSpace,omitempty"`
-	// Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
-	// Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
-	// Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
-	// The name the council was convened under.
-	Name string `json:"name"`
-	// The directory the council was convened from.
-	Cwd string `json:"cwd"`
-	// The members to convene, at least one.
-	Members []orchd.TileAgent `json:"members"`
-	// The form the members take, or null when they have none.
-	Form *orchd.FormId `json:"form"`
-	// The plexer the members launch in, or null when none is named.
-	Plexer *string `json:"plexer"`
-	// The tab the members launch in, or null to use the council's name.
-	Tab *string `json:"tab"`
-	// The space the members are grouped under, or null for none.
-	Space *string `json:"space"`
-}
-
-// CouncilRoundParams is one shape of a method's params on the line protocol.
-type CouncilRoundParams struct {
-	Caller *orchd.Caller `json:"caller,omitempty"`
-	// The id of the agent making the write, stamped by orchd from the caller's credential.
-	Actor *string `json:"actor,omitempty"`
-	// The space the acting agent sits in, when it sits in one.
-	ActorSpace *string `json:"actorSpace,omitempty"`
-	// Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
-	// Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
-	// Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
-	// The name the council was convened under.
-	Name string `json:"name"`
-	// The directory the council was convened from.
-	Cwd string `json:"cwd"`
-	// What the convener tells the members: the subject, and from the second round what changed.
-	Subject string `json:"subject"`
-}
-
-// CouncilMessageParams is one shape of a method's params on the line protocol.
-type CouncilMessageParams struct {
-	Caller *orchd.Caller `json:"caller,omitempty"`
-	// The id of the agent making the write, stamped by orchd from the caller's credential.
-	Actor *string `json:"actor,omitempty"`
-	// The space the acting agent sits in, when it sits in one.
-	ActorSpace *string `json:"actorSpace,omitempty"`
-	// Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
-	// Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
-	// Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
-	// The name the council was convened under.
-	Name string `json:"name"`
-	// The directory the council was convened from.
-	Cwd string `json:"cwd"`
-	// The message every member still writing receives, mid-round.
-	Text string `json:"text"`
-}
-
-// CouncilCloseParams is one shape of a method's params on the line protocol.
-type CouncilCloseParams struct {
-	Caller *orchd.Caller `json:"caller,omitempty"`
-	// The id of the agent making the write, stamped by orchd from the caller's credential.
-	Actor *string `json:"actor,omitempty"`
-	// The space the acting agent sits in, when it sits in one.
-	ActorSpace *string `json:"actorSpace,omitempty"`
-	// Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
-	// Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
-	// Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
-	// The name the council was convened under.
-	Name string `json:"name"`
-	// The directory the council was convened from.
-	Cwd string `json:"cwd"`
-}
-
-// CouncilScoresParams is one shape of a method's params on the line protocol.
-type CouncilScoresParams struct {
-	// The name the council was convened under.
-	Name string `json:"name"`
-	// The directory the council was convened from.
-	Cwd string `json:"cwd"`
-}
-
-// TileParams is one shape of a method's params on the line protocol.
-type TileParams struct {
-	Caller *orchd.Caller `json:"caller,omitempty"`
-	// The id of the agent making the write, stamped by orchd from the caller's credential.
-	Actor *string `json:"actor,omitempty"`
-	// The space the acting agent sits in, when it sits in one.
-	ActorSpace *string `json:"actorSpace,omitempty"`
-	// Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
-	// Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
-	// Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
-	// The open tab of the caller's plexer the agent is added to.
-	Tab   string          `json:"tab"`
-	Agent orchd.TileAgent `json:"agent"`
-	// The plexer the tab is in, or null when none is named.
-	Plexer *string `json:"plexer"`
-	// The directory the agent starts in.
-	Cwd      string               `json:"cwd"`
-	Worktree *orchd.SpawnWorktree `json:"worktree"`
-}
-
-// TabParams is one shape of a method's params on the line protocol.
-type TabParams struct {
-	Caller *orchd.Caller `json:"caller,omitempty"`
-	// The id of the agent making the write, stamped by orchd from the caller's credential.
-	Actor *string `json:"actor,omitempty"`
-	// The space the acting agent sits in, when it sits in one.
-	ActorSpace *string `json:"actorSpace,omitempty"`
-	// Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
-	// Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
-	// Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool           `json:"crossSpace,omitempty"`
-	Action     orchd.TabAction `json:"action"`
-}
-
-// AgentClosedParams is one shape of a method's params on the line protocol.
-type AgentClosedParams struct {
-	Caller *orchd.Caller `json:"caller,omitempty"`
-	// The id of the agent making the write, stamped by orchd from the caller's credential.
-	Actor *string `json:"actor,omitempty"`
-	// The space the acting agent sits in, when it sits in one.
-	ActorSpace *string `json:"actorSpace,omitempty"`
-	// Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
-	// Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
-	// Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
-	// The key of the agent that closed.
-	Key string `json:"key"`
-}
-
-// AdoptAgentParams is one shape of a method's params on the line protocol.
-type AdoptAgentParams struct {
-	Form orchd.FormId `json:"form"`
-	// Name of the orch extension that drives the agent's harness, when one is set.
-	Extension *string `json:"extension,omitempty"`
-	// The key that identifies the agent on the daemon.
-	Key string `json:"key"`
-	// Id of the harness the agent runs on.
-	HarnessID string `json:"harnessId"`
-	// The id of the plexer backend that holds the agent.
-	BackendID string `json:"backendId"`
-	// The plexer handle of the agent's pane.
-	Handle string `json:"handle"`
-	// Working directory the agent runs in.
-	Cwd string `json:"cwd"`
-	// The name the agent is known by.
-	Name string `json:"name"`
-	// Name of the space the agent is grouped under, when one is set.
-	Space *string `json:"space,omitempty"`
-	// The model the agent runs on.
-	Model    string               `json:"model"`
-	Thinking *orchd.ThinkingLevel `json:"thinking,omitempty"`
-	// Name of the agent that spawned this one, or null when none did.
-	Spawner *string `json:"spawner"`
-	// Name of the agent that owns this one, when one is recorded.
-	Owner    *string              `json:"owner,omitempty"`
-	Worktree *orchd.AgentWorktree `json:"worktree,omitempty"`
-	ReadOnly *orchd.ReadOnlySpawn `json:"readOnly,omitempty"`
-	// True when the agent is an orch worker reporting to a lead orch.
-	Worker *bool `json:"worker,omitempty"`
-	// The lane the agent works in, when one is set.
-	Lane *string `json:"lane,omitempty"`
-	// Where a spawn requested from a linked host came from, when it came from one.
-	Origin *AdoptAgentParamsOrigin `json:"origin,omitempty"`
-	// Epoch milliseconds the registration is stamped with, when the caller supplies one.
-	Now    *float64      `json:"now,omitempty"`
-	Caller *orchd.Caller `json:"caller,omitempty"`
-	// The id of the agent making the write, stamped by orchd from the caller's credential.
-	Actor *string `json:"actor,omitempty"`
-	// The space the acting agent sits in, when it sits in one.
-	ActorSpace *string `json:"actorSpace,omitempty"`
-	// Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
-	// Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
-	// Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
-}
-
-// AdoptAgentParamsOrigin is one shape of a method's params on the line protocol.
-// Where a spawn requested from a linked host came from, when it came from one.
-type AdoptAgentParamsOrigin struct {
-	AskedBy orchd.HostId `json:"askedBy"`
-	// Name of the agent on the asking host that requested the spawn, or null for none.
-	Spawner *string `json:"spawner"`
-}
-
-// AdoptParams is one shape of a method's params on the line protocol.
-type AdoptParams struct {
-	Caller *orchd.Caller `json:"caller,omitempty"`
-	// The id of the agent making the write, stamped by orchd from the caller's credential.
-	Actor *string `json:"actor,omitempty"`
-	// The space the acting agent sits in, when it sits in one.
-	ActorSpace *string `json:"actorSpace,omitempty"`
-	// Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
-	// Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
-	// Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
-	// The agents to adopt, by target, when some are named.
-	Targets []string `json:"targets,omitempty"`
-	// Whether to adopt every agent found on this machine, rather than the named targets.
-	All *bool `json:"all,omitempty"`
-}
-
-// ReapParams is one shape of a method's params on the line protocol.
-type ReapParams struct {
-	Caller *orchd.Caller `json:"caller,omitempty"`
-	// The id of the agent making the write, stamped by orchd from the caller's credential.
-	Actor *string `json:"actor,omitempty"`
-	// The space the acting agent sits in, when it sits in one.
-	ActorSpace *string `json:"actorSpace,omitempty"`
-	// Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
-	// Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
-	// Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
-	// The agent to reap, when one is named.
-	Target *string `json:"target,omitempty"`
-	// Whether to reap the agents known to be dead.
-	Dead *bool `json:"dead,omitempty"`
-}
-
-// ReclaimParams is one shape of a method's params on the line protocol.
-type ReclaimParams struct {
-	Caller *orchd.Caller `json:"caller,omitempty"`
-	// The id of the agent making the write, stamped by orchd from the caller's credential.
-	Actor *string `json:"actor,omitempty"`
-	// The space the acting agent sits in, when it sits in one.
-	ActorSpace *string `json:"actorSpace,omitempty"`
-	// Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
-	// Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
-	// Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
-	// The agent to reclaim, as the caller names it.
-	Target   string          `json:"target"`
-	Relaunch *orchd.Relaunch `json:"relaunch,omitempty"`
-}
-
-// SetHandleParams is one shape of a method's params on the line protocol.
-type SetHandleParams struct {
-	Caller *orchd.Caller `json:"caller,omitempty"`
-	// The id of the agent making the write, stamped by orchd from the caller's credential.
-	Actor *string `json:"actor,omitempty"`
-	// The space the acting agent sits in, when it sits in one.
-	ActorSpace *string `json:"actorSpace,omitempty"`
-	// Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
-	// Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
-	// Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
-	// The agent whose plexer handle is set, as the caller names it.
-	Target string `json:"target"`
-	// The new plexer handle of the agent's pane.
-	Handle string `json:"handle"`
-}
-
-// SpaceFocusParams is one shape of a method's params on the line protocol.
-type SpaceFocusParams struct {
-	// The space to focus.
-	Target string `json:"target"`
-}
-
-// SpaceCreateParams is one shape of a method's params on the line protocol.
-type SpaceCreateParams struct {
-	Caller *orchd.Caller `json:"caller,omitempty"`
-	// The id of the agent making the write, stamped by orchd from the caller's credential.
-	Actor *string `json:"actor,omitempty"`
-	// The space the acting agent sits in, when it sits in one.
-	ActorSpace *string `json:"actorSpace,omitempty"`
-	// Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
-	// Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
-	// Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
-	// The name of the space to create.
-	Name string `json:"name"`
-	// The directory the space is rooted at.
-	Cwd string `json:"cwd"`
-}
-
-// HostCheckParams is one shape of a method's params on the line protocol.
-type HostCheckParams struct {
-	// The name of the linked host to check.
-	Name string `json:"name"`
-}
-
-// HostForgetParams is one shape of a method's params on the line protocol.
-type HostForgetParams struct {
-	// The name of the linked host to forget.
-	Name string `json:"name"`
-}
-
-// HostScanParams is one shape of a method's params on the line protocol.
-type HostScanParams struct {
-	Caller orchd.Caller `json:"caller"`
-	Host   orchd.Host   `json:"host"`
-}
-
-// HostTrustParams is one shape of a method's params on the line protocol.
-type HostTrustParams struct {
-	Caller orchd.Caller `json:"caller"`
-	Host   orchd.Host   `json:"host"`
-	// The keys to trust for the host's links, in place of any presented before.
-	Keys []orchd.HostKey `json:"keys"`
-}
-
-// HostKeyParams is one shape of a method's params on the line protocol.
-type HostKeyParams struct {
-	Host orchd.Host `json:"host"`
-}
-
-// HostAuthorizeParams is one shape of a method's params on the line protocol.
-type HostAuthorizeParams struct {
-	Caller orchd.Caller `json:"caller"`
-	Host   orchd.Host   `json:"host"`
-	// The key of the terminal orchd holds the login in.
-	Key string `json:"key"`
-	// The width of the screen, in columns.
-	Cols int64 `json:"cols"`
-	// The height of the screen, in rows.
-	Rows int64 `json:"rows"`
-}
-
-// PeerAliveParams is one shape of a method's params on the line protocol.
-type PeerAliveParams struct {
-	// The processes on this host whose liveness is asked for.
-	Processes []orchd.HostedProcess `json:"processes"`
-}
-
-// PeerReadParams is one shape of a method's params on the line protocol.
-type PeerReadParams struct {
-	// The key of the agent to read.
-	Key  string          `json:"key"`
-	Read orchd.AgentRead `json:"read"`
-}
-
-// PeerGrantParams is one shape of a method's params on the line protocol.
-type PeerGrantParams struct {
-	// The id of the grant request the human decided.
-	ID string `json:"id"`
-	// The human's decision on the request: approve for a time to live, or deny.
-	Decided json.RawMessage `json:"decided"`
-}
-
-// AgentReadParams is one shape of a method's params on the line protocol.
-type AgentReadParams struct {
-	Caller orchd.Caller `json:"caller"`
-	// The key of the agent to read.
-	Key  string          `json:"key"`
-	Read orchd.AgentRead `json:"read"`
-}
-
-// AgentPaneParams is one shape of a method's params on the line protocol.
-type AgentPaneParams struct {
-	Caller *orchd.Caller `json:"caller,omitempty"`
-	// The id of the agent making the write, stamped by orchd from the caller's credential.
-	Actor *string `json:"actor,omitempty"`
-	// The space the acting agent sits in, when it sits in one.
-	ActorSpace *string `json:"actorSpace,omitempty"`
-	// Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
-	// Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
-	// Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
-	// The agent whose pane is worked, as the caller names it.
-	Target string           `json:"target"`
-	Action orchd.PaneAction `json:"action"`
-}
-
-// AgentWaitParams is one shape of a method's params on the line protocol.
-type AgentWaitParams struct {
-	Caller orchd.Caller `json:"caller"`
-	// The agent to wait for, as the caller names it.
-	Target string `json:"target"`
-	// What the wait holds for.
-	Until orchd.WaitUntil `json:"until"`
-	// How long to wait, in milliseconds, before answering.
-	TimeoutMs int64 `json:"timeoutMs"`
-}
-
-// AgentWorktreeParams is one shape of a method's params on the line protocol.
-type AgentWorktreeParams struct {
-	Caller *orchd.Caller `json:"caller,omitempty"`
-	// The id of the agent making the write, stamped by orchd from the caller's credential.
-	Actor *string `json:"actor,omitempty"`
-	// The space the acting agent sits in, when it sits in one.
-	ActorSpace *string `json:"actorSpace,omitempty"`
-	// Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
-	// Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
-	// Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
-	// The key of the agent whose worktree is acted on.
-	Key string `json:"key"`
-	// What to do with the worktree: land its branch on its base, or remove it.
-	Action string `json:"action"`
-}
-
-// PeerWorktreeParams is one shape of a method's params on the line protocol.
-type PeerWorktreeParams struct {
-	// The key of the agent whose worktree is acted on.
-	Key string `json:"key"`
-	// What to do with the worktree: review, land or remove it.
-	Action string `json:"action"`
-}
-
-// AttachScreenParams is one shape of a method's params on the line protocol.
-type AttachScreenParams struct {
-	Caller orchd.Caller `json:"caller"`
-	// The key of the agent whose screen is streamed.
-	Key string `json:"key"`
-	// The width of the screen, in columns.
-	Cols int64 `json:"cols"`
-	// The height of the screen, in rows.
-	Rows int64 `json:"rows"`
-}
-
-// ScreenInputParams is one shape of a method's params on the line protocol.
-type ScreenInputParams struct {
-	// The key of the agent whose screen receives the keystrokes.
-	Key string `json:"key"`
-	// The keystrokes sent to the screen.
-	Data string `json:"data"`
-}
-
-// ScreenDetachParams is one shape of a method's params on the line protocol.
-type ScreenDetachParams struct {
-	// The key of the screen to stop streaming on this connection.
-	Key string `json:"key"`
-}
-
-// GrantParams is one shape of a method's params on the line protocol.
-type GrantParams struct {
-	Caller *orchd.Caller `json:"caller,omitempty"`
-	// The id of the agent making the write, stamped by orchd from the caller's credential.
-	Actor *string `json:"actor,omitempty"`
-	// The space the acting agent sits in, when it sits in one.
-	ActorSpace *string `json:"actorSpace,omitempty"`
-	// Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
-	// Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
-	// Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
-	// The grant request the decision applies to.
-	Target   string              `json:"target"`
-	Decision orchd.GrantDecision `json:"decision"`
-}
-
-// GrantTestParams is one shape of a method's params on the line protocol.
-type GrantTestParams struct {
-	Caller *orchd.Caller `json:"caller,omitempty"`
-	// The id of the agent making the write, stamped by orchd from the caller's credential.
-	Actor *string `json:"actor,omitempty"`
-	// The space the acting agent sits in, when it sits in one.
-	ActorSpace *string `json:"actorSpace,omitempty"`
-	// Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
-	// Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
-	// Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
-	// The id of the test whose signed approval is used once, or null to record a request that approves nothing.
-	Test *string `json:"test"`
-}
-
-// GrantSignedParams is one shape of a method's params on the line protocol.
-type GrantSignedParams struct {
-	Caller *orchd.Caller `json:"caller,omitempty"`
-	// The id of the agent making the write, stamped by orchd from the caller's credential.
-	Actor *string `json:"actor,omitempty"`
-	// The space the acting agent sits in, when it sits in one.
-	ActorSpace *string `json:"actorSpace,omitempty"`
-	// Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
-	// Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
-	// Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
-	// The grant request the signature approves.
-	Target string `json:"target"`
-	// The challenge nonce the human signed, as 64 hex digits.
-	Nonce string `json:"nonce"`
-	// The human's signature over that challenge, in hex.
-	Signature string `json:"signature"`
-}
-
-// GrantSignerSetParams is one shape of a method's params on the line protocol.
-type GrantSignerSetParams struct {
-	Caller *orchd.Caller `json:"caller,omitempty"`
-	// The id of the agent making the write, stamped by orchd from the caller's credential.
-	Actor *string `json:"actor,omitempty"`
-	// The space the acting agent sits in, when it sits in one.
-	ActorSpace *string `json:"actorSpace,omitempty"`
-	// Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
-	// Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
-	// Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
-	// The signer to set: orch itself, or one of the signer kinds.
-	To  string             `json:"to"`
-	Key *orchd.EnrolledKey `json:"key"`
-}
-
-// QueueListParams is one shape of a method's params on the line protocol.
-type QueueListParams struct {
-	// Whether finished tasks are listed as well as pending ones.
-	History bool `json:"history"`
-}
-
-// QueueEditParams is one shape of a method's params on the line protocol.
-type QueueEditParams struct {
-	Caller *orchd.Caller `json:"caller,omitempty"`
-	// The id of the agent making the write, stamped by orchd from the caller's credential.
-	Actor *string `json:"actor,omitempty"`
-	// The space the acting agent sits in, when it sits in one.
-	ActorSpace *string `json:"actorSpace,omitempty"`
-	// Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
-	// Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
-	// Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
-	// The queued task to edit, as the caller names it.
-	Target string `json:"target"`
-	// Who edits the task.
-	By string `json:"by"`
-	// The task's new text.
-	Text string `json:"text"`
-}
-
-// QueueTakeOnParams is one shape of a method's params on the line protocol.
-type QueueTakeOnParams struct {
-	Caller *orchd.Caller `json:"caller,omitempty"`
-	// The id of the agent making the write, stamped by orchd from the caller's credential.
-	Actor *string `json:"actor,omitempty"`
-	// The space the acting agent sits in, when it sits in one.
-	ActorSpace *string `json:"actorSpace,omitempty"`
-	// Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
-	// Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
-	// Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
-	// The queued task to take on, as the caller names it.
-	Target string `json:"target"`
-	// The agent that takes the task on.
-	Taker string `json:"taker"`
-}
-
-// QueueIntakeParams is one shape of a method's params on the line protocol.
-type QueueIntakeParams struct {
-	Caller *orchd.Caller `json:"caller,omitempty"`
-	// The id of the agent making the write, stamped by orchd from the caller's credential.
-	Actor *string `json:"actor,omitempty"`
-	// The space the acting agent sits in, when it sits in one.
-	ActorSpace *string `json:"actorSpace,omitempty"`
-	// Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
-	// Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
-	// Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
-	// Who sets the intake.
-	By string `json:"by"`
-	// The agent the intake is set for, when one is named.
-	Agent *string `json:"agent,omitempty"`
-	// The space the intake is set for, when one is named.
-	Space *string `json:"space,omitempty"`
-	// Whether the intake is closed (true) or opened (false).
-	Close bool `json:"close"`
-}
-
-// CleanParams is one shape of a method's params on the line protocol.
-type CleanParams struct {
-	Caller *orchd.Caller `json:"caller,omitempty"`
-	// The id of the agent making the write, stamped by orchd from the caller's credential.
-	Actor *string `json:"actor,omitempty"`
-	// The space the acting agent sits in, when it sits in one.
-	ActorSpace *string `json:"actorSpace,omitempty"`
-	// Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
-	// Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
-	// Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
-	// Whether the clean discards the work an orphan still holds.
-	All bool `json:"all"`
-	// The directory whose repository's orphan worktrees orchd cleans as well, or null to leave worktrees alone.
-	WorktreesIn *string `json:"worktreesIn"`
-}
-
-// FleetParams is one shape of a method's params on the line protocol.
-type FleetParams struct {
-	// Whether the plexer backends are skipped when the fleet is read.
-	SkipBackends *bool `json:"skipBackends,omitempty"`
-}
-
-// CapacityParams is one shape of a method's params on the line protocol.
-type CapacityParams struct {
-	// The pack root whose capacity is read; absent reads every pack.
-	PackRootID *string `json:"packRootId,omitempty"`
-	// Reads only the packs with members in this space; absent reads every pack.
-	PackSpace *string `json:"packSpace,omitempty"`
-}
-
-// RunsParams is one shape of a method's params on the line protocol.
-type RunsParams struct {
-	Caller orchd.Caller `json:"caller"`
-	// The agent whose runs are listed, when one is named.
-	Target *string `json:"target,omitempty"`
-	// The most runs to list.
-	Limit *int64 `json:"limit,omitempty"`
-}
-
-// RunParams is one shape of a method's params on the line protocol.
-type RunParams struct {
-	// The id of the dispatch whose run is read.
-	DispatchID string `json:"dispatchId"`
-}
-
-// AgentStatusParams is one shape of a method's params on the line protocol.
-type AgentStatusParams struct {
-	// The agent whose status is read, as the caller names it.
-	Target string `json:"target"`
-}
-
-// ProcessLiveParams is one shape of a method's params on the line protocol.
-type ProcessLiveParams struct {
-	// The agent whose process is checked for liveness, as the caller names it.
-	Target string `json:"target"`
-}
-
-// ResolveTargetParams is one shape of a method's params on the line protocol.
-type ResolveTargetParams struct {
-	Caller orchd.Caller `json:"caller"`
-	// The target to resolve to an agent, as the caller names it.
-	Target string `json:"target"`
-	// Whether the target resolves to every agent it matches.
-	All *bool `json:"all,omitempty"`
-	// Whether the target may resolve to an agent in another space.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
-}
-
-// SelfParams is one shape of a method's params on the line protocol.
-type SelfParams struct {
-	Caller orchd.Caller `json:"caller"`
-}
-
-// ResolveLifecycleParams is one shape of a method's params on the line protocol.
-type ResolveLifecycleParams struct {
-	Caller orchd.Caller `json:"caller"`
-	// The agent whose lifecycle place is resolved, as the caller names it.
-	Target string `json:"target"`
-}
-
-// CloseTargetsParams is one shape of a method's params on the line protocol.
-type CloseTargetsParams struct {
-	Caller orchd.Caller `json:"caller"`
-	// The agents to close, by target.
-	Targets []string `json:"targets"`
-	// Whether all of the caller's agents are closed, rather than the named targets.
-	All bool `json:"all"`
-}
-
-// OwnedAgentsParams is one shape of a method's params on the line protocol.
-type OwnedAgentsParams struct {
-	Caller orchd.Caller `json:"caller"`
-	// Whether only the agents not known to be dead are kept.
-	Live bool `json:"live"`
-}
-
-// OrchsParams is one shape of a method's params on the line protocol.
-type OrchsParams struct {
-	Caller orchd.Caller `json:"caller"`
-}
-
-// MailTextParams is one shape of a method's params on the line protocol.
-type MailTextParams struct {
-	Caller orchd.Caller `json:"caller"`
-	// The id of the mail, or the start of it.
-	Code string `json:"code"`
-}
-
-// DropQuestionParams is one shape of a method's params on the line protocol.
-type DropQuestionParams struct {
-	// The id of the agent that asked the question.
-	AgentID string `json:"agentId"`
-	// The id of the question to drop.
-	QuestionID string `json:"questionId"`
-}
-
-// AwaitAnswerParams is one shape of a method's params on the line protocol.
-type AwaitAnswerParams struct {
-	// The id of the agent that asked the question.
-	AgentID string `json:"agentId"`
-	// The id of the question awaiting an answer.
-	QuestionID string `json:"questionId"`
-	// How long to wait for the answer, in milliseconds.
-	WaitMs int64 `json:"waitMs"`
-}
-
-// AwaitPushesParams is one shape of a method's params on the line protocol.
-type AwaitPushesParams struct {
-	Watch *orchd.WatchRequest `json:"watch,omitempty"`
-	// The agent whose deliveries are awaited, when one is named.
-	Attach *AwaitPushesParamsAttach `json:"attach,omitempty"`
-	// How long to wait, in milliseconds, before answering with none.
-	WaitMs int64 `json:"waitMs"`
-}
-
-// AwaitPushesParamsAttach is one shape of a method's params on the line protocol.
-// The agent whose deliveries are awaited, when one is named.
-type AwaitPushesParamsAttach struct {
-	// The key of the agent whose deliveries are awaited.
-	Key string `json:"key"`
-}
-
-// QuestionsParams is one shape of a method's params on the line protocol.
-type QuestionsParams struct {
-	Caller orchd.Caller `json:"caller"`
-	// Whether the questions of every agent are listed, not only the caller's.
-	All *bool `json:"all,omitempty"`
-}
-
-// AckParams is one shape of a method's params on the line protocol.
-type AckParams struct {
-	// The id of the notice to acknowledge.
-	ID string `json:"id"`
-}
-
-// ControlOutcomeParams is one shape of a method's params on the line protocol.
-type ControlOutcomeParams struct {
-	// The id of the control request this outcome answers.
-	ID string `json:"id"`
-	// The key of the agent the control was for.
-	Key string `json:"key"`
-	// The control command that ran.
-	Command string `json:"command"`
-	// The change the control asked for.
-	Requested ControlOutcomeParamsRequested `json:"requested"`
-	// The change the control applied, when it applied one.
-	Applied *ControlOutcomeParamsApplied `json:"applied,omitempty"`
-	// Why the control failed, when it did.
-	Error *string `json:"error,omitempty"`
-}
-
-// ControlOutcomeParamsRequested is one shape of a method's params on the line protocol.
-// The change the control asked for.
-type ControlOutcomeParamsRequested struct {
-	// The model the control asked to set.
-	Model string `json:"model"`
-}
-
-// ControlOutcomeParamsApplied is one shape of a method's params on the line protocol.
-// The change the control applied, when it applied one.
-type ControlOutcomeParamsApplied struct {
-	// The model the control applied.
-	Model    string               `json:"model"`
-	Thinking *orchd.ThinkingLevel `json:"thinking,omitempty"`
-}
-
-// UpdateParams is one shape of a method's params on the line protocol.
-type UpdateParams struct {
-	Caller *orchd.Caller `json:"caller,omitempty"`
-	// The id of the agent making the write, stamped by orchd from the caller's credential.
-	Actor *string `json:"actor,omitempty"`
-	// The space the acting agent sits in, when it sits in one.
-	ActorSpace *string `json:"actorSpace,omitempty"`
-	// Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
-	// Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
-	// Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
-	// The release version to install.
-	Version string `json:"version"`
-}
-
-// ClaimIdentityParams is one shape of a method's params on the line protocol.
-type ClaimIdentityParams struct {
-	// The daemon token the caller read from its orch directory.
-	Token string `json:"token"`
-	// The process id of the harness session the caller sits in.
-	Pid int64 `json:"pid"`
-	// The session token the caller presents.
-	SessionToken string `json:"sessionToken"`
-	// The id of the harness the caller runs under.
-	Harness string `json:"harness"`
-	// The directory the caller runs in.
-	Cwd string `json:"cwd"`
-	// A name the caller gives itself, for people to read.
-	Label *string `json:"label,omitempty"`
-	// The space the caller sits in, or null or absent when it sits in none.
-	Space orchd.Patch[string] `json:"space,omitzero"`
-	// The plexer env vars set in the caller's environment, raw. orchd runs plexer detection over them; the caller never probes a plexer itself.
-	PlexerEnv map[string]string `json:"plexerEnv"`
-	// The id of the identity the caller claims.
-	ID string `json:"id"`
-}
-
-// PeerHelloParams is one shape of a method's params on the line protocol.
-type PeerHelloParams struct {
-	Origin orchd.HostId `json:"origin"`
-	// The token this orchd gave for the link.
-	Token string `json:"token"`
-}
 
 // Handlers is one handler per method of the line protocol: a function from the method's params to
 // its result. A nil field is a method this table does not answer: the identity handshake, watch and

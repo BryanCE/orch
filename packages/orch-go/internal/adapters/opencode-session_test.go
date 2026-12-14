@@ -81,8 +81,8 @@ func TestDriveSessionReadsEventsAndClosesStreamReader(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatal("event stream did not deliver turn start")
 	}
-	var message orchd.BridgeDelivery_Message
-	if err := message.FromBridgeDeliveryMessage0(orchd.BridgeDeliveryMessage0{Action: orchd.BridgeDeliveryMessage0Action("dispatch"), Text: "hello"}); err != nil {
+	var message orchd.BridgeMessage
+	if err := message.FromBridgeMessageDispatch(orchd.BridgeMessageDispatch{Action: orchd.BridgeMessageDispatchAction("dispatch"), Text: "hello"}); err != nil {
 		t.Fatal(err)
 	}
 	held.Link.Push(orchd.BridgeDelivery{Id: "delivery", Message: message})

@@ -52,30 +52,38 @@ func worktreeLine(worktree orchd.WorktreeCleaned) (string, error) {
 // reportWorktrees prints the orphan worktrees orchd cleaned and returns how many orch made in the
 // repository. A failure is printed even under --json, as it always was.
 func reportWorktrees(worktrees orchd.WorktreesCleaned, json bool) (int64, error) {
-	refused, err := worktrees.AsWorktreesCleaned0()
+	kind, err := worktrees.Kind()
 	if err != nil {
 		return 0, err
 	}
-	if refused.Refused != "" {
-		return 0, Die(refused.Refused)
-	}
-	cleaned, err := worktrees.AsWorktreesCleaned1()
-	if err != nil {
-		return 0, err
-	}
-	for _, worktree := range cleaned.Cleaned {
-		if !json || string(worktree.Outcome) == "failed" {
-			line, err := worktreeLine(worktree)
-			if err != nil {
-				return 0, err
-			}
-			fmt.Fprint(Stdout, line)
+	switch string(kind) {
+	case "refused":
+		refused, err := worktrees.AsWorktreesRefused()
+		if err != nil {
+			return 0, err
 		}
+		return 0, Die(refused.Refused)
+	case "cleaned":
+		cleaned, err := worktrees.AsWorktreesCleanedDone()
+		if err != nil {
+			return 0, err
+		}
+		for _, worktree := range cleaned.Cleaned {
+			if !json || string(worktree.Outcome) == "failed" {
+				line, err := worktreeLine(worktree)
+				if err != nil {
+					return 0, err
+				}
+				fmt.Fprint(Stdout, line)
+			}
+		}
+		if len(cleaned.Cleaned) == 0 && !json {
+			fmt.Fprint(Stdout, "No orphan worktrees to clean.\n")
+		}
+		return cleaned.Found, nil
+	default:
+		return 0, fmt.Errorf("unknown worktree cleanup outcome %s", kind)
 	}
-	if len(cleaned.Cleaned) == 0 && !json {
-		fmt.Fprint(Stdout, "No orphan worktrees to clean.\n")
-	}
-	return cleaned.Found, nil
 }
 
 // removeMalformedAgentDirs prints malformed presence directories reaped by orchd.

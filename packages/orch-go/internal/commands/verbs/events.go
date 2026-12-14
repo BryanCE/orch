@@ -695,10 +695,7 @@ func StartEventsTransport(ctx context.Context, eventsContext EventsContext, serv
 			ReconnectBaseMs: &reconnectBaseMs,
 			ReconnectCapMs:  &reconnectCapMs,
 		}, func(value types.NotifyEvent, streamSeq int64) {
-			event, err := orchjson.Reshape[orchd.NotifyEvent](value)
-			if err != nil {
-				return
-			}
+			event := value
 			delivery.Lock()
 			defer delivery.Unlock()
 			if !eventsContext.Accepts(event) {

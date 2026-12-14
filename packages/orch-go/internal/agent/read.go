@@ -402,7 +402,7 @@ func ReadAgent(ctx context.Context, reader AgentReader, agent types.HereAgent, r
 		}
 		agentID := string(agent.ID)
 		records := log.ReadLogRecords(reader.OrchDir, log.RecordFilter{Since: filter.Since, Level: filter.Level, Agent: &agentID, Dispatch: filter.Dispatch})
-		return orchd.NewAgentReadingLog(orchd.AgentReadingLog{Kind: orchd.AgentReading4KindLog, Records: records})
+		return orchd.NewAgentReadingLog(orchd.AgentReadingLog{Kind: orchd.AgentReadingLogKindLog, Records: records})
 	default:
 		return orchd.AgentReading{}, fmt.Errorf("unknown agent read %s", kind)
 	}

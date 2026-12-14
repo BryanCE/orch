@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"os"
 	"sync"
 	"time"
@@ -186,7 +187,7 @@ func DoctorRun(ctx context.Context, state *server.DaemonState, params wire.Docto
 		return wire.DoctorResult{Results: checkFindings(settled.Results), Changes: settled.Applied}, nil
 	}
 	named := map[string]bool{}
-	for _, id := range params.Only {
+	for _, id := range js.Elements(params.Only) {
 		named[id] = true
 	}
 	selected := []types.CheckResult{}

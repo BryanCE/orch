@@ -56,8 +56,7 @@ type DaemonState struct {
 		Stop()
 		Pass()
 	}
-	LoopWatchdog LoopWatchdog
-	FatalLogged  bool
+	FatalLogged bool
 }
 
 // PackageRoot is the directory the orch package is installed in.

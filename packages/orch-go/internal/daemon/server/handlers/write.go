@@ -683,10 +683,10 @@ func Message(ctx context.Context, state *server.DaemonState, params wire.Message
 	text := params.Text
 	return AtAgentHost(ctx, state, key, AgentHostActs[MessageSent]{
 		Here: func(_ context.Context, agent types.HereAgent) (MessageSent, error) {
-			return MessageHere(ctx, state, agent, MessageBody{From: from, Sender: sender, Text: text}, down, params.QuestionID)
+			return MessageHere(ctx, state, agent, MessageBody{From: from, Sender: sender, Text: text}, down, params.QuestionId)
 		},
 		There: driveThere(state, func() (orchd.PeerDrive, error) {
-			return orchd.NewPeerDriveMessage(orchd.PeerDriveMessage{Action: orchd.PeerDrive1ActionMessage, Actor: &from, Down: down, From: from, Key: key, QuestionId: params.QuestionID, Sender: sender, Text: text})
+			return orchd.NewPeerDriveMessage(orchd.PeerDriveMessage{Action: orchd.PeerDrive1ActionMessage, Actor: &from, Down: down, From: from, Key: key, QuestionId: params.QuestionId, Sender: sender, Text: text})
 		}, orchd.PeerDriveResult.AsPeerDriveResult1, func(result orchd.PeerDriveResultMessage) MessageSent {
 			return MessageSent{Accepted: orchd.MessageSentAccepted(result.Accepted), Id: result.Id, Ack: result.Ack, Answered: result.Answered}
 		}),

@@ -9,13 +9,13 @@ import (
 	"fmt"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
+	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
@@ -454,7 +454,7 @@ func (b *HeadlessBackend) Launch(ctx context.Context, adapter types.AgentAdapter
 	cmd.Stdin = nil
 	cmd.Stdout = logFile
 	cmd.Stderr = logFile
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	run.Detach(cmd)
 	if err := cmd.Start(); err != nil {
 		return LaunchedHeadless{}, err
 	}

@@ -11,6 +11,14 @@ export const HOST_IDENTITY = z.object({ id: HOST_ID, name: z.string().describe("
  *  box are two hosts, because each OS mints its own. The name is for people. */
 export type HostIdentity = z.infer<typeof HOST_IDENTITY>;
 
+export const HOST_LINK = {
+  command: ["host", "serve"],
+  handshake: [
+    { from: "dialer", sends: "RequestLine" },
+    { from: "server", sends: "ReplyLine" },
+  ],
+} as const;
+
 export const HOST_GREETING = z.object({
   host: HOST_IDENTITY,
   commit: z.string().nullable().describe("The git commit the answering orch build was made from, or null when the build carries none."),

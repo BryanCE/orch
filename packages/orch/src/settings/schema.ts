@@ -102,7 +102,7 @@ export const SETTINGS_DEFAULTS = {
   gated_commands: [],
   settings_file: { typo_max_edits: 2 },
   project: { file: ".orch/settings.json" },
-  logging: { level: "info", slow_tool_ms: 1_000, stall_ms: 500, stall_poll_ms: 1_000 },
+  logging: { level: "info", slow_tool_ms: 1_000 },
   timeouts: { wait_ms: 300_000, adapter_command_ms: 60_000, notify_ms: 3_000, spawn_attach_ms: 60_000, setup_smoke_ms: 60_000, spawn_attach_poll_ms: 500, lock_wait_ms: 180_000, reset_ready_ms: 75_000, reset_poll_ms: 250, daemon_probe_ms: 10_000, acp_probe_ms: 5_000, server_ready_ms: 30_000, session_close_ms: 2_000, exit_poll_ms: 50, close_exit_ms: 2_000, abort_gap_ms: 500, machine_ms: 600_000, daemon_connect_poll_ms: 50, daemon_start_attempt_ms: 300, daemon_probe_floor_ms: 50, daemon_bind_grace_ms: 1_000, daemon_start_grace_ms: 5_000, daemon_wedged_exit_ms: 3_000, daemon_stop_exit_ms: 5_000 },
   servers: { idle_ms: 30_000, silence_ms: 45_000, reconnect_ms: 1_000, backfill_messages: 50 },
   defaults: { worktree: false, thinking: "medium", thinking_by_harness: {}, forms: {}, extensions: {} },
@@ -237,9 +237,7 @@ export const SETTINGS_FILE_SCHEMA = z.strictObject({
   logging: z.strictObject({
     level: LOG_LEVEL.optional(),
     slow_tool_ms: PositiveInt.optional(),
-    stall_ms: PositiveInt.optional(),
-    stall_poll_ms: PositiveInt.optional(),
-  }).describe("Log verbosity and thresholds for slow tools and stalled work.").optional(),
+  }).describe("Log verbosity and thresholds for slow tools.").optional(),
   retention: z.strictObject({
     /** JSONL history of gone agents older than this many days; null keeps it forever. */
     ended_agents_days: PositiveInt.nullable().optional(),

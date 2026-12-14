@@ -108,9 +108,6 @@ func shutDown(ctx context.Context, state *server.DaemonState, reason string) {
 	if state.LivenessTick != nil {
 		state.LivenessTick.Stop()
 	}
-	if state.LoopWatchdog != nil {
-		state.LoopWatchdog.Stop()
-	}
 	state.Services.SettingsHandler.Stop()
 	state.Hosts.CloseAll()
 	// Stopping ends every agent whose PTY this orchd holds; `orch daemon stop` asked first.
@@ -615,11 +612,8 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 		now, _ := daemonServices.Settings.Current()
 		return now.Retention.EndedAgentRowsMS
 	})
-	logging := daemonSettings.Logging
-	watchdog := server.StartLoopWatchdog(daemonServices.Logger, logging.StallMS, logging.StallPollMS)
 	state.Mu.Lock()
 	state.LivenessTick = tick
-	state.LoopWatchdog = watchdog
 	state.WorkLoopRunning = true
 	state.Mu.Unlock()
 	continuous := true

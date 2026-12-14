@@ -50,7 +50,7 @@ func waitAsync(ctx context.Context, state *server.DaemonState, key string, until
 // untilResult is the wait for a stored result of an agent.
 func untilResult(t *testing.T) orchd.WaitUntil {
 	t.Helper()
-	until, err := orchd.NewWaitUntilResult(orchd.WaitUntilResult{Kind: orchd.WaitUntil2KindResult})
+	until, err := orchd.NewWaitUntilResult(orchd.WaitUntilResult{Kind: orchd.WaitUntilResultKindResult})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,7 +70,7 @@ func untilRegistered(t *testing.T) orchd.WaitUntil {
 // untilBridgeUp is the wait for an agent whose bridge is attached.
 func untilBridgeUp(t *testing.T) orchd.WaitUntil {
 	t.Helper()
-	until, err := orchd.NewWaitUntilUp(orchd.WaitUntilUp{Kind: orchd.WaitUntil1KindUp, Startup: orchd.Bridge})
+	until, err := orchd.NewWaitUntilUp(orchd.WaitUntilUp{Kind: orchd.WaitUntilUpKindUp, Startup: orchd.Bridge})
 	if err != nil {
 		t.Fatal(err)
 	}

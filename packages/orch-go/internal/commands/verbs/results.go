@@ -34,7 +34,7 @@ type HostedResult struct {
 
 // readResult is the agent's result, read by the orchd whose store holds it.
 func readResult(ctx context.Context, services types.DaemonClient, key string) (HostedResult, error) {
-	read, err := orchd.NewAgentReadResultVariant(orchd.AgentReadResultVariant{Kind: orchd.AgentRead0KindResult})
+	read, err := orchd.NewAgentReadResultVariant(orchd.AgentReadResultVariant{Kind: orchd.AgentReadResultVariantKindResult})
 	if err != nil {
 		return HostedResult{}, err
 	}
@@ -324,18 +324,17 @@ func formatViewModel(view orchd.SessionView, fallback string) string {
 }
 
 // formatViewTokens is the token totals line from a session view's opaque token record.
-func formatViewTokens(tokens any) string {
-	record, err := orchjson.Reshape[map[string]any](tokens)
-	if err != nil || record == nil {
+func formatViewTokens(tokens *orchd.TokenTotals) string {
+	if tokens == nil {
 		return "in 0 / out 0 / cacheR 0 / cacheW 0"
 	}
-	count := func(value any) string {
-		if number, ok := value.(float64); ok {
-			return js.Number(number)
+	count := func(value *float64) string {
+		if value == nil {
+			return "0"
 		}
-		return "0"
+		return js.Number(*value)
 	}
-	return fmt.Sprintf("in %s / out %s / cacheR %s / cacheW %s", count(record["input"]), count(record["output"]), count(record["cacheRead"]), count(record["cacheWrite"]))
+	return fmt.Sprintf("in %s / out %s / cacheR %s / cacheW %s", count(tokens.Input), count(tokens.Output), count(tokens.CacheRead), count(tokens.CacheWrite))
 }
 
 // lastItems is `items.slice(-count)`.
@@ -383,7 +382,7 @@ func tailEntries(entries []orchd.SessionViewEntry, count int64) string {
 
 // readTail is the agent's session tail, read by the orchd whose store holds it. It refuses when there is none.
 func readTail(ctx context.Context, services types.DaemonClient, key string, lines int64) (*string, *string, orchd.SessionView, error) {
-	read, err := orchd.NewAgentReadTail(orchd.AgentReadTail{Kind: orchd.AgentRead1KindTail, Lines: lines})
+	read, err := orchd.NewAgentReadTail(orchd.AgentReadTail{Kind: orchd.AgentReadTailKindTail, Lines: lines})
 	if err != nil {
 		return nil, nil, orchd.SessionView{}, err
 	}
@@ -530,7 +529,7 @@ func writeSessionJSON(host *string, sessionPath string, view *orchd.SessionView)
 
 func writeSessionText(host *string, sessionPath string, view *orchd.SessionView) {
 	turns, cost := "0", 0.0
-	var tokens any
+	var tokens *orchd.TokenTotals
 	model := "(none)"
 	if view != nil {
 		if view.Turns != nil {
@@ -565,7 +564,7 @@ func CmdSession(ctx context.Context, services types.Services, args []string) err
 	if err != nil {
 		return err
 	}
-	read, err := orchd.NewAgentReadSession(orchd.AgentReadSession{Kind: orchd.AgentRead2KindSession})
+	read, err := orchd.NewAgentReadSession(orchd.AgentReadSession{Kind: orchd.AgentReadSessionKindSession})
 	if err != nil {
 		return err
 	}

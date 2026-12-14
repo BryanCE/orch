@@ -2,11 +2,13 @@ package verbs
 
 import (
 	"context"
+	"fmt"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"os"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
@@ -120,24 +122,33 @@ func focusSpace(ctx context.Context, services types.DaemonClient, target string,
 	if err != nil {
 		return err
 	}
-	focused, err := orchjson.Reshape[struct {
-		Outcome string   `json:"outcome"`
-		Text    string   `json:"text"`
-		Space   spaceRef `json:"space"`
-	}](result)
+	kind, err := result.Kind()
 	if err != nil {
 		return err
 	}
-	// An absence is an answer to whoever asked, never a failure (E14).
-	if focused.Outcome == "answer" {
-		emit(result, focused.Text, asJSON)
+	switch kind {
+	case orchd.SpaceFocusResultKindAnswer:
+		// An absence is an answer to whoever asked, never a failure (E14).
+		answer, err := result.AsAnswer()
+		if err != nil {
+			return err
+		}
+		emit(result, answer.Text, asJSON)
 		return nil
+	case orchd.SpaceFocusResultKindFocused:
+		focused, err := result.AsFocused()
+		if err != nil {
+			return err
+		}
+		space := spaceRef{ID: focused.Space.Id, Name: focused.Space.Name}
+		emit(struct {
+			Space   spaceRef `json:"space"`
+			Focused bool     `json:"focused"`
+		}{space, true}, `Focused space "`+space.Name+`".`, asJSON)
+		return nil
+	default:
+		return fmt.Errorf("space-focus outcome %q is not answer or focused", kind)
 	}
-	emit(struct {
-		Space   spaceRef `json:"space"`
-		Focused bool     `json:"focused"`
-	}{focused.Space, true}, `Focused space "`+focused.Space.Name+`".`, asJSON)
-	return nil
 }
 
 // RunSpace runs one `orch space` subcommand. Refusals are returned; CmdSpace is the single place that

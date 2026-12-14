@@ -198,7 +198,7 @@ func listTabs(ctx context.Context, state *server.DaemonState, backend types.Back
 		}
 		groupsInHome = filtered
 	}
-	return orchd.NewTabResultList(orchd.TabResultList{Kind: orchd.TabResult1KindList, Tabs: groupsInHome})
+	return orchd.NewTabResultList(orchd.TabResultList{Kind: orchd.TabResultListKindList, Tabs: groupsInHome})
 }
 
 func newTab(ctx context.Context, state *server.DaemonState, backend types.Backend[types.BackendHandle], home types.GroupHomeRole[types.BackendHandle], caller orchd.Caller, action orchd.TabActionNew) (tabResult, error) {
@@ -218,7 +218,7 @@ func newTab(ctx context.Context, state *server.DaemonState, backend types.Backen
 			return tabResult{}, err
 		}
 		if listed.Home == nil {
-			return orchd.NewTabResultAnswer(orchd.TabResultAnswer{Kind: orchd.TabResult0KindAnswer, Reason: orchd.TabResult0ReasonNoEnvironmentRole, Text: listed.Name + " has no home in this environment; tab new does not apply."})
+			return orchd.NewTabResultAnswer(orchd.TabResultAnswer{Kind: orchd.TabResultAnswerKindAnswer, Reason: orchd.TabResultAnswerReasonNoEnvironmentRole, Text: listed.Name + " has no home in this environment; tab new does not apply."})
 		}
 		coordinate = listed.Home
 	}
@@ -231,7 +231,7 @@ func newTab(ctx context.Context, state *server.DaemonState, backend types.Backen
 			return tabResult{}, err
 		}
 	}
-	return orchd.NewTabResultCreated(orchd.TabResultCreated{Kind: orchd.TabResult2KindCreated, Group: created.Group, RootHandle: fmt.Sprint(created.RootHandle)})
+	return orchd.NewTabResultCreated(orchd.TabResultCreated{Kind: orchd.TabResultCreatedKindCreated, Group: created.Group, RootHandle: fmt.Sprint(created.RootHandle)})
 }
 
 // TabVerb performs one tab verb on the caller's plexer, the one settings name.
@@ -246,7 +246,7 @@ func TabVerb(ctx context.Context, state *server.DaemonState, params wire.TabPara
 	}
 	homePointer := backend.GroupHome()
 	if homePointer == nil || *homePointer == nil {
-		return orchd.NewTabResultAnswer(orchd.TabResultAnswer{Kind: orchd.TabResult0KindAnswer, Reason: orchd.TabResult0ReasonNoEnvironmentRole, Text: "this environment does not provide groups"})
+		return orchd.NewTabResultAnswer(orchd.TabResultAnswer{Kind: orchd.TabResultAnswerKindAnswer, Reason: orchd.TabResultAnswerReasonNoEnvironmentRole, Text: "this environment does not provide groups"})
 	}
 	caller := params.Caller
 	actionData, err := json.Marshal(params.Action)
@@ -330,7 +330,7 @@ func TabVerb(ctx context.Context, state *server.DaemonState, params wire.TabPara
 				return tabResult{}, err
 			}
 		}
-		done := orchd.TabResultDone{Kind: orchd.TabResult3KindDone}
+		done := orchd.TabResultDone{Kind: orchd.TabResultDoneKindDone}
 		done.Tab.Id = group.Id
 		done.Tab.Label = group.Label
 		return orchd.NewTabResultDone(done)

@@ -15,7 +15,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/control"
 	"github.com/BryanCE/orch/packages/orch-go/internal/control/links"
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
-	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/placement"
@@ -177,15 +176,16 @@ type driven struct {
 
 // bridgeMessage is a message a bridge delivery carries: one variant of the delivery's message.
 type bridgeMessage interface {
-	orchd.BridgeDeliveryMessage0 | orchd.BridgeDeliveryMessage1 | orchd.BridgeDeliveryMessage2 | orchd.BridgeDeliveryMessage3 | orchd.BridgeDeliveryMessage4
+	orchd.BridgeMessageDispatch | orchd.BridgeMessageMessage | orchd.BridgeMessageAnswer | orchd.BridgeMessageModel | orchd.BridgeMessageAbort
 }
 
 // bridgeDelivery builds the delivery a link takes from its message.
-func bridgeDelivery[Message bridgeMessage](id string, message Message) (orchd.BridgeDelivery, error) {
-	return orchjson.Reshape[orchd.BridgeDelivery](struct {
-		Id      string  `json:"id"`
-		Message Message `json:"message"`
-	}{id, message})
+func bridgeDelivery[Message bridgeMessage](id string, message Message, from func(*orchd.BridgeMessage, Message) error) (orchd.BridgeDelivery, error) {
+	var union orchd.BridgeMessage
+	if err := from(&union, message); err != nil {
+		return orchd.BridgeDelivery{}, err
+	}
+	return orchd.BridgeDelivery{Id: id, Message: union}, nil
 }
 
 // invoke is the outcome of a delivery that went through, with its acknowledgement mode.
@@ -214,9 +214,9 @@ func deliverPrompt(ctx context.Context, db *store.Store, agent types.HereAgent, 
 		var delivery orchd.BridgeDelivery
 		var err error
 		if action.kind == types.ControlActionRun {
-			delivery, err = bridgeDelivery(action.id, orchd.BridgeDeliveryMessage0{Action: orchd.BridgeDeliveryMessage0ActionDispatch, Text: action.text})
+			delivery, err = bridgeDelivery(action.id, orchd.BridgeMessageDispatch{Action: orchd.BridgeMessageDispatchActionDispatch, Text: action.text}, (*orchd.BridgeMessage).FromBridgeMessageDispatch)
 		} else {
-			delivery, err = bridgeDelivery(action.id, orchd.BridgeDeliveryMessage1{Action: orchd.BridgeDeliveryMessage1ActionMessage, Text: action.text})
+			delivery, err = bridgeDelivery(action.id, orchd.BridgeMessageMessage{Action: orchd.BridgeMessageMessageActionMessage, Text: action.text}, (*orchd.BridgeMessage).FromBridgeMessageMessage)
 		}
 		if err != nil {
 			return nil, err
@@ -309,7 +309,7 @@ func deliverAnswer(ctx context.Context, db *store.Store, agent types.HereAgent, 
 	if !bridged {
 		return typePrompt(ctx, db, agent, extension, control.TypedPrompt{ID: action.Id, Kind: "answer", Text: action.Text})
 	}
-	delivery, err := bridgeDelivery(action.Id, orchd.BridgeDeliveryMessage2{Action: orchd.BridgeDeliveryMessage2ActionAnswer, Text: action.Text, QuestionId: question.ID, OptionId: action.OptionId})
+	delivery, err := bridgeDelivery(action.Id, orchd.BridgeMessageAnswer{Action: orchd.BridgeMessageAnswerActionAnswer, Text: action.Text, QuestionId: question.ID, OptionId: action.OptionId}, (*orchd.BridgeMessage).FromBridgeMessageAnswer)
 	if err != nil {
 		return nil, err
 	}
@@ -344,7 +344,7 @@ func deliverModel(ctx context.Context, db *store.Store, settings types.OrchSetti
 		}
 	}
 	if takesLinkAction(agent, extension, "model") {
-		delivery, err := bridgeDelivery(id, orchd.BridgeDeliveryMessage3{Action: orchd.BridgeDeliveryMessage3ActionModel, Model: model})
+		delivery, err := bridgeDelivery(id, orchd.BridgeMessageModel{Action: orchd.BridgeMessageModelActionModel, Model: model}, (*orchd.BridgeMessage).FromBridgeMessageModel)
 		if err != nil {
 			return nil, err
 		}

@@ -6,11 +6,11 @@ import { nonBlank, variant } from "./text.ts";
 import { z } from "zod";
 
 export const TAB_ACTION = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("list").describe("Selects the list action."), all: z.boolean().describe("Whether to list the tabs of every space, not only the caller's.") }),
-  z.object({ kind: z.literal("new").describe("Selects the new action."), label: z.string().nullable().describe("The label for the new tab, or null when none is named."), cwd: nonBlank.describe("The directory the new tab opens in."), space: nonBlank.nullable().describe("The orch space whose home the new tab opens in, or null to open it beside the caller.") }),
-  z.object({ kind: z.literal("rename").describe("Selects the rename action."), target: nonBlank.describe("The tab to rename."), label: nonBlank.describe("The new label for the tab.") }),
-  z.object({ kind: z.literal("close").describe("Selects the close action."), target: nonBlank.describe("The tab to close.") }),
-  z.object({ kind: z.literal("focus").describe("Selects the focus action."), target: nonBlank.describe("The tab to focus.") }),
+  z.object({ kind: z.literal("list").describe("Discriminator: the tab action is list."), all: z.boolean().describe("Whether to list the tabs of every space, not only the caller's.") }).meta({ id: "TabActionList", description: "Lists tabs in the caller's space or every space." }),
+  z.object({ kind: z.literal("new").describe("Discriminator: the tab action is new."), label: z.string().nullable().describe("The label for the new tab, or null when none is named."), cwd: nonBlank.describe("The directory the new tab opens in."), space: nonBlank.nullable().describe("The orch space whose home the new tab opens in, or null to open it beside the caller.") }).meta({ id: "TabActionNew", description: "Opens a new tab in the selected space or beside the caller." }),
+  z.object({ kind: z.literal("rename").describe("Discriminator: the tab action is rename."), target: nonBlank.describe("The tab to rename."), label: nonBlank.describe("The new label for the tab.") }).meta({ id: "TabActionRename", description: "Renames a tab to the given label." }),
+  z.object({ kind: z.literal("close").describe("Discriminator: the tab action is close."), target: nonBlank.describe("The tab to close.") }).meta({ id: "TabActionClose", description: "Closes the selected tab." }),
+  z.object({ kind: z.literal("focus").describe("Discriminator: the tab action is focus."), target: nonBlank.describe("The tab to focus.") }).meta({ id: "TabActionFocus", description: "Focuses the selected tab." }),
 ]).meta({ id: "TabAction", description: "What `orch tab` does to a tab of the caller's plexer. `new` opens one in the named space's home, else beside the caller." });
 
 export type TabAction = z.infer<typeof TAB_ACTION>;
@@ -22,8 +22,8 @@ export const CHROME_OUTCOME = z.object({ chrome: CHROME_STATE, chromeError: z.st
 export type ChromeOutcome = z.infer<typeof CHROME_OUTCOME>;
 
 export const LIFECYCLE_PLACE = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("here").describe("Selects this machine."), plexer: z.string().nullable().describe("The plexer the agent's pane is addressed by, or null when it has none."), handle: z.string().describe("The handle the agent's pane is addressed by on that plexer.") }),
-  z.object({ kind: z.literal("host").describe("Selects a linked host."), host: z.string().describe("The name of the linked host that runs the agent.") }),
+  z.object({ kind: z.literal("here").describe("Discriminator: the place is this machine."), plexer: z.string().nullable().describe("The plexer the agent's pane is addressed by, or null when it has none."), handle: z.string().describe("The handle the agent's pane is addressed by on that plexer.") }).meta({ id: "LifecyclePlaceHere", description: "An agent runs on this machine, with its pane address." }),
+  z.object({ kind: z.literal("host").describe("Discriminator: the place is a linked host."), host: z.string().describe("The name of the linked host that runs the agent.") }).meta({ id: "LifecyclePlaceHost", description: "An agent runs on the named linked host." }),
 ]).meta({ id: "LifecyclePlace", description: "Where a resolved agent runs. `here`: this machine, with the plexer and handle its pane is addressed by. `host`: a linked host, named; only that host's orchd acts on it." });
 
 export type LifecyclePlace = z.infer<typeof LIFECYCLE_PLACE>;
@@ -33,8 +33,8 @@ export const SCREEN_SIZE = z.object({ cols: z.number().int().positive().describe
 const PANE_ANSWER_REASON = z.enum(["no-pane", "no-environment-role"]).meta({ id: "PaneAnswerReason", description: "Why a pane verb does not apply: the agent has no pane, or its environment holds no role for it." });
 
 export const ABORTED = z.discriminatedUnion("outcome", [
-  z.object({ outcome: z.literal("aborted").describe("Selects the aborted outcome.") }),
-  z.object({ outcome: z.literal("answer").describe("Selects the answer outcome."), reason: PANE_ANSWER_REASON, text: z.string().describe("The message explaining why abort does not apply to the agent.") }),
+  z.object({ outcome: z.literal("aborted").describe("Discriminator: the outcome is aborted.") }).meta({ id: "AbortedAborted", description: "The turn was aborted." }),
+  z.object({ outcome: z.literal("answer").describe("Discriminator: the outcome is an answer."), reason: PANE_ANSWER_REASON, text: z.string().describe("The message explaining why abort does not apply to the agent.") }).meta({ id: "AbortedAnswer", description: "Abort does not apply, with its reason and explanation." }),
 ]).meta({ id: "Aborted", description: "What an abort did: the turn cancelled, or why abort does not apply to that agent." });
 
 export const PANE_ANSWER = variant("answer", "Selects the answer kind.", { reason: PANE_ANSWER_REASON, text: z.string().describe("The message explaining why the pane verb does not apply to the agent.") }).meta({ id: "PaneAnswer", description: "Why a pane verb does not apply to an agent." });
@@ -69,10 +69,10 @@ export const LIFECYCLE_OUTCOME = z.object({ ok: z.boolean().describe("Whether th
 export type LifecycleOutcome = z.infer<typeof LIFECYCLE_OUTCOME>;
 
 export const WAIT_UNTIL = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("state").describe("Selects the state wait: the agent reports the status."), status: AGENT_STATE.describe("The state the agent must report.") }),
-  z.object({ kind: z.literal("up").describe("Selects the up wait: the agent came up."), startup: STARTUP_SIGNAL.describe("The harness's start-up signal: bridge for its link attaching, or start for the status its hooks report on start.") }),
-  z.object({ kind: z.literal("result").describe("Selects the result wait: a result of the agent is stored.") }),
-  z.object({ kind: z.literal("registered").describe("Selects the registered wait: the agent's row exists.") }),
+  z.object({ kind: z.literal("state").describe("Discriminator: the wait is for a state."), status: AGENT_STATE.describe("The state the agent must report.") }).meta({ id: "WaitUntilState", description: "Waits for the agent to report the given state." }),
+  z.object({ kind: z.literal("up").describe("Discriminator: the wait is for the agent to come up."), startup: STARTUP_SIGNAL.describe("The harness's start-up signal: bridge for its link attaching, or start for the status its hooks report on start.") }).meta({ id: "WaitUntilUp", description: "Waits for the agent to come up as reported by its harness." }),
+  z.object({ kind: z.literal("result").describe("Discriminator: the wait is for a stored result.") }).meta({ id: "WaitUntilResult", description: "Waits for a result of the agent to be stored." }),
+  z.object({ kind: z.literal("registered").describe("Discriminator: the wait is for the agent to be registered.") }).meta({ id: "WaitUntilRegistered", description: "Waits for the agent's row to exist." }),
 ]).meta({ id: "WaitUntil", description: "What a held wait on an agent waits for: its state, its coming up, a stored result, or its row existing." });
 
 export type WaitUntil = z.infer<typeof WAIT_UNTIL>;

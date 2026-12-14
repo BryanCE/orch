@@ -3,11 +3,12 @@ package policy
 import (
 	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 // WorkerEnv is set on a launch that may not spawn.
-const WorkerEnv = "ORCH_WORKER"
+const WorkerEnv = orchd.EnvWorker
 
 // IsWorkerLaunch reports whether this process was launched as a worker.
 func IsWorkerLaunch(env map[string]string) bool { return env[WorkerEnv] == "1" }

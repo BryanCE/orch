@@ -37,6 +37,7 @@ type windowsPtyProcess struct {
 	input         *os.File
 	output        *os.File
 	process       syscall.Handle
+	pid           int64
 	mu            sync.Mutex
 	data          []func(string)
 	exit          []func(types.PtyExit)
@@ -143,7 +144,7 @@ func (windowsPtyProvider) Spawn(ctx context.Context, request types.PtySpawnReque
 		return nil, winCallError("CreateProcessW", callErr)
 	}
 	_ = syscall.CloseHandle(info.Thread)
-	process := &windowsPtyProcess{pseudoConsole: pseudo, input: os.NewFile(uintptr(inputWrite), "pty-input"), output: os.NewFile(uintptr(outputRead), "pty-output"), process: info.Process}
+	process := &windowsPtyProcess{pseudoConsole: pseudo, input: os.NewFile(uintptr(inputWrite), "pty-input"), output: os.NewFile(uintptr(outputRead), "pty-output"), process: info.Process, pid: int64(info.ProcessID)}
 	inputWrite, outputRead = 0, 0
 	cleanupPipes = false
 	if request.Cols > 0 && request.Rows > 0 {
@@ -174,6 +175,7 @@ func winCallError(name string, err error) error {
 	}
 	return fmt.Errorf("%s: %w", name, err)
 }
+func (p *windowsPtyProcess) Pid() int64        { return p.pid }
 func (p *windowsPtyProcess) Write(data string) { _, _ = p.input.Write([]byte(data)) }
 func (p *windowsPtyProcess) Resize(cols, rows int64) {
 	size := coord{X: int16(cols), Y: int16(rows)}

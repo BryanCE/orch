@@ -4,11 +4,12 @@ package shell
 import (
 	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 // GrantSignerKey is the settings key for the grant signer.
-const GrantSignerKey = "grants.signer"
+const GrantSignerKey = orchd.SettingsKeysSigner
 
 // Orch is orch's own grant signer.
 const Orch = "orch"

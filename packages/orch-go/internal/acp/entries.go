@@ -8,7 +8,6 @@ import (
 
 	acpgo "github.com/BryanCE/orch/packages/acp-go"
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
-	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -69,7 +68,18 @@ type entryBuilder struct {
 // NewAcpEntryBuilder builds normalized transcript entries without exposing protocol details.
 // entryOf builds a protocol entry from its wire form; the generated type owns the wire shape.
 func entryOf(wire entryWire) orchd.SessionViewEntry {
-	entry, _ := orchjson.Reshape[orchd.SessionViewEntry](wire)
+	entry := orchd.SessionViewEntry{Role: orchd.SessionViewEntryRole(wire.Role), Text: wire.Text, Tool: wire.Tool, IsError: wire.IsError}
+	if len(wire.ToolCalls) > 0 {
+		calls := make([]struct {
+			Arg  string `json:"arg"`
+			Name string `json:"name"`
+		}, len(wire.ToolCalls))
+		for i, call := range wire.ToolCalls {
+			calls[i].Arg = call.Arg
+			calls[i].Name = call.Name
+		}
+		entry.ToolCalls = &calls
+	}
 	return entry
 }
 

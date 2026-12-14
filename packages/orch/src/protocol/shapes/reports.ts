@@ -4,11 +4,11 @@ import { REPORTED_TOKENS } from "../token-totals.ts";
 import { z } from "zod";
 
 export const PROMPT_CHANGE = z.discriminatedUnion("kind", [
-  variant("list", "Lists the prompt entries without changing them.", {}),
-  variant("add", "Appends one entry to the prompt entries.", { entry: nonBlank.describe("The prompt entry to append.") }),
-  variant("remove", "Removes the entry at a position.", { position: z.number().int().positive().describe("The position of the entry to remove, counted from one.") }),
-  variant("clear", "Removes every prompt entry.", {}),
-  variant("set", "Replaces the prompt value.", { value: nonBlank.describe("The new prompt value."), base: z.string().min(1).nullable().describe("The directory the value is resolved against, or null when the host resolves it.") }),
+  variant("list", "Discriminator: the prompt entries are listed without changing them.", {}).meta({ id: "PromptChangeList", description: "The prompt entries are listed without changing them." }),
+  variant("add", "Discriminator: one entry is appended to the prompt entries.", { entry: nonBlank.describe("The prompt entry to append.") }).meta({ id: "PromptChangeAdd", description: "One entry is appended to the prompt entries." }),
+  variant("remove", "Discriminator: the entry at a position is removed.", { position: z.number().int().positive().describe("The position of the entry to remove, counted from one.") }).meta({ id: "PromptChangeRemove", description: "The entry at a position is removed from the prompt entries." }),
+  variant("clear", "Discriminator: every prompt entry is removed.", {}).meta({ id: "PromptChangeClear", description: "Every prompt entry is removed." }),
+  variant("set", "Discriminator: the prompt value is replaced.", { value: nonBlank.describe("The new prompt value."), base: z.string().min(1).nullable().describe("The directory the value is resolved against, or null when the host resolves it.") }).meta({ id: "PromptChangeSet", description: "The prompt value is replaced." }),
 ]).meta({ id: "PromptChange", description: "A change to the prompt entries: list, add, remove, clear, or set." });
 
 export type PromptChange = z.infer<typeof PROMPT_CHANGE>;

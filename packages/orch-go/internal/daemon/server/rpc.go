@@ -353,8 +353,8 @@ func (l *serverLink) Abort() func() {
 	}
 	return func() {
 		id := util.RandomUUID()
-		var message orchd.BridgeDelivery_Message
-		if err := message.FromBridgeDeliveryMessage4(orchd.BridgeDeliveryMessage4{Action: orchd.BridgeDeliveryMessage4ActionAbort}); err != nil {
+		var message orchd.BridgeMessage
+		if err := message.FromBridgeMessageAbort(orchd.BridgeMessageAbort{Action: orchd.BridgeMessageAbortActionAbort}); err != nil {
 			return
 		}
 		l.push(orchd.BridgeDelivery{Id: id, Message: message})

@@ -347,16 +347,16 @@ export const RPC_RESULTS = {
   "report-prompt": OK,
   "report-harness-event": OK,
   "tool-gate": z.discriminatedUnion("ruling", [
-    z.object({ ruling: z.literal("run").describe("The ruling value.") }),
-    z.object({ ruling: z.literal("refuse").describe("The ruling value."), reason: z.string().describe("The reason the operation was refused.") }),
+    z.object({ ruling: z.literal("run").describe("Discriminator: the call may run.") }).meta({ id: "ToolGateResultRun", description: "The tool call is allowed to run." }),
+    z.object({ ruling: z.literal("refuse").describe("Discriminator: the call is refused."), reason: z.string().describe("The reason the operation was refused.") }).meta({ id: "ToolGateResultRefuse", description: "The tool call is refused with a reason." }),
     /** The call runs `command` in place of its own, and may wait `lockWaitMs` for the lock first. */
-    z.object({ ruling: z.literal("lock").describe("The ruling value."), command: z.string().describe("The shell command line."), lockWaitMs: z.number().describe("The time in milliseconds spent waiting for the command lock.") }),
-  ]),
+    z.object({ ruling: z.literal("lock").describe("Discriminator: the call runs a locked command."), command: z.string().describe("The shell command line."), lockWaitMs: z.number().describe("The time in milliseconds spent waiting for the command lock.") }).meta({ id: "ToolGateResultLock", description: "The tool call runs a command under the command lock." }),
+  ]).meta({ id: "ToolGateResult", description: "The ruling orch gives on a tool call." }),
   "command-lock": z.discriminatedUnion("verdict", [
-    z.object({ verdict: z.literal("run").describe("The verdict value."), patterns: z.array(z.string()).describe("The command patterns the lock protects.") }),
-    z.object({ verdict: z.literal("wait").describe("The verdict value."), pattern: z.string().describe("The command pattern."), holder: z.string().describe("The lock holder."), since: z.number().describe("The time the lock wait began.") }),
-    z.object({ verdict: z.literal("gave-up").describe("The verdict value."), pattern: z.string().describe("The command pattern."), holder: z.string().describe("The lock holder."), waitedMs: z.number().describe("The time spent waiting for the lock in milliseconds.") }),
-  ]),
+    z.object({ verdict: z.literal("run").describe("Discriminator: the command may run."), patterns: z.array(z.string()).describe("The command patterns the lock protects.") }).meta({ id: "CommandLockResultRun", description: "The command may run under the lock." }),
+    z.object({ verdict: z.literal("wait").describe("Discriminator: the command waits for a lock."), pattern: z.string().describe("The command pattern."), holder: z.string().describe("The lock holder."), since: z.number().describe("The time the lock wait began.") }).meta({ id: "CommandLockResultWait", description: "The command waits for a lock held by another caller." }),
+    z.object({ verdict: z.literal("gave-up").describe("Discriminator: the command gave up waiting."), pattern: z.string().describe("The command pattern."), holder: z.string().describe("The lock holder."), waitedMs: z.number().describe("The time spent waiting for the lock in milliseconds.") }).meta({ id: "CommandLockResultGaveUp", description: "The command gave up waiting for a lock." }),
+  ]).meta({ id: "CommandLockResult", description: "The result of requesting a command lock." }),
   "command-unlock": OK,
   enqueue: z.object({ tasks: z.tuple([TASK.shape.task]).rest(TASK.shape.task).describe("The tasks added to the queue.") }),
   status: FLEET_STATUS,
@@ -398,11 +398,11 @@ export const RPC_RESULTS = {
   "notify-test": z.object({ results: z.array(z.object({ sink: z.string().describe("The sink value."), ok: z.boolean().describe("Whether the operation succeeded.") })).describe("The findings and changes reported by the doctor.") }),
   "clear-session": OK,
   abort: ABORTED,
-  spawn: z.discriminatedUnion("outcome", [ENVIRONMENT_ANSWER, SPAWNED]),
+  spawn: z.discriminatedUnion("outcome", [ENVIRONMENT_ANSWER, SPAWNED]).meta({ id: "SpawnResult", description: "The answer to a spawn request, whether refused or launched." }),
   "council-convene": z.discriminatedUnion("outcome", [
     ENVIRONMENT_ANSWER,
-    z.object({ outcome: z.literal("convened").describe("The outcome."), directory: z.string().describe("The directory path."), scale: z.number().int().positive().describe("The scale value."), spawned: SPAWNED }),
-  ]),
+    z.object({ outcome: z.literal("convened").describe("Discriminator: the council was convened."), directory: z.string().describe("The directory path."), scale: z.number().int().positive().describe("The scale value."), spawned: SPAWNED }).meta({ id: "CouncilConveneResultConvened", description: "The council was convened with its members launched." }),
+  ]).meta({ id: "CouncilConveneResult", description: "The answer to a council convene request." }),
   "council-round": z.object({
     round: z.number().int().positive().describe("The round value."),
     stop: COUNCIL_STOP,
@@ -420,20 +420,20 @@ export const RPC_RESULTS = {
   tile: z.discriminatedUnion("outcome", [
     ENVIRONMENT_ANSWER,
     z.object({
-      outcome: z.literal("tiled").describe("The outcome."),
+      outcome: z.literal("tiled").describe("Discriminator: the agent was tiled."),
       tab: z.string().describe("The tab value."),
       agent: SPAWNED_AGENT,
       harness: HARNESS_TRAITS,
       layout: z.array(z.object({ handle: z.string().describe("The handle value."), name: z.string().describe("The name."), size: z.string().describe("The size value.") })).describe("The tab layout after the agent landed."),
-    }),
-  ]),
+    }).meta({ id: "TileResultTiled", description: "The agent was tiled into the tab." }),
+  ]).meta({ id: "TileResult", description: "The answer to a tile request." }),
   /** `done` names the tab a rename, close or focus acted on, with its label before the act. */
   tab: z.discriminatedUnion("kind", [
-    z.object({ kind: z.literal("answer").describe("The kind value."), ...environmentAnswerFields("The reason the operation was refused.", "The text.") }),
-    z.object({ kind: z.literal("list").describe("The kind value."), tabs: z.array(BACKEND_GROUP).describe("The tabs in the plexer.") }),
-    z.object({ kind: z.literal("created").describe("The kind value."), group: BACKEND_GROUP, rootHandle: z.string().describe("The root handle value.") }),
-    z.object({ kind: z.literal("done").describe("The kind value."), tab: z.object({ id: z.string().describe("The identifier."), label: z.string().nullable().describe("The label value.") }).describe("The tab value.") }),
-  ]),
+    z.object({ kind: z.literal("answer").describe("Discriminator: the tab operation was refused."), ...environmentAnswerFields("The reason the operation was refused.", "The text.") }).meta({ id: "TabResultAnswer", description: "The tab operation was refused with an answer." }),
+    z.object({ kind: z.literal("list").describe("Discriminator: the tabs were listed."), tabs: z.array(BACKEND_GROUP).describe("The tabs in the plexer.") }).meta({ id: "TabResultList", description: "The tabs in the plexer were listed." }),
+    z.object({ kind: z.literal("created").describe("Discriminator: a tab was created."), group: BACKEND_GROUP, rootHandle: z.string().describe("The root handle value.") }).meta({ id: "TabResultCreated", description: "A tab was created in the plexer." }),
+    z.object({ kind: z.literal("done").describe("Discriminator: the tab operation completed."), tab: z.object({ id: z.string().describe("The identifier."), label: z.string().nullable().describe("The label value.") }).describe("The tab value.") }).meta({ id: "TabResultDone", description: "A tab operation completed on the named tab." }),
+  ]).meta({ id: "TabResult", description: "The result of a tab operation." }),
   "agent-closed": z.object({ outcome: SIGNAL_OUTCOME }),
   "adopt-agent": OK,
   detach: LEASE_RESULT.extend({ released: z.boolean().describe("The released value.") }),
@@ -446,8 +446,8 @@ export const RPC_RESULTS = {
   spaces: z.object({ spaces: z.array(SPACE_LISTING).describe("The spaces and their homes.") }),
   "space-focus": z.discriminatedUnion("outcome", [
     ENVIRONMENT_ANSWER,
-    z.object({ outcome: z.literal("focused").describe("The outcome."), space: SPACE_ROW }),
-  ]),
+    z.object({ outcome: z.literal("focused").describe("Discriminator: the space was focused."), space: SPACE_ROW }).meta({ id: "SpaceFocusResultFocused", description: "The space was focused." }),
+  ]).meta({ id: "SpaceFocusResult", description: "The answer to a space focus request." }),
   /** `home` says what became of the space's home in the caller's plexer. */
   "space-create": SPACE_ROW.extend({ home: z.enum(["none", "created"]).describe("The home value.") }),
   "space-rename": SPACE_ROW.extend({ previousName: z.string().describe("The previous name value."), home: z.enum(["none", "renamed"]).describe("The home value.") }),
@@ -487,16 +487,16 @@ export const RPC_RESULTS = {
   "grant-challenge": z.object({ id: z.string().describe("The identifier."), nonce: z.string().describe("The nonce value."), action: z.object({ kind: z.string().describe("The kind value."), params: z.record(z.string(), z.string()).describe("The params value.") }).describe("The action value."), expiresAt: z.number().describe("The expires at value."), signer: SIGNER_VIEW }),
   "grant-signed": z.object({ id: z.string().describe("The identifier."), expiresAt: z.number().describe("The expires at value.") }),
   "grant-test": z.discriminatedUnion("state", [
-    z.object({ state: z.literal("asked").describe("The state."), requestId: z.string().describe("The request id value."), test: z.string().describe("The test value."), signer: SIGNER_KIND }),
-    z.object({ state: z.literal("used").describe("The state."), accepted: z.boolean().describe("The accepted value.") }),
-  ]),
+    z.object({ state: z.literal("asked").describe("Discriminator: a grant test was asked."), requestId: z.string().describe("The request id value."), test: z.string().describe("The test value."), signer: SIGNER_KIND }).meta({ id: "GrantTestResultAsked", description: "A grant test request was created." }),
+    z.object({ state: z.literal("used").describe("Discriminator: a grant test was used."), accepted: z.boolean().describe("The accepted value.") }).meta({ id: "GrantTestResultUsed", description: "A grant test approval was used." }),
+  ]).meta({ id: "GrantTestResult", description: "The result of a grant test operation." }),
   /** null: the human has not chosen, and no grant is approved. */
   "grant-signer": z.object({ signing: SIGNING_VIEW.nullable() }),
   "grant-signer-set": z.discriminatedUnion("state", [
-    z.object({ state: z.literal("needs-approval").describe("The state."), requestId: z.string().describe("The request id value.") }),
-    z.object({ state: z.literal("ready").describe("The state."), keyName: z.string().describe("The key name value.") }),
-    z.object({ state: z.literal("set").describe("The state."), signing: SIGNING_VIEW }),
-  ]),
+    z.object({ state: z.literal("needs-approval").describe("Discriminator: signer setup needs approval."), requestId: z.string().describe("The request id value.") }).meta({ id: "GrantSignerSetResultNeedsApproval", description: "Signer setup requires an approval request." }),
+    z.object({ state: z.literal("ready").describe("Discriminator: the signer is ready to set."), keyName: z.string().describe("The key name value.") }).meta({ id: "GrantSignerSetResultReady", description: "The signer is ready to be set using the named key." }),
+    z.object({ state: z.literal("set").describe("Discriminator: the signer was set."), signing: SIGNING_VIEW }).meta({ id: "GrantSignerSetResultSet", description: "The signer was set." }),
+  ]).meta({ id: "GrantSignerSetResult", description: "The result of setting the grant signer." }),
   "queue-list": z.object({ tasks: z.array(TASK_REC).describe("The queued tasks.") }),
   "queue-cancel": TASK,
   "queue-edit": TASK,
@@ -523,10 +523,10 @@ export const RPC_RESULTS = {
   question: OK,
   "drop-question": OK,
   "await-answer": z.discriminatedUnion("state", [
-    z.object({ state: z.literal("answered").describe("The state."), answer: z.string().describe("The answer value."), optionId: z.string().nullable().describe("The option id value.") }),
-    z.object({ state: z.literal("dropped").describe("The state.") }),
-    z.object({ state: z.literal("pending").describe("The state.") }),
-  ]),
+    z.object({ state: z.literal("answered").describe("Discriminator: the question was answered."), answer: z.string().describe("The answer value."), optionId: z.string().nullable().describe("The option id value.") }).meta({ id: "AwaitAnswerResultAnswered", description: "The question was answered." }),
+    z.object({ state: z.literal("dropped").describe("Discriminator: the question was dropped.") }).meta({ id: "AwaitAnswerResultDropped", description: "The question was dropped before it was answered." }),
+    z.object({ state: z.literal("pending").describe("Discriminator: no answer arrived before the wait ended.") }).meta({ id: "AwaitAnswerResultPending", description: "The question had no answer before the wait ended." }),
+  ]).meta({ id: "AwaitAnswerResult", description: "The result of waiting for an answer to a question." }),
   /** `place` is where the watch stands now, null without a watch. A watch whose place the log no
    *  longer holds goes on from the current place. */
   "await-pushes": z.object({

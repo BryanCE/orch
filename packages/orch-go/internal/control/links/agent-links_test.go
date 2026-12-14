@@ -85,9 +85,9 @@ func TestDetachLinkReturnsLastHeldKeyInInsertionOrder(t *testing.T) {
 	}
 }
 
-func mustBridgeMessage(t *testing.T, value string) orchd.BridgeDelivery_Message {
+func mustBridgeMessage(t *testing.T, value string) orchd.BridgeMessage {
 	t.Helper()
-	var message orchd.BridgeDelivery_Message
+	var message orchd.BridgeMessage
 	if err := message.UnmarshalJSON([]byte(value)); err != nil {
 		t.Fatal(err)
 	}

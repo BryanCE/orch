@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"strings"
 	"time"
 
@@ -373,11 +374,11 @@ func ReapCandidates(rows []types.ReapCandidateInput) ([]orchd.ReapCandidate, err
 	candidates := make([]orchd.ReapCandidate, 0, len(rows))
 	for _, row := range rows {
 		var classification orchd.ReapCandidateClassification
-		var ownership orchd.ReapCandidate_Ownership
+		var ownership orchd.ReapOwnership
 		switch held := row.Ownership.(type) {
 		case ReapOwnershipLeased:
 			classification = orchd.ReapCandidateClassificationHeld
-			if err := ownership.FromReapCandidateOwnership0(orchd.ReapCandidateOwnership0{Holder: held.Holder, Kind: orchd.ReapCandidateOwnership0KindLeased}); err != nil {
+			if err := ownership.FromReapOwnershipLeased(orchd.ReapOwnershipLeased{Holder: held.Holder, Kind: orchd.ReapOwnershipLeasedKindLeased}); err != nil {
 				return nil, err
 			}
 		case ReapOwnershipUnleased:
@@ -386,7 +387,7 @@ func ReapCandidates(rows []types.ReapCandidateInput) ([]orchd.ReapCandidate, err
 			} else {
 				classification = orchd.ReapCandidateClassificationDead
 			}
-			if err := ownership.FromReapCandidateOwnership1(orchd.ReapCandidateOwnership1{Kind: orchd.ReapCandidateOwnership1KindUnleased, Reason: orchd.ReapCandidateOwnership1Reason(held.Reason)}); err != nil {
+			if err := ownership.FromReapOwnershipUnleased(orchd.ReapOwnershipUnleased{Kind: orchd.ReapOwnershipUnleasedKindUnleased, Reason: orchd.ReapOwnershipUnleasedReason(held.Reason)}); err != nil {
 				return nil, err
 			}
 		default:
@@ -415,9 +416,9 @@ func reapOwnership(ctx context.Context, directory types.OrchDir, db *store.Store
 	case orchd.DriveStateKindLeased:
 		return ReapOwnershipLeased{Holder: drive.Owner}, nil
 	case orchd.DriveStateKindUnleased:
-		reason := string(orchd.ReapCandidateOwnership1ReasonNone)
+		reason := string(orchd.ReapOwnershipUnleasedReasonNone)
 		if drive.Owner == shared.DeadHolderDriver {
-			reason = string(orchd.ReapCandidateOwnership1ReasonHolderGone)
+			reason = string(orchd.ReapOwnershipUnleasedReasonHolderGone)
 		}
 		return ReapOwnershipUnleased{Reason: reason}, nil
 	default:
@@ -474,10 +475,11 @@ func Adopt(ctx context.Context, state *server.DaemonState, params wire.AdoptPara
 	}
 	results := []adoptedAgent{}
 	if params.All == nil || !*params.All {
-		if len(params.Targets) == 0 {
+		targets := js.Elements(params.Targets)
+		if len(targets) == 0 {
 			return wire.AdoptResult{}, errors.New("adopt names its targets or asks for --all")
 		}
-		for _, target := range params.Targets {
+		for _, target := range targets {
 			adopted, err := AdoptAgent(ctx, db, target, orchID, types.LeaseOptions{Steal: params.Steal})
 			if err != nil {
 				return wire.AdoptResult{}, err

@@ -11,11 +11,12 @@ import (
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-const APPEND_SYSTEM_KEY = "orchs.append_system_prompt"
+const APPEND_SYSTEM_KEY = orchd.SettingsKeysAppendSystemPrompt
 
 // PromptEntry is one nonempty prompt entry with blank lines removed.
 type PromptEntry = types.PromptEntry

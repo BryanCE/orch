@@ -72,7 +72,7 @@ export interface OrchSettings {
   questions: { renag_ms: number; renag_limit: number };
   monitor: { on: readonly AgentState[]; summary_chars: number };
   monitor_tool: { batch_ms: number; max_events_per_minute: number; tail_lines: number };
-  logging: { level: LogLevel; slow_tool_ms: number; stall_ms: number; stall_poll_ms: number };
+  logging: { level: LogLevel; slow_tool_ms: number };
   timeouts: { wait_ms: number; adapter_command_ms: number; notify_ms: number; spawn_attach_ms: number; setup_smoke_ms: number; spawn_attach_poll_ms: number; lock_wait_ms: number; reset_ready_ms: number; reset_poll_ms: number; daemon_probe_ms: number; acp_probe_ms: number; server_ready_ms: number; session_close_ms: number; exit_poll_ms: number; close_exit_ms: number; abort_gap_ms: number; machine_ms: number; daemon_connect_poll_ms: number; daemon_start_attempt_ms: number; daemon_probe_floor_ms: number; daemon_bind_grace_ms: number; daemon_start_grace_ms: number; daemon_wedged_exit_ms: number; daemon_stop_exit_ms: number };
   servers: { idle_ms: number; silence_ms: number; reconnect_ms: number; backfill_messages: number };
   notify: NotifyEntry[];

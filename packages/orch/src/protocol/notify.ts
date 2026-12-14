@@ -52,36 +52,36 @@ export const NOTIFY_MAIL = z.object({ id: z.string().describe("The id of the mai
 export type NotifyMail = z.infer<typeof NOTIFY_MAIL>;
 
 export const NOTIFY_EVENT = z.discriminatedUnion("type", [
-  activeEventArm("transition", "The event kind: the agent changed state.", {
+  activeEventArm("transition", "Discriminator: the agent changed state.", {
     oldState: AGENT_STATE,
     newState: TRANSITION_STATE,
-  }),
-  activeEventArm("asking", "The event kind: the agent is asking a question.", {
+  }).meta({ id: "NotifyEventTransition", description: "The agent changed state." }),
+  activeEventArm("asking", "Discriminator: the agent is asking a question.", {
     oldState: AGENT_STATE,
     newState: movesInto("asking"),
     askCount: z.number().describe("How many times the agent has asked."),
     gaveUp: z.boolean().describe("Whether the agent gave up on the question, with no answer."),
-  }),
-  eventArm("message", "The event kind: a mail message for the agent.", {
+  }).meta({ id: "NotifyEventAsking", description: "The agent is asking a question." }),
+  eventArm("message", "Discriminator: a mail message for the agent.", {
     newState: movesInto("message"),
     dispatchId: z.string().describe("The id of the dispatch the message belongs to."),
     mail: NOTIFY_MAIL.describe("The mail the event delivers."),
-  }),
-  eventArm("closed", "The event kind: the agent closed.", {
+  }).meta({ id: "NotifyEventMessage", description: "The agent received a mail message." }),
+  eventArm("closed", "Discriminator: the agent closed.", {
     oldState: AGENT_STATE,
     newState: movesInto("closed"),
-  }),
-  eventArm("harness", "The event kind: an event from the agent's harness.", {
+  }).meta({ id: "NotifyEventClosed", description: "The agent closed." }),
+  eventArm("harness", "Discriminator: an event from the agent's harness.", {
     newState: movesInto("harness"),
     event: z.string().describe("The harness's own name for the event, as its extension reported it."),
     summary: z.string().describe("A capped summary of the harness event."),
-  }),
-  eventArm("task", "The event kind: a task changed state.", {
+  }).meta({ id: "NotifyEventHarness", description: "The agent's harness reported an event." }),
+  eventArm("task", "Discriminator: a task changed state.", {
     oldState: TASK_STATE,
     newState: TASK_STATE,
     task: z.string().describe("The task that changed state."),
     lastError: z.string().optional().describe("The task's last error, when it has one."),
-  }),
+  }).meta({ id: "NotifyEventTask", description: "A task changed state." }),
 ]).meta({ id: "NotifyEvent", description: "One event the daemon publishes about an agent or a task: a state change, a question, a mail, a close, a harness event, or a task change." });
 
 export type NotifyEvent = z.infer<typeof NOTIFY_EVENT>;

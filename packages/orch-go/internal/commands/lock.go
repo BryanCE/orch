@@ -3,7 +3,6 @@ package commands
 import (
 	"context"
 	"fmt"
-	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"math"
 	"os"
 	"os/exec"
@@ -15,6 +14,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
 	"github.com/BryanCE/orch/packages/orch-go/internal/host"
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -29,15 +29,41 @@ const ExitSignalBase = 128
 
 // lockVerdict is what orchd answers a command-lock ask with.
 type lockVerdict struct {
-	Verdict  string   `json:"verdict"`
-	Patterns []string `json:"patterns"`
-	Pattern  string   `json:"pattern"`
-	Holder   string   `json:"holder"`
-	WaitedMs float64  `json:"waitedMs"`
+	Verdict  string
+	Patterns []string
+	Pattern  string
+	Holder   string
+	WaitedMs float64
 }
 
+// decodeLockVerdict reads orchd's answer to a command-lock ask, one field per variant it carries.
 func decodeLockVerdict(result wire.CommandLockResult) (lockVerdict, error) {
-	return orchjson.Reshape[lockVerdict](result)
+	kind, err := result.Kind()
+	if err != nil {
+		return lockVerdict{}, err
+	}
+	switch kind {
+	case orchd.CommandLockResultKindRun:
+		run, err := result.AsRun()
+		if err != nil {
+			return lockVerdict{}, err
+		}
+		return lockVerdict{Verdict: string(run.Verdict), Patterns: run.Patterns}, nil
+	case orchd.CommandLockResultKindWait:
+		wait, err := result.AsWait()
+		if err != nil {
+			return lockVerdict{}, err
+		}
+		return lockVerdict{Verdict: string(wait.Verdict), Pattern: wait.Pattern, Holder: wait.Holder}, nil
+	case orchd.CommandLockResultKindGaveUp:
+		gaveUp, err := result.AsGaveUp()
+		if err != nil {
+			return lockVerdict{}, err
+		}
+		return lockVerdict{Verdict: string(gaveUp.Verdict), Pattern: gaveUp.Pattern, Holder: gaveUp.Holder, WaitedMs: gaveUp.WaitedMs}, nil
+	default:
+		return lockVerdict{}, fmt.Errorf("command-lock verdict %q is not run, wait or gave-up", kind)
+	}
 }
 
 // jsRound rounds half up, as JavaScript's Math.round does.

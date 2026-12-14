@@ -49,7 +49,7 @@ func ServeHostLink(ctx context.Context, input io.Reader, output io.Writer, optio
 	if err != nil {
 		return err
 	}
-	params, err := json.Marshal(orchd.PeerHelloBody{Origin: string(options.Origin), Token: js.Trim(string(tokenData))})
+	params, err := json.Marshal(orchd.PeerHelloRequest{Origin: string(options.Origin), Token: js.Trim(string(tokenData))})
 	if err != nil {
 		return err
 	}

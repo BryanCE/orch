@@ -247,7 +247,7 @@ func ClaimIdentity(ctx context.Context, state *DaemonState, params wire.ClaimIde
 	if err != nil {
 		return orchd.ClaimIdentityResult{}, err
 	}
-	id := params.ID
+	id := params.Id
 	if id == "" {
 		return orchd.ClaimIdentityResult{}, client.NewRpcError("IDENTITY_REQUIRED", "claim-identity requires an agent id")
 	}

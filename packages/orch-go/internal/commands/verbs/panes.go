@@ -341,7 +341,7 @@ func CmdPeek(ctx context.Context, services types.Services, args []string) error 
 	if err != nil {
 		return err
 	}
-	request, err := orchd.NewAgentReadScreen(orchd.AgentReadScreen{Kind: orchd.AgentRead3KindScreen, Lines: int64(n)})
+	request, err := orchd.NewAgentReadScreen(orchd.AgentReadScreen{Kind: orchd.AgentReadScreenKindScreen, Lines: int64(n)})
 	if err != nil {
 		return err
 	}
@@ -383,6 +383,42 @@ func CmdPeek(ctx context.Context, services types.Services, args []string) error 
 	return nil
 }
 
+// tabViewOf reads orchd's answer to a tab verb as the tab view the verbs print, with the fields of its variant set.
+func tabViewOf(result wire.TabResult) (tabView, error) {
+	kind, err := result.Kind()
+	if err != nil {
+		return tabView{}, err
+	}
+	switch kind {
+	case orchd.TabResultKindAnswer:
+		answer, err := result.AsAnswer()
+		if err != nil {
+			return tabView{}, err
+		}
+		return tabView{Kind: string(kind), Reason: string(answer.Reason), Text: answer.Text}, nil
+	case orchd.TabResultKindList:
+		listed, err := result.AsList()
+		if err != nil {
+			return tabView{}, err
+		}
+		return tabView{Kind: string(kind), Tabs: listed.Tabs}, nil
+	case orchd.TabResultKindCreated:
+		created, err := result.AsCreated()
+		if err != nil {
+			return tabView{}, err
+		}
+		return tabView{Kind: string(kind), Group: created.Group, RootHandle: created.RootHandle}, nil
+	case orchd.TabResultKindDone:
+		done, err := result.AsDone()
+		if err != nil {
+			return tabView{}, err
+		}
+		return tabView{Kind: string(kind), Tab: done.Tab}, nil
+	default:
+		return tabView{}, fmt.Errorf("tab result kind %q is not answer, list, created or done", kind)
+	}
+}
+
 // tabVerb is one tab verb, done by orchd on the caller's plexer. An answer is printed here. An outcome
 // of the kind the verb expects goes to print, and any other outcome is dropped.
 func tabVerb(ctx context.Context, services types.Services, action orchd.TabAction, steal bool, jsonOut bool, kind string, printKind func(tabView) error) error {
@@ -394,7 +430,7 @@ func tabVerb(ctx context.Context, services types.Services, action orchd.TabActio
 	if err != nil {
 		return err
 	}
-	outcome, err := orchjson.Reshape[tabView](result)
+	outcome, err := tabViewOf(result)
 	if err != nil {
 		return err
 	}
@@ -420,7 +456,7 @@ func numberText(value *float64) string {
 func listTabs(ctx context.Context, services types.Services, flags cli.ParsedFlags) error {
 	all := flags.Has("--all")
 	jsonOut := flags.Has("--json")
-	request, err := orchd.NewTabActionList(orchd.TabActionList{Kind: orchd.TabAction0KindList, All: all})
+	request, err := orchd.NewTabActionList(orchd.TabActionList{Kind: orchd.TabActionListKindList, All: all})
 	if err != nil {
 		return err
 	}
@@ -495,11 +531,11 @@ type tabAction struct {
 func (action tabAction) request() (orchd.TabAction, error) {
 	switch action.kind {
 	case "rename":
-		return orchd.NewTabActionRename(orchd.TabActionRename{Kind: orchd.TabAction2KindRename, Target: action.target, Label: action.label})
+		return orchd.NewTabActionRename(orchd.TabActionRename{Kind: orchd.TabActionRenameKindRename, Target: action.target, Label: action.label})
 	case "close":
-		return orchd.NewTabActionClose(orchd.TabActionClose{Kind: orchd.TabAction3KindClose, Target: action.target})
+		return orchd.NewTabActionClose(orchd.TabActionClose{Kind: orchd.TabActionCloseKindClose, Target: action.target})
 	case "focus":
-		return orchd.NewTabActionFocus(orchd.TabActionFocus{Kind: orchd.TabAction4KindFocus, Target: action.target})
+		return orchd.NewTabActionFocus(orchd.TabActionFocus{Kind: orchd.TabActionFocusKindFocus, Target: action.target})
 	default:
 		return orchd.TabAction{}, fmt.Errorf("unknown tab verb %s", action.kind)
 	}

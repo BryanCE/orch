@@ -17,30 +17,30 @@ import (
 	"github.com/oapi-codegen/runtime"
 )
 
-// Defines values for Aborted0Outcome.
+// Defines values for AbortedAbortedOutcome.
 const (
-	Aborted0OutcomeAborted Aborted0Outcome = "aborted"
+	AbortedAbortedOutcomeAborted AbortedAbortedOutcome = "aborted"
 )
 
-// Valid indicates whether the value is a known member of the Aborted0Outcome enum.
-func (e Aborted0Outcome) Valid() bool {
+// Valid indicates whether the value is a known member of the AbortedAbortedOutcome enum.
+func (e AbortedAbortedOutcome) Valid() bool {
 	switch e {
-	case Aborted0OutcomeAborted:
+	case AbortedAbortedOutcomeAborted:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for Aborted1Outcome.
+// Defines values for AbortedAnswerOutcome.
 const (
-	Aborted1OutcomeAnswer Aborted1Outcome = "answer"
+	AbortedAnswerOutcomeAnswer AbortedAnswerOutcome = "answer"
 )
 
-// Valid indicates whether the value is a known member of the Aborted1Outcome enum.
-func (e Aborted1Outcome) Valid() bool {
+// Valid indicates whether the value is a known member of the AbortedAnswerOutcome enum.
+func (e AbortedAnswerOutcome) Valid() bool {
 	switch e {
-	case Aborted1OutcomeAnswer:
+	case AbortedAnswerOutcomeAnswer:
 		return true
 	default:
 		return false
@@ -104,210 +104,165 @@ func (e AgentNoticeNotice) Valid() bool {
 	}
 }
 
-// Defines values for AgentRead0Kind.
+// Defines values for AgentReadLogKind.
 const (
-	AgentRead0KindResult AgentRead0Kind = "result"
+	AgentReadLogKindLog AgentReadLogKind = "log"
 )
 
-// Valid indicates whether the value is a known member of the AgentRead0Kind enum.
-func (e AgentRead0Kind) Valid() bool {
+// Valid indicates whether the value is a known member of the AgentReadLogKind enum.
+func (e AgentReadLogKind) Valid() bool {
 	switch e {
-	case AgentRead0KindResult:
+	case AgentReadLogKindLog:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for AgentRead1Kind.
+// Defines values for AgentReadResultVariantKind.
 const (
-	AgentRead1KindTail AgentRead1Kind = "tail"
+	AgentReadResultVariantKindResult AgentReadResultVariantKind = "result"
 )
 
-// Valid indicates whether the value is a known member of the AgentRead1Kind enum.
-func (e AgentRead1Kind) Valid() bool {
+// Valid indicates whether the value is a known member of the AgentReadResultVariantKind enum.
+func (e AgentReadResultVariantKind) Valid() bool {
 	switch e {
-	case AgentRead1KindTail:
+	case AgentReadResultVariantKindResult:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for AgentRead2Kind.
+// Defines values for AgentReadScreenKind.
 const (
-	AgentRead2KindSession AgentRead2Kind = "session"
+	AgentReadScreenKindScreen AgentReadScreenKind = "screen"
 )
 
-// Valid indicates whether the value is a known member of the AgentRead2Kind enum.
-func (e AgentRead2Kind) Valid() bool {
+// Valid indicates whether the value is a known member of the AgentReadScreenKind enum.
+func (e AgentReadScreenKind) Valid() bool {
 	switch e {
-	case AgentRead2KindSession:
+	case AgentReadScreenKindScreen:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for AgentRead3Kind.
+// Defines values for AgentReadSessionKind.
 const (
-	AgentRead3KindScreen AgentRead3Kind = "screen"
+	AgentReadSessionKindSession AgentReadSessionKind = "session"
 )
 
-// Valid indicates whether the value is a known member of the AgentRead3Kind enum.
-func (e AgentRead3Kind) Valid() bool {
+// Valid indicates whether the value is a known member of the AgentReadSessionKind enum.
+func (e AgentReadSessionKind) Valid() bool {
 	switch e {
-	case AgentRead3KindScreen:
+	case AgentReadSessionKindSession:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for AgentRead4Kind.
+// Defines values for AgentReadTailKind.
 const (
-	AgentRead4KindLog AgentRead4Kind = "log"
+	AgentReadTailKindTail AgentReadTailKind = "tail"
 )
 
-// Valid indicates whether the value is a known member of the AgentRead4Kind enum.
-func (e AgentRead4Kind) Valid() bool {
+// Valid indicates whether the value is a known member of the AgentReadTailKind enum.
+func (e AgentReadTailKind) Valid() bool {
 	switch e {
-	case AgentRead4KindLog:
+	case AgentReadTailKindTail:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for AgentReading0Kind.
+// Defines values for AgentReadingLogKind.
 const (
-	AgentReading0KindResult AgentReading0Kind = "result"
+	AgentReadingLogKindLog AgentReadingLogKind = "log"
 )
 
-// Valid indicates whether the value is a known member of the AgentReading0Kind enum.
-func (e AgentReading0Kind) Valid() bool {
+// Valid indicates whether the value is a known member of the AgentReadingLogKind enum.
+func (e AgentReadingLogKind) Valid() bool {
 	switch e {
-	case AgentReading0KindResult:
+	case AgentReadingLogKindLog:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for AgentReading0Lookup0Kind.
+// Defines values for AgentReadingResultKind.
 const (
-	AgentReading0Lookup0KindFound AgentReading0Lookup0Kind = "found"
+	AgentReadingResultKindResult AgentReadingResultKind = "result"
 )
 
-// Valid indicates whether the value is a known member of the AgentReading0Lookup0Kind enum.
-func (e AgentReading0Lookup0Kind) Valid() bool {
+// Valid indicates whether the value is a known member of the AgentReadingResultKind enum.
+func (e AgentReadingResultKind) Valid() bool {
 	switch e {
-	case AgentReading0Lookup0KindFound:
+	case AgentReadingResultKindResult:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for AgentReading1Kind.
+// Defines values for AgentReadingScreenKind.
 const (
-	AgentReading1KindTail AgentReading1Kind = "tail"
+	AgentReadingScreenKindScreen AgentReadingScreenKind = "screen"
 )
 
-// Valid indicates whether the value is a known member of the AgentReading1Kind enum.
-func (e AgentReading1Kind) Valid() bool {
+// Valid indicates whether the value is a known member of the AgentReadingScreenKind enum.
+func (e AgentReadingScreenKind) Valid() bool {
 	switch e {
-	case AgentReading1KindTail:
+	case AgentReadingScreenKindScreen:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for AgentReading1Lookup0Kind.
+// Defines values for AgentReadingSessionKind.
 const (
-	AgentReading1Lookup0KindFound AgentReading1Lookup0Kind = "found"
+	AgentReadingSessionKindSession AgentReadingSessionKind = "session"
 )
 
-// Valid indicates whether the value is a known member of the AgentReading1Lookup0Kind enum.
-func (e AgentReading1Lookup0Kind) Valid() bool {
+// Valid indicates whether the value is a known member of the AgentReadingSessionKind enum.
+func (e AgentReadingSessionKind) Valid() bool {
 	switch e {
-	case AgentReading1Lookup0KindFound:
+	case AgentReadingSessionKindSession:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for AgentReading2Kind.
+// Defines values for AgentReadingTailKind.
 const (
-	AgentReading2KindSession AgentReading2Kind = "session"
+	AgentReadingTailKindTail AgentReadingTailKind = "tail"
 )
 
-// Valid indicates whether the value is a known member of the AgentReading2Kind enum.
-func (e AgentReading2Kind) Valid() bool {
+// Valid indicates whether the value is a known member of the AgentReadingTailKind enum.
+func (e AgentReadingTailKind) Valid() bool {
 	switch e {
-	case AgentReading2KindSession:
+	case AgentReadingTailKindTail:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for AgentReading2Lookup0Kind.
+// Defines values for AgentResultLookupFoundKind.
 const (
-	AgentReading2Lookup0KindFound AgentReading2Lookup0Kind = "found"
+	AgentResultLookupFoundKindFound AgentResultLookupFoundKind = "found"
 )
 
-// Valid indicates whether the value is a known member of the AgentReading2Lookup0Kind enum.
-func (e AgentReading2Lookup0Kind) Valid() bool {
+// Valid indicates whether the value is a known member of the AgentResultLookupFoundKind enum.
+func (e AgentResultLookupFoundKind) Valid() bool {
 	switch e {
-	case AgentReading2Lookup0KindFound:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for AgentReading3Kind.
-const (
-	AgentReading3KindScreen AgentReading3Kind = "screen"
-)
-
-// Valid indicates whether the value is a known member of the AgentReading3Kind enum.
-func (e AgentReading3Kind) Valid() bool {
-	switch e {
-	case AgentReading3KindScreen:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for AgentReading3Lookup0Kind.
-const (
-	AgentReading3Lookup0KindFound AgentReading3Lookup0Kind = "found"
-)
-
-// Valid indicates whether the value is a known member of the AgentReading3Lookup0Kind enum.
-func (e AgentReading3Lookup0Kind) Valid() bool {
-	switch e {
-	case AgentReading3Lookup0KindFound:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for AgentReading4Kind.
-const (
-	AgentReading4KindLog AgentReading4Kind = "log"
-)
-
-// Valid indicates whether the value is a known member of the AgentReading4Kind enum.
-func (e AgentReading4Kind) Valid() bool {
-	switch e {
-	case AgentReading4KindLog:
+	case AgentResultLookupFoundKindFound:
 		return true
 	default:
 		return false
@@ -326,6 +281,36 @@ func (e AgentRole) Valid() bool {
 	case Lead:
 		return true
 	case Worker:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentScreenLookupFoundKind.
+const (
+	AgentScreenLookupFoundKindFound AgentScreenLookupFoundKind = "found"
+)
+
+// Valid indicates whether the value is a known member of the AgentScreenLookupFoundKind enum.
+func (e AgentScreenLookupFoundKind) Valid() bool {
+	switch e {
+	case AgentScreenLookupFoundKindFound:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentSessionLookupFoundKind.
+const (
+	AgentSessionLookupFoundKindFound AgentSessionLookupFoundKind = "found"
+)
+
+// Valid indicates whether the value is a known member of the AgentSessionLookupFoundKind enum.
+func (e AgentSessionLookupFoundKind) Valid() bool {
+	switch e {
+	case AgentSessionLookupFoundKindFound:
 		return true
 	default:
 		return false
@@ -374,6 +359,21 @@ func (e AgentState) Valid() bool {
 	}
 }
 
+// Defines values for AgentTailLookupFoundKind.
+const (
+	AgentTailLookupFoundKindFound AgentTailLookupFoundKind = "found"
+)
+
+// Valid indicates whether the value is a known member of the AgentTailLookupFoundKind enum.
+func (e AgentTailLookupFoundKind) Valid() bool {
+	switch e {
+	case AgentTailLookupFoundKindFound:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AgentWorktreeBodyAction.
 const (
 	AgentWorktreeBodyActionLand   AgentWorktreeBodyAction = "land"
@@ -386,6 +386,24 @@ func (e AgentWorktreeBodyAction) Valid() bool {
 	case AgentWorktreeBodyActionLand:
 		return true
 	case AgentWorktreeBodyActionRemove:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentWorktreeRequestAction.
+const (
+	AgentWorktreeRequestActionLand   AgentWorktreeRequestAction = "land"
+	AgentWorktreeRequestActionRemove AgentWorktreeRequestAction = "remove"
+)
+
+// Valid indicates whether the value is a known member of the AgentWorktreeRequestAction enum.
+func (e AgentWorktreeRequestAction) Valid() bool {
+	switch e {
+	case AgentWorktreeRequestActionLand:
+		return true
+	case AgentWorktreeRequestActionRemove:
 		return true
 	default:
 		return false
@@ -407,13 +425,13 @@ func (e AttachResultAttached) Valid() bool {
 	}
 }
 
-// Defines values for AwaitAnswerResult0State.
+// Defines values for AwaitAnswerResultAnsweredState.
 const (
-	Answered AwaitAnswerResult0State = "answered"
+	Answered AwaitAnswerResultAnsweredState = "answered"
 )
 
-// Valid indicates whether the value is a known member of the AwaitAnswerResult0State enum.
-func (e AwaitAnswerResult0State) Valid() bool {
+// Valid indicates whether the value is a known member of the AwaitAnswerResultAnsweredState enum.
+func (e AwaitAnswerResultAnsweredState) Valid() bool {
 	switch e {
 	case Answered:
 		return true
@@ -422,13 +440,13 @@ func (e AwaitAnswerResult0State) Valid() bool {
 	}
 }
 
-// Defines values for AwaitAnswerResult1State.
+// Defines values for AwaitAnswerResultDroppedState.
 const (
-	Dropped AwaitAnswerResult1State = "dropped"
+	Dropped AwaitAnswerResultDroppedState = "dropped"
 )
 
-// Valid indicates whether the value is a known member of the AwaitAnswerResult1State enum.
-func (e AwaitAnswerResult1State) Valid() bool {
+// Valid indicates whether the value is a known member of the AwaitAnswerResultDroppedState enum.
+func (e AwaitAnswerResultDroppedState) Valid() bool {
 	switch e {
 	case Dropped:
 		return true
@@ -437,13 +455,13 @@ func (e AwaitAnswerResult1State) Valid() bool {
 	}
 }
 
-// Defines values for AwaitAnswerResult2State.
+// Defines values for AwaitAnswerResultPendingState.
 const (
-	Pending AwaitAnswerResult2State = "pending"
+	Pending AwaitAnswerResultPendingState = "pending"
 )
 
-// Valid indicates whether the value is a known member of the AwaitAnswerResult2State enum.
-func (e AwaitAnswerResult2State) Valid() bool {
+// Valid indicates whether the value is a known member of the AwaitAnswerResultPendingState enum.
+func (e AwaitAnswerResultPendingState) Valid() bool {
 	switch e {
 	case Pending:
 		return true
@@ -479,75 +497,75 @@ func (e BackendId) Valid() bool {
 	}
 }
 
-// Defines values for BridgeDeliveryMessage0Action.
+// Defines values for BridgeMessageAbortAction.
 const (
-	BridgeDeliveryMessage0ActionDispatch BridgeDeliveryMessage0Action = "dispatch"
+	BridgeMessageAbortActionAbort BridgeMessageAbortAction = "abort"
 )
 
-// Valid indicates whether the value is a known member of the BridgeDeliveryMessage0Action enum.
-func (e BridgeDeliveryMessage0Action) Valid() bool {
+// Valid indicates whether the value is a known member of the BridgeMessageAbortAction enum.
+func (e BridgeMessageAbortAction) Valid() bool {
 	switch e {
-	case BridgeDeliveryMessage0ActionDispatch:
+	case BridgeMessageAbortActionAbort:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for BridgeDeliveryMessage1Action.
+// Defines values for BridgeMessageAnswerAction.
 const (
-	BridgeDeliveryMessage1ActionMessage BridgeDeliveryMessage1Action = "message"
+	BridgeMessageAnswerActionAnswer BridgeMessageAnswerAction = "answer"
 )
 
-// Valid indicates whether the value is a known member of the BridgeDeliveryMessage1Action enum.
-func (e BridgeDeliveryMessage1Action) Valid() bool {
+// Valid indicates whether the value is a known member of the BridgeMessageAnswerAction enum.
+func (e BridgeMessageAnswerAction) Valid() bool {
 	switch e {
-	case BridgeDeliveryMessage1ActionMessage:
+	case BridgeMessageAnswerActionAnswer:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for BridgeDeliveryMessage2Action.
+// Defines values for BridgeMessageDispatchAction.
 const (
-	BridgeDeliveryMessage2ActionAnswer BridgeDeliveryMessage2Action = "answer"
+	BridgeMessageDispatchActionDispatch BridgeMessageDispatchAction = "dispatch"
 )
 
-// Valid indicates whether the value is a known member of the BridgeDeliveryMessage2Action enum.
-func (e BridgeDeliveryMessage2Action) Valid() bool {
+// Valid indicates whether the value is a known member of the BridgeMessageDispatchAction enum.
+func (e BridgeMessageDispatchAction) Valid() bool {
 	switch e {
-	case BridgeDeliveryMessage2ActionAnswer:
+	case BridgeMessageDispatchActionDispatch:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for BridgeDeliveryMessage3Action.
+// Defines values for BridgeMessageMessageAction.
 const (
-	BridgeDeliveryMessage3ActionModel BridgeDeliveryMessage3Action = "model"
+	BridgeMessageMessageActionMessage BridgeMessageMessageAction = "message"
 )
 
-// Valid indicates whether the value is a known member of the BridgeDeliveryMessage3Action enum.
-func (e BridgeDeliveryMessage3Action) Valid() bool {
+// Valid indicates whether the value is a known member of the BridgeMessageMessageAction enum.
+func (e BridgeMessageMessageAction) Valid() bool {
 	switch e {
-	case BridgeDeliveryMessage3ActionModel:
+	case BridgeMessageMessageActionMessage:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for BridgeDeliveryMessage4Action.
+// Defines values for BridgeMessageModelAction.
 const (
-	BridgeDeliveryMessage4ActionAbort BridgeDeliveryMessage4Action = "abort"
+	BridgeMessageModelActionModel BridgeMessageModelAction = "model"
 )
 
-// Valid indicates whether the value is a known member of the BridgeDeliveryMessage4Action enum.
-func (e BridgeDeliveryMessage4Action) Valid() bool {
+// Valid indicates whether the value is a known member of the BridgeMessageModelAction enum.
+func (e BridgeMessageModelAction) Valid() bool {
 	switch e {
-	case BridgeDeliveryMessage4ActionAbort:
+	case BridgeMessageModelActionModel:
 		return true
 	default:
 		return false
@@ -620,45 +638,45 @@ func (e ChromeState) Valid() bool {
 	}
 }
 
-// Defines values for CommandLockResult0Verdict.
+// Defines values for CommandLockResultGaveUpVerdict.
 const (
-	CommandLockResult0VerdictRun CommandLockResult0Verdict = "run"
+	GaveUp CommandLockResultGaveUpVerdict = "gave-up"
 )
 
-// Valid indicates whether the value is a known member of the CommandLockResult0Verdict enum.
-func (e CommandLockResult0Verdict) Valid() bool {
-	switch e {
-	case CommandLockResult0VerdictRun:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for CommandLockResult1Verdict.
-const (
-	CommandLockResult1VerdictWait CommandLockResult1Verdict = "wait"
-)
-
-// Valid indicates whether the value is a known member of the CommandLockResult1Verdict enum.
-func (e CommandLockResult1Verdict) Valid() bool {
-	switch e {
-	case CommandLockResult1VerdictWait:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for CommandLockResult2Verdict.
-const (
-	GaveUp CommandLockResult2Verdict = "gave-up"
-)
-
-// Valid indicates whether the value is a known member of the CommandLockResult2Verdict enum.
-func (e CommandLockResult2Verdict) Valid() bool {
+// Valid indicates whether the value is a known member of the CommandLockResultGaveUpVerdict enum.
+func (e CommandLockResultGaveUpVerdict) Valid() bool {
 	switch e {
 	case GaveUp:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CommandLockResultRunVerdict.
+const (
+	CommandLockResultRunVerdictRun CommandLockResultRunVerdict = "run"
+)
+
+// Valid indicates whether the value is a known member of the CommandLockResultRunVerdict enum.
+func (e CommandLockResultRunVerdict) Valid() bool {
+	switch e {
+	case CommandLockResultRunVerdictRun:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CommandLockResultWaitVerdict.
+const (
+	CommandLockResultWaitVerdictWait CommandLockResultWaitVerdict = "wait"
+)
+
+// Valid indicates whether the value is a known member of the CommandLockResultWaitVerdict enum.
+func (e CommandLockResultWaitVerdict) Valid() bool {
+	switch e {
+	case CommandLockResultWaitVerdictWait:
 		return true
 	default:
 		return false
@@ -698,45 +716,15 @@ func (e CouncilContext) Valid() bool {
 	}
 }
 
-// Defines values for CouncilConveneResult1Outcome.
+// Defines values for CouncilConveneResultConvenedOutcome.
 const (
-	Convened CouncilConveneResult1Outcome = "convened"
+	Convened CouncilConveneResultConvenedOutcome = "convened"
 )
 
-// Valid indicates whether the value is a known member of the CouncilConveneResult1Outcome enum.
-func (e CouncilConveneResult1Outcome) Valid() bool {
+// Valid indicates whether the value is a known member of the CouncilConveneResultConvenedOutcome enum.
+func (e CouncilConveneResultConvenedOutcome) Valid() bool {
 	switch e {
 	case Convened:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for CouncilStop0Stop.
-const (
-	CouncilStop0StopRounds CouncilStop0Stop = "rounds"
-)
-
-// Valid indicates whether the value is a known member of the CouncilStop0Stop enum.
-func (e CouncilStop0Stop) Valid() bool {
-	switch e {
-	case CouncilStop0StopRounds:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for CouncilStop1Stop.
-const (
-	CouncilStop1StopScore CouncilStop1Stop = "score"
-)
-
-// Valid indicates whether the value is a known member of the CouncilStop1Stop enum.
-func (e CouncilStop1Stop) Valid() bool {
-	switch e {
-	case CouncilStop1StopScore:
 		return true
 	default:
 		return false
@@ -755,6 +743,36 @@ func (e CouncilStopKind) Valid() bool {
 	case CouncilStopKindRounds:
 		return true
 	case CouncilStopKindScore:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CouncilStopRoundsStop.
+const (
+	CouncilStopRoundsStopRounds CouncilStopRoundsStop = "rounds"
+)
+
+// Valid indicates whether the value is a known member of the CouncilStopRoundsStop enum.
+func (e CouncilStopRoundsStop) Valid() bool {
+	switch e {
+	case CouncilStopRoundsStopRounds:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CouncilStopScoreStop.
+const (
+	CouncilStopScoreStopScore CouncilStopScoreStop = "score"
+)
+
+// Valid indicates whether the value is a known member of the CouncilStopScoreStop enum.
+func (e CouncilStopScoreStop) Valid() bool {
+	switch e {
+	case CouncilStopScoreStopScore:
 		return true
 	default:
 		return false
@@ -1022,13 +1040,37 @@ func (e GrantSignerSetBodyTo) Valid() bool {
 	}
 }
 
-// Defines values for GrantSignerSetResult0State.
+// Defines values for GrantSignerSetRequestTo.
 const (
-	NeedsApproval GrantSignerSetResult0State = "needs-approval"
+	GrantSignerSetRequestToHello GrantSignerSetRequestTo = "hello"
+	GrantSignerSetRequestToOrch  GrantSignerSetRequestTo = "orch"
+	GrantSignerSetRequestToPin   GrantSignerSetRequestTo = "pin"
+	GrantSignerSetRequestToTpm   GrantSignerSetRequestTo = "tpm"
 )
 
-// Valid indicates whether the value is a known member of the GrantSignerSetResult0State enum.
-func (e GrantSignerSetResult0State) Valid() bool {
+// Valid indicates whether the value is a known member of the GrantSignerSetRequestTo enum.
+func (e GrantSignerSetRequestTo) Valid() bool {
+	switch e {
+	case GrantSignerSetRequestToHello:
+		return true
+	case GrantSignerSetRequestToOrch:
+		return true
+	case GrantSignerSetRequestToPin:
+		return true
+	case GrantSignerSetRequestToTpm:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GrantSignerSetResultNeedsApprovalState.
+const (
+	NeedsApproval GrantSignerSetResultNeedsApprovalState = "needs-approval"
+)
+
+// Valid indicates whether the value is a known member of the GrantSignerSetResultNeedsApprovalState enum.
+func (e GrantSignerSetResultNeedsApprovalState) Valid() bool {
 	switch e {
 	case NeedsApproval:
 		return true
@@ -1037,13 +1079,13 @@ func (e GrantSignerSetResult0State) Valid() bool {
 	}
 }
 
-// Defines values for GrantSignerSetResult1State.
+// Defines values for GrantSignerSetResultReadyState.
 const (
-	Ready GrantSignerSetResult1State = "ready"
+	Ready GrantSignerSetResultReadyState = "ready"
 )
 
-// Valid indicates whether the value is a known member of the GrantSignerSetResult1State enum.
-func (e GrantSignerSetResult1State) Valid() bool {
+// Valid indicates whether the value is a known member of the GrantSignerSetResultReadyState enum.
+func (e GrantSignerSetResultReadyState) Valid() bool {
 	switch e {
 	case Ready:
 		return true
@@ -1052,28 +1094,28 @@ func (e GrantSignerSetResult1State) Valid() bool {
 	}
 }
 
-// Defines values for GrantSignerSetResult2State.
+// Defines values for GrantSignerSetResultSetState.
 const (
-	GrantSignerSetResult2StateSet GrantSignerSetResult2State = "set"
+	GrantSignerSetResultSetStateSet GrantSignerSetResultSetState = "set"
 )
 
-// Valid indicates whether the value is a known member of the GrantSignerSetResult2State enum.
-func (e GrantSignerSetResult2State) Valid() bool {
+// Valid indicates whether the value is a known member of the GrantSignerSetResultSetState enum.
+func (e GrantSignerSetResultSetState) Valid() bool {
 	switch e {
-	case GrantSignerSetResult2StateSet:
+	case GrantSignerSetResultSetStateSet:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for GrantTestResult0State.
+// Defines values for GrantTestResultAskedState.
 const (
-	Asked GrantTestResult0State = "asked"
+	Asked GrantTestResultAskedState = "asked"
 )
 
-// Valid indicates whether the value is a known member of the GrantTestResult0State enum.
-func (e GrantTestResult0State) Valid() bool {
+// Valid indicates whether the value is a known member of the GrantTestResultAskedState enum.
+func (e GrantTestResultAskedState) Valid() bool {
 	switch e {
 	case Asked:
 		return true
@@ -1082,13 +1124,13 @@ func (e GrantTestResult0State) Valid() bool {
 	}
 }
 
-// Defines values for GrantTestResult1State.
+// Defines values for GrantTestResultUsedState.
 const (
-	Used GrantTestResult1State = "used"
+	Used GrantTestResultUsedState = "used"
 )
 
-// Valid indicates whether the value is a known member of the GrantTestResult1State enum.
-func (e GrantTestResult1State) Valid() bool {
+// Valid indicates whether the value is a known member of the GrantTestResultUsedState enum.
+func (e GrantTestResultUsedState) Valid() bool {
 	switch e {
 	case Used:
 		return true
@@ -1265,13 +1307,13 @@ func (e KeyAlgorithm) Valid() bool {
 	}
 }
 
-// Defines values for LifecyclePlace0Kind.
+// Defines values for LifecyclePlaceHereKind.
 const (
-	Here LifecyclePlace0Kind = "here"
+	Here LifecyclePlaceHereKind = "here"
 )
 
-// Valid indicates whether the value is a known member of the LifecyclePlace0Kind enum.
-func (e LifecyclePlace0Kind) Valid() bool {
+// Valid indicates whether the value is a known member of the LifecyclePlaceHereKind enum.
+func (e LifecyclePlaceHereKind) Valid() bool {
 	switch e {
 	case Here:
 		return true
@@ -1280,15 +1322,15 @@ func (e LifecyclePlace0Kind) Valid() bool {
 	}
 }
 
-// Defines values for LifecyclePlace1Kind.
+// Defines values for LifecyclePlaceHostKind.
 const (
-	LifecyclePlace1KindHost LifecyclePlace1Kind = "host"
+	LifecyclePlaceHostKindHost LifecyclePlaceHostKind = "host"
 )
 
-// Valid indicates whether the value is a known member of the LifecyclePlace1Kind enum.
-func (e LifecyclePlace1Kind) Valid() bool {
+// Valid indicates whether the value is a known member of the LifecyclePlaceHostKind enum.
+func (e LifecyclePlaceHostKind) Valid() bool {
 	switch e {
-	case LifecyclePlace1KindHost:
+	case LifecyclePlaceHostKindHost:
 		return true
 	default:
 		return false
@@ -1646,6 +1688,36 @@ func (e OrchRuntime) Valid() bool {
 	case Deno:
 		return true
 	case Node:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OriginDecisionApproveDecision.
+const (
+	OriginDecisionApproveDecisionApprove OriginDecisionApproveDecision = "approve"
+)
+
+// Valid indicates whether the value is a known member of the OriginDecisionApproveDecision enum.
+func (e OriginDecisionApproveDecision) Valid() bool {
+	switch e {
+	case OriginDecisionApproveDecisionApprove:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OriginDecisionDenyDecision.
+const (
+	OriginDecisionDenyDecisionDeny OriginDecisionDenyDecision = "deny"
+)
+
+// Valid indicates whether the value is a known member of the OriginDecisionDenyDecision enum.
+func (e OriginDecisionDenyDecision) Valid() bool {
+	switch e {
+	case OriginDecisionDenyDecisionDeny:
 		return true
 	default:
 		return false
@@ -2219,36 +2291,6 @@ func (e PeerDriveResult10Action) Valid() bool {
 	}
 }
 
-// Defines values for PeerGrantBodyDecided0Decision.
-const (
-	PeerGrantBodyDecided0DecisionApprove PeerGrantBodyDecided0Decision = "approve"
-)
-
-// Valid indicates whether the value is a known member of the PeerGrantBodyDecided0Decision enum.
-func (e PeerGrantBodyDecided0Decision) Valid() bool {
-	switch e {
-	case PeerGrantBodyDecided0DecisionApprove:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for PeerGrantBodyDecided1Decision.
-const (
-	PeerGrantBodyDecided1DecisionDeny PeerGrantBodyDecided1Decision = "deny"
-)
-
-// Valid indicates whether the value is a known member of the PeerGrantBodyDecided1Decision enum.
-func (e PeerGrantBodyDecided1Decision) Valid() bool {
-	switch e {
-	case PeerGrantBodyDecided1DecisionDeny:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for PeerWorktreeBodyAction.
 const (
 	PeerWorktreeBodyActionLand   PeerWorktreeBodyAction = "land"
@@ -2264,6 +2306,42 @@ func (e PeerWorktreeBodyAction) Valid() bool {
 	case PeerWorktreeBodyActionRemove:
 		return true
 	case PeerWorktreeBodyActionReview:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PeerWorktreeRequestAction.
+const (
+	PeerWorktreeRequestActionLand   PeerWorktreeRequestAction = "land"
+	PeerWorktreeRequestActionRemove PeerWorktreeRequestAction = "remove"
+	PeerWorktreeRequestActionReview PeerWorktreeRequestAction = "review"
+)
+
+// Valid indicates whether the value is a known member of the PeerWorktreeRequestAction enum.
+func (e PeerWorktreeRequestAction) Valid() bool {
+	switch e {
+	case PeerWorktreeRequestActionLand:
+		return true
+	case PeerWorktreeRequestActionRemove:
+		return true
+	case PeerWorktreeRequestActionReview:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PresenceStamp.
+const (
+	N1 PresenceStamp = 1
+)
+
+// Valid indicates whether the value is a known member of the PresenceStamp enum.
+func (e PresenceStamp) Valid() bool {
+	switch e {
+	case N1:
 		return true
 	default:
 		return false
@@ -2441,48 +2519,48 @@ func (e ReapCandidateClassification) Valid() bool {
 	}
 }
 
-// Defines values for ReapCandidateOwnership0Kind.
+// Defines values for ReapOwnershipLeasedKind.
 const (
-	ReapCandidateOwnership0KindLeased ReapCandidateOwnership0Kind = "leased"
+	ReapOwnershipLeasedKindLeased ReapOwnershipLeasedKind = "leased"
 )
 
-// Valid indicates whether the value is a known member of the ReapCandidateOwnership0Kind enum.
-func (e ReapCandidateOwnership0Kind) Valid() bool {
+// Valid indicates whether the value is a known member of the ReapOwnershipLeasedKind enum.
+func (e ReapOwnershipLeasedKind) Valid() bool {
 	switch e {
-	case ReapCandidateOwnership0KindLeased:
+	case ReapOwnershipLeasedKindLeased:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for ReapCandidateOwnership1Kind.
+// Defines values for ReapOwnershipUnleasedKind.
 const (
-	ReapCandidateOwnership1KindUnleased ReapCandidateOwnership1Kind = "unleased"
+	ReapOwnershipUnleasedKindUnleased ReapOwnershipUnleasedKind = "unleased"
 )
 
-// Valid indicates whether the value is a known member of the ReapCandidateOwnership1Kind enum.
-func (e ReapCandidateOwnership1Kind) Valid() bool {
+// Valid indicates whether the value is a known member of the ReapOwnershipUnleasedKind enum.
+func (e ReapOwnershipUnleasedKind) Valid() bool {
 	switch e {
-	case ReapCandidateOwnership1KindUnleased:
+	case ReapOwnershipUnleasedKindUnleased:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for ReapCandidateOwnership1Reason.
+// Defines values for ReapOwnershipUnleasedReason.
 const (
-	ReapCandidateOwnership1ReasonHolderGone ReapCandidateOwnership1Reason = "holder-gone"
-	ReapCandidateOwnership1ReasonNone       ReapCandidateOwnership1Reason = "none"
+	ReapOwnershipUnleasedReasonHolderGone ReapOwnershipUnleasedReason = "holder-gone"
+	ReapOwnershipUnleasedReasonNone       ReapOwnershipUnleasedReason = "none"
 )
 
-// Valid indicates whether the value is a known member of the ReapCandidateOwnership1Reason enum.
-func (e ReapCandidateOwnership1Reason) Valid() bool {
+// Valid indicates whether the value is a known member of the ReapOwnershipUnleasedReason enum.
+func (e ReapOwnershipUnleasedReason) Valid() bool {
 	switch e {
-	case ReapCandidateOwnership1ReasonHolderGone:
+	case ReapOwnershipUnleasedReasonHolderGone:
 		return true
-	case ReapCandidateOwnership1ReasonNone:
+	case ReapOwnershipUnleasedReasonNone:
 		return true
 	default:
 		return false
@@ -2534,6 +2612,27 @@ func (e ReportPromptBodyDeliveryAction) Valid() bool {
 	case ReportPromptBodyDeliveryActionDispatch:
 		return true
 	case ReportPromptBodyDeliveryActionMessage:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReportPromptRequestDeliveryAction.
+const (
+	ReportPromptRequestDeliveryActionAnswer   ReportPromptRequestDeliveryAction = "answer"
+	ReportPromptRequestDeliveryActionDispatch ReportPromptRequestDeliveryAction = "dispatch"
+	ReportPromptRequestDeliveryActionMessage  ReportPromptRequestDeliveryAction = "message"
+)
+
+// Valid indicates whether the value is a known member of the ReportPromptRequestDeliveryAction enum.
+func (e ReportPromptRequestDeliveryAction) Valid() bool {
+	switch e {
+	case ReportPromptRequestDeliveryActionAnswer:
+		return true
+	case ReportPromptRequestDeliveryActionDispatch:
+		return true
+	case ReportPromptRequestDeliveryActionMessage:
 		return true
 	default:
 		return false
@@ -2756,15 +2855,15 @@ func (e SignerKind) Valid() bool {
 	}
 }
 
-// Defines values for SigningView0Kind.
+// Defines values for SigningViewOrchKind.
 const (
-	SigningView0KindOrch SigningView0Kind = "orch"
+	SigningViewOrchKindOrch SigningViewOrchKind = "orch"
 )
 
-// Valid indicates whether the value is a known member of the SigningView0Kind enum.
-func (e SigningView0Kind) Valid() bool {
+// Valid indicates whether the value is a known member of the SigningViewOrchKind enum.
+func (e SigningViewOrchKind) Valid() bool {
 	switch e {
-	case SigningView0KindOrch:
+	case SigningViewOrchKindOrch:
 		return true
 	default:
 		return false
@@ -2822,13 +2921,13 @@ func (e SpaceDeleteResultHome) Valid() bool {
 	}
 }
 
-// Defines values for SpaceFocusResult1Outcome.
+// Defines values for SpaceFocusResultFocusedOutcome.
 const (
-	Focused SpaceFocusResult1Outcome = "focused"
+	Focused SpaceFocusResultFocusedOutcome = "focused"
 )
 
-// Valid indicates whether the value is a known member of the SpaceFocusResult1Outcome enum.
-func (e SpaceFocusResult1Outcome) Valid() bool {
+// Valid indicates whether the value is a known member of the SpaceFocusResultFocusedOutcome enum.
+func (e SpaceFocusResultFocusedOutcome) Valid() bool {
 	switch e {
 	case Focused:
 		return true
@@ -2939,28 +3038,58 @@ func (e Subsystem) Valid() bool {
 	}
 }
 
-// Defines values for TabAction0Kind.
+// Defines values for TabActionCloseKind.
 const (
-	TabAction0KindList TabAction0Kind = "list"
+	TabActionCloseKindClose TabActionCloseKind = "close"
 )
 
-// Valid indicates whether the value is a known member of the TabAction0Kind enum.
-func (e TabAction0Kind) Valid() bool {
+// Valid indicates whether the value is a known member of the TabActionCloseKind enum.
+func (e TabActionCloseKind) Valid() bool {
 	switch e {
-	case TabAction0KindList:
+	case TabActionCloseKindClose:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for TabAction1Kind.
+// Defines values for TabActionFocusKind.
 const (
-	New TabAction1Kind = "new"
+	TabActionFocusKindFocus TabActionFocusKind = "focus"
 )
 
-// Valid indicates whether the value is a known member of the TabAction1Kind enum.
-func (e TabAction1Kind) Valid() bool {
+// Valid indicates whether the value is a known member of the TabActionFocusKind enum.
+func (e TabActionFocusKind) Valid() bool {
+	switch e {
+	case TabActionFocusKindFocus:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TabActionListKind.
+const (
+	TabActionListKindList TabActionListKind = "list"
+)
+
+// Valid indicates whether the value is a known member of the TabActionListKind enum.
+func (e TabActionListKind) Valid() bool {
+	switch e {
+	case TabActionListKindList:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TabActionNewKind.
+const (
+	New TabActionNewKind = "new"
+)
+
+// Valid indicates whether the value is a known member of the TabActionNewKind enum.
+func (e TabActionNewKind) Valid() bool {
 	switch e {
 	case New:
 		return true
@@ -2969,120 +3098,90 @@ func (e TabAction1Kind) Valid() bool {
 	}
 }
 
-// Defines values for TabAction2Kind.
+// Defines values for TabActionRenameKind.
 const (
-	TabAction2KindRename TabAction2Kind = "rename"
+	TabActionRenameKindRename TabActionRenameKind = "rename"
 )
 
-// Valid indicates whether the value is a known member of the TabAction2Kind enum.
-func (e TabAction2Kind) Valid() bool {
+// Valid indicates whether the value is a known member of the TabActionRenameKind enum.
+func (e TabActionRenameKind) Valid() bool {
 	switch e {
-	case TabAction2KindRename:
+	case TabActionRenameKindRename:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for TabAction3Kind.
+// Defines values for TabResultAnswerKind.
 const (
-	TabAction3KindClose TabAction3Kind = "close"
+	TabResultAnswerKindAnswer TabResultAnswerKind = "answer"
 )
 
-// Valid indicates whether the value is a known member of the TabAction3Kind enum.
-func (e TabAction3Kind) Valid() bool {
+// Valid indicates whether the value is a known member of the TabResultAnswerKind enum.
+func (e TabResultAnswerKind) Valid() bool {
 	switch e {
-	case TabAction3KindClose:
+	case TabResultAnswerKindAnswer:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for TabAction4Kind.
+// Defines values for TabResultAnswerReason.
 const (
-	TabAction4KindFocus TabAction4Kind = "focus"
+	TabResultAnswerReasonNoEnvironmentRole TabResultAnswerReason = "no-environment-role"
 )
 
-// Valid indicates whether the value is a known member of the TabAction4Kind enum.
-func (e TabAction4Kind) Valid() bool {
+// Valid indicates whether the value is a known member of the TabResultAnswerReason enum.
+func (e TabResultAnswerReason) Valid() bool {
 	switch e {
-	case TabAction4KindFocus:
+	case TabResultAnswerReasonNoEnvironmentRole:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for TabResult0Kind.
+// Defines values for TabResultCreatedKind.
 const (
-	TabResult0KindAnswer TabResult0Kind = "answer"
+	TabResultCreatedKindCreated TabResultCreatedKind = "created"
 )
 
-// Valid indicates whether the value is a known member of the TabResult0Kind enum.
-func (e TabResult0Kind) Valid() bool {
+// Valid indicates whether the value is a known member of the TabResultCreatedKind enum.
+func (e TabResultCreatedKind) Valid() bool {
 	switch e {
-	case TabResult0KindAnswer:
+	case TabResultCreatedKindCreated:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for TabResult0Reason.
+// Defines values for TabResultDoneKind.
 const (
-	TabResult0ReasonNoEnvironmentRole TabResult0Reason = "no-environment-role"
+	TabResultDoneKindDone TabResultDoneKind = "done"
 )
 
-// Valid indicates whether the value is a known member of the TabResult0Reason enum.
-func (e TabResult0Reason) Valid() bool {
+// Valid indicates whether the value is a known member of the TabResultDoneKind enum.
+func (e TabResultDoneKind) Valid() bool {
 	switch e {
-	case TabResult0ReasonNoEnvironmentRole:
+	case TabResultDoneKindDone:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for TabResult1Kind.
+// Defines values for TabResultListKind.
 const (
-	TabResult1KindList TabResult1Kind = "list"
+	TabResultListKindList TabResultListKind = "list"
 )
 
-// Valid indicates whether the value is a known member of the TabResult1Kind enum.
-func (e TabResult1Kind) Valid() bool {
+// Valid indicates whether the value is a known member of the TabResultListKind enum.
+func (e TabResultListKind) Valid() bool {
 	switch e {
-	case TabResult1KindList:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for TabResult2Kind.
-const (
-	TabResult2KindCreated TabResult2Kind = "created"
-)
-
-// Valid indicates whether the value is a known member of the TabResult2Kind enum.
-func (e TabResult2Kind) Valid() bool {
-	switch e {
-	case TabResult2KindCreated:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for TabResult3Kind.
-const (
-	TabResult3KindDone TabResult3Kind = "done"
-)
-
-// Valid indicates whether the value is a known member of the TabResult3Kind enum.
-func (e TabResult3Kind) Valid() bool {
-	switch e {
-	case TabResult3KindDone:
+	case TabResultListKindList:
 		return true
 	default:
 		return false
@@ -3191,13 +3290,13 @@ func (e TileFirstSplit) Valid() bool {
 	}
 }
 
-// Defines values for TileResult1Outcome.
+// Defines values for TileResultTiledOutcome.
 const (
-	Tiled TileResult1Outcome = "tiled"
+	Tiled TileResultTiledOutcome = "tiled"
 )
 
-// Valid indicates whether the value is a known member of the TileResult1Outcome enum.
-func (e TileResult1Outcome) Valid() bool {
+// Valid indicates whether the value is a known member of the TileResultTiledOutcome enum.
+func (e TileResultTiledOutcome) Valid() bool {
 	switch e {
 	case Tiled:
 		return true
@@ -3206,28 +3305,28 @@ func (e TileResult1Outcome) Valid() bool {
 	}
 }
 
-// Defines values for ToolGateResult0Ruling.
+// Defines values for ToolGateResultLockRuling.
 const (
-	ToolGateResult0RulingRun ToolGateResult0Ruling = "run"
+	Lock ToolGateResultLockRuling = "lock"
 )
 
-// Valid indicates whether the value is a known member of the ToolGateResult0Ruling enum.
-func (e ToolGateResult0Ruling) Valid() bool {
+// Valid indicates whether the value is a known member of the ToolGateResultLockRuling enum.
+func (e ToolGateResultLockRuling) Valid() bool {
 	switch e {
-	case ToolGateResult0RulingRun:
+	case Lock:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for ToolGateResult1Ruling.
+// Defines values for ToolGateResultRefuseRuling.
 const (
-	Refuse ToolGateResult1Ruling = "refuse"
+	Refuse ToolGateResultRefuseRuling = "refuse"
 )
 
-// Valid indicates whether the value is a known member of the ToolGateResult1Ruling enum.
-func (e ToolGateResult1Ruling) Valid() bool {
+// Valid indicates whether the value is a known member of the ToolGateResultRefuseRuling enum.
+func (e ToolGateResultRefuseRuling) Valid() bool {
 	switch e {
 	case Refuse:
 		return true
@@ -3236,15 +3335,15 @@ func (e ToolGateResult1Ruling) Valid() bool {
 	}
 }
 
-// Defines values for ToolGateResult2Ruling.
+// Defines values for ToolGateResultRunRuling.
 const (
-	Lock ToolGateResult2Ruling = "lock"
+	ToolGateResultRunRulingRun ToolGateResultRunRuling = "run"
 )
 
-// Valid indicates whether the value is a known member of the ToolGateResult2Ruling enum.
-func (e ToolGateResult2Ruling) Valid() bool {
+// Valid indicates whether the value is a known member of the ToolGateResultRunRuling enum.
+func (e ToolGateResultRunRuling) Valid() bool {
 	switch e {
-	case Lock:
+	case ToolGateResultRunRulingRun:
 		return true
 	default:
 		return false
@@ -3308,13 +3407,43 @@ func (e UpdateChannel) Valid() bool {
 	}
 }
 
-// Defines values for WaitUntil0Kind.
+// Defines values for WaitUntilRegisteredKind.
 const (
-	State WaitUntil0Kind = "state"
+	Registered WaitUntilRegisteredKind = "registered"
 )
 
-// Valid indicates whether the value is a known member of the WaitUntil0Kind enum.
-func (e WaitUntil0Kind) Valid() bool {
+// Valid indicates whether the value is a known member of the WaitUntilRegisteredKind enum.
+func (e WaitUntilRegisteredKind) Valid() bool {
+	switch e {
+	case Registered:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WaitUntilResultKind.
+const (
+	WaitUntilResultKindResult WaitUntilResultKind = "result"
+)
+
+// Valid indicates whether the value is a known member of the WaitUntilResultKind enum.
+func (e WaitUntilResultKind) Valid() bool {
+	switch e {
+	case WaitUntilResultKindResult:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WaitUntilStateKind.
+const (
+	State WaitUntilStateKind = "state"
+)
+
+// Valid indicates whether the value is a known member of the WaitUntilStateKind enum.
+func (e WaitUntilStateKind) Valid() bool {
 	switch e {
 	case State:
 		return true
@@ -3323,45 +3452,15 @@ func (e WaitUntil0Kind) Valid() bool {
 	}
 }
 
-// Defines values for WaitUntil1Kind.
+// Defines values for WaitUntilUpKind.
 const (
-	WaitUntil1KindUp WaitUntil1Kind = "up"
+	WaitUntilUpKindUp WaitUntilUpKind = "up"
 )
 
-// Valid indicates whether the value is a known member of the WaitUntil1Kind enum.
-func (e WaitUntil1Kind) Valid() bool {
+// Valid indicates whether the value is a known member of the WaitUntilUpKind enum.
+func (e WaitUntilUpKind) Valid() bool {
 	switch e {
-	case WaitUntil1KindUp:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for WaitUntil2Kind.
-const (
-	WaitUntil2KindResult WaitUntil2Kind = "result"
-)
-
-// Valid indicates whether the value is a known member of the WaitUntil2Kind enum.
-func (e WaitUntil2Kind) Valid() bool {
-	switch e {
-	case WaitUntil2KindResult:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for WaitUntil3Kind.
-const (
-	Registered WaitUntil3Kind = "registered"
-)
-
-// Valid indicates whether the value is a known member of the WaitUntil3Kind enum.
-func (e WaitUntil3Kind) Valid() bool {
-	switch e {
-	case Registered:
+	case WaitUntilUpKindUp:
 		return true
 	default:
 		return false
@@ -3383,45 +3482,45 @@ func (e WatchResultWatching) Valid() bool {
 	}
 }
 
-// Defines values for WorktreeActed0Action.
+// Defines values for WorktreeActedLandAction.
 const (
-	WorktreeActed0ActionReview WorktreeActed0Action = "review"
+	WorktreeActedLandActionLand WorktreeActedLandAction = "land"
 )
 
-// Valid indicates whether the value is a known member of the WorktreeActed0Action enum.
-func (e WorktreeActed0Action) Valid() bool {
+// Valid indicates whether the value is a known member of the WorktreeActedLandAction enum.
+func (e WorktreeActedLandAction) Valid() bool {
 	switch e {
-	case WorktreeActed0ActionReview:
+	case WorktreeActedLandActionLand:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for WorktreeActed1Action.
+// Defines values for WorktreeActedRemoveAction.
 const (
-	WorktreeActed1ActionLand WorktreeActed1Action = "land"
+	WorktreeActedRemoveActionRemove WorktreeActedRemoveAction = "remove"
 )
 
-// Valid indicates whether the value is a known member of the WorktreeActed1Action enum.
-func (e WorktreeActed1Action) Valid() bool {
+// Valid indicates whether the value is a known member of the WorktreeActedRemoveAction enum.
+func (e WorktreeActedRemoveAction) Valid() bool {
 	switch e {
-	case WorktreeActed1ActionLand:
+	case WorktreeActedRemoveActionRemove:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for WorktreeActed2Action.
+// Defines values for WorktreeActedReviewAction.
 const (
-	WorktreeActed2ActionRemove WorktreeActed2Action = "remove"
+	WorktreeActedReviewActionReview WorktreeActedReviewAction = "review"
 )
 
-// Valid indicates whether the value is a known member of the WorktreeActed2Action enum.
-func (e WorktreeActed2Action) Valid() bool {
+// Valid indicates whether the value is a known member of the WorktreeActedReviewAction enum.
+func (e WorktreeActedReviewAction) Valid() bool {
 	switch e {
-	case WorktreeActed2ActionRemove:
+	case WorktreeActedReviewActionReview:
 		return true
 	default:
 		return false
@@ -3491,24 +3590,54 @@ func (e WorktreeProvider) Valid() bool {
 	}
 }
 
+// Defines values for WorktreesCleanedDoneOutcome.
+const (
+	Cleaned WorktreesCleanedDoneOutcome = "cleaned"
+)
+
+// Valid indicates whether the value is a known member of the WorktreesCleanedDoneOutcome enum.
+func (e WorktreesCleanedDoneOutcome) Valid() bool {
+	switch e {
+	case Cleaned:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorktreesRefusedOutcome.
+const (
+	Refused WorktreesRefusedOutcome = "refused"
+)
+
+// Valid indicates whether the value is a known member of the WorktreesRefusedOutcome enum.
+func (e WorktreesRefusedOutcome) Valid() bool {
+	switch e {
+	case Refused:
+		return true
+	default:
+		return false
+	}
+}
+
 // Aborted What an abort did: the turn cancelled, or why abort does not apply to that agent.
 type Aborted struct {
 	union json.RawMessage
 }
 
-// Aborted0 defines model for Aborted.0.
-type Aborted0 struct {
-	// Outcome Selects the aborted outcome.
-	Outcome Aborted0Outcome `json:"outcome"`
+// AbortedAborted The turn was aborted.
+type AbortedAborted struct {
+	// Outcome Discriminator: the outcome is aborted.
+	Outcome AbortedAbortedOutcome `json:"outcome"`
 }
 
-// Aborted0Outcome Selects the aborted outcome.
-type Aborted0Outcome string
+// AbortedAbortedOutcome Discriminator: the outcome is aborted.
+type AbortedAbortedOutcome string
 
-// Aborted1 defines model for Aborted.1.
-type Aborted1 struct {
-	// Outcome Selects the answer outcome.
-	Outcome Aborted1Outcome `json:"outcome"`
+// AbortedAnswer Abort does not apply, with its reason and explanation.
+type AbortedAnswer struct {
+	// Outcome Discriminator: the outcome is an answer.
+	Outcome AbortedAnswerOutcome `json:"outcome"`
 
 	// Reason Why a pane verb does not apply: the agent has no pane, or its environment holds no role for it.
 	Reason PaneAnswerReason `json:"reason"`
@@ -3517,8 +3646,8 @@ type Aborted1 struct {
 	Text string `json:"text"`
 }
 
-// Aborted1Outcome Selects the answer outcome.
-type Aborted1Outcome string
+// AbortedAnswerOutcome Discriminator: the outcome is an answer.
+type AbortedAnswerOutcome string
 
 // Accepted A write the daemon accepted, with its id and how it will be delivered.
 type Accepted struct {
@@ -3535,11 +3664,17 @@ type Accepted struct {
 // AcceptedAccepted Always true: the daemon accepted the write.
 type AcceptedAccepted bool
 
+// AckRequest defines model for AckRequest.
+type AckRequest struct {
+	// Id The id of the notice to acknowledge.
+	Id string `json:"id"`
+}
+
 // AdapterId The id of one harness adapter an agent runs under.
 type AdapterId string
 
-// AdmitModelBody The request body of admit-model. Admit a model on a harness by orch policy and the catalogue, and give the spec it runs as.
-type AdmitModelBody struct {
+// AdmitModelRequest defines model for AdmitModelRequest.
+type AdmitModelRequest struct {
 	// Agent The running agent the model is for, or null for a launch.
 	Agent *string `json:"agent"`
 
@@ -3631,10 +3766,121 @@ type AdoptAgentBody struct {
 	Worktree *AgentWorktree `json:"worktree,omitempty"`
 }
 
+// AdoptAgentRequest defines model for AdoptAgentRequest.
+type AdoptAgentRequest struct {
+	// Actor The id of the agent making the write, stamped by orchd from the caller's credential.
+	Actor *string `json:"actor,omitempty"`
+
+	// ActorIsOperator Whether the acting caller is the operator.
+	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+
+	// ActorSpace The space the acting agent sits in, when it sits in one.
+	ActorSpace *string `json:"actorSpace,omitempty"`
+
+	// BackendId The id of the plexer backend that holds the agent.
+	BackendId string `json:"backendId"`
+
+	// Caller What a calling process says about itself: the id it was launched with, the harness session it sits in, and its process id.
+	Caller *Caller `json:"caller,omitempty"`
+
+	// CrossSpace Whether the write reaches across spaces. Only the operator may.
+	CrossSpace *bool `json:"crossSpace,omitempty"`
+
+	// Cwd Working directory the agent runs in.
+	Cwd string `json:"cwd"`
+
+	// Extension Name of the orch extension that drives the agent's harness, when one is set.
+	Extension *string `json:"extension,omitempty"`
+
+	// Form One way a harness runs: tui, oneshot, acp, or server.
+	Form FormId `json:"form"`
+
+	// Handle The plexer handle of the agent's pane.
+	Handle string `json:"handle"`
+
+	// HarnessId Id of the harness the agent runs on.
+	HarnessId string `json:"harnessId"`
+
+	// Key The key that identifies the agent on the daemon.
+	Key string `json:"key"`
+
+	// Lane The lane the agent works in, when one is set.
+	Lane *string `json:"lane,omitempty"`
+
+	// Model The model the agent runs on.
+	Model string `json:"model"`
+
+	// Name The name the agent is known by.
+	Name string `json:"name"`
+
+	// Now Epoch milliseconds the registration is stamped with, when the caller supplies one.
+	Now *float64 `json:"now,omitempty"`
+
+	// Origin Where a spawn requested from a linked host came from, when it came from one.
+	Origin *struct {
+		// AskedBy A host id off the wire: checked here, a `HostId` from here on.
+		AskedBy HostId `json:"askedBy"`
+
+		// Spawner Name of the agent on the asking host that requested the spawn, or null for none.
+		Spawner *string `json:"spawner"`
+	} `json:"origin,omitempty"`
+
+	// Owner Name of the agent that owns this one, when one is recorded.
+	Owner *string `json:"owner,omitempty"`
+
+	// ReadOnly A read-only agent's scope: the one directory it may write in, absolute, or null for none.
+	ReadOnly *ReadOnlySpawn `json:"readOnly,omitempty"`
+
+	// Space Name of the space the agent is grouped under, when one is set.
+	Space *string `json:"space,omitempty"`
+
+	// Spawner Name of the agent that spawned this one, or null when none did.
+	Spawner *string `json:"spawner"`
+
+	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
+	Steal *bool `json:"steal,omitempty"`
+
+	// Thinking A thinking effort a model may run at, named after the model id in orch's ladder token.
+	Thinking *ThinkingLevel `json:"thinking,omitempty"`
+
+	// Worker True when the agent is an orch worker reporting to a lead orch.
+	Worker *bool `json:"worker,omitempty"`
+
+	// Worktree The git worktree an agent runs in: its path, its branch, the base it was cut from, and the provider that made it.
+	Worktree *AgentWorktree `json:"worktree,omitempty"`
+}
+
 // AdoptBody The request body of adopt. Record agents found in panes, named or all, as the caller's leases.
 type AdoptBody struct {
 	// All Whether to adopt every agent found on this machine, rather than the named targets.
 	All *bool `json:"all,omitempty"`
+
+	// CrossSpace Whether the write reaches across spaces. Only the operator may.
+	CrossSpace *bool `json:"crossSpace,omitempty"`
+
+	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
+	Steal *bool `json:"steal,omitempty"`
+
+	// Targets The agents to adopt, by target, when some are named.
+	Targets *[]string `json:"targets,omitempty"`
+}
+
+// AdoptRequest defines model for AdoptRequest.
+type AdoptRequest struct {
+	// Actor The id of the agent making the write, stamped by orchd from the caller's credential.
+	Actor *string `json:"actor,omitempty"`
+
+	// ActorIsOperator Whether the acting caller is the operator.
+	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+
+	// ActorSpace The space the acting agent sits in, when it sits in one.
+	ActorSpace *string `json:"actorSpace,omitempty"`
+
+	// All Whether to adopt every agent found on this machine, rather than the named targets.
+	All *bool `json:"all,omitempty"`
+
+	// Caller What a calling process says about itself: the id it was launched with, the harness session it sits in, and its process id.
+	Caller *Caller `json:"caller,omitempty"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
 	CrossSpace *bool `json:"crossSpace,omitempty"`
@@ -3659,6 +3905,30 @@ type AdoptResult struct {
 		// Name Name of the agent the lease operation acted on.
 		Name string `json:"name"`
 	} `json:"results"`
+}
+
+// AgentClosedRequest defines model for AgentClosedRequest.
+type AgentClosedRequest struct {
+	// Actor The id of the agent making the write, stamped by orchd from the caller's credential.
+	Actor *string `json:"actor,omitempty"`
+
+	// ActorIsOperator Whether the acting caller is the operator.
+	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+
+	// ActorSpace The space the acting agent sits in, when it sits in one.
+	ActorSpace *string `json:"actorSpace,omitempty"`
+
+	// Caller What a calling process says about itself: the id it was launched with, the harness session it sits in, and its process id.
+	Caller *Caller `json:"caller,omitempty"`
+
+	// CrossSpace Whether the write reaches across spaces. Only the operator may.
+	CrossSpace *bool `json:"crossSpace,omitempty"`
+
+	// Key The key of the agent that closed.
+	Key string `json:"key"`
+
+	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
+	Steal *bool `json:"steal,omitempty"`
 }
 
 // AgentClosedResult The result of agent-closed. End an agent where it runs and record the ending.
@@ -3703,60 +3973,45 @@ type AgentPaneBody struct {
 	Steal *bool `json:"steal,omitempty"`
 }
 
+// AgentPaneRequest defines model for AgentPaneRequest.
+type AgentPaneRequest struct {
+	// Action What a pane verb does to the pane an agent sits in, where the agent runs. `move` to a null tab opens a new one; a null split lets the tiling planner pick. `group` only reads which group the pane is in.
+	Action PaneAction `json:"action"`
+
+	// Actor The id of the agent making the write, stamped by orchd from the caller's credential.
+	Actor *string `json:"actor,omitempty"`
+
+	// ActorIsOperator Whether the acting caller is the operator.
+	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+
+	// ActorSpace The space the acting agent sits in, when it sits in one.
+	ActorSpace *string `json:"actorSpace,omitempty"`
+
+	// Caller What a calling process says about itself: the id it was launched with, the harness session it sits in, and its process id.
+	Caller *Caller `json:"caller,omitempty"`
+
+	// CrossSpace Whether the write reaches across spaces. Only the operator may.
+	CrossSpace *bool `json:"crossSpace,omitempty"`
+
+	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
+	Steal *bool `json:"steal,omitempty"`
+
+	// Target The agent whose pane is worked, as the caller names it.
+	Target string `json:"target"`
+}
+
 // AgentRead What a caller asks to read of one agent.
 type AgentRead struct {
 	union json.RawMessage
 }
 
-// AgentRead0 defines model for AgentRead.0.
-type AgentRead0 struct {
-	// Kind Reads the agent's result.
-	Kind AgentRead0Kind `json:"kind"`
-}
-
-// AgentRead0Kind Reads the agent's result.
-type AgentRead0Kind string
-
-// AgentRead1 defines model for AgentRead.1.
-type AgentRead1 struct {
-	// Kind Reads the last lines of the agent's session.
-	Kind AgentRead1Kind `json:"kind"`
-
-	// Lines How many lines to read.
-	Lines int64 `json:"lines"`
-}
-
-// AgentRead1Kind Reads the last lines of the agent's session.
-type AgentRead1Kind string
-
-// AgentRead2 defines model for AgentRead.2.
-type AgentRead2 struct {
-	// Kind Reads the agent's session view.
-	Kind AgentRead2Kind `json:"kind"`
-}
-
-// AgentRead2Kind Reads the agent's session view.
-type AgentRead2Kind string
-
-// AgentRead3 defines model for AgentRead.3.
-type AgentRead3 struct {
-	// Kind Reads the agent's screen.
-	Kind AgentRead3Kind `json:"kind"`
-
-	// Lines How many lines of the screen to read.
-	Lines int64 `json:"lines"`
-}
-
-// AgentRead3Kind Reads the agent's screen.
-type AgentRead3Kind string
-
-// AgentRead4 defines model for AgentRead.4.
-type AgentRead4 struct {
+// AgentReadLog A request to read the agent's log records.
+type AgentReadLog struct {
 	// Dispatch Only the records of this dispatch.
 	Dispatch *string `json:"dispatch,omitempty"`
 
-	// Kind Reads the agent's log records.
-	Kind AgentRead4Kind `json:"kind"`
+	// Kind Discriminator: reads the agent's log records.
+	Kind AgentReadLogKind `json:"kind"`
 
 	// Level A log severity: error, warn, info, debug, or trace.
 	Level *LogLevel `json:"level,omitempty"`
@@ -3765,8 +4020,20 @@ type AgentRead4 struct {
 	Since *float64 `json:"since,omitempty"`
 }
 
-// AgentRead4Kind Reads the agent's log records.
-type AgentRead4Kind string
+// AgentReadLogKind Discriminator: reads the agent's log records.
+type AgentReadLogKind string
+
+// AgentReadRequest defines model for AgentReadRequest.
+type AgentReadRequest struct {
+	// Caller What a calling process says about itself: the id it was launched with, the harness session it sits in, and its process id.
+	Caller Caller `json:"caller"`
+
+	// Key The key of the agent to read.
+	Key string `json:"key"`
+
+	// Read What a caller asks to read of one agent.
+	Read AgentRead `json:"read"`
+}
 
 // AgentReadResult The result of agent-read. Read an agent's result, tail or session, here or over its host's link.
 type AgentReadResult struct {
@@ -3777,27 +4044,122 @@ type AgentReadResult struct {
 	Reading AgentReading `json:"reading"`
 }
 
+// AgentReadResultVariant A request to read the agent's result.
+type AgentReadResultVariant struct {
+	// Kind Discriminator: reads the agent's result.
+	Kind AgentReadResultVariantKind `json:"kind"`
+}
+
+// AgentReadResultVariantKind Discriminator: reads the agent's result.
+type AgentReadResultVariantKind string
+
+// AgentReadScreen A request to read the agent's screen.
+type AgentReadScreen struct {
+	// Kind Discriminator: reads the agent's screen.
+	Kind AgentReadScreenKind `json:"kind"`
+
+	// Lines How many lines of the screen to read.
+	Lines int64 `json:"lines"`
+}
+
+// AgentReadScreenKind Discriminator: reads the agent's screen.
+type AgentReadScreenKind string
+
+// AgentReadSession A request to read the agent's session view.
+type AgentReadSession struct {
+	// Kind Discriminator: reads the agent's session view.
+	Kind AgentReadSessionKind `json:"kind"`
+}
+
+// AgentReadSessionKind Discriminator: reads the agent's session view.
+type AgentReadSessionKind string
+
+// AgentReadTail A request to read the last lines of the agent's session.
+type AgentReadTail struct {
+	// Kind Discriminator: reads the last lines of the agent's session.
+	Kind AgentReadTailKind `json:"kind"`
+
+	// Lines How many lines to read.
+	Lines int64 `json:"lines"`
+}
+
+// AgentReadTailKind Discriminator: reads the last lines of the agent's session.
+type AgentReadTailKind string
+
 // AgentReading The answer to an agent read, from the orchd whose store holds the agent.
 type AgentReading struct {
 	union json.RawMessage
 }
 
-// AgentReading0 defines model for AgentReading.0.
-type AgentReading0 struct {
-	// Kind The answer to a result read.
-	Kind AgentReading0Kind `json:"kind"`
+// AgentReadingLog The answer to a log read.
+type AgentReadingLog struct {
+	// Kind Discriminator: the answer to a log read.
+	Kind AgentReadingLogKind `json:"kind"`
 
-	// Lookup Whether the agent's result was found.
-	Lookup AgentReading_0_Lookup `json:"lookup"`
+	// Records The log records read, oldest first.
+	Records []LogRecord `json:"records"`
 }
 
-// AgentReading0Kind The answer to a result read.
-type AgentReading0Kind string
+// AgentReadingLogKind Discriminator: the answer to a log read.
+type AgentReadingLogKind string
 
-// AgentReading0Lookup0 defines model for AgentReading.0.Lookup.0.
-type AgentReading0Lookup0 struct {
-	// Kind Marks a lookup that found the result.
-	Kind AgentReading0Lookup0Kind `json:"kind"`
+// AgentReadingResult The answer to a result read.
+type AgentReadingResult struct {
+	// Kind Discriminator: the answer to a result read.
+	Kind AgentReadingResultKind `json:"kind"`
+
+	// Lookup Whether the agent's result was found.
+	Lookup AgentResultLookup `json:"lookup"`
+}
+
+// AgentReadingResultKind Discriminator: the answer to a result read.
+type AgentReadingResultKind string
+
+// AgentReadingScreen The answer to a screen read.
+type AgentReadingScreen struct {
+	// Kind Discriminator: the answer to a screen read.
+	Kind AgentReadingScreenKind `json:"kind"`
+
+	// Lookup Whether the agent's screen was read.
+	Lookup AgentScreenLookup `json:"lookup"`
+}
+
+// AgentReadingScreenKind Discriminator: the answer to a screen read.
+type AgentReadingScreenKind string
+
+// AgentReadingSession The answer to a session read.
+type AgentReadingSession struct {
+	// Kind Discriminator: the answer to a session read.
+	Kind AgentReadingSessionKind `json:"kind"`
+
+	// Lookup Whether the agent's session was found.
+	Lookup AgentSessionLookup `json:"lookup"`
+}
+
+// AgentReadingSessionKind Discriminator: the answer to a session read.
+type AgentReadingSessionKind string
+
+// AgentReadingTail The answer to a tail read.
+type AgentReadingTail struct {
+	// Kind Discriminator: the answer to a tail read.
+	Kind AgentReadingTailKind `json:"kind"`
+
+	// Lookup Whether the agent's session was found for the tail.
+	Lookup AgentTailLookup `json:"lookup"`
+}
+
+// AgentReadingTailKind Discriminator: the answer to a tail read.
+type AgentReadingTailKind string
+
+// AgentResultLookup Whether the agent's result was found.
+type AgentResultLookup struct {
+	union json.RawMessage
+}
+
+// AgentResultLookupFound Marks a lookup that found the result.
+type AgentResultLookupFound struct {
+	// Kind Discriminator: Marks a lookup that found the result.
+	Kind AgentResultLookupFoundKind `json:"kind"`
 
 	// Payload The result, in the shape its source gave it.
 	Payload *JsonValue `json:"payload"`
@@ -3806,125 +4168,58 @@ type AgentReading0Lookup0 struct {
 	Source ResultSource `json:"source"`
 }
 
-// AgentReading0Lookup0Kind Marks a lookup that found the result.
-type AgentReading0Lookup0Kind string
+// AgentResultLookupFoundKind Discriminator: Marks a lookup that found the result.
+type AgentResultLookupFoundKind string
 
-// AgentReading_0_Lookup Whether the agent's result was found.
-type AgentReading_0_Lookup struct {
+// AgentRole A role an agent plays: lead or worker.
+type AgentRole string
+
+// AgentScreenLookup Whether the agent's screen was read.
+type AgentScreenLookup struct {
 	union json.RawMessage
 }
 
-// AgentReading1 defines model for AgentReading.1.
-type AgentReading1 struct {
-	// Kind The answer to a tail read.
-	Kind AgentReading1Kind `json:"kind"`
+// AgentScreenLookupFound A lookup that found the screen.
+type AgentScreenLookupFound struct {
+	// Handle The handle of the pane the screen was read from.
+	Handle string `json:"handle"`
 
-	// Lookup Whether the agent's session was found for the tail.
-	Lookup AgentReading_1_Lookup `json:"lookup"`
+	// Kind Discriminator: marks a lookup that found the screen.
+	Kind AgentScreenLookupFoundKind `json:"kind"`
+
+	// Text The text on the screen.
+	Text string `json:"text"`
 }
 
-// AgentReading1Kind The answer to a tail read.
-type AgentReading1Kind string
+// AgentScreenLookupFoundKind Discriminator: marks a lookup that found the screen.
+type AgentScreenLookupFoundKind string
 
-// AgentReading1Lookup0 defines model for AgentReading.1.Lookup.0.
-type AgentReading1Lookup0 struct {
-	// Kind Marks a lookup that found the session.
-	Kind AgentReading1Lookup0Kind `json:"kind"`
-
-	// SessionPath The path of the agent's session file, or null when it has none.
-	SessionPath *string `json:"sessionPath"`
-
-	// View Supplementary display data an adapter recovers from an agent's native session output.
-	View SessionView `json:"view"`
-}
-
-// AgentReading1Lookup0Kind Marks a lookup that found the session.
-type AgentReading1Lookup0Kind string
-
-// AgentReading_1_Lookup Whether the agent's session was found for the tail.
-type AgentReading_1_Lookup struct {
+// AgentSessionLookup Whether the agent's session was found.
+type AgentSessionLookup struct {
 	union json.RawMessage
 }
 
-// AgentReading2 defines model for AgentReading.2.
-type AgentReading2 struct {
-	// Kind The answer to a session read.
-	Kind AgentReading2Kind `json:"kind"`
-
-	// Lookup Whether the agent's session was found.
-	Lookup AgentReading_2_Lookup `json:"lookup"`
-}
-
-// AgentReading2Kind The answer to a session read.
-type AgentReading2Kind string
-
-// AgentReading2Lookup0 defines model for AgentReading.2.Lookup.0.
-type AgentReading2Lookup0 struct {
-	// Kind Marks a lookup that found the session.
-	Kind AgentReading2Lookup0Kind `json:"kind"`
+// AgentSessionLookupFound Marks a lookup that found the session.
+type AgentSessionLookupFound struct {
+	// Kind Discriminator: Marks a lookup that found the session.
+	Kind AgentSessionLookupFoundKind `json:"kind"`
 
 	// SessionPath The path of the agent's session file.
 	SessionPath string       `json:"sessionPath"`
 	View        *SessionView `json:"view"`
 }
 
-// AgentReading2Lookup0Kind Marks a lookup that found the session.
-type AgentReading2Lookup0Kind string
-
-// AgentReading_2_Lookup Whether the agent's session was found.
-type AgentReading_2_Lookup struct {
-	union json.RawMessage
-}
-
-// AgentReading3 defines model for AgentReading.3.
-type AgentReading3 struct {
-	// Kind The answer to a screen read.
-	Kind AgentReading3Kind `json:"kind"`
-
-	// Lookup Whether the agent's screen was read.
-	Lookup AgentReading_3_Lookup `json:"lookup"`
-}
-
-// AgentReading3Kind The answer to a screen read.
-type AgentReading3Kind string
-
-// AgentReading3Lookup0 defines model for AgentReading.3.Lookup.0.
-type AgentReading3Lookup0 struct {
-	// Handle The handle of the pane the screen was read from.
-	Handle string `json:"handle"`
-
-	// Kind Marks a lookup that found the screen.
-	Kind AgentReading3Lookup0Kind `json:"kind"`
-
-	// Text The text on the screen.
-	Text string `json:"text"`
-}
-
-// AgentReading3Lookup0Kind Marks a lookup that found the screen.
-type AgentReading3Lookup0Kind string
-
-// AgentReading_3_Lookup Whether the agent's screen was read.
-type AgentReading_3_Lookup struct {
-	union json.RawMessage
-}
-
-// AgentReading4 defines model for AgentReading.4.
-type AgentReading4 struct {
-	// Kind The answer to a log read.
-	Kind AgentReading4Kind `json:"kind"`
-
-	// Records The log records read, oldest first.
-	Records []LogRecord `json:"records"`
-}
-
-// AgentReading4Kind The answer to a log read.
-type AgentReading4Kind string
-
-// AgentRole A role an agent plays: lead or worker.
-type AgentRole string
+// AgentSessionLookupFoundKind Discriminator: Marks a lookup that found the session.
+type AgentSessionLookupFoundKind string
 
 // AgentState The state an agent is in: idle, working, waiting, blocked, asking, done, error, aborted, exited, or unknown.
 type AgentState string
+
+// AgentStatusRequest defines model for AgentStatusRequest.
+type AgentStatusRequest struct {
+	// Target The agent whose status is read, as the caller names it.
+	Target string `json:"target"`
+}
 
 // AgentStatusResult The result of agent-status. Read one agent's status row.
 type AgentStatusResult struct {
@@ -4014,6 +4309,26 @@ type AgentStatusRow struct {
 	// UpdatedAt When this status was last updated, as a Unix time in milliseconds.
 	UpdatedAt float64 `json:"updatedAt"`
 }
+
+// AgentTailLookup Whether the agent's session was found for the tail.
+type AgentTailLookup struct {
+	union json.RawMessage
+}
+
+// AgentTailLookupFound Marks a lookup that found the session.
+type AgentTailLookupFound struct {
+	// Kind Discriminator: Marks a lookup that found the session.
+	Kind AgentTailLookupFoundKind `json:"kind"`
+
+	// SessionPath The path of the agent's session file, or null when it has none.
+	SessionPath *string `json:"sessionPath"`
+
+	// View Supplementary display data an adapter recovers from an agent's native session output.
+	View SessionView `json:"view"`
+}
+
+// AgentTailLookupFoundKind Discriminator: Marks a lookup that found the session.
+type AgentTailLookupFoundKind string
 
 // AgentView One agent, with its identity, holder, environment and tuning kept as separate facts.
 type AgentView struct {
@@ -4106,6 +4421,21 @@ type AgentWaitBody struct {
 	Until WaitUntil `json:"until"`
 }
 
+// AgentWaitRequest defines model for AgentWaitRequest.
+type AgentWaitRequest struct {
+	// Caller What a calling process says about itself: the id it was launched with, the harness session it sits in, and its process id.
+	Caller Caller `json:"caller"`
+
+	// Target The agent to wait for, as the caller names it.
+	Target string `json:"target"`
+
+	// TimeoutMs How long to wait, in milliseconds, before answering.
+	TimeoutMs int64 `json:"timeoutMs"`
+
+	// Until What the wait holds for.
+	Until WaitUntil `json:"until"`
+}
+
 // AgentWorktree The git worktree an agent runs in: its path, its branch, the base it was cut from, and the provider that made it.
 type AgentWorktree struct {
 	// Base Ref the worktree's branch was created from.
@@ -4136,6 +4466,42 @@ type AgentWorktreeBody struct {
 // AgentWorktreeBodyAction What to do with the worktree: land its branch on its base, or remove it.
 type AgentWorktreeBodyAction string
 
+// AgentWorktreeRequest defines model for AgentWorktreeRequest.
+type AgentWorktreeRequest struct {
+	// Action What to do with the worktree: land its branch on its base, or remove it.
+	Action AgentWorktreeRequestAction `json:"action"`
+
+	// Actor The id of the agent making the write, stamped by orchd from the caller's credential.
+	Actor *string `json:"actor,omitempty"`
+
+	// ActorIsOperator Whether the acting caller is the operator.
+	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+
+	// ActorSpace The space the acting agent sits in, when it sits in one.
+	ActorSpace *string `json:"actorSpace,omitempty"`
+
+	// Caller What a calling process says about itself: the id it was launched with, the harness session it sits in, and its process id.
+	Caller *Caller `json:"caller,omitempty"`
+
+	// CrossSpace Whether the write reaches across spaces. Only the operator may.
+	CrossSpace *bool `json:"crossSpace,omitempty"`
+
+	// Key The key of the agent whose worktree is acted on.
+	Key string `json:"key"`
+
+	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
+	Steal *bool `json:"steal,omitempty"`
+}
+
+// AgentWorktreeRequestAction What to do with the worktree: land its branch on its base, or remove it.
+type AgentWorktreeRequestAction string
+
+// AttachRequest defines model for AttachRequest.
+type AttachRequest struct {
+	// Key The key of the agent to attach to.
+	Key string `json:"key"`
+}
+
 // AttachResult The result of attach. Bind this connection's delivery link for an agent and report its open outbox count.
 type AttachResult struct {
 	// Attached Whether the agent was attached.
@@ -4148,6 +4514,21 @@ type AttachResult struct {
 // AttachResultAttached Whether the agent was attached.
 type AttachResultAttached bool
 
+// AttachScreenRequest defines model for AttachScreenRequest.
+type AttachScreenRequest struct {
+	// Caller What a calling process says about itself: the id it was launched with, the harness session it sits in, and its process id.
+	Caller Caller `json:"caller"`
+
+	// Cols The width of the screen, in columns.
+	Cols int64 `json:"cols"`
+
+	// Key The key of the agent whose screen is streamed.
+	Key string `json:"key"`
+
+	// Rows The height of the screen, in rows.
+	Rows int64 `json:"rows"`
+}
+
 // AttachScreenResult The result of attach-screen. Stream an agent's screen, a snapshot first, here or relayed over its host's link.
 type AttachScreenResult struct {
 	// Host The host name.
@@ -4157,46 +4538,58 @@ type AttachScreenResult struct {
 	Linked bool `json:"linked"`
 }
 
-// AwaitAnswerResult The result of await-answer. Long-poll one question for its answer.
+// AwaitAnswerRequest defines model for AwaitAnswerRequest.
+type AwaitAnswerRequest struct {
+	// AgentId The id of the agent that asked the question.
+	AgentId string `json:"agentId"`
+
+	// QuestionId The id of the question awaiting an answer.
+	QuestionId string `json:"questionId"`
+
+	// WaitMs How long to wait for the answer, in milliseconds.
+	WaitMs int64 `json:"waitMs"`
+}
+
+// AwaitAnswerResult The result of waiting for an answer to a question.
 type AwaitAnswerResult struct {
 	union json.RawMessage
 }
 
-// AwaitAnswerResult0 defines model for AwaitAnswerResult.0.
-type AwaitAnswerResult0 struct {
+// AwaitAnswerResultAnswered The question was answered.
+type AwaitAnswerResultAnswered struct {
 	// Answer The answer value.
 	Answer string `json:"answer"`
 
 	// OptionId The option id value.
 	OptionId *string `json:"optionId"`
 
-	// State The state.
-	State AwaitAnswerResult0State `json:"state"`
+	// State Discriminator: the question was answered.
+	State AwaitAnswerResultAnsweredState `json:"state"`
 }
 
-// AwaitAnswerResult0State The state.
-type AwaitAnswerResult0State string
+// AwaitAnswerResultAnsweredState Discriminator: the question was answered.
+type AwaitAnswerResultAnsweredState string
 
-// AwaitAnswerResult1 defines model for AwaitAnswerResult.1.
-type AwaitAnswerResult1 struct {
-	// State The state.
-	State AwaitAnswerResult1State `json:"state"`
+// AwaitAnswerResultDropped The question was dropped before it was answered.
+type AwaitAnswerResultDropped struct {
+	// State Discriminator: the question was dropped.
+	State AwaitAnswerResultDroppedState `json:"state"`
 }
 
-// AwaitAnswerResult1State The state.
-type AwaitAnswerResult1State string
+// AwaitAnswerResultDroppedState Discriminator: the question was dropped.
+type AwaitAnswerResultDroppedState string
 
-// AwaitAnswerResult2 defines model for AwaitAnswerResult.2.
-type AwaitAnswerResult2 struct {
-	// State The state.
-	State AwaitAnswerResult2State `json:"state"`
+// AwaitAnswerResultPending The question had no answer before the wait ended.
+type AwaitAnswerResultPending struct {
+	// State Discriminator: no answer arrived before the wait ended.
+	State AwaitAnswerResultPendingState `json:"state"`
 }
 
-// AwaitAnswerResult2State The state.
-type AwaitAnswerResult2State string
+// AwaitAnswerResultPendingState Discriminator: no answer arrived before the wait ended.
+type AwaitAnswerResultPendingState string
 
-// AwaitPushesBody The request body of await-pushes. Long-poll a session's first monitor lines and deliveries.
-type AwaitPushesBody struct {
+// AwaitPushesRequest defines model for AwaitPushesRequest.
+type AwaitPushesRequest struct {
 	// Attach The agent whose deliveries are awaited, when one is named.
 	Attach *struct {
 		// Key The key of the agent whose deliveries are awaited.
@@ -4253,37 +4646,27 @@ type BridgeDelivery struct {
 	Id string `json:"id"`
 
 	// Message The bridge message the row carries.
-	Message BridgeDelivery_Message `json:"message"`
+	Message BridgeMessage `json:"message"`
 }
 
-// BridgeDeliveryMessage0 defines model for BridgeDelivery.Message.0.
-type BridgeDeliveryMessage0 struct {
-	// Action Dispatches a new task to the agent.
-	Action BridgeDeliveryMessage0Action `json:"action"`
-
-	// Text The task text the agent receives.
-	Text string `json:"text"`
+// BridgeMessage A message orch sends to an agent over its bridge.
+type BridgeMessage struct {
+	union json.RawMessage
 }
 
-// BridgeDeliveryMessage0Action Dispatches a new task to the agent.
-type BridgeDeliveryMessage0Action string
-
-// BridgeDeliveryMessage1 defines model for BridgeDelivery.Message.1.
-type BridgeDeliveryMessage1 struct {
-	// Action Puts text in front of the agent: its next prompt when idle, its next tool-call boundary mid-turn.
-	Action BridgeDeliveryMessage1Action `json:"action"`
-
-	// Text The text, its sender header in front.
-	Text string `json:"text"`
+// BridgeMessageAbort A bridge message that aborts the agent's current run.
+type BridgeMessageAbort struct {
+	// Action Discriminator: aborts the agent's current run.
+	Action BridgeMessageAbortAction `json:"action"`
 }
 
-// BridgeDeliveryMessage1Action Puts text in front of the agent: its next prompt when idle, its next tool-call boundary mid-turn.
-type BridgeDeliveryMessage1Action string
+// BridgeMessageAbortAction Discriminator: aborts the agent's current run.
+type BridgeMessageAbortAction string
 
-// BridgeDeliveryMessage2 defines model for BridgeDelivery.Message.2.
-type BridgeDeliveryMessage2 struct {
-	// Action Answers a question the agent asked.
-	Action BridgeDeliveryMessage2Action `json:"action"`
+// BridgeMessageAnswer A bridge message that answers a question.
+type BridgeMessageAnswer struct {
+	// Action Discriminator: answers a question the agent asked.
+	Action BridgeMessageAnswerAction `json:"action"`
 
 	// OptionId The id of the chosen option, or null when none was chosen.
 	OptionId *string `json:"optionId"`
@@ -4295,34 +4678,44 @@ type BridgeDeliveryMessage2 struct {
 	Text string `json:"text"`
 }
 
-// BridgeDeliveryMessage2Action Answers a question the agent asked.
-type BridgeDeliveryMessage2Action string
+// BridgeMessageAnswerAction Discriminator: answers a question the agent asked.
+type BridgeMessageAnswerAction string
 
-// BridgeDeliveryMessage3 defines model for BridgeDelivery.Message.3.
-type BridgeDeliveryMessage3 struct {
-	// Action Switches the agent to another model.
-	Action BridgeDeliveryMessage3Action `json:"action"`
+// BridgeMessageDispatch A bridge message that dispatches a new task.
+type BridgeMessageDispatch struct {
+	// Action Discriminator: dispatches a new task to the agent.
+	Action BridgeMessageDispatchAction `json:"action"`
+
+	// Text The task text the agent receives.
+	Text string `json:"text"`
+}
+
+// BridgeMessageDispatchAction Discriminator: dispatches a new task to the agent.
+type BridgeMessageDispatchAction string
+
+// BridgeMessageMessage A bridge message that puts text in front of the agent.
+type BridgeMessageMessage struct {
+	// Action Discriminator: puts text in front of the agent: its next prompt when idle, its next tool-call boundary mid-turn.
+	Action BridgeMessageMessageAction `json:"action"`
+
+	// Text The text, its sender header in front.
+	Text string `json:"text"`
+}
+
+// BridgeMessageMessageAction Discriminator: puts text in front of the agent: its next prompt when idle, its next tool-call boundary mid-turn.
+type BridgeMessageMessageAction string
+
+// BridgeMessageModel A bridge message that switches the agent to another model.
+type BridgeMessageModel struct {
+	// Action Discriminator: switches the agent to another model.
+	Action BridgeMessageModelAction `json:"action"`
 
 	// Model The id of the model the agent switches to.
 	Model string `json:"model"`
 }
 
-// BridgeDeliveryMessage3Action Switches the agent to another model.
-type BridgeDeliveryMessage3Action string
-
-// BridgeDeliveryMessage4 defines model for BridgeDelivery.Message.4.
-type BridgeDeliveryMessage4 struct {
-	// Action Aborts the agent's current run.
-	Action BridgeDeliveryMessage4Action `json:"action"`
-}
-
-// BridgeDeliveryMessage4Action Aborts the agent's current run.
-type BridgeDeliveryMessage4Action string
-
-// BridgeDelivery_Message The bridge message the row carries.
-type BridgeDelivery_Message struct {
-	union json.RawMessage
-}
+// BridgeMessageModelAction Discriminator: switches the agent to another model.
+type BridgeMessageModelAction string
 
 // Caller What a calling process says about itself: the id it was launched with, the harness session it sits in, and its process id.
 type Caller struct {
@@ -4349,8 +4742,17 @@ type CallerSession struct {
 	SessionId *string `json:"sessionId"`
 }
 
-// CatalogueRefreshBody The request body of catalogue-refresh. Forget a host's stored model catalogues and ask its harnesses again.
-type CatalogueRefreshBody struct {
+// CapacityRequest defines model for CapacityRequest.
+type CapacityRequest struct {
+	// PackRootId The pack root whose capacity is read; absent reads every pack.
+	PackRootId *string `json:"packRootId,omitempty"`
+
+	// PackSpace Reads only the packs with members in this space; absent reads every pack.
+	PackSpace *string `json:"packSpace,omitempty"`
+}
+
+// CatalogueRefreshRequest defines model for CatalogueRefreshRequest.
+type CatalogueRefreshRequest struct {
 	// Host The linked host whose catalogues are refreshed, or null for this machine.
 	Host *string `json:"host"`
 }
@@ -4445,6 +4847,36 @@ type ClaimIdentityBody struct {
 	Token string `json:"token"`
 }
 
+// ClaimIdentityRequest defines model for ClaimIdentityRequest.
+type ClaimIdentityRequest struct {
+	// Cwd The directory the caller runs in.
+	Cwd string `json:"cwd"`
+
+	// Harness The id of the harness the caller runs under.
+	Harness string `json:"harness"`
+
+	// Id The id of the identity the caller claims.
+	Id string `json:"id"`
+
+	// Label A name the caller gives itself, for people to read.
+	Label *string `json:"label,omitempty"`
+
+	// Pid The process id of the harness session the caller sits in.
+	Pid int64 `json:"pid"`
+
+	// PlexerEnv The plexer env vars set in the caller's environment, raw. orchd runs plexer detection over them; the caller never probes a plexer itself.
+	PlexerEnv map[string]string `json:"plexerEnv"`
+
+	// SessionToken The session token the caller presents.
+	SessionToken string `json:"sessionToken"`
+
+	// Space The space the caller sits in, or null or absent when it sits in none.
+	Space Patch[string] `json:"space,omitzero"`
+
+	// Token The daemon token the caller read from its orch directory.
+	Token string `json:"token"`
+}
+
 // ClaimIdentityResult The result of claim-identity. Bind this connection to a session's agent identity.
 type ClaimIdentityResult struct {
 	// Id The identifier.
@@ -4455,6 +4887,33 @@ type ClaimIdentityResult struct {
 type CleanBody struct {
 	// All Whether the clean discards the work an orphan still holds.
 	All bool `json:"all"`
+
+	// CrossSpace Whether the write reaches across spaces. Only the operator may.
+	CrossSpace *bool `json:"crossSpace,omitempty"`
+
+	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
+	Steal *bool `json:"steal,omitempty"`
+
+	// WorktreesIn The directory whose repository's orphan worktrees orchd cleans as well, or null to leave worktrees alone.
+	WorktreesIn *string `json:"worktreesIn"`
+}
+
+// CleanRequest defines model for CleanRequest.
+type CleanRequest struct {
+	// Actor The id of the agent making the write, stamped by orchd from the caller's credential.
+	Actor *string `json:"actor,omitempty"`
+
+	// ActorIsOperator Whether the acting caller is the operator.
+	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+
+	// ActorSpace The space the acting agent sits in, when it sits in one.
+	ActorSpace *string `json:"actorSpace,omitempty"`
+
+	// All Whether the clean discards the work an orphan still holds.
+	All bool `json:"all"`
+
+	// Caller What a calling process says about itself: the id it was launched with, the harness session it sits in, and its process id.
+	Caller *Caller `json:"caller,omitempty"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
 	CrossSpace *bool `json:"crossSpace,omitempty"`
@@ -4516,6 +4975,18 @@ type CloseTarget struct {
 	Recorded   *ProcessInstance `json:"recorded"`
 }
 
+// CloseTargetsRequest defines model for CloseTargetsRequest.
+type CloseTargetsRequest struct {
+	// All Whether all of the caller's agents are closed, rather than the named targets.
+	All bool `json:"all"`
+
+	// Caller What a calling process says about itself: the id it was launched with, the harness session it sits in, and its process id.
+	Caller Caller `json:"caller"`
+
+	// Targets The agents to close, by target.
+	Targets []string `json:"targets"`
+}
+
 // CloseTargetsResult The result of close-targets. Plan which agents a close would end, and any refusal, without closing them.
 type CloseTargetsResult struct {
 	// Refusal The reason the operation was refused.
@@ -4525,8 +4996,8 @@ type CloseTargetsResult struct {
 	Targets []CloseTarget `json:"targets"`
 }
 
-// CommandLockBody The request body of command-lock. Ask whether a command may run now, taking the lock when it may.
-type CommandLockBody struct {
+// CommandLockRequest defines model for CommandLockRequest.
+type CommandLockRequest struct {
 	// Agent The agent the caller runs as, or null when it runs as none.
 	Agent *string `json:"agent"`
 
@@ -4549,25 +5020,43 @@ type CommandLockBody struct {
 	WaitingSince float64 `json:"waitingSince"`
 }
 
-// CommandLockResult The result of command-lock. Ask whether a command may run now, taking the lock when it may.
+// CommandLockResult The result of requesting a command lock.
 type CommandLockResult struct {
 	union json.RawMessage
 }
 
-// CommandLockResult0 defines model for CommandLockResult.0.
-type CommandLockResult0 struct {
+// CommandLockResultGaveUp The command gave up waiting for a lock.
+type CommandLockResultGaveUp struct {
+	// Holder The lock holder.
+	Holder string `json:"holder"`
+
+	// Pattern The command pattern.
+	Pattern string `json:"pattern"`
+
+	// Verdict Discriminator: the command gave up waiting.
+	Verdict CommandLockResultGaveUpVerdict `json:"verdict"`
+
+	// WaitedMs The time spent waiting for the lock in milliseconds.
+	WaitedMs float64 `json:"waitedMs"`
+}
+
+// CommandLockResultGaveUpVerdict Discriminator: the command gave up waiting.
+type CommandLockResultGaveUpVerdict string
+
+// CommandLockResultRun The command may run under the lock.
+type CommandLockResultRun struct {
 	// Patterns The command patterns the lock protects.
 	Patterns []string `json:"patterns"`
 
-	// Verdict The verdict value.
-	Verdict CommandLockResult0Verdict `json:"verdict"`
+	// Verdict Discriminator: the command may run.
+	Verdict CommandLockResultRunVerdict `json:"verdict"`
 }
 
-// CommandLockResult0Verdict The verdict value.
-type CommandLockResult0Verdict string
+// CommandLockResultRunVerdict Discriminator: the command may run.
+type CommandLockResultRunVerdict string
 
-// CommandLockResult1 defines model for CommandLockResult.1.
-type CommandLockResult1 struct {
+// CommandLockResultWait The command waits for a lock held by another caller.
+type CommandLockResultWait struct {
 	// Holder The lock holder.
 	Holder string `json:"holder"`
 
@@ -4577,30 +5066,12 @@ type CommandLockResult1 struct {
 	// Since The time the lock wait began.
 	Since float64 `json:"since"`
 
-	// Verdict The verdict value.
-	Verdict CommandLockResult1Verdict `json:"verdict"`
+	// Verdict Discriminator: the command waits for a lock.
+	Verdict CommandLockResultWaitVerdict `json:"verdict"`
 }
 
-// CommandLockResult1Verdict The verdict value.
-type CommandLockResult1Verdict string
-
-// CommandLockResult2 defines model for CommandLockResult.2.
-type CommandLockResult2 struct {
-	// Holder The lock holder.
-	Holder string `json:"holder"`
-
-	// Pattern The command pattern.
-	Pattern string `json:"pattern"`
-
-	// Verdict The verdict value.
-	Verdict CommandLockResult2Verdict `json:"verdict"`
-
-	// WaitedMs The time spent waiting for the lock in milliseconds.
-	WaitedMs float64 `json:"waitedMs"`
-}
-
-// CommandLockResult2Verdict The verdict value.
-type CommandLockResult2Verdict string
+// CommandLockResultWaitVerdict Discriminator: the command waits for a lock.
+type CommandLockResultWaitVerdict string
 
 // CommandSpec One CLI command with its flags and subcommands.
 type CommandSpec struct {
@@ -4631,6 +5102,12 @@ type CommandSpec struct {
 
 // CommandSpecOpenFlags Whether undeclared flags are accepted for this command.
 type CommandSpecOpenFlags bool
+
+// CommandUnlockRequest defines model for CommandUnlockRequest.
+type CommandUnlockRequest struct {
+	// Pid The caller's own process on this machine, whose locks are released.
+	Pid int64 `json:"pid"`
+}
 
 // ContextUse How much of its context window an agent has used.
 type ContextUse struct {
@@ -4666,6 +5143,63 @@ type ControlOutcomeBody struct {
 		// Model The model the control asked to set.
 		Model string `json:"model"`
 	} `json:"requested"`
+}
+
+// ControlOutcomeRequest defines model for ControlOutcomeRequest.
+type ControlOutcomeRequest struct {
+	// Applied The change the control applied, when it applied one.
+	Applied *struct {
+		// Model The model the control applied.
+		Model string `json:"model"`
+
+		// Thinking A thinking effort a model may run at, named after the model id in orch's ladder token.
+		Thinking *ThinkingLevel `json:"thinking,omitempty"`
+	} `json:"applied,omitempty"`
+
+	// Command The control command that ran.
+	Command string `json:"command"`
+
+	// Error Why the control failed, when it did.
+	Error *string `json:"error,omitempty"`
+
+	// Id The id of the control request this outcome answers.
+	Id string `json:"id"`
+
+	// Key The key of the agent the control was for.
+	Key string `json:"key"`
+
+	// Requested The change the control asked for.
+	Requested struct {
+		// Model The model the control asked to set.
+		Model string `json:"model"`
+	} `json:"requested"`
+}
+
+// CouncilCloseRequest defines model for CouncilCloseRequest.
+type CouncilCloseRequest struct {
+	// Actor The id of the agent making the write, stamped by orchd from the caller's credential.
+	Actor *string `json:"actor,omitempty"`
+
+	// ActorIsOperator Whether the acting caller is the operator.
+	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+
+	// ActorSpace The space the acting agent sits in, when it sits in one.
+	ActorSpace *string `json:"actorSpace,omitempty"`
+
+	// Caller What a calling process says about itself: the id it was launched with, the harness session it sits in, and its process id.
+	Caller *Caller `json:"caller,omitempty"`
+
+	// CrossSpace Whether the write reaches across spaces. Only the operator may.
+	CrossSpace *bool `json:"crossSpace,omitempty"`
+
+	// Cwd The directory the council was convened from.
+	Cwd string `json:"cwd"`
+
+	// Name The name the council was convened under.
+	Name string `json:"name"`
+
+	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
+	Steal *bool `json:"steal,omitempty"`
 }
 
 // CouncilCloseResult The result of council-close. Close a council and every member still running.
@@ -4707,18 +5241,60 @@ type CouncilConveneBody struct {
 	Tab *string `json:"tab"`
 }
 
-// CouncilConveneResult The result of council-convene. Convene a council: launch each member read-only and record the council.
+// CouncilConveneRequest defines model for CouncilConveneRequest.
+type CouncilConveneRequest struct {
+	// Actor The id of the agent making the write, stamped by orchd from the caller's credential.
+	Actor *string `json:"actor,omitempty"`
+
+	// ActorIsOperator Whether the acting caller is the operator.
+	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+
+	// ActorSpace The space the acting agent sits in, when it sits in one.
+	ActorSpace *string `json:"actorSpace,omitempty"`
+
+	// Caller What a calling process says about itself: the id it was launched with, the harness session it sits in, and its process id.
+	Caller *Caller `json:"caller,omitempty"`
+
+	// CrossSpace Whether the write reaches across spaces. Only the operator may.
+	CrossSpace *bool `json:"crossSpace,omitempty"`
+
+	// Cwd The directory the council was convened from.
+	Cwd string `json:"cwd"`
+
+	// Form The form the members take, or null when they have none.
+	Form *FormId `json:"form"`
+
+	// Members The members to convene, at least one.
+	Members []TileAgent `json:"members"`
+
+	// Name The name the council was convened under.
+	Name string `json:"name"`
+
+	// Plexer The plexer the members launch in, or null when none is named.
+	Plexer *string `json:"plexer"`
+
+	// Space The space the members are grouped under, or null for none.
+	Space *string `json:"space"`
+
+	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
+	Steal *bool `json:"steal,omitempty"`
+
+	// Tab The tab the members launch in, or null to use the council's name.
+	Tab *string `json:"tab"`
+}
+
+// CouncilConveneResult The answer to a council convene request.
 type CouncilConveneResult struct {
 	union json.RawMessage
 }
 
-// CouncilConveneResult1 defines model for CouncilConveneResult.1.
-type CouncilConveneResult1 struct {
+// CouncilConveneResultConvened The council was convened with its members launched.
+type CouncilConveneResultConvened struct {
 	// Directory The directory path.
 	Directory string `json:"directory"`
 
-	// Outcome The outcome.
-	Outcome CouncilConveneResult1Outcome `json:"outcome"`
+	// Outcome Discriminator: the council was convened.
+	Outcome CouncilConveneResultConvenedOutcome `json:"outcome"`
 
 	// Scale The scale value.
 	Scale int64 `json:"scale"`
@@ -4727,8 +5303,8 @@ type CouncilConveneResult1 struct {
 	Spawned Spawned `json:"spawned"`
 }
 
-// CouncilConveneResult1Outcome The outcome.
-type CouncilConveneResult1Outcome string
+// CouncilConveneResultConvenedOutcome Discriminator: the council was convened.
+type CouncilConveneResultConvenedOutcome string
 
 // CouncilDelivery One council member that took a text, and how the member acknowledged it.
 type CouncilDelivery struct {
@@ -4752,6 +5328,36 @@ type CouncilMessageBody struct {
 
 	// Cwd The directory the council was convened from.
 	Cwd string `json:"cwd"`
+
+	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
+	Steal *bool `json:"steal,omitempty"`
+
+	// Text The message every member still writing receives, mid-round.
+	Text string `json:"text"`
+}
+
+// CouncilMessageRequest defines model for CouncilMessageRequest.
+type CouncilMessageRequest struct {
+	// Actor The id of the agent making the write, stamped by orchd from the caller's credential.
+	Actor *string `json:"actor,omitempty"`
+
+	// ActorIsOperator Whether the acting caller is the operator.
+	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+
+	// ActorSpace The space the acting agent sits in, when it sits in one.
+	ActorSpace *string `json:"actorSpace,omitempty"`
+
+	// Caller What a calling process says about itself: the id it was launched with, the harness session it sits in, and its process id.
+	Caller *Caller `json:"caller,omitempty"`
+
+	// CrossSpace Whether the write reaches across spaces. Only the operator may.
+	CrossSpace *bool `json:"crossSpace,omitempty"`
+
+	// Cwd The directory the council was convened from.
+	Cwd string `json:"cwd"`
+
+	// Name The name the council was convened under.
+	Name string `json:"name"`
 
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
 	Steal *bool `json:"steal,omitempty"`
@@ -4823,6 +5429,36 @@ type CouncilRoundBody struct {
 	Subject string `json:"subject"`
 }
 
+// CouncilRoundRequest defines model for CouncilRoundRequest.
+type CouncilRoundRequest struct {
+	// Actor The id of the agent making the write, stamped by orchd from the caller's credential.
+	Actor *string `json:"actor,omitempty"`
+
+	// ActorIsOperator Whether the acting caller is the operator.
+	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+
+	// ActorSpace The space the acting agent sits in, when it sits in one.
+	ActorSpace *string `json:"actorSpace,omitempty"`
+
+	// Caller What a calling process says about itself: the id it was launched with, the harness session it sits in, and its process id.
+	Caller *Caller `json:"caller,omitempty"`
+
+	// CrossSpace Whether the write reaches across spaces. Only the operator may.
+	CrossSpace *bool `json:"crossSpace,omitempty"`
+
+	// Cwd The directory the council was convened from.
+	Cwd string `json:"cwd"`
+
+	// Name The name the council was convened under.
+	Name string `json:"name"`
+
+	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
+	Steal *bool `json:"steal,omitempty"`
+
+	// Subject What the convener tells the members: the subject, and from the second round what changed.
+	Subject string `json:"subject"`
+}
+
 // CouncilRoundResult The result of council-round. Send a council's next round to each sitting member.
 type CouncilRoundResult struct {
 	// Deliveries The council members that took the text.
@@ -4836,6 +5472,15 @@ type CouncilRoundResult struct {
 
 	// Stop When a council stops, as the `council.stop` setting gives it.
 	Stop CouncilStop `json:"stop"`
+}
+
+// CouncilScoresRequest defines model for CouncilScoresRequest.
+type CouncilScoresRequest struct {
+	// Cwd The directory the council was convened from.
+	Cwd string `json:"cwd"`
+
+	// Name The name the council was convened under.
+	Name string `json:"name"`
 }
 
 // CouncilScoresResult The result of council-scores. List every review of a council, with each run's model and cost.
@@ -4870,35 +5515,35 @@ type CouncilStop struct {
 	union json.RawMessage
 }
 
-// CouncilStop0 defines model for CouncilStop.0.
-type CouncilStop0 struct {
+// CouncilStopKind How a council stops: rounds or score, from the council.stop setting.
+type CouncilStopKind string
+
+// CouncilStopRounds The council stops after the stated number of rounds.
+type CouncilStopRounds struct {
 	// Rounds The number of rounds to run before the council stops.
 	Rounds int64 `json:"rounds"`
 
-	// Stop The stop mode: stop after a set number of rounds.
-	Stop CouncilStop0Stop `json:"stop"`
+	// Stop Discriminator: the council stops after a set number of rounds.
+	Stop CouncilStopRoundsStop `json:"stop"`
 }
 
-// CouncilStop0Stop The stop mode: stop after a set number of rounds.
-type CouncilStop0Stop string
+// CouncilStopRoundsStop Discriminator: the council stops after a set number of rounds.
+type CouncilStopRoundsStop string
 
-// CouncilStop1 defines model for CouncilStop.1.
-type CouncilStop1 struct {
+// CouncilStopScore The council stops when a round's mean reaches the target score, accounting for patience.
+type CouncilStopScore struct {
 	// Patience How many rounds in a row the score may fail to rise before the council stops.
 	Patience int64 `json:"patience"`
 
-	// Stop The stop mode: stop once a round's mean reaches a target score.
-	Stop CouncilStop1Stop `json:"stop"`
+	// Stop Discriminator: the council stops once a round's mean reaches a target score.
+	Stop CouncilStopScoreStop `json:"stop"`
 
 	// TargetScore The mean score a round must reach for the council to stop.
 	TargetScore float64 `json:"targetScore"`
 }
 
-// CouncilStop1Stop The stop mode: stop once a round's mean reaches a target score.
-type CouncilStop1Stop string
-
-// CouncilStopKind How a council stops: rounds or score, from the council.stop setting.
-type CouncilStopKind string
+// CouncilStopScoreStop Discriminator: the council stops once a round's mean reaches a target score.
+type CouncilStopScoreStop string
 
 // DaemonPort The valid loopback TCP port for orchd.
 type DaemonPort = int64
@@ -4926,6 +5571,9 @@ type DaemonRegistration struct {
 	// Token The authentication token clients send to the daemon.
 	Token string `json:"token"`
 }
+
+// DaemonStatusRequest The params of daemon-status.
+type DaemonStatusRequest = any
 
 // DaemonStatusResult The result of daemon-status. Report orchd's pid, start time, uptime, code hash, socket and subsystems.
 type DaemonStatusResult struct {
@@ -4971,11 +5619,11 @@ type DeliveryLine struct {
 	// Delivery One outbox row on its way down a link; the bridge acknowledges it by its row id.
 	Delivery *BridgeDelivery `json:"delivery,omitempty"`
 
-	// Kind The line kind: a bridge delivery.
+	// Kind Discriminator: a bridge delivery.
 	Kind DeliveryLineKind `json:"kind"`
 }
 
-// DeliveryLineKind The line kind: a bridge delivery.
+// DeliveryLineKind Discriminator: a bridge delivery.
 type DeliveryLineKind string
 
 // DetachResult The result of detach. Release the caller's lease on an agent.
@@ -5005,8 +5653,38 @@ type DispatchBody struct {
 	Worker *WorkerRequest `json:"worker,omitempty"`
 }
 
-// DoctorBody The request body of doctor. Run doctor's checks, applying every safe fix when fix is set.
-type DoctorBody struct {
+// DispatchRequest defines model for DispatchRequest.
+type DispatchRequest struct {
+	// Actor The id of the agent making the write, stamped by orchd from the caller's credential.
+	Actor *string `json:"actor,omitempty"`
+
+	// ActorIsOperator Whether the acting caller is the operator.
+	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+
+	// ActorSpace The space the acting agent sits in, when it sits in one.
+	ActorSpace *string `json:"actorSpace,omitempty"`
+
+	// Caller What a calling process says about itself: the id it was launched with, the harness session it sits in, and its process id.
+	Caller *Caller `json:"caller,omitempty"`
+
+	// CrossSpace Whether the write reaches across spaces. Only the operator may.
+	CrossSpace *bool `json:"crossSpace,omitempty"`
+
+	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
+	Steal *bool `json:"steal,omitempty"`
+
+	// Target The agent the text is dispatched to, as the caller names it.
+	Target string `json:"target"`
+
+	// Text The text dispatched to the agent.
+	Text string `json:"text"`
+
+	// Worker Work wrapped in the worker header for that harness and context. orchd adds the rules of the agent's project where the agent runs.
+	Worker *WorkerRequest `json:"worker,omitempty"`
+}
+
+// DoctorRequest defines model for DoctorRequest.
+type DoctorRequest struct {
 	// Fix Whether doctor applies every safe fix, and each one those uncover.
 	Fix bool `json:"fix"`
 
@@ -5041,14 +5719,26 @@ type DriveState struct {
 // DriveStateKind Whether an agent is leased to a driver or unleased.
 type DriveStateKind string
 
+// DropQuestionRequest defines model for DropQuestionRequest.
+type DropQuestionRequest struct {
+	// AgentId The id of the agent that asked the question.
+	AgentId string `json:"agentId"`
+
+	// QuestionId The id of the question to drop.
+	QuestionId string `json:"questionId"`
+}
+
+// EndStreamsRequest The params of end-streams.
+type EndStreamsRequest = any
+
 // EndStreamsResult The result of end-streams. End every CLI stream subscribed to this orchd.
 type EndStreamsResult struct {
 	// Ended The ended value.
 	Ended int64 `json:"ended"`
 }
 
-// EnqueueBody The request body of enqueue. Add tasks under one scope and options; all land or none do.
-type EnqueueBody struct {
+// EnqueueRequest defines model for EnqueueRequest.
+type EnqueueRequest struct {
 	// EnqueuedBy Who adds the tasks.
 	EnqueuedBy string `json:"enqueuedBy"`
 
@@ -5156,6 +5846,12 @@ type EnvironmentAnswerOutcome string
 // EnvironmentAnswerReason Why the spawn answered: the caller holds no environment role.
 type EnvironmentAnswerReason string
 
+// EnvironmentLabelsRequest defines model for EnvironmentLabelsRequest.
+type EnvironmentLabelsRequest struct {
+	// Id The id of the environment whose labels are read.
+	Id string `json:"id"`
+}
+
 // EnvironmentLabelsResult The result of environment-labels. Read the pane labels an agent's environment shows for its name.
 type EnvironmentLabelsResult = PaneLabels
 
@@ -5170,11 +5866,11 @@ type ErrorLine struct {
 	// Id The id of the request this error answers, or null when the request id could not be read.
 	Id *int64 `json:"id"`
 
-	// Kind The line kind: an error answering a request.
+	// Kind Discriminator: an error answering a request.
 	Kind ErrorLineKind `json:"kind"`
 }
 
-// ErrorLineKind The line kind: an error answering a request.
+// ErrorLineKind Discriminator: an error answering a request.
 type ErrorLineKind string
 
 // EventLine A line carrying one event from the daemon's stream.
@@ -5182,14 +5878,14 @@ type EventLine struct {
 	// Event The event the line carries.
 	Event NotifyEvent `json:"event"`
 
-	// Kind The line kind: an event from the daemon's stream.
+	// Kind Discriminator: an event from the daemon's stream.
 	Kind EventLineKind `json:"kind"`
 
 	// Seq The sequence number of the event, when the line has one.
 	Seq *int64 `json:"seq,omitempty"`
 }
 
-// EventLineKind The line kind: an event from the daemon's stream.
+// EventLineKind Discriminator: an event from the daemon's stream.
 type EventLineKind string
 
 // EventLogPlace A sequence position tied to the event log that issued it.
@@ -5274,6 +5970,12 @@ type FleetNames struct {
 
 	// Spaces The name of each space, keyed by space id.
 	Spaces map[string]string `json:"spaces"`
+}
+
+// FleetRequest defines model for FleetRequest.
+type FleetRequest struct {
+	// SkipBackends Whether the plexer backends are skipped when the fleet is read.
+	SkipBackends *bool `json:"skipBackends,omitempty"`
 }
 
 // FleetResult The result of fleet. List every agent view, presence entry and entity in the fleet.
@@ -5363,6 +6065,33 @@ type GrantDecision string
 // GrantKind An action that requires a human's consent: spawn.new-space, command.run, garm.signing, or signer.test.
 type GrantKind string
 
+// GrantMethodRequest defines model for GrantMethodRequest.
+type GrantMethodRequest struct {
+	// Actor The id of the agent making the write, stamped by orchd from the caller's credential.
+	Actor *string `json:"actor,omitempty"`
+
+	// ActorIsOperator Whether the acting caller is the operator.
+	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+
+	// ActorSpace The space the acting agent sits in, when it sits in one.
+	ActorSpace *string `json:"actorSpace,omitempty"`
+
+	// Caller What a calling process says about itself: the id it was launched with, the harness session it sits in, and its process id.
+	Caller *Caller `json:"caller,omitempty"`
+
+	// CrossSpace Whether the write reaches across spaces. Only the operator may.
+	CrossSpace *bool `json:"crossSpace,omitempty"`
+
+	// Decision A human's ruling on a grant request: approve or deny.
+	Decision GrantDecision `json:"decision"`
+
+	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
+	Steal *bool `json:"steal,omitempty"`
+
+	// Target The grant request the decision applies to.
+	Target string `json:"target"`
+}
+
 // GrantRequest A refused action, recorded so a human can read what was actually asked for.
 type GrantRequest struct {
 	// Id The id of the recorded request.
@@ -5408,6 +6137,36 @@ type GrantSignedBody struct {
 	Steal *bool `json:"steal,omitempty"`
 }
 
+// GrantSignedRequest defines model for GrantSignedRequest.
+type GrantSignedRequest struct {
+	// Actor The id of the agent making the write, stamped by orchd from the caller's credential.
+	Actor *string `json:"actor,omitempty"`
+
+	// ActorIsOperator Whether the acting caller is the operator.
+	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+
+	// ActorSpace The space the acting agent sits in, when it sits in one.
+	ActorSpace *string `json:"actorSpace,omitempty"`
+
+	// Caller What a calling process says about itself: the id it was launched with, the harness session it sits in, and its process id.
+	Caller *Caller `json:"caller,omitempty"`
+
+	// CrossSpace Whether the write reaches across spaces. Only the operator may.
+	CrossSpace *bool `json:"crossSpace,omitempty"`
+
+	// Nonce The challenge nonce the human signed, as 64 hex digits.
+	Nonce string `json:"nonce"`
+
+	// Signature The human's signature over that challenge, in hex.
+	Signature string `json:"signature"`
+
+	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
+	Steal *bool `json:"steal,omitempty"`
+
+	// Target The grant request the signature approves.
+	Target string `json:"target"`
+}
+
 // GrantSignedResult The result of grant-signed. Take the human's signature over a challenge and approve the request.
 type GrantSignedResult struct {
 	// ExpiresAt The expires at value.
@@ -5416,6 +6175,9 @@ type GrantSignedResult struct {
 	// Id The identifier.
 	Id string `json:"id"`
 }
+
+// GrantSignerRequest The params of grant-signer.
+type GrantSignerRequest = any
 
 // GrantSignerResult The result of grant-signer. Read the signer orchd holds for this host.
 type GrantSignerResult struct {
@@ -5438,46 +6200,74 @@ type GrantSignerSetBody struct {
 // GrantSignerSetBodyTo The signer to set: orch itself, or one of the signer kinds.
 type GrantSignerSetBodyTo string
 
-// GrantSignerSetResult The result of grant-signer-set. Set, change or turn off the signer.
+// GrantSignerSetRequest defines model for GrantSignerSetRequest.
+type GrantSignerSetRequest struct {
+	// Actor The id of the agent making the write, stamped by orchd from the caller's credential.
+	Actor *string `json:"actor,omitempty"`
+
+	// ActorIsOperator Whether the acting caller is the operator.
+	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+
+	// ActorSpace The space the acting agent sits in, when it sits in one.
+	ActorSpace *string `json:"actorSpace,omitempty"`
+
+	// Caller What a calling process says about itself: the id it was launched with, the harness session it sits in, and its process id.
+	Caller *Caller `json:"caller,omitempty"`
+
+	// CrossSpace Whether the write reaches across spaces. Only the operator may.
+	CrossSpace *bool        `json:"crossSpace,omitempty"`
+	Key        *EnrolledKey `json:"key"`
+
+	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
+	Steal *bool `json:"steal,omitempty"`
+
+	// To The signer to set: orch itself, or one of the signer kinds.
+	To GrantSignerSetRequestTo `json:"to"`
+}
+
+// GrantSignerSetRequestTo The signer to set: orch itself, or one of the signer kinds.
+type GrantSignerSetRequestTo string
+
+// GrantSignerSetResult The result of setting the grant signer.
 type GrantSignerSetResult struct {
 	union json.RawMessage
 }
 
-// GrantSignerSetResult0 defines model for GrantSignerSetResult.0.
-type GrantSignerSetResult0 struct {
+// GrantSignerSetResultNeedsApproval Signer setup requires an approval request.
+type GrantSignerSetResultNeedsApproval struct {
 	// RequestId The request id value.
 	RequestId string `json:"requestId"`
 
-	// State The state.
-	State GrantSignerSetResult0State `json:"state"`
+	// State Discriminator: signer setup needs approval.
+	State GrantSignerSetResultNeedsApprovalState `json:"state"`
 }
 
-// GrantSignerSetResult0State The state.
-type GrantSignerSetResult0State string
+// GrantSignerSetResultNeedsApprovalState Discriminator: signer setup needs approval.
+type GrantSignerSetResultNeedsApprovalState string
 
-// GrantSignerSetResult1 defines model for GrantSignerSetResult.1.
-type GrantSignerSetResult1 struct {
+// GrantSignerSetResultReady The signer is ready to be set using the named key.
+type GrantSignerSetResultReady struct {
 	// KeyName The key name value.
 	KeyName string `json:"keyName"`
 
-	// State The state.
-	State GrantSignerSetResult1State `json:"state"`
+	// State Discriminator: the signer is ready to set.
+	State GrantSignerSetResultReadyState `json:"state"`
 }
 
-// GrantSignerSetResult1State The state.
-type GrantSignerSetResult1State string
+// GrantSignerSetResultReadyState Discriminator: the signer is ready to set.
+type GrantSignerSetResultReadyState string
 
-// GrantSignerSetResult2 defines model for GrantSignerSetResult.2.
-type GrantSignerSetResult2 struct {
+// GrantSignerSetResultSet The signer was set.
+type GrantSignerSetResultSet struct {
 	// Signing How grants are approved, as a client sees it: orch's own grants, or garm's signer and its key's name.
 	Signing SigningView `json:"signing"`
 
-	// State The state.
-	State GrantSignerSetResult2State `json:"state"`
+	// State Discriminator: the signer was set.
+	State GrantSignerSetResultSetState `json:"state"`
 }
 
-// GrantSignerSetResult2State The state.
-type GrantSignerSetResult2State string
+// GrantSignerSetResultSetState Discriminator: the signer was set.
+type GrantSignerSetResultSetState string
 
 // GrantTestBody The request body of grant-test. Record a test grant request, or use a test's signed approval once.
 type GrantTestBody struct {
@@ -5491,40 +6281,67 @@ type GrantTestBody struct {
 	Test *string `json:"test"`
 }
 
-// GrantTestResult The result of grant-test. Record a test grant request, or use a test's signed approval once.
+// GrantTestRequest defines model for GrantTestRequest.
+type GrantTestRequest struct {
+	// Actor The id of the agent making the write, stamped by orchd from the caller's credential.
+	Actor *string `json:"actor,omitempty"`
+
+	// ActorIsOperator Whether the acting caller is the operator.
+	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+
+	// ActorSpace The space the acting agent sits in, when it sits in one.
+	ActorSpace *string `json:"actorSpace,omitempty"`
+
+	// Caller What a calling process says about itself: the id it was launched with, the harness session it sits in, and its process id.
+	Caller *Caller `json:"caller,omitempty"`
+
+	// CrossSpace Whether the write reaches across spaces. Only the operator may.
+	CrossSpace *bool `json:"crossSpace,omitempty"`
+
+	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
+	Steal *bool `json:"steal,omitempty"`
+
+	// Test The id of the test whose signed approval is used once, or null to record a request that approves nothing.
+	Test *string `json:"test"`
+}
+
+// GrantTestResult The result of a grant test operation.
 type GrantTestResult struct {
 	union json.RawMessage
 }
 
-// GrantTestResult0 defines model for GrantTestResult.0.
-type GrantTestResult0 struct {
+// GrantTestResultAsked A grant test request was created.
+type GrantTestResultAsked struct {
 	// RequestId The request id value.
 	RequestId string `json:"requestId"`
 
 	// Signer The kind of signer that proves the human: tpm, pin, or hello.
 	Signer SignerKind `json:"signer"`
 
-	// State The state.
-	State GrantTestResult0State `json:"state"`
+	// State Discriminator: a grant test was asked.
+	State GrantTestResultAskedState `json:"state"`
 
 	// Test The test value.
 	Test string `json:"test"`
 }
 
-// GrantTestResult0State The state.
-type GrantTestResult0State string
+// GrantTestResultAskedState Discriminator: a grant test was asked.
+type GrantTestResultAskedState string
 
-// GrantTestResult1 defines model for GrantTestResult.1.
-type GrantTestResult1 struct {
+// GrantTestResultUsed A grant test approval was used.
+type GrantTestResultUsed struct {
 	// Accepted The accepted value.
 	Accepted bool `json:"accepted"`
 
-	// State The state.
-	State GrantTestResult1State `json:"state"`
+	// State Discriminator: a grant test was used.
+	State GrantTestResultUsedState `json:"state"`
 }
 
-// GrantTestResult1State The state.
-type GrantTestResult1State string
+// GrantTestResultUsedState Discriminator: a grant test was used.
+type GrantTestResultUsedState string
+
+// GrantsRequest The params of grants.
+type GrantsRequest = any
 
 // GrantsResult The result of grants. List grant requests here and on each linked host.
 type GrantsResult struct {
@@ -5562,8 +6379,8 @@ type GrantsResult struct {
 // GuardRefusalCode Why a grant guard refused a request, as one of the refusal codes.
 type GuardRefusalCode string
 
-// HarnessCataloguesBody The request body of harness-catalogues. Ask each named harness what models it can run, here or on a linked host.
-type HarnessCataloguesBody struct {
+// HarnessCataloguesRequest defines model for HarnessCataloguesRequest.
+type HarnessCataloguesRequest struct {
 	// Harnesses The harnesses whose catalogues are read.
 	Harnesses []AdapterId `json:"harnesses"`
 
@@ -5594,6 +6411,9 @@ type HarnessCataloguesResult struct {
 		Suggested *string `json:"suggested"`
 	} `json:"catalogues"`
 }
+
+// HarnessFilesSyncRequest The params of harness-files-sync.
+type HarnessFilesSyncRequest = any
 
 // HarnessFilesSyncResult The result of harness-files-sync. Rewrite each enabled harness's file that settings no longer match.
 type HarnessFilesSyncResult struct {
@@ -5658,6 +6478,36 @@ type HostAuthorizeBody struct {
 	Rows int64 `json:"rows"`
 }
 
+// HostAuthorizeRequest defines model for HostAuthorizeRequest.
+type HostAuthorizeRequest struct {
+	// Caller What a calling process says about itself: the id it was launched with, the harness session it sits in, and its process id.
+	Caller Caller `json:"caller"`
+
+	// Cols The width of the screen, in columns.
+	Cols int64 `json:"cols"`
+
+	// Host Connection settings for one configured host.
+	Host Host `json:"host"`
+
+	// Key The key of the terminal orchd holds the login in.
+	Key string `json:"key"`
+
+	// Rows The height of the screen, in rows.
+	Rows int64 `json:"rows"`
+}
+
+// HostCheckRequest defines model for HostCheckRequest.
+type HostCheckRequest struct {
+	// Name The name of the linked host to check.
+	Name string `json:"name"`
+}
+
+// HostForgetRequest defines model for HostForgetRequest.
+type HostForgetRequest struct {
+	// Name The name of the linked host to forget.
+	Name string `json:"name"`
+}
+
 // HostForgetResult The result of host-forget. Remove a host's link.
 type HostForgetResult struct {
 	// Name The name.
@@ -5698,6 +6548,12 @@ type HostKey struct {
 
 	// Line The known_hosts line that records this key.
 	Line string `json:"line"`
+}
+
+// HostKeyRequest defines model for HostKeyRequest.
+type HostKeyRequest struct {
+	// Host Connection settings for one configured host.
+	Host Host `json:"host"`
 }
 
 // HostKeyResult The result of host-key. Give orch's public key for a host, and how to authorize it there by hand.
@@ -5744,8 +6600,11 @@ type HostLinkView struct {
 // HostOs An operating system orch can be installed on: linux, windows, or darwin.
 type HostOs string
 
-// HostScanBody The request body of host-scan. List the keys a host presents now, for the human to confirm.
-type HostScanBody struct {
+// HostScanRequest defines model for HostScanRequest.
+type HostScanRequest struct {
+	// Caller What a calling process says about itself: the id it was launched with, the harness session it sits in, and its process id.
+	Caller Caller `json:"caller"`
+
 	// Host Connection settings for one configured host.
 	Host Host `json:"host"`
 }
@@ -5771,6 +6630,18 @@ type HostTrustBody struct {
 	Keys []HostKey `json:"keys"`
 }
 
+// HostTrustRequest defines model for HostTrustRequest.
+type HostTrustRequest struct {
+	// Caller What a calling process says about itself: the id it was launched with, the harness session it sits in, and its process id.
+	Caller Caller `json:"caller"`
+
+	// Host Connection settings for one configured host.
+	Host Host `json:"host"`
+
+	// Keys The keys to trust for the host's links, in place of any presented before.
+	Keys []HostKey `json:"keys"`
+}
+
 // HostedProcess One process instance on one host.
 type HostedProcess struct {
 	// Host A host id off the wire: checked here, a `HostId` from here on.
@@ -5782,6 +6653,9 @@ type HostedProcess struct {
 	// StartToken A token that tells this process apart from a later one that reuses its pid, or null when none was read.
 	StartToken *string `json:"startToken"`
 }
+
+// HostsRequest The params of hosts.
+type HostsRequest = any
 
 // HostsResult The result of hosts. List every linked host with its link view.
 type HostsResult struct {
@@ -5833,6 +6707,33 @@ type LifecycleBody struct {
 	Steal *bool `json:"steal,omitempty"`
 }
 
+// LifecycleMethodRequest defines model for LifecycleMethodRequest.
+type LifecycleMethodRequest struct {
+	// Actor The id of the agent making the write, stamped by orchd from the caller's credential.
+	Actor *string `json:"actor,omitempty"`
+
+	// ActorIsOperator Whether the acting caller is the operator.
+	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+
+	// ActorSpace The space the acting agent sits in, when it sits in one.
+	ActorSpace *string `json:"actorSpace,omitempty"`
+
+	// Caller What a calling process says about itself: the id it was launched with, the harness session it sits in, and its process id.
+	Caller *Caller `json:"caller,omitempty"`
+
+	// CrossSpace Whether the write reaches across spaces. Only the operator may.
+	CrossSpace *bool `json:"crossSpace,omitempty"`
+
+	// Request A harness relaunch in place: `reload` has the harness reload itself; `restart` quits it and launches it again, on another harness or model when one is named. The orchd where the agent runs plans the launch with its own settings.
+	Request LifecycleRequest `json:"request"`
+
+	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
+	Steal *bool `json:"steal,omitempty"`
+
+	// Target The agent whose harness is reloaded or restarted, as the caller names it.
+	Target string `json:"target"`
+}
+
 // LifecycleOutcome How a reload or restart went: why not when it failed; the command a restart launched, and the harness and tuning the agent's store moved it onto, once it got that far; `bridge` when a bridge came back and reported; `form` the form the agent runs in now.
 type LifecycleOutcome struct {
 	// Bridge Whether a bridge came back and reported after the relaunch.
@@ -5855,32 +6756,32 @@ type LifecyclePlace struct {
 	union json.RawMessage
 }
 
-// LifecyclePlace0 defines model for LifecyclePlace.0.
-type LifecyclePlace0 struct {
+// LifecyclePlaceHere An agent runs on this machine, with its pane address.
+type LifecyclePlaceHere struct {
 	// Handle The handle the agent's pane is addressed by on that plexer.
 	Handle string `json:"handle"`
 
-	// Kind Selects this machine.
-	Kind LifecyclePlace0Kind `json:"kind"`
+	// Kind Discriminator: the place is this machine.
+	Kind LifecyclePlaceHereKind `json:"kind"`
 
 	// Plexer The plexer the agent's pane is addressed by, or null when it has none.
 	Plexer *string `json:"plexer"`
 }
 
-// LifecyclePlace0Kind Selects this machine.
-type LifecyclePlace0Kind string
+// LifecyclePlaceHereKind Discriminator: the place is this machine.
+type LifecyclePlaceHereKind string
 
-// LifecyclePlace1 defines model for LifecyclePlace.1.
-type LifecyclePlace1 struct {
+// LifecyclePlaceHost An agent runs on the named linked host.
+type LifecyclePlaceHost struct {
 	// Host The name of the linked host that runs the agent.
 	Host string `json:"host"`
 
-	// Kind Selects a linked host.
-	Kind LifecyclePlace1Kind `json:"kind"`
+	// Kind Discriminator: the place is a linked host.
+	Kind LifecyclePlaceHostKind `json:"kind"`
 }
 
-// LifecyclePlace1Kind Selects a linked host.
-type LifecyclePlace1Kind string
+// LifecyclePlaceHostKind Discriminator: the place is a linked host.
+type LifecyclePlaceHostKind string
 
 // LifecycleRequest A harness relaunch in place: `reload` has the harness reload itself; `restart` quits it and launches it again, on another harness or model when one is named. The orchd where the agent runs plans the launch with its own settings.
 type LifecycleRequest struct {
@@ -5970,6 +6871,15 @@ type LogRecordProc string
 // MailDelivery How a mail message reaches its recipient: prompt, prompt-unless-focused, or events.
 type MailDelivery string
 
+// MailTextRequest defines model for MailTextRequest.
+type MailTextRequest struct {
+	// Caller What a calling process says about itself: the id it was launched with, the harness session it sits in, and its process id.
+	Caller Caller `json:"caller"`
+
+	// Code The id of the mail, or the start of it.
+	Code string `json:"code"`
+}
+
 // MailTextResult The result of mail-text. Read one mail the caller sent or received, by its id or the start of it.
 type MailTextResult struct {
 	// Id The identifier.
@@ -5989,6 +6899,36 @@ type MessageBody struct {
 
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
 	Steal *bool `json:"steal,omitempty"`
+
+	// Text The text of the message.
+	Text string `json:"text"`
+}
+
+// MessageRequest defines model for MessageRequest.
+type MessageRequest struct {
+	// Actor The id of the agent making the write, stamped by orchd from the caller's credential.
+	Actor *string `json:"actor,omitempty"`
+
+	// ActorIsOperator Whether the acting caller is the operator.
+	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+
+	// ActorSpace The space the acting agent sits in, when it sits in one.
+	ActorSpace *string `json:"actorSpace,omitempty"`
+
+	// Caller What a calling process says about itself: the id it was launched with, the harness session it sits in, and its process id.
+	Caller *Caller `json:"caller,omitempty"`
+
+	// CrossSpace Whether the write reaches across spaces. Only the operator may.
+	CrossSpace *bool `json:"crossSpace,omitempty"`
+
+	// QuestionId When the target is asking, the question this answers. Refused unless it is the one pending.
+	QuestionId *string `json:"questionId,omitempty"`
+
+	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
+	Steal *bool `json:"steal,omitempty"`
+
+	// Target The agent the message is sent to, as the caller names it.
+	Target string `json:"target"`
 
 	// Text The text of the message.
 	Text string `json:"text"`
@@ -6023,7 +6963,7 @@ type ModelRef struct {
 
 // MonitorEntry One monitor line rendered for a watcher, and the event seq it came from.
 type MonitorEntry struct {
-	// Line The monitor line rendered for the watcher.
+	// Line The monitor line, rendered by the grammar in docs/monitor-lines.md.
 	Line string `json:"line"`
 
 	// Seq The sequence number of the event the line came from.
@@ -6032,17 +6972,17 @@ type MonitorEntry struct {
 
 // MonitorLine A monitor line pushed to a watcher.
 type MonitorLine struct {
-	// Kind The line kind: a monitor line.
+	// Kind Discriminator: a monitor line.
 	Kind MonitorLineKind `json:"kind"`
 
-	// Line The monitor line rendered for the watcher.
+	// Line The monitor line, rendered by the grammar in docs/monitor-lines.md.
 	Line string `json:"line"`
 
 	// Seq The sequence number of the event the line came from.
 	Seq int64 `json:"seq"`
 }
 
-// MonitorLineKind The line kind: a monitor line.
+// MonitorLineKind Discriminator: a monitor line.
 type MonitorLineKind string
 
 // NotificationPosition The screen corner a plexer shows a notification in.
@@ -6076,6 +7016,12 @@ type NotifierChoice struct {
 		// Secret Whether setup and doctor redact this value.
 		Secret *bool `json:"secret,omitempty"`
 	} `json:"requiredFields,omitempty"`
+}
+
+// NotifierProbeRequest defines model for NotifierProbeRequest.
+type NotifierProbeRequest struct {
+	// Host The linked host to probe, or null for this machine.
+	Host *string `json:"host"`
 }
 
 // NotifierProbeResult The result of notifier-probe. Report which notifiers a host can deliver through.
@@ -6193,11 +7139,11 @@ type NotifyEvent0 struct {
 	// Ts When the event happened.
 	Ts string `json:"ts"`
 
-	// Type The event kind: the agent changed state.
+	// Type Discriminator: the agent changed state.
 	Type NotifyEvent0Type `json:"type"`
 }
 
-// NotifyEvent0Type The event kind: the agent changed state.
+// NotifyEvent0Type Discriminator: the agent changed state.
 type NotifyEvent0Type string
 
 // NotifyEvent1 defines model for NotifyEvent.1.
@@ -6277,14 +7223,14 @@ type NotifyEvent1 struct {
 	// Ts When the event happened.
 	Ts string `json:"ts"`
 
-	// Type The event kind: the agent is asking a question.
+	// Type Discriminator: the agent is asking a question.
 	Type NotifyEvent1Type `json:"type"`
 }
 
 // NotifyEvent1NewState The state the agent moves into: asking.
 type NotifyEvent1NewState string
 
-// NotifyEvent1Type The event kind: the agent is asking a question.
+// NotifyEvent1Type Discriminator: the agent is asking a question.
 type NotifyEvent1Type string
 
 // NotifyEvent2 defines model for NotifyEvent.2.
@@ -6334,14 +7280,14 @@ type NotifyEvent2 struct {
 	// Ts When the event happened.
 	Ts string `json:"ts"`
 
-	// Type The event kind: a mail message for the agent.
+	// Type Discriminator: a mail message for the agent.
 	Type NotifyEvent2Type `json:"type"`
 }
 
 // NotifyEvent2NewState The state the agent moves into: message.
 type NotifyEvent2NewState string
 
-// NotifyEvent2Type The event kind: a mail message for the agent.
+// NotifyEvent2Type Discriminator: a mail message for the agent.
 type NotifyEvent2Type string
 
 // NotifyEvent3 defines model for NotifyEvent.3.
@@ -6388,14 +7334,14 @@ type NotifyEvent3 struct {
 	// Ts When the event happened.
 	Ts string `json:"ts"`
 
-	// Type The event kind: the agent closed.
+	// Type Discriminator: the agent closed.
 	Type NotifyEvent3Type `json:"type"`
 }
 
 // NotifyEvent3NewState The state the agent moves into: closed.
 type NotifyEvent3NewState string
 
-// NotifyEvent3Type The event kind: the agent closed.
+// NotifyEvent3Type Discriminator: the agent closed.
 type NotifyEvent3Type string
 
 // NotifyEvent4 defines model for NotifyEvent.4.
@@ -6445,14 +7391,14 @@ type NotifyEvent4 struct {
 	// Ts When the event happened.
 	Ts string `json:"ts"`
 
-	// Type The event kind: an event from the agent's harness.
+	// Type Discriminator: an event from the agent's harness.
 	Type NotifyEvent4Type `json:"type"`
 }
 
 // NotifyEvent4NewState The state the agent moves into: harness.
 type NotifyEvent4NewState string
 
-// NotifyEvent4Type The event kind: an event from the agent's harness.
+// NotifyEvent4Type Discriminator: an event from the agent's harness.
 type NotifyEvent4Type string
 
 // NotifyEvent5 defines model for NotifyEvent.5.
@@ -6505,11 +7451,11 @@ type NotifyEvent5 struct {
 	// Ts When the event happened.
 	Ts string `json:"ts"`
 
-	// Type The event kind: a task changed state.
+	// Type Discriminator: a task changed state.
 	Type NotifyEvent5Type `json:"type"`
 }
 
-// NotifyEvent5Type The event kind: a task changed state.
+// NotifyEvent5Type Discriminator: a task changed state.
 type NotifyEvent5Type string
 
 // NotifyMail One mail an event delivers: its id, who sent it, and its text.
@@ -6524,8 +7470,44 @@ type NotifyMail struct {
 	Text string `json:"text"`
 }
 
-// NotifyTestBody The request body of notify-test. Send a test event in a state to every configured notification sink.
-type NotifyTestBody struct {
+// NotifyRequest defines model for NotifyRequest.
+type NotifyRequest struct {
+	// Agent The agent's id, or null when the session has none.
+	Agent *string `json:"agent"`
+
+	// Cost The run's cost, when the agent reported one.
+	Cost *float64 `json:"cost,omitempty"`
+
+	// Key The key of the agent whose state changed.
+	Key string `json:"key"`
+
+	// LastError The agent's last error, when it has one.
+	LastError *string `json:"lastError,omitempty"`
+
+	// Model The model the agent runs, or null when none is known.
+	Model *string `json:"model"`
+
+	// NewState The state an agent is in: idle, working, waiting, blocked, asking, done, error, aborted, exited, or unknown.
+	NewState AgentState `json:"newState"`
+
+	// OldState The state an agent is in: idle, working, waiting, blocked, asking, done, error, aborted, exited, or unknown.
+	OldState AgentState `json:"oldState"`
+
+	// Space The space the agent belongs to, when it has one.
+	Space *string `json:"space,omitempty"`
+
+	// Tab The tab the agent runs in, or null when it has none.
+	Tab *string `json:"tab"`
+
+	// Task The task the agent is working on, when it has one.
+	Task *string `json:"task,omitempty"`
+
+	// Ts When the state changed.
+	Ts string `json:"ts"`
+}
+
+// NotifyTestRequest defines model for NotifyTestRequest.
+type NotifyTestRequest struct {
 	// State A state an agent moves into on a transition event: every state but `asking`, which has its own event.
 	State TransitionState `json:"state"`
 }
@@ -6569,11 +7551,43 @@ type OrchPairRequest struct {
 // OrchRuntime A JavaScript runtime orch can run under: node, deno, or bun.
 type OrchRuntime string
 
+// OrchsRequest defines model for OrchsRequest.
+type OrchsRequest struct {
+	// Caller What a calling process says about itself: the id it was launched with, the harness session it sits in, and its process id.
+	Caller Caller `json:"caller"`
+}
+
 // OrchsResult The result of orchs. List the leading orchs the caller may see, with their pairs.
 type OrchsResult struct {
 	// Orchs The paired orchs.
 	Orchs []PeerOrch `json:"orchs"`
 }
+
+// OriginDecision The human's decision on a request a linked host holds for this host's work: approve for `ttlMs`, or deny.
+type OriginDecision struct {
+	union json.RawMessage
+}
+
+// OriginDecisionApprove The human approves a request held by a linked host for this host's work, for the stated duration.
+type OriginDecisionApprove struct {
+	// Decision Discriminator: the human approves the request.
+	Decision OriginDecisionApproveDecision `json:"decision"`
+
+	// TtlMs How long the approval lasts, in milliseconds.
+	TtlMs int64 `json:"ttlMs"`
+}
+
+// OriginDecisionApproveDecision Discriminator: the human approves the request.
+type OriginDecisionApproveDecision string
+
+// OriginDecisionDeny The human denies a request held by a linked host for this host's work.
+type OriginDecisionDeny struct {
+	// Decision Discriminator: the human denies the request.
+	Decision OriginDecisionDenyDecision `json:"decision"`
+}
+
+// OriginDecisionDenyDecision Discriminator: the human denies the request.
+type OriginDecisionDenyDecision string
 
 // Orphan An unleased agent, by id and name.
 type Orphan struct {
@@ -6584,10 +7598,22 @@ type Orphan struct {
 	Name string `json:"name"`
 }
 
+// OrphansRequest defines model for OrphansRequest.
+type OrphansRequest = map[string]any
+
 // OrphansResult The result of orphans. List agents with no live holder.
 type OrphansResult struct {
 	// Agents The orphan agents.
 	Agents []Orphan `json:"agents"`
+}
+
+// OwnedAgentsRequest defines model for OwnedAgentsRequest.
+type OwnedAgentsRequest struct {
+	// Caller What a calling process says about itself: the id it was launched with, the harness session it sits in, and its process id.
+	Caller Caller `json:"caller"`
+
+	// Live Whether only the agents not known to be dead are kept.
+	Live bool `json:"live"`
 }
 
 // OwnedAgentsResult The result of owned-agents. List the agents the caller holds a lease on.
@@ -6741,8 +7767,8 @@ type PaneOutcome0 struct {
 // PaneOutcome0Kind Selects the done outcome.
 type PaneOutcome0Kind string
 
-// PeerAliveBody The request body of peer-alive. Say whether each of these processes on this host is alive.
-type PeerAliveBody struct {
+// PeerAliveRequest defines model for PeerAliveRequest.
+type PeerAliveRequest struct {
 	// Processes The processes on this host whose liveness is asked for.
 	Processes []HostedProcess `json:"processes"`
 }
@@ -7159,33 +8185,16 @@ type PeerFleetStatus struct {
 // PeerGrantBody The request body of peer-grant. Record the asking host's human's decision on a grant request.
 type PeerGrantBody struct {
 	// Decided The human's decision on the request: approve for a time to live, or deny.
-	Decided PeerGrantBody_Decided `json:"decided"`
+	Decided OriginDecision `json:"decided"`
 }
 
-// PeerGrantBodyDecided0 defines model for PeerGrantBody.Decided.0.
-type PeerGrantBodyDecided0 struct {
-	// Decision Discriminator: the human approved the request.
-	Decision PeerGrantBodyDecided0Decision `json:"decision"`
+// PeerGrantRequest defines model for PeerGrantRequest.
+type PeerGrantRequest struct {
+	// Decided The human's decision on the request: approve for a time to live, or deny.
+	Decided OriginDecision `json:"decided"`
 
-	// TtlMs How long the approval lasts, in milliseconds.
-	TtlMs int64 `json:"ttlMs"`
-}
-
-// PeerGrantBodyDecided0Decision Discriminator: the human approved the request.
-type PeerGrantBodyDecided0Decision string
-
-// PeerGrantBodyDecided1 defines model for PeerGrantBody.Decided.1.
-type PeerGrantBodyDecided1 struct {
-	// Decision Discriminator: the human denied the request.
-	Decision PeerGrantBodyDecided1Decision `json:"decision"`
-}
-
-// PeerGrantBodyDecided1Decision Discriminator: the human denied the request.
-type PeerGrantBodyDecided1Decision string
-
-// PeerGrantBody_Decided The human's decision on the request: approve for a time to live, or deny.
-type PeerGrantBody_Decided struct {
-	union json.RawMessage
+	// Id The id of the grant request the human decided.
+	Id string `json:"id"`
 }
 
 // PeerGrantResult The result of peer-grant. Record the asking host's human's decision on a grant request.
@@ -7197,14 +8206,17 @@ type PeerGrantResult struct {
 	Id string `json:"id"`
 }
 
+// PeerGrantsRequest defines model for PeerGrantsRequest.
+type PeerGrantsRequest = map[string]any
+
 // PeerGrantsResult The result of peer-grants. List the grant requests this host holds for the asking host's human.
 type PeerGrantsResult struct {
 	// Requests The grant requests.
 	Requests []GrantRequest `json:"requests"`
 }
 
-// PeerHelloBody The request body of peer-hello. Bind this connection to the linked host whose orchd sent it.
-type PeerHelloBody struct {
+// PeerHelloRequest defines model for PeerHelloRequest.
+type PeerHelloRequest struct {
 	// Origin A host id off the wire: checked here, a `HostId` from here on.
 	Origin HostId `json:"origin"`
 
@@ -7239,8 +8251,20 @@ type PeerOrch struct {
 	Space *string `json:"space"`
 }
 
+// PeerQuestionsRequest defines model for PeerQuestionsRequest.
+type PeerQuestionsRequest = map[string]any
+
 // PeerReadBody The request body of peer-read. Read an agent's result or session tail for the asking host.
 type PeerReadBody struct {
+	// Read What a caller asks to read of one agent.
+	Read AgentRead `json:"read"`
+}
+
+// PeerReadRequest defines model for PeerReadRequest.
+type PeerReadRequest struct {
+	// Key The key of the agent to read.
+	Key string `json:"key"`
+
 	// Read What a caller asks to read of one agent.
 	Read AgentRead `json:"read"`
 }
@@ -7271,6 +8295,9 @@ type PeerStatus struct {
 	// Thinking The thinking level the agent is running with, or null when unknown.
 	Thinking *string `json:"thinking"`
 }
+
+// PeerStatusRequest defines model for PeerStatusRequest.
+type PeerStatusRequest = map[string]any
 
 // PeerView What one agent may see of other agents, as the peer-view call returns it.
 type PeerView struct {
@@ -7315,6 +8342,21 @@ type PeerViewPeer struct {
 	Worktree *string `json:"worktree"`
 }
 
+// PeerViewRequest defines model for PeerViewRequest.
+type PeerViewRequest struct {
+	// AllSpaces Whether the view covers every space, not only the caller's.
+	AllSpaces *bool `json:"allSpaces,omitempty"`
+
+	// Keys The keys of the agents to view, when some are named.
+	Keys *[]string `json:"keys,omitempty"`
+
+	// OwnKey The key of the caller's own agent.
+	OwnKey string `json:"ownKey"`
+
+	// ProjectRoot The project root the view is limited to, when one is given.
+	ProjectRoot *string `json:"projectRoot,omitempty"`
+}
+
 // PeerWorktreeBody The request body of peer-worktree. Review, land or remove a worktree for the asking host.
 type PeerWorktreeBody struct {
 	// Action What to do with the worktree: review, land or remove it.
@@ -7323,6 +8365,18 @@ type PeerWorktreeBody struct {
 
 // PeerWorktreeBodyAction What to do with the worktree: review, land or remove it.
 type PeerWorktreeBodyAction string
+
+// PeerWorktreeRequest defines model for PeerWorktreeRequest.
+type PeerWorktreeRequest struct {
+	// Action What to do with the worktree: review, land or remove it.
+	Action PeerWorktreeRequestAction `json:"action"`
+
+	// Key The key of the agent whose worktree is acted on.
+	Key string `json:"key"`
+}
+
+// PeerWorktreeRequestAction What to do with the worktree: review, land or remove it.
+type PeerWorktreeRequestAction string
 
 // PendingQuestion One question an agent is waiting on a person to answer.
 type PendingQuestion struct {
@@ -7354,6 +8408,9 @@ type PendingQuestion struct {
 	Space *string `json:"space"`
 }
 
+// PlexersAvailableRequest The params of plexers-available.
+type PlexersAvailableRequest = any
+
 // PlexersAvailableResult The result of plexers-available. List the plexers installed and usable here, and which are recommended.
 type PlexersAvailableResult struct {
 	// Plexers The plexers installed and usable on this machine.
@@ -7376,6 +8433,15 @@ type PresenceEntry struct {
 	Status *AgentStatusRow `json:"status"`
 }
 
+// PresenceHistoryLine One JSON object appended to a presence history file.
+type PresenceHistoryLine = PresenceRecord
+
+// PresenceRecord A presence record written as one JSON object.
+type PresenceRecord map[string]any
+
+// PresenceStamp The current schema number stamped into an agent's status record.
+type PresenceStamp float64
+
 // ProcessInstance A pid and its start token, meaningless without the host it runs on.
 type ProcessInstance struct {
 	// Pid The process id.
@@ -7383,6 +8449,12 @@ type ProcessInstance struct {
 
 	// StartToken A token that tells this process apart from a later one that reuses its pid, or null when none was read.
 	StartToken *string `json:"startToken"`
+}
+
+// ProcessLiveRequest defines model for ProcessLiveRequest.
+type ProcessLiveRequest struct {
+	// Target The agent whose process is checked for liveness, as the caller names it.
+	Target string `json:"target"`
 }
 
 // ProcessLiveResult The result of process-live. Say whether an agent's recorded process is live.
@@ -7398,11 +8470,11 @@ type PromptChange struct {
 
 // PromptChange0 defines model for PromptChange.0.
 type PromptChange0 struct {
-	// Kind Lists the prompt entries without changing them.
+	// Kind Discriminator: the prompt entries are listed without changing them.
 	Kind PromptChange0Kind `json:"kind"`
 }
 
-// PromptChange0Kind Lists the prompt entries without changing them.
+// PromptChange0Kind Discriminator: the prompt entries are listed without changing them.
 type PromptChange0Kind string
 
 // PromptChange1 defines model for PromptChange.1.
@@ -7410,32 +8482,32 @@ type PromptChange1 struct {
 	// Entry The prompt entry to append.
 	Entry string `json:"entry"`
 
-	// Kind Appends one entry to the prompt entries.
+	// Kind Discriminator: one entry is appended to the prompt entries.
 	Kind PromptChange1Kind `json:"kind"`
 }
 
-// PromptChange1Kind Appends one entry to the prompt entries.
+// PromptChange1Kind Discriminator: one entry is appended to the prompt entries.
 type PromptChange1Kind string
 
 // PromptChange2 defines model for PromptChange.2.
 type PromptChange2 struct {
-	// Kind Removes the entry at a position.
+	// Kind Discriminator: the entry at a position is removed.
 	Kind PromptChange2Kind `json:"kind"`
 
 	// Position The position of the entry to remove, counted from one.
 	Position int64 `json:"position"`
 }
 
-// PromptChange2Kind Removes the entry at a position.
+// PromptChange2Kind Discriminator: the entry at a position is removed.
 type PromptChange2Kind string
 
 // PromptChange3 defines model for PromptChange.3.
 type PromptChange3 struct {
-	// Kind Removes every prompt entry.
+	// Kind Discriminator: every prompt entry is removed.
 	Kind PromptChange3Kind `json:"kind"`
 }
 
-// PromptChange3Kind Removes every prompt entry.
+// PromptChange3Kind Discriminator: every prompt entry is removed.
 type PromptChange3Kind string
 
 // PromptChange4 defines model for PromptChange.4.
@@ -7443,18 +8515,48 @@ type PromptChange4 struct {
 	// Base The directory the value is resolved against, or null when the host resolves it.
 	Base *string `json:"base"`
 
-	// Kind Replaces the prompt value.
+	// Kind Discriminator: the prompt value is replaced.
 	Kind PromptChange4Kind `json:"kind"`
 
 	// Value The new prompt value.
 	Value string `json:"value"`
 }
 
-// PromptChange4Kind Replaces the prompt value.
+// PromptChange4Kind Discriminator: the prompt value is replaced.
 type PromptChange4Kind string
 
 // PromptEntriesBody The request body of prompt-entries. List or change a harness's prompt entries in a settings file.
 type PromptEntriesBody struct {
+	// Change A change to the prompt entries: list, add, remove, clear, or set.
+	Change PromptChange `json:"change"`
+
+	// CrossSpace Whether the write reaches across spaces. Only the operator may.
+	CrossSpace *bool `json:"crossSpace,omitempty"`
+
+	// Host The linked host the prompt entries are changed on, or null for this machine.
+	Host *string `json:"host"`
+
+	// Project The project whose prompt entries are changed, or null for the global file.
+	Project *string `json:"project"`
+
+	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
+	Steal *bool `json:"steal,omitempty"`
+}
+
+// PromptEntriesRequest defines model for PromptEntriesRequest.
+type PromptEntriesRequest struct {
+	// Actor The id of the agent making the write, stamped by orchd from the caller's credential.
+	Actor *string `json:"actor,omitempty"`
+
+	// ActorIsOperator Whether the acting caller is the operator.
+	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+
+	// ActorSpace The space the acting agent sits in, when it sits in one.
+	ActorSpace *string `json:"actorSpace,omitempty"`
+
+	// Caller What a calling process says about itself: the id it was launched with, the harness session it sits in, and its process id.
+	Caller *Caller `json:"caller,omitempty"`
+
 	// Change A change to the prompt entries: list, add, remove, clear, or set.
 	Change PromptChange `json:"change"`
 
@@ -7528,6 +8630,15 @@ type QuestionOption struct {
 // QuestionOptionKind What choosing a question option does: allow-once, allow-always, reject-once, reject-always, or choice.
 type QuestionOptionKind string
 
+// QuestionsRequest defines model for QuestionsRequest.
+type QuestionsRequest struct {
+	// All Whether the questions of every agent are listed, not only the caller's.
+	All *bool `json:"all,omitempty"`
+
+	// Caller What a calling process says about itself: the id it was launched with, the harness session it sits in, and its process id.
+	Caller Caller `json:"caller"`
+}
+
 // QuestionsResult Pending questions for the caller or the asking host.
 type QuestionsResult struct {
 	// Questions The pending questions.
@@ -7561,6 +8672,36 @@ type QueueEditBody struct {
 	Text string `json:"text"`
 }
 
+// QueueEditRequest defines model for QueueEditRequest.
+type QueueEditRequest struct {
+	// Actor The id of the agent making the write, stamped by orchd from the caller's credential.
+	Actor *string `json:"actor,omitempty"`
+
+	// ActorIsOperator Whether the acting caller is the operator.
+	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+
+	// ActorSpace The space the acting agent sits in, when it sits in one.
+	ActorSpace *string `json:"actorSpace,omitempty"`
+
+	// By Who edits the task.
+	By string `json:"by"`
+
+	// Caller What a calling process says about itself: the id it was launched with, the harness session it sits in, and its process id.
+	Caller *Caller `json:"caller,omitempty"`
+
+	// CrossSpace Whether the write reaches across spaces. Only the operator may.
+	CrossSpace *bool `json:"crossSpace,omitempty"`
+
+	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
+	Steal *bool `json:"steal,omitempty"`
+
+	// Target The queued task to edit, as the caller names it.
+	Target string `json:"target"`
+
+	// Text The task's new text.
+	Text string `json:"text"`
+}
+
 // QueueIntakeBody The request body of queue-intake. List a pack's intakes, or open or close one space's intake for it.
 type QueueIntakeBody struct {
 	// Agent The agent the intake is set for, when one is named.
@@ -7582,10 +8723,49 @@ type QueueIntakeBody struct {
 	Steal *bool `json:"steal,omitempty"`
 }
 
+// QueueIntakeRequest defines model for QueueIntakeRequest.
+type QueueIntakeRequest struct {
+	// Actor The id of the agent making the write, stamped by orchd from the caller's credential.
+	Actor *string `json:"actor,omitempty"`
+
+	// ActorIsOperator Whether the acting caller is the operator.
+	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+
+	// ActorSpace The space the acting agent sits in, when it sits in one.
+	ActorSpace *string `json:"actorSpace,omitempty"`
+
+	// Agent The agent the intake is set for, when one is named.
+	Agent *string `json:"agent,omitempty"`
+
+	// By Who sets the intake.
+	By string `json:"by"`
+
+	// Caller What a calling process says about itself: the id it was launched with, the harness session it sits in, and its process id.
+	Caller *Caller `json:"caller,omitempty"`
+
+	// Close Whether the intake is closed (true) or opened (false).
+	Close bool `json:"close"`
+
+	// CrossSpace Whether the write reaches across spaces. Only the operator may.
+	CrossSpace *bool `json:"crossSpace,omitempty"`
+
+	// Space The space the intake is set for, when one is named.
+	Space *string `json:"space,omitempty"`
+
+	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
+	Steal *bool `json:"steal,omitempty"`
+}
+
 // QueueIntakeResult The result of queue-intake. List a pack's intakes, or open or close one space's intake for it.
 type QueueIntakeResult struct {
 	// Intakes The queue intakes.
 	Intakes []PackIntake `json:"intakes"`
+}
+
+// QueueListRequest defines model for QueueListRequest.
+type QueueListRequest struct {
+	// History Whether finished tasks are listed as well as pending ones.
+	History bool `json:"history"`
 }
 
 // QueueListResult The result of queue-list. List queued tasks, with history when asked.
@@ -7604,6 +8784,33 @@ type QueueTakeOnBody struct {
 
 	// Taker The agent that takes the task on.
 	Taker string `json:"taker"`
+}
+
+// QueueTakeOnRequest defines model for QueueTakeOnRequest.
+type QueueTakeOnRequest struct {
+	// Actor The id of the agent making the write, stamped by orchd from the caller's credential.
+	Actor *string `json:"actor,omitempty"`
+
+	// ActorIsOperator Whether the acting caller is the operator.
+	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+
+	// ActorSpace The space the acting agent sits in, when it sits in one.
+	ActorSpace *string `json:"actorSpace,omitempty"`
+
+	// Caller What a calling process says about itself: the id it was launched with, the harness session it sits in, and its process id.
+	Caller *Caller `json:"caller,omitempty"`
+
+	// CrossSpace Whether the write reaches across spaces. Only the operator may.
+	CrossSpace *bool `json:"crossSpace,omitempty"`
+
+	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
+	Steal *bool `json:"steal,omitempty"`
+
+	// Taker The agent that takes the task on.
+	Taker string `json:"taker"`
+
+	// Target The queued task to take on, as the caller names it.
+	Target string `json:"target"`
 }
 
 // QueueTaskRequest A governed request about one queued task, made by `by`.
@@ -7644,14 +8851,14 @@ type RPCError struct {
 
 // ReadMissing A lookup that found nothing, and why.
 type ReadMissing struct {
-	// Kind Marks a lookup that found nothing.
+	// Kind Discriminator: marks a lookup that found nothing.
 	Kind ReadMissingKind `json:"kind"`
 
 	// Reason Why nothing was found.
 	Reason string `json:"reason"`
 }
 
-// ReadMissingKind Marks a lookup that found nothing.
+// ReadMissingKind Discriminator: marks a lookup that found nothing.
 type ReadMissingKind string
 
 // ReadOnlySpawn A read-only agent's scope: the one directory it may write in, absolute, or null for none.
@@ -7693,7 +8900,7 @@ type ReapCandidate struct {
 	Name string `json:"name"`
 
 	// Ownership Who owns the agent: a holder that leases it, or no holder at all.
-	Ownership ReapCandidate_Ownership `json:"ownership"`
+	Ownership ReapOwnership `json:"ownership"`
 
 	// ProcessLive Whether the agent's process is still running.
 	ProcessLive bool `json:"processLive"`
@@ -7702,42 +8909,69 @@ type ReapCandidate struct {
 // ReapCandidateClassification How the reap sees the agent: dead, held by a holder, or idle.
 type ReapCandidateClassification string
 
-// ReapCandidateOwnership0 defines model for ReapCandidate.Ownership.0.
-type ReapCandidateOwnership0 struct {
-	// Holder The holder that leases the agent.
-	Holder string `json:"holder"`
-
-	// Kind The ownership kind for an agent a holder leases.
-	Kind ReapCandidateOwnership0Kind `json:"kind"`
-}
-
-// ReapCandidateOwnership0Kind The ownership kind for an agent a holder leases.
-type ReapCandidateOwnership0Kind string
-
-// ReapCandidateOwnership1 defines model for ReapCandidate.Ownership.1.
-type ReapCandidateOwnership1 struct {
-	// Kind The ownership kind for an agent no holder leases.
-	Kind ReapCandidateOwnership1Kind `json:"kind"`
-
-	// Reason Why the agent is unleased: no holder was ever set, or its holder is gone.
-	Reason ReapCandidateOwnership1Reason `json:"reason"`
-}
-
-// ReapCandidateOwnership1Kind The ownership kind for an agent no holder leases.
-type ReapCandidateOwnership1Kind string
-
-// ReapCandidateOwnership1Reason Why the agent is unleased: no holder was ever set, or its holder is gone.
-type ReapCandidateOwnership1Reason string
-
-// ReapCandidate_Ownership Who owns the agent: a holder that leases it, or no holder at all.
-type ReapCandidate_Ownership struct {
-	union json.RawMessage
-}
-
 // ReapCandidatesResult The result of reap-candidates. List the agents reap would take.
 type ReapCandidatesResult struct {
 	// Candidates The agents that are candidates for reaping.
 	Candidates []ReapCandidate `json:"candidates"`
+}
+
+// ReapOwnership Who owns the agent: a holder that leases it, or no holder at all.
+type ReapOwnership struct {
+	union json.RawMessage
+}
+
+// ReapOwnershipLeased A holder leases the agent.
+type ReapOwnershipLeased struct {
+	// Holder The holder that leases the agent.
+	Holder string `json:"holder"`
+
+	// Kind Discriminator: a holder leases the agent.
+	Kind ReapOwnershipLeasedKind `json:"kind"`
+}
+
+// ReapOwnershipLeasedKind Discriminator: a holder leases the agent.
+type ReapOwnershipLeasedKind string
+
+// ReapOwnershipUnleased No holder leases the agent, with the reason it is unleased.
+type ReapOwnershipUnleased struct {
+	// Kind Discriminator: no holder leases the agent.
+	Kind ReapOwnershipUnleasedKind `json:"kind"`
+
+	// Reason Why the agent is unleased: no holder was ever set, or its holder is gone.
+	Reason ReapOwnershipUnleasedReason `json:"reason"`
+}
+
+// ReapOwnershipUnleasedKind Discriminator: no holder leases the agent.
+type ReapOwnershipUnleasedKind string
+
+// ReapOwnershipUnleasedReason Why the agent is unleased: no holder was ever set, or its holder is gone.
+type ReapOwnershipUnleasedReason string
+
+// ReapRequest defines model for ReapRequest.
+type ReapRequest struct {
+	// Actor The id of the agent making the write, stamped by orchd from the caller's credential.
+	Actor *string `json:"actor,omitempty"`
+
+	// ActorIsOperator Whether the acting caller is the operator.
+	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+
+	// ActorSpace The space the acting agent sits in, when it sits in one.
+	ActorSpace *string `json:"actorSpace,omitempty"`
+
+	// Caller What a calling process says about itself: the id it was launched with, the harness session it sits in, and its process id.
+	Caller *Caller `json:"caller,omitempty"`
+
+	// CrossSpace Whether the write reaches across spaces. Only the operator may.
+	CrossSpace *bool `json:"crossSpace,omitempty"`
+
+	// Dead Whether to reap the agents known to be dead.
+	Dead *bool `json:"dead,omitempty"`
+
+	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
+	Steal *bool `json:"steal,omitempty"`
+
+	// Target The agent to reap, when one is named.
+	Target *string `json:"target,omitempty"`
 }
 
 // ReapResult The result of reap. Reap one agent, or every dead candidate.
@@ -7756,6 +8990,33 @@ type ReclaimBody struct {
 
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
 	Steal *bool `json:"steal,omitempty"`
+}
+
+// ReclaimRequest defines model for ReclaimRequest.
+type ReclaimRequest struct {
+	// Actor The id of the agent making the write, stamped by orchd from the caller's credential.
+	Actor *string `json:"actor,omitempty"`
+
+	// ActorIsOperator Whether the acting caller is the operator.
+	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+
+	// ActorSpace The space the acting agent sits in, when it sits in one.
+	ActorSpace *string `json:"actorSpace,omitempty"`
+
+	// Caller What a calling process says about itself: the id it was launched with, the harness session it sits in, and its process id.
+	Caller *Caller `json:"caller,omitempty"`
+
+	// CrossSpace Whether the write reaches across spaces. Only the operator may.
+	CrossSpace *bool `json:"crossSpace,omitempty"`
+
+	// Relaunch The harness and tuning a restart relaunches an agent on.
+	Relaunch *Relaunch `json:"relaunch,omitempty"`
+
+	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
+	Steal *bool `json:"steal,omitempty"`
+
+	// Target The agent to reclaim, as the caller names it.
+	Target string `json:"target"`
 }
 
 // RegisteredSession The reply to registering a session: its id, its label, and the agents that have no holder.
@@ -7793,6 +9054,9 @@ type Relaunch struct {
 	// Thinking A thinking effort a model may run at, named after the model id in orch's ladder token.
 	Thinking ThinkingLevel `json:"thinking"`
 }
+
+// ReloadRequest The params of reload.
+type ReloadRequest = any
 
 // RenameBody The request body of rename. Rename an agent and its chrome in its plexer.
 type RenameBody struct {
@@ -7853,14 +9117,14 @@ type ReplyLine struct {
 	// Id The id of the request this reply answers.
 	Id *int64 `json:"id"`
 
-	// Kind The line kind: a reply to a request.
+	// Kind Discriminator: a reply to a request.
 	Kind ReplyLineKind `json:"kind"`
 
 	// Result The result the method returned.
 	Result any `json:"result"`
 }
 
-// ReplyLineKind The line kind: a reply to a request.
+// ReplyLineKind Discriminator: a reply to a request.
 type ReplyLineKind string
 
 // ReportHarnessEventBody The request body of report-harness-event. Publish harness events an agent's extension saw.
@@ -7876,6 +9140,24 @@ type ReportHarnessEventBody struct {
 		// Summary A summary of the event.
 		Summary string `json:"summary"`
 	} `json:"events"`
+}
+
+// ReportHarnessEventRequest defines model for ReportHarnessEventRequest.
+type ReportHarnessEventRequest struct {
+	// Events The harness events the agent's extension saw, at least one.
+	Events []struct {
+		// At When the event happened, in epoch milliseconds.
+		At int64 `json:"at"`
+
+		// Event The event's name, in the harness's own words.
+		Event string `json:"event"`
+
+		// Summary A summary of the event.
+		Summary string `json:"summary"`
+	} `json:"events"`
+
+	// Key The key of the agent whose harness produced the events.
+	Key string `json:"key"`
 }
 
 // ReportPromptBody The request body of report-prompt. Record a prompt an agent's session took.
@@ -7896,14 +9178,53 @@ type ReportPromptBody struct {
 // ReportPromptBodyDeliveryAction What the delivery asked the agent to do: dispatch, message or answer.
 type ReportPromptBodyDeliveryAction string
 
+// ReportPromptRequest defines model for ReportPromptRequest.
+type ReportPromptRequest struct {
+	// Delivery The delivery that carried the prompt, or null when it came from somewhere else.
+	Delivery *struct {
+		// Action What the delivery asked the agent to do: dispatch, message or answer.
+		Action ReportPromptRequestDeliveryAction `json:"action"`
+
+		// Id The id of the delivery that carried the prompt.
+		Id string `json:"id"`
+	} `json:"delivery"`
+
+	// Key The key of the agent whose session took the prompt.
+	Key string `json:"key"`
+
+	// Prompt The text of the prompt the session took.
+	Prompt string `json:"prompt"`
+}
+
+// ReportPromptRequestDeliveryAction What the delivery asked the agent to do: dispatch, message or answer.
+type ReportPromptRequestDeliveryAction string
+
 // ReportResultBody The request body of report-result. Record an agent's finished result.
 type ReportResultBody struct {
 	// Result One settled turn, reported over the daemon socket.
 	Result ResultReport `json:"result"`
 }
 
+// ReportResultRequest defines model for ReportResultRequest.
+type ReportResultRequest struct {
+	// Key The key of the agent reporting its result.
+	Key string `json:"key"`
+
+	// Result One settled turn, reported over the daemon socket.
+	Result ResultReport `json:"result"`
+}
+
 // ReportStatusBody The request body of report-status. Apply a status patch an agent's harness reports.
 type ReportStatusBody struct {
+	// Status What a harness reports about its own current state.
+	Status StatusPatch `json:"status"`
+}
+
+// ReportStatusRequest defines model for ReportStatusRequest.
+type ReportStatusRequest struct {
+	// Key The key of the agent reporting its status.
+	Key string `json:"key"`
+
 	// Status What a harness reports about its own current state.
 	Status StatusPatch `json:"status"`
 }
@@ -7938,6 +9259,15 @@ type RequestLine struct {
 	Params any `json:"params,omitempty"`
 }
 
+// ResolveLifecycleRequest defines model for ResolveLifecycleRequest.
+type ResolveLifecycleRequest struct {
+	// Caller What a calling process says about itself: the id it was launched with, the harness session it sits in, and its process id.
+	Caller Caller `json:"caller"`
+
+	// Target The agent whose lifecycle place is resolved, as the caller names it.
+	Target string `json:"target"`
+}
+
 // ResolveLifecycleResult The result of resolve-lifecycle. Resolve the agent or pane a lifecycle verb acts on, and where it runs.
 type ResolveLifecycleResult struct {
 	// CallerOwns Whether the caller owns the agent.
@@ -7955,6 +9285,21 @@ type ResolveLifecycleResult struct {
 	// Place Where a resolved agent runs. `here`: this machine, with the plexer and handle its pane is addressed by. `host`: a linked host, named; only that host's orchd acts on it.
 	Place LifecyclePlace `json:"place"`
 	View  *AgentView     `json:"view"`
+}
+
+// ResolveTargetRequest defines model for ResolveTargetRequest.
+type ResolveTargetRequest struct {
+	// All Whether the target resolves to every agent it matches.
+	All *bool `json:"all,omitempty"`
+
+	// Caller What a calling process says about itself: the id it was launched with, the harness session it sits in, and its process id.
+	Caller Caller `json:"caller"`
+
+	// CrossSpace Whether the target may resolve to an agent in another space.
+	CrossSpace *bool `json:"crossSpace,omitempty"`
+
+	// Target The target to resolve to an agent, as the caller names it.
+	Target string `json:"target"`
 }
 
 // ResolveTargetResult The result of resolve-target. Resolve one target for the caller, with its holder and whether the caller owns it.
@@ -8050,6 +9395,9 @@ type ReviewItem struct {
 // ReviewItemState The agent finished its work.
 type ReviewItemState string
 
+// ReviewsRequest The params of reviews.
+type ReviewsRequest = any
+
 // ReviewsResult The result of reviews. List every finished agent whose branch waits for review.
 type ReviewsResult struct {
 	// Reviews The worktrees waiting for review.
@@ -8113,9 +9461,27 @@ type RunRecord struct {
 	Turns *float64 `json:"turns,omitempty"`
 }
 
+// RunRequest defines model for RunRequest.
+type RunRequest struct {
+	// DispatchId The id of the dispatch whose run is read.
+	DispatchId string `json:"dispatchId"`
+}
+
 // RunResult The result of run. Read one dispatch run record.
 type RunResult struct {
 	Run *RunRecord `json:"run"`
+}
+
+// RunsRequest defines model for RunsRequest.
+type RunsRequest struct {
+	// Caller What a calling process says about itself: the id it was launched with, the harness session it sits in, and its process id.
+	Caller Caller `json:"caller"`
+
+	// Limit The most runs to list.
+	Limit *int64 `json:"limit,omitempty"`
+
+	// Target The agent whose runs are listed, when one is named.
+	Target *string `json:"target,omitempty"`
 }
 
 // RunsResult The result of runs. List dispatch run records, all or for one agent.
@@ -8134,11 +9500,11 @@ type ScreenChunk0 struct {
 	// Data The serialized screen snapshot and scrollback.
 	Data string `json:"data"`
 
-	// Kind The piece contains a full screen snapshot and scrollback.
+	// Kind Discriminator: the piece contains a full screen snapshot and scrollback.
 	Kind ScreenChunk0Kind `json:"kind"`
 }
 
-// ScreenChunk0Kind The piece contains a full screen snapshot and scrollback.
+// ScreenChunk0Kind Discriminator: the piece contains a full screen snapshot and scrollback.
 type ScreenChunk0Kind string
 
 // ScreenChunk1 defines model for ScreenChunk.1.
@@ -8146,29 +9512,44 @@ type ScreenChunk1 struct {
 	// Data The agent's screen output since the previous piece.
 	Data string `json:"data"`
 
-	// Kind The piece contains screen output since the previous piece.
+	// Kind Discriminator: the piece contains screen output since the previous piece.
 	Kind ScreenChunk1Kind `json:"kind"`
 }
 
-// ScreenChunk1Kind The piece contains screen output since the previous piece.
+// ScreenChunk1Kind Discriminator: the piece contains screen output since the previous piece.
 type ScreenChunk1Kind string
 
 // ScreenChunk2 defines model for ScreenChunk.2.
 type ScreenChunk2 struct {
-	// Kind The piece marks the end of the screen stream.
+	// Kind Discriminator: the piece marks the end of the screen stream.
 	Kind ScreenChunk2Kind `json:"kind"`
 
 	// Reason Why the screen stream ended.
 	Reason string `json:"reason"`
 }
 
-// ScreenChunk2Kind The piece marks the end of the screen stream.
+// ScreenChunk2Kind Discriminator: the piece marks the end of the screen stream.
 type ScreenChunk2Kind string
+
+// ScreenDetachRequest defines model for ScreenDetachRequest.
+type ScreenDetachRequest struct {
+	// Key The key of the screen to stop streaming on this connection.
+	Key string `json:"key"`
+}
 
 // ScreenInputBody The request body of screen-input. Write keystrokes to the terminal of an attached screen.
 type ScreenInputBody struct {
 	// Data The keystrokes sent to the screen.
 	Data string `json:"data"`
+}
+
+// ScreenInputRequest defines model for ScreenInputRequest.
+type ScreenInputRequest struct {
+	// Data The keystrokes sent to the screen.
+	Data string `json:"data"`
+
+	// Key The key of the agent whose screen receives the keystrokes.
+	Key string `json:"key"`
 }
 
 // ScreenLine A line carrying one piece of an agent's screen.
@@ -8179,11 +9560,11 @@ type ScreenLine struct {
 	// Key The key of the agent whose screen the piece is from.
 	Key string `json:"key"`
 
-	// Kind The line kind: a piece of an agent's screen.
+	// Kind Discriminator: a piece of an agent's screen.
 	Kind ScreenLineKind `json:"kind"`
 }
 
-// ScreenLineKind The line kind: a piece of an agent's screen.
+// ScreenLineKind Discriminator: a piece of an agent's screen.
 type ScreenLineKind string
 
 // ScreenRequest A screen of one agent, at a size.
@@ -8205,6 +9586,12 @@ type ScreenResizeBody struct {
 
 	// Rows The height of the screen, in rows.
 	Rows int64 `json:"rows"`
+}
+
+// SelfRequest defines model for SelfRequest.
+type SelfRequest struct {
+	// Caller What a calling process says about itself: the id it was launched with, the harness session it sits in, and its process id.
+	Caller Caller `json:"caller"`
 }
 
 // SelfResult The result of self. Say who the caller is: its id, kind, space, view, depth and stored identity.
@@ -8331,6 +9718,33 @@ type SetHandleBody struct {
 	Steal *bool `json:"steal,omitempty"`
 }
 
+// SetHandleRequest defines model for SetHandleRequest.
+type SetHandleRequest struct {
+	// Actor The id of the agent making the write, stamped by orchd from the caller's credential.
+	Actor *string `json:"actor,omitempty"`
+
+	// ActorIsOperator Whether the acting caller is the operator.
+	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+
+	// ActorSpace The space the acting agent sits in, when it sits in one.
+	ActorSpace *string `json:"actorSpace,omitempty"`
+
+	// Caller What a calling process says about itself: the id it was launched with, the harness session it sits in, and its process id.
+	Caller *Caller `json:"caller,omitempty"`
+
+	// CrossSpace Whether the write reaches across spaces. Only the operator may.
+	CrossSpace *bool `json:"crossSpace,omitempty"`
+
+	// Handle The new plexer handle of the agent's pane.
+	Handle string `json:"handle"`
+
+	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
+	Steal *bool `json:"steal,omitempty"`
+
+	// Target The agent whose plexer handle is set, as the caller names it.
+	Target string `json:"target"`
+}
+
 // SetModelBody The request body of set-model. Switch a running agent's model, wherever it runs.
 type SetModelBody struct {
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
@@ -8341,6 +9755,33 @@ type SetModelBody struct {
 
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
 	Steal *bool `json:"steal,omitempty"`
+}
+
+// SetModelRequest defines model for SetModelRequest.
+type SetModelRequest struct {
+	// Actor The id of the agent making the write, stamped by orchd from the caller's credential.
+	Actor *string `json:"actor,omitempty"`
+
+	// ActorIsOperator Whether the acting caller is the operator.
+	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+
+	// ActorSpace The space the acting agent sits in, when it sits in one.
+	ActorSpace *string `json:"actorSpace,omitempty"`
+
+	// Caller What a calling process says about itself: the id it was launched with, the harness session it sits in, and its process id.
+	Caller *Caller `json:"caller,omitempty"`
+
+	// CrossSpace Whether the write reaches across spaces. Only the operator may.
+	CrossSpace *bool `json:"crossSpace,omitempty"`
+
+	// Model The model to set on the agent.
+	Model string `json:"model"`
+
+	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
+	Steal *bool `json:"steal,omitempty"`
+
+	// Target The agent whose model is set, as the caller names it.
+	Target string `json:"target"`
 }
 
 // SetModelResult The result of set-model. Switch a running agent's model, wherever it runs.
@@ -8357,6 +9798,33 @@ type SetModelResultOk bool
 
 // SettingSource Where a resolved setting's winning value came from.
 type SettingSource string
+
+// SettingsReadRequest defines model for SettingsReadRequest.
+type SettingsReadRequest struct {
+	// Actor The id of the agent making the write, stamped by orchd from the caller's credential.
+	Actor *string `json:"actor,omitempty"`
+
+	// ActorIsOperator Whether the acting caller is the operator.
+	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+
+	// ActorSpace The space the acting agent sits in, when it sits in one.
+	ActorSpace *string `json:"actorSpace,omitempty"`
+
+	// Caller What a calling process says about itself: the id it was launched with, the harness session it sits in, and its process id.
+	Caller *Caller `json:"caller,omitempty"`
+
+	// CrossSpace Whether the write reaches across spaces. Only the operator may.
+	CrossSpace *bool `json:"crossSpace,omitempty"`
+
+	// Host The linked host whose settings file is read, or absent for this machine.
+	Host *string `json:"host,omitempty"`
+
+	// Project The project whose settings file is read, when one is given.
+	Project *string `json:"project,omitempty"`
+
+	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
+	Steal *bool `json:"steal,omitempty"`
+}
 
 // SettingsReadResult The result of settings-read. Read the global settings file and one project file, here or on a linked host.
 type SettingsReadResult struct {
@@ -8385,10 +9853,46 @@ type SettingsReadResult struct {
 	} `json:"project"`
 }
 
+// SettingsReloadRequest The params of settings-reload.
+type SettingsReloadRequest = any
+
 // SettingsWriteBody The request body of settings-write. Apply the changed keys of one settings file and rewrite the harness files they change.
 type SettingsWriteBody struct {
 	// Base The settings file text the client read, or null when there was none.
 	Base *string `json:"base"`
+
+	// CrossSpace Whether the write reaches across spaces. Only the operator may.
+	CrossSpace *bool `json:"crossSpace,omitempty"`
+
+	// Host The linked host whose settings file is written, or null for this machine.
+	Host *string `json:"host"`
+
+	// Next The settings file text the client wants written.
+	Next string `json:"next"`
+
+	// Project The project whose settings file is written, or null for the global file.
+	Project *string `json:"project"`
+
+	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
+	Steal *bool `json:"steal,omitempty"`
+}
+
+// SettingsWriteRequest defines model for SettingsWriteRequest.
+type SettingsWriteRequest struct {
+	// Actor The id of the agent making the write, stamped by orchd from the caller's credential.
+	Actor *string `json:"actor,omitempty"`
+
+	// ActorIsOperator Whether the acting caller is the operator.
+	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+
+	// ActorSpace The space the acting agent sits in, when it sits in one.
+	ActorSpace *string `json:"actorSpace,omitempty"`
+
+	// Base The settings file text the client read, or null when there was none.
+	Base *string `json:"base"`
+
+	// Caller What a calling process says about itself: the id it was launched with, the harness session it sits in, and its process id.
+	Caller *Caller `json:"caller,omitempty"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
 	CrossSpace *bool `json:"crossSpace,omitempty"`
@@ -8421,8 +9925,8 @@ type SettingsWriteResult struct {
 	Text string `json:"text"`
 }
 
-// SetupInstallBody The request body of setup-install. Install the named missing prerequisites of the selected harnesses and plexers.
-type SetupInstallBody struct {
+// SetupInstallRequest defines model for SetupInstallRequest.
+type SetupInstallRequest struct {
 	// Adapters The harnesses whose missing prerequisites are installed.
 	Adapters []AdapterId `json:"adapters"`
 
@@ -8439,8 +9943,8 @@ type SetupInstallResult struct {
 	Lines []string `json:"lines"`
 }
 
-// SetupIntegrateBody The request body of setup-integrate. Install each harness's integration and wire orch's bins onto PATH.
-type SetupIntegrateBody struct {
+// SetupIntegrateRequest defines model for SetupIntegrateRequest.
+type SetupIntegrateRequest struct {
 	// Adapters The harnesses whose integration is installed.
 	Adapters []AdapterId `json:"adapters"`
 
@@ -8461,6 +9965,15 @@ type SetupIntegrateResult struct {
 
 	// SmokeBlocker The reason the smoke test cannot run.
 	SmokeBlocker *string `json:"smokeBlocker"`
+}
+
+// SetupPrerequisitesRequest defines model for SetupPrerequisitesRequest.
+type SetupPrerequisitesRequest struct {
+	// Adapters The harnesses whose binaries are probed.
+	Adapters []AdapterId `json:"adapters"`
+
+	// Backends The plexers whose binaries are probed.
+	Backends []BackendId `json:"backends"`
 }
 
 // SetupPrerequisitesResult The result of setup-prerequisites. Probe this machine for the selected harnesses' and plexers' binaries.
@@ -8492,7 +10005,7 @@ type SignerView struct {
 	// KeyName The name of the key the signer uses.
 	KeyName string `json:"keyName"`
 
-	// Kind The kind of signer that proves the human: tpm, pin, or hello.
+	// Kind Discriminator: grants are approved by the named signer.
 	Kind SignerKind `json:"kind"`
 }
 
@@ -8501,17 +10014,47 @@ type SigningView struct {
 	union json.RawMessage
 }
 
-// SigningView0 defines model for SigningView.0.
-type SigningView0 struct {
-	// Kind Always orch: grants are approved by orch's own grants.
-	Kind SigningView0Kind `json:"kind"`
+// SigningViewOrch Grants are approved by orch's own grants.
+type SigningViewOrch struct {
+	// Kind Discriminator: grants are approved by orch's own grants.
+	Kind SigningViewOrchKind `json:"kind"`
 }
 
-// SigningView0Kind Always orch: grants are approved by orch's own grants.
-type SigningView0Kind string
+// SigningViewOrchKind Discriminator: grants are approved by orch's own grants.
+type SigningViewOrchKind string
 
 // SkillsInstallBody The request body of skills-install. Place the skills store into its link locations on a host.
 type SkillsInstallBody struct {
+	// CrossSpace Whether the write reaches across spaces. Only the operator may.
+	CrossSpace *bool `json:"crossSpace,omitempty"`
+
+	// Host The linked host the skills are installed on, or null for this machine.
+	Host *string `json:"host"`
+
+	// Link The skill paths to link into the harnesses.
+	Link []string `json:"link"`
+
+	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
+	Steal *bool `json:"steal,omitempty"`
+
+	// Store The directory the skills are stored in.
+	Store string `json:"store"`
+}
+
+// SkillsInstallRequest defines model for SkillsInstallRequest.
+type SkillsInstallRequest struct {
+	// Actor The id of the agent making the write, stamped by orchd from the caller's credential.
+	Actor *string `json:"actor,omitempty"`
+
+	// ActorIsOperator Whether the acting caller is the operator.
+	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+
+	// ActorSpace The space the acting agent sits in, when it sits in one.
+	ActorSpace *string `json:"actorSpace,omitempty"`
+
+	// Caller What a calling process says about itself: the id it was launched with, the harness session it sits in, and its process id.
+	Caller *Caller `json:"caller,omitempty"`
+
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
 	CrossSpace *bool `json:"crossSpace,omitempty"`
 
@@ -8539,15 +10082,42 @@ type SkillsInstallResult struct {
 
 // SnapshotRequiredLine A line telling the client to take a snapshot before the stream continues.
 type SnapshotRequiredLine struct {
-	// Kind The line kind: the events the client asked for are no longer kept, so it must take a snapshot.
+	// Kind Discriminator: the events the client asked for are no longer kept, so it must take a snapshot.
 	Kind SnapshotRequiredLineKind `json:"kind"`
 }
 
-// SnapshotRequiredLineKind The line kind: the events the client asked for are no longer kept, so it must take a snapshot.
+// SnapshotRequiredLineKind Discriminator: the events the client asked for are no longer kept, so it must take a snapshot.
 type SnapshotRequiredLineKind string
 
 // SpaceCreateBody The request body of space-create. Create a space, and its home in the plexer when the plexer holds homes.
 type SpaceCreateBody struct {
+	// CrossSpace Whether the write reaches across spaces. Only the operator may.
+	CrossSpace *bool `json:"crossSpace,omitempty"`
+
+	// Cwd The directory the space is rooted at.
+	Cwd string `json:"cwd"`
+
+	// Name The name of the space to create.
+	Name string `json:"name"`
+
+	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
+	Steal *bool `json:"steal,omitempty"`
+}
+
+// SpaceCreateRequest defines model for SpaceCreateRequest.
+type SpaceCreateRequest struct {
+	// Actor The id of the agent making the write, stamped by orchd from the caller's credential.
+	Actor *string `json:"actor,omitempty"`
+
+	// ActorIsOperator Whether the acting caller is the operator.
+	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+
+	// ActorSpace The space the acting agent sits in, when it sits in one.
+	ActorSpace *string `json:"actorSpace,omitempty"`
+
+	// Caller What a calling process says about itself: the id it was launched with, the harness session it sits in, and its process id.
+	Caller *Caller `json:"caller,omitempty"`
+
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
 	CrossSpace *bool `json:"crossSpace,omitempty"`
 
@@ -8591,22 +10161,28 @@ type SpaceDeleteResult struct {
 // SpaceDeleteResultHome The home value.
 type SpaceDeleteResultHome string
 
-// SpaceFocusResult The result of space-focus. Focus a space's home in the plexer.
+// SpaceFocusRequest defines model for SpaceFocusRequest.
+type SpaceFocusRequest struct {
+	// Target The space to focus.
+	Target string `json:"target"`
+}
+
+// SpaceFocusResult The answer to a space focus request.
 type SpaceFocusResult struct {
 	union json.RawMessage
 }
 
-// SpaceFocusResult1 defines model for SpaceFocusResult.1.
-type SpaceFocusResult1 struct {
-	// Outcome The outcome.
-	Outcome SpaceFocusResult1Outcome `json:"outcome"`
+// SpaceFocusResultFocused The space was focused.
+type SpaceFocusResultFocused struct {
+	// Outcome Discriminator: the space was focused.
+	Outcome SpaceFocusResultFocusedOutcome `json:"outcome"`
 
 	// Space A space, by id and name.
 	Space SpaceRow `json:"space"`
 }
 
-// SpaceFocusResult1Outcome The outcome.
-type SpaceFocusResult1Outcome string
+// SpaceFocusResultFocusedOutcome Discriminator: the space was focused.
+type SpaceFocusResultFocusedOutcome string
 
 // SpaceListing A space as the space listing shows it, with the home this plexer holds for it.
 type SpaceListing struct {
@@ -8646,6 +10222,9 @@ type SpaceRow struct {
 	// Name The name of the space.
 	Name string `json:"name"`
 }
+
+// SpacesRequest The params of spaces.
+type SpacesRequest = any
 
 // SpacesResult The result of spaces. List every space, with the home this plexer holds for each.
 type SpacesResult struct {
@@ -8763,6 +10342,75 @@ type SpawnHeadlessBody struct {
 	Worktree *AgentWorktree `json:"worktree,omitempty"`
 }
 
+// SpawnHeadlessRequest defines model for SpawnHeadlessRequest.
+type SpawnHeadlessRequest struct {
+	// Actor The id of the agent making the write, stamped by orchd from the caller's credential.
+	Actor *string `json:"actor,omitempty"`
+
+	// ActorIsOperator Whether the acting caller is the operator.
+	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+
+	// ActorSpace The space the acting agent sits in, when it sits in one.
+	ActorSpace *string `json:"actorSpace,omitempty"`
+
+	// Adapter The adapter that drives the launched agent's harness.
+	Adapter string `json:"adapter"`
+
+	// Caller What a calling process says about itself: the id it was launched with, the harness session it sits in, and its process id.
+	Caller *Caller `json:"caller,omitempty"`
+
+	// CrossSpace Whether the write reaches across spaces. Only the operator may.
+	CrossSpace *bool `json:"crossSpace,omitempty"`
+
+	// Cwd The directory the launched agent starts in, or absent when none is given.
+	Cwd *string `json:"cwd,omitempty"`
+
+	// Form The form the launched agent takes, or null when it has none.
+	Form *FormId `json:"form"`
+
+	// Host A host from settings.hosts to run the agent on, over its link; absent runs it here.
+	Host *string `json:"host,omitempty"`
+
+	// Key The key the launched agent is registered under.
+	Key string `json:"key"`
+
+	// Lane The queue lane the agent drains; null for no lane.
+	Lane *string `json:"lane"`
+
+	// Model The model the launched agent runs on.
+	Model string `json:"model"`
+
+	// Name The name to give the launched agent.
+	Name string `json:"name"`
+
+	// Project The agent's project directory on the host that launches it.
+	Project string `json:"project"`
+
+	// Prompt The first prompt. Null only for a spawn on a linked host, whose agent idles there for a dispatch.
+	Prompt *string `json:"prompt"`
+
+	// ReadOnly Set for a read-only agent: the request. The host that launches builds its policy from its project.
+	ReadOnly *ReadOnlySpawn `json:"readOnly"`
+
+	// Role A role an agent plays: lead or worker.
+	Role AgentRole `json:"role"`
+
+	// Spawner The spawning agent, or null when none spawns it.
+	Spawner *string `json:"spawner"`
+
+	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
+	Steal *bool `json:"steal,omitempty"`
+
+	// Thinking A thinking effort a model may run at, named after the model id in orch's ladder token.
+	Thinking ThinkingLevel `json:"thinking"`
+
+	// Worker Work wrapped in the worker header for that harness and context. orchd adds the rules of the agent's project where the agent runs.
+	Worker *WorkerRequest `json:"worker,omitempty"`
+
+	// Worktree The git worktree an agent runs in: its path, its branch, the base it was cut from, and the provider that made it.
+	Worktree *AgentWorktree `json:"worktree,omitempty"`
+}
+
 // SpawnHeadlessResult The result of spawn-headless. Launch one agent detached or on a held terminal, here or on a linked host.
 type SpawnHeadlessResult struct {
 	// Backend A backend that hosts agents: a plexer, or orch's own headless or held backend.
@@ -8781,7 +10429,53 @@ type SpawnHeadlessResult struct {
 	Process HostedProcess `json:"process"`
 }
 
-// SpawnResult The result of spawn. Launch named agents in the caller's plexer, headless, or on a linked host.
+// SpawnRequest defines model for SpawnRequest.
+type SpawnRequest struct {
+	// Actor The id of the agent making the write, stamped by orchd from the caller's credential.
+	Actor *string `json:"actor,omitempty"`
+
+	// ActorIsOperator Whether the acting caller is the operator.
+	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+
+	// ActorSpace The space the acting agent sits in, when it sits in one.
+	ActorSpace *string `json:"actorSpace,omitempty"`
+
+	// Agents The agents to launch, at least one.
+	Agents []SpawnAgent `json:"agents"`
+
+	// Caller What a calling process says about itself: the id it was launched with, the harness session it sits in, and its process id.
+	Caller *Caller `json:"caller,omitempty"`
+
+	// CrossSpace Whether the write reaches across spaces. Only the operator may.
+	CrossSpace *bool `json:"crossSpace,omitempty"`
+
+	// Cwd The directory the agents start in.
+	Cwd string `json:"cwd"`
+
+	// Form The form the launched agents take, or null when they have none.
+	Form *FormId `json:"form"`
+
+	// Host The linked host the agents launch on, or null to launch here.
+	Host *string `json:"host"`
+
+	// Lane The queue lane every agent drains, or null for no lane.
+	Lane *string `json:"lane"`
+
+	// Plexer The plexer the agents launch in, or null when none is named.
+	Plexer *string `json:"plexer"`
+
+	// Space The space the agents are grouped under, or null for none.
+	Space *string `json:"space"`
+
+	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
+	Steal *bool `json:"steal,omitempty"`
+
+	// Tab The plexer tab the agents launch in, or null when none is named.
+	Tab      *string        `json:"tab"`
+	Worktree *SpawnWorktree `json:"worktree"`
+}
+
+// SpawnResult The answer to a spawn request, whether refused or launched.
 type SpawnResult struct {
 	union json.RawMessage
 }
@@ -8921,6 +10615,12 @@ type StatusPatch struct {
 
 	// Turns The number of turns the run has taken.
 	Turns Patch[float64] `json:"turns,omitzero"`
+}
+
+// StatusRequest defines model for StatusRequest.
+type StatusRequest struct {
+	// Caller The caller whose status is read, or null for none.
+	Caller *string `json:"caller"`
 }
 
 // StatusRow One row of the fleet status, with ids for every agent and space it names.
@@ -9097,6 +10797,21 @@ type SubscribeEventsLine struct {
 	union json.RawMessage
 }
 
+// SubscribeEventsRequest defines model for SubscribeEventsRequest.
+type SubscribeEventsRequest struct {
+	// Caller What a calling process says about itself: the id it was launched with, the harness session it sits in, and its process id.
+	Caller *Caller `json:"caller,omitempty"`
+
+	// Place A sequence position tied to the event log that issued it.
+	Place *EventLogPlace `json:"place,omitempty"`
+
+	// Stream The pid, on this machine, of a CLI stream (`orch events`, `orch monitor`) that `orch close --stream` ends; a subscriber that is not one leaves it out.
+	Stream *int64 `json:"stream,omitempty"`
+
+	// Verb The verb that opened a subscription: events or monitor.
+	Verb *StreamVerb `json:"verb,omitempty"`
+}
+
 // SubscribeEventsResult The result of subscribe-events. Subscribe this connection to the event log, from a place when given.
 type SubscribeEventsResult struct {
 	// Place A sequence position tied to the event log that issued it.
@@ -9117,25 +10832,49 @@ type TabAction struct {
 	union json.RawMessage
 }
 
-// TabAction0 defines model for TabAction.0.
-type TabAction0 struct {
+// TabActionClose Closes the selected tab.
+type TabActionClose struct {
+	// Kind Discriminator: the tab action is close.
+	Kind TabActionCloseKind `json:"kind"`
+
+	// Target The tab to close.
+	Target string `json:"target"`
+}
+
+// TabActionCloseKind Discriminator: the tab action is close.
+type TabActionCloseKind string
+
+// TabActionFocus Focuses the selected tab.
+type TabActionFocus struct {
+	// Kind Discriminator: the tab action is focus.
+	Kind TabActionFocusKind `json:"kind"`
+
+	// Target The tab to focus.
+	Target string `json:"target"`
+}
+
+// TabActionFocusKind Discriminator: the tab action is focus.
+type TabActionFocusKind string
+
+// TabActionList Lists tabs in the caller's space or every space.
+type TabActionList struct {
 	// All Whether to list the tabs of every space, not only the caller's.
 	All bool `json:"all"`
 
-	// Kind Selects the list action.
-	Kind TabAction0Kind `json:"kind"`
+	// Kind Discriminator: the tab action is list.
+	Kind TabActionListKind `json:"kind"`
 }
 
-// TabAction0Kind Selects the list action.
-type TabAction0Kind string
+// TabActionListKind Discriminator: the tab action is list.
+type TabActionListKind string
 
-// TabAction1 defines model for TabAction.1.
-type TabAction1 struct {
+// TabActionNew Opens a new tab in the selected space or beside the caller.
+type TabActionNew struct {
 	// Cwd The directory the new tab opens in.
 	Cwd string `json:"cwd"`
 
-	// Kind Selects the new action.
-	Kind TabAction1Kind `json:"kind"`
+	// Kind Discriminator: the tab action is new.
+	Kind TabActionNewKind `json:"kind"`
 
 	// Label The label for the new tab, or null when none is named.
 	Label *string `json:"label"`
@@ -9144,13 +10883,13 @@ type TabAction1 struct {
 	Space *string `json:"space"`
 }
 
-// TabAction1Kind Selects the new action.
-type TabAction1Kind string
+// TabActionNewKind Discriminator: the tab action is new.
+type TabActionNewKind string
 
-// TabAction2 defines model for TabAction.2.
-type TabAction2 struct {
-	// Kind Selects the rename action.
-	Kind TabAction2Kind `json:"kind"`
+// TabActionRename Renames a tab to the given label.
+type TabActionRename struct {
+	// Kind Discriminator: the tab action is rename.
+	Kind TabActionRenameKind `json:"kind"`
 
 	// Label The new label for the tab.
 	Label string `json:"label"`
@@ -9159,32 +10898,8 @@ type TabAction2 struct {
 	Target string `json:"target"`
 }
 
-// TabAction2Kind Selects the rename action.
-type TabAction2Kind string
-
-// TabAction3 defines model for TabAction.3.
-type TabAction3 struct {
-	// Kind Selects the close action.
-	Kind TabAction3Kind `json:"kind"`
-
-	// Target The tab to close.
-	Target string `json:"target"`
-}
-
-// TabAction3Kind Selects the close action.
-type TabAction3Kind string
-
-// TabAction4 defines model for TabAction.4.
-type TabAction4 struct {
-	// Kind Selects the focus action.
-	Kind TabAction4Kind `json:"kind"`
-
-	// Target The tab to focus.
-	Target string `json:"target"`
-}
-
-// TabAction4Kind Selects the focus action.
-type TabAction4Kind string
+// TabActionRenameKind Discriminator: the tab action is rename.
+type TabActionRenameKind string
 
 // TabBody The request body of tab. List, create, rename, close or focus a tab in the caller's plexer.
 type TabBody struct {
@@ -9198,60 +10913,72 @@ type TabBody struct {
 	Steal *bool `json:"steal,omitempty"`
 }
 
-// TabResult The result of tab. List, create, rename, close or focus a tab in the caller's plexer.
+// TabRequest defines model for TabRequest.
+type TabRequest struct {
+	// Action What `orch tab` does to a tab of the caller's plexer. `new` opens one in the named space's home, else beside the caller.
+	Action TabAction `json:"action"`
+
+	// Actor The id of the agent making the write, stamped by orchd from the caller's credential.
+	Actor *string `json:"actor,omitempty"`
+
+	// ActorIsOperator Whether the acting caller is the operator.
+	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+
+	// ActorSpace The space the acting agent sits in, when it sits in one.
+	ActorSpace *string `json:"actorSpace,omitempty"`
+
+	// Caller What a calling process says about itself: the id it was launched with, the harness session it sits in, and its process id.
+	Caller *Caller `json:"caller,omitempty"`
+
+	// CrossSpace Whether the write reaches across spaces. Only the operator may.
+	CrossSpace *bool `json:"crossSpace,omitempty"`
+
+	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
+	Steal *bool `json:"steal,omitempty"`
+}
+
+// TabResult The result of a tab operation.
 type TabResult struct {
 	union json.RawMessage
 }
 
-// TabResult0 defines model for TabResult.0.
-type TabResult0 struct {
-	// Kind The kind value.
-	Kind TabResult0Kind `json:"kind"`
+// TabResultAnswer The tab operation was refused with an answer.
+type TabResultAnswer struct {
+	// Kind Discriminator: the tab operation was refused.
+	Kind TabResultAnswerKind `json:"kind"`
 
 	// Reason The reason the operation was refused.
-	Reason TabResult0Reason `json:"reason"`
+	Reason TabResultAnswerReason `json:"reason"`
 
 	// Text The text.
 	Text string `json:"text"`
 }
 
-// TabResult0Kind The kind value.
-type TabResult0Kind string
+// TabResultAnswerKind Discriminator: the tab operation was refused.
+type TabResultAnswerKind string
 
-// TabResult0Reason The reason the operation was refused.
-type TabResult0Reason string
+// TabResultAnswerReason The reason the operation was refused.
+type TabResultAnswerReason string
 
-// TabResult1 defines model for TabResult.1.
-type TabResult1 struct {
-	// Kind The kind value.
-	Kind TabResult1Kind `json:"kind"`
-
-	// Tabs The tabs in the plexer.
-	Tabs []BackendGroup `json:"tabs"`
-}
-
-// TabResult1Kind The kind value.
-type TabResult1Kind string
-
-// TabResult2 defines model for TabResult.2.
-type TabResult2 struct {
+// TabResultCreated A tab was created in the plexer.
+type TabResultCreated struct {
 	// Group A tab of the caller's plexer, as the plexer lists it.
 	Group BackendGroup `json:"group"`
 
-	// Kind The kind value.
-	Kind TabResult2Kind `json:"kind"`
+	// Kind Discriminator: a tab was created.
+	Kind TabResultCreatedKind `json:"kind"`
 
 	// RootHandle The root handle value.
 	RootHandle string `json:"rootHandle"`
 }
 
-// TabResult2Kind The kind value.
-type TabResult2Kind string
+// TabResultCreatedKind Discriminator: a tab was created.
+type TabResultCreatedKind string
 
-// TabResult3 defines model for TabResult.3.
-type TabResult3 struct {
-	// Kind The kind value.
-	Kind TabResult3Kind `json:"kind"`
+// TabResultDone A tab operation completed on the named tab.
+type TabResultDone struct {
+	// Kind Discriminator: the tab operation completed.
+	Kind TabResultDoneKind `json:"kind"`
 
 	// Tab The tab value.
 	Tab struct {
@@ -9263,8 +10990,20 @@ type TabResult3 struct {
 	} `json:"tab"`
 }
 
-// TabResult3Kind The kind value.
-type TabResult3Kind string
+// TabResultDoneKind Discriminator: the tab operation completed.
+type TabResultDoneKind string
+
+// TabResultList The tabs in the plexer were listed.
+type TabResultList struct {
+	// Kind Discriminator: the tabs were listed.
+	Kind TabResultListKind `json:"kind"`
+
+	// Tabs The tabs in the plexer.
+	Tabs []BackendGroup `json:"tabs"`
+}
+
+// TabResultListKind Discriminator: the tabs were listed.
+type TabResultListKind string
 
 // TargetRequest A governed request about one target.
 type TargetRequest struct {
@@ -9427,13 +11166,47 @@ type TileBody struct {
 // TileFirstSplit How a tab's first split runs: rows, columns, or longest-edge.
 type TileFirstSplit string
 
-// TileResult The result of tile. Place one more agent in an open tab of the caller's plexer.
+// TileRequest defines model for TileRequest.
+type TileRequest struct {
+	// Actor The id of the agent making the write, stamped by orchd from the caller's credential.
+	Actor *string `json:"actor,omitempty"`
+
+	// ActorIsOperator Whether the acting caller is the operator.
+	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+
+	// ActorSpace The space the acting agent sits in, when it sits in one.
+	ActorSpace *string `json:"actorSpace,omitempty"`
+
+	// Agent An agent's launch settings when it is placed in an existing tab.
+	Agent TileAgent `json:"agent"`
+
+	// Caller What a calling process says about itself: the id it was launched with, the harness session it sits in, and its process id.
+	Caller *Caller `json:"caller,omitempty"`
+
+	// CrossSpace Whether the write reaches across spaces. Only the operator may.
+	CrossSpace *bool `json:"crossSpace,omitempty"`
+
+	// Cwd The directory the agent starts in.
+	Cwd string `json:"cwd"`
+
+	// Plexer The plexer the tab is in, or null when none is named.
+	Plexer *string `json:"plexer"`
+
+	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
+	Steal *bool `json:"steal,omitempty"`
+
+	// Tab The open tab of the caller's plexer the agent is added to.
+	Tab      string         `json:"tab"`
+	Worktree *SpawnWorktree `json:"worktree"`
+}
+
+// TileResult The answer to a tile request.
 type TileResult struct {
 	union json.RawMessage
 }
 
-// TileResult1 defines model for TileResult.1.
-type TileResult1 struct {
+// TileResultTiled The agent was tiled into the tab.
+type TileResultTiled struct {
 	// Agent One agent a spawn or tile started: where it landed and the tuning it launched on.
 	Agent SpawnedAgent `json:"agent"`
 
@@ -9452,15 +11225,15 @@ type TileResult1 struct {
 		Size string `json:"size"`
 	} `json:"layout"`
 
-	// Outcome The outcome.
-	Outcome TileResult1Outcome `json:"outcome"`
+	// Outcome Discriminator: the agent was tiled.
+	Outcome TileResultTiledOutcome `json:"outcome"`
 
 	// Tab The tab value.
 	Tab string `json:"tab"`
 }
 
-// TileResult1Outcome The outcome.
-type TileResult1Outcome string
+// TileResultTiledOutcome Discriminator: the agent was tiled.
+type TileResultTiledOutcome string
 
 // TokenTotals Token counts reported by a harness, when available.
 type TokenTotals struct {
@@ -9495,46 +11268,67 @@ type ToolGateBody struct {
 	Tool string `json:"tool"`
 }
 
-// ToolGateResult The result of tool-gate. Rule on a tool call an agent is about to make: run, refuse or lock.
+// ToolGateRequest defines model for ToolGateRequest.
+type ToolGateRequest struct {
+	// Command The shell command line of the tool call, or null for a tool that runs none.
+	Command *string `json:"command"`
+
+	// Cwd The directory the tool call runs in.
+	Cwd string `json:"cwd"`
+
+	// Env The read-only env of the agent's launch, raw; orchd reads it.
+	Env map[string]string `json:"env"`
+
+	// Input Any JSON value: null, a boolean, a number, a string, a list of JSON values, or an object of them.
+	Input *JsonValue `json:"input"`
+
+	// Key The key of the agent about to make the tool call.
+	Key string `json:"key"`
+
+	// Tool The name of the tool the agent is about to call.
+	Tool string `json:"tool"`
+}
+
+// ToolGateResult The ruling orch gives on a tool call.
 type ToolGateResult struct {
 	union json.RawMessage
 }
 
-// ToolGateResult0 defines model for ToolGateResult.0.
-type ToolGateResult0 struct {
-	// Ruling The ruling value.
-	Ruling ToolGateResult0Ruling `json:"ruling"`
-}
-
-// ToolGateResult0Ruling The ruling value.
-type ToolGateResult0Ruling string
-
-// ToolGateResult1 defines model for ToolGateResult.1.
-type ToolGateResult1 struct {
-	// Reason The reason the operation was refused.
-	Reason string `json:"reason"`
-
-	// Ruling The ruling value.
-	Ruling ToolGateResult1Ruling `json:"ruling"`
-}
-
-// ToolGateResult1Ruling The ruling value.
-type ToolGateResult1Ruling string
-
-// ToolGateResult2 defines model for ToolGateResult.2.
-type ToolGateResult2 struct {
+// ToolGateResultLock The tool call runs a command under the command lock.
+type ToolGateResultLock struct {
 	// Command The shell command line.
 	Command string `json:"command"`
 
 	// LockWaitMs The time in milliseconds spent waiting for the command lock.
 	LockWaitMs float64 `json:"lockWaitMs"`
 
-	// Ruling The ruling value.
-	Ruling ToolGateResult2Ruling `json:"ruling"`
+	// Ruling Discriminator: the call runs a locked command.
+	Ruling ToolGateResultLockRuling `json:"ruling"`
 }
 
-// ToolGateResult2Ruling The ruling value.
-type ToolGateResult2Ruling string
+// ToolGateResultLockRuling Discriminator: the call runs a locked command.
+type ToolGateResultLockRuling string
+
+// ToolGateResultRefuse The tool call is refused with a reason.
+type ToolGateResultRefuse struct {
+	// Reason The reason the operation was refused.
+	Reason string `json:"reason"`
+
+	// Ruling Discriminator: the call is refused.
+	Ruling ToolGateResultRefuseRuling `json:"ruling"`
+}
+
+// ToolGateResultRefuseRuling Discriminator: the call is refused.
+type ToolGateResultRefuseRuling string
+
+// ToolGateResultRun The tool call is allowed to run.
+type ToolGateResultRun struct {
+	// Ruling Discriminator: the call may run.
+	Ruling ToolGateResultRunRuling `json:"ruling"`
+}
+
+// ToolGateResultRunRuling Discriminator: the call may run.
+type ToolGateResultRunRuling string
 
 // TransitionState A state an agent moves into on a transition event: every state but `asking`, which has its own event.
 type TransitionState string
@@ -9778,19 +11572,13 @@ type TunedSettings struct {
 	// LockedCommands Commands covered by a policy rule and the roles it applies to.
 	LockedCommands TunedCommandRule `json:"locked_commands"`
 
-	// Logging Log verbosity and thresholds for slow tools and stalled work.
+	// Logging Log verbosity and thresholds for slow tools.
 	Logging struct {
 		// Level A log severity: error, warn, info, debug, or trace.
 		Level LogLevel `json:"level"`
 
 		// SlowToolMs How long one external tool command (a plexer's CLI) may run before the daemon logs it as slow, in milliseconds.
 		SlowToolMs int64 `json:"slow_tool_ms"`
-
-		// StallMs How long the daemon's event loop may stall before the daemon logs it, in milliseconds.
-		StallMs int64 `json:"stall_ms"`
-
-		// StallPollMs How often the daemon looks at the sampled event-loop delay for a stall, in milliseconds.
-		StallPollMs int64 `json:"stall_poll_ms"`
 	} `json:"logging"`
 
 	// Mail Delivery behavior for messages between agents in each relationship.
@@ -10097,6 +11885,9 @@ type UpdateBody struct {
 // UpdateChannel The release channel orch follows: stable releases only, or betas too.
 type UpdateChannel string
 
+// UpdateCheckRequest The params of update-check.
+type UpdateCheckRequest = any
+
 // UpdateCheckResult The result of update-check. Compare the release channel with the installed orch.
 type UpdateCheckResult struct {
 	// Channel The release channel.
@@ -10115,6 +11906,30 @@ type UpdateCheckResult struct {
 	Newer bool `json:"newer"`
 }
 
+// UpdateRequest defines model for UpdateRequest.
+type UpdateRequest struct {
+	// Actor The id of the agent making the write, stamped by orchd from the caller's credential.
+	Actor *string `json:"actor,omitempty"`
+
+	// ActorIsOperator Whether the acting caller is the operator.
+	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+
+	// ActorSpace The space the acting agent sits in, when it sits in one.
+	ActorSpace *string `json:"actorSpace,omitempty"`
+
+	// Caller What a calling process says about itself: the id it was launched with, the harness session it sits in, and its process id.
+	Caller *Caller `json:"caller,omitempty"`
+
+	// CrossSpace Whether the write reaches across spaces. Only the operator may.
+	CrossSpace *bool `json:"crossSpace,omitempty"`
+
+	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
+	Steal *bool `json:"steal,omitempty"`
+
+	// Version The release version to install.
+	Version string `json:"version"`
+}
+
 // UpdateResult The result of update. Install the confirmed release of orch and restart orchd on it.
 type UpdateResult struct {
 	// Installed The installed version.
@@ -10129,47 +11944,47 @@ type WaitUntil struct {
 	union json.RawMessage
 }
 
-// WaitUntil0 defines model for WaitUntil.0.
-type WaitUntil0 struct {
-	// Kind Selects the state wait: the agent reports the status.
-	Kind WaitUntil0Kind `json:"kind"`
+// WaitUntilRegistered Waits for the agent's row to exist.
+type WaitUntilRegistered struct {
+	// Kind Discriminator: the wait is for the agent to be registered.
+	Kind WaitUntilRegisteredKind `json:"kind"`
+}
+
+// WaitUntilRegisteredKind Discriminator: the wait is for the agent to be registered.
+type WaitUntilRegisteredKind string
+
+// WaitUntilResult Waits for a result of the agent to be stored.
+type WaitUntilResult struct {
+	// Kind Discriminator: the wait is for a stored result.
+	Kind WaitUntilResultKind `json:"kind"`
+}
+
+// WaitUntilResultKind Discriminator: the wait is for a stored result.
+type WaitUntilResultKind string
+
+// WaitUntilState Waits for the agent to report the given state.
+type WaitUntilState struct {
+	// Kind Discriminator: the wait is for a state.
+	Kind WaitUntilStateKind `json:"kind"`
 
 	// Status The state the agent must report.
 	Status AgentState `json:"status"`
 }
 
-// WaitUntil0Kind Selects the state wait: the agent reports the status.
-type WaitUntil0Kind string
+// WaitUntilStateKind Discriminator: the wait is for a state.
+type WaitUntilStateKind string
 
-// WaitUntil1 defines model for WaitUntil.1.
-type WaitUntil1 struct {
-	// Kind Selects the up wait: the agent came up.
-	Kind WaitUntil1Kind `json:"kind"`
+// WaitUntilUp Waits for the agent to come up as reported by its harness.
+type WaitUntilUp struct {
+	// Kind Discriminator: the wait is for the agent to come up.
+	Kind WaitUntilUpKind `json:"kind"`
 
 	// Startup The harness's start-up signal: bridge for its link attaching, or start for the status its hooks report on start.
 	Startup StartupSignal `json:"startup"`
 }
 
-// WaitUntil1Kind Selects the up wait: the agent came up.
-type WaitUntil1Kind string
-
-// WaitUntil2 defines model for WaitUntil.2.
-type WaitUntil2 struct {
-	// Kind Selects the result wait: a result of the agent is stored.
-	Kind WaitUntil2Kind `json:"kind"`
-}
-
-// WaitUntil2Kind Selects the result wait: a result of the agent is stored.
-type WaitUntil2Kind string
-
-// WaitUntil3 defines model for WaitUntil.3.
-type WaitUntil3 struct {
-	// Kind Selects the registered wait: the agent's row exists.
-	Kind WaitUntil3Kind `json:"kind"`
-}
-
-// WaitUntil3Kind Selects the registered wait: the agent's row exists.
-type WaitUntil3Kind string
+// WaitUntilUpKind Discriminator: the wait is for the agent to come up.
+type WaitUntilUpKind string
 
 // Waited Whether an agent reached the state a wait asked for in time, and the state it was last in.
 type Waited struct {
@@ -10237,38 +12052,38 @@ type WorktreeActed struct {
 	union json.RawMessage
 }
 
-// WorktreeActed0 defines model for WorktreeActed.0.
-type WorktreeActed0 struct {
-	// Action Orchd reviewed the worktree.
-	Action WorktreeActed0Action `json:"action"`
-
-	// Review What review reads off an agent's branch: how far it is ahead of its base, its last subject, and the diff.
-	Review WorktreeReview `json:"review"`
-}
-
-// WorktreeActed0Action Orchd reviewed the worktree.
-type WorktreeActed0Action string
-
-// WorktreeActed1 defines model for WorktreeActed.1.
-type WorktreeActed1 struct {
-	// Action Orchd landed the worktree's branch.
-	Action WorktreeActed1Action `json:"action"`
+// WorktreeActedLand An action that landed the worktree's branch.
+type WorktreeActedLand struct {
+	// Action Discriminator: orchd landed the worktree's branch.
+	Action WorktreeActedLandAction `json:"action"`
 
 	// Strategy How a provider lands a branch on its base: fast-forward, merge-commit, or rebase.
 	Strategy WorktreeLanding `json:"strategy"`
 }
 
-// WorktreeActed1Action Orchd landed the worktree's branch.
-type WorktreeActed1Action string
+// WorktreeActedLandAction Discriminator: orchd landed the worktree's branch.
+type WorktreeActedLandAction string
 
-// WorktreeActed2 defines model for WorktreeActed.2.
-type WorktreeActed2 struct {
-	// Action Orchd removed the worktree.
-	Action WorktreeActed2Action `json:"action"`
+// WorktreeActedRemove An action that removed the worktree.
+type WorktreeActedRemove struct {
+	// Action Discriminator: orchd removed the worktree.
+	Action WorktreeActedRemoveAction `json:"action"`
 }
 
-// WorktreeActed2Action Orchd removed the worktree.
-type WorktreeActed2Action string
+// WorktreeActedRemoveAction Discriminator: orchd removed the worktree.
+type WorktreeActedRemoveAction string
+
+// WorktreeActedReview An action that reviewed the worktree.
+type WorktreeActedReview struct {
+	// Action Discriminator: orchd reviewed the worktree.
+	Action WorktreeActedReviewAction `json:"action"`
+
+	// Review What review reads off an agent's branch: how far it is ahead of its base, its last subject, and the diff.
+	Review WorktreeReview `json:"review"`
+}
+
+// WorktreeActedReviewAction Discriminator: orchd reviewed the worktree.
+type WorktreeActedReviewAction string
 
 // WorktreeCleaned One orphan worktree `orch clean --worktrees` looked at, and what it did with it. `reason` says what work a kept or discarded one held, or why it failed; null when it was removed clean.
 type WorktreeCleaned struct {
@@ -10311,20 +12126,32 @@ type WorktreesCleaned struct {
 	union json.RawMessage
 }
 
-// WorktreesCleaned0 defines model for WorktreesCleaned.0.
-type WorktreesCleaned0 struct {
-	// Refused Why the directory was refused: it is outside a repository.
-	Refused string `json:"refused"`
-}
-
-// WorktreesCleaned1 defines model for WorktreesCleaned.1.
-type WorktreesCleaned1 struct {
+// WorktreesCleanedDone A worktree clean that ran: how many orphan worktrees were found, and what was done to each.
+type WorktreesCleanedDone struct {
 	// Cleaned Each orphan worktree that was looked at, and what was done to it.
 	Cleaned []WorktreeCleaned `json:"cleaned"`
 
 	// Found How many orphan worktrees orch made in the repository.
 	Found int64 `json:"found"`
+
+	// Outcome Discriminator: the orphan worktrees were looked for and handled.
+	Outcome WorktreesCleanedDoneOutcome `json:"outcome"`
 }
+
+// WorktreesCleanedDoneOutcome Discriminator: the orphan worktrees were looked for and handled.
+type WorktreesCleanedDoneOutcome string
+
+// WorktreesRefused A worktree clean that was refused: the directory is outside a repository.
+type WorktreesRefused struct {
+	// Outcome Discriminator: the directory was refused.
+	Outcome WorktreesRefusedOutcome `json:"outcome"`
+
+	// Refused Why the directory was refused: it is outside a repository.
+	Refused string `json:"refused"`
+}
+
+// WorktreesRefusedOutcome Discriminator: the directory was refused.
+type WorktreesRefusedOutcome string
 
 // BadRequest The error a failed RPC call returns.
 type BadRequest = RPCError
@@ -10824,13 +12651,13 @@ type ReclaimJSONRequestBody = ReclaimBody
 type AgentWaitJSONRequestBody = AgentWaitBody
 
 // HarnessCataloguesJSONRequestBody defines body for HarnessCatalogues for application/json ContentType.
-type HarnessCataloguesJSONRequestBody = HarnessCataloguesBody
+type HarnessCataloguesJSONRequestBody = HarnessCataloguesRequest
 
 // CatalogueRefreshJSONRequestBody defines body for CatalogueRefresh for application/json ContentType.
-type CatalogueRefreshJSONRequestBody = CatalogueRefreshBody
+type CatalogueRefreshJSONRequestBody = CatalogueRefreshRequest
 
 // CommandLockJSONRequestBody defines body for CommandLock for application/json ContentType.
-type CommandLockJSONRequestBody = CommandLockBody
+type CommandLockJSONRequestBody = CommandLockRequest
 
 // CouncilConveneJSONRequestBody defines body for CouncilConvene for application/json ContentType.
 type CouncilConveneJSONRequestBody = CouncilConveneBody
@@ -10848,7 +12675,7 @@ type CleanJSONRequestBody = CleanBody
 type UpdateJSONRequestBody = UpdateBody
 
 // DoctorJSONRequestBody defines body for Doctor for application/json ContentType.
-type DoctorJSONRequestBody = DoctorBody
+type DoctorJSONRequestBody = DoctorRequest
 
 // SubscribeEventsJSONRequestBody defines body for SubscribeEvents for application/json ContentType.
 type SubscribeEventsJSONRequestBody = SubscribeEventsBody
@@ -10872,10 +12699,10 @@ type GrantSignedJSONRequestBody = GrantSignedBody
 type HostAuthorizeJSONRequestBody = HostAuthorizeBody
 
 // HostKeyJSONRequestBody defines body for HostKey for application/json ContentType.
-type HostKeyJSONRequestBody = HostScanBody
+type HostKeyJSONRequestBody = HostKeyRequest
 
 // HostScanJSONRequestBody defines body for HostScan for application/json ContentType.
-type HostScanJSONRequestBody = HostScanBody
+type HostScanJSONRequestBody = HostKeyRequest
 
 // HostTrustJSONRequestBody defines body for HostTrust for application/json ContentType.
 type HostTrustJSONRequestBody = HostTrustBody
@@ -10887,16 +12714,16 @@ type QueueIntakeJSONRequestBody = QueueIntakeBody
 type AdoptJSONRequestBody = AdoptBody
 
 // AdmitModelJSONRequestBody defines body for AdmitModel for application/json ContentType.
-type AdmitModelJSONRequestBody = AdmitModelBody
+type AdmitModelJSONRequestBody = AdmitModelRequest
 
 // WatchJSONRequestBody defines body for Watch for application/json ContentType.
 type WatchJSONRequestBody = WatchBody
 
 // NotifyTestJSONRequestBody defines body for NotifyTest for application/json ContentType.
-type NotifyTestJSONRequestBody = NotifyTestBody
+type NotifyTestJSONRequestBody = NotifyTestRequest
 
 // NotifierProbeJSONRequestBody defines body for NotifierProbe for application/json ContentType.
-type NotifierProbeJSONRequestBody = CatalogueRefreshBody
+type NotifierProbeJSONRequestBody = NotifierProbeRequest
 
 // OrchPairJSONRequestBody defines body for OrchPair for application/json ContentType.
 type OrchPairJSONRequestBody = OrchPairBody
@@ -10914,13 +12741,13 @@ type PeerWorktreeJSONRequestBody = PeerWorktreeBody
 type PeerGrantJSONRequestBody = PeerGrantBody
 
 // PeerHelloJSONRequestBody defines body for PeerHello for application/json ContentType.
-type PeerHelloJSONRequestBody = PeerHelloBody
+type PeerHelloJSONRequestBody = PeerHelloRequest
 
 // PeerAliveJSONRequestBody defines body for PeerAlive for application/json ContentType.
-type PeerAliveJSONRequestBody = PeerAliveBody
+type PeerAliveJSONRequestBody = PeerAliveRequest
 
 // AwaitPushesJSONRequestBody defines body for AwaitPushes for application/json ContentType.
-type AwaitPushesJSONRequestBody = AwaitPushesBody
+type AwaitPushesJSONRequestBody = AwaitPushesRequest
 
 // RegisterSessionJSONRequestBody defines body for RegisterSession for application/json ContentType.
 type RegisterSessionJSONRequestBody = SessionClaim
@@ -10935,10 +12762,10 @@ type SettingsWriteJSONRequestBody = SettingsWriteBody
 type PromptEntriesJSONRequestBody = PromptEntriesBody
 
 // SetupInstallJSONRequestBody defines body for SetupInstall for application/json ContentType.
-type SetupInstallJSONRequestBody = SetupInstallBody
+type SetupInstallJSONRequestBody = SetupInstallRequest
 
 // SetupIntegrateJSONRequestBody defines body for SetupIntegrate for application/json ContentType.
-type SetupIntegrateJSONRequestBody = SetupIntegrateBody
+type SetupIntegrateJSONRequestBody = SetupIntegrateRequest
 
 // SkillsInstallJSONRequestBody defines body for SkillsInstall for application/json ContentType.
 type SkillsInstallJSONRequestBody = SkillsInstallBody
@@ -10956,7 +12783,7 @@ type TabJSONRequestBody = TabBody
 type TileJSONRequestBody = TileBody
 
 // EnqueueJSONRequestBody defines body for Enqueue for application/json ContentType.
-type EnqueueJSONRequestBody = EnqueueBody
+type EnqueueJSONRequestBody = EnqueueRequest
 
 // QueueEditJSONRequestBody defines body for QueueEdit for application/json ContentType.
 type QueueEditJSONRequestBody = QueueEditBody
@@ -11095,23 +12922,31 @@ func (a TaskOptions) MarshalJSON() ([]byte, error) {
 	return runtime.JSONMarshal(object)
 }
 
-// AsAborted0 returns the union data inside the Aborted as a Aborted0
-func (t Aborted) AsAborted0() (Aborted0, error) {
-	var body Aborted0
+// AsAbortedAborted returns the union data inside the Aborted as a AbortedAborted
+func (t Aborted) AsAbortedAborted() (AbortedAborted, error) {
+	var body AbortedAborted
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromAborted0 overwrites any union data inside the Aborted as the provided Aborted0
-func (t *Aborted) FromAborted0(v Aborted0) error {
+// FromAbortedAborted overwrites any union data inside the Aborted as the provided AbortedAborted
+func (t *Aborted) FromAbortedAborted(v AbortedAborted) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"outcome":"aborted"}`))
 	t.union = b
 	return err
 }
 
-// MergeAborted0 performs a merge with any union data inside the Aborted, using the provided Aborted0
-func (t *Aborted) MergeAborted0(v Aborted0) error {
+// MergeAbortedAborted performs a merge with any union data inside the Aborted, using the provided AbortedAborted
+func (t *Aborted) MergeAbortedAborted(v AbortedAborted) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"outcome":"aborted"}`))
 	if err != nil {
 		return err
 	}
@@ -11121,23 +12956,31 @@ func (t *Aborted) MergeAborted0(v Aborted0) error {
 	return err
 }
 
-// AsAborted1 returns the union data inside the Aborted as a Aborted1
-func (t Aborted) AsAborted1() (Aborted1, error) {
-	var body Aborted1
+// AsAbortedAnswer returns the union data inside the Aborted as a AbortedAnswer
+func (t Aborted) AsAbortedAnswer() (AbortedAnswer, error) {
+	var body AbortedAnswer
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromAborted1 overwrites any union data inside the Aborted as the provided Aborted1
-func (t *Aborted) FromAborted1(v Aborted1) error {
+// FromAbortedAnswer overwrites any union data inside the Aborted as the provided AbortedAnswer
+func (t *Aborted) FromAbortedAnswer(v AbortedAnswer) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"outcome":"answer"}`))
 	t.union = b
 	return err
 }
 
-// MergeAborted1 performs a merge with any union data inside the Aborted, using the provided Aborted1
-func (t *Aborted) MergeAborted1(v Aborted1) error {
+// MergeAbortedAnswer performs a merge with any union data inside the Aborted, using the provided AbortedAnswer
+func (t *Aborted) MergeAbortedAnswer(v AbortedAnswer) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"outcome":"answer"}`))
 	if err != nil {
 		return err
 	}
@@ -11145,6 +12988,29 @@ func (t *Aborted) MergeAborted1(v Aborted1) error {
 	merged, err := runtime.JSONMerge(t.union, b)
 	t.union = merged
 	return err
+}
+
+func (t Aborted) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"outcome"`
+	}
+	err := runtime.JSONUnmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t Aborted) ValueByDiscriminator() (any, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "aborted":
+		return t.AsAbortedAborted()
+	case "answer":
+		return t.AsAbortedAnswer()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
 }
 
 func (t Aborted) MarshalJSON() ([]byte, error) {
@@ -11157,23 +13023,31 @@ func (t *Aborted) UnmarshalJSON(b []byte) error {
 	return err
 }
 
-// AsAgentRead0 returns the union data inside the AgentRead as a AgentRead0
-func (t AgentRead) AsAgentRead0() (AgentRead0, error) {
-	var body AgentRead0
+// AsAgentReadResultVariant returns the union data inside the AgentRead as a AgentReadResultVariant
+func (t AgentRead) AsAgentReadResultVariant() (AgentReadResultVariant, error) {
+	var body AgentReadResultVariant
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromAgentRead0 overwrites any union data inside the AgentRead as the provided AgentRead0
-func (t *AgentRead) FromAgentRead0(v AgentRead0) error {
+// FromAgentReadResultVariant overwrites any union data inside the AgentRead as the provided AgentReadResultVariant
+func (t *AgentRead) FromAgentReadResultVariant(v AgentReadResultVariant) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"result"}`))
 	t.union = b
 	return err
 }
 
-// MergeAgentRead0 performs a merge with any union data inside the AgentRead, using the provided AgentRead0
-func (t *AgentRead) MergeAgentRead0(v AgentRead0) error {
+// MergeAgentReadResultVariant performs a merge with any union data inside the AgentRead, using the provided AgentReadResultVariant
+func (t *AgentRead) MergeAgentReadResultVariant(v AgentReadResultVariant) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"result"}`))
 	if err != nil {
 		return err
 	}
@@ -11183,23 +13057,31 @@ func (t *AgentRead) MergeAgentRead0(v AgentRead0) error {
 	return err
 }
 
-// AsAgentRead1 returns the union data inside the AgentRead as a AgentRead1
-func (t AgentRead) AsAgentRead1() (AgentRead1, error) {
-	var body AgentRead1
+// AsAgentReadTail returns the union data inside the AgentRead as a AgentReadTail
+func (t AgentRead) AsAgentReadTail() (AgentReadTail, error) {
+	var body AgentReadTail
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromAgentRead1 overwrites any union data inside the AgentRead as the provided AgentRead1
-func (t *AgentRead) FromAgentRead1(v AgentRead1) error {
+// FromAgentReadTail overwrites any union data inside the AgentRead as the provided AgentReadTail
+func (t *AgentRead) FromAgentReadTail(v AgentReadTail) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"tail"}`))
 	t.union = b
 	return err
 }
 
-// MergeAgentRead1 performs a merge with any union data inside the AgentRead, using the provided AgentRead1
-func (t *AgentRead) MergeAgentRead1(v AgentRead1) error {
+// MergeAgentReadTail performs a merge with any union data inside the AgentRead, using the provided AgentReadTail
+func (t *AgentRead) MergeAgentReadTail(v AgentReadTail) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"tail"}`))
 	if err != nil {
 		return err
 	}
@@ -11209,23 +13091,31 @@ func (t *AgentRead) MergeAgentRead1(v AgentRead1) error {
 	return err
 }
 
-// AsAgentRead2 returns the union data inside the AgentRead as a AgentRead2
-func (t AgentRead) AsAgentRead2() (AgentRead2, error) {
-	var body AgentRead2
+// AsAgentReadSession returns the union data inside the AgentRead as a AgentReadSession
+func (t AgentRead) AsAgentReadSession() (AgentReadSession, error) {
+	var body AgentReadSession
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromAgentRead2 overwrites any union data inside the AgentRead as the provided AgentRead2
-func (t *AgentRead) FromAgentRead2(v AgentRead2) error {
+// FromAgentReadSession overwrites any union data inside the AgentRead as the provided AgentReadSession
+func (t *AgentRead) FromAgentReadSession(v AgentReadSession) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"session"}`))
 	t.union = b
 	return err
 }
 
-// MergeAgentRead2 performs a merge with any union data inside the AgentRead, using the provided AgentRead2
-func (t *AgentRead) MergeAgentRead2(v AgentRead2) error {
+// MergeAgentReadSession performs a merge with any union data inside the AgentRead, using the provided AgentReadSession
+func (t *AgentRead) MergeAgentReadSession(v AgentReadSession) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"session"}`))
 	if err != nil {
 		return err
 	}
@@ -11235,23 +13125,31 @@ func (t *AgentRead) MergeAgentRead2(v AgentRead2) error {
 	return err
 }
 
-// AsAgentRead3 returns the union data inside the AgentRead as a AgentRead3
-func (t AgentRead) AsAgentRead3() (AgentRead3, error) {
-	var body AgentRead3
+// AsAgentReadScreen returns the union data inside the AgentRead as a AgentReadScreen
+func (t AgentRead) AsAgentReadScreen() (AgentReadScreen, error) {
+	var body AgentReadScreen
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromAgentRead3 overwrites any union data inside the AgentRead as the provided AgentRead3
-func (t *AgentRead) FromAgentRead3(v AgentRead3) error {
+// FromAgentReadScreen overwrites any union data inside the AgentRead as the provided AgentReadScreen
+func (t *AgentRead) FromAgentReadScreen(v AgentReadScreen) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"screen"}`))
 	t.union = b
 	return err
 }
 
-// MergeAgentRead3 performs a merge with any union data inside the AgentRead, using the provided AgentRead3
-func (t *AgentRead) MergeAgentRead3(v AgentRead3) error {
+// MergeAgentReadScreen performs a merge with any union data inside the AgentRead, using the provided AgentReadScreen
+func (t *AgentRead) MergeAgentReadScreen(v AgentReadScreen) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"screen"}`))
 	if err != nil {
 		return err
 	}
@@ -11261,23 +13159,31 @@ func (t *AgentRead) MergeAgentRead3(v AgentRead3) error {
 	return err
 }
 
-// AsAgentRead4 returns the union data inside the AgentRead as a AgentRead4
-func (t AgentRead) AsAgentRead4() (AgentRead4, error) {
-	var body AgentRead4
+// AsAgentReadLog returns the union data inside the AgentRead as a AgentReadLog
+func (t AgentRead) AsAgentReadLog() (AgentReadLog, error) {
+	var body AgentReadLog
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromAgentRead4 overwrites any union data inside the AgentRead as the provided AgentRead4
-func (t *AgentRead) FromAgentRead4(v AgentRead4) error {
+// FromAgentReadLog overwrites any union data inside the AgentRead as the provided AgentReadLog
+func (t *AgentRead) FromAgentReadLog(v AgentReadLog) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"log"}`))
 	t.union = b
 	return err
 }
 
-// MergeAgentRead4 performs a merge with any union data inside the AgentRead, using the provided AgentRead4
-func (t *AgentRead) MergeAgentRead4(v AgentRead4) error {
+// MergeAgentReadLog performs a merge with any union data inside the AgentRead, using the provided AgentReadLog
+func (t *AgentRead) MergeAgentReadLog(v AgentReadLog) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"log"}`))
 	if err != nil {
 		return err
 	}
@@ -11285,6 +13191,35 @@ func (t *AgentRead) MergeAgentRead4(v AgentRead4) error {
 	merged, err := runtime.JSONMerge(t.union, b)
 	t.union = merged
 	return err
+}
+
+func (t AgentRead) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"kind"`
+	}
+	err := runtime.JSONUnmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t AgentRead) ValueByDiscriminator() (any, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "log":
+		return t.AsAgentReadLog()
+	case "result":
+		return t.AsAgentReadResultVariant()
+	case "screen":
+		return t.AsAgentReadScreen()
+	case "session":
+		return t.AsAgentReadSession()
+	case "tail":
+		return t.AsAgentReadTail()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
 }
 
 func (t AgentRead) MarshalJSON() ([]byte, error) {
@@ -11297,23 +13232,31 @@ func (t *AgentRead) UnmarshalJSON(b []byte) error {
 	return err
 }
 
-// AsAgentReading0 returns the union data inside the AgentReading as a AgentReading0
-func (t AgentReading) AsAgentReading0() (AgentReading0, error) {
-	var body AgentReading0
+// AsAgentReadingResult returns the union data inside the AgentReading as a AgentReadingResult
+func (t AgentReading) AsAgentReadingResult() (AgentReadingResult, error) {
+	var body AgentReadingResult
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromAgentReading0 overwrites any union data inside the AgentReading as the provided AgentReading0
-func (t *AgentReading) FromAgentReading0(v AgentReading0) error {
+// FromAgentReadingResult overwrites any union data inside the AgentReading as the provided AgentReadingResult
+func (t *AgentReading) FromAgentReadingResult(v AgentReadingResult) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"result"}`))
 	t.union = b
 	return err
 }
 
-// MergeAgentReading0 performs a merge with any union data inside the AgentReading, using the provided AgentReading0
-func (t *AgentReading) MergeAgentReading0(v AgentReading0) error {
+// MergeAgentReadingResult performs a merge with any union data inside the AgentReading, using the provided AgentReadingResult
+func (t *AgentReading) MergeAgentReadingResult(v AgentReadingResult) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"result"}`))
 	if err != nil {
 		return err
 	}
@@ -11323,23 +13266,31 @@ func (t *AgentReading) MergeAgentReading0(v AgentReading0) error {
 	return err
 }
 
-// AsAgentReading1 returns the union data inside the AgentReading as a AgentReading1
-func (t AgentReading) AsAgentReading1() (AgentReading1, error) {
-	var body AgentReading1
+// AsAgentReadingTail returns the union data inside the AgentReading as a AgentReadingTail
+func (t AgentReading) AsAgentReadingTail() (AgentReadingTail, error) {
+	var body AgentReadingTail
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromAgentReading1 overwrites any union data inside the AgentReading as the provided AgentReading1
-func (t *AgentReading) FromAgentReading1(v AgentReading1) error {
+// FromAgentReadingTail overwrites any union data inside the AgentReading as the provided AgentReadingTail
+func (t *AgentReading) FromAgentReadingTail(v AgentReadingTail) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"tail"}`))
 	t.union = b
 	return err
 }
 
-// MergeAgentReading1 performs a merge with any union data inside the AgentReading, using the provided AgentReading1
-func (t *AgentReading) MergeAgentReading1(v AgentReading1) error {
+// MergeAgentReadingTail performs a merge with any union data inside the AgentReading, using the provided AgentReadingTail
+func (t *AgentReading) MergeAgentReadingTail(v AgentReadingTail) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"tail"}`))
 	if err != nil {
 		return err
 	}
@@ -11349,23 +13300,31 @@ func (t *AgentReading) MergeAgentReading1(v AgentReading1) error {
 	return err
 }
 
-// AsAgentReading2 returns the union data inside the AgentReading as a AgentReading2
-func (t AgentReading) AsAgentReading2() (AgentReading2, error) {
-	var body AgentReading2
+// AsAgentReadingSession returns the union data inside the AgentReading as a AgentReadingSession
+func (t AgentReading) AsAgentReadingSession() (AgentReadingSession, error) {
+	var body AgentReadingSession
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromAgentReading2 overwrites any union data inside the AgentReading as the provided AgentReading2
-func (t *AgentReading) FromAgentReading2(v AgentReading2) error {
+// FromAgentReadingSession overwrites any union data inside the AgentReading as the provided AgentReadingSession
+func (t *AgentReading) FromAgentReadingSession(v AgentReadingSession) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"session"}`))
 	t.union = b
 	return err
 }
 
-// MergeAgentReading2 performs a merge with any union data inside the AgentReading, using the provided AgentReading2
-func (t *AgentReading) MergeAgentReading2(v AgentReading2) error {
+// MergeAgentReadingSession performs a merge with any union data inside the AgentReading, using the provided AgentReadingSession
+func (t *AgentReading) MergeAgentReadingSession(v AgentReadingSession) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"session"}`))
 	if err != nil {
 		return err
 	}
@@ -11375,23 +13334,31 @@ func (t *AgentReading) MergeAgentReading2(v AgentReading2) error {
 	return err
 }
 
-// AsAgentReading3 returns the union data inside the AgentReading as a AgentReading3
-func (t AgentReading) AsAgentReading3() (AgentReading3, error) {
-	var body AgentReading3
+// AsAgentReadingScreen returns the union data inside the AgentReading as a AgentReadingScreen
+func (t AgentReading) AsAgentReadingScreen() (AgentReadingScreen, error) {
+	var body AgentReadingScreen
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromAgentReading3 overwrites any union data inside the AgentReading as the provided AgentReading3
-func (t *AgentReading) FromAgentReading3(v AgentReading3) error {
+// FromAgentReadingScreen overwrites any union data inside the AgentReading as the provided AgentReadingScreen
+func (t *AgentReading) FromAgentReadingScreen(v AgentReadingScreen) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"screen"}`))
 	t.union = b
 	return err
 }
 
-// MergeAgentReading3 performs a merge with any union data inside the AgentReading, using the provided AgentReading3
-func (t *AgentReading) MergeAgentReading3(v AgentReading3) error {
+// MergeAgentReadingScreen performs a merge with any union data inside the AgentReading, using the provided AgentReadingScreen
+func (t *AgentReading) MergeAgentReadingScreen(v AgentReadingScreen) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"screen"}`))
 	if err != nil {
 		return err
 	}
@@ -11401,23 +13368,31 @@ func (t *AgentReading) MergeAgentReading3(v AgentReading3) error {
 	return err
 }
 
-// AsAgentReading4 returns the union data inside the AgentReading as a AgentReading4
-func (t AgentReading) AsAgentReading4() (AgentReading4, error) {
-	var body AgentReading4
+// AsAgentReadingLog returns the union data inside the AgentReading as a AgentReadingLog
+func (t AgentReading) AsAgentReadingLog() (AgentReadingLog, error) {
+	var body AgentReadingLog
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromAgentReading4 overwrites any union data inside the AgentReading as the provided AgentReading4
-func (t *AgentReading) FromAgentReading4(v AgentReading4) error {
+// FromAgentReadingLog overwrites any union data inside the AgentReading as the provided AgentReadingLog
+func (t *AgentReading) FromAgentReadingLog(v AgentReadingLog) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"log"}`))
 	t.union = b
 	return err
 }
 
-// MergeAgentReading4 performs a merge with any union data inside the AgentReading, using the provided AgentReading4
-func (t *AgentReading) MergeAgentReading4(v AgentReading4) error {
+// MergeAgentReadingLog performs a merge with any union data inside the AgentReading, using the provided AgentReadingLog
+func (t *AgentReading) MergeAgentReadingLog(v AgentReadingLog) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"log"}`))
 	if err != nil {
 		return err
 	}
@@ -11425,6 +13400,35 @@ func (t *AgentReading) MergeAgentReading4(v AgentReading4) error {
 	merged, err := runtime.JSONMerge(t.union, b)
 	t.union = merged
 	return err
+}
+
+func (t AgentReading) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"kind"`
+	}
+	err := runtime.JSONUnmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t AgentReading) ValueByDiscriminator() (any, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "log":
+		return t.AsAgentReadingLog()
+	case "result":
+		return t.AsAgentReadingResult()
+	case "screen":
+		return t.AsAgentReadingScreen()
+	case "session":
+		return t.AsAgentReadingSession()
+	case "tail":
+		return t.AsAgentReadingTail()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
 }
 
 func (t AgentReading) MarshalJSON() ([]byte, error) {
@@ -11437,23 +13441,31 @@ func (t *AgentReading) UnmarshalJSON(b []byte) error {
 	return err
 }
 
-// AsAgentReading0Lookup0 returns the union data inside the AgentReading_0_Lookup as a AgentReading0Lookup0
-func (t AgentReading_0_Lookup) AsAgentReading0Lookup0() (AgentReading0Lookup0, error) {
-	var body AgentReading0Lookup0
+// AsAgentResultLookupFound returns the union data inside the AgentResultLookup as a AgentResultLookupFound
+func (t AgentResultLookup) AsAgentResultLookupFound() (AgentResultLookupFound, error) {
+	var body AgentResultLookupFound
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromAgentReading0Lookup0 overwrites any union data inside the AgentReading_0_Lookup as the provided AgentReading0Lookup0
-func (t *AgentReading_0_Lookup) FromAgentReading0Lookup0(v AgentReading0Lookup0) error {
+// FromAgentResultLookupFound overwrites any union data inside the AgentResultLookup as the provided AgentResultLookupFound
+func (t *AgentResultLookup) FromAgentResultLookupFound(v AgentResultLookupFound) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"found"}`))
 	t.union = b
 	return err
 }
 
-// MergeAgentReading0Lookup0 performs a merge with any union data inside the AgentReading_0_Lookup, using the provided AgentReading0Lookup0
-func (t *AgentReading_0_Lookup) MergeAgentReading0Lookup0(v AgentReading0Lookup0) error {
+// MergeAgentResultLookupFound performs a merge with any union data inside the AgentResultLookup, using the provided AgentResultLookupFound
+func (t *AgentResultLookup) MergeAgentResultLookupFound(v AgentResultLookupFound) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"found"}`))
 	if err != nil {
 		return err
 	}
@@ -11463,23 +13475,31 @@ func (t *AgentReading_0_Lookup) MergeAgentReading0Lookup0(v AgentReading0Lookup0
 	return err
 }
 
-// AsReadMissing returns the union data inside the AgentReading_0_Lookup as a ReadMissing
-func (t AgentReading_0_Lookup) AsReadMissing() (ReadMissing, error) {
+// AsReadMissing returns the union data inside the AgentResultLookup as a ReadMissing
+func (t AgentResultLookup) AsReadMissing() (ReadMissing, error) {
 	var body ReadMissing
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromReadMissing overwrites any union data inside the AgentReading_0_Lookup as the provided ReadMissing
-func (t *AgentReading_0_Lookup) FromReadMissing(v ReadMissing) error {
+// FromReadMissing overwrites any union data inside the AgentResultLookup as the provided ReadMissing
+func (t *AgentResultLookup) FromReadMissing(v ReadMissing) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"missing"}`))
 	t.union = b
 	return err
 }
 
-// MergeReadMissing performs a merge with any union data inside the AgentReading_0_Lookup, using the provided ReadMissing
-func (t *AgentReading_0_Lookup) MergeReadMissing(v ReadMissing) error {
+// MergeReadMissing performs a merge with any union data inside the AgentResultLookup, using the provided ReadMissing
+func (t *AgentResultLookup) MergeReadMissing(v ReadMissing) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"missing"}`))
 	if err != nil {
 		return err
 	}
@@ -11489,33 +13509,64 @@ func (t *AgentReading_0_Lookup) MergeReadMissing(v ReadMissing) error {
 	return err
 }
 
-func (t AgentReading_0_Lookup) MarshalJSON() ([]byte, error) {
+func (t AgentResultLookup) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"kind"`
+	}
+	err := runtime.JSONUnmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t AgentResultLookup) ValueByDiscriminator() (any, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "found":
+		return t.AsAgentResultLookupFound()
+	case "missing":
+		return t.AsReadMissing()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
+}
+
+func (t AgentResultLookup) MarshalJSON() ([]byte, error) {
 	b, err := t.union.MarshalJSON()
 	return b, err
 }
 
-func (t *AgentReading_0_Lookup) UnmarshalJSON(b []byte) error {
+func (t *AgentResultLookup) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }
 
-// AsAgentReading1Lookup0 returns the union data inside the AgentReading_1_Lookup as a AgentReading1Lookup0
-func (t AgentReading_1_Lookup) AsAgentReading1Lookup0() (AgentReading1Lookup0, error) {
-	var body AgentReading1Lookup0
+// AsAgentScreenLookupFound returns the union data inside the AgentScreenLookup as a AgentScreenLookupFound
+func (t AgentScreenLookup) AsAgentScreenLookupFound() (AgentScreenLookupFound, error) {
+	var body AgentScreenLookupFound
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromAgentReading1Lookup0 overwrites any union data inside the AgentReading_1_Lookup as the provided AgentReading1Lookup0
-func (t *AgentReading_1_Lookup) FromAgentReading1Lookup0(v AgentReading1Lookup0) error {
+// FromAgentScreenLookupFound overwrites any union data inside the AgentScreenLookup as the provided AgentScreenLookupFound
+func (t *AgentScreenLookup) FromAgentScreenLookupFound(v AgentScreenLookupFound) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"found"}`))
 	t.union = b
 	return err
 }
 
-// MergeAgentReading1Lookup0 performs a merge with any union data inside the AgentReading_1_Lookup, using the provided AgentReading1Lookup0
-func (t *AgentReading_1_Lookup) MergeAgentReading1Lookup0(v AgentReading1Lookup0) error {
+// MergeAgentScreenLookupFound performs a merge with any union data inside the AgentScreenLookup, using the provided AgentScreenLookupFound
+func (t *AgentScreenLookup) MergeAgentScreenLookupFound(v AgentScreenLookupFound) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"found"}`))
 	if err != nil {
 		return err
 	}
@@ -11525,147 +13576,31 @@ func (t *AgentReading_1_Lookup) MergeAgentReading1Lookup0(v AgentReading1Lookup0
 	return err
 }
 
-// AsReadMissing returns the union data inside the AgentReading_1_Lookup as a ReadMissing
-func (t AgentReading_1_Lookup) AsReadMissing() (ReadMissing, error) {
-	var body ReadMissing
-	err := runtime.JSONUnmarshal(t.union, &body)
-	return body, err
-}
-
-// FromReadMissing overwrites any union data inside the AgentReading_1_Lookup as the provided ReadMissing
-func (t *AgentReading_1_Lookup) FromReadMissing(v ReadMissing) error {
-	b, err := runtime.JSONMarshal(v)
-	t.union = b
-	return err
-}
-
-// MergeReadMissing performs a merge with any union data inside the AgentReading_1_Lookup, using the provided ReadMissing
-func (t *AgentReading_1_Lookup) MergeReadMissing(v ReadMissing) error {
-	b, err := runtime.JSONMarshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-func (t AgentReading_1_Lookup) MarshalJSON() ([]byte, error) {
-	b, err := t.union.MarshalJSON()
-	return b, err
-}
-
-func (t *AgentReading_1_Lookup) UnmarshalJSON(b []byte) error {
-	err := t.union.UnmarshalJSON(b)
-	return err
-}
-
-// AsAgentReading2Lookup0 returns the union data inside the AgentReading_2_Lookup as a AgentReading2Lookup0
-func (t AgentReading_2_Lookup) AsAgentReading2Lookup0() (AgentReading2Lookup0, error) {
-	var body AgentReading2Lookup0
-	err := runtime.JSONUnmarshal(t.union, &body)
-	return body, err
-}
-
-// FromAgentReading2Lookup0 overwrites any union data inside the AgentReading_2_Lookup as the provided AgentReading2Lookup0
-func (t *AgentReading_2_Lookup) FromAgentReading2Lookup0(v AgentReading2Lookup0) error {
-	b, err := runtime.JSONMarshal(v)
-	t.union = b
-	return err
-}
-
-// MergeAgentReading2Lookup0 performs a merge with any union data inside the AgentReading_2_Lookup, using the provided AgentReading2Lookup0
-func (t *AgentReading_2_Lookup) MergeAgentReading2Lookup0(v AgentReading2Lookup0) error {
-	b, err := runtime.JSONMarshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-// AsReadMissing returns the union data inside the AgentReading_2_Lookup as a ReadMissing
-func (t AgentReading_2_Lookup) AsReadMissing() (ReadMissing, error) {
-	var body ReadMissing
-	err := runtime.JSONUnmarshal(t.union, &body)
-	return body, err
-}
-
-// FromReadMissing overwrites any union data inside the AgentReading_2_Lookup as the provided ReadMissing
-func (t *AgentReading_2_Lookup) FromReadMissing(v ReadMissing) error {
-	b, err := runtime.JSONMarshal(v)
-	t.union = b
-	return err
-}
-
-// MergeReadMissing performs a merge with any union data inside the AgentReading_2_Lookup, using the provided ReadMissing
-func (t *AgentReading_2_Lookup) MergeReadMissing(v ReadMissing) error {
-	b, err := runtime.JSONMarshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-func (t AgentReading_2_Lookup) MarshalJSON() ([]byte, error) {
-	b, err := t.union.MarshalJSON()
-	return b, err
-}
-
-func (t *AgentReading_2_Lookup) UnmarshalJSON(b []byte) error {
-	err := t.union.UnmarshalJSON(b)
-	return err
-}
-
-// AsAgentReading3Lookup0 returns the union data inside the AgentReading_3_Lookup as a AgentReading3Lookup0
-func (t AgentReading_3_Lookup) AsAgentReading3Lookup0() (AgentReading3Lookup0, error) {
-	var body AgentReading3Lookup0
-	err := runtime.JSONUnmarshal(t.union, &body)
-	return body, err
-}
-
-// FromAgentReading3Lookup0 overwrites any union data inside the AgentReading_3_Lookup as the provided AgentReading3Lookup0
-func (t *AgentReading_3_Lookup) FromAgentReading3Lookup0(v AgentReading3Lookup0) error {
-	b, err := runtime.JSONMarshal(v)
-	t.union = b
-	return err
-}
-
-// MergeAgentReading3Lookup0 performs a merge with any union data inside the AgentReading_3_Lookup, using the provided AgentReading3Lookup0
-func (t *AgentReading_3_Lookup) MergeAgentReading3Lookup0(v AgentReading3Lookup0) error {
-	b, err := runtime.JSONMarshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-// AsPaneAnswer returns the union data inside the AgentReading_3_Lookup as a PaneAnswer
-func (t AgentReading_3_Lookup) AsPaneAnswer() (PaneAnswer, error) {
+// AsPaneAnswer returns the union data inside the AgentScreenLookup as a PaneAnswer
+func (t AgentScreenLookup) AsPaneAnswer() (PaneAnswer, error) {
 	var body PaneAnswer
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromPaneAnswer overwrites any union data inside the AgentReading_3_Lookup as the provided PaneAnswer
-func (t *AgentReading_3_Lookup) FromPaneAnswer(v PaneAnswer) error {
+// FromPaneAnswer overwrites any union data inside the AgentScreenLookup as the provided PaneAnswer
+func (t *AgentScreenLookup) FromPaneAnswer(v PaneAnswer) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"answer"}`))
 	t.union = b
 	return err
 }
 
-// MergePaneAnswer performs a merge with any union data inside the AgentReading_3_Lookup, using the provided PaneAnswer
-func (t *AgentReading_3_Lookup) MergePaneAnswer(v PaneAnswer) error {
+// MergePaneAnswer performs a merge with any union data inside the AgentScreenLookup, using the provided PaneAnswer
+func (t *AgentScreenLookup) MergePaneAnswer(v PaneAnswer) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"answer"}`))
 	if err != nil {
 		return err
 	}
@@ -11675,33 +13610,64 @@ func (t *AgentReading_3_Lookup) MergePaneAnswer(v PaneAnswer) error {
 	return err
 }
 
-func (t AgentReading_3_Lookup) MarshalJSON() ([]byte, error) {
+func (t AgentScreenLookup) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"kind"`
+	}
+	err := runtime.JSONUnmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t AgentScreenLookup) ValueByDiscriminator() (any, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "answer":
+		return t.AsPaneAnswer()
+	case "found":
+		return t.AsAgentScreenLookupFound()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
+}
+
+func (t AgentScreenLookup) MarshalJSON() ([]byte, error) {
 	b, err := t.union.MarshalJSON()
 	return b, err
 }
 
-func (t *AgentReading_3_Lookup) UnmarshalJSON(b []byte) error {
+func (t *AgentScreenLookup) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }
 
-// AsAwaitAnswerResult0 returns the union data inside the AwaitAnswerResult as a AwaitAnswerResult0
-func (t AwaitAnswerResult) AsAwaitAnswerResult0() (AwaitAnswerResult0, error) {
-	var body AwaitAnswerResult0
+// AsAgentSessionLookupFound returns the union data inside the AgentSessionLookup as a AgentSessionLookupFound
+func (t AgentSessionLookup) AsAgentSessionLookupFound() (AgentSessionLookupFound, error) {
+	var body AgentSessionLookupFound
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromAwaitAnswerResult0 overwrites any union data inside the AwaitAnswerResult as the provided AwaitAnswerResult0
-func (t *AwaitAnswerResult) FromAwaitAnswerResult0(v AwaitAnswerResult0) error {
+// FromAgentSessionLookupFound overwrites any union data inside the AgentSessionLookup as the provided AgentSessionLookupFound
+func (t *AgentSessionLookup) FromAgentSessionLookupFound(v AgentSessionLookupFound) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"found"}`))
 	t.union = b
 	return err
 }
 
-// MergeAwaitAnswerResult0 performs a merge with any union data inside the AwaitAnswerResult, using the provided AwaitAnswerResult0
-func (t *AwaitAnswerResult) MergeAwaitAnswerResult0(v AwaitAnswerResult0) error {
+// MergeAgentSessionLookupFound performs a merge with any union data inside the AgentSessionLookup, using the provided AgentSessionLookupFound
+func (t *AgentSessionLookup) MergeAgentSessionLookupFound(v AgentSessionLookupFound) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"found"}`))
 	if err != nil {
 		return err
 	}
@@ -11711,23 +13677,31 @@ func (t *AwaitAnswerResult) MergeAwaitAnswerResult0(v AwaitAnswerResult0) error 
 	return err
 }
 
-// AsAwaitAnswerResult1 returns the union data inside the AwaitAnswerResult as a AwaitAnswerResult1
-func (t AwaitAnswerResult) AsAwaitAnswerResult1() (AwaitAnswerResult1, error) {
-	var body AwaitAnswerResult1
+// AsReadMissing returns the union data inside the AgentSessionLookup as a ReadMissing
+func (t AgentSessionLookup) AsReadMissing() (ReadMissing, error) {
+	var body ReadMissing
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromAwaitAnswerResult1 overwrites any union data inside the AwaitAnswerResult as the provided AwaitAnswerResult1
-func (t *AwaitAnswerResult) FromAwaitAnswerResult1(v AwaitAnswerResult1) error {
+// FromReadMissing overwrites any union data inside the AgentSessionLookup as the provided ReadMissing
+func (t *AgentSessionLookup) FromReadMissing(v ReadMissing) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"missing"}`))
 	t.union = b
 	return err
 }
 
-// MergeAwaitAnswerResult1 performs a merge with any union data inside the AwaitAnswerResult, using the provided AwaitAnswerResult1
-func (t *AwaitAnswerResult) MergeAwaitAnswerResult1(v AwaitAnswerResult1) error {
+// MergeReadMissing performs a merge with any union data inside the AgentSessionLookup, using the provided ReadMissing
+func (t *AgentSessionLookup) MergeReadMissing(v ReadMissing) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"missing"}`))
 	if err != nil {
 		return err
 	}
@@ -11737,23 +13711,64 @@ func (t *AwaitAnswerResult) MergeAwaitAnswerResult1(v AwaitAnswerResult1) error 
 	return err
 }
 
-// AsAwaitAnswerResult2 returns the union data inside the AwaitAnswerResult as a AwaitAnswerResult2
-func (t AwaitAnswerResult) AsAwaitAnswerResult2() (AwaitAnswerResult2, error) {
-	var body AwaitAnswerResult2
+func (t AgentSessionLookup) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"kind"`
+	}
+	err := runtime.JSONUnmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t AgentSessionLookup) ValueByDiscriminator() (any, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "found":
+		return t.AsAgentSessionLookupFound()
+	case "missing":
+		return t.AsReadMissing()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
+}
+
+func (t AgentSessionLookup) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *AgentSessionLookup) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsAgentTailLookupFound returns the union data inside the AgentTailLookup as a AgentTailLookupFound
+func (t AgentTailLookup) AsAgentTailLookupFound() (AgentTailLookupFound, error) {
+	var body AgentTailLookupFound
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromAwaitAnswerResult2 overwrites any union data inside the AwaitAnswerResult as the provided AwaitAnswerResult2
-func (t *AwaitAnswerResult) FromAwaitAnswerResult2(v AwaitAnswerResult2) error {
+// FromAgentTailLookupFound overwrites any union data inside the AgentTailLookup as the provided AgentTailLookupFound
+func (t *AgentTailLookup) FromAgentTailLookupFound(v AgentTailLookupFound) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"found"}`))
 	t.union = b
 	return err
 }
 
-// MergeAwaitAnswerResult2 performs a merge with any union data inside the AwaitAnswerResult, using the provided AwaitAnswerResult2
-func (t *AwaitAnswerResult) MergeAwaitAnswerResult2(v AwaitAnswerResult2) error {
+// MergeAgentTailLookupFound performs a merge with any union data inside the AgentTailLookup, using the provided AgentTailLookupFound
+func (t *AgentTailLookup) MergeAgentTailLookupFound(v AgentTailLookupFound) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"found"}`))
 	if err != nil {
 		return err
 	}
@@ -11761,6 +13776,200 @@ func (t *AwaitAnswerResult) MergeAwaitAnswerResult2(v AwaitAnswerResult2) error 
 	merged, err := runtime.JSONMerge(t.union, b)
 	t.union = merged
 	return err
+}
+
+// AsReadMissing returns the union data inside the AgentTailLookup as a ReadMissing
+func (t AgentTailLookup) AsReadMissing() (ReadMissing, error) {
+	var body ReadMissing
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromReadMissing overwrites any union data inside the AgentTailLookup as the provided ReadMissing
+func (t *AgentTailLookup) FromReadMissing(v ReadMissing) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"missing"}`))
+	t.union = b
+	return err
+}
+
+// MergeReadMissing performs a merge with any union data inside the AgentTailLookup, using the provided ReadMissing
+func (t *AgentTailLookup) MergeReadMissing(v ReadMissing) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"missing"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t AgentTailLookup) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"kind"`
+	}
+	err := runtime.JSONUnmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t AgentTailLookup) ValueByDiscriminator() (any, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "found":
+		return t.AsAgentTailLookupFound()
+	case "missing":
+		return t.AsReadMissing()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
+}
+
+func (t AgentTailLookup) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *AgentTailLookup) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsAwaitAnswerResultAnswered returns the union data inside the AwaitAnswerResult as a AwaitAnswerResultAnswered
+func (t AwaitAnswerResult) AsAwaitAnswerResultAnswered() (AwaitAnswerResultAnswered, error) {
+	var body AwaitAnswerResultAnswered
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromAwaitAnswerResultAnswered overwrites any union data inside the AwaitAnswerResult as the provided AwaitAnswerResultAnswered
+func (t *AwaitAnswerResult) FromAwaitAnswerResultAnswered(v AwaitAnswerResultAnswered) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"state":"answered"}`))
+	t.union = b
+	return err
+}
+
+// MergeAwaitAnswerResultAnswered performs a merge with any union data inside the AwaitAnswerResult, using the provided AwaitAnswerResultAnswered
+func (t *AwaitAnswerResult) MergeAwaitAnswerResultAnswered(v AwaitAnswerResultAnswered) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"state":"answered"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsAwaitAnswerResultDropped returns the union data inside the AwaitAnswerResult as a AwaitAnswerResultDropped
+func (t AwaitAnswerResult) AsAwaitAnswerResultDropped() (AwaitAnswerResultDropped, error) {
+	var body AwaitAnswerResultDropped
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromAwaitAnswerResultDropped overwrites any union data inside the AwaitAnswerResult as the provided AwaitAnswerResultDropped
+func (t *AwaitAnswerResult) FromAwaitAnswerResultDropped(v AwaitAnswerResultDropped) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"state":"dropped"}`))
+	t.union = b
+	return err
+}
+
+// MergeAwaitAnswerResultDropped performs a merge with any union data inside the AwaitAnswerResult, using the provided AwaitAnswerResultDropped
+func (t *AwaitAnswerResult) MergeAwaitAnswerResultDropped(v AwaitAnswerResultDropped) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"state":"dropped"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsAwaitAnswerResultPending returns the union data inside the AwaitAnswerResult as a AwaitAnswerResultPending
+func (t AwaitAnswerResult) AsAwaitAnswerResultPending() (AwaitAnswerResultPending, error) {
+	var body AwaitAnswerResultPending
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromAwaitAnswerResultPending overwrites any union data inside the AwaitAnswerResult as the provided AwaitAnswerResultPending
+func (t *AwaitAnswerResult) FromAwaitAnswerResultPending(v AwaitAnswerResultPending) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"state":"pending"}`))
+	t.union = b
+	return err
+}
+
+// MergeAwaitAnswerResultPending performs a merge with any union data inside the AwaitAnswerResult, using the provided AwaitAnswerResultPending
+func (t *AwaitAnswerResult) MergeAwaitAnswerResultPending(v AwaitAnswerResultPending) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"state":"pending"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t AwaitAnswerResult) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"state"`
+	}
+	err := runtime.JSONUnmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t AwaitAnswerResult) ValueByDiscriminator() (any, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "answered":
+		return t.AsAwaitAnswerResultAnswered()
+	case "dropped":
+		return t.AsAwaitAnswerResultDropped()
+	case "pending":
+		return t.AsAwaitAnswerResultPending()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
 }
 
 func (t AwaitAnswerResult) MarshalJSON() ([]byte, error) {
@@ -11773,23 +13982,31 @@ func (t *AwaitAnswerResult) UnmarshalJSON(b []byte) error {
 	return err
 }
 
-// AsBridgeDeliveryMessage0 returns the union data inside the BridgeDelivery_Message as a BridgeDeliveryMessage0
-func (t BridgeDelivery_Message) AsBridgeDeliveryMessage0() (BridgeDeliveryMessage0, error) {
-	var body BridgeDeliveryMessage0
+// AsBridgeMessageDispatch returns the union data inside the BridgeMessage as a BridgeMessageDispatch
+func (t BridgeMessage) AsBridgeMessageDispatch() (BridgeMessageDispatch, error) {
+	var body BridgeMessageDispatch
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromBridgeDeliveryMessage0 overwrites any union data inside the BridgeDelivery_Message as the provided BridgeDeliveryMessage0
-func (t *BridgeDelivery_Message) FromBridgeDeliveryMessage0(v BridgeDeliveryMessage0) error {
+// FromBridgeMessageDispatch overwrites any union data inside the BridgeMessage as the provided BridgeMessageDispatch
+func (t *BridgeMessage) FromBridgeMessageDispatch(v BridgeMessageDispatch) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"action":"dispatch"}`))
 	t.union = b
 	return err
 }
 
-// MergeBridgeDeliveryMessage0 performs a merge with any union data inside the BridgeDelivery_Message, using the provided BridgeDeliveryMessage0
-func (t *BridgeDelivery_Message) MergeBridgeDeliveryMessage0(v BridgeDeliveryMessage0) error {
+// MergeBridgeMessageDispatch performs a merge with any union data inside the BridgeMessage, using the provided BridgeMessageDispatch
+func (t *BridgeMessage) MergeBridgeMessageDispatch(v BridgeMessageDispatch) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"action":"dispatch"}`))
 	if err != nil {
 		return err
 	}
@@ -11799,23 +14016,31 @@ func (t *BridgeDelivery_Message) MergeBridgeDeliveryMessage0(v BridgeDeliveryMes
 	return err
 }
 
-// AsBridgeDeliveryMessage1 returns the union data inside the BridgeDelivery_Message as a BridgeDeliveryMessage1
-func (t BridgeDelivery_Message) AsBridgeDeliveryMessage1() (BridgeDeliveryMessage1, error) {
-	var body BridgeDeliveryMessage1
+// AsBridgeMessageMessage returns the union data inside the BridgeMessage as a BridgeMessageMessage
+func (t BridgeMessage) AsBridgeMessageMessage() (BridgeMessageMessage, error) {
+	var body BridgeMessageMessage
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromBridgeDeliveryMessage1 overwrites any union data inside the BridgeDelivery_Message as the provided BridgeDeliveryMessage1
-func (t *BridgeDelivery_Message) FromBridgeDeliveryMessage1(v BridgeDeliveryMessage1) error {
+// FromBridgeMessageMessage overwrites any union data inside the BridgeMessage as the provided BridgeMessageMessage
+func (t *BridgeMessage) FromBridgeMessageMessage(v BridgeMessageMessage) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"action":"message"}`))
 	t.union = b
 	return err
 }
 
-// MergeBridgeDeliveryMessage1 performs a merge with any union data inside the BridgeDelivery_Message, using the provided BridgeDeliveryMessage1
-func (t *BridgeDelivery_Message) MergeBridgeDeliveryMessage1(v BridgeDeliveryMessage1) error {
+// MergeBridgeMessageMessage performs a merge with any union data inside the BridgeMessage, using the provided BridgeMessageMessage
+func (t *BridgeMessage) MergeBridgeMessageMessage(v BridgeMessageMessage) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"action":"message"}`))
 	if err != nil {
 		return err
 	}
@@ -11825,23 +14050,31 @@ func (t *BridgeDelivery_Message) MergeBridgeDeliveryMessage1(v BridgeDeliveryMes
 	return err
 }
 
-// AsBridgeDeliveryMessage2 returns the union data inside the BridgeDelivery_Message as a BridgeDeliveryMessage2
-func (t BridgeDelivery_Message) AsBridgeDeliveryMessage2() (BridgeDeliveryMessage2, error) {
-	var body BridgeDeliveryMessage2
+// AsBridgeMessageAnswer returns the union data inside the BridgeMessage as a BridgeMessageAnswer
+func (t BridgeMessage) AsBridgeMessageAnswer() (BridgeMessageAnswer, error) {
+	var body BridgeMessageAnswer
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromBridgeDeliveryMessage2 overwrites any union data inside the BridgeDelivery_Message as the provided BridgeDeliveryMessage2
-func (t *BridgeDelivery_Message) FromBridgeDeliveryMessage2(v BridgeDeliveryMessage2) error {
+// FromBridgeMessageAnswer overwrites any union data inside the BridgeMessage as the provided BridgeMessageAnswer
+func (t *BridgeMessage) FromBridgeMessageAnswer(v BridgeMessageAnswer) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"action":"answer"}`))
 	t.union = b
 	return err
 }
 
-// MergeBridgeDeliveryMessage2 performs a merge with any union data inside the BridgeDelivery_Message, using the provided BridgeDeliveryMessage2
-func (t *BridgeDelivery_Message) MergeBridgeDeliveryMessage2(v BridgeDeliveryMessage2) error {
+// MergeBridgeMessageAnswer performs a merge with any union data inside the BridgeMessage, using the provided BridgeMessageAnswer
+func (t *BridgeMessage) MergeBridgeMessageAnswer(v BridgeMessageAnswer) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"action":"answer"}`))
 	if err != nil {
 		return err
 	}
@@ -11851,23 +14084,31 @@ func (t *BridgeDelivery_Message) MergeBridgeDeliveryMessage2(v BridgeDeliveryMes
 	return err
 }
 
-// AsBridgeDeliveryMessage3 returns the union data inside the BridgeDelivery_Message as a BridgeDeliveryMessage3
-func (t BridgeDelivery_Message) AsBridgeDeliveryMessage3() (BridgeDeliveryMessage3, error) {
-	var body BridgeDeliveryMessage3
+// AsBridgeMessageModel returns the union data inside the BridgeMessage as a BridgeMessageModel
+func (t BridgeMessage) AsBridgeMessageModel() (BridgeMessageModel, error) {
+	var body BridgeMessageModel
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromBridgeDeliveryMessage3 overwrites any union data inside the BridgeDelivery_Message as the provided BridgeDeliveryMessage3
-func (t *BridgeDelivery_Message) FromBridgeDeliveryMessage3(v BridgeDeliveryMessage3) error {
+// FromBridgeMessageModel overwrites any union data inside the BridgeMessage as the provided BridgeMessageModel
+func (t *BridgeMessage) FromBridgeMessageModel(v BridgeMessageModel) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"action":"model"}`))
 	t.union = b
 	return err
 }
 
-// MergeBridgeDeliveryMessage3 performs a merge with any union data inside the BridgeDelivery_Message, using the provided BridgeDeliveryMessage3
-func (t *BridgeDelivery_Message) MergeBridgeDeliveryMessage3(v BridgeDeliveryMessage3) error {
+// MergeBridgeMessageModel performs a merge with any union data inside the BridgeMessage, using the provided BridgeMessageModel
+func (t *BridgeMessage) MergeBridgeMessageModel(v BridgeMessageModel) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"action":"model"}`))
 	if err != nil {
 		return err
 	}
@@ -11877,23 +14118,31 @@ func (t *BridgeDelivery_Message) MergeBridgeDeliveryMessage3(v BridgeDeliveryMes
 	return err
 }
 
-// AsBridgeDeliveryMessage4 returns the union data inside the BridgeDelivery_Message as a BridgeDeliveryMessage4
-func (t BridgeDelivery_Message) AsBridgeDeliveryMessage4() (BridgeDeliveryMessage4, error) {
-	var body BridgeDeliveryMessage4
+// AsBridgeMessageAbort returns the union data inside the BridgeMessage as a BridgeMessageAbort
+func (t BridgeMessage) AsBridgeMessageAbort() (BridgeMessageAbort, error) {
+	var body BridgeMessageAbort
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromBridgeDeliveryMessage4 overwrites any union data inside the BridgeDelivery_Message as the provided BridgeDeliveryMessage4
-func (t *BridgeDelivery_Message) FromBridgeDeliveryMessage4(v BridgeDeliveryMessage4) error {
+// FromBridgeMessageAbort overwrites any union data inside the BridgeMessage as the provided BridgeMessageAbort
+func (t *BridgeMessage) FromBridgeMessageAbort(v BridgeMessageAbort) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"action":"abort"}`))
 	t.union = b
 	return err
 }
 
-// MergeBridgeDeliveryMessage4 performs a merge with any union data inside the BridgeDelivery_Message, using the provided BridgeDeliveryMessage4
-func (t *BridgeDelivery_Message) MergeBridgeDeliveryMessage4(v BridgeDeliveryMessage4) error {
+// MergeBridgeMessageAbort performs a merge with any union data inside the BridgeMessage, using the provided BridgeMessageAbort
+func (t *BridgeMessage) MergeBridgeMessageAbort(v BridgeMessageAbort) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"action":"abort"}`))
 	if err != nil {
 		return err
 	}
@@ -11903,33 +14152,70 @@ func (t *BridgeDelivery_Message) MergeBridgeDeliveryMessage4(v BridgeDeliveryMes
 	return err
 }
 
-func (t BridgeDelivery_Message) MarshalJSON() ([]byte, error) {
+func (t BridgeMessage) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"action"`
+	}
+	err := runtime.JSONUnmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t BridgeMessage) ValueByDiscriminator() (any, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "abort":
+		return t.AsBridgeMessageAbort()
+	case "answer":
+		return t.AsBridgeMessageAnswer()
+	case "dispatch":
+		return t.AsBridgeMessageDispatch()
+	case "message":
+		return t.AsBridgeMessageMessage()
+	case "model":
+		return t.AsBridgeMessageModel()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
+}
+
+func (t BridgeMessage) MarshalJSON() ([]byte, error) {
 	b, err := t.union.MarshalJSON()
 	return b, err
 }
 
-func (t *BridgeDelivery_Message) UnmarshalJSON(b []byte) error {
+func (t *BridgeMessage) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }
 
-// AsCommandLockResult0 returns the union data inside the CommandLockResult as a CommandLockResult0
-func (t CommandLockResult) AsCommandLockResult0() (CommandLockResult0, error) {
-	var body CommandLockResult0
+// AsCommandLockResultRun returns the union data inside the CommandLockResult as a CommandLockResultRun
+func (t CommandLockResult) AsCommandLockResultRun() (CommandLockResultRun, error) {
+	var body CommandLockResultRun
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromCommandLockResult0 overwrites any union data inside the CommandLockResult as the provided CommandLockResult0
-func (t *CommandLockResult) FromCommandLockResult0(v CommandLockResult0) error {
+// FromCommandLockResultRun overwrites any union data inside the CommandLockResult as the provided CommandLockResultRun
+func (t *CommandLockResult) FromCommandLockResultRun(v CommandLockResultRun) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"verdict":"run"}`))
 	t.union = b
 	return err
 }
 
-// MergeCommandLockResult0 performs a merge with any union data inside the CommandLockResult, using the provided CommandLockResult0
-func (t *CommandLockResult) MergeCommandLockResult0(v CommandLockResult0) error {
+// MergeCommandLockResultRun performs a merge with any union data inside the CommandLockResult, using the provided CommandLockResultRun
+func (t *CommandLockResult) MergeCommandLockResultRun(v CommandLockResultRun) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"verdict":"run"}`))
 	if err != nil {
 		return err
 	}
@@ -11939,23 +14225,31 @@ func (t *CommandLockResult) MergeCommandLockResult0(v CommandLockResult0) error 
 	return err
 }
 
-// AsCommandLockResult1 returns the union data inside the CommandLockResult as a CommandLockResult1
-func (t CommandLockResult) AsCommandLockResult1() (CommandLockResult1, error) {
-	var body CommandLockResult1
+// AsCommandLockResultWait returns the union data inside the CommandLockResult as a CommandLockResultWait
+func (t CommandLockResult) AsCommandLockResultWait() (CommandLockResultWait, error) {
+	var body CommandLockResultWait
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromCommandLockResult1 overwrites any union data inside the CommandLockResult as the provided CommandLockResult1
-func (t *CommandLockResult) FromCommandLockResult1(v CommandLockResult1) error {
+// FromCommandLockResultWait overwrites any union data inside the CommandLockResult as the provided CommandLockResultWait
+func (t *CommandLockResult) FromCommandLockResultWait(v CommandLockResultWait) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"verdict":"wait"}`))
 	t.union = b
 	return err
 }
 
-// MergeCommandLockResult1 performs a merge with any union data inside the CommandLockResult, using the provided CommandLockResult1
-func (t *CommandLockResult) MergeCommandLockResult1(v CommandLockResult1) error {
+// MergeCommandLockResultWait performs a merge with any union data inside the CommandLockResult, using the provided CommandLockResultWait
+func (t *CommandLockResult) MergeCommandLockResultWait(v CommandLockResultWait) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"verdict":"wait"}`))
 	if err != nil {
 		return err
 	}
@@ -11965,23 +14259,31 @@ func (t *CommandLockResult) MergeCommandLockResult1(v CommandLockResult1) error 
 	return err
 }
 
-// AsCommandLockResult2 returns the union data inside the CommandLockResult as a CommandLockResult2
-func (t CommandLockResult) AsCommandLockResult2() (CommandLockResult2, error) {
-	var body CommandLockResult2
+// AsCommandLockResultGaveUp returns the union data inside the CommandLockResult as a CommandLockResultGaveUp
+func (t CommandLockResult) AsCommandLockResultGaveUp() (CommandLockResultGaveUp, error) {
+	var body CommandLockResultGaveUp
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromCommandLockResult2 overwrites any union data inside the CommandLockResult as the provided CommandLockResult2
-func (t *CommandLockResult) FromCommandLockResult2(v CommandLockResult2) error {
+// FromCommandLockResultGaveUp overwrites any union data inside the CommandLockResult as the provided CommandLockResultGaveUp
+func (t *CommandLockResult) FromCommandLockResultGaveUp(v CommandLockResultGaveUp) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"verdict":"gave-up"}`))
 	t.union = b
 	return err
 }
 
-// MergeCommandLockResult2 performs a merge with any union data inside the CommandLockResult, using the provided CommandLockResult2
-func (t *CommandLockResult) MergeCommandLockResult2(v CommandLockResult2) error {
+// MergeCommandLockResultGaveUp performs a merge with any union data inside the CommandLockResult, using the provided CommandLockResultGaveUp
+func (t *CommandLockResult) MergeCommandLockResultGaveUp(v CommandLockResultGaveUp) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"verdict":"gave-up"}`))
 	if err != nil {
 		return err
 	}
@@ -11989,6 +14291,31 @@ func (t *CommandLockResult) MergeCommandLockResult2(v CommandLockResult2) error 
 	merged, err := runtime.JSONMerge(t.union, b)
 	t.union = merged
 	return err
+}
+
+func (t CommandLockResult) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"verdict"`
+	}
+	err := runtime.JSONUnmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t CommandLockResult) ValueByDiscriminator() (any, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "gave-up":
+		return t.AsCommandLockResultGaveUp()
+	case "run":
+		return t.AsCommandLockResultRun()
+	case "wait":
+		return t.AsCommandLockResultWait()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
 }
 
 func (t CommandLockResult) MarshalJSON() ([]byte, error) {
@@ -12011,6 +14338,10 @@ func (t CouncilConveneResult) AsEnvironmentAnswer() (EnvironmentAnswer, error) {
 // FromEnvironmentAnswer overwrites any union data inside the CouncilConveneResult as the provided EnvironmentAnswer
 func (t *CouncilConveneResult) FromEnvironmentAnswer(v EnvironmentAnswer) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"outcome":"answer"}`))
 	t.union = b
 	return err
 }
@@ -12021,29 +14352,7 @@ func (t *CouncilConveneResult) MergeEnvironmentAnswer(v EnvironmentAnswer) error
 	if err != nil {
 		return err
 	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-// AsCouncilConveneResult1 returns the union data inside the CouncilConveneResult as a CouncilConveneResult1
-func (t CouncilConveneResult) AsCouncilConveneResult1() (CouncilConveneResult1, error) {
-	var body CouncilConveneResult1
-	err := runtime.JSONUnmarshal(t.union, &body)
-	return body, err
-}
-
-// FromCouncilConveneResult1 overwrites any union data inside the CouncilConveneResult as the provided CouncilConveneResult1
-func (t *CouncilConveneResult) FromCouncilConveneResult1(v CouncilConveneResult1) error {
-	b, err := runtime.JSONMarshal(v)
-	t.union = b
-	return err
-}
-
-// MergeCouncilConveneResult1 performs a merge with any union data inside the CouncilConveneResult, using the provided CouncilConveneResult1
-func (t *CouncilConveneResult) MergeCouncilConveneResult1(v CouncilConveneResult1) error {
-	b, err := runtime.JSONMarshal(v)
+	b, err = runtime.JSONMerge(b, []byte(`{"outcome":"answer"}`))
 	if err != nil {
 		return err
 	}
@@ -12051,6 +14360,63 @@ func (t *CouncilConveneResult) MergeCouncilConveneResult1(v CouncilConveneResult
 	merged, err := runtime.JSONMerge(t.union, b)
 	t.union = merged
 	return err
+}
+
+// AsCouncilConveneResultConvened returns the union data inside the CouncilConveneResult as a CouncilConveneResultConvened
+func (t CouncilConveneResult) AsCouncilConveneResultConvened() (CouncilConveneResultConvened, error) {
+	var body CouncilConveneResultConvened
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromCouncilConveneResultConvened overwrites any union data inside the CouncilConveneResult as the provided CouncilConveneResultConvened
+func (t *CouncilConveneResult) FromCouncilConveneResultConvened(v CouncilConveneResultConvened) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"outcome":"convened"}`))
+	t.union = b
+	return err
+}
+
+// MergeCouncilConveneResultConvened performs a merge with any union data inside the CouncilConveneResult, using the provided CouncilConveneResultConvened
+func (t *CouncilConveneResult) MergeCouncilConveneResultConvened(v CouncilConveneResultConvened) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"outcome":"convened"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t CouncilConveneResult) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"outcome"`
+	}
+	err := runtime.JSONUnmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t CouncilConveneResult) ValueByDiscriminator() (any, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "answer":
+		return t.AsEnvironmentAnswer()
+	case "convened":
+		return t.AsCouncilConveneResultConvened()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
 }
 
 func (t CouncilConveneResult) MarshalJSON() ([]byte, error) {
@@ -12063,23 +14429,31 @@ func (t *CouncilConveneResult) UnmarshalJSON(b []byte) error {
 	return err
 }
 
-// AsCouncilStop0 returns the union data inside the CouncilStop as a CouncilStop0
-func (t CouncilStop) AsCouncilStop0() (CouncilStop0, error) {
-	var body CouncilStop0
+// AsCouncilStopRounds returns the union data inside the CouncilStop as a CouncilStopRounds
+func (t CouncilStop) AsCouncilStopRounds() (CouncilStopRounds, error) {
+	var body CouncilStopRounds
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromCouncilStop0 overwrites any union data inside the CouncilStop as the provided CouncilStop0
-func (t *CouncilStop) FromCouncilStop0(v CouncilStop0) error {
+// FromCouncilStopRounds overwrites any union data inside the CouncilStop as the provided CouncilStopRounds
+func (t *CouncilStop) FromCouncilStopRounds(v CouncilStopRounds) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"stop":"rounds"}`))
 	t.union = b
 	return err
 }
 
-// MergeCouncilStop0 performs a merge with any union data inside the CouncilStop, using the provided CouncilStop0
-func (t *CouncilStop) MergeCouncilStop0(v CouncilStop0) error {
+// MergeCouncilStopRounds performs a merge with any union data inside the CouncilStop, using the provided CouncilStopRounds
+func (t *CouncilStop) MergeCouncilStopRounds(v CouncilStopRounds) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"stop":"rounds"}`))
 	if err != nil {
 		return err
 	}
@@ -12089,23 +14463,31 @@ func (t *CouncilStop) MergeCouncilStop0(v CouncilStop0) error {
 	return err
 }
 
-// AsCouncilStop1 returns the union data inside the CouncilStop as a CouncilStop1
-func (t CouncilStop) AsCouncilStop1() (CouncilStop1, error) {
-	var body CouncilStop1
+// AsCouncilStopScore returns the union data inside the CouncilStop as a CouncilStopScore
+func (t CouncilStop) AsCouncilStopScore() (CouncilStopScore, error) {
+	var body CouncilStopScore
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromCouncilStop1 overwrites any union data inside the CouncilStop as the provided CouncilStop1
-func (t *CouncilStop) FromCouncilStop1(v CouncilStop1) error {
+// FromCouncilStopScore overwrites any union data inside the CouncilStop as the provided CouncilStopScore
+func (t *CouncilStop) FromCouncilStopScore(v CouncilStopScore) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"stop":"score"}`))
 	t.union = b
 	return err
 }
 
-// MergeCouncilStop1 performs a merge with any union data inside the CouncilStop, using the provided CouncilStop1
-func (t *CouncilStop) MergeCouncilStop1(v CouncilStop1) error {
+// MergeCouncilStopScore performs a merge with any union data inside the CouncilStop, using the provided CouncilStopScore
+func (t *CouncilStop) MergeCouncilStopScore(v CouncilStopScore) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"stop":"score"}`))
 	if err != nil {
 		return err
 	}
@@ -12113,6 +14495,29 @@ func (t *CouncilStop) MergeCouncilStop1(v CouncilStop1) error {
 	merged, err := runtime.JSONMerge(t.union, b)
 	t.union = merged
 	return err
+}
+
+func (t CouncilStop) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"stop"`
+	}
+	err := runtime.JSONUnmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t CouncilStop) ValueByDiscriminator() (any, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "rounds":
+		return t.AsCouncilStopRounds()
+	case "score":
+		return t.AsCouncilStopScore()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
 }
 
 func (t CouncilStop) MarshalJSON() ([]byte, error) {
@@ -12125,23 +14530,31 @@ func (t *CouncilStop) UnmarshalJSON(b []byte) error {
 	return err
 }
 
-// AsGrantSignerSetResult0 returns the union data inside the GrantSignerSetResult as a GrantSignerSetResult0
-func (t GrantSignerSetResult) AsGrantSignerSetResult0() (GrantSignerSetResult0, error) {
-	var body GrantSignerSetResult0
+// AsGrantSignerSetResultNeedsApproval returns the union data inside the GrantSignerSetResult as a GrantSignerSetResultNeedsApproval
+func (t GrantSignerSetResult) AsGrantSignerSetResultNeedsApproval() (GrantSignerSetResultNeedsApproval, error) {
+	var body GrantSignerSetResultNeedsApproval
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromGrantSignerSetResult0 overwrites any union data inside the GrantSignerSetResult as the provided GrantSignerSetResult0
-func (t *GrantSignerSetResult) FromGrantSignerSetResult0(v GrantSignerSetResult0) error {
+// FromGrantSignerSetResultNeedsApproval overwrites any union data inside the GrantSignerSetResult as the provided GrantSignerSetResultNeedsApproval
+func (t *GrantSignerSetResult) FromGrantSignerSetResultNeedsApproval(v GrantSignerSetResultNeedsApproval) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"state":"needs-approval"}`))
 	t.union = b
 	return err
 }
 
-// MergeGrantSignerSetResult0 performs a merge with any union data inside the GrantSignerSetResult, using the provided GrantSignerSetResult0
-func (t *GrantSignerSetResult) MergeGrantSignerSetResult0(v GrantSignerSetResult0) error {
+// MergeGrantSignerSetResultNeedsApproval performs a merge with any union data inside the GrantSignerSetResult, using the provided GrantSignerSetResultNeedsApproval
+func (t *GrantSignerSetResult) MergeGrantSignerSetResultNeedsApproval(v GrantSignerSetResultNeedsApproval) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"state":"needs-approval"}`))
 	if err != nil {
 		return err
 	}
@@ -12151,23 +14564,31 @@ func (t *GrantSignerSetResult) MergeGrantSignerSetResult0(v GrantSignerSetResult
 	return err
 }
 
-// AsGrantSignerSetResult1 returns the union data inside the GrantSignerSetResult as a GrantSignerSetResult1
-func (t GrantSignerSetResult) AsGrantSignerSetResult1() (GrantSignerSetResult1, error) {
-	var body GrantSignerSetResult1
+// AsGrantSignerSetResultReady returns the union data inside the GrantSignerSetResult as a GrantSignerSetResultReady
+func (t GrantSignerSetResult) AsGrantSignerSetResultReady() (GrantSignerSetResultReady, error) {
+	var body GrantSignerSetResultReady
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromGrantSignerSetResult1 overwrites any union data inside the GrantSignerSetResult as the provided GrantSignerSetResult1
-func (t *GrantSignerSetResult) FromGrantSignerSetResult1(v GrantSignerSetResult1) error {
+// FromGrantSignerSetResultReady overwrites any union data inside the GrantSignerSetResult as the provided GrantSignerSetResultReady
+func (t *GrantSignerSetResult) FromGrantSignerSetResultReady(v GrantSignerSetResultReady) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"state":"ready"}`))
 	t.union = b
 	return err
 }
 
-// MergeGrantSignerSetResult1 performs a merge with any union data inside the GrantSignerSetResult, using the provided GrantSignerSetResult1
-func (t *GrantSignerSetResult) MergeGrantSignerSetResult1(v GrantSignerSetResult1) error {
+// MergeGrantSignerSetResultReady performs a merge with any union data inside the GrantSignerSetResult, using the provided GrantSignerSetResultReady
+func (t *GrantSignerSetResult) MergeGrantSignerSetResultReady(v GrantSignerSetResultReady) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"state":"ready"}`))
 	if err != nil {
 		return err
 	}
@@ -12177,23 +14598,31 @@ func (t *GrantSignerSetResult) MergeGrantSignerSetResult1(v GrantSignerSetResult
 	return err
 }
 
-// AsGrantSignerSetResult2 returns the union data inside the GrantSignerSetResult as a GrantSignerSetResult2
-func (t GrantSignerSetResult) AsGrantSignerSetResult2() (GrantSignerSetResult2, error) {
-	var body GrantSignerSetResult2
+// AsGrantSignerSetResultSet returns the union data inside the GrantSignerSetResult as a GrantSignerSetResultSet
+func (t GrantSignerSetResult) AsGrantSignerSetResultSet() (GrantSignerSetResultSet, error) {
+	var body GrantSignerSetResultSet
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromGrantSignerSetResult2 overwrites any union data inside the GrantSignerSetResult as the provided GrantSignerSetResult2
-func (t *GrantSignerSetResult) FromGrantSignerSetResult2(v GrantSignerSetResult2) error {
+// FromGrantSignerSetResultSet overwrites any union data inside the GrantSignerSetResult as the provided GrantSignerSetResultSet
+func (t *GrantSignerSetResult) FromGrantSignerSetResultSet(v GrantSignerSetResultSet) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"state":"set"}`))
 	t.union = b
 	return err
 }
 
-// MergeGrantSignerSetResult2 performs a merge with any union data inside the GrantSignerSetResult, using the provided GrantSignerSetResult2
-func (t *GrantSignerSetResult) MergeGrantSignerSetResult2(v GrantSignerSetResult2) error {
+// MergeGrantSignerSetResultSet performs a merge with any union data inside the GrantSignerSetResult, using the provided GrantSignerSetResultSet
+func (t *GrantSignerSetResult) MergeGrantSignerSetResultSet(v GrantSignerSetResultSet) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"state":"set"}`))
 	if err != nil {
 		return err
 	}
@@ -12201,6 +14630,31 @@ func (t *GrantSignerSetResult) MergeGrantSignerSetResult2(v GrantSignerSetResult
 	merged, err := runtime.JSONMerge(t.union, b)
 	t.union = merged
 	return err
+}
+
+func (t GrantSignerSetResult) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"state"`
+	}
+	err := runtime.JSONUnmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t GrantSignerSetResult) ValueByDiscriminator() (any, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "needs-approval":
+		return t.AsGrantSignerSetResultNeedsApproval()
+	case "ready":
+		return t.AsGrantSignerSetResultReady()
+	case "set":
+		return t.AsGrantSignerSetResultSet()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
 }
 
 func (t GrantSignerSetResult) MarshalJSON() ([]byte, error) {
@@ -12213,23 +14667,31 @@ func (t *GrantSignerSetResult) UnmarshalJSON(b []byte) error {
 	return err
 }
 
-// AsGrantTestResult0 returns the union data inside the GrantTestResult as a GrantTestResult0
-func (t GrantTestResult) AsGrantTestResult0() (GrantTestResult0, error) {
-	var body GrantTestResult0
+// AsGrantTestResultAsked returns the union data inside the GrantTestResult as a GrantTestResultAsked
+func (t GrantTestResult) AsGrantTestResultAsked() (GrantTestResultAsked, error) {
+	var body GrantTestResultAsked
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromGrantTestResult0 overwrites any union data inside the GrantTestResult as the provided GrantTestResult0
-func (t *GrantTestResult) FromGrantTestResult0(v GrantTestResult0) error {
+// FromGrantTestResultAsked overwrites any union data inside the GrantTestResult as the provided GrantTestResultAsked
+func (t *GrantTestResult) FromGrantTestResultAsked(v GrantTestResultAsked) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"state":"asked"}`))
 	t.union = b
 	return err
 }
 
-// MergeGrantTestResult0 performs a merge with any union data inside the GrantTestResult, using the provided GrantTestResult0
-func (t *GrantTestResult) MergeGrantTestResult0(v GrantTestResult0) error {
+// MergeGrantTestResultAsked performs a merge with any union data inside the GrantTestResult, using the provided GrantTestResultAsked
+func (t *GrantTestResult) MergeGrantTestResultAsked(v GrantTestResultAsked) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"state":"asked"}`))
 	if err != nil {
 		return err
 	}
@@ -12239,23 +14701,31 @@ func (t *GrantTestResult) MergeGrantTestResult0(v GrantTestResult0) error {
 	return err
 }
 
-// AsGrantTestResult1 returns the union data inside the GrantTestResult as a GrantTestResult1
-func (t GrantTestResult) AsGrantTestResult1() (GrantTestResult1, error) {
-	var body GrantTestResult1
+// AsGrantTestResultUsed returns the union data inside the GrantTestResult as a GrantTestResultUsed
+func (t GrantTestResult) AsGrantTestResultUsed() (GrantTestResultUsed, error) {
+	var body GrantTestResultUsed
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromGrantTestResult1 overwrites any union data inside the GrantTestResult as the provided GrantTestResult1
-func (t *GrantTestResult) FromGrantTestResult1(v GrantTestResult1) error {
+// FromGrantTestResultUsed overwrites any union data inside the GrantTestResult as the provided GrantTestResultUsed
+func (t *GrantTestResult) FromGrantTestResultUsed(v GrantTestResultUsed) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"state":"used"}`))
 	t.union = b
 	return err
 }
 
-// MergeGrantTestResult1 performs a merge with any union data inside the GrantTestResult, using the provided GrantTestResult1
-func (t *GrantTestResult) MergeGrantTestResult1(v GrantTestResult1) error {
+// MergeGrantTestResultUsed performs a merge with any union data inside the GrantTestResult, using the provided GrantTestResultUsed
+func (t *GrantTestResult) MergeGrantTestResultUsed(v GrantTestResultUsed) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"state":"used"}`))
 	if err != nil {
 		return err
 	}
@@ -12263,6 +14733,29 @@ func (t *GrantTestResult) MergeGrantTestResult1(v GrantTestResult1) error {
 	merged, err := runtime.JSONMerge(t.union, b)
 	t.union = merged
 	return err
+}
+
+func (t GrantTestResult) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"state"`
+	}
+	err := runtime.JSONUnmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t GrantTestResult) ValueByDiscriminator() (any, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "asked":
+		return t.AsGrantTestResultAsked()
+	case "used":
+		return t.AsGrantTestResultUsed()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
 }
 
 func (t GrantTestResult) MarshalJSON() ([]byte, error) {
@@ -12415,23 +14908,31 @@ func (t *JsonValue) UnmarshalJSON(b []byte) error {
 	return err
 }
 
-// AsLifecyclePlace0 returns the union data inside the LifecyclePlace as a LifecyclePlace0
-func (t LifecyclePlace) AsLifecyclePlace0() (LifecyclePlace0, error) {
-	var body LifecyclePlace0
+// AsLifecyclePlaceHere returns the union data inside the LifecyclePlace as a LifecyclePlaceHere
+func (t LifecyclePlace) AsLifecyclePlaceHere() (LifecyclePlaceHere, error) {
+	var body LifecyclePlaceHere
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromLifecyclePlace0 overwrites any union data inside the LifecyclePlace as the provided LifecyclePlace0
-func (t *LifecyclePlace) FromLifecyclePlace0(v LifecyclePlace0) error {
+// FromLifecyclePlaceHere overwrites any union data inside the LifecyclePlace as the provided LifecyclePlaceHere
+func (t *LifecyclePlace) FromLifecyclePlaceHere(v LifecyclePlaceHere) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"here"}`))
 	t.union = b
 	return err
 }
 
-// MergeLifecyclePlace0 performs a merge with any union data inside the LifecyclePlace, using the provided LifecyclePlace0
-func (t *LifecyclePlace) MergeLifecyclePlace0(v LifecyclePlace0) error {
+// MergeLifecyclePlaceHere performs a merge with any union data inside the LifecyclePlace, using the provided LifecyclePlaceHere
+func (t *LifecyclePlace) MergeLifecyclePlaceHere(v LifecyclePlaceHere) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"here"}`))
 	if err != nil {
 		return err
 	}
@@ -12441,23 +14942,31 @@ func (t *LifecyclePlace) MergeLifecyclePlace0(v LifecyclePlace0) error {
 	return err
 }
 
-// AsLifecyclePlace1 returns the union data inside the LifecyclePlace as a LifecyclePlace1
-func (t LifecyclePlace) AsLifecyclePlace1() (LifecyclePlace1, error) {
-	var body LifecyclePlace1
+// AsLifecyclePlaceHost returns the union data inside the LifecyclePlace as a LifecyclePlaceHost
+func (t LifecyclePlace) AsLifecyclePlaceHost() (LifecyclePlaceHost, error) {
+	var body LifecyclePlaceHost
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromLifecyclePlace1 overwrites any union data inside the LifecyclePlace as the provided LifecyclePlace1
-func (t *LifecyclePlace) FromLifecyclePlace1(v LifecyclePlace1) error {
+// FromLifecyclePlaceHost overwrites any union data inside the LifecyclePlace as the provided LifecyclePlaceHost
+func (t *LifecyclePlace) FromLifecyclePlaceHost(v LifecyclePlaceHost) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"host"}`))
 	t.union = b
 	return err
 }
 
-// MergeLifecyclePlace1 performs a merge with any union data inside the LifecyclePlace, using the provided LifecyclePlace1
-func (t *LifecyclePlace) MergeLifecyclePlace1(v LifecyclePlace1) error {
+// MergeLifecyclePlaceHost performs a merge with any union data inside the LifecyclePlace, using the provided LifecyclePlaceHost
+func (t *LifecyclePlace) MergeLifecyclePlaceHost(v LifecyclePlaceHost) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"host"}`))
 	if err != nil {
 		return err
 	}
@@ -12465,6 +14974,29 @@ func (t *LifecyclePlace) MergeLifecyclePlace1(v LifecyclePlace1) error {
 	merged, err := runtime.JSONMerge(t.union, b)
 	t.union = merged
 	return err
+}
+
+func (t LifecyclePlace) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"kind"`
+	}
+	err := runtime.JSONUnmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t LifecyclePlace) ValueByDiscriminator() (any, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "here":
+		return t.AsLifecyclePlaceHere()
+	case "host":
+		return t.AsLifecyclePlaceHost()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
 }
 
 func (t LifecyclePlace) MarshalJSON() ([]byte, error) {
@@ -12701,6 +15233,107 @@ func (t NotifyEvent) MarshalJSON() ([]byte, error) {
 }
 
 func (t *NotifyEvent) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsOriginDecisionApprove returns the union data inside the OriginDecision as a OriginDecisionApprove
+func (t OriginDecision) AsOriginDecisionApprove() (OriginDecisionApprove, error) {
+	var body OriginDecisionApprove
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromOriginDecisionApprove overwrites any union data inside the OriginDecision as the provided OriginDecisionApprove
+func (t *OriginDecision) FromOriginDecisionApprove(v OriginDecisionApprove) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"decision":"approve"}`))
+	t.union = b
+	return err
+}
+
+// MergeOriginDecisionApprove performs a merge with any union data inside the OriginDecision, using the provided OriginDecisionApprove
+func (t *OriginDecision) MergeOriginDecisionApprove(v OriginDecisionApprove) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"decision":"approve"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsOriginDecisionDeny returns the union data inside the OriginDecision as a OriginDecisionDeny
+func (t OriginDecision) AsOriginDecisionDeny() (OriginDecisionDeny, error) {
+	var body OriginDecisionDeny
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromOriginDecisionDeny overwrites any union data inside the OriginDecision as the provided OriginDecisionDeny
+func (t *OriginDecision) FromOriginDecisionDeny(v OriginDecisionDeny) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"decision":"deny"}`))
+	t.union = b
+	return err
+}
+
+// MergeOriginDecisionDeny performs a merge with any union data inside the OriginDecision, using the provided OriginDecisionDeny
+func (t *OriginDecision) MergeOriginDecisionDeny(v OriginDecisionDeny) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"decision":"deny"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t OriginDecision) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"decision"`
+	}
+	err := runtime.JSONUnmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t OriginDecision) ValueByDiscriminator() (any, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "approve":
+		return t.AsOriginDecisionApprove()
+	case "deny":
+		return t.AsOriginDecisionDeny()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
+}
+
+func (t OriginDecision) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *OriginDecision) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }
@@ -13525,68 +16158,6 @@ func (t *PeerDriveResult) UnmarshalJSON(b []byte) error {
 	return err
 }
 
-// AsPeerGrantBodyDecided0 returns the union data inside the PeerGrantBody_Decided as a PeerGrantBodyDecided0
-func (t PeerGrantBody_Decided) AsPeerGrantBodyDecided0() (PeerGrantBodyDecided0, error) {
-	var body PeerGrantBodyDecided0
-	err := runtime.JSONUnmarshal(t.union, &body)
-	return body, err
-}
-
-// FromPeerGrantBodyDecided0 overwrites any union data inside the PeerGrantBody_Decided as the provided PeerGrantBodyDecided0
-func (t *PeerGrantBody_Decided) FromPeerGrantBodyDecided0(v PeerGrantBodyDecided0) error {
-	b, err := runtime.JSONMarshal(v)
-	t.union = b
-	return err
-}
-
-// MergePeerGrantBodyDecided0 performs a merge with any union data inside the PeerGrantBody_Decided, using the provided PeerGrantBodyDecided0
-func (t *PeerGrantBody_Decided) MergePeerGrantBodyDecided0(v PeerGrantBodyDecided0) error {
-	b, err := runtime.JSONMarshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-// AsPeerGrantBodyDecided1 returns the union data inside the PeerGrantBody_Decided as a PeerGrantBodyDecided1
-func (t PeerGrantBody_Decided) AsPeerGrantBodyDecided1() (PeerGrantBodyDecided1, error) {
-	var body PeerGrantBodyDecided1
-	err := runtime.JSONUnmarshal(t.union, &body)
-	return body, err
-}
-
-// FromPeerGrantBodyDecided1 overwrites any union data inside the PeerGrantBody_Decided as the provided PeerGrantBodyDecided1
-func (t *PeerGrantBody_Decided) FromPeerGrantBodyDecided1(v PeerGrantBodyDecided1) error {
-	b, err := runtime.JSONMarshal(v)
-	t.union = b
-	return err
-}
-
-// MergePeerGrantBodyDecided1 performs a merge with any union data inside the PeerGrantBody_Decided, using the provided PeerGrantBodyDecided1
-func (t *PeerGrantBody_Decided) MergePeerGrantBodyDecided1(v PeerGrantBodyDecided1) error {
-	b, err := runtime.JSONMarshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-func (t PeerGrantBody_Decided) MarshalJSON() ([]byte, error) {
-	b, err := t.union.MarshalJSON()
-	return b, err
-}
-
-func (t *PeerGrantBody_Decided) UnmarshalJSON(b []byte) error {
-	err := t.union.UnmarshalJSON(b)
-	return err
-}
-
 // AsPromptChange0 returns the union data inside the PromptChange as a PromptChange0
 func (t PromptChange) AsPromptChange0() (PromptChange0, error) {
 	var body PromptChange0
@@ -13727,23 +16298,31 @@ func (t *PromptChange) UnmarshalJSON(b []byte) error {
 	return err
 }
 
-// AsReapCandidateOwnership0 returns the union data inside the ReapCandidate_Ownership as a ReapCandidateOwnership0
-func (t ReapCandidate_Ownership) AsReapCandidateOwnership0() (ReapCandidateOwnership0, error) {
-	var body ReapCandidateOwnership0
+// AsReapOwnershipLeased returns the union data inside the ReapOwnership as a ReapOwnershipLeased
+func (t ReapOwnership) AsReapOwnershipLeased() (ReapOwnershipLeased, error) {
+	var body ReapOwnershipLeased
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromReapCandidateOwnership0 overwrites any union data inside the ReapCandidate_Ownership as the provided ReapCandidateOwnership0
-func (t *ReapCandidate_Ownership) FromReapCandidateOwnership0(v ReapCandidateOwnership0) error {
+// FromReapOwnershipLeased overwrites any union data inside the ReapOwnership as the provided ReapOwnershipLeased
+func (t *ReapOwnership) FromReapOwnershipLeased(v ReapOwnershipLeased) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"leased"}`))
 	t.union = b
 	return err
 }
 
-// MergeReapCandidateOwnership0 performs a merge with any union data inside the ReapCandidate_Ownership, using the provided ReapCandidateOwnership0
-func (t *ReapCandidate_Ownership) MergeReapCandidateOwnership0(v ReapCandidateOwnership0) error {
+// MergeReapOwnershipLeased performs a merge with any union data inside the ReapOwnership, using the provided ReapOwnershipLeased
+func (t *ReapOwnership) MergeReapOwnershipLeased(v ReapOwnershipLeased) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"leased"}`))
 	if err != nil {
 		return err
 	}
@@ -13753,23 +16332,31 @@ func (t *ReapCandidate_Ownership) MergeReapCandidateOwnership0(v ReapCandidateOw
 	return err
 }
 
-// AsReapCandidateOwnership1 returns the union data inside the ReapCandidate_Ownership as a ReapCandidateOwnership1
-func (t ReapCandidate_Ownership) AsReapCandidateOwnership1() (ReapCandidateOwnership1, error) {
-	var body ReapCandidateOwnership1
+// AsReapOwnershipUnleased returns the union data inside the ReapOwnership as a ReapOwnershipUnleased
+func (t ReapOwnership) AsReapOwnershipUnleased() (ReapOwnershipUnleased, error) {
+	var body ReapOwnershipUnleased
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromReapCandidateOwnership1 overwrites any union data inside the ReapCandidate_Ownership as the provided ReapCandidateOwnership1
-func (t *ReapCandidate_Ownership) FromReapCandidateOwnership1(v ReapCandidateOwnership1) error {
+// FromReapOwnershipUnleased overwrites any union data inside the ReapOwnership as the provided ReapOwnershipUnleased
+func (t *ReapOwnership) FromReapOwnershipUnleased(v ReapOwnershipUnleased) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"unleased"}`))
 	t.union = b
 	return err
 }
 
-// MergeReapCandidateOwnership1 performs a merge with any union data inside the ReapCandidate_Ownership, using the provided ReapCandidateOwnership1
-func (t *ReapCandidate_Ownership) MergeReapCandidateOwnership1(v ReapCandidateOwnership1) error {
+// MergeReapOwnershipUnleased performs a merge with any union data inside the ReapOwnership, using the provided ReapOwnershipUnleased
+func (t *ReapOwnership) MergeReapOwnershipUnleased(v ReapOwnershipUnleased) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"unleased"}`))
 	if err != nil {
 		return err
 	}
@@ -13779,12 +16366,35 @@ func (t *ReapCandidate_Ownership) MergeReapCandidateOwnership1(v ReapCandidateOw
 	return err
 }
 
-func (t ReapCandidate_Ownership) MarshalJSON() ([]byte, error) {
+func (t ReapOwnership) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"kind"`
+	}
+	err := runtime.JSONUnmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t ReapOwnership) ValueByDiscriminator() (any, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "leased":
+		return t.AsReapOwnershipLeased()
+	case "unleased":
+		return t.AsReapOwnershipUnleased()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
+}
+
+func (t ReapOwnership) MarshalJSON() ([]byte, error) {
 	b, err := t.union.MarshalJSON()
 	return b, err
 }
 
-func (t *ReapCandidate_Ownership) UnmarshalJSON(b []byte) error {
+func (t *ReapOwnership) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }
@@ -14158,22 +16768,22 @@ func (t *ServerLine) UnmarshalJSON(b []byte) error {
 	return err
 }
 
-// AsSigningView0 returns the union data inside the SigningView as a SigningView0
-func (t SigningView) AsSigningView0() (SigningView0, error) {
-	var body SigningView0
+// AsSigningViewOrch returns the union data inside the SigningView as a SigningViewOrch
+func (t SigningView) AsSigningViewOrch() (SigningViewOrch, error) {
+	var body SigningViewOrch
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromSigningView0 overwrites any union data inside the SigningView as the provided SigningView0
-func (t *SigningView) FromSigningView0(v SigningView0) error {
+// FromSigningViewOrch overwrites any union data inside the SigningView as the provided SigningViewOrch
+func (t *SigningView) FromSigningViewOrch(v SigningViewOrch) error {
 	b, err := runtime.JSONMarshal(v)
 	t.union = b
 	return err
 }
 
-// MergeSigningView0 performs a merge with any union data inside the SigningView, using the provided SigningView0
-func (t *SigningView) MergeSigningView0(v SigningView0) error {
+// MergeSigningViewOrch performs a merge with any union data inside the SigningView, using the provided SigningViewOrch
+func (t *SigningView) MergeSigningViewOrch(v SigningViewOrch) error {
 	b, err := runtime.JSONMarshal(v)
 	if err != nil {
 		return err
@@ -14230,6 +16840,10 @@ func (t SpaceFocusResult) AsEnvironmentAnswer() (EnvironmentAnswer, error) {
 // FromEnvironmentAnswer overwrites any union data inside the SpaceFocusResult as the provided EnvironmentAnswer
 func (t *SpaceFocusResult) FromEnvironmentAnswer(v EnvironmentAnswer) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"outcome":"answer"}`))
 	t.union = b
 	return err
 }
@@ -14240,29 +16854,7 @@ func (t *SpaceFocusResult) MergeEnvironmentAnswer(v EnvironmentAnswer) error {
 	if err != nil {
 		return err
 	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-// AsSpaceFocusResult1 returns the union data inside the SpaceFocusResult as a SpaceFocusResult1
-func (t SpaceFocusResult) AsSpaceFocusResult1() (SpaceFocusResult1, error) {
-	var body SpaceFocusResult1
-	err := runtime.JSONUnmarshal(t.union, &body)
-	return body, err
-}
-
-// FromSpaceFocusResult1 overwrites any union data inside the SpaceFocusResult as the provided SpaceFocusResult1
-func (t *SpaceFocusResult) FromSpaceFocusResult1(v SpaceFocusResult1) error {
-	b, err := runtime.JSONMarshal(v)
-	t.union = b
-	return err
-}
-
-// MergeSpaceFocusResult1 performs a merge with any union data inside the SpaceFocusResult, using the provided SpaceFocusResult1
-func (t *SpaceFocusResult) MergeSpaceFocusResult1(v SpaceFocusResult1) error {
-	b, err := runtime.JSONMarshal(v)
+	b, err = runtime.JSONMerge(b, []byte(`{"outcome":"answer"}`))
 	if err != nil {
 		return err
 	}
@@ -14270,6 +16862,63 @@ func (t *SpaceFocusResult) MergeSpaceFocusResult1(v SpaceFocusResult1) error {
 	merged, err := runtime.JSONMerge(t.union, b)
 	t.union = merged
 	return err
+}
+
+// AsSpaceFocusResultFocused returns the union data inside the SpaceFocusResult as a SpaceFocusResultFocused
+func (t SpaceFocusResult) AsSpaceFocusResultFocused() (SpaceFocusResultFocused, error) {
+	var body SpaceFocusResultFocused
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromSpaceFocusResultFocused overwrites any union data inside the SpaceFocusResult as the provided SpaceFocusResultFocused
+func (t *SpaceFocusResult) FromSpaceFocusResultFocused(v SpaceFocusResultFocused) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"outcome":"focused"}`))
+	t.union = b
+	return err
+}
+
+// MergeSpaceFocusResultFocused performs a merge with any union data inside the SpaceFocusResult, using the provided SpaceFocusResultFocused
+func (t *SpaceFocusResult) MergeSpaceFocusResultFocused(v SpaceFocusResultFocused) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"outcome":"focused"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t SpaceFocusResult) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"outcome"`
+	}
+	err := runtime.JSONUnmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t SpaceFocusResult) ValueByDiscriminator() (any, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "answer":
+		return t.AsEnvironmentAnswer()
+	case "focused":
+		return t.AsSpaceFocusResultFocused()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
 }
 
 func (t SpaceFocusResult) MarshalJSON() ([]byte, error) {
@@ -14484,23 +17133,31 @@ func (t *SubscribeEventsLine) UnmarshalJSON(b []byte) error {
 	return err
 }
 
-// AsTabAction0 returns the union data inside the TabAction as a TabAction0
-func (t TabAction) AsTabAction0() (TabAction0, error) {
-	var body TabAction0
+// AsTabActionList returns the union data inside the TabAction as a TabActionList
+func (t TabAction) AsTabActionList() (TabActionList, error) {
+	var body TabActionList
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromTabAction0 overwrites any union data inside the TabAction as the provided TabAction0
-func (t *TabAction) FromTabAction0(v TabAction0) error {
+// FromTabActionList overwrites any union data inside the TabAction as the provided TabActionList
+func (t *TabAction) FromTabActionList(v TabActionList) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"list"}`))
 	t.union = b
 	return err
 }
 
-// MergeTabAction0 performs a merge with any union data inside the TabAction, using the provided TabAction0
-func (t *TabAction) MergeTabAction0(v TabAction0) error {
+// MergeTabActionList performs a merge with any union data inside the TabAction, using the provided TabActionList
+func (t *TabAction) MergeTabActionList(v TabActionList) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"list"}`))
 	if err != nil {
 		return err
 	}
@@ -14510,23 +17167,31 @@ func (t *TabAction) MergeTabAction0(v TabAction0) error {
 	return err
 }
 
-// AsTabAction1 returns the union data inside the TabAction as a TabAction1
-func (t TabAction) AsTabAction1() (TabAction1, error) {
-	var body TabAction1
+// AsTabActionNew returns the union data inside the TabAction as a TabActionNew
+func (t TabAction) AsTabActionNew() (TabActionNew, error) {
+	var body TabActionNew
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromTabAction1 overwrites any union data inside the TabAction as the provided TabAction1
-func (t *TabAction) FromTabAction1(v TabAction1) error {
+// FromTabActionNew overwrites any union data inside the TabAction as the provided TabActionNew
+func (t *TabAction) FromTabActionNew(v TabActionNew) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"new"}`))
 	t.union = b
 	return err
 }
 
-// MergeTabAction1 performs a merge with any union data inside the TabAction, using the provided TabAction1
-func (t *TabAction) MergeTabAction1(v TabAction1) error {
+// MergeTabActionNew performs a merge with any union data inside the TabAction, using the provided TabActionNew
+func (t *TabAction) MergeTabActionNew(v TabActionNew) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"new"}`))
 	if err != nil {
 		return err
 	}
@@ -14536,23 +17201,31 @@ func (t *TabAction) MergeTabAction1(v TabAction1) error {
 	return err
 }
 
-// AsTabAction2 returns the union data inside the TabAction as a TabAction2
-func (t TabAction) AsTabAction2() (TabAction2, error) {
-	var body TabAction2
+// AsTabActionRename returns the union data inside the TabAction as a TabActionRename
+func (t TabAction) AsTabActionRename() (TabActionRename, error) {
+	var body TabActionRename
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromTabAction2 overwrites any union data inside the TabAction as the provided TabAction2
-func (t *TabAction) FromTabAction2(v TabAction2) error {
+// FromTabActionRename overwrites any union data inside the TabAction as the provided TabActionRename
+func (t *TabAction) FromTabActionRename(v TabActionRename) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"rename"}`))
 	t.union = b
 	return err
 }
 
-// MergeTabAction2 performs a merge with any union data inside the TabAction, using the provided TabAction2
-func (t *TabAction) MergeTabAction2(v TabAction2) error {
+// MergeTabActionRename performs a merge with any union data inside the TabAction, using the provided TabActionRename
+func (t *TabAction) MergeTabActionRename(v TabActionRename) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"rename"}`))
 	if err != nil {
 		return err
 	}
@@ -14562,23 +17235,31 @@ func (t *TabAction) MergeTabAction2(v TabAction2) error {
 	return err
 }
 
-// AsTabAction3 returns the union data inside the TabAction as a TabAction3
-func (t TabAction) AsTabAction3() (TabAction3, error) {
-	var body TabAction3
+// AsTabActionClose returns the union data inside the TabAction as a TabActionClose
+func (t TabAction) AsTabActionClose() (TabActionClose, error) {
+	var body TabActionClose
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromTabAction3 overwrites any union data inside the TabAction as the provided TabAction3
-func (t *TabAction) FromTabAction3(v TabAction3) error {
+// FromTabActionClose overwrites any union data inside the TabAction as the provided TabActionClose
+func (t *TabAction) FromTabActionClose(v TabActionClose) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"close"}`))
 	t.union = b
 	return err
 }
 
-// MergeTabAction3 performs a merge with any union data inside the TabAction, using the provided TabAction3
-func (t *TabAction) MergeTabAction3(v TabAction3) error {
+// MergeTabActionClose performs a merge with any union data inside the TabAction, using the provided TabActionClose
+func (t *TabAction) MergeTabActionClose(v TabActionClose) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"close"}`))
 	if err != nil {
 		return err
 	}
@@ -14588,23 +17269,31 @@ func (t *TabAction) MergeTabAction3(v TabAction3) error {
 	return err
 }
 
-// AsTabAction4 returns the union data inside the TabAction as a TabAction4
-func (t TabAction) AsTabAction4() (TabAction4, error) {
-	var body TabAction4
+// AsTabActionFocus returns the union data inside the TabAction as a TabActionFocus
+func (t TabAction) AsTabActionFocus() (TabActionFocus, error) {
+	var body TabActionFocus
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromTabAction4 overwrites any union data inside the TabAction as the provided TabAction4
-func (t *TabAction) FromTabAction4(v TabAction4) error {
+// FromTabActionFocus overwrites any union data inside the TabAction as the provided TabActionFocus
+func (t *TabAction) FromTabActionFocus(v TabActionFocus) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"focus"}`))
 	t.union = b
 	return err
 }
 
-// MergeTabAction4 performs a merge with any union data inside the TabAction, using the provided TabAction4
-func (t *TabAction) MergeTabAction4(v TabAction4) error {
+// MergeTabActionFocus performs a merge with any union data inside the TabAction, using the provided TabActionFocus
+func (t *TabAction) MergeTabActionFocus(v TabActionFocus) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"focus"}`))
 	if err != nil {
 		return err
 	}
@@ -14612,6 +17301,35 @@ func (t *TabAction) MergeTabAction4(v TabAction4) error {
 	merged, err := runtime.JSONMerge(t.union, b)
 	t.union = merged
 	return err
+}
+
+func (t TabAction) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"kind"`
+	}
+	err := runtime.JSONUnmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t TabAction) ValueByDiscriminator() (any, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "close":
+		return t.AsTabActionClose()
+	case "focus":
+		return t.AsTabActionFocus()
+	case "list":
+		return t.AsTabActionList()
+	case "new":
+		return t.AsTabActionNew()
+	case "rename":
+		return t.AsTabActionRename()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
 }
 
 func (t TabAction) MarshalJSON() ([]byte, error) {
@@ -14624,23 +17342,31 @@ func (t *TabAction) UnmarshalJSON(b []byte) error {
 	return err
 }
 
-// AsTabResult0 returns the union data inside the TabResult as a TabResult0
-func (t TabResult) AsTabResult0() (TabResult0, error) {
-	var body TabResult0
+// AsTabResultAnswer returns the union data inside the TabResult as a TabResultAnswer
+func (t TabResult) AsTabResultAnswer() (TabResultAnswer, error) {
+	var body TabResultAnswer
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromTabResult0 overwrites any union data inside the TabResult as the provided TabResult0
-func (t *TabResult) FromTabResult0(v TabResult0) error {
+// FromTabResultAnswer overwrites any union data inside the TabResult as the provided TabResultAnswer
+func (t *TabResult) FromTabResultAnswer(v TabResultAnswer) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"answer"}`))
 	t.union = b
 	return err
 }
 
-// MergeTabResult0 performs a merge with any union data inside the TabResult, using the provided TabResult0
-func (t *TabResult) MergeTabResult0(v TabResult0) error {
+// MergeTabResultAnswer performs a merge with any union data inside the TabResult, using the provided TabResultAnswer
+func (t *TabResult) MergeTabResultAnswer(v TabResultAnswer) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"answer"}`))
 	if err != nil {
 		return err
 	}
@@ -14650,23 +17376,31 @@ func (t *TabResult) MergeTabResult0(v TabResult0) error {
 	return err
 }
 
-// AsTabResult1 returns the union data inside the TabResult as a TabResult1
-func (t TabResult) AsTabResult1() (TabResult1, error) {
-	var body TabResult1
+// AsTabResultList returns the union data inside the TabResult as a TabResultList
+func (t TabResult) AsTabResultList() (TabResultList, error) {
+	var body TabResultList
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromTabResult1 overwrites any union data inside the TabResult as the provided TabResult1
-func (t *TabResult) FromTabResult1(v TabResult1) error {
+// FromTabResultList overwrites any union data inside the TabResult as the provided TabResultList
+func (t *TabResult) FromTabResultList(v TabResultList) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"list"}`))
 	t.union = b
 	return err
 }
 
-// MergeTabResult1 performs a merge with any union data inside the TabResult, using the provided TabResult1
-func (t *TabResult) MergeTabResult1(v TabResult1) error {
+// MergeTabResultList performs a merge with any union data inside the TabResult, using the provided TabResultList
+func (t *TabResult) MergeTabResultList(v TabResultList) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"list"}`))
 	if err != nil {
 		return err
 	}
@@ -14676,23 +17410,31 @@ func (t *TabResult) MergeTabResult1(v TabResult1) error {
 	return err
 }
 
-// AsTabResult2 returns the union data inside the TabResult as a TabResult2
-func (t TabResult) AsTabResult2() (TabResult2, error) {
-	var body TabResult2
+// AsTabResultCreated returns the union data inside the TabResult as a TabResultCreated
+func (t TabResult) AsTabResultCreated() (TabResultCreated, error) {
+	var body TabResultCreated
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromTabResult2 overwrites any union data inside the TabResult as the provided TabResult2
-func (t *TabResult) FromTabResult2(v TabResult2) error {
+// FromTabResultCreated overwrites any union data inside the TabResult as the provided TabResultCreated
+func (t *TabResult) FromTabResultCreated(v TabResultCreated) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"created"}`))
 	t.union = b
 	return err
 }
 
-// MergeTabResult2 performs a merge with any union data inside the TabResult, using the provided TabResult2
-func (t *TabResult) MergeTabResult2(v TabResult2) error {
+// MergeTabResultCreated performs a merge with any union data inside the TabResult, using the provided TabResultCreated
+func (t *TabResult) MergeTabResultCreated(v TabResultCreated) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"created"}`))
 	if err != nil {
 		return err
 	}
@@ -14702,23 +17444,31 @@ func (t *TabResult) MergeTabResult2(v TabResult2) error {
 	return err
 }
 
-// AsTabResult3 returns the union data inside the TabResult as a TabResult3
-func (t TabResult) AsTabResult3() (TabResult3, error) {
-	var body TabResult3
+// AsTabResultDone returns the union data inside the TabResult as a TabResultDone
+func (t TabResult) AsTabResultDone() (TabResultDone, error) {
+	var body TabResultDone
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromTabResult3 overwrites any union data inside the TabResult as the provided TabResult3
-func (t *TabResult) FromTabResult3(v TabResult3) error {
+// FromTabResultDone overwrites any union data inside the TabResult as the provided TabResultDone
+func (t *TabResult) FromTabResultDone(v TabResultDone) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"done"}`))
 	t.union = b
 	return err
 }
 
-// MergeTabResult3 performs a merge with any union data inside the TabResult, using the provided TabResult3
-func (t *TabResult) MergeTabResult3(v TabResult3) error {
+// MergeTabResultDone performs a merge with any union data inside the TabResult, using the provided TabResultDone
+func (t *TabResult) MergeTabResultDone(v TabResultDone) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"done"}`))
 	if err != nil {
 		return err
 	}
@@ -14726,6 +17476,33 @@ func (t *TabResult) MergeTabResult3(v TabResult3) error {
 	merged, err := runtime.JSONMerge(t.union, b)
 	t.union = merged
 	return err
+}
+
+func (t TabResult) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"kind"`
+	}
+	err := runtime.JSONUnmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t TabResult) ValueByDiscriminator() (any, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "answer":
+		return t.AsTabResultAnswer()
+	case "created":
+		return t.AsTabResultCreated()
+	case "done":
+		return t.AsTabResultDone()
+	case "list":
+		return t.AsTabResultList()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
 }
 
 func (t TabResult) MarshalJSON() ([]byte, error) {
@@ -14748,6 +17525,10 @@ func (t TileResult) AsEnvironmentAnswer() (EnvironmentAnswer, error) {
 // FromEnvironmentAnswer overwrites any union data inside the TileResult as the provided EnvironmentAnswer
 func (t *TileResult) FromEnvironmentAnswer(v EnvironmentAnswer) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"outcome":"answer"}`))
 	t.union = b
 	return err
 }
@@ -14758,29 +17539,7 @@ func (t *TileResult) MergeEnvironmentAnswer(v EnvironmentAnswer) error {
 	if err != nil {
 		return err
 	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-// AsTileResult1 returns the union data inside the TileResult as a TileResult1
-func (t TileResult) AsTileResult1() (TileResult1, error) {
-	var body TileResult1
-	err := runtime.JSONUnmarshal(t.union, &body)
-	return body, err
-}
-
-// FromTileResult1 overwrites any union data inside the TileResult as the provided TileResult1
-func (t *TileResult) FromTileResult1(v TileResult1) error {
-	b, err := runtime.JSONMarshal(v)
-	t.union = b
-	return err
-}
-
-// MergeTileResult1 performs a merge with any union data inside the TileResult, using the provided TileResult1
-func (t *TileResult) MergeTileResult1(v TileResult1) error {
-	b, err := runtime.JSONMarshal(v)
+	b, err = runtime.JSONMerge(b, []byte(`{"outcome":"answer"}`))
 	if err != nil {
 		return err
 	}
@@ -14788,6 +17547,63 @@ func (t *TileResult) MergeTileResult1(v TileResult1) error {
 	merged, err := runtime.JSONMerge(t.union, b)
 	t.union = merged
 	return err
+}
+
+// AsTileResultTiled returns the union data inside the TileResult as a TileResultTiled
+func (t TileResult) AsTileResultTiled() (TileResultTiled, error) {
+	var body TileResultTiled
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromTileResultTiled overwrites any union data inside the TileResult as the provided TileResultTiled
+func (t *TileResult) FromTileResultTiled(v TileResultTiled) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"outcome":"tiled"}`))
+	t.union = b
+	return err
+}
+
+// MergeTileResultTiled performs a merge with any union data inside the TileResult, using the provided TileResultTiled
+func (t *TileResult) MergeTileResultTiled(v TileResultTiled) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"outcome":"tiled"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t TileResult) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"outcome"`
+	}
+	err := runtime.JSONUnmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t TileResult) ValueByDiscriminator() (any, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "answer":
+		return t.AsEnvironmentAnswer()
+	case "tiled":
+		return t.AsTileResultTiled()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
 }
 
 func (t TileResult) MarshalJSON() ([]byte, error) {
@@ -14800,23 +17616,31 @@ func (t *TileResult) UnmarshalJSON(b []byte) error {
 	return err
 }
 
-// AsToolGateResult0 returns the union data inside the ToolGateResult as a ToolGateResult0
-func (t ToolGateResult) AsToolGateResult0() (ToolGateResult0, error) {
-	var body ToolGateResult0
+// AsToolGateResultRun returns the union data inside the ToolGateResult as a ToolGateResultRun
+func (t ToolGateResult) AsToolGateResultRun() (ToolGateResultRun, error) {
+	var body ToolGateResultRun
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromToolGateResult0 overwrites any union data inside the ToolGateResult as the provided ToolGateResult0
-func (t *ToolGateResult) FromToolGateResult0(v ToolGateResult0) error {
+// FromToolGateResultRun overwrites any union data inside the ToolGateResult as the provided ToolGateResultRun
+func (t *ToolGateResult) FromToolGateResultRun(v ToolGateResultRun) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"ruling":"run"}`))
 	t.union = b
 	return err
 }
 
-// MergeToolGateResult0 performs a merge with any union data inside the ToolGateResult, using the provided ToolGateResult0
-func (t *ToolGateResult) MergeToolGateResult0(v ToolGateResult0) error {
+// MergeToolGateResultRun performs a merge with any union data inside the ToolGateResult, using the provided ToolGateResultRun
+func (t *ToolGateResult) MergeToolGateResultRun(v ToolGateResultRun) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"ruling":"run"}`))
 	if err != nil {
 		return err
 	}
@@ -14826,23 +17650,31 @@ func (t *ToolGateResult) MergeToolGateResult0(v ToolGateResult0) error {
 	return err
 }
 
-// AsToolGateResult1 returns the union data inside the ToolGateResult as a ToolGateResult1
-func (t ToolGateResult) AsToolGateResult1() (ToolGateResult1, error) {
-	var body ToolGateResult1
+// AsToolGateResultRefuse returns the union data inside the ToolGateResult as a ToolGateResultRefuse
+func (t ToolGateResult) AsToolGateResultRefuse() (ToolGateResultRefuse, error) {
+	var body ToolGateResultRefuse
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromToolGateResult1 overwrites any union data inside the ToolGateResult as the provided ToolGateResult1
-func (t *ToolGateResult) FromToolGateResult1(v ToolGateResult1) error {
+// FromToolGateResultRefuse overwrites any union data inside the ToolGateResult as the provided ToolGateResultRefuse
+func (t *ToolGateResult) FromToolGateResultRefuse(v ToolGateResultRefuse) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"ruling":"refuse"}`))
 	t.union = b
 	return err
 }
 
-// MergeToolGateResult1 performs a merge with any union data inside the ToolGateResult, using the provided ToolGateResult1
-func (t *ToolGateResult) MergeToolGateResult1(v ToolGateResult1) error {
+// MergeToolGateResultRefuse performs a merge with any union data inside the ToolGateResult, using the provided ToolGateResultRefuse
+func (t *ToolGateResult) MergeToolGateResultRefuse(v ToolGateResultRefuse) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"ruling":"refuse"}`))
 	if err != nil {
 		return err
 	}
@@ -14852,23 +17684,31 @@ func (t *ToolGateResult) MergeToolGateResult1(v ToolGateResult1) error {
 	return err
 }
 
-// AsToolGateResult2 returns the union data inside the ToolGateResult as a ToolGateResult2
-func (t ToolGateResult) AsToolGateResult2() (ToolGateResult2, error) {
-	var body ToolGateResult2
+// AsToolGateResultLock returns the union data inside the ToolGateResult as a ToolGateResultLock
+func (t ToolGateResult) AsToolGateResultLock() (ToolGateResultLock, error) {
+	var body ToolGateResultLock
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromToolGateResult2 overwrites any union data inside the ToolGateResult as the provided ToolGateResult2
-func (t *ToolGateResult) FromToolGateResult2(v ToolGateResult2) error {
+// FromToolGateResultLock overwrites any union data inside the ToolGateResult as the provided ToolGateResultLock
+func (t *ToolGateResult) FromToolGateResultLock(v ToolGateResultLock) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"ruling":"lock"}`))
 	t.union = b
 	return err
 }
 
-// MergeToolGateResult2 performs a merge with any union data inside the ToolGateResult, using the provided ToolGateResult2
-func (t *ToolGateResult) MergeToolGateResult2(v ToolGateResult2) error {
+// MergeToolGateResultLock performs a merge with any union data inside the ToolGateResult, using the provided ToolGateResultLock
+func (t *ToolGateResult) MergeToolGateResultLock(v ToolGateResultLock) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"ruling":"lock"}`))
 	if err != nil {
 		return err
 	}
@@ -14876,6 +17716,31 @@ func (t *ToolGateResult) MergeToolGateResult2(v ToolGateResult2) error {
 	merged, err := runtime.JSONMerge(t.union, b)
 	t.union = merged
 	return err
+}
+
+func (t ToolGateResult) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"ruling"`
+	}
+	err := runtime.JSONUnmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t ToolGateResult) ValueByDiscriminator() (any, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "lock":
+		return t.AsToolGateResultLock()
+	case "refuse":
+		return t.AsToolGateResultRefuse()
+	case "run":
+		return t.AsToolGateResultRun()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
 }
 
 func (t ToolGateResult) MarshalJSON() ([]byte, error) {
@@ -14888,23 +17753,31 @@ func (t *ToolGateResult) UnmarshalJSON(b []byte) error {
 	return err
 }
 
-// AsWaitUntil0 returns the union data inside the WaitUntil as a WaitUntil0
-func (t WaitUntil) AsWaitUntil0() (WaitUntil0, error) {
-	var body WaitUntil0
+// AsWaitUntilState returns the union data inside the WaitUntil as a WaitUntilState
+func (t WaitUntil) AsWaitUntilState() (WaitUntilState, error) {
+	var body WaitUntilState
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromWaitUntil0 overwrites any union data inside the WaitUntil as the provided WaitUntil0
-func (t *WaitUntil) FromWaitUntil0(v WaitUntil0) error {
+// FromWaitUntilState overwrites any union data inside the WaitUntil as the provided WaitUntilState
+func (t *WaitUntil) FromWaitUntilState(v WaitUntilState) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"state"}`))
 	t.union = b
 	return err
 }
 
-// MergeWaitUntil0 performs a merge with any union data inside the WaitUntil, using the provided WaitUntil0
-func (t *WaitUntil) MergeWaitUntil0(v WaitUntil0) error {
+// MergeWaitUntilState performs a merge with any union data inside the WaitUntil, using the provided WaitUntilState
+func (t *WaitUntil) MergeWaitUntilState(v WaitUntilState) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"state"}`))
 	if err != nil {
 		return err
 	}
@@ -14914,23 +17787,31 @@ func (t *WaitUntil) MergeWaitUntil0(v WaitUntil0) error {
 	return err
 }
 
-// AsWaitUntil1 returns the union data inside the WaitUntil as a WaitUntil1
-func (t WaitUntil) AsWaitUntil1() (WaitUntil1, error) {
-	var body WaitUntil1
+// AsWaitUntilUp returns the union data inside the WaitUntil as a WaitUntilUp
+func (t WaitUntil) AsWaitUntilUp() (WaitUntilUp, error) {
+	var body WaitUntilUp
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromWaitUntil1 overwrites any union data inside the WaitUntil as the provided WaitUntil1
-func (t *WaitUntil) FromWaitUntil1(v WaitUntil1) error {
+// FromWaitUntilUp overwrites any union data inside the WaitUntil as the provided WaitUntilUp
+func (t *WaitUntil) FromWaitUntilUp(v WaitUntilUp) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"up"}`))
 	t.union = b
 	return err
 }
 
-// MergeWaitUntil1 performs a merge with any union data inside the WaitUntil, using the provided WaitUntil1
-func (t *WaitUntil) MergeWaitUntil1(v WaitUntil1) error {
+// MergeWaitUntilUp performs a merge with any union data inside the WaitUntil, using the provided WaitUntilUp
+func (t *WaitUntil) MergeWaitUntilUp(v WaitUntilUp) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"up"}`))
 	if err != nil {
 		return err
 	}
@@ -14940,23 +17821,31 @@ func (t *WaitUntil) MergeWaitUntil1(v WaitUntil1) error {
 	return err
 }
 
-// AsWaitUntil2 returns the union data inside the WaitUntil as a WaitUntil2
-func (t WaitUntil) AsWaitUntil2() (WaitUntil2, error) {
-	var body WaitUntil2
+// AsWaitUntilResult returns the union data inside the WaitUntil as a WaitUntilResult
+func (t WaitUntil) AsWaitUntilResult() (WaitUntilResult, error) {
+	var body WaitUntilResult
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromWaitUntil2 overwrites any union data inside the WaitUntil as the provided WaitUntil2
-func (t *WaitUntil) FromWaitUntil2(v WaitUntil2) error {
+// FromWaitUntilResult overwrites any union data inside the WaitUntil as the provided WaitUntilResult
+func (t *WaitUntil) FromWaitUntilResult(v WaitUntilResult) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"result"}`))
 	t.union = b
 	return err
 }
 
-// MergeWaitUntil2 performs a merge with any union data inside the WaitUntil, using the provided WaitUntil2
-func (t *WaitUntil) MergeWaitUntil2(v WaitUntil2) error {
+// MergeWaitUntilResult performs a merge with any union data inside the WaitUntil, using the provided WaitUntilResult
+func (t *WaitUntil) MergeWaitUntilResult(v WaitUntilResult) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"result"}`))
 	if err != nil {
 		return err
 	}
@@ -14966,23 +17855,31 @@ func (t *WaitUntil) MergeWaitUntil2(v WaitUntil2) error {
 	return err
 }
 
-// AsWaitUntil3 returns the union data inside the WaitUntil as a WaitUntil3
-func (t WaitUntil) AsWaitUntil3() (WaitUntil3, error) {
-	var body WaitUntil3
+// AsWaitUntilRegistered returns the union data inside the WaitUntil as a WaitUntilRegistered
+func (t WaitUntil) AsWaitUntilRegistered() (WaitUntilRegistered, error) {
+	var body WaitUntilRegistered
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromWaitUntil3 overwrites any union data inside the WaitUntil as the provided WaitUntil3
-func (t *WaitUntil) FromWaitUntil3(v WaitUntil3) error {
+// FromWaitUntilRegistered overwrites any union data inside the WaitUntil as the provided WaitUntilRegistered
+func (t *WaitUntil) FromWaitUntilRegistered(v WaitUntilRegistered) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"registered"}`))
 	t.union = b
 	return err
 }
 
-// MergeWaitUntil3 performs a merge with any union data inside the WaitUntil, using the provided WaitUntil3
-func (t *WaitUntil) MergeWaitUntil3(v WaitUntil3) error {
+// MergeWaitUntilRegistered performs a merge with any union data inside the WaitUntil, using the provided WaitUntilRegistered
+func (t *WaitUntil) MergeWaitUntilRegistered(v WaitUntilRegistered) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"registered"}`))
 	if err != nil {
 		return err
 	}
@@ -14990,6 +17887,33 @@ func (t *WaitUntil) MergeWaitUntil3(v WaitUntil3) error {
 	merged, err := runtime.JSONMerge(t.union, b)
 	t.union = merged
 	return err
+}
+
+func (t WaitUntil) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"kind"`
+	}
+	err := runtime.JSONUnmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t WaitUntil) ValueByDiscriminator() (any, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "registered":
+		return t.AsWaitUntilRegistered()
+	case "result":
+		return t.AsWaitUntilResult()
+	case "state":
+		return t.AsWaitUntilState()
+	case "up":
+		return t.AsWaitUntilUp()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
 }
 
 func (t WaitUntil) MarshalJSON() ([]byte, error) {
@@ -15103,23 +18027,31 @@ func (t *WatchLine) UnmarshalJSON(b []byte) error {
 	return err
 }
 
-// AsWorktreeActed0 returns the union data inside the WorktreeActed as a WorktreeActed0
-func (t WorktreeActed) AsWorktreeActed0() (WorktreeActed0, error) {
-	var body WorktreeActed0
+// AsWorktreeActedReview returns the union data inside the WorktreeActed as a WorktreeActedReview
+func (t WorktreeActed) AsWorktreeActedReview() (WorktreeActedReview, error) {
+	var body WorktreeActedReview
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromWorktreeActed0 overwrites any union data inside the WorktreeActed as the provided WorktreeActed0
-func (t *WorktreeActed) FromWorktreeActed0(v WorktreeActed0) error {
+// FromWorktreeActedReview overwrites any union data inside the WorktreeActed as the provided WorktreeActedReview
+func (t *WorktreeActed) FromWorktreeActedReview(v WorktreeActedReview) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"action":"review"}`))
 	t.union = b
 	return err
 }
 
-// MergeWorktreeActed0 performs a merge with any union data inside the WorktreeActed, using the provided WorktreeActed0
-func (t *WorktreeActed) MergeWorktreeActed0(v WorktreeActed0) error {
+// MergeWorktreeActedReview performs a merge with any union data inside the WorktreeActed, using the provided WorktreeActedReview
+func (t *WorktreeActed) MergeWorktreeActedReview(v WorktreeActedReview) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"action":"review"}`))
 	if err != nil {
 		return err
 	}
@@ -15129,23 +18061,31 @@ func (t *WorktreeActed) MergeWorktreeActed0(v WorktreeActed0) error {
 	return err
 }
 
-// AsWorktreeActed1 returns the union data inside the WorktreeActed as a WorktreeActed1
-func (t WorktreeActed) AsWorktreeActed1() (WorktreeActed1, error) {
-	var body WorktreeActed1
+// AsWorktreeActedLand returns the union data inside the WorktreeActed as a WorktreeActedLand
+func (t WorktreeActed) AsWorktreeActedLand() (WorktreeActedLand, error) {
+	var body WorktreeActedLand
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromWorktreeActed1 overwrites any union data inside the WorktreeActed as the provided WorktreeActed1
-func (t *WorktreeActed) FromWorktreeActed1(v WorktreeActed1) error {
+// FromWorktreeActedLand overwrites any union data inside the WorktreeActed as the provided WorktreeActedLand
+func (t *WorktreeActed) FromWorktreeActedLand(v WorktreeActedLand) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"action":"land"}`))
 	t.union = b
 	return err
 }
 
-// MergeWorktreeActed1 performs a merge with any union data inside the WorktreeActed, using the provided WorktreeActed1
-func (t *WorktreeActed) MergeWorktreeActed1(v WorktreeActed1) error {
+// MergeWorktreeActedLand performs a merge with any union data inside the WorktreeActed, using the provided WorktreeActedLand
+func (t *WorktreeActed) MergeWorktreeActedLand(v WorktreeActedLand) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"action":"land"}`))
 	if err != nil {
 		return err
 	}
@@ -15155,23 +18095,31 @@ func (t *WorktreeActed) MergeWorktreeActed1(v WorktreeActed1) error {
 	return err
 }
 
-// AsWorktreeActed2 returns the union data inside the WorktreeActed as a WorktreeActed2
-func (t WorktreeActed) AsWorktreeActed2() (WorktreeActed2, error) {
-	var body WorktreeActed2
+// AsWorktreeActedRemove returns the union data inside the WorktreeActed as a WorktreeActedRemove
+func (t WorktreeActed) AsWorktreeActedRemove() (WorktreeActedRemove, error) {
+	var body WorktreeActedRemove
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromWorktreeActed2 overwrites any union data inside the WorktreeActed as the provided WorktreeActed2
-func (t *WorktreeActed) FromWorktreeActed2(v WorktreeActed2) error {
+// FromWorktreeActedRemove overwrites any union data inside the WorktreeActed as the provided WorktreeActedRemove
+func (t *WorktreeActed) FromWorktreeActedRemove(v WorktreeActedRemove) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"action":"remove"}`))
 	t.union = b
 	return err
 }
 
-// MergeWorktreeActed2 performs a merge with any union data inside the WorktreeActed, using the provided WorktreeActed2
-func (t *WorktreeActed) MergeWorktreeActed2(v WorktreeActed2) error {
+// MergeWorktreeActedRemove performs a merge with any union data inside the WorktreeActed, using the provided WorktreeActedRemove
+func (t *WorktreeActed) MergeWorktreeActedRemove(v WorktreeActedRemove) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"action":"remove"}`))
 	if err != nil {
 		return err
 	}
@@ -15179,6 +18127,31 @@ func (t *WorktreeActed) MergeWorktreeActed2(v WorktreeActed2) error {
 	merged, err := runtime.JSONMerge(t.union, b)
 	t.union = merged
 	return err
+}
+
+func (t WorktreeActed) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"action"`
+	}
+	err := runtime.JSONUnmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t WorktreeActed) ValueByDiscriminator() (any, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "land":
+		return t.AsWorktreeActedLand()
+	case "remove":
+		return t.AsWorktreeActedRemove()
+	case "review":
+		return t.AsWorktreeActedReview()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
 }
 
 func (t WorktreeActed) MarshalJSON() ([]byte, error) {
@@ -15191,23 +18164,31 @@ func (t *WorktreeActed) UnmarshalJSON(b []byte) error {
 	return err
 }
 
-// AsWorktreesCleaned0 returns the union data inside the WorktreesCleaned as a WorktreesCleaned0
-func (t WorktreesCleaned) AsWorktreesCleaned0() (WorktreesCleaned0, error) {
-	var body WorktreesCleaned0
+// AsWorktreesRefused returns the union data inside the WorktreesCleaned as a WorktreesRefused
+func (t WorktreesCleaned) AsWorktreesRefused() (WorktreesRefused, error) {
+	var body WorktreesRefused
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromWorktreesCleaned0 overwrites any union data inside the WorktreesCleaned as the provided WorktreesCleaned0
-func (t *WorktreesCleaned) FromWorktreesCleaned0(v WorktreesCleaned0) error {
+// FromWorktreesRefused overwrites any union data inside the WorktreesCleaned as the provided WorktreesRefused
+func (t *WorktreesCleaned) FromWorktreesRefused(v WorktreesRefused) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"outcome":"refused"}`))
 	t.union = b
 	return err
 }
 
-// MergeWorktreesCleaned0 performs a merge with any union data inside the WorktreesCleaned, using the provided WorktreesCleaned0
-func (t *WorktreesCleaned) MergeWorktreesCleaned0(v WorktreesCleaned0) error {
+// MergeWorktreesRefused performs a merge with any union data inside the WorktreesCleaned, using the provided WorktreesRefused
+func (t *WorktreesCleaned) MergeWorktreesRefused(v WorktreesRefused) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"outcome":"refused"}`))
 	if err != nil {
 		return err
 	}
@@ -15217,23 +18198,31 @@ func (t *WorktreesCleaned) MergeWorktreesCleaned0(v WorktreesCleaned0) error {
 	return err
 }
 
-// AsWorktreesCleaned1 returns the union data inside the WorktreesCleaned as a WorktreesCleaned1
-func (t WorktreesCleaned) AsWorktreesCleaned1() (WorktreesCleaned1, error) {
-	var body WorktreesCleaned1
+// AsWorktreesCleanedDone returns the union data inside the WorktreesCleaned as a WorktreesCleanedDone
+func (t WorktreesCleaned) AsWorktreesCleanedDone() (WorktreesCleanedDone, error) {
+	var body WorktreesCleanedDone
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromWorktreesCleaned1 overwrites any union data inside the WorktreesCleaned as the provided WorktreesCleaned1
-func (t *WorktreesCleaned) FromWorktreesCleaned1(v WorktreesCleaned1) error {
+// FromWorktreesCleanedDone overwrites any union data inside the WorktreesCleaned as the provided WorktreesCleanedDone
+func (t *WorktreesCleaned) FromWorktreesCleanedDone(v WorktreesCleanedDone) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"outcome":"cleaned"}`))
 	t.union = b
 	return err
 }
 
-// MergeWorktreesCleaned1 performs a merge with any union data inside the WorktreesCleaned, using the provided WorktreesCleaned1
-func (t *WorktreesCleaned) MergeWorktreesCleaned1(v WorktreesCleaned1) error {
+// MergeWorktreesCleanedDone performs a merge with any union data inside the WorktreesCleaned, using the provided WorktreesCleanedDone
+func (t *WorktreesCleaned) MergeWorktreesCleanedDone(v WorktreesCleanedDone) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"outcome":"cleaned"}`))
 	if err != nil {
 		return err
 	}
@@ -15241,6 +18230,29 @@ func (t *WorktreesCleaned) MergeWorktreesCleaned1(v WorktreesCleaned1) error {
 	merged, err := runtime.JSONMerge(t.union, b)
 	t.union = merged
 	return err
+}
+
+func (t WorktreesCleaned) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"outcome"`
+	}
+	err := runtime.JSONUnmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t WorktreesCleaned) ValueByDiscriminator() (any, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "cleaned":
+		return t.AsWorktreesCleanedDone()
+	case "refused":
+		return t.AsWorktreesRefused()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
 }
 
 func (t WorktreesCleaned) MarshalJSON() ([]byte, error) {

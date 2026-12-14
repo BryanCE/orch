@@ -281,10 +281,8 @@ type OrchSettingsMonitorTool struct {
 	TailLines          int64 `json:"tail_lines"`
 }
 type OrchSettingsLogging struct {
-	Level       LogLevel `json:"level"`
-	SlowToolMS  int64    `json:"slow_tool_ms"`
-	StallMS     int64    `json:"stall_ms"`
-	StallPollMS int64    `json:"stall_poll_ms"`
+	Level      LogLevel `json:"level"`
+	SlowToolMS int64    `json:"slow_tool_ms"`
 }
 type OrchSettingsTimeouts struct {
 	WaitMS            int64 `json:"wait_ms"`

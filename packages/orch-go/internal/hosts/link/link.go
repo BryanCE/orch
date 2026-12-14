@@ -305,7 +305,7 @@ func (l *HostLink) Alive(ctx context.Context, processes []orchd.HostedProcess) (
 			return nil, err
 		}
 	}
-	result, err := Call[orchd.PeerAliveResult](ctx, l, "peer-alive", orchd.PeerAliveBody{Processes: processes}, 0)
+	result, err := Call[orchd.PeerAliveResult](ctx, l, "peer-alive", orchd.PeerAliveRequest{Processes: processes}, 0)
 	if err != nil {
 		return nil, err
 	}

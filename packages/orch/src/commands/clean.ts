@@ -26,7 +26,14 @@ function worktreeLine(worktree: WorktreeCleaned): string {
 /** Print the orphan worktrees orchd cleaned; how many orch made in the repository. A failure is
  *  printed even under --json, as it always was. */
 function reportWorktrees(worktrees: WorktreesCleaned, json: boolean): number {
-  if ("refused" in worktrees) die(worktrees.refused);
+  switch (worktrees.outcome) {
+    case "refused": die(worktrees.refused);
+    case "cleaned": break;
+    default: {
+      const exhaustive: never = worktrees;
+      throw new Error(`unknown worktree cleanup outcome ${String(exhaustive)}`);
+    }
+  }
   for (const worktree of worktrees.cleaned) {
     if (!json || worktree.outcome === "failed") process.stdout.write(worktreeLine(worktree));
   }

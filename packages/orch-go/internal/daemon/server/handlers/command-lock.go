@@ -100,12 +100,12 @@ func moveAgent(ctx context.Context, db *store.Store, agent string, from orchd.Ag
 
 // runVerdict is the lock result of a command that may run now, holding its patterns.
 func runVerdict(patterns []string) (wire.CommandLockResult, error) {
-	return orchd.NewCommandLockResultRun(orchd.CommandLockResultRun{Patterns: patterns, Verdict: orchd.CommandLockResult0VerdictRun})
+	return orchd.NewCommandLockResultRun(orchd.CommandLockResultRun{Patterns: patterns, Verdict: orchd.CommandLockResultRunVerdictRun})
 }
 
 // waitVerdict is the lock result of a command that waits on a live holder since a time.
 func waitVerdict(pattern string, holder string, since float64) (wire.CommandLockResult, error) {
-	return orchd.NewCommandLockResultWait(orchd.CommandLockResultWait{Holder: holder, Pattern: pattern, Since: since, Verdict: orchd.CommandLockResult1VerdictWait})
+	return orchd.NewCommandLockResultWait(orchd.CommandLockResultWait{Holder: holder, Pattern: pattern, Since: since, Verdict: orchd.CommandLockResultWaitVerdictWait})
 }
 
 // gaveUpVerdict is the lock result of a command that gave up waiting on a live holder.
@@ -223,7 +223,7 @@ func waitOn(ruling wire.CommandLockResult) (string, bool, error) {
 	if err != nil {
 		return "", false, err
 	}
-	return waiting.Pattern, waiting.Verdict == orchd.CommandLockResult1VerdictWait, nil
+	return waiting.Pattern, waiting.Verdict == orchd.CommandLockResultWaitVerdictWait, nil
 }
 
 // ruleLock is the ruling on the lock as it stands now: run and take it, or wait or give up. A live

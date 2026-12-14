@@ -68,11 +68,7 @@ func CleanStore(ctx context.Context, directory types.OrchDir, db *store.Store, c
 func cleanWorktrees(ctx context.Context, db *store.Store, config types.WorktreeConfig, from string, all bool, logger types.Logger, runner run.Runner) (orchd.WorktreesCleaned, error) {
 	root, err := worktrees.RepositoryCommonRoot(from)
 	if err != nil {
-		var result orchd.WorktreesCleaned
-		if err := result.FromWorktreesCleaned0(orchd.WorktreesCleaned0{Refused: err.Error()}); err != nil {
-			return orchd.WorktreesCleaned{}, err
-		}
-		return result, nil
+		return orchd.NewWorktreesCleanedRefused(orchd.WorktreesRefused{Refused: err.Error()})
 	}
 	baseBranch, err := worktrees.CheckedOutBranch(root, runner)
 	if err != nil {
@@ -98,11 +94,7 @@ func cleanWorktrees(ctx context.Context, db *store.Store, config types.WorktreeC
 		}
 		cleaned = append(cleaned, cleanOneWorktree(path, root, baseBranch, all, provider, logger, runner))
 	}
-	var result orchd.WorktreesCleaned
-	if err := result.FromWorktreesCleaned1(orchd.WorktreesCleaned1{Found: int64(len(paths)), Cleaned: cleaned}); err != nil {
-		return orchd.WorktreesCleaned{}, err
-	}
-	return result, nil
+	return orchd.NewWorktreesCleanedCleaned(orchd.WorktreesCleanedDone{Found: int64(len(paths)), Cleaned: cleaned})
 }
 
 func liveWorktreePaths(ctx context.Context, db *store.Store) ([]string, error) {

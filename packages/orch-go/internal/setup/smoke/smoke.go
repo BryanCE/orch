@@ -64,7 +64,7 @@ func buildSmokePrompt() string {
 
 // readSmokeResult is the result the agent reported, read through orchd; nil until it reports one.
 func readSmokeResult(ctx context.Context, getenv func(string) string, services types.Services, key string) (*string, error) {
-	read, err := orchd.NewAgentReadResultVariant(orchd.AgentRead0{Kind: orchd.AgentRead0KindResult})
+	read, err := orchd.NewAgentReadResultVariant(orchd.AgentReadResultVariant{Kind: orchd.AgentReadResultVariantKindResult})
 	if err != nil {
 		return nil, err
 	}
@@ -85,11 +85,15 @@ func readSmokeResult(ctx context.Context, getenv func(string) string, services t
 	if err != nil {
 		return nil, err
 	}
-	found, err := reading.Lookup.AsAgentReading0Lookup0()
+	lookup, err := reading.Lookup.Kind()
+	if err != nil || lookup != orchd.AgentResultLookupKindFound {
+		return nil, err
+	}
+	found, err := reading.Lookup.AsFound()
 	if err != nil {
 		return nil, err
 	}
-	if found.Kind != orchd.AgentReading0Lookup0KindFound || found.Source != orchd.ResultSourcePresence || found.Payload == nil {
+	if found.Source != orchd.ResultSourcePresence || found.Payload == nil {
 		return nil, nil
 	}
 	payload, err := json.Marshal(found.Payload)
@@ -127,7 +131,7 @@ func awaitSmokeResult(ctx context.Context, getenv func(string) string, services 
 		return false, err
 	}
 	callTimeout := waitMs + hostTimeout
-	until, err := orchd.NewWaitUntilResult(orchd.WaitUntilResult{Kind: orchd.WaitUntil2Kind("result")})
+	until, err := orchd.NewWaitUntilResult(orchd.WaitUntilResult{Kind: orchd.WaitUntilResultKind("result")})
 	if err != nil {
 		return false, err
 	}

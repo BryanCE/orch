@@ -133,7 +133,7 @@ function addDiscriminators(document: unknown): void {
 }
 
 /** Whether a method's params schema says it takes none. */
-function takesNoParams(params: unknown): boolean {
+export function takesNoParams(params: unknown): boolean {
   return isRecord(params) && params.type === "null";
 }
 
@@ -194,6 +194,15 @@ function isArraySchema(schema: unknown, components: Record<string, unknown>, see
   return isArraySchema(components[name], components, new Set([...seen, name]));
 }
 
+/** The named component that holds a method's whole params: the one its source names, or the one the
+ *  export registered for it, `<Method>MethodRequest` where `<Method>Request` names another shape.
+ *  Undefined when the params have no named component. */
+function requestRef(method: string, paramsSchema: unknown, components: Record<string, unknown>): unknown {
+  if (isRecord(paramsSchema) && typeof paramsSchema.$ref === "string") return componentRefs(paramsSchema);
+  const name = [`${typeName(method)}MethodRequest`, `${typeName(method)}Request`].find((candidate) => Object.hasOwn(components, candidate));
+  return name === undefined ? undefined : componentRef(name);
+}
+
 /** Build one REST operation from a method's params/result schemas and its single route. */
 function methodOperation(method: string, entry: unknown, pushed: unknown, components: Record<string, unknown>, route: Route): Record<string, unknown> {
   const methodProperties = isRecord(entry) && isRecord(entry.properties) ? entry.properties : {};
@@ -236,14 +245,17 @@ function methodOperation(method: string, entry: unknown, pushed: unknown, compon
     }
   }
 
+  const allParamsAreBody = Object.keys(bodyProperties).length === Object.keys(paramProperties).length
+    && Object.keys(paramProperties).every((name) => Object.hasOwn(bodyProperties, name));
+  const bodySchema = (allParamsAreBody ? requestRef(method, paramsSchema, components) : undefined) ?? namedBody(components, `${typeName(method)}Body`, {
+      type: "object",
+      properties: bodyProperties,
+      ...(bodyRequired.length === 0 ? {} : { required: bodyRequired }),
+    }, `The request body of ${method}. ${route.summary}`);
   const body = Object.keys(bodyProperties).length === 0 ? {} : {
     requestBody: {
       required: bodyRequired.length > 0,
-      content: { [CONTENT_TYPES.json]: { schema: namedBody(components, `${typeName(method)}Body`, {
-        type: "object",
-        properties: bodyProperties,
-        ...(bodyRequired.length === 0 ? {} : { required: bodyRequired }),
-      }, `The request body of ${method}. ${route.summary}`) } },
+      content: { [CONTENT_TYPES.json]: { schema: bodySchema } },
     },
   };
   const result = named(components, `${typeName(method)}Result`, methodProperties.result, `The result of ${method}. ${route.summary}`);
@@ -270,6 +282,14 @@ function methodOperation(method: string, entry: unknown, pushed: unknown, compon
 /** The whole OpenAPI document. */
 export function openApiDocument(schemas: ProtocolSchemas): unknown {
   const components: Record<string, unknown> = { ...schemas.defs };
+  for (const [method, entry] of Object.entries(schemas.methods)) {
+    const properties = isRecord(entry) && isRecord(entry.properties) ? entry.properties : {};
+    const params = properties.params;
+    const requestName = `${typeName(method)}Request`;
+    if (!isRecord(params) || typeof params.$ref !== "string") {
+      if (!Object.hasOwn(components, requestName)) named(components, requestName, params, `The params of ${method}.`);
+    }
+  }
   const paths: Record<string, unknown> = {};
   for (const [method, entry] of Object.entries(schemas.methods)) {
     const route = schemas.routes[method];

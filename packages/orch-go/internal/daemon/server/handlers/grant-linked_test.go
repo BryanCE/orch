@@ -1,7 +1,7 @@
 package handlers
 
 import (
-	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"testing"
 	"time"
 
@@ -18,11 +18,11 @@ func TestPeerGrantsRefusesWithoutAPeer(t *testing.T) {
 
 func TestPeerGrantRefusesWithoutAPeer(t *testing.T) {
 	ctx, state := leaseTestState(t)
-	decided, err := json.Marshal(peerDecision{Decision: "deny"})
+	decided, err := orchd.NewOriginDecisionDeny(orchd.OriginDecisionDeny{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := PeerGrant(ctx, state.Store.Get(), wire.PeerGrantParams{ID: "request-1", Decided: decided}, types.RpcRequestContext{}, time.UnixMilli(1)); err == nil {
+	if _, err := PeerGrant(ctx, state.Store.Get(), wire.PeerGrantParams{Id: "request-1", Decided: decided}, types.RpcRequestContext{}, time.UnixMilli(1)); err == nil {
 		t.Fatal("a decision with no peer was recorded")
 	}
 }

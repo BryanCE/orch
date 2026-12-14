@@ -1,6 +1,6 @@
 import type { AdapterId } from "./adapter.ts";
 import type { BackendId } from "./backend.ts";
-import type { JsonRecord } from "./core.ts";
+export type { PresenceRecord } from "../protocol/shapes/presence.ts";
 import type { PresenceEntry } from "../protocol/shapes/fleet.ts";
 import type { StatusPatch } from "../protocol/shapes/reports.ts";
 
@@ -48,10 +48,6 @@ export interface AgentFacts {
   /** Ignored: a spawner's label is READ from the spawner, never copied here. */
   spawnedByLabel?: string;
 }
-
-/** A presence protocol record. Domain name for the shared JSON record shape. */
-export type PresenceRecord = JsonRecord;
-
 
 /** The fields of a status report that describe the machine the agent runs on: its session
  *  file, the files it works on, its project directory, the extension build it loaded. Only an

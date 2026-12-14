@@ -12,7 +12,7 @@ import { decodeLine, encodeRequest } from "../protocol/codec.ts";
 import type { RpcLine } from "../protocol/lines.ts";
 import { framedLineReader, responseError } from "../daemon/client/wire.ts";
 import { daemonResult, RPC_RESULTS, type ParamsOf, type ResultOf, type RpcMethod } from "../protocol/methods.ts";
-import { HOST_GREETING } from "../protocol/shapes/host.ts";
+import { HOST_GREETING, HOST_LINK } from "../protocol/shapes/host.ts";
 import { hostsRunningLiveAgents } from "../store/agent-rows.ts";
 import { hostIdentity } from "./identity.ts";
 import { formatAge } from "../format.ts";
@@ -24,7 +24,7 @@ import type { Logger, OrchDir } from "../types/core.ts";
 import type { HostGreeting, HostLinkView } from "../protocol/shapes/host.ts";
 import type { GlobalSettings } from "../types/settings.ts";
 import type { HostSettings } from "../protocol/host-settings.ts";
-import type { HostId } from "../types/host.ts";
+import type { HostId, HostLinkStateKind } from "../types/host.ts";
 import type { LinkedHost } from "../types/process.ts";
 import type { HostedProcess } from "../protocol/shapes/caller.ts";
 import type { NotifyEvent } from "../protocol/notify.ts";
@@ -56,7 +56,7 @@ const sshSpawner: LinkSpawner = (orchDir, host, links, args) => linkProcessOf(sp
 
 /** The far verb a link runs. The host's forced command decides the words that actually run,
  *  pinning which host this link speaks for. */
-const SERVE_ARGS = ["host", "serve"] as const;
+const SERVE_ARGS = HOST_LINK.command;
 
 /** The id of the `peer-hello` `orch host serve` sends for this link; the far orchd's reply to it is
  *  the greeting. Every request this side sends counts up from the next one. */
@@ -73,14 +73,18 @@ function greetingOf(line: RpcLine): { greeting: HostGreeting } | { reason: strin
 /** The exit code a POSIX shell gives a command it cannot find. */
 const COMMAND_NOT_FOUND = 127;
 
-type HostLinkState =
-  | { readonly kind: "idle" }
-  | { readonly kind: "connecting"; readonly attempt: number }
-  | { readonly kind: "synchronizing"; readonly greeting: HostGreeting; readonly attempt: number }
-  | { readonly kind: "up"; readonly greeting: HostGreeting; readonly since: number }
-  | { readonly kind: "backoff"; readonly reason: string; readonly at: number; readonly retryAt: number; readonly attempt: number }
-  | { readonly kind: "down"; readonly reason: string; readonly at: number }
-  | { readonly kind: "blocked"; readonly reason: string; readonly at: number };
+/** What the link holds in each state the protocol names. A state added to `HOST_LINK_STATES` fails
+ *  to compile here until it says what the link holds in it. */
+interface HostLinkStateData {
+  readonly idle: Record<never, never>;
+  readonly connecting: { readonly attempt: number };
+  readonly synchronizing: { readonly greeting: HostGreeting; readonly attempt: number };
+  readonly up: { readonly greeting: HostGreeting; readonly since: number };
+  readonly backoff: { readonly reason: string; readonly at: number; readonly retryAt: number; readonly attempt: number };
+  readonly down: { readonly reason: string; readonly at: number };
+  readonly blocked: { readonly reason: string; readonly at: number };
+}
+type HostLinkState = { readonly [K in HostLinkStateKind]: { readonly kind: K } & HostLinkStateData[K] }[HostLinkStateKind];
 
 /** Where an event a linked host's orchd sent about one of this host's agents lands. */
 export type HostEventSink = (host: LinkedHost, event: NotifyEvent) => void;

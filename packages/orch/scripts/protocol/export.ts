@@ -17,8 +17,9 @@ import { z } from "zod";
 import { RPC_PARAMS, RPC_RESULTS, isRpcMethod } from "../../src/protocol/methods.ts";
 import { isRecord } from "../../src/json.ts";
 import { ERROR_LINE, REPLY_LINE, REQUEST_LINE, RPC_STREAMS, SERVER_LINE, SOCKET_FRAMING } from "../../src/protocol/lines.ts";
+import { HOST_GREETING, HOST_LINK } from "../../src/protocol/shapes/host.ts";
 import { COMMAND_SPEC, EXIT_CODES, FLAG_SPEC } from "../../src/protocol/cli.ts";
-import { GUARD_REFUSAL_CODE, SETTING_SOURCE } from "../../src/protocol/enums.ts";
+import { GUARD_REFUSAL_CODE, HOST_LINK_STATE, SETTING_SOURCE } from "../../src/protocol/enums.ts";
 import { SCHEMA_CHECKS } from "../../src/protocol/shapes/text.ts";
 import { COMMANDS, GLOBAL_FLAGS } from "../../src/commands/registry.ts";
 import { DAEMON_FILES, DAEMON_PORT, DAEMON_REGISTRATION, LOCK_RECORD, LOOPBACK_HOST, ORCH_HOME, STORE_FILE } from "../../src/protocol/discovery.ts";
@@ -26,11 +27,19 @@ import { SETTINGS_DEFAULTS, SETTINGS_FILE, SETTINGS_FILE_SCHEMA } from "../../sr
 import { SETTINGS_REGISTRY } from "../../src/settings/registry.ts";
 import { CALLER_HEADER, CONTENT_TYPES, METHOD_ERROR_CODES, STATUS_BY_CODE } from "../../src/protocol/http.ts";
 import { LAUNCH_ENV } from "../../src/identity/launch.ts";
+import { WORKER_ENV } from "../../src/policy/workers.ts";
+import { HELD_LOCKS_ENV } from "../../src/policy/command-gate.ts";
+import { OUT_DIR_ENV, READ_ONLY_ENV } from "../../src/policy/read-only.ts";
+import { WRITABLE_SETTINGS_KEY } from "../../src/policy/agent-settings.ts";
+import { APPEND_SYSTEM_KEY } from "../../src/settings/append-system.ts";
+import { GRANT_SIGNER_KEY } from "../../src/settings/shell/signer-row.ts";
 import { AGENT_ID_PATTERN } from "../../src/shared/agent-id.ts";
+import { PRESENCE_HISTORY_LINE, PRESENCE_RECORD, PRESENCE_STAMP } from "../../src/protocol/shapes/presence.ts";
+import { OUTCOMES_FILE, PRESENCE_SCHEMA, RESULTS_FILE, SCORES_FILE, STATUS_FILE, STATUS_LOG_FILE } from "../../src/presence/schema.ts";
 import { harnessSessionEnvs } from "../../src/shared/session-env.ts";
 import { BODYLESS_VERBS, pathParamNames } from "../../src/protocol/routes.ts";
 import { ROUTES } from "../../src/protocol/route-table.ts";
-import { openApiDocument, typeName } from "./openapi.ts";
+import { openApiDocument, takesNoParams, typeName } from "./openapi.ts";
 import { emit, type Exported } from "./emit.ts";
 import packageJson from "../../package.json" with { type: "json" };
 
@@ -118,6 +127,8 @@ function protocolRoot(): z.ZodObject {
     streams: z.object(RPC_STREAMS),
     cli: z.object({ commands: z.array(COMMAND_SPEC), globalFlags: z.array(FLAG_SPEC) }),
     grants: z.object({ refusal: GUARD_REFUSAL_CODE }),
+    presence: z.object({ record: PRESENCE_RECORD, stamp: PRESENCE_STAMP, history: PRESENCE_HISTORY_LINE }),
+    hosts: z.object({ greeting: HOST_GREETING, linkState: HOST_LINK_STATE }),
   });
 }
 
@@ -315,18 +326,33 @@ function routeProblems(methods: Record<string, unknown>, defs: Record<string, un
   return problems;
 }
 
+/** A method's params as a reference to a named schema: the one its source already names, or
+ *  `<Method>Request`, registered here. Where the source already gives that name to another shape
+ *  (`GrantRequest` is the stored grant request, not the `grant` method's params), the params are
+ *  `<Method>MethodRequest`. A method that takes no params keeps its null schema: there is nothing to name. */
+function namedRequest(method: string, params: unknown, defs: Record<string, unknown>): unknown {
+  if (takesNoParams(params) || (isRecord(params) && typeof params.$ref === "string")) return params;
+  const plain = `${typeName(method)}Request`;
+  const requestName = Object.hasOwn(defs, plain) ? `${typeName(method)}MethodRequest` : plain;
+  if (Object.hasOwn(defs, requestName)) throw new Error(`protocol: ${requestName} is already a schema`);
+  defs[requestName] = params;
+  return { $ref: `#/$defs/${requestName}` };
+}
+
 /** Each method's whole params schema and its result, by method: what the line protocol carries,
  *  where the paths split the same params across a path, a query and a body. `paramsOptional`
  *  says whether a request may leave its params out. The result is a reference: to the schema it
  *  names, or to the `<Method>Result` component openApiDocument() names for the method. */
-function lineSchemas(methods: Record<string, unknown>): Record<string, { params: unknown; result: unknown; paramsOptional: boolean }> {
+function lineSchemas(methods: Record<string, unknown>, defs: Record<string, unknown>): Record<string, { params: unknown; result: unknown; paramsOptional: boolean }> {
   return Object.fromEntries(Object.entries(methods).map(([method, entry]) => {
     const properties = isRecord(entry) && isRecord(entry.properties) ? entry.properties : {};
     const required = isRecord(entry) && isUnknownArray(entry.required) ? entry.required : [];
+    const params = properties.params;
+    const namedParams = namedRequest(method, params, defs);
     const result = isRecord(properties.result) && typeof properties.result.$ref === "string"
       ? properties.result
       : { $ref: `#/$defs/${typeName(method)}Result` };
-    return [method, { params: properties.params, result, paramsOptional: !required.includes("params") }];
+    return [method, { params: namedParams, result, paramsOptional: !required.includes("params") }];
   }));
 }
 
@@ -380,12 +406,13 @@ export function exportProtocol(): Exported {
     version: packageJson.version,
     tcpPort: SETTINGS_DEFAULTS.daemon.tcp_port,
     extensions: {
-      "x-orch-constants": { orchHome: ORCH_HOME, daemonFiles: DAEMON_FILES, contentTypes: CONTENT_TYPES, settingsFiles: { global: SETTINGS_FILE }, network: { loopbackHost: LOOPBACK_HOST }, storeFiles: { database: STORE_FILE }, http: { callerHeader: CALLER_HEADER }, launch: { env: LAUNCH_ENV }, agentId: { pattern: AGENT_ID_PATTERN.source } },
+      "x-orch-constants": { orchHome: ORCH_HOME, daemonFiles: DAEMON_FILES, contentTypes: CONTENT_TYPES, settingsFiles: { global: SETTINGS_FILE }, network: { loopbackHost: LOOPBACK_HOST }, storeFiles: { database: STORE_FILE }, http: { callerHeader: CALLER_HEADER }, launch: { env: LAUNCH_ENV }, env: { worker: WORKER_ENV, heldLocks: HELD_LOCKS_ENV, readOnly: READ_ONLY_ENV, outDir: OUT_DIR_ENV }, settingsKeys: { writableSettings: WRITABLE_SETTINGS_KEY, appendSystemPrompt: APPEND_SYSTEM_KEY, signer: GRANT_SIGNER_KEY }, agentId: { pattern: AGENT_ID_PATTERN.source }, presenceFiles: { schema: String(PRESENCE_SCHEMA), status: STATUS_FILE, statusLog: STATUS_LOG_FILE, results: RESULTS_FILE, outcomes: OUTCOMES_FILE, scores: SCORES_FILE } },
       "x-orch-framing": SOCKET_FRAMING,
+      "x-orch-host-link": HOST_LINK,
       "x-orch-errors": { statusByCode: STATUS_BY_CODE, methodsByCode: METHOD_ERROR_CODES },
       "x-orch-settings-defaults": SETTINGS_DEFAULTS,
       "x-orch-session-env": harnessSessionEnvs().map(({ id, marker, sessionId, sessionPid }) => ({ harness: id, marker: marker ?? "", sessionId: sessionId ?? "", sessionPid: sessionPid ?? "" })),
-      "x-orch-methods": lineSchemas(section(documentProperties, "methods")),
+      "x-orch-methods": lineSchemas(section(documentProperties, "methods"), isRecord(schema.$defs) ? schema.$defs : {}),
       "x-orch-checks": Object.values(SCHEMA_CHECKS),
       "x-orch-cli": { commands: cliCommands(), globalFlags: z.array(FLAG_SPEC).parse(GLOBAL_FLAGS), exitCodes: Object.values(EXIT_CODES) },
     },

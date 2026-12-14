@@ -44,12 +44,12 @@ export const COUNCIL_REVIEW = z.object({
 
 export const COUNCIL_STOP = z.discriminatedUnion("stop", [
   z.object({
-    stop: z.literal("rounds").describe("The stop mode: stop after a set number of rounds."),
+    stop: z.literal("rounds").describe("Discriminator: the council stops after a set number of rounds."),
     rounds: z.number().int().positive().describe("The number of rounds to run before the council stops."),
-  }),
+  }).meta({ id: "CouncilStopRounds", description: "The council stops after the stated number of rounds." }),
   z.object({
-    stop: z.literal("score").describe("The stop mode: stop once a round's mean reaches a target score."),
+    stop: z.literal("score").describe("Discriminator: the council stops once a round's mean reaches a target score."),
     targetScore: z.number().positive().describe("The mean score a round must reach for the council to stop."),
     patience: z.number().int().nonnegative().describe("How many rounds in a row the score may fail to rise before the council stops."),
-  }),
+  }).meta({ id: "CouncilStopScore", description: "The council stops when a round's mean reaches the target score, accounting for patience." }),
 ]).meta({ id: "CouncilStop", description: "When a council stops, as the `council.stop` setting gives it." });

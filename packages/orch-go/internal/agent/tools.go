@@ -661,7 +661,7 @@ func toolCallGate(presence *AgentPresence, options types.AgentToolsOptions, even
 		return blockedCall(policy.NoRuling)
 	}
 	cwd, _ := os.Getwd()
-	params, _ := json.Marshal(wire.ToolGateParams{Key: key, Cwd: cwd, Tool: toolName, Input: input, Command: &command, Env: map[string]string{}})
+	params, _ := json.Marshal(wire.ToolGateParams{Key: key, Cwd: cwd, Tool: toolName, Input: &input, Command: &command, Env: map[string]string{}})
 	response, err := options.Daemon.Ask(context.Background(), types.RpcMethod("tool-gate"), params)
 	if err != nil || isMissing(response) {
 		return blockedCall(policy.NoRuling)

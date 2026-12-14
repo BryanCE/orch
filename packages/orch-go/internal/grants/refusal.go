@@ -1,10 +1,12 @@
 package grants
 
+import "github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+
 // GuardRefusalCode names a reason a grant call was refused.
-type GuardRefusalCode string
+type GuardRefusalCode = orchd.GuardRefusalCode
 
 // GuardRefusalCodes lists every refusal code.
-var GuardRefusalCodes = []GuardRefusalCode{"unknown", "duplicate", "decided", "not-chosen", "signature-required", "signing-off", "consent", "not-approved", "signing-locked"}
+var GuardRefusalCodes = orchd.GuardRefusalCodeValues
 
 // GuardRefusal records a refusal code and its message.
 type GuardRefusal struct {

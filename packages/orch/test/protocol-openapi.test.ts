@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { isRecord } from "../src/json.ts";
 import { exportProtocol, snakeCasePropertyProblems } from "../scripts/protocol/export.ts";
-import { openApiDocument } from "../scripts/protocol/openapi.ts";
+import { openApiDocument, typeName } from "../scripts/protocol/openapi.ts";
 
 const RESPONSE_NAMES = ["BadRequest", "Forbidden", "NotFound", "Conflict", "InternalServerError", "ServiceUnavailable"];
 const RESPONSE_REF = "#/components/responses/";
@@ -46,6 +46,15 @@ describe("protocol openapi export", () => {
     })).toEqual(["component Other property some_key: wire properties are camelCase"]);
   });
 
+  test("every method's params use a named Request component", () => {
+    if (!isRecord(doc.components) || !isRecord(doc.components.schemas) || !isRecord(doc["x-orch-methods"])) throw new Error("openapi document has no method schemas");
+    for (const [method, entry] of Object.entries(doc["x-orch-methods"])) {
+      if (!isRecord(entry) || !isRecord(entry.params) || typeof entry.params.$ref !== "string") throw new Error(`${method} params are not a reference`);
+      expect(entry.params.$ref).toBe(`#/components/schemas/${typeName(method)}Request`);
+      expect(doc.components.schemas[entry.params.$ref.slice("#/components/schemas/".length)]).toBeDefined();
+    }
+  });
+
   test("components.responses holds each error response once", () => {
     if (!isRecord(doc.components) || !isRecord(doc.components.responses)) throw new Error("openapi document has no components.responses");
     expect(Object.keys(doc.components.responses).sort()).toEqual([...RESPONSE_NAMES].sort());
@@ -78,20 +87,20 @@ describe("protocol openapi export", () => {
       methods: {
         fixture: {
           properties: {
-            params: { type: "object", properties: { value: { type: "string", description: "A value." } }, required: ["value"] },
+            params: { type: "object", properties: { id: { type: "string" }, value: { type: "string", description: "A value." } }, required: ["id", "value"] },
             result: { type: "null" },
           },
         },
       },
       streams: {},
       defs: { Existing: { type: "object", properties: { value: { type: "string", description: "Another description." } }, required: ["value"] } },
-      routes: { fixture: { verb: "post", path: "/fixture", tag: "setup", summary: "Fixture.", description: "Exercise body reuse." } },
+      routes: { fixture: { verb: "post", path: "/fixture/{id}", tag: "setup", summary: "Fixture.", description: "Exercise body reuse." } },
       version: "test",
       tcpPort: 1,
       extensions: {},
     });
     if (!isRecord(fixture) || !isRecord(fixture.paths) || !isRecord(fixture.components) || !isRecord(fixture.components.schemas)) throw new Error("fixture document is malformed");
-    const path = fixture.paths["/fixture"];
+    const path = fixture.paths["/fixture/{id}"];
     if (!isRecord(path) || !isRecord(path.post)) throw new Error("fixture operation is missing");
     const operation = path.post;
     if (!isRecord(operation.requestBody) || !isRecord(operation.requestBody.content) || !isRecord(operation.requestBody.content["application/json"])) throw new Error("fixture body is missing");

@@ -55,7 +55,7 @@ func refusalRuling(reason string) (wire.ToolGateResult, error) {
 
 // runRuling lets the call run as it is.
 func runRuling() (wire.ToolGateResult, error) {
-	return orchd.NewToolGateResultRun(orchd.ToolGateResultRun{Ruling: orchd.ToolGateResult0RulingRun})
+	return orchd.NewToolGateResultRun(orchd.ToolGateResultRun{Ruling: orchd.ToolGateResultRunRulingRun})
 }
 
 // deniedRuling is `denied_commands`: a whole command no agent of a covered role runs, with no

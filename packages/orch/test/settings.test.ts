@@ -102,7 +102,7 @@ describe("loadSettings", () => {
       worktrees: { provider: "git", branch_prefix: "orch/", directory: ".orch-worktrees", worktrunk_commands: ["wkt", "wt"], copy_ignored: true, timeout_ms: 300000 },
       counts: { tail: 40 },
       council: { directory: ".orch/councils", scale: 10, stop: "rounds", rounds: 3, target_score: 9, patience: 1, context: "keep", models: {} },
-      logging: { slow_tool_ms: 250, stall_ms: 100, stall_poll_ms: 250 },
+      logging: { slow_tool_ms: 250 },
     });
 
     expect(fileSettingsManager(directory).current()).toEqual({
@@ -152,7 +152,7 @@ describe("loadSettings", () => {
       worktrees: { provider: "git", branch_prefix: "orch/", directory: ".orch-worktrees", worktrunk_commands: ["wkt", "wt"], copy_ignored: true, timeout_ms: 300000 },
       counts: { tail: 40, peek: 25 },
       council: { directory: ".orch/councils", scale: 10, stop: "rounds", rounds: 3, target_score: 9, patience: 1, context: "keep", models: {} },
-      logging: { level: "info", slow_tool_ms: 250, stall_ms: 100, stall_poll_ms: 250 },
+      logging: { level: "info", slow_tool_ms: 250 },
       skills: { install: true, store: "~/.agents/skills", link: [] },
     });
   });
@@ -274,7 +274,7 @@ describe("loadSettings", () => {
       worktrees: { provider: "git", branch_prefix: "orch/", directory: ".orch-worktrees", worktrunk_commands: ["wkt", "wt"], copy_ignored: true, timeout_ms: 300000 },
       counts: { tail: 20, peek: 25 },
       council: { directory: ".orch/councils", scale: 10, stop: "rounds", rounds: 3, target_score: 9, patience: 1, context: "keep", models: {} },
-      logging: { level: "info", slow_tool_ms: 1_000, stall_ms: 500, stall_poll_ms: 1_000 },
+      logging: { level: "info", slow_tool_ms: 1_000 },
       skills: { install: true, store: "~/.agents/skills", link: [] },
     });
   });

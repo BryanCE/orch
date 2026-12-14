@@ -55,7 +55,6 @@ export function idleDaemonState(services: Services | DaemonServices, directory: 
     workLoop: undefined,
     workLoopRunning: false,
     outboxController: new AbortController(),
-    loopWatchdog: undefined,
     receipts: new Receipts(() => services.settings.current().links.receipt_ttl_ms),
     hosts: new HostLinks({
       orchDir: directory,

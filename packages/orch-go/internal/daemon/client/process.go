@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -311,7 +312,7 @@ func Daemonize(orchDir types.OrchDir, entrypoint string, args []string, env []st
 	cmd.Stdin = nil
 	cmd.Stdout = nil
 	cmd.Stderr = nil
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	run.Detach(cmd)
 	if err := cmd.Start(); err != nil {
 		return 0, err
 	}

@@ -83,7 +83,7 @@ func CapacityOf(ctx context.Context, state *server.DaemonState, params wire.Capa
 		return wire.CapacityResult{}, err
 	}
 	scoped := policy.ScopeCapacity(held, policy.CapacityScope{
-		PackRootID: policy.OptionalString{Present: params.PackRootID != nil, Value: params.PackRootID},
+		PackRootID: policy.OptionalString{Present: params.PackRootId != nil, Value: params.PackRootId},
 		PackSpace:  policy.OptionalString{Present: params.PackSpace != nil, Value: params.PackSpace},
 	})
 	return orchjson.Reshape[wire.CapacityResult](scoped)
@@ -124,7 +124,7 @@ func RunsOf(ctx context.Context, state *server.DaemonState, params wire.RunsPara
 
 // RunOf reads one dispatch's run, or null when it has none.
 func RunOf(ctx context.Context, db *store.Store, params wire.RunParams) (wire.RunResult, error) {
-	run, err := db.SelectRun(ctx, params.DispatchID)
+	run, err := db.SelectRun(ctx, params.DispatchId)
 	return wire.RunResult{Run: run}, err
 }
 

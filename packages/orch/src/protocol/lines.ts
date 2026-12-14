@@ -21,35 +21,35 @@ export const REQUEST_LINE = z.object({
   once: z.string().optional().describe("An id a linked host sends so the daemon does the request once, even when it is sent again."),
 }).meta({ id: "RequestLine", description: "One request line a client sends to the daemon." });
 export const REPLY_LINE = z.object({
-  kind: z.literal("reply").describe("The line kind: a reply to a request."),
+  kind: z.literal("reply").describe("Discriminator: a reply to a request."),
   id: REQUEST_ID.describe("The id of the request this reply answers."),
   result: z.unknown().describe("The result the method returned."),
 }).strict().meta({ id: "ReplyLine", description: "A line the daemon sends back with the result of a request." });
 export const ERROR_LINE = z.object({
-  kind: z.literal("error").describe("The line kind: an error answering a request."),
+  kind: z.literal("error").describe("Discriminator: an error answering a request."),
   id: REQUEST_ID.describe("The id of the request this error answers, or null when the request id could not be read."),
   error: RPC_ERROR,
 }).strict().meta({ id: "ErrorLine", description: "A line the daemon sends back when a request fails." });
 const EVENT_LINE = z.object({
-  kind: z.literal("event").describe("The line kind: an event from the daemon's stream."),
+  kind: z.literal("event").describe("Discriminator: an event from the daemon's stream."),
   event: NOTIFY_EVENT.describe("The event the line carries."),
   seq: z.number().int().optional().describe("The sequence number of the event, when the line has one."),
 }).strict().meta({ id: "EventLine", description: "A line carrying one event from the daemon's stream." });
 const DELIVERY_LINE = z.object({
-  kind: z.literal("delivery").describe("The line kind: a bridge delivery."),
+  kind: z.literal("delivery").describe("Discriminator: a bridge delivery."),
   delivery: BRIDGE_DELIVERY,
 }).strict().meta({ id: "DeliveryLine", description: "A line carrying one bridge delivery down a link." });
 export const MONITOR_ENTRY = z.object({
   seq: z.number().int().describe("The sequence number of the event the line came from."),
-  line: z.string().describe("The monitor line rendered for the watcher."),
+  line: z.string().describe("The monitor line, rendered by the grammar in docs/monitor-lines.md."),
 }).strict().meta({ id: "MonitorEntry", description: "One monitor line rendered for a watcher, and the event seq it came from." });
 export type MonitorEntry = z.infer<typeof MONITOR_ENTRY>;
-const MONITOR_LINE = MONITOR_ENTRY.extend({ kind: z.literal("monitor").describe("The line kind: a monitor line.") }).strict().meta({ id: "MonitorLine", description: "A monitor line pushed to a watcher." });
+const MONITOR_LINE = MONITOR_ENTRY.extend({ kind: z.literal("monitor").describe("Discriminator: a monitor line.") }).strict().meta({ id: "MonitorLine", description: "A monitor line pushed to a watcher." });
 const SNAPSHOT_REQUIRED_LINE = z.object({
-  kind: z.literal("snapshot-required").describe("The line kind: the events the client asked for are no longer kept, so it must take a snapshot."),
+  kind: z.literal("snapshot-required").describe("Discriminator: the events the client asked for are no longer kept, so it must take a snapshot."),
 }).strict().meta({ id: "SnapshotRequiredLine", description: "A line telling the client to take a snapshot before the stream continues." });
 const SCREEN_LINE = z.object({
-  kind: z.literal("screen").describe("The line kind: a piece of an agent's screen."),
+  kind: z.literal("screen").describe("Discriminator: a piece of an agent's screen."),
   key: z.string().describe("The key of the agent whose screen the piece is from."),
   chunk: SCREEN_CHUNK,
 }).strict().meta({ id: "ScreenLine", description: "A line carrying one piece of an agent's screen." });

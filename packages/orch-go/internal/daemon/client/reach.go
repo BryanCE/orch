@@ -23,7 +23,6 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
-	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
@@ -78,7 +77,13 @@ func TimeoutsOf(directory types.OrchDir) (types.OrchSettingsTimeouts, error) {
 	if current != nil {
 		return current.Timeouts, nil
 	}
-	return orchjson.Reshape[types.OrchSettingsTimeouts](settings.SettingsValues(types.SettingsFile{})["timeouts"])
+	var defaults struct {
+		Timeouts types.OrchSettingsTimeouts `json:"timeouts"`
+	}
+	if err := json.Unmarshal([]byte(orchd.SettingsDefaultsJSON), &defaults); err != nil {
+		return types.OrchSettingsTimeouts{}, err
+	}
+	return defaults.Timeouts, nil
 }
 
 // probeBudgetMs is the time a probe waits for orchd to answer. It is generous on purpose: a busy orchd blocks for seconds,

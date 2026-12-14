@@ -19,12 +19,12 @@ export const ENROLLED_KEY = z.object({
 export type EnrolledKey = z.infer<typeof ENROLLED_KEY>;
 
 export const SIGNER_VIEW = z.object({
-  kind: SIGNER_KIND,
+  kind: SIGNER_KIND.describe("Discriminator: grants are approved by the named signer."),
   keyName: z.string().describe("The name of the key the signer uses."),
 }).meta({ id: "SignerView", description: "The signer that proves the human, and the name of its key." });
 
-export const SIGNING_VIEW = z.union([
-  z.object({ kind: z.literal("orch").describe("Always orch: grants are approved by orch's own grants.") }),
+export const SIGNING_VIEW = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("orch").describe("Discriminator: grants are approved by orch's own grants.") }).meta({ id: "SigningViewOrch", description: "Grants are approved by orch's own grants." }),
   SIGNER_VIEW,
 ]).meta({ id: "SigningView", description: "How grants are approved, as a client sees it: orch's own grants, or garm's signer and its key's name." });
 

@@ -3,11 +3,12 @@ package policy
 import (
 	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/text"
 )
 
 // WritableSettingsKey names the setting that lists the other settings an agent may write.
-const WritableSettingsKey = "agents.writable_settings"
+const WritableSettingsKey = orchd.SettingsKeysWritableSettings
 
 // GuardSections are the settings that guard what an agent may do.
 var GuardSections = []string{"gated_commands", "denied_commands", "agents", "grants", "update"}

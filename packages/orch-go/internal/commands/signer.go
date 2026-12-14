@@ -139,7 +139,7 @@ func SetSigner(ctx context.Context, services types.DaemonClient, to types.Signin
 		return "", err
 	}
 	before := keyed(current)
-	step, err := CallDaemon(ctx, services, wire.GrantSignerSetCall(wire.GrantSignerSetParams{To: string(to)}), types.WriteGovernance{}, nil)
+	step, err := CallDaemon(ctx, services, wire.GrantSignerSetCall(wire.GrantSignerSetParams{To: orchd.GrantSignerSetRequestTo(to)}), types.WriteGovernance{}, nil)
 	if err != nil {
 		return "", err
 	}
@@ -160,7 +160,7 @@ func SetSigner(ctx context.Context, services types.DaemonClient, to types.Signin
 		if _, err := SignGrant(ctx, services, pending.RequestId, runner); err != nil {
 			return "", err
 		}
-		step, err = CallDaemon(ctx, services, wire.GrantSignerSetCall(wire.GrantSignerSetParams{To: string(to)}), types.WriteGovernance{}, nil)
+		step, err = CallDaemon(ctx, services, wire.GrantSignerSetCall(wire.GrantSignerSetParams{To: orchd.GrantSignerSetRequestTo(to)}), types.WriteGovernance{}, nil)
 		if err != nil {
 			return "", err
 		}
@@ -183,7 +183,7 @@ func SetSigner(ctx context.Context, services types.DaemonClient, to types.Signin
 		if err := json.Unmarshal([]byte(enrolled), &key); err != nil {
 			return "", err
 		}
-		step, err = CallDaemon(ctx, services, wire.GrantSignerSetCall(wire.GrantSignerSetParams{To: string(to), Key: &key}), types.WriteGovernance{}, nil)
+		step, err = CallDaemon(ctx, services, wire.GrantSignerSetCall(wire.GrantSignerSetParams{To: orchd.GrantSignerSetRequestTo(to), Key: &key}), types.WriteGovernance{}, nil)
 		if err != nil {
 			return "", err
 		}

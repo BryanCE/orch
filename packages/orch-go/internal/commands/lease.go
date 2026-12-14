@@ -120,7 +120,8 @@ func CmdAdopt(ctx context.Context, services types.Services, args []string) error
 	if all {
 		params.All = &all
 	} else {
-		params.Targets = append([]string{}, positional...)
+		targets := append([]string{}, positional...)
+		params.Targets = &targets
 	}
 	done, err := WriteRpc(ctx, client, wire.AdoptCall(params), types.WriteGovernance{Steal: steal}, nil)
 	if err != nil {
@@ -153,9 +154,9 @@ func CmdAdopt(ctx context.Context, services types.Services, args []string) error
 // reapHint is the line under a reap candidate in the picker.
 func reapHint(candidate orchd.ReapCandidate) string {
 	ownership := "unleased"
-	if leased, err := candidate.Ownership.AsReapCandidateOwnership0(); err == nil && string(leased.Kind) == "leased" {
+	if leased, err := candidate.Ownership.AsReapOwnershipLeased(); err == nil && string(leased.Kind) == "leased" {
 		ownership = "leased by " + leased.Holder
-	} else if unleased, err := candidate.Ownership.AsReapCandidateOwnership1(); err == nil && string(unleased.Reason) == "holder-gone" {
+	} else if unleased, err := candidate.Ownership.AsReapOwnershipUnleased(); err == nil && string(unleased.Reason) == "holder-gone" {
 		ownership = "holder gone"
 	}
 	process := "process gone"

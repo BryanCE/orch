@@ -55,7 +55,8 @@ func TestFormatViewTokens(t *testing.T) {
 	if got := formatViewTokens(nil); got != "in 0 / out 0 / cacheR 0 / cacheW 0" {
 		t.Fatalf("nil: %q", got)
 	}
-	if got := formatViewTokens(map[string]any{"input": 5, "output": 2.5, "cacheRead": "x"}); got != "in 5 / out 2.5 / cacheR 0 / cacheW 0" {
+	input, output := 5.0, 2.5
+	if got := formatViewTokens(&orchd.TokenTotals{Input: &input, Output: &output}); got != "in 5 / out 2.5 / cacheR 0 / cacheW 0" {
 		t.Fatalf("record: %q", got)
 	}
 }

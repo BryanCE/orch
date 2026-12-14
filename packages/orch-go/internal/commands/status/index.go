@@ -26,6 +26,25 @@ type CapacityOutput struct {
 	Line     string              `json:"-"`
 }
 
+// fleetCapacityOf reads orchd's held capacity as the policy measures it, field by field.
+func fleetCapacityOf(capacity wire.CapacityResult) policy.FleetCapacity {
+	var fleet policy.FleetCapacity
+	if capacity.Packs != nil {
+		fleet.Packs = make([]policy.CapacityPack, 0, len(*capacity.Packs))
+		for _, pack := range *capacity.Packs {
+			fleet.Packs = append(fleet.Packs, policy.CapacityPack{Root: policy.CapacityRoot{ID: pack.Root.Id, Name: pack.Root.Name}, Used: pack.Used, Cap: pack.Cap})
+		}
+	}
+	if capacity.Spaces != nil {
+		fleet.Spaces = make([]policy.CapacitySpace, 0, len(*capacity.Spaces))
+		for _, space := range *capacity.Spaces {
+			fleet.Spaces = append(fleet.Spaces, policy.CapacitySpace{Name: space.Name, Used: space.Used, Cap: space.Cap})
+		}
+	}
+	fleet.Total = policy.CapacityTotal{Host: capacity.Total.Host, Used: capacity.Total.Used, Cap: capacity.Total.Cap}
+	return fleet
+}
+
 // capacityLine is the capacity line, from orchd's held capacity.
 func capacityLine(ctx context.Context, services types.Services, orchID *string, settings types.OrchSettings) (CapacityOutput, error) {
 	capacity, err := commands.ReadRpc(ctx, commands.DaemonClientOf(services), wire.CapacityCall(wire.CapacityParams{}), nil)
@@ -33,10 +52,7 @@ func capacityLine(ctx context.Context, services types.Services, orchID *string, 
 		return CapacityOutput{}, err
 	}
 	availableMb := policy.AvailableMemoryMb()
-	fleetCapacity, err := orchjson.Reshape[policy.FleetCapacity](capacity)
-	if err != nil {
-		return CapacityOutput{}, err
-	}
+	fleetCapacity := fleetCapacityOf(capacity)
 	return CapacityOutput{
 		Capacity: capacity,
 		Memory:   CapacityMemory{AvailableMb: availableMb, FloorMb: settings.Fleet.MinFreeMemoryMB},

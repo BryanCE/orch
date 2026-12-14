@@ -212,9 +212,9 @@ func councilSettingsOf(settings types.OrchSettingsCouncil) lib.CouncilSettings {
 
 func wireStop(stop lib.CouncilStopResult) (orchd.CouncilStop, error) {
 	if stop.Stop == string(types.CouncilStopModeRounds) {
-		return orchd.NewCouncilStopRounds(orchd.CouncilStopRounds{Stop: orchd.CouncilStop0Stop(stop.Stop), Rounds: int64(stop.Rounds)})
+		return orchd.NewCouncilStopRounds(orchd.CouncilStopRounds{Stop: orchd.CouncilStopRoundsStop(stop.Stop), Rounds: int64(stop.Rounds)})
 	}
-	return orchd.NewCouncilStopScore(orchd.CouncilStopScore{Stop: orchd.CouncilStop1Stop(stop.Stop), TargetScore: stop.TargetScore, Patience: int64(stop.Patience)})
+	return orchd.NewCouncilStopScore(orchd.CouncilStopScore{Stop: orchd.CouncilStopScoreStop(stop.Stop), TargetScore: stop.TargetScore, Patience: int64(stop.Patience)})
 }
 
 // stoppedBecause is why a council takes no next round, or nil while it goes on. A round still
@@ -440,10 +440,11 @@ func CouncilRound(ctx context.Context, state *server.DaemonState, params wire.Co
 	if !carried {
 		return none, refusal.Die("a council's round names its convener, and this request carried no caller")
 	}
-	callerParams, err := orchjson.Reshape[selfhandler.CallerSelfParams](map[string]json.RawMessage{"caller": caller})
-	if err != nil {
+	var callerValue orchd.Caller
+	if err := json.Unmarshal(caller, &callerValue); err != nil {
 		return none, err
 	}
+	callerParams := selfhandler.CallerSelfParams{Caller: callerValue}
 	self, err := selfhandler.CallerSelf(ctx, db, callerParams)
 	if err != nil {
 		return none, err

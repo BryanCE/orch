@@ -66,7 +66,7 @@ func headlessBackend() (types.Backend[types.HeadlessHandle], error) {
 
 // Enqueue adds tasks to the queue and wakes the work loop.
 func Enqueue(ctx context.Context, state *server.DaemonState, params wire.EnqueueParams) (wire.EnqueueResult, error) {
-	scope := types.TaskScopeSelection{AgentId: params.Scope.AgentID, PackId: params.Scope.PackID, SpaceId: params.Scope.SpaceID}
+	scope := types.TaskScopeSelection{AgentId: params.Scope.AgentId, PackId: params.Scope.PackId, SpaceId: params.Scope.SpaceId}
 	tasks, err := queue.AddTasks(ctx, state.Store.Get(), params.Texts, params.Opts, params.EnqueuedBy, scope)
 	if err != nil {
 		return wire.EnqueueResult{}, err
@@ -665,8 +665,8 @@ func RecordAgentQuestion(ctx context.Context, db *store.Store, params wire.Quest
 
 // DropAgentQuestion drops a question an agent asked.
 func DropAgentQuestion(ctx context.Context, db *store.Store, params wire.DropQuestionParams) (wire.DropQuestionResult, error) {
-	err := changeQuestion(ctx, db, params.AgentID, func() error {
-		return db.DropQuestion(ctx, params.QuestionID, time.Now().UnixMilli())
+	err := changeQuestion(ctx, db, params.AgentId, func() error {
+		return db.DropQuestion(ctx, params.QuestionId, time.Now().UnixMilli())
 	})
 	if err != nil {
 		return wire.DropQuestionResult{}, err
@@ -677,13 +677,13 @@ func DropAgentQuestion(ctx context.Context, db *store.Store, params wire.DropQue
 // AwaitAnswer holds one request open until its question settles or the caller's wait elapses.
 func AwaitAnswer(ctx context.Context, db *store.Store, params wire.AwaitAnswerParams) (wire.AwaitAnswerResult, error) {
 	var last orchd.AwaitAnswerResult
-	settled, err := server.QuestionWaiters.SettledWithin(ctx, []string{params.AgentID}, time.Duration(params.WaitMs)*time.Millisecond, func() (bool, error) {
-		row, err := db.QuestionByID(ctx, params.QuestionID)
+	settled, err := server.QuestionWaiters.SettledWithin(ctx, []string{params.AgentId}, time.Duration(params.WaitMs)*time.Millisecond, func() (bool, error) {
+		row, err := db.QuestionByID(ctx, params.QuestionId)
 		if err != nil {
 			return false, err
 		}
-		if row == nil || row.AgentID != params.AgentID {
-			return false, fmt.Errorf("question %s is not a question of %s", params.QuestionID, params.AgentID)
+		if row == nil || row.AgentID != params.AgentId {
+			return false, fmt.Errorf("question %s is not a question of %s", params.QuestionId, params.AgentId)
 		}
 		if row.AnsweredAt == nil {
 			return false, nil

@@ -7,7 +7,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"os"
 	"sort"
 	"strings"
@@ -54,9 +53,28 @@ func subjectOf(invocation cli.Invocation, text string) (string, error) {
 	return workerprompt.TaskWithReferences(text, references), nil
 }
 
-// stopOf reads the stop rule orchd answered with.
+// stopOf reads the stop rule orchd answered with, one field per rule.
 func stopOf(stop orchd.CouncilStop) (council.CouncilStopResult, error) {
-	return orchjson.Reshape[council.CouncilStopResult](stop)
+	kind, err := stop.Kind()
+	if err != nil {
+		return council.CouncilStopResult{}, err
+	}
+	switch kind {
+	case orchd.CouncilStopKindRounds:
+		rounds, err := stop.AsRounds()
+		if err != nil {
+			return council.CouncilStopResult{}, err
+		}
+		return council.CouncilStopResult{Stop: string(rounds.Stop), Rounds: int(rounds.Rounds)}, nil
+	case orchd.CouncilStopKindScore:
+		score, err := stop.AsScore()
+		if err != nil {
+			return council.CouncilStopResult{}, err
+		}
+		return council.CouncilStopResult{Stop: string(score.Stop), TargetScore: score.TargetScore, Patience: int(score.Patience)}, nil
+	default:
+		return council.CouncilStopResult{}, fmt.Errorf("council stop %q is not rounds or score", kind)
+	}
 }
 
 func deliveryOf(key, member, id string, ack orchd.DeliveryAck, action shared.DeliveryAction) shared.Delivery {

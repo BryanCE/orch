@@ -60,7 +60,7 @@ function cleanWorktrees(directory: OrchDir, config: WorktreeConfig, from: string
   try {
     root = repositoryCommonRoot(from);
   } catch (error: unknown) {
-    return { refused: errorMessage(error) };
+    return { outcome: "refused", refused: errorMessage(error) };
   }
   const baseBranch = checkedOutBranch(root);
   const worktrees = listAgentWorktrees(root, config.branch_prefix);
@@ -69,7 +69,7 @@ function cleanWorktrees(directory: OrchDir, config: WorktreeConfig, from: string
   const cleaned = worktrees
     .filter((worktree) => !liveWorktreeOwner(worktree, live))
     .map((worktree) => cleanOneWorktree(provider, root, baseBranch, worktree, all, logger));
-  return { found: worktrees.length, cleaned };
+  return { outcome: "cleaned", found: worktrees.length, cleaned };
 }
 
 /** Bare clean removes what names no agent and closes writes nobody will read.

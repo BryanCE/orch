@@ -4,7 +4,6 @@ import (
 	"context"
 
 	"fmt"
-	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/notify"
@@ -175,23 +174,19 @@ func collapsed(value *string) *string {
 	return &result
 }
 
-func makeNotifyEvent(value any) (orchd.NotifyEvent, error) {
-	return orchjson.Reshape[orchd.NotifyEvent](value)
-}
-
 // TransitionEventFromRow composes a transition event from the agent_status row.
 func TransitionEventFromRow(ctx context.Context, db *store.Store, row orchd.AgentStatusRow, previous orchd.AgentState, state orchd.TransitionState, now time.Time) (orchd.NotifyEvent, error) {
 	base, err := composeBase(ctx, db, row, orchd.AgentState(state), now)
 	if err != nil {
 		return orchd.NotifyEvent{}, err
 	}
-	value := struct {
-		transitionBase
-		Type     string                `json:"type"`
-		OldState orchd.AgentState      `json:"oldState"`
-		NewState orchd.TransitionState `json:"newState"`
-	}{base, "transition", previous, state}
-	return makeNotifyEvent(value)
+	return orchd.NewNotifyEventTransition(orchd.NotifyEventTransition{
+		Agent: base.Agent, Cost: base.Cost, CtxPercent: base.CtxPercent, DispatchId: base.DispatchId,
+		FilesTouched: base.FilesTouched, Holder: base.Holder, Host: base.Host, Key: base.Key,
+		LastError: base.LastError, LastText: base.LastText, Model: base.Model, Name: orchd.PatchSetOrReset(base.Name),
+		NewState: state, OldState: previous, Reason: base.Reason, Space: base.Space, SpawnedBy: base.SpawnedBy,
+		SpawnedByLabel: base.SpawnedByLabel, Tab: base.Tab, Task: base.Task, Tokens: base.Tokens, Ts: base.Ts,
+	})
 }
 
 // AskingEventFromRow composes an asking event from the agent_status row.
@@ -200,15 +195,14 @@ func AskingEventFromRow(ctx context.Context, db *store.Store, row orchd.AgentSta
 	if err != nil {
 		return orchd.NotifyEvent{}, err
 	}
-	value := struct {
-		transitionBase
-		Type     string           `json:"type"`
-		OldState orchd.AgentState `json:"oldState"`
-		NewState string           `json:"newState"`
-		AskCount int64            `json:"askCount"`
-		GaveUp   bool             `json:"gaveUp"`
-	}{base, "asking", previous, "asking", askCount, gaveUp}
-	return makeNotifyEvent(value)
+	return orchd.NewNotifyEventAsking(orchd.NotifyEventAsking{
+		Agent: base.Agent, AskCount: float64(askCount), Cost: base.Cost, CtxPercent: base.CtxPercent,
+		DispatchId: base.DispatchId, FilesTouched: base.FilesTouched, GaveUp: gaveUp, Holder: base.Holder,
+		Host: base.Host, Key: base.Key, LastError: base.LastError, LastText: base.LastText, Model: base.Model,
+		Name: orchd.PatchSetOrReset(base.Name), NewState: orchd.NotifyEvent1NewStateAsking, OldState: previous,
+		Reason: base.Reason, Space: base.Space, SpawnedBy: base.SpawnedBy, SpawnedByLabel: base.SpawnedByLabel,
+		Tab: base.Tab, Task: base.Task, Tokens: base.Tokens, Ts: base.Ts,
+	})
 }
 
 // HarnessEventFromReport returns the event orchd publishes for one event a harness's extension reported, its summary cut at summaryChars.
@@ -224,22 +218,11 @@ func HarnessEventFromReport(ctx context.Context, db *store.Store, key string, re
 	if view.HeldBy != nil {
 		holder = text.NonEmpty(&view.HeldBy.OrchId)
 	}
-	value := struct {
-		Type           string             `json:"type"`
-		Key            string             `json:"key"`
-		Host           orchd.HostIdentity `json:"host"`
-		Space          *string            `json:"space,omitempty"`
-		Agent          string             `json:"agent"`
-		Name           *string            `json:"name"`
-		SpawnedBy      *string            `json:"spawnedBy,omitempty"`
-		Holder         *string            `json:"holder,omitempty"`
-		SpawnedByLabel *string            `json:"spawnedByLabel,omitempty"`
-		Tab            *string            `json:"tab"`
-		Model          *string            `json:"model"`
-		NewState       string             `json:"newState"`
-		Event          string             `json:"event"`
-		Summary        string             `json:"summary"`
-		Ts             string             `json:"ts"`
-	}{"harness", key, view.Environment.Host, view.Environment.Space, view.Name, stringPointer(view.Name), text.NonEmpty(view.SpawnedBy), holder, text.NonEmpty(view.SpawnedByName), nil, nil, "harness", reported.Event, text.Truncate(util.Collapse(reported.Summary), summaryChars), time.UnixMilli(int64(reported.At)).UTC().Format("2006-01-02T15:04:05.000Z")}
-	return makeNotifyEvent(value)
+	return orchd.NewNotifyEventHarness(orchd.NotifyEventHarness{
+		Agent: stringPointer(view.Name), Event: reported.Event, Holder: holder, Host: view.Environment.Host, Key: key,
+		Model: nil, Name: orchd.PatchSetOrReset(stringPointer(view.Name)), NewState: orchd.NotifyEvent4NewStateHarness,
+		Space: view.Environment.Space, SpawnedBy: text.NonEmpty(view.SpawnedBy), SpawnedByLabel: text.NonEmpty(view.SpawnedByName),
+		Summary: text.Truncate(util.Collapse(reported.Summary), summaryChars), Tab: nil,
+		Ts: time.UnixMilli(int64(reported.At)).UTC().Format("2006-01-02T15:04:05.000Z"),
+	})
 }

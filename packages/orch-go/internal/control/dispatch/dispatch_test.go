@@ -46,7 +46,7 @@ func TestRunAdapterCommandNamesTheBinaryOnFailure(t *testing.T) {
 }
 
 func TestBridgeDeliveryCarriesTheIdAndMessage(t *testing.T) {
-	delivery, err := bridgeDelivery("d1", orchd.BridgeDeliveryMessage1{Action: orchd.BridgeDeliveryMessage1ActionMessage, Text: "hi"})
+	delivery, err := bridgeDelivery("d1", orchd.BridgeMessageMessage{Action: orchd.BridgeMessageMessageActionMessage, Text: "hi"}, (*orchd.BridgeMessage).FromBridgeMessageMessage)
 	if err != nil {
 		t.Fatalf("bridgeDelivery: %v", err)
 	}

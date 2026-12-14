@@ -1,5 +1,5 @@
-// Package session reads harness session files and derives their current conversation state.
-package session
+// Package adapters includes session parsing for harness adapters.
+package adapters
 
 import (
 	"os"
@@ -125,6 +125,7 @@ func ParseSession(sessionPath *string) SessionData {
 	data.Thinking = state.lastThinkChange
 	return data
 }
+
 func first(a, b *string) *string {
 	if a != nil {
 		return a

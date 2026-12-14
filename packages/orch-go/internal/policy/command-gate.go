@@ -6,12 +6,13 @@ import (
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 // HeldLocksEnv is the env var the wrapper exports to its child: the patterns an ancestor already holds.
-const HeldLocksEnv = "ORCH_HELD_LOCKS"
+const HeldLocksEnv = orchd.EnvHeldLocks
 
 // CommandPatternMessage explains the literal words accepted as a locked or gated command.
 const CommandPatternMessage = "a locked or gated command is the literal words of the command, like `bun test`: no prose, no `*`, no `<file>`, no parentheses or commas"

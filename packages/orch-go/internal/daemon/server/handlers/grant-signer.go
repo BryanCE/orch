@@ -81,18 +81,18 @@ func signerSetResultOf(step signerSetStep) (wire.GrantSignerSetResult, error) {
 	switch step.State {
 	case "needs-approval":
 		return orchd.NewGrantSignerSetResultNeedsApproval(orchd.GrantSignerSetResultNeedsApproval{
-			RequestId: step.RequestID, State: orchd.GrantSignerSetResult0State(step.State),
+			RequestId: step.RequestID, State: orchd.GrantSignerSetResultNeedsApprovalState(step.State),
 		})
 	case "ready":
 		return orchd.NewGrantSignerSetResultReady(orchd.GrantSignerSetResultReady{
-			KeyName: step.KeyName, State: orchd.GrantSignerSetResult1State(step.State),
+			KeyName: step.KeyName, State: orchd.GrantSignerSetResultReadyState(step.State),
 		})
 	case "set":
 		if step.Signing == nil {
 			return wire.GrantSignerSetResult{}, errors.New("signer result is missing its signing view")
 		}
 		return orchd.NewGrantSignerSetResultSet(orchd.GrantSignerSetResultSet{
-			Signing: *step.Signing, State: orchd.GrantSignerSetResult2State(step.State),
+			Signing: *step.Signing, State: orchd.GrantSignerSetResultSetState(step.State),
 		})
 	default:
 		return wire.GrantSignerSetResult{}, fmt.Errorf("unknown signer state %q", step.State)
@@ -117,14 +117,14 @@ func signerTestResultOf(outcome signerTestOutcome) (wire.GrantTestResult, error)
 		}
 		return orchd.NewGrantTestResultAsked(orchd.GrantTestResultAsked{
 			RequestId: *outcome.RequestID, Signer: orchd.SignerKind(*outcome.Signer),
-			State: orchd.GrantTestResult0State(outcome.State), Test: *outcome.Test,
+			State: orchd.GrantTestResultAskedState(outcome.State), Test: *outcome.Test,
 		})
 	case "used":
 		if outcome.Accepted == nil {
 			return wire.GrantTestResult{}, errors.New("used signer test result is missing its acceptance")
 		}
 		return orchd.NewGrantTestResultUsed(orchd.GrantTestResultUsed{
-			Accepted: *outcome.Accepted, State: orchd.GrantTestResult1State(outcome.State),
+			Accepted: *outcome.Accepted, State: orchd.GrantTestResultUsedState(outcome.State),
 		})
 	default:
 		return wire.GrantTestResult{}, fmt.Errorf("unknown signer test state %q", outcome.State)

@@ -14,7 +14,6 @@ import type { PipesProvider } from "../../types/pipes.ts";
 import type { DaemonServices } from "../../types/services.ts";
 import type { WakeSignal } from "./wake.ts";
 import { phaseClock } from "./phase-clock.ts";
-import type { LoopWatchdog } from "./loop-watchdog.ts";
 import type { HostLinks } from "../../hosts/link.ts";
 import type { Receipts } from "./receipts.ts";
 import { recordedProcessIsLive } from "../../process-place.ts";
@@ -42,7 +41,6 @@ export interface DaemonState {
   readonly outboxController: AbortController;
   /** Runs a liveness pass now, for a death orchd sees itself; the interval runs the same pass. */
   livenessTick?: { pass(): void; stop(): void };
-  loopWatchdog: LoopWatchdog | undefined;
   /** The SSH links to every host settings names. */
   readonly hosts: HostLinks;
   /** What this orchd answered to requests linked hosts sent to be done once. */

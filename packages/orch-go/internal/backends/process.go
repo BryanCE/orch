@@ -3,6 +3,7 @@ package backends
 import (
 	"context"
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"os"
 	"os/exec"
 
@@ -103,7 +104,9 @@ func startLocalProcess(request types.StartRequest) (types.StartedProcess, error)
 	}
 	cmd.Env = mergedEnvironment(request.Env)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = nil, nil, nil
-	ConfigureDetached(cmd, request.Detached == nil || *request.Detached)
+	if request.Detached == nil || *request.Detached {
+		run.Detach(cmd)
+	}
 	if err := cmd.Start(); err != nil {
 		return types.StartedProcess{}, err
 	}

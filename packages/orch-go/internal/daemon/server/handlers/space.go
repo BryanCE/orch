@@ -224,5 +224,5 @@ func FocusSpace(ctx context.Context, state *server.DaemonState, params wire.Spac
 	if err := role.Focus(ctx, coordinate); err != nil {
 		return wire.SpaceFocusResult{}, err
 	}
-	return orchd.NewSpaceFocusResultFocused(orchd.SpaceFocusResult1{Outcome: orchd.Focused, Space: orchd.SpaceRow{Id: space.Id, Name: space.Name}})
+	return orchd.NewSpaceFocusResultFocused(orchd.SpaceFocusResultFocused{Outcome: orchd.Focused, Space: orchd.SpaceRow{Id: space.Id, Name: space.Name}})
 }

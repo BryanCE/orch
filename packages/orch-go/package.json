@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "bun ../orch/scripts/check-parity.ts && bun ../orch/scripts/check-timers.ts && go vet ./... && go run ./tools/dupes && go run ./tools/layers && go run ./tools/seams && go run ./tools/unitctx && go run ./cmd/apigen -check && go test ./...",
+    "check": "go run ./tools/step -full",
+    "step": "go run ./tools/step",
     "protocol": "go run ./cmd/apigen",
     "dupes:prune": "go run ./tools/dupes -prune"
   }

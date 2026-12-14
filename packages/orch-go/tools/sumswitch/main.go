@@ -3,15 +3,13 @@
 // implement it) or a named string or integer type with two or more constants. Go's compiler does not
 // check such a switch, so a new variant compiles with no case for it. A default clause does not excuse a
 // missing member. The switches that predate the gate live in sumswitch-baseline.json, which only shrinks.
-package main
+package sumswitch
 
 import (
-	"flag"
 	"fmt"
 	"go/ast"
 	"go/types"
 	"io"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -22,23 +20,19 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/tools/loader"
 )
 
-// scanned are the package patterns whose non-test, hand-written Go files the rule covers.
-var scanned = []string{"./cmd/...", "./internal/..."}
-
-func main() {
-	path := flag.String("baseline", "sumswitch-baseline.json", "the switches that predate the gate")
-	prune := flag.Bool("prune", false, "delete baseline lines gone from the code")
-	flag.Parse()
-	os.Exit(check(".", *path, *prune, os.Stdout))
-}
-
-// check runs the rule on the module at root, writes its findings to out, and returns the exit code.
+// check loads the module at root and runs the rule on it.
 func check(root string, baselinePath string, prune bool, out io.Writer) int {
-	loaded, err := loader.Load(root, false, scanned...)
+	module, err := loader.LoadModule(root)
 	if err != nil {
 		fmt.Fprintf(out, "check:sumswitch FAIL %v\n", err)
 		return 1
 	}
+	return Check(module, baselinePath, prune, out)
+}
+
+// Check runs the rule on module, writes its findings to out, and returns the exit code.
+func Check(module loader.Module, baselinePath string, prune bool, out io.Writer) int {
+	root, loaded := module.Root, module.Shipped()
 	if !filepath.IsAbs(baselinePath) {
 		baselinePath = filepath.Join(root, baselinePath)
 	}
@@ -54,7 +48,7 @@ func check(root string, baselinePath string, prune bool, out io.Writer) int {
 		Shape:    `"<file> <function>: <type> lacks <members>"`,
 		Found:    found,
 		Summary:  fmt.Sprintf("%d switches over closed types (%d type switches, %d value switches)", counts.typeSwitches+counts.valueSwitches, counts.typeSwitches, counts.valueSwitches),
-		PruneCmd: "go run ./tools/sumswitch -prune",
+		PruneCmd: "go run ./tools/typed -prune",
 	}, prune)
 }
 
@@ -138,7 +132,7 @@ func (s *scan) findings(root string, loaded []*packages.Package) ([]gate.Finding
 			if err != nil {
 				return nil, total, err
 			}
-			if !loader.HandWritten(name) {
+			if !loader.Scanned(name) {
 				continue
 			}
 			for _, declaration := range file.Decls {

@@ -33,3 +33,32 @@ func IsTest(name string) bool { return strings.HasSuffix(name, "_test.go") }
 func HandWritten(name string) bool {
 	return strings.HasSuffix(name, ".go") && !IsTest(name) && !strings.HasSuffix(name, ".gen.go")
 }
+
+// Module is every package of one module, loaded one time with its tests.
+type Module struct {
+	Root string
+	All  []*packages.Package
+}
+
+// LoadModule loads every package of the module at root, with its tests.
+func LoadModule(root string) (Module, error) {
+	loaded, err := Load(root, true, "./...")
+	return Module{Root: root, All: loaded}, err
+}
+
+// Shipped is the module's packages as they ship: no test variant of a package, no test binary.
+func (m Module) Shipped() []*packages.Package {
+	shipped := []*packages.Package{}
+	for _, pkg := range m.All {
+		if pkg.ID == pkg.PkgPath && !strings.HasSuffix(pkg.ID, ".test") {
+			shipped = append(shipped, pkg)
+		}
+	}
+	return shipped
+}
+
+// Scanned reports whether the file at name, relative to the module root, is code the rules cover: a
+// hand-written file of a command or of an internal package.
+func Scanned(name string) bool {
+	return HandWritten(name) && (strings.HasPrefix(name, "cmd/") || strings.HasPrefix(name, "internal/"))
+}

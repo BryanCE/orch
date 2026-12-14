@@ -13,47 +13,54 @@ Goal: the Go code in `packages/orch-go` matches the spec in `go-port/plan.md`, i
 
 ## Guards
 
-A guard is a lint rule or a check that `bun check` runs. No hook runs a guard. A ready-made linter does the job where one exists; our own analyzer does it where none exists.
+A guard is a lint rule or a check. No hook runs a guard. A ready-made linter does the job where one exists; our own check does it where none exists.
 
-- A guard goes on for the whole tree in the final commit of the chunk that fixes its problem. A guard that is on has no exclusion and no baseline.
-- A problem with no chunk done yet is held by a count per package that only goes down.
-- Ready-made linters run through `golangci-lint`, with one config file, `packages/orch-go/.golangci.yml`. `golangci-lint` is not installed. The module is `go 1.26.0`, so the linter binary must be built with Go 1.26 or later.
+- `bun run step:go` is the gate for one Go edit: the type check, then each guard at the same time, then the tests of the touched packages and of their importers. It takes about two minutes.
+- `bun run check:go` is the full gate: the step gate, the two parity scripts, and each test.
+- Each guard holds a baseline of what it found when it landed. A baseline only goes down. A new finding fails the gate.
+- A guard has no baseline line left when the chunk that fixes its problem is done. The final commit of the chunk deletes the baseline file.
+- To lower a baseline after a fix: `go run ./tools/typed -prune`, `go run ./tools/habits -prune`, `go run ./tools/lint -prune`, `go run ./tools/twins -prune`.
 
-| Problem | Guard | Source |
+| Problem | Guard | Left now |
 |---|---|---|
-| A test goes around the interface | `testpackage`: each test file is `package x_test` | ready-made |
-| A switch on a closed kind lacks a case | `exhaustive`, with `default-signifies-exhaustive: false` | ready-made |
-| A type switch on a sum type lacks a case | `gochecksumtype`, with `default-signifies-exhaustive: false` | ready-made |
-| A type assertion with no check | `forcetypeassert` | ready-made |
-| `panic` and `recover` outside `main` | `forbidigo` | ready-made |
-| A mutable package variable | `gochecknoglobals` | ready-made |
-| A large interface, or a function that returns one | `interfacebloat`, `ireturn` | ready-made |
-| A parameter or a function that nothing uses | `unparam`, `unused` | ready-made |
-| A dropped error | `errcheck` | ready-made |
-| `any` where a type exists | `tools/habits` | ours, written |
-| A struct field that is a pointer to a string, a bool or a number | `tools/habits` | ours, written |
-| A `Deps` struct | `tools/habits` | ours, written |
-| An interface with one implementation | an analyzer | ours, not written |
-| A function that only forwards its parameters | an analyzer | ours, not written |
-| An exported name with no user in another package | `tools/exported` | ours, written |
-| `nil` for a function parameter | `tools/nilfunc` | ours, written |
-| A hand struct with the keys of a generated type | a test in `internal/apigen` | ours, not written |
-| An id that is a plain `string` | an analyzer | ours, not written |
-| A store call outside its unit of work | `tools/unitctx` | ours, in `check` |
-| A client import of server code, SQL outside the store | `tools/layers` | ours, in `check` |
-| Two functions with the same body | `tools/dupes` | ours, in `check` |
+| A test goes around the interface | `testpackage` in `tools/lint` | 738 |
+| A dropped error | `errcheck` in `tools/lint` | 304 |
+| A mutable package variable | `gochecknoglobals` in `tools/lint` | 282 |
+| A function that returns an interface | `ireturn` in `tools/lint` | 246 |
+| A switch on a closed kind lacks a case | `exhaustive` in `tools/lint`, `tools/sumswitch` | 60, 40 |
+| `panic` and `recover` | `forbidigo` in `tools/lint`, `tools/habits` | 41 |
+| A type assertion with no check | `forcetypeassert` in `tools/lint` | 29 |
+| A parameter or a function that nothing uses | `unparam`, `unused` in `tools/lint` | 14, 12 |
+| A large interface | `interfacebloat` in `tools/lint` | 5 |
+| `any` where a type exists | `tools/habits` | 355 |
+| A type assertion | `tools/habits` | 117 |
+| A struct field that is a pointer to a string, a bool or a number | `tools/habits` | 669 |
+| An id that is a plain `string` | `tools/habits` | 563 |
+| A function that only forwards its parameters | `tools/habits` | 42 |
+| A `Deps` struct | `tools/habits` | 14 |
+| A type changed through JSON (`Reshape`) | `tools/habits` | 2 |
+| A hand struct with the keys of a generated type | `tools/twins` | 37 |
+| An interface with one implementation | `tools/oneimpl` | 61 |
+| An exported name with no user in another package | `tools/exported` | 91 packages |
+| `nil` for a function parameter | `tools/nilfunc` | 26 |
+| A float printed with `%v` | `tools/floatverb` | 8 |
+| A store call outside its unit of work | `tools/unitctx` | 0 |
+| A client import of server code, SQL outside the store | `tools/layers` | 1 |
+| Two functions with the same body | `tools/dupes` | 0 |
+
+The ready-made linters run from `packages/orch-go/.golangci.yml`, through `golangci-lint` v2.16.0, which `tools/lint` builds with the Go version of the module.
 
 ## Chunk 1. One type set
 
-Problem: `internal/types` states by hand a shape that `internal/orchd` generates. 61 hand structs have a generated twin, and conversion code joins the two sets.
+Problem: hand-written code states a shape that `internal/orchd` generates. 37 hand structs have a generated twin, and conversion code joins the two sets.
 
 Size: one chunk, 1 to 3 pieces, one fast pass, 1 or 2 commits before the final commit.
 
 Pattern: `type X = orchd.Y` in `internal/types`. The hand struct and its conversion code are deleted. A caller that used a different field name or type is changed in the same piece.
 
-Check: a test in `internal/apigen` fails when `internal/types` declares a struct with 80% or more of the JSON keys of a generated type. The test's output is also the work list.
+Check: `tools/twins` fails when a hand-written struct has 80% or more of the JSON keys of a generated type. `twins-baseline.json` is the work list: 37 twins, in `internal/types` and in 8 other packages.
 
-- [ ] 1a. Write the check. Its first run prints each of the 61 twins.
+- [x] 1a. Write the check.
 - [ ] 1b. Alias the twins with the same fields. Known: `CreatedAgent`, `CreatedGroup`, `FleetNames`, `GuardSigner`, `ModelRow`, `NotifierConfigField`, `HarnessResolvedModel`, `IgnoredPresenceRecord`, `DoctorBackendReport`.
 - [ ] 1c. Alias the twins that drifted, and change their callers: `Peer` (callers move to `PeerStatus`), `AgentWorktree` (delete `WorktreeProviderId`), `HarnessContextUsage`, `DaemonLock`, `GuardChallenge`, `SpawnRegistration`.
 - [ ] Final: tests, checks, fix, commit.
@@ -69,7 +76,7 @@ Waits for another chunk:
 
 ## Chunk 2. No `any`
 
-Problem: `any` holds a value where a type exists. 565 uses in hand-written code, 46 of them `map[string]any`.
+Problem: `any` holds a value where a type exists. 355 uses in hand-written code; a type parameter does not count.
 
 Size: one chunk, split into sub-sets by cause. Each sub-set is small enough for one fast pass.
 
@@ -84,9 +91,9 @@ Patterns, one per cause:
 | An element of a container that works for each type | A type parameter |
 | Arguments for `database/sql` or a format call | `...any` stays, in the one function that calls the library |
 
-Check: a count of `any` per package that only goes down.
+Check: `tools/habits` holds the count of `any` per package in `habits-baseline.json`.
 
-- [ ] 2a. Classify each of the 565 uses into one row of the table, by script. The classes are the sub-sets.
+- [ ] 2a. Classify each of the 355 uses into one row of the table, by script. The classes are the sub-sets.
 - [ ] 2b. One piece per sub-set. Where the uses are now:
 
 | Package | `any` |
@@ -136,5 +143,3 @@ Proof of the spec:
 - No test stops one orchd and starts the other on the same orch dir.
 - `parity-baseline.json` holds two modules.
 - Not every verb is compared through both binaries.
-
-Not committed: `tools/habits`, `tools/step`, and edits to `tools/gate`, `tools/loader`, `nilfunc`, `sumswitch`, `exported`, `dupes`. One `tools/habits` test is red. They wait for Bryan's word.

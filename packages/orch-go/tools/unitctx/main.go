@@ -2,27 +2,34 @@
 // type context.Context is the literal's own context parameter, or a variable assigned in that body from a
 // call that takes it. Any other context there, context.Background(), a field, an outer variable, is a call
 // that does not join the unit of work, and waits on it. The rule has no baseline.
-package main
+package unitctx
 
 import (
 	"fmt"
 	"go/ast"
 	"go/types"
 	"io"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/tools/gate"
 	"github.com/BryanCE/orch/packages/orch-go/tools/loader"
 	"golang.org/x/tools/go/packages"
 )
 
-func main() { os.Exit(check(".", os.Stdout)) }
-
-// check runs the rule on the module at root, writes its findings to out, and returns the exit code.
+// check loads the module at root and runs the rule on it.
 func check(root string, out io.Writer) int {
-	found, err := foreignContexts(root)
+	module, err := loader.LoadModule(root)
+	if err != nil {
+		fmt.Fprintf(out, "check:unitctx FAIL %v\n", err)
+		return 1
+	}
+	return Check(module, out)
+}
+
+// Check runs the rule on module, writes its findings to out, and returns the exit code.
+func Check(module loader.Module, out io.Writer) int {
+	found, err := foreignContexts(module)
 	if err != nil {
 		fmt.Fprintf(out, "check:unitctx FAIL %v\n", err)
 		return 1
@@ -38,26 +45,18 @@ func check(root string, out io.Writer) int {
 }
 
 // foreignContexts is each "<file>:<line>: <expression>" that passes a context other than the unit's.
-func foreignContexts(root string) ([]string, error) {
-	loaded, err := loader.Load(root, true, "./...")
-	if err != nil {
-		return nil, err
-	}
-	absolute, err := filepath.Abs(root)
-	if err != nil {
-		return nil, err
-	}
+func foreignContexts(module loader.Module) ([]string, error) {
 	found := []string{}
-	for _, pkg := range loaded {
+	for _, pkg := range module.All {
 		for _, file := range pkg.Syntax {
 			position := pkg.Fset.Position(file.Pos())
-			name, err := filepath.Rel(absolute, position.Filename)
+			name, err := gate.File(module.Root, position.Filename)
 			if err != nil {
 				return nil, err
 			}
 			for _, expression := range foreignInFile(pkg, file) {
 				line := pkg.Fset.Position(expression.Pos()).Line
-				found = append(found, fmt.Sprintf("%s:%d: %s", filepath.ToSlash(name), line, types.ExprString(expression)))
+				found = append(found, fmt.Sprintf("%s:%d: %s", name, line, types.ExprString(expression)))
 			}
 		}
 	}

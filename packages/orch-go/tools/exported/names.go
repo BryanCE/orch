@@ -1,4 +1,4 @@
-package main
+package exported
 
 import (
 	"cmp"
@@ -57,15 +57,12 @@ type declared struct {
 }
 
 // measure is every exported name declared under internal in the module at root, classified.
-func measure(root string) ([]name, error) {
-	absolute, err := filepath.Abs(root)
+func measure(module loader.Module) ([]name, error) {
+	absolute, err := filepath.Abs(module.Root)
 	if err != nil {
 		return nil, err
 	}
-	loaded, err := loader.Load(root, true, "./...")
-	if err != nil {
-		return nil, err
-	}
+	loaded := module.All
 	whole := wholePackages(loaded)
 	declarations := declarationsOf(whole, absolute)
 	references := referencesOf(loaded, absolute)

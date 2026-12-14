@@ -1,4 +1,4 @@
-package main
+package sumswitch
 
 import (
 	"bytes"
@@ -130,5 +130,6 @@ func copyFixture(t *testing.T) string {
 }
 
 func loadForTest(root string) ([]*packages.Package, error) {
-	return loader.Load(root, false, scanned...)
+	module, err := loader.LoadModule(root)
+	return module.Shipped(), err
 }

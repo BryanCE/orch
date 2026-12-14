@@ -4,6 +4,8 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -28,16 +30,20 @@ var typeCheck = check{"vet", []string{"go", "vet", "./..."}}
 var ratchets = []check{
 	{"apigen", []string{"go", "run", "./cmd/apigen", "-check"}},
 	{"dupes", []string{"go", "run", "./tools/dupes"}},
-	{"exported", []string{"go", "run", "./tools/exported"}},
 	{"habits", []string{"go", "run", "./tools/habits"}},
 	{"layers", []string{"go", "run", "./tools/layers"}},
-	{"nilfunc", []string{"go", "run", "./tools/nilfunc"}},
+	{"lint", []string{"go", "run", "./tools/lint"}},
+	{"seams", []string{"go", "run", "./tools/seams"}},
+	{"timers", []string{"bun", "../orch/scripts/check-timers.ts"}},
+	{"twins", []string{"go", "run", "./tools/twins"}},
+	{"typed", []string{"go", "run", "./tools/typed"}},
+}
+
+// pairing are the checks that hold Go to TypeScript. They read what a Go edit does not change and take
+// more than a minute each, so only the full gate runs them.
+var pairing = []check{
 	{"parity", []string{"bun", "../orch/scripts/check-parity.ts"}},
 	{"parity-cases", []string{"bun", "../orch/scripts/parity-cases.ts"}},
-	{"seams", []string{"go", "run", "./tools/seams"}},
-	{"sumswitch", []string{"go", "run", "./tools/sumswitch"}},
-	{"timers", []string{"bun", "../orch/scripts/check-timers.ts"}},
-	{"unitctx", []string{"go", "run", "./tools/unitctx"}},
 }
 
 // outcome is what one check printed, its exit state and how long it ran.
@@ -49,7 +55,7 @@ type outcome struct {
 }
 
 func main() {
-	full := flag.Bool("full", false, "test every package, not only the touched packages and their importers")
+	full := flag.Bool("full", false, "run the pairing checks too, and test every package")
 	flag.Parse()
 	os.Exit(run(".", *full, os.Stdout))
 }
@@ -62,18 +68,22 @@ func run(root string, full bool, out io.Writer) int {
 		return 1
 	}
 	failed := false
-	for _, each := range executeAll(root, ratchets) {
+	checks := ratchets
+	if full {
+		checks = slices.Concat(ratchets, pairing)
+	}
+	for _, each := range executeAll(root, checks) {
 		failed = report(out, each) || failed
 	}
-	tests, err := testCheck(root, full)
+	tested, err := packagesUnderTest(root, full)
 	if err != nil {
 		fmt.Fprintf(out, "step FAIL %v\n", err)
 		return 1
 	}
-	if len(tests.argv) == 0 {
+	if len(tested) == 0 {
 		fmt.Fprintln(out, "step: ok    test          no Go package changed")
 	} else {
-		failed = report(out, execute(root, tests)) || failed
+		failed = report(out, execute(root, check{"test", append([]string{"go", "test"}, tested...)})) || failed
 	}
 	if failed {
 		fmt.Fprintf(out, "step FAIL in %s\n", time.Since(started).Round(time.Second))
@@ -88,6 +98,10 @@ func execute(root string, each check) outcome {
 	command := exec.Command(each.argv[0], each.argv[1:]...)
 	command.Dir = root
 	printed, err := command.CombinedOutput()
+	var exited *exec.ExitError
+	if err != nil && !errors.As(err, &exited) {
+		printed = fmt.Appendf(printed, "\n%s did not start: %v", each.argv[0], err)
+	}
 	return outcome{check: each, printed: string(bytes.TrimSpace(printed)), failed: err != nil, elapsed: time.Since(started)}
 }
 
@@ -102,38 +116,38 @@ func executeAll(root string, checks []check) []outcome {
 	return outcomes
 }
 
-// report writes one line for a check that passed, and everything a failed check printed. It returns
-// whether the check failed.
+// report writes one line for a check that passed, with each summary line it printed, and everything a
+// failed check printed. It returns whether the check failed.
 func report(out io.Writer, done outcome) bool {
 	seconds := done.elapsed.Round(100 * time.Millisecond)
 	if done.failed {
 		fmt.Fprintf(out, "step: FAIL  %-13s %s\n%s\n", done.check.name, seconds, done.printed)
 		return true
 	}
-	last := done.printed[strings.LastIndex(done.printed, "\n")+1:]
-	fmt.Fprintf(out, "step: ok    %-13s %-6s %s\n", done.check.name, seconds, last)
+	fmt.Fprintf(out, "step: ok    %-13s %s\n", done.check.name, seconds)
+	for line := range strings.Lines(done.printed) {
+		if summary, isSummary := strings.CutPrefix(strings.TrimSpace(line), "check:"); isSummary {
+			fmt.Fprintf(out, "            %s\n", summary)
+		}
+	}
 	return false
 }
 
-// testCheck is the test run of the gate: every package when full is set, else the touched packages and
-// the packages that import them. It has no argv when nothing is to test.
-func testCheck(root string, full bool) (check, error) {
+// packagesUnderTest is what the gate tests: every package when full is set, else the touched packages
+// and the packages that import them.
+func packagesUnderTest(root string, full bool) ([]string, error) {
 	if full {
-		return check{"test", []string{"go", "test", "./..."}}, nil
+		return []string{"./..."}, nil
 	}
 	touched, err := touchedDirs(root)
 	if err != nil || len(touched) == 0 {
-		return check{name: "test"}, err
+		return nil, err
 	}
 	packages, err := listPackages(root)
 	if err != nil {
-		return check{}, err
+		return nil, err
 	}
-	tested := packagesToTest(packages, touched)
-	if len(tested) == 0 {
-		return check{name: "test"}, nil
-	}
-	return check{"test", append([]string{"go", "test"}, tested...)}, nil
+	return packagesToTest(packages, touched), nil
 }
 
 // touchedDirs is each directory under root with a Go file that differs from the last commit or that git
@@ -161,27 +175,34 @@ func touchedDirs(root string) ([]string, error) {
 	return slices.Compact(dirs), nil
 }
 
-// goPackage is one package of the module: its import path, its directory, and each import of its code
-// and of its tests.
+// goPackage is one package of the module, as `go list -json` states it.
 type goPackage struct {
-	path    string
-	dir     string
-	imports []string
+	ImportPath   string
+	Dir          string
+	Imports      []string
+	TestImports  []string
+	XTestImports []string
+}
+
+// imports reports whether the package's code or its tests import path.
+func (p goPackage) imports(path string) bool {
+	return slices.Contains(p.Imports, path) || slices.Contains(p.TestImports, path) || slices.Contains(p.XTestImports, path)
 }
 
 func listPackages(root string) ([]goPackage, error) {
-	command := exec.Command("go", "list", "-f", `{{.ImportPath}}|{{.Dir}}|{{join .Imports ","}},{{join .TestImports ","}},{{join .XTestImports ","}}`, "./...")
+	command := exec.Command("go", "list", "-json=ImportPath,Dir,Imports,TestImports,XTestImports", "./...")
 	command.Dir = root
 	listed, err := command.Output()
 	if err != nil {
 		return nil, fmt.Errorf("go list: %w", err)
 	}
 	packages := []goPackage{}
-	for line := range strings.Lines(string(listed)) {
-		fields := strings.SplitN(strings.TrimSpace(line), "|", 3)
-		if len(fields) == 3 {
-			packages = append(packages, goPackage{path: fields[0], dir: fields[1], imports: strings.Split(fields[2], ",")})
+	for decoder := json.NewDecoder(bytes.NewReader(listed)); decoder.More(); {
+		var each goPackage
+		if err := decoder.Decode(&each); err != nil {
+			return nil, fmt.Errorf("go list: %w", err)
 		}
+		packages = append(packages, each)
 	}
 	return packages, nil
 }
@@ -191,14 +212,14 @@ func listPackages(root string) ([]goPackage, error) {
 func packagesToTest(packages []goPackage, touched []string) []string {
 	changed := []string{}
 	for _, each := range packages {
-		if slices.Contains(touched, each.dir) {
-			changed = append(changed, each.path)
+		if slices.Contains(touched, each.Dir) {
+			changed = append(changed, each.ImportPath)
 		}
 	}
 	tested := slices.Clone(changed)
 	for _, each := range packages {
-		if slices.ContainsFunc(each.imports, func(imported string) bool { return slices.Contains(changed, imported) }) {
-			tested = append(tested, each.path)
+		if slices.ContainsFunc(changed, each.imports) {
+			tested = append(tested, each.ImportPath)
 		}
 	}
 	slices.Sort(tested)

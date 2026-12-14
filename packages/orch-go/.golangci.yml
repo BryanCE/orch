@@ -1,0 +1,39 @@
+# The ready-made linters that hold the Go rules of go-port/plan.md. tools/lint runs this config and holds
+# each linter's count per package to lint-baseline.json, which only goes down.
+version: "2"
+linters:
+  default: none
+  enable:
+    - errcheck
+    - exhaustive
+    - forbidigo
+    - forcetypeassert
+    - gochecknoglobals
+    - gochecksumtype
+    - interfacebloat
+    - ireturn
+    - testpackage
+    - unparam
+    - unused
+  settings:
+    exhaustive:
+      check:
+        - switch
+        - mapliteral
+      default-signifies-exhaustive: false
+    gochecksumtype:
+      default-signifies-exhaustive: false
+    forbidigo:
+      forbid:
+        - pattern: ^panic$
+          msg: A function that can fail returns an error.
+        - pattern: ^recover$
+          msg: Nothing turns a panic into a result.
+  exclusions:
+    generated: lax
+    paths:
+      - \.gen\.go$
+      - ^tools/.*/testdata/
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

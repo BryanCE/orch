@@ -12,6 +12,7 @@
     "check:web": "bun --filter orch-web check",
     "check:garm": "bun --filter garm check",
     "check:go": "bun --filter orch-go check",
+    "step:go": "bun --filter orch-go step",
     "test": "bun run test:orch",
     "test:orch": "bun --filter @bryance/orch test",
     "dev": "bun run dev:web",

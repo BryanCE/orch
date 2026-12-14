@@ -23,11 +23,17 @@ import (
 // scanned are the directories whose hand-written Go files the counts cover.
 var scanned = []string{"cmd", "internal"}
 
+// habitName names one habit in the baseline and in the report.
+type habitName string
+
 // habit is one habit and how many times a syntax node shows it.
 type habit struct {
-	name  string
+	name  habitName
 	count func(ast.Node) int
 }
+
+// habitCounts is how many times each habit shows in the package directories, keyed by directory.
+type habitCounts map[string]map[habitName]int
 
 var habits = []habit{
 	{"any", untypedValue},
@@ -62,7 +68,7 @@ func check(root string, baselinePath string, prune bool, out io.Writer) int {
 		Tool:     "habits",
 		Path:     baselinePath,
 		Shape:    `"<dir> <habit> <count>"`,
-		Lines:    countLines(byPackage),
+		Found:    tallies(byPackage),
 		Summary:  totals(byPackage),
 		Rose:     "State the type, return the error, or pass the one thing the function needs.",
 		PruneCmd: "go run ./tools/habits -prune",
@@ -70,8 +76,8 @@ func check(root string, baselinePath string, prune bool, out io.Writer) int {
 }
 
 // countPackages is the count of each habit in each package directory under root.
-func countPackages(root string) (map[string]map[string]int, error) {
-	byPackage := map[string]map[string]int{}
+func countPackages(root string) (habitCounts, error) {
+	byPackage := habitCounts{}
 	for _, dir := range scanned {
 		err := filepath.WalkDir(filepath.Join(root, dir), func(path string, entry fs.DirEntry, err error) error {
 			if os.IsNotExist(err) {
@@ -89,7 +95,7 @@ func countPackages(root string) (map[string]map[string]int, error) {
 				return err
 			}
 			if byPackage[name] == nil {
-				byPackage[name] = map[string]int{}
+				byPackage[name] = map[habitName]int{}
 			}
 			countFile(parsed, byPackage[name])
 			return nil
@@ -103,7 +109,7 @@ func countPackages(root string) (map[string]map[string]int, error) {
 
 // countFile adds each habit's count in file to counts. A type parameter list is skipped: `any` there is
 // a constraint, not a value with no type.
-func countFile(file *ast.File, counts map[string]int) {
+func countFile(file *ast.File, counts map[habitName]int) {
 	constraints := map[*ast.FieldList]bool{}
 	ast.Inspect(file, func(node ast.Node) bool {
 		switch typed := node.(type) {
@@ -185,8 +191,12 @@ func forwarder(node ast.Node) int {
 	if !ok || function.Recv != nil || function.Body == nil || len(function.Body.List) != 1 {
 		return 0
 	}
-	call := soleCall(function.Body.List[0])
-	if call == nil || !slices.Equal(argumentNames(call), passedOn(call, parameterNames(function.Type.Params))) {
+	call, isCall := soleCall(function.Body.List[0])
+	if !isCall {
+		return 0
+	}
+	arguments, allPlain := plainArguments(call)
+	if !allPlain || !slices.Equal(arguments, passedOn(call, parameterNames(function.Type.Params))) {
 		return 0
 	}
 	return 1
@@ -206,32 +216,31 @@ func passedOn(call *ast.CallExpr, parameters []string) []string {
 }
 
 // soleCall is the call a statement returns or runs, when the statement is that call and nothing else.
-func soleCall(statement ast.Stmt) *ast.CallExpr {
-	var called ast.Expr
+func soleCall(statement ast.Stmt) (*ast.CallExpr, bool) {
 	switch typed := statement.(type) {
 	case *ast.ReturnStmt:
 		if len(typed.Results) == 1 {
-			called = typed.Results[0]
+			call, isCall := typed.Results[0].(*ast.CallExpr)
+			return call, isCall
 		}
 	case *ast.ExprStmt:
-		called = typed.X
+		call, isCall := typed.X.(*ast.CallExpr)
+		return call, isCall
 	}
-	call, _ := called.(*ast.CallExpr)
-	return call
+	return nil, false
 }
 
-// argumentNames is the name of each argument of call, or one empty name for an argument that is not a
-// plain name.
-func argumentNames(call *ast.CallExpr) []string {
-	names := []string{}
+// plainArguments is the name of each argument of call, and whether every argument is a plain name.
+func plainArguments(call *ast.CallExpr) ([]string, bool) {
+	names := make([]string, 0, len(call.Args))
 	for _, argument := range call.Args {
-		name := ""
-		if plain, ok := argument.(*ast.Ident); ok {
-			name = plain.Name
+		plain, isName := argument.(*ast.Ident)
+		if !isName {
+			return nil, false
 		}
-		names = append(names, name)
+		names = append(names, plain.Name)
 	}
-	return names
+	return names, true
 }
 
 func parameterNames(parameters *ast.FieldList) []string {
@@ -276,50 +285,54 @@ func isPlainString(fieldType ast.Expr) bool {
 // callTo counts the calls of the function called name, plain, qualified or with type arguments.
 func callTo(name string) func(ast.Node) int {
 	return func(node ast.Node) int {
-		if call, ok := node.(*ast.CallExpr); ok && calleeName(call.Fun) == name {
+		call, isCall := node.(*ast.CallExpr)
+		if !isCall {
+			return 0
+		}
+		if callee, named := calleeName(call.Fun); named && callee == name {
 			return 1
 		}
 		return 0
 	}
 }
 
-func calleeName(callee ast.Expr) string {
+// calleeName is the name a call names its function by. A call of a function value has none.
+func calleeName(callee ast.Expr) (string, bool) {
 	switch typed := callee.(type) {
 	case *ast.Ident:
-		return typed.Name
+		return typed.Name, true
 	case *ast.SelectorExpr:
-		return typed.Sel.Name
+		return typed.Sel.Name, true
 	case *ast.IndexExpr:
 		return calleeName(typed.X)
 	case *ast.IndexListExpr:
 		return calleeName(typed.X)
 	}
-	return ""
+	return "", false
 }
 
-// countLines is each count above zero as a "<dir> <habit> <count>" line, sorted.
-func countLines(byPackage map[string]map[string]int) []string {
-	lines := []string{}
+// tallies is each count above zero, keyed "<dir> <habit>".
+func tallies(byPackage habitCounts) []gate.Tally {
+	found := []gate.Tally{}
 	for dir, counts := range byPackage {
 		for name, count := range counts {
 			if count > 0 {
-				lines = append(lines, dir+" "+name+" "+strconv.Itoa(count))
+				found = append(found, gate.Tally{Key: dir + " " + string(name), Count: count})
 			}
 		}
 	}
-	slices.Sort(lines)
-	return lines
+	return found
 }
 
 // totals is the module's count of each habit, as "any 565, assert 310".
-func totals(byPackage map[string]map[string]int) string {
+func totals(byPackage habitCounts) string {
 	parts := make([]string, len(habits))
 	for i, each := range habits {
 		sum := 0
 		for _, counts := range byPackage {
 			sum += counts[each.name]
 		}
-		parts[i] = each.name + " " + strconv.Itoa(sum)
+		parts[i] = string(each.name) + " " + strconv.Itoa(sum)
 	}
 	return strings.Join(parts, ", ")
 }

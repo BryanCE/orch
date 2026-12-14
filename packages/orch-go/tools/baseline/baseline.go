@@ -27,6 +27,15 @@ func Read(path string, shape string) ([]string, error) {
 	return lines, nil
 }
 
+// Exists reports whether a baseline file is at path.
+func Exists(path string) (bool, error) {
+	_, err := os.Stat(path)
+	if os.IsNotExist(err) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
 // Write writes the lines as an indented JSON array, with a trailing newline.
 func Write(path string, lines []string) error {
 	if lines == nil {

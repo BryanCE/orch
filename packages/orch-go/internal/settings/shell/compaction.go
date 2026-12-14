@@ -67,7 +67,7 @@ type concreteModelSet struct {
 // concreteModels is each concrete model the harness runs, with the aliases that run it now.
 func concreteModels(ctx context.Context, harness types.AdapterId, offers composition.HarnessOffers) (concreteModelSet, error) {
 	models := concreteModelSet{order: []string{}, aliases: map[string][]string{}}
-	offer, err := composition.ReadHarnessCatalogue(ctx, harness, offers, false)
+	offer, err := composition.ReadHarnessCatalogue(ctx, harness, offers)
 	if err != nil {
 		return models, err
 	}

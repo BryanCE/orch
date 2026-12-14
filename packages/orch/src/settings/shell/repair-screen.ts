@@ -1,19 +1,19 @@
 import { getColumns, getRows, isCancel, Prompt } from "@clack/core";
 import { errorMessage } from "../../util.ts";
-import { CLEAR_SCREEN } from "../../tui/screen.ts";
+import { CLEAR_SCREEN, type Terminal } from "../../tui/screen.ts";
 import type { RepairChoice, RepairState } from "../../types/settings.ts";
 import type { RepairScreen } from "../view.ts";
 import { repairFrame } from "../view.ts";
 import { settingsDefectsIn } from "../defects.ts";
 import { createRepairState, plannedRepairs, repairReducer } from "../repair.ts";
 import { applySettingsRepairs } from "../write.ts";
-import type { SettingsLayers, ShellTerminal } from "./state.ts";
+import type { SettingsLayers } from "./state.ts";
 
 /** The keys the repair screen answers to, and what each one chooses. */
 const REPAIR_KEYS: Record<string, RepairChoice> = { r: "rename", s: "set", d: "drop", l: "leave" };
 
 /** One repair pass: choose an action per defect until Enter saves or Escape leaves. */
-async function repairOnce(terminal: ShellTerminal, state: RepairState, file: string, status: string | undefined): Promise<RepairState | null> {
+async function repairOnce(terminal: Terminal, state: RepairState, file: string, status: string | undefined): Promise<RepairState | null> {
   const session = { state, status };
   terminal.output.write(CLEAR_SCREEN);
   const screen = (): RepairScreen => ({
@@ -51,7 +51,7 @@ async function repairOnce(terminal: ShellTerminal, state: RepairState, file: str
  * letter off a real one holds a value they typed, and orch is not entitled to decide it
  * was junk.
  */
-export async function repairSettingsFile(layers: SettingsLayers, terminal: ShellTerminal): Promise<boolean> {
+export async function repairSettingsFile(layers: SettingsLayers, terminal: Terminal): Promise<boolean> {
   const manager = layers.global;
   const file = manager.file;
   let status: string | undefined;

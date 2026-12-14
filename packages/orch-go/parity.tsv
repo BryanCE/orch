@@ -113,9 +113,9 @@ src/commands/doctor.ts	internal/commands/doctor.go	1f4a03f89b9c	92378ecf4461
 src/commands/events.ts	internal/commands/verbs/events.go	ce788c3b5cdc	c9b59e6977f6	
 src/commands/fleet.ts	internal/commands/fleet.go	128f4003a216	9fa79c4aaacd	
 src/commands/grant.ts	internal/commands/grant.go	fd620e059c88	0476829d2f5c	
-src/commands/host.ts	internal/commands/verbs/host.go	28351120b709	699239746341	
+src/commands/host.ts	internal/commands/verbs/host.go	64f9d80cdb3e	699239746341	
 src/commands/index.ts	internal/commands/index/index.go	030363c1ae92	7e1acbb5feb0	
-src/commands/lease.ts	internal/commands/lease.go	f9638e670eee	783e0a26d288	
+src/commands/lease.ts	internal/commands/lease.go	4b9030309e7f	783e0a26d288	
 src/commands/lifecycle/close.ts	internal/commands/lifecycle/close/close.go	7c621e9a5561	ad955bc6105b	
 src/commands/lifecycle/index.ts	internal/commands/lifecycle/index.go	ec637e750fbc	d347ed0eaa89	
 src/commands/lifecycle/reload.ts	internal/commands/lifecycle/reload.go	362e2c82f94d	a4d56adabb5b	
@@ -138,8 +138,8 @@ src/commands/runs.ts	internal/commands/runs.go	2f94417ba440	eadf83434b41
 src/commands/selection.ts	internal/commands/selection.go	7abf4341bd27	729cc85b9bf7	
 src/commands/self.ts	internal/commands/self.go	2396ee087af5	34786ffc6fae	
 src/commands/settings-session.ts	internal/commands/settings-session.go	40e1a6db7779	d73b2aeae4f0	
-src/commands/settings.ts	internal/commands/verbs/settings.go	bd75b79d5a6d	32af0445e11a	
-src/commands/setup.ts	internal/commands/index/setup.go	da1ba08d8d61	e5197bea9b08	
+src/commands/settings.ts	internal/commands/verbs/settings.go	63459ed8cdf0	32af0445e11a	
+src/commands/setup.ts	internal/commands/index/setup.go	0019031be692	e5197bea9b08	
 src/commands/signer.ts	internal/commands/signer.go	77e9a5973b8b	59232ffcab50	
 src/commands/space.ts	internal/commands/verbs/space.go	12df7c1c3144	4b301f58af2e	
 src/commands/spawn/flags.ts	internal/commands/spawn/flags.go	d31a4a9f71a5	e94e50ae297e	
@@ -428,31 +428,31 @@ src/settings/repair.ts	internal/settings/repair.go	8277e6f70281	5a24e86cfd74
 src/settings/schema-tree.ts	internal/settings/schema-tree.go	eecd0d5ca6c4	3f383e09dce3	
 src/settings/schema.ts	internal/settings/schema.go internal/types/settings-schema.go	18c985a5bee1	b212163c1eea	
 src/settings/shell/ask.ts	internal/settings/shell/ask.go	94574716301f	e7b59fd4678d	
-src/settings/shell/compaction.ts	internal/settings/shell/compaction.go	28a7d9a6a8ec	7d16f2355854	
+src/settings/shell/compaction.ts	internal/settings/shell/compaction.go	3c886cad01a1	e333b3d09c32	
 src/settings/shell/edit.ts	internal/settings/shell/edit.go	2c676165635c	5e3324762363	
-src/settings/shell/index.ts	internal/settings/shell/index.go	57bcc3f73a74	bda209510a14	
-src/settings/shell/lineup.ts	internal/settings/shell/lineup.go	bb9a7b847362	0d7bd5da2609	
-src/settings/shell/models.ts	internal/settings/shell/models.go	0cae18c92156	5e4cbcfd8051	
+src/settings/shell/index.ts	internal/settings/shell/index.go	b893d1b67f8f	bda209510a14	
+src/settings/shell/lineup.ts	internal/settings/shell/lineup.go	0a810cb39ad8	5aabf82352ef	
+src/settings/shell/models.ts	internal/settings/shell/models.go	f850783c5d84	1a9485fbb45c	
 src/settings/shell/prompt.ts	internal/settings/shell/prompt.go	40cf1d6d2a34	49da8556eb58	
-src/settings/shell/repair-screen.ts	internal/settings/shell/repair-screen.go	8a8139ddcaee	956e00e14170	
+src/settings/shell/repair-screen.ts	internal/settings/shell/repair-screen.go	2d12e20ab132	956e00e14170	
 src/settings/shell/save.ts	internal/settings/shell/save.go	1f25a922c6f6	ce5de604088d	
 src/settings/shell/signer-row.ts	internal/settings/shell/signer-row.go	989cdb42c57f	dde05b188baa	
-src/settings/shell/signer.ts	internal/settings/shell/signer.go	73c4d395a848	07ea52d6b44a	
+src/settings/shell/signer.ts	internal/settings/shell/signer.go	c4bdfa18d707	07ea52d6b44a	
 src/settings/shell/sinks.ts	internal/settings/shell/sinks.go	e08b83786b6d	38ac4ee13a5a	
-src/settings/shell/state.ts	internal/settings/shell/state.go	b0b6afaf9789	2c9c14dc4d17	
+src/settings/shell/state.ts	internal/settings/shell/state.go	032360f78778	2c9c14dc4d17	
 src/settings/storage.ts	internal/settings/storage.go	abf0fd9c5e77	91f636b73fb4	
 src/settings/unknown-keys.ts	internal/settings/unknown-keys.go	c62a413656ef	98ba3a5d6fcd	
 src/settings/view.ts	internal/settings/view.go	2716db1b05a0	46558dcbcb2a	
 src/settings/watch.ts	internal/settings/watch.go	316fd68a08d7	54274f598d40	
 src/settings/write.ts	internal/settings/write.go	8a60921129c1	17739d395a23	
-src/setup/composition.ts	internal/setup/composition/composition.go	c13cd51c0121	99eb798bd6be	
-src/setup/doctor-wizard.ts	internal/setup/doctor-wizard.go	49298b27f3b2	d961ccfc8ed6	
+src/setup/composition.ts	internal/setup/composition/composition.go	137807d1a1f2	b5005ad31fbe	
+src/setup/doctor-wizard.ts	internal/setup/doctor-wizard.go	20844070882c	d961ccfc8ed6	
 src/setup/flags.ts	internal/setup/composition/flags.go	a72ecfcf2212	97ea06a5550b	
-src/setup/io.ts	internal/setup/io.go	6f32a22dd4f1	91d8548e2cea	
+src/setup/io.ts	internal/setup/io.go	ec0eb4bbb116	e69ec9b3f266	
 src/setup/notifiers.ts	internal/setup/notifiers.go	86f236d3a2ac	e3509a839d34	
 src/setup/skills.ts	internal/setup/skills.go	ce4837116e40	905734898120	
 src/setup/smoke.ts	internal/setup/smoke/smoke.go	6a0917e3af79	11706d9587e9	
-src/setup/wizard.ts	internal/setup/wizard.go	0e2efcb69f0d	b0e31a78fe97	
+src/setup/wizard.ts	internal/setup/wizard.go	c6af54f3aabb	d33d40f29064	
 src/shared/agent-id.ts	internal/shared/agent-id.go	5f7d2142cb11	3239a5bf1340	
 src/shared/drive-state.ts	internal/shared/drive-state.go internal/types/shared-drive-state.go	55f0f0590ef6	8a901cf73839	
 src/shared/environment.ts	internal/shared/session/environment.go	f9d5db254fc9	200717af547a	
@@ -504,13 +504,13 @@ src/store/task-rows.ts	internal/store/task-rows.go	0542308831a1	f0f6384c31d1
 src/store/worker-rows.ts	internal/store/worker-rows.go	59e8c7d2ac75	78b9881bce29	
 src/table.ts	internal/text/table.go	b20491c0f8bf	80e351f83454	
 src/text.ts	internal/text/text.go	2abf2a56e7f2	002ea04f1a20	
-src/tui/screen.ts	internal/tui/screen.go internal/tui/terminal.go internal/tui/terminal_darwin.go internal/tui/terminal_linux.go internal/tui/terminal_unix.go internal/tui/terminal_windows.go	550f209ba5e3	b77dab986235	
+src/tui/screen.ts	internal/tui/screen.go internal/tui/terminal.go internal/tui/terminal_darwin.go internal/tui/terminal_linux.go internal/tui/terminal_unix.go internal/tui/terminal_windows.go	d359ff860b4f	b77dab986235	
 src/types/adapter.ts	internal/types/adapter.go	b913de3c3584	22a3503b3390	
 src/types/agent-place.ts	internal/types/agent-place.go	b3b6755d5e90	3040446b58d1	
 src/types/agent-read.ts	internal/types/agent-read.go	0af03d8a4e76	6ed23592c68a	
 src/types/agent.ts	internal/types/agent.go	dfa20deb6a1a	48203818a039	
 src/types/backend.ts	internal/types/backend.go	27a402b47aa1	1f3504969a96	
-src/types/command.ts	internal/types/command.go	e23c828b8aa2	c3c3d4e35d98	
+src/types/command.ts	internal/types/command.go	517b95450921	c3c3d4e35d98	
 src/types/control.ts	internal/types/control.go	614bacd447d3	5c87d6b241a6	
 src/types/core.ts	internal/types/core.go	62271e265314	b80ab453b7f0	
 src/types/council.ts	internal/types/council.go	102486ddde12	9d8418b41623	

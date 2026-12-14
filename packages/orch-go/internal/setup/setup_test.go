@@ -28,6 +28,8 @@ func (p fakePrompter) PromptMultiselect(string, []PromptOption) ([]string, error
 func (p fakePrompter) PromptAutocompleteMultiselect(string, []PromptOption, int) ([]string, error) {
 	return p.selected, nil
 }
+func (fakePrompter) LogStep(string)    {}
+func (fakePrompter) LogWarning(string) {}
 
 func TestIOParity(t *testing.T) {
 	for _, c := range parity.Calls(t, "scripts/parity/setup/io.ts") {

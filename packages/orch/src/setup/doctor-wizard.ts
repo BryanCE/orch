@@ -1,4 +1,4 @@
-import { promptMultiselect } from "./io.ts";
+import { consolePrompter } from "./io.ts";
 import type { CheckFinding } from "../protocol/shapes/machine.ts";
 
 const green = (value: string): string => `\x1b[32m${value}\x1b[0m`;
@@ -18,7 +18,7 @@ export function renderDoctorResults(results: readonly CheckFinding[]): void {
 /** Multi-select which fixable findings to apply; null when the user cancels, [] when nothing is fixable.
  *  Destructive fixes are labeled and left unchecked so a blind Enter never deletes data. */
 export function pickFixes(fixable: readonly { id: string; label: string; description: string; destructive?: boolean }[]): Promise<string[] | null> {
-  return promptMultiselect(
+  return consolePrompter.multiselect(
     "Select fixes to apply (destructive ones are unchecked - review before selecting)",
     fixable.map(({ id, label, description, destructive }) => ({
       value: id,

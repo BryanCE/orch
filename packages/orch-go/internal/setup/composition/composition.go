@@ -168,12 +168,16 @@ type ModelChoicesWithOffers struct {
 func ResolveHarnessModels(ctx context.Context, p setup.Prompter, current *types.OrchSettings, offers HarnessOffers, flags []string, harnesses []types.AdapterId, interactive bool) (*ModelChoicesWithOffers, error) {
 	choices := types.HarnessModelChoices{Defaults: map[types.AdapterId]string{}, Preferred: map[types.AdapterId][]string{}, Allowed: map[types.AdapterId][]string{}}
 	readOffers := map[string]HarnessOffer{}
+	listed := offers
+	if interactive {
+		listed = Announced(offers, p)
+	}
 	assignments, err := ResolveModelAssignments(flags, harnesses)
 	if err != nil {
 		return nil, err
 	}
 	for _, id := range harnesses {
-		offer, err := ReadHarnessCatalogue(ctx, id, offers, interactive)
+		offer, err := ReadHarnessCatalogue(ctx, id, listed)
 		if err != nil {
 			return nil, err
 		}
@@ -215,8 +219,8 @@ func ResolveHarnessModels(ctx context.Context, p setup.Prompter, current *types.
 		if allowed == nil {
 			return nil, nil
 		}
-		choices.Allowed[id] = *allowed
-		choices.Preferred[id] = *allowed
+		choices.Allowed[id] = allowed
+		choices.Preferred[id] = allowed
 	}
 	return &ModelChoicesWithOffers{HarnessModelChoices: choices, Offers: readOffers}, nil
 }
@@ -226,6 +230,18 @@ func ResolveHarnessModels(ctx context.Context, p setup.Prompter, current *types.
 type CouncilPickers struct {
 	Models   func(ctx context.Context, harness types.AdapterId, launchable []orchd.HarnessModel, recorded []string) ([]string, error)
 	Thinking func(ctx context.Context, harness types.AdapterId, spec string, initial string) (*string, error)
+}
+
+// CouncilPickersOn binds both council questions to one prompter.
+func CouncilPickersOn(p setup.Prompter) CouncilPickers {
+	return CouncilPickers{
+		Models: func(_ context.Context, harness types.AdapterId, launchable []orchd.HarnessModel, recorded []string) ([]string, error) {
+			return setup.SelectCouncilModels(p, string(harness), launchable, recorded)
+		},
+		Thinking: func(_ context.Context, harness types.AdapterId, spec string, initial string) (*string, error) {
+			return setup.SelectMemberThinking(p, string(harness), spec, initial)
+		},
+	}
 }
 
 // ResolveCouncilModels picks the council's lineup harness by harness: the members, from the models that
@@ -238,7 +254,7 @@ func ResolveCouncilModels(ctx context.Context, current types.OrchSettings, offer
 		lineup[id] = members
 	}
 	for _, id := range harnesses {
-		offer, err := ReadHarnessCatalogue(ctx, id, offers, true)
+		offer, err := ReadHarnessCatalogue(ctx, id, offers)
 		if err != nil {
 			return nil, err
 		}
@@ -327,12 +343,29 @@ func emptyCatalogueHint(harnessID string, signIn *string) string {
 	}, "\n")
 }
 
-// ReadHarnessCatalogue asks a harness what it can run, ONCE per setup run: both model prompts read this one
-// answer, so they can never disagree about what the harness offers.
-func ReadHarnessCatalogue(ctx context.Context, harnessID types.AdapterId, offers HarnessOffers, interactive bool) (HarnessOffer, error) {
-	if interactive {
-		setup.LogStep(fmt.Sprintf("asking %s which models it can run...", harnessID))
+// Announced wraps harness offers with progress and empty-catalogue messages on the prompter.
+func Announced(offers HarnessOffers, p setup.Prompter) HarnessOffers {
+	return func(ctx context.Context, harnesses []types.AdapterId) ([]HarnessOffer, error) {
+		for _, id := range harnesses {
+			p.LogStep(fmt.Sprintf("asking %s which models it can run...", id))
+		}
+		listed, err := offers(ctx, harnesses)
+		if err != nil {
+			return nil, err
+		}
+		for _, offer := range listed {
+			if len(offer.Models) > 0 {
+				p.LogStep(fmt.Sprintf("%s lists %d models", offer.Id, len(offer.Models)))
+			} else {
+				p.LogWarning(emptyCatalogueHint(string(offer.Id), offer.SignIn))
+			}
+		}
+		return listed, nil
 	}
+}
+
+// ReadHarnessCatalogue asks one harness what it can run.
+func ReadHarnessCatalogue(ctx context.Context, harnessID types.AdapterId, offers HarnessOffers) (HarnessOffer, error) {
 	listed, err := offers(ctx, []types.AdapterId{harnessID})
 	if err != nil {
 		return HarnessOffer{}, err
@@ -340,16 +373,7 @@ func ReadHarnessCatalogue(ctx context.Context, harnessID types.AdapterId, offers
 	if len(listed) == 0 {
 		return HarnessOffer{}, fmt.Errorf("orchd reported nothing for %s", harnessID)
 	}
-	offer := listed[0]
-	if !interactive {
-		return offer, nil
-	}
-	if len(offer.Models) > 0 {
-		setup.LogStep(fmt.Sprintf("%s lists %d models", harnessID, len(offer.Models)))
-	} else {
-		setup.LogWarning(emptyCatalogueHint(string(harnessID), offer.SignIn))
-	}
-	return offer, nil
+	return listed[0], nil
 }
 
 // defaultModelRequest is what the model spawns of ONE harness launch on is resolved from.

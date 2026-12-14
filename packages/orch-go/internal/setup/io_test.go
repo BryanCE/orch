@@ -67,10 +67,9 @@ func TestWithSpinnerReturnsWhatTheCallReturns(t *testing.T) {
 	}
 }
 
-func TestLogLineStaysOnTheRail(t *testing.T) {
-	var out strings.Builder
-	logLine(&out, markInfo, "first\nsecond")
-	if !strings.Contains(out.String(), markInfo+"  first\n") || !strings.Contains(out.String(), markBar+"\x1b[39m  second\n") {
-		t.Fatalf("log = %q", out.String())
+func TestLogTextStaysOnTheRail(t *testing.T) {
+	got := logText(markInfo, "first\nsecond")
+	if !strings.Contains(got, markInfo+"  first\n") || !strings.Contains(got, markBar+"\x1b[39m  second\n") {
+		t.Fatalf("log = %q", got)
 	}
 }

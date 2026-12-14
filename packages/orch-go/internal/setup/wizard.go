@@ -2,9 +2,12 @@ package setup
 
 import (
 	"fmt"
+	"strings"
+
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/runtime"
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 )
 
 const modelPickerMaxItems = 15
@@ -109,12 +112,12 @@ func SelectDefaultModel(p Prompter, harnessID string, offered []orchd.HarnessMod
 }
 
 // SelectAllowedModels multi-selects the models a harness may launch, which is also the quicklist its own picker cycles. Empty means every model that harness offers stays allowed. A harness that enumerates nothing has nothing to choose from, so it is skipped. Nil on cancel.
-func SelectAllowedModels(p Prompter, harnessID string, offered []orchd.HarnessModel, already []string) (*[]string, error) {
+func SelectAllowedModels(p Prompter, harnessID string, offered []orchd.HarnessModel, already []string) ([]string, error) {
 	return pickFromCatalogue(p, harnessID, "Models "+harnessID+" may spawn, and cycle in its own picker", "none = allow all", offered, already)
 }
 
 // SelectCouncilModels multi-selects the models of one harness that sit on a council, one member per model. The caller offers only what that harness may launch. Empty seats nobody from it. Nil on cancel.
-func SelectCouncilModels(p Prompter, harnessID string, offered []orchd.HarnessModel, already []string) (*[]string, error) {
+func SelectCouncilModels(p Prompter, harnessID string, offered []orchd.HarnessModel, already []string) ([]string, error) {
 	return pickFromCatalogue(p, harnessID, "Council members on "+harnessID+", one per model", "none = no member on "+harnessID, offered, already)
 }
 
@@ -132,13 +135,34 @@ func modelOptions(offered []orchd.HarnessModel) ([]string, []PromptOption) {
 	return specs, options
 }
 
-func pickFromCatalogue(p Prompter, harnessID, message, none string, offered []orchd.HarnessModel, already []string) (*[]string, error) {
+// pickFromCatalogue is one multi-select over a harness's catalogue. A nil answer is a cancel; a pick
+// of nothing is an empty list.
+func pickFromCatalogue(p Prompter, harnessID, message, none string, offered []orchd.HarnessModel, already []string) ([]string, error) {
 	if len(offered) == 0 {
-		return &[]string{}, nil
+		return []string{}, nil
 	}
 	checked := make(map[string]struct{}, len(already))
+	unlisted := []string{}
 	for _, entry := range already {
 		checked[entry] = struct{}{}
+		listed := false
+		for _, model := range offered {
+			for _, name := range modelNames(model) {
+				if settings.MatchesModelPattern([]string{entry}, name) {
+					listed = true
+					break
+				}
+			}
+			if listed {
+				break
+			}
+		}
+		if !listed {
+			unlisted = append(unlisted, entry)
+		}
+	}
+	if len(unlisted) > 0 {
+		p.LogWarning(harnessID + " no longer lists " + strings.Join(unlisted, ", ") + ". Pick its current name below; this pick replaces the old one.")
 	}
 	specs, options := modelOptions(offered)
 	for i, model := range offered {
@@ -162,14 +186,10 @@ func pickFromCatalogue(p Prompter, harnessID, message, none string, offered []or
 	} else {
 		values, err = p.PromptMultiselect(message, options)
 	}
-	if err != nil {
+	if err != nil || values == nil {
 		return nil, err
 	}
-	values, err = ValidatePromptSelections(values, specs)
-	if err != nil {
-		return nil, err
-	}
-	return &values, nil
+	return ValidatePromptSelections(values, specs)
 }
 
 // SelectMemberThinking picks the thinking effort one council member runs at, starting on the level it has now. Nil on cancel.

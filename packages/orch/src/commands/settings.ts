@@ -11,6 +11,7 @@ import { parseCommand } from "./registry.ts";
 import type { Invocation } from "../cli/spec.ts";
 import { usageError } from "../cli/usage.ts";
 import { recordHarnessModels, resolveHarnessModels } from "../setup/composition.ts";
+import { consolePrompter } from "../setup/io.ts";
 import { askDaemon, callDaemon, writeRpc } from "./daemon.ts";
 import { setupProbes, timeoutMs } from "./machine.ts";
 import { isAdapterId } from "../shared/harness.ts";
@@ -220,7 +221,7 @@ async function settingsModels(services: Services, session: SettingsSession, { fl
   // Catalogues are stored and refreshed on a cycle, so an operator who just installed a model
   // needs a way to say "ask again now" rather than picking from yesterday's list.
   if (flags.has("--refresh")) await askDaemon(services, "catalogue-refresh", { host: session.host }, settings.timeouts.adapter_command_ms);
-  const chosen = await resolveHarnessModels(settings, setupProbes(services, session.host).offers, model, targets, interactive);
+  const chosen = await resolveHarnessModels(consolePrompter, settings, setupProbes(services, session.host).offers, model, targets, interactive);
   if (chosen === null) return;
   await save(session, () => recordHarnessModels(session.global, settings, chosen));
   printHarnessModels(targets, chosen);

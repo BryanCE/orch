@@ -1,52 +1,30 @@
 import { describe, expect, test } from "bun:test";
 import { selectAllowedModels, selectCouncilModels, selectDefaultModel, selectMemberThinking } from "../src/setup/wizard.ts";
-import type { CataloguePicker } from "../src/types/command.ts";
+import { recordingPrompter } from "./helpers/prompter.ts";
 
 describe("setup model picker", () => {
   test("switches large catalogues to searchable bounded mode and preserves effort", async () => {
     const offered = Array.from({ length: 16 }, (_, index) => ({ spec: `provider/model-${index}` }));
     offered[0] = { spec: "openai-codex/gpt-5.6-luna" };
-    let request: {
-      mode: "select" | "autocomplete";
-      message: string;
-      offered: readonly { spec: string }[];
-      initial: string;
-      maxItems: number;
-    } | undefined;
+    const { ask, asked } = recordingPrompter((question) => question.initial === undefined ? null : [question.initial]);
 
-    const chosen = await selectDefaultModel(
-      "pi",
-      offered,
-      "openai-codex/gpt-5.6-luna:medium",
-      (mode, message, options, initial, maxItems) => {
-        request = { mode, message, offered: options, initial, maxItems };
-        return Promise.resolve(initial);
-      },
-    );
+    const chosen = await selectDefaultModel(ask, "pi", offered, "openai-codex/gpt-5.6-luna:medium");
 
-    expect(request).toMatchObject({
-      mode: "autocomplete",
+    expect(asked[0]).toMatchObject({
+      kind: "autocomplete",
       initial: "openai-codex/gpt-5.6-luna",
       maxItems: 15,
     });
-    expect(request?.message).toContain("16 available; type to search or browse");
-    expect(request?.offered).toHaveLength(16);
+    expect(asked[0]!.message).toContain("16 available; type to search or browse");
+    expect(asked[0]!.options).toHaveLength(16);
     expect(chosen).toBe("openai-codex/gpt-5.6-luna:medium");
   });
 
   test("keeps the compact selector for small catalogues", async () => {
-    let mode: "select" | "autocomplete" | undefined;
-    const chosen = await selectDefaultModel(
-      "omp",
-      [{ spec: "openai-codex/gpt-5.4" }],
-      undefined,
-      (nextMode, _message, _options, initial) => {
-        mode = nextMode;
-        return Promise.resolve(initial);
-      },
-    );
+    const { ask, asked } = recordingPrompter((question) => question.initial === undefined ? null : [question.initial]);
+    const chosen = await selectDefaultModel(ask, "omp", [{ spec: "openai-codex/gpt-5.4" }], undefined);
 
-    expect(mode).toBe("select");
+    expect(asked[0]!.kind).toBe("select");
     expect(chosen).toBe("openai-codex/gpt-5.4");
   });
 });
@@ -57,85 +35,80 @@ describe("setup model list picker", () => {
   const offered = Array.from({ length: 16 }, (_, index) => ({ spec: `provider/model-${index}` }));
 
   function capture() {
-    const seen: { mode: string; message: string; checked: string[]; maxItems: number }[] = [];
-    const pick: CataloguePicker = (mode, message, options, maxItems) => {
-      seen.push({ mode, message, checked: options.filter((option) => option.checked).map((option) => option.value), maxItems });
-      return Promise.resolve(options.filter((option) => option.checked).map((option) => option.value));
-    };
-    return { seen, pick };
+    return recordingPrompter((question) => question.options.filter((option) => option.checked).map((option) => option.value));
   }
 
   test("large catalogues use the bounded searchable multiselect", async () => {
-    const { seen, pick } = capture();
+    const { asked, ask } = capture();
 
-    await selectAllowedModels("pi", offered, [], pick);
+    await selectAllowedModels(ask, "pi", offered, []);
 
-    expect(seen[0]).toMatchObject({ mode: "autocomplete", maxItems: 15 });
-    expect(seen[0]!.message).toContain("16 available; type to search or browse");
+    expect(asked[0]).toMatchObject({ kind: "autocompleteMultiselect", maxItems: 15 });
+    expect(asked[0]!.message).toContain("16 available; type to search or browse");
   });
 
   test("the prompt names both jobs the list does, and that an empty one forbids nothing", async () => {
-    const { seen, pick } = capture();
+    const { asked, ask } = capture();
 
-    await selectAllowedModels("omp", [{ spec: "openai/gpt-5.4" }], [], pick);
+    await selectAllowedModels(ask, "omp", [{ spec: "openai/gpt-5.4" }], []);
 
-    expect(seen[0]!.mode).toBe("multiselect");
-    expect(seen[0]!.message).toContain("may spawn");
-    expect(seen[0]!.message).toContain("cycle in its own picker");
-    expect(seen[0]!.message).toContain("none = allow all");
+    expect(asked[0]!.kind).toBe("multiselect");
+    expect(asked[0]!.message).toContain("may spawn");
+    expect(asked[0]!.message).toContain("cycle in its own picker");
+    expect(asked[0]!.message).toContain("none = allow all");
   });
 
   test("every row shows the harness's own model name, not only the focused one", async () => {
-    const labels: string[] = [];
-    const pick: CataloguePicker = (_mode, _message, options) => {
-      labels.push(...options.map((option) => option.label));
-      return Promise.resolve([]);
-    };
+    const { ask, asked } = recordingPrompter(() => []);
 
-    await selectAllowedModels("claude", [{ spec: "opus", label: "Opus 5.5" }, { spec: "haiku" }], [], pick);
+    await selectAllowedModels(ask, "claude", [{ spec: "opus", label: "Opus 5.5" }, { spec: "haiku" }], []);
 
-    expect(labels).toEqual(["Opus 5.5 · opus", "haiku"]);
+    expect(asked[0]!.options.map((option) => option.label)).toEqual(["Opus 5.5 · opus", "haiku"]);
   });
 
   test("the council prompt names the harness, and that an empty pick seats nobody from it", async () => {
-    const { seen, pick } = capture();
+    const { asked, ask } = capture();
 
-    const kept = await selectCouncilModels("claude", [{ spec: "sonnet" }, { spec: "opus" }], ["opus"], pick);
+    const kept = await selectCouncilModels(ask, "claude", [{ spec: "sonnet" }, { spec: "opus" }], ["opus"]);
 
-    expect(seen[0]).toMatchObject({ mode: "multiselect", checked: ["opus"] });
-    expect(seen[0]!.message).toContain("Council members on claude, one per model");
-    expect(seen[0]!.message).toContain("none = no member on claude");
+    expect(asked[0]!.kind).toBe("multiselect");
+    expect(asked[0]!.options.filter((option) => option.checked).map((option) => option.value)).toEqual(["opus"]);
+    expect(asked[0]!.message).toContain("Council members on claude, one per model");
+    expect(asked[0]!.message).toContain("none = no member on claude");
     expect(kept).toEqual(["opus"]);
   });
 
   test("a member recorded under the concrete name the harness now runs as an alias stays checked", async () => {
-    const { seen, pick } = capture();
+    const { ask, asked } = capture();
 
-    await selectCouncilModels("claude", [{ spec: "fable", resolved: "claude-fable-5-2" }, { spec: "opus" }], ["claude-fable-5-2"], pick);
+    await selectCouncilModels(ask, "claude", [{ spec: "fable", resolved: "claude-fable-5-2" }, { spec: "opus" }], ["claude-fable-5-2"]);
 
-    expect(seen[0]).toMatchObject({ checked: ["fable"] });
+    expect(asked[0]!.options.filter((option) => option.checked).map((option) => option.value)).toEqual(["fable"]);
   });
 
   test("the thinking prompt names the member and its harness, offers every level, and starts on the current one", async () => {
-    const seen: { message: string; levels: string[]; initial: string | undefined }[] = [];
+    const { ask, asked } = recordingPrompter(() => ["low"]);
 
-    const level = await selectMemberThinking("claude", "sonnet", "high", (message, options, initial) => {
-      seen.push({ message, levels: options.map((option) => option.value), initial });
-      return Promise.resolve("low");
-    });
+    const level = await selectMemberThinking(ask, "claude", "sonnet", "high");
 
-    expect(seen).toEqual([{ message: "Thinking level for the sonnet member on claude", levels: ["off", "minimal", "low", "medium", "high", "xhigh", "max"], initial: "high" }]);
+    expect(asked).toEqual([{
+      kind: "select",
+      message: "Thinking level for the sonnet member on claude",
+      options: ["off", "minimal", "low", "medium", "high", "xhigh", "max"].map((value) => ({ value, label: value })),
+      initial: "high",
+      maxItems: undefined,
+    }]);
     expect(level).toBe("low");
   });
 
   test("stored values start checked, and clearing them returns an empty selection", async () => {
-    const { seen, pick } = capture();
+    const { asked, ask } = capture();
 
-    const kept = await selectAllowedModels("pi", offered, ["provider/model-2"], pick);
-    expect(seen[0]!.checked).toEqual(["provider/model-2"]);
+    const kept = await selectAllowedModels(ask, "pi", offered, ["provider/model-2"]);
+    expect(asked[0]!.options.filter((option) => option.checked).map((option) => option.value)).toEqual(["provider/model-2"]);
     expect(kept).toEqual(["provider/model-2"]);
 
-    const cleared = await selectAllowedModels("pi", offered, [], pick);
+    const cleared = await selectAllowedModels(ask, "pi", offered, []);
     expect(cleared).toEqual([]);
   });
 });

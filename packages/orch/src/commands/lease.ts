@@ -1,6 +1,6 @@
 import { formatTimestamp } from "../format.ts";
 import { callerId } from "./self.ts";
-import { promptMultiselect } from "../setup/io.ts";
+import { consolePrompter } from "../setup/io.ts";
 import { firstPositional, parseCommand, parseCommandJson } from "./registry.ts";
 import { readRpc, writeRpc } from "./daemon.ts";
 import { usageError } from "../cli/usage.ts";
@@ -79,7 +79,7 @@ function printReaped(reaped: ResultOf<"reap">["reaped"]): void {
 
 async function reapInteractive(services: Services, actor: string): Promise<void> {
   const { candidates } = await writeRpc(services, "reap-candidates", { actor });
-  const selected = await promptMultiselect("Select agents to reap", candidates.map((candidate) => ({
+  const selected = await consolePrompter.multiselect("Select agents to reap", candidates.map((candidate) => ({
     value: candidate.id,
     label: `${candidate.name} (${candidate.harnessId})`,
     hint: reapHint(candidate),

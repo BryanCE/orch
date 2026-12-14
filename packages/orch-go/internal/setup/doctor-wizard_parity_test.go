@@ -24,6 +24,8 @@ func (p *wizardParityPrompter) PromptMultiselect(_ string, options []PromptOptio
 func (p *wizardParityPrompter) PromptAutocompleteMultiselect(string, []PromptOption, int) ([]string, error) {
 	return nil, nil
 }
+func (p *wizardParityPrompter) LogStep(string)    {}
+func (p *wizardParityPrompter) LogWarning(string) {}
 
 func TestDoctorWizardParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/setup/doctor-wizard.ts") {

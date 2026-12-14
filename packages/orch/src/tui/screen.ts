@@ -1,3 +1,11 @@
+import type { Readable, Writable } from "node:stream";
+
+/** The keyboard and the screen a prompt runs on. A prompt takes both: `...terminal`. */
+export interface Terminal {
+  readonly input: Readable;
+  readonly output: Writable;
+}
+
 /** ASCII escape byte that starts terminal control sequences. */
 const ASCII_ESC = 27;
 /** ASCII end-of-text byte used for Ctrl-C. */

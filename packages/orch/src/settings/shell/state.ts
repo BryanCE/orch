@@ -1,4 +1,4 @@
-import type { Readable, Writable } from "node:stream";
+import type { Terminal } from "../../tui/screen.ts";
 import type { SettingsManager } from "../../types/services.ts";
 import { errorMessage, isRecord, valueAtPath } from "../../util.ts";
 import { createEditorState, editorReducer } from "../editor.ts";
@@ -81,12 +81,6 @@ function fileProblem(layers: SettingsLayers): string | undefined {
 }
 
 /** Everything one editor run carries between prompts. Mutated by key handlers mid-render. */
-/** The keyboard and the screen the settings prompts run on. A prompt takes both: `...session.terminal`. */
-export interface ShellTerminal {
-  readonly input: Readable;
-  readonly output: Writable;
-}
-
 export interface Session {
   state: BrowsingState;
   filter: string;
@@ -100,11 +94,11 @@ export interface Session {
   queued: "reset" | "agent" | null;
   readonly layers: SettingsLayers;
   readonly save: SaveMode;
-  readonly terminal: ShellTerminal;
+  readonly terminal: Terminal;
 }
 
 /** A session over `layers`: every row as it stands, the first one focused, nothing typed. */
-export function openSession(layers: SettingsLayers, save: SaveMode, terminal: ShellTerminal): Session {
+export function openSession(layers: SettingsLayers, save: SaveMode, terminal: Terminal): Session {
   return { state: createEditorState(loadEntries(layers)), filter: "", searching: false, status: undefined, quit: false, filterKeySpent: false, queued: null, layers, save, terminal };
 }
 

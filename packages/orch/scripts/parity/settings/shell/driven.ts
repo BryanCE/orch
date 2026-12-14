@@ -8,7 +8,8 @@ import { PassThrough, Writable } from "node:stream";
 import { inMemorySettingsManager } from "../../../../src/settings/manager.ts";
 import { projectSettingsPath } from "../../../../src/settings/schema.ts";
 import { errorMessage } from "../../../../src/util.ts";
-import { openSession, type Session, type SettingsLayers, type ShellTerminal } from "../../../../src/settings/shell/state.ts";
+import { openSession, type Session, type SettingsLayers } from "../../../../src/settings/shell/state.ts";
+import type { Terminal } from "../../../../src/tui/screen.ts";
 
 /** The bytes a terminal sends for each named key. */
 const KEY_BYTES: Readonly<Record<string, string>> = {
@@ -38,7 +39,7 @@ function bytesOf(key: string): string {
   return key;
 }
 
-interface ScriptedTerminal extends ShellTerminal {
+interface ScriptedTerminal extends Terminal {
   /** How many keys of the script no prompt took. */
   readonly keysLeft: () => number;
 }

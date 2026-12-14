@@ -4,7 +4,7 @@ import { signedOutFix } from "../shared/prerequisites.ts";
 import { assertModelListed, isAllowedModel, modelNames } from "../policy/model.ts";
 import { modelSpec, resolveThinking, splitThinkingSuffix } from "../policy/thinking.ts";
 import { allowlistWithDefault } from "../settings/read.ts";
-import { logStep, logWarning } from "./io.ts";
+import { consolePrompter, type Prompter } from "./io.ts";
 import { selectAdapters, selectDefaultAdapter, selectBackends, selectDefaultBackend, selectDefaultModel, selectAllowedModels, selectCouncilModels, selectMemberThinking, selectRuntime } from "./wizard.ts";
 import { errorMessage } from "../util.ts";
 import { die } from "../commands/target.ts";
@@ -16,6 +16,7 @@ import { BACKEND_IDS, type BackendId } from "../types/backend.ts";
 import type { ResultOf } from "../protocol/methods.ts";
 import type { HarnessModelChoices } from "../types/command.ts";
 import type { OrchSettings } from "../types/settings.ts";
+import type { ThinkingLevel } from "../types/policy.ts";
 import type { SettingsManager } from "../types/services.ts";
 
 /** Resolve the setup harness set from a comma-separated flag, the multi-select wizard, or exit. Null on cancel. */
@@ -84,6 +85,7 @@ export function resolveModelAssignments(flags: readonly string[], harnesses: rea
  *  Explicit `harness=model` entries target only that harness; a bare model is used only
  *  when exactly one harness is selected. Null when the user cancels. */
 export async function resolveHarnessModels(
+  ask: Prompter,
   settings: OrchSettings | null,
   offers: HarnessOffers,
   flags: readonly string[] | string | undefined,
@@ -94,12 +96,13 @@ export async function resolveHarnessModels(
   const readOffers: Record<string, HarnessOffer> = {};
   const modelFlags = typeof flags === "string" ? [flags] : flags ?? [];
   const assignments = resolveModelAssignments(modelFlags, harnesses);
+  const listed = interactive ? announced(offers, ask) : offers;
   for (const id of harnesses) {
-    const offer = await readHarnessCatalogue(id, offers, interactive);
+    const offer = await readHarnessCatalogue(id, listed);
     readOffers[id] = offer;
     const { models: offered, suggested } = offer;
     const targeted = assignments.get(id);
-    const chosen = await resolveDefaultModel({ flag: targeted, harnessId: id, suggested, offered, interactive, recorded: settings?.defaults.models[id] });
+    const chosen = await resolveDefaultModel(ask, { flag: targeted, harnessId: id, suggested, offered, interactive, recorded: settings?.defaults.models[id] });
     if (chosen === null) return null;
     // Blank means the harness is not ready; leaving it unrecorded is what lets setup finish and
     // `orch settings models --harness=<id>` fill it in once the harness can enumerate.
@@ -109,7 +112,7 @@ export async function resolveHarnessModels(
     // ONE list per harness: the models it may spawn, which is also the quicklist its own
     // picker cycles. Asking for both was asking the same question twice. A prompted harness
     // records what it was given, empty included — that is how an operator clears a list.
-    const allowed = await selectAllowedModels(id, offered, settings?.models.allowed[id] ?? []);
+    const allowed = await selectAllowedModels(ask, id, offered, settings?.models.allowed[id] ?? []);
     if (allowed === null) return null;
     choices.allowed[id] = allowed;
     choices.preferred[id] = allowed;
@@ -120,8 +123,16 @@ export async function resolveHarnessModels(
 /** The two questions the council picker asks of one harness: which models sit, and the
  *  thinking level each one runs at. */
 export interface CouncilPickers {
-  readonly models: typeof selectCouncilModels;
-  readonly thinking: typeof selectMemberThinking;
+  readonly models: (harnessId: string, launchable: readonly HarnessModel[], recorded: readonly string[]) => Promise<string[] | null>;
+  readonly thinking: (harnessId: string, model: string, current: ThinkingLevel) => Promise<ThinkingLevel | null>;
+}
+
+/** The council's two questions as the wizard asks them, through `ask`. */
+export function councilPickers(ask: Prompter): CouncilPickers {
+  return {
+    models: (harnessId, launchable, recorded) => selectCouncilModels(ask, harnessId, launchable, recorded),
+    thinking: (harnessId, model, current) => selectMemberThinking(ask, harnessId, model, current),
+  };
 }
 
 /** Pick the council's lineup harness by harness: the members, from the models that harness
@@ -132,11 +143,11 @@ export async function resolveCouncilModels(
   settings: OrchSettings,
   offers: HarnessOffers,
   harnesses: readonly AdapterId[],
-  pick: CouncilPickers = { models: selectCouncilModels, thinking: selectMemberThinking },
+  pick: CouncilPickers,
 ): Promise<OrchSettings["council"]["models"] | null> {
   let lineup = settings.council.models;
   for (const id of harnesses) {
-    const launchable = (await readHarnessCatalogue(id, offers, true)).models.filter((model) => isAllowedModel(settings, id, model));
+    const launchable = (await readHarnessCatalogue(id, offers)).models.filter((model) => isAllowedModel(settings, id, model));
     if (!launchable.length) continue;
     const recorded = new Map((lineup[id] ?? []).map((model) => {
       const { bare, thinking } = splitThinkingSuffix(model);
@@ -179,14 +190,24 @@ export type HarnessOffers = (harnesses: readonly AdapterId[]) => Promise<readonl
 /** Ask a harness what it can run, ONCE per setup run — both model prompts read this one answer,
  *  so they can never disagree about what the harness offers. orchd resolves it against the
  *  stored catalogue, so a harness asked before answers without shelling out at all. */
-export async function readHarnessCatalogue(harnessId: AdapterId, offers: HarnessOffers, interactive: boolean): Promise<HarnessOffer> {
-  if (interactive) logStep(`asking ${harnessId} which models it can run...`);
+export async function readHarnessCatalogue(harnessId: AdapterId, offers: HarnessOffers): Promise<HarnessOffer> {
   const [offer] = await offers([harnessId]);
   if (offer === undefined) throw new Error(`orchd reported nothing for ${harnessId}`);
-  if (!interactive) return offer;
-  if (offer.models.length) logStep(`${harnessId} lists ${offer.models.length} models`);
-  else logWarning(emptyCatalogueHint(harnessId, offer.signIn));
   return offer;
+}
+
+/** `offers`, saying on the guide rail what it asks and what came back. A harness that lists
+ *  nothing is told how to sign in: a model prompt skipped in silence looks like orch forgot to ask. */
+export function announced(offers: HarnessOffers, tell: Pick<Prompter, "step" | "warn">): HarnessOffers {
+  return async (harnesses) => {
+    for (const id of harnesses) tell.step(`asking ${id} which models it can run...`);
+    const listed = await offers(harnesses);
+    for (const offer of listed) {
+      if (offer.models.length) tell.step(`${offer.id} lists ${offer.models.length} models`);
+      else tell.warn(emptyCatalogueHint(offer.id, offer.signIn));
+    }
+    return listed;
+  };
 }
 
 /** The model spawns of ONE harness launch on: `--model=`, else a pick from what that harness
@@ -203,14 +224,14 @@ interface DefaultModelRequest {
 }
 
 async function resolveDefaultModel(
+  ask: Prompter,
   { flag, harnessId, suggested: offeredDefault, offered, interactive, recorded }: DefaultModelRequest,
-  pick: (harnessId: string, offered: readonly HarnessModel[], suggested: string | undefined) => Promise<string | null> = selectDefaultModel,
 ): Promise<string | null> {
   // A harness listing nothing is not signed in. readHarnessCatalogue already said so; asking for
   // a model it cannot resolve would only record a broken one.
   if (flag === undefined && !offered.length) return "";
   const suggested = offeredDefault ?? undefined;
-  const chosen = flag ?? (interactive ? await pick(harnessId, offered, recorded ?? suggested) : suggested ?? offered[0]?.spec);
+  const chosen = flag ?? (interactive ? await selectDefaultModel(ask, harnessId, offered, recorded ?? suggested) : suggested ?? offered[0]?.spec);
   if (chosen === null) return null;
   if (!chosen) return "";
   try {
@@ -320,7 +341,7 @@ export async function resolveSetupComposition(settings: OrchSettings | null, pro
   const defaultBackend = await resolveActiveDefault(backends, options.backendFlag !== undefined, options.interactive,
     async (ids) => selectDefaultBackend(ids, (await readPlexers()).recommended));
   if (defaultBackend === null) return null;
-  const models = await resolveHarnessModels(settings, probes.offers, options.modelFlags, adapters, options.interactive);
+  const models = await resolveHarnessModels(consolePrompter, settings, probes.offers, options.modelFlags, adapters, options.interactive);
   return models === null ? null : { runtime, adapters, defaultAdapter, backends, defaultBackend, models };
 }
 

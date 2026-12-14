@@ -3,7 +3,7 @@ package shell
 import (
 	"context"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/setup"
 	"github.com/BryanCE/orch/packages/orch-go/internal/setup/composition"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -15,7 +15,8 @@ func EditLineup(ctx context.Context, session *Session, offers composition.Harnes
 	if err != nil {
 		return err
 	}
-	picked, err := composition.ResolveCouncilModels(ctx, current, offers, current.Enabled.Adapters, councilPickers(session))
+	p := setup.PrompterOn(session.Terminal)
+	picked, err := composition.ResolveCouncilModels(ctx, current, composition.Announced(offers, p), current.Enabled.Adapters, composition.CouncilPickersOn(p))
 	if err != nil {
 		return err
 	}
@@ -31,21 +32,4 @@ func EditLineup(ctx context.Context, session *Session, offers composition.Harnes
 		lineup[string(harness)] = names
 	}
 	return CommitPick(ctx, session, editing, lineup)
-}
-
-// councilPickers asks the council's two questions on this editor's screen: which models sit, and the
-// thinking level each one runs at.
-func councilPickers(session *Session) composition.CouncilPickers {
-	return composition.CouncilPickers{
-		Models: func(ctx context.Context, _ types.AdapterId, launchable []orchd.HarnessModel, recorded []string) ([]string, error) {
-			return AskMulti(ctx, session, modelSpecs(launchable), recorded)
-		},
-		Thinking: func(ctx context.Context, _ types.AdapterId, _ string, initial string) (*string, error) {
-			levels := make([]string, len(orchd.ThinkingLevelValues))
-			for i, level := range orchd.ThinkingLevelValues {
-				levels[i] = string(level)
-			}
-			return AskChoice(ctx, session, levels, &initial, nil)
-		},
-	}
 }

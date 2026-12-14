@@ -45,6 +45,8 @@ func (p *scriptedPrompter) PromptAutocompleteMultiselect(string, []PromptOption,
 	p.calls++
 	return answer, nil
 }
+func (p *scriptedPrompter) LogStep(string)    {}
+func (p *scriptedPrompter) LogWarning(string) {}
 
 func TestWizardPrompting(t *testing.T) {
 	p := &scriptedPrompter{answers: []string{"deno", "claude", "backend", "model", "high"}}
@@ -83,7 +85,7 @@ func TestWizardMultiselectUsesScriptedAnswers(t *testing.T) {
 	}
 	models := []orchd.HarnessModel{{Spec: "model"}}
 	picked, err := SelectAllowedModels(p, "claude", models, []string{"model"})
-	if err != nil || picked == nil || len(*picked) != 1 || (*picked)[0] != "model" {
+	if err != nil || len(picked) != 1 || picked[0] != "model" {
 		t.Fatalf("SelectAllowedModels = %v, %v", picked, err)
 	}
 	got, err = SelectNotifiers(p, []orchd.NotifierChoice{{Id: "desktop", Label: "Desktop", Available: true}})

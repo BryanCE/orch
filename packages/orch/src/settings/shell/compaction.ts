@@ -20,7 +20,7 @@ function withPair(table: CompactionTable, harness: AdapterId, model: string, tok
 /** Each concrete model the harness runs, with the aliases that run it now. */
 async function concreteModels(harness: AdapterId, offers: HarnessOffers): Promise<Map<string, string[]>> {
   const models = new Map<string, string[]>();
-  for (const model of (await readHarnessCatalogue(harness, offers, false)).models) {
+  for (const model of (await readHarnessCatalogue(harness, offers)).models) {
     const aliases = models.get(concreteModel(model)) ?? [];
     if (model.spec !== concreteModel(model)) aliases.push(model.spec);
     models.set(concreteModel(model), aliases);

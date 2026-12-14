@@ -8,7 +8,7 @@ import { writeSettingsNotify, writeSettingsSkills } from "../settings/write.ts";
 import { ORCH_RUNTIMES } from "../runtime.ts";
 import { ADAPTER_IDS } from "../types/adapter.ts";
 import { BACKEND_IDS } from "../types/backend.ts";
-import { promptText } from "../setup/io.ts";
+import { consolePrompter } from "../setup/io.ts";
 import { buildSelectedNotifyEntries, type NotifierSelection } from "../setup/notifiers.ts";
 import { describeSkillPlacement, installSkills, packagedSkillNames, type SkillRoots } from "../setup/skills.ts";
 import { chooseInstalls, setupIntro, setupOutro, selectNotifiers } from "../setup/wizard.ts";
@@ -229,7 +229,7 @@ async function configureNotifiers(services: Services): Promise<void> {
     if (!choice?.available) continue;
     const config: Record<string, unknown> = {};
     for (const field of choice.requiredFields) {
-      const answer = await promptText(`${id}: ${field.label ?? field.name}`);
+      const answer = await consolePrompter.text(`${id}: ${field.label ?? field.name}`);
       if (answer === null) return; // cancel skips the whole notifier step
       // Keep command strings in settings; the notifier router normalizes them at delivery time.
       config[field.name] = answer;

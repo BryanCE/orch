@@ -1,12 +1,12 @@
 // The grant signer's picker: setting the signer hands this terminal to garm, which asks for
 // your PIN, so the pick runs off the editor's screen.
 import { createInterface } from "node:readline";
-import { ENTER_ALT_SCREEN, EXIT_ALT_SCREEN } from "../../tui/screen.ts";
+import { ENTER_ALT_SCREEN, EXIT_ALT_SCREEN, type Terminal } from "../../tui/screen.ts";
 import { errorMessage } from "../../util.ts";
 import { SIGNER_KINDS } from "../../types/store.ts";
 import { askChoice } from "./ask.ts";
 import { GRANT_SIGNER_KEY, isSignerChoice, ORCH, type SignerChoice } from "./signer-row.ts";
-import { reloadRows, type Session, type ShellTerminal } from "./state.ts";
+import { reloadRows, type Session } from "./state.ts";
 
 const CHOICE_NOTES: Readonly<Record<SignerChoice, string>> = {
   orch: "level 1: orch's own grants, approved by your answer in your own terminal",
@@ -38,7 +38,7 @@ export async function editSigner(session: Session): Promise<void> {
 }
 
 /** Leave the outcome on the plain terminal, beside garm's prompt, until the human goes back. */
-async function shown(terminal: ShellTerminal, outcome: string): Promise<void> {
+async function shown(terminal: Terminal, outcome: string): Promise<void> {
   terminal.output.write(outcome);
   const line = createInterface(terminal);
   await new Promise<void>((resolve) => line.question("Press enter to go back to orch settings. ", () => resolve()));

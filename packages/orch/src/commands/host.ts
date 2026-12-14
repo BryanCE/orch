@@ -19,7 +19,7 @@ import { authorizedIn, reportedOrch } from "../shared/host-authorize.ts";
 import { callerCredential } from "../identity/credential.ts";
 import { detachByte } from "../cli/detach-key.ts";
 import { dialScreen, viewScreen } from "./attach.ts";
-import { promptSelect } from "../setup/io.ts";
+import { consolePrompter } from "../setup/io.ts";
 import { writeSettingsValue } from "../settings/write.ts";
 import { errorMessage, packageManifest } from "../util.ts";
 import { HOST_SHELLS, type HostId, type HostShell } from "../types/host.ts";
@@ -177,7 +177,7 @@ async function installKey(services: Services, host: HostSettings): Promise<strin
 
 /** Where orch runs on a Windows host. The person says; WSL first, the way orch is usually run there. */
 async function askWindowsShell(name: string): Promise<HostShell> {
-  const answer = await promptSelect<HostShell>(`${name} runs Windows. Where is the orch you want it to run?`, [
+  const answer = await consolePrompter.select<HostShell>(`${name} runs Windows. Where is the orch you want it to run?`, [
     { value: "wsl", label: "Inside WSL" },
     { value: "windows", label: "On Windows" },
   ], "wsl");

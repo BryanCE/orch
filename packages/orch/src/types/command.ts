@@ -197,21 +197,6 @@ export interface LeaseStatusPayload {
 
 
 
-/** One option row of a catalogue multiselect. */
-export interface CatalogueOption {
-  value: string;
-  label: string;
-  hint?: string;
-  checked: boolean;
-}
-
-export type CataloguePicker = (
-  mode: "multiselect" | "autocomplete",
-  message: string,
-  options: readonly CatalogueOption[],
-  maxItems: number,
-) => Promise<string[] | null>;
-
 /**
  * Where one spawn puts its fleet. Two DIFFERENT facts, never welded.
  *

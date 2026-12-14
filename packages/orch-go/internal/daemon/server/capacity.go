@@ -22,12 +22,13 @@ type capacityCache struct {
 	mu      sync.Mutex
 	orchDir types.OrchDir
 	db      *store.Store
+	book    *presence.Book
 	held    *capacityEntry
 }
 
 // NewCapacityCache creates a capacity cache invalidated whenever the store refreshes an agent.
-func NewCapacityCache(orchDir types.OrchDir, db *store.Store) *capacityCache {
-	cache := &capacityCache{orchDir: orchDir, db: db}
+func NewCapacityCache(orchDir types.OrchDir, db *store.Store, book *presence.Book) *capacityCache {
+	cache := &capacityCache{orchDir: orchDir, db: db, book: book}
 	db.OnAgentRefreshed(func(agentID string) { cache.ForgetCapacity(orchDir) })
 	return cache
 }
@@ -45,7 +46,7 @@ func (cache *capacityCache) HeldCapacity(ctx context.Context, settings *types.Or
 	if err != nil {
 		return policy.HeldCapacity{}, err
 	}
-	entries, err := presence.LoadPresence(ctx, cache.db)
+	entries, err := cache.book.LoadPresence(ctx, cache.db)
 	if err != nil {
 		return policy.HeldCapacity{}, err
 	}

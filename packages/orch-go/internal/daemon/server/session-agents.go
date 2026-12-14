@@ -37,7 +37,7 @@ var sessionDrivers = map[types.FormId]func(adapter types.AgentAdapter) types.Hel
 // SessionDriver is the driver a harness runs on in form, or nil when the form's session is not orchd's or
 // the harness declares no role for it.
 func SessionDriver(adapter types.AgentAdapter, form types.FormId) types.HeldSessionDriver {
-	if types.FormSessionOwner[form] != "orchd" {
+	if types.FormSessionOwner(form) != "orchd" {
 		return nil
 	}
 	return sessionDrivers[form](adapter)
@@ -219,7 +219,7 @@ func (events *sessionLinkEvents) guarded(what string, run func() error) {
 
 func (events *sessionLinkEvents) report(patch types.StatusPatch) {
 	events.guarded("status", func() error {
-		_, err := AcceptStatusReport(context.Background(), events.state.Directory, events.state.Store.Get(), events.state.Control, events.key, patch, publishTo(events.state), time.Now().UnixMilli())
+		_, err := AcceptStatusReport(events.state, context.Background(), events.state.Directory, events.state.Store.Get(), events.state.Control, events.key, patch, publishTo(events.state), time.Now().UnixMilli())
 		return err
 	})
 }
@@ -263,7 +263,7 @@ func (events *sessionLinkEvents) OnTurnEnded(outcome types.TurnOutcome, text str
 	events.report(types.StatusPatch{State: &state, LastError: orchd.PatchSetOrKeep(outcome.Error), LastText: orchd.PatchSet(text), FinishedAt: orchd.PatchSet(finished)})
 	if outcome.State == orchd.AgentStateDone {
 		events.guarded("result", func() error {
-			_, err := AcceptResultReport(context.Background(), events.state.Directory, events.state.Store.Get(), events.key, types.ResultReport{Text: text, DispatchId: orchd.PatchSetOrKeep(events.dispatchID), FinishedAt: finished}, time.Now().UnixMilli())
+			_, err := AcceptResultReport(events.state, context.Background(), events.state.Directory, events.state.Store.Get(), events.key, types.ResultReport{Text: text, DispatchId: orchd.PatchSetOrKeep(events.dispatchID), FinishedAt: finished}, time.Now().UnixMilli())
 			return err
 		})
 	}
@@ -320,7 +320,7 @@ func (events *sessionLinkEvents) OnApplied(deliveryID string) {
 // OnOutcome records what an agent did with one control command.
 func (events *sessionLinkEvents) OnOutcome(outcome types.ControlOutcome) {
 	events.guarded("outcome", func() error {
-		return RecordControlOutcome(context.Background(), events.state.Directory, types.ControlOutcomeReport{ControlOutcome: outcome, Key: events.key}, events.state.Store.Get(), events.state.Control, time.Now)
+		return RecordControlOutcome(context.Background(), events.state.Directory, types.ControlOutcomeReport{ControlOutcome: outcome, Key: events.key}, events.state.Store.Get(), events.state.Presence, events.state.Control, time.Now)
 	})
 }
 
@@ -357,12 +357,12 @@ func reportAttached(ctx context.Context, state *DaemonState, key string, link ty
 	if err != nil {
 		return err
 	}
-	AgentStatusChanged(attached)
+	AgentStatusChanged(state, attached)
 	if err := agent.OpenSessionLog(logPath); err != nil {
 		return err
 	}
 	idle := orchd.AgentStateIdle
-	_, err = AcceptStatusReport(ctx, state.Directory, db, state.Control, key, types.StatusPatch{State: &idle, SessionId: orchd.PatchSet(sessionID), SessionPath: orchd.PatchSet(logPath)}, publishTo(state), time.Now().UnixMilli())
+	_, err = AcceptStatusReport(state, ctx, state.Directory, db, state.Control, key, types.StatusPatch{State: &idle, SessionId: orchd.PatchSet(sessionID), SessionPath: orchd.PatchSet(logPath)}, publishTo(state), time.Now().UnixMilli())
 	return err
 }
 
@@ -436,7 +436,7 @@ func StartSessionAgent(ctx context.Context, state *DaemonState, adapter types.Ag
 		step("detach", func() error {
 			if current != nil {
 				if released := links.DetachLink(background, db, key, current); released != nil {
-					AgentStatusChanged(*released)
+					AgentStatusChanged(state, *released)
 				}
 			}
 			return nil
@@ -573,7 +573,7 @@ func adoptTerminal(ctx context.Context, state *DaemonState, adapter types.AgentA
 			ended = true
 			mu.Unlock()
 			if released := links.DetachLink(endCtx, db, key, link); released != nil {
-				AgentStatusChanged(*released)
+				AgentStatusChanged(state, *released)
 			}
 			removeHeldSession(key, entry)
 			if err := opened.Close(endCtx); err != nil {
@@ -670,7 +670,7 @@ func StartAttachedTerminal(ctx context.Context, state *DaemonState, adapter type
 func TerminalPreparer(state *DaemonState) types.TerminalPreparer {
 	return func(ctx context.Context, adapter types.AgentAdapter, opts types.BackendSpawnOpts) (types.PreparedTerminal, error) {
 		role := TerminalAttach(adapter)
-		if role == nil || types.FormStdio[opts.Form] != types.StdioKindTerminal {
+		if role == nil || types.FormStdio(opts.Form) != types.StdioKindTerminal {
 			return nil, nil
 		}
 		return PrepareTerminal(ctx, state, adapter, role, opts, nil)
@@ -681,7 +681,7 @@ func TerminalPreparer(state *DaemonState) types.TerminalPreparer {
 // form whose terminal program attaches to one.
 func TerminalClientEnv(adapter types.AgentAdapter, form *types.FormId) map[string]string {
 	role := TerminalAttach(adapter)
-	if role == nil || form == nil || types.FormStdio[*form] != types.StdioKindTerminal {
+	if role == nil || form == nil || types.FormStdio(*form) != types.StdioKindTerminal {
 		return map[string]string{}
 	}
 	return role.ClientEnv()

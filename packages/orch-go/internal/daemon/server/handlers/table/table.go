@@ -49,7 +49,7 @@ func harnessReportIgnored(ctx context.Context, db *store.Store, key string) (boo
 	if view == nil || view.Form == nil {
 		return false, nil
 	}
-	return types.FormSessionOwner[types.FormId(*view.Form)] == "orchd", nil
+	return types.FormSessionOwner(types.FormId(*view.Form)) == "orchd", nil
 }
 
 // receiptID is the id a peer's request is remembered under: one host's ids never meet another's.
@@ -220,7 +220,7 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 		},
 		PeerView: func(ctx context.Context, params wire.PeerViewParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.PeerViewResult, error) {
 			allSpaces := params.AllSpaces != nil && *params.AllSpaces
-			return server.PeerView(ctx, state.Store.Get(), params.OwnKey, js.Elements(params.Keys), allSpaces, params.ProjectRoot)
+			return server.PeerView(ctx, state.Store.Get(), state.Presence, params.OwnKey, js.Elements(params.Keys), allSpaces, params.ProjectRoot)
 		},
 		Notify: func(ctx context.Context, params wire.NotifyParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.NotifyResult, error) {
 			current, err := services.Settings.Current()
@@ -254,7 +254,7 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 			if err != nil || ignored {
 				return wire.ReportStatusResult{Ok: true}, err
 			}
-			accepted, err := server.AcceptStatusReport(ctx, directory, state.Store.Get(), state.Control, params.Key, params.Status, publish, time.Now().UnixMilli())
+			accepted, err := server.AcceptStatusReport(state, ctx, directory, state.Store.Get(), state.Control, params.Key, params.Status, publish, time.Now().UnixMilli())
 			return wire.ReportStatusResult{Ok: orchd.OkOk(accepted.Ok)}, err
 		},
 		ReportResult: func(ctx context.Context, params wire.ReportResultParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.ReportResultResult, error) {
@@ -263,7 +263,7 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 			if err != nil || ignored {
 				return wire.ReportResultResult{Ok: true}, err
 			}
-			accepted, err := server.AcceptResultReport(ctx, directory, state.Store.Get(), params.Key, params.Result, time.Now().UnixMilli())
+			accepted, err := server.AcceptResultReport(state, ctx, directory, state.Store.Get(), params.Key, params.Result, time.Now().UnixMilli())
 			return wire.ReportResultResult{Ok: orchd.OkOk(accepted.Ok)}, err
 		},
 		ReportPrompt: func(ctx context.Context, params wire.ReportPromptParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.ReportPromptResult, error) {
@@ -272,7 +272,7 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 			if params.Delivery != nil {
 				delivery = &server.PromptDeliveryValue{Action: orchd.ReportPromptBodyDeliveryAction(params.Delivery.Action), Id: params.Delivery.Id}
 			}
-			accepted, err := server.AcceptPromptReport(ctx, directory, state.Store.Get(), state.Control, params.Key, params.Prompt, delivery, publish, time.Now().UnixMilli())
+			accepted, err := server.AcceptPromptReport(state, ctx, directory, state.Store.Get(), state.Control, params.Key, params.Prompt, delivery, publish, time.Now().UnixMilli())
 			return wire.ReportPromptResult{Ok: orchd.OkOk(accepted.Ok)}, err
 		},
 		ReportHarnessEvent: func(ctx context.Context, params wire.ReportHarnessEventParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.ReportHarnessEventResult, error) {
@@ -312,7 +312,7 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 			}
 			settings := handlers.LockSettings{LockedCommands: ruling.LockedCommands, LockWaitMs: ruling.Timeouts.LockWaitMS}
 			request := handlers.LockRequest{Command: params.Command, Cwd: params.Cwd, Agent: params.Agent, Held: params.Held, WaitingSince: params.WaitingSince, Process: process}
-			return handlers.LockCommand(ctx, state.Store.Get(), settings, request, params.Hold, publish)
+			return handlers.LockCommand(ctx, state.Store.Get(), state.Presence, settings, request, params.Hold, publish)
 		},
 		CommandUnlock: func(ctx context.Context, params wire.CommandUnlockParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.CommandUnlockResult, error) {
 			process, err := processidentity.HostedPid(params.Pid)
@@ -487,7 +487,7 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 			if err != nil {
 				return wire.CleanResult{}, err
 			}
-			return handlers.CleanStore(ctx, directory, state.Store.Get(), state.Control, install.Worktrees, services.Logger, orchd.CleanBody{All: params.All, WorktreesIn: params.WorktreesIn}, time.Now(), run.Exec)
+			return handlers.CleanStore(ctx, directory, state.Store.Get(), state.Presence, state.Control, install.Worktrees, services.Logger, orchd.CleanBody{All: params.All, WorktreesIn: params.WorktreesIn}, time.Now(), run.Exec)
 		},
 		Fleet:         withState(state, handlers.FleetSnapshot),
 		Capacity:      withState(state, handlers.CapacityOf),
@@ -544,7 +544,7 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 				ControlOutcome: types.ControlOutcome{ID: params.Id, Command: params.Command, Requested: types.ControlRequested{Model: params.Requested.Model}, Applied: applied, Error: params.Error},
 				Key:            params.Key,
 			}
-			if err := server.RecordControlOutcome(ctx, directory, report, db, state.Control, time.Now); err != nil {
+			if err := server.RecordControlOutcome(ctx, directory, report, db, state.Presence, state.Control, time.Now); err != nil {
 				return wire.ControlOutcomeResult{}, err
 			}
 			return wire.ControlOutcomeResult{Ok: true}, nil

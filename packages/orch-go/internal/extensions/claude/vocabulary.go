@@ -14,20 +14,16 @@ func ClaudeTools() types.ToolVocabulary {
 	return types.ToolVocabulary{Reads: []string{"Read", "Grep", "Glob"}, Writes: []string{"Edit", "Write"}, PathField: "file_path", Shells: []string{"Bash", "PowerShell"}}
 }
 
-// reportedEvents are the session events Claude reports to orchd.
-func reportedEvents() []string {
-	return []string{
-		"agent.spawn", "classic.Notification", "classic.PermissionRequest", "classic.PostToolUse", "classic.PreCompact", "classic.Stop", "classic.StopFailure", "classic.SubagentStop",
-		"command.run", "mcp.call", "prompt.submit", "session.compact", "session.end", "session.start", "skill.prompt", "tool.call", "turn.abort", "turn.complete", "turn.start",
-	}
-}
-
 // classicEventPrefix is the namespace Claude gives classic hook events.
 const classicEventPrefix = "classic."
 
-// eventEnvelopeFields are hook payload fields shared by every event.
-func eventEnvelopeFields() []string {
-	return []string{"cwd", "hook_event_name", "permission_mode", "prompt_id", "scratchpad_dir", "session_id", "tool_use_id", "transcript_path"}
+// isEnvelopeField reports whether word is a hook payload field shared by every event.
+func isEnvelopeField(word string) bool {
+	switch word {
+	case "cwd", "hook_event_name", "permission_mode", "prompt_id", "scratchpad_dir", "session_id", "tool_use_id", "transcript_path":
+		return true
+	}
+	return false
 }
 
 // ClaudeModSupported is the supported Claude Code version range for the mod.

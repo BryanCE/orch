@@ -6,14 +6,12 @@ package store
 import (
 	"context"
 	"net/url"
-	"path/filepath"
 	"sync"
 	"time"
 
 	_ "modernc.org/sqlite"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 // Store is an open orch store. Its methods are safe to call from many goroutines at once.

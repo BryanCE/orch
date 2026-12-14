@@ -227,7 +227,7 @@ type queuedMessage struct {
 // queueMessage queues a message orchd sends on an agent's behalf: a settled task's result to its
 // enqueuer. The task was ruled on when it was queued, so only the space wall rules here. The outbox
 // drain delivers the row, and MessageLanding picks its route then. The logger may be nil.
-func queueMessage(ctx context.Context, db *store.Store, fleet types.OrchSettingsFleet, target string, row messageBody, logger types.Logger) (queuedMessage, error) {
+func queueMessage(ctx context.Context, wake *WakeSignal, db *store.Store, fleet types.OrchSettingsFleet, target string, row messageBody, logger types.Logger) (queuedMessage, error) {
 	if err := passWall(ctx, db, row.From, target, fleet.CrossSpace); err != nil {
 		return queuedMessage{}, err
 	}
@@ -236,7 +236,7 @@ func queueMessage(ctx context.Context, db *store.Store, fleet types.OrchSettings
 	if err := db.InsertOutboxMessage(ctx, types.OutboxMessageInput{ID: id, Target: target, Payload: payload}); err != nil {
 		return queuedMessage{}, err
 	}
-	OutboxQueued(ctx, db)
+	OutboxQueued(ctx, wake, db)
 	if logger != nil {
 		logger.ForCorrelation(id).Info("message.accepted", orchlog.Text("from", row.From), orchlog.Text("target", target))
 	}

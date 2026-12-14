@@ -9,6 +9,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
 	"github.com/BryanCE/orch/packages/orch-go/internal/agentstate"
+	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/control"
 	"github.com/BryanCE/orch/packages/orch-go/internal/control/dispatch"
 	"github.com/BryanCE/orch/packages/orch-go/internal/log"
@@ -26,6 +27,7 @@ type AgentReader struct {
 	Logger      types.Logger
 	Held        func() AgentReadHeld
 	Store       *store.Store
+	Backends    *registry.Registry
 }
 
 // AgentReadHeld is the part of the PTY holder the reader reads a held screen with.
@@ -86,7 +88,7 @@ func subjectOf(ctx context.Context, orchDir types.OrchDir, packageRoot string, d
 			adapter = found
 		}
 		if view.Form != nil {
-			transcript = types.FormSessionOwner[types.FormId(*view.Form)]
+			transcript = types.FormSessionOwner(types.FormId(*view.Form))
 		}
 	}
 	var sessionPath *string
@@ -327,7 +329,7 @@ func readAgentScreen(ctx context.Context, reader AgentReader, agent types.HereAg
 		}
 		return types.FoundScreenLookup{Handle: string(agent.ID), Text: text}, nil
 	}
-	route, err := dispatch.ResolveTargetRoute(ctx, reader.Store, agent)
+	route, err := dispatch.ResolveTargetRoute(ctx, reader.Backends, reader.Store, agent)
 	if err != nil {
 		return nil, err
 	}

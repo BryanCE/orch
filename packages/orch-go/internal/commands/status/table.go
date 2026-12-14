@@ -14,7 +14,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/text"
 	"github.com/BryanCE/orch/packages/orch-go/internal/tui"
-	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 

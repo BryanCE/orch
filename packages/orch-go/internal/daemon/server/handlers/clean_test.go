@@ -9,6 +9,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
@@ -38,7 +39,7 @@ func TestCleanParity(t *testing.T) {
 				CopyIgnored:       defaults.CopyIgnored,
 				TimeoutMs:         defaults.TimeoutMs,
 			}
-			got, err := CleanStore(context.Background(), types.OrchDir(dir), opened, control.NewPrompts(), worktreeConfig, logtest.Discard{}, params, time.UnixMilli(1_800_000_000_000), run.Exec)
+			got, err := CleanStore(context.Background(), types.OrchDir(dir), opened, presence.NewBook(func(error) {}), control.NewPrompts(), worktreeConfig, logtest.Discard{}, params, time.UnixMilli(1_800_000_000_000), run.Exec)
 			if err != nil {
 				t.Fatal(err)
 			}

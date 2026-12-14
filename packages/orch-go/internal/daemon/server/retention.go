@@ -34,7 +34,7 @@ type sweepEntry struct {
 }
 
 // removeExpiredLogs asks each backend that owns logs to prune its stale artifacts.
-func removeExpiredLogs(ctx context.Context, orchDir types.OrchDir, db *store.Store, cutoff time.Time, logger types.Logger) (int64, error) {
+func removeExpiredLogs(ctx context.Context, orchDir types.OrchDir, db *store.Store, book *presence.Book, cutoff time.Time, logger types.Logger) (int64, error) {
 	var removed int64
 	for _, file := range []string{log.LogFile(orchDir)} {
 		info, err := os.Stat(file)
@@ -48,7 +48,7 @@ func removeExpiredLogs(ctx context.Context, orchDir types.OrchDir, db *store.Sto
 			}
 		}
 	}
-	entries, err := presence.LoadPresence(ctx, db)
+	entries, err := book.LoadPresence(ctx, db)
 	if err != nil {
 		return 0, err
 	}
@@ -80,7 +80,7 @@ func removeExpiredLogs(ctx context.Context, orchDir types.OrchDir, db *store.Sto
 // entries.
 //
 // Takes the retention section rather than the whole settings because that is all it reads.
-func SweepExpiredRows(ctx context.Context, orchDir types.OrchDir, db *store.Store, settings sweepSettings, now time.Time, logger types.Logger) types.SweepCounts {
+func SweepExpiredRows(ctx context.Context, orchDir types.OrchDir, db *store.Store, book *presence.Book, settings sweepSettings, now time.Time, logger types.Logger) types.SweepCounts {
 	var counts types.SweepCounts
 	cutoff := func(days float64) time.Time {
 		return time.UnixMilli(now.UnixMilli() - int64(days*units.MSPerDay))
@@ -108,11 +108,11 @@ func SweepExpiredRows(ctx context.Context, orchDir types.OrchDir, db *store.Stor
 			if retention.EndedAgentsDays == nil {
 				return 0, nil
 			}
-			reaped, err := presence.ReapExpiredPresenceDirs(ctx, orchDir, db, cutoff(*retention.EndedAgentsDays))
+			reaped, err := book.ReapExpiredPresenceDirs(ctx, orchDir, db, cutoff(*retention.EndedAgentsDays))
 			return int64(len(reaped)), err
 		}},
 		{"logs", func(c *types.SweepCounts, n int64) { c.Logs = n }, func() (int64, error) {
-			return removeExpiredLogs(ctx, orchDir, db, cutoff(float64(retention.LogsDays)), logger)
+			return removeExpiredLogs(ctx, orchDir, db, book, cutoff(float64(retention.LogsDays)), logger)
 		}},
 	}
 	for _, entry := range entries {

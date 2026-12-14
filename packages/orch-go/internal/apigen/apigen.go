@@ -31,14 +31,17 @@ func Files(specPath string) (map[string][]byte, error) {
 		return nil, err
 	}
 	files := map[string][]byte{"schemas.gen.go": []byte(schemasSource)}
+	// wired is the passes the generated files are written with. A pass is wired in by setting it here and
+	// regenerating, which changes the type of every field it reaches.
+	wired := passSet{}
 	sources := []struct {
 		file string
 		make func([]byte) ([]byte, error)
 	}{
-		{"orchd.gen.go", func([]byte) ([]byte, error) { return apiSource(specPath, wiredPasses()) }},
+		{"orchd.gen.go", func([]byte) ([]byte, error) { return apiSource(specPath, wired) }},
 		{"constants.gen.go", constantsSource},
 		{"enums.gen.go", enumsSource},
-		{"unions.gen.go", func(data []byte) ([]byte, error) { return unionsSource(data, wiredPasses()) }},
+		{"unions.gen.go", func(data []byte) ([]byte, error) { return unionsSource(data, wired) }},
 		{"routes.gen.go", routesSource},
 		{"schemas.gen.json", schemasJSON},
 	}
@@ -48,16 +51,6 @@ func Files(specPath string) (map[string][]byte, error) {
 		}
 	}
 	return files, nil
-}
-
-// jsNumbers gives a JSON number the Go type that holds every value the TypeScript side can send:
-// float64 for a number, as JavaScript has it, and int64 for an integer, so a time in milliseconds
-// keeps every digit. oapi-codegen's own defaults are float32 and int.
-func jsNumberTypes() *codegen.TypeMapping {
-	return &codegen.TypeMapping{
-		Integer: codegen.FormatMapping{Default: codegen.SimpleTypeSpec{Type: "int64"}},
-		Number:  codegen.FormatMapping{Default: codegen.SimpleTypeSpec{Type: "float64"}},
-	}
 }
 
 // apiSource is what oapi-codegen makes of the document: every schema as a type. No client: orch
@@ -92,10 +85,6 @@ type passSet struct {
 	optionalContainers bool
 	namedIds           bool
 }
-
-// wired is the passes the generated files are written with. A pass is wired in by setting it here and
-// regenerating, which changes the type of every field it reaches.
-func wiredPasses() passSet { return passSet{} }
 
 // allPasses is every pass, for the tests that hold them.
 func allPasses() passSet {
@@ -147,7 +136,16 @@ func modelsConfiguration(passes passSet) codegen.Configuration {
 	return codegen.Configuration{
 		PackageName:   Package,
 		Generate:      codegen.GenerateOptions{Models: true},
-		OutputOptions: codegen.OutputOptions{SkipPrune: true, TypeMapping: jsNumberTypes(), PreferSkipOptionalPointerOnContainerTypes: passes.optionalContainers},
+		// JSON numbers: float64 for a number, as JavaScript has it, and int64 for an integer, so a time in
+		// milliseconds keeps every digit.
+		OutputOptions: codegen.OutputOptions{
+			SkipPrune: true,
+			TypeMapping: &codegen.TypeMapping{
+				Integer: codegen.FormatMapping{Default: codegen.SimpleTypeSpec{Type: "int64"}},
+				Number:  codegen.FormatMapping{Default: codegen.SimpleTypeSpec{Type: "float64"}},
+			},
+			PreferSkipOptionalPointerOnContainerTypes: passes.optionalContainers,
+		},
 	}.UpdateDefaults()
 }
 

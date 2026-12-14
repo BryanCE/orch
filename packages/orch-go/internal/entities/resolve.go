@@ -165,8 +165,8 @@ type ResolveOptions struct {
 }
 
 // ResolveTargetFor resolves a target within the caller's space unless explicitly unscoped.
-func ResolveTargetFor(ctx context.Context, root types.OrchDir, db *store.Store, settings types.OrchSettings, credential orchd.Caller, target string, opts *ResolveOptions) (orchd.Entity, error) {
-	everything, err := BuildEntities(ctx, root, db, settings)
+func ResolveTargetFor(ctx context.Context, root types.OrchDir, db *store.Store, settings types.OrchSettings, census *Census, credential orchd.Caller, target string, opts *ResolveOptions) (orchd.Entity, error) {
+	everything, err := BuildEntities(ctx, root, db, settings, census)
 	if err != nil {
 		return orchd.Entity{}, err
 	}

@@ -70,7 +70,7 @@ func TestEnabledBackends(t *testing.T) {
 }
 
 func TestHeldCensusListsOncePerPlexerInUse(t *testing.T) {
-	clearHeld()
+	owner := NewCensus()
 	pane := types.BackendTarget[types.BackendHandle]{Handle: types.PlacedHandle("%1"), Focused: true}
 	used := &censusBackend{unexpectedBackend: unexpectedBackend{t: t}, id: "census-used", targets: []types.BackendTarget[types.BackendHandle]{pane}}
 	idle := &censusBackend{unexpectedBackend: unexpectedBackend{t: t}, id: "census-idle"}
@@ -81,7 +81,7 @@ func TestHeldCensusListsOncePerPlexerInUse(t *testing.T) {
 	defaultBackend := types.BackendId("census-used")
 	settings.Defaults.Backend = &defaultBackend
 
-	census, err := HeldCensus(context.Background(), nil, settings, map[string]orchd.AgentView{})
+	census, err := owner.HeldCensus(context.Background(), nil, settings, map[string]orchd.AgentView{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,15 +92,15 @@ func TestHeldCensusListsOncePerPlexerInUse(t *testing.T) {
 		t.Fatalf("census = %v", census)
 	}
 
-	if _, err := HeldCensus(context.Background(), nil, settings, nil); err != nil {
+	if _, err := owner.HeldCensus(context.Background(), nil, settings, nil); err != nil {
 		t.Fatal(err)
 	}
 	if used.listed != 1 {
 		t.Fatalf("the plexer was asked %d times, want once", used.listed)
 	}
 
-	clearHeld()
-	if _, err := HeldCensus(context.Background(), nil, settings, nil); err != nil {
+	owner.clearHeld()
+	if _, err := owner.HeldCensus(context.Background(), nil, settings, nil); err != nil {
 		t.Fatal(err)
 	}
 	if used.listed != 2 {

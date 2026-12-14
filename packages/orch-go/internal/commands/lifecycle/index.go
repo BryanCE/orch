@@ -84,13 +84,13 @@ func CmdWait(ctx context.Context, services types.Services, args []string) error 
 		return commands.Die(fmt.Sprintf("wait for %s %s \"%s\" timed out; its last state is %s.", name, util.ARROW, status, last))
 	}
 	if asJSON {
-		commands.WriteStdout(orchjson.Text(struct {
+		commands.Print(orchjson.Text(struct {
 			Target  string `json:"target"`
 			Status  string `json:"status"`
 			Reached bool   `json:"reached"`
 		}{commands.PlaceLabel(resolved), status, true}, false) + "\n")
 	} else {
-		commands.WriteStdout(fmt.Sprintf("%s reached \"%s\".\n", name, status))
+		commands.Print(fmt.Sprintf("%s reached \"%s\".\n", name, status))
 	}
 	return nil
 }

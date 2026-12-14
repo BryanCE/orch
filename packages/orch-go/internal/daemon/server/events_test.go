@@ -14,14 +14,11 @@ import (
 )
 
 func TestIsRepeatTransitionParity(t *testing.T) {
-	eventPublishMu.Lock()
-	published = map[string]int64{}
-	lastPublished = map[string]string{}
-	eventPublishMu.Unlock()
+	events := NewEvents()
 	for _, call := range parity.Calls(t, "scripts/parity/daemon/server/events.ts") {
 		switch call.Fn {
 		case "isRepeatTransition":
-			parity.Same(t, call, IsRepeatTransition(parity.Arg[types.NotifyEvent](t, call, 0)))
+			parity.Same(t, call, events.IsRepeatTransition(parity.Arg[types.NotifyEvent](t, call, 0)))
 		default:
 			t.Fatalf("unknown parity function %q", call.Fn)
 		}
@@ -42,7 +39,7 @@ func TestDeliverEventPostsTheEventToAConfiguredWebhook(t *testing.T) {
 		t.Fatal(err)
 	}
 	orchDir := types.OrchDir(t.TempDir())
-	deliverEvent(nil, []types.NotifyEntry{{ID: "webhook", URL: &hook.URL}}, event, &orchDir, timeoutSettings{}, nil)
+	deliverEvent(&DaemonState{Events: NewEvents()}, nil, []types.NotifyEntry{{ID: "webhook", URL: &hook.URL}}, event, &orchDir, timeoutSettings{}, nil)
 	select {
 	case body := <-posted:
 		if !strings.Contains(body, "claude:webhook-delivery") {

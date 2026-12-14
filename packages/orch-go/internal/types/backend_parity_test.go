@@ -3,6 +3,7 @@ package types
 import (
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 )
 
@@ -11,9 +12,9 @@ func TestBackendConstantsParity(t *testing.T) {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {
 			case "PLEXER_IDS":
-				parity.Same(t, call, PlexerIds)
+				parity.Same(t, call, []BackendId{BackendIdHerdr, BackendIdTmux, BackendIdOrca})
 			case "BACKEND_IDS":
-				parity.Same(t, call, BACKEND_IDS)
+				parity.Same(t, call, orchd.BackendIdValues)
 			case "TILE_FIRST_SPLITS":
 				parity.Same(t, call, []TileFirstSplit{tileFirstSplitRows, tileFirstSplitColumns, tileFirstSplitLongestEdge})
 			default:

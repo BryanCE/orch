@@ -14,7 +14,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/launch"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -39,7 +38,7 @@ type formRestart struct {
 }
 
 func formRoleOf(adapter types.AgentAdapter, form types.FormId) (*formRole, error) {
-	switch types.FormStdio[form] {
+	switch types.FormStdio(form) {
 	case types.StdioKindPipes:
 		driver := server.SessionDriver(adapter, form)
 		if driver == nil {
@@ -57,7 +56,7 @@ func formRoleOf(adapter types.AgentAdapter, form types.FormId) (*formRole, error
 	case types.StdioKindNone:
 		return nil, nil
 	default:
-		return nil, fmt.Errorf("unknown stdio %s", types.FormStdio[form])
+		return nil, fmt.Errorf("unknown stdio %s", types.FormStdio(form))
 	}
 }
 
@@ -110,24 +109,21 @@ func endHeldProcess(ctx context.Context, state *server.DaemonState, agent types.
 // starts.
 func swapProcess(ctx context.Context, state *server.DaemonState, agent types.HereAgent, form *types.FormId, start func() error) error {
 	key := string(agent.ID)
-	_, err := presence.WhileSwappingProcess(ctx, dbOf(state), key, func() (struct{}, error) {
+	return state.Presence.WhileSwappingProcess(ctx, dbOf(state), key, func() error {
 		if err := endHeldProcess(ctx, state, agent); err != nil {
-			return struct{}{}, err
+			return err
 		}
 		if _, err := Reclaim(ctx, dbOf(state), wire.ReclaimParams{Target: key}); err != nil {
-			return struct{}{}, err
+			return err
 		}
 		if err := start(); err != nil {
-			return struct{}{}, err
+			return err
 		}
 		if form != nil {
-			if err := dbOf(state).SetForm(ctx, key, time.Now().UnixMilli(), *form); err != nil {
-				return struct{}{}, err
-			}
+			return dbOf(state).SetForm(ctx, key, time.Now().UnixMilli(), *form)
 		}
-		return struct{}{}, nil
+		return nil
 	})
-	return err
 }
 
 func viewOf(ctx context.Context, state *server.DaemonState, agent types.HereAgent) (orchd.AgentView, error) {

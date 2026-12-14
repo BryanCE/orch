@@ -11,6 +11,8 @@ Module: packages/orch-go (run every command from that directory, with `go -C pac
   - a scalar: `const`.
   - a map keyed by an enum: an exhaustive `switch` method on the enum type (or a function that takes the enum), every case named, no `default`.
   - a set of strings for membership: a predicate `isX(word string) bool` with one `switch`.
+  - a table keyed by a string: a lookup `xOf(key string) (V, bool)` with one `switch` that returns false for an unknown key.
+  - a table keyed by the same key as another table (for example setting help next to the settings registry): merge it into that one table's entry.
   - a list or value that belongs to one adapter or backend: a field or method of that adapter's struct.
   - a list or value with one user: inline it at that use.
   - a wrapper over generated values: delete it; callers use `orchd.<Enum>Values` directly.

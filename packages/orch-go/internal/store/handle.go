@@ -2,9 +2,12 @@ package store
 
 import (
 	"context"
+	"os"
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 // Handle is the store connection orchd holds for its whole life. The TypeScript side finds its one
@@ -16,6 +19,8 @@ type Handle struct {
 	orchDir     string
 	busyTimeout time.Duration
 	current     atomic.Pointer[Store]
+	openedMu    sync.RWMutex
+	opened      os.FileInfo
 	// reopening keeps two Reopen calls from opening the file at once.
 	reopening sync.Mutex
 }
@@ -28,14 +33,27 @@ func OpenHandle(ctx context.Context, orchDir string, busyTimeout time.Duration) 
 	}
 	handle := &Handle{orchDir: orchDir, busyTimeout: busyTimeout}
 	handle.current.Store(opened)
+	handle.opened, _ = os.Stat(DatabasePath(types.OrchDir(orchDir)))
 	return handle, nil
 }
 
 // Get is the open store.
 func (h *Handle) Get() *Store { return h.current.Load() }
 
+// StoreReplaced reports whether the store file this handle opened is gone or replaced.
+func (h *Handle) StoreReplaced() bool {
+	h.openedMu.RLock()
+	held := h.opened
+	h.openedMu.RUnlock()
+	if held == nil {
+		return false
+	}
+	current, err := os.Stat(DatabasePath(types.OrchDir(h.orchDir)))
+	return err != nil || !os.SameFile(held, current)
+}
+
 // Reopen opens the store file that is at the orch dir now and closes the connection to the one it
-// replaced, then clears the memo resets, as the TypeScript reopen does through closeAllStores. When
+// replaced. When
 // the new file does not open, the handle keeps the old connection and returns the error.
 func (h *Handle) Reopen(ctx context.Context) error {
 	h.reopening.Lock()
@@ -45,9 +63,10 @@ func (h *Handle) Reopen(ctx context.Context) error {
 		return err
 	}
 	replaced := h.current.Swap(opened)
-	closeErr := replaced.Close()
-	resetMemos()
-	return closeErr
+	h.openedMu.Lock()
+	h.opened, _ = os.Stat(DatabasePath(types.OrchDir(h.orchDir)))
+	h.openedMu.Unlock()
+	return replaced.Close()
 }
 
 // Close closes the open store.

@@ -129,7 +129,7 @@ func callerEnvironment(caller admission.CallerSelf) (agentEnvironment, error) {
 func harnessTraits(adapter types.AgentAdapter, form *types.FormId, extension types.ExtensionRole) orchd.HarnessTraits {
 	linked := extension.Bridge != nil
 	if !linked && form != nil {
-		linked = types.FormSessionOwner[*form] == "orchd" || (types.FormStdio[*form] == types.StdioKindTerminal && server.TerminalAttach(adapter) != nil)
+		linked = types.FormSessionOwner(*form) == "orchd" || (types.FormStdio(*form) == types.StdioKindTerminal && server.TerminalAttach(adapter) != nil)
 	}
 	var startup *orchd.StartupSignal
 	if linked {
@@ -261,7 +261,7 @@ func assertWorkUpFront(settings spawn.SpawnSettings) error {
 		return nil
 	}
 	for _, agent := range settings.Agents {
-		if agent.Form != nil && types.FormStdio[*agent.Form] == types.StdioKindNone && (agent.Prompt == nil || strings.TrimSpace(*agent.Prompt) == "") {
+		if agent.Form != nil && types.FormStdio(*agent.Form) == types.StdioKindNone && (agent.Prompt == nil || strings.TrimSpace(*agent.Prompt) == "") {
 			return refusal.NewSpawnRefusalError("a " + settings.Backend + " spawn needs its work up front: pass --prompt \"<text>\" or --file <path> (a headless agent runs it and exits)")
 		}
 	}

@@ -11,7 +11,7 @@ import (
 )
 
 // DeliverTaskResult sends a settled task's result to its enqueuer, not its runner.
-func DeliverTaskResult(ctx context.Context, db *store.Store, install *types.GlobalSettings, taskID string, logger types.Logger) error {
+func DeliverTaskResult(ctx context.Context, state *DaemonState, db *store.Store, install *types.GlobalSettings, taskID string, logger types.Logger) error {
 	task, err := db.TaskByID(ctx, taskID)
 	if err != nil || task == nil {
 		return err
@@ -47,7 +47,7 @@ func DeliverTaskResult(ctx context.Context, db *store.Store, install *types.Glob
 		return nil
 	}
 	fleet := types.OrchSettingsFleet{CrossSpace: install.Fleet.CrossSpace}
-	_, _ = queueMessage(ctx, db, fleet, task.EnqueuedBy, messageBody{From: settled.AgentId, Sender: runnerName, Text: body}, logger)
+	_, _ = queueMessage(ctx, state.Wake, db, fleet, task.EnqueuedBy, messageBody{From: settled.AgentId, Sender: runnerName, Text: body}, logger)
 	return nil
 }
 

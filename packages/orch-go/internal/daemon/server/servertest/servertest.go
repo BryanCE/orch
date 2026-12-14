@@ -30,8 +30,9 @@ func IdleState(t *testing.T, dir string) (context.Context, *server.DaemonState) 
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = handle.Close() })
-	registry.RegisterDefaultBackends(ctx, os.Getenv, presence.AgentRecords(handle.Get))
+	backends := registry.NewRegistry(ctx, os.Getenv, presence.AgentRecords(handle.Get), nil, nil, nil)
 	orchDir := types.OrchDir(dir)
+	book := presence.NewBook(func(error) {})
 	// The text testServices in test/helpers/services.ts gives for `settings: {}`: every default.
 	text := clienttest.DefaultSettingsText()
 	global := settings.InMemorySettingsManager(&text, settings.SettingsPath(dir))
@@ -40,5 +41,5 @@ func IdleState(t *testing.T, dir string) (context.Context, *server.DaemonState) 
 		t.Fatal(err)
 	}
 	daemon := services.DaemonServicesOf(client, nil)
-	return ctx, &server.DaemonState{Services: daemon, Directory: orchDir, Store: handle, Wake: server.CreateWakeSignal(), Capacity: server.NewCapacityCache(orchDir, handle.Get()), Control: control.NewPrompts()}
+	return ctx, &server.DaemonState{Services: daemon, Directory: orchDir, Store: handle, Wake: server.CreateWakeSignal(), Capacity: server.NewCapacityCache(orchDir, handle.Get(), book), Presence: book, Backends: backends, Control: control.NewPrompts()}
 }

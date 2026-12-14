@@ -32,12 +32,12 @@ func TestJsNumber(t *testing.T) {
 	}
 }
 
-func TestWriteStdout(t *testing.T) {
+func TestPrint(t *testing.T) {
 	var buffer bytes.Buffer
 	previous := Stdout
 	Stdout = &buffer
 	defer func() { Stdout = previous }()
-	WriteStdout("hi")
+	Print("hi")
 	if buffer.String() != "hi" {
 		t.Fatalf("got %q", buffer.String())
 	}

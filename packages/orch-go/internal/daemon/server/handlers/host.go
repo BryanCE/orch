@@ -175,6 +175,7 @@ func AgentReaderOf(state *server.DaemonState) agent.AgentReader {
 		Logger:      state.Services.Logger,
 		Held:        func() agent.AgentReadHeld { return state.Held },
 		Store:       state.Store.Get(),
+		Backends:    state.Backends,
 	}
 }
 

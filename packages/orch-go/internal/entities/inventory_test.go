@@ -97,7 +97,7 @@ func TestUtf16LessCountsCodeUnits(t *testing.T) {
 }
 
 func TestConfirmedHandle(t *testing.T) {
-	census := Census{"tmux": {"%1": types.BackendTarget[types.BackendHandle]{Handle: types.PlacedHandle("%1")}}}
+	census := CensusSnapshot{"tmux": {"%1": types.BackendTarget[types.BackendHandle]{Handle: types.PlacedHandle("%1")}}}
 	plexer := "tmux"
 	other := "herdr"
 	listed, gone := "%1", "%9"
@@ -143,7 +143,7 @@ func TestEntitiesFromStoreListsAgentsNobodyElseSurfaced(t *testing.T) {
 		order:        []orchd.AgentView{first, second},
 		presence:     map[string]orchd.PresenceEntry{},
 		presenceByID: map[string]orchd.PresenceEntry{},
-		census:       Census{"tmux": {}},
+		census:       CensusSnapshot{"tmux": {}},
 	}
 	found := entitiesFromStore(f, []orchd.Entity{{Key: "a2"}})
 	if len(found) != 1 || found[0].Key != "a1" || !found[0].Managed || !found[0].PresenceOnly {
@@ -162,7 +162,7 @@ func TestPresenceOnlyEntityOfAKnownAgent(t *testing.T) {
 	view := inventoryView("a1", "first", &plexer, &handle)
 	view.Environment.Space = inventoryText("alpha")
 	entry := orchd.PresenceEntry{Key: "a1", Liveness: "alive", Status: &orchd.AgentStatusRow{AgentId: "a1", State: "working", SessionPath: inventoryText("/s")}}
-	f := fleet{views: map[string]orchd.AgentView{"a1": view}, census: Census{"tmux": {"%5": {}}}}
+	f := fleet{views: map[string]orchd.AgentView{"a1": view}, census: CensusSnapshot{"tmux": {"%5": {}}}}
 	entity, err := presenceOnlyEntity(entry, f)
 	if err != nil {
 		t.Fatal(err)
@@ -216,7 +216,7 @@ func TestBuildEntitiesOverAnEmptyStore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	entities, err := BuildEntities(ctx, types.OrchDir(dir), db, types.OrchSettings{}, BuildEntitiesOptions{SkipBackends: true})
+	entities, err := BuildEntities(ctx, types.OrchDir(dir), db, types.OrchSettings{}, NewCensus(), BuildEntitiesOptions{SkipBackends: true})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -5,6 +5,7 @@ import (
 	"context"
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"io/fs"
+	"os"
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
@@ -28,7 +29,7 @@ import (
 )
 
 func usage() {
-	commands.WriteStdout(cli.RenderMap(orchd.CLI().Commands))
+	commands.Print(cli.RenderMap(orchd.CLI().Commands))
 }
 
 // HelpTopic is one command's help from its spec and its `help/<name>.md`, or nil for a word no command owns.
@@ -163,13 +164,13 @@ type Handler func(ctx context.Context, services types.Services, args []string) e
 // and unexpected failures follow the same boundary behavior.
 func reportCommandFailure(logger types.Logger, err error) {
 	logger.Error("command.failed", orchlog.Text("error", util.ErrorMessage(err)))
-	commands.WriteStdout(util.ErrorMessage(err) + "\n")
+	commands.Print(util.ErrorMessage(err) + "\n")
 	commands.ExitCode = orchd.ExitCodeFailure
 }
 
 func printVersion(version string) Handler {
 	return func(_ context.Context, _ types.Services, _ []string) error {
-		commands.WriteStdout("orch " + version + "\n")
+		commands.Print("orch " + version + "\n")
 		return nil
 	}
 }
@@ -296,13 +297,13 @@ func RunCommand(ctx context.Context, deps Deps, argv []string) {
 	}
 	// Help must never require setup, a daemon, or a current install to read.
 	if topic := requestedHelpTopic(deps.Files, cmd, rest); topic != nil {
-		commands.WriteStdout(*topic)
+		commands.Print(*topic)
 		return
 	}
 	// No logger exists before the orch dir is known, so a bad ORCH_DIR is printed and nothing else.
 	orchDir, err := orchdir.EnvOrchDir(deps.Getenv)
 	if err != nil {
-		commands.WriteStdout(util.ErrorMessage(err) + "\n")
+		commands.Print(util.ErrorMessage(err) + "\n")
 		commands.ExitCode = orchd.ExitCodeFailure
 		return
 	}
@@ -312,7 +313,7 @@ func RunCommand(ctx context.Context, deps Deps, argv []string) {
 		Settings: settings.ProjectViewSettingsManager(util.ProjectRoot(deps.Getenv, deps.Cwd), installed),
 	})
 	if err != nil {
-		commands.WriteStdout(util.ErrorMessage(err) + "\n")
+		commands.Print(util.ErrorMessage(err) + "\n")
 		commands.ExitCode = orchd.ExitCodeFailure
 		return
 	}
@@ -376,7 +377,7 @@ func RunCommand(ctx context.Context, deps Deps, argv []string) {
 		return
 	}
 	created.Logger.Error("command.unknown", orchlog.Text("command", *cmd))
-	commands.WriteStdout("Unknown command: " + *cmd + "\n\n")
+	commands.Print("Unknown command: " + *cmd + "\n\n")
 	usage()
 	commands.ExitCode = orchd.ExitCodeFailure
 }

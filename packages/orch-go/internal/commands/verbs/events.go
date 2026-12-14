@@ -254,7 +254,7 @@ func streamEvents(ctx context.Context, services types.Services, verb orchd.Strea
 	// anyone is streaming. `orch events` only renders.
 	transport := StartEventsLiveStream(options, scope, eventsLiveStreamPorts{
 		Verb:        verb,
-		WriteNotice: commands.WriteStdout,
+		WriteNotice: commands.Print,
 		StartTransport: func() EventsTransport {
 			return startEventsTransport(ctx, eventsContext, daemon, verb)
 		},
@@ -298,7 +298,7 @@ func CmdNotify(ctx context.Context, services types.Services, args []string) erro
 	}
 	if len(settings.Notify) == 0 {
 		services.Logger.Error("notify.no-sinks", orchlog.Int("sinkCount", 0))
-		commands.WriteStdout("notify test: no sinks configured\n")
+		commands.Print("notify test: no sinks configured\n")
 		commands.ExitCode = orchd.ExitCodeFailure
 		return nil
 	}
@@ -309,14 +309,14 @@ func CmdNotify(ctx context.Context, services types.Services, args []string) erro
 		return err
 	}
 	if asJSON {
-		commands.WriteStdout(orchjson.Text(tested.Results, false) + "\n")
+		commands.Print(orchjson.Text(tested.Results, false) + "\n")
 	} else {
 		for _, result := range tested.Results {
 			word := "fail"
 			if result.Ok {
 				word = "ok"
 			}
-			commands.WriteStdout(fmt.Sprintf("notify %v: %s\n", result.Sink, word))
+			commands.Print(fmt.Sprintf("notify %v: %s\n", result.Sink, word))
 		}
 	}
 	for _, result := range tested.Results {
@@ -593,7 +593,7 @@ func eventWriter(options EventsOptions, shows func(orchd.NotifyEvent) bool, summ
 		if !shows(event) {
 			return false
 		}
-		commands.WriteStdout(RenderEvent(event, options.JSON, streamSeq, summaryChars) + "\n")
+		commands.Print(RenderEvent(event, options.JSON, streamSeq, summaryChars) + "\n")
 		return true
 	}
 }
@@ -699,7 +699,7 @@ func startEventsTransport(ctx context.Context, eventsContext EventsContext, serv
 				go transport.Close()
 			}
 		}, func(refusal string) {
-			commands.WriteStdout(refusal + "\n")
+			commands.Print(refusal + "\n")
 			go transport.Close()
 		})
 	}

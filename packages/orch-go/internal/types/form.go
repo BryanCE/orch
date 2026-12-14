@@ -28,11 +28,29 @@ const (
 	FormIdServer  = orchd.Server
 )
 
-// FormSessionOwner says who holds each form's session.
-var FormSessionOwner = map[FormId]string{FormIdTui: "harness", FormIdOneshot: "harness", FormIdAcp: "orchd", FormIdServer: "orchd"}
+// FormSessionOwner says who holds the form's session: the harness or orchd.
+func FormSessionOwner(form FormId) string {
+	switch form {
+	case FormIdTui, FormIdOneshot:
+		return "harness"
+	case FormIdAcp, FormIdServer:
+		return "orchd"
+	}
+	return ""
+}
 
-// FormStdio is the stdio each form needs from the backend that holds its process.
-var FormStdio = map[FormId]StdioKind{FormIdTui: StdioKindTerminal, FormIdOneshot: StdioKindNone, FormIdAcp: StdioKindPipes, FormIdServer: StdioKindPipes}
+// FormStdio is the stdio the form needs from the backend that holds its process.
+func FormStdio(form FormId) StdioKind {
+	switch form {
+	case FormIdTui:
+		return StdioKindTerminal
+	case FormIdOneshot:
+		return StdioKindNone
+	case FormIdAcp, FormIdServer:
+		return StdioKindPipes
+	}
+	return StdioKindNone
+}
 
 // IsFormId reports whether value is a declared form id.
 func IsFormId(value string) bool {
@@ -43,7 +61,7 @@ func IsFormId(value string) bool {
 func NativeForm(offers []StdioKind) *FormId {
 	for _, stdio := range offers {
 		for _, form := range orchd.FormIdValues {
-			if FormStdio[form] == stdio {
+			if FormStdio(form) == stdio {
 				return &form
 			}
 		}
@@ -54,7 +72,7 @@ func NativeForm(offers []StdioKind) *FormId {
 // OffersForm reports whether a backend offering offers can hold a process in form.
 func OffersForm(offers []StdioKind, form FormId) bool {
 	for _, stdio := range offers {
-		if stdio == FormStdio[form] {
+		if stdio == FormStdio(form) {
 			return true
 		}
 	}

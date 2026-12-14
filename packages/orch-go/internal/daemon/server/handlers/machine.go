@@ -29,14 +29,6 @@ func playSound(ctx context.Context) bool {
 	return sinks.PlayDing(ctx, os.Getenv, sinks.ExistingSoundFile, sinks.ExecSoundRunner, server.RingBell)
 }
 
-// soundPlayable reports whether this machine has a sound player.
-func soundPlayable() bool { return sinks.SoundAvailable(os.Getenv) }
-
-// builtinNotifiers are the notifiers orchd delivers through on this machine.
-func builtinNotifiers() []types.Notifier {
-	return sinks.CreateBuiltinNotifiers(os.Getenv, sinks.ExistingSoundFile, run.Exec, soundPlayable, playSound, notify.PostWebhook)
-}
-
 // checkFindings is what doctor's results read as over the socket: each fix described, never carried.
 func checkFindings(results []types.CheckResult) []orchd.CheckFinding {
 	if results == nil {
@@ -205,7 +197,7 @@ func notifyTest(ctx context.Context, state *server.DaemonState, params wire.Noti
 		group.Add(1)
 		go func() {
 			defer group.Done()
-			delivered, err := sinks.Deliver(ctx, services.OrchDir, settings, sink, types.NotifyEvent(event), services.Logger, os.Getenv, sinks.ExistingSoundFile, run.Exec, soundPlayable, playSound, notify.PostWebhook)
+			delivered, err := sinks.Deliver(ctx, services.OrchDir, settings, sink, types.NotifyEvent(event), services.Logger, os.Getenv, sinks.ExistingSoundFile, run.Exec, func() bool { return sinks.SoundAvailable(os.Getenv) }, playSound, notify.PostWebhook)
 			results[index] = notifyTestOutcome{Sink: notify.NotifySinkLabel(sink), Ok: err == nil && delivered}
 		}()
 	}
@@ -257,7 +249,7 @@ func MachineHandlers(state *server.DaemonState) machineHandlerSet {
 			if err != nil {
 				return wire.NotifierProbeResult{}, err
 			}
-			choices, err := server.ProbeNotifiers(ctx, current, builtinNotifiers())
+			choices, err := server.ProbeNotifiers(ctx, current, sinks.CreateBuiltinNotifiers(os.Getenv, sinks.ExistingSoundFile, run.Exec, func() bool { return sinks.SoundAvailable(os.Getenv) }, playSound, notify.PostWebhook))
 			if err != nil {
 				return wire.NotifierProbeResult{}, err
 			}

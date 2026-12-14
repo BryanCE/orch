@@ -30,7 +30,7 @@ func TestTargetResolutionParity(t *testing.T) {
 				parity.Same(t, call, got.Id)
 			case "resolveTargetRoute":
 				agent := parity.Arg[types.HereAgent](t, call, 0)
-				got, err := dispatch.ResolveTargetRoute(ctx, state.Store.Get(), agent)
+				got, err := dispatch.ResolveTargetRoute(ctx, state.Backends, state.Store.Get(), agent)
 				parity.SameResult(t, call, got, err)
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)

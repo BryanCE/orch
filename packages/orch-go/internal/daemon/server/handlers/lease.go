@@ -241,7 +241,7 @@ func AdoptAgent(ctx context.Context, db *store.Store, target, orchID string, opt
 // renameTarget renames an agent in the store. C4f - an agent may rename ITSELF with no lease in force,
 // because acting on itself is not driving. Renaming ANOTHER agent is driving, so it meets the same
 // live-foreign-holder gate as dispatch/message/model/reset.
-func renameTarget(ctx context.Context, db *store.Store, target string, callerID *string, name string) (orchd.LeaseResult, error) {
+func renameTarget(ctx context.Context, db *store.Store, book *presence.Book, target string, callerID *string, name string) (orchd.LeaseResult, error) {
 	row, err := resolveTarget(ctx, db, target)
 	if err != nil {
 		return orchd.LeaseResult{}, err
@@ -269,7 +269,7 @@ func renameTarget(ctx context.Context, db *store.Store, target string, callerID 
 			open[view.Id] = view
 		}
 	}
-	entries, err := presence.LoadPresence(ctx, db)
+	entries, err := book.LoadPresence(ctx, db)
 	if err != nil {
 		return orchd.LeaseResult{}, err
 	}
@@ -505,7 +505,7 @@ func Orphans(ctx context.Context, state *server.DaemonState) (wire.OrphansResult
 // on a linked host is renamed by that host's orchd in its own store and pane. A border that could not
 // follow is reported, and never undoes the rename.
 func Rename(ctx context.Context, state *server.DaemonState, params wire.RenameParams) (wire.RenameResult, error) {
-	renamed, err := renameTarget(ctx, state.Store.Get(), params.Target, params.Actor, params.Name)
+	renamed, err := renameTarget(ctx, state.Store.Get(), state.Presence, params.Target, params.Actor, params.Name)
 	if err != nil {
 		return wire.RenameResult{}, err
 	}

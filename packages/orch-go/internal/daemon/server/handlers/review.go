@@ -13,7 +13,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/link"
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
@@ -160,7 +159,7 @@ func reviewTarget(key, branch, prefix string) string {
 // read, or is on a host orch cannot reach now, is not reviewable.
 func ReviewsOf(ctx context.Context, state *server.DaemonState, runner run.Runner) (wire.ReviewsResult, error) {
 	db := state.Store.Get()
-	all, err := presence.PresenceList(ctx, db)
+	all, err := state.Presence.PresenceList(ctx, db)
 	if err != nil {
 		return wire.ReviewsResult{}, err
 	}

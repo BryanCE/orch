@@ -525,5 +525,5 @@ func SpawnBackend(logger types.Logger, settings SpawnBackendSettings, callerPlex
 	notes.Push("orch is not running inside " + id + " and " + reason + " - spawning headless. " +
 		"Pass --plexer " + id + " or set defaults.backend to open a " + id + " home for these agents (the user grants it)," +
 		" or --space <space> to place them in an open space.")
-	return registry.HeadlessBackend()
+	return registry.Backend(types.BackendIdHeadless)
 }

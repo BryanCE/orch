@@ -32,23 +32,23 @@ func LiveWorktreeOwner(worktreePath string, liveWorktrees []string) bool {
 }
 
 // CleanStore removes malformed and expired presence records and stale store rows, and optionally sweeps orphan worktrees.
-func CleanStore(ctx context.Context, directory types.OrchDir, db *store.Store, prompts *control.Prompts, config types.WorktreeConfig, logger types.Logger, params orchd.CleanBody, now time.Time, runner run.Runner) (orchd.CleanResult, error) {
+func CleanStore(ctx context.Context, directory types.OrchDir, db *store.Store, book *presence.Book, prompts *control.Prompts, config types.WorktreeConfig, logger types.Logger, params orchd.CleanBody, now time.Time, runner run.Runner) (orchd.CleanResult, error) {
 	malformed, err := presence.ReapMalformedPresenceDirs(directory)
 	if err != nil {
 		return orchd.CleanResult{}, err
 	}
-	closed, err := presence.CloseOutboxForDeadTargets(ctx, db)
+	closed, err := book.CloseOutboxForDeadTargets(ctx, db)
 	if err != nil {
 		return orchd.CleanResult{}, err
 	}
 	reaped := []string{}
 	removed := []string{}
 	if params.All {
-		reaped, err = presence.ReapDeadAgentRecords(ctx, db, prompts, 0, now.UnixMilli())
+		reaped, err = book.ReapDeadAgentRecords(ctx, db, prompts, 0, now.UnixMilli())
 		if err != nil {
 			return orchd.CleanResult{}, err
 		}
-		removed, err = presence.ReapExpiredPresenceDirs(ctx, directory, db, now)
+		removed, err = book.ReapExpiredPresenceDirs(ctx, directory, db, now)
 		if err != nil {
 			return orchd.CleanResult{}, err
 		}
@@ -56,7 +56,7 @@ func CleanStore(ctx context.Context, directory types.OrchDir, db *store.Store, p
 	live := store.LivePresenceHolders(directory)
 	var cleaned *orchd.WorktreesCleaned
 	if params.WorktreesIn != nil {
-		value, err := cleanWorktrees(ctx, db, config, *params.WorktreesIn, params.All, logger, runner)
+		value, err := cleanWorktrees(ctx, db, book, config, *params.WorktreesIn, params.All, logger, runner)
 		if err != nil {
 			return orchd.CleanResult{}, err
 		}
@@ -66,7 +66,7 @@ func CleanStore(ctx context.Context, directory types.OrchDir, db *store.Store, p
 	return orchd.CleanResult{Malformed: malformed, Closed: float64(closed), Reaped: reaped, Removed: removed, LiveHolders: liveHolders, Worktrees: cleaned}, nil
 }
 
-func cleanWorktrees(ctx context.Context, db *store.Store, config types.WorktreeConfig, from string, all bool, logger types.Logger, runner run.Runner) (orchd.WorktreesCleaned, error) {
+func cleanWorktrees(ctx context.Context, db *store.Store, book *presence.Book, config types.WorktreeConfig, from string, all bool, logger types.Logger, runner run.Runner) (orchd.WorktreesCleaned, error) {
 	root, err := worktrees.RepositoryCommonRoot(from)
 	if err != nil {
 		return orchd.NewWorktreesCleanedRefused(orchd.WorktreesRefused{Refused: err.Error()})
@@ -84,7 +84,7 @@ func cleanWorktrees(ctx context.Context, db *store.Store, config types.WorktreeC
 	if err != nil {
 		return orchd.WorktreesCleaned{}, err
 	}
-	live, err := liveWorktreePaths(ctx, db)
+	live, err := liveWorktreePaths(ctx, db, book)
 	if err != nil {
 		return orchd.WorktreesCleaned{}, err
 	}
@@ -98,8 +98,8 @@ func cleanWorktrees(ctx context.Context, db *store.Store, config types.WorktreeC
 	return orchd.NewWorktreesCleanedCleaned(orchd.WorktreesCleanedDone{Found: int64(len(paths)), Cleaned: cleaned})
 }
 
-func liveWorktreePaths(ctx context.Context, db *store.Store) ([]string, error) {
-	entries, err := presence.LoadPresence(ctx, db)
+func liveWorktreePaths(ctx context.Context, db *store.Store, book *presence.Book) ([]string, error) {
+	entries, err := book.LoadPresence(ctx, db)
 	if err != nil {
 		return nil, err
 	}

@@ -38,7 +38,7 @@ func TestSweepExpiredRowsRemovesAnExpiredLog(t *testing.T) {
 	if err := os.Chtimes(file, old, old); err != nil {
 		t.Fatal(err)
 	}
-	counts := SweepExpiredRows(context.Background(), dir, db, retentionSettings(), time.Now(), nil)
+	counts := SweepExpiredRows(context.Background(), dir, db, presence.NewBook(func(error) {}), retentionSettings(), time.Now(), nil)
 	if counts.Logs != 1 {
 		t.Fatalf("logs swept = %d, want 1", counts.Logs)
 	}
@@ -53,7 +53,7 @@ func TestSweepExpiredRowsRemovesAnOversizedLog(t *testing.T) {
 	if err := os.WriteFile(file, []byte(strings.Repeat("x", orch_log_max_bytes+1)), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	counts := SweepExpiredRows(context.Background(), dir, db, retentionSettings(), time.Now(), nil)
+	counts := SweepExpiredRows(context.Background(), dir, db, presence.NewBook(func(error) {}), retentionSettings(), time.Now(), nil)
 	if counts.Logs != 1 {
 		t.Fatalf("logs swept = %d, want 1", counts.Logs)
 	}
@@ -65,7 +65,7 @@ func TestSweepExpiredRowsKeepsAFreshLog(t *testing.T) {
 	if err := os.WriteFile(file, []byte("{}\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	counts := SweepExpiredRows(context.Background(), dir, db, retentionSettings(), time.Now(), nil)
+	counts := SweepExpiredRows(context.Background(), dir, db, presence.NewBook(func(error) {}), retentionSettings(), time.Now(), nil)
 	if counts != (types.SweepCounts{}) {
 		t.Fatalf("counts = %+v, want none", counts)
 	}

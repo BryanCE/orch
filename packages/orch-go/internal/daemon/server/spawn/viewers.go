@@ -109,7 +109,7 @@ func NeedsViewer(plan SpawnAgentPlan) bool {
 	if form == nil {
 		form = plan.RequestedForm
 	}
-	return form == nil || types.FormStdio[*form] == types.StdioKindTerminal
+	return form == nil || types.FormStdio(*form) == types.StdioKindTerminal
 }
 
 // PlanViewers plans the panes for this spawn, or returns nil when its agents sit in panes of their

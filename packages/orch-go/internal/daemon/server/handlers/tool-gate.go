@@ -59,8 +59,8 @@ func refusalRuling(reason string) (wire.ToolGateResult, error) {
 }
 
 // runRuling lets the call run as it is.
-func runRuling() (wire.ToolGateResult, error) {
-	return orchd.NewToolGateResultRun(orchd.ToolGateResultRun{Ruling: orchd.ToolGateResultRunRulingRun})
+func runRuling(ruling orchd.ToolGateResultRunRuling) (wire.ToolGateResult, error) {
+	return orchd.NewToolGateResultRun(orchd.ToolGateResultRun{Ruling: ruling})
 }
 
 // deniedRuling is `denied_commands`: a whole command no agent of a covered role runs, with no
@@ -155,7 +155,7 @@ func GateToolCall(ctx context.Context, state *server.DaemonState, settings types
 		return refusalRuling(*reason)
 	}
 	if request.Command == nil || len(policy.MatchedPatterns(*request.Command, policy.GatedPatterns(settings))) == 0 {
-		return runRuling()
+		return runRuling(orchd.ToolGateResultRunRulingRun)
 	}
 	call := shellCall{command: *request.Command, request: request}
 	denied, err := deniedRuling(ctx, db, settings, call)
@@ -179,5 +179,5 @@ func GateToolCall(ctx context.Context, state *server.DaemonState, settings types
 	if locked != nil {
 		return *locked, nil
 	}
-	return runRuling()
+	return runRuling(orchd.ToolGateResultRunRulingRun)
 }

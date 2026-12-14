@@ -3,6 +3,7 @@ package types
 import (
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 )
 
@@ -11,7 +12,7 @@ func TestPolicyConstantsParity(t *testing.T) {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {
 			case "THINKING_LEVELS":
-				parity.Same(t, call, THINKING_LEVELS)
+				parity.Same(t, call, orchd.ThinkingLevelValues)
 			case "ROLES":
 				parity.Same(t, call, []Role{RoleOrch, roleSlave})
 			case "CALLER_KINDS":

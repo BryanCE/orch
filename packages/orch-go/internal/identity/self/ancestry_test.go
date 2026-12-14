@@ -9,7 +9,8 @@ import (
 )
 
 func TestAncestryParity(t *testing.T) {
-	s := openTestStore(t, t.TempDir())
+	dir := t.TempDir()
+	s := openTestStore(t, dir)
 	for _, testCall := range parity.Calls(t, "scripts/parity/identity/ancestry.ts", dir) {
 		switch testCall.Fn {
 		case "enclosingAgent":

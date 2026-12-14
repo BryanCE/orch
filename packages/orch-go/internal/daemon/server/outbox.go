@@ -86,7 +86,7 @@ func attemptDelivery(ctx context.Context, state *DaemonState, message types.Outb
 	outboxInFlight.Unlock()
 	// Deferred before the key is released, so it runs after: the attempt has set this row's state or
 	// retry time, and the loop must read that time once the key is free.
-	defer WakeOutbox()
+	defer WakeOutbox(state.Wake)
 	defer func() {
 		outboxInFlight.Lock()
 		delete(outboxInFlight.keys, key)

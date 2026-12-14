@@ -6,6 +6,7 @@ import (
 	"bufio"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net"
 	"os"
 	"path/filepath"
@@ -93,7 +94,11 @@ func serveFake(t *testing.T, dir string, fake *Fake, transport string) *Fake {
 		t.Fatal(err)
 	}
 	if transport != "unix" {
-		port := fake.listener.Addr().(*net.TCPAddr).Port
+		address, ok := fake.listener.Addr().(*net.TCPAddr)
+		if !ok {
+			t.Fatalf("listener address is %T, not a TCP address", fake.listener.Addr())
+		}
+		port := address.Port
 		if err := os.WriteFile(filepath.Join(dir, orchd.DaemonFilesPort), []byte(strconv.Itoa(port)+"\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -129,11 +134,12 @@ func (f *Fake) handle(conn net.Conn) {
 		f.sent = append(f.sent, line)
 		f.mu.Unlock()
 		id := requestID(line)
+		var answer string
 		switch f.mode {
 		case ModeAccept:
-			fmt.Fprintf(conn, "{\"kind\":\"reply\",\"id\":%s,\"result\":{\"ok\":true}}\n", id)
+			answer = fmt.Sprintf("{\"kind\":\"reply\",\"id\":%s,\"result\":{\"ok\":true}}\n", id)
 		case ModeRefuse:
-			fmt.Fprintf(conn, "{\"kind\":\"error\",\"id\":%s,\"error\":{\"code\":\"INVALID_PARAMS\",\"message\":\"refused\"}}\n", id)
+			answer = refusedLine(id)
 		case ModeClose:
 			_ = conn.Close()
 			return
@@ -143,13 +149,22 @@ func (f *Fake) handle(conn net.Conn) {
 				_ = conn.Close()
 				return
 			}
+			answer = fmt.Sprintf("{\"kind\":\"reply\",\"id\":%s,\"result\":%s}\n", id, reply.Result)
 			if reply.Refused {
-				fmt.Fprintf(conn, "{\"kind\":\"error\",\"id\":%s,\"error\":{\"code\":\"INVALID_PARAMS\",\"message\":\"refused\"}}\n", id)
-				continue
+				answer = refusedLine(id)
 			}
-			fmt.Fprintf(conn, "{\"kind\":\"reply\",\"id\":%s,\"result\":%s}\n", id, reply.Result)
+		case ModeSilent:
+			continue
+		}
+		if _, err := io.WriteString(conn, answer); err != nil {
+			return
 		}
 	}
+}
+
+// refusedLine is the error line that refuses request id.
+func refusedLine(id string) string {
+	return fmt.Sprintf("{\"kind\":\"error\",\"id\":%s,\"error\":{\"code\":\"INVALID_PARAMS\",\"message\":\"refused\"}}\n", id)
 }
 
 // Sent returns the request lines the Fake was sent, in order. A Fake that answers by method gives each

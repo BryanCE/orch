@@ -6,7 +6,6 @@ package handlers
 
 import (
 	"context"
-	"sync"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
@@ -18,21 +17,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
-
-// lastEnvironment is the environment each agent's host last said it runs in, so its row still says so
-// while that host cannot be asked.
-var (
-	lastEnvironmentMu sync.Mutex
-	lastEnvironment   = map[string]*string{}
-)
-
-func init() {
-	store.RegisterMemoReset(func() {
-		lastEnvironmentMu.Lock()
-		defer lastEnvironmentMu.Unlock()
-		clear(lastEnvironment)
-	})
-}
 
 // withHostFacts is what an agent's host knows of it now, laid over a row: its environment, state, model
 // and run.
@@ -99,14 +83,14 @@ func hostRows(ctx context.Context, state *server.DaemonState, rows []orchd.Statu
 	}
 	group.Wait()
 	far := map[string]orchd.StatusRow{}
-	lastEnvironmentMu.Lock()
-	defer lastEnvironmentMu.Unlock()
+	allRows := []orchd.StatusRow{}
 	for _, rowsThere := range answers {
 		for _, row := range rowsThere {
-			lastEnvironment[row.Key] = row.Backend
+			allRows = append(allRows, row)
 			far[row.Key] = row
 		}
 	}
+	state.StatusCache.Remember(allRows)
 	return far, nil
 }
 
@@ -121,8 +105,6 @@ func StatusAnywhere(ctx context.Context, state *server.DaemonState, params wire.
 		return wire.StatusResult{}, err
 	}
 	rows := make([]orchd.StatusRow, 0, len(local.Rows))
-	lastEnvironmentMu.Lock()
-	defer lastEnvironmentMu.Unlock()
 	for _, row := range local.Rows {
 		if there, found := far[row.Key]; found {
 			rows = append(rows, withHostFacts(row, there))
@@ -130,7 +112,7 @@ func StatusAnywhere(ctx context.Context, state *server.DaemonState, params wire.
 		}
 		// Its host is offline: it still runs in the environment that host last named.
 		if row.HostOffline != nil {
-			if environment, known := lastEnvironment[row.Key]; known {
+			if environment, known := state.StatusCache.Backend(row.Key); known {
 				row.Backend = environment
 			}
 		}

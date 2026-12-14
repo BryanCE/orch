@@ -13,39 +13,40 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
-// Census is what each environment answers it still holds, by handle, keyed by backend id.
-type Census map[string]map[string]types.BackendTarget[types.BackendHandle]
+// CensusSnapshot is what each environment answers it still holds, by handle, keyed by backend id.
+type CensusSnapshot map[string]map[string]types.BackendTarget[types.BackendHandle]
 
-var (
-	heldMutex   sync.Mutex
-	held        = map[string]map[string]types.BackendTarget[types.BackendHandle]{}
-	watchedMu   sync.Mutex
-	watchedByID = map[*store.Store]bool{}
-)
+// Census owns the held backend answers for one daemon.
+type Census struct {
+	mu          sync.Mutex
+	held        CensusSnapshot
+	watchedByID map[*store.Store]bool
+}
 
-func init() {
-	store.RegisterMemoReset(clearHeld)
+// NewCensus builds a daemon's held-backend census.
+func NewCensus() *Census {
+	return &Census{held: make(CensusSnapshot), watchedByID: make(map[*store.Store]bool)}
 }
 
 // clearHeld drops every environment's held answer, so the next census lists the panes again.
-func clearHeld() {
-	heldMutex.Lock()
-	defer heldMutex.Unlock()
-	clear(held)
+func (c *Census) clearHeld() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	clear(c.held)
 }
 
 // watchRefreshes has a store's agent refreshes drop the held answers: an agent record that changed
 // is a reason to ask again. A store is watched once.
-func watchRefreshes(db *store.Store) {
+func (c *Census) watchRefreshes(db *store.Store) {
 	if db == nil {
 		return
 	}
-	watchedMu.Lock()
-	already := watchedByID[db]
-	watchedByID[db] = true
-	watchedMu.Unlock()
+	c.mu.Lock()
+	already := c.watchedByID[db]
+	c.watchedByID[db] = true
+	c.mu.Unlock()
 	if !already {
-		db.OnAgentRefreshed(func(string) { clearHeld() })
+		db.OnAgentRefreshed(func(string) { c.clearHeld() })
 	}
 }
 
@@ -96,27 +97,27 @@ func plexersInUse(settings types.OrchSettings, views map[string]orchd.AgentView)
 	return inUse
 }
 
-func heldFor(id string) (map[string]types.BackendTarget[types.BackendHandle], bool) {
-	heldMutex.Lock()
-	defer heldMutex.Unlock()
-	panes, found := held[id]
+func (c *Census) heldFor(id string) (map[string]types.BackendTarget[types.BackendHandle], bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	panes, found := c.held[id]
 	return panes, found
 }
 
-func hold(id string, panes map[string]types.BackendTarget[types.BackendHandle]) {
-	heldMutex.Lock()
-	defer heldMutex.Unlock()
-	held[id] = panes
+func (c *Census) hold(id string, panes map[string]types.BackendTarget[types.BackendHandle]) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.held[id] = panes
 }
 
 // HeldCensus is the census as orch holds it: listed once per plexer in use, trusted until an agent record changes.
 // The store is the one whose agent refreshes end that trust; nil watches none.
-func HeldCensus(ctx context.Context, db *store.Store, settings types.OrchSettings, views map[string]orchd.AgentView) (Census, error) {
-	watchRefreshes(db)
-	census := Census{}
+func (c *Census) HeldCensus(ctx context.Context, db *store.Store, settings types.OrchSettings, views map[string]orchd.AgentView) (CensusSnapshot, error) {
+	c.watchRefreshes(db)
+	census := CensusSnapshot{}
 	for _, backend := range plexersInUse(settings, views) {
 		id := string(backend.ID())
-		current, found := heldFor(id)
+		current, found := c.heldFor(id)
 		if !found {
 			listed, has, err := listPanes(ctx, backend)
 			if err != nil {
@@ -127,7 +128,7 @@ func HeldCensus(ctx context.Context, db *store.Store, settings types.OrchSetting
 			}
 			current = listed
 		}
-		hold(id, current)
+		c.hold(id, current)
 		census[id] = current
 	}
 	return census, nil

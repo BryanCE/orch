@@ -85,10 +85,7 @@ func commandAt(invocation cli.Invocation) cli.CommandAt {
 // orchd makes it, with its own worktree settings.
 func ResolveWorktreeIntent(at cli.CommandAt, flags WorktreeFlags, settings types.OrchSettings) (*worktreeIntent, error) {
 	if flags.Provider != nil && !types.IsWorktreeProviderId(*flags.Provider) {
-		providers := make([]string, len(types.WorktreeProviderIds()))
-		for i, id := range types.WorktreeProviderIds() {
-			providers[i] = string(id)
-		}
+		providers := []string{string(types.WorktreeProviderIdGit), string(types.WorktreeProviderIdWorktrunk)}
 		return nil, usage(at, "--worktree-provider takes one of "+strings.Join(providers, ", "))
 	}
 	if !flags.Wanted && flags.Provider == nil && !settings.Defaults.Worktree {

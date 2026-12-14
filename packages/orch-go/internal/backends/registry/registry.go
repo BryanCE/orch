@@ -76,15 +76,9 @@ func Wrap[Handle types.BackendHandle](backend types.Backend[Handle]) Backend {
 	return registered[Handle]{backend: backend}
 }
 
-// HeadlessBackend is the environment that places an agent nowhere, which a daemon-owned launch runs on.
-// Exported here so core reaches it through this boundary instead of reaching into a backend.
-func (r *Registry) HeadlessBackend() (Backend, error) {
-	return r.validateBackend(string(types.BackendIdHeadless))
-}
-
-// HeldBackend is the environment orchd runs an agent in when it holds that agent's process.
-func (r *Registry) HeldBackend() (Backend, error) {
-	return r.validateBackend(string(types.BackendIdHeld))
+// Backend validates and returns the requested registered backend.
+func (r *Registry) Backend(id types.BackendId) (Backend, error) {
+	return r.validateBackend(string(id))
 }
 
 // LogPathOf is the path of the log a headless agent writes.
@@ -265,5 +259,5 @@ func (r *Registry) ResolveBackend(ctx context.Context, opts ResolveBackendOption
 			return backend, nil
 		}
 	}
-	return r.HeadlessBackend()
+	return r.Backend(types.BackendIdHeadless)
 }

@@ -12,7 +12,7 @@ func TestHeldCapacityParity(t *testing.T) {
 	dir := t.TempDir()
 	calls := parity.Calls(t, "scripts/parity/daemon/server/capacity.ts", dir)
 	ctx, state := servertest.IdleState(t, dir)
-	cache := server.NewCapacityCache(state.Directory, state.Store.Get())
+	cache := server.NewCapacityCache(state.Directory, state.Store.Get(), state.Presence)
 	for _, call := range calls {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {

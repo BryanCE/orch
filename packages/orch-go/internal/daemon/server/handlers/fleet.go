@@ -30,7 +30,7 @@ func FleetSnapshot(ctx context.Context, state *server.DaemonState, params wire.F
 		return wire.FleetResult{}, err
 	}
 	clock.Lap("views")
-	held, err := presence.PresenceList(ctx, db)
+	held, err := state.Presence.PresenceList(ctx, db)
 	if err != nil {
 		return wire.FleetResult{}, err
 	}
@@ -48,7 +48,7 @@ func FleetSnapshot(ctx context.Context, state *server.DaemonState, params wire.F
 
 // reapedExactKey reports whether target is a reaped agent: it has no presence, only history, and an
 // operator may still read it by exact key.
-func reapedExactKey(ctx context.Context, db *store.Store, credential orchd.Caller, target string) (bool, error) {
+func reapedExactKey(ctx context.Context, db *store.Store, book *presence.Book, credential orchd.Caller, target string) (bool, error) {
 	kind, err := authority.CallerKindOf(ctx, db, credential)
 	if err != nil {
 		return false, err
@@ -56,7 +56,7 @@ func reapedExactKey(ctx context.Context, db *store.Store, credential orchd.Calle
 	if kind != types.CallerKindOperator {
 		return false, nil
 	}
-	entry, err := presence.PresenceEntry(ctx, db, target)
+	entry, err := book.PresenceEntry(ctx, db, target)
 	if err != nil || entry != nil {
 		return false, err
 	}
@@ -86,7 +86,7 @@ func RunsOf(ctx context.Context, state *server.DaemonState, params wire.RunsPara
 	db := state.Store.Get()
 	var agentKey *string
 	if params.Target != nil {
-		reaped, err := reapedExactKey(ctx, db, params.Caller, *params.Target)
+		reaped, err := reapedExactKey(ctx, db, state.Presence, params.Caller, *params.Target)
 		if err != nil {
 			return wire.RunsResult{}, err
 		}

@@ -11,7 +11,6 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
 	"github.com/BryanCE/orch/packages/orch-go/internal/control/dispatch"
-	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/retry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared/session"
@@ -75,18 +74,17 @@ type RelaunchTarget struct {
 // agent, and records the new process and handle. The fresh place starts with the env `opts` builds.
 func RelaunchPlace(ctx context.Context, state *DaemonState, agent types.HereAgent, place RelaunchTarget, argv []string, opts types.BackendSpawnOpts) error {
 	db := state.Store.Get()
-	_, err := presence.WhileSwappingProcess(ctx, db, string(agent.ID), func() (struct{}, error) {
+	return state.Presence.WhileSwappingProcess(ctx, db, string(agent.ID), func() error {
 		launched, err := place.Role.Relaunch(ctx, place.Handle, argv, opts)
 		if err != nil {
-			return struct{}{}, err
+			return err
 		}
 		now := time.Now().UnixMilli()
 		if err := db.RecordProcess(ctx, agent, now, launched.Process.ProcessInstance); err != nil {
-			return struct{}{}, err
+			return err
 		}
-		return struct{}{}, db.SetHandle(ctx, agent, now, string(launched.Handle))
+		return db.SetHandle(ctx, agent, now, string(launched.Handle))
 	})
-	return err
 }
 
 // foregroundSource is a typed backend as `backends.ForegroundOf` reads it: its foreground role by value.

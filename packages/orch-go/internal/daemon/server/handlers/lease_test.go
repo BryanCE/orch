@@ -103,7 +103,7 @@ func TestRenameTarget(t *testing.T) {
 	db := state.Store.Get()
 	leaseTestAgent(t, ctx, db, "agent-a", nil)
 	caller := "agent-a"
-	got, err := renameTarget(ctx, db, "agent-a", &caller, "renamed")
+	got, err := renameTarget(ctx, db, state.Presence, "agent-a", &caller, "renamed")
 	if err != nil || got.Id != "agent-a" || got.Name != "renamed" {
 		t.Fatalf("RenameTarget = %+v, %v", got, err)
 	}

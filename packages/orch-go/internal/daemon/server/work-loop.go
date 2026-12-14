@@ -323,7 +323,7 @@ func taskEvent(ctx context.Context, db *store.Store, entry orchd.PresenceEntry, 
 
 func settleClaimedTasks(ctx context.Context, state *DaemonState, install types.GlobalSettings, emit emitter, logger types.Logger) error {
 	db := storeOf(state)
-	presenceByKey, err := presence.LoadPresence(ctx, db)
+	presenceByKey, err := state.Presence.LoadPresence(ctx, db)
 	if err != nil {
 		return err
 	}
@@ -478,7 +478,7 @@ func settleAndReport(ctx context.Context, db *store.Store, install types.GlobalS
 	if err != nil {
 		return orchd.Task{}, err
 	}
-	if err := DeliverTaskResult(ctx, db, &install, taskID, logger); err != nil {
+	if err := DeliverTaskResult(ctx, state, db, &install, taskID, logger); err != nil {
 		return orchd.Task{}, err
 	}
 	return settled, nil
@@ -549,7 +549,7 @@ func RunWorkLoop(ctx context.Context, state *DaemonState, options types.WorkOpti
 		if err != nil {
 			return err
 		}
-		EmitAndNotify(func(types.NotifyEvent) {}, current.Notify, event, &orchDir, options.Settings, options.Logger)
+		EmitAndNotify(state, func(types.NotifyEvent) {}, current.Notify, event, &orchDir, options.Settings, options.Logger)
 		return nil
 	})
 	questionState := map[string]questionReaskState{}
@@ -566,7 +566,7 @@ func RunWorkLoop(ctx context.Context, state *DaemonState, options types.WorkOpti
 		if interval := install.Retention.SweepIntervalMS; interval != nil && (!swept || nowMs-lastSweepAt >= *interval) {
 			lastSweepAt = nowMs
 			swept = true
-			counts := SweepExpiredRows(ctx, orchDir, db, sweepSettings{Retention: install.Retention}, time.UnixMilli(nowMs), options.Logger)
+			counts := SweepExpiredRows(ctx, orchDir, db, state.Presence, sweepSettings{Retention: install.Retention}, time.UnixMilli(nowMs), options.Logger)
 			if anySwept(counts) {
 				options.Logger.Info("retention.swept", orchlog.Int("queue", counts.Queue), orchlog.Int("outbox", counts.Outbox), orchlog.Int("control_outcomes", counts.ControlOutcomes), orchlog.Int("events", counts.Events), orchlog.Int("runs", counts.Runs), orchlog.Int("ended_agents", counts.EndedAgents), orchlog.Int("logs", counts.Logs))
 			}
@@ -600,7 +600,7 @@ func RunWorkLoop(ctx context.Context, state *DaemonState, options types.WorkOpti
 			return reaskErr
 		}
 		maxRetries := install.Queue.MaxRetries
-		presenceByKey, err := presence.LoadPresence(ctx, db)
+		presenceByKey, err := state.Presence.LoadPresence(ctx, db)
 		if err != nil {
 			return err
 		}

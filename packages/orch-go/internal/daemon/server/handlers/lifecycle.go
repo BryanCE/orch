@@ -26,7 +26,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/placement"
-	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
@@ -57,7 +56,7 @@ func heldBackend() (types.Backend[types.BackendHandle], error) {
 
 // headlessBackend is the headless backend the registry holds, typed as the detached spawn runs it.
 func headlessBackend() (types.Backend[types.HeadlessHandle], error) {
-	registered, err := registry.HeadlessBackend()
+	registered, err := registry.Backend(types.BackendIdHeadless)
 	if err != nil {
 		return nil, err
 	}
@@ -159,7 +158,7 @@ func SpawnHeadless(ctx context.Context, state *server.DaemonState, params wire.S
 		}
 	}
 	// A form that needs a process orchd holds runs in a held launch; a headless form runs detached.
-	if types.FormStdio[form] != types.StdioKindNone {
+	if types.FormStdio(form) != types.StdioKindNone {
 		if peer == nil {
 			opts.Spawner = params.Spawner
 		} else {
@@ -281,9 +280,9 @@ func spawnHeldLaunch(ctx context.Context, state *server.DaemonState, adapter typ
 	var launched backends.LaunchedAgent
 	var err error
 	switch {
-	case types.FormSessionOwner[form] == "orchd":
+	case types.FormSessionOwner(form) == "orchd":
 		launched, err = server.StartSessionAgent(ctx, state, adapter, opts, nil, "new-agent")
-	case types.FormStdio[form] == types.StdioKindTerminal && attach != nil:
+	case types.FormStdio(form) == types.StdioKindTerminal && attach != nil:
 		launched, err = server.StartAttachedTerminal(ctx, state, adapter, attach, opts, nil, "new-agent")
 	default:
 		launched, err = registry.StartHeldAgent(ctx, state.Records(), state.Held, adapter, opts, "new-agent", nil)
@@ -299,7 +298,7 @@ func spawnHeldLaunch(ctx context.Context, state *server.DaemonState, adapter typ
 		if err := state.Store.Get().InsertOutboxMessage(ctx, message); err != nil {
 			return wire.SpawnHeadlessResult{}, err
 		}
-		server.OutboxQueued(ctx, state.Store.Get())
+		server.OutboxQueued(ctx, state.Wake, state.Store.Get())
 		state.Wake.Wake()
 	}
 	result.Form = orchd.FormId(form)
@@ -424,7 +423,7 @@ func closeAgent(ctx context.Context, state *server.DaemonState, params wire.Agen
 	}
 	// The status row is the boundary: a state it does not carry, or one orch
 	// does not know, means the agent had already left.
-	entry, err := presence.PresenceEntry(ctx, db, key)
+	entry, err := state.Presence.PresenceEntry(ctx, db, key)
 	if err != nil {
 		return wire.AgentClosedResult{}, err
 	}

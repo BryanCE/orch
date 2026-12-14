@@ -378,11 +378,6 @@ func (s *acpSession) cancelAsks() {
 	}
 }
 
-// cancelledOutcome answers a permission request nobody chose in.
-func cancelledOutcome() acpgo.RequestPermissionResponse {
-	return acpgo.RequestPermissionResponse{Outcome: acpgo.OutcomeCancelled{}}
-}
-
 // questionOptions are the options of a permission request, as question options.
 func questionOptions(options []acpgo.PermissionOption) []orchd.QuestionOption {
 	out := make([]orchd.QuestionOption, 0, len(options))
@@ -405,7 +400,7 @@ func (s *acpSession) permission(ctx context.Context, request acpgo.RequestPermis
 	id, known := s.id, s.hasID
 	s.mu.Unlock()
 	if known && string(request.SessionID) != id {
-		return cancelledOutcome(), nil
+		return acpgo.RequestPermissionResponse{Outcome: acpgo.OutcomeCancelled{}}, nil
 	}
 	askCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -431,13 +426,13 @@ func (s *acpSession) permission(ctx context.Context, request acpgo.RequestPermis
 	}()
 	select {
 	case <-askCtx.Done():
-		return cancelledOutcome(), nil
+		return acpgo.RequestPermissionResponse{Outcome: acpgo.OutcomeCancelled{}}, nil
 	case answer := <-answered:
 		if answer.err != nil {
 			return nil, answer.err
 		}
 		if answer.optionID == nil {
-			return cancelledOutcome(), nil
+			return acpgo.RequestPermissionResponse{Outcome: acpgo.OutcomeCancelled{}}, nil
 		}
 		selected := acpgo.SelectedPermissionOutcome{OptionID: acpgo.PermissionOptionId(*answer.optionID)}
 		return acpgo.RequestPermissionResponse{Outcome: acpgo.OutcomeSelected{SelectedPermissionOutcome: selected}}, nil

@@ -26,7 +26,7 @@ func TestPeerViewParity(t *testing.T) {
 		keys := parity.Arg[[]string](t, call, 1)
 		allSpaces := parity.Arg[bool](t, call, 2)
 		project := parity.Arg[*string](t, call, 3)
-		got, err := PeerView(t.Context(), db, ownKey, keys, allSpaces, project)
+		got, err := PeerView(t.Context(), db, presence.NewBook(func(error) {}), ownKey, keys, allSpaces, project)
 		if err != nil {
 			t.Fatalf("PeerView: %v", err)
 		}

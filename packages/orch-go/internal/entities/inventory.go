@@ -29,7 +29,7 @@ type fleet struct {
 	presence     map[string]orchd.PresenceEntry
 	presenceKeys []string
 	presenceByID map[string]orchd.PresenceEntry
-	census       Census
+	census       CensusSnapshot
 }
 
 // handleString is a pane handle as the TypeScript String() reads it: a placed handle is its coordinate.
@@ -258,7 +258,7 @@ func entitiesFromPresence(f fleet, usedPresence map[string]struct{}) ([]orchd.En
 // confirmedHandle is the handle the environment confirms it still has, else nil. Only an
 // environment that answered, and did not list the handle, takes it away.
 // An agent with no handle keeps its id and its link (Rule 11).
-func confirmedHandle(census Census, plexer *string, handle *string) *string {
+func confirmedHandle(census CensusSnapshot, plexer *string, handle *string) *string {
 	if handle == nil {
 		return nil
 	}
@@ -318,7 +318,7 @@ type BuildEntitiesOptions struct {
 }
 
 // BuildEntities returns the fleet as entities. The views and the presence are the store's held reads.
-func BuildEntities(ctx context.Context, root types.OrchDir, db *store.Store, settings types.OrchSettings, options ...BuildEntitiesOptions) ([]orchd.Entity, error) {
+func BuildEntities(ctx context.Context, root types.OrchDir, db *store.Store, settings types.OrchSettings, censusOwner *Census, options ...BuildEntitiesOptions) ([]orchd.Entity, error) {
 	skipBackends := false
 	for _, option := range options {
 		skipBackends = option.SkipBackends
@@ -335,7 +335,7 @@ func BuildEntities(ctx context.Context, root types.OrchDir, db *store.Store, set
 	held := shared.IndexPresenceByID(entries)
 	// The map holds no order of its own, so the presence is read in key order.
 	keys := slices.Sorted(maps.Keys(held))
-	census, err := HeldCensus(ctx, db, settings, views)
+	census, err := censusOwner.HeldCensus(ctx, db, settings, views)
 	if err != nil {
 		return nil, err
 	}

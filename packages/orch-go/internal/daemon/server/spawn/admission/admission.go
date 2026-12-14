@@ -53,9 +53,9 @@ func LiveFleetOf(ctx context.Context, db *store.Store) (LiveFleet, error) {
 	return LiveFleet{Views: views, Presence: pointers}, nil
 }
 
-// spawnPolicyOffers is the role noun's one map spelling; renaming the term renames this message with it.
-func spawnPolicyOffers() string {
-	return "bind the task to a live " + policy.Term("slave") + " (orch dispatch <name>) or put it on the pack queue (orch queue add)"
+// spawnPolicyOffers adds the role noun's one map spelling to a refusal; renaming the term renames this message with it.
+func spawnPolicyOffers(message string) string {
+	return message + " bind the task to a live " + policy.Term("slave") + " (orch dispatch <name>) or put it on the pack queue (orch queue add)"
 }
 
 // capacitySettings is the part of the settings the capacity policy reads.
@@ -122,7 +122,7 @@ func spawnPolicyError(settings types.OrchSettings, space *string, requested int6
 	}
 	maxDepth := settings.Fleet.MaxDepth
 	if int64(depth) >= maxDepth {
-		message := fmt.Sprintf("maximum spawn depth is %d (this spawner is at depth %d; fleet.max_depth). %s Raise it with `orch settings`.", maxDepth, depth, spawnPolicyOffers())
+		message := spawnPolicyOffers(fmt.Sprintf("maximum spawn depth is %d (this spawner is at depth %d; fleet.max_depth).", maxDepth, depth)) + " Raise it with `orch settings`."
 		return &message, nil
 	}
 	var packRoot *string
@@ -139,7 +139,7 @@ func spawnPolicyError(settings types.OrchSettings, space *string, requested int6
 	}
 	limit := settings.Fleet.MaxAgentsPerPack
 	if live+float64(requested) > float64(limit) {
-		message := fmt.Sprintf("pack cap %d exceeded (%s + %d requested; fleet.max_agents_per_pack). %s", limit, util.CountOf(live, "live member"), requested, spawnPolicyOffers())
+		message := spawnPolicyOffers(fmt.Sprintf("pack cap %d exceeded (%s + %d requested; fleet.max_agents_per_pack).", limit, util.CountOf(live, "live member"), requested))
 		return &message, nil
 	}
 	return nil, nil

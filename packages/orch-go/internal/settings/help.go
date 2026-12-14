@@ -5,7 +5,6 @@ import (
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
-	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 // formIDList is every form id, joined for the help text.

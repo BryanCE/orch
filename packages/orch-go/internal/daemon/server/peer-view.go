@@ -13,13 +13,13 @@ import (
 )
 
 // PeerView returns the fleet, read once per view: every agent composed, and its presence.
-func PeerView(ctx context.Context, db *store.Store, ownKey string, keys []string, allSpaces bool, callerProject *string) (orchd.PeerView, error) {
+func PeerView(ctx context.Context, db *store.Store, book *presence.Book, ownKey string, keys []string, allSpaces bool, callerProject *string) (orchd.PeerView, error) {
 	viewList, err := db.AgentViews(ctx)
 	if err != nil {
 		return orchd.PeerView{}, err
 	}
 	views := store.ViewsByID(viewList)
-	presenceByID, err := presence.LoadPresence(ctx, db)
+	presenceByID, err := book.LoadPresence(ctx, db)
 	if err != nil {
 		return orchd.PeerView{}, err
 	}

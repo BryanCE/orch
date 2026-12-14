@@ -236,7 +236,7 @@ func LifecycleResolutionFor(ctx context.Context, orchDir types.OrchDir, db *stor
 	if err != nil {
 		return LifecycleResolution{}, err
 	}
-	entities, err := BuildEntities(ctx, orchDir, db, settings, BuildEntitiesOptions{SkipBackends: true})
+	entities, err := BuildEntities(ctx, orchDir, db, settings, NewCensus(), BuildEntitiesOptions{SkipBackends: true})
 	if err != nil {
 		return LifecycleResolution{}, err
 	}

@@ -1,7 +1,6 @@
 package claude
 
 import (
-	"slices"
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/text"
@@ -12,7 +11,7 @@ import (
 func EventSummary(event *Record, maxChars int) string {
 	own := newRecord()
 	for _, field := range event.Keys() {
-		if !slices.Contains(eventEnvelopeFields(), field) {
+		if !isEnvelopeField(field) {
 			own.Set(field, event.Get(field))
 		}
 	}

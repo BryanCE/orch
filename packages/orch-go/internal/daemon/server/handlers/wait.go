@@ -12,7 +12,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/entities"
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/link"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -51,7 +50,7 @@ func upHolds(ctx context.Context, state *server.DaemonState, key string, startup
 
 // resultStored reports whether a result of the agent is stored: the run acceptResultReport writes and then wakes this wait on.
 func resultStored(ctx context.Context, state *server.DaemonState, key string) (bool, error) {
-	entry, err := presence.PresenceEntry(ctx, state.Store.Get(), key)
+	entry, err := state.Presence.PresenceEntry(ctx, state.Store.Get(), key)
 	if err != nil {
 		return false, err
 	}

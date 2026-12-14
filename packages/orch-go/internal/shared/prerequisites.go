@@ -38,7 +38,9 @@ func BindingPrerequisites(adapters []types.AgentAdapter) ([]struct {
 
 // Posix builds install commands for Linux and macOS.
 func Posix(command string) types.InstallCommands {
-	return types.InstallCommands{types.HostOsLinux: command, types.HostOsDarwin: command, types.HostOsWindows: ""}
+	install := Everywhere(command)
+	delete(install, types.HostOsWindows)
+	return install
 }
 
 // Everywhere builds install commands for every supported host OS.
@@ -58,7 +60,10 @@ func Prerequisite(name string) (types.Prerequisite, bool) {
 	case "bun":
 		return types.Prerequisite{Install: bunInstall()}, true
 	case "notify-send":
-		return types.Prerequisite{Install: &types.InstallCommands{types.HostOsLinux: "sudo apt install libnotify-bin", types.HostOsDarwin: "", types.HostOsWindows: ""}}, true
+		install := Everywhere("sudo apt install libnotify-bin")
+		delete(install, types.HostOsDarwin)
+		delete(install, types.HostOsWindows)
+		return types.Prerequisite{Install: &install}, true
 	default:
 		return types.Prerequisite{}, false
 	}

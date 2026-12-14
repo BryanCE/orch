@@ -3,7 +3,6 @@ package commands
 
 import (
 	"context"
-	"io"
 	"os"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
@@ -12,9 +11,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
-
-// WriteStdout writes text to Stdout.
-func WriteStdout(text string) { _, _ = io.WriteString(Stdout, text) }
 
 // DaemonClientOf is the part of the services a command needs to reach orchd.
 func DaemonClientOf(services types.Services) types.DaemonClient {
@@ -67,7 +63,7 @@ func RegisterCaller(ctx context.Context, services types.DaemonClient) error {
 	if err != nil {
 		return err
 	}
-	client.AnnounceUnleasedAgents(registered, WriteStdout)
+	client.AnnounceUnleasedAgents(registered, Print)
 	return nil
 }
 

@@ -459,7 +459,7 @@ func acceptTextWrite(ctx context.Context, state *server.DaemonState, target stri
 	if err != nil {
 		return "", err
 	}
-	server.OutboxQueued(ctx, db)
+	server.OutboxQueued(ctx, state.Wake, db)
 	state.Services.Logger.ForCorrelation(id).Info("dispatch.accepted", orchlog.Text("target", target), orchlog.Text("action", types.OutboxActionOf(payload)))
 	if err := server.DeliverOutboxMessage(ctx, state, id, OutboxDeps(state)); err != nil {
 		return "", err

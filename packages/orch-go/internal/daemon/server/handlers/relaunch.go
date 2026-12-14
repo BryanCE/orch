@@ -373,7 +373,7 @@ func restartAttached(ctx context.Context, state *server.DaemonState, agent types
 	if view != nil {
 		form = view.Form
 	}
-	if role == nil || view == nil || form == nil || types.FormStdio[types.FormId(*form)] != types.StdioKindTerminal || (request.Harness != nil && types.AdapterId(*request.Harness) != recorded.Id) {
+	if role == nil || view == nil || form == nil || types.FormStdio(types.FormId(*form)) != types.StdioKindTerminal || (request.Harness != nil && types.AdapterId(*request.Harness) != recorded.Id) {
 		return nil, nil
 	}
 	_, quitText, err := recordedHarness(ctx, state, key, types.LifecycleVerbRestart)
@@ -431,7 +431,7 @@ func restartInForm(ctx context.Context, state *server.DaemonState, agent types.H
 		current = view.Form
 	}
 	switching := request.Form != nil && (current == nil || *request.Form != *current)
-	if !switching && (current == nil || types.FormStdio[types.FormId(*current)] != types.StdioKindPipes) {
+	if !switching && (current == nil || types.FormStdio(types.FormId(*current)) != types.StdioKindPipes) {
 		return nil, nil
 	}
 	if request.Harness != nil || request.Model != nil || request.Thinking != nil {

@@ -106,7 +106,7 @@ func ApplyHostEvent(ctx context.Context, state *DaemonState, host types.LinkedHo
 			if err != nil {
 				return err
 			}
-			if _, err := WriteAgentState(ctx, db, eventKey(event), patch, at); err != nil {
+			if _, err := WriteAgentState(state, ctx, db, eventKey(event), patch, at); err != nil {
 				return err
 			}
 		}
@@ -253,7 +253,7 @@ func ReconcileHostAgents(ctx context.Context, state *DaemonState, host types.Lin
 		if exists {
 			rowPtr = &row
 		}
-		entry, err := presence.PresenceEntry(ctx, db, view.Id)
+		entry, err := state.Presence.PresenceEntry(ctx, db, view.Id)
 		if err != nil {
 			return err
 		}

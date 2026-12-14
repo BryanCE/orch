@@ -20,7 +20,7 @@ func TestSweepExpiredRowsParity(t *testing.T) {
 			case "sweepExpiredRows":
 				settings := parity.Arg[types.OrchSettingsRetention](t, call, 0)
 				now := parity.Arg[int64](t, call, 1)
-				got := server.SweepExpiredRows(ctx, types.OrchDir(dir), state.Store.Get(), server.SweepSettings{Retention: settings}, time.UnixMilli(now), nil)
+				got := server.SweepExpiredRows(ctx, types.OrchDir(dir), state.Store.Get(), state.Presence, server.SweepSettings{Retention: settings}, time.UnixMilli(now), nil)
 				t.Logf("Go deleted: %+v", got)
 				parity.Same(t, call, got)
 			case "selectRuns":

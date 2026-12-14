@@ -3,6 +3,7 @@ package types
 import (
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 )
 
@@ -11,7 +12,7 @@ func TestControlConstantsParity(t *testing.T) {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {
 			case "DELIVERY_ACKS":
-				parity.Same(t, call, deliveryAcks)
+				parity.Same(t, call, orchd.DeliveryAckValues)
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}

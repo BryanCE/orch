@@ -76,7 +76,7 @@ func levelFor(level types.LogLevel) types.LogLevel {
 func runOutboxLoop(ctx context.Context, state *server.DaemonState) {
 	logger := state.Services.Logger
 	for {
-		seen := server.OutboxWakeCount()
+		seen := server.OutboxWakeCount(state.Wake)
 		if _, err := server.DrainOutbox(ctx, state, handlers.OutboxDeps(state)); err != nil {
 			logger.Error("outbox.drain-failed", orchlog.Text("error", util.ErrorMessage(err)))
 		}
@@ -91,7 +91,7 @@ func runOutboxLoop(ctx context.Context, state *server.DaemonState) {
 		} else if found {
 			wait = time.Duration(next-nowMs) * time.Millisecond
 		}
-		if _, err := server.OutboxWaitSince(ctx, seen, wait); err != nil {
+		if _, err := server.OutboxWaitSince(ctx, state.Wake, seen, wait); err != nil {
 			return
 		}
 	}
@@ -354,7 +354,7 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 		current, _ := daemonServices.Settings.Current()
 		return float64(current.Links.ReceiptTTLMS)
 	}, func() float64 { return float64(time.Now().UnixMilli()) })
-	capacity := server.NewCapacityCache(directory, db.Get())
+	capacity := server.NewCapacityCache(directory, db.Get(), book)
 	state.Capacity = capacity
 	state.Presence = book
 	state.Hosts = link.NewHostLinks(ctx, link.HostLinkDeps{
@@ -400,7 +400,7 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 		state.Services.Logger.Error("store.write-failed", orchlog.Text("error", util.ErrorMessage(err)))
 	})
 	db.Get().OnRunUpserted(func(upserted *store.Store, record proto.RunRecord) {
-		if err := servercouncil.ScoreFinishedRun(ctx, directory, upserted, record, time.Now()); err != nil {
+		if err := servercouncil.ScoreFinishedRun(ctx, directory, upserted, book, record, time.Now()); err != nil {
 			warnOf(state.Services.Logger, "council.score-failed", err)
 		}
 	})
@@ -609,7 +609,7 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 		settingsHandler.Stop()
 		return nil, err
 	}
-	tick := server.StartLivenessTick(ctx, directory, db, capacity, state.Control, func() int64 {
+	tick := server.StartLivenessTick(state, ctx, directory, db, capacity, state.Control, func() int64 {
 		current, _ := daemonServices.Settings.Current()
 		return current.Daemon.LivenessPollMS
 	}, publishPresenceEvent, daemonServices.Logger, func() int64 {

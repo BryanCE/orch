@@ -886,13 +886,14 @@ func (t LifecycleRequest) Kind() (LifecycleRequestKind, error) {
 }
 
 // AsReload is t as its `reload` variant.
-func (t LifecycleRequest) AsReload() (LifecycleRequest0, error) { return t.AsLifecycleRequest0() }
+func (t LifecycleRequest) AsReload() (LifecycleRequestReload, error) {
+	return t.AsLifecycleRequestReload()
+}
 
 // AsRestart is t as its `restart` variant.
-func (t LifecycleRequest) AsRestart() (LifecycleRequest1, error) { return t.AsLifecycleRequest1() }
-
-// LifecycleRequestReload is the `reload` variant of LifecycleRequest.
-type LifecycleRequestReload = LifecycleRequest0
+func (t LifecycleRequest) AsRestart() (LifecycleRequestRestart, error) {
+	return t.AsLifecycleRequestRestart()
+}
 
 // NewLifecycleRequestReload is a LifecycleRequest holding its `reload` variant, with the tag set.
 func NewLifecycleRequestReload(v LifecycleRequestReload) (LifecycleRequest, error) {
@@ -903,9 +904,6 @@ func NewLifecycleRequestReload(v LifecycleRequestReload) (LifecycleRequest, erro
 	}
 	return t, t.UnmarshalJSON(raw)
 }
-
-// LifecycleRequestRestart is the `restart` variant of LifecycleRequest.
-type LifecycleRequestRestart = LifecycleRequest1
 
 // NewLifecycleRequestRestart is a LifecycleRequest holding its `restart` variant, with the tag set.
 func NewLifecycleRequestRestart(v LifecycleRequestRestart) (LifecycleRequest, error) {
@@ -1085,25 +1083,22 @@ func (t PaneAction) Kind() (PaneActionKind, error) {
 }
 
 // AsKeys is t as its `keys` variant.
-func (t PaneAction) AsKeys() (PaneAction0, error) { return t.AsPaneAction0() }
+func (t PaneAction) AsKeys() (PaneActionKeys, error) { return t.AsPaneActionKeys() }
 
 // AsFocus is t as its `focus` variant.
-func (t PaneAction) AsFocus() (PaneAction1, error) { return t.AsPaneAction1() }
+func (t PaneAction) AsFocus() (PaneActionFocus, error) { return t.AsPaneActionFocus() }
 
 // AsZoom is t as its `zoom` variant.
-func (t PaneAction) AsZoom() (PaneAction2, error) { return t.AsPaneAction2() }
+func (t PaneAction) AsZoom() (PaneActionZoom, error) { return t.AsPaneActionZoom() }
 
 // AsLabel is t as its `label` variant.
-func (t PaneAction) AsLabel() (PaneAction3, error) { return t.AsPaneAction3() }
+func (t PaneAction) AsLabel() (PaneActionLabel, error) { return t.AsPaneActionLabel() }
 
 // AsMove is t as its `move` variant.
-func (t PaneAction) AsMove() (PaneAction4, error) { return t.AsPaneAction4() }
+func (t PaneAction) AsMove() (PaneActionMove, error) { return t.AsPaneActionMove() }
 
 // AsGroup is t as its `group` variant.
-func (t PaneAction) AsGroup() (PaneAction5, error) { return t.AsPaneAction5() }
-
-// PaneActionKeys is the `keys` variant of PaneAction.
-type PaneActionKeys = PaneAction0
+func (t PaneAction) AsGroup() (PaneActionGroup, error) { return t.AsPaneActionGroup() }
 
 // NewPaneActionKeys is a PaneAction holding its `keys` variant, with the tag set.
 func NewPaneActionKeys(v PaneActionKeys) (PaneAction, error) {
@@ -1115,9 +1110,6 @@ func NewPaneActionKeys(v PaneActionKeys) (PaneAction, error) {
 	return t, t.UnmarshalJSON(raw)
 }
 
-// PaneActionFocus is the `focus` variant of PaneAction.
-type PaneActionFocus = PaneAction1
-
 // NewPaneActionFocus is a PaneAction holding its `focus` variant, with the tag set.
 func NewPaneActionFocus(v PaneActionFocus) (PaneAction, error) {
 	var t PaneAction
@@ -1127,9 +1119,6 @@ func NewPaneActionFocus(v PaneActionFocus) (PaneAction, error) {
 	}
 	return t, t.UnmarshalJSON(raw)
 }
-
-// PaneActionZoom is the `zoom` variant of PaneAction.
-type PaneActionZoom = PaneAction2
 
 // NewPaneActionZoom is a PaneAction holding its `zoom` variant, with the tag set.
 func NewPaneActionZoom(v PaneActionZoom) (PaneAction, error) {
@@ -1141,9 +1130,6 @@ func NewPaneActionZoom(v PaneActionZoom) (PaneAction, error) {
 	return t, t.UnmarshalJSON(raw)
 }
 
-// PaneActionLabel is the `label` variant of PaneAction.
-type PaneActionLabel = PaneAction3
-
 // NewPaneActionLabel is a PaneAction holding its `label` variant, with the tag set.
 func NewPaneActionLabel(v PaneActionLabel) (PaneAction, error) {
 	var t PaneAction
@@ -1154,9 +1140,6 @@ func NewPaneActionLabel(v PaneActionLabel) (PaneAction, error) {
 	return t, t.UnmarshalJSON(raw)
 }
 
-// PaneActionMove is the `move` variant of PaneAction.
-type PaneActionMove = PaneAction4
-
 // NewPaneActionMove is a PaneAction holding its `move` variant, with the tag set.
 func NewPaneActionMove(v PaneActionMove) (PaneAction, error) {
 	var t PaneAction
@@ -1166,9 +1149,6 @@ func NewPaneActionMove(v PaneActionMove) (PaneAction, error) {
 	}
 	return t, t.UnmarshalJSON(raw)
 }
-
-// PaneActionGroup is the `group` variant of PaneAction.
-type PaneActionGroup = PaneAction5
 
 // NewPaneActionGroup is a PaneAction holding its `group` variant, with the tag set.
 func NewPaneActionGroup(v PaneActionGroup) (PaneAction, error) {
@@ -1198,13 +1178,10 @@ func (t PaneOutcome) Kind() (PaneOutcomeKind, error) {
 }
 
 // AsDone is t as its `done` variant.
-func (t PaneOutcome) AsDone() (PaneOutcome0, error) { return t.AsPaneOutcome0() }
+func (t PaneOutcome) AsDone() (PaneOutcomeDone, error) { return t.AsPaneOutcomeDone() }
 
 // AsAnswer is t as its `answer` variant.
 func (t PaneOutcome) AsAnswer() (PaneAnswer, error) { return t.AsPaneAnswer() }
-
-// PaneOutcomeDone is the `done` variant of PaneOutcome.
-type PaneOutcomeDone = PaneOutcome0
 
 // NewPaneOutcomeDone is a PaneOutcome holding its `done` variant, with the tag set.
 func NewPaneOutcomeDone(v PaneOutcomeDone) (PaneOutcome, error) {
@@ -1256,40 +1233,37 @@ func (t PeerDrive) Kind() (PeerDriveKind, error) {
 }
 
 // AsDispatch is t as its `dispatch` variant.
-func (t PeerDrive) AsDispatch() (PeerDrive0, error) { return t.AsPeerDrive0() }
+func (t PeerDrive) AsDispatch() (PeerDriveDispatch, error) { return t.AsPeerDriveDispatch() }
 
 // AsMessage is t as its `message` variant.
-func (t PeerDrive) AsMessage() (PeerDrive1, error) { return t.AsPeerDrive1() }
+func (t PeerDrive) AsMessage() (PeerDriveMessage, error) { return t.AsPeerDriveMessage() }
 
 // AsModel is t as its `model` variant.
-func (t PeerDrive) AsModel() (PeerDrive2, error) { return t.AsPeerDrive2() }
+func (t PeerDrive) AsModel() (PeerDriveModel, error) { return t.AsPeerDriveModel() }
 
 // AsLifecycle is t as its `lifecycle` variant.
-func (t PeerDrive) AsLifecycle() (PeerDrive3, error) { return t.AsPeerDrive3() }
+func (t PeerDrive) AsLifecycle() (PeerDriveLifecycle, error) { return t.AsPeerDriveLifecycle() }
 
 // AsClear is t as its `clear` variant.
-func (t PeerDrive) AsClear() (PeerDrive4, error) { return t.AsPeerDrive4() }
+func (t PeerDrive) AsClear() (PeerDriveClear, error) { return t.AsPeerDriveClear() }
 
 // AsRename is t as its `rename` variant.
-func (t PeerDrive) AsRename() (PeerDrive5, error) { return t.AsPeerDrive5() }
+func (t PeerDrive) AsRename() (PeerDriveRename, error) { return t.AsPeerDriveRename() }
 
 // AsAbort is t as its `abort` variant.
-func (t PeerDrive) AsAbort() (PeerDrive6, error) { return t.AsPeerDrive6() }
+func (t PeerDrive) AsAbort() (PeerDriveAbort, error) { return t.AsPeerDriveAbort() }
 
 // AsClose is t as its `close` variant.
-func (t PeerDrive) AsClose() (PeerDrive7, error) { return t.AsPeerDrive7() }
+func (t PeerDrive) AsClose() (PeerDriveClose, error) { return t.AsPeerDriveClose() }
 
 // AsReap is t as its `reap` variant.
-func (t PeerDrive) AsReap() (PeerDrive8, error) { return t.AsPeerDrive8() }
+func (t PeerDrive) AsReap() (PeerDriveReap, error) { return t.AsPeerDriveReap() }
 
 // AsPane is t as its `pane` variant.
-func (t PeerDrive) AsPane() (PeerDrive9, error) { return t.AsPeerDrive9() }
+func (t PeerDrive) AsPane() (PeerDrivePane, error) { return t.AsPeerDrivePane() }
 
 // AsWait is t as its `wait` variant.
-func (t PeerDrive) AsWait() (PeerDrive10, error) { return t.AsPeerDrive10() }
-
-// PeerDriveDispatch is the `dispatch` variant of PeerDrive.
-type PeerDriveDispatch = PeerDrive0
+func (t PeerDrive) AsWait() (PeerDriveWait, error) { return t.AsPeerDriveWait() }
 
 // NewPeerDriveDispatch is a PeerDrive holding its `dispatch` variant, with the tag set.
 func NewPeerDriveDispatch(v PeerDriveDispatch) (PeerDrive, error) {
@@ -1301,9 +1275,6 @@ func NewPeerDriveDispatch(v PeerDriveDispatch) (PeerDrive, error) {
 	return t, t.UnmarshalJSON(raw)
 }
 
-// PeerDriveMessage is the `message` variant of PeerDrive.
-type PeerDriveMessage = PeerDrive1
-
 // NewPeerDriveMessage is a PeerDrive holding its `message` variant, with the tag set.
 func NewPeerDriveMessage(v PeerDriveMessage) (PeerDrive, error) {
 	var t PeerDrive
@@ -1313,9 +1284,6 @@ func NewPeerDriveMessage(v PeerDriveMessage) (PeerDrive, error) {
 	}
 	return t, t.UnmarshalJSON(raw)
 }
-
-// PeerDriveModel is the `model` variant of PeerDrive.
-type PeerDriveModel = PeerDrive2
 
 // NewPeerDriveModel is a PeerDrive holding its `model` variant, with the tag set.
 func NewPeerDriveModel(v PeerDriveModel) (PeerDrive, error) {
@@ -1327,9 +1295,6 @@ func NewPeerDriveModel(v PeerDriveModel) (PeerDrive, error) {
 	return t, t.UnmarshalJSON(raw)
 }
 
-// PeerDriveLifecycle is the `lifecycle` variant of PeerDrive.
-type PeerDriveLifecycle = PeerDrive3
-
 // NewPeerDriveLifecycle is a PeerDrive holding its `lifecycle` variant, with the tag set.
 func NewPeerDriveLifecycle(v PeerDriveLifecycle) (PeerDrive, error) {
 	var t PeerDrive
@@ -1339,9 +1304,6 @@ func NewPeerDriveLifecycle(v PeerDriveLifecycle) (PeerDrive, error) {
 	}
 	return t, t.UnmarshalJSON(raw)
 }
-
-// PeerDriveClear is the `clear` variant of PeerDrive.
-type PeerDriveClear = PeerDrive4
 
 // NewPeerDriveClear is a PeerDrive holding its `clear` variant, with the tag set.
 func NewPeerDriveClear(v PeerDriveClear) (PeerDrive, error) {
@@ -1353,9 +1315,6 @@ func NewPeerDriveClear(v PeerDriveClear) (PeerDrive, error) {
 	return t, t.UnmarshalJSON(raw)
 }
 
-// PeerDriveRename is the `rename` variant of PeerDrive.
-type PeerDriveRename = PeerDrive5
-
 // NewPeerDriveRename is a PeerDrive holding its `rename` variant, with the tag set.
 func NewPeerDriveRename(v PeerDriveRename) (PeerDrive, error) {
 	var t PeerDrive
@@ -1365,9 +1324,6 @@ func NewPeerDriveRename(v PeerDriveRename) (PeerDrive, error) {
 	}
 	return t, t.UnmarshalJSON(raw)
 }
-
-// PeerDriveAbort is the `abort` variant of PeerDrive.
-type PeerDriveAbort = PeerDrive6
 
 // NewPeerDriveAbort is a PeerDrive holding its `abort` variant, with the tag set.
 func NewPeerDriveAbort(v PeerDriveAbort) (PeerDrive, error) {
@@ -1379,9 +1335,6 @@ func NewPeerDriveAbort(v PeerDriveAbort) (PeerDrive, error) {
 	return t, t.UnmarshalJSON(raw)
 }
 
-// PeerDriveClose is the `close` variant of PeerDrive.
-type PeerDriveClose = PeerDrive7
-
 // NewPeerDriveClose is a PeerDrive holding its `close` variant, with the tag set.
 func NewPeerDriveClose(v PeerDriveClose) (PeerDrive, error) {
 	var t PeerDrive
@@ -1391,9 +1344,6 @@ func NewPeerDriveClose(v PeerDriveClose) (PeerDrive, error) {
 	}
 	return t, t.UnmarshalJSON(raw)
 }
-
-// PeerDriveReap is the `reap` variant of PeerDrive.
-type PeerDriveReap = PeerDrive8
 
 // NewPeerDriveReap is a PeerDrive holding its `reap` variant, with the tag set.
 func NewPeerDriveReap(v PeerDriveReap) (PeerDrive, error) {
@@ -1405,9 +1355,6 @@ func NewPeerDriveReap(v PeerDriveReap) (PeerDrive, error) {
 	return t, t.UnmarshalJSON(raw)
 }
 
-// PeerDrivePane is the `pane` variant of PeerDrive.
-type PeerDrivePane = PeerDrive9
-
 // NewPeerDrivePane is a PeerDrive holding its `pane` variant, with the tag set.
 func NewPeerDrivePane(v PeerDrivePane) (PeerDrive, error) {
 	var t PeerDrive
@@ -1417,9 +1364,6 @@ func NewPeerDrivePane(v PeerDrivePane) (PeerDrive, error) {
 	}
 	return t, t.UnmarshalJSON(raw)
 }
-
-// PeerDriveWait is the `wait` variant of PeerDrive.
-type PeerDriveWait = PeerDrive10
 
 // NewPeerDriveWait is a PeerDrive holding its `wait` variant, with the tag set.
 func NewPeerDriveWait(v PeerDriveWait) (PeerDrive, error) {
@@ -1458,40 +1402,45 @@ func (t PeerDriveResult) Kind() (PeerDriveResultKind, error) {
 }
 
 // AsDispatch is t as its `dispatch` variant.
-func (t PeerDriveResult) AsDispatch() (PeerDriveResult0, error) { return t.AsPeerDriveResult0() }
+func (t PeerDriveResult) AsDispatch() (PeerDriveResultDispatch, error) {
+	return t.AsPeerDriveResultDispatch()
+}
 
 // AsMessage is t as its `message` variant.
-func (t PeerDriveResult) AsMessage() (PeerDriveResult1, error) { return t.AsPeerDriveResult1() }
+func (t PeerDriveResult) AsMessage() (PeerDriveResultMessage, error) {
+	return t.AsPeerDriveResultMessage()
+}
 
 // AsModel is t as its `model` variant.
-func (t PeerDriveResult) AsModel() (PeerDriveResult2, error) { return t.AsPeerDriveResult2() }
+func (t PeerDriveResult) AsModel() (PeerDriveResultModel, error) { return t.AsPeerDriveResultModel() }
 
 // AsLifecycle is t as its `lifecycle` variant.
-func (t PeerDriveResult) AsLifecycle() (PeerDriveResult3, error) { return t.AsPeerDriveResult3() }
+func (t PeerDriveResult) AsLifecycle() (PeerDriveResultLifecycle, error) {
+	return t.AsPeerDriveResultLifecycle()
+}
 
 // AsClear is t as its `clear` variant.
-func (t PeerDriveResult) AsClear() (PeerDriveResult4, error) { return t.AsPeerDriveResult4() }
+func (t PeerDriveResult) AsClear() (PeerDriveResultClear, error) { return t.AsPeerDriveResultClear() }
 
 // AsRename is t as its `rename` variant.
-func (t PeerDriveResult) AsRename() (PeerDriveResult5, error) { return t.AsPeerDriveResult5() }
+func (t PeerDriveResult) AsRename() (PeerDriveResultRename, error) {
+	return t.AsPeerDriveResultRename()
+}
 
 // AsAbort is t as its `abort` variant.
-func (t PeerDriveResult) AsAbort() (PeerDriveResult6, error) { return t.AsPeerDriveResult6() }
+func (t PeerDriveResult) AsAbort() (PeerDriveResultAbort, error) { return t.AsPeerDriveResultAbort() }
 
 // AsClose is t as its `close` variant.
-func (t PeerDriveResult) AsClose() (PeerDriveResult7, error) { return t.AsPeerDriveResult7() }
+func (t PeerDriveResult) AsClose() (PeerDriveResultClose, error) { return t.AsPeerDriveResultClose() }
 
 // AsReap is t as its `reap` variant.
-func (t PeerDriveResult) AsReap() (PeerDriveResult8, error) { return t.AsPeerDriveResult8() }
+func (t PeerDriveResult) AsReap() (PeerDriveResultReap, error) { return t.AsPeerDriveResultReap() }
 
 // AsPane is t as its `pane` variant.
-func (t PeerDriveResult) AsPane() (PeerDriveResult9, error) { return t.AsPeerDriveResult9() }
+func (t PeerDriveResult) AsPane() (PeerDriveResultPane, error) { return t.AsPeerDriveResultPane() }
 
 // AsWait is t as its `wait` variant.
-func (t PeerDriveResult) AsWait() (PeerDriveResult10, error) { return t.AsPeerDriveResult10() }
-
-// PeerDriveResultDispatch is the `dispatch` variant of PeerDriveResult.
-type PeerDriveResultDispatch = PeerDriveResult0
+func (t PeerDriveResult) AsWait() (PeerDriveResultWait, error) { return t.AsPeerDriveResultWait() }
 
 // NewPeerDriveResultDispatch is a PeerDriveResult holding its `dispatch` variant, with the tag set.
 func NewPeerDriveResultDispatch(v PeerDriveResultDispatch) (PeerDriveResult, error) {
@@ -1503,9 +1452,6 @@ func NewPeerDriveResultDispatch(v PeerDriveResultDispatch) (PeerDriveResult, err
 	return t, t.UnmarshalJSON(raw)
 }
 
-// PeerDriveResultMessage is the `message` variant of PeerDriveResult.
-type PeerDriveResultMessage = PeerDriveResult1
-
 // NewPeerDriveResultMessage is a PeerDriveResult holding its `message` variant, with the tag set.
 func NewPeerDriveResultMessage(v PeerDriveResultMessage) (PeerDriveResult, error) {
 	var t PeerDriveResult
@@ -1515,9 +1461,6 @@ func NewPeerDriveResultMessage(v PeerDriveResultMessage) (PeerDriveResult, error
 	}
 	return t, t.UnmarshalJSON(raw)
 }
-
-// PeerDriveResultModel is the `model` variant of PeerDriveResult.
-type PeerDriveResultModel = PeerDriveResult2
 
 // NewPeerDriveResultModel is a PeerDriveResult holding its `model` variant, with the tag set.
 func NewPeerDriveResultModel(v PeerDriveResultModel) (PeerDriveResult, error) {
@@ -1529,9 +1472,6 @@ func NewPeerDriveResultModel(v PeerDriveResultModel) (PeerDriveResult, error) {
 	return t, t.UnmarshalJSON(raw)
 }
 
-// PeerDriveResultLifecycle is the `lifecycle` variant of PeerDriveResult.
-type PeerDriveResultLifecycle = PeerDriveResult3
-
 // NewPeerDriveResultLifecycle is a PeerDriveResult holding its `lifecycle` variant, with the tag set.
 func NewPeerDriveResultLifecycle(v PeerDriveResultLifecycle) (PeerDriveResult, error) {
 	var t PeerDriveResult
@@ -1541,9 +1481,6 @@ func NewPeerDriveResultLifecycle(v PeerDriveResultLifecycle) (PeerDriveResult, e
 	}
 	return t, t.UnmarshalJSON(raw)
 }
-
-// PeerDriveResultClear is the `clear` variant of PeerDriveResult.
-type PeerDriveResultClear = PeerDriveResult4
 
 // NewPeerDriveResultClear is a PeerDriveResult holding its `clear` variant, with the tag set.
 func NewPeerDriveResultClear(v PeerDriveResultClear) (PeerDriveResult, error) {
@@ -1555,9 +1492,6 @@ func NewPeerDriveResultClear(v PeerDriveResultClear) (PeerDriveResult, error) {
 	return t, t.UnmarshalJSON(raw)
 }
 
-// PeerDriveResultRename is the `rename` variant of PeerDriveResult.
-type PeerDriveResultRename = PeerDriveResult5
-
 // NewPeerDriveResultRename is a PeerDriveResult holding its `rename` variant, with the tag set.
 func NewPeerDriveResultRename(v PeerDriveResultRename) (PeerDriveResult, error) {
 	var t PeerDriveResult
@@ -1567,9 +1501,6 @@ func NewPeerDriveResultRename(v PeerDriveResultRename) (PeerDriveResult, error) 
 	}
 	return t, t.UnmarshalJSON(raw)
 }
-
-// PeerDriveResultAbort is the `abort` variant of PeerDriveResult.
-type PeerDriveResultAbort = PeerDriveResult6
 
 // NewPeerDriveResultAbort is a PeerDriveResult holding its `abort` variant, with the tag set.
 func NewPeerDriveResultAbort(v PeerDriveResultAbort) (PeerDriveResult, error) {
@@ -1581,9 +1512,6 @@ func NewPeerDriveResultAbort(v PeerDriveResultAbort) (PeerDriveResult, error) {
 	return t, t.UnmarshalJSON(raw)
 }
 
-// PeerDriveResultClose is the `close` variant of PeerDriveResult.
-type PeerDriveResultClose = PeerDriveResult7
-
 // NewPeerDriveResultClose is a PeerDriveResult holding its `close` variant, with the tag set.
 func NewPeerDriveResultClose(v PeerDriveResultClose) (PeerDriveResult, error) {
 	var t PeerDriveResult
@@ -1593,9 +1521,6 @@ func NewPeerDriveResultClose(v PeerDriveResultClose) (PeerDriveResult, error) {
 	}
 	return t, t.UnmarshalJSON(raw)
 }
-
-// PeerDriveResultReap is the `reap` variant of PeerDriveResult.
-type PeerDriveResultReap = PeerDriveResult8
 
 // NewPeerDriveResultReap is a PeerDriveResult holding its `reap` variant, with the tag set.
 func NewPeerDriveResultReap(v PeerDriveResultReap) (PeerDriveResult, error) {
@@ -1607,9 +1532,6 @@ func NewPeerDriveResultReap(v PeerDriveResultReap) (PeerDriveResult, error) {
 	return t, t.UnmarshalJSON(raw)
 }
 
-// PeerDriveResultPane is the `pane` variant of PeerDriveResult.
-type PeerDriveResultPane = PeerDriveResult9
-
 // NewPeerDriveResultPane is a PeerDriveResult holding its `pane` variant, with the tag set.
 func NewPeerDriveResultPane(v PeerDriveResultPane) (PeerDriveResult, error) {
 	var t PeerDriveResult
@@ -1619,9 +1541,6 @@ func NewPeerDriveResultPane(v PeerDriveResultPane) (PeerDriveResult, error) {
 	}
 	return t, t.UnmarshalJSON(raw)
 }
-
-// PeerDriveResultWait is the `wait` variant of PeerDriveResult.
-type PeerDriveResultWait = PeerDriveResult10
 
 // NewPeerDriveResultWait is a PeerDriveResult holding its `wait` variant, with the tag set.
 func NewPeerDriveResultWait(v PeerDriveResultWait) (PeerDriveResult, error) {

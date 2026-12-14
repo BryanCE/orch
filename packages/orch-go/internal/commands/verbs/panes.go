@@ -205,7 +205,7 @@ func presenceState(entity orchd.Entity) *string {
 // actedPane is a pane verb done: the agent's name and orchd's outcome.
 type actedPane struct {
 	name string
-	done orchd.PaneOutcome0
+	done orchd.PaneOutcomeDone
 }
 
 // actOnPane does a pane verb to an agent's pane where it runs, after the lease gate. An answer is printed here and comes back nil.
@@ -594,7 +594,7 @@ func CmdFocus(ctx context.Context, services types.Services, args []string) error
 	if err != nil {
 		return err
 	}
-	action, err := orchd.NewPaneActionFocus(orchd.PaneActionFocus{Kind: orchd.PaneAction1KindFocus})
+	action, err := orchd.NewPaneActionFocus(orchd.PaneActionFocus{Kind: orchd.PaneActionFocusKindFocus})
 	if err != nil {
 		return err
 	}
@@ -665,9 +665,9 @@ func CmdMove(ctx context.Context, services types.Services, args []string) error 
 	if err != nil {
 		return err
 	}
-	var split *orchd.PaneAction4Split
+	var split *orchd.PaneActionMoveSplit
 	if splitValue != nil {
-		value := orchd.PaneAction4Split(*splitValue)
+		value := orchd.PaneActionMoveSplit(*splitValue)
 		split = &value
 	}
 	if tab == nil && !newTab {

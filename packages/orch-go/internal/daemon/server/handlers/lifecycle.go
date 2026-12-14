@@ -366,7 +366,7 @@ func SetModel(ctx context.Context, state *server.DaemonState, params wire.SetMod
 			return ApplyModel(ctx, state, agent, model)
 		},
 		There: func(ctx context.Context, hostLink *link.HostLink, _ types.LinkedHost) (wire.SetModelResult, error) {
-			drive, err := orchd.NewPeerDriveModel(orchd.PeerDriveModel{Action: orchd.PeerDrive2ActionModel, Actor: params.Actor, Key: target, Model: model})
+			drive, err := orchd.NewPeerDriveModel(orchd.PeerDriveModel{Action: orchd.PeerDriveModelActionModel, Actor: params.Actor, Key: target, Model: model})
 			if err != nil {
 				return wire.SetModelResult{}, err
 			}
@@ -483,7 +483,7 @@ func ClearSession(ctx context.Context, state *server.DaemonState, params wire.Cl
 			return ClearHere(ctx, state, agent)
 		},
 		There: func(ctx context.Context, hostLink *link.HostLink, _ types.LinkedHost) (wire.ClearSessionResult, error) {
-			drive, err := orchd.NewPeerDriveClear(orchd.PeerDriveClear{Action: orchd.PeerDrive4ActionClear, Actor: params.Actor, Key: target})
+			drive, err := orchd.NewPeerDriveClear(orchd.PeerDriveClear{Action: orchd.PeerDriveClearActionClear, Actor: params.Actor, Key: target})
 			if err != nil {
 				return wire.ClearSessionResult{}, err
 			}

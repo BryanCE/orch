@@ -17,13 +17,13 @@ const READ_ONLY_SPAWN = z.strictObject({
   out: nonBlank.nullable().describe("The one directory the read-only agent may write in, absolute, or null for none."),
 }).meta({ id: "ReadOnlySpawn", description: "A read-only agent's scope: the one directory it may write in, absolute, or null for none." });
 
-export const ORIGIN_DECISION = union("decision", [
+export const ORIGIN_DECISION = union("decision", { id: "OriginDecision", description: "The human's decision on a request a linked host holds for this host's work: approve for `ttlMs`, or deny." }, [
   z.strictObject({
     decision: z.literal("approve").describe("Discriminator: the human approves the request."),
     ttlMs: positiveInt.describe("How long the approval lasts, in milliseconds."),
-  }).meta({ id: "OriginDecisionApprove", description: "The human approves a request held by a linked host for this host's work, for the stated duration." }),
-  z.strictObject({ decision: z.literal("deny").describe("Discriminator: the human denies the request.") }).meta({ id: "OriginDecisionDeny", description: "The human denies a request held by a linked host for this host's work." }),
-], "OriginDecision", "The human's decision on a request a linked host holds for this host's work: approve for `ttlMs`, or deny.");
+  }).describe("The human approves a request held by a linked host for this host's work, for the stated duration."),
+  z.strictObject({ decision: z.literal("deny").describe("Discriminator: the human denies the request.") }).describe("The human denies a request held by a linked host for this host's work."),
+]);
 
 export const RELAUNCH = z.strictObject({
   harnessId: nonBlank.describe("Id of the harness the restarted agent launches on."),

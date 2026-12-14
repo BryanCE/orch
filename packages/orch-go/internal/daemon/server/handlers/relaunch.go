@@ -559,7 +559,7 @@ func ApplyLifecycle(ctx context.Context, state *server.DaemonState, params wire.
 			return *outcome, nil
 		},
 		There: func(ctx context.Context, hostLink *link.HostLink, host types.LinkedHost) (orchd.LifecycleOutcome, error) {
-			drive, err := orchd.NewPeerDriveLifecycle(orchd.PeerDriveLifecycle{Action: orchd.PeerDrive3ActionLifecycle, Actor: params.Actor, Key: target, Request: request})
+			drive, err := orchd.NewPeerDriveLifecycle(orchd.PeerDriveLifecycle{Action: orchd.PeerDriveLifecycleActionLifecycle, Actor: params.Actor, Key: target, Request: request})
 			if err != nil {
 				return orchd.LifecycleOutcome{}, err
 			}

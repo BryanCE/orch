@@ -9474,85 +9474,100 @@
       "LifecycleRequest": {
         "oneOf": [
           {
-            "type": "object",
-            "properties": {
-              "verb": {
-                "type": "string",
-                "const": "reload",
-                "description": "Selects the reload verb."
-              }
-            },
-            "required": [
-              "verb"
-            ],
-            "additionalProperties": false
+            "$ref": "#/components/schemas/LifecycleRequestReload"
           },
           {
-            "type": "object",
-            "properties": {
-              "verb": {
-                "type": "string",
-                "const": "restart",
-                "description": "Selects the restart verb."
-              },
-              "harness": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "x-orch-check": "non-blank"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "description": "The harness to relaunch the agent on, or null when none is named."
-              },
-              "model": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "x-orch-check": "non-blank"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "description": "The model to relaunch the agent on, or null when none is named."
-              },
-              "thinking": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "x-orch-check": "non-blank"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "description": "The thinking level to relaunch the agent with, or null when none is named."
-              },
-              "form": {
-                "anyOf": [
-                  {
-                    "$ref": "#/components/schemas/FormId"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              }
-            },
-            "required": [
-              "verb",
-              "harness",
-              "model",
-              "thinking",
-              "form"
-            ],
-            "additionalProperties": false
+            "$ref": "#/components/schemas/LifecycleRequestRestart"
           }
         ],
-        "description": "A harness relaunch in place: `reload` has the harness reload itself; `restart` quits it and launches it again, on another harness or model when one is named. The orchd where the agent runs plans the launch with its own settings."
+        "description": "A harness relaunch in place: `reload` has the harness reload itself; `restart` quits it and launches it again, on another harness or model when one is named. The orchd where the agent runs plans the launch with its own settings.",
+        "discriminator": {
+          "propertyName": "verb",
+          "mapping": {
+            "reload": "#/components/schemas/LifecycleRequestReload",
+            "restart": "#/components/schemas/LifecycleRequestRestart"
+          }
+        }
+      },
+      "LifecycleRequestReload": {
+        "type": "object",
+        "properties": {
+          "verb": {
+            "type": "string",
+            "const": "reload",
+            "description": "Selects the reload verb."
+          }
+        },
+        "required": [
+          "verb"
+        ],
+        "additionalProperties": false,
+        "description": "The harness reloads itself in place."
+      },
+      "LifecycleRequestRestart": {
+        "type": "object",
+        "properties": {
+          "verb": {
+            "type": "string",
+            "const": "restart",
+            "description": "Selects the restart verb."
+          },
+          "harness": {
+            "anyOf": [
+              {
+                "type": "string",
+                "x-orch-check": "non-blank"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The harness to relaunch the agent on, or null when none is named."
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string",
+                "x-orch-check": "non-blank"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The model to relaunch the agent on, or null when none is named."
+          },
+          "thinking": {
+            "anyOf": [
+              {
+                "type": "string",
+                "x-orch-check": "non-blank"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The thinking level to relaunch the agent with, or null when none is named."
+          },
+          "form": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FormId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "verb",
+          "harness",
+          "model",
+          "thinking",
+          "form"
+        ],
+        "additionalProperties": false,
+        "description": "The harness quits and launches again, on another harness or model when one is named."
       },
       "LifecycleOutcome": {
         "type": "object",
@@ -11922,594 +11937,555 @@
       "PeerDrive": {
         "oneOf": [
           {
-            "type": "object",
-            "properties": {
-              "key": {
-                "type": "string",
-                "x-orch-check": "non-blank",
-                "description": "The key of the agent the drive acts on."
-              },
-              "actor": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "description": "The agent the asking orchd resolved the caller to, or null when the caller has no row."
-              },
-              "action": {
-                "type": "string",
-                "const": "dispatch",
-                "description": "Selects the dispatch action."
-              },
-              "text": {
-                "type": "string",
-                "x-orch-check": "non-blank",
-                "description": "The text to dispatch to the agent."
-              },
-              "worker": {
-                "$ref": "#/components/schemas/WorkerRequest"
-              }
-            },
-            "required": [
-              "key",
-              "actor",
-              "action",
-              "text"
-            ],
-            "additionalProperties": false
+            "$ref": "#/components/schemas/PeerDriveDispatch"
           },
           {
-            "type": "object",
-            "properties": {
-              "key": {
-                "type": "string",
-                "x-orch-check": "non-blank",
-                "description": "The key of the agent the drive acts on."
-              },
-              "actor": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "description": "The agent the asking orchd resolved the caller to, or null when the caller has no row."
-              },
-              "action": {
-                "type": "string",
-                "const": "message",
-                "description": "Selects the message action."
-              },
-              "text": {
-                "type": "string",
-                "x-orch-check": "non-blank",
-                "description": "The message text, without its header."
-              },
-              "from": {
-                "type": "string",
-                "x-orch-check": "non-blank",
-                "description": "The id of the agent that sent it."
-              },
-              "sender": {
-                "type": "string",
-                "x-orch-check": "non-blank",
-                "description": "The sender's name."
-              },
-              "down": {
-                "type": "boolean",
-                "description": "Whether it goes down the tree, so it answers a pending question."
-              },
-              "questionId": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "x-orch-check": "non-blank"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "description": "The question it must answer, or null."
-              }
-            },
-            "required": [
-              "key",
-              "actor",
-              "action",
-              "text",
-              "from",
-              "sender",
-              "down",
-              "questionId"
-            ],
-            "additionalProperties": false
+            "$ref": "#/components/schemas/PeerDriveMessage"
           },
           {
-            "type": "object",
-            "properties": {
-              "key": {
-                "type": "string",
-                "x-orch-check": "non-blank",
-                "description": "The key of the agent the drive acts on."
-              },
-              "actor": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "description": "The agent the asking orchd resolved the caller to, or null when the caller has no row."
-              },
-              "action": {
-                "type": "string",
-                "const": "model",
-                "description": "Selects the model action."
-              },
-              "model": {
-                "type": "string",
-                "x-orch-check": "non-blank",
-                "description": "The model to switch the agent to."
-              }
-            },
-            "required": [
-              "key",
-              "actor",
-              "action",
-              "model"
-            ],
-            "additionalProperties": false
+            "$ref": "#/components/schemas/PeerDriveModel"
           },
           {
-            "type": "object",
-            "properties": {
-              "key": {
-                "type": "string",
-                "x-orch-check": "non-blank",
-                "description": "The key of the agent the drive acts on."
-              },
-              "actor": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "description": "The agent the asking orchd resolved the caller to, or null when the caller has no row."
-              },
-              "action": {
-                "type": "string",
-                "const": "lifecycle",
-                "description": "Selects the lifecycle action."
-              },
-              "request": {
-                "$ref": "#/components/schemas/LifecycleRequest"
-              }
-            },
-            "required": [
-              "key",
-              "actor",
-              "action",
-              "request"
-            ],
-            "additionalProperties": false
+            "$ref": "#/components/schemas/PeerDriveLifecycle"
           },
           {
-            "type": "object",
-            "properties": {
-              "key": {
-                "type": "string",
-                "x-orch-check": "non-blank",
-                "description": "The key of the agent the drive acts on."
-              },
-              "actor": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "description": "The agent the asking orchd resolved the caller to, or null when the caller has no row."
-              },
-              "action": {
-                "type": "string",
-                "const": "clear",
-                "description": "Selects the clear action."
-              }
-            },
-            "required": [
-              "key",
-              "actor",
-              "action"
-            ],
-            "additionalProperties": false
+            "$ref": "#/components/schemas/PeerDriveClear"
           },
           {
-            "type": "object",
-            "properties": {
-              "key": {
-                "type": "string",
-                "x-orch-check": "non-blank",
-                "description": "The key of the agent the drive acts on."
-              },
-              "actor": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "description": "The agent the asking orchd resolved the caller to, or null when the caller has no row."
-              },
-              "action": {
-                "type": "string",
-                "const": "rename",
-                "description": "Selects the rename action."
-              },
-              "name": {
-                "type": "string",
-                "x-orch-check": "non-blank",
-                "description": "The new name for the agent."
-              }
-            },
-            "required": [
-              "key",
-              "actor",
-              "action",
-              "name"
-            ],
-            "additionalProperties": false
+            "$ref": "#/components/schemas/PeerDriveRename"
           },
           {
-            "type": "object",
-            "properties": {
-              "key": {
-                "type": "string",
-                "x-orch-check": "non-blank",
-                "description": "The key of the agent the drive acts on."
-              },
-              "actor": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "description": "The agent the asking orchd resolved the caller to, or null when the caller has no row."
-              },
-              "action": {
-                "type": "string",
-                "const": "abort",
-                "description": "Selects the abort action."
-              }
-            },
-            "required": [
-              "key",
-              "actor",
-              "action"
-            ],
-            "additionalProperties": false
+            "$ref": "#/components/schemas/PeerDriveAbort"
           },
           {
-            "type": "object",
-            "properties": {
-              "key": {
-                "type": "string",
-                "x-orch-check": "non-blank",
-                "description": "The key of the agent the drive acts on."
-              },
-              "actor": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "description": "The agent the asking orchd resolved the caller to, or null when the caller has no row."
-              },
-              "action": {
-                "type": "string",
-                "const": "close",
-                "description": "Selects the close action."
-              }
-            },
-            "required": [
-              "key",
-              "actor",
-              "action"
-            ],
-            "additionalProperties": false
+            "$ref": "#/components/schemas/PeerDriveClose"
           },
           {
-            "type": "object",
-            "properties": {
-              "key": {
-                "type": "string",
-                "x-orch-check": "non-blank",
-                "description": "The key of the agent the drive acts on."
-              },
-              "actor": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "description": "The agent the asking orchd resolved the caller to, or null when the caller has no row."
-              },
-              "action": {
-                "type": "string",
-                "const": "reap",
-                "description": "Selects the reap action."
-              }
-            },
-            "required": [
-              "key",
-              "actor",
-              "action"
-            ],
-            "additionalProperties": false
+            "$ref": "#/components/schemas/PeerDriveReap"
           },
           {
-            "type": "object",
-            "properties": {
-              "key": {
-                "type": "string",
-                "x-orch-check": "non-blank",
-                "description": "The key of the agent the drive acts on."
-              },
-              "actor": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "description": "The agent the asking orchd resolved the caller to, or null when the caller has no row."
-              },
-              "action": {
-                "type": "string",
-                "const": "pane",
-                "description": "Selects the pane action."
-              },
-              "pane": {
-                "$ref": "#/components/schemas/PaneAction"
-              }
-            },
-            "required": [
-              "key",
-              "actor",
-              "action",
-              "pane"
-            ],
-            "additionalProperties": false
+            "$ref": "#/components/schemas/PeerDrivePane"
           },
           {
-            "type": "object",
-            "properties": {
-              "key": {
-                "type": "string",
-                "x-orch-check": "non-blank",
-                "description": "The key of the agent the drive acts on."
-              },
-              "actor": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "description": "The agent the asking orchd resolved the caller to, or null when the caller has no row."
-              },
-              "action": {
-                "type": "string",
-                "const": "wait",
-                "description": "Selects the wait action."
-              },
-              "until": {
-                "description": "What the wait holds for.",
-                "$ref": "#/components/schemas/WaitUntil"
-              },
-              "timeoutMs": {
-                "type": "integer",
-                "exclusiveMinimum": 0,
-                "maximum": 9007199254740991,
-                "description": "How long to wait for it, in milliseconds."
-              }
-            },
-            "required": [
-              "key",
-              "actor",
-              "action",
-              "until",
-              "timeoutMs"
-            ],
-            "additionalProperties": false
+            "$ref": "#/components/schemas/PeerDriveWait"
           }
         ],
-        "description": "One drive or kill verb that a linked host's orchd asks this orchd to do on an agent this host runs."
+        "description": "One drive or kill verb that a linked host's orchd asks this orchd to do on an agent this host runs.",
+        "discriminator": {
+          "propertyName": "action",
+          "mapping": {
+            "dispatch": "#/components/schemas/PeerDriveDispatch",
+            "message": "#/components/schemas/PeerDriveMessage",
+            "model": "#/components/schemas/PeerDriveModel",
+            "lifecycle": "#/components/schemas/PeerDriveLifecycle",
+            "clear": "#/components/schemas/PeerDriveClear",
+            "rename": "#/components/schemas/PeerDriveRename",
+            "abort": "#/components/schemas/PeerDriveAbort",
+            "close": "#/components/schemas/PeerDriveClose",
+            "reap": "#/components/schemas/PeerDriveReap",
+            "pane": "#/components/schemas/PeerDrivePane",
+            "wait": "#/components/schemas/PeerDriveWait"
+          }
+        }
+      },
+      "PeerDriveDispatch": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "x-orch-check": "non-blank",
+            "description": "The key of the agent the drive acts on."
+          },
+          "actor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The agent the asking orchd resolved the caller to, or null when the caller has no row."
+          },
+          "action": {
+            "type": "string",
+            "const": "dispatch",
+            "description": "Selects the dispatch action."
+          },
+          "text": {
+            "type": "string",
+            "x-orch-check": "non-blank",
+            "description": "The text to dispatch to the agent."
+          },
+          "worker": {
+            "$ref": "#/components/schemas/WorkerRequest"
+          }
+        },
+        "required": [
+          "key",
+          "actor",
+          "action",
+          "text"
+        ],
+        "additionalProperties": false,
+        "description": "Dispatches text to the agent."
+      },
+      "PeerDriveMessage": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "x-orch-check": "non-blank",
+            "description": "The key of the agent the drive acts on."
+          },
+          "actor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The agent the asking orchd resolved the caller to, or null when the caller has no row."
+          },
+          "action": {
+            "type": "string",
+            "const": "message",
+            "description": "Selects the message action."
+          },
+          "text": {
+            "type": "string",
+            "x-orch-check": "non-blank",
+            "description": "The message text, without its header."
+          },
+          "from": {
+            "type": "string",
+            "x-orch-check": "non-blank",
+            "description": "The id of the agent that sent it."
+          },
+          "sender": {
+            "type": "string",
+            "x-orch-check": "non-blank",
+            "description": "The sender's name."
+          },
+          "down": {
+            "type": "boolean",
+            "description": "Whether it goes down the tree, so it answers a pending question."
+          },
+          "questionId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "x-orch-check": "non-blank"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The question it must answer, or null."
+          }
+        },
+        "required": [
+          "key",
+          "actor",
+          "action",
+          "text",
+          "from",
+          "sender",
+          "down",
+          "questionId"
+        ],
+        "additionalProperties": false,
+        "description": "Delivers a message to the agent."
+      },
+      "PeerDriveModel": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "x-orch-check": "non-blank",
+            "description": "The key of the agent the drive acts on."
+          },
+          "actor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The agent the asking orchd resolved the caller to, or null when the caller has no row."
+          },
+          "action": {
+            "type": "string",
+            "const": "model",
+            "description": "Selects the model action."
+          },
+          "model": {
+            "type": "string",
+            "x-orch-check": "non-blank",
+            "description": "The model to switch the agent to."
+          }
+        },
+        "required": [
+          "key",
+          "actor",
+          "action",
+          "model"
+        ],
+        "additionalProperties": false,
+        "description": "Switches the agent's model."
+      },
+      "PeerDriveLifecycle": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "x-orch-check": "non-blank",
+            "description": "The key of the agent the drive acts on."
+          },
+          "actor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The agent the asking orchd resolved the caller to, or null when the caller has no row."
+          },
+          "action": {
+            "type": "string",
+            "const": "lifecycle",
+            "description": "Selects the lifecycle action."
+          },
+          "request": {
+            "$ref": "#/components/schemas/LifecycleRequest"
+          }
+        },
+        "required": [
+          "key",
+          "actor",
+          "action",
+          "request"
+        ],
+        "additionalProperties": false,
+        "description": "Reloads or restarts the agent's harness."
+      },
+      "PeerDriveClear": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "x-orch-check": "non-blank",
+            "description": "The key of the agent the drive acts on."
+          },
+          "actor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The agent the asking orchd resolved the caller to, or null when the caller has no row."
+          },
+          "action": {
+            "type": "string",
+            "const": "clear",
+            "description": "Selects the clear action."
+          }
+        },
+        "required": [
+          "key",
+          "actor",
+          "action"
+        ],
+        "additionalProperties": false,
+        "description": "Clears the agent's context."
+      },
+      "PeerDriveRename": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "x-orch-check": "non-blank",
+            "description": "The key of the agent the drive acts on."
+          },
+          "actor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The agent the asking orchd resolved the caller to, or null when the caller has no row."
+          },
+          "action": {
+            "type": "string",
+            "const": "rename",
+            "description": "Selects the rename action."
+          },
+          "name": {
+            "type": "string",
+            "x-orch-check": "non-blank",
+            "description": "The new name for the agent."
+          }
+        },
+        "required": [
+          "key",
+          "actor",
+          "action",
+          "name"
+        ],
+        "additionalProperties": false,
+        "description": "Renames the agent."
+      },
+      "PeerDriveAbort": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "x-orch-check": "non-blank",
+            "description": "The key of the agent the drive acts on."
+          },
+          "actor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The agent the asking orchd resolved the caller to, or null when the caller has no row."
+          },
+          "action": {
+            "type": "string",
+            "const": "abort",
+            "description": "Selects the abort action."
+          }
+        },
+        "required": [
+          "key",
+          "actor",
+          "action"
+        ],
+        "additionalProperties": false,
+        "description": "Aborts the agent's turn."
+      },
+      "PeerDriveClose": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "x-orch-check": "non-blank",
+            "description": "The key of the agent the drive acts on."
+          },
+          "actor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The agent the asking orchd resolved the caller to, or null when the caller has no row."
+          },
+          "action": {
+            "type": "string",
+            "const": "close",
+            "description": "Selects the close action."
+          }
+        },
+        "required": [
+          "key",
+          "actor",
+          "action"
+        ],
+        "additionalProperties": false,
+        "description": "Closes the agent."
+      },
+      "PeerDriveReap": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "x-orch-check": "non-blank",
+            "description": "The key of the agent the drive acts on."
+          },
+          "actor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The agent the asking orchd resolved the caller to, or null when the caller has no row."
+          },
+          "action": {
+            "type": "string",
+            "const": "reap",
+            "description": "Selects the reap action."
+          }
+        },
+        "required": [
+          "key",
+          "actor",
+          "action"
+        ],
+        "additionalProperties": false,
+        "description": "Reaps the agent."
+      },
+      "PeerDrivePane": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "x-orch-check": "non-blank",
+            "description": "The key of the agent the drive acts on."
+          },
+          "actor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The agent the asking orchd resolved the caller to, or null when the caller has no row."
+          },
+          "action": {
+            "type": "string",
+            "const": "pane",
+            "description": "Selects the pane action."
+          },
+          "pane": {
+            "$ref": "#/components/schemas/PaneAction"
+          }
+        },
+        "required": [
+          "key",
+          "actor",
+          "action",
+          "pane"
+        ],
+        "additionalProperties": false,
+        "description": "Does a pane verb to the agent's pane."
       },
       "PaneAction": {
         "oneOf": [
           {
-            "type": "object",
-            "properties": {
-              "kind": {
-                "type": "string",
-                "const": "keys",
-                "description": "Selects the keys action."
-              },
-              "keys": {
-                "minItems": 1,
-                "type": "array",
-                "items": {
-                  "type": "string",
-                  "x-orch-check": "non-blank"
-                },
-                "description": "The keys to send to the pane, at least one."
-              }
-            },
-            "required": [
-              "kind",
-              "keys"
-            ],
-            "additionalProperties": false
+            "$ref": "#/components/schemas/PaneActionKeys"
           },
           {
-            "type": "object",
-            "properties": {
-              "kind": {
-                "type": "string",
-                "const": "focus",
-                "description": "Selects the focus action."
-              }
-            },
-            "required": [
-              "kind"
-            ],
-            "additionalProperties": false
+            "$ref": "#/components/schemas/PaneActionFocus"
           },
           {
-            "type": "object",
-            "properties": {
-              "kind": {
-                "type": "string",
-                "const": "zoom",
-                "description": "Selects the zoom action."
-              },
-              "mode": {
-                "description": "Whether to zoom the pane on, off, or toggle its zoom.",
-                "$ref": "#/components/schemas/ZoomMode"
-              }
-            },
-            "required": [
-              "kind",
-              "mode"
-            ],
-            "additionalProperties": false
+            "$ref": "#/components/schemas/PaneActionZoom"
           },
           {
-            "type": "object",
-            "properties": {
-              "kind": {
-                "type": "string",
-                "const": "label",
-                "description": "Selects the label action."
-              },
-              "label": {
-                "type": "string",
-                "x-orch-check": "non-blank",
-                "description": "The new label for the pane."
-              }
-            },
-            "required": [
-              "kind",
-              "label"
-            ],
-            "additionalProperties": false
+            "$ref": "#/components/schemas/PaneActionLabel"
           },
           {
-            "type": "object",
-            "properties": {
-              "kind": {
-                "type": "string",
-                "const": "move",
-                "description": "Selects the move action."
-              },
-              "tab": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "x-orch-check": "non-blank"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "description": "The tab to move the pane to, or null to open a new tab."
-              },
-              "split": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "enum": [
-                      "down",
-                      "right"
-                    ]
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "description": "The direction of the split the pane is placed by, or null to let the tiling planner pick."
-              },
-              "label": {
-                "description": "The label for the pane after the move, or null when none is named.",
-                "type": [
-                  "string",
-                  "null"
-                ]
-              }
-            },
-            "required": [
-              "kind",
-              "tab",
-              "split",
-              "label"
-            ],
-            "additionalProperties": false
+            "$ref": "#/components/schemas/PaneActionMove"
           },
           {
-            "type": "object",
-            "properties": {
-              "kind": {
-                "type": "string",
-                "const": "group",
-                "description": "Selects the group action."
-              }
-            },
-            "required": [
-              "kind"
-            ],
-            "additionalProperties": false
+            "$ref": "#/components/schemas/PaneActionGroup"
           }
         ],
-        "description": "What a pane verb does to the pane an agent sits in, where the agent runs. `move` to a null tab opens a new one; a null split lets the tiling planner pick. `group` only reads which group the pane is in."
+        "description": "What a pane verb does to the pane an agent sits in, where the agent runs. `move` to a null tab opens a new one; a null split lets the tiling planner pick. `group` only reads which group the pane is in.",
+        "discriminator": {
+          "propertyName": "kind",
+          "mapping": {
+            "keys": "#/components/schemas/PaneActionKeys",
+            "focus": "#/components/schemas/PaneActionFocus",
+            "zoom": "#/components/schemas/PaneActionZoom",
+            "label": "#/components/schemas/PaneActionLabel",
+            "move": "#/components/schemas/PaneActionMove",
+            "group": "#/components/schemas/PaneActionGroup"
+          }
+        }
+      },
+      "PaneActionKeys": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "keys",
+            "description": "Selects the keys action."
+          },
+          "keys": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "x-orch-check": "non-blank"
+            },
+            "description": "The keys to send to the pane, at least one."
+          }
+        },
+        "required": [
+          "kind",
+          "keys"
+        ],
+        "additionalProperties": false,
+        "description": "Sends keys to the pane."
+      },
+      "PaneActionFocus": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "focus",
+            "description": "Selects the focus action."
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "additionalProperties": false,
+        "description": "Brings the pane into focus."
+      },
+      "PaneActionZoom": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "zoom",
+            "description": "Selects the zoom action."
+          },
+          "mode": {
+            "description": "Whether to zoom the pane on, off, or toggle its zoom.",
+            "$ref": "#/components/schemas/ZoomMode"
+          }
+        },
+        "required": [
+          "kind",
+          "mode"
+        ],
+        "additionalProperties": false,
+        "description": "Zooms the pane on or off, or toggles its zoom."
       },
       "ZoomMode": {
         "type": "string",
@@ -12519,6 +12495,140 @@
           "toggle"
         ],
         "description": "The zoom mode applied to a pane."
+      },
+      "PaneActionLabel": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "label",
+            "description": "Selects the label action."
+          },
+          "label": {
+            "type": "string",
+            "x-orch-check": "non-blank",
+            "description": "The new label for the pane."
+          }
+        },
+        "required": [
+          "kind",
+          "label"
+        ],
+        "additionalProperties": false,
+        "description": "Gives the pane a new label."
+      },
+      "PaneActionMove": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "move",
+            "description": "Selects the move action."
+          },
+          "tab": {
+            "anyOf": [
+              {
+                "type": "string",
+                "x-orch-check": "non-blank"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The tab to move the pane to, or null to open a new tab."
+          },
+          "split": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "down",
+                  "right"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The direction of the split the pane is placed by, or null to let the tiling planner pick."
+          },
+          "label": {
+            "description": "The label for the pane after the move, or null when none is named.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "tab",
+          "split",
+          "label"
+        ],
+        "additionalProperties": false,
+        "description": "Moves the pane to a tab, or to a new one."
+      },
+      "PaneActionGroup": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "group",
+            "description": "Selects the group action."
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "additionalProperties": false,
+        "description": "Reads which group the pane is in."
+      },
+      "PeerDriveWait": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "x-orch-check": "non-blank",
+            "description": "The key of the agent the drive acts on."
+          },
+          "actor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The agent the asking orchd resolved the caller to, or null when the caller has no row."
+          },
+          "action": {
+            "type": "string",
+            "const": "wait",
+            "description": "Selects the wait action."
+          },
+          "until": {
+            "description": "What the wait holds for.",
+            "$ref": "#/components/schemas/WaitUntil"
+          },
+          "timeoutMs": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
+            "description": "How long to wait for it, in milliseconds."
+          }
+        },
+        "required": [
+          "key",
+          "actor",
+          "action",
+          "until",
+          "timeoutMs"
+        ],
+        "additionalProperties": false,
+        "description": "Holds until the agent reaches what the wait names, or its time runs out."
       },
       "WaitUntilState": {
         "type": "object",
@@ -12619,344 +12729,384 @@
       "PeerDriveResult": {
         "oneOf": [
           {
-            "type": "object",
-            "properties": {
-              "accepted": {
-                "type": "boolean",
-                "const": true,
-                "description": "Always true: the daemon accepted the write."
-              },
-              "id": {
-                "type": "string",
-                "description": "The id the daemon gave the accepted write."
-              },
-              "ack": {
-                "$ref": "#/components/schemas/DeliveryAck"
-              },
-              "action": {
-                "type": "string",
-                "const": "dispatch",
-                "description": "Selects the dispatch answer."
-              }
-            },
-            "required": [
-              "accepted",
-              "id",
-              "ack",
-              "action"
-            ],
-            "additionalProperties": false
+            "$ref": "#/components/schemas/PeerDriveResultDispatch"
           },
           {
-            "type": "object",
-            "properties": {
-              "accepted": {
-                "type": "boolean",
-                "const": true,
-                "description": "Always true: the daemon accepted the write."
-              },
-              "id": {
-                "type": "string",
-                "description": "The id the daemon gave the accepted write."
-              },
-              "ack": {
-                "$ref": "#/components/schemas/DeliveryAck"
-              },
-              "answered": {
-                "type": "boolean",
-                "description": "Whether the message answered the question the target was asking."
-              },
-              "action": {
-                "type": "string",
-                "const": "message",
-                "description": "Selects the message answer."
-              }
-            },
-            "required": [
-              "accepted",
-              "id",
-              "ack",
-              "answered",
-              "action"
-            ],
-            "additionalProperties": false
+            "$ref": "#/components/schemas/PeerDriveResultMessage"
           },
           {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string",
-                "const": "model",
-                "description": "Selects the model answer."
-              },
-              "ok": {
-                "type": "boolean",
-                "const": true,
-                "description": "Always true."
-              },
-              "applied": {
-                "type": "string",
-                "description": "The model the agent runs on after the change."
-              }
-            },
-            "required": [
-              "action",
-              "ok",
-              "applied"
-            ],
-            "additionalProperties": false
+            "$ref": "#/components/schemas/PeerDriveResultModel"
           },
           {
-            "type": "object",
-            "properties": {
-              "ok": {
-                "type": "boolean",
-                "description": "Whether the reload or restart went through."
-              },
-              "reason": {
-                "description": "Why the reload or restart failed, or null when it did not fail.",
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "command": {
-                "description": "The command a restart launched, or null when none was launched.",
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "relaunched": {
-                "anyOf": [
-                  {
-                    "$ref": "#/components/schemas/Relaunch"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "bridge": {
-                "type": "boolean",
-                "description": "Whether a bridge came back and reported after the relaunch."
-              },
-              "form": {
-                "anyOf": [
-                  {
-                    "$ref": "#/components/schemas/FormId"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "action": {
-                "type": "string",
-                "const": "lifecycle",
-                "description": "Selects the lifecycle answer."
-              }
-            },
-            "required": [
-              "ok",
-              "reason",
-              "command",
-              "relaunched",
-              "bridge",
-              "form",
-              "action"
-            ],
-            "additionalProperties": false
+            "$ref": "#/components/schemas/PeerDriveResultLifecycle"
           },
           {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string",
-                "const": "clear",
-                "description": "Selects the clear answer."
-              },
-              "ok": {
-                "type": "boolean",
-                "const": true,
-                "description": "Always true."
-              }
-            },
-            "required": [
-              "action",
-              "ok"
-            ],
-            "additionalProperties": false
+            "$ref": "#/components/schemas/PeerDriveResultClear"
           },
           {
-            "type": "object",
-            "properties": {
-              "chrome": {
-                "$ref": "#/components/schemas/ChromeState"
-              },
-              "chromeError": {
-                "description": "The reason the border relabel failed, or null when no relabel failed.",
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "action": {
-                "type": "string",
-                "const": "rename",
-                "description": "Selects the rename answer."
-              }
-            },
-            "required": [
-              "chrome",
-              "chromeError",
-              "action"
-            ],
-            "additionalProperties": false
+            "$ref": "#/components/schemas/PeerDriveResultRename"
           },
           {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string",
-                "const": "abort",
-                "description": "Selects the abort answer."
-              },
-              "aborted": {
-                "$ref": "#/components/schemas/Aborted"
-              }
-            },
-            "required": [
-              "action",
-              "aborted"
-            ],
-            "additionalProperties": false
+            "$ref": "#/components/schemas/PeerDriveResultAbort"
           },
           {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string",
-                "const": "close",
-                "description": "Selects the close answer."
-              },
-              "outcome": {
-                "$ref": "#/components/schemas/SignalOutcome"
-              }
-            },
-            "required": [
-              "action",
-              "outcome"
-            ],
-            "additionalProperties": false
+            "$ref": "#/components/schemas/PeerDriveResultClose"
           },
           {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string",
-                "const": "reap",
-                "description": "Selects the reap answer."
-              },
-              "reaped": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/components/schemas/LeaseResult"
-                },
-                "description": "The agents reaped, one result each."
-              }
-            },
-            "required": [
-              "action",
-              "reaped"
-            ],
-            "additionalProperties": false
+            "$ref": "#/components/schemas/PeerDriveResultReap"
           },
           {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string",
-                "const": "pane",
-                "description": "Selects the pane answer."
-              },
-              "outcome": {
-                "$ref": "#/components/schemas/PaneOutcome"
-              }
-            },
-            "required": [
-              "action",
-              "outcome"
-            ],
-            "additionalProperties": false
+            "$ref": "#/components/schemas/PeerDriveResultPane"
           },
           {
-            "type": "object",
-            "properties": {
-              "reached": {
-                "type": "boolean",
-                "description": "Whether the agent reached the state the wait asked for in time."
-              },
-              "state": {
-                "anyOf": [
-                  {
-                    "$ref": "#/components/schemas/AgentState"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "action": {
-                "type": "string",
-                "const": "wait",
-                "description": "Selects the wait answer."
-              }
-            },
-            "required": [
-              "reached",
-              "state",
-              "action"
-            ],
-            "additionalProperties": false
+            "$ref": "#/components/schemas/PeerDriveResultWait"
           }
         ],
-        "description": "The far orchd's answer to a peer drive, in the shape the near verb answers its own caller."
+        "description": "The far orchd's answer to a peer drive, in the shape the near verb answers its own caller.",
+        "discriminator": {
+          "propertyName": "action",
+          "mapping": {
+            "dispatch": "#/components/schemas/PeerDriveResultDispatch",
+            "message": "#/components/schemas/PeerDriveResultMessage",
+            "model": "#/components/schemas/PeerDriveResultModel",
+            "lifecycle": "#/components/schemas/PeerDriveResultLifecycle",
+            "clear": "#/components/schemas/PeerDriveResultClear",
+            "rename": "#/components/schemas/PeerDriveResultRename",
+            "abort": "#/components/schemas/PeerDriveResultAbort",
+            "close": "#/components/schemas/PeerDriveResultClose",
+            "reap": "#/components/schemas/PeerDriveResultReap",
+            "pane": "#/components/schemas/PeerDriveResultPane",
+            "wait": "#/components/schemas/PeerDriveResultWait"
+          }
+        }
+      },
+      "PeerDriveResultDispatch": {
+        "type": "object",
+        "properties": {
+          "accepted": {
+            "type": "boolean",
+            "const": true,
+            "description": "Always true: the daemon accepted the write."
+          },
+          "id": {
+            "type": "string",
+            "description": "The id the daemon gave the accepted write."
+          },
+          "ack": {
+            "$ref": "#/components/schemas/DeliveryAck"
+          },
+          "action": {
+            "type": "string",
+            "const": "dispatch",
+            "description": "Selects the dispatch answer."
+          }
+        },
+        "required": [
+          "accepted",
+          "id",
+          "ack",
+          "action"
+        ],
+        "additionalProperties": false,
+        "description": "The dispatch was accepted."
+      },
+      "PeerDriveResultMessage": {
+        "type": "object",
+        "properties": {
+          "accepted": {
+            "type": "boolean",
+            "const": true,
+            "description": "Always true: the daemon accepted the write."
+          },
+          "id": {
+            "type": "string",
+            "description": "The id the daemon gave the accepted write."
+          },
+          "ack": {
+            "$ref": "#/components/schemas/DeliveryAck"
+          },
+          "answered": {
+            "type": "boolean",
+            "description": "Whether the message answered the question the target was asking."
+          },
+          "action": {
+            "type": "string",
+            "const": "message",
+            "description": "Selects the message answer."
+          }
+        },
+        "required": [
+          "accepted",
+          "id",
+          "ack",
+          "answered",
+          "action"
+        ],
+        "additionalProperties": false,
+        "description": "The message was sent."
+      },
+      "PeerDriveResultModel": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "const": "model",
+            "description": "Selects the model answer."
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true,
+            "description": "Always true."
+          },
+          "applied": {
+            "type": "string",
+            "description": "The model the agent runs on after the change."
+          }
+        },
+        "required": [
+          "action",
+          "ok",
+          "applied"
+        ],
+        "additionalProperties": false,
+        "description": "The agent's model was switched."
+      },
+      "PeerDriveResultLifecycle": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "description": "Whether the reload or restart went through."
+          },
+          "reason": {
+            "description": "Why the reload or restart failed, or null when it did not fail.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "command": {
+            "description": "The command a restart launched, or null when none was launched.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "relaunched": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Relaunch"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "bridge": {
+            "type": "boolean",
+            "description": "Whether a bridge came back and reported after the relaunch."
+          },
+          "form": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FormId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "action": {
+            "type": "string",
+            "const": "lifecycle",
+            "description": "Selects the lifecycle answer."
+          }
+        },
+        "required": [
+          "ok",
+          "reason",
+          "command",
+          "relaunched",
+          "bridge",
+          "form",
+          "action"
+        ],
+        "additionalProperties": false,
+        "description": "What the reload or restart did."
+      },
+      "PeerDriveResultClear": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "const": "clear",
+            "description": "Selects the clear answer."
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true,
+            "description": "Always true."
+          }
+        },
+        "required": [
+          "action",
+          "ok"
+        ],
+        "additionalProperties": false,
+        "description": "The agent's context was cleared."
+      },
+      "PeerDriveResultRename": {
+        "type": "object",
+        "properties": {
+          "chrome": {
+            "$ref": "#/components/schemas/ChromeState"
+          },
+          "chromeError": {
+            "description": "The reason the border relabel failed, or null when no relabel failed.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "action": {
+            "type": "string",
+            "const": "rename",
+            "description": "Selects the rename answer."
+          }
+        },
+        "required": [
+          "chrome",
+          "chromeError",
+          "action"
+        ],
+        "additionalProperties": false,
+        "description": "What the rename did."
+      },
+      "PeerDriveResultAbort": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "const": "abort",
+            "description": "Selects the abort answer."
+          },
+          "aborted": {
+            "$ref": "#/components/schemas/Aborted"
+          }
+        },
+        "required": [
+          "action",
+          "aborted"
+        ],
+        "additionalProperties": false,
+        "description": "What the abort did."
+      },
+      "PeerDriveResultClose": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "const": "close",
+            "description": "Selects the close answer."
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/SignalOutcome"
+          }
+        },
+        "required": [
+          "action",
+          "outcome"
+        ],
+        "additionalProperties": false,
+        "description": "What the close signal did."
+      },
+      "PeerDriveResultReap": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "const": "reap",
+            "description": "Selects the reap answer."
+          },
+          "reaped": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeaseResult"
+            },
+            "description": "The agents reaped, one result each."
+          }
+        },
+        "required": [
+          "action",
+          "reaped"
+        ],
+        "additionalProperties": false,
+        "description": "The agents the reap took."
+      },
+      "PeerDriveResultPane": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "const": "pane",
+            "description": "Selects the pane answer."
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/PaneOutcome"
+          }
+        },
+        "required": [
+          "action",
+          "outcome"
+        ],
+        "additionalProperties": false,
+        "description": "What the pane verb did."
       },
       "PaneOutcome": {
         "oneOf": [
           {
-            "type": "object",
-            "properties": {
-              "kind": {
-                "type": "string",
-                "const": "done",
-                "description": "Selects the done outcome."
-              },
-              "handle": {
-                "type": "string",
-                "description": "The handle of the pane after the verb."
-              },
-              "group": {
-                "description": "The group the pane is in after the verb, or null when it is in none.",
-                "type": [
-                  "string",
-                  "null"
-                ]
-              }
-            },
-            "required": [
-              "kind",
-              "handle",
-              "group"
-            ],
-            "additionalProperties": false
+            "$ref": "#/components/schemas/PaneOutcomeDone"
           },
           {
             "$ref": "#/components/schemas/PaneAnswer"
           }
         ],
-        "description": "A pane verb done: the pane's handle and the group it is in after it, or why it did not apply."
+        "description": "A pane verb done: the pane's handle and the group it is in after it, or why it did not apply.",
+        "discriminator": {
+          "propertyName": "kind",
+          "mapping": {
+            "done": "#/components/schemas/PaneOutcomeDone",
+            "answer": "#/components/schemas/PaneAnswer"
+          }
+        }
+      },
+      "PaneOutcomeDone": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "done",
+            "description": "Selects the done outcome."
+          },
+          "handle": {
+            "type": "string",
+            "description": "The handle of the pane after the verb."
+          },
+          "group": {
+            "description": "The group the pane is in after the verb, or null when it is in none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "handle",
+          "group"
+        ],
+        "additionalProperties": false,
+        "description": "The pane verb was done: the pane's handle and its group after it."
       },
       "PaneAnswer": {
         "type": "object",
@@ -12981,6 +13131,37 @@
         ],
         "additionalProperties": false,
         "description": "Why a pane verb does not apply to an agent."
+      },
+      "PeerDriveResultWait": {
+        "type": "object",
+        "properties": {
+          "reached": {
+            "type": "boolean",
+            "description": "Whether the agent reached the state the wait asked for in time."
+          },
+          "state": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AgentState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "action": {
+            "type": "string",
+            "const": "wait",
+            "description": "Selects the wait answer."
+          }
+        },
+        "required": [
+          "reached",
+          "state",
+          "action"
+        ],
+        "additionalProperties": false,
+        "description": "Whether the agent reached what the wait named."
       },
       "AgentRead": {
         "oneOf": [
@@ -14229,7 +14410,16 @@
             "$ref": "#/components/schemas/SignerView"
           }
         ],
-        "description": "How grants are approved, as a client sees it: orch's own grants, or garm's signer and its key's name."
+        "description": "How grants are approved, as a client sees it: orch's own grants, or garm's signer and its key's name.",
+        "discriminator": {
+          "propertyName": "kind",
+          "mapping": {
+            "orch": "#/components/schemas/SigningViewOrch",
+            "tpm": "#/components/schemas/SignerView",
+            "pin": "#/components/schemas/SignerView",
+            "hello": "#/components/schemas/SignerView"
+          }
+        }
       },
       "SigningViewOrch": {
         "type": "object",

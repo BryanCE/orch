@@ -35,22 +35,22 @@ func TestDriveWaitMs(t *testing.T) {
 		want  int64
 	}{
 		{"model", func() (orchd.PeerDrive, error) {
-			return orchd.NewPeerDriveModel(orchd.PeerDriveModel{Action: orchd.PeerDrive2ActionModel})
+			return orchd.NewPeerDriveModel(orchd.PeerDriveModel{Action: orchd.PeerDriveModelActionModel})
 		}, 11},
 		{"clear", func() (orchd.PeerDrive, error) {
-			return orchd.NewPeerDriveClear(orchd.PeerDriveClear{Action: orchd.PeerDrive4ActionClear})
+			return orchd.NewPeerDriveClear(orchd.PeerDriveClear{Action: orchd.PeerDriveClearActionClear})
 		}, 22},
 		{"abort", func() (orchd.PeerDrive, error) {
-			return orchd.NewPeerDriveAbort(orchd.PeerDriveAbort{Action: orchd.PeerDrive6ActionAbort})
+			return orchd.NewPeerDriveAbort(orchd.PeerDriveAbort{Action: orchd.PeerDriveAbortActionAbort})
 		}, 33},
 		{"lifecycle", func() (orchd.PeerDrive, error) {
-			return orchd.NewPeerDriveLifecycle(orchd.PeerDriveLifecycle{Action: orchd.PeerDrive3ActionLifecycle})
+			return orchd.NewPeerDriveLifecycle(orchd.PeerDriveLifecycle{Action: orchd.PeerDriveLifecycleActionLifecycle})
 		}, 44},
 		{"reap", func() (orchd.PeerDrive, error) {
-			return orchd.NewPeerDriveReap(orchd.PeerDriveReap{Action: orchd.PeerDrive8ActionReap})
+			return orchd.NewPeerDriveReap(orchd.PeerDriveReap{Action: orchd.PeerDriveReapActionReap})
 		}, 0},
 		{"wait", func() (orchd.PeerDrive, error) {
-			return orchd.NewPeerDriveWait(orchd.PeerDriveWait{Action: orchd.PeerDrive10ActionWait, TimeoutMs: 55})
+			return orchd.NewPeerDriveWait(orchd.PeerDriveWait{Action: orchd.PeerDriveWaitActionWait, TimeoutMs: 55})
 		}, 55},
 	}
 	for _, test := range cases {

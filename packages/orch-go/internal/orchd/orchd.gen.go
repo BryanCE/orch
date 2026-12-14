@@ -1475,13 +1475,13 @@ func (e LifecyclePlaceHostKind) Valid() bool {
 	}
 }
 
-// Defines values for LifecycleRequest0Verb.
+// Defines values for LifecycleRequestReloadVerb.
 const (
-	Reload LifecycleRequest0Verb = "reload"
+	Reload LifecycleRequestReloadVerb = "reload"
 )
 
-// Valid indicates whether the value is a known member of the LifecycleRequest0Verb enum.
-func (e LifecycleRequest0Verb) Valid() bool {
+// Valid indicates whether the value is a known member of the LifecycleRequestReloadVerb enum.
+func (e LifecycleRequestReloadVerb) Valid() bool {
 	switch e {
 	case Reload:
 		return true
@@ -1490,13 +1490,13 @@ func (e LifecycleRequest0Verb) Valid() bool {
 	}
 }
 
-// Defines values for LifecycleRequest1Verb.
+// Defines values for LifecycleRequestRestartVerb.
 const (
-	Restart LifecycleRequest1Verb = "restart"
+	Restart LifecycleRequestRestartVerb = "restart"
 )
 
-// Valid indicates whether the value is a known member of the LifecycleRequest1Verb enum.
-func (e LifecycleRequest1Verb) Valid() bool {
+// Valid indicates whether the value is a known member of the LifecycleRequestRestartVerb enum.
+func (e LifecycleRequestRestartVerb) Valid() bool {
 	switch e {
 	case Restart:
 		return true
@@ -1895,13 +1895,43 @@ func (e OriginDecisionDenyDecision) Valid() bool {
 	}
 }
 
-// Defines values for PaneAction0Kind.
+// Defines values for PaneActionFocusKind.
 const (
-	Keys PaneAction0Kind = "keys"
+	PaneActionFocusKindFocus PaneActionFocusKind = "focus"
 )
 
-// Valid indicates whether the value is a known member of the PaneAction0Kind enum.
-func (e PaneAction0Kind) Valid() bool {
+// Valid indicates whether the value is a known member of the PaneActionFocusKind enum.
+func (e PaneActionFocusKind) Valid() bool {
+	switch e {
+	case PaneActionFocusKindFocus:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PaneActionGroupKind.
+const (
+	Group PaneActionGroupKind = "group"
+)
+
+// Valid indicates whether the value is a known member of the PaneActionGroupKind enum.
+func (e PaneActionGroupKind) Valid() bool {
+	switch e {
+	case Group:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PaneActionKeysKind.
+const (
+	Keys PaneActionKeysKind = "keys"
+)
+
+// Valid indicates whether the value is a known member of the PaneActionKeysKind enum.
+func (e PaneActionKeysKind) Valid() bool {
 	switch e {
 	case Keys:
 		return true
@@ -1910,43 +1940,13 @@ func (e PaneAction0Kind) Valid() bool {
 	}
 }
 
-// Defines values for PaneAction1Kind.
+// Defines values for PaneActionLabelKind.
 const (
-	PaneAction1KindFocus PaneAction1Kind = "focus"
+	Label PaneActionLabelKind = "label"
 )
 
-// Valid indicates whether the value is a known member of the PaneAction1Kind enum.
-func (e PaneAction1Kind) Valid() bool {
-	switch e {
-	case PaneAction1KindFocus:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for PaneAction2Kind.
-const (
-	Zoom PaneAction2Kind = "zoom"
-)
-
-// Valid indicates whether the value is a known member of the PaneAction2Kind enum.
-func (e PaneAction2Kind) Valid() bool {
-	switch e {
-	case Zoom:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for PaneAction3Kind.
-const (
-	Label PaneAction3Kind = "label"
-)
-
-// Valid indicates whether the value is a known member of the PaneAction3Kind enum.
-func (e PaneAction3Kind) Valid() bool {
+// Valid indicates whether the value is a known member of the PaneActionLabelKind enum.
+func (e PaneActionLabelKind) Valid() bool {
 	switch e {
 	case Label:
 		return true
@@ -1955,13 +1955,13 @@ func (e PaneAction3Kind) Valid() bool {
 	}
 }
 
-// Defines values for PaneAction4Kind.
+// Defines values for PaneActionMoveKind.
 const (
-	Move PaneAction4Kind = "move"
+	Move PaneActionMoveKind = "move"
 )
 
-// Valid indicates whether the value is a known member of the PaneAction4Kind enum.
-func (e PaneAction4Kind) Valid() bool {
+// Valid indicates whether the value is a known member of the PaneActionMoveKind enum.
+func (e PaneActionMoveKind) Valid() bool {
 	switch e {
 	case Move:
 		return true
@@ -1970,33 +1970,33 @@ func (e PaneAction4Kind) Valid() bool {
 	}
 }
 
-// Defines values for PaneAction4Split.
+// Defines values for PaneActionMoveSplit.
 const (
-	PaneAction4SplitDown  PaneAction4Split = "down"
-	PaneAction4SplitRight PaneAction4Split = "right"
+	PaneActionMoveSplitDown  PaneActionMoveSplit = "down"
+	PaneActionMoveSplitRight PaneActionMoveSplit = "right"
 )
 
-// Valid indicates whether the value is a known member of the PaneAction4Split enum.
-func (e PaneAction4Split) Valid() bool {
+// Valid indicates whether the value is a known member of the PaneActionMoveSplit enum.
+func (e PaneActionMoveSplit) Valid() bool {
 	switch e {
-	case PaneAction4SplitDown:
+	case PaneActionMoveSplitDown:
 		return true
-	case PaneAction4SplitRight:
+	case PaneActionMoveSplitRight:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for PaneAction5Kind.
+// Defines values for PaneActionZoomKind.
 const (
-	Group PaneAction5Kind = "group"
+	Zoom PaneActionZoomKind = "zoom"
 )
 
-// Valid indicates whether the value is a known member of the PaneAction5Kind enum.
-func (e PaneAction5Kind) Valid() bool {
+// Valid indicates whether the value is a known member of the PaneActionZoomKind enum.
+func (e PaneActionZoomKind) Valid() bool {
 	switch e {
-	case Group:
+	case Zoom:
 		return true
 	default:
 		return false
@@ -2051,405 +2051,405 @@ func (e PaneAnswerReason) Valid() bool {
 	}
 }
 
-// Defines values for PaneOutcome0Kind.
+// Defines values for PaneOutcomeDoneKind.
 const (
-	PaneOutcome0KindDone PaneOutcome0Kind = "done"
+	PaneOutcomeDoneKindDone PaneOutcomeDoneKind = "done"
 )
 
-// Valid indicates whether the value is a known member of the PaneOutcome0Kind enum.
-func (e PaneOutcome0Kind) Valid() bool {
+// Valid indicates whether the value is a known member of the PaneOutcomeDoneKind enum.
+func (e PaneOutcomeDoneKind) Valid() bool {
 	switch e {
-	case PaneOutcome0KindDone:
+	case PaneOutcomeDoneKindDone:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for PeerDrive0Action.
+// Defines values for PeerDriveAbortAction.
 const (
-	PeerDrive0ActionDispatch PeerDrive0Action = "dispatch"
+	PeerDriveAbortActionAbort PeerDriveAbortAction = "abort"
 )
 
-// Valid indicates whether the value is a known member of the PeerDrive0Action enum.
-func (e PeerDrive0Action) Valid() bool {
+// Valid indicates whether the value is a known member of the PeerDriveAbortAction enum.
+func (e PeerDriveAbortAction) Valid() bool {
 	switch e {
-	case PeerDrive0ActionDispatch:
+	case PeerDriveAbortActionAbort:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for PeerDrive1Action.
+// Defines values for PeerDriveClearAction.
 const (
-	PeerDrive1ActionMessage PeerDrive1Action = "message"
+	PeerDriveClearActionClear PeerDriveClearAction = "clear"
 )
 
-// Valid indicates whether the value is a known member of the PeerDrive1Action enum.
-func (e PeerDrive1Action) Valid() bool {
+// Valid indicates whether the value is a known member of the PeerDriveClearAction enum.
+func (e PeerDriveClearAction) Valid() bool {
 	switch e {
-	case PeerDrive1ActionMessage:
+	case PeerDriveClearActionClear:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for PeerDrive2Action.
+// Defines values for PeerDriveCloseAction.
 const (
-	PeerDrive2ActionModel PeerDrive2Action = "model"
+	PeerDriveCloseActionClose PeerDriveCloseAction = "close"
 )
 
-// Valid indicates whether the value is a known member of the PeerDrive2Action enum.
-func (e PeerDrive2Action) Valid() bool {
+// Valid indicates whether the value is a known member of the PeerDriveCloseAction enum.
+func (e PeerDriveCloseAction) Valid() bool {
 	switch e {
-	case PeerDrive2ActionModel:
+	case PeerDriveCloseActionClose:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for PeerDrive3Action.
+// Defines values for PeerDriveDispatchAction.
 const (
-	PeerDrive3ActionLifecycle PeerDrive3Action = "lifecycle"
+	PeerDriveDispatchActionDispatch PeerDriveDispatchAction = "dispatch"
 )
 
-// Valid indicates whether the value is a known member of the PeerDrive3Action enum.
-func (e PeerDrive3Action) Valid() bool {
+// Valid indicates whether the value is a known member of the PeerDriveDispatchAction enum.
+func (e PeerDriveDispatchAction) Valid() bool {
 	switch e {
-	case PeerDrive3ActionLifecycle:
+	case PeerDriveDispatchActionDispatch:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for PeerDrive4Action.
+// Defines values for PeerDriveLifecycleAction.
 const (
-	PeerDrive4ActionClear PeerDrive4Action = "clear"
+	PeerDriveLifecycleActionLifecycle PeerDriveLifecycleAction = "lifecycle"
 )
 
-// Valid indicates whether the value is a known member of the PeerDrive4Action enum.
-func (e PeerDrive4Action) Valid() bool {
+// Valid indicates whether the value is a known member of the PeerDriveLifecycleAction enum.
+func (e PeerDriveLifecycleAction) Valid() bool {
 	switch e {
-	case PeerDrive4ActionClear:
+	case PeerDriveLifecycleActionLifecycle:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for PeerDrive5Action.
+// Defines values for PeerDriveMessageAction.
 const (
-	PeerDrive5ActionRename PeerDrive5Action = "rename"
+	PeerDriveMessageActionMessage PeerDriveMessageAction = "message"
 )
 
-// Valid indicates whether the value is a known member of the PeerDrive5Action enum.
-func (e PeerDrive5Action) Valid() bool {
+// Valid indicates whether the value is a known member of the PeerDriveMessageAction enum.
+func (e PeerDriveMessageAction) Valid() bool {
 	switch e {
-	case PeerDrive5ActionRename:
+	case PeerDriveMessageActionMessage:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for PeerDrive6Action.
+// Defines values for PeerDriveModelAction.
 const (
-	PeerDrive6ActionAbort PeerDrive6Action = "abort"
+	PeerDriveModelActionModel PeerDriveModelAction = "model"
 )
 
-// Valid indicates whether the value is a known member of the PeerDrive6Action enum.
-func (e PeerDrive6Action) Valid() bool {
+// Valid indicates whether the value is a known member of the PeerDriveModelAction enum.
+func (e PeerDriveModelAction) Valid() bool {
 	switch e {
-	case PeerDrive6ActionAbort:
+	case PeerDriveModelActionModel:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for PeerDrive7Action.
+// Defines values for PeerDrivePaneAction.
 const (
-	PeerDrive7ActionClose PeerDrive7Action = "close"
+	PeerDrivePaneActionPane PeerDrivePaneAction = "pane"
 )
 
-// Valid indicates whether the value is a known member of the PeerDrive7Action enum.
-func (e PeerDrive7Action) Valid() bool {
+// Valid indicates whether the value is a known member of the PeerDrivePaneAction enum.
+func (e PeerDrivePaneAction) Valid() bool {
 	switch e {
-	case PeerDrive7ActionClose:
+	case PeerDrivePaneActionPane:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for PeerDrive8Action.
+// Defines values for PeerDriveReapAction.
 const (
-	PeerDrive8ActionReap PeerDrive8Action = "reap"
+	PeerDriveReapActionReap PeerDriveReapAction = "reap"
 )
 
-// Valid indicates whether the value is a known member of the PeerDrive8Action enum.
-func (e PeerDrive8Action) Valid() bool {
+// Valid indicates whether the value is a known member of the PeerDriveReapAction enum.
+func (e PeerDriveReapAction) Valid() bool {
 	switch e {
-	case PeerDrive8ActionReap:
+	case PeerDriveReapActionReap:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for PeerDrive9Action.
+// Defines values for PeerDriveRenameAction.
 const (
-	PeerDrive9ActionPane PeerDrive9Action = "pane"
+	PeerDriveRenameActionRename PeerDriveRenameAction = "rename"
 )
 
-// Valid indicates whether the value is a known member of the PeerDrive9Action enum.
-func (e PeerDrive9Action) Valid() bool {
+// Valid indicates whether the value is a known member of the PeerDriveRenameAction enum.
+func (e PeerDriveRenameAction) Valid() bool {
 	switch e {
-	case PeerDrive9ActionPane:
+	case PeerDriveRenameActionRename:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for PeerDrive10Action.
+// Defines values for PeerDriveResultAbortAction.
 const (
-	PeerDrive10ActionWait PeerDrive10Action = "wait"
+	PeerDriveResultAbortActionAbort PeerDriveResultAbortAction = "abort"
 )
 
-// Valid indicates whether the value is a known member of the PeerDrive10Action enum.
-func (e PeerDrive10Action) Valid() bool {
+// Valid indicates whether the value is a known member of the PeerDriveResultAbortAction enum.
+func (e PeerDriveResultAbortAction) Valid() bool {
 	switch e {
-	case PeerDrive10ActionWait:
+	case PeerDriveResultAbortActionAbort:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for PeerDriveResult0Accepted.
+// Defines values for PeerDriveResultClearAction.
 const (
-	PeerDriveResult0AcceptedTrue PeerDriveResult0Accepted = true
+	PeerDriveResultClearActionClear PeerDriveResultClearAction = "clear"
 )
 
-// Valid indicates whether the value is a known member of the PeerDriveResult0Accepted enum.
-func (e PeerDriveResult0Accepted) Valid() bool {
+// Valid indicates whether the value is a known member of the PeerDriveResultClearAction enum.
+func (e PeerDriveResultClearAction) Valid() bool {
 	switch e {
-	case PeerDriveResult0AcceptedTrue:
+	case PeerDriveResultClearActionClear:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for PeerDriveResult0Action.
+// Defines values for PeerDriveResultClearOk.
 const (
-	PeerDriveResult0ActionDispatch PeerDriveResult0Action = "dispatch"
+	PeerDriveResultClearOkTrue PeerDriveResultClearOk = true
 )
 
-// Valid indicates whether the value is a known member of the PeerDriveResult0Action enum.
-func (e PeerDriveResult0Action) Valid() bool {
+// Valid indicates whether the value is a known member of the PeerDriveResultClearOk enum.
+func (e PeerDriveResultClearOk) Valid() bool {
 	switch e {
-	case PeerDriveResult0ActionDispatch:
+	case PeerDriveResultClearOkTrue:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for PeerDriveResult1Accepted.
+// Defines values for PeerDriveResultCloseAction.
 const (
-	PeerDriveResult1AcceptedTrue PeerDriveResult1Accepted = true
+	PeerDriveResultCloseActionClose PeerDriveResultCloseAction = "close"
 )
 
-// Valid indicates whether the value is a known member of the PeerDriveResult1Accepted enum.
-func (e PeerDriveResult1Accepted) Valid() bool {
+// Valid indicates whether the value is a known member of the PeerDriveResultCloseAction enum.
+func (e PeerDriveResultCloseAction) Valid() bool {
 	switch e {
-	case PeerDriveResult1AcceptedTrue:
+	case PeerDriveResultCloseActionClose:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for PeerDriveResult1Action.
+// Defines values for PeerDriveResultDispatchAccepted.
 const (
-	PeerDriveResult1ActionMessage PeerDriveResult1Action = "message"
+	PeerDriveResultDispatchAcceptedTrue PeerDriveResultDispatchAccepted = true
 )
 
-// Valid indicates whether the value is a known member of the PeerDriveResult1Action enum.
-func (e PeerDriveResult1Action) Valid() bool {
+// Valid indicates whether the value is a known member of the PeerDriveResultDispatchAccepted enum.
+func (e PeerDriveResultDispatchAccepted) Valid() bool {
 	switch e {
-	case PeerDriveResult1ActionMessage:
+	case PeerDriveResultDispatchAcceptedTrue:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for PeerDriveResult2Action.
+// Defines values for PeerDriveResultDispatchAction.
 const (
-	PeerDriveResult2ActionModel PeerDriveResult2Action = "model"
+	PeerDriveResultDispatchActionDispatch PeerDriveResultDispatchAction = "dispatch"
 )
 
-// Valid indicates whether the value is a known member of the PeerDriveResult2Action enum.
-func (e PeerDriveResult2Action) Valid() bool {
+// Valid indicates whether the value is a known member of the PeerDriveResultDispatchAction enum.
+func (e PeerDriveResultDispatchAction) Valid() bool {
 	switch e {
-	case PeerDriveResult2ActionModel:
+	case PeerDriveResultDispatchActionDispatch:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for PeerDriveResult2Ok.
+// Defines values for PeerDriveResultLifecycleAction.
 const (
-	PeerDriveResult2OkTrue PeerDriveResult2Ok = true
+	PeerDriveResultLifecycleActionLifecycle PeerDriveResultLifecycleAction = "lifecycle"
 )
 
-// Valid indicates whether the value is a known member of the PeerDriveResult2Ok enum.
-func (e PeerDriveResult2Ok) Valid() bool {
+// Valid indicates whether the value is a known member of the PeerDriveResultLifecycleAction enum.
+func (e PeerDriveResultLifecycleAction) Valid() bool {
 	switch e {
-	case PeerDriveResult2OkTrue:
+	case PeerDriveResultLifecycleActionLifecycle:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for PeerDriveResult3Action.
+// Defines values for PeerDriveResultMessageAccepted.
 const (
-	PeerDriveResult3ActionLifecycle PeerDriveResult3Action = "lifecycle"
+	PeerDriveResultMessageAcceptedTrue PeerDriveResultMessageAccepted = true
 )
 
-// Valid indicates whether the value is a known member of the PeerDriveResult3Action enum.
-func (e PeerDriveResult3Action) Valid() bool {
+// Valid indicates whether the value is a known member of the PeerDriveResultMessageAccepted enum.
+func (e PeerDriveResultMessageAccepted) Valid() bool {
 	switch e {
-	case PeerDriveResult3ActionLifecycle:
+	case PeerDriveResultMessageAcceptedTrue:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for PeerDriveResult4Action.
+// Defines values for PeerDriveResultMessageAction.
 const (
-	PeerDriveResult4ActionClear PeerDriveResult4Action = "clear"
+	PeerDriveResultMessageActionMessage PeerDriveResultMessageAction = "message"
 )
 
-// Valid indicates whether the value is a known member of the PeerDriveResult4Action enum.
-func (e PeerDriveResult4Action) Valid() bool {
+// Valid indicates whether the value is a known member of the PeerDriveResultMessageAction enum.
+func (e PeerDriveResultMessageAction) Valid() bool {
 	switch e {
-	case PeerDriveResult4ActionClear:
+	case PeerDriveResultMessageActionMessage:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for PeerDriveResult4Ok.
+// Defines values for PeerDriveResultModelAction.
 const (
-	PeerDriveResult4OkTrue PeerDriveResult4Ok = true
+	PeerDriveResultModelActionModel PeerDriveResultModelAction = "model"
 )
 
-// Valid indicates whether the value is a known member of the PeerDriveResult4Ok enum.
-func (e PeerDriveResult4Ok) Valid() bool {
+// Valid indicates whether the value is a known member of the PeerDriveResultModelAction enum.
+func (e PeerDriveResultModelAction) Valid() bool {
 	switch e {
-	case PeerDriveResult4OkTrue:
+	case PeerDriveResultModelActionModel:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for PeerDriveResult5Action.
+// Defines values for PeerDriveResultModelOk.
 const (
-	PeerDriveResult5ActionRename PeerDriveResult5Action = "rename"
+	PeerDriveResultModelOkTrue PeerDriveResultModelOk = true
 )
 
-// Valid indicates whether the value is a known member of the PeerDriveResult5Action enum.
-func (e PeerDriveResult5Action) Valid() bool {
+// Valid indicates whether the value is a known member of the PeerDriveResultModelOk enum.
+func (e PeerDriveResultModelOk) Valid() bool {
 	switch e {
-	case PeerDriveResult5ActionRename:
+	case PeerDriveResultModelOkTrue:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for PeerDriveResult6Action.
+// Defines values for PeerDriveResultPaneAction.
 const (
-	PeerDriveResult6ActionAbort PeerDriveResult6Action = "abort"
+	PeerDriveResultPaneActionPane PeerDriveResultPaneAction = "pane"
 )
 
-// Valid indicates whether the value is a known member of the PeerDriveResult6Action enum.
-func (e PeerDriveResult6Action) Valid() bool {
+// Valid indicates whether the value is a known member of the PeerDriveResultPaneAction enum.
+func (e PeerDriveResultPaneAction) Valid() bool {
 	switch e {
-	case PeerDriveResult6ActionAbort:
+	case PeerDriveResultPaneActionPane:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for PeerDriveResult7Action.
+// Defines values for PeerDriveResultReapAction.
 const (
-	PeerDriveResult7ActionClose PeerDriveResult7Action = "close"
+	PeerDriveResultReapActionReap PeerDriveResultReapAction = "reap"
 )
 
-// Valid indicates whether the value is a known member of the PeerDriveResult7Action enum.
-func (e PeerDriveResult7Action) Valid() bool {
+// Valid indicates whether the value is a known member of the PeerDriveResultReapAction enum.
+func (e PeerDriveResultReapAction) Valid() bool {
 	switch e {
-	case PeerDriveResult7ActionClose:
+	case PeerDriveResultReapActionReap:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for PeerDriveResult8Action.
+// Defines values for PeerDriveResultRenameAction.
 const (
-	PeerDriveResult8ActionReap PeerDriveResult8Action = "reap"
+	PeerDriveResultRenameActionRename PeerDriveResultRenameAction = "rename"
 )
 
-// Valid indicates whether the value is a known member of the PeerDriveResult8Action enum.
-func (e PeerDriveResult8Action) Valid() bool {
+// Valid indicates whether the value is a known member of the PeerDriveResultRenameAction enum.
+func (e PeerDriveResultRenameAction) Valid() bool {
 	switch e {
-	case PeerDriveResult8ActionReap:
+	case PeerDriveResultRenameActionRename:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for PeerDriveResult9Action.
+// Defines values for PeerDriveResultWaitAction.
 const (
-	PeerDriveResult9ActionPane PeerDriveResult9Action = "pane"
+	PeerDriveResultWaitActionWait PeerDriveResultWaitAction = "wait"
 )
 
-// Valid indicates whether the value is a known member of the PeerDriveResult9Action enum.
-func (e PeerDriveResult9Action) Valid() bool {
+// Valid indicates whether the value is a known member of the PeerDriveResultWaitAction enum.
+func (e PeerDriveResultWaitAction) Valid() bool {
 	switch e {
-	case PeerDriveResult9ActionPane:
+	case PeerDriveResultWaitActionWait:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for PeerDriveResult10Action.
+// Defines values for PeerDriveWaitAction.
 const (
-	PeerDriveResult10ActionWait PeerDriveResult10Action = "wait"
+	PeerDriveWaitActionWait PeerDriveWaitAction = "wait"
 )
 
-// Valid indicates whether the value is a known member of the PeerDriveResult10Action enum.
-func (e PeerDriveResult10Action) Valid() bool {
+// Valid indicates whether the value is a known member of the PeerDriveWaitAction enum.
+func (e PeerDriveWaitAction) Valid() bool {
 	switch e {
-	case PeerDriveResult10ActionWait:
+	case PeerDriveWaitActionWait:
 		return true
 	default:
 		return false
@@ -7554,19 +7554,19 @@ type LifecycleRequest struct {
 	union json.RawMessage
 }
 
-// LifecycleRequest0 defines model for LifecycleRequest.0.
-type LifecycleRequest0 struct {
+// LifecycleRequestReload The harness reloads itself in place.
+type LifecycleRequestReload struct {
 	// Verb Selects the reload verb.
-	Verb LifecycleRequest0Verb `json:"verb"`
+	Verb LifecycleRequestReloadVerb `json:"verb"`
 }
 
-// LifecycleRequest0Verb Selects the reload verb.
-type LifecycleRequest0Verb string
+// LifecycleRequestReloadVerb Selects the reload verb.
+type LifecycleRequestReloadVerb string
 
-// LifecycleRequest1 defines model for LifecycleRequest.1.
-type LifecycleRequest1 struct {
+// LifecycleRequestRestart The harness quits and launches again, on another harness or model when one is named.
+type LifecycleRequestRestart struct {
 	// Verb Selects the restart verb.
-	Verb LifecycleRequest1Verb `json:"verb"`
+	Verb LifecycleRequestRestartVerb `json:"verb"`
 
 	// Harness The harness to relaunch the agent on, or null when none is named.
 	Harness *string `json:"harness"`
@@ -7579,8 +7579,8 @@ type LifecycleRequest1 struct {
 	Form     *FormId `json:"form"`
 }
 
-// LifecycleRequest1Verb Selects the restart verb.
-type LifecycleRequest1Verb string
+// LifecycleRequestRestartVerb Selects the restart verb.
+type LifecycleRequestRestartVerb string
 
 // ListedGrantRequest A grant request as `grants` lists it: the request and the host it waits on, or null for this machine.
 type ListedGrantRequest struct {
@@ -8572,80 +8572,80 @@ type PaneAction struct {
 	union json.RawMessage
 }
 
-// PaneAction0 defines model for PaneAction.0.
-type PaneAction0 struct {
+// PaneActionFocus Brings the pane into focus.
+type PaneActionFocus struct {
+	// Kind Selects the focus action.
+	Kind PaneActionFocusKind `json:"kind"`
+}
+
+// PaneActionFocusKind Selects the focus action.
+type PaneActionFocusKind string
+
+// PaneActionGroup Reads which group the pane is in.
+type PaneActionGroup struct {
+	// Kind Selects the group action.
+	Kind PaneActionGroupKind `json:"kind"`
+}
+
+// PaneActionGroupKind Selects the group action.
+type PaneActionGroupKind string
+
+// PaneActionKeys Sends keys to the pane.
+type PaneActionKeys struct {
 	// Kind Selects the keys action.
-	Kind PaneAction0Kind `json:"kind"`
+	Kind PaneActionKeysKind `json:"kind"`
 
 	// Keys The keys to send to the pane, at least one.
 	Keys []string `json:"keys"`
 }
 
-// PaneAction0Kind Selects the keys action.
-type PaneAction0Kind string
+// PaneActionKeysKind Selects the keys action.
+type PaneActionKeysKind string
 
-// PaneAction1 defines model for PaneAction.1.
-type PaneAction1 struct {
-	// Kind Selects the focus action.
-	Kind PaneAction1Kind `json:"kind"`
-}
-
-// PaneAction1Kind Selects the focus action.
-type PaneAction1Kind string
-
-// PaneAction2 defines model for PaneAction.2.
-type PaneAction2 struct {
-	// Kind Selects the zoom action.
-	Kind PaneAction2Kind `json:"kind"`
-
-	// Mode Whether to zoom the pane on, off, or toggle its zoom.
-	Mode ZoomMode `json:"mode"`
-}
-
-// PaneAction2Kind Selects the zoom action.
-type PaneAction2Kind string
-
-// PaneAction3 defines model for PaneAction.3.
-type PaneAction3 struct {
+// PaneActionLabel Gives the pane a new label.
+type PaneActionLabel struct {
 	// Kind Selects the label action.
-	Kind PaneAction3Kind `json:"kind"`
+	Kind PaneActionLabelKind `json:"kind"`
 
 	// Label The new label for the pane.
 	Label string `json:"label"`
 }
 
-// PaneAction3Kind Selects the label action.
-type PaneAction3Kind string
+// PaneActionLabelKind Selects the label action.
+type PaneActionLabelKind string
 
-// PaneAction4 defines model for PaneAction.4.
-type PaneAction4 struct {
+// PaneActionMove Moves the pane to a tab, or to a new one.
+type PaneActionMove struct {
 	// Kind Selects the move action.
-	Kind PaneAction4Kind `json:"kind"`
+	Kind PaneActionMoveKind `json:"kind"`
 
 	// Tab The tab to move the pane to, or null to open a new tab.
 	Tab *string `json:"tab"`
 
 	// Split The direction of the split the pane is placed by, or null to let the tiling planner pick.
-	Split *PaneAction4Split `json:"split"`
+	Split *PaneActionMoveSplit `json:"split"`
 
 	// Label The label for the pane after the move, or null when none is named.
 	Label *string `json:"label"`
 }
 
-// PaneAction4Kind Selects the move action.
-type PaneAction4Kind string
+// PaneActionMoveKind Selects the move action.
+type PaneActionMoveKind string
 
-// PaneAction4Split defines model for PaneAction.4.Split.
-type PaneAction4Split string
+// PaneActionMoveSplit defines model for PaneActionMove.Split.
+type PaneActionMoveSplit string
 
-// PaneAction5 defines model for PaneAction.5.
-type PaneAction5 struct {
-	// Kind Selects the group action.
-	Kind PaneAction5Kind `json:"kind"`
+// PaneActionZoom Zooms the pane on or off, or toggles its zoom.
+type PaneActionZoom struct {
+	// Kind Selects the zoom action.
+	Kind PaneActionZoomKind `json:"kind"`
+
+	// Mode Whether to zoom the pane on, off, or toggle its zoom.
+	Mode ZoomMode `json:"mode"`
 }
 
-// PaneAction5Kind Selects the group action.
-type PaneAction5Kind string
+// PaneActionZoomKind Selects the zoom action.
+type PaneActionZoomKind string
 
 // PaneAnswer Why a pane verb does not apply to an agent.
 type PaneAnswer struct {
@@ -8736,10 +8736,10 @@ type PaneOutcome struct {
 	union json.RawMessage
 }
 
-// PaneOutcome0 defines model for PaneOutcome.0.
-type PaneOutcome0 struct {
+// PaneOutcomeDone The pane verb was done: the pane's handle and its group after it.
+type PaneOutcomeDone struct {
 	// Kind Selects the done outcome.
-	Kind PaneOutcome0Kind `json:"kind"`
+	Kind PaneOutcomeDoneKind `json:"kind"`
 
 	// Handle The handle of the pane after the verb.
 	Handle string `json:"handle"`
@@ -8748,8 +8748,8 @@ type PaneOutcome0 struct {
 	Group *string `json:"group"`
 }
 
-// PaneOutcome0Kind Selects the done outcome.
-type PaneOutcome0Kind string
+// PaneOutcomeDoneKind Selects the done outcome.
+type PaneOutcomeDoneKind string
 
 // PeekOutput A snapshot of an agent's pane.
 type PeekOutput struct {
@@ -8786,8 +8786,53 @@ type PeerDrive struct {
 	union json.RawMessage
 }
 
-// PeerDrive0 defines model for PeerDrive.0.
-type PeerDrive0 struct {
+// PeerDriveAbort Aborts the agent's turn.
+type PeerDriveAbort struct {
+	// Key The key of the agent the drive acts on.
+	Key string `json:"key"`
+
+	// Actor The agent the asking orchd resolved the caller to, or null when the caller has no row.
+	Actor *string `json:"actor"`
+
+	// Action Selects the abort action.
+	Action PeerDriveAbortAction `json:"action"`
+}
+
+// PeerDriveAbortAction Selects the abort action.
+type PeerDriveAbortAction string
+
+// PeerDriveClear Clears the agent's context.
+type PeerDriveClear struct {
+	// Key The key of the agent the drive acts on.
+	Key string `json:"key"`
+
+	// Actor The agent the asking orchd resolved the caller to, or null when the caller has no row.
+	Actor *string `json:"actor"`
+
+	// Action Selects the clear action.
+	Action PeerDriveClearAction `json:"action"`
+}
+
+// PeerDriveClearAction Selects the clear action.
+type PeerDriveClearAction string
+
+// PeerDriveClose Closes the agent.
+type PeerDriveClose struct {
+	// Key The key of the agent the drive acts on.
+	Key string `json:"key"`
+
+	// Actor The agent the asking orchd resolved the caller to, or null when the caller has no row.
+	Actor *string `json:"actor"`
+
+	// Action Selects the close action.
+	Action PeerDriveCloseAction `json:"action"`
+}
+
+// PeerDriveCloseAction Selects the close action.
+type PeerDriveCloseAction string
+
+// PeerDriveDispatch Dispatches text to the agent.
+type PeerDriveDispatch struct {
 	// Key The key of the agent the drive acts on.
 	Key string `json:"key"`
 
@@ -8795,7 +8840,7 @@ type PeerDrive0 struct {
 	Actor *string `json:"actor"`
 
 	// Action Selects the dispatch action.
-	Action PeerDrive0Action `json:"action"`
+	Action PeerDriveDispatchAction `json:"action"`
 
 	// Text The text to dispatch to the agent.
 	Text string `json:"text"`
@@ -8804,11 +8849,29 @@ type PeerDrive0 struct {
 	Worker *WorkerRequest `json:"worker,omitempty"`
 }
 
-// PeerDrive0Action Selects the dispatch action.
-type PeerDrive0Action string
+// PeerDriveDispatchAction Selects the dispatch action.
+type PeerDriveDispatchAction string
 
-// PeerDrive1 defines model for PeerDrive.1.
-type PeerDrive1 struct {
+// PeerDriveLifecycle Reloads or restarts the agent's harness.
+type PeerDriveLifecycle struct {
+	// Key The key of the agent the drive acts on.
+	Key string `json:"key"`
+
+	// Actor The agent the asking orchd resolved the caller to, or null when the caller has no row.
+	Actor *string `json:"actor"`
+
+	// Action Selects the lifecycle action.
+	Action PeerDriveLifecycleAction `json:"action"`
+
+	// Request A harness relaunch in place: `reload` has the harness reload itself; `restart` quits it and launches it again, on another harness or model when one is named. The orchd where the agent runs plans the launch with its own settings.
+	Request LifecycleRequest `json:"request"`
+}
+
+// PeerDriveLifecycleAction Selects the lifecycle action.
+type PeerDriveLifecycleAction string
+
+// PeerDriveMessage Delivers a message to the agent.
+type PeerDriveMessage struct {
 	// Key The key of the agent the drive acts on.
 	Key string `json:"key"`
 
@@ -8816,7 +8879,7 @@ type PeerDrive1 struct {
 	Actor *string `json:"actor"`
 
 	// Action Selects the message action.
-	Action PeerDrive1Action `json:"action"`
+	Action PeerDriveMessageAction `json:"action"`
 
 	// Text The message text, without its header.
 	Text string `json:"text"`
@@ -8834,11 +8897,11 @@ type PeerDrive1 struct {
 	QuestionId *string `json:"questionId"`
 }
 
-// PeerDrive1Action Selects the message action.
-type PeerDrive1Action string
+// PeerDriveMessageAction Selects the message action.
+type PeerDriveMessageAction string
 
-// PeerDrive2 defines model for PeerDrive.2.
-type PeerDrive2 struct {
+// PeerDriveModel Switches the agent's model.
+type PeerDriveModel struct {
 	// Key The key of the agent the drive acts on.
 	Key string `json:"key"`
 
@@ -8846,113 +8909,17 @@ type PeerDrive2 struct {
 	Actor *string `json:"actor"`
 
 	// Action Selects the model action.
-	Action PeerDrive2Action `json:"action"`
+	Action PeerDriveModelAction `json:"action"`
 
 	// Model The model to switch the agent to.
 	Model string `json:"model"`
 }
 
-// PeerDrive2Action Selects the model action.
-type PeerDrive2Action string
+// PeerDriveModelAction Selects the model action.
+type PeerDriveModelAction string
 
-// PeerDrive3 defines model for PeerDrive.3.
-type PeerDrive3 struct {
-	// Key The key of the agent the drive acts on.
-	Key string `json:"key"`
-
-	// Actor The agent the asking orchd resolved the caller to, or null when the caller has no row.
-	Actor *string `json:"actor"`
-
-	// Action Selects the lifecycle action.
-	Action PeerDrive3Action `json:"action"`
-
-	// Request A harness relaunch in place: `reload` has the harness reload itself; `restart` quits it and launches it again, on another harness or model when one is named. The orchd where the agent runs plans the launch with its own settings.
-	Request LifecycleRequest `json:"request"`
-}
-
-// PeerDrive3Action Selects the lifecycle action.
-type PeerDrive3Action string
-
-// PeerDrive4 defines model for PeerDrive.4.
-type PeerDrive4 struct {
-	// Key The key of the agent the drive acts on.
-	Key string `json:"key"`
-
-	// Actor The agent the asking orchd resolved the caller to, or null when the caller has no row.
-	Actor *string `json:"actor"`
-
-	// Action Selects the clear action.
-	Action PeerDrive4Action `json:"action"`
-}
-
-// PeerDrive4Action Selects the clear action.
-type PeerDrive4Action string
-
-// PeerDrive5 defines model for PeerDrive.5.
-type PeerDrive5 struct {
-	// Key The key of the agent the drive acts on.
-	Key string `json:"key"`
-
-	// Actor The agent the asking orchd resolved the caller to, or null when the caller has no row.
-	Actor *string `json:"actor"`
-
-	// Action Selects the rename action.
-	Action PeerDrive5Action `json:"action"`
-
-	// Name The new name for the agent.
-	Name string `json:"name"`
-}
-
-// PeerDrive5Action Selects the rename action.
-type PeerDrive5Action string
-
-// PeerDrive6 defines model for PeerDrive.6.
-type PeerDrive6 struct {
-	// Key The key of the agent the drive acts on.
-	Key string `json:"key"`
-
-	// Actor The agent the asking orchd resolved the caller to, or null when the caller has no row.
-	Actor *string `json:"actor"`
-
-	// Action Selects the abort action.
-	Action PeerDrive6Action `json:"action"`
-}
-
-// PeerDrive6Action Selects the abort action.
-type PeerDrive6Action string
-
-// PeerDrive7 defines model for PeerDrive.7.
-type PeerDrive7 struct {
-	// Key The key of the agent the drive acts on.
-	Key string `json:"key"`
-
-	// Actor The agent the asking orchd resolved the caller to, or null when the caller has no row.
-	Actor *string `json:"actor"`
-
-	// Action Selects the close action.
-	Action PeerDrive7Action `json:"action"`
-}
-
-// PeerDrive7Action Selects the close action.
-type PeerDrive7Action string
-
-// PeerDrive8 defines model for PeerDrive.8.
-type PeerDrive8 struct {
-	// Key The key of the agent the drive acts on.
-	Key string `json:"key"`
-
-	// Actor The agent the asking orchd resolved the caller to, or null when the caller has no row.
-	Actor *string `json:"actor"`
-
-	// Action Selects the reap action.
-	Action PeerDrive8Action `json:"action"`
-}
-
-// PeerDrive8Action Selects the reap action.
-type PeerDrive8Action string
-
-// PeerDrive9 defines model for PeerDrive.9.
-type PeerDrive9 struct {
+// PeerDrivePane Does a pane verb to the agent's pane.
+type PeerDrivePane struct {
 	// Key The key of the agent the drive acts on.
 	Key string `json:"key"`
 
@@ -8960,45 +8927,96 @@ type PeerDrive9 struct {
 	Actor *string `json:"actor"`
 
 	// Action Selects the pane action.
-	Action PeerDrive9Action `json:"action"`
+	Action PeerDrivePaneAction `json:"action"`
 
 	// Pane What a pane verb does to the pane an agent sits in, where the agent runs. `move` to a null tab opens a new one; a null split lets the tiling planner pick. `group` only reads which group the pane is in.
 	Pane PaneAction `json:"pane"`
 }
 
-// PeerDrive9Action Selects the pane action.
-type PeerDrive9Action string
+// PeerDrivePaneAction Selects the pane action.
+type PeerDrivePaneAction string
 
-// PeerDrive10 defines model for PeerDrive.10.
-type PeerDrive10 struct {
+// PeerDriveReap Reaps the agent.
+type PeerDriveReap struct {
 	// Key The key of the agent the drive acts on.
 	Key string `json:"key"`
 
 	// Actor The agent the asking orchd resolved the caller to, or null when the caller has no row.
 	Actor *string `json:"actor"`
 
-	// Action Selects the wait action.
-	Action PeerDrive10Action `json:"action"`
-
-	// Until What the wait holds for.
-	Until WaitUntil `json:"until"`
-
-	// TimeoutMs How long to wait for it, in milliseconds.
-	TimeoutMs int64 `json:"timeoutMs"`
+	// Action Selects the reap action.
+	Action PeerDriveReapAction `json:"action"`
 }
 
-// PeerDrive10Action Selects the wait action.
-type PeerDrive10Action string
+// PeerDriveReapAction Selects the reap action.
+type PeerDriveReapAction string
+
+// PeerDriveRename Renames the agent.
+type PeerDriveRename struct {
+	// Key The key of the agent the drive acts on.
+	Key string `json:"key"`
+
+	// Actor The agent the asking orchd resolved the caller to, or null when the caller has no row.
+	Actor *string `json:"actor"`
+
+	// Action Selects the rename action.
+	Action PeerDriveRenameAction `json:"action"`
+
+	// Name The new name for the agent.
+	Name string `json:"name"`
+}
+
+// PeerDriveRenameAction Selects the rename action.
+type PeerDriveRenameAction string
 
 // PeerDriveResult The far orchd's answer to a peer drive, in the shape the near verb answers its own caller.
 type PeerDriveResult struct {
 	union json.RawMessage
 }
 
-// PeerDriveResult0 defines model for PeerDriveResult.0.
-type PeerDriveResult0 struct {
+// PeerDriveResultAbort What the abort did.
+type PeerDriveResultAbort struct {
+	// Action Selects the abort answer.
+	Action PeerDriveResultAbortAction `json:"action"`
+
+	// Aborted What an abort did: the turn cancelled, or why abort does not apply to that agent.
+	Aborted Aborted `json:"aborted"`
+}
+
+// PeerDriveResultAbortAction Selects the abort answer.
+type PeerDriveResultAbortAction string
+
+// PeerDriveResultClear The agent's context was cleared.
+type PeerDriveResultClear struct {
+	// Action Selects the clear answer.
+	Action PeerDriveResultClearAction `json:"action"`
+
+	// Ok Always true.
+	Ok PeerDriveResultClearOk `json:"ok"`
+}
+
+// PeerDriveResultClearAction Selects the clear answer.
+type PeerDriveResultClearAction string
+
+// PeerDriveResultClearOk Always true.
+type PeerDriveResultClearOk bool
+
+// PeerDriveResultClose What the close signal did.
+type PeerDriveResultClose struct {
+	// Action Selects the close answer.
+	Action PeerDriveResultCloseAction `json:"action"`
+
+	// Outcome What a signal sent over a link found: signalled, or gone when the process was already gone.
+	Outcome SignalOutcome `json:"outcome"`
+}
+
+// PeerDriveResultCloseAction Selects the close answer.
+type PeerDriveResultCloseAction string
+
+// PeerDriveResultDispatch The dispatch was accepted.
+type PeerDriveResultDispatch struct {
 	// Accepted Always true: the daemon accepted the write.
-	Accepted PeerDriveResult0Accepted `json:"accepted"`
+	Accepted PeerDriveResultDispatchAccepted `json:"accepted"`
 
 	// Id The id the daemon gave the accepted write.
 	Id string `json:"id"`
@@ -9007,59 +9025,17 @@ type PeerDriveResult0 struct {
 	Ack DeliveryAck `json:"ack"`
 
 	// Action Selects the dispatch answer.
-	Action PeerDriveResult0Action `json:"action"`
+	Action PeerDriveResultDispatchAction `json:"action"`
 }
 
-// PeerDriveResult0Accepted Always true: the daemon accepted the write.
-type PeerDriveResult0Accepted bool
+// PeerDriveResultDispatchAccepted Always true: the daemon accepted the write.
+type PeerDriveResultDispatchAccepted bool
 
-// PeerDriveResult0Action Selects the dispatch answer.
-type PeerDriveResult0Action string
+// PeerDriveResultDispatchAction Selects the dispatch answer.
+type PeerDriveResultDispatchAction string
 
-// PeerDriveResult1 defines model for PeerDriveResult.1.
-type PeerDriveResult1 struct {
-	// Accepted Always true: the daemon accepted the write.
-	Accepted PeerDriveResult1Accepted `json:"accepted"`
-
-	// Id The id the daemon gave the accepted write.
-	Id string `json:"id"`
-
-	// Ack What the sender of one write learns at once: queued in the agent's outbox, or sent into its input.
-	Ack DeliveryAck `json:"ack"`
-
-	// Answered Whether the message answered the question the target was asking.
-	Answered bool `json:"answered"`
-
-	// Action Selects the message answer.
-	Action PeerDriveResult1Action `json:"action"`
-}
-
-// PeerDriveResult1Accepted Always true: the daemon accepted the write.
-type PeerDriveResult1Accepted bool
-
-// PeerDriveResult1Action Selects the message answer.
-type PeerDriveResult1Action string
-
-// PeerDriveResult2 defines model for PeerDriveResult.2.
-type PeerDriveResult2 struct {
-	// Action Selects the model answer.
-	Action PeerDriveResult2Action `json:"action"`
-
-	// Ok Always true.
-	Ok PeerDriveResult2Ok `json:"ok"`
-
-	// Applied The model the agent runs on after the change.
-	Applied string `json:"applied"`
-}
-
-// PeerDriveResult2Action Selects the model answer.
-type PeerDriveResult2Action string
-
-// PeerDriveResult2Ok Always true.
-type PeerDriveResult2Ok bool
-
-// PeerDriveResult3 defines model for PeerDriveResult.3.
-type PeerDriveResult3 struct {
+// PeerDriveResultLifecycle What the reload or restart did.
+type PeerDriveResultLifecycle struct {
 	// Ok Whether the reload or restart went through.
 	Ok bool `json:"ok"`
 
@@ -9075,29 +9051,80 @@ type PeerDriveResult3 struct {
 	Form   *FormId `json:"form"`
 
 	// Action Selects the lifecycle answer.
-	Action PeerDriveResult3Action `json:"action"`
+	Action PeerDriveResultLifecycleAction `json:"action"`
 }
 
-// PeerDriveResult3Action Selects the lifecycle answer.
-type PeerDriveResult3Action string
+// PeerDriveResultLifecycleAction Selects the lifecycle answer.
+type PeerDriveResultLifecycleAction string
 
-// PeerDriveResult4 defines model for PeerDriveResult.4.
-type PeerDriveResult4 struct {
-	// Action Selects the clear answer.
-	Action PeerDriveResult4Action `json:"action"`
+// PeerDriveResultMessage The message was sent.
+type PeerDriveResultMessage struct {
+	// Accepted Always true: the daemon accepted the write.
+	Accepted PeerDriveResultMessageAccepted `json:"accepted"`
+
+	// Id The id the daemon gave the accepted write.
+	Id string `json:"id"`
+
+	// Ack What the sender of one write learns at once: queued in the agent's outbox, or sent into its input.
+	Ack DeliveryAck `json:"ack"`
+
+	// Answered Whether the message answered the question the target was asking.
+	Answered bool `json:"answered"`
+
+	// Action Selects the message answer.
+	Action PeerDriveResultMessageAction `json:"action"`
+}
+
+// PeerDriveResultMessageAccepted Always true: the daemon accepted the write.
+type PeerDriveResultMessageAccepted bool
+
+// PeerDriveResultMessageAction Selects the message answer.
+type PeerDriveResultMessageAction string
+
+// PeerDriveResultModel The agent's model was switched.
+type PeerDriveResultModel struct {
+	// Action Selects the model answer.
+	Action PeerDriveResultModelAction `json:"action"`
 
 	// Ok Always true.
-	Ok PeerDriveResult4Ok `json:"ok"`
+	Ok PeerDriveResultModelOk `json:"ok"`
+
+	// Applied The model the agent runs on after the change.
+	Applied string `json:"applied"`
 }
 
-// PeerDriveResult4Action Selects the clear answer.
-type PeerDriveResult4Action string
+// PeerDriveResultModelAction Selects the model answer.
+type PeerDriveResultModelAction string
 
-// PeerDriveResult4Ok Always true.
-type PeerDriveResult4Ok bool
+// PeerDriveResultModelOk Always true.
+type PeerDriveResultModelOk bool
 
-// PeerDriveResult5 defines model for PeerDriveResult.5.
-type PeerDriveResult5 struct {
+// PeerDriveResultPane What the pane verb did.
+type PeerDriveResultPane struct {
+	// Action Selects the pane answer.
+	Action PeerDriveResultPaneAction `json:"action"`
+
+	// Outcome A pane verb done: the pane's handle and the group it is in after it, or why it did not apply.
+	Outcome PaneOutcome `json:"outcome"`
+}
+
+// PeerDriveResultPaneAction Selects the pane answer.
+type PeerDriveResultPaneAction string
+
+// PeerDriveResultReap The agents the reap took.
+type PeerDriveResultReap struct {
+	// Action Selects the reap answer.
+	Action PeerDriveResultReapAction `json:"action"`
+
+	// Reaped The agents reaped, one result each.
+	Reaped []LeaseResult `json:"reaped"`
+}
+
+// PeerDriveResultReapAction Selects the reap answer.
+type PeerDriveResultReapAction string
+
+// PeerDriveResultRename What the rename did.
+type PeerDriveResultRename struct {
 	// Chrome What a rename did to the pane showing the agent, apart from the name orch records: the border relabelled, no border to relabel, or a relabel that failed and why.
 	Chrome ChromeState `json:"chrome"`
 
@@ -9105,72 +9132,45 @@ type PeerDriveResult5 struct {
 	ChromeError *string `json:"chromeError"`
 
 	// Action Selects the rename answer.
-	Action PeerDriveResult5Action `json:"action"`
+	Action PeerDriveResultRenameAction `json:"action"`
 }
 
-// PeerDriveResult5Action Selects the rename answer.
-type PeerDriveResult5Action string
+// PeerDriveResultRenameAction Selects the rename answer.
+type PeerDriveResultRenameAction string
 
-// PeerDriveResult6 defines model for PeerDriveResult.6.
-type PeerDriveResult6 struct {
-	// Action Selects the abort answer.
-	Action PeerDriveResult6Action `json:"action"`
-
-	// Aborted What an abort did: the turn cancelled, or why abort does not apply to that agent.
-	Aborted Aborted `json:"aborted"`
-}
-
-// PeerDriveResult6Action Selects the abort answer.
-type PeerDriveResult6Action string
-
-// PeerDriveResult7 defines model for PeerDriveResult.7.
-type PeerDriveResult7 struct {
-	// Action Selects the close answer.
-	Action PeerDriveResult7Action `json:"action"`
-
-	// Outcome What a signal sent over a link found: signalled, or gone when the process was already gone.
-	Outcome SignalOutcome `json:"outcome"`
-}
-
-// PeerDriveResult7Action Selects the close answer.
-type PeerDriveResult7Action string
-
-// PeerDriveResult8 defines model for PeerDriveResult.8.
-type PeerDriveResult8 struct {
-	// Action Selects the reap answer.
-	Action PeerDriveResult8Action `json:"action"`
-
-	// Reaped The agents reaped, one result each.
-	Reaped []LeaseResult `json:"reaped"`
-}
-
-// PeerDriveResult8Action Selects the reap answer.
-type PeerDriveResult8Action string
-
-// PeerDriveResult9 defines model for PeerDriveResult.9.
-type PeerDriveResult9 struct {
-	// Action Selects the pane answer.
-	Action PeerDriveResult9Action `json:"action"`
-
-	// Outcome A pane verb done: the pane's handle and the group it is in after it, or why it did not apply.
-	Outcome PaneOutcome `json:"outcome"`
-}
-
-// PeerDriveResult9Action Selects the pane answer.
-type PeerDriveResult9Action string
-
-// PeerDriveResult10 defines model for PeerDriveResult.10.
-type PeerDriveResult10 struct {
+// PeerDriveResultWait Whether the agent reached what the wait named.
+type PeerDriveResultWait struct {
 	// Reached Whether the agent reached the state the wait asked for in time.
 	Reached bool        `json:"reached"`
 	State   *AgentState `json:"state"`
 
 	// Action Selects the wait answer.
-	Action PeerDriveResult10Action `json:"action"`
+	Action PeerDriveResultWaitAction `json:"action"`
 }
 
-// PeerDriveResult10Action Selects the wait answer.
-type PeerDriveResult10Action string
+// PeerDriveResultWaitAction Selects the wait answer.
+type PeerDriveResultWaitAction string
+
+// PeerDriveWait Holds until the agent reaches what the wait names, or its time runs out.
+type PeerDriveWait struct {
+	// Key The key of the agent the drive acts on.
+	Key string `json:"key"`
+
+	// Actor The agent the asking orchd resolved the caller to, or null when the caller has no row.
+	Actor *string `json:"actor"`
+
+	// Action Selects the wait action.
+	Action PeerDriveWaitAction `json:"action"`
+
+	// Until What the wait holds for.
+	Until WaitUntil `json:"until"`
+
+	// TimeoutMs How long to wait for it, in milliseconds.
+	TimeoutMs int64 `json:"timeoutMs"`
+}
+
+// PeerDriveWaitAction Selects the wait action.
+type PeerDriveWaitAction string
 
 // PeerFleetStatus The fleet rows an orchd answers a linked host with, and the event-log place they were read at.
 type PeerFleetStatus struct {
@@ -16871,23 +16871,31 @@ func (t *LifecyclePlace) UnmarshalJSON(b []byte) error {
 	return err
 }
 
-// AsLifecycleRequest0 returns the union data inside the LifecycleRequest as a LifecycleRequest0
-func (t LifecycleRequest) AsLifecycleRequest0() (LifecycleRequest0, error) {
-	var body LifecycleRequest0
+// AsLifecycleRequestReload returns the union data inside the LifecycleRequest as a LifecycleRequestReload
+func (t LifecycleRequest) AsLifecycleRequestReload() (LifecycleRequestReload, error) {
+	var body LifecycleRequestReload
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromLifecycleRequest0 overwrites any union data inside the LifecycleRequest as the provided LifecycleRequest0
-func (t *LifecycleRequest) FromLifecycleRequest0(v LifecycleRequest0) error {
+// FromLifecycleRequestReload overwrites any union data inside the LifecycleRequest as the provided LifecycleRequestReload
+func (t *LifecycleRequest) FromLifecycleRequestReload(v LifecycleRequestReload) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"verb":"reload"}`))
 	t.union = b
 	return err
 }
 
-// MergeLifecycleRequest0 performs a merge with any union data inside the LifecycleRequest, using the provided LifecycleRequest0
-func (t *LifecycleRequest) MergeLifecycleRequest0(v LifecycleRequest0) error {
+// MergeLifecycleRequestReload performs a merge with any union data inside the LifecycleRequest, using the provided LifecycleRequestReload
+func (t *LifecycleRequest) MergeLifecycleRequestReload(v LifecycleRequestReload) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"verb":"reload"}`))
 	if err != nil {
 		return err
 	}
@@ -16897,23 +16905,31 @@ func (t *LifecycleRequest) MergeLifecycleRequest0(v LifecycleRequest0) error {
 	return err
 }
 
-// AsLifecycleRequest1 returns the union data inside the LifecycleRequest as a LifecycleRequest1
-func (t LifecycleRequest) AsLifecycleRequest1() (LifecycleRequest1, error) {
-	var body LifecycleRequest1
+// AsLifecycleRequestRestart returns the union data inside the LifecycleRequest as a LifecycleRequestRestart
+func (t LifecycleRequest) AsLifecycleRequestRestart() (LifecycleRequestRestart, error) {
+	var body LifecycleRequestRestart
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromLifecycleRequest1 overwrites any union data inside the LifecycleRequest as the provided LifecycleRequest1
-func (t *LifecycleRequest) FromLifecycleRequest1(v LifecycleRequest1) error {
+// FromLifecycleRequestRestart overwrites any union data inside the LifecycleRequest as the provided LifecycleRequestRestart
+func (t *LifecycleRequest) FromLifecycleRequestRestart(v LifecycleRequestRestart) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"verb":"restart"}`))
 	t.union = b
 	return err
 }
 
-// MergeLifecycleRequest1 performs a merge with any union data inside the LifecycleRequest, using the provided LifecycleRequest1
-func (t *LifecycleRequest) MergeLifecycleRequest1(v LifecycleRequest1) error {
+// MergeLifecycleRequestRestart performs a merge with any union data inside the LifecycleRequest, using the provided LifecycleRequestRestart
+func (t *LifecycleRequest) MergeLifecycleRequestRestart(v LifecycleRequestRestart) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"verb":"restart"}`))
 	if err != nil {
 		return err
 	}
@@ -16921,6 +16937,29 @@ func (t *LifecycleRequest) MergeLifecycleRequest1(v LifecycleRequest1) error {
 	merged, err := runtime.JSONMerge(t.union, b)
 	t.union = merged
 	return err
+}
+
+func (t LifecycleRequest) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"verb"`
+	}
+	err := runtime.JSONUnmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t LifecycleRequest) ValueByDiscriminator() (any, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "reload":
+		return t.AsLifecycleRequestReload()
+	case "restart":
+		return t.AsLifecycleRequestRestart()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
 }
 
 func (t LifecycleRequest) MarshalJSON() ([]byte, error) {
@@ -17279,23 +17318,31 @@ func (t *OriginDecision) UnmarshalJSON(b []byte) error {
 	return err
 }
 
-// AsPaneAction0 returns the union data inside the PaneAction as a PaneAction0
-func (t PaneAction) AsPaneAction0() (PaneAction0, error) {
-	var body PaneAction0
+// AsPaneActionKeys returns the union data inside the PaneAction as a PaneActionKeys
+func (t PaneAction) AsPaneActionKeys() (PaneActionKeys, error) {
+	var body PaneActionKeys
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromPaneAction0 overwrites any union data inside the PaneAction as the provided PaneAction0
-func (t *PaneAction) FromPaneAction0(v PaneAction0) error {
+// FromPaneActionKeys overwrites any union data inside the PaneAction as the provided PaneActionKeys
+func (t *PaneAction) FromPaneActionKeys(v PaneActionKeys) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"keys"}`))
 	t.union = b
 	return err
 }
 
-// MergePaneAction0 performs a merge with any union data inside the PaneAction, using the provided PaneAction0
-func (t *PaneAction) MergePaneAction0(v PaneAction0) error {
+// MergePaneActionKeys performs a merge with any union data inside the PaneAction, using the provided PaneActionKeys
+func (t *PaneAction) MergePaneActionKeys(v PaneActionKeys) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"keys"}`))
 	if err != nil {
 		return err
 	}
@@ -17305,23 +17352,31 @@ func (t *PaneAction) MergePaneAction0(v PaneAction0) error {
 	return err
 }
 
-// AsPaneAction1 returns the union data inside the PaneAction as a PaneAction1
-func (t PaneAction) AsPaneAction1() (PaneAction1, error) {
-	var body PaneAction1
+// AsPaneActionFocus returns the union data inside the PaneAction as a PaneActionFocus
+func (t PaneAction) AsPaneActionFocus() (PaneActionFocus, error) {
+	var body PaneActionFocus
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromPaneAction1 overwrites any union data inside the PaneAction as the provided PaneAction1
-func (t *PaneAction) FromPaneAction1(v PaneAction1) error {
+// FromPaneActionFocus overwrites any union data inside the PaneAction as the provided PaneActionFocus
+func (t *PaneAction) FromPaneActionFocus(v PaneActionFocus) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"focus"}`))
 	t.union = b
 	return err
 }
 
-// MergePaneAction1 performs a merge with any union data inside the PaneAction, using the provided PaneAction1
-func (t *PaneAction) MergePaneAction1(v PaneAction1) error {
+// MergePaneActionFocus performs a merge with any union data inside the PaneAction, using the provided PaneActionFocus
+func (t *PaneAction) MergePaneActionFocus(v PaneActionFocus) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"focus"}`))
 	if err != nil {
 		return err
 	}
@@ -17331,23 +17386,31 @@ func (t *PaneAction) MergePaneAction1(v PaneAction1) error {
 	return err
 }
 
-// AsPaneAction2 returns the union data inside the PaneAction as a PaneAction2
-func (t PaneAction) AsPaneAction2() (PaneAction2, error) {
-	var body PaneAction2
+// AsPaneActionZoom returns the union data inside the PaneAction as a PaneActionZoom
+func (t PaneAction) AsPaneActionZoom() (PaneActionZoom, error) {
+	var body PaneActionZoom
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromPaneAction2 overwrites any union data inside the PaneAction as the provided PaneAction2
-func (t *PaneAction) FromPaneAction2(v PaneAction2) error {
+// FromPaneActionZoom overwrites any union data inside the PaneAction as the provided PaneActionZoom
+func (t *PaneAction) FromPaneActionZoom(v PaneActionZoom) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"zoom"}`))
 	t.union = b
 	return err
 }
 
-// MergePaneAction2 performs a merge with any union data inside the PaneAction, using the provided PaneAction2
-func (t *PaneAction) MergePaneAction2(v PaneAction2) error {
+// MergePaneActionZoom performs a merge with any union data inside the PaneAction, using the provided PaneActionZoom
+func (t *PaneAction) MergePaneActionZoom(v PaneActionZoom) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"zoom"}`))
 	if err != nil {
 		return err
 	}
@@ -17357,23 +17420,31 @@ func (t *PaneAction) MergePaneAction2(v PaneAction2) error {
 	return err
 }
 
-// AsPaneAction3 returns the union data inside the PaneAction as a PaneAction3
-func (t PaneAction) AsPaneAction3() (PaneAction3, error) {
-	var body PaneAction3
+// AsPaneActionLabel returns the union data inside the PaneAction as a PaneActionLabel
+func (t PaneAction) AsPaneActionLabel() (PaneActionLabel, error) {
+	var body PaneActionLabel
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromPaneAction3 overwrites any union data inside the PaneAction as the provided PaneAction3
-func (t *PaneAction) FromPaneAction3(v PaneAction3) error {
+// FromPaneActionLabel overwrites any union data inside the PaneAction as the provided PaneActionLabel
+func (t *PaneAction) FromPaneActionLabel(v PaneActionLabel) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"label"}`))
 	t.union = b
 	return err
 }
 
-// MergePaneAction3 performs a merge with any union data inside the PaneAction, using the provided PaneAction3
-func (t *PaneAction) MergePaneAction3(v PaneAction3) error {
+// MergePaneActionLabel performs a merge with any union data inside the PaneAction, using the provided PaneActionLabel
+func (t *PaneAction) MergePaneActionLabel(v PaneActionLabel) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"label"}`))
 	if err != nil {
 		return err
 	}
@@ -17383,23 +17454,31 @@ func (t *PaneAction) MergePaneAction3(v PaneAction3) error {
 	return err
 }
 
-// AsPaneAction4 returns the union data inside the PaneAction as a PaneAction4
-func (t PaneAction) AsPaneAction4() (PaneAction4, error) {
-	var body PaneAction4
+// AsPaneActionMove returns the union data inside the PaneAction as a PaneActionMove
+func (t PaneAction) AsPaneActionMove() (PaneActionMove, error) {
+	var body PaneActionMove
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromPaneAction4 overwrites any union data inside the PaneAction as the provided PaneAction4
-func (t *PaneAction) FromPaneAction4(v PaneAction4) error {
+// FromPaneActionMove overwrites any union data inside the PaneAction as the provided PaneActionMove
+func (t *PaneAction) FromPaneActionMove(v PaneActionMove) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"move"}`))
 	t.union = b
 	return err
 }
 
-// MergePaneAction4 performs a merge with any union data inside the PaneAction, using the provided PaneAction4
-func (t *PaneAction) MergePaneAction4(v PaneAction4) error {
+// MergePaneActionMove performs a merge with any union data inside the PaneAction, using the provided PaneActionMove
+func (t *PaneAction) MergePaneActionMove(v PaneActionMove) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"move"}`))
 	if err != nil {
 		return err
 	}
@@ -17409,23 +17488,31 @@ func (t *PaneAction) MergePaneAction4(v PaneAction4) error {
 	return err
 }
 
-// AsPaneAction5 returns the union data inside the PaneAction as a PaneAction5
-func (t PaneAction) AsPaneAction5() (PaneAction5, error) {
-	var body PaneAction5
+// AsPaneActionGroup returns the union data inside the PaneAction as a PaneActionGroup
+func (t PaneAction) AsPaneActionGroup() (PaneActionGroup, error) {
+	var body PaneActionGroup
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromPaneAction5 overwrites any union data inside the PaneAction as the provided PaneAction5
-func (t *PaneAction) FromPaneAction5(v PaneAction5) error {
+// FromPaneActionGroup overwrites any union data inside the PaneAction as the provided PaneActionGroup
+func (t *PaneAction) FromPaneActionGroup(v PaneActionGroup) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"group"}`))
 	t.union = b
 	return err
 }
 
-// MergePaneAction5 performs a merge with any union data inside the PaneAction, using the provided PaneAction5
-func (t *PaneAction) MergePaneAction5(v PaneAction5) error {
+// MergePaneActionGroup performs a merge with any union data inside the PaneAction, using the provided PaneActionGroup
+func (t *PaneAction) MergePaneActionGroup(v PaneActionGroup) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"group"}`))
 	if err != nil {
 		return err
 	}
@@ -17433,6 +17520,37 @@ func (t *PaneAction) MergePaneAction5(v PaneAction5) error {
 	merged, err := runtime.JSONMerge(t.union, b)
 	t.union = merged
 	return err
+}
+
+func (t PaneAction) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"kind"`
+	}
+	err := runtime.JSONUnmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t PaneAction) ValueByDiscriminator() (any, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "focus":
+		return t.AsPaneActionFocus()
+	case "group":
+		return t.AsPaneActionGroup()
+	case "keys":
+		return t.AsPaneActionKeys()
+	case "label":
+		return t.AsPaneActionLabel()
+	case "move":
+		return t.AsPaneActionMove()
+	case "zoom":
+		return t.AsPaneActionZoom()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
 }
 
 func (t PaneAction) MarshalJSON() ([]byte, error) {
@@ -17445,23 +17563,31 @@ func (t *PaneAction) UnmarshalJSON(b []byte) error {
 	return err
 }
 
-// AsPaneOutcome0 returns the union data inside the PaneOutcome as a PaneOutcome0
-func (t PaneOutcome) AsPaneOutcome0() (PaneOutcome0, error) {
-	var body PaneOutcome0
+// AsPaneOutcomeDone returns the union data inside the PaneOutcome as a PaneOutcomeDone
+func (t PaneOutcome) AsPaneOutcomeDone() (PaneOutcomeDone, error) {
+	var body PaneOutcomeDone
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromPaneOutcome0 overwrites any union data inside the PaneOutcome as the provided PaneOutcome0
-func (t *PaneOutcome) FromPaneOutcome0(v PaneOutcome0) error {
+// FromPaneOutcomeDone overwrites any union data inside the PaneOutcome as the provided PaneOutcomeDone
+func (t *PaneOutcome) FromPaneOutcomeDone(v PaneOutcomeDone) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"done"}`))
 	t.union = b
 	return err
 }
 
-// MergePaneOutcome0 performs a merge with any union data inside the PaneOutcome, using the provided PaneOutcome0
-func (t *PaneOutcome) MergePaneOutcome0(v PaneOutcome0) error {
+// MergePaneOutcomeDone performs a merge with any union data inside the PaneOutcome, using the provided PaneOutcomeDone
+func (t *PaneOutcome) MergePaneOutcomeDone(v PaneOutcomeDone) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"done"}`))
 	if err != nil {
 		return err
 	}
@@ -17481,6 +17607,10 @@ func (t PaneOutcome) AsPaneAnswer() (PaneAnswer, error) {
 // FromPaneAnswer overwrites any union data inside the PaneOutcome as the provided PaneAnswer
 func (t *PaneOutcome) FromPaneAnswer(v PaneAnswer) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"answer"}`))
 	t.union = b
 	return err
 }
@@ -17491,10 +17621,37 @@ func (t *PaneOutcome) MergePaneAnswer(v PaneAnswer) error {
 	if err != nil {
 		return err
 	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"answer"}`))
+	if err != nil {
+		return err
+	}
 
 	merged, err := runtime.JSONMerge(t.union, b)
 	t.union = merged
 	return err
+}
+
+func (t PaneOutcome) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"kind"`
+	}
+	err := runtime.JSONUnmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t PaneOutcome) ValueByDiscriminator() (any, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "answer":
+		return t.AsPaneAnswer()
+	case "done":
+		return t.AsPaneOutcomeDone()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
 }
 
 func (t PaneOutcome) MarshalJSON() ([]byte, error) {
@@ -17507,23 +17664,31 @@ func (t *PaneOutcome) UnmarshalJSON(b []byte) error {
 	return err
 }
 
-// AsPeerDrive0 returns the union data inside the PeerDrive as a PeerDrive0
-func (t PeerDrive) AsPeerDrive0() (PeerDrive0, error) {
-	var body PeerDrive0
+// AsPeerDriveDispatch returns the union data inside the PeerDrive as a PeerDriveDispatch
+func (t PeerDrive) AsPeerDriveDispatch() (PeerDriveDispatch, error) {
+	var body PeerDriveDispatch
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromPeerDrive0 overwrites any union data inside the PeerDrive as the provided PeerDrive0
-func (t *PeerDrive) FromPeerDrive0(v PeerDrive0) error {
+// FromPeerDriveDispatch overwrites any union data inside the PeerDrive as the provided PeerDriveDispatch
+func (t *PeerDrive) FromPeerDriveDispatch(v PeerDriveDispatch) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"action":"dispatch"}`))
 	t.union = b
 	return err
 }
 
-// MergePeerDrive0 performs a merge with any union data inside the PeerDrive, using the provided PeerDrive0
-func (t *PeerDrive) MergePeerDrive0(v PeerDrive0) error {
+// MergePeerDriveDispatch performs a merge with any union data inside the PeerDrive, using the provided PeerDriveDispatch
+func (t *PeerDrive) MergePeerDriveDispatch(v PeerDriveDispatch) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"action":"dispatch"}`))
 	if err != nil {
 		return err
 	}
@@ -17533,23 +17698,31 @@ func (t *PeerDrive) MergePeerDrive0(v PeerDrive0) error {
 	return err
 }
 
-// AsPeerDrive1 returns the union data inside the PeerDrive as a PeerDrive1
-func (t PeerDrive) AsPeerDrive1() (PeerDrive1, error) {
-	var body PeerDrive1
+// AsPeerDriveMessage returns the union data inside the PeerDrive as a PeerDriveMessage
+func (t PeerDrive) AsPeerDriveMessage() (PeerDriveMessage, error) {
+	var body PeerDriveMessage
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromPeerDrive1 overwrites any union data inside the PeerDrive as the provided PeerDrive1
-func (t *PeerDrive) FromPeerDrive1(v PeerDrive1) error {
+// FromPeerDriveMessage overwrites any union data inside the PeerDrive as the provided PeerDriveMessage
+func (t *PeerDrive) FromPeerDriveMessage(v PeerDriveMessage) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"action":"message"}`))
 	t.union = b
 	return err
 }
 
-// MergePeerDrive1 performs a merge with any union data inside the PeerDrive, using the provided PeerDrive1
-func (t *PeerDrive) MergePeerDrive1(v PeerDrive1) error {
+// MergePeerDriveMessage performs a merge with any union data inside the PeerDrive, using the provided PeerDriveMessage
+func (t *PeerDrive) MergePeerDriveMessage(v PeerDriveMessage) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"action":"message"}`))
 	if err != nil {
 		return err
 	}
@@ -17559,23 +17732,31 @@ func (t *PeerDrive) MergePeerDrive1(v PeerDrive1) error {
 	return err
 }
 
-// AsPeerDrive2 returns the union data inside the PeerDrive as a PeerDrive2
-func (t PeerDrive) AsPeerDrive2() (PeerDrive2, error) {
-	var body PeerDrive2
+// AsPeerDriveModel returns the union data inside the PeerDrive as a PeerDriveModel
+func (t PeerDrive) AsPeerDriveModel() (PeerDriveModel, error) {
+	var body PeerDriveModel
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromPeerDrive2 overwrites any union data inside the PeerDrive as the provided PeerDrive2
-func (t *PeerDrive) FromPeerDrive2(v PeerDrive2) error {
+// FromPeerDriveModel overwrites any union data inside the PeerDrive as the provided PeerDriveModel
+func (t *PeerDrive) FromPeerDriveModel(v PeerDriveModel) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"action":"model"}`))
 	t.union = b
 	return err
 }
 
-// MergePeerDrive2 performs a merge with any union data inside the PeerDrive, using the provided PeerDrive2
-func (t *PeerDrive) MergePeerDrive2(v PeerDrive2) error {
+// MergePeerDriveModel performs a merge with any union data inside the PeerDrive, using the provided PeerDriveModel
+func (t *PeerDrive) MergePeerDriveModel(v PeerDriveModel) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"action":"model"}`))
 	if err != nil {
 		return err
 	}
@@ -17585,23 +17766,31 @@ func (t *PeerDrive) MergePeerDrive2(v PeerDrive2) error {
 	return err
 }
 
-// AsPeerDrive3 returns the union data inside the PeerDrive as a PeerDrive3
-func (t PeerDrive) AsPeerDrive3() (PeerDrive3, error) {
-	var body PeerDrive3
+// AsPeerDriveLifecycle returns the union data inside the PeerDrive as a PeerDriveLifecycle
+func (t PeerDrive) AsPeerDriveLifecycle() (PeerDriveLifecycle, error) {
+	var body PeerDriveLifecycle
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromPeerDrive3 overwrites any union data inside the PeerDrive as the provided PeerDrive3
-func (t *PeerDrive) FromPeerDrive3(v PeerDrive3) error {
+// FromPeerDriveLifecycle overwrites any union data inside the PeerDrive as the provided PeerDriveLifecycle
+func (t *PeerDrive) FromPeerDriveLifecycle(v PeerDriveLifecycle) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"action":"lifecycle"}`))
 	t.union = b
 	return err
 }
 
-// MergePeerDrive3 performs a merge with any union data inside the PeerDrive, using the provided PeerDrive3
-func (t *PeerDrive) MergePeerDrive3(v PeerDrive3) error {
+// MergePeerDriveLifecycle performs a merge with any union data inside the PeerDrive, using the provided PeerDriveLifecycle
+func (t *PeerDrive) MergePeerDriveLifecycle(v PeerDriveLifecycle) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"action":"lifecycle"}`))
 	if err != nil {
 		return err
 	}
@@ -17611,23 +17800,31 @@ func (t *PeerDrive) MergePeerDrive3(v PeerDrive3) error {
 	return err
 }
 
-// AsPeerDrive4 returns the union data inside the PeerDrive as a PeerDrive4
-func (t PeerDrive) AsPeerDrive4() (PeerDrive4, error) {
-	var body PeerDrive4
+// AsPeerDriveClear returns the union data inside the PeerDrive as a PeerDriveClear
+func (t PeerDrive) AsPeerDriveClear() (PeerDriveClear, error) {
+	var body PeerDriveClear
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromPeerDrive4 overwrites any union data inside the PeerDrive as the provided PeerDrive4
-func (t *PeerDrive) FromPeerDrive4(v PeerDrive4) error {
+// FromPeerDriveClear overwrites any union data inside the PeerDrive as the provided PeerDriveClear
+func (t *PeerDrive) FromPeerDriveClear(v PeerDriveClear) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"action":"clear"}`))
 	t.union = b
 	return err
 }
 
-// MergePeerDrive4 performs a merge with any union data inside the PeerDrive, using the provided PeerDrive4
-func (t *PeerDrive) MergePeerDrive4(v PeerDrive4) error {
+// MergePeerDriveClear performs a merge with any union data inside the PeerDrive, using the provided PeerDriveClear
+func (t *PeerDrive) MergePeerDriveClear(v PeerDriveClear) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"action":"clear"}`))
 	if err != nil {
 		return err
 	}
@@ -17637,23 +17834,31 @@ func (t *PeerDrive) MergePeerDrive4(v PeerDrive4) error {
 	return err
 }
 
-// AsPeerDrive5 returns the union data inside the PeerDrive as a PeerDrive5
-func (t PeerDrive) AsPeerDrive5() (PeerDrive5, error) {
-	var body PeerDrive5
+// AsPeerDriveRename returns the union data inside the PeerDrive as a PeerDriveRename
+func (t PeerDrive) AsPeerDriveRename() (PeerDriveRename, error) {
+	var body PeerDriveRename
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromPeerDrive5 overwrites any union data inside the PeerDrive as the provided PeerDrive5
-func (t *PeerDrive) FromPeerDrive5(v PeerDrive5) error {
+// FromPeerDriveRename overwrites any union data inside the PeerDrive as the provided PeerDriveRename
+func (t *PeerDrive) FromPeerDriveRename(v PeerDriveRename) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"action":"rename"}`))
 	t.union = b
 	return err
 }
 
-// MergePeerDrive5 performs a merge with any union data inside the PeerDrive, using the provided PeerDrive5
-func (t *PeerDrive) MergePeerDrive5(v PeerDrive5) error {
+// MergePeerDriveRename performs a merge with any union data inside the PeerDrive, using the provided PeerDriveRename
+func (t *PeerDrive) MergePeerDriveRename(v PeerDriveRename) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"action":"rename"}`))
 	if err != nil {
 		return err
 	}
@@ -17663,23 +17868,31 @@ func (t *PeerDrive) MergePeerDrive5(v PeerDrive5) error {
 	return err
 }
 
-// AsPeerDrive6 returns the union data inside the PeerDrive as a PeerDrive6
-func (t PeerDrive) AsPeerDrive6() (PeerDrive6, error) {
-	var body PeerDrive6
+// AsPeerDriveAbort returns the union data inside the PeerDrive as a PeerDriveAbort
+func (t PeerDrive) AsPeerDriveAbort() (PeerDriveAbort, error) {
+	var body PeerDriveAbort
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromPeerDrive6 overwrites any union data inside the PeerDrive as the provided PeerDrive6
-func (t *PeerDrive) FromPeerDrive6(v PeerDrive6) error {
+// FromPeerDriveAbort overwrites any union data inside the PeerDrive as the provided PeerDriveAbort
+func (t *PeerDrive) FromPeerDriveAbort(v PeerDriveAbort) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"action":"abort"}`))
 	t.union = b
 	return err
 }
 
-// MergePeerDrive6 performs a merge with any union data inside the PeerDrive, using the provided PeerDrive6
-func (t *PeerDrive) MergePeerDrive6(v PeerDrive6) error {
+// MergePeerDriveAbort performs a merge with any union data inside the PeerDrive, using the provided PeerDriveAbort
+func (t *PeerDrive) MergePeerDriveAbort(v PeerDriveAbort) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"action":"abort"}`))
 	if err != nil {
 		return err
 	}
@@ -17689,23 +17902,31 @@ func (t *PeerDrive) MergePeerDrive6(v PeerDrive6) error {
 	return err
 }
 
-// AsPeerDrive7 returns the union data inside the PeerDrive as a PeerDrive7
-func (t PeerDrive) AsPeerDrive7() (PeerDrive7, error) {
-	var body PeerDrive7
+// AsPeerDriveClose returns the union data inside the PeerDrive as a PeerDriveClose
+func (t PeerDrive) AsPeerDriveClose() (PeerDriveClose, error) {
+	var body PeerDriveClose
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromPeerDrive7 overwrites any union data inside the PeerDrive as the provided PeerDrive7
-func (t *PeerDrive) FromPeerDrive7(v PeerDrive7) error {
+// FromPeerDriveClose overwrites any union data inside the PeerDrive as the provided PeerDriveClose
+func (t *PeerDrive) FromPeerDriveClose(v PeerDriveClose) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"action":"close"}`))
 	t.union = b
 	return err
 }
 
-// MergePeerDrive7 performs a merge with any union data inside the PeerDrive, using the provided PeerDrive7
-func (t *PeerDrive) MergePeerDrive7(v PeerDrive7) error {
+// MergePeerDriveClose performs a merge with any union data inside the PeerDrive, using the provided PeerDriveClose
+func (t *PeerDrive) MergePeerDriveClose(v PeerDriveClose) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"action":"close"}`))
 	if err != nil {
 		return err
 	}
@@ -17715,23 +17936,31 @@ func (t *PeerDrive) MergePeerDrive7(v PeerDrive7) error {
 	return err
 }
 
-// AsPeerDrive8 returns the union data inside the PeerDrive as a PeerDrive8
-func (t PeerDrive) AsPeerDrive8() (PeerDrive8, error) {
-	var body PeerDrive8
+// AsPeerDriveReap returns the union data inside the PeerDrive as a PeerDriveReap
+func (t PeerDrive) AsPeerDriveReap() (PeerDriveReap, error) {
+	var body PeerDriveReap
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromPeerDrive8 overwrites any union data inside the PeerDrive as the provided PeerDrive8
-func (t *PeerDrive) FromPeerDrive8(v PeerDrive8) error {
+// FromPeerDriveReap overwrites any union data inside the PeerDrive as the provided PeerDriveReap
+func (t *PeerDrive) FromPeerDriveReap(v PeerDriveReap) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"action":"reap"}`))
 	t.union = b
 	return err
 }
 
-// MergePeerDrive8 performs a merge with any union data inside the PeerDrive, using the provided PeerDrive8
-func (t *PeerDrive) MergePeerDrive8(v PeerDrive8) error {
+// MergePeerDriveReap performs a merge with any union data inside the PeerDrive, using the provided PeerDriveReap
+func (t *PeerDrive) MergePeerDriveReap(v PeerDriveReap) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"action":"reap"}`))
 	if err != nil {
 		return err
 	}
@@ -17741,23 +17970,31 @@ func (t *PeerDrive) MergePeerDrive8(v PeerDrive8) error {
 	return err
 }
 
-// AsPeerDrive9 returns the union data inside the PeerDrive as a PeerDrive9
-func (t PeerDrive) AsPeerDrive9() (PeerDrive9, error) {
-	var body PeerDrive9
+// AsPeerDrivePane returns the union data inside the PeerDrive as a PeerDrivePane
+func (t PeerDrive) AsPeerDrivePane() (PeerDrivePane, error) {
+	var body PeerDrivePane
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromPeerDrive9 overwrites any union data inside the PeerDrive as the provided PeerDrive9
-func (t *PeerDrive) FromPeerDrive9(v PeerDrive9) error {
+// FromPeerDrivePane overwrites any union data inside the PeerDrive as the provided PeerDrivePane
+func (t *PeerDrive) FromPeerDrivePane(v PeerDrivePane) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"action":"pane"}`))
 	t.union = b
 	return err
 }
 
-// MergePeerDrive9 performs a merge with any union data inside the PeerDrive, using the provided PeerDrive9
-func (t *PeerDrive) MergePeerDrive9(v PeerDrive9) error {
+// MergePeerDrivePane performs a merge with any union data inside the PeerDrive, using the provided PeerDrivePane
+func (t *PeerDrive) MergePeerDrivePane(v PeerDrivePane) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"action":"pane"}`))
 	if err != nil {
 		return err
 	}
@@ -17767,23 +18004,31 @@ func (t *PeerDrive) MergePeerDrive9(v PeerDrive9) error {
 	return err
 }
 
-// AsPeerDrive10 returns the union data inside the PeerDrive as a PeerDrive10
-func (t PeerDrive) AsPeerDrive10() (PeerDrive10, error) {
-	var body PeerDrive10
+// AsPeerDriveWait returns the union data inside the PeerDrive as a PeerDriveWait
+func (t PeerDrive) AsPeerDriveWait() (PeerDriveWait, error) {
+	var body PeerDriveWait
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromPeerDrive10 overwrites any union data inside the PeerDrive as the provided PeerDrive10
-func (t *PeerDrive) FromPeerDrive10(v PeerDrive10) error {
+// FromPeerDriveWait overwrites any union data inside the PeerDrive as the provided PeerDriveWait
+func (t *PeerDrive) FromPeerDriveWait(v PeerDriveWait) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"action":"wait"}`))
 	t.union = b
 	return err
 }
 
-// MergePeerDrive10 performs a merge with any union data inside the PeerDrive, using the provided PeerDrive10
-func (t *PeerDrive) MergePeerDrive10(v PeerDrive10) error {
+// MergePeerDriveWait performs a merge with any union data inside the PeerDrive, using the provided PeerDriveWait
+func (t *PeerDrive) MergePeerDriveWait(v PeerDriveWait) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"action":"wait"}`))
 	if err != nil {
 		return err
 	}
@@ -17791,6 +18036,47 @@ func (t *PeerDrive) MergePeerDrive10(v PeerDrive10) error {
 	merged, err := runtime.JSONMerge(t.union, b)
 	t.union = merged
 	return err
+}
+
+func (t PeerDrive) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"action"`
+	}
+	err := runtime.JSONUnmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t PeerDrive) ValueByDiscriminator() (any, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "abort":
+		return t.AsPeerDriveAbort()
+	case "clear":
+		return t.AsPeerDriveClear()
+	case "close":
+		return t.AsPeerDriveClose()
+	case "dispatch":
+		return t.AsPeerDriveDispatch()
+	case "lifecycle":
+		return t.AsPeerDriveLifecycle()
+	case "message":
+		return t.AsPeerDriveMessage()
+	case "model":
+		return t.AsPeerDriveModel()
+	case "pane":
+		return t.AsPeerDrivePane()
+	case "reap":
+		return t.AsPeerDriveReap()
+	case "rename":
+		return t.AsPeerDriveRename()
+	case "wait":
+		return t.AsPeerDriveWait()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
 }
 
 func (t PeerDrive) MarshalJSON() ([]byte, error) {
@@ -17803,23 +18089,31 @@ func (t *PeerDrive) UnmarshalJSON(b []byte) error {
 	return err
 }
 
-// AsPeerDriveResult0 returns the union data inside the PeerDriveResult as a PeerDriveResult0
-func (t PeerDriveResult) AsPeerDriveResult0() (PeerDriveResult0, error) {
-	var body PeerDriveResult0
+// AsPeerDriveResultDispatch returns the union data inside the PeerDriveResult as a PeerDriveResultDispatch
+func (t PeerDriveResult) AsPeerDriveResultDispatch() (PeerDriveResultDispatch, error) {
+	var body PeerDriveResultDispatch
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromPeerDriveResult0 overwrites any union data inside the PeerDriveResult as the provided PeerDriveResult0
-func (t *PeerDriveResult) FromPeerDriveResult0(v PeerDriveResult0) error {
+// FromPeerDriveResultDispatch overwrites any union data inside the PeerDriveResult as the provided PeerDriveResultDispatch
+func (t *PeerDriveResult) FromPeerDriveResultDispatch(v PeerDriveResultDispatch) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"action":"dispatch"}`))
 	t.union = b
 	return err
 }
 
-// MergePeerDriveResult0 performs a merge with any union data inside the PeerDriveResult, using the provided PeerDriveResult0
-func (t *PeerDriveResult) MergePeerDriveResult0(v PeerDriveResult0) error {
+// MergePeerDriveResultDispatch performs a merge with any union data inside the PeerDriveResult, using the provided PeerDriveResultDispatch
+func (t *PeerDriveResult) MergePeerDriveResultDispatch(v PeerDriveResultDispatch) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"action":"dispatch"}`))
 	if err != nil {
 		return err
 	}
@@ -17829,23 +18123,31 @@ func (t *PeerDriveResult) MergePeerDriveResult0(v PeerDriveResult0) error {
 	return err
 }
 
-// AsPeerDriveResult1 returns the union data inside the PeerDriveResult as a PeerDriveResult1
-func (t PeerDriveResult) AsPeerDriveResult1() (PeerDriveResult1, error) {
-	var body PeerDriveResult1
+// AsPeerDriveResultMessage returns the union data inside the PeerDriveResult as a PeerDriveResultMessage
+func (t PeerDriveResult) AsPeerDriveResultMessage() (PeerDriveResultMessage, error) {
+	var body PeerDriveResultMessage
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromPeerDriveResult1 overwrites any union data inside the PeerDriveResult as the provided PeerDriveResult1
-func (t *PeerDriveResult) FromPeerDriveResult1(v PeerDriveResult1) error {
+// FromPeerDriveResultMessage overwrites any union data inside the PeerDriveResult as the provided PeerDriveResultMessage
+func (t *PeerDriveResult) FromPeerDriveResultMessage(v PeerDriveResultMessage) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"action":"message"}`))
 	t.union = b
 	return err
 }
 
-// MergePeerDriveResult1 performs a merge with any union data inside the PeerDriveResult, using the provided PeerDriveResult1
-func (t *PeerDriveResult) MergePeerDriveResult1(v PeerDriveResult1) error {
+// MergePeerDriveResultMessage performs a merge with any union data inside the PeerDriveResult, using the provided PeerDriveResultMessage
+func (t *PeerDriveResult) MergePeerDriveResultMessage(v PeerDriveResultMessage) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"action":"message"}`))
 	if err != nil {
 		return err
 	}
@@ -17855,23 +18157,31 @@ func (t *PeerDriveResult) MergePeerDriveResult1(v PeerDriveResult1) error {
 	return err
 }
 
-// AsPeerDriveResult2 returns the union data inside the PeerDriveResult as a PeerDriveResult2
-func (t PeerDriveResult) AsPeerDriveResult2() (PeerDriveResult2, error) {
-	var body PeerDriveResult2
+// AsPeerDriveResultModel returns the union data inside the PeerDriveResult as a PeerDriveResultModel
+func (t PeerDriveResult) AsPeerDriveResultModel() (PeerDriveResultModel, error) {
+	var body PeerDriveResultModel
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromPeerDriveResult2 overwrites any union data inside the PeerDriveResult as the provided PeerDriveResult2
-func (t *PeerDriveResult) FromPeerDriveResult2(v PeerDriveResult2) error {
+// FromPeerDriveResultModel overwrites any union data inside the PeerDriveResult as the provided PeerDriveResultModel
+func (t *PeerDriveResult) FromPeerDriveResultModel(v PeerDriveResultModel) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"action":"model"}`))
 	t.union = b
 	return err
 }
 
-// MergePeerDriveResult2 performs a merge with any union data inside the PeerDriveResult, using the provided PeerDriveResult2
-func (t *PeerDriveResult) MergePeerDriveResult2(v PeerDriveResult2) error {
+// MergePeerDriveResultModel performs a merge with any union data inside the PeerDriveResult, using the provided PeerDriveResultModel
+func (t *PeerDriveResult) MergePeerDriveResultModel(v PeerDriveResultModel) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"action":"model"}`))
 	if err != nil {
 		return err
 	}
@@ -17881,23 +18191,31 @@ func (t *PeerDriveResult) MergePeerDriveResult2(v PeerDriveResult2) error {
 	return err
 }
 
-// AsPeerDriveResult3 returns the union data inside the PeerDriveResult as a PeerDriveResult3
-func (t PeerDriveResult) AsPeerDriveResult3() (PeerDriveResult3, error) {
-	var body PeerDriveResult3
+// AsPeerDriveResultLifecycle returns the union data inside the PeerDriveResult as a PeerDriveResultLifecycle
+func (t PeerDriveResult) AsPeerDriveResultLifecycle() (PeerDriveResultLifecycle, error) {
+	var body PeerDriveResultLifecycle
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromPeerDriveResult3 overwrites any union data inside the PeerDriveResult as the provided PeerDriveResult3
-func (t *PeerDriveResult) FromPeerDriveResult3(v PeerDriveResult3) error {
+// FromPeerDriveResultLifecycle overwrites any union data inside the PeerDriveResult as the provided PeerDriveResultLifecycle
+func (t *PeerDriveResult) FromPeerDriveResultLifecycle(v PeerDriveResultLifecycle) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"action":"lifecycle"}`))
 	t.union = b
 	return err
 }
 
-// MergePeerDriveResult3 performs a merge with any union data inside the PeerDriveResult, using the provided PeerDriveResult3
-func (t *PeerDriveResult) MergePeerDriveResult3(v PeerDriveResult3) error {
+// MergePeerDriveResultLifecycle performs a merge with any union data inside the PeerDriveResult, using the provided PeerDriveResultLifecycle
+func (t *PeerDriveResult) MergePeerDriveResultLifecycle(v PeerDriveResultLifecycle) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"action":"lifecycle"}`))
 	if err != nil {
 		return err
 	}
@@ -17907,23 +18225,31 @@ func (t *PeerDriveResult) MergePeerDriveResult3(v PeerDriveResult3) error {
 	return err
 }
 
-// AsPeerDriveResult4 returns the union data inside the PeerDriveResult as a PeerDriveResult4
-func (t PeerDriveResult) AsPeerDriveResult4() (PeerDriveResult4, error) {
-	var body PeerDriveResult4
+// AsPeerDriveResultClear returns the union data inside the PeerDriveResult as a PeerDriveResultClear
+func (t PeerDriveResult) AsPeerDriveResultClear() (PeerDriveResultClear, error) {
+	var body PeerDriveResultClear
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromPeerDriveResult4 overwrites any union data inside the PeerDriveResult as the provided PeerDriveResult4
-func (t *PeerDriveResult) FromPeerDriveResult4(v PeerDriveResult4) error {
+// FromPeerDriveResultClear overwrites any union data inside the PeerDriveResult as the provided PeerDriveResultClear
+func (t *PeerDriveResult) FromPeerDriveResultClear(v PeerDriveResultClear) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"action":"clear"}`))
 	t.union = b
 	return err
 }
 
-// MergePeerDriveResult4 performs a merge with any union data inside the PeerDriveResult, using the provided PeerDriveResult4
-func (t *PeerDriveResult) MergePeerDriveResult4(v PeerDriveResult4) error {
+// MergePeerDriveResultClear performs a merge with any union data inside the PeerDriveResult, using the provided PeerDriveResultClear
+func (t *PeerDriveResult) MergePeerDriveResultClear(v PeerDriveResultClear) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"action":"clear"}`))
 	if err != nil {
 		return err
 	}
@@ -17933,23 +18259,31 @@ func (t *PeerDriveResult) MergePeerDriveResult4(v PeerDriveResult4) error {
 	return err
 }
 
-// AsPeerDriveResult5 returns the union data inside the PeerDriveResult as a PeerDriveResult5
-func (t PeerDriveResult) AsPeerDriveResult5() (PeerDriveResult5, error) {
-	var body PeerDriveResult5
+// AsPeerDriveResultRename returns the union data inside the PeerDriveResult as a PeerDriveResultRename
+func (t PeerDriveResult) AsPeerDriveResultRename() (PeerDriveResultRename, error) {
+	var body PeerDriveResultRename
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromPeerDriveResult5 overwrites any union data inside the PeerDriveResult as the provided PeerDriveResult5
-func (t *PeerDriveResult) FromPeerDriveResult5(v PeerDriveResult5) error {
+// FromPeerDriveResultRename overwrites any union data inside the PeerDriveResult as the provided PeerDriveResultRename
+func (t *PeerDriveResult) FromPeerDriveResultRename(v PeerDriveResultRename) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"action":"rename"}`))
 	t.union = b
 	return err
 }
 
-// MergePeerDriveResult5 performs a merge with any union data inside the PeerDriveResult, using the provided PeerDriveResult5
-func (t *PeerDriveResult) MergePeerDriveResult5(v PeerDriveResult5) error {
+// MergePeerDriveResultRename performs a merge with any union data inside the PeerDriveResult, using the provided PeerDriveResultRename
+func (t *PeerDriveResult) MergePeerDriveResultRename(v PeerDriveResultRename) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"action":"rename"}`))
 	if err != nil {
 		return err
 	}
@@ -17959,23 +18293,31 @@ func (t *PeerDriveResult) MergePeerDriveResult5(v PeerDriveResult5) error {
 	return err
 }
 
-// AsPeerDriveResult6 returns the union data inside the PeerDriveResult as a PeerDriveResult6
-func (t PeerDriveResult) AsPeerDriveResult6() (PeerDriveResult6, error) {
-	var body PeerDriveResult6
+// AsPeerDriveResultAbort returns the union data inside the PeerDriveResult as a PeerDriveResultAbort
+func (t PeerDriveResult) AsPeerDriveResultAbort() (PeerDriveResultAbort, error) {
+	var body PeerDriveResultAbort
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromPeerDriveResult6 overwrites any union data inside the PeerDriveResult as the provided PeerDriveResult6
-func (t *PeerDriveResult) FromPeerDriveResult6(v PeerDriveResult6) error {
+// FromPeerDriveResultAbort overwrites any union data inside the PeerDriveResult as the provided PeerDriveResultAbort
+func (t *PeerDriveResult) FromPeerDriveResultAbort(v PeerDriveResultAbort) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"action":"abort"}`))
 	t.union = b
 	return err
 }
 
-// MergePeerDriveResult6 performs a merge with any union data inside the PeerDriveResult, using the provided PeerDriveResult6
-func (t *PeerDriveResult) MergePeerDriveResult6(v PeerDriveResult6) error {
+// MergePeerDriveResultAbort performs a merge with any union data inside the PeerDriveResult, using the provided PeerDriveResultAbort
+func (t *PeerDriveResult) MergePeerDriveResultAbort(v PeerDriveResultAbort) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"action":"abort"}`))
 	if err != nil {
 		return err
 	}
@@ -17985,23 +18327,31 @@ func (t *PeerDriveResult) MergePeerDriveResult6(v PeerDriveResult6) error {
 	return err
 }
 
-// AsPeerDriveResult7 returns the union data inside the PeerDriveResult as a PeerDriveResult7
-func (t PeerDriveResult) AsPeerDriveResult7() (PeerDriveResult7, error) {
-	var body PeerDriveResult7
+// AsPeerDriveResultClose returns the union data inside the PeerDriveResult as a PeerDriveResultClose
+func (t PeerDriveResult) AsPeerDriveResultClose() (PeerDriveResultClose, error) {
+	var body PeerDriveResultClose
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromPeerDriveResult7 overwrites any union data inside the PeerDriveResult as the provided PeerDriveResult7
-func (t *PeerDriveResult) FromPeerDriveResult7(v PeerDriveResult7) error {
+// FromPeerDriveResultClose overwrites any union data inside the PeerDriveResult as the provided PeerDriveResultClose
+func (t *PeerDriveResult) FromPeerDriveResultClose(v PeerDriveResultClose) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"action":"close"}`))
 	t.union = b
 	return err
 }
 
-// MergePeerDriveResult7 performs a merge with any union data inside the PeerDriveResult, using the provided PeerDriveResult7
-func (t *PeerDriveResult) MergePeerDriveResult7(v PeerDriveResult7) error {
+// MergePeerDriveResultClose performs a merge with any union data inside the PeerDriveResult, using the provided PeerDriveResultClose
+func (t *PeerDriveResult) MergePeerDriveResultClose(v PeerDriveResultClose) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"action":"close"}`))
 	if err != nil {
 		return err
 	}
@@ -18011,23 +18361,31 @@ func (t *PeerDriveResult) MergePeerDriveResult7(v PeerDriveResult7) error {
 	return err
 }
 
-// AsPeerDriveResult8 returns the union data inside the PeerDriveResult as a PeerDriveResult8
-func (t PeerDriveResult) AsPeerDriveResult8() (PeerDriveResult8, error) {
-	var body PeerDriveResult8
+// AsPeerDriveResultReap returns the union data inside the PeerDriveResult as a PeerDriveResultReap
+func (t PeerDriveResult) AsPeerDriveResultReap() (PeerDriveResultReap, error) {
+	var body PeerDriveResultReap
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromPeerDriveResult8 overwrites any union data inside the PeerDriveResult as the provided PeerDriveResult8
-func (t *PeerDriveResult) FromPeerDriveResult8(v PeerDriveResult8) error {
+// FromPeerDriveResultReap overwrites any union data inside the PeerDriveResult as the provided PeerDriveResultReap
+func (t *PeerDriveResult) FromPeerDriveResultReap(v PeerDriveResultReap) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"action":"reap"}`))
 	t.union = b
 	return err
 }
 
-// MergePeerDriveResult8 performs a merge with any union data inside the PeerDriveResult, using the provided PeerDriveResult8
-func (t *PeerDriveResult) MergePeerDriveResult8(v PeerDriveResult8) error {
+// MergePeerDriveResultReap performs a merge with any union data inside the PeerDriveResult, using the provided PeerDriveResultReap
+func (t *PeerDriveResult) MergePeerDriveResultReap(v PeerDriveResultReap) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"action":"reap"}`))
 	if err != nil {
 		return err
 	}
@@ -18037,23 +18395,31 @@ func (t *PeerDriveResult) MergePeerDriveResult8(v PeerDriveResult8) error {
 	return err
 }
 
-// AsPeerDriveResult9 returns the union data inside the PeerDriveResult as a PeerDriveResult9
-func (t PeerDriveResult) AsPeerDriveResult9() (PeerDriveResult9, error) {
-	var body PeerDriveResult9
+// AsPeerDriveResultPane returns the union data inside the PeerDriveResult as a PeerDriveResultPane
+func (t PeerDriveResult) AsPeerDriveResultPane() (PeerDriveResultPane, error) {
+	var body PeerDriveResultPane
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromPeerDriveResult9 overwrites any union data inside the PeerDriveResult as the provided PeerDriveResult9
-func (t *PeerDriveResult) FromPeerDriveResult9(v PeerDriveResult9) error {
+// FromPeerDriveResultPane overwrites any union data inside the PeerDriveResult as the provided PeerDriveResultPane
+func (t *PeerDriveResult) FromPeerDriveResultPane(v PeerDriveResultPane) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"action":"pane"}`))
 	t.union = b
 	return err
 }
 
-// MergePeerDriveResult9 performs a merge with any union data inside the PeerDriveResult, using the provided PeerDriveResult9
-func (t *PeerDriveResult) MergePeerDriveResult9(v PeerDriveResult9) error {
+// MergePeerDriveResultPane performs a merge with any union data inside the PeerDriveResult, using the provided PeerDriveResultPane
+func (t *PeerDriveResult) MergePeerDriveResultPane(v PeerDriveResultPane) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"action":"pane"}`))
 	if err != nil {
 		return err
 	}
@@ -18063,23 +18429,31 @@ func (t *PeerDriveResult) MergePeerDriveResult9(v PeerDriveResult9) error {
 	return err
 }
 
-// AsPeerDriveResult10 returns the union data inside the PeerDriveResult as a PeerDriveResult10
-func (t PeerDriveResult) AsPeerDriveResult10() (PeerDriveResult10, error) {
-	var body PeerDriveResult10
+// AsPeerDriveResultWait returns the union data inside the PeerDriveResult as a PeerDriveResultWait
+func (t PeerDriveResult) AsPeerDriveResultWait() (PeerDriveResultWait, error) {
+	var body PeerDriveResultWait
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromPeerDriveResult10 overwrites any union data inside the PeerDriveResult as the provided PeerDriveResult10
-func (t *PeerDriveResult) FromPeerDriveResult10(v PeerDriveResult10) error {
+// FromPeerDriveResultWait overwrites any union data inside the PeerDriveResult as the provided PeerDriveResultWait
+func (t *PeerDriveResult) FromPeerDriveResultWait(v PeerDriveResultWait) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"action":"wait"}`))
 	t.union = b
 	return err
 }
 
-// MergePeerDriveResult10 performs a merge with any union data inside the PeerDriveResult, using the provided PeerDriveResult10
-func (t *PeerDriveResult) MergePeerDriveResult10(v PeerDriveResult10) error {
+// MergePeerDriveResultWait performs a merge with any union data inside the PeerDriveResult, using the provided PeerDriveResultWait
+func (t *PeerDriveResult) MergePeerDriveResultWait(v PeerDriveResultWait) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"action":"wait"}`))
 	if err != nil {
 		return err
 	}
@@ -18087,6 +18461,47 @@ func (t *PeerDriveResult) MergePeerDriveResult10(v PeerDriveResult10) error {
 	merged, err := runtime.JSONMerge(t.union, b)
 	t.union = merged
 	return err
+}
+
+func (t PeerDriveResult) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"action"`
+	}
+	err := runtime.JSONUnmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t PeerDriveResult) ValueByDiscriminator() (any, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "abort":
+		return t.AsPeerDriveResultAbort()
+	case "clear":
+		return t.AsPeerDriveResultClear()
+	case "close":
+		return t.AsPeerDriveResultClose()
+	case "dispatch":
+		return t.AsPeerDriveResultDispatch()
+	case "lifecycle":
+		return t.AsPeerDriveResultLifecycle()
+	case "message":
+		return t.AsPeerDriveResultMessage()
+	case "model":
+		return t.AsPeerDriveResultModel()
+	case "pane":
+		return t.AsPeerDriveResultPane()
+	case "reap":
+		return t.AsPeerDriveResultReap()
+	case "rename":
+		return t.AsPeerDriveResultRename()
+	case "wait":
+		return t.AsPeerDriveResultWait()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
 }
 
 func (t PeerDriveResult) MarshalJSON() ([]byte, error) {
@@ -19344,6 +19759,33 @@ func (t *SigningView) MergeSignerView(v SignerView) error {
 	merged, err := runtime.JSONMerge(t.union, b)
 	t.union = merged
 	return err
+}
+
+func (t SigningView) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"kind"`
+	}
+	err := runtime.JSONUnmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t SigningView) ValueByDiscriminator() (any, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "hello":
+		return t.AsSignerView()
+	case "orch":
+		return t.AsSigningViewOrch()
+	case "pin":
+		return t.AsSignerView()
+	case "tpm":
+		return t.AsSignerView()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
 }
 
 func (t SigningView) MarshalJSON() ([]byte, error) {

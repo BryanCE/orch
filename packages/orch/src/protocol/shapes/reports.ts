@@ -1,15 +1,15 @@
 import { AGENT_STATE } from "../enums.ts";
-import { nonBlank, optionalText, variantMeta, union, positiveInt } from "./text.ts";
+import { nonBlank, optionalText, union, positiveInt, variant } from "./text.ts";
 import { REPORTED_TOKENS } from "../token-totals.ts";
 import { z } from "zod";
 
-export const PROMPT_CHANGE = union("kind", [
-  variantMeta("list", "Discriminator: the prompt entries are listed without changing them.", {}, "PromptChangeList", "The prompt entries are listed without changing them."),
-  variantMeta("add", "Discriminator: one entry is appended to the prompt entries.", { entry: nonBlank.describe("The prompt entry to append.") }, "PromptChangeAdd", "One entry is appended to the prompt entries."),
-  variantMeta("remove", "Discriminator: the entry at a position is removed.", { position: positiveInt.describe("The position of the entry to remove, counted from one.") }, "PromptChangeRemove", "The entry at a position is removed from the prompt entries."),
-  variantMeta("clear", "Discriminator: every prompt entry is removed.", {}, "PromptChangeClear", "Every prompt entry is removed."),
-  variantMeta("set", "Discriminator: the prompt value is replaced.", { value: nonBlank.describe("The new prompt value."), base: z.string().min(1).nullable().describe("The directory the value is resolved against, or null when the host resolves it.") }, "PromptChangeSet", "The prompt value is replaced."),
-], "PromptChange", "A change to the prompt entries: list, add, remove, clear, or set.");
+export const PROMPT_CHANGE = union("kind", { id: "PromptChange", description: "A change to the prompt entries: list, add, remove, clear, or set." }, [
+  variant("list", "Discriminator: the prompt entries are listed without changing them.", {}).describe("The prompt entries are listed without changing them."),
+  variant("add", "Discriminator: one entry is appended to the prompt entries.", { entry: nonBlank.describe("The prompt entry to append.") }).describe("One entry is appended to the prompt entries."),
+  variant("remove", "Discriminator: the entry at a position is removed.", { position: positiveInt.describe("The position of the entry to remove, counted from one.") }).describe("The entry at a position is removed from the prompt entries."),
+  variant("clear", "Discriminator: every prompt entry is removed.", {}).describe("Every prompt entry is removed."),
+  variant("set", "Discriminator: the prompt value is replaced.", { value: nonBlank.describe("The new prompt value."), base: z.string().min(1).nullable().describe("The directory the value is resolved against, or null when the host resolves it.") }).describe("The prompt value is replaced."),
+]);
 
 export type PromptChange = z.infer<typeof PROMPT_CHANGE>;
 

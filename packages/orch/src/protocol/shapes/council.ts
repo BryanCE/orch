@@ -42,14 +42,14 @@ export const COUNCIL_REVIEW = z.strictObject({
   cost: z.number().nullable().describe("What the review's run cost, or null when it is not known."),
 }).meta({ id: "CouncilReview", description: "One member's review of one round, with what its run cost. A review still running has no score and no problem." });
 
-export const COUNCIL_STOP = union("stop", [
+export const COUNCIL_STOP = union("stop", { id: "CouncilStop", description: "When a council stops, as the `council.stop` setting gives it." }, [
   z.strictObject({
     stop: z.literal("rounds").describe("Discriminator: the council stops after a set number of rounds."),
     rounds: positiveInt.describe("The number of rounds to run before the council stops."),
-  }).meta({ id: "CouncilStopRounds", description: "The council stops after the stated number of rounds." }),
+  }).describe("The council stops after the stated number of rounds."),
   z.strictObject({
     stop: z.literal("score").describe("Discriminator: the council stops once a round's mean reaches a target score."),
     targetScore: z.number().positive().describe("The mean score a round must reach for the council to stop."),
     patience: z.number().int().nonnegative().describe("How many rounds in a row the score may fail to rise before the council stops."),
-  }).meta({ id: "CouncilStopScore", description: "The council stops when a round's mean reaches the target score, accounting for patience." }),
-], "CouncilStop", "When a council stops, as the `council.stop` setting gives it.");
+  }).describe("The council stops when a round's mean reaches the target score, accounting for patience."),
+]);

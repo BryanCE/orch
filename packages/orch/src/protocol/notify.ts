@@ -53,7 +53,7 @@ const activitySchema = z.strictObject(activity).readonly();
 export const NOTIFY_MAIL = z.strictObject({ id: z.string().describe("The id of the mail."), from: z.string().nullable().describe("The sender's name, or null when a message or dispatch was typed at a raw session, which has none."), text: z.string().describe("The mail text.") }).readonly().meta({ id: "NotifyMail", description: "One mail an event delivers: its id, who sent it, and its text." });
 export type NotifyMail = z.infer<typeof NOTIFY_MAIL>;
 
-export const NOTIFY_EVENT = union("type", [
+export const NOTIFY_EVENT = union("type", { id: "NotifyEvent", description: "One event the daemon publishes about an agent or a task: a state change, a question, a mail, a close, a harness event, or a task change." }, [
   activeEventArm("transition", "Discriminator: the agent changed state.", {
     oldState: AGENT_STATE,
     newState: TRANSITION_STATE,
@@ -84,7 +84,7 @@ export const NOTIFY_EVENT = union("type", [
     task: z.string().describe("The task that changed state."),
     lastError: z.string().optional().describe("The task's last error, when it has one."),
   }).meta({ id: "NotifyEventTask", description: "A task changed state." }),
-], "NotifyEvent", "One event the daemon publishes about an agent or a task: a state change, a question, a mail, a close, a harness event, or a task change.");
+]);
 
 export type NotifyEvent = z.infer<typeof NOTIFY_EVENT>;
 export type EventIdentity = z.infer<typeof identitySchema>;

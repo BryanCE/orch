@@ -9,7 +9,7 @@ import { variant, union } from "./shapes/text.ts";
  *  Output travels as the string the holder hands over, as is. node-pty decodes the agent's
  *  UTF-8 with a streaming decoder, so a chunk never splits a character, and JSON carries any
  *  string. */
-export const SCREEN_CHUNK = union("kind", [
+export const SCREEN_CHUNK = union("kind", { id: "ScreenChunk", description: "One piece of an agent's screen as it reaches a viewer." }, [
   variant("snapshot", "Discriminator: the piece contains a full screen snapshot and scrollback.", {
     data: z.string().describe("The serialized screen snapshot and scrollback."),
   }).strict().readonly().meta({ id: "ScreenChunkSnapshot", description: "The piece contains a full screen snapshot and scrollback." }),
@@ -19,5 +19,5 @@ export const SCREEN_CHUNK = union("kind", [
   variant("end", "Discriminator: the piece marks the end of the screen stream.", {
     reason: z.string().describe("Why the screen stream ended."),
   }).strict().readonly().meta({ id: "ScreenChunkEnd", description: "The screen stream ended." }),
-], "ScreenChunk", "One piece of an agent's screen as it reaches a viewer.");
+]);
 export type ScreenChunk = z.infer<typeof SCREEN_CHUNK>;

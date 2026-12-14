@@ -562,8 +562,8 @@ func Dispatch(ctx context.Context, state *server.DaemonState, params wire.Dispat
 				return Accepted{}, err
 			}
 			return driveThere(state, func() (orchd.PeerDrive, error) {
-				return orchd.NewPeerDriveDispatch(orchd.PeerDriveDispatch{Action: orchd.PeerDrive0ActionDispatch, Actor: params.Actor, Key: key, Text: text, Worker: params.Worker})
-			}, orchd.PeerDriveResult.AsPeerDriveResult0, func(result orchd.PeerDriveResultDispatch) Accepted {
+				return orchd.NewPeerDriveDispatch(orchd.PeerDriveDispatch{Action: orchd.PeerDriveDispatchActionDispatch, Actor: params.Actor, Key: key, Text: text, Worker: params.Worker})
+			}, orchd.PeerDriveResult.AsPeerDriveResultDispatch, func(result orchd.PeerDriveResultDispatch) Accepted {
 				return Accepted{Accepted: orchd.AcceptedAccepted(result.Accepted), Id: result.Id, Ack: result.Ack}
 			})(ctx, hostLink, host)
 		},
@@ -686,8 +686,8 @@ func Message(ctx context.Context, state *server.DaemonState, params wire.Message
 			return MessageHere(ctx, state, agent, MessageBody{From: from, Sender: sender, Text: text}, down, params.QuestionId)
 		},
 		There: driveThere(state, func() (orchd.PeerDrive, error) {
-			return orchd.NewPeerDriveMessage(orchd.PeerDriveMessage{Action: orchd.PeerDrive1ActionMessage, Actor: &from, Down: down, From: from, Key: key, QuestionId: params.QuestionId, Sender: sender, Text: text})
-		}, orchd.PeerDriveResult.AsPeerDriveResult1, func(result orchd.PeerDriveResultMessage) MessageSent {
+			return orchd.NewPeerDriveMessage(orchd.PeerDriveMessage{Action: orchd.PeerDriveMessageActionMessage, Actor: &from, Down: down, From: from, Key: key, QuestionId: params.QuestionId, Sender: sender, Text: text})
+		}, orchd.PeerDriveResult.AsPeerDriveResultMessage, func(result orchd.PeerDriveResultMessage) MessageSent {
 			return MessageSent{Accepted: orchd.MessageSentAccepted(result.Accepted), Id: result.Id, Ack: result.Ack, Answered: result.Answered}
 		}),
 	})

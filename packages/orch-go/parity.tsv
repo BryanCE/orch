@@ -126,7 +126,7 @@ src/commands/logs.ts	internal/commands/logs.go	a93ed088ae49	f503f7f06be2
 src/commands/machine.ts	internal/commands/machine.go	5b6c32984024	1d27726b2cde	
 src/commands/models.ts	internal/commands/verbs/models.go	2b2ce02694fd	27cb24327e96	
 src/commands/orchs.ts	internal/commands/orchs.go	ece575474210	4c413989238e	
-src/commands/panes.ts	internal/commands/verbs/panes.go	952332c96e69	b35b57609f15	
+src/commands/panes.ts	internal/commands/verbs/panes.go	952332c96e69	0e81740cc1c9	
 src/commands/plan-sections.ts	internal/commands/plan-sections.go	c400dfc61028	a9e027d22798	
 src/commands/prompt-file.ts	internal/commands/prompt-file.go	b90d1da8f618	1e78fabf5e25	
 src/commands/queue.ts	internal/commands/queue.go	6f3c7e5e2741	c17a13d97be9	
@@ -216,7 +216,7 @@ src/daemon/server/handlers/chained.ts	internal/daemon/server/handlers/chained.go
 src/daemon/server/handlers/clean.ts	internal/daemon/server/handlers/clean.go	350ac1e4039e	e09d5b2871c2	
 src/daemon/server/handlers/close.ts	internal/daemon/server/handlers/close.go	0388c51a28c3	d531a9ca8e10	
 src/daemon/server/handlers/command-lock.ts	internal/daemon/server/handlers/command-lock.go	fe0c3b890911	85e4b115d500	
-src/daemon/server/handlers/drive.ts	internal/daemon/server/handlers/drive.go	72960efc6d94	1c6ab2797e46	
+src/daemon/server/handlers/drive.ts	internal/daemon/server/handlers/drive.go	72960efc6d94	b00043fa8c2d	
 src/daemon/server/handlers/fleet.ts	internal/daemon/server/handlers/fleet.go	b6bd1738c17c	437704ea327e	
 src/daemon/server/handlers/grant-linked.ts	internal/daemon/server/handlers/grant-linked.go	ad9f777ce02b	9610bfc159b7	
 src/daemon/server/handlers/grant-signer.ts	internal/daemon/server/handlers/grant-signer.go	e81a0e591dad	2b7d32c2d109	
@@ -224,14 +224,14 @@ src/daemon/server/handlers/grant.ts	internal/daemon/server/handlers/grant.go	317
 src/daemon/server/handlers/harness.ts	internal/daemon/server/handlers/harness.go	15b08cf6ec43	d6f631375407	
 src/daemon/server/handlers/host-add.ts	internal/daemon/server/handlers/host-add.go	a2f13474a31f	1f7932dd22d4	
 src/daemon/server/handlers/host.ts	internal/daemon/server/handlers/host.go	aaec77806adc	9923501904e2	
-src/daemon/server/handlers/lease.ts	internal/daemon/server/handlers/lease.go	1834bf7440c1	efe89ebb10b6	
-src/daemon/server/handlers/lifecycle.ts	internal/daemon/server/handlers/lifecycle.go	7f067b876248	6c641b48440d	
+src/daemon/server/handlers/lease.ts	internal/daemon/server/handlers/lease.go	1834bf7440c1	28f658b4130a	
+src/daemon/server/handlers/lifecycle.ts	internal/daemon/server/handlers/lifecycle.go	7f067b876248	3246cb9f2a35	
 src/daemon/server/handlers/machine.ts	internal/daemon/server/handlers/machine.go	aeabd78128f8	837155b08ef0	
 src/daemon/server/handlers/owned.ts	internal/daemon/server/handlers/owned.go	1c8d5383d640	1b277d86ea22	
-src/daemon/server/handlers/pane.ts	internal/daemon/server/handlers/pane.go	7d4d6343587a	bc45a31c5d52	
+src/daemon/server/handlers/pane.ts	internal/daemon/server/handlers/pane.go	7d4d6343587a	3719c1245400	
 src/daemon/server/handlers/peer.ts	internal/daemon/server/handlers/peer.go	9d08c0606aa5	b973e49712a0	
 src/daemon/server/handlers/queue.ts	internal/daemon/server/handlers/queue.go	5fdbc737ac91	527391cf4b84	
-src/daemon/server/handlers/relaunch.ts	internal/daemon/server/handlers/relaunch.go	318e817fe784	1a7dedf73696	
+src/daemon/server/handlers/relaunch.ts	internal/daemon/server/handlers/relaunch.go	318e817fe784	b23f9d9a6d9e	
 src/daemon/server/handlers/resolve.ts	internal/daemon/server/handlers/resolve.go	5392e62dfcc6	4683ba3489f8	
 src/daemon/server/handlers/restart-form.ts	internal/daemon/server/handlers/restart-form.go	88a50fff3205	3c2fca8907fc	
 src/daemon/server/handlers/review.ts	internal/daemon/server/handlers/review.go	c9b3011c894f	0ebe764acca1	
@@ -244,8 +244,8 @@ src/daemon/server/handlers/status.ts	internal/daemon/server/handlers/status.go	8
 src/daemon/server/handlers/streams.ts	internal/daemon/server/handlers/streams.go	17e8d1983230	8466d38728df	
 src/daemon/server/handlers/table.ts	internal/daemon/server/handlers/table/table.go	140da9d548cf	db89725d2e55	
 src/daemon/server/handlers/tool-gate.ts	internal/daemon/server/handlers/tool-gate.go	a477eeea1985	b1a78bffce3f	
-src/daemon/server/handlers/wait.ts	internal/daemon/server/handlers/wait.go	b3fd932fe5bb	103d75fda8de	
-src/daemon/server/handlers/write.ts	internal/daemon/server/handlers/write.go	ebffb5ab05ca	0a81326f100e	
+src/daemon/server/handlers/wait.ts	internal/daemon/server/handlers/wait.go	b3fd932fe5bb	b6c2a6909c93	
+src/daemon/server/handlers/write.ts	internal/daemon/server/handlers/write.go	ebffb5ab05ca	456139b93363	
 src/daemon/server/held-ending.ts	internal/daemon/server/held-ending.go	a4f96d07017a	4e524eb3897d	
 src/daemon/server/held.ts	internal/daemon/server/held.go	ad95da8f4f5f	08a20bd6bae3	
 src/daemon/server/home.ts	internal/daemon/server/home.go	fa649ab00c0e	3578b407e9a0	
@@ -369,8 +369,8 @@ src/protocol/event-log-place.ts	internal/orchd/orchd.gen.go	-	-	generated by api
 src/protocol/host-settings.ts	internal/orchd/orchd.gen.go internal/types/protocol-host-settings.go	-	-	generated by apigen; apigen -check holds it
 src/protocol/http.ts	internal/protocol/http.go	991f77613c4d	853e4746ba23	
 src/protocol/lane.ts	internal/protocol/lane.go internal/types/protocol-lane.go	59bc3e4f4861	9116ccf0e726	
-src/protocol/lines.ts	internal/protocol/wire/lines.go internal/protocol/wire/line.go	b834376101e0	d32593b5c4d5	
-src/protocol/methods.ts	internal/protocol/wire/methods.go internal/protocol/wire/schemas.go	a05e6f375820	a0d8dca42eda	
+src/protocol/lines.ts	internal/protocol/wire/lines.go internal/protocol/wire/line.go	1d8965cd7712	d32593b5c4d5	
+src/protocol/methods.ts	internal/protocol/wire/methods.go internal/protocol/wire/schemas.go	6f89c4c93272	a0d8dca42eda	
 src/protocol/notify.ts	internal/orchd/orchd.gen.go	-	-	generated by apigen; apigen -check holds it
 src/protocol/rest-request.ts	internal/protocol/wire/rest-request.go	3a1e284095e3	e3f0ae8c6fba	
 src/protocol/route-table.ts	internal/orchd/routes.gen.go	-	-	generated by apigen; apigen -check holds it

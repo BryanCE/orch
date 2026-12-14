@@ -253,6 +253,19 @@ function descriptionProblems(schema: unknown): string[] {
   return problems;
 }
 
+/** A union with an arm written in place. A generator names such an arm by its place in the list, so
+ *  the name moves when the list does: every arm is a named component, which `union()` gives it. */
+function unnamedArms(schema: unknown): string[] {
+  const problems: string[] = [];
+  visitNodes(schema, (node, path) => {
+    const arms = (isUnknownArray(node.oneOf) ? node.oneOf : isUnknownArray(node.anyOf) ? node.anyOf : [])
+      .filter((arm) => isRecord(arm) && arm.type !== "null");
+    const written = arms.filter((arm) => isRecord(arm) && isRecord(arm.properties));
+    if (arms.length >= 2 && written.length > 0) problems.push(`${path} is a union with ${written.length} unnamed arms: build it with union() from src/protocol/shapes/text.ts`);
+  });
+  return problems;
+}
+
 function unnamedShapes(probe: unknown): string[] {
   if (!isRecord(probe) || !isRecord(probe.$defs)) return [];
   const defs = probe.$defs;
@@ -411,6 +424,7 @@ export function exportProtocol(): Exported {
     ...descriptionProblems(schema),
     ...generatedNameClashes(schema),
     ...unnamedShapes(probe),
+    ...unnamedArms(schema),
     ...repeatedEnums(probe),
     ...copiedShapes(probe),
     ...[...customs].filter(([, typed]) => !typed)

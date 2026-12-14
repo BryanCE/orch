@@ -3,6 +3,7 @@
 // OpenAPI, so every other language reads one standard document.
 import { STATUS_CODES } from "node:http";
 import { isRecord } from "../../src/json.ts";
+import { isUnknownArray } from "../../src/util.ts";
 import { BODYLESS_VERBS, pathParamNames, ROUTE_TAGS, type Route } from "../../src/protocol/routes.ts";
 import { CONTENT_TYPES, METHOD_ERROR_CODES, STATUS_BY_CODE } from "../../src/protocol/http.ts";
 import { LOOPBACK_HOST } from "../../src/protocol/discovery.ts";
@@ -87,33 +88,44 @@ function addDiscriminators(document: unknown): void {
     return isRecord(target) ? target : undefined;
   }
 
-  function tagValue(schema: unknown): string | undefined {
-    if (!isRecord(schema)) return undefined;
-    if (typeof schema.const === "string") return schema.const;
-    if (Array.isArray(schema.enum) && schema.enum.length === 1 && typeof schema.enum[0] === "string") return schema.enum[0];
+  /** Every value an arm's tag can hold: one for a literal, several when the tag is an enum. */
+  function tagValues(schema: unknown): readonly string[] | undefined {
+    const tag = variantSchema(schema);
+    if (tag === undefined) return undefined;
+    if (typeof tag.const === "string") return [tag.const];
+    if (isUnknownArray(tag.enum) && tag.enum.length > 0) {
+      const values = tag.enum.filter((value) => typeof value === "string");
+      return values.length === tag.enum.length ? values : undefined;
+    }
     return undefined;
   }
 
   function discriminator(variants: readonly unknown[]): Record<string, unknown> | undefined {
-    if (variants.length === 0) return undefined;
-    const objects = variants.map(variantSchema);
-    if (objects.some((schema) => schema === undefined)) return undefined;
-    const first = objects[0];
+    const [first] = variants.map(variantSchema);
     if (first === undefined || !isRecord(first.properties)) return undefined;
     for (const property of Object.keys(first.properties)) {
       if (!requiredProperties(first).has(property)) continue;
-      const values = objects.map((schema) => schema === undefined || !isRecord(schema.properties) ? undefined : tagValue(schema.properties[property]));
-      if (values.some((value) => value === undefined) || new Set(values).size !== variants.length) continue;
-      // OpenAPI allows a discriminator only over named variants, so every variant must be a $ref.
-      const mapping: Record<string, string> = {};
-      for (const [index, variant] of variants.entries()) {
-        const value = values[index];
-        if (typeof value !== "string" || !isRecord(variant) || typeof variant.$ref !== "string") return undefined;
-        mapping[value] = variant.$ref;
-      }
-      return { propertyName: property, mapping };
+      const mapping = tagMapping(variants, property);
+      if (mapping !== undefined) return { propertyName: property, mapping };
     }
     return undefined;
+  }
+
+  /** Each value of `property` mapped to the arm that holds it, when every arm is a named
+   *  component and no two arms share a value. OpenAPI allows a discriminator only over named arms. */
+  function tagMapping(variants: readonly unknown[], property: string): Record<string, string> | undefined {
+    const mapping: Record<string, string> = {};
+    for (const variant of variants) {
+      const arm = variantSchema(variant);
+      if (arm === undefined || !isRecord(arm.properties) || !isRecord(variant) || typeof variant.$ref !== "string") return undefined;
+      const values = tagValues(arm.properties[property]);
+      if (values === undefined) return undefined;
+      for (const value of values) {
+        if (Object.hasOwn(mapping, value)) return undefined;
+        mapping[value] = variant.$ref;
+      }
+    }
+    return mapping;
   }
 
   function visit(value: unknown): void {

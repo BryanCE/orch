@@ -309,7 +309,7 @@ func PaneAnywhere(ctx context.Context, state *server.DaemonState, params wire.Ag
 			if kind == orchd.PaneActionKindGroup {
 				return orchd.PaneOutcome{}, fmt.Errorf("%s runs on host %s, so no tab on this machine holds it", key, host.Name)
 			}
-			request, err := orchd.NewPeerDrivePane(orchd.PeerDrivePane{Action: orchd.PeerDrive9ActionPane, Key: key, Pane: params.Action, Actor: params.Actor})
+			request, err := orchd.NewPeerDrivePane(orchd.PeerDrivePane{Action: orchd.PeerDrivePaneActionPane, Key: key, Pane: params.Action, Actor: params.Actor})
 			if err != nil {
 				return orchd.PaneOutcome{}, err
 			}

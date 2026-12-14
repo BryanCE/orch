@@ -6,7 +6,7 @@ import { callAsync, printCalls } from "../../../calls.ts";
 import { seededState } from "../state.ts";
 
 const { orchDir } = seededState();
-const settings = { locked_commands: { commands: [], applies_to: [] }, timeouts: { lock_wait_ms: 1000 } };
+const settings = { locked_commands: { commands: ["bun test"], applies_to: ["slave"] }, timeouts: { lock_wait_ms: 1000 } };
 const params: LockRequest = {
   command: "bun test",
   cwd: process.cwd(),
@@ -16,4 +16,7 @@ const params: LockRequest = {
   process: { host: "host-local", pid: 12345, startToken: "fixed-token" },
 };
 
-printCalls([await callAsync("lockCommand", (request: LockRequest) => lockCommand(orchDir, settings, request, () => undefined), params)]);
+printCalls([
+  await callAsync("lockCommand", (request: LockRequest) => lockCommand(orchDir, settings, request, () => undefined), params),
+  await callAsync("lockCommand", (request: LockRequest) => lockCommand(orchDir, settings, request, () => undefined), { ...params, agent: "worker-a" }),
+]);

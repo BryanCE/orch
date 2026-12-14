@@ -19,7 +19,7 @@ func TestCommandLockParity(t *testing.T) {
 			case "lockCommand":
 				params := parity.Arg[LockRequest](t, call, 0)
 				got, err := LockCommand(ctx, state.Store.Get(), LockSettings{
-					LockedCommands: types.OrchSettingsCommandPolicy{Commands: []string{}, AppliesTo: []types.Role{}},
+					LockedCommands: types.OrchSettingsCommandPolicy{Commands: []string{"bun test"}, AppliesTo: []types.Role{"slave"}},
 					LockWaitMs:     1000,
 				}, params, false, func(orchd.NotifyEvent) {})
 				parity.SameResult(t, call, got, err)

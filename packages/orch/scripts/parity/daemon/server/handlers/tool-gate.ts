@@ -17,4 +17,5 @@ const request: ParamsOf<"tool-gate"> = {
 
 printCalls([
   call("gateToolCall", (params: ParamsOf<"tool-gate">) => gateToolCall(state.directory, state.services.settings.current(), params), request),
+  call("gateToolCall", (params: ParamsOf<"tool-gate">) => gateToolCall(state.directory, state.services.settings.current(), params), { ...request, key: "worker-a", command: null }),
 ]);

@@ -355,7 +355,7 @@ func reportAttached(ctx context.Context, state *DaemonState, key string, link ty
 		return err
 	}
 	idle := orchd.AgentStateIdle
-	_, err := AcceptStatusReport(ctx, state.Directory, db, key, types.StatusPatch{State: &idle, SessionId: &sessionID, SessionPath: &logPath}, publishTo(state), time.Now().UnixMilli())
+	_, err = AcceptStatusReport(ctx, state.Directory, db, key, types.StatusPatch{State: &idle, SessionId: &sessionID, SessionPath: &logPath}, publishTo(state), time.Now().UnixMilli())
 	return err
 }
 

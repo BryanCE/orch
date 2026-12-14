@@ -26,10 +26,11 @@ const (
 	fakeRefuse fakeMode = "refuse"
 	fakeSilent fakeMode = "silent"
 	fakeClose  fakeMode = "close"
-	// fakeAnswers answers each request by its method, through the answer the test gives. The TypeScript fake has no such
-	// mode: the parity cases use the four above.
-	fakeAnswers fakeMode = "answers"
 )
+
+// fakeAnswers answers each request by its method, through the answer the test gives. The TypeScript fake has no such
+// mode: the parity cases use the four above.
+const fakeAnswers fakeMode = "answers"
 
 // fakeReply is what a fakeAnswers orchd gives one request: a result, a refusal, or a hang up before any reply.
 type fakeReply struct {

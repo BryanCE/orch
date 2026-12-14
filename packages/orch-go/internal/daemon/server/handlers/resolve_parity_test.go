@@ -9,8 +9,7 @@ import (
 )
 
 // TestResolveEntityParity compares ResolveTargetEntity and ResolveLifecycleEntity with the TypeScript
-// resolve handlers over the store the script seeds. Only the unknown target is recorded, so only its
-// refusal is compared here.
+// resolve handlers over the store the script seeds, including the live worker-a target.
 func TestResolveEntityParity(t *testing.T) {
 	dir := t.TempDir()
 	calls := parity.Calls(t, "scripts/parity/daemon/server/handlers/resolve.ts", dir)

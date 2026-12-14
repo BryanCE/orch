@@ -2,13 +2,14 @@ import type { OrchDir } from "../src/types/core.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { readFileSync } from "node:fs";
+import { PassThrough } from "node:stream";
 
 import { join } from "node:path";
 import { fileSettingsManager, projectSettingsManager } from "../src/settings/manager.ts";
 import { settingsEditorMode } from "../src/commands/settings.ts";
 import { SETTINGS_REGISTRY, writeRegisteredSetting } from "../src/settings/registry.ts";
-import { createEditorState, editorReducer } from "../src/settings/editor.ts";
-import { loadEntries, localRefusal, resetFocused, screenOf, toggleAgentWritable, writeCommitted, type SaveMode, type Session, type SettingsLayers } from "../src/settings/shell/state.ts";
+import { editorReducer } from "../src/settings/editor.ts";
+import { loadEntries, localRefusal, openSession, resetFocused, screenOf, toggleAgentWritable, writeCommitted, type SaveMode, type Session, type SettingsLayers } from "../src/settings/shell/state.ts";
 import type { BrowsingState } from "../src/types/settings.ts";
 import type { SettingsManager } from "../src/types/services.ts";
 import { writeProjectSettingsFixture, writeSettingsFixture } from "./helpers/settings.ts";
@@ -29,7 +30,7 @@ afterEach(() => {
 });
 
 function sessionOver(layers: SettingsLayers, save: SaveMode = { kind: "global" }): Session {
-  return { state: createEditorState(loadEntries(layers)), filter: "", searching: false, status: undefined, quit: false, filterKeySpent: false, queued: null, layers, save };
+  return openSession(layers, save, { input: new PassThrough(), output: new PassThrough() });
 }
 
 function focusOn(session: Session, key: string): void {

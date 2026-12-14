@@ -138,10 +138,10 @@ func sinkNotes(kind SinksKind, pick SinkPick) map[string]string {
 }
 
 func pickSinks(ctx context.Context, session *Session, kind SinksKind, pick *SinkPick) (PickOutcome, error) {
-	clearScreen()
+	clearScreen(session.Terminal)
 	outcome := PickOutcome{Done: "save"}
 	drawer := &frameDrawer{session: session, keybar: settingsroot.SinksKeybar}
-	cancelled, err := runPrompt(ctx, func() string {
+	cancelled, err := runPrompt(ctx, session.Terminal, func() string {
 		return drawer.frame(settingsroot.MultiOverlay(kind.Choices, pick.Cursor, pick.Checked, sinkNotes(kind, *pick)))
 	}, func(key Key) promptAction {
 		if key.Name == "return" {

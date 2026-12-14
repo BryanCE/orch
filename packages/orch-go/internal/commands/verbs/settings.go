@@ -29,6 +29,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/setup"
 	"github.com/BryanCE/orch/packages/orch-go/internal/setup/composition"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
+	"github.com/BryanCE/orch/packages/orch-go/internal/tui"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
@@ -1104,7 +1105,12 @@ func launchSettingsEditor(ctx context.Context, services types.Services, session 
 	if session.Host == nil {
 		layers.Signer = signerRow(ctx, client, runner)
 	}
-	if err := shell.RunSettingsEditor(ctx, layers, saveMode, commands.SetupProbes(client, session.Host).Offers); err != nil {
+	terminal, restore, err := tui.OpenTerminal()
+	if err != nil {
+		return refusal.Die(util.ErrorMessage(err))
+	}
+	defer restore()
+	if err := shell.RunSettingsEditor(ctx, layers, saveMode, commands.SetupProbes(client, session.Host).Offers, terminal); err != nil {
 		return refusal.Die(util.ErrorMessage(err))
 	}
 	return nil

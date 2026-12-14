@@ -6,7 +6,7 @@ import { errorMessage } from "../../util.ts";
 import { SIGNER_KINDS } from "../../types/store.ts";
 import { askChoice } from "./ask.ts";
 import { GRANT_SIGNER_KEY, isSignerChoice, ORCH, type SignerChoice } from "./signer-row.ts";
-import { reloadRows, type Session } from "./state.ts";
+import { reloadRows, type Session, type ShellTerminal } from "./state.ts";
 
 const CHOICE_NOTES: Readonly<Record<SignerChoice, string>> = {
   orch: "level 1: orch's own grants, approved by your answer in your own terminal",
@@ -24,23 +24,23 @@ export async function editSigner(session: Session): Promise<void> {
   }
   const picked = await askChoice(session, [ORCH, ...SIGNER_KINDS], signer.shown, CHOICE_NOTES);
   if (picked === null || picked === signer.shown || !isSignerChoice(picked)) return reloadRows(session, GRANT_SIGNER_KEY);
-  process.stdout.write(EXIT_ALT_SCREEN);
+  session.terminal.output.write(EXIT_ALT_SCREEN);
   try {
     session.status = await signer.set(picked);
-    await shown(`\n✓ ${session.status}\n`);
+    await shown(session.terminal, `\n✓ ${session.status}\n`);
   } catch (error: unknown) {
     session.status = `${GRANT_SIGNER_KEY}: ${errorMessage(error)}`;
-    await shown(`\n✗ ${session.status}\n`);
+    await shown(session.terminal, `\n✗ ${session.status}\n`);
   } finally {
-    process.stdout.write(ENTER_ALT_SCREEN);
+    session.terminal.output.write(ENTER_ALT_SCREEN);
   }
   reloadRows(session, GRANT_SIGNER_KEY);
 }
 
 /** Leave the outcome on the plain terminal, beside garm's prompt, until the human goes back. */
-async function shown(outcome: string): Promise<void> {
-  process.stdout.write(outcome);
-  const line = createInterface({ input: process.stdin, output: process.stdout });
+async function shown(terminal: ShellTerminal, outcome: string): Promise<void> {
+  terminal.output.write(outcome);
+  const line = createInterface(terminal);
   await new Promise<void>((resolve) => line.question("Press enter to go back to orch settings. ", () => resolve()));
   line.close();
 }

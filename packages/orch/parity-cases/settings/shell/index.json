@@ -1,0 +1,151 @@
+{
+  "calls": [
+    {
+      "fn": "RunSettingsEditor",
+      "args": [
+        "{\"schemaVersion\":1,\"runtime\":\"node\",\"fleet\":{\"cross_space\":false}}",
+        [
+          "escape"
+        ]
+      ],
+      "result": {
+        "error": null,
+        "text": "{\"schemaVersion\":1,\"runtime\":\"node\",\"fleet\":{\"cross_space\":false}}",
+        "keysLeft": 0
+      }
+    },
+    {
+      "fn": "RunSettingsEditor",
+      "args": [
+        "{\"schemaVersion\":1,\"runtime\":\"node\",\"fleet\":{\"cross_space\":false}}",
+        [
+          "ctrl+c"
+        ]
+      ],
+      "result": {
+        "error": null,
+        "text": "{\"schemaVersion\":1,\"runtime\":\"node\",\"fleet\":{\"cross_space\":false}}",
+        "keysLeft": 0
+      }
+    },
+    {
+      "fn": "RunSettingsEditor",
+      "args": [
+        "{\"schemaVersion\":1,\"runtime\":\"node\",\"fleet\":{\"cross_space\":false}}",
+        [
+          "/",
+          "c",
+          "r",
+          "o",
+          "s",
+          "s",
+          "_",
+          "s",
+          "p",
+          "return",
+          "return",
+          "escape",
+          "escape"
+        ]
+      ],
+      "result": {
+        "error": null,
+        "text": "{\n  \"schemaVersion\": 1,\n  \"runtime\": \"node\",\n  \"fleet\": {\n    \"cross_space\": true\n  }\n}\n",
+        "keysLeft": 0
+      }
+    },
+    {
+      "fn": "RunSettingsEditor",
+      "args": [
+        "{\"schemaVersion\":1,\"runtime\":\"node\",\"fleet\":{\"cross_space\":false}}",
+        [
+          "/",
+          "c",
+          "r",
+          "o",
+          "s",
+          "s",
+          "_",
+          "s",
+          "p",
+          "return",
+          "return",
+          "return",
+          "escape",
+          "escape"
+        ]
+      ],
+      "result": {
+        "error": null,
+        "text": "{\n  \"schemaVersion\": 1,\n  \"runtime\": \"node\",\n  \"fleet\": {\n    \"cross_space\": false\n  }\n}\n",
+        "keysLeft": 0
+      }
+    },
+    {
+      "fn": "RunSettingsEditor",
+      "args": [
+        "{\"schemaVersion\":1,\"runtime\":\"node\",\"fleet\":{\"cross_space\":false}}",
+        [
+          "/",
+          "z",
+          "z",
+          "return",
+          "return",
+          "escape",
+          "escape"
+        ]
+      ],
+      "result": {
+        "error": null,
+        "text": "{\"schemaVersion\":1,\"runtime\":\"node\",\"fleet\":{\"cross_space\":false}}",
+        "keysLeft": 0
+      }
+    },
+    {
+      "fn": "RunSettingsEditor",
+      "args": [
+        "{\"schemaVersion\":1,\"runtime\":\"node\",\"fleet\":{\"cross_space\":false,\"cross_spaces\":true}}",
+        [
+          "escape"
+        ]
+      ],
+      "result": {
+        "error": null,
+        "text": "{\"schemaVersion\":1,\"runtime\":\"node\",\"fleet\":{\"cross_space\":false,\"cross_spaces\":true}}",
+        "keysLeft": 0
+      }
+    },
+    {
+      "fn": "RunSettingsEditor",
+      "args": [
+        "{\"schemaVersion\":1,\"runtime\":\"node\",\"fleet\":{\"cross_space\":false,\"cross_spaces\":true}}",
+        [
+          "d",
+          "return",
+          "escape"
+        ]
+      ],
+      "result": {
+        "error": null,
+        "text": "{\n  \"schemaVersion\": 1,\n  \"runtime\": \"node\",\n  \"fleet\": {\n    \"cross_space\": false\n  }\n}\n",
+        "keysLeft": 0
+      }
+    },
+    {
+      "fn": "RunSettingsEditor",
+      "args": [
+        "{\"schemaVersion\":1,\"runtime\":\"node\",\"fleet\":{\"cross_space\":false,\"cross_spaces\":true}}",
+        [
+          "l",
+          "return",
+          "escape"
+        ]
+      ],
+      "result": {
+        "error": null,
+        "text": "{\"schemaVersion\":1,\"runtime\":\"node\",\"fleet\":{\"cross_space\":false,\"cross_spaces\":true}}",
+        "keysLeft": 0
+      }
+    }
+  ]
+}

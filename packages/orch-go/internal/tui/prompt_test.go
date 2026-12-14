@@ -14,9 +14,10 @@ type scriptedTerminal struct {
 	out  strings.Builder
 }
 
-func (s *scriptedTerminal) Columns() int      { return 20 }
-func (s *scriptedTerminal) Rows() int         { return 10 }
-func (s *scriptedTerminal) Write(text string) { s.out.WriteString(text) }
+func (s *scriptedTerminal) Columns() int                 { return 20 }
+func (s *scriptedTerminal) Rows() int                    { return 10 }
+func (s *scriptedTerminal) Write(text string)            { s.out.WriteString(text) }
+func (s *scriptedTerminal) Plain(run func() error) error { return run() }
 func (s *scriptedTerminal) ReadKey() (Key, error) {
 	if len(s.keys) == 0 {
 		return Key{}, io.EOF

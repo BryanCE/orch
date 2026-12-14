@@ -702,7 +702,7 @@ func (l *HostLink) takeScreen(key string, chunk orchd.ScreenChunk) {
 		l.mu.Unlock()
 		return
 	}
-	if chunkKind(chunk) == "end" {
+	if kind, err := chunk.Kind(); err == nil && kind == orchd.ScreenChunkKindEnd {
 		delete(l.screens, key)
 	}
 	viewers := make([]func(orchd.ScreenChunk), 0, len(screen.viewers))
@@ -727,21 +727,6 @@ func endChunk(reason string) orchd.ScreenChunk {
 	// The constructor fails only on a value it cannot hold; this one is always an end piece.
 	chunk, _ := orchd.NewScreenChunkEnd(orchd.ScreenChunkEnd{Kind: orchd.End, Reason: reason})
 	return chunk
-}
-
-// chunkKind reads the kind a screen piece carries.
-func chunkKind(chunk orchd.ScreenChunk) string {
-	data, err := json.Marshal(chunk)
-	if err != nil {
-		return ""
-	}
-	var envelope struct {
-		Kind string `json:"kind"`
-	}
-	if json.Unmarshal(data, &envelope) != nil {
-		return ""
-	}
-	return envelope.Kind
 }
 
 // requireHere refuses to ask this host about a process recorded on another one.

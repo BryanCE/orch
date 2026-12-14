@@ -30,15 +30,6 @@ func TestRunSettingsEditorLoop(t *testing.T) {
 	}
 }
 
-func TestSuspendConsoleOutsideTheEditorDoesNothing(t *testing.T) {
-	previous := Console
-	defer func() { Console = previous }()
-	Console = nil
-	if err := suspendConsole()(); err != nil || Console != nil {
-		t.Fatalf("resume = %v, console %v", err, Console)
-	}
-}
-
 func TestRunSettingsEditorLoopPropagatesErrors(t *testing.T) {
 	want := errors.New("browse failed")
 	got := runSettingsEditorLoop(context.Background(), func() bool { return false }, func(context.Context) (string, error) {

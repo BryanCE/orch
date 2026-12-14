@@ -58,7 +58,7 @@ export async function serveAnswers(orchDir: string, answers: Readonly<Record<str
     if (method === undefined || !Object.hasOwn(answers, method)) return { line: refusal(id), close: false };
     return { line: JSON.stringify({ kind: "reply", id, result: answers[method] }), close: false };
   });
-  return { ...fake, sent: () => fake.sent().map(withoutCaller) };
+  return { ...fake, sent: () => fake.sent().map(recordedLine) };
 }
 
 /** The params a recorded request holds a mark for, each with its mark: the caller is the process that
@@ -79,7 +79,7 @@ function keysSorted(value: unknown): unknown {
 }
 
 /** A request line as a case records it: its keys sorted, and each param of MARKED_PARAMS replaced by its mark. */
-function withoutCaller(line: string): string {
+function recordedLine(line: string): string {
   const request: unknown = JSON.parse(line);
   if (!isRecord(request)) return line;
   if (!isRecord(request.params)) return JSON.stringify(keysSorted(request));

@@ -88,9 +88,10 @@ type PickOutcome =
 /** One pass of the sink picker: move, toggle, or hand back the sink whose value to edit.
  *  A value edit ends the prompt because a nested prompt cannot share raw-mode input. */
 async function pickSinks(session: Session, kind: SinksKind, pick: SinkPick): Promise<PickOutcome> {
-  process.stdout.write(CLEAR_SCREEN);
+  session.terminal.output.write(CLEAR_SCREEN);
   let outcome: PickOutcome = { done: "save" };
   const prompt = new Prompt<undefined>({
+    ...session.terminal,
     render: () => promptFrame(session, multiOverlay(kind.choices, pick.cursor, pick.checked, sinkNotes(kind, pick)), SINKS_KEYBAR),
   }, false);
   prompt.on("key", (char, info) => {

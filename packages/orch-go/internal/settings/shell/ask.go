@@ -14,9 +14,6 @@ type Key = tui.Key
 // Terminal is the screen and the keyboard the settings prompts run on.
 type Terminal = tui.Terminal
 
-// Console is the terminal the prompts run on. RunSettingsEditor sets it from tui.OpenTerminal.
-var Console Terminal
-
 // ErrNoTerminal is what a prompt returns when no terminal has been set.
 var ErrNoTerminal = tui.ErrNoTerminal
 
@@ -30,34 +27,34 @@ const (
 	promptSubmit   = tui.Submit
 )
 
-// screen is the console, every frame drawn over the whole screen.
-func screen() tui.Screen { return tui.Screen{Terminal: Console} }
+// screenOn is terminal as a prompt's screen, every frame drawn over the whole of it.
+func screenOn(terminal Terminal) tui.Screen { return tui.Screen{Terminal: terminal} }
 
 // runPrompt draws the frame render makes, then hands each key to handle until handle submits the
 // prompt or escape or ctrl+c cancels it. It reports whether the prompt was cancelled.
-func runPrompt(ctx context.Context, render func() string, handle func(key Key) promptAction) (bool, error) {
-	return runObservedPrompt(ctx, render, nil, handle)
+func runPrompt(ctx context.Context, terminal Terminal, render func() string, handle func(key Key) promptAction) (bool, error) {
+	return runObservedPrompt(ctx, terminal, render, nil, handle)
 }
 
 // runObservedPrompt is runPrompt for a prompt whose key handler also sees the keys that cancel it: observe
 // gets every key first, escape and ctrl+c included, as @clack/core's key event does.
-func runObservedPrompt(ctx context.Context, render func() string, observe func(key Key), handle func(key Key) promptAction) (bool, error) {
-	return tui.Run(ctx, screen(), func(tui.Phase) string { return render() }, observe, handle)
+func runObservedPrompt(ctx context.Context, terminal Terminal, render func() string, observe func(key Key), handle func(key Key) promptAction) (bool, error) {
+	return tui.Run(ctx, screenOn(terminal), func(tui.Phase) string { return render() }, observe, handle)
 }
 
-// clearScreen writes a cleared screen to the terminal.
-func clearScreen() {
-	if Console != nil {
-		Console.Write(tui.ClearScreen)
+// clearScreen writes a cleared screen to terminal.
+func clearScreen(terminal Terminal) {
+	if terminal != nil {
+		terminal.Write(tui.ClearScreen)
 	}
 }
 
 // terminalSize is the columns and rows of the terminal, or the size @clack/core assumes for none.
-func terminalSize() (int, int) {
-	if Console == nil {
+func terminalSize(terminal Terminal) (int, int) {
+	if terminal == nil {
 		return tui.DefaultColumns, tui.DefaultRows
 	}
-	return Console.Columns(), Console.Rows()
+	return terminal.Columns(), terminal.Rows()
 }
 
 // PromptFrame is the settings screen at the terminal's size, with a prompt's overlay and key bar on it.
@@ -66,7 +63,7 @@ func PromptFrame(session *Session, overlay []string, keybar string) (string, err
 	if err != nil {
 		return "", err
 	}
-	columns, rows := terminalSize()
+	columns, rows := terminalSize(session.Terminal)
 	return settings.SettingsFrame(screen, columns, rows, overlay, keybar), nil
 }
 
@@ -90,9 +87,9 @@ func (d *frameDrawer) frame(overlay []string) string {
 
 // AskChoice picks one choice off a list; notes is what each choice carries now. Nil on cancel.
 func AskChoice(ctx context.Context, session *Session, choices []string, initial *string, notes map[string]string) (*string, error) {
-	clearScreen()
+	clearScreen(session.Terminal)
 	drawer := &frameDrawer{session: session, keybar: settings.SelectKeybar}
-	answer, err := tui.Select(ctx, screen(), choices, initial, func(_ tui.Phase, cursor int) string {
+	answer, err := tui.Select(ctx, screenOn(session.Terminal), choices, initial, func(_ tui.Phase, cursor int) string {
 		return drawer.frame(settings.SelectOverlay(choices, cursor, notes))
 	})
 	if err != nil {
@@ -106,9 +103,9 @@ func AskChoice(ctx context.Context, session *Session, choices []string, initial 
 
 // AskMulti checks any number of choices off a list. Nil on cancel.
 func AskMulti(ctx context.Context, session *Session, choices []string, initial []string) ([]string, error) {
-	clearScreen()
+	clearScreen(session.Terminal)
 	drawer := &frameDrawer{session: session, keybar: settings.MultiKeybar}
-	answer, err := tui.MultiSelect(ctx, screen(), choices, nil, initial, func(_ tui.Phase, cursor int, selected []string) string {
+	answer, err := tui.MultiSelect(ctx, screenOn(session.Terminal), choices, nil, initial, func(_ tui.Phase, cursor int, selected []string) string {
 		return drawer.frame(settings.MultiOverlay(choices, cursor, selected, nil))
 	})
 	if err != nil {
@@ -137,9 +134,9 @@ func AskValue(ctx context.Context, session *Session, label string, initial strin
 			return &message
 		}
 	}
-	clearScreen()
+	clearScreen(session.Terminal)
 	drawer := &frameDrawer{session: session, keybar: settings.InputKeybar}
-	answer, err := tui.Input(ctx, screen(), initial, refusal, func(_ tui.Phase, line string, cursor int, problem *string) string {
+	answer, err := tui.Input(ctx, screenOn(session.Terminal), initial, refusal, func(_ tui.Phase, line string, cursor int, problem *string) string {
 		return drawer.frame(settings.InputOverlay(label, settings.InputCursor(line, cursor), problem, example))
 	})
 	if err != nil {

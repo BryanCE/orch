@@ -1,27 +1,16 @@
 import { ENTER_ALT_SCREEN, EXIT_ALT_SCREEN } from "../../tui/screen.ts";
 import type { HarnessOffers } from "../../setup/composition.ts";
-import { createEditorState } from "../editor.ts";
 import { browseOnce, editFocused } from "./edit.ts";
 import { repairSettingsFile } from "./repair-screen.ts";
-import { loadEntries, type SaveMode, type Session, type SettingsLayers } from "./state.ts";
+import { openSession, type SaveMode, type SettingsLayers, type ShellTerminal } from "./state.ts";
 
-/** Run the interactive settings editor: every row as it stands here, every edit to the file `save`
- *  names. It owns no settings logic: all edits go through the reducer. */
-export async function runSettingsEditor(layers: SettingsLayers, save: SaveMode, offers: HarnessOffers): Promise<void> {
-  process.stdout.write(ENTER_ALT_SCREEN);
+/** Run the interactive settings editor on `terminal`: every row as it stands here, every edit to the
+ *  file `save` names. It owns no settings logic: all edits go through the reducer. */
+export async function runSettingsEditor(layers: SettingsLayers, save: SaveMode, offers: HarnessOffers, terminal: ShellTerminal): Promise<void> {
+  terminal.output.write(ENTER_ALT_SCREEN);
   try {
-    if (!await repairSettingsFile(layers)) return;
-    const session: Session = {
-      state: createEditorState(loadEntries(layers)),
-      layers,
-      save,
-      filter: "",
-      searching: false,
-      status: undefined,
-      quit: false,
-      filterKeySpent: false,
-      queued: null,
-    };
+    if (!await repairSettingsFile(layers, terminal)) return;
+    const session = openSession(layers, save, terminal);
     while (!session.quit) {
       const outcome = await browseOnce(session);
       if (outcome === "quit") return;
@@ -29,6 +18,6 @@ export async function runSettingsEditor(layers: SettingsLayers, save: SaveMode, 
       await editFocused(session, offers);
     }
   } finally {
-    process.stdout.write(EXIT_ALT_SCREEN);
+    terminal.output.write(EXIT_ALT_SCREEN);
   }
 }

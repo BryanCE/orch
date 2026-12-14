@@ -54,11 +54,11 @@ func repairScreenOf(session *repairSession, file string) settings.RepairScreen {
 
 // repairOnce is one repair pass: choose an action per defect until Enter saves or Escape leaves.
 // Nil when the person left.
-func repairOnce(ctx context.Context, state types.RepairState, file string, status *string) (*types.RepairState, error) {
+func repairOnce(ctx context.Context, terminal Terminal, state types.RepairState, file string, status *string) (*types.RepairState, error) {
 	session := &repairSession{state: state, status: status}
-	clearScreen()
-	cancelled, err := runPrompt(ctx, func() string {
-		columns, rows := terminalSize()
+	clearScreen(terminal)
+	cancelled, err := runPrompt(ctx, terminal, func() string {
+		columns, rows := terminalSize(terminal)
 		return settings.RepairFrame(repairScreenOf(session, file), columns, rows)
 	}, func(key Key) promptAction {
 		if key.Name == "return" {
@@ -90,7 +90,7 @@ func repairOnce(ctx context.Context, state types.RepairState, file string, statu
 // refusing to open is what left a person with a diagnosis and no tool. Nothing is written until
 // they save, and a defect they leave alone survives untouched: a key one letter off a real one
 // holds a value they typed, and orch is not entitled to decide it was junk.
-func RepairSettingsFile(ctx context.Context, layers SettingsLayers) (bool, error) {
+func RepairSettingsFile(ctx context.Context, layers SettingsLayers, terminal Terminal) (bool, error) {
 	manager := layers.Global
 	file := string(manager.File())
 	var status *string
@@ -99,7 +99,7 @@ func RepairSettingsFile(ctx context.Context, layers SettingsLayers) (bool, error
 		if len(defects) == 0 {
 			return true, nil
 		}
-		chosen, err := repairOnce(ctx, settings.CreateRepairState(defects), file, status)
+		chosen, err := repairOnce(ctx, terminal, settings.CreateRepairState(defects), file, status)
 		if err != nil {
 			return false, err
 		}

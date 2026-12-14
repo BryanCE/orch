@@ -1,0 +1,148 @@
+{
+  "calls": [
+    {
+      "fn": "RunGuard",
+      "args": [
+        {
+          "verb": "enroll",
+          "mode": "answer"
+        }
+      ],
+      "result": {
+        "result": "signed output",
+        "commands": [
+          {
+            "args": [
+              "enroll",
+              "--signer",
+              "pin",
+              "--key-name",
+              "primary"
+            ],
+            "input": "payload"
+          }
+        ]
+      }
+    },
+    {
+      "fn": "RunGuard",
+      "args": [
+        {
+          "verb": "sign",
+          "mode": "answer"
+        }
+      ],
+      "result": {
+        "result": "signed output",
+        "commands": [
+          {
+            "args": [
+              "sign",
+              "--signer",
+              "pin",
+              "--key-name",
+              "primary"
+            ],
+            "input": "payload"
+          }
+        ]
+      }
+    },
+    {
+      "fn": "RunGuard",
+      "args": [
+        {
+          "verb": "forget",
+          "mode": "answer"
+        }
+      ],
+      "result": {
+        "result": "signed output",
+        "commands": [
+          {
+            "args": [
+              "forget",
+              "--signer",
+              "pin",
+              "--key-name",
+              "primary"
+            ],
+            "input": "payload"
+          }
+        ]
+      }
+    },
+    {
+      "fn": "RunGuard",
+      "args": [
+        {
+          "verb": "sign",
+          "mode": "cancel"
+        }
+      ],
+      "result": {
+        "error": "not approved: you did not sign.",
+        "commands": [
+          {
+            "args": [
+              "sign",
+              "--signer",
+              "pin",
+              "--key-name",
+              "primary"
+            ],
+            "input": "payload"
+          }
+        ]
+      }
+    },
+    {
+      "fn": "RunGuard",
+      "args": [
+        {
+          "verb": "sign",
+          "mode": "exit"
+        }
+      ],
+      "result": {
+        "error": "garm refused: its reason is above.",
+        "commands": [
+          {
+            "args": [
+              "sign",
+              "--signer",
+              "pin",
+              "--key-name",
+              "primary"
+            ],
+            "input": "payload"
+          }
+        ]
+      }
+    },
+    {
+      "fn": "RunGuard",
+      "args": [
+        {
+          "verb": "sign",
+          "mode": "unstarted"
+        }
+      ],
+      "result": {
+        "error": "orch cannot run its garm at <garm>: no such file",
+        "commands": [
+          {
+            "args": [
+              "sign",
+              "--signer",
+              "pin",
+              "--key-name",
+              "primary"
+            ],
+            "input": "payload"
+          }
+        ]
+      }
+    }
+  ]
+}

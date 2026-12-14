@@ -120,9 +120,9 @@ func browseKey(session *Session, char *string, info keyInfo) {
 
 // BrowseOnce runs one browsing prompt: navigate, search, reset — until Enter opens or Escape/ctrl+c leaves.
 func BrowseOnce(ctx context.Context, session *Session) (string, error) {
-	clearScreen()
+	clearScreen(session.Terminal)
 	drawer := &frameDrawer{session: session}
-	cancelled, err := runObservedPrompt(ctx, func() string {
+	cancelled, err := runObservedPrompt(ctx, session.Terminal, func() string {
 		drawer.keybar = settings.BrowseKeybar
 		if session.Searching {
 			drawer.keybar = settings.SearchKeybar

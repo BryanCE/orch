@@ -446,24 +446,20 @@ func CloseAgent(ctx context.Context, state *server.DaemonState, params wire.Agen
 		return wire.AgentClosedResult{}, err
 	}
 	// The event is the TypeScript notify object, published as the notify union the server carries.
-	event, err := json.Marshal(map[string]any{
-		"type":     "closed",
-		"key":      key,
-		"host":     view.Environment.Host,
-		"space":    view.Environment.Space,
-		"agent":    view.Name,
-		"name":     view.Name,
-		"tab":      nil,
-		"model":    nil,
-		"oldState": oldState,
-		"newState": "closed",
-		"ts":       time.Now().UTC().Format("2006-01-02T15:04:05.000Z"),
+	agent := view.Name
+	notification, err := orchd.NewNotifyEventClosed(orchd.NotifyEventClosed{
+		Key:      key,
+		Host:     view.Environment.Host,
+		Space:    view.Environment.Space,
+		Agent:    &agent,
+		Name:     orchd.PatchSet(view.Name),
+		Tab:      nil,
+		Model:    nil,
+		OldState: oldState,
+		NewState: orchd.NotifyEventClosedNewStateClosed,
+		Ts:       time.Now().UTC().Format("2006-01-02T15:04:05.000Z"),
 	})
 	if err != nil {
-		return wire.AgentClosedResult{}, err
-	}
-	var notification types.NotifyEvent
-	if err := json.Unmarshal(event, &notification); err != nil {
 		return wire.AgentClosedResult{}, err
 	}
 	server.PublishFromOrchd(state, notification)

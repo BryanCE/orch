@@ -1,0 +1,186 @@
+{
+  "calls": [
+    {
+      "fn": "RepairSettingsFile",
+      "args": [
+        "{\"schemaVersion\":1,\"runtime\":\"node\",\"fleet\":{\"cross_space\":false}}",
+        []
+      ],
+      "result": {
+        "returned": true,
+        "error": null,
+        "text": "{\"schemaVersion\":1,\"runtime\":\"node\",\"fleet\":{\"cross_space\":false}}",
+        "keysLeft": 0
+      }
+    },
+    {
+      "fn": "RepairSettingsFile",
+      "args": [
+        "{\"schemaVersion\":1,\"runtime\":\"node\",\"fleet\":{\"cross_space\":false,\"cross_spaces\":true}}",
+        [
+          "escape"
+        ]
+      ],
+      "result": {
+        "returned": false,
+        "error": null,
+        "text": "{\"schemaVersion\":1,\"runtime\":\"node\",\"fleet\":{\"cross_space\":false,\"cross_spaces\":true}}",
+        "keysLeft": 0
+      }
+    },
+    {
+      "fn": "RepairSettingsFile",
+      "args": [
+        "{\"schemaVersion\":1,\"runtime\":\"node\",\"fleet\":{\"cross_space\":false,\"cross_spaces\":true}}",
+        [
+          "ctrl+c"
+        ]
+      ],
+      "result": {
+        "returned": false,
+        "error": null,
+        "text": "{\"schemaVersion\":1,\"runtime\":\"node\",\"fleet\":{\"cross_space\":false,\"cross_spaces\":true}}",
+        "keysLeft": 0
+      }
+    },
+    {
+      "fn": "RepairSettingsFile",
+      "args": [
+        "{\"schemaVersion\":1,\"runtime\":\"node\",\"fleet\":{\"cross_space\":false,\"cross_spaces\":true}}",
+        [
+          "d",
+          "return"
+        ]
+      ],
+      "result": {
+        "returned": true,
+        "error": null,
+        "text": "{\n  \"schemaVersion\": 1,\n  \"runtime\": \"node\",\n  \"fleet\": {\n    \"cross_space\": false\n  }\n}\n",
+        "keysLeft": 0
+      }
+    },
+    {
+      "fn": "RepairSettingsFile",
+      "args": [
+        "{\"schemaVersion\":1,\"runtime\":\"node\",\"fleet\":{\"cross_space\":false,\"cross_spaces\":true}}",
+        [
+          "r",
+          "return",
+          "escape"
+        ]
+      ],
+      "result": {
+        "returned": false,
+        "error": null,
+        "text": "{\"schemaVersion\":1,\"runtime\":\"node\",\"fleet\":{\"cross_space\":false,\"cross_spaces\":true}}",
+        "keysLeft": 0
+      }
+    },
+    {
+      "fn": "RepairSettingsFile",
+      "args": [
+        "{\"schemaVersion\":1,\"runtime\":\"node\",\"fleet\":{\"cross_space\":false,\"cross_spaces\":true}}",
+        [
+          "s",
+          "return",
+          "escape"
+        ]
+      ],
+      "result": {
+        "returned": false,
+        "error": null,
+        "text": "{\"schemaVersion\":1,\"runtime\":\"node\",\"fleet\":{\"cross_space\":false,\"cross_spaces\":true}}",
+        "keysLeft": 0
+      }
+    },
+    {
+      "fn": "RepairSettingsFile",
+      "args": [
+        "{\"schemaVersion\":1,\"runtime\":\"node\",\"fleet\":{\"cross_space\":false,\"cross_spaces\":true}}",
+        [
+          "return",
+          "escape"
+        ]
+      ],
+      "result": {
+        "returned": false,
+        "error": null,
+        "text": "{\"schemaVersion\":1,\"runtime\":\"node\",\"fleet\":{\"cross_space\":false,\"cross_spaces\":true}}",
+        "keysLeft": 0
+      }
+    },
+    {
+      "fn": "RepairSettingsFile",
+      "args": [
+        "{\"schemaVersion\":1,\"runtime\":\"node\",\"fleet\":{\"cross_space\":false,\"cross_spaces\":true}}",
+        [
+          "l",
+          "return",
+          "escape"
+        ]
+      ],
+      "result": {
+        "returned": false,
+        "error": null,
+        "text": "{\"schemaVersion\":1,\"runtime\":\"node\",\"fleet\":{\"cross_space\":false,\"cross_spaces\":true}}",
+        "keysLeft": 0
+      }
+    },
+    {
+      "fn": "RepairSettingsFile",
+      "args": [
+        "{\"schemaVersion\":1,\"runtime\":\"node\",\"fleet\":{\"cross_space\":false,\"cross_spaces\":true}}",
+        [
+          "x",
+          "tab",
+          "D",
+          "return"
+        ]
+      ],
+      "result": {
+        "returned": true,
+        "error": null,
+        "text": "{\n  \"schemaVersion\": 1,\n  \"runtime\": \"node\",\n  \"fleet\": {\n    \"cross_space\": false\n  }\n}\n",
+        "keysLeft": 0
+      }
+    },
+    {
+      "fn": "RepairSettingsFile",
+      "args": [
+        "{\"schemaVersion\":1,\"runtime\":\"node\",\"fleet\":{\"cross_spaces\":true},\"nonsense\":1}",
+        [
+          "d",
+          "down",
+          "d",
+          "return"
+        ]
+      ],
+      "result": {
+        "returned": true,
+        "error": null,
+        "text": "{\n  \"schemaVersion\": 1,\n  \"runtime\": \"node\",\n  \"nonsense\": 1\n}\n",
+        "keysLeft": 0
+      }
+    },
+    {
+      "fn": "RepairSettingsFile",
+      "args": [
+        "{\"schemaVersion\":1,\"runtime\":\"node\",\"fleet\":{\"cross_spaces\":true},\"nonsense\":1}",
+        [
+          "down",
+          "up",
+          "up",
+          "d",
+          "return",
+          "escape"
+        ]
+      ],
+      "result": {
+        "returned": true,
+        "error": null,
+        "text": "{\n  \"schemaVersion\": 1,\n  \"runtime\": \"node\",\n  \"nonsense\": 1\n}\n",
+        "keysLeft": 1
+      }
+    }
+  ]
+}

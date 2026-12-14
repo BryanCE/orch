@@ -1,15 +1,6 @@
 [
   "src/daemon/server/orchd.ts: no parity test",
-  "src/grants/garm/index.ts: no parity test",
-  "src/grants/garm/terminal.ts: no parity test",
-  "src/settings/shell/compaction.ts: no parity test",
-  "src/settings/shell/edit.ts: no parity test",
-  "src/settings/shell/index.ts: no parity test",
   "src/settings/shell/lineup.ts: no parity test",
   "src/settings/shell/models.ts: no parity test",
-  "src/settings/shell/prompt.ts: no parity test",
-  "src/settings/shell/repair-screen.ts: no parity test",
-  "src/settings/shell/signer.ts: no parity test",
-  "src/settings/shell/sinks.ts: no parity test",
   "src/worktrees/agent.ts: no parity test"
 ]

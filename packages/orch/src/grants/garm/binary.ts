@@ -1,6 +1,22 @@
 // garm ships inside orch: the build puts one binary per platform in dist/garm/, and both
 // orchd and the CLI run the one built for this machine. ORCH_GARM_BINARY names another build,
 // as the tests and the laws name the one cargo builds.
+/** One start of garm: the program, its arguments, what goes on its stdin, and its environment. */
+export interface GarmCommand {
+  readonly binary: string;
+  readonly args: readonly string[];
+  readonly input: string;
+  readonly env: NodeJS.ProcessEnv;
+}
+
+/** How one run of garm ended: it never started, or it exited with what it printed. */
+export type GarmExit =
+  | { readonly kind: "unstarted"; readonly message: string }
+  | { readonly kind: "exited"; readonly status: number | null; readonly stdout: string; readonly stderr: string };
+
+/** Starts garm and waits for it. */
+export type GarmRunner = (command: GarmCommand) => GarmExit;
+
 import { join } from "node:path";
 import type { OrchDir } from "../../types/core.ts";
 import { packageRoot } from "../../util.ts";

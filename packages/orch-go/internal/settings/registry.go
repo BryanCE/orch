@@ -328,13 +328,6 @@ func writerFor(key string) settingWriter {
 	return nil
 }
 
-func readerFor(key string) func(types.OrchSettings) any {
-	if key == "notify" {
-		return func(settings types.OrchSettings) any { return settings.Notify }
-	}
-	return nil
-}
-
 func clearerFor(key string) settingClearer {
 	if key == APPEND_SYSTEM_KEY {
 		return func(ctx context.Context, manager types.SettingsManager) error {
@@ -365,10 +358,7 @@ func buildSettingRow(key, group, help string, writable bool, writer settingWrite
 	if IsGlobalOnlyKey(key) {
 		scope = "global"
 	}
-	read := readerFor(key)
-	if read == nil {
-		read = func(settings types.OrchSettings) any { return readAt(settings, key) }
-	}
+	read := func(settings types.OrchSettings) any { return readAt(settings, key) }
 	row := settingRow{spec: types.SettingSpec{Key: key, Group: group, Help: help, Type: kind, Scope: scope, Read: read}}
 	if !writable {
 		return row, nil

@@ -1,0 +1,371 @@
+{
+  "calls": [
+    {
+      "fn": "Garm",
+      "args": [
+        {
+          "method": "Signing",
+          "mode": "answer"
+        }
+      ],
+      "result": {
+        "result": null,
+        "commands": [
+          {
+            "args": [
+              "call"
+            ],
+            "input": {
+              "op": "state"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "fn": "Garm",
+      "args": [
+        {
+          "method": "Pending",
+          "mode": "answer"
+        }
+      ],
+      "result": {
+        "result": [],
+        "commands": [
+          {
+            "args": [
+              "call"
+            ],
+            "input": {
+              "op": "pending"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "fn": "Garm",
+      "args": [
+        {
+          "method": "Request",
+          "mode": "answer"
+        }
+      ],
+      "result": {
+        "result": {
+          "id": "r1",
+          "kind": "command.run",
+          "params": {
+            "cmd": "ls"
+          },
+          "requestedBy": null,
+          "requestedAt": 5
+        },
+        "commands": [
+          {
+            "args": [
+              "call"
+            ],
+            "input": {
+              "op": "request",
+              "action": {
+                "kind": "command.run",
+                "params": {
+                  "cmd": "ls"
+                }
+              },
+              "by": null,
+              "reuse": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "fn": "Garm",
+      "args": [
+        {
+          "method": "Gate",
+          "mode": "answer"
+        }
+      ],
+      "result": {
+        "result": {
+          "granted": true
+        },
+        "commands": [
+          {
+            "args": [
+              "call"
+            ],
+            "input": {
+              "op": "admit",
+              "action": {
+                "kind": "command.run",
+                "params": {
+                  "cmd": "ls"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "fn": "Garm",
+      "args": [
+        {
+          "method": "Spend",
+          "mode": "answer"
+        }
+      ],
+      "result": {
+        "result": true,
+        "commands": [
+          {
+            "args": [
+              "call"
+            ],
+            "input": {
+              "op": "spend",
+              "action": {
+                "kind": "command.run",
+                "params": {
+                  "cmd": "ls"
+                }
+              },
+              "by": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "fn": "Garm",
+      "args": [
+        {
+          "method": "Approve",
+          "mode": "answer"
+        }
+      ],
+      "result": {
+        "result": 500,
+        "commands": [
+          {
+            "args": [
+              "call"
+            ],
+            "input": {
+              "op": "approve",
+              "id": "r1",
+              "ttl_ms": 500
+            }
+          }
+        ]
+      }
+    },
+    {
+      "fn": "Garm",
+      "args": [
+        {
+          "method": "Deny",
+          "mode": "answer"
+        }
+      ],
+      "result": {
+        "commands": [
+          {
+            "args": [
+              "call"
+            ],
+            "input": {
+              "op": "deny",
+              "id": "r1"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "fn": "Garm",
+      "args": [
+        {
+          "method": "Challenge",
+          "mode": "answer"
+        }
+      ],
+      "result": {
+        "result": {
+          "nonce": "n1",
+          "action": {
+            "kind": "command.run",
+            "params": {
+              "cmd": "ls"
+            }
+          },
+          "expiresAt": 500,
+          "signer": {
+            "kind": "pin",
+            "keyName": "primary"
+          }
+        },
+        "commands": [
+          {
+            "args": [
+              "call"
+            ],
+            "input": {
+              "op": "challenge",
+              "id": "r1",
+              "ttl_ms": 1000
+            }
+          }
+        ]
+      }
+    },
+    {
+      "fn": "Garm",
+      "args": [
+        {
+          "method": "ApproveSigned",
+          "mode": "answer"
+        }
+      ],
+      "result": {
+        "result": 500,
+        "commands": [
+          {
+            "args": [
+              "call"
+            ],
+            "input": {
+              "op": "approve-signed",
+              "id": "r1",
+              "nonce": "n1",
+              "signature": "sig",
+              "ttl_ms": 500
+            }
+          }
+        ]
+      }
+    },
+    {
+      "fn": "Garm",
+      "args": [
+        {
+          "method": "SetSigning",
+          "mode": "answer"
+        }
+      ],
+      "result": {
+        "result": {
+          "state": "ready",
+          "keyName": "primary"
+        },
+        "commands": [
+          {
+            "args": [
+              "call"
+            ],
+            "input": {
+              "op": "set-signing",
+              "to": "off",
+              "key_name": "primary",
+              "key": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "fn": "Garm",
+      "args": [
+        {
+          "method": "Deny",
+          "mode": "refused"
+        }
+      ],
+      "result": {
+        "error": "nobody signed",
+        "commands": [
+          {
+            "args": [
+              "call"
+            ],
+            "input": {
+              "op": "deny",
+              "id": "r1"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "fn": "Garm",
+      "args": [
+        {
+          "method": "Pending",
+          "mode": "exit"
+        }
+      ],
+      "result": {
+        "error": "garm failed: pin wrong",
+        "commands": [
+          {
+            "args": [
+              "call"
+            ],
+            "input": {
+              "op": "pending"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "fn": "Garm",
+      "args": [
+        {
+          "method": "Pending",
+          "mode": "unstarted"
+        }
+      ],
+      "result": {
+        "error": "orchd cannot run garm at <garm>: no such file",
+        "commands": [
+          {
+            "args": [
+              "call"
+            ],
+            "input": {
+              "op": "pending"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "fn": "Garm",
+      "args": [
+        {
+          "method": "Pending",
+          "mode": "shape"
+        }
+      ],
+      "result": {
+        "error": "wrong shape",
+        "commands": [
+          {
+            "args": [
+              "call"
+            ],
+            "input": {
+              "op": "pending"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

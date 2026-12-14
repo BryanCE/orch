@@ -95,8 +95,9 @@ function browseKey(session: Session, char: string | undefined, info: Key): void 
 
 /** One browsing prompt: navigate, search, reset — until Enter opens or Escape/ctrl+c leaves. */
 export async function browseOnce(session: Session): Promise<BrowseOutcome> {
-  process.stdout.write(CLEAR_SCREEN);
+  session.terminal.output.write(CLEAR_SCREEN);
   const prompt = new Prompt<undefined>({
+    ...session.terminal,
     render: () => promptFrame(session, undefined, session.searching ? SEARCH_KEYBAR : BROWSE_KEYBAR),
   }, false);
   prompt.on("key", (char, info) => {
@@ -139,9 +140,10 @@ async function editMulti(session: Session, editing: EditingState, choices: reado
 }
 
 async function editText(session: Session, editing: EditingState): Promise<void> {
-  process.stdout.write(CLEAR_SCREEN);
+  session.terminal.output.write(CLEAR_SCREEN);
   const spec = editing.focused.spec;
   const prompt = new TextPrompt({
+    ...session.terminal,
     initialUserInput: editing.draft === undefined ? "" : displayValue(editing.draft),
     validate: (value) => {
       const parsed = parseSettingValue(spec, value ?? "");
@@ -159,7 +161,7 @@ async function editText(session: Session, editing: EditingState): Promise<void> 
 }
 
 /** Open the focused row on the value this editor's file gives it, or say why it does not open. */
-function openFocused(session: Session): EditingState | undefined {
+export function openFocused(session: Session): EditingState | undefined {
   const reduced = editorReducer(session.state, { type: "open" });
   if (reduced.mode === "browsing") {
     session.status = reduced.reason;

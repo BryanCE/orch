@@ -487,7 +487,7 @@ async function launchSettingsEditor(services: Services, session: SettingsSession
     prompts: async (change) => await callDaemon(services, "prompt-entries", { host: session.host, project, change: change.kind === "set" && session.host !== null ? { ...change, base: null } : change }),
   };
   try {
-    await runSettingsEditor(layers, saveMode, setupProbes(services, session.host).offers);
+    await runSettingsEditor(layers, saveMode, setupProbes(services, session.host).offers, { input: process.stdin, output: process.stdout });
   } catch (error: unknown) {
     die(errorMessage(error));
   }

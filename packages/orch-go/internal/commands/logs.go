@@ -2,12 +2,11 @@ package commands
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
-	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -97,14 +96,8 @@ func selectedRecords(ctx context.Context, services types.Services, options types
 	if err != nil {
 		return nil, nil, err
 	}
-	encoded, err := json.Marshal(answer.Reading)
+	reading, err := answer.Reading.AsLog()
 	if err != nil {
-		return nil, nil, err
-	}
-	var reading struct {
-		Records []orchd.LogRecord `json:"records"`
-	}
-	if err := json.Unmarshal(encoded, &reading); err != nil {
 		return nil, nil, err
 	}
 	return answer.Host, reading.Records, nil

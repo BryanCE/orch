@@ -8,7 +8,7 @@ import { commitPick } from "./save.ts";
 /** Pick the council's members harness by harness, from the models each one lists and may
  *  launch, so the row never takes a model `models.allowed` would refuse. */
 export async function editLineup(session: Session, offers: HarnessOffers, editing: EditingState): Promise<void> {
-  process.stdout.write(CLEAR_SCREEN);
+  session.terminal.output.write(CLEAR_SCREEN);
   const current = editTarget(session).current();
   return commitPick(session, editing, await resolveCouncilModels(current, offers, current.enabled.adapters));
 }

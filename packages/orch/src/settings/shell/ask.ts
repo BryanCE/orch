@@ -6,12 +6,12 @@ import { screenOf } from "./state.ts";
 
 /** The settings screen at the terminal's size, with a prompt's overlay and key bar on it. */
 export function promptFrame(session: Session, overlay: readonly string[] | undefined, keybar: string): string {
-  return settingsFrame(screenOf(session), getColumns(process.stdout), getRows(process.stdout), overlay, keybar);
+  return settingsFrame(screenOf(session), getColumns(session.terminal.output), getRows(session.terminal.output), overlay, keybar);
 }
 
 /** A cleared screen and the prompt options for a list of choices. */
-function choiceOptions(choices: readonly string[]): { value: string }[] {
-  process.stdout.write(CLEAR_SCREEN);
+function choiceOptions(session: Session, choices: readonly string[]): { value: string }[] {
+  session.terminal.output.write(CLEAR_SCREEN);
   return choices.map((value) => ({ value }));
 }
 
@@ -23,7 +23,8 @@ export async function askChoice(
   notes?: Readonly<Record<string, string>>,
 ): Promise<string | null> {
   const prompt = new SelectPrompt<{ value: string }>({
-    options: choiceOptions(choices),
+    ...session.terminal,
+    options: choiceOptions(session, choices),
     ...(initial !== undefined && choices.includes(initial) ? { initialValue: initial } : {}),
     render() {
       return promptFrame(session, selectOverlay(choices, this.cursor, notes), SELECT_KEYBAR);
@@ -40,7 +41,8 @@ export async function askMulti(
   initial: readonly string[],
 ): Promise<string[] | null> {
   const prompt = new MultiSelectPrompt<{ value: string }>({
-    options: choiceOptions(choices),
+    ...session.terminal,
+    options: choiceOptions(session, choices),
     initialValues: [...initial],
     required: false,
     render() {
@@ -71,8 +73,9 @@ export async function askValue(
   example: string | undefined,
   refusal: (value: string) => string | undefined = (value) => value.trim() ? undefined : `${label} needs a value`,
 ): Promise<string | null> {
-  process.stdout.write(CLEAR_SCREEN);
+  session.terminal.output.write(CLEAR_SCREEN);
   const prompt = new TextPrompt({
+    ...session.terminal,
     initialUserInput: initial,
     validate: (value) => refusal(value ?? ""),
     render() {

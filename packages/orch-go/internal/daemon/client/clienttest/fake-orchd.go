@@ -160,7 +160,7 @@ func (f *Fake) Sent() []string {
 	sent := append([]string{}, f.sent...)
 	if f.mode == ModeAnswers {
 		for i, line := range sent {
-			sent[i] = withoutCaller(line)
+			sent[i] = recordedLine(line)
 		}
 	}
 	return sent
@@ -171,9 +171,9 @@ func (f *Fake) Sent() []string {
 // both differ on every run and in every port.
 var markedParams = map[string]string{"caller": "<caller>", "cwd": "<cwd>"}
 
-// withoutCaller is a request line as a case records it: its keys sorted, and each param of markedParams
+// recordedLine is a request line as a case records it: its keys sorted, and each param of markedParams
 // replaced by its mark.
-func withoutCaller(line string) string {
+func recordedLine(line string) string {
 	request, err := schema.Decode([]byte(line))
 	if err != nil || request == nil || request.Kind != schema.Object {
 		return line

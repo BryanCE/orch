@@ -3,20 +3,18 @@ package shell
 import (
 	"context"
 	"fmt"
-	"os"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/setup"
 	"github.com/BryanCE/orch/packages/orch-go/internal/setup/composition"
-	"github.com/BryanCE/orch/packages/orch-go/internal/tui"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 // EditModels picks each enabled harness's default and allowed models from what the harness lists,
 // the same picker orch settings models runs, so a model row never takes a name no harness knows.
 func EditModels(ctx context.Context, session *Session, offers composition.HarnessOffers, editing types.EditingState) error {
-	fmt.Fprint(os.Stdout, tui.ClearScreen)
+	clearScreen(session.Terminal)
 	target := EditTarget(session)
 	current, err := target.Current()
 	if err != nil {

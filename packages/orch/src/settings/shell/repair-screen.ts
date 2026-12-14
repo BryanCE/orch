@@ -7,15 +7,15 @@ import { repairFrame } from "../view.ts";
 import { settingsDefectsIn } from "../defects.ts";
 import { createRepairState, plannedRepairs, repairReducer } from "../repair.ts";
 import { applySettingsRepairs } from "../write.ts";
-import type { SettingsLayers } from "./state.ts";
+import type { SettingsLayers, ShellTerminal } from "./state.ts";
 
 /** The keys the repair screen answers to, and what each one chooses. */
 const REPAIR_KEYS: Record<string, RepairChoice> = { r: "rename", s: "set", d: "drop", l: "leave" };
 
 /** One repair pass: choose an action per defect until Enter saves or Escape leaves. */
-async function repairOnce(state: RepairState, file: string, status: string | undefined): Promise<RepairState | null> {
+async function repairOnce(terminal: ShellTerminal, state: RepairState, file: string, status: string | undefined): Promise<RepairState | null> {
   const session = { state, status };
-  process.stdout.write(CLEAR_SCREEN);
+  terminal.output.write(CLEAR_SCREEN);
   const screen = (): RepairScreen => ({
     file,
     defects: session.state.defects,
@@ -24,7 +24,8 @@ async function repairOnce(state: RepairState, file: string, status: string | und
     status: session.state.reason ?? session.status,
   });
   const prompt = new Prompt<undefined>({
-    render: () => repairFrame(screen(), getColumns(process.stdout), getRows(process.stdout)),
+    ...terminal,
+    render: () => repairFrame(screen(), getColumns(terminal.output), getRows(terminal.output)),
   }, false);
   prompt.on("key", (char, info) => {
     if (info.name === "return" || info.name === "escape") return;
@@ -50,14 +51,14 @@ async function repairOnce(state: RepairState, file: string, status: string | und
  * letter off a real one holds a value they typed, and orch is not entitled to decide it
  * was junk.
  */
-export async function repairSettingsFile(layers: SettingsLayers): Promise<boolean> {
+export async function repairSettingsFile(layers: SettingsLayers, terminal: ShellTerminal): Promise<boolean> {
   const manager = layers.global;
   const file = manager.file;
   let status: string | undefined;
   for (;;) {
     const defects = settingsDefectsIn(manager.text());
     if (defects.length === 0) return true;
-    const chosen = await repairOnce(createRepairState(defects), file, status);
+    const chosen = await repairOnce(terminal, createRepairState(defects), file, status);
     if (chosen === null) return false;
     const repairs = plannedRepairs(chosen);
     if (repairs.length === 0) {

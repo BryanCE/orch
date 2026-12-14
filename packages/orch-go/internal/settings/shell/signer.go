@@ -1,10 +1,8 @@
 package shell
 
 import (
-	"bufio"
 	"context"
 	"fmt"
-	"os"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/tui"
@@ -39,42 +37,42 @@ func EditSigner(ctx context.Context, session *Session) error {
 	if picked == nil || *picked == shownChoice || !IsSignerChoice(*picked) {
 		return ReloadRows(session, GrantSignerKey)
 	}
-	fmt.Fprint(os.Stdout, tui.ExitAltScreen)
-	resume := suspendConsole()
-	status, setErr := signer.Set(types.SigningChoice(*picked))
-	if setErr == nil {
-		session.Status = &status
-		setErr = shown(ctx, fmt.Sprintf("\n✓ %s\n", status))
-	}
-	if setErr != nil {
+	terminal := session.Terminal
+	terminal.Write(tui.ExitAltScreen)
+	err = terminal.Plain(func() error {
+		status, setErr := signer.Set(types.SigningChoice(*picked))
+		if setErr == nil {
+			session.Status = &status
+			setErr = shown(ctx, terminal, fmt.Sprintf("\n✓ %s\n", status))
+		}
+		if setErr == nil {
+			return nil
+		}
 		message := fmt.Sprintf("%s: %s", GrantSignerKey, util.ErrorMessage(setErr))
 		session.Status = &message
-		if err := shown(ctx, fmt.Sprintf("\n✗ %s\n", message)); err != nil {
-			fmt.Fprint(os.Stdout, tui.EnterAltScreen)
-			if resumeErr := resume(); resumeErr != nil {
-				return resumeErr
-			}
-			return err
-		}
-	}
-	fmt.Fprint(os.Stdout, tui.EnterAltScreen)
-	if err := resume(); err != nil {
+		return shown(ctx, terminal, fmt.Sprintf("\n✗ %s\n", message))
+	})
+	terminal.Write(tui.EnterAltScreen)
+	if err != nil {
 		return err
 	}
 	return ReloadRows(session, GrantSignerKey)
 }
 
 // shown leaves the outcome on the plain terminal, beside garm's prompt, until the human goes back.
-func shown(ctx context.Context, outcome string) error {
-	if _, err := fmt.Fprint(os.Stdout, outcome); err != nil {
-		return err
-	}
+func shown(ctx context.Context, terminal Terminal, outcome string) error {
+	terminal.Write(outcome)
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if _, err := fmt.Fprint(os.Stdout, "Press enter to go back to orch settings. "); err != nil {
-		return err
+	terminal.Write("Press enter to go back to orch settings. ")
+	for {
+		key, err := terminal.ReadKey()
+		if err != nil {
+			return err
+		}
+		if key.Name == "return" {
+			return nil
+		}
 	}
-	_, err := bufio.NewReader(os.Stdin).ReadString('\n')
-	return err
 }

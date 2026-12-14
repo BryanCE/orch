@@ -1,0 +1,42 @@
+package shell
+
+import (
+	"context"
+	"fmt"
+	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/setup/composition"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+)
+
+// scriptedRun is a scripted terminal typing keys, and layers over text: what one whole-screen case runs on.
+func scriptedRun(t *testing.T, call parity.Call) (SettingsLayers, *scriptedTerminal) {
+	t.Helper()
+	keys := parity.Arg[[]string](t, call, 1)
+	typed := make([]Key, len(keys))
+	for i, key := range keys {
+		typed[i] = scriptKey(key)
+	}
+	return layersOver(parity.Arg[string](t, call, 0)), scripted(typed...)
+}
+
+// errorText is err's message, or nil for none: how a case records an error.
+func errorText(err error) *string {
+	if err == nil {
+		return nil
+	}
+	text := err.Error()
+	return &text
+}
+
+func TestRunSettingsEditorParity(t *testing.T) {
+	offers := func(context.Context, []types.AdapterId) ([]composition.HarnessOffer, error) { return nil, nil }
+	for _, call := range parity.Calls(t, "scripts/parity/settings/shell/index.ts") {
+		t.Run(fmt.Sprint(call.Args), func(t *testing.T) {
+			layers, terminal := scriptedRun(t, call)
+			err := RunSettingsEditor(t.Context(), layers, GlobalSaveMode{}, offers, terminal)
+			parity.Same(t, call, map[string]any{"error": errorText(err), "text": layers.Global.Text(), "keysLeft": len(terminal.keys)})
+		})
+	}
+}

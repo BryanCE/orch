@@ -4,6 +4,7 @@
 // scripts/check-layers.ts).
 import { spawnSync } from "node:child_process";
 import { garmBinary, garmEnv } from "./binary.ts";
+import type { GarmCommand, GarmExit, GarmRunner } from "./binary.ts";
 import type { OrchDir } from "../../types/core.ts";
 import type { SignerKind } from "../../types/store.ts";
 
@@ -19,11 +20,17 @@ export interface GuardSigner {
 /** Run garm's `verb` as `signer`, `input` on its stdin, and return what it prints. Throws
  *  when it cannot run, when the human did not sign, or when it refused: its reason is on the
  *  terminal already. */
-export function runGuard(orchDir: OrchDir, verb: "enroll" | "sign" | "forget", signer: GuardSigner, input = ""): string {
+const startOnTerminal: GarmRunner = (command: GarmCommand): GarmExit => {
+  const run = spawnSync(command.binary, command.args, { input: command.input, encoding: "utf8", stdio: ["pipe", "pipe", "inherit"], env: command.env });
+  if (run.error !== undefined) return { kind: "unstarted", message: run.error.message };
+  return { kind: "exited", status: run.status, stdout: run.stdout, stderr: "" };
+};
+
+export function runGuard(orchDir: OrchDir, verb: "enroll" | "sign" | "forget", signer: GuardSigner, input = "", run: GarmRunner = startOnTerminal): string {
   const binary = garmBinary();
-  const run = spawnSync(binary, [verb, "--signer", signer.kind, "--key-name", signer.keyName], { input, encoding: "utf8", stdio: ["pipe", "pipe", "inherit"], env: garmEnv(orchDir) });
-  if (run.error !== undefined) throw new Error(`orch cannot run its garm at ${binary}: ${run.error.message}`);
-  if (run.status === GUARD_CANCELLED) throw new Error("not approved: you did not sign.");
-  if (run.status !== 0) throw new Error("garm refused: its reason is above.");
-  return run.stdout.trim();
+  const result = run({ binary, args: [verb, "--signer", signer.kind, "--key-name", signer.keyName], input, env: garmEnv(orchDir) });
+  if (result.kind === "unstarted") throw new Error(`orch cannot run its garm at ${binary}: ${result.message}`);
+  if (result.status === GUARD_CANCELLED) throw new Error("not approved: you did not sign.");
+  if (result.status !== 0) throw new Error("garm refused: its reason is above.");
+  return result.stdout.trim();
 }

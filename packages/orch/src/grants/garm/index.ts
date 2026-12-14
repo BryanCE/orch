@@ -14,6 +14,7 @@ import { type GrantAction, type GrantSigner, type SignerKind } from "../../types
 import type { EnrolledKey, GrantRequest } from "../../protocol/shapes/grants.ts";
 import { GuardRefusal } from "../refusal.ts";
 import { garmBinary, garmEnv } from "./binary.ts";
+import type { GarmCommand, GarmExit, GarmRunner } from "./binary.ts";
 
 const ACTION = z.object({ kind: z.string(), params: z.record(z.string(), z.string()) });
 const REQUEST = z.object({ id: z.string(), action: ACTION, by: z.string().nullable(), at: z.number() });
@@ -42,10 +43,10 @@ const SET_SIGNING = z.discriminatedUnion("state", [
 
 /** One call to garm, its answer parsed by `shape`. Throws a GuardRefusal when it refuses, and
  *  an Error when it cannot answer. */
-function call<T>(orchDir: OrchDir, settings: GrantSettings, body: Readonly<Record<string, unknown>>, shape: z.ZodType<T>): T {
+function call<T>(runner: GarmRunner, orchDir: OrchDir, body: Readonly<Record<string, unknown>>, shape: z.ZodType<T>): T {
   const binary = garmBinary();
-  const run = spawnSync(binary, ["call"], { input: JSON.stringify(body), encoding: "utf8", env: garmEnv(orchDir), timeout: settings.call_timeout_ms });
-  if (run.error !== undefined) throw new Error(`orchd cannot run garm at ${binary}: ${run.error.message}`);
+  const run = runner({ binary, args: ["call"], input: JSON.stringify(body), env: garmEnv(orchDir) });
+  if (run.kind === "unstarted") throw new Error(`orchd cannot run garm at ${binary}: ${run.message}`);
   if (run.status !== 0) throw new Error(`garm failed: ${run.stderr.trim()}`);
   const answer = ANSWER.parse(JSON.parse(run.stdout));
   if ("refused" in answer) throw new GuardRefusal(answer.refused.code, answer.refused.message);
@@ -72,8 +73,16 @@ export interface Garm extends Omit<GrantLayerGuard, "signing" | "signer"> {
   setSigning(to: SignerKind | "off", key: EnrolledKey | null): { readonly state: "needs-approval"; readonly requestId: string } | { readonly state: "ready"; readonly keyName: string } | { readonly state: "set"; readonly signing: GarmSigning };
 }
 
-export function garmOf(orchDir: OrchDir, settings: GrantSettings): Garm {
-  const ask = <T>(body: Readonly<Record<string, unknown>>, shape: z.ZodType<T>): T => call(orchDir, settings, body, shape);
+function startCall(timeoutMs: number): GarmRunner {
+  return (command: GarmCommand): GarmExit => {
+    const run = spawnSync(command.binary, command.args, { input: command.input, encoding: "utf8", env: command.env, timeout: timeoutMs });
+    if (run.error !== undefined) return { kind: "unstarted", message: run.error.message };
+    return { kind: "exited", status: run.status, stdout: run.stdout, stderr: run.stderr };
+  };
+}
+
+export function garmOf(orchDir: OrchDir, settings: GrantSettings, run: GarmRunner = startCall(settings.call_timeout_ms)): Garm {
+  const ask = <T>(body: Readonly<Record<string, unknown>>, shape: z.ZodType<T>): T => call(run, orchDir, body, shape);
   const request = (action: GrantAction, by: string | null, reuse: boolean): GrantRequest => {
     const asked = ask({ op: "request", action, by, reuse }, ASKED).request;
     return { id: asked.id, kind: action.kind, params: asked.action.params, requestedBy: asked.by, requestedAt: asked.at };

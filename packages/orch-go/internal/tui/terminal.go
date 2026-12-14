@@ -27,6 +27,9 @@ type Terminal interface {
 	Rows() int
 	Write(text string)
 	ReadKey() (Key, error)
+	// Plain runs run with the keyboard in the mode it had before the terminal was opened, for a
+	// program that reads it as a plain terminal, and puts the terminal's own mode back after.
+	Plain(run func() error) error
 }
 
 // DefaultColumns and DefaultRows are the size @clack/core assumes for a screen that reports none.
@@ -59,13 +62,16 @@ func OpenTerminal() (Terminal, func(), error) {
 	if err != nil {
 		return nil, func() {}, err
 	}
-	return &consoleTerminal{in: bufio.NewReader(os.Stdin), out: os.Stdout}, restore, nil
+	terminal := &consoleTerminal{in: bufio.NewReader(os.Stdin), out: os.Stdout, restore: restore}
+	return terminal, func() { terminal.restore() }, nil
 }
 
 // consoleTerminal reads keys from a raw-mode input and writes to the screen.
 type consoleTerminal struct {
 	in  *bufio.Reader
 	out *os.File
+	// restore puts the keyboard back in the mode it had before the terminal took it.
+	restore func()
 }
 
 func (c *consoleTerminal) size() (int, int) {
@@ -89,6 +95,18 @@ func (c *consoleTerminal) Rows() int {
 func (c *consoleTerminal) Write(text string) { _, _ = io.WriteString(c.out, text) }
 
 func (c *consoleTerminal) ReadKey() (Key, error) { return readKey(c.in) }
+
+func (c *consoleTerminal) Plain(run func() error) error {
+	c.restore()
+	c.restore = func() {}
+	err := run()
+	restore, rawErr := SetRawMode(os.Stdin)
+	if rawErr != nil {
+		return rawErr
+	}
+	c.restore = restore
+	return err
+}
 
 // readKey decodes the next key from raw terminal input, skipping bytes that make no key.
 func readKey(reader *bufio.Reader) (Key, error) {

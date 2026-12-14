@@ -212,6 +212,17 @@ type Session struct {
 	Queued *QueuedWrite
 	Layers SettingsLayers
 	Save   SaveMode
+	// Terminal is the keyboard and the screen the prompts run on.
+	Terminal Terminal
+}
+
+// OpenSession is a session over layers: every row as it stands, the first one focused, nothing typed.
+func OpenSession(layers SettingsLayers, save SaveMode, terminal Terminal) (*Session, error) {
+	entries, err := LoadEntries(layers)
+	if err != nil {
+		return nil, err
+	}
+	return &Session{State: settings.CreateEditorState(entries), Layers: layers, Save: save, Terminal: terminal}, nil
 }
 
 // EditTarget is the file every edit, clear and allow writes, and whose values an edit starts from.

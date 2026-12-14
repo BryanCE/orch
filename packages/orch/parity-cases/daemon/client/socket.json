@@ -94,7 +94,7 @@
           "files": {}
         },
         "<dir>/line-accept/orchd.sock",
-        100
+        5000
       ],
       "result": {
         "value": "{\"kind\":\"reply\",\"id\":1,\"result\":{\"ok\":true}}",
@@ -131,7 +131,7 @@
           "files": {}
         },
         "<dir>/line-no-server/orchd.sock",
-        100
+        5000
       ],
       "result": {
         "sent": []
@@ -152,7 +152,7 @@
             "state": "working"
           }
         },
-        100
+        5000
       ],
       "result": {
         "value": {
@@ -178,7 +178,7 @@
             "state": "working"
           }
         },
-        100
+        5000
       ],
       "result": {
         "sent": [
@@ -201,7 +201,7 @@
             "state": "working"
           }
         },
-        100
+        5000
       ],
       "result": {
         "sent": [
@@ -247,7 +247,7 @@
             "state": "working"
           }
         },
-        100
+        5000
       ],
       "result": {
         "value": {
@@ -273,7 +273,7 @@
             "state": "working"
           }
         },
-        100
+        5000
       ],
       "result": {
         "sent": []
@@ -294,7 +294,7 @@
             "state": "working"
           }
         },
-        100
+        5000
       ],
       "result": {
         "value": {
@@ -323,7 +323,7 @@
             "state": "working"
           }
         },
-        100
+        5000
       ],
       "result": {
         "value": {
@@ -349,7 +349,7 @@
             "state": "working"
           }
         },
-        100
+        5000
       ],
       "result": {
         "value": {
@@ -373,7 +373,7 @@
             "state": "working"
           }
         },
-        100
+        5000
       ],
       "result": {
         "value": true,
@@ -397,7 +397,7 @@
             "state": "working"
           }
         },
-        100
+        5000
       ],
       "result": {
         "value": false,
@@ -422,7 +422,7 @@
           }
         },
         {
-          "timeoutMs": 100,
+          "timeoutMs": 5000,
           "waitMs": 0,
           "pollMs": 5
         }
@@ -447,7 +447,7 @@
           }
         },
         {
-          "timeoutMs": 100,
+          "timeoutMs": 5000,
           "waitMs": 0,
           "pollMs": 5
         }

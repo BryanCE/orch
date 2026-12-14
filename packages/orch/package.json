@@ -17,7 +17,6 @@
     "check:parity": "bun scripts/check-parity.ts",
     "check:parity-cases": "bun scripts/parity-cases.ts",
     "check:timers": "bun scripts/check-timers.ts",
-    "parity:stamp": "bun scripts/check-parity.ts --stamp",
     "parity:cases": "bun scripts/parity-cases.ts --write",
     "check:protocol": "bun scripts/protocol/export.ts --check && bun scripts/protocol/store-schema.ts --check && bun scripts/protocol/settings-schema.ts --check",
     "protocol": "bun scripts/protocol/export.ts && bun scripts/protocol/store-schema.ts && bun scripts/protocol/settings-schema.ts",

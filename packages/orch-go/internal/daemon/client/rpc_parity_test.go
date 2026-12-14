@@ -21,7 +21,7 @@ func TestRpcParity(t *testing.T) {
 				t.Fatal(err)
 			}
 			fake := clienttest.Serve(t, dir, clienttest.Mode(mode), "unix")
-			value, err := RpcCall(t.Context(), dir, wire.AckCall(wire.AckParams{Id: name}), 100)
+			value, err := RpcCall(t.Context(), dir, wire.AckCall(wire.AckParams{Id: name}), 5000)
 			fakeSent := fake.Sent()
 			fake.Close()
 			if err != nil {

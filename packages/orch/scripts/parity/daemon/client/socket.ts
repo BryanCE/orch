@@ -54,7 +54,13 @@ async function waitFor(ready: () => boolean): Promise<void> {
 }
 
 const report: ParamsOf<"report-status"> = { key: "agent-one", status: { state: "working" } };
-const timing = { timeoutMs: 100, waitMs: 0, pollMs: 5 };
+/** How long a case waits on a fake that answers: long enough for a machine under load, so the
+ *  recorded result never depends on how busy the machine was. */
+const ANSWERED_MS = 5000;
+/** How long a case waits on a fake that never answers: only as long as it takes to show the timeout. */
+const SILENT_MS = 100;
+const waitOn = (serve: FakeMode | null): number => (serve === "silent" ? SILENT_MS : ANSWERED_MS);
+const timing = { timeoutMs: ANSWERED_MS, waitMs: 0, pollMs: 5 };
 
 const base = mkdtempSync(join(tmpdir(), "orch-parity-socket-"));
 try {
@@ -87,7 +93,7 @@ try {
   for (const [name, serve] of [["line-accept", "accept"], ["line-silent", "silent"], ["line-no-server", null]] as const) {
     const s = scenario(base, name, {}, serve);
     calls.push(await callAsync("requestJsonLine", (recorded: Scenario, endpoint: string, timeoutMs: number) =>
-      withFake(recorded, () => requestJsonLine(endpoint, payload, timeoutMs)), s, join(s.dir, "orchd.sock"), 100));
+      withFake(recorded, () => requestJsonLine(endpoint, payload, timeoutMs)), s, join(s.dir, "orchd.sock"), waitOn(serve)));
   }
 
   // The one request the daemon answers, found through its files.
@@ -101,7 +107,7 @@ try {
   ];
   for (const [, s] of requestCases) {
     calls.push(await callAsync("requestOnce", (recorded: Scenario, params: ParamsOf<"report-status">, timeoutMs: number) =>
-      withFake(recorded, () => requestOnce(orchDirAt(recorded.dir), "report-status", params, timeoutMs)), s, report, 100));
+      withFake(recorded, () => requestOnce(orchDirAt(recorded.dir), "report-status", params, timeoutMs)), s, report, waitOn(s.serve)));
   }
 
   // The outcome of one request: its result, a refusal, or no endpoint answering.
@@ -112,14 +118,14 @@ try {
   ];
   for (const [, s] of outcomeCases) {
     calls.push(await callAsync("requestOutcome", (recorded: Scenario, params: ParamsOf<"report-status">, timeoutMs: number) =>
-      withFake(recorded, () => requestOutcome(orchDirAt(recorded.dir), "report-status", params, timeoutMs)), s, report, 100));
+      withFake(recorded, () => requestOutcome(orchDirAt(recorded.dir), "report-status", params, timeoutMs)), s, report, waitOn(s.serve)));
   }
 
   // The report helpers, one attempt each.
   for (const [name, serve] of [["report-accept", "accept"], ["report-refuse", "refuse"]] as const) {
     const s = scenario(base, name, {}, serve);
     calls.push(await callAsync("reportOnce", (recorded: Scenario, params: ParamsOf<"report-status">, timeoutMs: number) =>
-      withFake(recorded, () => reportOnce(orchDirAt(recorded.dir), "report-status", params, timeoutMs)), s, report, 100));
+      withFake(recorded, () => reportOnce(orchDirAt(recorded.dir), "report-status", params, timeoutMs)), s, report, waitOn(serve)));
   }
   for (const [name, serve] of [["until-accept", "accept"], ["until-refuse", "refuse"]] as const) {
     const s = scenario(base, name, {}, serve);

@@ -7,6 +7,9 @@ import type { FakeMode } from "./fake-orchd.ts";
 import { orchDirAt } from "../../../../src/orch-dir.ts";
 import { rpcCall } from "../../../../src/daemon/client/rpc.ts";
 
+/** How long a call waits on the fake, which always answers: long enough for a machine under load. */
+const ANSWERED_MS = 5000;
+
 const base = mkdtempSync(join(tmpdir(), "orch-parity-rpc-"));
 try {
   const calls: ParityCall[] = [];
@@ -18,7 +21,7 @@ try {
       const fake = await serveOrchd(callDir, callMode, "unix");
       try {
         try {
-          const value = await rpcCall(callOrchDir, "ack", { id: callName }, 100);
+          const value = await rpcCall(callOrchDir, "ack", { id: callName }, ANSWERED_MS);
           return { value, sent: fake.sent() };
         } catch (error) {
           return { error: error instanceof Error ? error.message : String(error), sent: fake.sent() };

@@ -14,6 +14,9 @@ import { serveOrchd } from "./fake-orchd.ts";
 
 const { logger } = recordingLogger();
 
+/** How long the link waits on the fake orchd, which always answers: long enough for a machine under load. */
+const ANSWERED_MS = 5000;
+
 const base = mkdtempSync(join(tmpdir(), "orch-parity-serve-"));
 try {
   const calls: ParityCall[] = [];
@@ -35,8 +38,8 @@ try {
         orchDir,
         origin,
         logger,
-        connectTimeoutMs: 100,
-        dial: () => connectDaemon(orchDir, 100),
+        connectTimeoutMs: ANSWERED_MS,
+        dial: () => connectDaemon(orchDir, ANSWERED_MS),
       });
       await receivedHello;
       input.end();

@@ -27,7 +27,6 @@
     "laws:garm": "bun --filter garm laws",
     "protocol": "bun --filter @bryance/orch protocol && bun --filter orch-go protocol && bun --filter acp-go protocol",
     "dupes:prune": "bun --filter orch-go dupes:prune",
-    "parity:stamp": "bun --cwd=packages/orch run parity:stamp",
     "parity:cases": "bun --cwd=packages/orch run parity:cases",
     "db:gen": "bun --filter @bryance/orch db:gen",
     "db:gen:dry": "bun --filter @bryance/orch db:gen:dry",

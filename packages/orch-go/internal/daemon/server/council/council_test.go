@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
 	"reflect"
 	"strings"
 	"testing"
@@ -111,7 +112,9 @@ func TestProblemOutcomeIsAProblem(t *testing.T) {
 
 func TestScoreFinishedRunLeavesAStillRunningRunAlone(t *testing.T) {
 	run := orchd.RunRecord{State: "running", DispatchId: "d", AgentKey: "k"}
-	if err := ScoreFinishedRun(context.Background(), nil, presence.NewBook(func(error) {}), run, time.Now()); err != nil {
+	dir := t.TempDir()
+	handle := storetest.Handle(t, dir)
+	if err := ScoreFinishedRun(context.Background(), handle.Get(), presence.NewBook(handle, types.OrchDir(dir), func(error) {}), run, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 }

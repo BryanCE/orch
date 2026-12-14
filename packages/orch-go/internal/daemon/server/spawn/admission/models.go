@@ -14,7 +14,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
-	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
@@ -193,7 +192,7 @@ func pinnedExtension(ctx context.Context, state *server.DaemonState, settings ty
 		return shared.SpawnExtension(adapter, chosen, settings.Timeouts.AdapterCommandMS, refusal.NewSpawnRefusalError)
 	}
 	db := state.Store.Get()
-	target, err := links.NormalizeControlTarget(ctx, db, *agent)
+	target, err := links.NormalizeControlTarget(ctx, db, state.Presence, *agent)
 	if err != nil {
 		return types.ExtensionRole{}, err
 	}

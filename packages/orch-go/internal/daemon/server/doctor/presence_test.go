@@ -2,6 +2,7 @@ package doctor
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
 	"math"
 	"os"
 	"path/filepath"
@@ -10,7 +11,6 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
-	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -47,11 +47,8 @@ func TestPresenceDoctorParity(t *testing.T) {
 	ctx := context.Background()
 	dir := t.TempDir()
 	calls := parity.Calls(t, "scripts/parity/daemon/server/doctor/presence.ts", dir)
-	db, err := store.Open(ctx, dir, time.Second)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = db.Close() }()
+	handle := storetest.Handle(t, dir)
+	db := handle.Get()
 	for _, call := range calls {
 		switch call.Fn {
 		case "CheckMalformedPresenceRecords":
@@ -65,7 +62,7 @@ func TestPresenceDoctorParity(t *testing.T) {
 			parity.Same(t, call, checkUnscopedTasks(ctx, db, now))
 		case "CheckDeadAgents":
 			now := time.UnixMilli(int64(parity.Arg[float64](t, call, 0)))
-			got, err := checkDeadAgents(ctx, db, presence.NewBook(func(error) {}), now)
+			got, err := checkDeadAgents(ctx, db, presence.NewBook(handle, types.OrchDir(dir), func(error) {}), now)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -79,17 +76,14 @@ func TestPresenceDoctorParity(t *testing.T) {
 func TestPresenceDoctorEmptyStore(t *testing.T) {
 	ctx := context.Background()
 	dir := t.TempDir()
-	db, err := store.Open(ctx, dir, time.Second)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = db.Close() }()
+	handle := storetest.Handle(t, dir)
+	db := handle.Get()
 	now := time.UnixMilli(2_000_000_000_000)
 	unscoped := checkUnscopedTasks(ctx, db, now)
 	if unscoped.Status != types.CheckStatusOk || unscoped.Detail != "no unscoped tasks" {
 		t.Fatalf("unscoped result = %#v", unscoped)
 	}
-	dead, err := checkDeadAgents(ctx, db, presence.NewBook(func(error) {}), now)
+	dead, err := checkDeadAgents(ctx, db, presence.NewBook(handle, types.OrchDir(dir), func(error) {}), now)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -3,13 +3,13 @@ package doctor
 import (
 	"context"
 	"errors"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
 	"reflect"
 	"testing"
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	orchsettings "github.com/BryanCE/orch/packages/orch-go/internal/settings"
-	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -134,15 +134,13 @@ func TestRefreshStaleShimsRefreshesNothingWithoutSettings(t *testing.T) {
 func TestRunDoctorWithNoSettingsReportsEveryCheckItCanRun(t *testing.T) {
 	ctx := context.Background()
 	dir := t.TempDir()
-	db, err := store.Open(ctx, dir, time.Second)
-	if err != nil {
-		t.Fatal(err)
-	}
+	handle := storetest.Handle(t, dir)
+	db := handle.Get()
 	none := func(string) *string { return nil }
 	handler := orchsettings.CreateSettingsHandler(orchsettings.FileSettingsManager(types.OrchDir(dir)), func(string) {})
 	t.Cleanup(handler.Stop)
 	services := DoctorContext{
-		OrchDir: types.OrchDir(dir), SettingsFor: handler.ForProject, Project: t.TempDir(), Store: db, Presence: presence.NewBook(func(error) {}), Lookup: none, HostOS: "linux",
+		OrchDir: types.OrchDir(dir), SettingsFor: handler.ForProject, Project: t.TempDir(), Store: db, Presence: presence.NewBook(handle, types.OrchDir(dir), func(error) {}), Lookup: none, HostOS: "linux",
 		Getenv: func(string) string { return "" }, TempDir: t.TempDir(), Home: t.TempDir(),
 		Alive: func(int64) bool { return false }, Now: time.Now,
 	}

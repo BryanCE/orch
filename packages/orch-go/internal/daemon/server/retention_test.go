@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
 	"os"
 	"strings"
 	"testing"
@@ -15,19 +16,15 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/units"
 )
 
-func openRetentionStore(t *testing.T) (types.OrchDir, *store.Store) {
+func openRetentionStore(t *testing.T) (types.OrchDir, *store.Store, *presence.Book) {
 	t.Helper()
 	dir := types.OrchDir(t.TempDir())
-	db, err := store.Open(context.Background(), string(dir), time.Second)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
-	return dir, db
+	handle := storetest.Handle(t, string(dir))
+	return dir, handle.Get(), presence.NewBook(handle, dir, func(error) {})
 }
 
 func TestSweepExpiredRowsRemovesAnExpiredLog(t *testing.T) {
-	dir, db := openRetentionStore(t)
+	dir, db, book := openRetentionStore(t)
 	file := log.LogFile(dir)
 	if err := os.WriteFile(file, []byte("{}\n"), 0o600); err != nil {
 		t.Fatal(err)
@@ -36,7 +33,7 @@ func TestSweepExpiredRowsRemovesAnExpiredLog(t *testing.T) {
 	if err := os.Chtimes(file, old, old); err != nil {
 		t.Fatal(err)
 	}
-	counts := SweepExpiredRows(context.Background(), dir, db, presence.NewBook(func(error) {}), registry.NewRegistryOf(), SweepSettings{Retention: types.OrchSettingsRetention{QueueDays: 1, EventsDays: 1, RunsDays: 1, OutboxDays: 1, ControlOutcomesDays: 1, LogsDays: 1}}, time.Now(), nil)
+	counts := SweepExpiredRows(context.Background(), dir, db, book, registry.NewRegistryOf(), SweepSettings{Retention: types.OrchSettingsRetention{QueueDays: 1, EventsDays: 1, RunsDays: 1, OutboxDays: 1, ControlOutcomesDays: 1, LogsDays: 1}}, time.Now(), nil)
 	if counts.Logs != 1 {
 		t.Fatalf("logs swept = %d, want 1", counts.Logs)
 	}
@@ -46,24 +43,24 @@ func TestSweepExpiredRowsRemovesAnExpiredLog(t *testing.T) {
 }
 
 func TestSweepExpiredRowsRemovesAnOversizedLog(t *testing.T) {
-	dir, db := openRetentionStore(t)
+	dir, db, book := openRetentionStore(t)
 	file := log.LogFile(dir)
 	if err := os.WriteFile(file, []byte(strings.Repeat("x", orch_log_max_bytes+1)), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	counts := SweepExpiredRows(context.Background(), dir, db, presence.NewBook(func(error) {}), registry.NewRegistryOf(), SweepSettings{Retention: types.OrchSettingsRetention{QueueDays: 1, EventsDays: 1, RunsDays: 1, OutboxDays: 1, ControlOutcomesDays: 1, LogsDays: 1}}, time.Now(), nil)
+	counts := SweepExpiredRows(context.Background(), dir, db, book, registry.NewRegistryOf(), SweepSettings{Retention: types.OrchSettingsRetention{QueueDays: 1, EventsDays: 1, RunsDays: 1, OutboxDays: 1, ControlOutcomesDays: 1, LogsDays: 1}}, time.Now(), nil)
 	if counts.Logs != 1 {
 		t.Fatalf("logs swept = %d, want 1", counts.Logs)
 	}
 }
 
 func TestSweepExpiredRowsKeepsAFreshLog(t *testing.T) {
-	dir, db := openRetentionStore(t)
+	dir, db, book := openRetentionStore(t)
 	file := log.LogFile(dir)
 	if err := os.WriteFile(file, []byte("{}\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	counts := SweepExpiredRows(context.Background(), dir, db, presence.NewBook(func(error) {}), registry.NewRegistryOf(), SweepSettings{Retention: types.OrchSettingsRetention{QueueDays: 1, EventsDays: 1, RunsDays: 1, OutboxDays: 1, ControlOutcomesDays: 1, LogsDays: 1}}, time.Now(), nil)
+	counts := SweepExpiredRows(context.Background(), dir, db, book, registry.NewRegistryOf(), SweepSettings{Retention: types.OrchSettingsRetention{QueueDays: 1, EventsDays: 1, RunsDays: 1, OutboxDays: 1, ControlOutcomesDays: 1, LogsDays: 1}}, time.Now(), nil)
 	if counts != (types.SweepCounts{}) {
 		t.Fatalf("counts = %+v, want none", counts)
 	}

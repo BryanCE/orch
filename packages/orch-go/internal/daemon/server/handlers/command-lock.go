@@ -258,7 +258,7 @@ func ruleLock(state *server.DaemonState, ctx context.Context, db *store.Store, b
 		if own(row) {
 			continue
 		}
-		dead, err := server.HolderIsDead(linked, row)
+		dead, err := server.HolderIsDead(state.Probe, linked, row)
 		if err != nil {
 			return wire.CommandLockResult{}, err
 		}
@@ -294,11 +294,11 @@ func ruleLock(state *server.DaemonState, ctx context.Context, db *store.Store, b
 		return wire.CommandLockResult{}, err
 	}
 	if agent != nil {
-		state, err := lockStateOf(ctx, book, *agent)
+		lockState, err := lockStateOf(ctx, book, *agent)
 		if err != nil {
 			return wire.CommandLockResult{}, err
 		}
-		if state != nil && *state == orchd.AgentStateWaiting {
+		if lockState != nil && *lockState == orchd.AgentStateWaiting {
 			joined := ""
 			for index, pattern := range wanted {
 				if index > 0 {

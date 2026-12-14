@@ -375,7 +375,7 @@ func settleClaimedTasks(ctx context.Context, state *DaemonState, install types.G
 				}
 				result = encoded
 			}
-			settled, err := settleAndReport(ctx, db, install, task.Id, logger, func() (orchd.Task, error) {
+			settled, err := settleAndReport(ctx, state.Wake, db, install, task.Id, logger, func() (orchd.Task, error) {
 				return queue.RecordTaskDone(ctx, db, task.Id, result)
 			})
 			if err != nil {
@@ -472,12 +472,12 @@ func reaskEvent(ctx context.Context, db *store.Store, question store.PendingQues
 	return &asked, nil
 }
 
-func settleAndReport(ctx context.Context, db *store.Store, install types.GlobalSettings, taskID string, logger types.Logger, record func() (orchd.Task, error)) (orchd.Task, error) {
+func settleAndReport(ctx context.Context, wake *WakeSignal, db *store.Store, install types.GlobalSettings, taskID string, logger types.Logger, record func() (orchd.Task, error)) (orchd.Task, error) {
 	settled, err := record()
 	if err != nil {
 		return orchd.Task{}, err
 	}
-	if err := DeliverTaskResult(ctx, state, db, &install, taskID, logger); err != nil {
+	if err := DeliverTaskResult(ctx, wake, db, &install, taskID, logger); err != nil {
 		return orchd.Task{}, err
 	}
 	return settled, nil
@@ -485,7 +485,7 @@ func settleAndReport(ctx context.Context, db *store.Store, install types.GlobalS
 
 func settleError(ctx context.Context, state *DaemonState, install types.GlobalSettings, task orchd.Task, failure string, entry orchd.PresenceEntry, emit emitter, logger types.Logger) error {
 	db := storeOf(state)
-	settled, err := settleAndReport(ctx, db, install, task.Id, logger, func() (orchd.Task, error) {
+	settled, err := settleAndReport(ctx, state.Wake, db, install, task.Id, logger, func() (orchd.Task, error) {
 		return queue.RecordTaskFailure(ctx, db, task.Id, failure)
 	})
 	if err != nil {

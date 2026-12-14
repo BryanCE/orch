@@ -28,6 +28,8 @@ type FleetStatusOptions struct {
 	PackageRoot string
 	// Presence is the presence orchd holds of the agents in the store.
 	Presence *presence.Book
+	// Census holds the backend inventories the fleet is built from.
+	Census *entities.Census
 }
 
 // processLookup returns each agent row's open process, read once on the first row that has one, so a
@@ -105,7 +107,7 @@ func FleetStatus(ctx context.Context, state *DaemonState, caller *string) (orchd
 	if err != nil {
 		return orchd.FleetStatus{}, err
 	}
-	built, err := BuildFleetStatus(ctx, state.Directory, db, settings, FleetStatusOptions{PackageRoot: state.PackageRoot(), Presence: state.Presence, LeaseFacts: &facts, Caller: caller, OnPhase: clock.Lap})
+	built, err := BuildFleetStatus(ctx, state.Directory, db, settings, FleetStatusOptions{PackageRoot: state.PackageRoot(), Presence: state.Presence, Census: state.Census, LeaseFacts: &facts, Caller: caller, OnPhase: clock.Lap})
 	if err != nil {
 		return orchd.FleetStatus{}, err
 	}
@@ -157,7 +159,7 @@ func BuildFleetStatus(ctx context.Context, directory types.OrchDir, db *store.St
 	}
 	processOf := processLookup(ctx, db, views, linkedHosts)
 	phase("index")
-	built, err := entities.BuildEntities(ctx, db, options.Presence, settings, state.Census)
+	built, err := entities.BuildEntities(ctx, db, options.Presence, settings, options.Census)
 	if err != nil {
 		return orchd.FleetStatus{}, err
 	}

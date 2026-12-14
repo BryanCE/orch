@@ -176,6 +176,7 @@ type agentConfig struct {
 	capabilities string
 	model        string
 	effort       string
+	sessionID    string
 	effortFirst  bool
 	sessions     int
 	prompt       func(agent *fakeAgent, params json.RawMessage) any
@@ -206,6 +207,9 @@ func (c *agentConfig) reply(agent *fakeAgent, method string, params json.RawMess
 		c.mu.Lock()
 		c.sessions++
 		id := fmt.Sprintf("s%d", c.sessions)
+		if c.sessionID != "" {
+			id = c.sessionID
+		}
 		c.model, c.effort = "fast", "low"
 		options := c.options()
 		created := c.created

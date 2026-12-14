@@ -33,7 +33,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/format"
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
-	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
@@ -776,7 +775,7 @@ func greetingOf(line wire.Line) *greetingAnswer {
 		if typed.Id == nil || *typed.Id != helloID {
 			return nil
 		}
-		greeting, err := orchjson.Reshape[orchd.HostGreeting](typed.Result)
+		greeting, err := wire.Parsed[orchd.HostGreeting]("HostGreeting", typed.Result)
 		if err != nil {
 			return &greetingAnswer{reason: "unreadable"}
 		}

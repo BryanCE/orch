@@ -1,0 +1,69 @@
+{
+  "calls": [
+    {
+      "fn": "cmdQueue",
+      "args": [
+        [
+          "list"
+        ],
+        0
+      ],
+      "result": {
+        "output": "No queue tasks.\n",
+        "sent": [
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"queue-list\",\"params\":{\"history\":false}}"
+        ]
+      }
+    },
+    {
+      "fn": "cmdQueue",
+      "args": [
+        [
+          "list",
+          "--json"
+        ],
+        1
+      ],
+      "result": {
+        "output": "[]\n",
+        "sent": [
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"queue-list\",\"params\":{\"history\":false}}"
+        ]
+      }
+    },
+    {
+      "fn": "cmdQueue",
+      "args": [
+        [
+          "list"
+        ],
+        2
+      ],
+      "result": {
+        "error": "refused",
+        "output": "",
+        "sent": [
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"queue-list\",\"params\":{\"history\":false}}"
+        ]
+      }
+    },
+    {
+      "fn": "cmdQueue",
+      "args": [
+        [
+          "list",
+          "extra"
+        ],
+        3
+      ],
+      "result": {
+        "error": "usage: orch queue list",
+        "output": "",
+        "sent": []
+      }
+    }
+  ]
+}

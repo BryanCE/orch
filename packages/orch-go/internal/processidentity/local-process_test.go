@@ -1,4 +1,4 @@
-package localprocess
+package processidentity
 
 import (
 	"testing"

@@ -120,7 +120,7 @@ func startLocalProcess(request types.StartRequest) (types.StartedProcess, error)
 	if err := cmd.Process.Release(); err != nil {
 		return types.StartedProcess{}, err
 	}
-	return types.StartedProcess{LocalProcess: types.LocalProcess{ProcessInstance: processInstance(pid, token), Brand: "LocalProcess"}, StartToken: *token}, nil
+	return types.StartedProcess{LocalProcess: types.LocalProcess{ProcessInstance: processInstance(pid, token)}, StartToken: *token}, nil
 }
 
 func mergedEnvironment(extra map[string]string) []string {
@@ -170,7 +170,7 @@ func (role *LocalProcessRole[Handle]) Running(ctx context.Context, handle Handle
 	if pid == nil {
 		return types.LocalProcess{}, fmt.Errorf("this environment reports no process for %s", fmt.Sprint(handle))
 	}
-	return types.LocalProcess{ProcessInstance: processInstance(*pid, role.deps.StartToken(*pid)), Brand: "LocalProcess"}, nil
+	return types.LocalProcess{ProcessInstance: processInstance(*pid, role.deps.StartToken(*pid))}, nil
 }
 
 // State reports whether the recorded process instance is alive, dead, or replaced.

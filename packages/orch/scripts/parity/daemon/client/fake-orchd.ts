@@ -53,11 +53,38 @@ export async function serveOrchd(orchDir: string, mode: FakeMode, transport: Fak
 
 /** Serves method-specific results. An unlisted method gets the fake orchd's standard refusal. */
 export async function serveAnswers(orchDir: string, answers: Readonly<Record<string, unknown>>, transport: FakeTransport = "unix"): Promise<FakeOrchd> {
-  return serve(orchDir, transport, (_line, id) => {
+  const fake = await serve(orchDir, transport, (_line, id) => {
     const method = methodOf(_line);
     if (method === undefined || !Object.hasOwn(answers, method)) return { line: refusal(id), close: false };
     return { line: JSON.stringify({ kind: "reply", id, result: answers[method] }), close: false };
   });
+  return { ...fake, sent: () => fake.sent().map(withoutCaller) };
+}
+
+/** The params a recorded request holds a mark for, each with its mark: the caller is the process that
+ *  ran the command (its pid, its harness session) and cwd is the directory it ran in, and both differ
+ *  on every run and in every port. */
+const MARKED_PARAMS: Readonly<Record<string, string>> = { caller: "<caller>", cwd: "<cwd>" };
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** A value with every object's keys in sorted order: two ports that send the same request write its
+ *  keys in whatever order their own code builds them, and a JSON object has no order. */
+function keysSorted(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(keysSorted);
+  if (!isRecord(value)) return value;
+  return Object.fromEntries(Object.keys(value).sort().map((key) => [key, keysSorted(value[key])]));
+}
+
+/** A request line as a case records it: its keys sorted, and each param of MARKED_PARAMS replaced by its mark. */
+function withoutCaller(line: string): string {
+  const request: unknown = JSON.parse(line);
+  if (!isRecord(request)) return line;
+  if (!isRecord(request.params)) return JSON.stringify(keysSorted(request));
+  const marks = Object.fromEntries(Object.entries(MARKED_PARAMS).filter(([key]) => isRecord(request.params) && Object.hasOwn(request.params, key)));
+  return JSON.stringify(keysSorted({ ...request, params: { ...request.params, ...marks } }));
 }
 
 type FakeReply = { readonly line: string | null; readonly close: boolean } | null;

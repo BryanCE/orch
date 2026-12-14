@@ -466,7 +466,7 @@ func printCouncilDeliveries[T any](result T, deliveries []orchd.CouncilDelivery,
 		return commands.PrintJSON(result, false)
 	}
 	for _, delivery := range deliveries {
-		if err := shared.WriteDelivery(deliveryOf(delivery.Key, delivery.Member, delivery.Id, delivery.Ack, action), shared.DeliveryOptions{JSON: false}); err != nil {
+		if err := shared.WriteDelivery(commands.Stdout, deliveryOf(delivery.Key, delivery.Member, delivery.Id, delivery.Ack, action), shared.DeliveryOptions{JSON: false}); err != nil {
 			return err
 		}
 	}

@@ -8260,7 +8260,6 @@
             "description": "The files the agent has touched.",
             "anyOf": [
               {
-                "readOnly": true,
                 "type": "array",
                 "items": {
                   "type": "string"
@@ -9963,7 +9962,6 @@
             "description": "Whether the calling process runs inside this backend's session."
           },
           "roles": {
-            "readOnly": true,
             "description": "The roles this backend fills, such as placement or agentInput.",
             "type": "array",
             "items": {
@@ -10046,7 +10044,6 @@
             "description": "What the human does to make the notifier available, when it is not."
           },
           "requiredFields": {
-            "readOnly": true,
             "description": "The configuration values the notifier needs from the human.",
             "type": "array",
             "items": {
@@ -13351,7 +13348,6 @@
           },
           "entries": {
             "description": "The renderable turns of the session, in order.",
-            "readOnly": true,
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/SessionViewEntry"
@@ -13379,7 +13375,6 @@
           },
           "toolCalls": {
             "description": "The tool calls the turn made, in order.",
-            "readOnly": true,
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/SessionToolCall"
@@ -13719,7 +13714,6 @@
         "description": "One question an agent is waiting on a person to answer."
       },
       "QuestionOption": {
-        "readOnly": true,
         "description": "One choice an agent offered with a question.",
         "type": "object",
         "properties": {
@@ -15160,105 +15154,21 @@
         "type": "object",
         "properties": {
           "packs": {
-            "readOnly": true,
             "description": "Each pack, with the agents it holds and its cap.",
             "type": "array",
             "items": {
-              "type": "object",
-              "properties": {
-                "root": {
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "string",
-                      "description": "The id of the pack's root agent."
-                    },
-                    "name": {
-                      "type": "string",
-                      "description": "The name of the pack's root agent."
-                    }
-                  },
-                  "required": [
-                    "id",
-                    "name"
-                  ],
-                  "additionalProperties": false,
-                  "description": "The root agent the pack is built around."
-                },
-                "used": {
-                  "type": "number",
-                  "description": "How many agents the pack holds."
-                },
-                "cap": {
-                  "type": "number",
-                  "description": "The most agents the pack may hold."
-                }
-              },
-              "required": [
-                "root",
-                "used",
-                "cap"
-              ],
-              "additionalProperties": false
+              "$ref": "#/components/schemas/CapacityPack"
             }
           },
           "spaces": {
-            "readOnly": true,
             "description": "Each space, with the agents it holds and its cap.",
             "type": "array",
             "items": {
-              "type": "object",
-              "properties": {
-                "name": {
-                  "type": "string",
-                  "description": "The name of the space."
-                },
-                "used": {
-                  "type": "number",
-                  "description": "How many agents the space holds."
-                },
-                "cap": {
-                  "description": "The most agents the space may hold, or null when it has no cap.",
-                  "type": [
-                    "number",
-                    "null"
-                  ]
-                }
-              },
-              "required": [
-                "name",
-                "used",
-                "cap"
-              ],
-              "additionalProperties": false
+              "$ref": "#/components/schemas/CapacitySpace"
             }
           },
           "total": {
-            "type": "object",
-            "properties": {
-              "host": {
-                "type": "string",
-                "description": "The id of the host this total counts."
-              },
-              "used": {
-                "type": "number",
-                "description": "How many agents the host holds in all."
-              },
-              "cap": {
-                "description": "The most agents the host may hold, or null when it has no cap.",
-                "type": [
-                  "number",
-                  "null"
-                ]
-              }
-            },
-            "required": [
-              "host",
-              "used",
-              "cap"
-            ],
-            "additionalProperties": false,
-            "description": "The agents the host holds in all, against its cap."
+            "$ref": "#/components/schemas/CapacityTotal"
           }
         },
         "required": [
@@ -15268,6 +15178,102 @@
         ],
         "additionalProperties": false,
         "description": "How many agents each pack and space holds, and how many the host holds in all, against their caps."
+      },
+      "CapacityPack": {
+        "type": "object",
+        "properties": {
+          "root": {
+            "$ref": "#/components/schemas/CapacityRoot"
+          },
+          "used": {
+            "type": "number",
+            "description": "How many agents the pack holds."
+          },
+          "cap": {
+            "type": "number",
+            "description": "The most agents the pack may hold."
+          }
+        },
+        "required": [
+          "root",
+          "used",
+          "cap"
+        ],
+        "additionalProperties": false,
+        "description": "One pack, with the agents it holds and its cap."
+      },
+      "CapacityRoot": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The id of the pack's root agent."
+          },
+          "name": {
+            "type": "string",
+            "description": "The name of the pack's root agent."
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "additionalProperties": false,
+        "description": "The root agent a pack is built around."
+      },
+      "CapacitySpace": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The name of the space."
+          },
+          "used": {
+            "type": "number",
+            "description": "How many agents the space holds."
+          },
+          "cap": {
+            "description": "The most agents the space may hold, or null when it has no cap.",
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "used",
+          "cap"
+        ],
+        "additionalProperties": false,
+        "description": "One space, with the agents it holds and its cap."
+      },
+      "CapacityTotal": {
+        "type": "object",
+        "properties": {
+          "host": {
+            "type": "string",
+            "description": "The id of the host this total counts."
+          },
+          "used": {
+            "type": "number",
+            "description": "How many agents the host holds in all."
+          },
+          "cap": {
+            "description": "The most agents the host may hold, or null when it has no cap.",
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "host",
+          "used",
+          "cap"
+        ],
+        "additionalProperties": false,
+        "description": "The agents the host holds in all, against its cap."
       },
       "RunRecord": {
         "type": "object",
@@ -15740,7 +15746,6 @@
         "description": "Two leading orchs, by id, that the human pairs or parts."
       },
       "AgentNotice": {
-        "readOnly": true,
         "description": "A notice an agent sends the daemon, currently only a question it asks.",
         "type": "object",
         "properties": {
@@ -15766,7 +15771,6 @@
             "description": "When the question was asked, in epoch milliseconds."
           },
           "options": {
-            "readOnly": true,
             "description": "The choices the agent offered with the question.",
             "type": "array",
             "items": {
@@ -15865,7 +15869,6 @@
         "description": "The question had no answer before the wait ended."
       },
       "BridgeDelivery": {
-        "readOnly": true,
         "description": "One outbox row on its way down a link; the bridge acknowledges it by its row id.",
         "type": "object",
         "properties": {
@@ -15885,7 +15888,6 @@
         "additionalProperties": false
       },
       "BridgeMessageDispatch": {
-        "readOnly": true,
         "description": "A bridge message that dispatches a new task.",
         "type": "object",
         "properties": {
@@ -15906,7 +15908,6 @@
         "additionalProperties": false
       },
       "BridgeMessageMessage": {
-        "readOnly": true,
         "description": "A bridge message that puts text in front of the agent.",
         "type": "object",
         "properties": {
@@ -15927,7 +15928,6 @@
         "additionalProperties": false
       },
       "BridgeMessageAnswer": {
-        "readOnly": true,
         "description": "A bridge message that answers a question.",
         "type": "object",
         "properties": {
@@ -15961,7 +15961,6 @@
         "additionalProperties": false
       },
       "BridgeMessageModel": {
-        "readOnly": true,
         "description": "A bridge message that switches the agent to another model.",
         "type": "object",
         "properties": {
@@ -15982,7 +15981,6 @@
         "additionalProperties": false
       },
       "BridgeMessageAbort": {
-        "readOnly": true,
         "description": "A bridge message that aborts the agent's current run.",
         "type": "object",
         "properties": {
@@ -16345,7 +16343,6 @@
         "description": "A line carrying one event from the daemon's stream."
       },
       "NotifyEventTransition": {
-        "readOnly": true,
         "description": "The agent changed state.",
         "type": "object",
         "properties": {
@@ -16441,12 +16438,10 @@
             "type": "number"
           },
           "tokens": {
-            "readOnly": true,
             "$ref": "#/components/schemas/TokenTotals"
           },
           "filesTouched": {
             "description": "The files the agent has touched.",
-            "readOnly": true,
             "type": "array",
             "items": {
               "type": "string"
@@ -16478,7 +16473,6 @@
         "additionalProperties": false
       },
       "NotifyEventAsking": {
-        "readOnly": true,
         "description": "The agent is asking a question.",
         "type": "object",
         "properties": {
@@ -16574,12 +16568,10 @@
             "type": "number"
           },
           "tokens": {
-            "readOnly": true,
             "$ref": "#/components/schemas/TokenTotals"
           },
           "filesTouched": {
             "description": "The files the agent has touched.",
-            "readOnly": true,
             "type": "array",
             "items": {
               "type": "string"
@@ -16623,7 +16615,6 @@
         "additionalProperties": false
       },
       "NotifyEventMessage": {
-        "readOnly": true,
         "description": "The agent received a mail message.",
         "type": "object",
         "properties": {
@@ -16724,7 +16715,6 @@
         "additionalProperties": false
       },
       "NotifyMail": {
-        "readOnly": true,
         "description": "One mail an event delivers: its id, who sent it, and its text.",
         "type": "object",
         "properties": {
@@ -16752,7 +16742,6 @@
         "additionalProperties": false
       },
       "NotifyEventClosed": {
-        "readOnly": true,
         "description": "The agent closed.",
         "type": "object",
         "properties": {
@@ -16847,7 +16836,6 @@
         "additionalProperties": false
       },
       "NotifyEventHarness": {
-        "readOnly": true,
         "description": "The agent's harness reported an event.",
         "type": "object",
         "properties": {
@@ -16948,7 +16936,6 @@
         "additionalProperties": false
       },
       "NotifyEventTask": {
-        "readOnly": true,
         "description": "A task changed state.",
         "type": "object",
         "properties": {
@@ -17191,7 +17178,6 @@
         }
       },
       "ScreenChunkSnapshot": {
-        "readOnly": true,
         "description": "The piece contains a full screen snapshot and scrollback.",
         "type": "object",
         "properties": {
@@ -17212,7 +17198,6 @@
         "additionalProperties": false
       },
       "ScreenChunkData": {
-        "readOnly": true,
         "description": "The piece contains screen output since the previous piece.",
         "type": "object",
         "properties": {
@@ -17233,7 +17218,6 @@
         "additionalProperties": false
       },
       "ScreenChunkEnd": {
-        "readOnly": true,
         "description": "The screen stream ended.",
         "type": "object",
         "properties": {
@@ -18791,7 +18775,6 @@
           },
           "aliases": {
             "description": "Other command spellings accepted by the CLI.",
-            "readOnly": true,
             "type": "array",
             "items": {
               "type": "string",
@@ -18810,7 +18793,6 @@
             "description": "The one-line command summary shown in orch help."
           },
           "flags": {
-            "readOnly": true,
             "description": "The flags declared for this command.",
             "type": "array",
             "items": {
@@ -18819,7 +18801,6 @@
           },
           "subcommands": {
             "description": "The commands nested under this command.",
-            "readOnly": true,
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/CommandSpec"
@@ -18863,7 +18844,6 @@
           },
           "aliases": {
             "description": "Other spellings of the flag, including their dashes.",
-            "readOnly": true,
             "type": "array",
             "items": {
               "type": "string",
@@ -21010,7 +20990,6 @@
           "entries": {
             "anyOf": [
               {
-                "readOnly": true,
                 "type": "array",
                 "items": {
                   "$ref": "#/components/schemas/SessionViewEntry"
@@ -28419,7 +28398,6 @@
             "description": "When the question was asked, in epoch milliseconds."
           },
           "options": {
-            "readOnly": true,
             "description": "The choices the agent offered with the question.",
             "type": "array",
             "items": {

@@ -1,0 +1,34 @@
+{
+  "calls": [
+    {
+      "fn": "cmdDaemon",
+      "args": [
+        [
+          "status",
+          "unexpected"
+        ],
+        0
+      ],
+      "result": {
+        "error": "usage: orch daemon status",
+        "output": "",
+        "sent": []
+      }
+    },
+    {
+      "fn": "cmdDaemon",
+      "args": [
+        [
+          "status",
+          "--unknown"
+        ],
+        1
+      ],
+      "result": {
+        "error": "unknown flag --unknown\nusage: orch daemon status",
+        "output": "",
+        "sent": []
+      }
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+package adapters
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+)
+
+func TestModelCatalogueForgetParity(t *testing.T) {
+	dir := t.TempDir()
+	calls := parity.Calls(t, "scripts/parity/adapters/model-catalogue.ts", dir)
+	ctx := context.Background()
+	database, err := store.Open(ctx, dir, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer database.Close()
+	binary := "fixture@1"
+	if err := database.WriteCatalogue(ctx, "fixture models", types.StoredCatalogue{Binary: &binary, At: 7, Stdout: "model-a\n"}); err != nil {
+		t.Fatal(err)
+	}
+	catalogue := CreateModelCatalogue(ctx, types.OrchDir(dir), CatalogueDependencies{Store: database})
+	for _, call := range calls {
+		switch call.Fn {
+		case "forget":
+			catalogue.Forget()
+			got, err := database.ReadCatalogues(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			parity.SameResult(t, call, got, nil)
+		default:
+			t.Fatalf("unknown parity function %q", call.Fn)
+		}
+	}
+}

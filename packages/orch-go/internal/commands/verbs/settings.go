@@ -867,7 +867,7 @@ func WriteNotifyEntryEdit(ctx context.Context, session *commands.SettingsSession
 func NotifierFields(choice *orchd.NotifierChoice) []types.NotifierConfigField {
 	fields := []types.NotifierConfigField{}
 	if choice.RequiredFields != nil {
-		for _, field := range *choice.RequiredFields {
+		for _, field := range choice.RequiredFields {
 			fields = append(fields, types.NotifierConfigField{Name: field.Name, Label: field.Label, Description: field.Description, Secret: field.Secret})
 		}
 	}

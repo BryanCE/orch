@@ -364,8 +364,8 @@ func (d *DaemonLink) handleLine(value wire.Line) {
 		d.mu.Lock()
 		delivery := d.onDelivery
 		d.mu.Unlock()
-		if delivery != nil && line.Delivery != nil {
-			delivery(*line.Delivery)
+		if delivery != nil {
+			delivery(line.Delivery)
 		}
 	default:
 		log.Printf("unexpected daemon line type %T", line)

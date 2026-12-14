@@ -20,10 +20,10 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
-	"github.com/BryanCE/orch/packages/orch-go/internal/localprocess"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/placement"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
+	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared/session"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store/registration"
@@ -319,7 +319,7 @@ func (b *HeadlessBackend) Spawn(ctx context.Context, adapter types.AgentAdapter,
 	if err != nil {
 		return types.HeadlessHandle{}, err
 	}
-	hosted, err := localprocess.HostedHere(launched.Process.Pid, launched.Process.StartToken)
+	hosted, err := processidentity.HostedHere(launched.Process.Pid, launched.Process.StartToken)
 	if err != nil {
 		return types.HeadlessHandle{}, err
 	}

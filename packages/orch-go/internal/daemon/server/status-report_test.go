@@ -202,7 +202,7 @@ func TestResultRecordAndRunFromResult(t *testing.T) {
 	if run.State != "done" || run.StartedAt != 50 || run.FinishedAt == nil || *run.FinishedAt != 20 || run.Model == nil || *run.Model != "m" {
 		t.Fatalf("run = %+v", run)
 	}
-	if run.TokensIn == nil || *run.TokensIn != 1 || run.CacheWrite == nil || *run.CacheWrite != 4 || run.Cost == nil || run.Turns == nil || run.Result == nil {
+	if run.TokensIn == nil || *run.TokensIn != 1 || run.CacheWrite == nil || *run.CacheWrite != 4 || run.Cost == nil || run.Turns == nil || run.Result.Ptr() == nil {
 		t.Fatalf("run fields lost: %+v", run)
 	}
 	if err := db.UpsertRun(ctx, orchd.RunRecord{DispatchId: "d2", AgentKey: "a1", State: "working", StartedAt: 7, Task: statusReportText("kept")}); err != nil {

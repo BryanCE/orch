@@ -1,28 +1,56 @@
 package verbs
 
 import (
+	"fmt"
 	"testing"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client/clienttest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-func TestRequiredWordParity(t *testing.T) {
+func TestPaneCommandsParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/commands/panes.ts") {
-		t.Run(call.Fn, func(t *testing.T) {
-			switch call.Fn {
-			case "requiredWord":
-				invocation := parity.Arg[cli.Invocation](t, call, 0)
-				index := parity.Arg[int](t, call, 1)
-				word, err := RequiredWord(invocation, index)
-				if err != nil {
-					parity.Same(t, call, err)
-					return
+		t.Run(call.Fn+fmt.Sprint(call.Args), func(t *testing.T) {
+			args := parity.Arg[[]string](t, call, 0)
+			dir := t.TempDir()
+			fake := clienttest.ServeAnswers(t, dir, func(string) clienttest.Reply {
+				return clienttest.Reply{Refused: true}
+			})
+			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(dir)}
+			var err error
+			output := commands.CaptureStdout(func() {
+				switch call.Fn {
+				case "cmdPane":
+					err = CmdPane(t.Context(), services, args)
+				case "cmdKeys":
+					err = CmdKeys(t.Context(), services, args)
+				case "cmdPeek":
+					err = CmdPeek(t.Context(), services, args)
+				case "cmdTab":
+					err = CmdTab(t.Context(), services, args)
+				case "cmdFocus":
+					err = CmdFocus(t.Context(), services, args)
+				case "cmdZoom":
+					err = CmdZoom(t.Context(), services, args)
+				case "cmdMove":
+					err = CmdMove(t.Context(), services, args)
+				default:
+					t.Fatalf("unknown command %q", call.Fn)
 				}
-				parity.Same(t, call, word)
-			default:
-				t.Fatalf("unknown parity function %q", call.Fn)
+			})
+			var message *string
+			if err != nil {
+				text := err.Error()
+				message = &text
 			}
+			result := struct {
+				Error  *string  `json:"error,omitempty"`
+				Output string   `json:"output"`
+				Sent   []string `json:"sent"`
+			}{Error: message, Output: output, Sent: fake.Sent()}
+			parity.Same(t, call, result)
 		})
 	}
 }

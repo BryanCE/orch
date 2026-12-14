@@ -33,8 +33,21 @@ func markPatchFields(spec *openapi3.T) error {
 	})
 }
 
+// jsonValueRef is the reference to the component that is any JSON value.
+const jsonValueRef = "#/components/schemas/JsonValue"
+
 // markPatch marks the property at where when it admits null. It does nothing to any other property.
 func markPatch(where string, property *openapi3.SchemaRef) error {
+	if property.Ref == jsonValueRef {
+		// Any JSON value admits null itself, so an optional one has three states: left out, null, a value.
+		if property.Extensions == nil {
+			property.Extensions = map[string]any{}
+		}
+		property.Extensions["x-go-type"] = "Patch[JsonValue]"
+		property.Extensions["x-go-type-skip-optional-pointer"] = true
+		property.Extensions["x-omitzero"] = true
+		return nil
+	}
 	alternative, nullable := nullableAlternative(property)
 	if !nullable {
 		return nil

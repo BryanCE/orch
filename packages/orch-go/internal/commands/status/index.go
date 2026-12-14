@@ -31,14 +31,14 @@ type CapacityOutput struct {
 func fleetCapacityOf(capacity wire.CapacityResult) policy.FleetCapacity {
 	var fleet policy.FleetCapacity
 	if capacity.Packs != nil {
-		fleet.Packs = make([]policy.CapacityPack, 0, len(*capacity.Packs))
-		for _, pack := range *capacity.Packs {
-			fleet.Packs = append(fleet.Packs, policy.CapacityPack{Root: policy.CapacityRoot{ID: pack.Root.Id, Name: pack.Root.Name}, Used: pack.Used, Cap: pack.Cap})
+		fleet.Packs = make([]policy.CapacityPack, 0, len(capacity.Packs))
+		for _, pack := range capacity.Packs {
+			fleet.Packs = append(fleet.Packs, policy.CapacityPack{Root: policy.CapacityRoot{Id: pack.Root.Id, Name: pack.Root.Name}, Used: pack.Used, Cap: pack.Cap})
 		}
 	}
 	if capacity.Spaces != nil {
-		fleet.Spaces = make([]policy.CapacitySpace, 0, len(*capacity.Spaces))
-		for _, space := range *capacity.Spaces {
+		fleet.Spaces = make([]policy.CapacitySpace, 0, len(capacity.Spaces))
+		for _, space := range capacity.Spaces {
 			fleet.Spaces = append(fleet.Spaces, policy.CapacitySpace{Name: space.Name, Used: space.Used, Cap: space.Cap})
 		}
 	}

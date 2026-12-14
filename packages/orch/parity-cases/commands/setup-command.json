@@ -1,0 +1,32 @@
+{
+  "calls": [
+    {
+      "fn": "cmdSetup",
+      "args": [
+        [
+          "--unknown"
+        ],
+        0
+      ],
+      "result": {
+        "error": "unknown flag --unknown\nusage: orch setup [--harness <harness,...>] [--plexer <plexer,...>] [--model <harness>=<model[:thinking]>]... [--runtime <runtime>] [--yes] [--install] [--no-install] [--copy] [--skills] [--no-skills] [--refresh] [--smoke]",
+        "output": "",
+        "sent": []
+      }
+    },
+    {
+      "fn": "cmdSetup",
+      "args": [
+        [
+          "unexpected"
+        ],
+        1
+      ],
+      "result": {
+        "error": "orch setup takes no arguments, got unexpected\nusage: orch setup [--harness <harness,...>] [--plexer <plexer,...>] [--model <harness>=<model[:thinking]>]... [--runtime <runtime>] [--yes] [--install] [--no-install] [--copy] [--skills] [--no-skills] [--refresh] [--smoke]",
+        "output": "",
+        "sent": []
+      }
+    }
+  ]
+}

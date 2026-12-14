@@ -1,0 +1,32 @@
+{
+  "calls": [
+    {
+      "fn": "cmdWork",
+      "args": [
+        [
+          "--unknown"
+        ],
+        0
+      ],
+      "result": {
+        "error": "unknown flag --unknown\nusage: orch work [--pass]",
+        "output": "",
+        "sent": []
+      }
+    },
+    {
+      "fn": "cmdWork",
+      "args": [
+        [
+          "extra"
+        ],
+        1
+      ],
+      "result": {
+        "error": "usage: orch work [--pass]",
+        "output": "",
+        "sent": []
+      }
+    }
+  ]
+}

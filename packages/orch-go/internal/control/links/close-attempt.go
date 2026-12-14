@@ -7,8 +7,8 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
-	"github.com/BryanCE/orch/packages/orch-go/internal/localprocess"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/retry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -187,14 +187,14 @@ func recordedHere(wire orchd.CloseTarget) (RecordedHere, error) {
 	if wire.Recorded == nil {
 		return NoRecordedProcess{}, nil
 	}
-	process, err := localprocess.LocalProcessOf(orchd.HostedProcess{Host: wire.Host.Id, Pid: wire.Recorded.Pid, StartToken: wire.Recorded.StartToken})
+	process, err := processidentity.LocalProcessOf(orchd.HostedProcess{Host: wire.Host.Id, Pid: wire.Recorded.Pid, StartToken: wire.Recorded.StartToken})
 	if err != nil {
 		return nil, err
 	}
 	if process == nil {
 		return NoRecordedProcess{}, nil
 	}
-	return ProcessRecordedHere{Process: types.LocalProcess{ProcessInstance: orchd.ProcessInstance{Pid: process.Pid, StartToken: process.StartToken}}}, nil
+	return ProcessRecordedHere{Process: *process}, nil
 }
 
 // CloseTargetOf resolves a close target's backend and recorded process location.

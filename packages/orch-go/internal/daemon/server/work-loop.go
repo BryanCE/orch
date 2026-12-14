@@ -244,7 +244,7 @@ func reportTaskDelivery(ctx context.Context, state *DaemonState, options types.W
 	if view != nil {
 		name = &view.Name
 	}
-	return shared.WriteDelivery(shared.Delivery{
+	return shared.WriteDelivery(os.Stdout, shared.Delivery{
 		Target: entry.Key,
 		Name:   shared.DisplayName(name, entry.Key),
 		Action: shared.DeliveryAction("task"),

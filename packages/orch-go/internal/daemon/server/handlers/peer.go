@@ -6,7 +6,6 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/agent"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
-	"github.com/BryanCE/orch/packages/orch-go/internal/localprocess"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
@@ -44,20 +43,20 @@ func RequireOriginPeer(ctx context.Context, db *store.Store, request types.RpcRe
 // greets peers as, or on another side of this same box.
 func processHere(process orchd.HostedProcess, here orchd.HostIdentity) (types.LocalProcess, error) {
 	if process.Host == here.Id {
-		observed, err := localprocess.ObservedHere(process.Pid, process.StartToken)
+		observed, err := processidentity.ObservedHere(process.Pid, process.StartToken)
 		if err != nil {
 			return types.LocalProcess{}, err
 		}
-		return processplace.ToTypes(observed), nil
+		return observed, nil
 	}
-	local, err := localprocess.LocalProcessOf(process)
+	local, err := processidentity.LocalProcessOf(process)
 	if err != nil {
 		return types.LocalProcess{}, err
 	}
 	if local == nil {
 		return types.LocalProcess{}, fmt.Errorf("process %d is recorded on host %s, not on %s", process.Pid, process.Host, here.Name)
 	}
-	return processplace.ToTypes(*local), nil
+	return *local, nil
 }
 
 // PeerHandlers are the peer methods, answering as `here`: the host this orchd greets its peers as.

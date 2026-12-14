@@ -1,0 +1,53 @@
+package verbs
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client/clienttest"
+	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+)
+
+type questionsParityResult struct {
+	Error  *string  `json:"error,omitempty"`
+	Output string   `json:"output"`
+	Sent   []string `json:"sent"`
+}
+
+func TestCmdQuestionsParity(t *testing.T) {
+	for _, call := range parity.Calls(t, "scripts/parity/commands/questions-command.ts") {
+		t.Run(call.Fn+fmt.Sprint(call.Args), func(t *testing.T) {
+			args := parity.Arg[[]string](t, call, 0)
+			caseIndex := parity.Arg[int](t, call, 1)
+			dir := t.TempDir()
+			fake := clienttest.ServeAnswers(t, dir, func(method string) clienttest.Reply {
+				if caseIndex == 2 || caseIndex == 3 {
+					return clienttest.Reply{Refused: true}
+				}
+				switch method {
+				case "self":
+					return clienttest.Reply{Result: `{"id":null,"kind":"operator","space":null,"view":null,"depth":0,"stored":null}`}
+				case "questions":
+					return clienttest.Reply{Result: `{"questions":[]}`}
+				default:
+					return clienttest.Reply{Refused: true}
+				}
+			})
+			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(dir)}
+			previous := commands.Stdout
+			var output strings.Builder
+			commands.Stdout = &output
+			err := CmdQuestions(t.Context(), services, args)
+			commands.Stdout = previous
+			var message *string
+			if err != nil {
+				text := err.Error()
+				message = &text
+			}
+			parity.Same(t, call, questionsParityResult{Error: message, Output: output.String(), Sent: fake.Sent()})
+		})
+	}
+}

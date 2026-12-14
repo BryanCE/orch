@@ -8,7 +8,6 @@ import (
 	"sync"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
-	"github.com/BryanCE/orch/packages/orch-go/internal/localprocess"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
@@ -20,22 +19,17 @@ import (
 // process on a linked host that only its link may be asked about, or a process on a host orch has no way
 // to reach. linked is the linked hosts, read once by a caller that places many processes.
 func PlaceProcess(process orchd.HostedProcess, linked map[orchd.HostId]store.LinkedHost) (types.ProcessPlace, error) {
-	local, err := localprocess.LocalProcessOf(process)
+	local, err := processidentity.LocalProcessOf(process)
 	if err != nil {
 		return nil, err
 	}
 	if local != nil {
-		return types.LocalProcessPlace{Process: ToTypes(*local)}, nil
+		return types.LocalProcessPlace{Process: *local}, nil
 	}
 	if host, ok := linked[process.Host]; ok {
 		return types.LinkedProcessPlace{Host: linkedHostOf(host), Process: process}, nil
 	}
 	return types.UnreachableProcessPlace{Process: process}, nil
-}
-
-// ToTypes is a process the OS here answers for, in the branded shape the placement carries.
-func ToTypes(local localprocess.LocalProcess) types.LocalProcess {
-	return types.LocalProcess{ProcessInstance: orchd.ProcessInstance{Pid: local.Pid, StartToken: local.StartToken}, Brand: "LocalProcess"}
 }
 
 // linkedHostOf is a linked host as a placement names it.

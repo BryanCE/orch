@@ -1,0 +1,45 @@
+{
+  "calls": [
+    {
+      "fn": "rpcCall",
+      "args": [
+        "rpc-accept",
+        "accept"
+      ],
+      "result": {
+        "value": {
+          "ok": true
+        },
+        "sent": [
+          "{\"id\":1,\"method\":\"ack\",\"params\":{\"id\":\"rpc-accept\"}}"
+        ]
+      }
+    },
+    {
+      "fn": "rpcCall",
+      "args": [
+        "rpc-refuse",
+        "refuse"
+      ],
+      "result": {
+        "error": "refused",
+        "sent": [
+          "{\"id\":1,\"method\":\"ack\",\"params\":{\"id\":\"rpc-refuse\"}}"
+        ]
+      }
+    },
+    {
+      "fn": "rpcCall",
+      "args": [
+        "rpc-close",
+        "close"
+      ],
+      "result": {
+        "error": "RPC connection closed",
+        "sent": [
+          "{\"id\":1,\"method\":\"ack\",\"params\":{\"id\":\"rpc-close\"}}"
+        ]
+      }
+    }
+  ]
+}

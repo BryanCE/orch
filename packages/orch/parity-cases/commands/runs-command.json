@@ -1,0 +1,64 @@
+{
+  "calls": [
+    {
+      "fn": "cmdRuns",
+      "args": [
+        [],
+        0
+      ],
+      "result": {
+        "output": "STARTED              DURATION  AGENT    MODEL    STATE  COST   TOKENS  TASK\n-------------------  --------  -------  -------  -----  -----  ------  ------\n1970-01-01 00:00:00  3.0s      agent-a  model-a  done   $0.50  10/5    task-a\n",
+        "sent": [
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"runs\",\"params\":{\"caller\":\"<caller>\"}}"
+        ]
+      }
+    },
+    {
+      "fn": "cmdRuns",
+      "args": [
+        [
+          "--json"
+        ],
+        1
+      ],
+      "result": {
+        "output": "[\n  {\n    \"dispatchId\": \"dispatch-a\",\n    \"agentKey\": \"agent-a\",\n    \"model\": \"model-a\",\n    \"task\": \"task-a\",\n    \"state\": \"done\",\n    \"startedAt\": 0,\n    \"finishedAt\": 3000,\n    \"tokensIn\": 10,\n    \"tokensOut\": 5,\n    \"cost\": 0.5\n  }\n]\n",
+        "sent": [
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"runs\",\"params\":{\"caller\":\"<caller>\"}}"
+        ]
+      }
+    },
+    {
+      "fn": "cmdRuns",
+      "args": [
+        [],
+        2
+      ],
+      "result": {
+        "error": "refused",
+        "output": "",
+        "sent": [
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"runs\",\"params\":{\"caller\":\"<caller>\"}}"
+        ]
+      }
+    },
+    {
+      "fn": "cmdRuns",
+      "args": [
+        [
+          "agent-a",
+          "agent-b"
+        ],
+        3
+      ],
+      "result": {
+        "error": "usage: orch runs [<target>] [-n <count>]",
+        "output": "",
+        "sent": []
+      }
+    }
+  ]
+}

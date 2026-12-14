@@ -1,0 +1,51 @@
+{
+  "calls": [
+    {
+      "fn": "cmdLock",
+      "args": [
+        [
+          "unexpected"
+        ],
+        0
+      ],
+      "result": {
+        "error": "usage: orch lock -- '<command>'",
+        "output": "",
+        "sent": []
+      }
+    },
+    {
+      "fn": "cmdLock",
+      "args": [
+        [
+          "--"
+        ],
+        1
+      ],
+      "result": {
+        "error": "usage: orch lock -- '<command>'",
+        "output": "",
+        "sent": []
+      }
+    },
+    {
+      "fn": "cmdLock",
+      "args": [
+        [
+          "--",
+          "echo",
+          "ready"
+        ],
+        2
+      ],
+      "result": {
+        "error": "refused",
+        "output": "",
+        "sent": [
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"self\",\"params\":{\"caller\":\"<caller>\"}}"
+        ]
+      }
+    }
+  ]
+}

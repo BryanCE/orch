@@ -106,7 +106,7 @@ func (tool askTool) Execute(_ string, raw json.RawMessage, _ json.RawMessage, _ 
 		AgentId:    key,
 		AskedAt:    askedAt,
 		Notice:     orchd.AgentNoticeNoticeQuestion,
-		Options:    &[]orchd.QuestionOption{},
+		Options:    []orchd.QuestionOption{},
 		Question:   question,
 		QuestionId: questionID,
 	}); err != nil {

@@ -58,7 +58,7 @@ export async function askMulti(
 /** What a text prompt was actually submitted with. @clack seeds `initialUserInput` into the
  *  LINE but not into `value`, so Enter on a prefilled prompt nobody typed into submits
  *  undefined - which is how a pre-filled answer used to vanish on Enter. */
-function submittedText(prompt: TextPrompt, answer: unknown): string {
+function submittedText(prompt: Pick<TextPrompt, "userInput">, answer: unknown): string {
   return typeof answer === "string" && answer.length > 0 ? answer : prompt.userInput;
 }
 

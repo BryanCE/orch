@@ -1,0 +1,36 @@
+package entities
+
+import (
+	"context"
+	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+)
+
+func TestCensusParity(t *testing.T) {
+	calls := parity.Calls(t, "scripts/parity/entities/census.ts")
+	settings := types.OrchSettings{}
+	views := map[string]orchd.AgentView{}
+	for _, call := range calls {
+		t.Run(call.Fn, func(t *testing.T) {
+			switch call.Fn {
+			case "enabledBackends":
+				ids := []string{}
+				for _, backend := range EnabledBackends(settings) {
+					ids = append(ids, string(backend.ID()))
+				}
+				parity.Same(t, call, ids)
+			case "heldCensus":
+				got, err := HeldCensus(context.Background(), nil, settings, views)
+				if err != nil {
+					t.Fatal(err)
+				}
+				parity.Same(t, call, got)
+			default:
+				t.Fatalf("unknown parity function %q", call.Fn)
+			}
+		})
+	}
+}

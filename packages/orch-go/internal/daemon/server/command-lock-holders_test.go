@@ -4,13 +4,12 @@ import (
 	"os"
 	"testing"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/localprocess"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 )
 
 func TestHolderIsDeadTellsALiveHolderFromAGoneOne(t *testing.T) {
-	own, err := localprocess.OwnProcess(processidentity.ProcessStartToken)
+	own, err := processidentity.OwnProcess(processidentity.ProcessStartToken)
 	if err != nil {
 		t.Fatal(err)
 	}

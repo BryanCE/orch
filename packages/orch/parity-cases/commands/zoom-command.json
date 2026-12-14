@@ -1,0 +1,76 @@
+{
+  "calls": [
+    {
+      "fn": "cmdZoom",
+      "args": [
+        [
+          "agent-a"
+        ],
+        0
+      ],
+      "result": {
+        "error": "resolve-lifecycle: orchd answered a result that is not its schema: [\n  {\n    \"expected\": \"object\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"entity\",\n      \"host\"\n    ],\n    \"message\": \"Invalid input: expected object, received null\"\n  }\n]",
+        "output": "",
+        "sent": [
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"self\",\"params\":{\"caller\":\"<caller>\"}}",
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"resolve-lifecycle\",\"params\":{\"caller\":\"<caller>\",\"target\":\"agent-a\"}}"
+        ]
+      }
+    },
+    {
+      "fn": "cmdZoom",
+      "args": [
+        [
+          "agent-a",
+          "--json"
+        ],
+        1
+      ],
+      "result": {
+        "error": "resolve-lifecycle: orchd answered a result that is not its schema: [\n  {\n    \"expected\": \"object\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"entity\",\n      \"host\"\n    ],\n    \"message\": \"Invalid input: expected object, received null\"\n  }\n]",
+        "output": "",
+        "sent": [
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"self\",\"params\":{\"caller\":\"<caller>\"}}",
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"resolve-lifecycle\",\"params\":{\"caller\":\"<caller>\",\"target\":\"agent-a\"}}"
+        ]
+      }
+    },
+    {
+      "fn": "cmdZoom",
+      "args": [
+        [
+          "agent-a"
+        ],
+        2
+      ],
+      "result": {
+        "error": "refused",
+        "output": "",
+        "sent": [
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"self\",\"params\":{\"caller\":\"<caller>\"}}"
+        ]
+      }
+    },
+    {
+      "fn": "cmdZoom",
+      "args": [
+        [
+          "agent-a",
+          "--zoom",
+          "--no-zoom"
+        ],
+        3
+      ],
+      "result": {
+        "error": "--zoom and --no-zoom contradict each other\nusage: orch zoom <target> [--zoom] [--no-zoom] [--steal]",
+        "output": "",
+        "sent": []
+      }
+    }
+  ]
+}

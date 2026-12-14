@@ -1,0 +1,64 @@
+{
+  "calls": [
+    {
+      "fn": "cmdTile",
+      "args": [
+        [
+          "tab-a",
+          "agent-a"
+        ],
+        0
+      ],
+      "result": {
+        "error": "no harness selected - pass --harness <harness> or run `orch setup` to pick one",
+        "output": "",
+        "sent": []
+      }
+    },
+    {
+      "fn": "cmdTile",
+      "args": [
+        [
+          "--json",
+          "tab-a",
+          "agent-a"
+        ],
+        1
+      ],
+      "result": {
+        "error": "no harness selected - pass --harness <harness> or run `orch setup` to pick one",
+        "output": "",
+        "sent": []
+      }
+    },
+    {
+      "fn": "cmdTile",
+      "args": [
+        [
+          "tab-a",
+          "agent-a"
+        ],
+        2
+      ],
+      "result": {
+        "error": "no harness selected - pass --harness <harness> or run `orch setup` to pick one",
+        "output": "",
+        "sent": []
+      }
+    },
+    {
+      "fn": "cmdTile",
+      "args": [
+        [
+          "tab-a"
+        ],
+        3
+      ],
+      "result": {
+        "error": "no harness selected - pass --harness <harness> or run `orch setup` to pick one",
+        "output": "",
+        "sent": []
+      }
+    }
+  ]
+}

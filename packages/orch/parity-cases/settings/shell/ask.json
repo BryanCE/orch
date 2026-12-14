@@ -1,0 +1,44 @@
+{
+  "calls": [
+    {
+      "fn": "SubmittedText",
+      "args": [
+        "prefilled",
+        "typed"
+      ],
+      "result": "typed"
+    },
+    {
+      "fn": "SubmittedText",
+      "args": [
+        "prefilled",
+        ""
+      ],
+      "result": "prefilled"
+    },
+    {
+      "fn": "SubmittedText",
+      "args": [
+        "prefilled",
+        null
+      ],
+      "result": "prefilled"
+    },
+    {
+      "fn": "SubmittedText",
+      "args": [
+        "prefilled",
+        3
+      ],
+      "result": "prefilled"
+    },
+    {
+      "fn": "SubmittedText",
+      "args": [
+        "",
+        "typed"
+      ],
+      "result": "typed"
+    }
+  ]
+}

@@ -9,12 +9,14 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 )
 
 // Mode is how a Fake answers each request line. The TypeScript fake in
@@ -150,11 +152,56 @@ func (f *Fake) handle(conn net.Conn) {
 	}
 }
 
-// Sent returns the request lines the Fake was sent, in order.
+// Sent returns the request lines the Fake was sent, in order. A Fake that answers by method gives each
+// line with its caller replaced by a mark, as the TypeScript kit's fake does.
 func (f *Fake) Sent() []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return append([]string{}, f.sent...)
+	sent := append([]string{}, f.sent...)
+	if f.mode == ModeAnswers {
+		for i, line := range sent {
+			sent[i] = withoutCaller(line)
+		}
+	}
+	return sent
+}
+
+// markedParams are the params a recorded request holds a mark for, each with its mark: the caller is the
+// process that ran the command (its pid, its harness session) and cwd is the directory it ran in, and
+// both differ on every run and in every port.
+var markedParams = map[string]string{"caller": "<caller>", "cwd": "<cwd>"}
+
+// withoutCaller is a request line as a case records it: its keys sorted, and each param of markedParams
+// replaced by its mark.
+func withoutCaller(line string) string {
+	request, err := schema.Decode([]byte(line))
+	if err != nil || request == nil || request.Kind != schema.Object {
+		return line
+	}
+	if params := request.Get("params"); params != nil && params.Kind == schema.Object {
+		for key, mark := range markedParams {
+			if params.Get(key) != nil {
+				params.Set(key, &schema.Value{Kind: schema.String, Str: mark})
+			}
+		}
+	}
+	sortKeys(request)
+	return string(schema.Encode(request))
+}
+
+// sortKeys puts every object's keys in sorted order: two ports that send the same request write its
+// keys in whatever order their own code builds them, and a JSON object has no order.
+func sortKeys(value *schema.Value) {
+	if value == nil {
+		return
+	}
+	for _, item := range value.Items {
+		sortKeys(item)
+	}
+	sort.Strings(value.Keys)
+	for _, key := range value.Keys {
+		sortKeys(value.Fields[key])
+	}
 }
 
 // Close stops listening and closes every connection the Fake accepted.

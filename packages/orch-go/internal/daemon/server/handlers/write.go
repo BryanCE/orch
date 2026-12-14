@@ -95,7 +95,7 @@ func sessionMessageEvent(ctx context.Context, state *server.DaemonState, agent t
 		NewState:   orchd.NotifyEventMessageNewStateMessage,
 		DispatchId: id,
 		Ts:         time.Now().UTC().Format("2006-01-02T15:04:05.000Z"),
-		Mail:       &orchd.NotifyMail{Id: id, From: mail.From, Text: mail.Text},
+		Mail:       orchd.NotifyMail{Id: id, From: mail.From, Text: mail.Text},
 	}
 	if view != nil {
 		message.Space = view.Environment.Space

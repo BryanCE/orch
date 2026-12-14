@@ -8,8 +8,8 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
-	"github.com/BryanCE/orch/packages/orch-go/internal/localprocess"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store/registration"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -30,7 +30,7 @@ func AdoptPaneAgent(ctx context.Context, state *server.DaemonState, params wire.
 	if err != nil {
 		return wire.AdoptAgentResult{}, err
 	}
-	process, err := localprocess.HostedHere(running.Pid, running.StartToken)
+	process, err := processidentity.HostedHere(running.Pid, running.StartToken)
 	if err != nil {
 		return wire.AdoptAgentResult{}, err
 	}

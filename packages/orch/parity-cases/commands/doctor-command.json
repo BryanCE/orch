@@ -1,0 +1,32 @@
+{
+  "calls": [
+    {
+      "fn": "cmdDoctor",
+      "args": [
+        [
+          "--unknown"
+        ],
+        0
+      ],
+      "result": {
+        "error": "unknown flag --unknown\nusage: orch doctor [--fix] [--yes]",
+        "output": "",
+        "sent": []
+      }
+    },
+    {
+      "fn": "cmdDoctor",
+      "args": [
+        [
+          "unexpected"
+        ],
+        1
+      ],
+      "result": {
+        "error": "usage: orch doctor [--fix] [--yes]",
+        "output": "",
+        "sent": []
+      }
+    }
+  ]
+}

@@ -588,7 +588,7 @@ func (s *rpcServer) attachRequest(w *socketWriter, state *connectionState, reque
 	}
 	s.detachConnectionBridge(state)
 	push := func(delivery orchd.BridgeDelivery) {
-		w.Line(orchd.ServerLineDelivery{Kind: "delivery", Delivery: &delivery})
+		w.Line(orchd.ServerLineDelivery{Kind: "delivery", Delivery: delivery})
 	}
 	// A bridge for an agent this store does not know is refused on its own socket; it never ends the daemon.
 	link, err := s.bridgeLink(params.Key, push, w.Destroy)

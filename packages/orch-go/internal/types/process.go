@@ -10,7 +10,6 @@ type ProcessInstance = orchd.ProcessInstance
 // LocalProcess is a process the OS on this box answers for.
 type LocalProcess struct {
 	ProcessInstance
-	Brand string `json:"__brand"`
 }
 
 // LinkedHost is a host orch reaches over a link.

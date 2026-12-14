@@ -1,0 +1,74 @@
+{
+  "calls": [
+    {
+      "fn": "cmdFocus",
+      "args": [
+        [
+          "agent-a"
+        ],
+        0
+      ],
+      "result": {
+        "output": "Focused worker.\n",
+        "sent": [
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"self\",\"params\":{\"caller\":\"<caller>\"}}",
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"resolve-lifecycle\",\"params\":{\"caller\":\"<caller>\",\"target\":\"agent-a\"}}",
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"agent-pane\",\"params\":{\"action\":{\"kind\":\"focus\"},\"caller\":\"<caller>\",\"target\":\"agent-a\"}}"
+        ]
+      }
+    },
+    {
+      "fn": "cmdFocus",
+      "args": [
+        [
+          "agent-a",
+          "--json"
+        ],
+        1
+      ],
+      "result": {
+        "output": "{\"target\":\"pane-a\",\"focused\":true}\n",
+        "sent": [
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"self\",\"params\":{\"caller\":\"<caller>\"}}",
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"resolve-lifecycle\",\"params\":{\"caller\":\"<caller>\",\"target\":\"agent-a\"}}",
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"agent-pane\",\"params\":{\"action\":{\"kind\":\"focus\"},\"caller\":\"<caller>\",\"target\":\"agent-a\"}}"
+        ]
+      }
+    },
+    {
+      "fn": "cmdFocus",
+      "args": [
+        [
+          "agent-a"
+        ],
+        2
+      ],
+      "result": {
+        "error": "refused",
+        "output": "",
+        "sent": [
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"self\",\"params\":{\"caller\":\"<caller>\"}}"
+        ]
+      }
+    },
+    {
+      "fn": "cmdFocus",
+      "args": [
+        [],
+        3
+      ],
+      "result": {
+        "error": "usage: orch focus <target> [--steal]",
+        "output": "",
+        "sent": []
+      }
+    }
+  ]
+}

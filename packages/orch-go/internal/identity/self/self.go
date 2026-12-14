@@ -3,7 +3,6 @@ package self
 import (
 	"context"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/localprocess"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
@@ -18,7 +17,7 @@ func processOfCaller(credential orchd.Caller) (orchd.HostedProcess, error) {
 	if ok {
 		startToken = &token
 	}
-	return localprocess.HostedHere(credential.Pid, startToken)
+	return processidentity.HostedHere(credential.Pid, startToken)
 }
 
 // SelfIdentityOf returns the agent a credential names, resolved against the store. This is orchd's half of identity.

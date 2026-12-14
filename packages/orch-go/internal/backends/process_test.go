@@ -37,7 +37,7 @@ func TestOwnProcessAndSignalGuard(t *testing.T) {
 func TestLocalProcessRoleUsesInjectedDependencies(t *testing.T) {
 	alive := true
 	token := "one"
-	spawned := types.StartedProcess{LocalProcess: types.LocalProcess{ProcessInstance: types.ProcessInstance{Pid: 3}, Brand: "LocalProcess"}, StartToken: token}
+	spawned := types.StartedProcess{LocalProcess: types.LocalProcess{ProcessInstance: types.ProcessInstance{Pid: 3}}, StartToken: token}
 	var signaled string
 	role := NewLocalProcessRole(func(handle int) *int64 { pid := int64(handle); return &pid }, LocalProcessDeps{
 		IsAlive: func(int64) bool { return alive }, StartToken: func(int64) *string { return &token },
@@ -49,7 +49,7 @@ func TestLocalProcessRoleUsesInjectedDependencies(t *testing.T) {
 	if err != nil || started.StartToken != token {
 		t.Fatalf("start=%#v err=%v", started, err)
 	}
-	process := types.LocalProcess{ProcessInstance: types.ProcessInstance{Pid: 2, StartToken: &token}, Brand: "LocalProcess"}
+	process := types.LocalProcess{ProcessInstance: types.ProcessInstance{Pid: 2, StartToken: &token}}
 	if state, err := role.State(ctx, process); err != nil || state != types.ProcessStateAlive {
 		t.Fatalf("state=%s err=%v", state, err)
 	}

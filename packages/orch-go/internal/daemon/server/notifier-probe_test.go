@@ -45,17 +45,17 @@ func TestProbeNotifiers(t *testing.T) {
 	if choices[0].Id != "ready" || choices[0].Label != "ready label" || !choices[0].Available || choices[0].Remediation != "fix: verify the adapter installation and configuration" {
 		t.Fatalf("unexpected first choice: %+v", choices[0])
 	}
-	if choices[0].RequiredFields == nil || len(*choices[0].RequiredFields) != 1 {
+	if choices[0].RequiredFields == nil || len(choices[0].RequiredFields) != 1 {
 		t.Fatalf("first choice did not carry its required field: %+v", choices[0].RequiredFields)
 	}
-	field := (*choices[0].RequiredFields)[0]
+	field := (choices[0].RequiredFields)[0]
 	if field.Name != "url" || field.Label != "Webhook URL" || field.Description == nil || *field.Description != description || field.Secret == nil || !*field.Secret {
 		t.Fatalf("unexpected required field: %+v", field)
 	}
 	if choices[1].Available {
 		t.Fatalf("failed probe reported available: %+v", choices[1])
 	}
-	if choices[1].RequiredFields == nil || len(*choices[1].RequiredFields) != 0 {
+	if choices[1].RequiredFields == nil || len(choices[1].RequiredFields) != 0 {
 		t.Fatalf("empty required fields must be an empty array: %+v", choices[1].RequiredFields)
 	}
 	if choices[1].Remediation == "" {

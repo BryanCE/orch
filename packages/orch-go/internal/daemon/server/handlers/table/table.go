@@ -19,8 +19,8 @@ import (
 	spawnindex "github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn/index"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/tabs"
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
-	"github.com/BryanCE/orch/packages/orch-go/internal/localprocess"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
@@ -306,7 +306,7 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 			if err != nil {
 				return wire.CommandLockResult{}, err
 			}
-			process, err := localprocess.HostedPid(params.Pid, nil)
+			process, err := processidentity.HostedPid(params.Pid, nil)
 			if err != nil {
 				return wire.CommandLockResult{}, err
 			}
@@ -315,7 +315,7 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 			return handlers.LockCommand(ctx, state.Store.Get(), settings, request, params.Hold, publish)
 		},
 		CommandUnlock: func(ctx context.Context, params wire.CommandUnlockParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.CommandUnlockResult, error) {
-			process, err := localprocess.HostedPid(params.Pid, nil)
+			process, err := processidentity.HostedPid(params.Pid, nil)
 			if err != nil {
 				return wire.CommandUnlockResult{}, err
 			}

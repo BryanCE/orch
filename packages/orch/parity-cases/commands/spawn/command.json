@@ -1,0 +1,73 @@
+{
+  "calls": [
+    {
+      "fn": "cmdSpawn",
+      "args": [
+        [
+          "--dir",
+          "/project",
+          "--host",
+          "host-a",
+          "agent-a"
+        ],
+        0
+      ],
+      "result": {
+        "error": "no harness selected - pass --harness <harness> or run `orch setup` to pick one",
+        "output": "",
+        "sent": []
+      }
+    },
+    {
+      "fn": "cmdSpawn",
+      "args": [
+        [
+          "--json",
+          "--dir",
+          "/project",
+          "--host",
+          "host-a",
+          "agent-a"
+        ],
+        1
+      ],
+      "result": {
+        "error": "no harness selected - pass --harness <harness> or run `orch setup` to pick one",
+        "output": "",
+        "sent": []
+      }
+    },
+    {
+      "fn": "cmdSpawn",
+      "args": [
+        [
+          "--dir",
+          "/project",
+          "--host",
+          "host-a",
+          "agent-a"
+        ],
+        2
+      ],
+      "result": {
+        "error": "no harness selected - pass --harness <harness> or run `orch setup` to pick one",
+        "output": "",
+        "sent": []
+      }
+    },
+    {
+      "fn": "cmdSpawn",
+      "args": [
+        [
+          "--unknown"
+        ],
+        3
+      ],
+      "result": {
+        "error": "unknown flag --unknown\nusage: orch spawn <name>... [--tab <tab>] [--model <model[:thinking]>]... [--dir <path>] [--thinking <level>] [--host <host>] [--harness <harness>]... [--form <tui|oneshot|acp|server>] [--plexer <plexer>] [--space <space>] [--prompt <text>]... [--file <path>|-]... [--with [<name>=]<path>]... [--tasks <path>] [--read-only] [--out <dir>]... [--lane <lane>] [--worktree] [--worktree-provider <git|worktrunk>]",
+        "output": "",
+        "sent": []
+      }
+    }
+  ]
+}

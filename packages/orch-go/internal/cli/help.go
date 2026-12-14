@@ -104,7 +104,7 @@ func subcommandBlock(child orchd.CommandSpec, parentPath []string, indent string
 	}
 	flags := []orchd.FlagSpec{}
 	if child.Flags != nil {
-		flags = *child.Flags
+		flags = child.Flags
 	}
 	return indent + UsageLine(child, path) + "\n" + indent + "    " + child.Summary + "\n" + flagRows(flags, indent+"    ") + nested
 }
@@ -130,7 +130,7 @@ func subcommandTable(spec orchd.CommandSpec) string {
 func RenderTopic(spec orchd.CommandSpec, doc HelpDoc, globals []orchd.FlagSpec) string {
 	flags := []orchd.FlagSpec{}
 	if spec.Flags != nil {
-		flags = *spec.Flags
+		flags = spec.Flags
 	}
 	sections := []string{docBlock(doc), flagTable("Flags:", flags)}
 	sections = append(sections, subcommandTable(spec), flagTable("Global:", globals))

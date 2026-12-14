@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
-	"github.com/BryanCE/orch/packages/orch-go/internal/localprocess"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
@@ -308,14 +307,6 @@ func TestProcessPlaceParity(t *testing.T) {
 			t.Fatalf("call %d = %q, want %q", i, goCalls[i].Fn, calls[i].Fn)
 		}
 		parity.Same(t, calls[i], goCalls[i].Result)
-	}
-}
-
-func TestToTypes(t *testing.T) {
-	token := "start"
-	got := ToTypes(localprocess.LocalProcess{Pid: 42, StartToken: &token})
-	if got.Pid != 42 || got.StartToken == nil || *got.StartToken != token || got.Brand != "LocalProcess" {
-		t.Fatalf("ToTypes() = %#v", got)
 	}
 }
 

@@ -209,11 +209,7 @@ type actedPane struct {
 }
 
 // actOnPane does a pane verb to an agent's pane where it runs, after the lease gate. An answer is printed here and comes back nil.
-func actOnPane(ctx context.Context, services types.Services, options paneOptions, action orchd.PaneAction) (*actedPane, error) {
-	self, err := commands.WhoAmI(ctx, commands.DaemonClientOf(services))
-	if err != nil {
-		return nil, err
-	}
+func actOnPane(ctx context.Context, services types.Services, self commands.CallerSelf, options paneOptions, action orchd.PaneAction) (*actedPane, error) {
 	client := commands.DaemonClientOf(services)
 	resolved, err := commands.ResolveLifecycle(ctx, client, options.target)
 	if err != nil {
@@ -273,7 +269,11 @@ func countOr(services types.Services, invocation cli.Invocation, setting func(ty
 }
 
 func runPaneAction(ctx context.Context, services types.Services, options paneOptions, action orchd.PaneAction, report func(*actedPane) (any, string)) error {
-	acted, err := actOnPane(ctx, services, options, action)
+	self, err := commands.WhoAmI(ctx, commands.DaemonClientOf(services))
+	if err != nil {
+		return err
+	}
+	acted, err := actOnPane(ctx, services, self, options, action)
 	if err != nil || acted == nil {
 		return err
 	}
@@ -681,7 +681,12 @@ func CmdMove(ctx context.Context, services types.Services, args []string) error 
 	if err != nil {
 		return err
 	}
-	acted, err := actOnPane(ctx, services, options, action)
+	// Who the caller is is asked first, and its refusal is reported as it is: only the move itself is a failed move.
+	self, err := commands.WhoAmI(ctx, commands.DaemonClientOf(services))
+	if err != nil {
+		return err
+	}
+	acted, err := actOnPane(ctx, services, self, options, action)
 	if err != nil {
 		return commands.Die("move failed: " + util.ErrorMessage(err))
 	}

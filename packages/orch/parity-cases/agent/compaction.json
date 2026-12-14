@@ -1,0 +1,31 @@
+{
+  "calls": [
+    {
+      "fn": "registerCompaction",
+      "args": [
+        99,
+        100,
+        false
+      ],
+      "result": 0
+    },
+    {
+      "fn": "registerCompaction",
+      "args": [
+        100,
+        100,
+        false
+      ],
+      "result": 1
+    },
+    {
+      "fn": "registerCompaction",
+      "args": [
+        100,
+        100,
+        true
+      ],
+      "result": 2
+    }
+  ]
+}

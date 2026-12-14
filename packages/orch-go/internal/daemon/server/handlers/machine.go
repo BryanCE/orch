@@ -70,7 +70,7 @@ func checkBackendsOf(reports []types.DoctorBackendReport) *[]orchd.CheckBackend 
 		backends[index].Id = report.ID
 		backends[index].InsideSession = report.InsideSession
 		if report.Roles != nil {
-			backends[index].Roles = &report.Roles
+			backends[index].Roles = report.Roles
 		}
 		backends[index].Space = report.Space
 	}

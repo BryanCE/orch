@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity/launch"
-	"github.com/BryanCE/orch/packages/orch-go/internal/localprocess"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -304,9 +303,9 @@ func LivePresenceHolders(orchDir types.OrchDir) LiveHolders {
 		return LiveHolders{Workers: []string{}, Registered: []string{}}
 	}
 	for _, row := range rows {
-		local, err := localprocess.LocalProcessOf(orchd.HostedProcess{Host: orchd.HostId(row.HostID), Pid: row.Pid, StartToken: connectionNullableString(row.StartToken)})
+		local, err := processidentity.LocalProcessOf(orchd.HostedProcess{Host: orchd.HostId(row.HostID), Pid: row.Pid, StartToken: connectionNullableString(row.StartToken)})
 		if err == nil && local != nil {
-			if !processidentity.RecordedInstanceIsLive(types.LocalProcess{ProcessInstance: orchd.ProcessInstance{Pid: local.Pid, StartToken: local.StartToken}, Brand: "LocalProcess"}, processidentity.OSProbe) {
+			if !processidentity.RecordedInstanceIsLive(types.LocalProcess{ProcessInstance: orchd.ProcessInstance{Pid: local.Pid, StartToken: local.StartToken}}, processidentity.OSProbe) {
 				continue
 			}
 		}

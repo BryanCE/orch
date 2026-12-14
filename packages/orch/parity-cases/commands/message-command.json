@@ -1,0 +1,79 @@
+{
+  "calls": [
+    {
+      "fn": "cmdMessage",
+      "args": [
+        [
+          "agent-a",
+          "hello"
+        ],
+        0
+      ],
+      "result": {
+        "output": "Queued for agent-a (message delivery-a): agent-a takes it from its outbox; orch monitor shows it start → hello\n",
+        "sent": [
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"self\",\"params\":{\"caller\":\"<caller>\"}}",
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"resolve-target\",\"params\":{\"caller\":\"<caller>\",\"target\":\"agent-a\"}}",
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"message\",\"params\":{\"caller\":\"<caller>\",\"target\":\"agent-a\",\"text\":\"hello\"}}"
+        ]
+      }
+    },
+    {
+      "fn": "cmdMessage",
+      "args": [
+        [
+          "agent-a",
+          "hello",
+          "--json"
+        ],
+        1
+      ],
+      "result": {
+        "output": "{\"target\":\"agent-a\",\"name\":\"agent-a\",\"action\":\"message\",\"id\":\"delivery-a\",\"ack\":\"queued\"}\n",
+        "sent": [
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"self\",\"params\":{\"caller\":\"<caller>\"}}",
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"resolve-target\",\"params\":{\"caller\":\"<caller>\",\"target\":\"agent-a\"}}",
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"message\",\"params\":{\"caller\":\"<caller>\",\"target\":\"agent-a\",\"text\":\"hello\"}}"
+        ]
+      }
+    },
+    {
+      "fn": "cmdMessage",
+      "args": [
+        [
+          "agent-a",
+          "hello"
+        ],
+        2
+      ],
+      "result": {
+        "error": "refused",
+        "output": "",
+        "sent": [
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"self\",\"params\":{\"caller\":\"<caller>\"}}"
+        ]
+      }
+    },
+    {
+      "fn": "cmdMessage",
+      "args": [
+        [
+          "agent-a"
+        ],
+        3
+      ],
+      "result": {
+        "error": "usage: orch message <target>[,<target>...] <text...> | --all <text...> [--steal] [--space <space>]",
+        "output": "",
+        "sent": []
+      }
+    }
+  ]
+}

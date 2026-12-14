@@ -1,0 +1,92 @@
+{
+  "calls": [
+    {
+      "fn": "cmdSettings",
+      "args": [
+        [
+          "runtime"
+        ],
+        0
+      ],
+      "result": {
+        "error": "refused",
+        "output": "",
+        "sent": [
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"self\",\"params\":{\"caller\":\"<caller>\"}}"
+        ]
+      }
+    },
+    {
+      "fn": "cmdSettings",
+      "args": [
+        [
+          "defaults.thinking",
+          "high"
+        ],
+        1
+      ],
+      "result": {
+        "error": "refused",
+        "output": "",
+        "sent": [
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"self\",\"params\":{\"caller\":\"<caller>\"}}"
+        ]
+      }
+    },
+    {
+      "fn": "cmdSettings",
+      "args": [
+        [
+          "--json"
+        ],
+        2
+      ],
+      "result": {
+        "error": "refused",
+        "output": "",
+        "sent": [
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"self\",\"params\":{\"caller\":\"<caller>\"}}"
+        ]
+      }
+    },
+    {
+      "fn": "cmdSettings",
+      "args": [
+        [
+          "runtime",
+          "extra",
+          "unexpected"
+        ],
+        3
+      ],
+      "result": {
+        "error": "refused",
+        "output": "",
+        "sent": [
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"self\",\"params\":{\"caller\":\"<caller>\"}}"
+        ]
+      }
+    },
+    {
+      "fn": "cmdSettings",
+      "args": [
+        [
+          "runtime"
+        ],
+        4
+      ],
+      "result": {
+        "error": "refused",
+        "output": "",
+        "sent": [
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"self\",\"params\":{\"caller\":\"<caller>\"}}"
+        ]
+      }
+    }
+  ]
+}

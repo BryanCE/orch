@@ -13,39 +13,12 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// CapacityRoot identifies the root agent of a capacity pack.
-type CapacityRoot struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-}
-
-// CapacityPack is one pack measured against its per-pack cap.
-type CapacityPack struct {
-	Root CapacityRoot `json:"root"`
-	Used float64      `json:"used"`
-	Cap  float64      `json:"cap"`
-}
-
-// CapacitySpace is one space's live count and optional cap.
-type CapacitySpace struct {
-	Name string   `json:"name"`
-	Used float64  `json:"used"`
-	Cap  *float64 `json:"cap"`
-}
-
-// FleetCapacity contains capacity across packs, spaces and one host.
-type FleetCapacity struct {
-	Packs  []CapacityPack  `json:"packs"`
-	Spaces []CapacitySpace `json:"spaces"`
-	Total  CapacityTotal   `json:"total"`
-}
-
-// CapacityTotal is one host's live count and optional cap.
-type CapacityTotal struct {
-	Host string   `json:"host"`
-	Used float64  `json:"used"`
-	Cap  *float64 `json:"cap"`
-}
+// The capacity shapes are the protocol's own: orchd answers a capacity read with them unchanged.
+type CapacityRoot = orchd.CapacityRoot
+type CapacityPack = orchd.CapacityPack
+type CapacitySpace = orchd.CapacitySpace
+type CapacityTotal = orchd.CapacityTotal
+type FleetCapacity = orchd.FleetCapacity
 
 // HeldCapacity includes each pack's live members by space.
 type HeldCapacity struct {
@@ -96,7 +69,7 @@ func (value *OptionalString) UnmarshalJSON(data []byte) error {
 func PacksUsed(capacity orchd.FleetCapacity) float64 {
 	var used float64
 	if capacity.Packs != nil {
-		for _, pack := range *capacity.Packs {
+		for _, pack := range capacity.Packs {
 			used += pack.Used
 		}
 	}
@@ -126,7 +99,7 @@ func LiveSpawnCounts(views map[string]orchd.AgentView, presence map[string]*orch
 
 func rootAgent(view orchd.AgentView, views map[string]orchd.AgentView) CapacityRoot {
 	if declared, ok := views[view.RootAgentId]; ok {
-		return CapacityRoot{ID: declared.Id, Name: declared.Name}
+		return CapacityRoot{Id: declared.Id, Name: declared.Name}
 	}
 	seen := map[string]bool{view.Id: true}
 	current := view
@@ -142,7 +115,7 @@ func rootAgent(view orchd.AgentView, views map[string]orchd.AgentView) CapacityR
 	if current.Id == view.Id {
 		name = view.Name
 	}
-	return CapacityRoot{ID: view.RootAgentId, Name: name}
+	return CapacityRoot{Id: view.RootAgentId, Name: name}
 }
 
 // FleetCapacity computes every pack and space plus the given host's own total.
@@ -152,13 +125,13 @@ func FleetCapacityOf(views map[string]orchd.AgentView, presence map[string]*orch
 	members := make(map[string]map[string]float64)
 	for _, view := range live {
 		root := rootAgent(view, views)
-		pack := packsByRoot[root.ID]
+		pack := packsByRoot[root.Id]
 		pack.Root, pack.Cap, pack.Used = root, settings.Fleet.MaxAgentsPerPack, pack.Used+1
-		packsByRoot[root.ID] = pack
-		bySpace := members[root.ID]
+		packsByRoot[root.Id] = pack
+		bySpace := members[root.Id]
 		if bySpace == nil {
 			bySpace = make(map[string]float64)
-			members[root.ID] = bySpace
+			members[root.Id] = bySpace
 		}
 		key := "null"
 		if view.Environment.Space != nil {
@@ -170,7 +143,7 @@ func FleetCapacityOf(views map[string]orchd.AgentView, presence map[string]*orch
 	for _, pack := range packsByRoot {
 		packs = append(packs, pack)
 	}
-	sort.Slice(packs, func(i, j int) bool { return packs[i].Root.ID < packs[j].Root.ID })
+	sort.Slice(packs, func(i, j int) bool { return packs[i].Root.Id < packs[j].Root.Id })
 	counts := LiveSpawnCounts(views, presence)
 	spaceIDs := slices.Sorted(maps.Keys(counts))
 	spaces := make([]CapacitySpace, 0, len(spaceIDs))
@@ -198,7 +171,7 @@ func ScopeCapacity(held HeldCapacity, scope CapacityScope) FleetCapacity {
 	if scope.PackRootID.Present && scope.PackRootID.Value != nil {
 		packs = make([]CapacityPack, 0, 1)
 		for _, pack := range held.Packs {
-			if pack.Root.ID == *scope.PackRootID.Value {
+			if pack.Root.Id == *scope.PackRootID.Value {
 				packs = append(packs, pack)
 			}
 		}
@@ -209,7 +182,7 @@ func ScopeCapacity(held HeldCapacity, scope CapacityScope) FleetCapacity {
 			if scope.PackSpace.Value != nil {
 				key = *scope.PackSpace.Value
 			}
-			if used := held.MembersBySpace[pack.Root.ID][key]; used != 0 {
+			if used := held.MembersBySpace[pack.Root.Id][key]; used != 0 {
 				pack.Used = used
 				packs = append(packs, pack)
 			}
@@ -227,22 +200,22 @@ func ComputeFleetCapacity(views map[string]orchd.AgentView, presence map[string]
 func FormatCapacityLine(capacity FleetCapacity, selfID *string) string {
 	packs := make([]CapacityPack, 0, len(capacity.Packs))
 	for _, pack := range capacity.Packs {
-		if (selfID != nil && pack.Root.ID == *selfID) || pack.Used > 1 {
+		if (selfID != nil && pack.Root.Id == *selfID) || pack.Used > 1 {
 			packs = append(packs, pack)
 		}
 	}
 	sort.Slice(packs, func(i, j int) bool {
-		aSelf := selfID != nil && packs[i].Root.ID == *selfID
-		bSelf := selfID != nil && packs[j].Root.ID == *selfID
+		aSelf := selfID != nil && packs[i].Root.Id == *selfID
+		bSelf := selfID != nil && packs[j].Root.Id == *selfID
 		if aSelf != bSelf {
 			return aSelf
 		}
-		return packs[i].Root.ID < packs[j].Root.ID
+		return packs[i].Root.Id < packs[j].Root.Id
 	})
 	lines := make([]string, 0, len(packs)+len(capacity.Spaces)+1)
 	for _, pack := range packs {
 		name := pack.Root.Name
-		if selfID != nil && pack.Root.ID == *selfID {
+		if selfID != nil && pack.Root.Id == *selfID {
 			name = "you"
 		}
 		lines = append(lines, formatCapacityNumber("pack "+name, pack.Used, &pack.Cap))

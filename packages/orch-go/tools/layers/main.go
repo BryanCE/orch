@@ -44,7 +44,6 @@ var serverEntries = []string{
 	"internal/entities",
 	"internal/processidentity",
 	"internal/processplace",
-	"internal/localprocess",
 	"internal/queue",
 	"internal/policy/authority",
 	"internal/grants/registry",

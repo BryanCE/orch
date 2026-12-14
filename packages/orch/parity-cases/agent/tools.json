@@ -1,0 +1,26 @@
+{
+  "calls": [
+    {
+      "fn": "registerAgentTools",
+      "args": [],
+      "result": [
+        {
+          "name": "orch_ask",
+          "description": "Ask the orch a blocking question and wait for its answer.",
+          "parameters": {
+            "type": "object",
+            "required": [
+              "question"
+            ],
+            "properties": {
+              "question": {
+                "type": "string",
+                "description": "Decision question for the orch"
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -6,8 +6,6 @@ import (
 	"context"
 	"time"
 
-	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
-
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/entities"
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
@@ -82,11 +80,10 @@ func CapacityOf(ctx context.Context, state *server.DaemonState, params wire.Capa
 	if err != nil {
 		return wire.CapacityResult{}, err
 	}
-	scoped := policy.ScopeCapacity(held, policy.CapacityScope{
+	return policy.ScopeCapacity(held, policy.CapacityScope{
 		PackRootID: policy.OptionalString{Present: params.PackRootId != nil, Value: params.PackRootId},
 		PackSpace:  policy.OptionalString{Present: params.PackSpace != nil, Value: params.PackSpace},
-	})
-	return orchjson.Reshape[wire.CapacityResult](scoped)
+	}), nil
 }
 
 // RunsOf lists the dispatch runs of the agent the target names, or of every agent.

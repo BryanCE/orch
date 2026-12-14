@@ -1,6 +1,7 @@
 package wire
 
 import (
+	"encoding/json"
 	"fmt"
 	"sync"
 
@@ -45,4 +46,20 @@ func Conforms(component string, data []byte) error {
 		return fmt.Errorf("%s: %w", component, err)
 	}
 	return nil
+}
+
+// Parsed reads value as the named component of the protocol document: checked as the TypeScript
+// side's zod schema of that name checks it, then decoded. It is the parse at a boundary where a value
+// arrives from another orch: a value the schema rejects is an error, never a half-read struct.
+func Parsed[T any](component string, value any) (T, error) {
+	var parsed T
+	data, err := json.Marshal(value)
+	if err != nil {
+		return parsed, err
+	}
+	if err := Conforms(component, data); err != nil {
+		return parsed, err
+	}
+	err = json.Unmarshal(data, &parsed)
+	return parsed, err
 }

@@ -13,7 +13,7 @@
         "output": "",
         "sent": [
           "{\"id\":1,\"method\":\"daemon-status\"}",
-          "{\"id\":1,\"method\":\"self\",\"params\":{\"caller\":{\"launch\":null,\"session\":{\"harnessId\":\"claude\",\"sessionId\":\"ecdad754-076e-4c05-94de-ec7ed6d00876\",\"pid\":2604},\"pid\":2604}}}"
+          "{\"id\":1,\"method\":\"self\",\"params\":{\"caller\":\"<caller>\"}}"
         ]
       }
     },
@@ -28,7 +28,7 @@
         "output": "",
         "sent": [
           "{\"id\":1,\"method\":\"daemon-status\"}",
-          "{\"id\":1,\"method\":\"self\",\"params\":{\"caller\":{\"launch\":null,\"session\":{\"harnessId\":\"claude\",\"sessionId\":\"ecdad754-076e-4c05-94de-ec7ed6d00876\",\"pid\":2604},\"pid\":2604}}}"
+          "{\"id\":1,\"method\":\"self\",\"params\":{\"caller\":\"<caller>\"}}"
         ]
       }
     },
@@ -45,7 +45,7 @@
         "output": "",
         "sent": [
           "{\"id\":1,\"method\":\"daemon-status\"}",
-          "{\"id\":1,\"method\":\"self\",\"params\":{\"caller\":{\"launch\":null,\"session\":{\"harnessId\":\"claude\",\"sessionId\":\"ecdad754-076e-4c05-94de-ec7ed6d00876\",\"pid\":2604},\"pid\":2604}}}"
+          "{\"id\":1,\"method\":\"self\",\"params\":{\"caller\":\"<caller>\"}}"
         ]
       }
     },
@@ -63,7 +63,7 @@
         "output": "",
         "sent": [
           "{\"id\":1,\"method\":\"daemon-status\"}",
-          "{\"id\":1,\"method\":\"self\",\"params\":{\"caller\":{\"launch\":null,\"session\":{\"harnessId\":\"claude\",\"sessionId\":\"ecdad754-076e-4c05-94de-ec7ed6d00876\",\"pid\":2604},\"pid\":2604}}}"
+          "{\"id\":1,\"method\":\"self\",\"params\":{\"caller\":\"<caller>\"}}"
         ]
       }
     }

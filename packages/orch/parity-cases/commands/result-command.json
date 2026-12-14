@@ -1,0 +1,78 @@
+{
+  "calls": [
+    {
+      "fn": "cmdResult",
+      "args": [
+        [
+          "worker"
+        ],
+        0
+      ],
+      "result": {
+        "output": "finished\n",
+        "sent": [
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"self\",\"params\":{\"caller\":\"<caller>\"}}",
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"resolve-target\",\"params\":{\"caller\":\"<caller>\",\"target\":\"worker\"}}",
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"resolve-target\",\"params\":{\"caller\":\"<caller>\",\"target\":\"worker\"}}",
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"agent-read\",\"params\":{\"caller\":\"<caller>\",\"key\":\"agent-a\",\"read\":{\"kind\":\"result\"}}}"
+        ]
+      }
+    },
+    {
+      "fn": "cmdResult",
+      "args": [
+        [
+          "worker",
+          "--json"
+        ],
+        1
+      ],
+      "result": {
+        "output": "[\n  {\n    \"target\": \"worker\",\n    \"host\": null,\n    \"source\": \"dispatch\",\n    \"result\": \"finished\"\n  }\n]\n",
+        "sent": [
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"self\",\"params\":{\"caller\":\"<caller>\"}}",
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"resolve-target\",\"params\":{\"caller\":\"<caller>\",\"target\":\"worker\"}}",
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"resolve-target\",\"params\":{\"caller\":\"<caller>\",\"target\":\"worker\"}}",
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"agent-read\",\"params\":{\"caller\":\"<caller>\",\"key\":\"agent-a\",\"read\":{\"kind\":\"result\"}}}"
+        ]
+      }
+    },
+    {
+      "fn": "cmdResult",
+      "args": [
+        [
+          "worker"
+        ],
+        2
+      ],
+      "result": {
+        "error": "refused",
+        "output": "",
+        "sent": [
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"self\",\"params\":{\"caller\":\"<caller>\"}}"
+        ]
+      }
+    },
+    {
+      "fn": "cmdResult",
+      "args": [
+        [],
+        3
+      ],
+      "result": {
+        "error": "usage: orch result <target>... [--steal]",
+        "output": "",
+        "sent": []
+      }
+    }
+  ]
+}

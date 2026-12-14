@@ -11,6 +11,13 @@ const MAX_SCRIPT_OUTPUT_BYTES = 512 * 1024 * 1024;
 const orchRoot = resolve(import.meta.dirname, "..");
 const scriptsRoot = join(orchRoot, "scripts", "parity");
 const casesRoot = join(orchRoot, "parity-cases");
+/** How long one script may run before it counts as hung. PARITY_CASES_TIMEOUT_MS overrides it. */
+const DEFAULT_SCRIPT_TIMEOUT_MS = 120_000;
+const configuredTimeout = process.env.PARITY_CASES_TIMEOUT_MS;
+const scriptTimeoutMs = configuredTimeout === undefined ? DEFAULT_SCRIPT_TIMEOUT_MS : Number(configuredTimeout);
+if (!Number.isInteger(scriptTimeoutMs) || scriptTimeoutMs <= 0) {
+  throw new Error("PARITY_CASES_TIMEOUT_MS must be a positive integer");
+}
 const configuredJobs = process.env.PARITY_CASES_JOBS;
 const jobs = configuredJobs === undefined ? cpus().length : Number(configuredJobs);
 
@@ -61,17 +68,26 @@ export async function runScript(script: string): Promise<string | null> {
       cwd: orchRoot,
       encoding: "utf8",
       maxBuffer: MAX_SCRIPT_OUTPUT_BYTES,
+      timeout: scriptTimeoutMs,
+      killSignal: "SIGKILL",
     });
     return result.stdout;
   } catch (error) {
     const stderr = errorStderr(error);
     if (stderr.includes(USAGE_MARK)) return null;
-    throw new Error(`${script} failed:\n${stderr}`);
+    throw new Error(stderr.trim() === "" ? `it printed no error and did not finish within ${scriptTimeoutMs}ms, or was killed` : stderr.trim(), { cause: error });
   }
 }
 
-async function runPool(scripts: readonly string[]): Promise<Map<string, string>> {
+/** What every script printed, and why each script that failed did. One failing script never hides the rest. */
+interface PoolResult {
+  readonly outputs: Map<string, string>;
+  readonly failures: Map<string, string>;
+}
+
+async function runPool(scripts: readonly string[]): Promise<PoolResult> {
   const results = new Map<string, string>();
+  const failures = new Map<string, string>();
   let next = 0;
   const workers = Array.from({ length: Math.min(jobs, scripts.length) }, async () => {
     while (next < scripts.length) {
@@ -79,18 +95,27 @@ async function runPool(scripts: readonly string[]): Promise<Map<string, string>>
       next += 1;
       const script = scripts[index];
       if (script === undefined) continue;
-      const output = await runScript(script);
-      if (output !== null) results.set(script, output);
+      try {
+        const output = await runScript(script);
+        if (output !== null) results.set(script, output);
+      } catch (error) {
+        failures.set(script, error instanceof Error ? error.message : String(error));
+      }
     }
   });
   await Promise.all(workers);
-  return results;
+  return { outputs: results, failures };
 }
 
 async function main(): Promise<void> {
-  const outputs = await runPool(casedScripts());
+  const { outputs, failures } = await runPool(casedScripts());
   const scripts = [...outputs.keys()].sort();
-  const owned = new Set(scripts.map(casePath));
+  // A script that failed keeps the case file it had: its owner fixes the script, then this runs again.
+  const owned = new Set([...scripts, ...failures.keys()].map(casePath));
+  for (const [script, reason] of [...failures].sort(([a], [b]) => a.localeCompare(b))) {
+    console.error(`parity-cases FAIL ${script}: the script failed:\n${reason}`);
+  }
+  if (failures.size > 0) process.exitCode = 1;
 
   if (process.argv.includes("--write")) {
     for (const script of scripts) {
@@ -125,7 +150,7 @@ async function main(): Promise<void> {
     }
   }
   if (failed) process.exitCode = 1;
-  else console.log(`parity-cases ok: ${scripts.length} files`);
+  else if (failures.size === 0) console.log(`parity-cases ok: ${scripts.length} files`);
 }
 
 await main();

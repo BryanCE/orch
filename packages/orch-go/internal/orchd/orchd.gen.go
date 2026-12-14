@@ -4552,7 +4552,7 @@ type AgentNotice struct {
 	AskedAt float64 `json:"askedAt"`
 
 	// Options The choices the agent offered with the question.
-	Options *[]QuestionOption `json:"options,omitempty"`
+	Options []QuestionOption `json:"options"`
 }
 
 // AgentNoticeNotice The notice kind: a question the agent asks.
@@ -5313,6 +5313,18 @@ type CallerSession struct {
 	Pid *int64 `json:"pid"`
 }
 
+// CapacityPack One pack, with the agents it holds and its cap.
+type CapacityPack struct {
+	// Root The root agent a pack is built around.
+	Root CapacityRoot `json:"root"`
+
+	// Used How many agents the pack holds.
+	Used float64 `json:"used"`
+
+	// Cap The most agents the pack may hold.
+	Cap float64 `json:"cap"`
+}
+
 // CapacityRequest defines model for CapacityRequest.
 type CapacityRequest struct {
 	// PackRootId The pack root whose capacity is read; absent reads every pack.
@@ -5320,6 +5332,39 @@ type CapacityRequest struct {
 
 	// PackSpace Reads only the packs with members in this space; absent reads every pack.
 	PackSpace *string `json:"packSpace,omitempty"`
+}
+
+// CapacityRoot The root agent a pack is built around.
+type CapacityRoot struct {
+	// Id The id of the pack's root agent.
+	Id string `json:"id"`
+
+	// Name The name of the pack's root agent.
+	Name string `json:"name"`
+}
+
+// CapacitySpace One space, with the agents it holds and its cap.
+type CapacitySpace struct {
+	// Name The name of the space.
+	Name string `json:"name"`
+
+	// Used How many agents the space holds.
+	Used float64 `json:"used"`
+
+	// Cap The most agents the space may hold, or null when it has no cap.
+	Cap *float64 `json:"cap"`
+}
+
+// CapacityTotal The agents the host holds in all, against its cap.
+type CapacityTotal struct {
+	// Host The id of the host this total counts.
+	Host string `json:"host"`
+
+	// Used How many agents the host holds in all.
+	Used float64 `json:"used"`
+
+	// Cap The most agents the host may hold, or null when it has no cap.
+	Cap *float64 `json:"cap"`
 }
 
 // CatalogueRefreshRequest defines model for CatalogueRefreshRequest.
@@ -5346,7 +5391,7 @@ type CheckBackend struct {
 	InsideSession bool `json:"insideSession"`
 
 	// Roles The roles this backend fills, such as placement or agentInput.
-	Roles *[]string `json:"roles,omitempty"`
+	Roles []string `json:"roles"`
 
 	// Space The backend's grouping for the calling process, or null when it has none.
 	Space *string `json:"space"`
@@ -5713,7 +5758,7 @@ type CommandSpec struct {
 	Summary string `json:"summary"`
 
 	// Flags The flags declared for this command.
-	Flags *[]FlagSpec `json:"flags,omitempty"`
+	Flags []FlagSpec `json:"flags"`
 
 	// Subcommands The commands nested under this command.
 	Subcommands *[]CommandSpec `json:"subcommands,omitempty"`
@@ -6314,7 +6359,7 @@ type DeliveryLine struct {
 	Kind DeliveryLineKind `json:"kind"`
 
 	// Delivery One outbox row on its way down a link; the bridge acknowledges it by its row id.
-	Delivery *BridgeDelivery `json:"delivery,omitempty"`
+	Delivery BridgeDelivery `json:"delivery"`
 }
 
 // DeliveryLineKind Discriminator: a bridge delivery.
@@ -6639,46 +6684,13 @@ type FlagSpec struct {
 // FleetCapacity How many agents each pack and space holds, and how many the host holds in all, against their caps.
 type FleetCapacity struct {
 	// Packs Each pack, with the agents it holds and its cap.
-	Packs *[]struct {
-		// Root The root agent the pack is built around.
-		Root struct {
-			// Id The id of the pack's root agent.
-			Id string `json:"id"`
-
-			// Name The name of the pack's root agent.
-			Name string `json:"name"`
-		} `json:"root"`
-
-		// Used How many agents the pack holds.
-		Used float64 `json:"used"`
-
-		// Cap The most agents the pack may hold.
-		Cap float64 `json:"cap"`
-	} `json:"packs,omitempty"`
+	Packs []CapacityPack `json:"packs"`
 
 	// Spaces Each space, with the agents it holds and its cap.
-	Spaces *[]struct {
-		// Name The name of the space.
-		Name string `json:"name"`
-
-		// Used How many agents the space holds.
-		Used float64 `json:"used"`
-
-		// Cap The most agents the space may hold, or null when it has no cap.
-		Cap *float64 `json:"cap"`
-	} `json:"spaces,omitempty"`
+	Spaces []CapacitySpace `json:"spaces"`
 
 	// Total The agents the host holds in all, against its cap.
-	Total struct {
-		// Host The id of the host this total counts.
-		Host string `json:"host"`
-
-		// Used How many agents the host holds in all.
-		Used float64 `json:"used"`
-
-		// Cap The most agents the host may hold, or null when it has no cap.
-		Cap *float64 `json:"cap"`
-	} `json:"total"`
+	Total CapacityTotal `json:"total"`
 }
 
 // FleetNames The names that every id in a fleet status stands for, once.
@@ -7888,7 +7900,7 @@ type NotifierChoice struct {
 	Remediation string `json:"remediation"`
 
 	// RequiredFields The configuration values the notifier needs from the human.
-	RequiredFields *[]NotifierField `json:"requiredFields,omitempty"`
+	RequiredFields []NotifierField `json:"requiredFields"`
 }
 
 // NotifierField One configuration value a notifier needs from the human.
@@ -8214,7 +8226,7 @@ type NotifyEventMessage struct {
 	DispatchId string `json:"dispatchId"`
 
 	// Mail The mail the event delivers.
-	Mail *NotifyMail `json:"mail,omitempty"`
+	Mail NotifyMail `json:"mail"`
 }
 
 // NotifyEventMessageType Discriminator: a mail message for the agent.
@@ -9620,7 +9632,7 @@ type QuestionBody struct {
 	AskedAt float64 `json:"askedAt"`
 
 	// Options The choices the agent offered with the question.
-	Options *[]QuestionOption `json:"options,omitempty"`
+	Options []QuestionOption `json:"options"`
 }
 
 // QuestionBodyNotice The notice kind: a question the agent asks.
@@ -10663,7 +10675,7 @@ type RunRecord struct {
 	Turns *float64 `json:"turns,omitempty"`
 
 	// Result The result the run returned, in whatever shape its dispatch set.
-	Result *JsonValue `json:"result"`
+	Result Patch[JsonValue] `json:"result,omitzero"`
 
 	// LastError The last error the run reported, when it reported one.
 	LastError *string `json:"lastError,omitempty"`

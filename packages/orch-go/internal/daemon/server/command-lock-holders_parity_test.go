@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
-	"github.com/BryanCE/orch/packages/orch-go/internal/localprocess"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
@@ -28,7 +27,7 @@ const goneHolderPid int64 = 999_999
 // it recorded.
 func TestCommandLockHoldersParity(t *testing.T) {
 	ctx := t.Context()
-	own, err := localprocess.OwnProcess(processidentity.ProcessStartToken)
+	own, err := processidentity.OwnProcess(processidentity.ProcessStartToken)
 	if err != nil {
 		t.Fatal(err)
 	}

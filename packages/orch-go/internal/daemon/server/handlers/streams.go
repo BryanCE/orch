@@ -6,8 +6,8 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
-	"github.com/BryanCE/orch/packages/orch-go/internal/localprocess"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
@@ -25,13 +25,9 @@ func EndStreams(ctx context.Context, state *server.DaemonState) (orchd.EndStream
 
 	ended := int64(0)
 	for _, pid := range rpcServer.StreamPids() {
-		process, err := localprocess.ObservedHere(pid, nil)
+		process, err := processidentity.ObservedHere(pid, nil)
 		if err == nil {
-			var target types.LocalProcess
-			target.Pid = process.Pid
-			target.StartToken = process.StartToken
-			target.Brand = "LocalProcess"
-			err = backends.SignalOtherProcess(target, "SIGTERM", nil)
+			err = backends.SignalOtherProcess(process, "SIGTERM", nil)
 		}
 		if err != nil {
 			state.Services.Logger.Debug("streams.end-failed", map[string]types.LogValue{

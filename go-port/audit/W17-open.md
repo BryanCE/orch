@@ -213,3 +213,123 @@ Report: one line per module: `done: <script>, <go test>`, `none: ...`, then any 
 - `packages/orch/src/daemon/server/ownership.ts` with Go `packages/orch-go/internal/daemon/server/ownership.go`
 - `packages/orch/src/control/dispatch.ts` with Go `packages/orch-go/internal/control/dispatch/dispatch.go`
 - `packages/orch/src/entities/close-targets.ts` with Go `packages/orch-go/internal/entities/close-targets.go`
+
+# Third pass: the modules that need a store or a stream
+
+Read `go-port/audit/AGENT-RULES.md`. New files only: one parity script and one Go test per module.
+Change no source file. Run nothing.
+
+Safety, which binds every script of this pass: a script never reaches a plexer, starts a process or
+opens a network socket. It never calls `selectBackend`, never calls `getBackend` or a backend method
+with a real backend id (`herdr`, `tmux`, `orca`), and never calls a function whose body does. The
+machine these run on sits inside a real plexer. A function that would do any of that is called only
+with inputs it refuses before it gets there, or left out.
+
+- A module that reads or writes the store follows the S rule above (seeded store, refusals are cases).
+- A module that speaks over a stream is given an in-memory one: `node:stream` `PassThrough` in the
+  script, `io.Pipe` or a `bytes.Buffer` in the Go test. Feed it fixed lines and record what the module
+  wrote back and what it returned. If the module's TypeScript test under `packages/orch/test/` already
+  builds such a fake, read it and build the same in the script; the Go package's own tests show the Go
+  fake.
+- The daemon client modules use the kit's fake orchd: `scripts/parity/daemon/client/fake-orchd.ts`
+  with the model pair `scripts/parity/daemon/client/socket.ts` and its Go test (grep the script path
+  under `packages/orch-go/internal/daemon/client/`).
+- A module with nothing callable under these rules: `none: <module>: <what it needs first, file:line>`.
+
+Report: one line per module: `done: <script>, <go test>`, `none: ...`, then any `bug:` line.
+
+## T1
+- `packages/orch/src/entities/census.ts` with Go `packages/orch-go/internal/entities/census.go`
+- `packages/orch/src/grants/store.ts` with Go `packages/orch-go/internal/grants/store.go`, `packages/orch-go/internal/grants/grants.go`
+- `packages/orch/src/grants/registry.ts` with Go `packages/orch-go/internal/grants/registry/registry.go`, `packages/orch-go/internal/daemon/server/guard.go`
+
+## T2
+- `packages/orch/src/daemon/server/held-ending.ts` with Go `packages/orch-go/internal/daemon/server/held-ending.go`
+- `packages/orch/src/daemon/server/ownership.ts` with Go `packages/orch-go/internal/daemon/server/ownership.go`
+- `packages/orch/src/daemon/server/store-recovery.ts` with Go `packages/orch-go/internal/daemon/server/store-recovery.go`
+
+## T3
+- `packages/orch/src/adapters/model-catalogue.ts` with Go `packages/orch-go/internal/adapters/model-catalogue.go`
+- `packages/orch/src/worktrees/agent.ts` with Go `packages/orch-go/internal/worktrees/agent.go` (a test under `test/` never runs git: record only what the module decides before it would run git)
+- `packages/orch/src/services.ts` with Go `packages/orch-go/internal/services/services.go`
+
+## T4
+- `packages/orch/src/agent/read.ts` with Go `packages/orch-go/internal/agent/read.go`
+- `packages/orch/src/agent/compaction.ts` with Go `packages/orch-go/internal/agent/compaction.go`
+- `packages/orch/src/agent/tools.ts` with Go `packages/orch-go/internal/agent/tools.go`
+
+## T5
+- `packages/orch/src/acp/link.ts` with Go `packages/orch-go/internal/acp/link.go`
+- `packages/orch/src/acp/session.ts` with Go `packages/orch-go/internal/acp/session.go`
+
+## T6
+- `packages/orch/src/daemon/client/rpc.ts` with Go `packages/orch-go/internal/daemon/client/rpc.go`
+- `packages/orch/src/daemon/client/serve.ts` with Go `packages/orch-go/internal/daemon/client/serve.go`
+
+## U sections: one module each, under the Third pass rule
+
+Each section is one module. Write its parity script and its Go test, or answer `none:` with file:line.
+
+## U1
+- `packages/orch/src/grants/store.ts` with Go `packages/orch-go/internal/grants/store.go`, `packages/orch-go/internal/grants/grants.go`. Seeded or scratch store; record each exported read and write and the rows after it.
+
+## U2
+- `packages/orch/src/grants/registry.ts` with Go `packages/orch-go/internal/grants/registry/registry.go`, `packages/orch-go/internal/daemon/server/guard.go`. Only the cases that resolve to orch's own grants with no signer set, where garm is never started. If every path starts garm: `none:`.
+
+## U3
+- `packages/orch/src/acp/link.ts` with Go `packages/orch-go/internal/acp/link.go`. Read `packages/orch/test/` for the test that builds an in-memory ACP peer for this module (grep `acp/link`) and the Go package's own `link_test.go`. Build the same peer in the script and the Go test: fixed lines in, record what the link wrote and returned.
+
+## U4
+- `packages/orch/src/acp/session.ts` with Go `packages/orch-go/internal/acp/session.go`. Same approach as U3: read the TypeScript test of this module (grep `acp/session`) and the Go `session_test.go`, and build the same in-memory peer.
+
+## U5
+- `packages/orch/src/services.ts` with Go `packages/orch-go/internal/services/services.go`. Cover `daemonServicesOf` and any export that takes its inputs as arguments. Leave out `createServices`, which reads the environment and host state.
+
+## U6
+- `packages/orch/src/settings/shell/ask.ts` with Go `packages/orch-go/internal/settings/shell/ask.go`
+- `packages/orch/src/settings/shell/compaction.ts` with Go `packages/orch-go/internal/settings/shell/compaction.go`
+  A terminal prompt is fed from an in-memory stream if the module takes its input and output as arguments; otherwise cover only the exports that take plain values.
+
+## U7
+- `packages/orch/src/daemon/server/acp-driver.ts` with Go `packages/orch-go/internal/daemon/server/acp-driver.go`
+- `packages/orch/src/daemon/server/acp-probe.ts` with Go `packages/orch-go/internal/daemon/server/acp-probe.go`
+  The in-memory ACP peer is `packages/orch/test/helpers/fake-acp-agent.ts`; the model pair is `scripts/parity/acp/session.ts` with `packages/orch-go/internal/acp/session_parity_test.go`. Cover only the exports that take the peer's streams as an argument. An export that starts the agent's process itself is left out and named.
+
+## U8
+- `packages/orch/src/hosts/link.ts` with Go `packages/orch-go/internal/hosts/link/link.go`
+  In-memory streams; the model pair is `scripts/parity/daemon/client/serve.ts` with `packages/orch-go/internal/daemon/client/serve_parity_test.go`. Cover the exports that take their streams as arguments (the greeting exchange, line parsing, refusals). An export that runs ssh or dials a socket is left out and named.
+
+## U9
+- `packages/orch/src/agent/daemon-client.ts` with Go `packages/orch-go/internal/agent/daemon-client.go`
+- `packages/orch/src/agent/harness-bridge.ts` with Go `packages/orch-go/internal/agent/harness-bridge.go`
+  The kit's fake orchd on a unix socket in a temp directory; the model pair is `scripts/parity/daemon/client/rpc.ts` with `packages/orch-go/internal/daemon/client/rpc_parity_test.go`.
+
+## U10
+- `packages/orch/src/commands/status/index.ts` with Go `packages/orch-go/internal/commands/status/index.go`
+- `packages/orch/src/commands/lock.ts` with Go `packages/orch-go/internal/commands/lock.go`
+  The command form against the fake orchd: `scripts/parity/commands/against-fake.ts`, model pair `scripts/parity/commands/grant.ts` with `packages/orch-go/internal/commands/grant_parity_test.go`. For lock: only the paths that refuse or answer before a shell would start.
+
+## U11
+- `packages/orch/src/daemon/server/handlers/machine.ts` with Go `packages/orch-go/internal/daemon/server/handlers/machine.go`
+- `packages/orch/src/daemon/server/notifier-probe.ts` with Go `packages/orch-go/internal/daemon/server/notifier-probe.go`
+  Seeded state (S rule). Cover the handlers and exports that answer from the store, the settings or their arguments, and each refusal. A handler that runs doctor checks, starts a process or asks a backend is left out and named.
+
+## U12
+- `packages/orch/src/agent/compaction.ts` with Go `packages/orch-go/internal/agent/compaction.go`
+- `packages/orch/src/agent/tools.ts` with Go `packages/orch-go/internal/agent/tools.go`
+  Build a fake harness in the script and in the Go test: a plain value that satisfies the harness interface the module takes, records each registration and returns fixed answers. Read the module's TypeScript test under `packages/orch/test/` and the Go package's own tests for the fake they already build. Record what the module registered (names, descriptions, parameter shapes) and what each registered callback returns for inputs that need no orchd. A callback that calls orchd is recorded only by its registration.
+
+## U13
+- `packages/orch/src/agent/tools.ts` with Go `packages/orch-go/internal/agent/tools.go`
+  The fake harness is the one `scripts/parity/agent/compaction.ts` builds; its Go twin is in `packages/orch-go/internal/agent/compaction_parity_test.go`. Build the `AgentPresence` value the way the module's TypeScript test does (grep `registerAgentTools` under `packages/orch/test/`), and the settings with `inMemorySettingsManager` from `src/settings/manager.ts`. Record every tool the module registers: name, description, parameter schema. Call no registered callback that asks orchd.
+
+## L6 (lookup, write `go-port/audit/L6-command-cases.md`)
+Question: which command functions have no case that runs the whole command against the fake orchd?
+For every exported `cmd*` function under `packages/orch/src/commands/` (all depths): is there a script under `packages/orch/scripts/parity/commands/` that imports `againstFake` from `against-fake.ts` and calls that function?
+Answer shape, one line per function: `covered: <function> <module> <script>` or `missing: <function> <module>`. Then one line: `total: <covered> covered, <missing> missing`.
+
+## L7 (lookup, write `go-port/audit/L7-reshape.md`)
+Question: what does each remaining `orchjson.Reshape[` call in `packages/orch-go/internal` (not `_test.go`) convert?
+For each call: read the type of its argument and its target type.
+Answer shape, one line per call: `<file>:<line> <argument type> -> <target type> : <kind>` where kind is one of
+`parse` (argument is JSON bytes, `json.RawMessage` or `any` decoded from a wire line), `fields` (a typed value to a `map` for access by key name), `typed` (one Go struct type to another Go struct type).

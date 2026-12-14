@@ -1,0 +1,84 @@
+{
+  "calls": [
+    {
+      "fn": "cmdDispatch",
+      "args": [
+        [
+          "worker",
+          "do work",
+          "--raw",
+          "--keep-context"
+        ],
+        0
+      ],
+      "result": {
+        "error": "no model selected for pi - pass --model <model[:thinking]>, or record one with: orch settings models --harness=pi",
+        "output": "",
+        "sent": [
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"self\",\"params\":{\"caller\":\"<caller>\"}}",
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"resolve-target\",\"params\":{\"caller\":\"<caller>\",\"target\":\"worker\"}}"
+        ]
+      }
+    },
+    {
+      "fn": "cmdDispatch",
+      "args": [
+        [
+          "worker",
+          "do work",
+          "--raw",
+          "--keep-context",
+          "--json"
+        ],
+        1
+      ],
+      "result": {
+        "error": "no model selected for pi - pass --model <model[:thinking]>, or record one with: orch settings models --harness=pi",
+        "output": "",
+        "sent": [
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"self\",\"params\":{\"caller\":\"<caller>\"}}",
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"resolve-target\",\"params\":{\"caller\":\"<caller>\",\"target\":\"worker\"}}"
+        ]
+      }
+    },
+    {
+      "fn": "cmdDispatch",
+      "args": [
+        [
+          "worker",
+          "do work",
+          "--raw",
+          "--keep-context"
+        ],
+        2
+      ],
+      "result": {
+        "error": "refused",
+        "output": "",
+        "sent": [
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"self\",\"params\":{\"caller\":\"<caller>\"}}"
+        ]
+      }
+    },
+    {
+      "fn": "cmdDispatch",
+      "args": [
+        [],
+        3
+      ],
+      "result": {
+        "error": "usage: orch dispatch <target> \"<prompt>\" | --file <path>|- [--with <path>]... [--keep-context] [--rename <name>] [--raw] [--model <model[:thinking]>] [--thinking <level>] [--harness <harness>] [--steal] [--space <space>]",
+        "output": "",
+        "sent": [
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"self\",\"params\":{\"caller\":\"<caller>\"}}"
+        ]
+      }
+    }
+  ]
+}

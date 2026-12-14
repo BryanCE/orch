@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
-	"github.com/BryanCE/orch/packages/orch-go/internal/localprocess"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
@@ -64,7 +63,7 @@ func noPublish(orchd.NotifyEvent) {}
 // holderRequest is a `command` request from the live process pid on this host.
 func holderRequest(t *testing.T, pid int, command string) LockRequest {
 	t.Helper()
-	process, err := localprocess.HostedPid(int64(pid), processidentity.ProcessStartToken)
+	process, err := processidentity.HostedPid(int64(pid), processidentity.ProcessStartToken)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +79,7 @@ func testHolder(t *testing.T) LockRequest {
 // testCaller is a `bun test` caller on this host whose pid is not the holder's.
 func testCaller(t *testing.T) LockRequest {
 	t.Helper()
-	process, err := localprocess.HostedHere(2, nil)
+	process, err := processidentity.HostedHere(2, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

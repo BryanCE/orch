@@ -1,0 +1,63 @@
+{
+  "calls": [
+    {
+      "fn": "cmdModels",
+      "args": [
+        [],
+        0
+      ],
+      "result": {
+        "output": "pi  (default (none), picker none)\n#  MODEL    LABEL  MARKS\n-  -------  -----  -----\n1  model-a\n",
+        "sent": [
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"harness-catalogues\",\"params\":{\"harnesses\":[\"pi\"],\"host\":null}}"
+        ]
+      }
+    },
+    {
+      "fn": "cmdModels",
+      "args": [
+        [
+          "--json"
+        ],
+        1
+      ],
+      "result": {
+        "output": "{\n  \"harnesses\": [\n    {\n      \"id\": \"pi\",\n      \"preferred\": [],\n      \"models\": [\n        {\n          \"index\": 1,\n          \"spec\": \"model-a\",\n          \"default\": false,\n          \"preferred\": false\n        }\n      ]\n    }\n  ]\n}\n",
+        "sent": [
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"harness-catalogues\",\"params\":{\"harnesses\":[\"pi\"],\"host\":null}}"
+        ]
+      }
+    },
+    {
+      "fn": "cmdModels",
+      "args": [
+        [],
+        2
+      ],
+      "result": {
+        "error": "refused",
+        "output": "",
+        "sent": [
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"harness-catalogues\",\"params\":{\"harnesses\":[\"pi\"],\"host\":null}}"
+        ]
+      }
+    },
+    {
+      "fn": "cmdModels",
+      "args": [
+        [
+          "unexpected"
+        ],
+        3
+      ],
+      "result": {
+        "error": "orch models: unknown argument unexpected\nusage: orch models [--harness <harness>] [--preferred] [--search <text>] [--pick <index|spec>]",
+        "output": "",
+        "sent": []
+      }
+    }
+  ]
+}

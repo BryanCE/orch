@@ -1,0 +1,70 @@
+{
+  "calls": [
+    {
+      "fn": "cmdAbort",
+      "args": [
+        [
+          "agent-a"
+        ],
+        0
+      ],
+      "result": {
+        "output": "Aborted agent-a.\n",
+        "sent": [
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"resolve-lifecycle\",\"params\":{\"caller\":\"<caller>\",\"target\":\"agent-a\"}}",
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"abort\",\"params\":{\"caller\":\"<caller>\",\"target\":\"agent-a\"}}"
+        ]
+      }
+    },
+    {
+      "fn": "cmdAbort",
+      "args": [
+        [
+          "agent-a",
+          "--json"
+        ],
+        1
+      ],
+      "result": {
+        "output": "{\"target\":\"agent-a\",\"aborted\":true}\n",
+        "sent": [
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"resolve-lifecycle\",\"params\":{\"caller\":\"<caller>\",\"target\":\"agent-a\"}}",
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"abort\",\"params\":{\"caller\":\"<caller>\",\"target\":\"agent-a\"}}"
+        ]
+      }
+    },
+    {
+      "fn": "cmdAbort",
+      "args": [
+        [
+          "agent-a"
+        ],
+        2
+      ],
+      "result": {
+        "error": "refused",
+        "output": "",
+        "sent": [
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"resolve-lifecycle\",\"params\":{\"caller\":\"<caller>\",\"target\":\"agent-a\"}}"
+        ]
+      }
+    },
+    {
+      "fn": "cmdAbort",
+      "args": [
+        [],
+        3
+      ],
+      "result": {
+        "error": "usage: orch abort <target> [<text...>]",
+        "output": "",
+        "sent": []
+      }
+    }
+  ]
+}

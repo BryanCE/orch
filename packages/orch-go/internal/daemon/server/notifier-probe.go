@@ -32,7 +32,7 @@ func ProbeNotifiers(ctx context.Context, settings *types.GlobalSettings, notifie
 				Label:          notifier.Label(),
 				Available:      available,
 				Remediation:    remediation,
-				RequiredFields: &fields,
+				RequiredFields: fields,
 			}
 		}()
 	}

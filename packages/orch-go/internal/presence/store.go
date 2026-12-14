@@ -600,8 +600,8 @@ func applyRun(ctx context.Context, db *store.Store, run orchd.RunRecord) error {
 	if current == nil {
 		return nil
 	}
-	if run.Result != nil {
-		if text, err := run.Result.AsJsonValue3(); err == nil {
+	if run.Result.Ptr() != nil {
+		if text, err := run.Result.Ptr().AsJsonValue3(); err == nil {
 			current.mu.Lock()
 			current.results[run.AgentKey] = text
 			current.settled[run.DispatchId] = struct{}{}

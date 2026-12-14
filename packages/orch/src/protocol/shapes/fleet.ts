@@ -293,22 +293,30 @@ function capped(usedDescription: string, capDescription: string) {
   return { used: z.number().describe(usedDescription), cap: z.number().nullable().describe(capDescription) };
 }
 
+const CAPACITY_ROOT = z.strictObject({
+  id: z.string().describe("The id of the pack's root agent."),
+  name: z.string().describe("The name of the pack's root agent."),
+}).meta({ id: "CapacityRoot", description: "The root agent a pack is built around." });
+
+const CAPACITY_PACK = z.strictObject({
+  root: CAPACITY_ROOT,
+  used: z.number().describe("How many agents the pack holds."),
+  cap: z.number().describe("The most agents the pack may hold."),
+}).meta({ id: "CapacityPack", description: "One pack, with the agents it holds and its cap." });
+
+const CAPACITY_SPACE = z.strictObject({
+  name: z.string().describe("The name of the space."),
+  ...capped("How many agents the space holds.", "The most agents the space may hold, or null when it has no cap."),
+}).meta({ id: "CapacitySpace", description: "One space, with the agents it holds and its cap." });
+
+const CAPACITY_TOTAL = z.strictObject({
+  host: z.string().describe("The id of the host this total counts."),
+  ...capped("How many agents the host holds in all.", "The most agents the host may hold, or null when it has no cap."),
+}).meta({ id: "CapacityTotal", description: "The agents the host holds in all, against its cap." });
+
 export const FLEET_CAPACITY = z.strictObject({
-  packs: z.array(z.strictObject({
-    root: z.strictObject({
-      id: z.string().describe("The id of the pack's root agent."),
-      name: z.string().describe("The name of the pack's root agent."),
-    }).describe("The root agent the pack is built around."),
-    used: z.number().describe("How many agents the pack holds."),
-    cap: z.number().describe("The most agents the pack may hold."),
-  })).readonly().describe("Each pack, with the agents it holds and its cap."),
-  spaces: z.array(z.strictObject({
-    name: z.string().describe("The name of the space."),
-    ...capped("How many agents the space holds.", "The most agents the space may hold, or null when it has no cap."),
-  })).readonly().describe("Each space, with the agents it holds and its cap."),
-  total: z.strictObject({
-    host: z.string().describe("The id of the host this total counts."),
-    ...capped("How many agents the host holds in all.", "The most agents the host may hold, or null when it has no cap."),
-  }).describe("The agents the host holds in all, against its cap."),
+  packs: z.array(CAPACITY_PACK).readonly().describe("Each pack, with the agents it holds and its cap."),
+  spaces: z.array(CAPACITY_SPACE).readonly().describe("Each space, with the agents it holds and its cap."),
+  total: CAPACITY_TOTAL,
 }).meta({ id: "FleetCapacity", description: "How many agents each pack and space holds, and how many the host holds in all, against their caps." });
 export type FleetCapacity = z.infer<typeof FLEET_CAPACITY>;

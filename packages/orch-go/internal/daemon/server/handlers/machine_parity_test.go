@@ -1,7 +1,31 @@
 package handlers
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/servertest"
+	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+)
 
 func TestMachineParity(t *testing.T) {
-	t.Skip("machine exports probe or change host-local integrations")
+	dir := t.TempDir()
+	calls := parity.Calls(t, "scripts/parity/daemon/server/handlers/machine.ts", dir)
+	ctx, state := servertest.IdleState(t, dir)
+	handlers := MachineHandlers(state)
+	peer := types.HostId("host-a")
+	request := types.RpcRequestContext{Peer: &peer}
+	for _, call := range calls {
+		t.Run(call.Fn, func(t *testing.T) {
+			switch call.Fn {
+			case "notifierProbe":
+				params := parity.Arg[wire.NotifierProbeParams](t, call, 0)
+				got, err := handlers.NotifierProbe(ctx, params, nil, request)
+				parity.SameResult(t, call, got, err)
+			default:
+				t.Fatalf("unknown parity function %q", call.Fn)
+			}
+		})
+	}
 }

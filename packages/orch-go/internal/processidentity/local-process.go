@@ -1,5 +1,4 @@
-// Package localprocess identifies processes this host's operating system answers for.
-package localprocess
+package processidentity
 
 import (
 	"fmt"
@@ -7,24 +6,19 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// LocalProcess is a process this process read from its own operating system.
-type LocalProcess struct {
-	Pid        int64   `json:"pid"`
-	StartToken *string `json:"startToken"`
-}
-
 // ObservedHere validates and returns a process read from this host's operating system.
-func ObservedHere(pid int64, startToken *string) (LocalProcess, error) {
+func ObservedHere(pid int64, startToken *string) (types.LocalProcess, error) {
 	if pid <= 0 {
-		return LocalProcess{}, fmt.Errorf("not a process id: %v", pid)
+		return types.LocalProcess{}, fmt.Errorf("not a process id: %v", pid)
 	}
-	return LocalProcess{Pid: pid, StartToken: startToken}, nil
+	return types.LocalProcess{ProcessInstance: orchd.ProcessInstance{Pid: pid, StartToken: startToken}}, nil
 }
 
 // LocalProcessOf returns a recorded process as the operating system here sees it, or nil when it runs on another host.
-func LocalProcessOf(process orchd.HostedProcess) (*LocalProcess, error) {
+func LocalProcessOf(process orchd.HostedProcess) (*types.LocalProcess, error) {
 	ids, err := hosts.BoxHostIDs()
 	if err != nil {
 		return nil, err

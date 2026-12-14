@@ -65,9 +65,9 @@ func resolveResultTarget(ctx context.Context, services types.DaemonClient, targe
 	}
 	limit := int64(1)
 	runs, runsErr := commands.ReadRpc(ctx, services, wire.RunsCall(wire.RunsParams{Caller: commands.CallerParam(), Target: &target, Limit: &limit}), nil)
-	if runsErr == nil && len(runs.Runs) > 0 && runs.Runs[0].Result != nil {
+	if runsErr == nil && len(runs.Runs) > 0 && runs.Runs[0].Result.Ptr() != nil {
 		services.Logger.Info("result.history-fallback", orchlog.Fields(map[string]any{"target": target}), nil)
-		return nil, &HostedResult{Lookup: types.FoundResultLookup{Source: types.ResultSourceHistory, Payload: *runs.Runs[0].Result}}, nil
+		return nil, &HostedResult{Lookup: types.FoundResultLookup{Source: types.ResultSourceHistory, Payload: *runs.Runs[0].Result.Ptr()}}, nil
 	}
 	missing := missingResult(refused.Message)
 	return nil, &missing, nil

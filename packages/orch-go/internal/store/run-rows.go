@@ -19,7 +19,7 @@ func (s *Store) OnRunUpserted(listener func(*Store, orchd.RunRecord)) {
 // UpsertRun records one observation of a dispatch, leaving its original start time unchanged.
 func (s *Store) UpsertRun(ctx context.Context, run orchd.RunRecord) error {
 	result := any(nil)
-	if run.Result != nil {
+	if !run.Result.IsZero() {
 		data, err := json.Marshal(run.Result)
 		if err != nil {
 			return err
@@ -51,7 +51,7 @@ func runFromRow(row RunsRow) (orchd.RunRecord, error) {
 		if err := json.Unmarshal([]byte(*row.Result), &value); err != nil {
 			return run, fmt.Errorf("invalid run result for %s: %w", row.DispatchID, err)
 		}
-		run.Result = &value
+		run.Result = orchd.PatchSet(value)
 	}
 	return run, nil
 }

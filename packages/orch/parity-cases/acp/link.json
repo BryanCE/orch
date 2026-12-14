@@ -1,0 +1,25 @@
+{
+  "calls": [
+    {
+      "fn": "openAcpLink",
+      "args": [],
+      "result": {
+        "sessionId": "s1",
+        "takes": [
+          "dispatch",
+          "message",
+          "answer",
+          "model"
+        ],
+        "written": [
+          "initialize",
+          "session/new",
+          "session/close"
+        ],
+        "events": [
+          "No selectable ACP ask for nope"
+        ]
+      }
+    }
+  ]
+}

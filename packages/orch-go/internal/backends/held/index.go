@@ -22,9 +22,9 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
 	"github.com/BryanCE/orch/packages/orch-go/internal/host"
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
-	"github.com/BryanCE/orch/packages/orch-go/internal/localprocess"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/placement"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
+	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared/session"
@@ -358,7 +358,7 @@ func launchedHere(ctx context.Context, pid int64) (backends.LaunchedAgent, error
 	if err != nil {
 		return backends.LaunchedAgent{}, err
 	}
-	process, err := localprocess.HostedHere(running.Pid, running.StartToken)
+	process, err := processidentity.HostedHere(running.Pid, running.StartToken)
 	if err != nil {
 		return backends.LaunchedAgent{}, err
 	}

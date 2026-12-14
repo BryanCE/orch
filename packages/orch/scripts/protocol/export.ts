@@ -365,6 +365,15 @@ function lineSchemas(methods: Record<string, unknown>, defs: Record<string, unkn
   }));
 }
 
+/**
+ * zod's `.readonly()` says the parsed value is frozen in memory. JSON Schema's `readOnly` says a
+ * client must not send the property. They are different facts, and a generator that reads
+ * `readOnly` makes a required key optional, so the document leaves it out.
+ */
+function dropReadOnly(ctx: { readonly zodSchema: z.core.$ZodType; readonly jsonSchema: z.core.JSONSchema.BaseSchema }): void {
+  if (ctx.zodSchema instanceof z.core.$ZodReadonly) delete ctx.jsonSchema.readOnly;
+}
+
 /** The JSON Schema of every method, or the reasons it cannot be written. */
 export function exportProtocol(): Exported {
   const root = protocolRoot();
@@ -373,6 +382,7 @@ export function exportProtocol(): Exported {
     io: "input",
     reused: "ref",
     unrepresentable: "any",
+    override: dropReadOnly,
   });
   // zod hands each custom to the override twice, bare and then with its meta merged in: a custom
   // states its shape when any of its passes carries a type.
@@ -383,6 +393,7 @@ export function exportProtocol(): Exported {
     reused: "inline",
     unrepresentable: "any",
     override: (ctx) => {
+      dropReadOnly(ctx);
       // A .required() key over an optional schema: JSON Schema states the inner schema alone, and
       // zod reports the absent key as "nonoptional", not as the inner schema's type.
       if (ctx.zodSchema instanceof z.core.$ZodNonOptional && ctx.zodSchema._zod.def.innerType._zod.optin === "optional") {

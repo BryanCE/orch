@@ -3,7 +3,7 @@ package shared
 import (
 	"encoding/json"
 	"fmt"
-	"os"
+	"io"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -52,8 +52,8 @@ func DeliveryLine(delivery Delivery, suffix string) string {
 	}
 }
 
-// WriteDelivery prints a delivery as JSON or as a human-readable line.
-func WriteDelivery(delivery Delivery, options DeliveryOptions) error {
+// WriteDelivery writes a delivery to out as JSON or as a human-readable line.
+func WriteDelivery(out io.Writer, delivery Delivery, options DeliveryOptions) error {
 	var line string
 	if options.JSON {
 		encoded, err := json.Marshal(delivery)
@@ -68,6 +68,6 @@ func WriteDelivery(delivery Delivery, options DeliveryOptions) error {
 		}
 		line = DeliveryLine(delivery, suffix)
 	}
-	_, err := fmt.Fprintln(os.Stdout, line)
+	_, err := fmt.Fprintln(out, line)
 	return err
 }

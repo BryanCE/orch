@@ -146,7 +146,7 @@ func parseAt(spec orchd.CommandSpec, argv []string, globals []orchd.FlagSpec, pa
 	}
 	flags := []orchd.FlagSpec{}
 	if spec.Flags != nil {
-		flags = append(flags, (*spec.Flags)...)
+		flags = append(flags, (spec.Flags)...)
 	}
 	declared := append(flags, globals...)
 	parsed, positional, undeclared, err := readFlags(spec, path, declared, argv)

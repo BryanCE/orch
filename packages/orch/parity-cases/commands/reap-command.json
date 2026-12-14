@@ -1,0 +1,75 @@
+{
+  "calls": [
+    {
+      "fn": "cmdReap",
+      "args": [
+        [
+          "--dead"
+        ],
+        0
+      ],
+      "result": {
+        "output": "Reaped alpha.\n",
+        "error": null,
+        "sent": [
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"self\",\"params\":{\"caller\":\"<caller>\"}}",
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"reap\",\"params\":{\"actor\":\"operator\",\"caller\":\"<caller>\",\"dead\":true}}"
+        ]
+      }
+    },
+    {
+      "fn": "cmdReap",
+      "args": [
+        [
+          "--dead",
+          "--json"
+        ],
+        1
+      ],
+      "result": {
+        "output": "[{\"target\":\"agent-a\",\"name\":\"alpha\"}]\n",
+        "error": null,
+        "sent": [
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"self\",\"params\":{\"caller\":\"<caller>\"}}",
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"reap\",\"params\":{\"actor\":\"operator\",\"caller\":\"<caller>\",\"dead\":true}}"
+        ]
+      }
+    },
+    {
+      "fn": "cmdReap",
+      "args": [
+        [
+          "--dead"
+        ],
+        2
+      ],
+      "result": {
+        "output": "",
+        "error": "refused",
+        "sent": [
+          "{\"id\":1,\"method\":\"daemon-status\"}",
+          "{\"id\":1,\"method\":\"self\",\"params\":{\"caller\":\"<caller>\"}}"
+        ]
+      }
+    },
+    {
+      "fn": "cmdReap",
+      "args": [
+        [
+          "--dead",
+          "extra"
+        ],
+        3
+      ],
+      "result": {
+        "output": "",
+        "error": "usage: orch reap [<target>] [--dead]",
+        "sent": []
+      }
+    }
+  ]
+}

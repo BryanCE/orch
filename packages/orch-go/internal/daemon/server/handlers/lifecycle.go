@@ -23,11 +23,11 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/link"
 	selfid "github.com/BryanCE/orch/packages/orch-go/internal/identity/self"
-	"github.com/BryanCE/orch/packages/orch-go/internal/localprocess"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/placement"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
+	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/queue"
@@ -261,7 +261,7 @@ func spawnDetached(ctx context.Context, state *server.DaemonState, adapter types
 	if err != nil {
 		return wire.SpawnHeadlessResult{}, err
 	}
-	process, err := localprocess.HostedHere(running.Pid, running.StartToken)
+	process, err := processidentity.HostedHere(running.Pid, running.StartToken)
 	if err != nil {
 		return wire.SpawnHeadlessResult{}, err
 	}
@@ -652,7 +652,7 @@ func changeQuestion(ctx context.Context, db *store.Store, agentID string, change
 func RecordAgentQuestion(ctx context.Context, db *store.Store, params wire.QuestionParams) (wire.QuestionResult, error) {
 	var options []orchd.QuestionOption
 	if params.Options != nil {
-		options = *params.Options
+		options = params.Options
 	}
 	err := changeQuestion(ctx, db, params.AgentId, func() error {
 		return db.RecordQuestion(ctx, store.QuestionInput{ID: params.QuestionId, AgentID: params.AgentId, Question: params.Question, AskedAt: int64(params.AskedAt), Options: options}, true)

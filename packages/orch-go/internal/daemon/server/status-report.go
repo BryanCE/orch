@@ -524,7 +524,7 @@ func runFromResult(ctx context.Context, db *store.Store, dispatchID string, key 
 	if err := value.FromJsonValue3(result.Text); err != nil {
 		return orchd.RunRecord{}, err
 	}
-	run.DispatchId, run.AgentKey, run.State, run.StartedAt, run.Result = dispatchID, key, "done", startedAt, &value
+	run.DispatchId, run.AgentKey, run.State, run.StartedAt, run.Result = dispatchID, key, "done", startedAt, orchd.PatchSet(value)
 	if err := recordAdapter(ctx, db, &run); err != nil {
 		return orchd.RunRecord{}, err
 	}

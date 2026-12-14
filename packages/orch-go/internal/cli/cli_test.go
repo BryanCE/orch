@@ -71,7 +71,7 @@ func TestCountParity(t *testing.T) {
 		}
 		placeholder := "<count>"
 		flagSpecs := []orchd.FlagSpec{{Name: "-n", Arity: orchd.FlagArityOne, Placeholder: &placeholder, Help: "count"}}
-		spec := orchd.CommandSpec{Name: "tail", Summary: "tail", Flags: &flagSpecs}
+		spec := orchd.CommandSpec{Name: "tail", Summary: "tail", Flags: flagSpecs}
 		got, err := ReadCount(Invocation{Command: spec, Path: []string{"tail"}, Flags: ParsedFlags{Store: flags}})
 		if err != nil {
 			parity.Same(t, c, err)

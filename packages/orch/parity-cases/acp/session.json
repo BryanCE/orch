@@ -1,0 +1,18 @@
+{
+  "calls": [
+    {
+      "fn": "sessionTurn",
+      "args": [],
+      "result": {
+        "sessionId": "test-session",
+        "stop": "end_turn",
+        "methods": [
+          "initialize",
+          "session/new",
+          "session/prompt",
+          "session/close"
+        ]
+      }
+    }
+  ]
+}

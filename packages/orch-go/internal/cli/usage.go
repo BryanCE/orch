@@ -73,7 +73,7 @@ func UnnamedFlags(spec orchd.CommandSpec) []orchd.FlagSpec {
 	}
 	args := commandArgs(spec)
 	out := make([]orchd.FlagSpec, 0)
-	for _, flag := range *spec.Flags {
+	for _, flag := range spec.Flags {
 		if !namedInArgs(args, flag) {
 			out = append(out, flag)
 		}

@@ -208,10 +208,10 @@ func dispatchResult(subject readSubject, dispatchID string) (types.ResultLookup,
 	if err != nil {
 		return nil, err
 	}
-	if run != nil && run.Result == nil && agentstate.IsRunEndState(run.State) {
+	if run != nil && run.Result.Ptr() == nil && agentstate.IsRunEndState(run.State) {
 		return endedRunResult(subject, dispatchID, run.State)
 	}
-	if run == nil || run.Result == nil {
+	if run == nil || run.Result.Ptr() == nil {
 		state := "unrecorded"
 		if run != nil {
 			state = run.State
@@ -219,7 +219,7 @@ func dispatchResult(subject readSubject, dispatchID string) (types.ResultLookup,
 		return types.MissingResultLookup{Reason: fmt.Sprintf("Dispatch %s has not settled (%s). Watch it with `orch events`, or read the task history with `orch runs %s`.", dispatchID, state, subject.label)}, nil
 	}
 	subject.logger.Info("result.current-dispatch", map[string]types.LogValue{"dispatchId": logString(dispatchID)}, nil)
-	return types.FoundResultLookup{Source: types.ResultSourceDispatch, Payload: *run.Result}, nil
+	return types.FoundResultLookup{Source: types.ResultSourceDispatch, Payload: *run.Result.Ptr()}, nil
 }
 
 // ReadAgentResult returns the agent's current dispatch's result, then its reported result, newest run, or session text.
@@ -248,9 +248,9 @@ func ReadAgentResult(ctx context.Context, orchDir types.OrchDir, packageRoot str
 	if err != nil {
 		return nil, err
 	}
-	if len(historical) > 0 && historical[0].Result != nil {
+	if len(historical) > 0 && historical[0].Result.Ptr() != nil {
 		subject.logger.Info("result.history-fallback", nil, nil)
-		return types.FoundResultLookup{Source: types.ResultSourceHistory, Payload: *historical[0].Result}, nil
+		return types.FoundResultLookup{Source: types.ResultSourceHistory, Payload: *historical[0].Result.Ptr()}, nil
 	}
 	result, err := sessionResult(subject)
 	if err != nil || result != nil {

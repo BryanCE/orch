@@ -211,7 +211,7 @@ func RunSetupSmoke(ctx context.Context, getenv func(string) string, services typ
 	if err != nil {
 		message := util.ErrorMessage(err)
 		services.Logger.Error("setup.smoke-spawn-failed", orchlog.Text("error", message))
-		fmt.Fprint(commands.Stdout,
+		_, _ = fmt.Fprint(commands.Stdout,
 			"Smoke failed: orch could not deliver work - the headless spawn was rejected ("+message+").\n"+
 				"  \"setup completed\" does not yet mean orch can deliver work; check 'orch daemon status'.\n")
 		return false, nil
@@ -237,11 +237,11 @@ func RunSetupSmoke(ctx context.Context, getenv func(string) string, services typ
 	if result == nil || *result == "" {
 		services.Logger.Error("setup.smoke-timeout", orchlog.Text("key", key), orchlog.Int("timeoutMs", timeoutMs))
 		seconds := int64(math.Floor(float64(timeoutMs)/float64(units.MSPerSecond) + 0.5))
-		fmt.Fprintf(commands.Stdout,
+		_, _ = fmt.Fprintf(commands.Stdout,
 			"Smoke failed: the agent launched but no result came back within %ds - orch did not complete a work round-trip.\n"+
 				"  Check the harness auth and 'orch tail %s'.\n", seconds, key)
 		return false, nil
 	}
-	fmt.Fprint(commands.Stdout, "Smoke ok - orch spawned a headless agent on a prompt and read its result back. orch can deliver work.\n")
+	_, _ = fmt.Fprint(commands.Stdout, "Smoke ok - orch spawned a headless agent on a prompt and read its result back. orch can deliver work.\n")
 	return true, nil
 }

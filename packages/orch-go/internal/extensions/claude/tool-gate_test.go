@@ -149,7 +149,11 @@ func TestToolGateParity(t *testing.T) {
 				parity.Same(t, c, call)
 			}
 		case "preToolUseOutput":
-			output, err := PreToolUseOutput(parity.Arg[*Record](t, c, 0), parity.Arg[*orchd.ToolGateResult](t, c, 1))
+			var ruling *orchd.ToolGateResult
+			if len(c.Args) > 1 {
+				ruling = parity.Arg[*orchd.ToolGateResult](t, c, 1)
+			}
+			output, err := PreToolUseOutput(parity.Arg[*Record](t, c, 0), ruling)
 			if err != nil {
 				parity.Same(t, c, err)
 			} else {

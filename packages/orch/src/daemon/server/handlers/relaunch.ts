@@ -21,8 +21,9 @@ import { launchArgv, admitLaunchModel, resolveAdapterOrDie } from "../spawn/mode
 import { applyVerb, reclaim } from "./lifecycle.ts";
 import { restartPipes, switchForm } from "./restart-form.ts";
 import { governWrite } from "./write.ts";
-import { clearPrompt, inputPane, pollReady, quitToShell, relaunchPlace, relaunchTerminal } from "../terminal-relaunch.ts";
+import { clearPrompt, inputPane, quitToShell, relaunchPlace, relaunchTerminal } from "../terminal-relaunch.ts";
 import { endSessionAgent, prepareTerminal, terminalAttach } from "../session-agents.ts";
+import { statusWaiters } from "../waiters.ts";
 import { atAgentHost, driveOnHost } from "./host.ts";
 import type { BackendHandle, RelaunchRole } from "../../../types/backend.ts";
 import type { AgentAdapter, LifecycleVerb } from "../../../types/adapter.ts";
@@ -38,8 +39,12 @@ type RestartRequest = Extract<LifecycleRequest, { verb: "restart" }>;
 /** The harness and tuning a restart moves an agent onto. */
 type Relaunch = NonNullable<LifecycleOutcome["relaunched"]>;
 
+function readyMs(state: DaemonState): number {
+  return state.services.settings.current().timeouts.reset_ready_ms;
+}
+
 function readySeconds(state: DaemonState): number {
-  return Math.round(state.services.settings.current().timeouts.reset_ready_ms / MS_PER_SECOND);
+  return Math.round(readyMs(state) / MS_PER_SECOND);
 }
 
 /** The agent's bridge reports while its process is live, from a report newer than `wasUpdatedAt`. */
@@ -66,7 +71,7 @@ async function verbAndAwaitBridge(state: DaemonState, agent: HereAgent, verb: Li
   } catch (error: unknown) {
     return outcomeOf(state, agent, { ok: false, reason: errorMessage(error), command, relaunched: null, bridge: false });
   }
-  if (await pollReady(state, `await bridge after ${verb}`, () => bridgeLive(state, agent, wasUpdatedAt))) return outcomeOf(state, agent, { ok: true, reason: null, command, relaunched: null, bridge: true });
+  if (await statusWaiters.settledWithin([agent.id], readyMs(state), () => bridgeLive(state, agent, wasUpdatedAt))) return outcomeOf(state, agent, { ok: true, reason: null, command, relaunched: null, bridge: true });
   return outcomeOf(state, agent, { ok: false, reason: `bridge status did not refresh within ${readySeconds(state)}s after ${verb}`, command, relaunched: null, bridge: false });
 }
 
@@ -133,7 +138,7 @@ function preTrust(state: DaemonState, agent: HereAgent, adapter: AgentAdapter): 
  *  `wasUpdatedAt`; the store has moved the agent onto `relaunch` either way. A restart in a form
  *  passes null for both `command` and `relaunch`. */
 async function awaitRelaunchedBridge(state: DaemonState, agent: HereAgent, wasUpdatedAt: number | undefined, command: string | null, relaunch: Relaunch | null): Promise<LifecycleOutcome> {
-  if (await pollReady(state, "await relaunched bridge", () => bridgeLive(state, agent, wasUpdatedAt))) return outcomeOf(state, agent, { ok: true, reason: null, command, relaunched: relaunch, bridge: true });
+  if (await statusWaiters.settledWithin([agent.id], readyMs(state), () => bridgeLive(state, agent, wasUpdatedAt))) return outcomeOf(state, agent, { ok: true, reason: null, command, relaunched: relaunch, bridge: true });
   state.services.logger.warn("lifecycle.restart-bridge-timeout", {}, { agentId: agent.id });
   return outcomeOf(state, agent, { ok: false, reason: `relaunched but bridge status did not refresh within ${readySeconds(state)}s`, command, relaunched: relaunch, bridge: false });
 }

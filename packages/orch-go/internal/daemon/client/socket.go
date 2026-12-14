@@ -115,7 +115,16 @@ func ReportUntilAccepted(ctx context.Context, orchDir types.OrchDir, reporter Re
 		return false, err
 	}
 	deadline := time.Now().Add(time.Duration(timing.WaitMs) * time.Millisecond)
-	waitParams := map[string]any{"caller": reporter.Caller, "target": reporter.Key, "until": registered, "timeoutMs": timing.WaitMs}
+	waitParams := wire.AgentWaitParams{
+		Caller: orchd.Caller{
+			Launch: reporter.Caller.Launch,
+			Pid:    int64(reporter.Caller.Pid),
+			Session: reporter.Caller.Session,
+		},
+		Target:    reporter.Key,
+		Until:     registered,
+		TimeoutMs: timing.WaitMs,
+	}
 	waited, err := untilReached(ctx, deadline, timing.PollMs, func() (RequestAnswer, error) {
 		return RequestOutcome(ctx, orchDir, "agent-wait", waitParams, timing.WaitMs+timing.TimeoutMs)
 	})

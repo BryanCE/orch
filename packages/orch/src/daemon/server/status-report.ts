@@ -21,7 +21,7 @@ import type { ParamsOf } from "../../protocol/methods.ts";
 import { takeEcho } from "../../control/echo.ts";
 import { retypeOnReady } from "../../control/dispatch.ts";
 import { prepareWorkerTask } from "../../worker-prompt.ts";
-import { statusWaiters } from "./waiters.ts";
+import { agentStatusChanged } from "./waiters.ts";
 import { releaseDeadHolders } from "./command-lock-holders.ts";
 import type { HereAgent } from "../../types/agent-place.ts";
 import type { PlaceFreeStatusPatch } from "../../types/presence.ts";
@@ -92,14 +92,14 @@ function lockWaitKept(orchDir: OrchDir, key: string, patch: StatusPatch): Status
 /** Records an agent's status here, the one way orchd writes it. Wakes whoever waits on that agent. */
 export function writeAgentStatus(root: OrchDir, agent: HereAgent, patch: StatusPatch, now: number): ReturnType<typeof recordAgentStatus> {
   const result = recordAgentStatus(root, agent, patch, now);
-  statusWaiters.changed(agent.id);
+  agentStatusChanged(agent.id);
   return result;
 }
 
 /** Records an agent's status that names no machine, the one way orchd writes it. Wakes whoever waits on that agent. */
 export function writeAgentState(root: OrchDir, agentId: string, patch: PlaceFreeStatusPatch, now: number): ReturnType<typeof recordAgentState> {
   const result = recordAgentState(root, agentId, patch, now);
-  statusWaiters.changed(agentId);
+  agentStatusChanged(agentId);
   return result;
 }
 
@@ -212,7 +212,7 @@ export function acceptResultReport(
     // History is a bystander: a failed run write cannot reject a report.
   }
   // The run is the stored result, so a wait for it wakes after the run is written.
-  statusWaiters.changed(key);
+  agentStatusChanged(key);
   return { ok: true };
 }
 
@@ -242,12 +242,14 @@ export function startLivenessTick(
   publish: (event: NotifyEvent) => void,
   logger: Logger,
   endedRowsMs: () => number,
-): { stop(): void } {
+): { pass(): void; stop(): void } {
   // An agent is alive while its harness process runs. Once it is gone its
   // exit is announced, it is ended unless it still owns a running agent, and
   // its rows leave the store `endedRowsMs` after it ended, once nothing points at
-  // them; the JSONL history keeps what it did.
-  const tick = (): void => {
+  // them; the JSONL history keeps what it did. The interval runs the pass, and
+  // orchd runs it at once when it sees a process end itself. Both run on the one
+  // thread, so a pass never overlaps another.
+  const pass = (): void => {
     const startedAt = Date.now();
     if (storeReplaced(orchDir)) reopenReplacedStore(orchDir, logger);
     if (probeAllProcesses(orchDir)) forgetCapacity(orchDir);
@@ -269,7 +271,7 @@ export function startLivenessTick(
     if (reaped.length > 0) logger.info("agents.reaped", { agents: reaped.join(",") });
     logger.trace("tick.liveness", { exited, ended: ended.length, reaped: reaped.length, elapsedMs: Date.now() - startedAt });
   };
-  const timer = setInterval(tick, intervalMs);
+  const timer = setInterval(pass, intervalMs);
   timer.unref?.();
-  return { stop: () => clearInterval(timer) };
+  return { pass, stop: () => clearInterval(timer) };
 }

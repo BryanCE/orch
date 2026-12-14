@@ -508,8 +508,8 @@ func SetupRequiredMessage(orchDir types.OrchDir) string {
 	for i, id := range types.ADAPTER_IDS {
 		adapters[i] = string(id)
 	}
-	backends := make([]string, len(types.PlexerIds))
-	for i, id := range types.PlexerIds {
+	backends := make([]string, len(types.BACKEND_IDS))
+	for i, id := range types.BACKEND_IDS {
 		backends[i] = string(id)
 	}
 	runtimes := make([]string, len(orchruntime.OrchRuntimes))

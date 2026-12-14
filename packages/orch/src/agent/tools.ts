@@ -159,16 +159,11 @@ export function registerAgentTools(
         const notificationEvent = notificationFor(state, askingPreviousState ?? "working", "asking", `Q: ${params.question}`, ts);
         notify(notificationEvent);
 
-        const reNotifyTimer = setInterval(() => {
-          notify(notificationEvent);
-        }, 60 * MS_PER_SECOND);
         try {
           const answer = await presence.answers.await(id, signal);
           return toolResult(answer.text);
         } catch {
           return noOrchestratorAnswer();
-        } finally {
-          clearInterval(reNotifyTimer);
         }
       } catch {
         return noOrchestratorAnswer();

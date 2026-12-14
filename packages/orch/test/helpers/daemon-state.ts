@@ -54,7 +54,7 @@ export function idleDaemonState(services: Services | DaemonServices, directory: 
     server: undefined,
     workLoop: undefined,
     workLoopRunning: false,
-    outboxDrain: undefined,
+    outboxController: new AbortController(),
     loopWatchdog: undefined,
     receipts: new Receipts(() => services.settings.current().links.receipt_ttl_ms),
     hosts: new HostLinks({
@@ -65,7 +65,7 @@ export function idleDaemonState(services: Services | DaemonServices, directory: 
       events: (host, event) => { applyHostEvent(state, host, event); },
       agents: (host, rows, askedAt) => { reconcileHostAgents(state, host, rows, askedAt); },
     }),
-    held: new PtyHold(pty, () => services.settings.current().pty),
+    held: new PtyHold(pty, () => services.settings.current().pty, undefined, () => { state.livenessTick?.pass(); }),
     pipes,
     fatalLogged: false,
   };

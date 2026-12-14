@@ -565,7 +565,7 @@ func (s *rpcServer) attachLink(key string, link types.AgentLink) error {
 	if err != nil {
 		return err
 	}
-	StatusWaiters.Changed(attached)
+	AgentStatusChanged(attached)
 	return nil
 }
 
@@ -573,7 +573,7 @@ func (s *rpcServer) attachLink(key string, link types.AgentLink) error {
 // when a link was released.
 func (s *rpcServer) detachLink(key string, link types.AgentLink) {
 	if released := links.DetachLink(s.ctx, s.database(), key, link); released != nil {
-		StatusWaiters.Changed(*released)
+		AgentStatusChanged(*released)
 	}
 }
 

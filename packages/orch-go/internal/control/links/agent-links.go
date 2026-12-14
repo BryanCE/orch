@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"sync"
 
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
@@ -73,8 +74,8 @@ func DetachLink(ctx context.Context, db *store.Store, key string, link types.Age
 		return &canonical
 	}
 	var released *string
-	for held, value := range agentLinks.links {
-		if sameLink(value, link) {
+	for _, held := range slices.Clone(agentLinks.order) {
+		if sameLink(agentLinks.links[held], link) {
 			delete(agentLinks.links, held)
 			removeLinkKey(held)
 			released = &held

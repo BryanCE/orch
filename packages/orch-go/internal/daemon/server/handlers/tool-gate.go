@@ -121,6 +121,9 @@ func gatedRuling(ctx context.Context, state *server.DaemonState, settings types.
 // lockedRuling is `locked_commands`: a command that runs under `orch lock`, so no two holders run
 // it at once.
 func lockedRuling(settings types.OrchSettings, call shellCall) (*wire.ToolGateResult, error) {
+	if len(settings.LockedCommands.Commands) == 0 {
+		return nil, nil
+	}
 	command, err := policy.LockedCommandLine(call.command, settings.LockedCommands.Commands)
 	if err != nil {
 		return nil, err

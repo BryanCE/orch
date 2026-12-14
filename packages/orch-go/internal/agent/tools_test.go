@@ -69,10 +69,11 @@ func TestRegisterAgentToolsOrchAsk(t *testing.T) {
 	identity := types.HarnessIdentity{AgentID: "agent"}
 	presence := CreateAgentPresence(PresenceOptions{Identity: identity, Daemon: daemon})
 	daemon.presence = presence
+	var notified []types.BridgeNotification
 	if _, err := RegisterAgentTools(harness, presence, types.AgentToolsOptions{
 		Daemon:   daemon,
 		Identity: identity,
-		Notify:   func(types.BridgeNotification) {},
+		Notify:   func(notification types.BridgeNotification) { notified = append(notified, notification) },
 	}, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -87,6 +88,9 @@ func TestRegisterAgentToolsOrchAsk(t *testing.T) {
 	}
 	if len(got.Content) != 1 || got.Content[0].Text != "answer text" {
 		t.Fatalf("tool result = %#v", got)
+	}
+	if len(notified) != 1 {
+		t.Fatalf("notifications for one question = %d, want one asking notification", len(notified))
 	}
 	if daemon.notice.AgentId != "agent-key" || daemon.notice.Question != "Should I continue?" {
 		t.Fatalf("posted question %#v", daemon.notice)

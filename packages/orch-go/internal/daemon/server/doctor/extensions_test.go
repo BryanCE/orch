@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/buildstamp"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -16,6 +17,9 @@ import (
 // results the TypeScript source returns for each case. The agent the script registers runs under the
 // script's own process, which has exited by now, so it is not alive and no hash counts as live.
 func TestCheckExtensionStalenessParity(t *testing.T) {
+	previousName, previousVersion := buildstamp.PackageName, buildstamp.PackageVersion
+	t.Cleanup(func() { buildstamp.PackageName, buildstamp.PackageVersion = previousName, previousVersion })
+	buildstamp.PackageName, buildstamp.PackageVersion = "@bryance/orch", "1.2.3"
 	dir := t.TempDir()
 	calls := parity.Calls(t, "scripts/parity/daemon/server/doctor/extensions.ts", dir)
 	if len(calls) != 4 {

@@ -75,13 +75,37 @@ func levelFor(level types.LogLevel) types.LogLevel {
 	return settings.LogLevelFor(os.Getenv, settings.LogSettings{Logging: settings.LogLevelSettings{Level: level}})
 }
 
+// runOutboxLoop drains the outbox, then waits until it is woken or until the next retry comes due,
+// until ctx ends. The wait reads the wake count taken before the drain, so a wake during the drain
+// ends the wait at once.
+func runOutboxLoop(ctx context.Context, state *server.DaemonState) {
+	logger := state.Services.Logger
+	for {
+		seen := server.OutboxWakeCount()
+		if _, err := server.DrainOutbox(ctx, state, handlers.OutboxDeps(state)); err != nil {
+			logger.Error("outbox.drain-failed", orchlog.Fields(map[string]any{"error": util.ErrorMessage(err)}), nil)
+		}
+		if ctx.Err() != nil {
+			return
+		}
+		nowMs := float64(time.Now().UnixMilli())
+		wait := server.NoDeadline
+		next, found, err := state.Store.Get().SelectNextOutboxAttempt(ctx, nowMs)
+		if err != nil {
+			logger.Error("outbox.drain-failed", orchlog.Fields(map[string]any{"error": util.ErrorMessage(err)}), nil)
+		} else if found {
+			wait = time.Duration(next-nowMs) * time.Millisecond
+		}
+		if _, err := server.OutboxWaitSince(ctx, seen, wait); err != nil {
+			return
+		}
+	}
+}
+
 func shutDown(ctx context.Context, state *server.DaemonState, reason string) {
 	directory := state.Directory
 	logger := state.Services.Logger
 	logger.Info("daemon.stopping", orchlog.Fields(map[string]any{"reason": reason}), nil)
-	if state.OutboxDrain != nil {
-		state.OutboxDrain.Stop()
-	}
 	if state.LivenessTick != nil {
 		state.LivenessTick.Stop()
 	}
@@ -579,25 +603,8 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 		}
 	}()
 
-	// The outbox drains on orchd's OWN clock. Piggy-backing it on `acceptWrite` meant a queued
-	// write was only ever retried when some other caller dispatched, and that caller then waited
-	// out the whole backlog before its own write went.
-	drain := time.NewTicker(time.Duration(daemonSettings.Daemon.OutboxDrainMS) * time.Millisecond)
-	state.Mu.Lock()
-	state.OutboxDrain = drain
-	state.Mu.Unlock()
-	go func() {
-		for {
-			select {
-			case <-state.Work.Done():
-				return
-			case <-drain.C:
-				if _, err := server.DrainOutbox(ctx, state, handlers.OutboxDeps(state)); err != nil {
-					state.Services.Logger.Error("outbox.drain-failed", orchlog.Fields(map[string]any{"error": util.ErrorMessage(err)}), nil)
-				}
-			}
-		}
-	}()
+	// The outbox drains when something changes: a write enters it, or an agent's status or link does.
+	go runOutboxLoop(state.Work, state)
 
 	stops := make(chan os.Signal, 1)
 	signal.Notify(stops, syscall.SIGTERM, syscall.SIGINT)

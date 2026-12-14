@@ -472,6 +472,9 @@ func acceptTextWrite(ctx context.Context, state *server.DaemonState, target stri
 	if err != nil {
 		return "", err
 	}
+	// The insert is queued and lands on the next drain. Land it now, so the loop that wakes reads it.
+	db.DrainWrites(ctx)
+	server.WakeOutbox()
 	state.Services.Logger.ForCorrelation(id).Info("dispatch.accepted", orchlog.Fields(map[string]any{"target": target, "action": payload.Action}), nil)
 	if err := server.DeliverOutboxMessage(ctx, state, id, OutboxDeps(state)); err != nil {
 		return "", err
@@ -619,7 +622,7 @@ func replyHint(ctx context.Context, db *store.Store, row TextPayload, target str
 		if err != nil {
 			return "", err
 		}
-		if lead == row.From {
+		if lead != nil && *lead == row.From {
 			return "; your final reply reaches it", nil
 		}
 		return "", nil

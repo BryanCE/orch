@@ -30,6 +30,8 @@ import { errorMessage, errorTrace } from "../../util.ts";
 import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { drainOutbox, redeliverOpenRows } from "./outbox.ts";
+import { outboxWaitSince, outboxWakeCount, wakeOutbox } from "./waiters.ts";
+import { selectNextOutboxAttempt } from "../../store/outbox-rows.ts";
 import { isAgentId } from "../../shared/agent-id.ts";
 import { LAUNCH_ENV, readLaunchCredential } from "../../identity/launch.ts";
 import { refreshAdapterCatalogues, warmAdapterCatalogues } from "../../adapters/registry.ts";
@@ -44,6 +46,31 @@ import { scoreFinishedRun } from "./council.ts";
 import { observeToolExec } from "../../backends/tool-exec.ts";
 import { startLoopWatchdog } from "./loop-watchdog.ts";
 
+/**
+ * Drains the outbox, then waits until it is woken or until the next retry comes due, until orchd
+ * stops. The wait reads the wake count taken before the drain, so a wake that lands during the
+ * drain ends the wait at once.
+ */
+async function runOutboxLoop(state: DaemonState): Promise<void> {
+  const { directory, services } = state;
+  const signal = state.outboxController.signal;
+  while (!signal.aborted) {
+    const seen = outboxWakeCount();
+    // A failed pass waits for a wake alone: the retry time it could not read is not known.
+    let waitMs: number | undefined;
+    try {
+      await drainOutbox(directory, outboxDeps(state));
+      const now = Date.now();
+      const retryAt = selectNextOutboxAttempt(directory, now);
+      waitMs = retryAt === undefined ? undefined : retryAt - now;
+    } catch (error: unknown) {
+      services.logger.error("outbox.drain-failed", { error: errorMessage(error) });
+    }
+    if (signal.aborted) return;
+    await outboxWaitSince(seen, waitMs);
+  }
+}
+
 function logFatalAndExit(state: DaemonState, kind: string, error: unknown): void {
   state.fatalLogged = true;
   const message = errorMessage(error);
@@ -54,7 +81,8 @@ function logFatalAndExit(state: DaemonState, kind: string, error: unknown): void
 async function shutDown(state: DaemonState, reason: string): Promise<void> {
   const directory = state.directory;
   state.services.logger.info("daemon.stopping", { reason });
-  if (state.outboxDrain) clearInterval(state.outboxDrain);
+  state.outboxController.abort();
+  wakeOutbox();
   state.livenessTick?.stop();
   state.loopWatchdog?.stop();
   state.services.settingsHandler.stop();
@@ -126,7 +154,7 @@ export async function startDaemon(): Promise<DaemonState> {
     server: undefined,
     workLoop: undefined,
     workLoopRunning: false,
-    outboxDrain: undefined,
+    outboxController: new AbortController(),
     livenessTick: undefined,
     loopWatchdog: undefined,
     receipts: new Receipts(() => services.settings.current().links.receipt_ttl_ms),
@@ -269,15 +297,8 @@ export async function startDaemon(): Promise<DaemonState> {
     onEvent: (event) => { publishFromOrchd(state, event); },
   }).finally(() => { state.workLoopRunning = false; });
 
-  // The outbox drains on orchd's OWN clock. Piggy-backing it on `acceptWrite`
-  // meant a queued write was only ever retried when some other caller dispatched,
-  // and that caller then waited out the whole backlog before its own write went.
-  state.outboxDrain = setInterval(() => {
-    void drainOutbox(directory, outboxDeps(state)).catch((error: unknown) => {
-      state.services.logger.error("outbox.drain-failed", { error: errorMessage(error) });
-    });
-  }, services.settings.current().daemon.outbox_drain_ms);
-  state.outboxDrain.unref?.();
+  // The outbox drains when something changes: a write enters it, or an agent's status or link does.
+  void runOutboxLoop(state);
 
   process.once("SIGTERM", () => void shutDown(state, "SIGTERM"));
   process.once("SIGINT", () => void shutDown(state, "SIGINT"));

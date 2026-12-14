@@ -728,3 +728,40 @@ orchd holds the child's handle and so gets its exit as an event.
 The question reminder. `packages/orch/src/agent/tools.ts` and its `setInterval`, and whatever orchd
 does about unanswered questions: grep `renag` in `packages/orch/src` and read
 `packages/orch/test/daemon-renags-questions.test.ts`. Say whether two things remind about one question.
+
+# Group O: places the types let a wrong program compile. Read-only. One sheet, `go-port/audit/<section>-types.md`.
+
+Read the two sections "Types" and "Modules" of `go-port/audit/AGENT-RULES.md` first: they state the
+rules. Search only the directories your section names. Skip generated files (`*.gen.go`, anything
+under `protocol/` that a generator writes) and test files. One line per finding:
+`<KIND> | <file:line> | <the code, shortened> | <the type that should hold it, by name>`
+Kinds:
+- `CAST`: TypeScript `as X` other than `as const`, `!` non-null assertion, `any`. Go: `any` or
+  `interface{}` as a parameter, field or map value, a type assertion without the `, ok` form,
+  `map[string]any`.
+- `SWITCH`: a switch or if-chain over a closed set of kinds, states or ids with no exhaustive
+  check: TypeScript without a `never` default, Go without a default that returns an error or panics.
+- `PAIR`: two fields that must agree, such as a boolean beside an optional value, or two optionals
+  where only some combinations are valid. Name the variants a sum type would have.
+- `PRIM`: a bare `string` or number for an agent id, key, dispatch id, host id, path or a
+  millisecond count in an exported signature, where a named type for it exists elsewhere in the tree.
+  Name the existing type and where it is declared.
+- `COPY`: a hand-written type, enum list or constant that restates a generated one or a protocol
+  shape. Name the generated one.
+- `SHALLOW`: an exported function whose body only calls one other function with the same arguments.
+End with `COUNTS:` per kind. Do not fix anything. Do not list a finding you did not open and read.
+
+## TY1
+Go: `packages/orch-go/internal/daemon/server/` and every directory under it.
+
+## TY2
+Go: `packages/orch-go/internal/commands/`, `internal/control/`, `internal/agent/`, `internal/daemon/client/`.
+
+## TY3
+Go: every other directory under `packages/orch-go/internal/` except `orchd/`, `protocol/`, `apigen/`.
+
+## TY4
+TypeScript: `packages/orch/src/daemon/` and `packages/orch/src/commands/`.
+
+## TY5
+TypeScript: every other directory under `packages/orch/src/`, and `packages/orch/extensions/`.

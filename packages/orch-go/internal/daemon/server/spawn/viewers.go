@@ -224,8 +224,12 @@ func PlanViewers(ctx context.Context, request ViewerPlanRequest) (*ViewerPlan, e
 }
 
 // AttachCommand is the command a viewer pane runs: the orch binary at entrypoint attaching to one agent.
-func AttachCommand(entrypoint, key string) []string {
-	return []string{entrypoint, "attach", key}
+func AttachCommand(key string) ([]string, error) {
+	entrypoint, err := util.OrchEntrypoint()
+	if err != nil {
+		return nil, err
+	}
+	return []string{entrypoint, "attach", key}, nil
 }
 
 // ViewerContext is what opening the viewer panes needs.
@@ -250,10 +254,10 @@ func OpenViewers(ctx context.Context, plan ViewerPlan, where ViewerContext, host
 		group = &id
 	}
 	for _, agent := range agents {
-		entrypoint, err := util.OrchEntrypoint()
+		command, err := AttachCommand(agent.Key)
 		var handle string
 		if err == nil {
-			handle, err = openViewer(ctx, plan, &group, cwd, env, AttachCommand(entrypoint, agent.Key))
+			handle, err = openViewer(ctx, plan, &group, cwd, env, command)
 		}
 		if err != nil {
 			message := util.ErrorMessage(err)

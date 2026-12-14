@@ -9,6 +9,7 @@ import { selfIdentityOf } from "../../identity/self.ts";
 import { agentView } from "../../store/agent-view.ts";
 import { resolveTargetRoute } from "../../control/dispatch.ts";
 import { joinsLeadingOrchs, requirePaired } from "./peer-orchs.ts";
+import { wakeOutbox } from "./waiters.ts";
 import type { MailDelivery, OrchSettings } from "../../types/settings.ts";
 import type { HereAgent } from "../../types/agent-place.ts";
 import type { MessageRow } from "../../protocol/bridge.ts";
@@ -81,6 +82,7 @@ export function queueMessage(directory: OrchDir, fleet: Pick<OrchSettings["fleet
   if (!wall.allowed) throw new Error(wall.reason ?? "space wall denied the message");
   const id = randomUUID();
   insertOutboxMessage(directory, { id, target, payload: { action: "message", ...row } });
+  wakeOutbox();
   logger?.forCorrelation(id).info("message.accepted", { from: row.from, target });
   return { id };
 }

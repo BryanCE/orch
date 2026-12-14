@@ -23,13 +23,13 @@ func mailStore(t *testing.T) *store.Store {
 	return db
 }
 
-func TestLeadOfAnUnknownAgentIsEmpty(t *testing.T) {
+func TestLeadOfAnUnknownAgentIsNull(t *testing.T) {
 	lead, err := LeadOf(context.Background(), mailStore(t), "no-such-agent")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if lead != "" {
-		t.Fatalf("LeadOf = %q, want empty", lead)
+	if lead != nil {
+		t.Fatalf("LeadOf = %q, want nil", *lead)
 	}
 }
 

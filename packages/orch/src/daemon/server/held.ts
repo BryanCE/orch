@@ -36,12 +36,18 @@ export class PtyHold implements PtyHolder, HeldPtysByPid, PtyScreens {
   /** Ids whose PTY is being started, so a second start for one is refused at once. */
   private readonly starting = new Set<string>();
 
+  /** Ids whose program a relaunch is ending, so that exit is not a death the liveness pass acts on:
+   *  the relaunch records the new program's pid itself. */
+  private readonly relaunching = new Set<string>();
+
   /** `ended` hears each PTY program's exit with the screen it left, so a program that dies at
-   *  launch leaves its reason somewhere. */
+   *  launch leaves its reason somewhere. `exited` hears the same exit once held has let it go,
+   *  so the liveness pass can write the agent as exited at once. */
   constructor(
     private readonly provider: PtyProvider,
     private readonly settings: () => HeldPtySettings,
     private readonly ended: (key: string, exit: PtyExit, screen: string) => void = () => undefined,
+    private readonly exited: () => void = () => undefined,
   ) {}
 
   async start(key: string, request: HeldStartRequest): Promise<{ readonly pid: number }> {
@@ -96,6 +102,7 @@ export class PtyHold implements PtyHolder, HeldPtysByPid, PtyScreens {
       entry.subscribers.clear();
       entry.terminal.dispose();
       for (const subscriber of subscribers) subscriber.onExit(exit);
+      if (entry.source.kind === "pty" && !this.relaunching.has(key)) this.exited();
     });
   }
 
@@ -151,16 +158,21 @@ export class PtyHold implements PtyHolder, HeldPtysByPid, PtyScreens {
     const subscribers = [...entry.subscribers];
     entry.subscribers.clear();
     const { cols, rows } = entry.terminal;
-    const exit = await new Promise<PtyExit>((resolve) => {
-      entry.subscribers.add({ onData: () => undefined, onExit: resolve });
-      source.pty.kill();
-    });
+    this.relaunching.add(key);
     let started: { readonly pid: number };
     try {
-      started = await this.start(key, { ...source.request, args: [...args], env });
-    } catch (error: unknown) {
-      for (const subscriber of subscribers) subscriber.onExit(exit);
-      throw error;
+      const exit = await new Promise<PtyExit>((resolve) => {
+        entry.subscribers.add({ onData: () => undefined, onExit: resolve });
+        source.pty.kill();
+      });
+      try {
+        started = await this.start(key, { ...source.request, args: [...args], env });
+      } catch (error: unknown) {
+        for (const subscriber of subscribers) subscriber.onExit(exit);
+        throw error;
+      }
+    } finally {
+      this.relaunching.delete(key);
     }
     const next = this.entry(key);
     if (next.source.kind === "pty") next.source.pty.resize(cols, rows);

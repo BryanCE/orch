@@ -258,7 +258,13 @@ func modulePath(root string) (string, error) {
 func scan(root, module string) ([]sourceFile, error) {
 	var files []sourceFile
 	for _, top := range scannedRoots {
-		err := filepath.WalkDir(filepath.Join(root, top), func(filePath string, entry fs.DirEntry, err error) error {
+		scanRoot := filepath.Join(root, top)
+		if _, err := os.Stat(scanRoot); os.IsNotExist(err) {
+			continue
+		} else if err != nil {
+			return nil, err
+		}
+		err := filepath.WalkDir(scanRoot, func(filePath string, entry fs.DirEntry, err error) error {
 			if err != nil {
 				return err
 			}

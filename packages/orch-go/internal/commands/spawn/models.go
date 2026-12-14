@@ -7,10 +7,10 @@ import (
 	"sync"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
-	"github.com/BryanCE/orch/packages/orch-go/internal/retry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
@@ -32,31 +32,37 @@ func AdmitModel(ctx context.Context, services types.DaemonClient, harness types.
 	return admitted, nil
 }
 
-// modelPinRetry pins one agent's model, retrying while its bridge finishes registering.
-// Re-delivering the same model is idempotent, so a bounded retry absorbs the
-// routine race between a fresh spawn and its bridge coming up.
-// It resolves to the agent's own refusal reason, never to a bare boolean: a pin
-// that reports success without one is how a fleet silently ran the wrong model.
-var modelPinRetry = types.RetryPolicy{Attempts: 5, DelayMs: 200, Backoff: 2}
-
-func deliverModelPin(ctx context.Context, services types.DaemonClient, key, model string) *string {
-	_, err := retry.RetryingAsync("pin model for "+key, func() (json.RawMessage, error) {
-		return commands.CallDaemon[json.RawMessage](ctx, services, "set-model", map[string]any{"target": key, "model": model}, types.WriteGovernance{}, nil)
-	}, modelPinRetry, retry.Options[json.RawMessage]{})
-	if err != nil {
+// deliverModelPin pins one agent's model once it is up. A start-up signal holds the pin until the agent comes up, so a
+// fresh spawn does not race its bridge; a nil signal, for a harness with none or an agent already running, sets the
+// model at once. It returns the refusal reason, or nil on success.
+func deliverModelPin(ctx context.Context, services types.DaemonClient, key, model string, startup *orchd.StartupSignal) *string {
+	if startup != nil {
+		up, err := AgentCameUp(ctx, services, key, *startup)
+		if err != nil {
+			message := util.ErrorMessage(err)
+			return &message
+		}
+		if !up {
+			message := key + " did not come up"
+			return &message
+		}
+	}
+	if _, err := commands.CallDaemon[json.RawMessage](ctx, services, "set-model", map[string]any{"target": key, "model": model}, types.WriteGovernance{}, nil); err != nil {
 		message := util.ErrorMessage(err)
 		return &message
 	}
 	return nil
 }
 
-// ModelPin is one created agent whose launch model is pinned.
+// ModelPin is one created agent whose launch model is pinned. Startup is its harness's start-up signal, or nil when it
+// has none or the agent is already running.
 type ModelPin struct {
 	Key      string
 	Handle   string
 	Name     string
 	Model    string
 	Thinking types.ThinkingLevel
+	Startup  *orchd.StartupSignal
 }
 
 // PinModels pins every agent to the launch model and returns the refusals as warning text.
@@ -82,7 +88,7 @@ func PinModels(ctx context.Context, services types.DaemonClient, logger types.Lo
 			defer group.Done()
 			thinking := string(pin.Thinking)
 			spec := policy.ModelSpec(pin.Model, &thinking)
-			results[i] = pinResult{handle: pin.Handle, name: pin.Name, spec: spec, failure: deliverModelPin(ctx, services, pin.Key, spec)}
+			results[i] = pinResult{handle: pin.Handle, name: pin.Name, spec: spec, failure: deliverModelPin(ctx, services, pin.Key, spec, pin.Startup)}
 		}()
 	}
 	group.Wait()

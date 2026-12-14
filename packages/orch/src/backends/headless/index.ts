@@ -33,6 +33,15 @@ interface HeadlessBackendDeps {
 
 const HEADLESS_BACKEND: BackendId = "headless";
 
+/** What hears a detached agent's process end: orchd's liveness pass. Orchd binds it at start,
+ *  before any headless agent is launched. */
+let onChildExit: (() => void) | null = null;
+
+/** Give the headless backend the listener orchd runs when a child it launched exits. */
+export function bindHeadlessExit(listener: () => void): void {
+  onChildExit = listener;
+}
+
 function orchDirectory(orchDir: OrchDir): OrchDir {
   return orchDir;
 }
@@ -221,6 +230,8 @@ export class HeadlessBackend implements Backend<HeadlessHandle> {
 
     const pid = child.pid;
     if (!pid) throw new Error(`adapter ${String(adapter.id)} did not provide a process id`);
+    // orchd holds the child object, so its exit reaches orchd here: the liveness pass acts on it at once.
+    child.once("exit", () => { onChildExit?.(); });
     const handle = makeHeadlessHandle(pid, key);
     return { handle, process: this.process.running(handle) };
   }

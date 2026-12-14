@@ -3,6 +3,7 @@ package pty
 
 import (
 	"fmt"
+	"os"
 	"os/exec"
 	"sync"
 
@@ -20,23 +21,41 @@ func NodePipes(request types.PipesSpawn) (types.PipesProcess, error) {
 	if err != nil {
 		return types.PipesProcess{}, err
 	}
-	output, err := cmd.StdoutPipe()
+	output, outputWriter, err := os.Pipe()
 	if err != nil {
+		_ = input.Close()
 		return types.PipesProcess{}, err
 	}
-	stderr, err := cmd.StderrPipe()
+	stderr, stderrWriter, err := os.Pipe()
 	if err != nil {
+		_ = input.Close()
+		_ = output.Close()
+		_ = outputWriter.Close()
 		return types.PipesProcess{}, err
 	}
+	cmd.Stdout, cmd.Stderr = outputWriter, stderrWriter
 	if err := cmd.Start(); err != nil {
+		_ = input.Close()
+		_ = output.Close()
+		_ = outputWriter.Close()
+		_ = stderr.Close()
+		_ = stderrWriter.Close()
 		return types.PipesProcess{}, err
 	}
 	if cmd.Process == nil {
+		_ = input.Close()
+		_ = output.Close()
+		_ = outputWriter.Close()
+		_ = stderr.Close()
+		_ = stderrWriter.Close()
 		return types.PipesProcess{}, fmt.Errorf("could not start %s in %s", request.Argv[0], request.Cwd)
 	}
+	_ = outputWriter.Close()
+	_ = stderrWriter.Close()
 	listeners := make([]func(string), 0)
 	var mu sync.Mutex
 	go func() {
+		defer stderr.Close()
 		buf := make([]byte, 4096)
 		for {
 			n, readErr := stderr.Read(buf)

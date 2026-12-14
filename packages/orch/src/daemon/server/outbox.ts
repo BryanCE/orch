@@ -14,6 +14,7 @@ import {
   selectOutboxMessage,
   selectPendingOutbox,
 } from "../../store/outbox-rows.ts";
+import { wakeOutbox } from "./waiters.ts";
 
 const inFlight = new Set<string>();
 
@@ -101,6 +102,8 @@ async function attemptDelivery(orchDir: OrchDir, message: OutboxMessage, deps: O
     return "retried";
   } finally {
     inFlight.delete(key);
+    // The attempt has set this row's state or retry time; the loop reads that time, so it must look again.
+    wakeOutbox();
   }
 }
 

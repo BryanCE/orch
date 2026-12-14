@@ -17,24 +17,24 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
-// LeadOf is an agent's lead: the holder of its lease, else the agent that spawned it. It is empty
+// LeadOf is an agent's lead: the holder of its lease, else the agent that spawned it. It is nil
 // when the agent has neither.
-func LeadOf(ctx context.Context, db *store.Store, id string) (string, error) {
+func LeadOf(ctx context.Context, db *store.Store, id string) (*string, error) {
 	lease, err := db.CurrentLease(ctx, id)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	if lease != nil {
-		return lease.OrchID, nil
+		return &lease.OrchID, nil
 	}
 	view, err := db.AgentView(ctx, id)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	if view != nil && view.SpawnedBy != nil {
-		return *view.SpawnedBy, nil
+	if view != nil {
+		return view.SpawnedBy, nil
 	}
-	return "", nil
+	return nil, nil
 }
 
 // MessageEdge is the edge a message travels. `across` joins two leading orchs, `up` goes to the
@@ -71,7 +71,7 @@ func PeerEdge(ctx context.Context, db *store.Store, fleet types.OrchSettingsFlee
 	if err != nil {
 		return nil, err
 	}
-	if lead != target {
+	if lead == nil || *lead != target {
 		return nil, nil
 	}
 	if err := passWall(ctx, db, from, target, fleet.CrossSpace); err != nil {
@@ -110,7 +110,7 @@ func landingSetting(ctx context.Context, db *store.Store, mail types.OrchSetting
 	if err != nil {
 		return "", err
 	}
-	if lead == string(target.ID) {
+	if lead != nil && *lead == string(target.ID) {
 		return mail.ToSpawner, nil
 	}
 	return mail.ToWorker, nil
@@ -269,6 +269,9 @@ func QueueMessage(ctx context.Context, db *store.Store, fleet types.OrchSettings
 	if err := db.InsertOutboxMessage(ctx, types.OutboxMessageInput{ID: id, Target: target, Payload: payload}); err != nil {
 		return QueuedMessage{}, err
 	}
+	// The insert is queued and lands on the next drain. Land it now, so the loop that wakes reads it.
+	db.DrainWrites(ctx)
+	WakeOutbox()
 	if logger != nil {
 		fields := map[string]types.LogValue{}
 		for name, value := range map[string]string{"from": row.From, "target": target} {

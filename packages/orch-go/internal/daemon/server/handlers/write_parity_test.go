@@ -13,6 +13,7 @@ func TestGovernWriteParity(t *testing.T) {
 	dir := t.TempDir()
 	calls := parity.Calls(t, "scripts/parity/daemon/server/handlers/write.ts", dir)
 	ctx, state := servertest.IdleState(t, dir)
+	state.Services.Logger = cleanTestLogger{}
 	for _, call := range calls {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {

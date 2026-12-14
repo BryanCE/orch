@@ -2,7 +2,9 @@ package server
 
 import (
 	"context"
+	"math"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -16,7 +18,45 @@ var (
 	AgentWaiters = CreateWaiters()
 	// LockWaiters is keyed by lock pattern. Changed when a command lock on the pattern is released.
 	LockWaiters = CreateWaiters()
+	// OutboxWaiters is keyed by outboxKey. Changed by WakeOutbox.
+	OutboxWaiters = CreateWaiters()
 )
+
+// outboxKey is the key the outbox loop waits on.
+const outboxKey = "outbox"
+
+// NoDeadline is the wait that has no deadline: it ends only when its settled function holds or its context ends.
+const NoDeadline = time.Duration(math.MaxInt64)
+
+// outboxWakes counts the calls to WakeOutbox. The loop reads it before a drain and waits for a larger count after.
+var outboxWakes atomic.Uint64
+
+// WakeOutbox wakes the outbox loop. It is called where a write enters the outbox, where a delivery
+// attempt ends and sets its row's retry time, and where an agent's status or link changes.
+func WakeOutbox() {
+	outboxWakes.Add(1)
+	OutboxWaiters.Changed(outboxKey)
+}
+
+// OutboxWakeCount returns how many times WakeOutbox has been called.
+func OutboxWakeCount() uint64 {
+	return outboxWakes.Load()
+}
+
+// OutboxWaitSince waits until WakeOutbox has been called past seen, or until wait passes. It returns
+// true when the outbox was woken and false when wait passed first, and ctx's error when ctx ends first.
+func OutboxWaitSince(ctx context.Context, seen uint64, wait time.Duration) (bool, error) {
+	return OutboxWaiters.SettledWithin(ctx, []string{outboxKey}, wait, func() (bool, error) {
+		return OutboxWakeCount() != seen, nil
+	})
+}
+
+// AgentStatusChanged resumes the requests waiting on an agent after its status row is written or its
+// link attaches or detaches, and wakes the outbox, which may now deliver to that agent.
+func AgentStatusChanged(key string) {
+	StatusWaiters.Changed(key)
+	WakeOutbox()
+}
 
 // Waiters holds requests open until something changes, by key.
 type Waiters struct {

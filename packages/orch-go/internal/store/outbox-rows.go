@@ -97,6 +97,12 @@ func (s *Store) SelectPendingOutbox(ctx context.Context, now float64) ([]types.O
 	return s.selectOutbox(ctx, "SELECT "+OutboxColumns+" FROM outbox WHERE state IN ('pending', 'awaiting') AND next_attempt_at <= ? ORDER BY created_at ASC", now)
 }
 
+// SelectNextOutboxAttempt returns the earliest retry time among open writes that are not yet due. The
+// bool is false when no open write waits.
+func (s *Store) SelectNextOutboxAttempt(ctx context.Context, now float64) (float64, bool, error) {
+	return queryRow(ctx, s.db, "SELECT next_attempt_at FROM outbox WHERE state IN ('pending', 'awaiting') AND next_attempt_at > ? ORDER BY next_attempt_at ASC LIMIT 1", []any{now}, scanValue[float64])
+}
+
 // SelectOpenOutboxForTarget returns every open write for a target, including rows waiting past their retry time.
 func (s *Store) SelectOpenOutboxForTarget(ctx context.Context, target string) ([]types.OutboxMessage, error) {
 	return s.selectOutbox(ctx, "SELECT "+OutboxColumns+" FROM outbox WHERE target = ? AND state IN ('pending', 'awaiting') ORDER BY created_at ASC", target)

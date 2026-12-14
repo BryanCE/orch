@@ -4,7 +4,7 @@ import { appendSessionEntries, openSessionLog, setAsideSessionLog, type SetAside
 import { heldAgentEnv, heldCwd, heldKeyOf, logPathOf, recordHeld, startHeldAgent, type HeldRecording } from "../../backends/registry.ts";
 import type { LaunchedAgent } from "../../backends/registration.ts";
 import { dropQuestion, recordQuestion } from "../../store/question-rows.ts";
-import { questionWaiters, statusWaiters } from "./waiters.ts";
+import { agentStatusChanged, questionWaiters } from "./waiters.ts";
 import { placeHere } from "../../process-place.ts";
 import { renderViewEntry } from "../../shared/render-view-entry.ts";
 import { errorMessage, sleep } from "../../util.ts";
@@ -157,7 +157,7 @@ function sessionEvents(state: DaemonState, key: string, screen: { write(text: st
 function reportAttached(state: DaemonState, key: string, link: AgentLink, sessionId: string): void {
   const directory = state.directory;
   const logPath = logPathOf(directory, key);
-  statusWaiters.changed(attachLink(directory, key, link));
+  agentStatusChanged(attachLink(directory, key, link));
   openSessionLog(logPath);
   acceptStatusReport(directory, key, { state: "idle", sessionId, sessionPath: logPath }, (event) => { publishFromOrchd(state, event); });
 }
@@ -211,7 +211,7 @@ export async function startSessionAgent(state: DaemonState, adapter: AgentAdapte
     if (finished) return;
     finished = true;
     if (held.get(key) === entry) held.delete(key);
-    step("detach", () => { if (link !== null) { const released = detachLink(directory, key, link); if (released !== null) statusWaiters.changed(released); } });
+    step("detach", () => { if (link !== null) { const released = detachLink(directory, key, link); if (released !== null) agentStatusChanged(released); } });
     step("screen", () => { screen.close(); });
   };
   const entry: HeldEntry = {
@@ -279,7 +279,7 @@ async function adoptTerminal(state: DaemonState, adapter: AgentAdapter, key: str
       if (ended) return;
       ended = true;
       const released = detachLink(directory, key, link);
-      if (released !== null) statusWaiters.changed(released);
+      if (released !== null) agentStatusChanged(released);
       held.delete(key);
       await opened.close();
       session.release();

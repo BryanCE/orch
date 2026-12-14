@@ -10,6 +10,6 @@ const { orchDir } = seededState();
 const context = localRequest();
 
 printCalls([
-  call("requirePeer", () => requirePeer(context)),
+  call("requirePeer", requirePeer, context),
   call("requireOriginPeer", (directory: OrchDir, request: RpcRequestContext, key: string) => requireOriginPeer(directory, request, key), orchDir, context, "nobody"),
 ]);

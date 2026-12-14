@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/control/links"
@@ -9,6 +10,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/servertest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -111,7 +113,18 @@ func TestWaitAnywhereRegisteredAnswersWithoutACallerCheck(t *testing.T) {
 }
 
 func TestWaitHereBridgeUpResolvesOnceALinkAttaches(t *testing.T) {
-	ctx, state := servertest.IdleState(t, t.TempDir())
+	dir := t.TempDir()
+	ctx, state := servertest.IdleState(t, dir)
+	textBytes, err := json.Marshal(settings.SettingsDefaults())
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(textBytes)
+	manager := settings.InMemorySettingsManager(&text, settings.SettingsPath(dir))
+	state.Services.Settings = settings.GlobalSettingsView(manager)
+	state.Services.SettingsHandler = settings.CreateSettingsHandler(manager, func(string) {})
+	state.Services.SettingsFor = state.Services.SettingsHandler.ForProject
+	state.Services.Logger = cleanTestLogger{}
 	db := state.Store.Get()
 	leaseTestAgent(t, ctx, db, "agent-bridge", nil)
 	link := &waitTestLink{}
@@ -121,7 +134,7 @@ func TestWaitHereBridgeUpResolvesOnceALinkAttaches(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	server.StatusWaiters.Changed(attached)
+	server.AgentStatusChanged(attached)
 	if got := <-waited; got.err != nil || !got.result.Reached {
 		t.Fatalf("WaitHere(up, bridge) = %+v, %v; want reached", got.result, got.err)
 	}

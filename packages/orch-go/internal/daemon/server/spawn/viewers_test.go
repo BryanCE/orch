@@ -36,9 +36,11 @@ func TestViewerHostNamesLinkedHost(t *testing.T) {
 }
 
 func TestAttachCommand(t *testing.T) {
-	got := AttachCommand("/pkg/orch-go", "abc")
-	want := []string{"/pkg/orch-go", "attach", "abc"}
-	if len(got) != 3 || got[0] != want[0] || got[1] != "attach" || got[2] != "abc" {
+	got, err := AttachCommand("abc")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 3 || got[1] != "attach" || got[2] != "abc" {
 		t.Fatalf("command = %v", got)
 	}
 }

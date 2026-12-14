@@ -27,7 +27,7 @@ import type { Governance } from "../../../protocol/shapes/caller.ts";
 import type { NotifyEvent, NotifyMail } from "../../../protocol/notify.ts";
 import type { OutboxDelivery, OutboxDeps } from "../../../types/daemon.ts";
 import { pendingQuestion, questionOptionsOf, settleQuestion } from "../../../store/question-rows.ts";
-import { questionWaiters } from "../waiters.ts";
+import { questionWaiters, wakeOutbox } from "../waiters.ts";
 import { hereIsLive, hostOfPlace, placeAgentIfAny } from "../../../process-place.ts";
 import { hostIdentity } from "../../../hosts/identity.ts";
 import type { HereAgent } from "../../../types/agent-place.ts";
@@ -269,6 +269,7 @@ async function acceptTextWrite(state: DaemonState, target: string, payload: Text
     gate(id);
     insertOutboxMessage(directory, { id, target, payload });
   });
+  wakeOutbox();
   state.services.logger.forCorrelation(id).info("dispatch.accepted", { target, action: payload.action });
   await deliverOutboxMessage(directory, id, outboxDeps(state));
   return writeAck(state, id, target, payload.action);

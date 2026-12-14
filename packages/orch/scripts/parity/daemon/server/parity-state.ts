@@ -16,7 +16,7 @@ export function seededState(): { readonly orchDir: OrchDir; readonly state: Daem
   if (dir === undefined) throw new Error("usage: bun <parity script> <empty directory>");
   const orchDir = orchDirAt(resolve(dir));
   storeFixture(orchDir);
-  return { orchDir, state: idleDaemonState(testDaemonServices({ orchDir, settings: null }), orchDir) };
+  return { orchDir, state: idleDaemonState(testDaemonServices({ orchDir, settings: {} }), orchDir) };
 }
 
 /** The launch credential of the agent `id`: orch launched it, so its id is the whole identity and no process is read. */

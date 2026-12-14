@@ -94,7 +94,8 @@ type SmokeSteps struct {
 	ReadResultText func(key string) (*string, error)
 	Cleanup        func(key string) error
 	Now            func() int64
-	TimeoutMs      int64
+	// TimeoutMs is the smoke deadline. Nil leaves the default in place; a pointer to zero is a zero deadline.
+	TimeoutMs *int64
 }
 
 // OpenHomeRequest describes what opening one plexer home for a space or pack needs.

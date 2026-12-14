@@ -4,7 +4,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { chmodSync, unlinkSync, writeFileSync } from "node:fs";
 import { readDaemonLock } from "../client/process.ts";
 import { attachLink, detachLink, attachedBridgeKeys, LinkDetachedError, type AgentLink } from "../../control/agent-links.ts";
-import { statusWaiters } from "./waiters.ts";
+import { agentStatusChanged } from "./waiters.ts";
 import { resolveTargetAdapter } from "../../control/dispatch.ts";
 import { agentExtension } from "../../store/extension-rows.ts";
 import { agentIdFromRow } from "../../shared/agent-id.ts";
@@ -121,7 +121,7 @@ function peerHello(socket: Socket, request: Extract<RpcRequest, { method: "peer-
 function detachConnectionBridge(orchDir: OrchDir, state: ConnectionState): void {
   if (state.bridge === undefined) return;
   const released = detachLink(orchDir, state.bridge.key, state.bridge.link);
-  if (released !== null) statusWaiters.changed(released);
+  if (released !== null) agentStatusChanged(released);
   state.bridge = undefined;
 }
 
@@ -164,7 +164,7 @@ function attachRequest(
       lineResponse(socket, { kind: "delivery", delivery });
     };
     link = bridgeLink(orchDir, key, push, () => socket.destroy());
-    statusWaiters.changed(attachLink(orchDir, key, link));
+    agentStatusChanged(attachLink(orchDir, key, link));
   } catch (error: unknown) {
     answer(socket, state, errorResponse(request.id, "UNKNOWN_AGENT", errorMessage(error)));
     logRpc(logger, request, transport, startedAt, error);
@@ -332,9 +332,9 @@ function awaitPushesRequest(
       link = bridgeLink(orchDir, attach.key, push, () => socket.destroy());
       cleanups.push(() => {
         const released = detachLink(orchDir, attach.key, link);
-        if (released !== null) statusWaiters.changed(released);
+        if (released !== null) agentStatusChanged(released);
       });
-      statusWaiters.changed(attachLink(orchDir, attach.key, link));
+      agentStatusChanged(attachLink(orchDir, attach.key, link));
       onBridgeAttached?.(attach.key);
     } catch (error: unknown) {
       cleanup();

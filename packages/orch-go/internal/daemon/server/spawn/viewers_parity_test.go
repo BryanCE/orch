@@ -30,9 +30,13 @@ func TestViewersDirectParity(t *testing.T) {
 				got, err := ViewerHost(SpawnSettings{Host: args.Host})
 				parity.SameResult(t, call, got, err)
 			case "attachCommand":
-				entrypoint := parity.Arg[string](t, call, 0)
-				key := parity.Arg[string](t, call, 1)
-				parity.Same(t, call, AttachCommand(entrypoint, key))
+				key := parity.Arg[string](t, call, 0)
+				got, err := AttachCommand(key)
+				if err != nil {
+					t.Fatal(err)
+				}
+				got[0] = "<entrypoint>"
+				parity.Same(t, call, got)
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}

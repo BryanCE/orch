@@ -13,6 +13,7 @@ import { waitAnywhere } from "../src/daemon/server/handlers/wait.ts";
 import { reap, rename } from "../src/daemon/server/handlers/lease.ts";
 import { acceptStatusReport, startLivenessTick } from "../src/daemon/server/status-report.ts";
 import { agentView } from "../src/store/agent-view.ts";
+import { selectAgentStatus } from "../src/store/status-rows.ts";
 import { closeAllStores } from "../src/store/connection.ts";
 import { placeHere } from "../src/process-place.ts";
 import { recordingLogger } from "./helpers/logger.ts";
@@ -241,5 +242,27 @@ describe("an agent held on a linked host that exits on its own", () => {
     await until("the agent reads ended here", () => agentView(held.near.directory, held.key)?.endedAt !== null);
     await until("the viewer ends", () => chunks.at(-1)?.kind === "end");
     expect(chunks.at(-1)).toEqual({ kind: "end", reason: "the agent exited with code 3" });
+  });
+
+  test("its exit is written exited on the host it ran on at once, with no tick run", async () => {
+    const held = await heldFar("ex-2");
+    // The tick's interval never fires in this test: only the exit can write the agent exited.
+    const tick = startLivenessTick(held.far.orchDir, 3_600_000, (event) => { held.far.emit(event); }, recordingLogger().logger, () => 0);
+    ticks.push(tick);
+    held.far.state.livenessTick = tick;
+    held.pty.last().finish();
+    await until("the far agent reads exited", () => agentView(held.far.orchDir, held.key)?.endedAt !== null);
+    expect(selectAgentStatus(held.far.orchDir, held.key)?.state).toBe("exited");
+  });
+
+  test("the old program's exit in a restart does not end the agent while the restart runs", async () => {
+    const held = await heldFar("ex-3");
+    const tick = startLivenessTick(held.far.orchDir, 3_600_000, (event) => { held.far.emit(event); }, recordingLogger().logger, () => 0);
+    ticks.push(tick);
+    held.far.state.livenessTick = tick;
+    bridgeReportsOnRelaunch(held);
+    const outcome = await applyLifecycle(held.near, { target: held.key, request: { verb: "restart", harness: null, model: null, thinking: null, form: null } });
+    expect(outcome.ok).toBe(true);
+    expect(agentView(held.far.orchDir, held.key)?.endedAt).toBeNull();
   });
 });

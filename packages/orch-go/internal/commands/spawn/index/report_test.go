@@ -3,6 +3,7 @@ package index
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -35,20 +36,6 @@ func TestSpawnLogger(t *testing.T) {
 	}
 	if got := spawnLogger(base, ""); got != types.Logger(base) {
 		t.Error("an empty key keeps the plain logger")
-	}
-}
-
-func TestUpUntilCarriesTheStartupSignal(t *testing.T) {
-	until, err := upUntil(orchd.Bridge)
-	if err != nil {
-		t.Fatal(err)
-	}
-	raw, err := json.Marshal(until)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if want := `{"kind":"up","startup":"bridge"}`; string(raw) != want {
-		t.Errorf("upUntil marshals to %s, want %s", raw, want)
 	}
 }
 
@@ -97,6 +84,103 @@ func TestCreatedAgents(t *testing.T) {
 func TestReportShortfallPlacedEnough(t *testing.T) {
 	reportShortfall(&taggedLogger{}, 2, 2)
 	reportShortfall(&taggedLogger{}, 2, 3)
+}
+
+// servePinAnswers starts a fake orchd that answers agent-wait as reached says and set-model with an applied model.
+func servePinAnswers(t *testing.T, reached bool) (types.DaemonClient, *clienttest.Fake) {
+	t.Helper()
+	dir := t.TempDir()
+	fake := clienttest.ServeRequests(t, dir, func(request string) clienttest.Reply {
+		var req waitRequest
+		if err := json.Unmarshal([]byte(request), &req); err != nil {
+			return clienttest.Reply{Refused: true}
+		}
+		if req.Method == "set-model" {
+			return clienttest.Reply{Result: `{"ok":true,"applied":"m"}`}
+		}
+		return clienttest.Reply{Result: fmt.Sprintf(`{"reached":%t,"state":null}`, reached)}
+	})
+	var settings types.OrchSettings
+	settings.Timeouts.SpawnAttachMS = 5000
+	settings.Links.ConnectTimeoutS = 1
+	settings.Links.RequestTimeoutMS = 5000
+	return types.DaemonClient{OrchDir: types.OrchDir(dir), Settings: fixedSettings{settings: settings}, Logger: &taggedLogger{}}, fake
+}
+
+// requestMethods is the method of each request line the fake was sent, in order.
+func requestMethods(t *testing.T, fake *clienttest.Fake) []string {
+	t.Helper()
+	methods := []string{}
+	for _, line := range fake.Sent() {
+		var req waitRequest
+		if err := json.Unmarshal([]byte(line), &req); err != nil {
+			t.Fatal(err)
+		}
+		methods = append(methods, req.Method)
+	}
+	return methods
+}
+
+func TestAgentCameUpHoldsUntilTheStartupSignal(t *testing.T) {
+	services, fake := servePinAnswers(t, true)
+	up, err := spawn.AgentCameUp(t.Context(), services, "agent-up", orchd.Bridge)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !up {
+		t.Fatal("an agent that answers reached came up")
+	}
+	var wait waitRequest
+	if err := json.Unmarshal([]byte(fake.Sent()[0]), &wait); err != nil {
+		t.Fatal(err)
+	}
+	if got := string(wait.Params.Until); got != `{"kind":"up","startup":"bridge"}` {
+		t.Errorf("agent-wait until = %s, want the bridge start-up signal", got)
+	}
+}
+
+func TestPinModelsWaitsForTheAgentThenSetsItOnce(t *testing.T) {
+	services, fake := servePinAnswers(t, true)
+	startup := orchd.Bridge
+	var warnings []string
+	out := captureStdout(t, func() {
+		warnings = spawn.PinModels(t.Context(), services, &taggedLogger{}, []spawn.ModelPin{{Key: "agent-up", Handle: "agent-up", Name: "agent-up", Model: "m", Thinking: "off", Startup: &startup}})
+	})
+	if out != "" || len(warnings) != 0 {
+		t.Fatalf("a pin that lands warns nothing: stdout %q, warnings %v", out, warnings)
+	}
+	if got := requestMethods(t, fake); !slices.Equal(got, []string{"agent-wait", "set-model"}) {
+		t.Errorf("requests = %v, want the wait then one set-model", got)
+	}
+}
+
+func TestPinModelsAgentThatNeverComesUpReportsAndSetsNothing(t *testing.T) {
+	services, fake := servePinAnswers(t, false)
+	startup := orchd.Bridge
+	var warnings []string
+	captureStdout(t, func() {
+		warnings = spawn.PinModels(t.Context(), services, &taggedLogger{}, []spawn.ModelPin{{Key: "agent-stalled", Handle: "agent-stalled", Name: "agent-stalled", Model: "m", Thinking: "off", Startup: &startup}})
+	})
+	if len(warnings) != 1 || !strings.HasSuffix(warnings[0], "agent-stalled did not come up") {
+		t.Errorf("warnings = %v, want the agent that did not come up", warnings)
+	}
+	if got := requestMethods(t, fake); !slices.Equal(got, []string{"agent-wait"}) {
+		t.Errorf("requests = %v, want the wait alone", got)
+	}
+}
+
+func TestPinModelsWithoutStartupSignalSetsAtOnce(t *testing.T) {
+	services, fake := servePinAnswers(t, false)
+	var warnings []string
+	captureStdout(t, func() {
+		warnings = spawn.PinModels(t.Context(), services, &taggedLogger{}, []spawn.ModelPin{{Key: "agent-plain", Handle: "agent-plain", Name: "agent-plain", Model: "m", Thinking: "off"}})
+	})
+	if len(warnings) != 0 {
+		t.Errorf("warnings = %v, want none", warnings)
+	}
+	if got := requestMethods(t, fake); !slices.Equal(got, []string{"set-model"}) {
+		t.Errorf("requests = %v, want one set-model and no wait", got)
+	}
 }
 
 func TestWriteNotes(t *testing.T) {

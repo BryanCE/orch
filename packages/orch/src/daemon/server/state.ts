@@ -38,8 +38,10 @@ export interface DaemonState {
   server: RpcServer | undefined;
   workLoop: Promise<void> | undefined;
   workLoopRunning: boolean;
-  outboxDrain: ReturnType<typeof setInterval> | undefined;
-  livenessTick?: { stop(): void };
+  /** Ends the outbox loop at shutdown. */
+  readonly outboxController: AbortController;
+  /** Runs a liveness pass now, for a death orchd sees itself; the interval runs the same pass. */
+  livenessTick?: { pass(): void; stop(): void };
   loopWatchdog: LoopWatchdog | undefined;
   /** The SSH links to every host settings names. */
   readonly hosts: HostLinks;

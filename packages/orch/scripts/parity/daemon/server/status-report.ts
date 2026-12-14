@@ -22,7 +22,8 @@ function effects(key: string) {
   return { status, run: status?.dispatchId == null ? undefined : selectRun(orchDir, status.dispatchId) };
 }
 
-const publish = (): void => {};
+// Stands in for the fleet publish callback, which this script does not record.
+const publish = (): void => undefined;
 
 printCalls([
   call("writeAgentState", (key: string, patch: PlaceFreeStatusPatch, now: number) => {

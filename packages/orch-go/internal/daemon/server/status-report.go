@@ -214,7 +214,7 @@ func WriteAgentStatus(ctx context.Context, db *store.Store, agent types.HereAgen
 	if err != nil {
 		return presence.StatusWrite{}, err
 	}
-	StatusWaiters.Changed(string(agent.ID))
+	AgentStatusChanged(string(agent.ID))
 	return write, nil
 }
 
@@ -225,7 +225,7 @@ func WriteAgentState(ctx context.Context, db *store.Store, agentID string, patch
 	if err != nil {
 		return presence.StatusWrite{}, err
 	}
-	StatusWaiters.Changed(agentID)
+	AgentStatusChanged(agentID)
 	return write, nil
 }
 
@@ -450,7 +450,7 @@ func AcceptResultReport(ctx context.Context, orchDir types.OrchDir, db *store.St
 		_ = db.UpsertRun(ctx, run)
 	}
 	// The run is the stored result, so a wait for it wakes after the run is written.
-	StatusWaiters.Changed(key)
+	AgentStatusChanged(key)
 	return ReportAccepted{Ok: true}, nil
 }
 
@@ -531,11 +531,22 @@ func livenessLogValue(value any) types.LogValue {
 
 // LivenessTick is a running liveness tick.
 type LivenessTick struct {
-	stop func()
+	stop   func()
+	passes chan struct{}
 }
 
 // Stop ends the tick.
 func (t LivenessTick) Stop() { t.stop() }
+
+// Pass asks the tick's goroutine for a liveness pass now, without waiting for the interval. A
+// request made while a pass runs is kept, so the next pass starts once this one ends; a request
+// made while one is already waiting adds nothing, since that pass has not started yet.
+func (t LivenessTick) Pass() {
+	select {
+	case t.passes <- struct{}{}:
+	default:
+	}
+}
 
 // StartLivenessTick starts the tick that keeps agents' liveness. An agent is alive while its harness process
 // runs. Once it is gone its exit is announced, it is ended unless it still owns a running agent, and its
@@ -613,8 +624,15 @@ func StartLivenessTick(ctx context.Context, orchDir types.OrchDir, handle *store
 		}, nil)
 		return nil
 	}
+	runPass := func() {
+		if err := tick(); err != nil {
+			logger.Error("tick.liveness.failed", map[string]types.LogValue{"error": livenessLogValue(err.Error())}, nil)
+		}
+	}
 	done := make(chan struct{})
+	passes := make(chan struct{}, 1)
 	var once sync.Once
+	// This goroutine alone runs the pass, on the interval and on each request, so passes never overlap.
 	go func() {
 		ticker := time.NewTicker(time.Duration(intervalMs) * time.Millisecond)
 		defer ticker.Stop()
@@ -625,11 +643,11 @@ func StartLivenessTick(ctx context.Context, orchDir types.OrchDir, handle *store
 			case <-done:
 				return
 			case <-ticker.C:
-				if err := tick(); err != nil {
-					logger.Error("tick.liveness.failed", map[string]types.LogValue{"error": livenessLogValue(err.Error())}, nil)
-				}
+				runPass()
+			case <-passes:
+				runPass()
 			}
 		}
 	}()
-	return LivenessTick{stop: func() { once.Do(func() { close(done) }) }}
+	return LivenessTick{stop: func() { once.Do(func() { close(done) }) }, passes: passes}
 }

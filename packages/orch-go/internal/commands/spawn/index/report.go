@@ -11,12 +11,9 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/control"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/spawn"
-	"github.com/BryanCE/orch/packages/orch-go/internal/commands/verbs"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
-	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/placement"
-	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
@@ -35,40 +32,14 @@ func spawnLogger(logger types.Logger, key string) types.Logger {
 	return logger
 }
 
-// upUntil is the wait that holds until an agent comes up by the harness's start-up signal.
-func upUntil(startup orchd.StartupSignal) (orchd.WaitUntil, error) {
-	var until orchd.WaitUntil
-	err := until.FromWaitUntil1(orchd.WaitUntil1{Kind: orchd.WaitUntil1KindUp, Startup: startup})
-	return until, err
-}
-
-// agentCameUp holds one agent-wait until the agent comes up, and reports whether it did. A request that
-// fails, or an orchd that cannot be reached, counts as not up.
-func agentCameUp(ctx context.Context, services types.DaemonClient, key string, until orchd.WaitUntil, timeoutMs, hostTimeoutMs int64) bool {
-	waited, err := client.RpcCall[wire.AgentWaitResult](ctx, string(services.OrchDir), "agent-wait", map[string]any{
-		"caller": identity.CallerCredential(os.Getenv), "target": key, "until": until, "timeoutMs": timeoutMs,
-	}, timeoutMs+hostTimeoutMs)
-	return err == nil && waited.Reached
-}
-
-// awaitAgentsUp holds one agent-wait per agent until that agent comes up, all at once; it returns only
-// the ones that did. Each agent is printed when its own request answers.
+// awaitAgentsUp holds one agent-wait per agent until that agent comes up, all at once; it returns only the ones that
+// did. Each agent is printed when its own request answers.
 func awaitAgentsUp(ctx context.Context, services types.DaemonClient, created []SpawnedAgent, startup orchd.StartupSignal, json bool) ([]SpawnedAgent, error) {
-	settings, err := services.Settings.Current()
-	if err != nil {
-		return nil, err
-	}
-	hostTimeoutMs, err := verbs.HostCallTimeoutMs(services)
-	if err != nil {
-		return nil, err
-	}
-	until, err := upUntil(startup)
-	if err != nil {
-		return nil, err
-	}
-	timeoutMs := settings.Timeouts.SpawnAttachMS
 	answers, err := util.MapWithLimit(ctx.Done(), created, max(1, len(created)), func(agent SpawnedAgent) (bool, error) {
-		up := agentCameUp(ctx, services, agent.Key, until, timeoutMs, hostTimeoutMs)
+		up, err := spawn.AgentCameUp(ctx, services, agent.Key, startup)
+		if err != nil {
+			return false, err
+		}
 		if up && !json {
 			fmt.Printf("Spawned %s\n", agent.Name)
 		}
@@ -278,11 +249,11 @@ func createdAgents(agents []SpawnedAgent) []createdAgentView {
 	return views
 }
 
-// pinTargets are the agents orchd launched, as the model pin names them.
-func pinTargets(agents []SpawnedAgent) []spawn.ModelPin {
+// pinTargets are the agents orchd launched, as the model pin names them, each waiting on the harness's start-up signal.
+func pinTargets(agents []SpawnedAgent, startup *orchd.StartupSignal) []spawn.ModelPin {
 	targets := make([]spawn.ModelPin, len(agents))
 	for i, agent := range agents {
-		targets[i] = spawn.ModelPin{Key: agent.Key, Handle: agent.Handle, Name: agent.Name, Model: agent.Model, Thinking: types.ThinkingLevel(agent.Thinking)}
+		targets[i] = spawn.ModelPin{Key: agent.Key, Handle: agent.Handle, Name: agent.Name, Model: agent.Model, Thinking: types.ThinkingLevel(agent.Thinking), Startup: startup}
 	}
 	return targets
 }
@@ -318,12 +289,12 @@ func ReportSpawnResults(ctx context.Context, services types.DaemonClient, self c
 			pinnable = append(pinnable, group)
 		}
 	}
-	pinned := []SpawnedAgent{}
+	pins := []spawn.ModelPin{}
 	for _, group := range pinnable {
 		warnUnregisteredAgents(logger, group.Agents, group.Up)
-		pinned = append(pinned, group.Up...)
+		pins = append(pins, pinTargets(group.Up, group.Traits.Startup)...)
 	}
-	warnings := spawn.PinModels(ctx, services, logger, pinTargets(pinned))
+	warnings := spawn.PinModels(ctx, services, logger, pins)
 	dispatches, err := dispatchSpawnPrompts(ctx, services, self, request, created)
 	if err != nil {
 		return err

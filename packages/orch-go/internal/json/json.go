@@ -61,14 +61,14 @@ func unescapeLineSeparators(text string) string {
 			out.WriteByte(text[i])
 			continue
 		}
-		if strings.HasPrefix(text[i:], ` `) {
-			out.WriteString(" ")
-			i += len(` `) - 1
+		if strings.HasPrefix(text[i:], `\u2028`) {
+			out.WriteString("\u2028")
+			i += len(`\u2028`) - 1
 			continue
 		}
-		if strings.HasPrefix(text[i:], ` `) {
-			out.WriteString(" ")
-			i += len(` `) - 1
+		if strings.HasPrefix(text[i:], `\u2029`) {
+			out.WriteString("\u2029")
+			i += len(`\u2029`) - 1
 			continue
 		}
 		out.WriteByte('\\')

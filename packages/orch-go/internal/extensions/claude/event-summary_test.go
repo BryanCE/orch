@@ -49,11 +49,18 @@ func TestEventSummaryParity(t *testing.T) {
 	for _, c := range parity.Calls(t, "scripts/parity/extensions/claude/event-summary.ts") {
 		switch c.Fn {
 		case "eventSummary":
-			value, err := schema.Decode(parity.Arg[json.RawMessage](t, c, 0))
-			if err != nil {
-				t.Fatalf("eventSummary: argument 0: %v", err)
+			var event any
+			maxCharsIndex := 1
+			if len(c.Args) == 1 {
+				maxCharsIndex = 0
+			} else {
+				value, err := schema.Decode(parity.Arg[json.RawMessage](t, c, 0))
+				if err != nil {
+					t.Fatalf("eventSummary: argument 0: %v", err)
+				}
+				event = fromValue(value)
 			}
-			parity.Same(t, c, EventSummary(fromValue(value), int(parity.Arg[float64](t, c, 1))))
+			parity.Same(t, c, EventSummary(event, int(parity.Arg[float64](t, c, maxCharsIndex))))
 		default:
 			t.Fatalf("unknown function %q", c.Fn)
 		}

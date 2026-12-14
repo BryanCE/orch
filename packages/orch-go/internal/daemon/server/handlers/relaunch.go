@@ -8,6 +8,7 @@ import (
 	"fmt"
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"math"
+	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
 	dispatch "github.com/BryanCE/orch/packages/orch-go/internal/control/dispatch"
@@ -25,13 +26,22 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// readySeconds is how long a relaunched bridge gets to report, in whole seconds.
-func readySeconds(state *server.DaemonState) (int64, error) {
+// readyWait is how long a relaunched bridge gets to report.
+func readyWait(state *server.DaemonState) (time.Duration, error) {
 	settings, err := state.Services.Settings.Current()
 	if err != nil {
 		return 0, err
 	}
-	return int64(math.Round(float64(settings.Timeouts.ResetReadyMS) / msPerSecond)), nil
+	return time.Duration(settings.Timeouts.ResetReadyMS) * time.Millisecond, nil
+}
+
+// readySeconds is how long a relaunched bridge gets to report, in whole seconds.
+func readySeconds(state *server.DaemonState) (int64, error) {
+	wait, err := readyWait(state)
+	if err != nil {
+		return 0, err
+	}
+	return int64(math.Round(wait.Seconds())), nil
 }
 
 // bridgeLive reports whether the agent's bridge reports while its process is live, from a report
@@ -65,9 +75,16 @@ func outcomeOf(ctx context.Context, state *server.DaemonState, agent types.HereA
 	return &fields, nil
 }
 
-// pollBridge waits for the agent's bridge to report again.
-func pollBridge(ctx context.Context, state *server.DaemonState, label string, agent types.HereAgent, wasUpdatedAt *float64) (bool, error) {
-	return server.PollReady(state, label, func() (bool, error) { return bridgeLive(ctx, state, agent, wasUpdatedAt) })
+// awaitBridge waits for the agent's bridge to report again, until the ready wait passes. The bridge
+// attaching is a status write, which resumes the wait.
+func awaitBridge(ctx context.Context, state *server.DaemonState, agent types.HereAgent, wasUpdatedAt *float64) (bool, error) {
+	wait, err := readyWait(state)
+	if err != nil {
+		return false, err
+	}
+	return server.StatusWaiters.SettledWithin(ctx, []string{string(agent.ID)}, wait, func() (bool, error) {
+		return bridgeLive(ctx, state, agent, wasUpdatedAt)
+	})
 }
 
 // verbAndAwaitBridge applies a lifecycle verb through the agent's one lifecycle mechanism, and
@@ -99,7 +116,7 @@ func verbAndAwaitBridge(ctx context.Context, state *server.DaemonState, agent ty
 		reason := applied.Error()
 		return outcomeOf(ctx, state, agent, orchd.LifecycleOutcome{Ok: false, Reason: &reason, Command: command})
 	}
-	ready, err := pollBridge(ctx, state, fmt.Sprintf("await bridge after %s", verb), agent, wasUpdatedAt)
+	ready, err := awaitBridge(ctx, state, agent, wasUpdatedAt)
 	if err != nil {
 		return nil, err
 	}
@@ -269,7 +286,7 @@ func preTrust(ctx context.Context, state *server.DaemonState, agent types.HereAg
 // report newer than `wasUpdatedAt`; the store has moved the agent onto `relaunch` either way. A
 // restart in a form passes nil for both command and relaunch.
 func awaitRelaunchedBridge(ctx context.Context, state *server.DaemonState, agent types.HereAgent, wasUpdatedAt *float64, command *string, relaunch *orchd.Relaunch) (*orchd.LifecycleOutcome, error) {
-	ready, err := pollBridge(ctx, state, "await relaunched bridge", agent, wasUpdatedAt)
+	ready, err := awaitBridge(ctx, state, agent, wasUpdatedAt)
 	if err != nil {
 		return nil, err
 	}

@@ -1,6 +1,7 @@
 package links
 
 import (
+	"context"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -61,6 +62,26 @@ func TestAgentLinkRegistryOperations(t *testing.T) {
 	}
 	if err := PushToLink(types.HereAgent{ID: "agent"}, orchd.BridgeDelivery{}); !IsLinkDetached(err) {
 		t.Fatalf("PushToLink() error = %v, want LinkDetachedError", err)
+	}
+}
+
+func TestDetachLinkReturnsLastHeldKeyInInsertionOrder(t *testing.T) {
+	DropLinks()
+	held := &testAgentLink{}
+	keys := []string{"a", "b", "c", "d", "e"}
+	agentLinks.Lock()
+	for _, key := range keys {
+		agentLinks.links[key] = held
+	}
+	agentLinks.order = append([]string(nil), keys...)
+	agentLinks.Unlock()
+	// An empty key fails to normalize without reading the store, so the fallback walks every held key.
+	released := DetachLink(context.Background(), nil, "", held)
+	if released == nil || *released != "e" {
+		t.Fatalf("DetachLink() = %v, want last held key e", released)
+	}
+	if len(AttachedBridgeKeys()) != 0 {
+		t.Fatalf("DetachLink left keys attached: %v", AttachedBridgeKeys())
 	}
 }
 

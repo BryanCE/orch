@@ -62,7 +62,11 @@ func TestTranscriptUsageParity(t *testing.T) {
 	for _, c := range parity.Calls(t, "scripts/parity/extensions/claude/transcript-usage.ts") {
 		switch c.Fn {
 		case "transcriptUsage":
-			parity.Same(t, c, TranscriptUsage(parity.Arg[*string](t, c, 0)))
+			var raw *string
+			if len(c.Args) > 0 {
+				raw = parity.Arg[*string](t, c, 0)
+			}
+			parity.Same(t, c, TranscriptUsage(raw))
 		default:
 			t.Fatalf("unknown function %q", c.Fn)
 		}

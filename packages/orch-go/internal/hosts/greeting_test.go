@@ -3,10 +3,14 @@ package hosts
 import (
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/buildstamp"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 )
 
 func TestHostGreetingParity(t *testing.T) {
+	previousName, previousVersion := buildstamp.PackageName, buildstamp.PackageVersion
+	t.Cleanup(func() { buildstamp.PackageName, buildstamp.PackageVersion = previousName, previousVersion })
+	buildstamp.PackageName, buildstamp.PackageVersion = "@bryance/orch", "0.1.0"
 	for _, call := range parity.Calls(t, "scripts/parity/hosts/greeting.ts") {
 		switch call.Fn {
 		case "hostGreeting":

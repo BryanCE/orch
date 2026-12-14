@@ -3,7 +3,6 @@ package server
 import (
 	"context"
 	"sync"
-	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/link"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
@@ -51,10 +50,12 @@ type DaemonState struct {
 	// WorkLoop is closed when the work loop returns, and nil before the loop starts.
 	WorkLoop        <-chan struct{}
 	WorkLoopRunning bool
-	// OutboxDrain ticks the outbox drain, and is nil before the drain starts.
-	OutboxDrain *time.Ticker
 	// LivenessTick is nil before the liveness check starts.
-	LivenessTick interface{ Stop() }
+	// Pass runs a liveness pass now, for a death orchd sees itself; the interval runs the same pass.
+	LivenessTick interface {
+		Stop()
+		Pass()
+	}
 	LoopWatchdog LoopWatchdog
 	FatalLogged  bool
 }

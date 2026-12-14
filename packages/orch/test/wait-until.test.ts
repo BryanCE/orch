@@ -6,7 +6,7 @@ import { mintAgentId } from "../src/shared/agent-id.ts";
 import { attachLink, detachLink, type AgentLink } from "../src/control/agent-links.ts";
 import { waitAnywhere, waitHere } from "../src/daemon/server/handlers/wait.ts";
 import { acceptResultReport } from "../src/daemon/server/status-report.ts";
-import { statusWaiters } from "../src/daemon/server/waiters.ts";
+import { agentStatusChanged } from "../src/daemon/server/waiters.ts";
 import { seedAgent } from "./helpers/agent.ts";
 import { idleDaemonState } from "./helpers/daemon-state.ts";
 import { testServices } from "./helpers/services.ts";
@@ -68,7 +68,7 @@ describe("waitHere until an agent's kind of wait holds", () => {
     const waited = waitHere(state, key, { kind: "up", startup: "bridge" }, 2_000);
     attachLink(directory, key, link);
     links.push({ directory, key, link });
-    statusWaiters.changed(key);
+    agentStatusChanged(key);
     expect((await waited).reached).toBe(true);
   });
 });

@@ -145,6 +145,7 @@ func defaultSmokeSteps(ctx context.Context, getenv func(string) string, services
 	if err != nil {
 		return types.SmokeSteps{}, err
 	}
+	timeoutMs := settings.Timeouts.SetupSmokeMS
 	return types.SmokeSteps{
 		SpawnHeadless: func(cwd, prompt string) (string, error) { return spawnHeadlessSmokeAgent(ctx, services, cwd, prompt) },
 		BuildPrompt:   buildSmokePrompt,
@@ -154,12 +155,12 @@ func defaultSmokeSteps(ctx context.Context, getenv func(string) string, services
 		ReadResultText: func(key string) (*string, error) { return readSmokeResult(ctx, getenv, services, key) },
 		Cleanup:        func(key string) error { return closeSmokeAgent(ctx, services, key) },
 		Now:            func() int64 { return time.Now().UnixMilli() },
-		TimeoutMs:      settings.Timeouts.SetupSmokeMS,
+		TimeoutMs:      &timeoutMs,
 	}, nil
 }
 
 // withOverrides lays the steps the caller set over the defaults. A step that is nil, and a timeout
-// that is zero, are not set.
+// that is nil, are not set. A timeout that points to zero is set.
 func withOverrides(defaults, overrides types.SmokeSteps) types.SmokeSteps {
 	merged := defaults
 	if overrides.SpawnHeadless != nil {
@@ -180,7 +181,7 @@ func withOverrides(defaults, overrides types.SmokeSteps) types.SmokeSteps {
 	if overrides.AwaitResult != nil {
 		merged.AwaitResult = overrides.AwaitResult
 	}
-	if overrides.TimeoutMs != 0 {
+	if overrides.TimeoutMs != nil {
 		merged.TimeoutMs = overrides.TimeoutMs
 	}
 	return merged
@@ -198,6 +199,8 @@ func RunSetupSmoke(ctx context.Context, getenv func(string) string, services typ
 		return false, err
 	}
 	step := withOverrides(defaults, steps)
+	// The defaults always carry the settings timeout, so the merged timeout is never nil.
+	timeoutMs := *step.TimeoutMs
 	key, err := step.SpawnHeadless(cwd, step.BuildPrompt())
 	if err != nil {
 		message := util.ErrorMessage(err)
@@ -207,7 +210,7 @@ func RunSetupSmoke(ctx context.Context, getenv func(string) string, services typ
 				"  \"setup completed\" does not yet mean orch can deliver work; check 'orch daemon status'.\n")
 		return false, nil
 	}
-	deadline := step.Now() + step.TimeoutMs
+	deadline := step.Now() + timeoutMs
 	var result *string
 	stored := false
 	if waitMs := deadline - step.Now(); waitMs > 0 {
@@ -226,8 +229,8 @@ func RunSetupSmoke(ctx context.Context, getenv func(string) string, services typ
 		return false, err
 	}
 	if result == nil || *result == "" {
-		services.Logger.Error("setup.smoke-timeout", orchlog.Fields(map[string]any{"key": key, "timeoutMs": step.TimeoutMs}), nil)
-		seconds := int64(math.Floor(float64(step.TimeoutMs)/float64(units.MSPerSecond) + 0.5))
+		services.Logger.Error("setup.smoke-timeout", orchlog.Fields(map[string]any{"key": key, "timeoutMs": timeoutMs}), nil)
+		seconds := int64(math.Floor(float64(timeoutMs)/float64(units.MSPerSecond) + 0.5))
 		fmt.Fprintf(commands.Stdout,
 			"Smoke failed: the agent launched but no result came back within %ds - orch did not complete a work round-trip.\n"+
 				"  Check the harness auth and 'orch tail %s'.\n", seconds, key)

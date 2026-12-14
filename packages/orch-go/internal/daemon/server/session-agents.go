@@ -350,7 +350,7 @@ func reportAttached(ctx context.Context, state *DaemonState, key string, link ty
 	if err != nil {
 		return err
 	}
-	StatusWaiters.Changed(attached)
+	AgentStatusChanged(attached)
 	if err := agent.OpenSessionLog(logPath); err != nil {
 		return err
 	}
@@ -428,7 +428,7 @@ func StartSessionAgent(ctx context.Context, state *DaemonState, adapter types.Ag
 		step("detach", func() error {
 			if current != nil {
 				if released := links.DetachLink(background, db, key, current); released != nil {
-					StatusWaiters.Changed(*released)
+					AgentStatusChanged(*released)
 				}
 			}
 			return nil
@@ -565,7 +565,7 @@ func adoptTerminal(ctx context.Context, state *DaemonState, adapter types.AgentA
 			ended = true
 			mu.Unlock()
 			if released := links.DetachLink(endCtx, db, key, link); released != nil {
-				StatusWaiters.Changed(*released)
+				AgentStatusChanged(*released)
 			}
 			removeHeldSession(key, entry)
 			if err := opened.Close(endCtx); err != nil {

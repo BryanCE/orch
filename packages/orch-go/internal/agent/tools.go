@@ -8,7 +8,6 @@ import (
 	"os"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
@@ -32,9 +31,6 @@ const questionIDLength = 8
 
 // askQuestionMax is the longest question text orch_ask keeps.
 const askQuestionMax = 200
-
-// reNotifyInterval is how often a blocked orch_ask repeats its state-change notification: one minute.
-const reNotifyInterval = time.Duration(units.MSPerMinute) * time.Millisecond
 
 // isoMilliLayout formats a time the way JavaScript's toISOString does: UTC, with milliseconds.
 const isoMilliLayout = "2006-01-02T15:04:05.000Z07:00"
@@ -127,8 +123,6 @@ func (tool askTool) Execute(_ string, raw json.RawMessage, _ json.RawMessage, _ 
 	})
 	publishStatus(presence)
 	tool.notify(notification)
-	stopRenotify := repeatNotification(tool.notify, notification)
-	defer stopRenotify()
 	_, answer, err := presence.WaitAnswer(context.Background(), questionID)
 	if err != nil {
 		return noOrchestratorAnswerResult()
@@ -456,24 +450,6 @@ func sameOptional(a, b *string) bool {
 // newQuestionID mints the random id of one question: questionIDLength base-36 digits.
 func newQuestionID() (string, error) {
 	return shared.MintRandomID(questionIDLength, base36Digits)
-}
-
-// repeatNotification sends notification again every reNotifyInterval until the returned stop function is called.
-func repeatNotification(notify types.BridgeNotifier, notification types.BridgeNotification) func() {
-	ticker := time.NewTicker(reNotifyInterval)
-	done := make(chan struct{})
-	go func() {
-		defer ticker.Stop()
-		for {
-			select {
-			case <-ticker.C:
-				notify(notification)
-			case <-done:
-				return
-			}
-		}
-	}()
-	return func() { close(done) }
 }
 
 // notificationModel names the model the way a notification shows it: "id:thinking", with no trailing colon.

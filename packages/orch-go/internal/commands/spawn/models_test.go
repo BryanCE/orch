@@ -1,10 +1,6 @@
 package spawn
 
-import (
-	"testing"
-
-	"github.com/BryanCE/orch/packages/orch-go/internal/types"
-)
+import "testing"
 
 func TestRefuseModelChange(t *testing.T) {
 	launched := "m1"
@@ -21,12 +17,5 @@ func TestRefuseModelChange(t *testing.T) {
 	want := "claude cannot change a running session's model (m1); spawn a new agent on m2"
 	if err == nil || err.Error() != want {
 		t.Fatalf("got %v", err)
-	}
-}
-
-func TestModelPinRetryPolicy(t *testing.T) {
-	var policy types.RetryPolicy = modelPinRetry
-	if policy.Attempts != 5 || policy.DelayMs != 200 || policy.Backoff != 2 {
-		t.Fatalf("got %+v", modelPinRetry)
 	}
 }

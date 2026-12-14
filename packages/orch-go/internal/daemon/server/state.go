@@ -54,6 +54,8 @@ type DaemonState struct {
 	StatusCache *StatusCache
 	// Census owns the backend inventories held for this daemon.
 	Census *entities.Census
+	// Fleet is the fleet status orchd answers `orch status` with.
+	Fleet *Fleet
 	// Placer owns the linked-process probe used for liveness checks.
 	Placer *processplace.Placer
 	// Probe observes process instances on this host.

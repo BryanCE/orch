@@ -382,6 +382,7 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 	capacity := server.NewCapacityCache(directory, db.Get(), book)
 	state.Capacity = capacity
 	state.Presence = book
+	state.Fleet = server.NewFleet(db, book, state.Census, daemonServices.GlobalSettings, root, daemonServices.Logger)
 	state.Hosts = link.NewHostLinks(ctx, link.HostLinkDeps{
 		OrchDir: directory,
 		Store:   db.Get(),
@@ -539,22 +540,22 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 	}
 	modelChoices := modelChoicesOf(nil)
 	if installed != nil {
-		forProjects, err := daemonServices.SettingsFor(nil)
+		global, err := daemonServices.GlobalSettings()
 		if err != nil {
 			return nil, err
 		}
-		modelChoices = modelChoicesOf(&forProjects.Settings)
+		modelChoices = modelChoicesOf(&global)
 	}
 	settingsHandler.Subscribe(func(change types.SettingsChange) {
 		if change.Kind != types.SettingsChangeGlobal {
 			return
 		}
-		forProjects, err := daemonServices.SettingsFor(nil)
+		global, err := daemonServices.GlobalSettings()
 		if err != nil {
 			warnOf(state.Services.Logger, "config.warning", err)
 			return
 		}
-		nextChoices := modelChoicesOf(&forProjects.Settings)
+		nextChoices := modelChoicesOf(&global)
 		if nextChoices == modelChoices {
 			return
 		}

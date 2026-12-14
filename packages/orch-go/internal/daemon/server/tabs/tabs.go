@@ -236,7 +236,7 @@ func newTab(ctx context.Context, state *server.DaemonState, backend types.Backen
 
 // TabVerb performs one tab verb on the caller's plexer, the one settings name.
 func TabVerb(ctx context.Context, state *server.DaemonState, params wire.TabParams) (tabResult, error) {
-	settings, err := server.GlobalSettings(ctx, state)
+	settings, err := state.Services.GlobalSettings()
 	if err != nil {
 		return tabResult{}, err
 	}

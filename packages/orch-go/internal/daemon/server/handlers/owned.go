@@ -19,7 +19,7 @@ func OwnedAgents(ctx context.Context, state *server.DaemonState, params wire.Own
 	if err != nil {
 		return wire.OwnedAgentsResult{}, err
 	}
-	settings, err := server.GlobalSettings(ctx, state)
+	settings, err := state.Services.GlobalSettings()
 	if err != nil {
 		return wire.OwnedAgentsResult{}, err
 	}

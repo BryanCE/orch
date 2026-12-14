@@ -146,7 +146,7 @@ func AdmitModelFor(ctx context.Context, state *server.DaemonState, packageRoot s
 	var current types.OrchSettings
 	var err error
 	if params.Agent == nil {
-		current, err = server.GlobalSettings(ctx, state)
+		current, err = state.Services.GlobalSettings()
 	} else {
 		current, err = server.AgentSettings(ctx, state, *params.Agent)
 	}

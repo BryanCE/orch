@@ -186,7 +186,7 @@ func destinationGroup(ctx context.Context, state *server.DaemonState, backend ty
 // placementBesides is where a pane should land in a group, ignoring the pane itself: a pane already
 // in that group is never planned as its own split target.
 func placementBesides(ctx context.Context, state *server.DaemonState, backend types.Backend[types.PlacedHandle], group string, mover types.PlacedHandle) (types.TilePlacement, error) {
-	settings, err := server.GlobalSettings(ctx, state)
+	settings, err := state.Services.GlobalSettings()
 	if err != nil {
 		return types.TilePlacement{}, err
 	}

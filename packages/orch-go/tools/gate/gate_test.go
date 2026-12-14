@@ -51,7 +51,7 @@ func declaredGuards(t *testing.T) []gate.Guard {
 
 func TestEveryGuardHasItsPattern(t *testing.T) {
 	guards := declaredGuards(t)
-	if len(guards) < 32 {
+	if len(guards) < 35 {
 		t.Fatalf("read %d guards from pattern.go, want each declared one", len(guards))
 	}
 	for _, guard := range guards {
@@ -110,5 +110,35 @@ func TestAGuardWithNoPatternFailsItsCheck(t *testing.T) {
 	var out bytes.Buffer
 	if code := gate.Run(&out, gate.Report{Check: gate.Check("made-up"), Path: path, PruneCmd: "prune"}, false); code != 1 || !strings.Contains(out.String(), "check:made-up FAIL made-up has no pattern") {
 		t.Fatalf("exit %d:\n%s", code, out.String())
+	}
+}
+
+func TestAGuardLandsOneTime(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "baseline.json")
+	report := gate.Counts{Tool: "habits", Path: path, Found: []gate.Counted{counted("internal/a any", 2, gate.HabitAny)}, PruneCmd: "prune"}
+	var out bytes.Buffer
+	if code := gate.RunCounts(&out, report, true); code != 0 {
+		t.Fatalf("the first prune writes the baseline: %d %s", code, out.String())
+	}
+	report.Found = append(report.Found, counted("internal/a discard 3", 3, gate.HabitDiscard), counted("internal/b discard 1", 1, gate.HabitDiscard))
+	out.Reset()
+	if code := gate.RunCounts(&out, report, false); code != 1 {
+		t.Fatalf("a guard that did not land fails: %d %s", code, out.String())
+	}
+	out.Reset()
+	if code := gate.LandCounts(&out, report, gate.HabitDiscard); code != 0 || !strings.Contains(out.String(), "check:habits landed discard: 2 lines") {
+		t.Fatalf("the guard lands: %d %s", code, out.String())
+	}
+	out.Reset()
+	if code := gate.RunCounts(&out, report, false); code != 0 {
+		t.Fatalf("the landed guard passes: %d %s", code, out.String())
+	}
+	out.Reset()
+	if code := gate.LandCounts(&out, report, gate.HabitDiscard); code != 1 || !strings.Contains(out.String(), "A guard lands one time.") {
+		t.Fatalf("a second landing is refused: %d %s", code, out.String())
+	}
+	out.Reset()
+	if code := gate.LandCounts(&out, report, gate.HabitAny); code != 1 {
+		t.Fatalf("a guard with baseline lines never lands again: %d %s", code, out.String())
 	}
 }

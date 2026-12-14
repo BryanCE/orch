@@ -34,7 +34,7 @@ func ownershipOf(ctx context.Context, db *store.Store, credential orchd.Caller, 
 // ResolveTargetEntity resolves one target, inside orchd, for the caller the credential names.
 func ResolveTargetEntity(ctx context.Context, state *server.DaemonState, params wire.ResolveTargetParams) (wire.ResolveTargetResult, error) {
 	db := state.Store.Get()
-	settings, err := server.GlobalSettings(ctx, state)
+	settings, err := state.Services.GlobalSettings()
 	if err != nil {
 		return wire.ResolveTargetResult{}, err
 	}
@@ -112,7 +112,7 @@ func hostLifecyclePlace(host string) (orchd.LifecyclePlace, error) {
 // ResolveLifecycleEntity resolves the target of a lifecycle verb for the caller.
 func ResolveLifecycleEntity(ctx context.Context, state *server.DaemonState, params wire.ResolveLifecycleParams) (wire.ResolveLifecycleResult, error) {
 	db := state.Store.Get()
-	settings, err := server.GlobalSettings(ctx, state)
+	settings, err := state.Services.GlobalSettings()
 	if err != nil {
 		return wire.ResolveLifecycleResult{}, err
 	}

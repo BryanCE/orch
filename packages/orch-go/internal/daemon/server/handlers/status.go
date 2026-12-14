@@ -96,7 +96,7 @@ func hostRows(ctx context.Context, state *server.DaemonState, rows []orchd.Statu
 
 // StatusAnywhere answers the fleet's rows, each agent on a linked host carrying what that host knows of it now.
 func StatusAnywhere(ctx context.Context, state *server.DaemonState, params wire.StatusParams) (wire.StatusResult, error) {
-	local, err := server.FleetStatus(ctx, state, params.Caller)
+	local, err := state.Fleet.Status(ctx, params.Caller)
 	if err != nil {
 		return wire.StatusResult{}, err
 	}
@@ -130,7 +130,7 @@ func PeerStatus(ctx context.Context, state *server.DaemonState, request types.Rp
 		return wire.PeerStatusResult{}, err
 	}
 	db := state.Store.Get()
-	fleet, err := server.FleetStatus(ctx, state, nil)
+	fleet, err := state.Fleet.Status(ctx, nil)
 	if err != nil {
 		return wire.PeerStatusResult{}, err
 	}

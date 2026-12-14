@@ -24,6 +24,7 @@ const (
 	HabitAny          Habit = "any"
 	HabitAssert       Habit = "assert"
 	HabitDeps         Habit = "deps"
+	HabitDiscard      Habit = "discard"
 	HabitForwarder    Habit = "forwarder"
 	HabitGetter       Habit = "getter"
 	HabitNolint       Habit = "nolint"
@@ -38,6 +39,8 @@ const (
 type Linter string
 
 const (
+	LinterCyclop           Linter = "cyclop"
+	LinterDepguard         Linter = "depguard"
 	LinterErrcheck         Linter = "errcheck"
 	LinterExhaustive       Linter = "exhaustive"
 	LinterForbidigo        Linter = "forbidigo"
@@ -102,7 +105,7 @@ func (h Habit) Pattern() (Pattern, bool) {
 			Shape:  "Delete the nolint comment. Fix the line with the pattern its linter prints.",
 			NotFix: "a nolint comment with a reason.",
 		}, true
-	case HabitPanic, HabitRecover:
+	case HabitDiscard, HabitPanic, HabitRecover:
 		return errorValue(), true
 	case HabitPointerField:
 		return Pattern{
@@ -130,6 +133,18 @@ func (h Habit) Pattern() (Pattern, bool) {
 // Pattern is how the code fixes a finding of the linter.
 func (l Linter) Pattern() (Pattern, bool) {
 	switch l {
+	case LinterCyclop:
+		return Pattern{
+			Name:   "One function, one thing",
+			Shape:  "Split the function. Each part becomes a function that does one thing, with a name of two to four words. A switch over a closed set becomes a method on the type.",
+			NotFix: "a table of closures, a flag parameter, the same branches moved into one helper.",
+		}, true
+	case LinterDepguard:
+		return Pattern{
+			Name:   "Standard library first",
+			Shape:  "Use the standard library. The depguard list in .golangci.yml holds the libraries go-port/plan.md allows.",
+			NotFix: "a new line in the allow list without Bryan's yes, a copy of the library's code.",
+		}, true
 	case LinterErrcheck, LinterForbidigo:
 		return errorValue(), true
 	case LinterExhaustive, LinterGochecksumtype:
@@ -223,7 +238,7 @@ func errorValue() Pattern {
 	return Pattern{
 		Name:   "Errors are values",
 		Shape:  "The function returns error, wrapped with %w. Each caller acts on the error or returns it.",
-		NotFix: "`_ =` on an error a caller can act on, recover, a log line in place of a return.",
+		NotFix: "a blank discard of a result a caller can act on, recover, a log line in place of a return.",
 	}
 }
 

@@ -4,7 +4,6 @@ import (
 	"context"
 	"testing"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/servertest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn/admission"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -25,12 +24,12 @@ func (parityModelCatalogue) Forget()                                            
 
 func TestAdmitLaunchModelParity(t *testing.T) {
 	calls := parity.Calls(t, "scripts/parity/daemon/server/spawn/models.ts", t.TempDir())
-	ctx, state := servertest.IdleState(t, t.TempDir())
+	_, state := servertest.IdleState(t, t.TempDir())
 	for _, call := range calls {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {
 			case "admitLaunchModel":
-				settings, err := server.GlobalSettings(ctx, state)
+				settings, err := state.Services.GlobalSettings()
 				if err != nil {
 					t.Fatal(err)
 				}

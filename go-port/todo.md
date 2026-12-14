@@ -19,6 +19,8 @@ A guard is a lint rule or a check. No hook runs a guard. A ready-made linter doe
 - `bun run check:go` is the full gate: the step gate, the two parity scripts, and each test.
 - Each guard holds a baseline of what it found when it landed. A baseline only goes down. A new finding fails the gate.
 - A guard has no baseline line left when the chunk that fixes its problem is done. The final commit of the chunk deletes the baseline file.
+- Each failed guard prints the pattern that fixes its findings: a `FIX` line and a `NOT A FIX` line. `packages/orch-go/tools/gate/pattern.go` holds every pattern, and a guard with no pattern fails.
+- A new guard lands one time, in the change that adds it: its pattern goes into `tools/gate/pattern.go`, then `go run ./tools/habits -land <habit>` or `go run ./tools/lint -land <linter>` writes its first baseline lines. A guard that holds a line never lands again.
 - To lower a baseline after a fix: `go run ./tools/typed -prune`, `go run ./tools/habits -prune`, `go run ./tools/lint -prune`, `go run ./tools/twins -prune`.
 
 | Problem | Guard | Left now |
@@ -38,6 +40,10 @@ A guard is a lint rule or a check. No hook runs a guard. A ready-made linter doe
 | An id that is a plain `string` | `tools/habits` | 563 |
 | A function that only forwards its parameters | `tools/habits` | 42 |
 | A `Deps` struct | `tools/habits` | 14 |
+| A call result given to the blank name | `tools/habits` | 205 |
+| A `//nolint` comment | `tools/habits` | 0 |
+| A function above complexity 12 | `cyclop` in `tools/lint` | lands in `recovery.md` S4 |
+| A library outside the allowed list | `depguard` in `tools/lint` | lands in `recovery.md` S4 |
 | A type changed through JSON (`Reshape`) | `tools/habits` | 2 |
 | A hand struct with the keys of a generated type | `tools/twins` | 37 |
 | An interface with one implementation | `tools/oneimpl` | 61 |

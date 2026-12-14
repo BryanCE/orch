@@ -132,6 +132,12 @@ type DaemonServices struct {
 	Models      ModelCatalogue                                   `json:"-"`
 }
 
+// GlobalSettings is every key of the global file alone: for an orchd read that serves no one project.
+func (services DaemonServices) GlobalSettings() (OrchSettings, error) {
+	project, err := services.SettingsFor(nil)
+	return project.Settings, err
+}
+
 // DaemonContext is what server code needs to reach orchd or a plexer.
 type DaemonContext struct {
 	OrchDir  OrchDir               `json:"orchDir"`

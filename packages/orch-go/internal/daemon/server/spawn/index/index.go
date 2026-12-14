@@ -667,7 +667,7 @@ func placeSpawn(ctx context.Context, state *server.DaemonState, settings spawn.S
 		CallerPlexer: environment.Plexer,
 		CallerHandle: environment.Handle,
 		GrantNewHome: func() (types.GrantAction, error) {
-			installed, err := server.GlobalSettings(ctx, state)
+			installed, err := state.Services.GlobalSettings()
 			if err != nil {
 				return types.GrantAction{}, err
 			}

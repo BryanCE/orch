@@ -97,7 +97,7 @@ func SyncHarnessFiles(ctx context.Context, state *server.DaemonState) (wire.Harn
 	if err := state.Services.SettingsHandler.Reload(); err != nil {
 		return wire.HarnessFilesSyncResult{}, err
 	}
-	settings, err := server.GlobalSettings(ctx, state)
+	settings, err := state.Services.GlobalSettings()
 	if err != nil {
 		return wire.HarnessFilesSyncResult{}, err
 	}

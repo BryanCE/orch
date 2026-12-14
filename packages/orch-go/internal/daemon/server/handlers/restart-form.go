@@ -62,7 +62,7 @@ func formRoleOf(adapter types.AgentAdapter, form types.FormId) (*formRole, error
 
 // requireReopen refuses unless the form's driver can reopen a recorded session.
 func requireReopen(ctx context.Context, state *server.DaemonState, view orchd.AgentView, adapter types.AgentAdapter, form types.FormId, driver types.HeldSessionDriver) error {
-	settings, err := server.GlobalSettings(ctx, state)
+	settings, err := state.Services.GlobalSettings()
 	if err != nil {
 		return err
 	}

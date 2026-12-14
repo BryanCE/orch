@@ -4,7 +4,6 @@ package main
 
 import (
 	"flag"
-	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -36,6 +35,7 @@ var habits = []habit{
 	{gate.HabitAny, untypedValue},
 	{gate.HabitAssert, typeAssertion},
 	{gate.HabitDeps, depsStruct},
+	{gate.HabitDiscard, blankDiscard},
 	{gate.HabitForwarder, forwarder},
 	{gate.HabitGetter, getter},
 	{gate.HabitNolint, silencedLinters},
@@ -49,28 +49,49 @@ var habits = []habit{
 func main() {
 	path := flag.String("baseline", "habits-baseline.json", "the count of each habit per package that predates the gate")
 	prune := flag.Bool("prune", false, "lower the baseline to the current counts, or create it")
+	landing := flag.String("land", "", "write the first baseline lines of this habit, in the change that adds it")
 	flag.Parse()
+	if *landing != "" {
+		os.Exit(land(".", *path, gate.Habit(*landing), os.Stdout))
+	}
 	os.Exit(check(".", *path, *prune, os.Stdout))
 }
 
 // check counts the module at root, writes the report to out, and returns the exit code.
 func check(root string, baselinePath string, prune bool, out io.Writer) int {
+	counts, err := counted(root, baselinePath)
+	if err != nil {
+		return gate.Fail(out, "habits", err)
+	}
+	return gate.RunCounts(out, counts, prune)
+}
+
+// land counts the module at root and writes the first baseline lines of habit.
+func land(root string, baselinePath string, habit gate.Habit, out io.Writer) int {
+	counts, err := counted(root, baselinePath)
+	if err != nil {
+		return gate.Fail(out, "habits", err)
+	}
+	return gate.LandCounts(out, counts, habit)
+}
+
+// counted is the count of each habit in the module at root, against the baseline at baselinePath.
+func counted(root string, baselinePath string) (gate.Counts, error) {
 	byPackage, err := countPackages(root)
 	if err != nil {
-		fmt.Fprintf(out, "check:habits FAIL %v\n", err)
-		return 1
+		return gate.Counts{}, err
 	}
 	if !filepath.IsAbs(baselinePath) {
 		baselinePath = filepath.Join(root, baselinePath)
 	}
-	return gate.RunCounts(out, gate.Counts{
+	return gate.Counts{
 		Tool:     "habits",
 		Path:     baselinePath,
 		Shape:    `"<dir> <habit> <count>"`,
 		Found:    tallies(byPackage),
 		Summary:  totals(byPackage),
 		PruneCmd: "go run ./tools/habits -prune",
-	}, prune)
+	}, nil
 }
 
 // countPackages is the count of each habit in each package directory under root.
@@ -327,6 +348,23 @@ func calleeName(callee ast.Expr) (string, bool) {
 		return calleeName(typed.X)
 	}
 	return "", false
+}
+
+// blankDiscard is an assignment that gives each result of a call to the blank name: `_ = f()`.
+func blankDiscard(node ast.Node) int {
+	assigned, isAssign := node.(*ast.AssignStmt)
+	if !isAssign || len(assigned.Rhs) != 1 {
+		return 0
+	}
+	if _, isCall := assigned.Rhs[0].(*ast.CallExpr); !isCall {
+		return 0
+	}
+	for _, target := range assigned.Lhs {
+		if name, isName := target.(*ast.Ident); !isName || name.Name != "_" {
+			return 0
+		}
+	}
+	return 1
 }
 
 // silencedLinters counts the comments of a file that tell the linter program to skip a finding:

@@ -5,6 +5,8 @@ package servertest
 import (
 	"context"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client/clienttest"
+	"github.com/BryanCE/orch/packages/orch-go/internal/entities"
+	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
 	"os"
 	"testing"
@@ -18,9 +20,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// IdleState is a daemon state over the store in dir, with default settings and no server, loop or timer.
-// The store closes when the test ends. The state has no logger: a settings warning would panic, so a
-// test that expects one builds its own state.
+// IdleState is a daemon state over the store in dir, with default settings, a recording logger and no
+// server, loop or timer. The store closes when the test ends.
 func IdleState(t *testing.T, dir string) (context.Context, *server.DaemonState) {
 	t.Helper()
 	ctx := context.Background()
@@ -30,10 +31,12 @@ func IdleState(t *testing.T, dir string) (context.Context, *server.DaemonState) 
 	backends := registry.NewRegistry(ctx, os.Getenv, time.Now, book.Records(), nil, func() {}, func(types.ToolExecRecord) {})
 	// The text testServices in test/helpers/services.ts gives for `settings: {}`: every default.
 	global := clienttest.DefaultSettings(dir)
-	client, err := services.CreateServices(services.ServicesOptions{OrchDir: &orchDir, Settings: global})
+	client, err := services.CreateServices(services.ServicesOptions{OrchDir: &orchDir, Settings: global, Logger: logtest.NewRecorder()})
 	if err != nil {
 		t.Fatal(err)
 	}
 	daemon := services.DaemonServicesOf(client, nil)
-	return ctx, &server.DaemonState{Services: daemon, Directory: orchDir, Store: handle, Wake: server.CreateWakeSignal(), Events: server.NewEvents(), StatusLog: server.NewStatusLog(), Capacity: server.NewCapacityCache(orchDir, handle.Get(), book), Presence: book, Backends: backends, Control: control.NewPrompts()}
+	census := entities.NewCensus(backends)
+	fleet := server.NewFleet(handle, book, census, daemon.GlobalSettings, "", daemon.Logger)
+	return ctx, &server.DaemonState{Services: daemon, Directory: orchDir, Store: handle, Wake: server.CreateWakeSignal(), Events: server.NewEvents(), StatusLog: server.NewStatusLog(), Capacity: server.NewCapacityCache(orchDir, handle.Get(), book), Presence: book, Backends: backends, Census: census, Fleet: fleet, Control: control.NewPrompts()}
 }

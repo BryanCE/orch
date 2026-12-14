@@ -8,7 +8,6 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"io"
 	"maps"
 	"os"
 	"os/exec"
@@ -38,28 +37,35 @@ type report struct {
 func main() {
 	path := flag.String("baseline", "lint-baseline.json", "the count of each linter per package that predates the gate")
 	prune := flag.Bool("prune", false, "lower the baseline to the current counts, or create it")
+	landing := flag.String("land", "", "write the first baseline lines of this linter, in the change that enables it")
 	flag.Parse()
-	os.Exit(check(".", *path, *prune, os.Stdout))
+	counts, err := counted(".", *path)
+	if err != nil {
+		os.Exit(gate.Fail(os.Stdout, "lint", err))
+	}
+	if *landing != "" {
+		os.Exit(gate.LandCounts(os.Stdout, counts, gate.Linter(*landing)))
+	}
+	os.Exit(gate.RunCounts(os.Stdout, counts, *prune))
 }
 
-// check lints the module at root, writes the report to out, and returns the exit code.
-func check(root string, baselinePath string, prune bool, out io.Writer) int {
+// counted lints the module at root and counts each linter's findings, against the baseline at baselinePath.
+func counted(root string, baselinePath string) (gate.Counts, error) {
 	issues, err := lint(root)
 	if err != nil {
-		fmt.Fprintf(out, "check:lint FAIL %v\n", err)
-		return 1
+		return gate.Counts{}, err
 	}
 	if !filepath.IsAbs(baselinePath) {
 		baselinePath = filepath.Join(root, baselinePath)
 	}
-	return gate.RunCounts(out, gate.Counts{
+	return gate.Counts{
 		Tool:     "lint",
 		Path:     baselinePath,
 		Shape:    `"<dir> <linter> <count>"`,
 		Found:    tallies(issues),
 		Summary:  totals(issues),
 		PruneCmd: "go run ./tools/lint -prune",
-	}, prune)
+	}, nil
 }
 
 // lint runs the linter program on the module at root, built with the Go version the module names, and

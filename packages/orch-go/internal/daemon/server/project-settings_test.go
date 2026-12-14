@@ -43,7 +43,7 @@ func TestProjectSettingsWithoutAgentRow(t *testing.T) {
 	if _, err := AgentSettings(ctx, state, "missing-agent"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := GlobalSettings(ctx, state); err != nil {
+	if _, err := state.Services.GlobalSettings(); err != nil {
 		t.Fatal(err)
 	}
 	cwd := "/asked/from"

@@ -36,7 +36,7 @@ func upHolds(ctx context.Context, state *server.DaemonState, key string, startup
 	if signal == nil {
 		return false, nil
 	}
-	fleet, err := server.FleetStatus(ctx, state, nil)
+	fleet, err := state.Fleet.Status(ctx, nil)
 	if err != nil {
 		return false, err
 	}

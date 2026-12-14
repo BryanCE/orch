@@ -2,35 +2,61 @@ package server
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
+	"github.com/BryanCE/orch/packages/orch-go/internal/entities"
+	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
+	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
 	"reflect"
 	"testing"
-	"time"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-func TestBuildFleetStatusEmptyStore(t *testing.T) {
-	ctx := context.Background()
+// emptyFleet is the fleet status over an empty store, with every default setting and a recording logger.
+func emptyFleet(t *testing.T) (*Fleet, *logtest.Recorder) {
+	t.Helper()
 	dir := t.TempDir()
-	db, err := store.Open(ctx, dir, time.Second)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	handle := storetest.Handle(t, dir)
+	book := presence.NewBook(handle, types.OrchDir(dir), func(error) {})
+	logger := logtest.NewRecorder()
+	settings := func() (types.OrchSettings, error) { return types.OrchSettings{}, nil }
+	return NewFleet(handle, book, entities.NewCensus(registry.NewRegistryOf()), settings, "", logger), logger
+}
+
+func TestFleetBuildOfAnEmptyStoreLapsEachPhase(t *testing.T) {
+	fleet, _ := emptyFleet(t)
 	phases := []string{}
-	status, err := BuildFleetStatus(ctx, types.OrchDir(dir), db, types.OrchSettings{}, FleetStatusOptions{
-		OnPhase: func(phase string) { phases = append(phases, phase) },
-	})
+	status, err := fleet.Build(context.Background(), nil, func(phase string) { phases = append(phases, phase) })
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(status.Rows) != 0 {
 		t.Fatalf("rows = %d, want 0", len(status.Rows))
 	}
-	want := []string{"index", "entities", "rows", "names"}
+	want := []string{"leases", "index", "entities", "rows", "names"}
 	if !reflect.DeepEqual(phases, want) {
 		t.Fatalf("phases = %v, want %v", phases, want)
+	}
+}
+
+func TestFleetStatusOfAnEmptyStoreLogsItsPhases(t *testing.T) {
+	fleet, logger := emptyFleet(t)
+	status, err := fleet.Status(context.Background(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(status.Rows) != 0 {
+		t.Fatalf("rows = %+v", status.Rows)
+	}
+	phases, logged := logger.Last("status.phases")
+	if !logged {
+		t.Fatal("the phases were not logged")
+	}
+	for _, phase := range []string{"leases", "index", "entities", "rows", "names"} {
+		if _, spent := phases.Fields[phase]; !spent {
+			t.Fatalf("phase %q is missing from %v", phase, phases)
+		}
 	}
 }
 

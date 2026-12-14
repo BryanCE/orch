@@ -62,10 +62,6 @@ func Run(out io.Writer, report Report, prune bool) int {
 	if lacksPattern(out, tool, []Guard{report.Check}) {
 		return 1
 	}
-	keys := make([]string, len(report.Found))
-	for i, finding := range report.Found {
-		keys[i] = finding.Key
-	}
 	held, err := baseline.Read(report.Path, report.Shape)
 	if err != nil {
 		return Fail(out, tool, err)
@@ -73,6 +69,10 @@ func Run(out io.Writer, report Report, prune bool) int {
 	exists, err := baseline.Exists(report.Path)
 	if err != nil {
 		return Fail(out, tool, err)
+	}
+	keys := make([]string, len(report.Found))
+	for i, finding := range report.Found {
+		keys[i] = finding.Key
 	}
 	if prune && !exists {
 		slices.Sort(keys)
@@ -91,6 +91,13 @@ func Run(out io.Writer, report Report, prune bool) int {
 		say(out, "check:%s pruned %d lines gone from the code\n", tool, len(stale))
 		stale = nil
 	}
+	return verdict(out, report, added, stale)
+}
+
+// verdict writes each added finding, the pattern that fixes them, and each stale baseline line, and
+// returns the exit code.
+func verdict(out io.Writer, report Report, added, stale []string) int {
+	tool := string(report.Check)
 	for _, finding := range report.Found {
 		if slices.Contains(added, finding.Key) {
 			say(out, "check:%s FAIL %s\n", tool, finding.Message)
@@ -170,6 +177,12 @@ func RunCounts(out io.Writer, report Counts, prune bool) int {
 		say(out, "check:%s baseline written: %d lines, %d lower\n", report.Tool, len(report.Found), len(fell))
 		return 0
 	}
+	return countVerdict(out, report, rose, fell)
+}
+
+// countVerdict writes each count that rose, the pattern of each guard that rose, and each count that
+// fell, and returns the exit code.
+func countVerdict(out io.Writer, report Counts, rose []Counted, fell []Tally) int {
 	for _, counted := range rose {
 		say(out, "check:%s FAIL %s: above the baseline. Never raise the baseline.\n", report.Tool, counted.line())
 	}
@@ -183,6 +196,42 @@ func RunCounts(out io.Writer, report Counts, prune bool) int {
 		return 1
 	}
 	say(out, "check:%s ok: %s\n", report.Tool, report.Summary)
+	return 0
+}
+
+// LandCounts writes the first baseline lines of one guard: the counts the code holds now. A guard lands
+// one time, in the change that adds it, so a guard that holds a baseline line is refused.
+func LandCounts(out io.Writer, report Counts, guard Guard) int {
+	if lacksPattern(out, report.Tool, []Guard{guard}) {
+		return 1
+	}
+	held, err := readTallies(report.Path, report.Shape)
+	if err != nil {
+		return Fail(out, report.Tool, err)
+	}
+	heldCounts := countByKey(held)
+	lines := make([]string, len(held))
+	for i, tally := range held {
+		lines[i] = tally.line()
+	}
+	landed := 0
+	for _, each := range report.Found {
+		if each.Guard != guard {
+			continue
+		}
+		if _, holds := heldCounts[each.Key]; holds {
+			say(out, "check:%s FAIL %v holds the baseline line %q. A guard lands one time.\n", report.Tool, guard, each.Key)
+			Explain(out, report.Tool, guard)
+			return 1
+		}
+		lines = append(lines, each.line())
+		landed++
+	}
+	slices.Sort(lines)
+	if err := baseline.Write(report.Path, lines); err != nil {
+		return Fail(out, report.Tool, err)
+	}
+	say(out, "check:%s landed %v: %d lines. Each later finding fails.\n", report.Tool, guard, landed)
 	return 0
 }
 

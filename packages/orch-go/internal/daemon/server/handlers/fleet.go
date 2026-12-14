@@ -20,7 +20,7 @@ import (
 // FleetSnapshot serves the fleet whole: the agent views, the presence entries and the entities.
 func FleetSnapshot(ctx context.Context, state *server.DaemonState, params wire.FleetParams) (wire.FleetResult, error) {
 	db := state.Store.Get()
-	settings, err := server.GlobalSettings(ctx, state)
+	settings, err := state.Services.GlobalSettings()
 	if err != nil {
 		return wire.FleetResult{}, err
 	}
@@ -67,7 +67,7 @@ func reapedExactKey(ctx context.Context, db *store.Store, book *presence.Book, c
 
 // CapacityOf answers the held capacity of the fleet, scoped as the params ask.
 func CapacityOf(ctx context.Context, state *server.DaemonState, params wire.CapacityParams) (wire.CapacityResult, error) {
-	settings, err := server.GlobalSettings(ctx, state)
+	settings, err := state.Services.GlobalSettings()
 	if err != nil {
 		return wire.CapacityResult{}, err
 	}
@@ -93,7 +93,7 @@ func RunsOf(ctx context.Context, state *server.DaemonState, params wire.RunsPara
 		if reaped {
 			agentKey = params.Target
 		} else {
-			settings, err := server.GlobalSettings(ctx, state)
+			settings, err := state.Services.GlobalSettings()
 			if err != nil {
 				return wire.RunsResult{}, err
 			}

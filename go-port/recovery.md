@@ -15,7 +15,7 @@ Read these at every reminder, before the next edit.
 - **A test follows the code, except on behaviour.** A test that fails on a renamed name or a changed constructor changes to fit the code. A test that fails on an assertion keeps its assertion, and the code changes. A parity test and its case file are always the truth.
 - **A fix touches the lines the error names and what those lines force.** Other sessions edit this tree: read a file again before each edit.
 - **Two possible fixes means Open.** When a fix has two shapes, or needs a new type or a removed test, write one line under Open at the end of this file and take the next error.
-- **Frozen files:** `*.gen.go`, `.golangci.yml`, parity case files. `*-baseline.json` changes only through the prune commands in S4. `tools/` stays as it is.
+- **Frozen files:** `*.gen.go`, `.golangci.yml`, parity case files. `*-baseline.json` changes only through the land and prune commands in S4. `tools/` stays as it is.
 - **A check passes because the code is right.** The code carries no `//nolint`, no new `any`, no new type assertion, no `t.Skip`, no new pointer field.
 - **One commit per section**, when every box of the section is ticked. The message states what holds now, such as "Production code compiles".
 
@@ -45,6 +45,9 @@ Command: `go -C packages/orch-go test ./...`
 
 Command: `bun run step:go`
 
+Two linters are enabled and hold no baseline line yet: `cyclop` (a function above complexity 12) and `depguard` (a library outside the allowed list). Land each one time, before the first fix of this section.
+
+- [ ] Each of these ran one time: `go -C packages/orch-go run ./tools/lint -land cyclop`, `go -C packages/orch-go run ./tools/lint -land depguard`.
 - [ ] `bun run step:go` passes, and each new finding it showed has the shape of its `FIX` line.
 - [ ] Each of these ran: `go -C packages/orch-go run ./tools/typed -prune`, `go -C packages/orch-go run ./tools/habits -prune`, `go -C packages/orch-go run ./tools/lint -prune`, `go -C packages/orch-go run ./tools/twins -prune`.
 - [ ] `bun run check:go` passes.

@@ -39,7 +39,7 @@ func SpaceListing(ctx context.Context, db *store.Store, target, plexerID string)
 // homePlexer is the plexer the caller works in, which settings name, and its home role when it
 // composes one.
 func homePlexer(ctx context.Context, state *server.DaemonState) (string, spaceHomeRole, error) {
-	settings, err := server.GlobalSettings(ctx, state)
+	settings, err := state.Services.GlobalSettings()
 	if err != nil {
 		return "", nil, err
 	}

@@ -28,7 +28,7 @@ func TestProjectSettingsParity(t *testing.T) {
 				got, err := server.AgentSettings(ctx, state, agentID)
 				parity.SameResult(t, call, got, err)
 			case "globalSettings":
-				got, err := server.GlobalSettings(ctx, state)
+				got, err := state.Services.GlobalSettings()
 				parity.SameResult(t, call, got, err)
 			case "lockRulingSettings":
 				agent := parity.Arg[*string](t, call, 0)

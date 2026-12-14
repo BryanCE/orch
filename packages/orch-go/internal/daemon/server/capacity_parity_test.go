@@ -17,7 +17,7 @@ func TestHeldCapacityParity(t *testing.T) {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {
 			case "heldCapacity":
-				settings, err := server.GlobalSettings(ctx, state)
+				settings, err := state.Services.GlobalSettings()
 				if err != nil {
 					t.Fatal(err)
 				}

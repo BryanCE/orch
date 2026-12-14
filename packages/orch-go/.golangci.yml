@@ -4,6 +4,8 @@ version: "2"
 linters:
   default: none
   enable:
+    - cyclop
+    - depguard
     - errcheck
     - exhaustive
     - forbidigo
@@ -16,6 +18,19 @@ linters:
     - unparam
     - unused
   settings:
+    cyclop:
+      max-complexity: 12
+    depguard:
+      rules:
+        libraries:
+          list-mode: strict
+          allow:
+            - $gostd
+            - github.com/BryanCE/orch/packages
+            - modernc.org/sqlite
+            - github.com/oapi-codegen/oapi-codegen
+            - github.com/oapi-codegen/runtime
+            - golang.org/x/tools
     exhaustive:
       check:
         - switch

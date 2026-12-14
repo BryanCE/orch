@@ -105,7 +105,7 @@ func withStore[P, R any](state *server.DaemonState, handler func(ctx context.Con
 // withGrants binds a handler that takes the store, the global file's grant settings and the method's params.
 func withGrants[P, R any](state *server.DaemonState, handler func(ctx context.Context, state *server.DaemonState, settings types.GrantSettings, params P) (R, error)) func(context.Context, P, types.RpcEventEmitter, types.RpcRequestContext) (R, error) {
 	return func(ctx context.Context, params P, _ types.RpcEventEmitter, _ types.RpcRequestContext) (R, error) {
-		install, err := server.GlobalSettings(ctx, state)
+		install, err := state.Services.GlobalSettings()
 		if err != nil {
 			var zero R
 			return zero, err
@@ -156,7 +156,7 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 		server.PublishFromOrchd(state, event)
 	}
 	installGrants := func(ctx context.Context) (types.GrantSettings, error) {
-		install, err := server.GlobalSettings(ctx, state)
+		install, err := state.Services.GlobalSettings()
 		return install.Grants, err
 	}
 	activeHud := func(ctx context.Context, id string) types.PaneHud {
@@ -482,7 +482,7 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 			return handlers.IntakeQueued(ctx, db, orchd.QueueIntakeBody{By: params.By, Agent: params.Agent, Space: params.Space, Close: params.Close})
 		}),
 		Clean: func(ctx context.Context, params wire.CleanParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.CleanResult, error) {
-			install, err := server.GlobalSettings(ctx, state)
+			install, err := state.Services.GlobalSettings()
 			if err != nil {
 				return wire.CleanResult{}, err
 			}
@@ -553,7 +553,7 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 			return wire.ReloadResult{Ok: true}, nil
 		},
 		UpdateCheck: func(ctx context.Context, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.UpdateCheckResult, error) {
-			install, err := server.GlobalSettings(ctx, state)
+			install, err := state.Services.GlobalSettings()
 			if err != nil {
 				return wire.UpdateCheckResult{}, err
 			}
@@ -564,7 +564,7 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 			return server.CheckRelease(ctx, install.Update, manifest, nil)
 		},
 		Update: func(ctx context.Context, params wire.UpdateParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.UpdateResult, error) {
-			install, err := server.GlobalSettings(ctx, state)
+			install, err := state.Services.GlobalSettings()
 			if err != nil {
 				return wire.UpdateResult{}, err
 			}

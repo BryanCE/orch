@@ -580,11 +580,10 @@ func SetupIntegrate(ctx context.Context, backends *registry.Registry, getenv fun
 	if record == nil {
 		return wire.SetupIntegrateResult{}, fmt.Errorf("setup recorded no settings in %s", services.Settings.File())
 	}
-	project, err := services.SettingsFor(nil)
+	settings, err := services.GlobalSettings()
 	if err != nil {
 		return wire.SetupIntegrateResult{}, err
 	}
-	settings := project.Settings
 	gaps, err := installAdapterShims(services.OrchDir, settings, services.Logger, pkgRoot, book, params.Adapters, params.Copy, c.say)
 	if err != nil {
 		return wire.SetupIntegrateResult{}, err

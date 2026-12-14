@@ -51,16 +51,6 @@ func AgentSettings(ctx context.Context, state *DaemonState, agentID string) (typ
 	return settings.Settings, nil
 }
 
-// GlobalSettings returns every key of the global file alone: for an orchd read that serves no
-// one project.
-func GlobalSettings(ctx context.Context, state *DaemonState) (types.OrchSettings, error) {
-	settings, err := state.Services.SettingsFor(nil)
-	if err != nil {
-		return types.OrchSettings{}, err
-	}
-	return settings.Settings, nil
-}
-
 // LockRulingSettings returns the lists a lock ruling reads: the asking agent's project's, and the
 // directory asked from when no agent orch knows asks, which is the human's own orch lock.
 // An invalid project file leaves the global file's lists.

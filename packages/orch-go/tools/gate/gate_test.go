@@ -51,7 +51,7 @@ func declaredGuards(t *testing.T) []gate.Guard {
 
 func TestEveryGuardHasItsPattern(t *testing.T) {
 	guards := declaredGuards(t)
-	if len(guards) < 31 {
+	if len(guards) < 32 {
 		t.Fatalf("read %d guards from pattern.go, want each declared one", len(guards))
 	}
 	for _, guard := range guards {

@@ -57,7 +57,7 @@ export class WallRefusal extends Error {}
 export function passWall(
   orchDir: OrchDir,
   ownKey: string | null | undefined,
-  targetKey: string | null | undefined,
+  targetKey: string,
   opts: { crossSpace: boolean },
 ): void {
   const wall = checkWall(orchDir, ownKey, targetKey, opts);
@@ -68,7 +68,7 @@ export function passWall(
 export function checkWall(
   orchDir: OrchDir,
   ownKey: string | null | undefined,
-  targetKey: string | null | undefined,
+  targetKey: string,
   opts: { crossSpace: boolean },
 ): WallDecision {
   const ownSpace = spaceOf(orchDir, ownKey);
@@ -86,7 +86,7 @@ export function checkWall(
     if (ownRepo === null || targetRepo === null || ownRepo === targetRepo) return { allowed: true };
     return {
       allowed: false,
-      reason: `space wall: no space is set, so the boundary is the repo root — ${ownRepo} cannot write to ${targetRepo} (${targetKey ?? "unknown"})`,
+      reason: `space wall: no space is set, so the boundary is the repo root — ${ownRepo} cannot write to ${targetRepo} (${targetKey})`,
     };
   }
 
@@ -96,6 +96,6 @@ export function checkWall(
 
   return {
     allowed: false,
-    reason: `space wall: actor space ${ownSpace} cannot write to target space ${targetSpace} (${targetKey ?? "unknown"})`,
+    reason: `space wall: actor space ${ownSpace} cannot write to target space ${targetSpace} (${targetKey})`,
   };
 }

@@ -26,6 +26,7 @@ const (
 	HabitDeps         Habit = "deps"
 	HabitForwarder    Habit = "forwarder"
 	HabitGetter       Habit = "getter"
+	HabitNolint       Habit = "nolint"
 	HabitPanic        Habit = "panic"
 	HabitPointerField Habit = "pointer-field"
 	HabitRecover      Habit = "recover"
@@ -94,6 +95,12 @@ func (h Habit) Pattern() (Pattern, bool) {
 			Name:   "A table is data",
 			Shape:  "A function with no parameter that only returns a table is a package variable with a new name. Give the line the shape it had before the edit.",
 			NotFix: "a visitor over the table, a switch that restates the table.",
+		}, true
+	case HabitNolint:
+		return Pattern{
+			Name:   "Fix the finding",
+			Shape:  "Delete the nolint comment. Fix the line with the pattern its linter prints.",
+			NotFix: "a nolint comment with a reason.",
 		}, true
 	case HabitPanic, HabitRecover:
 		return errorValue(), true

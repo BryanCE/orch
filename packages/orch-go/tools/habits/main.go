@@ -38,6 +38,7 @@ var habits = []habit{
 	{gate.HabitDeps, depsStruct},
 	{gate.HabitForwarder, forwarder},
 	{gate.HabitGetter, getter},
+	{gate.HabitNolint, silencedLinters},
 	{gate.HabitPanic, callTo("panic")},
 	{gate.HabitPointerField, pointerFields},
 	{gate.HabitRecover, callTo("recover")},
@@ -83,7 +84,7 @@ func countPackages(root string) (habitCounts, error) {
 			if err != nil || entry.IsDir() || !loader.HandWritten(path) {
 				return err
 			}
-			parsed, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.SkipObjectResolution)
+			parsed, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.SkipObjectResolution|parser.ParseComments)
 			if err != nil {
 				return err
 			}
@@ -326,6 +327,25 @@ func calleeName(callee ast.Expr) (string, bool) {
 		return calleeName(typed.X)
 	}
 	return "", false
+}
+
+// silencedLinters counts the comments of a file that tell the linter program to skip a finding:
+// `//nolint`, alone or with a linter list.
+func silencedLinters(node ast.Node) int {
+	file, isFile := node.(*ast.File)
+	if !isFile {
+		return 0
+	}
+	count := 0
+	for _, group := range file.Comments {
+		for _, comment := range group.List {
+			directive, isDirective := strings.CutPrefix(strings.TrimLeft(strings.TrimPrefix(comment.Text, "//"), " \t"), "nolint")
+			if isDirective && (directive == "" || strings.ContainsAny(directive[:1], ": \t")) {
+				count++
+			}
+		}
+	}
+	return count
 }
 
 // tallies is each count above zero, keyed "<dir> <habit>", with the habit as its guard.

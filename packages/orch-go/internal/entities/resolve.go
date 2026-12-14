@@ -219,7 +219,7 @@ func refuseBehindWall(ctx context.Context, db *store.Store, credential orchd.Cal
 		if self != nil {
 			ownKey = &self.ID
 		}
-		err = authority.SpaceWall(ctx, db, ownKey, &foreign.Key, false)
+		err = authority.SpaceWall(ctx, db, ownKey, foreign.Key, false)
 		if errors.Is(err, authority.ErrWalled) {
 			return refusal.Die(err.Error())
 		}

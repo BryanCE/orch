@@ -72,43 +72,39 @@ var ErrWalled = errors.New("space wall")
 
 // SpaceWall is nil when ownKey may reach targetKey, the reason wrapping ErrWalled when the space wall stands
 // between them, or the store's fault.
-func SpaceWall(ctx context.Context, db *store.Store, ownKey, targetKey *string, crossSpace bool) error {
+func SpaceWall(ctx context.Context, db *store.Store, ownKey *string, targetKey string, crossSpace bool) error {
 	ownSpace, err := SpaceOf(ctx, db, ownKey)
 	if err != nil {
 		return err
 	}
-	targetSpace, err := SpaceOf(ctx, db, targetKey)
+	targetSpace, err := SpaceOf(ctx, db, &targetKey)
 	if err != nil {
 		return err
 	}
 	if shared.SameSpace(ownSpace, targetSpace) || crossSpace {
 		return nil
 	}
-	target := "unknown"
-	if targetKey != nil {
-		target = *targetKey
-	}
 	if ownSpace == nil && targetSpace == nil {
-		return repoWall(ctx, db, ownKey, targetKey, target)
+		return repoWall(ctx, db, ownKey, targetKey)
 	}
 	if ownSpace == nil || targetSpace == nil {
 		return nil
 	}
-	return fmt.Errorf("%w: actor space %s cannot write to target space %s (%s)", ErrWalled, *ownSpace, *targetSpace, target)
+	return fmt.Errorf("%w: actor space %s cannot write to target space %s (%s)", ErrWalled, *ownSpace, *targetSpace, targetKey)
 }
 
 // repoWall is the space wall when neither side has a space: the repo root is the boundary.
-func repoWall(ctx context.Context, db *store.Store, ownKey, targetKey *string, target string) error {
+func repoWall(ctx context.Context, db *store.Store, ownKey *string, targetKey string) error {
 	ownRepo, err := repoRootFor(ctx, db, ownKey)
 	if err != nil {
 		return err
 	}
-	targetRepo, err := repoRootFor(ctx, db, targetKey)
+	targetRepo, err := repoRootFor(ctx, db, &targetKey)
 	if err != nil {
 		return err
 	}
 	if ownRepo == nil || targetRepo == nil || *ownRepo == *targetRepo {
 		return nil
 	}
-	return fmt.Errorf("%w: no space is set, so the boundary is the repo root — %s cannot write to %s (%s)", ErrWalled, *ownRepo, *targetRepo, target)
+	return fmt.Errorf("%w: no space is set, so the boundary is the repo root — %s cannot write to %s (%s)", ErrWalled, *ownRepo, *targetRepo, targetKey)
 }

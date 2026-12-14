@@ -39,6 +39,7 @@ func DisplayTree(tree *schema.Value) string {
 	case schema.Number:
 		return fmt.Sprint(tree.Num)
 	case schema.Array, schema.Object:
+		return string(schema.Encode(tree))
 	}
 	return string(schema.Encode(tree))
 }
@@ -53,6 +54,7 @@ func DisplaySetting(value types.SettingValue, kind types.SettingKind) string {
 		return fmt.Sprint(bool(held))
 	case types.NumberValue:
 		return fmt.Sprint(float64(held))
+	case types.ChoiceValue, types.CompactionValue, types.LineupValue, types.ListValue, types.ModelsValue, types.MultiValue, types.PromptValue, types.SignerValue, types.SinksValue, types.TextValue, types.UnsetValue:
 	}
 	tree, err := types.SettingValueTree(value)
 	if err != nil {

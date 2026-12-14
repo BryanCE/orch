@@ -28,7 +28,7 @@ func TestRecordControlOutcomeParity(t *testing.T) {
 		switch call.Fn {
 		case "RecordControlOutcome":
 			report := parity.Arg[types.ControlOutcomeReport](t, call, 0)
-			if err := RecordControlOutcome(context.Background(), types.OrchDir(directory), report, db, presence.NewBook(func(error) {}), control.NewPrompts(), func() time.Time {
+			if err := RecordControlOutcome(context.Background(), report, db, presence.NewBook(func(error) {}), control.NewPrompts(), func() time.Time {
 				return time.UnixMilli(100)
 			}); err != nil {
 				t.Fatalf("%s: %v", call.Fn, err)

@@ -8,7 +8,7 @@ For each line below:
 - If nil is a real case of the domain (for example "no listener"), name that case: pass a named no-op such as `func(types.ToolExecRecord) {}`, defined once in the callee's package, and delete the nil check.
 - Never keep a nil check on a function parameter.
 - Check: `go run ./tools/typed 2>&1 | grep nilfunc` lists none of these lines.
-- Verify: `go build ./...` and `go vet` on the packages you touched. A compile error only in a package you did not touch is another agent's work in progress: report pending.
+- Verify: `go vet` on the packages you touched (a compile check; it writes no file). A compile error only in a package you did not touch is another agent's work in progress: report pending.
 
 Lines:
 - `internal/adapters/opencode-driver.go -> DriveSession(follow)`

@@ -317,7 +317,7 @@ func (p terminalPrompter) PromptText(message string, suggested *string) (*string
 		placeholder = *suggested
 	}
 	answer, err := onTerminal(p, func(screen tui.Screen) (*string, error) {
-		return tui.Input(context.Background(), screen, "", nil, func(phase tui.Phase, line string, cursor int, _ *string) string {
+		return tui.Input(context.Background(), screen, "", tui.AcceptAll, func(phase tui.Phase, line string, cursor int, _ *string) string {
 			if phase != tui.Active {
 				shown := line
 				if shown == "" && phase == tui.Submitted {

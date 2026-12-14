@@ -157,7 +157,7 @@ func BuildFleetStatus(ctx context.Context, directory types.OrchDir, db *store.St
 	}
 	processOf := processLookup(ctx, db, views, linkedHosts)
 	phase("index")
-	built, err := entities.BuildEntities(ctx, directory, db, options.Presence, settings, state.Census)
+	built, err := entities.BuildEntities(ctx, db, options.Presence, settings, state.Census)
 	if err != nil {
 		return orchd.FleetStatus{}, err
 	}

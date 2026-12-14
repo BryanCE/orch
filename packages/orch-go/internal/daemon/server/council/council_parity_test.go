@@ -21,7 +21,7 @@ func TestScoreFinishedRunParity(t *testing.T) {
 			case "scoreFinishedRun":
 				run := parity.Arg[orchd.RunRecord](t, call, 0)
 				now := parity.Arg[int64](t, call, 1)
-				err := council.ScoreFinishedRun(context.Background(), state.Directory, state.Store.Get(), state.Presence, run, time.UnixMilli(now))
+				err := council.ScoreFinishedRun(context.Background(), state.Store.Get(), state.Presence, run, time.UnixMilli(now))
 				parity.SameResult(t, call, nil, err)
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)

@@ -145,7 +145,7 @@ type presenceOptions struct {
 	ExtensionHash    string
 	Daemon           types.DaemonLink
 	Now              func() time.Time
-	Pid              int
+	Pid              int64
 	Getenv           func(string) string
 	Cwd              string
 	Project          *string

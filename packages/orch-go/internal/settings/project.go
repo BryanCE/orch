@@ -137,13 +137,11 @@ func GlobalOnlySettings(global types.SettingsManager) (types.ProjectSettings, er
 	return types.ProjectSettings{File: nil, State: types.ProjectSettingsState{Kind: "none"}, Settings: current}, nil
 }
 
-func readProjectFile(file string) (*string, error) { return readSettingsText(file) }
+// ReadProjectFile reads the text of a project file from disk.
+func ReadProjectFile(file string) (*string, error) { return readSettingsText(file) }
 
 // ProjectSettingsFor reads a project's file now, without a cache, and merges it over the global file's settings.
 func ProjectSettings(directory string, global types.SettingsManager, read func(file string) (*string, error)) (types.ProjectSettings, error) {
-	if read == nil {
-		read = readProjectFile
-	}
 	base, err := global.Current()
 	if err != nil {
 		return types.ProjectSettings{}, err

@@ -33,7 +33,7 @@ func Check(module loader.Module, baselinePath string, prune bool, out io.Writer)
 	if !filepath.IsAbs(baselinePath) {
 		baselinePath = filepath.Join(module.Root, baselinePath)
 	}
-	found, err := soleAdapters(module.Root, module.Shipped())
+	found, err := soleAdapters(module.Root, module.All)
 	if err != nil {
 		fmt.Fprintf(out, "check:oneimpl FAIL %v\n", err)
 		return 1
@@ -59,24 +59,37 @@ func (d declared) label() string {
 }
 
 // soleAdapters is one finding for each hand-written interface that exactly one named type of the module
-// implements.
+// implements. A test fake is an adapter too: each test variant of a package loads its own copy of the
+// package's types, so the adapters of an interface are gathered by label across every variant.
 func soleAdapters(root string, loaded []*packages.Package) ([]gate.Finding, error) {
 	all, err := namedTypes(root, loaded)
 	if err != nil {
 		return nil, err
 	}
-	found := []gate.Finding{}
+	adaptersOf := map[string]map[string]struct{}{}
 	for _, each := range all {
 		contract, isInterface := each.named.Underlying().(*types.Interface)
-		if !isInterface || contract.NumMethods() == 0 || !loader.Scanned(each.file) {
+		if !isInterface || contract.NumMethods() == 0 || !loader.Scanned(each.file) || loader.IsTest(each.file) {
 			continue
 		}
-		adapters := implementers(all, contract)
-		if len(adapters) != 1 {
+		labels, seen := adaptersOf[each.label()]
+		if !seen {
+			labels = map[string]struct{}{}
+			adaptersOf[each.label()] = labels
+		}
+		for _, adapter := range implementers(all, contract) {
+			labels[adapter.label()] = struct{}{}
+		}
+	}
+	found := []gate.Finding{}
+	for contract, labels := range adaptersOf {
+		if len(labels) != 1 {
 			continue
 		}
-		key := each.label() + " <- " + adapters[0].label()
-		found = append(found, gate.Finding{Key: key, Message: key + ": one type implements this interface. Take the type, or show the second adapter. Never add it to the baseline."})
+		for adapter := range labels {
+			key := contract + " <- " + adapter
+			found = append(found, gate.Finding{Key: key, Message: key + ": one type implements this interface. Take the type, or show the second adapter. Never add it to the baseline."})
+		}
 	}
 	slices.SortFunc(found, func(a, b gate.Finding) int { return strings.Compare(a.Key, b.Key) })
 	return found, nil

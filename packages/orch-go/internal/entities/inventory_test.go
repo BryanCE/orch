@@ -2,6 +2,7 @@ package entities
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
 	"testing"
 	"time"
 
@@ -214,11 +215,8 @@ func TestEntityFromBackendTargetJoinsThePaneToItsAgent(t *testing.T) {
 func TestBuildEntitiesOverAnEmptyStore(t *testing.T) {
 	ctx := context.Background()
 	dir := t.TempDir()
-	db, err := store.Open(ctx, dir, time.Second)
-	if err != nil {
-		t.Fatal(err)
-	}
-	entities, err := BuildEntities(ctx, types.OrchDir(dir), db, presence.NewBook(func(error) {}), types.OrchSettings{}, NewCensus(registry.NewRegistryOf()), BuildEntitiesOptions{SkipBackends: true})
+	handle := storetest.Handle(t, dir)
+	entities, err := BuildEntities(ctx, handle.Get(), presence.NewBook(handle, types.OrchDir(dir), func(error) {}), types.OrchSettings{}, NewCensus(registry.NewRegistryOf()), BuildEntitiesOptions{SkipBackends: true})
 	if err != nil {
 		t.Fatal(err)
 	}

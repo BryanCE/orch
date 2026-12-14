@@ -9,7 +9,6 @@ import (
 	"os"
 	"time"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/council"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers"
@@ -544,7 +543,7 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 				ControlOutcome: types.ControlOutcome{ID: params.Id, Command: params.Command, Requested: types.ControlRequested{Model: params.Requested.Model}, Applied: applied, Error: params.Error},
 				Key:            params.Key,
 			}
-			if err := server.RecordControlOutcome(ctx, directory, report, db, state.Presence, state.Control, time.Now); err != nil {
+			if err := server.RecordControlOutcome(ctx, report, db, state.Presence, state.Control, time.Now); err != nil {
 				return wire.ControlOutcomeResult{}, err
 			}
 			return wire.ControlOutcomeResult{Ok: true}, nil

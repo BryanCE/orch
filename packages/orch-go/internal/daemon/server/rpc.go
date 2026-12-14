@@ -223,18 +223,19 @@ func (w *socketWriter) run() {
 			_ = w.conn.Close()
 			return
 		}
-		if item.written != nil {
-			item.written()
-		}
+		item.written()
 		if drain != nil {
 			drain()
 		}
 	}
 }
 
+// ignoreWritten is the written callback of a write nothing waits on.
+func ignoreWritten() {}
+
 // Write queues data and reports whether the connection is below its back-pressure mark.
 func (w *socketWriter) Write(data string) bool {
-	return w.WriteThen(data, nil)
+	return w.WriteThen(data, ignoreWritten)
 }
 
 // WriteThen queues data, and runs written once the connection has taken its bytes without error. It
@@ -379,7 +380,7 @@ func answerResult(w *socketWriter, state *connectionState, id *int64, result any
 
 // answer writes one reply or error line. An HTTP exchange that owes one answer gets the whole HTTP response, then its end.
 func answer(w *socketWriter, state *connectionState, line any) {
-	answerWritten(w, state, line, nil)
+	answerWritten(w, state, line, ignoreWritten)
 }
 
 // answerWritten is answer, and runs written once the reply's bytes have left the connection. A reply
@@ -488,7 +489,7 @@ func (s *rpcServer) peerHello(w *socketWriter, state *connectionState, request w
 	s.logger.Info("peer.linked", orchlog.Text("origin", string(origin)))
 	greeting, err := s.shared.greeting()
 	if err == nil {
-		err = answerResult(w, state, request.ID, greeting, nil)
+		err = answerResult(w, state, request.ID, greeting, ignoreWritten)
 	}
 	if err != nil {
 		answer(w, state, wire.ErrorResponse(request.ID, "HANDLER_ERROR", util.ErrorMessage(err)))
@@ -678,7 +679,7 @@ func (s *rpcServer) watchRequest(w *socketWriter, state *connectionState, reques
 		s.pushMonitor(w, params.Caller, buffered)
 	}
 	s.startWatch(w, state, watch)
-	if err := answerResult(w, state, request.ID, orchd.WatchResult{Watching: true, Place: place}, nil); err != nil {
+	if err := answerResult(w, state, request.ID, orchd.WatchResult{Watching: true, Place: place}, ignoreWritten); err != nil {
 		answer(w, state, wire.ErrorResponse(request.ID, "HANDLER_ERROR", util.ErrorMessage(err)))
 		return
 	}
@@ -726,13 +727,8 @@ func (r *afterReplyRecord) add(work func()) {
 	r.work = append(r.work, work)
 }
 
-// written is the callback that runs the queued work once the reply is written, or nil when none is queued.
+// written is the callback that runs the queued work once the reply is written. With no work queued, it runs nothing.
 func (r *afterReplyRecord) written() func() {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if len(r.work) == 0 {
-		return nil
-	}
 	return r.run
 }
 
@@ -858,7 +854,7 @@ func (s *rpcServer) awaitPushesRequest(w *socketWriter, state *connectionState, 
 			return
 		}
 		runAll(cleanups)
-		if err := answerResult(w, state, request.ID, result, nil); err != nil {
+		if err := answerResult(w, state, request.ID, result, ignoreWritten); err != nil {
 			answer(w, state, wire.ErrorResponse(request.ID, "HANDLER_ERROR", util.ErrorMessage(err)))
 		}
 	}
@@ -993,10 +989,10 @@ func (s *rpcServer) identityRequest(w *socketWriter, state *connectionState, req
 	go func() {
 		reply, err := s.identityReply(state, request, daemonToken)
 		if err == nil {
-			err = answerResult(w, state, request.ID, reply, nil)
+			err = answerResult(w, state, request.ID, reply, ignoreWritten)
 		}
 		if err != nil {
-			s.failRequest(w, state, request.ID, request.Method, err, transport, startedAt, nil)
+			s.failRequest(w, state, request.ID, request.Method, err, transport, startedAt, ignoreWritten)
 			return
 		}
 		s.logRpc(request.Method, request.ID, transport, startedAt, nil)

@@ -92,7 +92,7 @@ func (h *settingsHandler) ForProject(directory *string) (types.ProjectSettings, 
 	if err != nil {
 		return types.ProjectSettings{}, err
 	}
-	value, err := ProjectSettings(key, h.global, readProjectFile)
+	value, err := ProjectSettings(key, h.global, ReadProjectFile)
 	if err != nil {
 		return types.ProjectSettings{}, err
 	}
@@ -104,7 +104,7 @@ func (h *settingsHandler) ForProject(directory *string) (types.ProjectSettings, 
 	watch, err := watchFile(*file, fileWatchOptions[types.ProjectSettings]{
 		// A file that will not parse, such as one caught mid-save, keeps the last good value.
 		Load: func() (types.ProjectSettings, error) {
-			next, err := ProjectSettings(key, h.global, readProjectFile)
+			next, err := ProjectSettings(key, h.global, ReadProjectFile)
 			if err != nil {
 				return types.ProjectSettings{}, err
 			}

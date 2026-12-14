@@ -292,10 +292,13 @@ func (g *valueGen) sectionType(key string, property *schema.Value) string {
 		if g.declared[name] {
 			return name
 		}
-		return g.structOf(name, id, key, node, nil)
+		return g.structOf(name, id, key, node, keepAll)
 	}
 	return g.types.typeOf("OrchSettings"+valueName(key), property)
 }
+
+// keepAll keeps every property of a struct.
+func keepAll(string) bool { return true }
 
 // structOf declares node as a struct called name, from its properties that keep accepts, and returns
 // the name. id is the key of the section, or the name of the schema a section refers to, that
@@ -316,7 +319,7 @@ func (g *valueGen) structOf(name, id, section string, node *schema.Value, keep f
 	fmt.Fprintf(&out, "type %s struct {\n", name)
 	properties := node.Get("properties")
 	for _, key := range properties.Keys {
-		if keep != nil && !keep(key) {
+		if !keep(key) {
 			continue
 		}
 		property := properties.Fields[key]

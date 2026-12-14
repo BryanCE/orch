@@ -269,14 +269,14 @@ func AssertNewSpaceGranted(ctx context.Context, actor *string, settings types.Sp
 // AdmitSpawnModels admits each local agent's model before the plan: a short name comes back
 // expanded, so the plan's preview and every launch run the spec the harness receives. A linked
 // host admits its own agents' models.
-func AdmitSpawnModels(params wire.SpawnParams, settingsFile types.OrchSettings, catalogue types.ModelCatalogue, packageRoot string, db *store.Store, book *presence.Book) (wire.SpawnParams, error) {
+func AdmitSpawnModels(params wire.SpawnParams, settingsFile types.OrchSettings, catalogue types.ModelCatalogue, packageRoot string, book *presence.Book) (wire.SpawnParams, error) {
 	if params.Host != nil {
 		return params, nil
 	}
 	admitted := params
 	admitted.Agents = make([]orchd.SpawnAgent, len(params.Agents))
 	for i, agent := range params.Agents {
-		model, err := AdmitLaunchModel(settingsFile, types.AdapterId(agent.Harness), catalogue, agent.Model, packageRoot, db, book)
+		model, err := AdmitLaunchModel(settingsFile, types.AdapterId(agent.Harness), catalogue, agent.Model, packageRoot, book)
 		if err != nil {
 			return wire.SpawnParams{}, err
 		}

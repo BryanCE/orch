@@ -153,7 +153,7 @@ func convene(ctx context.Context, services types.Services, invocation cli.Invoca
 		return err
 	}
 	install := settings.GlobalManagerOf(services.Settings)
-	project, err := settings.ProjectSettings(cwd, install, nil)
+	project, err := settings.ProjectSettings(cwd, install, settings.ReadProjectFile)
 	if err != nil {
 		return err
 	}

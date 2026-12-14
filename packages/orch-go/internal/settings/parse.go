@@ -106,6 +106,7 @@ func parseTextSetting(kind types.SettingKind, input string) settingValueResult {
 	case types.SettingKindBoolean, types.SettingKindNumber, types.SettingKindChoice, types.SettingKindText,
 		types.SettingKindMulti, types.SettingKindSinks, types.SettingKindModels, types.SettingKindCompaction,
 		types.SettingKindLineup, types.SettingKindList:
+		return accepted(types.TextValue(input))
 	}
 	return accepted(types.TextValue(input))
 }

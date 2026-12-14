@@ -33,7 +33,7 @@ func screenOn(terminal Terminal) tui.Screen { return tui.Screen{Terminal: termin
 // runPrompt draws the frame render makes, then hands each key to handle until handle submits the
 // prompt or escape or ctrl+c cancels it. It reports whether the prompt was cancelled.
 func runPrompt(ctx context.Context, terminal Terminal, render func() string, handle func(key Key) promptAction) (bool, error) {
-	return runObservedPrompt(ctx, terminal, render, nil, handle)
+	return runObservedPrompt(ctx, terminal, render, tui.IgnoreKey, handle)
 }
 
 // runObservedPrompt is runPrompt for a prompt whose key handler also sees the keys that cancel it: observe
@@ -121,19 +121,21 @@ func askMulti(ctx context.Context, session *Session, choices []string, initial [
 // holds anything, and the line otherwise.
 func submittedText(userInput string, answer any) string { return tui.SubmittedText(userInput, answer) }
 
+// blankRefusal refuses a blank value. The message names label.
+func blankRefusal(label string) func(value string) *string {
+	return func(value string) *string {
+		if js.Trim(value) != "" {
+			return nil
+		}
+		message := label + " needs a value"
+		return &message
+	}
+}
+
 // askValue asks for one value a chosen sink carries. Nil on cancel. initial is only ever what is
 // already recorded: a seeded line commits a value nobody typed. refusal says why a value is not
-// accepted, or nil when it is; a nil refusal asks only that the value is not blank.
+// accepted, or nil when it is.
 func askValue(ctx context.Context, session *Session, label string, initial string, example *string, refusal func(value string) *string) (*string, error) {
-	if refusal == nil {
-		refusal = func(value string) *string {
-			if js.Trim(value) != "" {
-				return nil
-			}
-			message := label + " needs a value"
-			return &message
-		}
-	}
 	clearScreen(session.Terminal)
 	drawer := &frameDrawer{session: session, keybar: settings.InputKeybar}
 	answer, err := tui.Input(ctx, screenOn(session.Terminal), initial, refusal, func(_ tui.Phase, line string, cursor int, problem *string) string {

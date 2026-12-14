@@ -125,6 +125,7 @@ func refusalOf(kind types.SettingKind) string {
 	case types.SettingKindSinks:
 		return "Value must be a list of sinks"
 	case types.SettingKindModels, types.SettingKindCompaction, types.SettingKindLineup, types.SettingKindList:
+		return "Value must be a JSON array or object"
 	}
 	return "Value must be a JSON array or object"
 }
@@ -157,6 +158,7 @@ func refusalOfValue(kind types.SettingKind, value types.SettingValue) string {
 		return refusalOfSinks(kind, held)
 	case types.ModelsValue, types.CompactionValue, types.LineupValue, types.ListValue:
 		return refusalOfShape(kind, held)
+	case types.BooleanValue, types.PromptValue, types.SignerValue, types.TextValue:
 	}
 	return ""
 }

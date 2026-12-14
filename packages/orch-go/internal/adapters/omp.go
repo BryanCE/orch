@@ -12,7 +12,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	sessionenv "github.com/BryanCE/orch/packages/orch-go/internal/shared/session"
-	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -82,7 +81,7 @@ type ompAdapter struct {
 
 // NewOmpAdapter builds omp's adapter. packageRoot is the installed orch package, which ships the bridge bundle.
 // book is the presence the adapter reads.
-func NewOmpAdapter(packageRoot string, db *store.Store, book *presence.Book) *ompAdapter {
+func NewOmpAdapter(packageRoot string, book *presence.Book) *ompAdapter {
 	adapter := &ompAdapter{packageRoot: packageRoot}
 	adapter.PiBridgeAdapter = PiBridgeAdapter{resumeFlag: "--resume", harness: adapter, book: book}
 	return adapter

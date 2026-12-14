@@ -115,7 +115,7 @@ func changedFields(before *orchd.AgentStatusRow, after orchd.AgentStatusRow) (ty
 }
 
 // logStateChange appends one history line when the agent's state changes: what moved since the last line, and the open question.
-func (s *StatusLog) logStateChange(ctx context.Context, orchDir types.OrchDir, db *store.Store, book *presence.Book, row orchd.AgentStatusRow, now int64) error {
+func (s *StatusLog) logStateChange(ctx context.Context, db *store.Store, book *presence.Book, row orchd.AgentStatusRow, now int64) error {
 	s.mu.Lock()
 	rows, held := s.rows[db]
 	if !held {
@@ -325,7 +325,7 @@ func AcceptStatusReport(state *DaemonState, ctx context.Context, orchDir types.O
 			return ReportAccepted{}, err
 		}
 	}
-	if err := state.StatusLog.logStateChange(ctx, orchDir, db, state.Presence, written.Current, now); err != nil {
+	if err := state.StatusLog.logStateChange(ctx, db, state.Presence, written.Current, now); err != nil {
 		return ReportAccepted{}, err
 	}
 	// History is a bystander: a failed run write cannot reject a report.
@@ -664,7 +664,7 @@ func StartLivenessTick(state *DaemonState, ctx context.Context, orchDir types.Or
 			if err != nil {
 				return err
 			}
-			if err := state.StatusLog.logStateChange(ctx, orchDir, db, state.Presence, written.Current, now); err != nil {
+			if err := state.StatusLog.logStateChange(ctx, db, state.Presence, written.Current, now); err != nil {
 				return err
 			}
 			exited++

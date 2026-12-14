@@ -92,7 +92,7 @@ func SpawnHeadless(ctx context.Context, state *server.DaemonState, params wire.S
 	}
 	settings := view.Settings
 	key := params.Key
-	adapter, err := adapters.ResolveAdapter(types.AdapterId(params.Adapter), state.PackageRoot(), state.Store.Get(), state.Presence)
+	adapter, err := adapters.ResolveAdapter(types.AdapterId(params.Adapter), state.PackageRoot(), state.Presence)
 	if err != nil {
 		return wire.SpawnHeadlessResult{}, err
 	}

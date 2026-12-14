@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
 	"os"
 	"path/filepath"
 	"testing"
@@ -16,17 +17,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// openTestStore opens the store of an orch dir, which the test made under its own temp dir.
-func openTestStore(t *testing.T, root string) *store.Store {
-	t.Helper()
-	db, err := store.Open(context.Background(), root, time.Second)
-	if err != nil {
-		t.Fatalf("open store: %v", err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
-	return db
-}
-
 // TestStorePresenceParity runs the TypeScript parity script on a presence root that holds one malformed directory,
 // then calls each read-only export against the same root.
 func TestStorePresenceParity(t *testing.T) {
@@ -35,8 +25,9 @@ func TestStorePresenceParity(t *testing.T) {
 		t.Fatalf("make malformed presence dir: %v", err)
 	}
 	calls := parity.Calls(t, "scripts/parity/presence/store.ts", root)
-	db := openTestStore(t, root)
-	book := NewBook(func(error) {})
+	handle := storetest.Handle(t, root)
+	db := handle.Get()
+	book := NewBook(handle, types.OrchDir(root), func(error) {})
 	for _, call := range calls {
 		var got any
 		switch call.Fn {
@@ -55,37 +46,37 @@ func TestStorePresenceParity(t *testing.T) {
 			}
 			got = records
 		case "loadPresence":
-			presence, err := book.LoadPresence(context.Background(), db)
+			presence, err := book.LoadPresence(context.Background())
 			if err != nil {
 				t.Fatalf("loadPresence: %v", err)
 			}
 			got = presence
 		case "presenceEntry":
-			entry, err := book.PresenceEntry(context.Background(), db, parity.Arg[string](t, call, 1))
+			entry, err := book.PresenceEntry(context.Background(), parity.Arg[string](t, call, 1))
 			if err != nil {
 				t.Fatalf("presenceEntry: %v", err)
 			}
 			got = entry
 		case "endDeadAgents":
-			ended, err := book.EndDeadAgents(context.Background(), db, parity.Arg[int64](t, call, 1))
+			ended, err := book.EndDeadAgents(context.Background(), parity.Arg[int64](t, call, 1))
 			if err != nil {
 				t.Fatalf("endDeadAgents: %v", err)
 			}
 			got = ended
 		case "reapDeadAgentRecords":
-			removed, err := book.ReapDeadAgentRecords(context.Background(), db, control.NewPrompts(), parity.Arg[int64](t, call, 1), parity.Arg[int64](t, call, 2))
+			removed, err := book.ReapDeadAgentRecords(context.Background(), control.NewPrompts(), parity.Arg[int64](t, call, 1), parity.Arg[int64](t, call, 2))
 			if err != nil {
 				t.Fatalf("reapDeadAgentRecords: %v", err)
 			}
 			got = removed
 		case "closeOutboxForDeadTargets":
-			closed, err := book.CloseOutboxForDeadTargets(context.Background(), db)
+			closed, err := book.CloseOutboxForDeadTargets(context.Background())
 			if err != nil {
 				t.Fatalf("closeOutboxForDeadTargets: %v", err)
 			}
 			got = closed
 		case "runIsSettled":
-			settled, err := book.RunIsSettled(context.Background(), db, parity.Arg[string](t, call, 1))
+			settled, err := book.RunIsSettled(context.Background(), parity.Arg[string](t, call, 1))
 			if err != nil {
 				t.Fatalf("runIsSettled: %v", err)
 			}
@@ -141,7 +132,7 @@ func TestReapMalformedPresenceDirs(t *testing.T) {
 // older than the cutoff, after the malformed directories.
 func TestReapExpiredPresenceDirs(t *testing.T) {
 	root := types.OrchDir(t.TempDir())
-	db := openTestStore(t, string(root))
+	book := NewBook(storetest.Handle(t, string(root)), root, func(error) {})
 	if err := os.MkdirAll(filepath.Join(PresenceRoot(root), "junk"), 0o755); err != nil {
 		t.Fatalf("make junk dir: %v", err)
 	}
@@ -164,8 +155,7 @@ func TestReapExpiredPresenceDirs(t *testing.T) {
 	if err := os.Chtimes(dir, old, old); err != nil {
 		t.Fatalf("age agent dir: %v", err)
 	}
-	book := NewBook(func(error) {})
-	removed, err := book.ReapExpiredPresenceDirs(context.Background(), root, db, time.Now())
+	removed, err := book.ReapExpiredPresenceDirs(context.Background(), time.Now())
 	if err != nil {
 		t.Fatalf("reap expired: %v", err)
 	}

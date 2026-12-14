@@ -11,7 +11,7 @@ Module: packages/orch-go. The composition root is `internal/daemon/server/orchd/
 - Tests build their own owner with the constructor.
 - `state.go` and `orchd.go` are shared by every section: read the file again just before each edit, and change only your own lines.
 - No `any`, no `interface{}`, no casts, no `//nolint`. Do not edit `.golangci.yml`, any `*-baseline.json`, `tools/`, or `*.gen.go`.
-- Verify: `go build ./...` and `go vet` on your packages. A compile error only in a package outside your section is another agent's work in progress; report it as pending, do not fix it.
+- Verify: `go vet` on your packages. A compile error only in a package outside your section is another agent's work in progress; report it as pending, do not fix it.
 
 ## D1 presence.Book
 Package internal/presence. Globals: `history.go` `historyMu`, `pending`, `historyFailureReporter`; `store.go` `heldMu`, `held`, `swapping`.
@@ -62,6 +62,6 @@ Package internal/daemon/client, `socket.go`. The typed owner exists: `RpcCall[R]
 - In `ReportUntilAccepted`, delete the anonymous `waitParams` struct (a twin of the generated type): build `wire.AgentWaitCall(wire.AgentWaitParams{…})`, filled from `reporter` and `timing`.
 - `RequestOnce(ctx, orchDir, method string, params any, timeoutMs)` has one caller, the harness-bridge relay at `internal/agent/daemon-client.go:89`, which forwards a raw line. Rename it `RelayOnce(ctx, orchDir, method types.RpcMethod, params json.RawMessage, timeoutMs int64) (json.RawMessage, error)`.
 - Callers: `internal/extensions/claude/hooks.go:280` and `:336` build `wire.ReportStatusCall(…)` (or the call for their method) from typed params; `internal/commands/daemon.go:55` passes `wire.DaemonStatusCall()`; `internal/agent/daemon-client.go:89` calls `RelayOnce`. Tests `report-until-accepted_test.go` and `socket_test.go` build `wire.ReportStatusParams`, never `map[string]any`.
-Verify: `go build ./...` and `go vet ./internal/daemon/client ./internal/extensions/claude ./internal/agent ./internal/commands`.
+Verify: `go vet ./internal/daemon/client ./internal/extensions/claude ./internal/agent ./internal/commands`.
 Do only this. If something does not fit, report it in one line and stop.
 Report: one line. "done: <files>, verify clean", "pending: <files>", or "blocked: <exact error>".

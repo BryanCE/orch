@@ -123,10 +123,10 @@ func TestApplyFixesUntilSettledStopsWhenNothingNewIsFixable(t *testing.T) {
 }
 
 func TestRefreshStaleShimsRefreshesNothingWithoutSettings(t *testing.T) {
-	if refreshed := RefreshStaleShims(types.OrchDir(t.TempDir()), nil, []string{"pi"}, nil, "", nil, nil); len(refreshed) != 0 {
+	if refreshed := RefreshStaleShims(types.OrchDir(t.TempDir()), nil, []string{"pi"}, nil, "", nil); len(refreshed) != 0 {
 		t.Fatalf("refreshed = %v", refreshed)
 	}
-	if refreshed := RefreshStaleShims(types.OrchDir(t.TempDir()), nil, []string{"pi"}, &types.OrchSettings{}, "", nil, nil); len(refreshed) != 0 {
+	if refreshed := RefreshStaleShims(types.OrchDir(t.TempDir()), nil, []string{"pi"}, &types.OrchSettings{}, "", nil); len(refreshed) != 0 {
 		t.Fatalf("refreshed = %v", refreshed)
 	}
 }

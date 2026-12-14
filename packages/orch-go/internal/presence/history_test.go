@@ -1,6 +1,7 @@
 package presence
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
 	"os"
 	"testing"
 
@@ -10,10 +11,9 @@ import (
 
 func TestHistoryParity(t *testing.T) {
 	root := t.TempDir()
-	book := NewBook(func(error) {})
+	book := NewBook(storetest.Handle(t, root), types.OrchDir(root), func(error) {})
 	for _, call := range parity.Calls(t, "scripts/parity/presence/history.ts", root) {
 		key := "agent"
-		orchDir := types.OrchDir(root)
 		var got any
 		switch call.Fn {
 		case "presenceRoot":
@@ -22,13 +22,13 @@ func TestHistoryParity(t *testing.T) {
 			got = PresenceAgentDir(parity.Arg[string](t, call, 0), parity.Arg[types.OrchDir](t, call, 1))
 		case "reportHistoryFailures":
 		case "writeResult":
-			book.WriteResult(key, orchDir, parity.Arg[types.PresenceRecord](t, call, 2))
+			book.WriteResult(key, parity.Arg[types.PresenceRecord](t, call, 2))
 		case "appendOutcome":
-			book.AppendOutcome(key, orchDir, parity.Arg[types.PresenceRecord](t, call, 2))
+			book.AppendOutcome(key, parity.Arg[types.PresenceRecord](t, call, 2))
 		case "appendStatusHistory":
-			book.AppendStatusHistory(key, orchDir, parity.Arg[types.PresenceRecord](t, call, 2))
+			book.AppendStatusHistory(key, parity.Arg[types.PresenceRecord](t, call, 2))
 		case "appendScore":
-			book.AppendScore(key, orchDir, parity.Arg[types.PresenceRecord](t, call, 2))
+			book.AppendScore(key, parity.Arg[types.PresenceRecord](t, call, 2))
 		case "flushPresenceHistory":
 			book.FlushPresenceHistory()
 			assertHistoryLines(t, root)

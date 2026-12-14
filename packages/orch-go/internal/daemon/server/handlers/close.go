@@ -18,7 +18,6 @@ func CloseTargets(ctx context.Context, state *server.DaemonState, params wire.Cl
 	return entities.CloseTargetsFor(
 		ctx,
 		state.Backends,
-		state.Directory,
 		dbOf(state),
 		state.Presence,
 		settings,
@@ -29,6 +28,5 @@ func CloseTargets(ctx context.Context, state *server.DaemonState, params wire.Cl
 			if state.Services.Logger != nil {
 				state.Services.Logger.Warn("close.unknown-backend", orchlog.TextOrNull("backend", backendID), orchlog.Text("handle", address))
 			}
-		},
-	)
+		})
 }

@@ -34,7 +34,7 @@ type sweepEntry struct {
 }
 
 // removeExpiredLogs asks each backend that owns logs to prune its stale artifacts.
-func removeExpiredLogs(ctx context.Context, orchDir types.OrchDir, db *store.Store, book *presence.Book, backends *registry.Registry, cutoff time.Time, logger types.Logger) (int64, error) {
+func removeExpiredLogs(ctx context.Context, orchDir types.OrchDir, book *presence.Book, backends *registry.Registry, cutoff time.Time, logger types.Logger) (int64, error) {
 	var removed int64
 	for _, file := range []string{log.LogFile(orchDir)} {
 		info, err := os.Stat(file)
@@ -112,7 +112,7 @@ func SweepExpiredRows(ctx context.Context, orchDir types.OrchDir, db *store.Stor
 			return int64(len(reaped)), err
 		}},
 		{"logs", func(c *types.SweepCounts, n int64) { c.Logs = n }, func() (int64, error) {
-			return removeExpiredLogs(ctx, orchDir, db, book, backends, cutoff(float64(retention.LogsDays)), logger)
+			return removeExpiredLogs(ctx, orchDir, book, backends, cutoff(float64(retention.LogsDays)), logger)
 		}},
 	}
 	for _, entry := range entries {

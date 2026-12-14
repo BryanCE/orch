@@ -19,7 +19,7 @@ func TestCloseTargetOfAgentParity(t *testing.T) {
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}
 			agent := parity.Arg[types.HereAgent](t, call, 0)
-			got, err := entities.CloseTargetOfAgent(ctx, state.Backends, state.Store.Get(), state.Presence, agent, nil)
+			got, err := entities.CloseTargetOfAgent(ctx, state.Backends, state.Store.Get(), state.Presence, agent, func(string, *string) {})
 			parity.SameResult(t, call, got, err)
 		})
 	}

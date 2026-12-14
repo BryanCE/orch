@@ -221,6 +221,7 @@ func received(value *Value) string {
 	case Array:
 		return "array"
 	case Object:
+		return "object"
 	}
 	return "object"
 }
@@ -251,7 +252,8 @@ func same(left, right *Value) bool {
 		return left.Num == right.Num
 	case String:
 		return left.Str == right.Str
-	case Array, Object:
+	case Array:
+	case Object:
 	}
 	return false
 }

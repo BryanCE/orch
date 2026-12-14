@@ -761,9 +761,10 @@ func greetingOf(line wire.Line) *greetingAnswer {
 			return &greetingAnswer{reason: "unreadable"}
 		}
 		return &greetingAnswer{greeting: &greeting}
-	default:
+	case wire.DeliveryLine, wire.EventLine, wire.MonitorLine, wire.ScreenLine, wire.SnapshotRequiredLine:
 		return nil
 	}
+	return nil
 }
 
 // failureReason says why a link that never sent its greeting, or stopped answering, is down. The two

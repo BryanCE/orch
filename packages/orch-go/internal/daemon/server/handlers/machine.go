@@ -7,7 +7,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/doctor"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/launch"
@@ -229,13 +228,13 @@ func MachineHandlers(state *server.DaemonState) machineHandlerSet {
 			return doctorRun(ctx, state, params)
 		},
 		SetupPrerequisites: func(ctx context.Context, params wire.SetupPrerequisitesParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.SetupPrerequisitesResult, error) {
-			return launch.SetupPrerequisites(ctx, state.Backends, os.Getenv, state.PackageRoot(), dbOf(state), state.Presence, params)
+			return launch.SetupPrerequisites(ctx, state.Backends, os.Getenv, state.PackageRoot(), state.Presence, params)
 		},
 		SetupInstall: func(ctx context.Context, params wire.SetupInstallParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.SetupInstallResult, error) {
-			return launch.SetupInstall(ctx, state.Backends, os.Getenv, state.PackageRoot(), dbOf(state), state.Presence, state.Services.Logger, params, run.Exec)
+			return launch.SetupInstall(ctx, state.Backends, os.Getenv, state.PackageRoot(), state.Presence, state.Services.Logger, params, run.Exec)
 		},
 		SetupIntegrate: func(ctx context.Context, params wire.SetupIntegrateParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.SetupIntegrateResult, error) {
-			return launch.SetupIntegrate(ctx, state.Backends, os.Getenv, state.Services, dbOf(state), state.Presence, params, state.PackageRoot())
+			return launch.SetupIntegrate(ctx, state.Backends, os.Getenv, state.Services, state.Presence, params, state.PackageRoot())
 		},
 		NotifierProbe: func(ctx context.Context, params wire.NotifierProbeParams, _ types.RpcEventEmitter, request types.RpcRequestContext) (wire.NotifierProbeResult, error) {
 			if params.Host != nil {

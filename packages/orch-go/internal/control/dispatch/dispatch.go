@@ -50,7 +50,7 @@ func ResolveTargetAdapter(ctx context.Context, db *store.Store, book *presence.B
 	if view == nil || view.HarnessId == "" {
 		return nil, nil
 	}
-	adapter, err := adapters.ResolveAdapter(types.AdapterId(view.HarnessId), packageRoot, db, book)
+	adapter, err := adapters.ResolveAdapter(types.AdapterId(view.HarnessId), packageRoot, book)
 	if err != nil {
 		return nil, err
 	}
@@ -130,7 +130,7 @@ func requireLiveAgent(ctx context.Context, db *store.Store, agent types.HereAgen
 
 // refuseMessageWhileAsking refuses a message queued before the agent started asking: it is not delivered
 // into the blocked turn.
-func refuseMessageWhileAsking(ctx context.Context, db *store.Store, book *presence.Book, target types.AgentId, action promptAction) error {
+func refuseMessageWhileAsking(ctx context.Context, book *presence.Book, target types.AgentId, action promptAction) error {
 	if action.kind != types.ControlActionMessage {
 		return nil
 	}
@@ -200,7 +200,7 @@ func answer(reason, text string) types.ControlBoundaryOutcome {
 
 func deliverPrompt(ctx context.Context, backends *registry.Registry, db *store.Store, book *presence.Book, prompts *control.Prompts, agent types.HereAgent, driven driven, action promptAction, timeouts types.OrchSettingsTimeouts, runner run.Runner) (types.ControlBoundaryOutcome, error) {
 	adapter, extension := driven.adapter, driven.extension
-	if err := refuseMessageWhileAsking(ctx, db, book, agent.ID, action); err != nil {
+	if err := refuseMessageWhileAsking(ctx, book, agent.ID, action); err != nil {
 		return nil, err
 	}
 	bridgeAction := "message"

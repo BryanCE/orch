@@ -193,7 +193,7 @@ func editSinkValue(ctx context.Context, session *Session, kind sinksKind, pick *
 	if field.Name != id {
 		label += " " + field.Name
 	}
-	value, err := askValue(ctx, session, label, pick.Values[id], field.Suggestion, nil)
+	value, err := askValue(ctx, session, label, pick.Values[id], field.Suggestion, blankRefusal(label))
 	if err != nil {
 		return false, err
 	}

@@ -53,7 +53,8 @@ func promptCount(count int) string {
 
 func runPick(ctx context.Context, session *Session, picked string) error {
 	if picked == addChoice {
-		text, err := askValue(ctx, session, "entry text", "", stringPointer("Never pass --model."), nil)
+		label := "entry text"
+		text, err := askValue(ctx, session, label, "", stringPointer("Never pass --model."), blankRefusal(label))
 		if err != nil || text == nil {
 			return err
 		}
@@ -70,7 +71,8 @@ func runPick(ctx context.Context, session *Session, picked string) error {
 		return nil
 	}
 	if picked == nameFileChoice {
-		file, err := askValue(ctx, session, "file path (made if missing)", "", stringPointer("~/notes/agent-rules.md"), nil)
+		label := "file path (made if missing)"
+		file, err := askValue(ctx, session, label, "", stringPointer("~/notes/agent-rules.md"), blankRefusal(label))
 		if err != nil || file == nil {
 			return err
 		}

@@ -14,7 +14,7 @@ import (
 func WorkerText(getenv func(string) string, ctx context.Context, state *DaemonState, agentID string, project types.ProjectSettings, text string, worker orchd.WorkerRequest, extra types.WorkerHeaderContext, launching *types.ExtensionRole) (string, error) {
 	var adapter *types.AgentAdapter
 	if worker.Harness != nil {
-		foundAdapter, found := adapters.GetAdapter(*worker.Harness, state.PackageRoot(), state.Store.Get(), state.Presence)
+		foundAdapter, found := adapters.GetAdapter(*worker.Harness, state.PackageRoot(), state.Presence)
 		if found {
 			adapter = foundAdapter
 		}

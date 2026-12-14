@@ -195,6 +195,7 @@ func fromSchema(value *schema.Value) Value {
 	case schema.Bool:
 		return boolValue(value.Bool)
 	case schema.Null:
+		return nullValue{}
 	}
 	return nullValue{}
 }

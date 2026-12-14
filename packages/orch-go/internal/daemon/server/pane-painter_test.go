@@ -21,7 +21,7 @@ func TestCreatePanePainterSkipsAgentWithoutLocalPane(t *testing.T) {
 			t.Errorf("close store: %v", err)
 		}
 	}()
-	paint := CreatePanePainter(ctx, registry.NewRegistryOf(), types.OrchDir("/unused"), db)
+	paint := CreatePanePainter(ctx, registry.NewRegistryOf(), db, nil)
 	if err := paint("missing-agent", types.PaneStatusSnapshot{State: "working"}); err != nil {
 		t.Fatal(err)
 	}

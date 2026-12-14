@@ -53,7 +53,7 @@ func RenderViewEntry(entry orchd.SessionViewEntry) *string {
 		} else {
 			return nil
 		}
-	default:
+	case orchd.SessionViewEntryRole("tool"):
 		tool := "tool"
 		if entry.Tool != nil {
 			tool = *entry.Tool

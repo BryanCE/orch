@@ -118,21 +118,16 @@ func ResponseError(line orchd.ServerLineError) *RpcError {
 // FramedLineReader calls onLine with each newline-terminated line the stream carries. It reads in its own goroutine and
 // returns at once.
 func FramedLineReader(stream io.Reader, onLine func(line string)) {
-	go scanLines(stream, onLine, nil)
+	go scanLines(stream, onLine, ignoreEnd)
 }
 
-// ReadRpcLines calls onLine with each server line the stream carries. Blank and malformed lines are skipped. It reads in
-// its own goroutine and returns at once.
-func ReadRpcLines(stream io.Reader, onLine func(line wire.Line)) {
-	go decodeScan(stream, onLine, nil)
-}
+// ignoreEnd is the end callback of a stream that nothing waits on.
+func ignoreEnd() {}
 
 // scanLines reads the stream until it ends, calling onLine with each line it terminates. A line the stream ends before
-// its newline is dropped. onEnd, when set, runs once the stream has ended.
+// its newline is dropped. onEnd runs once the stream has ended.
 func scanLines(stream io.Reader, onLine func(line string), onEnd func()) {
-	if onEnd != nil {
-		defer onEnd()
-	}
+	defer onEnd()
 	reader := bufio.NewReader(stream)
 	for {
 		raw, err := reader.ReadString('\n')
@@ -146,7 +141,7 @@ func scanLines(stream io.Reader, onLine func(line string), onEnd func()) {
 // decodeScan reads the stream until it ends, calling onLine with each line that decodes as a server line.
 func decodeScan(stream io.Reader, onLine func(line wire.Line), onEnd func()) {
 	scanLines(stream, func(raw string) {
-		if line := wire.DecodeLine(raw); line != nil && onLine != nil {
+		if line := wire.DecodeLine(raw); line != nil {
 			onLine(line)
 		}
 	}, onEnd)

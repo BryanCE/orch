@@ -10,7 +10,7 @@ import (
 // TestClaudeAdapterParity checks the Claude adapter's launch commands without an install file, its
 // lifecycle text, thinking flags and model parsing against claude.ts.
 func TestClaudeAdapterParity(t *testing.T) {
-	adapter := NewClaudeAdapter("", nil, nil)
+	adapter := NewClaudeAdapter("", nil)
 	for _, call := range parity.Calls(t, "scripts/parity/adapters/claude.ts") {
 		switch call.Fn {
 		case "interactiveArgv":

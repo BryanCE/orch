@@ -28,7 +28,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	sessionenv "github.com/BryanCE/orch/packages/orch-go/internal/shared/session"
-	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/text"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
@@ -785,7 +784,7 @@ type claudeAdapter struct {
 
 // NewClaudeAdapter builds Claude's adapter. packageRoot is the installed orch package, which ships the mod and the hook shim;
 // book is the presence its reads go through.
-func NewClaudeAdapter(packageRoot string, db *store.Store, book *presence.Book) *claudeAdapter {
+func NewClaudeAdapter(packageRoot string, book *presence.Book) *claudeAdapter {
 	return &claudeAdapter{packageRoot: packageRoot, book: book}
 }
 

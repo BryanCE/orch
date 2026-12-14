@@ -213,7 +213,7 @@ type LifecycleResolution struct {
 }
 
 // LifecycleResolutionFor resolves a lifecycle target from inventory, presence and caller authority.
-func LifecycleResolutionFor(ctx context.Context, backends *registry.Registry, orchDir types.OrchDir, db *store.Store, book *presence.Book, settings types.OrchSettings, credential orchd.Caller, target string) (LifecycleResolution, error) {
+func LifecycleResolutionFor(ctx context.Context, backends *registry.Registry, db *store.Store, book *presence.Book, settings types.OrchSettings, credential orchd.Caller, target string) (LifecycleResolution, error) {
 	allViews, err := presence.SpawnedRecords(ctx, db)
 	if err != nil {
 		return LifecycleResolution{}, err
@@ -237,7 +237,7 @@ func LifecycleResolutionFor(ctx context.Context, backends *registry.Registry, or
 	if err != nil {
 		return LifecycleResolution{}, err
 	}
-	entities, err := BuildEntities(ctx, orchDir, db, book, settings, NewCensus(backends), BuildEntitiesOptions{SkipBackends: true})
+	entities, err := BuildEntities(ctx, db, book, settings, NewCensus(backends), BuildEntitiesOptions{SkipBackends: true})
 	if err != nil {
 		return LifecycleResolution{}, err
 	}

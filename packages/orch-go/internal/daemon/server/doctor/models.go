@@ -12,8 +12,8 @@ import (
 )
 
 // CheckHarnessModels confirms a harness still enumerates models and still offers the one orch records as its default.
-func CheckHarnessModels(settings *types.OrchSettings, harness types.AdapterId, catalogue types.ModelCatalogue, packageRoot string, db *store.Store, book *presence.Book) (types.CheckResult, error) {
-	adapter, err := adapters.ResolveAdapter(harness, packageRoot, db, book)
+func CheckHarnessModels(settings *types.OrchSettings, harness types.AdapterId, catalogue types.ModelCatalogue, packageRoot string, book *presence.Book) (types.CheckResult, error) {
+	adapter, err := adapters.ResolveAdapter(harness, packageRoot, book)
 	if err != nil {
 		return types.CheckResult{}, err
 	}

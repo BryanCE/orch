@@ -317,7 +317,7 @@ func (events *sessionLinkEvents) OnApplied(deliveryID string) {
 // OnOutcome records what an agent did with one control command.
 func (events *sessionLinkEvents) OnOutcome(outcome types.ControlOutcome) {
 	events.guarded("outcome", func() error {
-		return RecordControlOutcome(context.Background(), events.state.Directory, types.ControlOutcomeReport{ControlOutcome: outcome, Key: events.key}, events.state.Store.Get(), events.state.Presence, events.state.Control, time.Now)
+		return RecordControlOutcome(context.Background(), types.ControlOutcomeReport{ControlOutcome: outcome, Key: events.key}, events.state.Store.Get(), events.state.Presence, events.state.Control, time.Now)
 	})
 }
 

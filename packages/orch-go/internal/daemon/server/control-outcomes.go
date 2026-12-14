@@ -12,7 +12,7 @@ import (
 )
 
 // RecordControlOutcome records an agent's report of a control command and hands it to whoever waits on it.
-func RecordControlOutcome(ctx context.Context, directory types.OrchDir, report types.ControlOutcomeReport, db *store.Store, book *presence.Book, prompts *control.Prompts, now func() time.Time) error {
+func RecordControlOutcome(ctx context.Context, report types.ControlOutcomeReport, db *store.Store, book *presence.Book, prompts *control.Prompts, now func() time.Time) error {
 	settledAt := now().UnixMilli()
 	if err := db.InsertControlOutcome(ctx, types.ControlOutcomeRecord{
 		ID:        report.ID,

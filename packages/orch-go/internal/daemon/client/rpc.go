@@ -176,6 +176,9 @@ func (s *subscription) isClosed() bool {
 	return s.closed
 }
 
+// IgnoreRefusal is the onRefused of a subscription whose refusal nothing shows.
+func IgnoreRefusal(string) {}
+
 // SubscribeEvents follows the daemon's events. It reconnects with a doubling wait, resuming from the
 // last event it passed on, until the caller closes it. onRefused gets the reason when the daemon
 // refuses the subscription, and the subscription ends.
@@ -231,9 +234,7 @@ func SubscribeEvents(ctx context.Context, orchDir string, options SubscribeOptio
 				return false
 			}
 			sub.Close()
-			if onRefused != nil {
-				onRefused(ResponseError(orchd.ServerLineError(held)).Error())
-			}
+			onRefused(ResponseError(orchd.ServerLineError(held)).Error())
 			return true
 		case wire.SnapshotRequiredLine:
 			sub.mu.Lock()

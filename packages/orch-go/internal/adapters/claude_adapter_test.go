@@ -13,7 +13,7 @@ import (
 )
 
 func TestClaudeAdapterDeclaresItsRoles(t *testing.T) {
-	declared := NewClaudeAdapter("/pkg", nil, nil).Declared()
+	declared := NewClaudeAdapter("/pkg", nil).Declared()
 	if declared.Id != orchd.Claude {
 		t.Fatalf("id %q", declared.Id)
 	}
@@ -33,7 +33,7 @@ func TestClaudeAdapterDeclaresItsRoles(t *testing.T) {
 }
 
 func TestClaudeLifecycleAndEffort(t *testing.T) {
-	adapter := NewClaudeAdapter("/pkg", nil, nil)
+	adapter := NewClaudeAdapter("/pkg", nil)
 	if cmd := adapter.LifecycleCmd(types.LifecycleVerbReset); cmd == nil || cmd.Text != "/clear" {
 		t.Fatalf("reset %+v", cmd)
 	}

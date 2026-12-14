@@ -36,9 +36,10 @@ func tiersFor(osName host.HostOs) soundHost {
 		return soundHost{tiers: []soundTier{{"paplay", func(sound string) []string { return []string{sound} }, true}, {"canberra-gtk-play", func(string) []string { return []string{"-i", "complete"} }, false}, powershell}, sound: "/usr/share/sounds/freedesktop/stereo/complete.oga", ttyDevice: "/dev/tty"}
 	case host.HostOsDarwin:
 		return soundHost{tiers: []soundTier{{"afplay", func(sound string) []string { return []string{sound} }, true}}, sound: "/System/Library/Sounds/Glass.aiff", ttyDevice: "/dev/tty"}
-	default:
+	case host.HostOsWindows:
 		return soundHost{tiers: []soundTier{powershell}, ttyDevice: "CONOUT$"}
 	}
+	return soundHost{tiers: []soundTier{powershell}, ttyDevice: "CONOUT$"}
 }
 
 // SoundTierBinaries returns the sound players this host would use, in the order they are tried.

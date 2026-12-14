@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -226,8 +227,8 @@ func LinkedWorktrees(root string, exec types.WorktreeExec) ([]linkedWorktree, er
 }
 
 // numberOf reads a count that git printed, which is always a whole number.
-func numberOf(out string) (int, error) {
-	return strconv.Atoi(out)
+func numberOf(out string) (int64, error) {
+	return strconv.ParseInt(out, 10, 64)
 }
 
 // worktreeHasCommitsAheadOf reports whether a worktree has commits its base does not.
@@ -270,32 +271,25 @@ func WorktreeHeldWork(worktree, base string, runner run.Runner) (string, error) 
 	return strings.Join(words, " and "), nil
 }
 
-// worktreeReview is a compact summary and diff for a branch under review.
-type worktreeReview struct {
-	Summary      string `json:"summary"`
-	Diff         string `json:"diff"`
-	CommitsAhead int    `json:"commitsAhead"`
-}
-
 // WorktreeReviewSummary returns a compact summary and diff for a branch under review.
-func WorktreeReviewSummary(worktree, base, branch string, runner run.Runner) (worktreeReview, error) {
+func WorktreeReviewSummary(worktree, base, branch string, runner run.Runner) (orchd.WorktreeReview, error) {
 	out, err := git(runner, worktree, "rev-list", "--count", base+".."+branch)
 	if err != nil {
-		return worktreeReview{}, err
+		return orchd.WorktreeReview{}, err
 	}
 	commitsAhead, err := numberOf(out)
 	if err != nil {
-		return worktreeReview{}, err
+		return orchd.WorktreeReview{}, err
 	}
-	review := worktreeReview{CommitsAhead: commitsAhead}
+	review := orchd.WorktreeReview{CommitsAhead: commitsAhead}
 	if commitsAhead > 0 {
 		review.Summary, err = git(runner, worktree, "log", "-1", "--format=%s", branch)
 		if err != nil {
-			return worktreeReview{}, err
+			return orchd.WorktreeReview{}, err
 		}
 		review.Diff, err = git(runner, worktree, "diff", base+"..."+branch)
 		if err != nil {
-			return worktreeReview{}, err
+			return orchd.WorktreeReview{}, err
 		}
 	}
 	return review, nil

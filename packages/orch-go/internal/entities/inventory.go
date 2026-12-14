@@ -318,7 +318,7 @@ type BuildEntitiesOptions struct {
 }
 
 // BuildEntities returns the fleet as entities. The views and the presence are the store's held reads.
-func BuildEntities(ctx context.Context, root types.OrchDir, db *store.Store, book *presence.Book, settings types.OrchSettings, censusOwner *Census, options ...BuildEntitiesOptions) ([]orchd.Entity, error) {
+func BuildEntities(ctx context.Context, db *store.Store, book *presence.Book, settings types.OrchSettings, censusOwner *Census, options ...BuildEntitiesOptions) ([]orchd.Entity, error) {
 	skipBackends := false
 	for _, option := range options {
 		skipBackends = option.SkipBackends

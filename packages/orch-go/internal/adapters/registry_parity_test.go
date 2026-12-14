@@ -13,19 +13,19 @@ func TestRegistryParity(t *testing.T) {
 		switch call.Fn {
 		case "allAdapters":
 			ids := []string{}
-			for _, adapter := range AllAdapters("", nil, nil) {
+			for _, adapter := range AllAdapters("", nil) {
 				ids = append(ids, string(adapter.Id))
 			}
 			parity.Same(t, call, ids)
 		case "getAdapter":
-			adapter, found := GetAdapter(parity.Arg[types.AdapterId](t, call, 0), "", nil, nil)
+			adapter, found := GetAdapter(parity.Arg[types.AdapterId](t, call, 0), "", nil)
 			if !found {
 				parity.Same(t, call, nil)
 				continue
 			}
 			parity.Same(t, call, string(adapter.Id))
 		case "resolveAdapter":
-			adapter, err := ResolveAdapter(types.AdapterId(parity.Arg[string](t, call, 0)), "", nil, nil)
+			adapter, err := ResolveAdapter(types.AdapterId(parity.Arg[string](t, call, 0)), "", nil)
 			parity.SameResult(t, call, string(adapter.Id), err)
 		default:
 			t.Fatalf("unknown parity function %q", call.Fn)

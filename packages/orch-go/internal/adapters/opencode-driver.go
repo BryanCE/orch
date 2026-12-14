@@ -108,7 +108,7 @@ func (c opencodeConnection) Open(ctx context.Context, open types.SessionOpen, ev
 	if err != nil {
 		return types.HeldSession{}, err
 	}
-	return driveSession(c.server, sessionID, cwd, c.launch, nil, events, c.openContext), nil
+	return driveSession(c.server, sessionID, cwd, c.launch, followNothing, events, c.openContext), nil
 }
 
 // opencodeTerminal attaches opencode's terminal program to the shared server.

@@ -8,7 +8,7 @@ For each line below: the switch in that function matches a closed set (a named e
 - Delete a `default:` that only hid values of the set. A switch over the set names every value and has no `default`.
 - When two or more skipped values do the same thing, list them in one `case A, B:`.
 - Check: `go run ./tools/typed 2>&1 | grep sumswitch` lists none of these lines.
-- Verify: `go build ./...` and `go vet` on the packages you touched. A compile error only in a package you did not touch is another agent's work in progress: report pending.
+- Verify: `go vet` on the packages you touched (a compile check; it writes no file). A compile error only in a package you did not touch is another agent's work in progress: report pending.
 
 Lines:
 - `internal/acp/session.go start: AcpOpenKind lacks AcpOpenKindExisting, AcpOpenKindResume`
@@ -41,7 +41,7 @@ For each line below: the switch in that function matches a closed set (a named e
 - Delete a `default:` that only hid values of the set. A switch over the set names every value and has no `default`.
 - When two or more skipped values do the same thing, list them in one `case A, B:`.
 - Check: `go run ./tools/typed 2>&1 | grep sumswitch` lists none of these lines.
-- Verify: `go build ./...` and `go vet` on the packages you touched. A compile error only in a package you did not touch is another agent's work in progress: report pending.
+- Verify: `go vet` on the packages you touched (a compile check; it writes no file). A compile error only in a package you did not touch is another agent's work in progress: report pending.
 
 Lines:
 - `internal/extensions/claude/hooks.go firstSet: Value lacks Record, boolValue, listValue, numberValue, textValue`

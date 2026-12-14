@@ -218,6 +218,7 @@ func StringOf(v *Value) string {
 		}
 		return strings.Join(parts, ",")
 	case Object:
+		return "[object Object]"
 	}
 	return "[object Object]"
 }

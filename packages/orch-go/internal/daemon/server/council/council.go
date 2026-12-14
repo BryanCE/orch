@@ -573,7 +573,7 @@ func reviewOutcome(ctx context.Context, db *store.Store, agentID string, review 
 
 // ScoreFinishedRun scores the review a finished run was asked for. A run that is no council round,
 // or one still going, is left alone. The score goes to the store and to the member's history.
-func ScoreFinishedRun(ctx context.Context, orchDir types.OrchDir, db *store.Store, book *presence.Book, run orchd.RunRecord, now time.Time) error {
+func ScoreFinishedRun(ctx context.Context, db *store.Store, book *presence.Book, run orchd.RunRecord, now time.Time) error {
 	if run.State != "done" && run.FinishedAt == nil {
 		return nil
 	}

@@ -204,7 +204,7 @@ func spawnedResult(ctx context.Context, state *server.DaemonState, settings spaw
 	harnesses := make([]orchd.HarnessTraits, 0, len(order))
 	for _, id := range order {
 		launched := launches[id]
-		adapter, err := admission.ResolveAdapterOrDie(string(id), state.PackageRoot(), state.Store.Get(), state.Presence)
+		adapter, err := admission.ResolveAdapterOrDie(string(id), state.PackageRoot(), state.Presence)
 		if err != nil {
 			return spawnResult{}, err
 		}
@@ -347,7 +347,7 @@ func executeHeadlessSpawn(ctx context.Context, state *server.DaemonState, deps D
 		// On another host, --dir names a directory there: nothing here is made or trusted for it.
 		cwd, worktree := settings.Cwd, (*types.AgentWorktree)(nil)
 		if plan.Form != nil {
-			adapter, err := admission.ResolveAdapterOrDie(string(plan.Adapter), state.PackageRoot(), db, state.Presence)
+			adapter, err := admission.ResolveAdapterOrDie(string(plan.Adapter), state.PackageRoot(), state.Presence)
 			if err != nil {
 				return spawnResult{}, err
 			}
@@ -477,7 +477,7 @@ func prepareAgents(ctx context.Context, state *server.DaemonState, deps Deps, se
 		if err != nil {
 			return fail(err)
 		}
-		adapter, err := admission.ResolveAdapterOrDie(string(plan.Adapter), state.PackageRoot(), state.Store.Get(), state.Presence)
+		adapter, err := admission.ResolveAdapterOrDie(string(plan.Adapter), state.PackageRoot(), state.Presence)
 		if err != nil {
 			return fail(err)
 		}
@@ -621,7 +621,7 @@ func launchPrepared(ctx context.Context, state *server.DaemonState, prepared []t
 
 // launchOne launches one prepared agent into the place that opened for it.
 func launchOne(ctx context.Context, state *server.DaemonState, item types.PreparedAgent, plan spawn.LocalSpawnAgentPlan, where launchContext) (orchd.SpawnCreatedAgent, error) {
-	adapter, err := admission.ResolveAdapterOrDie(string(plan.Adapter), state.PackageRoot(), state.Store.Get(), state.Presence)
+	adapter, err := admission.ResolveAdapterOrDie(string(plan.Adapter), state.PackageRoot(), state.Presence)
 	if err != nil {
 		return orchd.SpawnCreatedAgent{}, err
 	}
@@ -829,11 +829,11 @@ func SpawnAgents(ctx context.Context, state *server.DaemonState, deps Deps, para
 			return spawnResult{}, err
 		}
 	}
-	admitted, err := admission.AdmitSpawnModels(params, settingsFile, services.Models, state.PackageRoot(), db, state.Presence)
+	admitted, err := admission.AdmitSpawnModels(params, settingsFile, services.Models, state.PackageRoot(), state.Presence)
 	if err != nil {
 		return spawnResult{}, err
 	}
-	settings0, err := spawn.PlanSpawn(state.Backends, admitted, settingsFile, placement.MaySpawnBelow(caller.Depth, settingsFile.Fleet.MaxDepth), chosen, state.PackageRoot(), db, state.Presence)
+	settings0, err := spawn.PlanSpawn(state.Backends, admitted, settingsFile, placement.MaySpawnBelow(caller.Depth, settingsFile.Fleet.MaxDepth), chosen, state.PackageRoot(), state.Presence)
 	if err != nil {
 		return spawnResult{}, err
 	}
@@ -973,7 +973,7 @@ func growExistingTab(ctx context.Context, state *server.DaemonState, deps Deps, 
 		if err != nil {
 			return spawnResult{}, err
 		}
-		adapter, err := admission.ResolveAdapterOrDie(string(plan.Adapter), state.PackageRoot(), state.Store.Get(), state.Presence)
+		adapter, err := admission.ResolveAdapterOrDie(string(plan.Adapter), state.PackageRoot(), state.Presence)
 		if err != nil {
 			return spawnResult{}, err
 		}
@@ -1065,11 +1065,11 @@ func TileAgent(ctx context.Context, state *server.DaemonState, deps Deps, params
 		return result, nil
 	}
 	agent := params.Agent
-	adapter, err := admission.ResolveAdapterOrDie(string(agent.Harness), state.PackageRoot(), db, state.Presence)
+	adapter, err := admission.ResolveAdapterOrDie(string(agent.Harness), state.PackageRoot(), state.Presence)
 	if err != nil {
 		return wire.TileResult{}, err
 	}
-	model, err := admission.AdmitLaunchModel(settingsFile, types.AdapterId(agent.Harness), services.Models, agent.Model, state.PackageRoot(), db, state.Presence)
+	model, err := admission.AdmitLaunchModel(settingsFile, types.AdapterId(agent.Harness), services.Models, agent.Model, state.PackageRoot(), state.Presence)
 	if err != nil {
 		return wire.TileResult{}, err
 	}

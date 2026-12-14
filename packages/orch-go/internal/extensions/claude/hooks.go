@@ -79,7 +79,7 @@ func firstSet(raw *Record, keys ...string) Value {
 	for _, key := range keys {
 		switch raw.Get(key).(type) {
 		case nil, nullValue:
-		default:
+		case *Record, boolValue, listValue, numberValue, textValue:
 			return raw.Get(key)
 		}
 	}
@@ -117,6 +117,7 @@ func modelOf(raw *Record) *orchd.ModelRef {
 			provider = "anthropic"
 		}
 		return &orchd.ModelRef{Provider: provider, Id: id}
+	case boolValue, listValue, nullValue, numberValue:
 	}
 	return nil
 }

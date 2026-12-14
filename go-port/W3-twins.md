@@ -9,7 +9,7 @@ Module: packages/orch-go. Every pair below is `internal/<hand type> ~ internal/<
 - A pair that only shares a shape but means different things in the domain is a false twin: do not merge it. Note it as "false twin: <pair>: <one line why>" in your final report, and go on with the next pair. A false twin is not a stop.
 - No `any`, no casts, no `//nolint`. Do not edit `.golangci.yml`, any `*-baseline.json`, or `tools/`.
 - Check: `go run ./tools/twins` lists none of your pairs as a twin ("gone from the code; run -prune" is correct; I prune).
-- Verify: `go build ./...` and `go vet` on the packages you touched. A compile error only in a package you did not touch is another agent's work in progress: report pending.
+- Verify: `go vet` on the packages you touched (a compile check; it writes no file). A compile error only in a package you did not touch is another agent's work in progress: report pending.
 
 ## W1 Twins for lint-g1
 - `internal/types.AgentWorktree` ~ `internal/orchd.AgentWorktree`

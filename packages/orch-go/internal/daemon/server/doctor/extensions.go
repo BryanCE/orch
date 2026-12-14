@@ -34,7 +34,7 @@ func shippedBundleHashes(packageRoot, bundlePath string) (map[string]struct{}, [
 }
 
 // CheckExtensionStaleness verifies each harness's orch hooks are installed and target this checkout's shim.
-func CheckExtensionStaleness(ctx context.Context, orchDir types.OrchDir, db *store.Store, book *presence.Book, packageRoot, bundlePath string) (types.CheckResult, error) {
+func CheckExtensionStaleness(ctx context.Context, orchDir types.OrchDir, book *presence.Book, packageRoot, bundlePath string) (types.CheckResult, error) {
 	id, label := "extension-staleness", "Extension staleness"
 	if fault := presence.PresenceRootFault(orchDir); fault != nil {
 		return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusFail, Detail: *fault + "; remove it so orch can create the agents directory"}, nil

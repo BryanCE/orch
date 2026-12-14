@@ -281,6 +281,9 @@ func openSessionOn(ctx context.Context, server opencodeServer, open types.Sessio
 // terminalFollow moves the attached terminal program to a fresh session.
 type terminalFollow func(sessionID string) error
 
+// followNothing is the follow of a session that no terminal program attaches to.
+func followNothing(string) error { return nil }
+
 type sessionPending struct{ deliveryID, inboxID string }
 type streamNotice struct {
 	event  *serverEvent
@@ -876,10 +879,8 @@ func (l *opencodeAgentLink) Reset() func() error {
 		if err != nil {
 			return err
 		}
-		if s.follow != nil {
-			if err := s.follow(next); err != nil {
-				return err
-			}
+		if err := s.follow(next); err != nil {
+			return err
 		}
 		s.mu.Lock()
 		s.pending = nil

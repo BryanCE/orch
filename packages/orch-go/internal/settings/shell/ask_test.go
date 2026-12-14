@@ -122,7 +122,7 @@ func TestAskPromptsNeedATerminal(t *testing.T) {
 	if _, err := askMulti(context.Background(), askSession(nil), []string{"one"}, nil); !errors.Is(err, errNoTerminal) {
 		t.Fatalf("AskMulti error = %v", err)
 	}
-	if _, err := askValue(context.Background(), askSession(nil), "label", "", nil, nil); !errors.Is(err, errNoTerminal) {
+	if _, err := askValue(context.Background(), askSession(nil), "label", "", nil, blankRefusal("label")); !errors.Is(err, errNoTerminal) {
 		t.Fatalf("AskValue error = %v", err)
 	}
 }
@@ -200,7 +200,7 @@ func TestSubmittedText(t *testing.T) {
 
 func TestAskValueTakesTypedText(t *testing.T) {
 	terminal := scripted(typed("h"), typed("é"), typed("y"), named("return"))
-	answer, err := askValue(context.Background(), askSession(terminal), "url", "", nil, nil)
+	answer, err := askValue(context.Background(), askSession(terminal), "url", "", nil, blankRefusal("url"))
 	if err != nil || answer == nil || *answer != "héy" {
 		t.Fatalf("answer = %v, err %v", answer, err)
 	}
@@ -208,12 +208,12 @@ func TestAskValueTakesTypedText(t *testing.T) {
 
 func TestAskValueEditsTheLine(t *testing.T) {
 	terminal := scripted(named("backspace"), named("left"), named("delete"), typed("X"), named("home"), typed("<"), named("end"), typed(">"), named("return"))
-	answer, err := askValue(context.Background(), askSession(terminal), "url", "abcd", nil, nil)
+	answer, err := askValue(context.Background(), askSession(terminal), "url", "abcd", nil, blankRefusal("url"))
 	if err != nil || answer == nil || *answer != "<abX>" {
 		t.Fatalf("answer = %v, err %v", answer, err)
 	}
 	terminal = scripted(named("ctrl+u"), typed("z"), named("return"))
-	answer, err = askValue(context.Background(), askSession(terminal), "url", "abcd", nil, nil)
+	answer, err = askValue(context.Background(), askSession(terminal), "url", "abcd", nil, blankRefusal("url"))
 	if err != nil || answer == nil || *answer != "z" {
 		t.Fatalf("ctrl+u answer = %v, err %v", answer, err)
 	}
@@ -221,7 +221,7 @@ func TestAskValueEditsTheLine(t *testing.T) {
 
 func TestAskValueRefusesABlankValueAndShowsWhy(t *testing.T) {
 	terminal := scripted(named("return"), typed("v"), named("return"))
-	answer, err := askValue(context.Background(), askSession(terminal), "url", "", nil, nil)
+	answer, err := askValue(context.Background(), askSession(terminal), "url", "", nil, blankRefusal("url"))
 	if err != nil || answer == nil || *answer != "v" {
 		t.Fatalf("answer = %v, err %v", answer, err)
 	}
@@ -232,7 +232,7 @@ func TestAskValueRefusesABlankValueAndShowsWhy(t *testing.T) {
 
 func TestAskValueRefusesAPrefilledLineNobodyTypedInto(t *testing.T) {
 	terminal := scripted(named("return"), named("escape"))
-	answer, err := askValue(context.Background(), askSession(terminal), "url", "https://example.test", nil, nil)
+	answer, err := askValue(context.Background(), askSession(terminal), "url", "https://example.test", nil, blankRefusal("url"))
 	if err != nil || answer != nil {
 		t.Fatalf("answer = %v, err %v", answer, err)
 	}
@@ -262,7 +262,7 @@ func TestAskValueUsesTheRefusalItIsGiven(t *testing.T) {
 
 func TestAskValueIsNilOnCancel(t *testing.T) {
 	terminal := scripted(typed("a"), named("escape"))
-	answer, err := askValue(context.Background(), askSession(terminal), "url", "", nil, nil)
+	answer, err := askValue(context.Background(), askSession(terminal), "url", "", nil, blankRefusal("url"))
 	if err != nil || answer != nil {
 		t.Fatalf("answer = %v, err %v", answer, err)
 	}

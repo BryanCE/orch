@@ -27,6 +27,9 @@ type targetPlace struct {
 // closeWarn reports an unknown backend for a close target.
 type closeWarn func(address string, backendID *string)
 
+// ignoreWarn is the warn of a close that reports no unknown backend.
+func ignoreWarn(string, *string) {}
+
 // hereTarget is the machine-specific half of an agent this orchd runs: its pane, and the launch identity from its process interval.
 func hereTarget(ctx context.Context, db *store.Store, agent types.HereAgent) (targetPlace, error) {
 	pane, err := db.PaneOf(ctx, agent)
@@ -97,7 +100,7 @@ func closeTargetAt(ctx context.Context, backends *registry.Registry, address, na
 			backend = registered
 		}
 	}
-	if here && backend == nil && warn != nil {
+	if here && backend == nil {
 		warn(address, place.BackendID)
 	}
 	var paneState *bool
@@ -180,10 +183,10 @@ func CloseTargetOfAgent(ctx context.Context, backends *registry.Registry, db *st
 	return &target, nil
 }
 
-func namedCloseTargets(ctx context.Context, backends *registry.Registry, orchDir types.OrchDir, db *store.Store, book *presence.Book, settings types.OrchSettings, credential orchd.Caller, positional []string, linked map[orchd.HostId]store.LinkedHost) ([]orchd.CloseTarget, error) {
+func namedCloseTargets(ctx context.Context, backends *registry.Registry, db *store.Store, book *presence.Book, settings types.OrchSettings, credential orchd.Caller, positional []string, linked map[orchd.HostId]store.LinkedHost) ([]orchd.CloseTarget, error) {
 	result := make([]orchd.CloseTarget, 0, len(positional))
 	for _, targetName := range positional {
-		resolved, err := LifecycleResolutionFor(ctx, backends, orchDir, db, book, settings, credential, targetName)
+		resolved, err := LifecycleResolutionFor(ctx, backends, db, book, settings, credential, targetName)
 		if err != nil {
 			return nil, err
 		}
@@ -199,7 +202,7 @@ func namedCloseTargets(ctx context.Context, backends *registry.Registry, orchDir
 		if name == nil || *name == "" {
 			name = &resolved.Key
 		}
-		target, err := closeTargetAt(ctx, backends, resolved.Key, *name, place, nil)
+		target, err := closeTargetAt(ctx, backends, resolved.Key, *name, place, ignoreWarn)
 		if err != nil {
 			return nil, err
 		}
@@ -221,7 +224,7 @@ func namedCloseTargets(ctx context.Context, backends *registry.Registry, orchDir
 }
 
 // CloseTargetsFor resolves command-line close targets through the daemon's lifecycle seam.
-func CloseTargetsFor(ctx context.Context, backends *registry.Registry, orchDir types.OrchDir, db *store.Store, book *presence.Book, settings types.OrchSettings, credential orchd.Caller, positional []string, all bool, warn closeWarn) (orchd.CloseTargetsResult, error) {
+func CloseTargetsFor(ctx context.Context, backends *registry.Registry, db *store.Store, book *presence.Book, settings types.OrchSettings, credential orchd.Caller, positional []string, all bool, warn closeWarn) (orchd.CloseTargetsResult, error) {
 	self, err := selfid.SelfIdentityOf(ctx, db, credential)
 	if err != nil {
 		return orchd.CloseTargetsResult{}, err
@@ -239,7 +242,7 @@ func CloseTargetsFor(ctx context.Context, backends *registry.Registry, orchDir t
 	if err != nil {
 		return orchd.CloseTargetsResult{}, err
 	}
-	named, err := namedCloseTargets(ctx, backends, orchDir, db, book, settings, credential, positional, linked)
+	named, err := namedCloseTargets(ctx, backends, db, book, settings, credential, positional, linked)
 	if err != nil {
 		return orchd.CloseTargetsResult{}, err
 	}

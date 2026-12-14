@@ -1,6 +1,4 @@
 [
-  "internal/adapters/opencode-driver.go -> DriveSession(follow)",
-  "internal/apigen/settings-values.go -> g.structOf(keep)",
   "internal/backends/headless/index.go -> backends.SignalOtherProcess(signalProcess)",
   "internal/backends/herdr/hud.go -> CreateHerdrCli(now)",
   "internal/backends/herdr/index.go -> CreateHerdrCli(now)",
@@ -10,19 +8,5 @@
   "internal/backends/tmux/cli.go -> backends.RunTool(sleep)",
   "internal/backends/tool-exec.go -> RunTool(observe)",
   "internal/backends/tool-exec.go -> RunTool(sleep)",
-  "internal/commands/index/council.go -> settings.ProjectSettings(read)",
-  "internal/commands/status/live.go -> client.SubscribeEvents(onRefused)",
-  "internal/daemon/client/wire.go -> decodeScan(onEnd)",
-  "internal/daemon/client/wire.go -> scanLines(onEnd)",
-  "internal/daemon/server/handlers/streams.go -> backends.SignalOtherProcess(signalProcess)",
-  "internal/daemon/server/rpc.go -> answerWritten(written)",
-  "internal/daemon/server/rpc.go -> s.failRequest(written)",
-  "internal/daemon/server/rpc.go -> w.WriteThen(written)",
-  "internal/entities/close-targets.go -> CloseTargetAt(warn)",
-  "internal/settings/manager.go -> mergedLoaderOf(read)",
-  "internal/settings/shell/ask.go -> runObservedPrompt(observe)",
-  "internal/settings/shell/prompt.go -> AskValue(refusal)",
-  "internal/settings/shell/sinks.go -> AskValue(refusal)",
-  "internal/setup/io.go -> tui.Input(refusal)",
-  "internal/tui/prompt.go -> Run(observe)"
+  "internal/daemon/server/handlers/streams.go -> backends.SignalOtherProcess(signalProcess)"
 ]

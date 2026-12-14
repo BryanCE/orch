@@ -39,7 +39,7 @@ func HarnessCatalogues(ctx context.Context, state *server.DaemonState, params wi
 		group.Add(1)
 		go func() {
 			defer group.Done()
-			adapter, err := adapters.ResolveAdapter(id, state.PackageRoot(), state.Store.Get(), state.Presence)
+			adapter, err := adapters.ResolveAdapter(id, state.PackageRoot(), state.Presence)
 			if err != nil {
 				failures[index] = err
 				return
@@ -85,7 +85,7 @@ func RefreshCatalogues(ctx context.Context, state *server.DaemonState, params wi
 		}
 		return answer, nil
 	}
-	if err := adapters.RefreshAdapterCatalogues(ctx, state.Services.Models, state.PackageRoot(), state.Store.Get(), state.Presence); err != nil {
+	if err := adapters.RefreshAdapterCatalogues(ctx, state.Services.Models, state.PackageRoot(), state.Presence); err != nil {
 		return wire.CatalogueRefreshResult{}, err
 	}
 	return wire.CatalogueRefreshResult{Ok: true}, nil
@@ -101,7 +101,7 @@ func SyncHarnessFiles(ctx context.Context, state *server.DaemonState) (wire.Harn
 	if err != nil {
 		return wire.HarnessFilesSyncResult{}, err
 	}
-	written, err := adapters.SyncAdapterSettingsFiles(state.Directory, settings, state.PackageRoot(), state.Store.Get(), state.Presence)
+	written, err := adapters.SyncAdapterSettingsFiles(state.Directory, settings, state.PackageRoot(), state.Presence)
 	if err != nil {
 		return wire.HarnessFilesSyncResult{}, err
 	}

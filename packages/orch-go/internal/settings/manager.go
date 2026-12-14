@@ -145,7 +145,7 @@ func ProjectViewSettingsManager(directory string, global types.SettingsManager) 
 		manager.forget()
 		return nil
 	}
-	manager.load = mergedLoaderOf(directory, global, nil)
+	manager.load = mergedLoaderOf(directory, global, ReadProjectFile)
 	return manager
 }
 

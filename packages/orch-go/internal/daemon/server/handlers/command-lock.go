@@ -62,7 +62,7 @@ func seconds(ms int64) string {
 	return fmt.Sprintf("%ds", int64(math.Round(float64(ms)/float64(units.MSPerSecond))))
 }
 
-func lockStateOf(ctx context.Context, db *store.Store, book *presence.Book, agent string) (*orchd.AgentState, error) {
+func lockStateOf(ctx context.Context, book *presence.Book, agent string) (*orchd.AgentState, error) {
 	entry, err := book.PresenceEntry(ctx, agent)
 	if err != nil {
 		return nil, err
@@ -130,7 +130,7 @@ func blockedVerdict(state *server.DaemonState, ctx context.Context, db *store.St
 	}
 	var lockState *orchd.AgentState
 	if agent != nil {
-		lockState, err = lockStateOf(ctx, db, book, *agent)
+		lockState, err = lockStateOf(ctx, book, *agent)
 		if err != nil {
 			return wire.CommandLockResult{}, err
 		}
@@ -294,7 +294,7 @@ func ruleLock(state *server.DaemonState, ctx context.Context, db *store.Store, b
 		return wire.CommandLockResult{}, err
 	}
 	if agent != nil {
-		state, err := lockStateOf(ctx, db, book, *agent)
+		state, err := lockStateOf(ctx, book, *agent)
 		if err != nil {
 			return wire.CommandLockResult{}, err
 		}

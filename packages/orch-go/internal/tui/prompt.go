@@ -54,8 +54,11 @@ type Screen struct {
 	Inline bool
 }
 
+// IgnoreKey is the observe of a prompt that sees no key before its handler does.
+func IgnoreKey(Key) {}
+
 // Run draws the frame render makes, then hands each key to handle until handle submits the prompt
-// or escape, ctrl+c or the end of input cancels it. observe, when set, gets every key first, escape
+// or escape, ctrl+c or the end of input cancels it. observe gets every key first, escape
 // and ctrl+c included, as @clack/core's key event does. It reports whether the prompt was cancelled.
 func Run(ctx context.Context, screen Screen, render func(phase Phase) string, observe func(key Key), handle func(key Key) Action) (bool, error) {
 	terminal := screen.Terminal
@@ -83,9 +86,7 @@ func Run(ctx context.Context, screen Screen, render func(phase Phase) string, ob
 		if err != nil {
 			return false, err
 		}
-		if observe != nil {
-			observe(key)
-		}
+		observe(key)
 		if key.Name == "escape" || key.Name == "ctrl+c" {
 			finish(Cancelled)
 			return true, nil
@@ -201,7 +202,7 @@ func Select(ctx context.Context, screen Screen, choices []string, initial *strin
 			}
 		}
 	}
-	cancelled, err := Run(ctx, screen, func(phase Phase) string { return render(phase, cursor) }, nil, func(key Key) Action {
+	cancelled, err := Run(ctx, screen, func(phase Phase) string { return render(phase, cursor) }, IgnoreKey, func(key Key) Action {
 		if key.Name == "return" {
 			return Submit
 		}
@@ -235,7 +236,7 @@ func MultiSelect(ctx context.Context, screen Screen, choices []string, disabled 
 		cursor = move(cursor, 1)
 	}
 	selected := append([]string{}, initial...)
-	cancelled, err := Run(ctx, screen, func(phase Phase) string { return render(phase, cursor, selected) }, nil, func(key Key) Action {
+	cancelled, err := Run(ctx, screen, func(phase Phase) string { return render(phase, cursor, selected) }, IgnoreKey, func(key Key) Action {
 		switch {
 		case key.Name == "return":
 			return Submit
@@ -310,8 +311,11 @@ func withText(line []rune, cursor int, text string) []rune {
 	return append(append(append([]rune{}, line[:cursor]...), typed...), line[cursor:]...)
 }
 
+// AcceptAll is the refusal of an input that accepts every value.
+func AcceptAll(string) *string { return nil }
+
 // Input asks for one line of text, starting from initial. refusal says why a value is not accepted,
-// or nil when it is; a nil refusal accepts every value. Until a key edits the line, Enter submits
+// or nil when it is. Until a key edits the line, Enter submits
 // the empty value, as @clack/core's TextPrompt does. render draws the line with the cursor in it
 // and the refusal shown, when the last Enter was refused. Nil on cancel.
 func Input(ctx context.Context, screen Screen, initial string, refusal func(value string) *string, render func(phase Phase, line string, cursor int, problem *string) string) (*string, error) {
@@ -326,7 +330,7 @@ func Input(ctx context.Context, screen Screen, initial string, refusal func(valu
 			shown = &problem
 		}
 		return render(phase, string(line), cursor, shown)
-	}, nil, func(key Key) Action {
+	}, IgnoreKey, func(key Key) Action {
 		failed = false
 		switch key.Name {
 		case "return":
@@ -334,12 +338,10 @@ func Input(ctx context.Context, screen Screen, initial string, refusal func(valu
 			if typed {
 				value = string(line)
 			}
-			if refusal != nil {
-				if message := refusal(value); message != nil {
-					failed = true
-					problem = *message
-					return Continue
-				}
+			if message := refusal(value); message != nil {
+				failed = true
+				problem = *message
+				return Continue
 			}
 			return Submit
 		case "backspace":
@@ -526,7 +528,7 @@ func Autocomplete(ctx context.Context, screen Screen, options []Option, initial 
 		}
 	}
 	hold()
-	cancelled, err := Run(ctx, screen, func(phase Phase) string { return render(phase, state.view()) }, nil, func(key Key) Action {
+	cancelled, err := Run(ctx, screen, func(phase Phase) string { return render(phase, state.view()) }, IgnoreKey, func(key Key) Action {
 		if key.Name == "return" {
 			if state.focused() == nil {
 				return Continue
@@ -554,7 +556,7 @@ func Autocomplete(ctx context.Context, screen Screen, options []Option, initial 
 // space right after up or down; otherwise space types. Enter takes what is checked. Nil on cancel.
 func AutocompleteMulti(ctx context.Context, screen Screen, options []Option, initial []string, render func(phase Phase, view AutocompleteView) string) ([]string, error) {
 	state := newAutocomplete(options, nil, initial)
-	cancelled, err := Run(ctx, screen, func(phase Phase) string { return render(phase, state.view()) }, nil, func(key Key) Action {
+	cancelled, err := Run(ctx, screen, func(phase Phase) string { return render(phase, state.view()) }, IgnoreKey, func(key Key) Action {
 		switch {
 		case key.Name == "return":
 			return Submit

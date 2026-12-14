@@ -63,13 +63,13 @@ type ReviewOutcomeProblemValue struct {
 
 func (ReviewOutcomeProblemValue) Kind() reviewOutcomeKind { return ReviewOutcomeProblem }
 
-// councilStopMode controls how a council stops, declared once in orchd.
-type councilStopMode = orchd.CouncilStopKind
+// CouncilStopMode controls how a council stops, declared once in orchd.
+type CouncilStopMode = orchd.CouncilStopKind
 
-// Values of councilStopMode.
+// Values of CouncilStopMode.
 const (
 	CouncilStopModeRounds = orchd.CouncilStopKindRounds
-	councilStopModeScore  = orchd.CouncilStopKindScore
+	CouncilStopModeScore  = orchd.CouncilStopKindScore
 )
 
 // CouncilContext controls whether a member keeps its conversation between rounds, declared once in orchd.

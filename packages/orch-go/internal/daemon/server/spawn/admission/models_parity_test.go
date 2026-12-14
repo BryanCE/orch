@@ -36,7 +36,7 @@ func TestAdmitLaunchModelParity(t *testing.T) {
 				}
 				harness := parity.Arg[string](t, call, 1)
 				model := parity.Arg[string](t, call, 2)
-				got, err := admission.AdmitLaunchModel(settings, types.AdapterId(harness), parityModelCatalogue{}, model, state.PackageRoot(), state.Store.Get(), state.Presence)
+				got, err := admission.AdmitLaunchModel(settings, types.AdapterId(harness), parityModelCatalogue{}, model, state.PackageRoot(), state.Presence)
 				parity.SameResult(t, call, got, err)
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)

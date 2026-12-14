@@ -13,7 +13,7 @@ func TestSettingsConstantsParity(t *testing.T) {
 			case "MAIL_DELIVERIES":
 				parity.Same(t, call, []MailDelivery{MailDeliveryPrompt, MailDeliveryPromptUnlessFocused, MailDeliveryEvents})
 			case "UPDATE_CHANNELS":
-				parity.Same(t, call, []updateChannel{UpdateChannelStable, UpdateChannelBeta})
+				parity.Same(t, call, []UpdateChannel{UpdateChannelStable, UpdateChannelBeta})
 			case "NOTIFICATION_POSITIONS":
 				parity.Same(t, call, []NotificationPosition{
 					notificationPositionTopLeft,

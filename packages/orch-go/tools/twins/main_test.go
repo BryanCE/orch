@@ -8,9 +8,9 @@ import (
 	"testing"
 )
 
-const generatedSource = "package orchd\n\ntype Host struct {\n\tDest string `json:\"dest\"`\n\tName string `json:\"name\"`\n\tPort *int64 `json:\"port,omitempty\"`\n\tUser string `json:\"user\"`\n\tSeen int64 `json:\"seen\"`\n}\n"
+const generatedSource = "package orchd\n\ntype HostOs string\n\nconst (\n\tHostOsLinux HostOs = \"linux\"\n\tHostOsWindows HostOs = \"windows\"\n)\n\ntype Host struct {\n\tDest string `json:\"dest\"`\n\tName string `json:\"name\"`\n\tPort *int64 `json:\"port,omitempty\"`\n\tUser string `json:\"user\"`\n\tSeen int64 `json:\"seen\"`\n}\n"
 
-const handSource = "package types\n\ntype Host = orchd.Host\n\ntype LinkedHost struct {\n\tDest string `json:\"dest\"`\n\tName string `json:\"name\"`\n\tPort int64 `json:\"port\"`\n\tUser string `json:\"user\"`\n\tSeen int64 `json:\"seen\"`\n}\n\ntype Lane struct {\n\tName string `json:\"name\"`\n\tDest string `json:\"dest\"`\n\tDepth int `json:\"depth\"`\n\tOwner string `json:\"owner\"`\n}\n\ntype Pair struct {\n\tDest string `json:\"dest\"`\n\tName string `json:\"name\"`\n}\n"
+const handSource = "package types\n\ntype HostOs string\n\nconst (\n\tHostOsLinux HostOs = \"linux\"\n\tHostOsWindows HostOs = \"windows\"\n)\n\ntype Host = orchd.Host\n\ntype LinkedHost struct {\n\tDest string `json:\"dest\"`\n\tName string `json:\"name\"`\n\tPort int64 `json:\"port\"`\n\tUser string `json:\"user\"`\n\tSeen int64 `json:\"seen\"`\n}\n\ntype Lane struct {\n\tName string `json:\"name\"`\n\tDest string `json:\"dest\"`\n\tDepth int `json:\"depth\"`\n\tOwner string `json:\"owner\"`\n}\n\ntype Pair struct {\n\tDest string `json:\"dest\"`\n\tName string `json:\"name\"`\n}\n"
 
 func writeModule(t *testing.T) string {
 	t.Helper()
@@ -32,8 +32,11 @@ func TestAHandStructWithTheKeysOfAGeneratedOneIsATwin(t *testing.T) {
 	var out bytes.Buffer
 	code := check(root, "twins-baseline.json", false, &out)
 	printed := out.String()
-	if code != 1 || !strings.Contains(printed, "check:twins FAIL internal/types.LinkedHost ~ internal/orchd.Host: 100% of the keys are the same. Declare `type LinkedHost = orchd.Host`") {
+	if code != 1 || !strings.Contains(printed, "check:twins FAIL internal/types.LinkedHost ~ internal/orchd.Host: 100% of the keys are the same. Delete LinkedHost; every use takes orchd.Host, with no alias.") {
 		t.Fatalf("the twin fails: %d %s", code, printed)
+	}
+	if !strings.Contains(printed, "check:twins FAIL internal/types.HostOs ~ internal/orchd.HostOs: 100% of the values are the same.") {
+		t.Errorf("the enum twin fails: %s", printed)
 	}
 	for _, spared := range []string{"Lane", "Pair", "types.Host "} {
 		if strings.Contains(printed, spared) {

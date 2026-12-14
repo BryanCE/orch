@@ -1,6 +1,7 @@
 package presence_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
 	"testing"
 	"time"
 
@@ -16,25 +17,23 @@ import (
 // gap, such as a bridge that reports the moment its agent starts, gets the agent's presence and no error.
 func TestAReaderBetweenCommitAndPlacementGetsThePresence(t *testing.T) {
 	ctx := t.Context()
-	db, err := store.Open(ctx, t.TempDir(), time.Second)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
+	dir := t.TempDir()
+	handle := storetest.Handle(t, dir)
+	db := handle.Get()
 	here, err := hosts.HostIdentity()
 	if err != nil {
 		t.Fatal(err)
 	}
-	book := presence.NewBook(func(error) {})
+	book := presence.NewBook(handle, types.OrchDir(dir), func(error) {})
 	var read *types.PresenceEntry
 	var readErr error
 	// Registered before the presence loads, this listener runs before the presence's own: inside the gap.
 	db.OnAgentRefreshed(func(agentID string) {
 		if read == nil && readErr == nil {
-			read, readErr = book.PresenceEntry(ctx, db, agentID)
+			read, readErr = book.PresenceEntry(ctx, agentID)
 		}
 	})
-	if _, err := book.PresenceList(ctx, db); err != nil {
+	if _, err := book.PresenceList(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := registration.RegisterSpawnedAgent(ctx, db, types.SpawnRegistration{

@@ -425,7 +425,7 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 		state.Services.Logger.Error("store.write-failed", orchlog.Text("error", util.ErrorMessage(err)))
 	})
 	db.Get().OnRunUpserted(func(upserted *store.Store, record proto.RunRecord) {
-		if err := servercouncil.ScoreFinishedRun(ctx, directory, upserted, book, record, time.Now()); err != nil {
+		if err := servercouncil.ScoreFinishedRun(ctx, upserted, book, record, time.Now()); err != nil {
 			warnOf(state.Services.Logger, "council.score-failed", err)
 		}
 	})
@@ -496,7 +496,7 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 
 	// orchd gates every spawn on the catalogues; reading them at boot keeps that gate off the
 	// harness binaries, and re-stamps whatever went stale while no daemon was running.
-	adapters.WarmAdapterCatalogues(workCtx, state.Services.Models, root, db.Get(), book)
+	adapters.WarmAdapterCatalogues(workCtx, state.Services.Models, root, book)
 
 	// Each subsystem that holds something a setting shaped is told of the change and applies it at
 	// once. The rest read the handler's held state when they act.
@@ -560,7 +560,7 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 		}
 		modelChoices = nextChoices
 		go func() {
-			if err := adapters.RefreshAdapterCatalogues(workCtx, state.Services.Models, root, db.Get(), book); err != nil {
+			if err := adapters.RefreshAdapterCatalogues(workCtx, state.Services.Models, root, book); err != nil {
 				state.Services.Logger.Warn("models.refresh-failed", orchlog.Text("error", util.ErrorMessage(err)))
 			}
 		}()
@@ -569,7 +569,7 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 		return nil, err
 	}
 
-	paintPane := server.CreatePanePainter(ctx, backends, directory, db.Get(), book)
+	paintPane := server.CreatePanePainter(ctx, backends, db.Get(), book)
 	publishPresenceEvent := func(event proto.NotifyEvent) {
 		fields, err := presenceEventOf(event)
 		if err != nil {

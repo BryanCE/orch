@@ -1,5 +1,5 @@
-// Command twins finds each hand-written struct that restates a generated one: the same JSON keys, declared
-// a second time. The twins that predate the gate live in twins-baseline.json, which only shrinks.
+// Command twins finds each hand-written struct or enum that restates a generated one: the same JSON keys,
+// or the same constant values, declared a second time. The twins that predate the gate live in twins-baseline.json, which only shrinks.
 package main
 
 import (
@@ -30,11 +30,18 @@ const (
 	sharedPercent = 80
 )
 
-// shape is one struct declaration: where it is, its name and its JSON keys, sorted.
+// shape is one struct or enum declaration: where it is, its name, and its JSON keys or constant values,
+// sorted.
 type shape struct {
 	dir  string
 	name string
 	keys []string
+}
+
+// shapes is the struct and the enum declarations of a set of files.
+type shapes struct {
+	structs []shape
+	enums   []shape
 }
 
 func (s shape) label() string { return s.dir + "." + s.name }
@@ -48,7 +55,7 @@ func main() {
 
 // check runs the rule on the module at root, writes its findings to out, and returns the exit code.
 func check(root string, baselinePath string, prune bool, out io.Writer) int {
-	hand, generated, err := shapes(root)
+	hand, generated, err := shapesUnder(root)
 	if err != nil {
 		fmt.Fprintf(out, "check:twins FAIL %v\n", err)
 		return 1
@@ -56,7 +63,8 @@ func check(root string, baselinePath string, prune bool, out io.Writer) int {
 	if !filepath.IsAbs(baselinePath) {
 		baselinePath = filepath.Join(root, baselinePath)
 	}
-	found := twins(hand, generated)
+	found := append(twins(hand.structs, generated.structs, "keys"), twins(hand.enums, generated.enums, "values")...)
+	slices.SortFunc(found, func(a, b gate.Finding) int { return strings.Compare(a.Key, b.Key) })
 	return gate.Run(out, gate.Report{
 		Tool:     "twins",
 		Path:     baselinePath,
@@ -67,9 +75,9 @@ func check(root string, baselinePath string, prune bool, out io.Writer) int {
 	}, prune)
 }
 
-// shapes is each struct with JSON keys under root's scanned directory, split into the hand-written ones
-// and the generated ones. Test files hold neither.
-func shapes(root string) (hand, generated []shape, err error) {
+// shapesUnder is each struct with JSON keys and each enum under root's scanned directory, split into the
+// hand-written ones and the generated ones. Test files hold neither.
+func shapesUnder(root string) (hand, generated shapes, err error) {
 	err = filepath.WalkDir(filepath.Join(root, scanned), func(path string, entry fs.DirEntry, err error) error {
 		if err != nil || entry.IsDir() || !strings.HasSuffix(path, ".go") || loader.IsTest(path) {
 			return err
@@ -82,11 +90,12 @@ func shapes(root string) (hand, generated []shape, err error) {
 		if err != nil {
 			return err
 		}
+		target := &generated
 		if loader.HandWritten(path) {
-			hand = append(hand, structsOf(parsed, dir)...)
-		} else {
-			generated = append(generated, structsOf(parsed, dir)...)
+			target = &hand
 		}
+		target.structs = append(target.structs, structsOf(parsed, dir)...)
+		target.enums = append(target.enums, enumsOf(parsed, dir)...)
 		return nil
 	})
 	return hand, generated, err
@@ -106,6 +115,39 @@ func structsOf(file *ast.File, dir string) []shape {
 		}
 		return true
 	})
+	return found
+}
+
+// enumsOf is each named type of file with at least two typed string constants, keyed by its constant values.
+func enumsOf(file *ast.File, dir string) []shape {
+	values := map[string][]string{}
+	for _, declaration := range file.Decls {
+		group, ok := declaration.(*ast.GenDecl)
+		if !ok || group.Tok != token.CONST {
+			continue
+		}
+		for _, spec := range group.Specs {
+			constant, isValue := spec.(*ast.ValueSpec)
+			if !isValue || len(constant.Values) != 1 {
+				continue
+			}
+			named, isNamed := constant.Type.(*ast.Ident)
+			literal, isLiteral := constant.Values[0].(*ast.BasicLit)
+			if !isNamed || !isLiteral || literal.Kind != token.STRING {
+				continue
+			}
+			if text, err := strconv.Unquote(literal.Value); err == nil {
+				values[named.Name] = append(values[named.Name], text)
+			}
+		}
+	}
+	found := []shape{}
+	for name, keys := range values {
+		if len(keys) >= 2 {
+			slices.Sort(keys)
+			found = append(found, shape{dir: dir, name: name, keys: keys})
+		}
+	}
 	return found
 }
 
@@ -129,9 +171,9 @@ func jsonKeys(structure *ast.StructType) []string {
 	return keys
 }
 
-// twins is one finding for each hand-written struct that shares enough keys with a generated one, paired
-// with the generated struct it shares the most with.
-func twins(hand, generated []shape) []gate.Finding {
+// twins is one finding for each hand-written shape that shares enough keys with a generated one, paired
+// with the generated shape it shares the most with. noun names what the keys are in the report.
+func twins(hand, generated []shape, noun string) []gate.Finding {
 	found := []gate.Finding{}
 	for _, written := range hand {
 		closest, percent := shape{}, 0
@@ -144,9 +186,8 @@ func twins(hand, generated []shape) []gate.Finding {
 			continue
 		}
 		key := written.label() + " ~ " + closest.label()
-		found = append(found, gate.Finding{Key: key, Message: fmt.Sprintf("%s: %d%% of the keys are the same. Declare `type %s = %s.%s` and delete the struct. Never add it to the baseline.", key, percent, written.name, filepath.Base(closest.dir), closest.name)})
+		found = append(found, gate.Finding{Key: key, Message: fmt.Sprintf("%s: %d%% of the %s are the same. Delete %s; every use takes %s.%s, with no alias. Never add it to the baseline.", key, percent, noun, written.name, filepath.Base(closest.dir), closest.name)})
 	}
-	slices.SortFunc(found, func(a, b gate.Finding) int { return strings.Compare(a.Key, b.Key) })
 	return found
 }
 

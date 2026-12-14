@@ -10,7 +10,7 @@ import (
 )
 
 // IsOrphan reports whether an agent has a spawner and no live holder. A root, like a terminal or a harness session, is never one.
-func IsOrphan(ctx context.Context, probe processidentity.InstanceProbe, db *store.Store, agent types.AgentRow) (bool, error) {
+func IsOrphan(ctx context.Context, liveness *processplace.Liveness, db *store.Store, agent types.AgentRow) (bool, error) {
 	if agent.SpawnedBy == nil {
 		return false, nil
 	}
@@ -25,19 +25,19 @@ func IsOrphan(ctx context.Context, probe processidentity.InstanceProbe, db *stor
 	if err != nil {
 		return false, err
 	}
-	live, err := processplace.RecordedProcessIsLive(probe, ctx, db, lease.OrchID, linked)
+	live, err := liveness.AgentIsLive(ctx, lease.OrchID, linked)
 	return !live, err
 }
 
 // OrphanAgents returns every live orphan, by id.
-func OrphanAgents(ctx context.Context, probe processidentity.InstanceProbe, db *store.Store) ([]types.UnleasedAgent, error) {
+func OrphanAgents(ctx context.Context, liveness *processplace.Liveness, db *store.Store) ([]types.UnleasedAgent, error) {
 	agents, err := db.LiveAgents(ctx)
 	if err != nil {
 		return nil, err
 	}
 	orphans := make([]types.UnleasedAgent, 0)
 	for _, agent := range agents {
-		orphan, err := IsOrphan(ctx, probe, db, agent)
+		orphan, err := IsOrphan(ctx, liveness, db, agent)
 		if err != nil {
 			return nil, err
 		}

@@ -2,7 +2,7 @@
 
 Goal: `bun check` passes on the tree as it is, every baseline states the code, and `todo.md` states the tree. Then stop.
 
-`bun check` is the one check for the workspace: TypeScript, Go, garm and the laws. `bun run check:go:changed` is its fast Go part for the edit loop: the type check, each guard, and the tests of the packages you changed.
+`bun check` is the one check: TypeScript, Go, garm and the laws. Run no other check.
 
 Your section is the first one below with an open box. Work only in that section. Tick a box when its command prints what the box says.
 
@@ -17,46 +17,25 @@ Read these at every reminder, before the next edit.
 - **A test follows the code, except on behaviour.** A test that fails on a renamed name or a changed constructor changes to fit the code. A test that fails on an assertion keeps its assertion, and the code changes. A parity test and its case file are always the truth.
 - **A fix touches the lines the error names and what those lines force.** Other sessions edit this tree: read a file again before each edit.
 - **Two possible fixes means Open.** When a fix has two shapes, or needs a new type or a removed test, write one line under Open at the end of this file and take the next error.
-- **Frozen files:** `*.gen.go`, `.golangci.yml`, parity case files. `*-baseline.json` changes only through the land and prune commands in S4. `tools/` stays as it is.
+- **Frozen files:** `*.gen.go`, `.golangci.yml`, parity case files. `*-baseline.json` changes only through a command that `bun check` prints, and the two land commands in S1. `tools/` stays as it is.
 - **A check passes because the code is right.** The code carries no `//nolint`, no new `any`, no new type assertion, no `t.Skip`, no new pointer field.
 - **One commit per section**, when every box of the section is ticked. The message states what holds now, such as "Production code compiles".
 
-## S1. Production code compiles
+## S1. `bun check` passes
 
-Command: `go -C packages/orch-go build ./...` (it writes no binary).
+Command: `bun check`
 
-Go prints ten errors for each package and skips every package that imports a broken one, so the list grows after a fix. Start with a failed package whose imports all compile.
+It is the one check. Its Go part ends with one line that starts `check NEXT:`. That line names the one piece of work: first the module compiles, then the tests pass, then each guard in turn. Do that line, run `bun check` again, and repeat.
 
-- [ ] The command prints nothing.
+- A guard line that says `run <command>` gives the exact command to run. Run it.
+- Two linters hold no baseline line yet: `cyclop` and `depguard`. When the lint guard names them, run `go -C packages/orch-go run ./tools/lint -land cyclop` and `go -C packages/orch-go run ./tools/lint -land depguard`, one time each.
+- `TestOrchdRunsAHeadlessAgent` fails at random. Run `bun check` one more time. A second failure goes under Open.
 
-## S2. Tests compile
-
-Command: `go -C packages/orch-go vet ./...`
-
-- [ ] The command prints nothing.
-
-## S3. Tests pass
-
-Command: `go -C packages/orch-go test ./...`
-
-`TestOrchdRunsAHeadlessAgent` fails at random. Run it again alone one time. A second failure goes under Open.
-
-- [ ] Every line starts with `ok` or says `no test files`.
-
-## S4. Guards pass and baselines state the code
-
-Command: `bun run check:go:changed`
-
-Two linters are enabled and hold no baseline line yet: `cyclop` (a function above complexity 12) and `depguard` (a library outside the allowed list). Land each one time, before the first fix of this section.
-
-- [ ] Each of these ran one time: `go -C packages/orch-go run ./tools/lint -land cyclop`, `go -C packages/orch-go run ./tools/lint -land depguard`.
-- [ ] `bun run check:go:changed` passes, and each new finding it showed has the shape of its `FIX` line.
-- [ ] Each of these ran: `go -C packages/orch-go run ./tools/typed -prune`, `go -C packages/orch-go run ./tools/habits -prune`, `go -C packages/orch-go run ./tools/lint -prune`, `go -C packages/orch-go run ./tools/twins -prune`.
 - [ ] `bun check` passes.
 
-## S5. `todo.md` states the tree
+## S2. `todo.md` states the tree
 
-- [ ] The "Left now" column holds the numbers the S4 run printed.
+- [ ] The "Left now" column holds the numbers the last `bun check` printed.
 - [ ] Chunk 1 lists the twins in `twins-baseline.json` and nothing else. The lists "Stays hand-written" and "Waits for another chunk" name only types that exist in `internal/types`.
 - [ ] "How a chunk runs" says: the task text of a piece names its sites and the pattern of its guard in `tools/gate/pattern.go`; a piece is done when each site holds that shape.
 - [ ] "Not discussed yet" holds these open items, each with its count: functions that hold a table (a `switch` lookup, a visitor, a zero-argument return); `DaemonState` and its field count; test names that `export_test.go` hands out.

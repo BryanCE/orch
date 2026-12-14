@@ -45,7 +45,7 @@ func abortHere(ctx context.Context, state *server.DaemonState, agent types.HereA
 	if err != nil {
 		return wire.AbortResult{}, err
 	}
-	outcome, err := dispatch.DeliverControl(ctx, state.Probe, state.Backends, state.Directory, dbOf(state), state.Presence, state.Control, state.PackageRoot(), settings, state.Services.Models, agent, types.ControlAbort{}, time.Now, run.Exec)
+	outcome, err := dispatch.DeliverControl(ctx, state.Liveness, state.Backends, state.Directory, dbOf(state), state.Presence, state.Control, state.PackageRoot(), settings, state.Services.Models, agent, types.ControlAbort{}, time.Now, run.Exec)
 	if err != nil {
 		return wire.AbortResult{}, err
 	}
@@ -242,7 +242,7 @@ func PeerDrive(ctx context.Context, state *server.DaemonState, params wire.PeerD
 	key, actor := head.Key, head.Actor
 	state.Services.Logger.ForAgent(key).Info("peer.drive", orchlog.Text("peer", string(peer)), orchlog.Text("action", string(kind)), orchlog.TextOrNull("actor", actor))
 	if kind == orchd.PeerDriveKindReap {
-		reaped, err := reapForPeer(ctx, state.Probe, dbOf(state), state.Control, key)
+		reaped, err := reapForPeer(ctx, state.Liveness, dbOf(state), state.Control, key)
 		if err != nil {
 			return wire.PeerDriveResult{}, err
 		}

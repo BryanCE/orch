@@ -257,7 +257,7 @@ func startTasks(wait *sync.WaitGroup, tasks []func() types.CheckResult) []types.
 }
 
 // RunDoctor runs every check and returns their results in the order doctor reports them.
-func RunDoctor(ctx context.Context, probe processidentity.InstanceProbe, services DoctorContext) ([]types.CheckResult, error) {
+func RunDoctor(ctx context.Context, liveness *processplace.Liveness, services DoctorContext) ([]types.CheckResult, error) {
 	orchDir, logger, db := services.OrchDir, services.Logger, services.Store
 	read, err := readDoctorSettings(services)
 	if err != nil {
@@ -362,7 +362,7 @@ func RunDoctor(ctx context.Context, probe processidentity.InstanceProbe, service
 	}))
 	add("backend-versions", "Backend versions", runnerPlain(func() types.CheckResult { return checkBackendVersions(ctx, services.Backends) }))
 	add("declared-vs-reality", "Declared vs reality", func() (types.CheckResult, error) {
-		return CheckDeclaredVsReality(ctx, probe, services.Backends, orchDir, db, nil)
+		return CheckDeclaredVsReality(ctx, liveness, services.Backends, orchDir, db, nil)
 	})
 	add("malformed-presence", "Malformed presence records", func() (types.CheckResult, error) { return checkMalformedPresenceRecords(orchDir) })
 	add("dead-agents", "Dead agent rows", func() (types.CheckResult, error) { return checkDeadAgents(ctx, db, services.Presence, now()) })

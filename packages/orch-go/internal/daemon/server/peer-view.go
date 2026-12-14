@@ -14,7 +14,7 @@ import (
 )
 
 // PeerView returns the fleet, read once per view: every agent composed, and its presence.
-func PeerView(ctx context.Context, probe processidentity.InstanceProbe, db *store.Store, book *presence.Book, ownKey string, keys []string, allSpaces bool, callerProject *string) (orchd.PeerView, error) {
+func PeerView(ctx context.Context, liveness *processplace.Liveness, db *store.Store, book *presence.Book, ownKey string, keys []string, allSpaces bool, callerProject *string) (orchd.PeerView, error) {
 	viewList, err := db.AgentViews(ctx)
 	if err != nil {
 		return orchd.PeerView{}, err
@@ -66,7 +66,7 @@ func PeerView(ctx context.Context, probe processidentity.InstanceProbe, db *stor
 	if err != nil {
 		return orchd.PeerView{}, err
 	}
-	driveState := agent.FleetDriveStates(agent.FleetLeaseFacts(ctx, probe, db, views, linked), stringPointer(ownKey))
+	driveState := agent.FleetDriveStates(agent.FleetLeaseFacts(ctx, liveness, db, views, linked), stringPointer(ownKey))
 	for _, key := range visible {
 		view := views[key]
 		entry, hasPresence := presenceByID[key]

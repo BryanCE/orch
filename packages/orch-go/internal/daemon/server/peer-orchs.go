@@ -119,7 +119,7 @@ func peerOrchOf(ctx context.Context, s *store.Store, id string) (*orchd.PeerOrch
 }
 
 // PeerOrchs lists the live leading orchs a caller may see: every one for the operator, and the ones paired with it for a leading orch.
-func PeerOrchs(ctx context.Context, probe processidentity.InstanceProbe, s *store.Store, credential orchd.Caller) ([]orchd.PeerOrch, error) {
+func PeerOrchs(ctx context.Context, liveness *processplace.Liveness, s *store.Store, credential orchd.Caller) ([]orchd.PeerOrch, error) {
 	kind, err := authority.CallerKindOf(ctx, s, credential)
 	if err != nil {
 		return nil, err
@@ -161,7 +161,7 @@ func PeerOrchs(ctx context.Context, probe processidentity.InstanceProbe, s *stor
 				continue
 			}
 		}
-		live, err := processplace.RecordedProcessIsLive(probe, ctx, s, row.ID, linked)
+		live, err := liveness.AgentIsLive(ctx, row.ID, linked)
 		if err != nil {
 			return nil, err
 		}

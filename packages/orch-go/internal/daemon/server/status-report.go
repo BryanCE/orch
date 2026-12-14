@@ -674,7 +674,7 @@ func StartLivenessTick(state *DaemonState, ctx context.Context, orchDir types.Or
 			}
 			publish(event)
 		}
-		if err := ReleaseDeadHolders(ctx, state.Probe, db); err != nil {
+		if err := ReleaseDeadHolders(ctx, state.Liveness, db); err != nil {
 			logger.Error("tick.liveness.failed", orchlog.Err(err))
 		}
 		ended, err := state.Presence.EndDeadAgents(ctx, time.Now().UnixMilli())

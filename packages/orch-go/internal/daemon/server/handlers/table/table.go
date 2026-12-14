@@ -219,7 +219,7 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 		},
 		PeerView: func(ctx context.Context, params wire.PeerViewParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.PeerViewResult, error) {
 			allSpaces := params.AllSpaces != nil && *params.AllSpaces
-			return server.PeerView(ctx, state.Probe, state.Store.Get(), state.Presence, params.OwnKey, js.Elements(params.Keys), allSpaces, params.ProjectRoot)
+			return server.PeerView(ctx, state.Liveness, state.Store.Get(), state.Presence, params.OwnKey, js.Elements(params.Keys), allSpaces, params.ProjectRoot)
 		},
 		Notify: func(ctx context.Context, params wire.NotifyParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.NotifyResult, error) {
 			current, err := services.Settings.Current()
@@ -494,7 +494,7 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 		Run:           withStore(state, handlers.RunOf),
 		AgentStatus:   withStore(state, handlers.AgentStatusOf),
 		ProcessLive: withStore(state, func(ctx context.Context, db *store.Store, params wire.ProcessLiveParams) (wire.ProcessLiveResult, error) {
-			return handlers.ProcessLive(ctx, state.Probe, db, params)
+			return handlers.ProcessLive(ctx, state.Liveness, db, params)
 		}),
 		ResolveTarget: withState(state, handlers.ResolveTargetEntity),
 		Self: withStore(state, func(ctx context.Context, db *store.Store, params wire.SelfParams) (wire.SelfResult, error) {
@@ -507,7 +507,7 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 			return handlers.Orphans(ctx, state)
 		},
 		Orchs: withStore(state, func(ctx context.Context, db *store.Store, params wire.OrchsParams) (wire.OrchsResult, error) {
-			orchs, err := server.PeerOrchs(ctx, state.Probe, db, params.Caller)
+			orchs, err := server.PeerOrchs(ctx, state.Liveness, db, params.Caller)
 			return wire.OrchsResult{Orchs: orchs}, err
 		}),
 		OrchPair: withStore(state, func(ctx context.Context, db *store.Store, params wire.OrchPairParams) (wire.OrchPairResult, error) {

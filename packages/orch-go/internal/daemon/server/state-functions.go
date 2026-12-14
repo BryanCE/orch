@@ -32,12 +32,12 @@ func BootState(entrypoint string, now time.Time) (Boot, error) {
 }
 
 // LeaseHolderIsAlive reports whether the orchestrator holding a lease is still alive.
-func LeaseHolderIsAlive(ctx context.Context, probe processidentity.InstanceProbe, db *store.Store, holderID string) (bool, error) {
+func LeaseHolderIsAlive(ctx context.Context, liveness *processplace.Liveness, db *store.Store, holderID string) (bool, error) {
 	linked, err := db.LinkedHosts(ctx)
 	if err != nil {
 		return false, err
 	}
-	return processplace.RecordedProcessIsLive(probe, ctx, db, holderID, linked)
+	return liveness.AgentIsLive(ctx, holderID, linked)
 }
 
 // SocketAnswers reports whether orchd answers a daemon-status request on its socket.

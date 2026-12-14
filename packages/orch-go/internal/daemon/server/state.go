@@ -56,8 +56,8 @@ type DaemonState struct {
 	Census *entities.Census
 	// Fleet is the fleet status orchd answers `orch status` with.
 	Fleet *Fleet
-	// Placer owns the linked-process probe used for liveness checks.
-	Placer *processplace.Placer
+	// Liveness answers whether an agent or a recorded process is alive, wherever it runs.
+	Liveness *processplace.Liveness
 	// Probe observes process instances on this host.
 	Probe processidentity.InstanceProbe
 	// Notifiers owns the backend notifiers registered for this daemon.

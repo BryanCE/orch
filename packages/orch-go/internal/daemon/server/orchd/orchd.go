@@ -338,7 +338,8 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 	}
 	// orchd is where the backends are composed: each one reads and records its agents through these records,
 	// a held agent reaches its PTY through the held PTYs, and a headless exit wakes the liveness pass.
-	book := presence.NewBook(db, directory, probe, func(err error) {
+	liveness := processplace.NewLiveness(probe, db)
+	book := presence.NewBook(db, directory, liveness, func(err error) {
 		daemonServices.Logger.Error("history.append-failed", orchlog.Text("error", util.ErrorMessage(err)))
 	})
 	backends := registry.NewRegistry(ctx, os.Getenv, time.Now, book.Records(), held, processEnded, observeToolExec)
@@ -350,17 +351,7 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 		Directory: directory,
 		Store:     db,
 		Probe:     probe,
-		Placer: processplace.NewPlacer(probe, func(host proto.HostId, process proto.HostedProcess) (bool, error) {
-			linked, err := db.Get().LinkedHosts(ctx)
-			if err != nil {
-				return false, err
-			}
-			found, ok := linked[host]
-			if !ok {
-				return false, fmt.Errorf("host %s is not linked", host)
-			}
-			return state.Hosts.ProcessIsLive(ctx, types.LinkedHost{ID: types.HostId(found.ID), Name: found.Name}, process)
-		}),
+		Liveness:  liveness,
 		StatusCache: server.NewStatusCache(),
 		Census:      entities.NewCensus(backends),
 		Notifiers:   sinks.NewNotifiers(backends.Notifiers()...),
@@ -382,7 +373,7 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 	capacity := server.NewCapacityCache(directory, db.Get(), book)
 	state.Capacity = capacity
 	state.Presence = book
-	state.Fleet = server.NewFleet(db, book, probe, state.Census, daemonServices.GlobalSettings, root, daemonServices.Logger, time.Now)
+	state.Fleet = server.NewFleet(db, book, liveness, state.Census, daemonServices.GlobalSettings, root, daemonServices.Logger, time.Now)
 	state.Hosts = link.NewHostLinks(ctx, link.HostLinkDeps{
 		OrchDir: directory,
 		Store:   db.Get(),

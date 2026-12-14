@@ -55,7 +55,7 @@ func bridgeLive(ctx context.Context, state *server.DaemonState, agent types.Here
 	if status == nil {
 		return false, nil
 	}
-	live, err := processplace.HereIsLive(state.Probe, ctx, db, agent)
+	live, err := state.Liveness.HereIsLive(ctx, agent)
 	if err != nil {
 		return false, err
 	}

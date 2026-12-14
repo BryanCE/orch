@@ -109,7 +109,7 @@ func sessionMessageEvent(ctx context.Context, state *server.DaemonState, agent t
 // deliverToSessionStream publishes one write as a `message` event on a live target's stream. The
 // target's input is never touched; a dead target has no stream, so the write is gone.
 func deliverToSessionStream(ctx context.Context, state *server.DaemonState, agent types.HereAgent, action string, id string, mail sessionMail, log types.Logger) (types.OutboxDelivery, error) {
-	live, err := processplace.HereIsLive(state.Probe, ctx, dbOf(state), agent)
+	live, err := state.Liveness.HereIsLive(ctx, agent)
 	if err != nil {
 		return "", err
 	}
@@ -275,7 +275,7 @@ func deliverControlledWrite(ctx context.Context, state *server.DaemonState, agen
 	if kind == "run" {
 		action = types.ControlRun{Text: text, Id: id}
 	}
-	outcome, err := dispatch.DeliverControl(ctx, state.Probe, state.Backends, state.Directory, dbOf(state), state.Presence, state.Control, state.PackageRoot(), settings, state.Services.Models, agent, action, time.Now, run.Exec)
+	outcome, err := dispatch.DeliverControl(ctx, state.Liveness, state.Backends, state.Directory, dbOf(state), state.Presence, state.Control, state.PackageRoot(), settings, state.Services.Models, agent, action, time.Now, run.Exec)
 	if err != nil {
 		if control.IsAgentGone(err) {
 			log.Warn("dispatch.gone", orchlog.Text("target", canonicalTarget), orchlog.Text("reason", err.Error()))
@@ -347,7 +347,7 @@ func GovernWrite(ctx context.Context, state *server.DaemonState, target string, 
 	}
 	holderAlive := false
 	if lease != nil {
-		holderAlive, err = server.LeaseHolderIsAlive(ctx, state.Probe, db, lease.OrchID)
+		holderAlive, err = server.LeaseHolderIsAlive(ctx, state.Liveness, db, lease.OrchID)
 		if err != nil {
 			return err
 		}
@@ -740,7 +740,7 @@ func answerHere(ctx context.Context, state *server.DaemonState, agent types.Here
 	if err != nil {
 		return Accepted{}, err
 	}
-	outcome, err := dispatch.DeliverControl(ctx, state.Probe, state.Backends, state.Directory, db, state.Presence, state.Control, state.PackageRoot(), settings, state.Services.Models, agent, types.ControlAnswer{Text: text, OptionId: optionID, Id: id}, time.Now, run.Exec)
+	outcome, err := dispatch.DeliverControl(ctx, state.Liveness, state.Backends, state.Directory, db, state.Presence, state.Control, state.PackageRoot(), settings, state.Services.Models, agent, types.ControlAnswer{Text: text, OptionId: optionID, Id: id}, time.Now, run.Exec)
 	if err != nil {
 		return Accepted{}, err
 	}

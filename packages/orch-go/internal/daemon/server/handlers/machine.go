@@ -116,7 +116,7 @@ func doctorRun(ctx context.Context, state *server.DaemonState, params wire.Docto
 		return wire.DoctorResult{}, err
 	}
 	run := func() ([]types.CheckResult, error) {
-		return doctor.RunDoctor(ctx, state.Probe, doctorContext)
+		return doctor.RunDoctor(ctx, state.Liveness, doctorContext)
 	}
 	// A fix may have written a settings file: load every one before checking again, as an edit would.
 	rerun := func() ([]types.CheckResult, error) {

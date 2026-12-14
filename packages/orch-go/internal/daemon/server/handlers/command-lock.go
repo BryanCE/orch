@@ -258,7 +258,7 @@ func ruleLock(state *server.DaemonState, ctx context.Context, db *store.Store, b
 		if own(row) {
 			continue
 		}
-		dead, err := server.HolderIsDead(state.Probe, linked, row)
+		dead, err := server.HolderIsDead(state.Liveness, linked, row)
 		if err != nil {
 			return wire.CommandLockResult{}, err
 		}

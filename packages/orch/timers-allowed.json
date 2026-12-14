@@ -65,14 +65,6 @@
     "context.WithTimeout": {
       "count": 1,
       "reason": "deadline: The timer bounds an external command, whose normal completion arrives as a process event but may never arrive."
-    },
-    "sleep": {
-      "count": 1,
-      "reason": "backoff: A failed external tool call is retried after a delay; no event indicates when the outside failure condition has cleared."
-    },
-    "time.Sleep": {
-      "count": 1,
-      "reason": "backoff: A failed external tool call is retried after a delay; no event indicates when the outside failure condition has cleared."
     }
   },
   "packages/orch-go/internal/control/dispatch/dispatch.go": {
@@ -183,7 +175,7 @@
       "reason": "deadline: The HTTP response arrives by network completion; the context timeout only bounds a webhook that does not answer."
     }
   },
-  "packages/orch-go/internal/processidentity/process-identity.go": {
+  "packages/orch-go/internal/processidentity/process-identity_unix.go": {
     "context.WithTimeout": {
       "count": 1,
       "reason": "deadline: The command's exit supplies completion by event; the context timeout only bounds a stuck OS process probe."

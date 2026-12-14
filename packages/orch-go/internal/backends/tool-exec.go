@@ -94,9 +94,6 @@ func RunTool(binary string, args []string, policy types.RetryPolicy, options typ
 	return retry.RetryingSync(fmt.Sprintf("%s %s", binary, strings.Join(args, " ")), operation, policy, retry.Options[string]{Sleep: sleep})
 }
 
-// SleepMs waits for ms milliseconds: the sleep a retry between tool attempts runs on.
-func SleepMs(ms float64) { time.Sleep(time.Duration(ms * float64(time.Millisecond))) }
-
 // RunToolBestEffort answers nil instead of an execution error.
 func RunToolBestEffort(binary string, args []string, policy types.RetryPolicy, options types.ExecFileSyncOptionsWithStringEncoding, executor toolExecFunc, observe func(types.ToolExecRecord), now func() time.Time, sleep func(float64)) *string {
 	result, err := RunTool(binary, args, policy, options, executor, observe, now, sleep)
@@ -138,7 +135,7 @@ func RunnerPlexerExecutor(runner run.Runner, now func() time.Time, observe func(
 		if policy.Attempts == 0 {
 			policy = RetryPolicyFor(nil)
 		}
-		return RunTool(command, args, policy, options, RunnerExec(ctx, runner), observe, now, SleepMs)
+		return RunTool(command, args, policy, options, RunnerExec(ctx, runner), observe, now, util.Sleep)
 	}
 }
 

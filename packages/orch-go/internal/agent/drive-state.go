@@ -43,21 +43,21 @@ func driveStateFrom(agentID string, facts shared.LeaseFacts, currentOrchID *stri
 }
 
 // storeLeaseFacts returns lease facts for one agent, read from the store on demand.
-func storeLeaseFacts(ctx context.Context, probe processidentity.InstanceProbe, s *store.Store, linked map[orchd.HostId]store.LinkedHost) shared.LeaseFacts {
+func storeLeaseFacts(ctx context.Context, liveness *processplace.Liveness, s *store.Store, linked map[orchd.HostId]store.LinkedHost) shared.LeaseFacts {
 	return shared.LeaseFacts{
 		ViewOf: func(agentID string) (*orchd.AgentView, error) {
 			return s.AgentView(ctx, agentID)
 		},
 		HolderAlive: func(holderID string) (bool, error) {
-			return processplace.RecordedProcessIsLive(probe, ctx, s, holderID, linked)
+			return liveness.AgentIsLive(ctx, holderID, linked)
 		},
 	}
 }
 
 // DeriveDriveState is one agent's drive state, read from the store on demand. An unreadable store
 // means orch cannot name a driver, and "no orch driving it" is the honest answer.
-func DeriveDriveState(ctx context.Context, probe processidentity.InstanceProbe, agentID string, options types.DriveStateOptions, s *store.Store, linked map[orchd.HostId]store.LinkedHost) orchd.DriveState {
-	state, err := driveStateFrom(agentID, storeLeaseFacts(ctx, probe, s, linked), options.CurrentOrchID)
+func DeriveDriveState(ctx context.Context, liveness *processplace.Liveness, agentID string, options types.DriveStateOptions, s *store.Store, linked map[orchd.HostId]store.LinkedHost) orchd.DriveState {
+	state, err := driveStateFrom(agentID, storeLeaseFacts(ctx, liveness, s, linked), options.CurrentOrchID)
 	if err != nil {
 		return unleasedBy(shared.NoOrchDriver)
 	}
@@ -66,7 +66,7 @@ func DeriveDriveState(ctx context.Context, probe processidentity.InstanceProbe, 
 
 // FleetLeaseFacts returns lease facts for the whole fleet from one read: the views passed in,
 // the open processes read once, and each holder's liveness asked once.
-func FleetLeaseFacts(ctx context.Context, probe processidentity.InstanceProbe, s *store.Store, views map[string]orchd.AgentView, linked map[orchd.HostId]store.LinkedHost) shared.LeaseFacts {
+func FleetLeaseFacts(ctx context.Context, liveness *processplace.Liveness, s *store.Store, views map[string]orchd.AgentView, linked map[orchd.HostId]store.LinkedHost) shared.LeaseFacts {
 	processes := map[string]store.StoredProcess(nil)
 	processesRead := false
 	processReadErr := error(nil)
@@ -91,7 +91,7 @@ func FleetLeaseFacts(ctx context.Context, probe processidentity.InstanceProbe, s
 			process, exists := processes[holderID]
 			alive := false
 			if exists {
-				state, err := processplace.ProcessLiveness(probe, process.HostedProcess, linked)
+				state, err := liveness.Process(process.HostedProcess, linked)
 				if err != nil {
 					return false, err
 				}

@@ -15,10 +15,10 @@ import (
 )
 
 // defaultDependencies reads the real world through the store and the registered backends.
-func defaultDependencies(ctx context.Context, probe processidentity.InstanceProbe, backends *registry.Registry, db *store.Store) types.DeclaredVsRealityDependencies {
+func defaultDependencies(ctx context.Context, liveness *processplace.Liveness, backends *registry.Registry, db *store.Store) types.DeclaredVsRealityDependencies {
 	return types.DeclaredVsRealityDependencies{
 		ProcessAlive: func(_ types.OrchDir, process orchd.HostedProcess) bool {
-			return defaultProcessAlive(ctx, probe, db, process)
+			return defaultProcessAlive(ctx, liveness, db, process)
 		},
 		PlexerInventory: func(plexerID string) []types.PlexerInventoryEntry { return defaultInventory(ctx, backends, plexerID) },
 		AgentStatus: func(_ types.OrchDir, agentID string) *orchd.AgentStatusRow {
@@ -33,12 +33,12 @@ func defaultDependencies(ctx context.Context, probe processidentity.InstanceProb
 
 // defaultProcessAlive is whether a recorded process is anything but dead: a process orch cannot place or
 // ask about is unknown, which is never dead.
-func defaultProcessAlive(ctx context.Context, probe processidentity.InstanceProbe, db *store.Store, process orchd.HostedProcess) bool {
+func defaultProcessAlive(ctx context.Context, liveness *processplace.Liveness, db *store.Store, process orchd.HostedProcess) bool {
 	linked, err := db.LinkedHosts(ctx)
 	if err != nil {
 		return true
 	}
-	liveness, err := processplace.ProcessLiveness(probe, process, linked)
+	liveness, err := liveness.Process(process, linked)
 	if err != nil {
 		return true
 	}
@@ -197,14 +197,14 @@ func nullableText(value *string) string {
 
 // CheckDeclaredVsReality compares recorded state with the process, plexer, and harness facts that
 // can be observed now.
-func CheckDeclaredVsReality(ctx context.Context, probe processidentity.InstanceProbe, backends *registry.Registry, orchDir types.OrchDir, db *store.Store, dependencies *types.DeclaredVsRealityDependencies) (types.CheckResult, error) {
+func CheckDeclaredVsReality(ctx context.Context, liveness *processplace.Liveness, backends *registry.Registry, orchDir types.OrchDir, db *store.Store, dependencies *types.DeclaredVsRealityDependencies) (types.CheckResult, error) {
 	c := check{"declared-vs-reality", "Declared vs reality"}
 	if _, err := os.Stat(store.DatabasePath(orchDir)); os.IsNotExist(err) {
 		return c.verdict(nil, "no store to compare"), nil
 	} else if err != nil {
 		return types.CheckResult{}, err
 	}
-	selected := defaultDependencies(ctx, probe, backends, db)
+	selected := defaultDependencies(ctx, liveness, backends, db)
 	if dependencies != nil {
 		selected = *dependencies
 	}

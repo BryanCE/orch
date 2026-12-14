@@ -158,7 +158,7 @@ func TestDaemonOutageWhenNothingListens(t *testing.T) {
 func TestTerminateWedgedDaemonRefusesAnUnprovenPid(t *testing.T) {
 	getenv, directory := reachEnvironment(t)
 	var out bytes.Buffer
-	err := TerminateWedgedDaemon(context.Background(), getenv, directory, &reachLogger{}, 12345, 10, &out)
+	err := TerminateWedgedDaemon(context.Background(), getenv, directory, &reachLogger{}, 12345, 10, 5, &out)
 	if err == nil || err.Error() != UnprovenLockRefusal(directory, 12345) {
 		t.Fatalf("error = %v", err)
 	}

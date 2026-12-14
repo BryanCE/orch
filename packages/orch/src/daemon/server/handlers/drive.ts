@@ -84,7 +84,8 @@ function closeHere(state: DaemonState, agent: HereAgent, actor: string | null): 
     releaseWorktree(state, agent);
     return "signalled";
   }
-  const attempt = attemptClose(closeTargetOf(wire));
+  const timeouts = state.services.settings.current().timeouts;
+  const attempt = attemptClose(closeTargetOf(wire), { exitPollMs: timeouts.exit_poll_ms, closeExitMs: timeouts.close_exit_ms });
   if (attempt.failure !== null) throw new Error(attempt.failure);
   endSession();
   closeAgent(state, record);

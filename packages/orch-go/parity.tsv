@@ -106,7 +106,7 @@ src/commands/attach.ts	internal/commands/attach.go	2ac976058d47	d20e31fdd1bc
 src/commands/clean.ts	internal/commands/clean.go	0f169955d971	34491080c442	
 src/commands/control.ts	internal/commands/control/control.go	8a3fed815612	a9f258dbaf2a	
 src/commands/council.ts	internal/commands/index/council.go	75ae5a0e7daf	742b885ab8ee	
-src/commands/daemon.ts	internal/commands/daemon.go	39c7a3214d42	4b5a357d8951	
+src/commands/daemon.ts	internal/commands/daemon.go	fe56a9a83111	496353d84c2a	
 src/shared/delivery.ts	internal/shared/delivery.go	fb89eba47e68	d8472f4a346e	
 src/shared/display-name.ts	internal/shared/display-name.go	c8bffbc22903	ac8328e19b77	
 src/commands/doctor.ts	internal/commands/doctor.go	92b41e46a8ef	e6a5f2ab536b	
@@ -159,7 +159,7 @@ src/commands/whoami.ts	internal/commands/whoami.go	9f2f51eae9b6	43048779d095
 src/config.ts	internal/backends/config.go	a0742401e763	3bb2237c64ed	
 src/control/agent-gone.ts	internal/control/agent-gone.go	43f6a696e85e	742ced69626e	
 src/control/agent-links.ts	internal/control/links/agent-links.go internal/types/control-agent-links.go	64aa135bbd42	78f91d58f3fe	
-src/control/close-attempt.ts	internal/control/links/close-attempt.go	213caa35d023	50d9b4e1128e	
+src/control/close-attempt.ts	internal/control/links/close-attempt.go	c725bc25ac41	6ebb8b66fc2d	
 src/control/dispatch.ts	internal/control/dispatch/dispatch.go	546f34982f22	27510622c876	
 src/control/echo.ts	internal/control/echo.go	3be90c39daff	c363b19bb882	
 src/control/link-model.ts	internal/control/link-model.go	d43b9d5ec15a	35a67636fb6c	
@@ -171,8 +171,8 @@ src/council/lineup.ts	internal/council/lineup.go	b51d0c096523	255465caad3c
 src/council/prompt.ts	internal/council/prompt.go	578923183d8c	6981e90334bc	
 src/council/round-file.ts	internal/council/round-file.go	5efef12bc924	99d3485b16fb	
 src/council/stop.ts	internal/council/stop.go	fdf467a3f5c0	3cfa8ea81a0f	
-src/daemon/client/process.ts	internal/daemon/client/process.go	0e6a86a3e8b2	c927e07ce3c5	
-src/daemon/client/reach.ts	internal/daemon/client/reach.go	bacd7675f43f	66c62d6a0e21	
+src/daemon/client/process.ts	internal/daemon/client/process.go	352024d96e2d	6eddf527a319	
+src/daemon/client/reach.ts	internal/daemon/client/reach.go	a3e85e7bb53b	66a72dca068d	
 src/daemon/client/registration.ts	internal/daemon/client/registration.go	e18e2db91217	3bbbfc517e63	
 src/daemon/client/report-session.ts	internal/daemon/client/report-session.go	29f3c35040fa	930fcc533bc7	
 src/daemon/client/rpc.ts	internal/daemon/client/rpc.go	b2c157ce66fd	ec432412a343	
@@ -216,7 +216,7 @@ src/daemon/server/handlers/chained.ts	internal/daemon/server/handlers/chained.go
 src/daemon/server/handlers/clean.ts	internal/daemon/server/handlers/clean.go	efd067d8be28	d58631abfaaf	
 src/daemon/server/handlers/close.ts	internal/daemon/server/handlers/close.go	0388c51a28c3	023dc8e50d78	
 src/daemon/server/handlers/command-lock.ts	internal/daemon/server/handlers/command-lock.go	fe0c3b890911	71a7fa662dda	
-src/daemon/server/handlers/drive.ts	internal/daemon/server/handlers/drive.go	be03485e5d2b	95b440bd7a80	
+src/daemon/server/handlers/drive.ts	internal/daemon/server/handlers/drive.go	72960efc6d94	03d77af782de	
 src/daemon/server/handlers/fleet.ts	internal/daemon/server/handlers/fleet.go	b6bd1738c17c	3708da5f63f1	
 src/daemon/server/handlers/grant-linked.ts	internal/daemon/server/handlers/grant-linked.go	ad9f777ce02b	e6468efee20b	
 src/daemon/server/handlers/grant-signer.ts	internal/daemon/server/handlers/grant-signer.go	e81a0e591dad	d76d9ec11945	
@@ -419,7 +419,7 @@ src/settings/read.ts	internal/settings/read.go	d85490f76f3a	680f07b3bdba
 src/settings/registry.ts	internal/settings/registry.go	d3acd9eed95f	79d46478391f	
 src/settings/repair.ts	internal/settings/repair.go	8277e6f70281	5a24e86cfd74	
 src/settings/schema-tree.ts	internal/settings/schema-tree.go	eecd0d5ca6c4	3f383e09dce3	
-src/settings/schema.ts	internal/settings/schema.go internal/types/settings-schema.go	37ea4116f81e	2b5d6b7c2d2a	
+src/settings/schema.ts	internal/settings/schema.go internal/types/settings-schema.go	8991ed897b7e	2b5d6b7c2d2a	
 src/settings/shell/ask.ts	internal/settings/shell/ask.go	3203b9cef322	fdcbeb394776	
 src/settings/shell/compaction.ts	internal/settings/shell/compaction.go	28a7d9a6a8ec	7d16f2355854	
 src/settings/shell/edit.ts	internal/settings/shell/edit.go	ad5217441f2d	4f475517377d	
@@ -524,7 +524,7 @@ src/types/question.ts	internal/types/question.go	e00419933642	f4b0de0986c6
 src/types/queue.ts	internal/types/queue.go	be6c9517b5d1	76af4e783957	
 src/types/screen.ts	internal/types/screen.go	77eb718495a3	b037e528bc34	
 src/types/services.ts	internal/types/services.go	104df6ecb5ab	118e5e0fe303	
-src/types/settings.ts	internal/types/settings.go	b0ebdce8118a	19ab93485eba	
+src/types/settings.ts	internal/types/settings.go	f54d3fa39252	0ec2d8954a54	
 src/types/store.ts	internal/types/store.go	f59767159a31	0a62a0476ed6	
 src/types/worktree.ts	internal/types/worktree.go	f419df9eaee7	e54d9f7ba04e	
 src/units.ts	internal/units/units.go	0a5992afe92a	f66a677ec88c	
@@ -576,7 +576,7 @@ src/worktrees/worktrunk.ts	internal/worktrees/worktrunk.go	8692d6209ab8	c27cb2d6
 -	internal/store/write-queue.go	-	-	Go only: RowWrite is one queued row write.
 -	internal/tui/prompt.go	-	-	Go only: the prompts TypeScript takes from @clack/prompts.
 src/council/checks.ts	internal/council/checks.go	09c82af84c2c	cc5bb6fcb1eb	
-src/settings/help.ts	internal/settings/help.go	ebe823afd649	e19e17991202	
+src/settings/help.ts	internal/settings/help.go	a767f7b4cf7e	4a0f829c9097	
 src/daemon/server/spawn/tab-words.ts	internal/daemon/server/spawn/project/tab-words.go	fc1cef4bda5c	59e56407da59	
 src/control/closed-link.ts	-	-	-	TypeScript only: the push that acp/link.ts and adapters/opencode-session.ts share; their Go ports, internal/acp/link.go and internal/adapters/opencode-session.go, keep it in each.
 src/backends/command-placement.ts	-	-	-	TypeScript only: the command placement herdr/index.ts and orca/index.ts share; their Go ports keep it in each backend.
@@ -593,3 +593,4 @@ src/daemon/server/command-lock-holders.ts	internal/daemon/server/command-lock-ho
 -	internal/orchd/cli.go	-	-	Go only: the one decoder of the generated command catalogue.
 -	internal/daemon/server/servertest/servertest.go	-	-	Go only: the daemon state the handler parity tests share.
 -	internal/apigen/enums.go	-	-	Go only: writes each protocol enum's values in declaration order.
+-	internal/daemon/client/clienttest/fake-orchd.go	-	-	Go only: the fake orchd the tests share.

@@ -16046,6 +16046,18 @@
                 "maximum": 9007199254740991,
                 "description": "How long orchd waits for a session it holds to finish closing before it ends the session's process, in milliseconds."
               },
+              "exit_poll_ms": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991,
+                "description": "How often orch looks again at a process it waits to exit, in milliseconds. No event says a process of another program is gone."
+              },
+              "close_exit_ms": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991,
+                "description": "How long a close waits for the agent's process to be gone before it reports the process still there, in milliseconds."
+              },
               "abort_gap_ms": {
                 "type": "integer",
                 "exclusiveMinimum": 0,
@@ -16073,6 +16085,8 @@
               "acp_probe_ms",
               "server_ready_ms",
               "session_close_ms",
+              "exit_poll_ms",
+              "close_exit_ms",
               "abort_gap_ms",
               "machine_ms"
             ],
@@ -22297,6 +22311,8 @@
       "acp_probe_ms": 5000,
       "server_ready_ms": 30000,
       "session_close_ms": 2000,
+      "exit_poll_ms": 50,
+      "close_exit_ms": 2000,
       "abort_gap_ms": 500,
       "machine_ms": 600000
     },

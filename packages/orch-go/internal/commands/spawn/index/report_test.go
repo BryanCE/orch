@@ -3,8 +3,13 @@ package index
 import (
 	"context"
 	"encoding/json"
+	"slices"
+	"strings"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/spawn"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client/clienttest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -96,4 +101,96 @@ func TestReportShortfallPlacedEnough(t *testing.T) {
 
 func TestWriteNotes(t *testing.T) {
 	WriteNotes(nil)
+}
+
+// headlessFleetJSON is the fleet orchd answers a headless launch of two pi agents with, on a bridge start-up signal.
+const headlessFleetJSON = `{"outcome":"spawned","backend":"headless","headless":true,"host":null,"tab":null,"requested":2,` +
+	`"agents":[{"key":"agent-up","handle":"agent-up","name":"agent-up","cwd":"/work","branch":null,"harness":"pi","model":"m","thinking":"off"},` +
+	`{"key":"agent-stalled","handle":"agent-stalled","name":"agent-stalled","cwd":"/work","branch":null,"harness":"pi","model":"m","thinking":"off"}],` +
+	`"panes":[],"harnesses":[{"id":"pi","startup":"bridge","takesModel":false}],"notes":[]}`
+
+// waitRequest is the part of a request line the attach tests read: its method, and for agent-wait its target and until.
+type waitRequest struct {
+	Method string `json:"method"`
+	Params struct {
+		Target string          `json:"target"`
+		Until  json.RawMessage `json:"until"`
+	} `json:"params"`
+}
+
+// fixedSettings is a settings manager that holds the settings the test gives.
+type fixedSettings struct {
+	zeroSettings
+	settings types.OrchSettings
+}
+
+// Current returns the settings the test gives.
+func (f fixedSettings) Current() (types.OrchSettings, error) {
+	return f.settings, nil
+}
+
+// TestTwoAgentsOneReachedAndOneNotCountsTheOne has orchd reach one agent and not the other: the report counts the one
+// reached, and holds one agent-wait for each agent until it comes up.
+func TestTwoAgentsOneReachedAndOneNotCountsTheOne(t *testing.T) {
+	dir := t.TempDir()
+	fake := clienttest.ServeRequests(t, dir, func(request string) clienttest.Reply {
+		var wait waitRequest
+		if err := json.Unmarshal([]byte(request), &wait); err != nil {
+			return clienttest.Reply{Refused: true}
+		}
+		if wait.Params.Target == "agent-up" {
+			return clienttest.Reply{Result: `{"reached":true,"state":null}`}
+		}
+		return clienttest.Reply{Result: `{"reached":false,"state":null}`}
+	})
+	var settings types.OrchSettings
+	settings.Timeouts.SpawnAttachMS = 5000
+	settings.Links.ConnectTimeoutS = 1
+	settings.Links.RequestTimeoutMS = 5000
+	services := types.DaemonClient{OrchDir: types.OrchDir(dir), Settings: fixedSettings{settings: settings}, Logger: &taggedLogger{}}
+	var spawned Spawned
+	if err := json.Unmarshal([]byte(headlessFleetJSON), &spawned); err != nil {
+		t.Fatal(err)
+	}
+
+	// A stalled agent sets the launch's exit code; the test restores it so no other case sees it.
+	savedExit := commands.ExitCode
+	t.Cleanup(func() { commands.ExitCode = savedExit })
+	var reportErr error
+	out := captureStdout(t, func() {
+		reportErr = ReportHeadlessSpawn(t.Context(), services, spawn.SpawnRequest{JSON: true}, spawned)
+	})
+	if reportErr != nil {
+		t.Fatal(reportErr)
+	}
+	lines := strings.Split(strings.TrimSpace(out), "\n")
+	var report headlessReport
+	if err := json.Unmarshal([]byte(lines[len(lines)-1]), &report); err != nil {
+		t.Fatalf("the report is not JSON: %v, in %q", err, out)
+	}
+	if report.Registered == nil || *report.Registered != 1 {
+		t.Errorf("registered = %v, want 1", report.Registered)
+	}
+	if report.Created != 2 {
+		t.Errorf("created = %d, want 2", report.Created)
+	}
+
+	targets := []string{}
+	for _, line := range fake.Sent() {
+		var wait waitRequest
+		if err := json.Unmarshal([]byte(line), &wait); err != nil {
+			t.Fatal(err)
+		}
+		if wait.Method != "agent-wait" {
+			continue
+		}
+		targets = append(targets, wait.Params.Target)
+		if got := string(wait.Params.Until); got != `{"kind":"up","startup":"bridge"}` {
+			t.Errorf("agent-wait until = %s, want the bridge start-up signal", got)
+		}
+	}
+	slices.Sort(targets)
+	if !slices.Equal(targets, []string{"agent-stalled", "agent-up"}) {
+		t.Errorf("agent-wait targets = %v, want one wait per agent", targets)
+	}
 }

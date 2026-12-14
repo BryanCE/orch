@@ -669,3 +669,33 @@ TypeScript is the source of truth: the change is always to the Go. Do not fix an
 ## SB2
 `packages/orch/docs/protocol/event-lines.md`, and every other `.md` file under
 `packages/orch/docs/protocol/` that has such a list.
+
+# Group M: Go ports that landed with no test run. Read-only. One sheet, `go-port/audit/<section>-drift.md`.
+
+Each pair below was ported from TypeScript to Go by reading, and no Go test has run. Read the
+TypeScript function whole, then the Go function whole, statement by statement. TypeScript is the
+source of truth. Write one line per difference in behavior:
+`BUG | <go file:line> | ts <file:line> does <x> | go does <y> | the exact change that makes Go equal`.
+A difference in behavior is a different result, error text, order of effects, request sent, wake,
+timeout value or branch taken for some input. Naming and style are not differences. Also write
+`COMPILE | <go file:line> | <what will not compile and why>` for anything that cannot compile by
+your reading, such as an undefined name, a wrong argument count or a type that does not match.
+End with `CHECKED: <function> ...` naming every function you compared. Do not fix anything.
+
+## DR1
+- `src/daemon/server/handlers/wait.ts` and `internal/daemon/server/handlers/wait.go`, every function.
+- The `wait` case of `src/daemon/server/handlers/drive.ts` and of `internal/daemon/server/handlers/drive.go`.
+- `acceptResultReport` in `src/daemon/server/status-report.ts` and `AcceptResultReport` in `internal/daemon/server/status-report.go`.
+- `attachLink` and `detachLink` in `src/control/agent-links.ts` and their twins in `internal/control/links/agent-links.go`, with their callers in `rpc` and `session-agents` on both sides.
+
+## DR2
+- `reportUntilAccepted`, `requestOutcome`, `requestOnce` and `reportOnce` in `src/daemon/client/socket.ts` and their twins in `internal/daemon/client/socket.go`.
+- `src/setup/smoke.ts` and `internal/setup/smoke/smoke.go`, every function.
+- `awaitAgentsUp` in `src/commands/spawn/report.ts` and its twin in `internal/commands/spawn/index/report.go`.
+
+## DR3
+- `src/commands/lock.ts` and `internal/commands/lock.go`, every function.
+- `src/daemon/server/handlers/command-lock.ts` and `internal/daemon/server/handlers/command-lock.go`, every function.
+- `src/daemon/server/command-lock-holders.ts` and `internal/daemon/server/command-lock-holders.go`.
+- `src/daemon/server/waiters.ts` and `internal/daemon/server/waiters.go`.
+- The text cap uses in `extensions/claude/hooks.ts` and `internal/extensions/claude/hooks.go`, and in `extensions/codex/index.ts` and `internal/extensions/codex/index.go`.

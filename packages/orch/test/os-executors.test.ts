@@ -40,7 +40,6 @@ describe("cross-OS execution is a backend, not a peer daemon", () => {
     expect(executor.osSide).toBe(hostOs());
     expect(typeof executor.start).toBe("function");
     expect(executor.isAlive(process.pid)).toBe(true);
-    expect(typeof executor.kill).toBe("function");
   });
 
   test("an OS side with no executor answers, and never runs the body", () => {

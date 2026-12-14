@@ -1,7 +1,26 @@
 package handlers
 
-import "testing"
+import (
+	"testing"
 
-func TestReviewParity(t *testing.T) {
-	t.Skip("worktree review requires a repository and invokes git against the agent's worktree")
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/servertest"
+	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/run"
+)
+
+func TestReviewsOfParity(t *testing.T) {
+	dir := t.TempDir()
+	calls := parity.Calls(t, "scripts/parity/daemon/server/handlers/review.ts", dir)
+	ctx, state := servertest.IdleState(t, dir)
+	for _, call := range calls {
+		t.Run(call.Fn, func(t *testing.T) {
+			switch call.Fn {
+			case "reviewsOf":
+				got, err := ReviewsOf(ctx, state, run.Exec)
+				parity.SameResult(t, call, got, err)
+			default:
+				t.Fatalf("unknown parity function %q", call.Fn)
+			}
+		})
+	}
 }

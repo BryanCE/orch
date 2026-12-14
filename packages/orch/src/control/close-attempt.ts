@@ -10,13 +10,19 @@ import { hostIdentity } from "../hosts/identity.ts";
 import type { CloseTargetWire } from "../protocol/shapes/fleet.ts";
 import type { Backend, BackendHandle, PlacementRole, ProcessRole, LocalProcess } from "../types/backend.ts";
 
+/** How a close waits for a process to be gone: how often it looks again, and for how long. */
+export interface ExitTiming {
+  readonly exitPollMs: number;
+  readonly closeExitMs: number;
+}
+
 /** Whether the recorded process instance is still present after a close attempt.
  *  The environment that runs the process is the one asked whether it is gone. */
-function processRemains(role: ProcessRole, recorded: LocalProcess): boolean {
+function processRemains(role: ProcessRole, recorded: LocalProcess, timing: ExitTiming): boolean {
   const exited = retryingSync(
     "await closed process",
     () => role.state(recorded) !== "alive",
-    { attempts: 40, delayMs: 50, backoff: 1 },
+    { attempts: Math.max(1, Math.ceil(timing.closeExitMs / timing.exitPollMs)), delayMs: timing.exitPollMs, backoff: 1 },
     { sleepSync, retryOnResult: (value) => !value },
   );
   return !exited;
@@ -57,13 +63,13 @@ export interface CloseAttempt {
  *  until that same (pid, start_token) is gone, not until kill(2) is accepted.
  *  The signal goes through the environment's own process role — the same port
  *  that started the process — never a raw kill at this call site. */
-function closeByProcess(role: ProcessRole, recorded: LocalProcess): CloseAttempt {
+function closeByProcess(role: ProcessRole, recorded: LocalProcess, timing: ExitTiming): CloseAttempt {
   try {
     role.kill(recorded, "SIGTERM");
   } catch (error: unknown) {
     return { failure: errorMessage(error), signalled: false, closedByBackend: false, alreadyAbsent: false };
   }
-  const failure = processRemains(role, recorded) ? `process ${recorded.pid} is still running after SIGTERM` : null;
+  const failure = processRemains(role, recorded, timing) ?`process ${recorded.pid} is still running after SIGTERM` : null;
   return { failure, signalled: true, closedByBackend: false, alreadyAbsent: false };
 }
 
@@ -117,18 +123,18 @@ function closeRoute(target: CloseTarget, placer: PlacementRole | null): CloseRou
   return role.state(recorded) === "alive" ? { kind: "process", role, recorded } : { kind: "none" };
 }
 
-function takeRoute(route: CloseRoute): CloseAttempt {
+function takeRoute(route: CloseRoute, timing: ExitTiming): CloseAttempt {
   switch (route.kind) {
     case "pane": return closeByPane(route.placer, route.handle);
-    case "process": return closeByProcess(route.role, route.recorded);
+    case "process": return closeByProcess(route.role, route.recorded, timing);
     case "none": return { failure: null, signalled: false, closedByBackend: false, alreadyAbsent: false };
   }
 }
 
 /** End one agent by the strongest means available, and say what happened. */
-export function attemptClose(target: CloseTarget): CloseAttempt {
+export function attemptClose(target: CloseTarget, timing: ExitTiming): CloseAttempt {
   const route = closeRoute(target, target.backend?.placement ?? null);
-  const attempt = takeRoute(route);
+  const attempt = takeRoute(route, timing);
   // Only a close the pane host was actually asked for is verified against it.
   if (attempt.failure !== null || route.kind !== "pane" || attempt.alreadyAbsent) return attempt;
   const lingering = stillListed(target);

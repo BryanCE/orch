@@ -11,12 +11,12 @@ import (
 	"runtime"
 	"strings"
 	"syscall"
-	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/host"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
+	"github.com/BryanCE/orch/packages/orch-go/internal/retry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
@@ -172,8 +172,8 @@ func ClearDaemonRuntime(orchDir types.OrchDir) ([]string, error) {
 	return removed, nil
 }
 
-// TerminateDaemon sends SIGTERM and waits up to graceMs for the process to exit.
-func TerminateDaemon(pid int, graceMs int64) {
+// TerminateDaemon sends SIGTERM and waits up to graceMs for the process to exit, looking again every exitPollMs.
+func TerminateDaemon(pid int, graceMs int64, exitPollMs int64) {
 	process, err := os.FindProcess(pid)
 	if err != nil {
 		return
@@ -181,13 +181,14 @@ func TerminateDaemon(pid int, graceMs int64) {
 	if process.Signal(syscall.SIGTERM) != nil {
 		return
 	}
-	deadline := time.Now().Add(time.Duration(graceMs) * time.Millisecond)
-	for time.Now().Before(deadline) {
+	attempts := max(int64(1), (graceMs+exitPollMs-1)/exitPollMs)
+	policy := types.RetryPolicy{Attempts: attempts, DelayMs: exitPollMs, Backoff: 1}
+	_, _ = retry.RetryingAsync(fmt.Sprintf("wait for daemon %d to exit", pid), func() (struct{}, error) {
 		if !processidentity.ProcessIsAlive(pid) {
-			return
+			return struct{}{}, nil
 		}
-		time.Sleep(50 * time.Millisecond)
-	}
+		return struct{}{}, errors.New("daemon is still alive")
+	}, policy, retry.Options[struct{}]{})
 }
 
 // ExecutorFor returns the executor for one OS side, or nil when nothing can run there.
@@ -214,10 +215,6 @@ func (localExecutor) IsAlive(pid int64, startToken *string) bool {
 	}
 	token, ok := processidentity.ProcessStartToken(int(pid))
 	return processidentity.ProcessIsAlive(int(pid)) && ok && token == *startToken
-}
-func (localExecutor) Kill(pid int64, graceMs int64) error {
-	TerminateDaemon(int(pid), graceMs)
-	return nil
 }
 
 type sideRan[T any] struct{ value T }

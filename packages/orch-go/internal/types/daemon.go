@@ -118,7 +118,6 @@ type OsExecutor interface {
 	OsSide() HostOs
 	Start(entrypoint string, args []string, orchDir *OrchDir) (int64, error)
 	IsAlive(pid int64, startToken *string) bool
-	Kill(pid int64, graceMs int64) error
 }
 
 // OsSideExecution is an execution on one OS side, or an answer that nothing can run there.

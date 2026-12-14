@@ -5,6 +5,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client/clienttest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -13,10 +14,10 @@ import (
 const longPollMs = 60_000
 
 // reportAccepted is the answer of an orchd that accepts a report.
-var reportAccepted = fakeReply{Result: `{"ok":true}`}
+var reportAccepted = clienttest.Reply{Result: `{"ok":true}`}
 
 // reportRefused is the answer of an orchd that refuses a report with an error line.
-var reportRefused = fakeReply{Refused: true}
+var reportRefused = clienttest.Reply{Refused: true}
 
 // scriptedOrchd is a fake orchd that hangs up on its first requests, as an orchd that is not up yet does, and answers
 // the rest by method. It records the methods it answered, in order.
@@ -24,16 +25,16 @@ type scriptedOrchd struct {
 	mu       sync.Mutex
 	hangups  int
 	methods  []string
-	answerBy func(method string) fakeReply
+	answerBy func(method string) clienttest.Reply
 }
 
 // answer is the fake's answer to one request line's method.
-func (s *scriptedOrchd) answer(method string) fakeReply {
+func (s *scriptedOrchd) answer(method string) clienttest.Reply {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.hangups > 0 {
 		s.hangups--
-		return fakeReply{Hangup: true}
+		return clienttest.Reply{Hangup: true}
 	}
 	s.methods = append(s.methods, method)
 	return s.answerBy(method)
@@ -47,18 +48,18 @@ func (s *scriptedOrchd) answered() []string {
 }
 
 // registeredAnd answers agent-wait as the agent registered, and every other request with report.
-func registeredAnd(report fakeReply) func(method string) fakeReply {
-	return func(method string) fakeReply {
+func registeredAnd(report clienttest.Reply) func(method string) clienttest.Reply {
+	return func(method string) clienttest.Reply {
 		if method == "agent-wait" {
-			return fakeReply{Result: `{"reached":true,"state":null}`}
+			return clienttest.Reply{Result: `{"reached":true,"state":null}`}
 		}
 		return report
 	}
 }
 
 // notRegistered answers agent-wait as the agent did not register in time.
-func notRegistered(string) fakeReply {
-	return fakeReply{Result: `{"reached":false,"state":null}`}
+func notRegistered(string) clienttest.Reply {
+	return clienttest.Reply{Result: `{"reached":false,"state":null}`}
 }
 
 // reportWaitTiming is the timing the cases send with: a one-second report and a five-second wait.
@@ -79,7 +80,7 @@ var reporterOfCases = Reporter{Key: "agent-one", Caller: identity.CallerCredenti
 func TestReportUntilAcceptedRegisteredThenAccepted(t *testing.T) {
 	dir := t.TempDir()
 	fake := &scriptedOrchd{answerBy: registeredAnd(reportAccepted)}
-	serveAnswers(t, dir, fake.answer)
+	clienttest.ServeAnswers(t, dir, fake.answer)
 	accepted, err := ReportUntilAccepted(t.Context(), types.OrchDir(dir), reporterOfCases, ReportMethodReportStatus, reportStatusParams(), reportWaitTiming(longPollMs))
 	if err != nil {
 		t.Fatal(err)
@@ -97,7 +98,7 @@ func TestReportUntilAcceptedRegisteredThenAccepted(t *testing.T) {
 func TestReportUntilAcceptedNotRegisteredInTime(t *testing.T) {
 	dir := t.TempDir()
 	fake := &scriptedOrchd{answerBy: notRegistered}
-	serveAnswers(t, dir, fake.answer)
+	clienttest.ServeAnswers(t, dir, fake.answer)
 	timing := ReportTiming{TimeoutMs: 1000, WaitMs: 50, PollMs: longPollMs}
 	accepted, err := ReportUntilAccepted(t.Context(), types.OrchDir(dir), reporterOfCases, ReportMethodReportStatus, reportStatusParams(), timing)
 	if err != nil {
@@ -116,7 +117,7 @@ func TestReportUntilAcceptedNotRegisteredInTime(t *testing.T) {
 func TestReportUntilAcceptedRefusedReportIsFalseAtOnce(t *testing.T) {
 	dir := t.TempDir()
 	fake := &scriptedOrchd{answerBy: registeredAnd(reportRefused)}
-	serveAnswers(t, dir, fake.answer)
+	clienttest.ServeAnswers(t, dir, fake.answer)
 	accepted, err := ReportUntilAccepted(t.Context(), types.OrchDir(dir), reporterOfCases, ReportMethodReportStatus, reportStatusParams(), reportWaitTiming(longPollMs))
 	if err != nil {
 		t.Fatal(err)
@@ -134,7 +135,7 @@ func TestReportUntilAcceptedRefusedReportIsFalseAtOnce(t *testing.T) {
 func TestReportUntilAcceptedUnreachableIsTriedAgain(t *testing.T) {
 	dir := t.TempDir()
 	fake := &scriptedOrchd{hangups: 1, answerBy: registeredAnd(reportAccepted)}
-	serveAnswers(t, dir, fake.answer)
+	clienttest.ServeAnswers(t, dir, fake.answer)
 	accepted, err := ReportUntilAccepted(t.Context(), types.OrchDir(dir), reporterOfCases, ReportMethodReportStatus, reportStatusParams(), reportWaitTiming(30))
 	if err != nil {
 		t.Fatal(err)

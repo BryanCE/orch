@@ -120,7 +120,7 @@ export async function readRpc<M extends RpcMethod>(services: DaemonClient, metho
   }
 }
 
-async function startDaemon(orchDir: OrchDir, logger: Services["logger"], foreground: boolean, json = false): Promise<void> {
+async function startDaemon(orchDir: OrchDir, logger: Services["logger"], foreground: boolean, exitPollMs: number, json = false): Promise<void> {
   const directory = orchDir;
   const global = liveDaemonRegistration();
   if (global && path.resolve(global.orchDir) !== path.resolve(directory)) {
@@ -140,7 +140,7 @@ async function startDaemon(orchDir: OrchDir, logger: Services["logger"], foregro
   // Nothing is listening: a still-alive lock pid is wedged — terminate it so a fresh
   // instance can take the lock instead of being refused it forever. With no live pid,
   // a dial that timed out hit a departed daemon's endpoint files; reap them.
-  if (livePid !== undefined) await terminateWedgedDaemon(directory, logger, livePid, 3000);
+  if (livePid !== undefined) await terminateWedgedDaemon(directory, logger, livePid, 3000, exitPollMs);
   else if (probe === "unreachable") clearDaemonRuntime(directory);
   const entrypoint = daemonEntrypoint();
   if (foreground) {
@@ -180,7 +180,7 @@ function endedText(held: number | null): string {
   return `, ended ${held} held agent${held === 1 ? "" : "s"}`;
 }
 
-async function stopDaemon(orchDir: OrchDir, json: boolean, confirmed: boolean): Promise<void> {
+async function stopDaemon(orchDir: OrchDir, json: boolean, confirmed: boolean, exitPollMs: number): Promise<void> {
   const directory = orchDir;
   const lockPid = daemonLockPid(directory);
   if (!lockPid || !pidAlive(lockPid)) {
@@ -192,7 +192,7 @@ async function stopDaemon(orchDir: OrchDir, json: boolean, confirmed: boolean): 
   if (pid === undefined) die(unprovenLockRefusal(directory, lockPid));
   const held = await heldAgentCount(directory);
   confirmEndsHeld("stop", held, confirmed);
-  await terminateDaemon(pid, 5000);
+  await terminateDaemon(pid, 5000, exitPollMs);
   if (pidAlive(pid)) throw new Error(`timed out stopping orchd (pid ${pid})`);
   if (json) process.stdout.write(JSON.stringify({ running: false, stopped: true, pid, held }) + "\n");
   else process.stdout.write(`stopped (pid ${pid}${endedText(held)})\n`);
@@ -233,8 +233,8 @@ export async function cmdDaemon(services: Services, args: string[]): Promise<voi
   const json = flags.has("--json");
   if (positional.length > 0) throw usageError(invocation);
   switch (command.name) {
-    case "start": return startDaemon(services.orchDir, services.logger, flags.has("--fg"), json);
-    case "stop": return stopDaemon(services.orchDir, json, flags.has("--yes"));
+    case "start": return startDaemon(services.orchDir, services.logger, flags.has("--fg"), services.settings.current().timeouts.exit_poll_ms, json);
+    case "stop": return stopDaemon(services.orchDir, json, flags.has("--yes"), services.settings.current().timeouts.exit_poll_ms);
     case "status": return statusDaemon(services.orchDir, json);
     case "reload": return reloadDaemon(services.orchDir, json, flags.has("--yes"), services.settings.current().daemon.request_timeout_ms);
     default: throw usageError(invocation);

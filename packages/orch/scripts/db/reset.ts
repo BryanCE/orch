@@ -1,3 +1,4 @@
+import { SETTINGS_DEFAULTS } from "../../src/settings/schema.ts";
 import { copyFileSync, existsSync, mkdirSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { assertStoreRecreatable, databasePath, livePresenceHolders, storeFiles } from "../../src/store/connection.ts";
@@ -87,7 +88,7 @@ if (isDryRun) {
 // orchd holds the store open; stopped, it cannot write into the file being replaced.
 // The next orch command starts it on the new store.
 if (daemonPid !== undefined) {
-  await terminateDaemon(daemonPid, 5_000);
+  await terminateDaemon(daemonPid, 5_000, SETTINGS_DEFAULTS.timeouts.exit_poll_ms);
   process.stdout.write(`stopped orchd (pid ${daemonPid})\n`);
 }
 

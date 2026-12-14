@@ -53,6 +53,46 @@ Go port mirrors the TypeScript: each TypeScript module has a Go file, paired in
 - Comments say what the code does now. No history, no "previously", no "new".
 - Prose and comments: avoid parentheses; state the fact as its own sentence.
 
+## Types: the compiler holds the rule, in TypeScript and in Go
+
+- A value with variants is a sum type. TypeScript: a union discriminated on `kind`. Go: an interface
+  with an unexported marker method and one struct per variant, or the generated union with its `Kind()`.
+  Never a struct of optional fields where two of them contradict, and never a boolean beside the
+  optional value it describes: `{ done: boolean; at?: number }` is `{ kind: "open" } | { kind: "done"; at: number }`.
+- Every match over variants is exhaustive. TypeScript: the `default` branch binds the value to
+  `never` and throws. Go: the `default` branch returns an error or panics naming the value. A new
+  variant then fails loudly at each match.
+- A shape the protocol declares is derived, never written again. TypeScript: `z.infer` of the
+  schema. Go: the generated type in `internal/orchd`, `internal/protocol/wire` or `internal/types/*.gen.go`,
+  used directly or through a one-line alias. A hand type with the same fields or the same values is a
+  COPY: report it.
+- A generated union variant is named by its tag, such as `orchd.WaitUntilState`, never by its
+  position, such as `orchd.WaitUntil0`: a position changes when a variant is added.
+- Two values that share a primitive and mean different things have their own types. Use the ones that
+  exist: `HostId`, `OrchDir`, `SettingsFilePath`, `AgentId` and the generated ids. A parameter of a
+  bare `string` or `number` that is one of these takes the type.
+- Outside data is parsed once where it enters: a request, a file, an environment variable, a
+  database row, a command's output. TypeScript: the zod schema. Go: `wire.Conforms` or the decoder of
+  the generated type. Past that point the typed value is passed, never the raw one.
+- No lie to the compiler. TypeScript: no `as`, no `any`, no `!`. Go: no `any` or `interface{}`
+  parameter where a type or a type parameter fits, no type assertion without the `ok` form, no
+  `map[string]any` for a shape that has a type.
+- A runtime check that says "this cannot happen" marks a type that is too loose. Report it as
+  `TYPE: <file:line> <the check>` under OPEN and leave the type to the lead.
+
+## Modules: deep, behind a small interface
+
+- Before you add a function, ask what a caller must know to use it. If the caller must know as much
+  as the function's body holds, do not add it: write the code where it is used.
+- A function that only forwards its arguments to one other function is not added. One that exists is
+  reported as `SHALLOW: <file:line>`.
+- A new parameter is the last resort. First look for the value in what the function already has.
+- A test calls what callers call. It does not reach a private name, and no name is exported, no
+  parameter added and no package variable made for a test alone. A fake is one shared implementation
+  of an interface that already exists: `servertest`, `clienttest`, `parity-state.ts`,
+  `test/helpers/`. Two fakes of one interface are a COPY.
+- An interface with one implementation is not added.
+
 ## Report
 End with exactly this, and nothing after it:
 

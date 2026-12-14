@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
@@ -55,27 +54,30 @@ type closeRoute struct {
 	recorded types.LocalProcess
 }
 
-func processRemains(ctx context.Context, role types.ProcessRole[types.BackendHandle], recorded types.LocalProcess) (bool, error) {
-	policy := types.RetryPolicy{Attempts: 40, DelayMs: 50, Backoff: 1}
+// ExitTiming is how a close waits for a process to be gone: how often it looks again, and for how long.
+type ExitTiming struct {
+	ExitPollMs  int64
+	CloseExitMs int64
+}
+
+func processRemains(ctx context.Context, role types.ProcessRole[types.BackendHandle], recorded types.LocalProcess, timing ExitTiming) (bool, error) {
+	attempts := max(int64(1), (timing.CloseExitMs+timing.ExitPollMs-1)/timing.ExitPollMs)
+	policy := types.RetryPolicy{Attempts: attempts, DelayMs: timing.ExitPollMs, Backoff: 1}
 	result, err := retry.RetryingSync("await closed process", func() (bool, error) {
 		state, err := role.State(ctx, recorded)
 		if err != nil {
 			return false, err
 		}
 		return state != types.ProcessStateAlive, nil
-	}, policy, retry.Options[bool]{Sleep: func(ms float64) {
-		if ms > 0 {
-			time.Sleep(time.Duration(ms * float64(time.Millisecond)))
-		}
-	}, RetryOnResult: func(exited bool) bool { return !exited }})
+	}, policy, retry.Options[bool]{RetryOnResult: func(exited bool) bool { return !exited }})
 	return !result, err
 }
 
-func closeByProcess(ctx context.Context, role types.ProcessRole[types.BackendHandle], recorded types.LocalProcess) CloseAttempt {
+func closeByProcess(ctx context.Context, role types.ProcessRole[types.BackendHandle], recorded types.LocalProcess, timing ExitTiming) CloseAttempt {
 	if err := role.Kill(ctx, recorded, "SIGTERM"); err != nil {
 		return CloseAttempt{Failure: stringPointer(err.Error())}
 	}
-	remains, err := processRemains(ctx, role, recorded)
+	remains, err := processRemains(ctx, role, recorded, timing)
 	if err != nil {
 		return CloseAttempt{Failure: stringPointer(err.Error()), Signalled: true}
 	}
@@ -143,19 +145,19 @@ func chooseCloseRoute(ctx context.Context, target CloseTarget, placer *types.Pla
 	return closeRoute{kind: "process", process: role, recorded: here.Process}, nil
 }
 
-func takeCloseRoute(ctx context.Context, route closeRoute) CloseAttempt {
+func takeCloseRoute(ctx context.Context, route closeRoute, timing ExitTiming) CloseAttempt {
 	switch route.kind {
 	case "pane":
 		return closeByPane(ctx, route.placer, route.handle)
 	case "process":
-		return closeByProcess(ctx, route.process, route.recorded)
+		return closeByProcess(ctx, route.process, route.recorded, timing)
 	default:
 		return CloseAttempt{}
 	}
 }
 
 // AttemptClose ends one agent by the strongest means available, and says what happened.
-func AttemptClose(ctx context.Context, target CloseTarget) (CloseAttempt, error) {
+func AttemptClose(ctx context.Context, target CloseTarget, timing ExitTiming) (CloseAttempt, error) {
 	var placer *types.PlacementRole[types.BackendHandle]
 	if target.Backend != nil {
 		placer = target.Backend.Placement()
@@ -164,7 +166,7 @@ func AttemptClose(ctx context.Context, target CloseTarget) (CloseAttempt, error)
 	if err != nil {
 		return CloseAttempt{}, err
 	}
-	attempt := takeCloseRoute(ctx, route)
+	attempt := takeCloseRoute(ctx, route, timing)
 	if attempt.Failure != nil || route.kind != "pane" || attempt.AlreadyAbsent {
 		return attempt, nil
 	}

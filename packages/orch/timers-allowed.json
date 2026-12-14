@@ -528,5 +528,11 @@
       "count": 1,
       "reason": "definition: The sleep helpers are defined here; each caller carries its own reason."
     }
+  },
+  "packages/orch-go/internal/daemon/client/process.go": {
+    "retrying": {
+      "count": 1,
+      "reason": "deadline: The operating system emits no exit event observable here for the pid, so retries bound the wait for process liveness to change."
+    }
   }
 }

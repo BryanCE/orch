@@ -50,8 +50,12 @@ const START_GRACE_MS = 5_000;
 
 /** Generous on purpose: a busy orchd blocks for seconds, and this budget is what a starved
  *  probe used to mistake for a dead daemon. Idle answers cost ~2ms. */
+function timeoutsOf(directory: OrchDir) {
+  return settingsValues(readSettingsFile(settingsPath(directory)) ?? {}).timeouts;
+}
+
 function probeBudgetMs(directory: OrchDir): number {
-  return settingsValues(readSettingsFile(settingsPath(directory)) ?? {}).timeouts.daemon_probe_ms;
+  return timeoutsOf(directory).daemon_probe_ms;
 }
 
 export async function probeDaemon(directory: OrchDir, timeoutMs = probeBudgetMs(directory)): Promise<DaemonProbe> {
@@ -171,12 +175,12 @@ export async function daemonOutage(directory: OrchDir): Promise<string | null> {
 /** Stop a daemon that holds the lock while nothing listens on its endpoints, so a fresh
  *  one can take it. Callers owe a `not-listening` verdict first — never a timeout.
  *  Announced: a daemon killed in silence is indistinguishable from one that crashed. */
-export async function terminateWedgedDaemon(directory: OrchDir, logger: Logger, lockPid: number, graceMs: number): Promise<void> {
+export async function terminateWedgedDaemon(directory: OrchDir, logger: Logger, lockPid: number, graceMs: number, exitPollMs: number): Promise<void> {
   const wedged = provenDaemonPid(directory);
   if (wedged === undefined) throw new Error(unprovenLockRefusal(directory, lockPid));
   logger.warn("daemon.wedged-stopping", { pid: wedged });
   process.stdout.write(`orchd pid ${wedged} holds the lock but did not answer; stopping it\n`);
-  await terminateDaemon(wedged, graceMs);
+  await terminateDaemon(wedged, graceMs, exitPollMs);
 }
 
 /** Reach orchd, starting one when nothing holds its lock. THROWS when it cannot be
@@ -196,7 +200,7 @@ export async function ensureDaemon(directory: OrchDir, logger: Logger): Promise<
     const graced = await awaitDaemonProbe(directory, Date.now() + BIND_GRACE_MS);
     if (graced === "answered") return;
     if (graced === "unreachable") throw new Error(starvedDaemonRefusal(directory, livePid, probeSilence(directory)));
-    await terminateWedgedDaemon(directory, logger, livePid, 3000);
+    await terminateWedgedDaemon(directory, logger, livePid, 3000, timeoutsOf(directory).exit_poll_ms);
   } else if (probe === "unreachable") {
     clearDaemonRuntime(directory);
   }

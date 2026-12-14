@@ -1,3 +1,4 @@
+import { SETTINGS_DEFAULTS } from "../src/settings/schema.ts";
 import {
   clearDaemonRuntime,
   provenDaemonPid,
@@ -29,7 +30,7 @@ function strangerHoldsLock(): boolean {
 const pid = provenDaemonPid(directory);
 if (pid !== undefined) {
   process.stdout.write(`${prefix}stop orchd (pid ${pid})\n`);
-  if (!isDryRun) await terminateDaemon(pid, 5000);
+  if (!isDryRun) await terminateDaemon(pid, 5000, SETTINGS_DEFAULTS.timeouts.exit_poll_ms);
 } else if (strangerHoldsLock()) {
   process.exit(0);
 }

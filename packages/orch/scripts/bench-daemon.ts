@@ -1,3 +1,4 @@
+import { SETTINGS_DEFAULTS } from "../src/settings/schema.ts";
 import { logFile } from "../src/log.ts";
 import { LOG_RECORD } from "../src/protocol/shapes/log.ts";
 // Load-test one orchd in a temp orch dir and print latency and throughput per
@@ -554,7 +555,7 @@ async function main(): Promise<void> {
     process.stderr.write(`orchd pid ${daemon.pid} (${launch.runtime}: ${launch.entrypoint}), orch dir ${fleet.orchDir}, log ${logFile(fleet.orchDir)}\n`);
     rounds = await runRounds(fleet, options, launch, phases);
   } finally {
-    if (daemon.pid !== undefined) await terminateDaemon(daemon.pid, DAEMON_STOP_GRACE_MS);
+    if (daemon.pid !== undefined) await terminateDaemon(daemon.pid, DAEMON_STOP_GRACE_MS, SETTINGS_DEFAULTS.timeouts.exit_poll_ms);
   }
   const drain = options.trace ? drainSummary(fleet.orchDir) : undefined;
   printReport(options, launch, rounds, drain);

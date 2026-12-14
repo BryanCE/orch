@@ -289,6 +289,8 @@ type OrchSettingsTimeouts struct {
 	ACPProbeMS        int64 `json:"acp_probe_ms"`
 	ServerReadyMS     int64 `json:"server_ready_ms"`
 	SessionCloseMS    int64 `json:"session_close_ms"`
+	ExitPollMS        int64 `json:"exit_poll_ms"`
+	CloseExitMS       int64 `json:"close_exit_ms"`
 	AbortGapMS        int64 `json:"abort_gap_ms"`
 	MachineMS         int64 `json:"machine_ms"`
 }

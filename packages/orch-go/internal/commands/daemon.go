@@ -191,7 +191,7 @@ func ReadRpc[R any](ctx context.Context, services types.DaemonClient, method str
 	return result, nil
 }
 
-func startDaemon(ctx context.Context, orchDir types.OrchDir, logger types.Logger, foreground bool, jsonOut bool) error {
+func startDaemon(ctx context.Context, orchDir types.OrchDir, logger types.Logger, foreground bool, exitPollMS int64, jsonOut bool) error {
 	directory := orchDir
 	hostOS := string(host.HostOsCurrent())
 	global := client.LiveDaemonRegistration(os.Getenv, hostOS, os.TempDir(), "", nil)
@@ -246,7 +246,7 @@ func startDaemon(ctx context.Context, orchDir types.OrchDir, logger types.Logger
 	// instance can take the lock instead of being refused it forever. With no live pid,
 	// a dial that timed out hit a departed daemon's endpoint files; reap them.
 	if livePid != nil {
-		if err := client.TerminateWedgedDaemon(ctx, os.Getenv, directory, logger, *livePid, wedgedGraceMs, Stdout); err != nil {
+		if err := client.TerminateWedgedDaemon(ctx, os.Getenv, directory, logger, *livePid, wedgedGraceMs, exitPollMS, Stdout); err != nil {
 			return err
 		}
 	} else if probe == "unreachable" {
@@ -324,7 +324,7 @@ func endedText(held *int64) string {
 	return fmt.Sprintf(", ended %d held agent%s", *held, plural(*held, "", "s"))
 }
 
-func stopDaemon(ctx context.Context, orchDir types.OrchDir, jsonOut bool, confirmed bool) error {
+func stopDaemon(ctx context.Context, orchDir types.OrchDir, jsonOut bool, confirmed bool, exitPollMS int64) error {
 	directory := orchDir
 	lockPid := client.DaemonLockPid(os.Getenv, directory)
 	if lockPid == nil || *lockPid == 0 || !util.PIDAlive(int(*lockPid)) {
@@ -346,7 +346,7 @@ func stopDaemon(ctx context.Context, orchDir types.OrchDir, jsonOut bool, confir
 	if err := ConfirmEndsHeld("stop", held, confirmed); err != nil {
 		return err
 	}
-	client.TerminateDaemon(int(*pid), stopGraceMs)
+	client.TerminateDaemon(int(*pid), stopGraceMs, exitPollMS)
 	if util.PIDAlive(int(*pid)) {
 		return fmt.Errorf("timed out stopping orchd (pid %d)", *pid)
 	}
@@ -446,9 +446,17 @@ func CmdDaemon(ctx context.Context, services types.Services, args []string) erro
 	}
 	switch invocation.Command.Name {
 	case "start":
-		return startDaemon(ctx, services.OrchDir, services.Logger, invocation.Flags.Has("--fg"), jsonOut)
+		current, err := services.Settings.Current()
+		if err != nil {
+			return err
+		}
+		return startDaemon(ctx, services.OrchDir, services.Logger, invocation.Flags.Has("--fg"), current.Timeouts.ExitPollMS, jsonOut)
 	case "stop":
-		return stopDaemon(ctx, services.OrchDir, jsonOut, invocation.Flags.Has("--yes"))
+		current, err := services.Settings.Current()
+		if err != nil {
+			return err
+		}
+		return stopDaemon(ctx, services.OrchDir, jsonOut, invocation.Flags.Has("--yes"), current.Timeouts.ExitPollMS)
 	case "status":
 		return statusDaemon(ctx, services.OrchDir, jsonOut)
 	case "reload":

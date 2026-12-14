@@ -313,7 +313,7 @@ func reachLogText(value string) types.LogValue {
 // TerminateWedgedDaemon stops a daemon that holds the lock while nothing listens on its endpoints, so a fresh
 // one can take it. Callers owe a `not-listening` verdict first — never a timeout.
 // Announced: a daemon killed in silence is indistinguishable from one that crashed.
-func TerminateWedgedDaemon(ctx context.Context, getenv func(string) string, directory types.OrchDir, logger types.Logger, lockPid int64, graceMs int64, stdout io.Writer) error {
+func TerminateWedgedDaemon(ctx context.Context, getenv func(string) string, directory types.OrchDir, logger types.Logger, lockPid int64, graceMs int64, exitPollMs int64, stdout io.Writer) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -324,8 +324,20 @@ func TerminateWedgedDaemon(ctx context.Context, getenv func(string) string, dire
 	}
 	logger.Warn("daemon.wedged-stopping", map[string]types.LogValue{"pid": reachLogNumber(*wedged)}, nil)
 	_, _ = fmt.Fprintf(stdout, "orchd pid %d holds the lock but did not answer; stopping it\n", *wedged)
-	TerminateDaemon(int(*wedged), graceMs)
+	TerminateDaemon(int(*wedged), graceMs, exitPollMs)
 	return nil
+}
+
+// exitPollMsOf is how often a wait for a process to exit looks again: the settings file's, or the defaults when none is written.
+func exitPollMsOf(directory types.OrchDir) (int64, error) {
+	current, err := settings.FileSettingsManager(directory).CurrentOrNull()
+	if err != nil {
+		return 0, err
+	}
+	if current == nil {
+		return settings.SettingsDefaults().Timeouts.ExitPollMs, nil
+	}
+	return current.Timeouts.ExitPollMS, nil
 }
 
 // reachDaemonEnvironment is the environment orchd starts with: this process's, without the package runner's node_modules/.bin folders on PATH.
@@ -386,7 +398,11 @@ func EnsureDaemon(ctx context.Context, getenv func(string) string, directory typ
 			}
 			return errors.New(StarvedDaemonRefusal(directory, livePid, silence))
 		}
-		if err := TerminateWedgedDaemon(ctx, getenv, directory, logger, *livePid, terminateGrace, stdout); err != nil {
+		exitPollMS, err := exitPollMsOf(directory)
+		if err != nil {
+			return err
+		}
+		if err := TerminateWedgedDaemon(ctx, getenv, directory, logger, *livePid, terminateGrace, exitPollMS, stdout); err != nil {
 			return err
 		}
 	} else if probe == DaemonProbeUnreachable {

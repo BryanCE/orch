@@ -255,6 +255,8 @@ type SettingsFileTimeouts struct {
 	AcpProbeMs        *int64 `json:"acp_probe_ms,omitempty"`
 	ServerReadyMs     *int64 `json:"server_ready_ms,omitempty"`
 	SessionCloseMs    *int64 `json:"session_close_ms,omitempty"`
+	ExitPollMs        *int64 `json:"exit_poll_ms,omitempty"`
+	CloseExitMs       *int64 `json:"close_exit_ms,omitempty"`
 	AbortGapMs        *int64 `json:"abort_gap_ms,omitempty"`
 	MachineMs         *int64 `json:"machine_ms,omitempty"`
 }

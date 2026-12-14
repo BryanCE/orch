@@ -1,0 +1,191 @@
+// Package clienttest holds the fake orchd that the client tests and the command tests share. It is imported only by
+// _test.go files.
+package clienttest
+
+import (
+	"bufio"
+	"encoding/json"
+	"fmt"
+	"net"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+)
+
+// Mode is how a Fake answers each request line. The TypeScript fake in
+// packages/orch/scripts/parity/daemon/client/fake-orchd.ts answers the same way, byte for byte, for the first four.
+type Mode string
+
+const (
+	// ModeAccept answers every request with a reply carrying {"ok":true}.
+	ModeAccept Mode = "accept"
+	// ModeRefuse answers every request with an INVALID_PARAMS error line.
+	ModeRefuse Mode = "refuse"
+	// ModeSilent reads each request and never answers it.
+	ModeSilent Mode = "silent"
+	// ModeClose closes the connection on the first request.
+	ModeClose Mode = "close"
+	// ModeAnswers answers each request by its method, through the answer function the test gives. The TypeScript fake
+	// has no such mode: the parity cases use the four above.
+	ModeAnswers Mode = "answers"
+)
+
+// Reply is what a ModeAnswers Fake gives one request: a result, a refusal, or a hang up before any reply.
+type Reply struct {
+	// Hangup closes the connection without a reply.
+	Hangup bool
+	// Refused answers the request with an INVALID_PARAMS error line.
+	Refused bool
+	// Result is the JSON text of the reply's result when neither Hangup nor Refused is set.
+	Result string
+}
+
+// Fake listens where orchd would, answers each request line from its Mode, and keeps the request lines it was sent.
+type Fake struct {
+	mode     Mode
+	answer   func(request string) Reply
+	listener net.Listener
+	mu       sync.Mutex
+	sent     []string
+	conns    []net.Conn
+}
+
+// Serve starts a Fake in dir in the given Mode: on orchd.sock for transport "unix", or on a loopback port that it
+// writes to orchd.port for any other transport. The Fake stops when the test ends.
+func Serve(t *testing.T, dir string, mode Mode, transport string) *Fake {
+	t.Helper()
+	return serveFake(t, dir, &Fake{mode: mode}, transport)
+}
+
+// ServeAnswers starts a Fake on orchd.sock in dir that answers each request by its method. The Fake stops when the test
+// ends.
+func ServeAnswers(t *testing.T, dir string, answer func(method string) Reply) *Fake {
+	t.Helper()
+	return ServeRequests(t, dir, func(request string) Reply {
+		return answer(requestMethod(request))
+	})
+}
+
+// ServeRequests starts a Fake on orchd.sock in dir that answers each request by its whole request line, so the answer
+// can read the request's params. The Fake stops when the test ends.
+func ServeRequests(t *testing.T, dir string, answer func(request string) Reply) *Fake {
+	t.Helper()
+	return serveFake(t, dir, &Fake{mode: ModeAnswers, answer: answer}, "unix")
+}
+
+// serveFake starts fake on the transport, as Serve describes.
+func serveFake(t *testing.T, dir string, fake *Fake, transport string) *Fake {
+	t.Helper()
+	var err error
+	if transport == "unix" {
+		fake.listener, err = net.Listen("unix", filepath.Join(dir, orchd.DaemonFilesSocket))
+	} else {
+		fake.listener, err = net.Listen("tcp", net.JoinHostPort(orchd.NetworkLoopbackHost, "0"))
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	if transport != "unix" {
+		port := fake.listener.Addr().(*net.TCPAddr).Port
+		if err := os.WriteFile(filepath.Join(dir, orchd.DaemonFilesPort), []byte(strconv.Itoa(port)+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	go fake.accept()
+	t.Cleanup(fake.Close)
+	return fake
+}
+
+func (f *Fake) accept() {
+	for {
+		conn, err := f.listener.Accept()
+		if err != nil {
+			return
+		}
+		go f.handle(conn)
+	}
+}
+
+// handle answers the request lines one connection carries, in the Mode the Fake was started with.
+func (f *Fake) handle(conn net.Conn) {
+	f.mu.Lock()
+	f.conns = append(f.conns, conn)
+	f.mu.Unlock()
+	reader := bufio.NewReader(conn)
+	for {
+		raw, err := reader.ReadString('\n')
+		if err != nil {
+			return
+		}
+		line := strings.TrimSuffix(raw, "\n")
+		f.mu.Lock()
+		f.sent = append(f.sent, line)
+		f.mu.Unlock()
+		id := requestID(line)
+		switch f.mode {
+		case ModeAccept:
+			fmt.Fprintf(conn, "{\"kind\":\"reply\",\"id\":%s,\"result\":{\"ok\":true}}\n", id)
+		case ModeRefuse:
+			fmt.Fprintf(conn, "{\"kind\":\"error\",\"id\":%s,\"error\":{\"code\":\"INVALID_PARAMS\",\"message\":\"refused\"}}\n", id)
+		case ModeClose:
+			_ = conn.Close()
+			return
+		case ModeAnswers:
+			reply := f.answer(line)
+			if reply.Hangup {
+				_ = conn.Close()
+				return
+			}
+			if reply.Refused {
+				fmt.Fprintf(conn, "{\"kind\":\"error\",\"id\":%s,\"error\":{\"code\":\"INVALID_PARAMS\",\"message\":\"refused\"}}\n", id)
+				continue
+			}
+			fmt.Fprintf(conn, "{\"kind\":\"reply\",\"id\":%s,\"result\":%s}\n", id, reply.Result)
+		}
+	}
+}
+
+// Sent returns the request lines the Fake was sent, in order.
+func (f *Fake) Sent() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]string{}, f.sent...)
+}
+
+// Close stops listening and closes every connection the Fake accepted.
+func (f *Fake) Close() {
+	_ = f.listener.Close()
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, conn := range f.conns {
+		_ = conn.Close()
+	}
+}
+
+// requestMethod is the method of a request line, or the empty string when the line names none.
+func requestMethod(line string) string {
+	var request struct {
+		Method string `json:"method"`
+	}
+	if err := json.Unmarshal([]byte(line), &request); err != nil {
+		return ""
+	}
+	return request.Method
+}
+
+// requestID is the id of a request line as JSON text, or null when the line has none.
+func requestID(line string) string {
+	var request map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(line), &request); err != nil {
+		return "null"
+	}
+	if id, ok := request["id"]; ok {
+		return string(id)
+	}
+	return "null"
+}

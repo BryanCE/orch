@@ -10019,8 +10019,14 @@ type TunedSettings struct {
 		// AdapterCommandMs Adapter command timeout in milliseconds.
 		AdapterCommandMs int64 `json:"adapter_command_ms"`
 
+		// CloseExitMs How long a close waits for the agent's process to be gone before it reports the process still there, in milliseconds.
+		CloseExitMs int64 `json:"close_exit_ms"`
+
 		// DaemonProbeMs How long a command waits for a busy orchd to answer before it gives up and does nothing, in milliseconds.
 		DaemonProbeMs int64 `json:"daemon_probe_ms"`
+
+		// ExitPollMs How often orch looks again at a process it waits to exit, in milliseconds. No event says a process of another program is gone.
+		ExitPollMs int64 `json:"exit_poll_ms"`
 
 		// LockWaitMs How long an agent waits for a locked command's lock before it gives up, in milliseconds. The agent then does its other work and runs the command again later.
 		LockWaitMs int64 `json:"lock_wait_ms"`

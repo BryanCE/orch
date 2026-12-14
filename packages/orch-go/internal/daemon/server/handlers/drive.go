@@ -151,7 +151,12 @@ func closeHere(ctx context.Context, state *server.DaemonState, agent types.HereA
 	if err != nil {
 		return "", err
 	}
-	attempt, err := links.AttemptClose(ctx, target)
+	current, err := state.Services.Settings.Current()
+	if err != nil {
+		return "", err
+	}
+	timing := links.ExitTiming{ExitPollMs: current.Timeouts.ExitPollMS, CloseExitMs: current.Timeouts.CloseExitMS}
+	attempt, err := links.AttemptClose(ctx, target, timing)
 	if err != nil {
 		return "", err
 	}

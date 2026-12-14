@@ -140,8 +140,6 @@ export interface OsExecutor {
   start(entrypoint: string, args?: string[], orchDir?: OrchDir): number;
   /** Whether that process is still the instance it claims to be. */
   isAlive(pid: number, startToken?: string): boolean;
-  /** Stop it and wait for the OS to reap it, up to `graceMs`. */
-  kill(pid: number, graceMs: number): Promise<void>;
 }
 
 /** Ran the body on that side, or the answer that nothing can run there. */

@@ -145,16 +145,16 @@ export function clearDaemonRuntime(orchDir: OrchDir): string[] {
 }
 
 /** SIGTERM a daemon and wait for the OS to reap it so its lock frees. */
-export async function terminateDaemon(pid: number, graceMs: number): Promise<void> {
+export async function terminateDaemon(pid: number, graceMs: number, exitPollMs: number): Promise<void> {
   try { process.kill(pid, "SIGTERM"); } catch { return; }
-  const attempts = Math.max(1, Math.ceil(graceMs / 50));
+  const attempts = Math.max(1, Math.ceil(graceMs / exitPollMs));
   await retryingAsync(
     `wait for daemon ${pid} to exit`,
     () => {
       if (!processIsAlive(pid)) return;
       throw new Error("daemon is still alive");
     },
-    { attempts, delayMs: 50, backoff: 1 },
+    { attempts, delayMs: exitPollMs, backoff: 1 },
   ).catch(() => undefined);
 }
 
@@ -167,7 +167,6 @@ const localExecutor: OsExecutor = {
     return daemonize(orchDirAt(orchDir), entrypoint, args);
   },
   isAlive: (pid, startToken) => startToken === undefined ? processIsAlive(pid) : recordedInstanceIsLive(observedHere(pid, startToken)),
-  kill: (pid, graceMs) => terminateDaemon(pid, graceMs),
 };
 
 /**

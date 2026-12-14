@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client/clienttest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -200,7 +201,7 @@ func TestLinkFiftyConcurrentCalls(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), replyWait)
 	defer cancel()
 	dir := t.TempDir()
-	serveFake(t, dir, fakeAccept, "unix")
+	clienttest.Serve(t, dir, clienttest.ModeAccept, "unix")
 	router := newReplyRouter()
 	link, err := OpenJsonLineLink(ctx, SocketPath(filepath.Join(dir, orchd.DaemonFilesSocket)), LineHandlers{OnLine: router.deliver, OnClose: router.release})
 	if err != nil {
@@ -237,7 +238,7 @@ func TestLinkServerClosesMidCall(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), replyWait)
 	defer cancel()
 	dir := t.TempDir()
-	serveFake(t, dir, fakeClose, "unix")
+	clienttest.Serve(t, dir, clienttest.ModeClose, "unix")
 	router := newReplyRouter()
 	link, err := OpenJsonLineLink(ctx, SocketPath(filepath.Join(dir, orchd.DaemonFilesSocket)), LineHandlers{OnLine: router.deliver, OnClose: router.release})
 	if err != nil {
@@ -272,7 +273,7 @@ func TestLinkServerClosesMidCall(t *testing.T) {
 // TestRequestOnceServerClosesMidCall has the server close the connection on the request: RequestOnce returns ErrNoAnswer.
 func TestRequestOnceServerClosesMidCall(t *testing.T) {
 	dir := t.TempDir()
-	serveFake(t, dir, fakeClose, "unix")
+	clienttest.Serve(t, dir, clienttest.ModeClose, "unix")
 	_, err := RequestOnce(t.Context(), types.OrchDir(dir), "daemon-status", nil, replyWait.Milliseconds())
 	if !errors.Is(err, ErrNoAnswer) {
 		t.Fatalf("RequestOnce returned %v, want ErrNoAnswer", err)
@@ -295,7 +296,7 @@ func answerValue(answer RequestAnswer, err error) any {
 // TestRequestOutcomeAnswered has the daemon accept the request: the outcome carries the result it answered with.
 func TestRequestOutcomeAnswered(t *testing.T) {
 	dir := t.TempDir()
-	serveFake(t, dir, fakeAccept, "unix")
+	clienttest.Serve(t, dir, clienttest.ModeAccept, "unix")
 	answer, err := RequestOutcome(t.Context(), types.OrchDir(dir), string(ReportMethodReportStatus), nil, replyWait.Milliseconds())
 	if err != nil {
 		t.Fatal(err)
@@ -313,7 +314,7 @@ func TestRequestOutcomeAnswered(t *testing.T) {
 // unreachable daemon.
 func TestRequestOutcomeRefused(t *testing.T) {
 	dir := t.TempDir()
-	serveFake(t, dir, fakeRefuse, "unix")
+	clienttest.Serve(t, dir, clienttest.ModeRefuse, "unix")
 	answer, err := RequestOutcome(t.Context(), types.OrchDir(dir), string(ReportMethodReportStatus), nil, replyWait.Milliseconds())
 	if err != nil {
 		t.Fatal(err)

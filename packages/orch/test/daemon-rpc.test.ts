@@ -151,7 +151,7 @@ async function startRealDaemon(dir: OrchDir, settings: Record<string, unknown>):
   await rpcRegisterSession(dir, testServices({ orchDir: dir, settings }).logger, SETTINGS_DEFAULTS.daemon.request_timeout_ms);
   return async () => {
     const pid = provenDaemonPid(dir);
-    if (pid !== undefined && pid !== process.pid) await terminateDaemon(pid, 5_000);
+    if (pid !== undefined && pid !== process.pid) await terminateDaemon(pid, 5_000, 50);
     if (previousDir === undefined) delete process.env.ORCH_DIR;
     else process.env.ORCH_DIR = previousDir;
     if (previousDiscovery === undefined) delete process.env.ORCH_DAEMON_DISCOVERY_DIR;
@@ -225,7 +225,7 @@ describe("daemon RPC", () => {
       expect(selectPendingOutbox(dir, Number.MAX_SAFE_INTEGER)).toHaveLength(0);
     } finally {
       const pid = provenDaemonPid(dir);
-      if (pid !== undefined && pid !== process.pid) await terminateDaemon(pid, 5_000);
+      if (pid !== undefined && pid !== process.pid) await terminateDaemon(pid, 5_000, 50);
       if (previousDir === undefined) delete process.env.ORCH_DIR;
       else process.env.ORCH_DIR = previousDir;
       if (previousDiscovery === undefined) delete process.env.ORCH_DAEMON_DISCOVERY_DIR;

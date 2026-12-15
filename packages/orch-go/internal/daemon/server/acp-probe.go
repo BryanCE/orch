@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -41,7 +42,7 @@ func ProbeBinding(ctx context.Context, pipes types.PipesProvider, role types.Acp
 	return probeBinding(ctx, pipes, role, timeoutMs, newAcpDriver(role).hooks)
 }
 
-func probeBinding(ctx context.Context, pipes types.PipesProvider, role types.AcpRole, timeoutMs int64, hooks acpProbeHooks) (acp.AcpAgentProbe, error) {
+func probeBinding(ctx context.Context, pipes types.PipesProvider, role types.AcpRole, timeoutMs int64, hooks acpProbeHooks) (probe acp.AcpAgentProbe, err error) {
 	cwd, err := hooks.getwd()
 	if err != nil {
 		return acp.AcpAgentProbe{}, err
@@ -52,7 +53,7 @@ func probeBinding(ctx context.Context, pipes types.PipesProvider, role types.Acp
 		env[key] = &value
 	}
 	child := pipes.Spawn(types.PipesSpawn{Argv: role.Argv(types.SpawnOpts{}), Cwd: cwd, Env: util.DefinedEnv(env)})
-	defer child.Kill()
+	defer func() { err = errors.Join(err, child.Kill()) }()
 	info, err := hooks.manifest()
 	if err != nil {
 		return acp.AcpAgentProbe{}, err

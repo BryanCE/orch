@@ -4,6 +4,7 @@
 package store
 
 import (
+	"fmt"
 	"context"
 	"net/url"
 	"sync"
@@ -51,9 +52,15 @@ func (s *Store) Close() error {
 	s.stopDrainLoop()
 	s.DrainWrites(context.Background())
 	if s.writable {
-		// Two statements: a checkpoint that fails must not skip the journal mode reset.
-		_, _ = s.db.raw.Exec("PRAGMA wal_checkpoint(TRUNCATE)")
-		_, _ = s.db.raw.Exec("PRAGMA journal_mode = DELETE")
+		// Two statements: a checkpoint that fails must not skip the journal mode reset. Another
+		// connection can hold the file, so a failure here is reported and Close goes on.
+		report := s.failureReport()
+		if _, err := s.db.raw.Exec("PRAGMA wal_checkpoint(TRUNCATE)"); err != nil {
+			report(fmt.Errorf("store close: checkpoint: %w", err))
+		}
+		if _, err := s.db.raw.Exec("PRAGMA journal_mode = DELETE"); err != nil {
+			report(fmt.Errorf("store close: journal mode: %w", err))
+		}
 	}
 	return s.db.raw.Close()
 }

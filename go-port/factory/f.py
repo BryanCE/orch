@@ -7,7 +7,7 @@
   run <cause> <dir> <cmd...>  run a command in the cell, in <dir> below the cell root
   check <cause> [<pkg>...]    the fast check of packages of the cell (dirs below packages/orch-go); none: those changed since its last clean check
   rebase <cause>              bring the landings of other causes into the cell
-  land <cause>                check the cell's change on top of the checkout; copy it in only if nothing got worse
+  land <cause>                pre-gate, then into the line; it waits for the gate's verdict on this piece and runs the gate when no one does
   park <cause> <reason...>    set a cause aside, with the reason
   report                      write report.html
   hook pre|start|stop         the Claude Code hooks
@@ -34,7 +34,7 @@ CONFIG = json.loads((HERE / "factory.json").read_text())
 ROOT = Path(CONFIG["root"])
 MAIN, GATE, CELLS, LOGS = ROOT / "main", ROOT / "gate", ROOT / "cells", ROOT / "logs"
 LEDGER, DOC, BASE = HERE / "ledger.jsonl", HERE.parent / "todo.md", ROOT / "base.json"
-QUEUE = ROOT / "queue"
+QUEUE, BATCH = ROOT / "queue", ROOT / "batch"
 TOOL = "python3 go-port/factory/f.py"
 # The way findings are read. A base that was read another way is measured again.
 READS = 3
@@ -198,16 +198,21 @@ def merge_behind(name, cell, late, checkout_tree):
 
 
 @contextmanager
-def locked(name):
+def locked(name, wait=True):
+    """Hold the lock file `name` below the root. With wait off, it yields False at once when another process holds it."""
     ROOT.mkdir(parents=True, exist_ok=True)
-    with (ROOT / name).open("w") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        yield
+    with (ROOT / name).open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | (0 if wait else fcntl.LOCK_NB))
+        except BlockingIOError:
+            yield False
+            return
+        yield True
 
 
-def one_at_a_time():
-    """The line of landings: one check in the gate at a time."""
-    return locked("lock")
+def one_at_a_time(wait=True):
+    """The line of landings: one gate run at a time."""
+    return locked("lock", wait)
 
 
 def main_held():
@@ -570,7 +575,7 @@ def counted_findings(lines):
 
 
 def fast_check(cell, packages, tier):
-    """One tier of the fast check of the packages, on `run_width` owner cores. quick: the build beside the parser guards in turn. full: build, vet, each guard and typed, in turn."""
+    """One tier of the fast check of the packages, on `run_width` owner cores. quick: the build beside the parser guards in turn. full: build, vet, each guard and typed, all at one time."""
     module = cell / CONFIG["gate_dir"]
     targets = [f"./{package}" for package in packages]
     compiles = ([["go", "build", "-o", os.devnull, *targets]] + ([["go", "vet", *targets]] if tier == "full" else [])) if targets else []
@@ -579,7 +584,9 @@ def fast_check(cell, packages, tier):
     cores = take_cores(CONFIG["run_width"])
     try:
         if tier == "full":
-            compiled, guarded = in_turn(compiles), in_turn(guards)
+            with ThreadPoolExecutor() as pool:
+                ran = list(pool.map(lambda command: in_turn([command])[0], compiles + guards))
+            compiled, guarded = ran[:len(compiles)], ran[len(compiles):]
         else:
             with ThreadPoolExecutor(max_workers=1) as pool:
                 compiling = pool.submit(in_turn, compiles)
@@ -678,11 +685,23 @@ def refuse(piece, reason, details):
     (QUEUE / piece["cell"]).unlink(missing_ok=True)
 
 
+def queued():
+    """The cells in the line, oldest ticket first. A ticket that leaves while it is read is not in it."""
+    stamped = []
+    for ticket in QUEUE.iterdir() if QUEUE.is_dir() else []:
+        try:
+            stamped.append((ticket.stat().st_mtime, ticket.name))
+        except FileNotFoundError:
+            continue
+    return [name for _, name in sorted(stamped)]
+
+
 def waiting_pieces():
     """Each cell that asked to land, with its change. A cell with no change leaves the line."""
     pieces = []
-    for ticket in sorted(QUEUE.iterdir(), key=lambda path: path.stat().st_mtime):
-        cause = cause_named(ticket.name)
+    for name in queued():
+        ticket = QUEUE / name
+        cause = cause_named(name)
         cell, held_file = cell_of(cause)
         mine = snapshot(cell)
         changed = changes(json.loads(held_file.read_text()), mine)
@@ -886,13 +905,12 @@ def task_states(name):
 
 
 def close_subject():
-    """End of the outer loop: each task is verified, then one full check lands the subject and commits it."""
+    """End of the outer loop: each task is verified, then the subject lands through the gate and is committed."""
     name = subject()
     unverified = [owner for owner, last in task_states(name).items() if last["state"] != "verified"]
     if unverified:
         sys.exit(f"factory: the subject '{name}' is not ready. Tasks without a passed check: {', '.join(unverified)}. Run: {TOOL} check {name} <the package folders of the task>")
     land(cause_named(name))
-    gate()
 
 
 def loop_lines():
@@ -944,17 +962,48 @@ def land(cause):
                              f"Fix them in the cell, check with {TOOL} check {cause['cell']}, then land again."]))
     QUEUE.mkdir(parents=True, exist_ok=True)
     (QUEUE / cause["cell"]).write_text(time.strftime("%H:%M:%S"))
-    print(f"IN THE LINE: {cause['cell']} (pre-gate clean in {time.time() - started:.1f}s). The lead runs one check for each waiting piece; you do not run a check and you do not wait.\n"
-          "Do not edit the cell after this. End with your report. If the gate refuses the piece, the lead sends you the findings.")
+    print(f"IN THE LINE: {cause['cell']} (pre-gate clean in {time.time() - started:.1f}s). This command waits for the verdict of this piece. Do not edit the cell meanwhile.", flush=True)
+    code, verdict = await_verdict(cause)
+    print(verdict)
+    sys.exit(code)
+
+
+def run_batch():
+    """One gate run: each piece that waits when it starts goes to one check. The time of the batch file says when it started."""
+    BATCH.touch()
+    land_together(waiting_pieces())
+
+
+def running_since():
+    return int(time.time() - BATCH.stat().st_mtime) if BATCH.exists() else 0
+
+
+def await_verdict(cause):
+    """Wait until the piece leaves the line: run the gate while no other process does, else watch and say where the piece stands. Returns its outcome."""
+    ticket, said = QUEUE / cause["cell"], time.time()
+    while ticket.exists():
+        with one_at_a_time(wait=False) as free:
+            if free:
+                run_batch()
+                continue
+        if time.time() - said >= CONFIG["line_said_s"]:
+            line = queued()
+            ahead = line.index(cause["cell"]) if cause["cell"] in line else len(line)
+            print(f"in the line: {ahead} pieces before yours, the check runs since {running_since()}s", flush=True)
+            said = time.time()
+        time.sleep(1)
+    return outcome(cause)
 
 
 def gate():
-    """The lead's verb: one check for each piece in the line, then the result of each."""
-    QUEUE.mkdir(parents=True, exist_ok=True)
-    asked = [ticket.name for ticket in QUEUE.iterdir()]
-    with one_at_a_time():
-        land_together(waiting_pieces())
-    for name in sorted(asked):
+    """The lead's verb: one gate run and the result of each piece, or at once the state of the line when a run is in progress. It never queues."""
+    asked = queued()
+    with one_at_a_time(wait=False) as free:
+        if not free:
+            print(f"a gate run is in progress since {running_since()}s. In the line: {', '.join(asked) or 'nothing'}. Each `land` waits for the verdict of its own piece.")
+            return
+        run_batch()
+    for name in asked:
         print(outcome(cause_named(name))[1] + "\n")
     print(checkout_line())
 

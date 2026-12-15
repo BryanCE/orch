@@ -22,13 +22,33 @@ var protocolSchemas = sync.OnceValues(func() (*schema.Document, error) {
 })
 
 // Protocol is the schemas of the orchd protocol, read once from the document the generator embeds
-// in package orchd. It panics when that document does not load.
-func Protocol() *schema.Document {
+// in package orchd. When that document does not load, every check answers with the load error.
+func Protocol() loadedSchemas {
 	document, err := protocolSchemas()
 	if err != nil {
-		panic(fmt.Sprintf("wire: the embedded protocol schemas do not load: %v", err))
+		return loadedSchemas{err: fmt.Errorf("wire: the embedded protocol schemas do not load: %w", err)}
 	}
-	return document
+	return loadedSchemas{document: document}
+}
+
+// loadedSchemas is the protocol document, or the error that it did not load with.
+type loadedSchemas struct {
+	document *schema.Document
+	err      error
+}
+
+func (l loadedSchemas) Params(method string, raw []byte) ([]byte, error) {
+	if l.err != nil {
+		return nil, l.err
+	}
+	return l.document.Params(method, raw)
+}
+
+func (l loadedSchemas) Result(method string, raw []byte) ([]byte, error) {
+	if l.err != nil {
+		return nil, l.err
+	}
+	return l.document.Result(method, raw)
 }
 
 // Conforms checks data, a JSON text, against the named component of the protocol document, as the

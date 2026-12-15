@@ -16,10 +16,10 @@ func (discardInput) Close() error { return nil }
 
 // nodePipesProvider starts programs on pipes. A program that cannot start comes back already ended, with the
 // reason on its standard error.
-type nodePipesProvider struct{}
+type nodePipesProvider struct{ logger types.Logger }
 
-func (nodePipesProvider) Spawn(request types.PipesSpawn) types.PipesProcess {
-	process, err := pty.NodePipes(request)
+func (provider nodePipesProvider) Spawn(request types.PipesSpawn) types.PipesProcess {
+	process, err := pty.NodePipes(request, provider.logger)
 	if err == nil {
 		return process
 	}
@@ -32,6 +32,6 @@ func (nodePipesProvider) Spawn(request types.PipesSpawn) types.PipesProcess {
 		Output:   strings.NewReader(""),
 		OnStderr: func(listener func(text string)) { listener(reason) },
 		Exited:   exited,
-		Kill:     func() {},
+		Kill:     func() error { return nil },
 	}
 }

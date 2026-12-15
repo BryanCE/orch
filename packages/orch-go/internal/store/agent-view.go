@@ -160,13 +160,13 @@ var environmentAxes = []environmentAxis{
 
 // queryRows reads every row of query through q, a store connection or a transaction, each one scanned by
 // scan. Every read of many rows goes through it. No rows is an empty slice, never nil, so it encodes as [].
-func queryRows[T any](ctx context.Context, q queryer, query statement, scan rowReader[T]) ([]T, error) {
+func queryRows[T any](ctx context.Context, q queryer, query statement, scan rowReader[T]) (out []T, err error) {
 	rows, err := q.Query(ctx, query)
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = rows.Close() }()
-	out := []T{}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	out = []T{}
 	for rows.Next() {
 		row, err := scan(rows.Scan)
 		if err != nil {

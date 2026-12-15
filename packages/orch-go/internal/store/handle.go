@@ -1,6 +1,7 @@
 package store
 
 import (
+	"errors"
 	"context"
 	"os"
 	"sync"
@@ -35,8 +36,7 @@ func openStore(ctx context.Context, orchDir string, busyTimeout time.Duration) (
 	}
 	file, err := os.Stat(DatabasePath(types.OrchDir(orchDir)))
 	if err != nil {
-		_ = opened.Close()
-		return nil, err
+		return nil, errors.Join(err, opened.Close())
 	}
 	return &openedStore{store: opened, file: file}, nil
 }

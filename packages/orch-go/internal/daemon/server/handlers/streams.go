@@ -13,8 +13,7 @@ import (
 
 // EndStreams ends the CLI streams (orch events, orch monitor) subscribed to this orchd. Each one
 // named its process when it subscribed; orchd ends that process, so its reconnect loop goes with it.
-func EndStreams(ctx context.Context, state *server.DaemonState) (orchd.EndStreamsResult, error) {
-	_ = ctx
+func EndStreams(_ context.Context, state *server.DaemonState) (orchd.EndStreamsResult, error) {
 	state.Mu.Lock()
 	rpcServer := state.Server
 	state.Mu.Unlock()

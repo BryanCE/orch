@@ -1,6 +1,7 @@
 package store
 
 import (
+	"errors"
 	"context"
 	"database/sql"
 	"fmt"
@@ -216,9 +217,13 @@ func (s *Store) DrainWrites(ctx context.Context) {
 		return
 	}
 	startedAt := time.Now()
-	batched := s.drainAsBatch(ctx, queued)
+	report := failureReporter(failure)
+	batched, rollbackErr := s.drainAsBatch(ctx, queued)
+	if rollbackErr != nil {
+		report(rollbackErr)
+	}
 	if !batched {
-		s.drainOneByOne(ctx, queued, failure)
+		s.drainOneByOne(ctx, queued, report)
 	}
 	if drained != nil {
 		drained(DrainRecord{Rows: len(queued), Batched: batched, ElapsedMs: float64(time.Since(startedAt).Microseconds()) / 1000})
@@ -226,25 +231,37 @@ func (s *Store) DrainWrites(ctx context.Context) {
 }
 
 // drainAsBatch lands all the writes in one transaction, or none of them.
-func (s *Store) drainAsBatch(ctx context.Context, writes []rowWrite) bool {
+// A rollback that fails is returned as rollbackErr.
+func (s *Store) drainAsBatch(ctx context.Context, writes []rowWrite) (landed bool, rollbackErr error) {
 	tx, err := s.db.raw.BeginTx(ctx, nil)
 	if err != nil {
-		return false
+		return false, nil
 	}
 	for _, write := range writes {
 		if err := write(ctx, direct{tx}); err != nil {
-			_ = tx.Rollback()
-			return false
+			return false, tx.Rollback()
 		}
 	}
-	return tx.Commit() == nil
+	return tx.Commit() == nil, nil
+}
+
+// failureReport is where a failure that no caller can act on goes: the callback that was set, else stderr.
+func (s *Store) failureReport() func(error) {
+	s.writes.mu.Lock()
+	defer s.writes.mu.Unlock()
+	return failureReporter(s.writes.failure)
+}
+
+// failureReporter is the callback that was set, else one that prints to stderr.
+func failureReporter(failure func(error)) func(error) {
+	if failure != nil {
+		return failure
+	}
+	return func(err error) { fmt.Fprintln(os.Stderr, "orch: a queued store write failed", err) }
 }
 
 // drainOneByOne lands each write in its own transaction, reporting and dropping each failure.
 func (s *Store) drainOneByOne(ctx context.Context, writes []rowWrite, failure func(error)) {
-	if failure == nil {
-		failure = func(err error) { fmt.Fprintln(os.Stderr, "orch: a queued store write failed", err) }
-	}
 	for _, write := range writes {
 		if err := s.landOne(ctx, write); err != nil {
 			failure(err)
@@ -258,8 +275,7 @@ func (s *Store) landOne(ctx context.Context, write rowWrite) error {
 		return err
 	}
 	if err := write(ctx, direct{tx}); err != nil {
-		_ = tx.Rollback()
-		return err
+		return errors.Join(err, tx.Rollback())
 	}
 	return tx.Commit()
 }

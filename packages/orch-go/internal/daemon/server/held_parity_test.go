@@ -3,6 +3,8 @@ package server_test
 import (
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
+
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/pty"
@@ -13,7 +15,7 @@ func TestHeldParity(t *testing.T) {
 	calls := parity.Calls(t, "scripts/parity/daemon/server/held.ts", t.TempDir())
 	holder := server.NewPtyHold(nil, pty.HeldScreens, func() types.HeldPtySettings {
 		return types.HeldPtySettings{Cols: 80, Rows: 24, ScrollbackLines: 100, Term: "xterm-256color"}
-	}, nil, nil)
+	}, nil, nil, logtest.NewRecorder())
 	for _, call := range calls {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {

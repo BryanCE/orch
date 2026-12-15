@@ -12,6 +12,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/entities"
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/link"
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
@@ -26,31 +27,19 @@ func exitReason(exit types.PtyExit) string {
 	return fmt.Sprintf("the agent was ended by signal %d", *exit.Signal)
 }
 
-// screenSnapshotChunk builds a snapshot screen chunk. A struct of one string cannot fail to encode.
-func screenSnapshotChunk(text string) orchd.ScreenChunk {
-	chunk, err := orchd.NewScreenChunkSnapshot(orchd.ScreenChunkSnapshot{Data: text})
-	if err != nil {
-		panic(fmt.Sprintf("a screen chunk of strings cannot fail to encode: %v", err))
-	}
-	return chunk
+// screenSnapshotChunk builds a snapshot screen chunk.
+func screenSnapshotChunk(text string) (orchd.ScreenChunk, error) {
+	return orchd.NewScreenChunkSnapshot(orchd.ScreenChunkSnapshot{Data: text})
 }
 
 // screenDataChunk builds a data screen chunk.
-func screenDataChunk(text string) orchd.ScreenChunk {
-	chunk, err := orchd.NewScreenChunkData(orchd.ScreenChunkData{Data: text})
-	if err != nil {
-		panic(fmt.Sprintf("a screen chunk of strings cannot fail to encode: %v", err))
-	}
-	return chunk
+func screenDataChunk(text string) (orchd.ScreenChunk, error) {
+	return orchd.NewScreenChunkData(orchd.ScreenChunkData{Data: text})
 }
 
 // screenEndChunk builds a screen-ending chunk.
-func screenEndChunk(reason string) orchd.ScreenChunk {
-	chunk, err := orchd.NewScreenChunkEnd(orchd.ScreenChunkEnd{Reason: reason})
-	if err != nil {
-		panic(fmt.Sprintf("a screen chunk of strings cannot fail to encode: %v", err))
-	}
-	return chunk
+func screenEndChunk(reason string) (orchd.ScreenChunk, error) {
+	return orchd.NewScreenChunkEnd(orchd.ScreenChunkEnd{Reason: reason})
 }
 
 // settled is a channel that already holds the outcome of work done.
@@ -112,8 +101,15 @@ func (s heldScreenSource) Release() { s.release() }
 
 // AttachHeld streams a screen this orchd holds to one connection: a snapshot, then every chunk
 // after it. An agent's screen outlives its viewer; `ending` is for one that does not.
-func AttachHeld(holder types.PtyHolder, screens types.ScreenConnection, terminal types.HeldTerminal, size screenSize, queueBytes int64, ending *heldScreenEnding) error {
+func AttachHeld(holder types.PtyHolder, screens types.ScreenConnection, terminal types.HeldTerminal, size screenSize, queueBytes int64, ending *heldScreenEnding, logger types.Logger) error {
 	key := terminal.HeldId()
+	push := func(chunk orchd.ScreenChunk, err error) {
+		if err != nil {
+			logger.Error("screen.chunk-failed", orchlog.Text("key", key), orchlog.Text("error", err.Error()))
+			return
+		}
+		screens.Push(key, chunk)
+	}
 	if !holder.Has(terminal) {
 		return fmt.Errorf("%s has no terminal held on this machine, so there is no screen to attach to", key)
 	}
@@ -124,10 +120,10 @@ func AttachHeld(holder types.PtyHolder, screens types.ScreenConnection, terminal
 		refresh: func() {
 			snapshot, err := holder.Snapshot(terminal)
 			if err != nil {
-				screens.Push(key, screenEndChunk(err.Error()))
+				push(screenEndChunk(err.Error()))
 				return
 			}
-			screens.Push(key, screenSnapshotChunk(snapshot))
+			push(screenSnapshotChunk(snapshot))
 		},
 		release: func() {
 			if unsubscribe != nil {
@@ -148,15 +144,15 @@ func AttachHeld(holder types.PtyHolder, screens types.ScreenConnection, terminal
 	if err != nil {
 		return err
 	}
-	screens.Push(key, screenSnapshotChunk(snapshot))
+	push(screenSnapshotChunk(snapshot))
 	reason := exitReason
 	if ending != nil {
 		reason = ending.Reason
 	}
 	unsubscribe, err = holder.Subscribe(
 		terminal,
-		func(data string) { screens.Push(key, screenDataChunk(data)) },
-		func(exit types.PtyExit) { screens.Push(key, screenEndChunk(reason(exit))) },
+		func(data string) { push(screenDataChunk(data)) },
+		func(exit types.PtyExit) { push(screenEndChunk(reason(exit))) },
 	)
 	return err
 }
@@ -183,7 +179,7 @@ func heldScreenHandlers(state *server.DaemonState, holder func() types.PtyHolder
 				return wire.PeerAttachScreenResult{}, err
 			}
 			terminal := types.AgentHeldTerminal{Agent: agent}
-			if err := AttachHeld(holder(), request.Screens, terminal, screenSize{Cols: params.Cols, Rows: params.Rows}, queueBytes(), nil); err != nil {
+			if err := AttachHeld(holder(), request.Screens, terminal, screenSize{Cols: params.Cols, Rows: params.Rows}, queueBytes(), nil, state.Services.Logger); err != nil {
 				return wire.PeerAttachScreenResult{}, err
 			}
 			return wire.PeerAttachScreenResult{Ok: true}, nil
@@ -249,7 +245,7 @@ func ScreenHandlers(state *server.DaemonState, holder func() types.PtyHolder) sc
 			return AtAgentHost(ctx, state, params.Key, agentHostActs[wire.AttachScreenResult]{
 				Here: func(_ context.Context, agent types.HereAgent) (wire.AttachScreenResult, error) {
 					terminal := types.AgentHeldTerminal{Agent: agent}
-					if err := AttachHeld(holder(), request.Screens, terminal, size, queueBytes(), nil); err != nil {
+					if err := AttachHeld(holder(), request.Screens, terminal, size, queueBytes(), nil, state.Services.Logger); err != nil {
 						return wire.AttachScreenResult{}, err
 					}
 					identity, err := hosts.HostIdentity()

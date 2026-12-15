@@ -23,9 +23,9 @@ type PtyExit struct {
 // PtyProcess is one running pseudo-terminal and the program inside it.
 type PtyProcess interface {
 	Pid() int64
-	Write(data string)
-	Resize(cols, rows int64)
-	Kill()
+	Write(data string) error
+	Resize(cols, rows int64) error
+	Kill() error
 	OnData(listener func(data string))
 	OnExit(listener func(exit PtyExit))
 }
@@ -79,7 +79,7 @@ func (terminal LoginHeldTerminal) HeldId() string { return terminal.ID }
 
 // HeldPtysByPid is the PTYs this orchd holds, as a backend role reaches them.
 type HeldPtysByPid interface {
-	// WriteToPid types into the PTY whose program has pid. False when no PTY held here runs it.
+	// WriteToPid types into the PTY whose program has pid. False when no PTY held here runs it, or its write failed.
 	WriteToPid(pid int64, data string) bool
 	// RelaunchPid ends the program with pid and starts args under the same id. Nil when no PTY
 	// held here runs pid.
@@ -118,7 +118,7 @@ type PtyHolder interface {
 // keeps in a headless terminal emulator.
 type HeldScreen interface {
 	// Write draws output on the screen.
-	Write(data string)
+	Write(data string) error
 	Resize(cols, rows int64)
 	Cols() int64
 	Rows() int64
@@ -128,7 +128,7 @@ type HeldScreen interface {
 	// Serialize is the bytes that redraw the screen and scrollback lines of its scrollback on
 	// another terminal.
 	Serialize(scrollback int64) string
-	Dispose()
+	Dispose() error
 }
 
 // HeldScreens opens the screen of one held PTY.

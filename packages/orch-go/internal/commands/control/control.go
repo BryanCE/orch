@@ -98,7 +98,7 @@ func reportDelivery(identity deliveryIdentity, id string, ack types.DeliveryAck,
 
 // CmdPipe hands the first agent's result to the second.
 func CmdPipe(ctx context.Context, services types.DaemonClient, args []string) error {
-	self, invocation, err := commands.CallerInvocation(ctx, services, "pipe", args)
+	_, invocation, err := commands.CallerInvocation(ctx, services, "pipe", args)
 	if err != nil {
 		return err
 	}
@@ -109,7 +109,6 @@ func CmdPipe(ctx context.Context, services types.DaemonClient, args []string) er
 		return err
 	}
 	instruction := strings.Join(positional[2:], " ")
-	_ = self
 	resolvedSource, err := commands.ResolveEntity(ctx, services, src, commands.ResolveOptions{})
 	if err != nil {
 		return err

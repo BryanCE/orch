@@ -10,21 +10,26 @@ import (
 	"syscall"
 	"unsafe"
 
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 // NodePtyProvider is the PTY provider of this operating system.
-type NodePtyProvider struct{}
+type NodePtyProvider struct {
+	// Logger gets what no caller can act on: a failure while a program ends.
+	Logger types.Logger `json:"-"`
+}
 
-func (NodePtyProvider) Spawn(ctx context.Context, request types.PtySpawnRequest) (types.PtyProcess, error) {
-	return spawn(ctx, request)
+func (provider NodePtyProvider) Spawn(ctx context.Context, request types.PtySpawnRequest) (types.PtyProcess, error) {
+	return spawn(ctx, request, provider.Logger)
 }
 
 // process is one running pseudo-terminal: its controlling end and the program on the other end.
 type process struct {
 	master *os.File
 	cmd    *exec.Cmd
+	logger types.Logger
 	listeners
 }
 
@@ -33,7 +38,7 @@ func setSize(file *os.File, cols, rows int64) error {
 	return util.Ioctl(file.Fd(), syscall.TIOCSWINSZ, uintptr(unsafe.Pointer(&size)))
 }
 
-func spawn(_ context.Context, request types.PtySpawnRequest) (types.PtyProcess, error) {
+func spawn(_ context.Context, request types.PtySpawnRequest, logger types.Logger) (types.PtyProcess, error) {
 	master, slaveName, err := openPty()
 	if err != nil {
 		return nil, err
@@ -61,7 +66,7 @@ func spawn(_ context.Context, request types.PtySpawnRequest) (types.PtyProcess, 
 	if slaveErr != nil {
 		return nil, errors.Join(slaveErr, cmd.Process.Kill(), cmd.Wait(), master.Close())
 	}
-	child := &process{master: master, cmd: cmd}
+	child := &process{master: master, cmd: cmd, logger: logger}
 	go child.run()
 	return child, nil
 }
@@ -89,18 +94,29 @@ func (p *process) run() {
 			exit.ExitCode = int64(status.ExitStatus())
 		}
 	}
-	_ = p.master.Close()
+	if err := p.master.Close(); err != nil {
+		p.logger.Warn("pty.master-close-failed", orchlog.Text("error", err.Error()))
+	}
 	p.finish(exit)
 }
 
 func (p *process) Pid() int64 { return int64(p.cmd.Process.Pid) }
 
-func (p *process) Write(data string) { _, _ = p.master.WriteString(data) }
+func (p *process) Write(data string) error {
+	_, err := p.master.WriteString(data)
+	return err
+}
 
-func (p *process) Resize(cols, rows int64) { _ = setSize(p.master, cols, rows) }
+func (p *process) Resize(cols, rows int64) error { return setSize(p.master, cols, rows) }
 
-// Kill hangs the terminal up, which is how a terminal tells its program to end.
-func (p *process) Kill() { _ = p.cmd.Process.Signal(syscall.SIGHUP) }
+// Kill hangs the terminal up, which is how a terminal tells its program to end. A program that
+// already ended is not an error.
+func (p *process) Kill() error {
+	if err := p.cmd.Process.Signal(syscall.SIGHUP); !errors.Is(err, os.ErrProcessDone) {
+		return err
+	}
+	return nil
+}
 
 func (p *process) OnData(listener func(data string)) { p.onData(listener) }
 

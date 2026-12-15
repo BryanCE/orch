@@ -24,7 +24,7 @@ type PipesProcess struct {
 	Output   io.Reader                        `json:"-"`
 	OnStderr func(listener func(text string)) `json:"-"`
 	Exited   <-chan PipesExit                 `json:"-"`
-	Kill     func()                           `json:"-"`
+	Kill     func() error                     `json:"-"`
 }
 
 // PipesProvider starts programs with pipes.

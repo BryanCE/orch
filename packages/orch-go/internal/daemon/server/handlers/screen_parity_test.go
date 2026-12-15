@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
+
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -75,7 +77,7 @@ func parityScreenOutcome(t *testing.T) map[string]any {
 	holder := &parityScreenHolder{data: "first"}
 	screens := &parityScreenConnection{}
 	terminal := types.LoginHeldTerminal{ID: "screen-parity"}
-	if err := AttachHeld(holder, screens, terminal, screenSize{Cols: 80, Rows: 24}, 4096, nil); err != nil {
+	if err := AttachHeld(holder, screens, terminal, screenSize{Cols: 80, Rows: 24}, 4096, nil, logtest.NewRecorder()); err != nil {
 		t.Fatal(err)
 	}
 	holder.data += "second"

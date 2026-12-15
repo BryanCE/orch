@@ -6,6 +6,7 @@ import (
 	"strings"
 	"sync"
 
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -34,6 +35,7 @@ type ptyHold struct {
 	settings func() types.HeldPtySettings
 	ended    func(key string, exit types.PtyExit, screen string)
 	exited   func()
+	logger   types.Logger
 
 	mu      sync.Mutex
 	entries map[string]*heldEntry
@@ -47,15 +49,20 @@ type ptyHold struct {
 // NewPtyHold makes an empty hold. ended hears each PTY program's exit with the screen it left,
 // so a program that dies at launch leaves its reason somewhere; nil hears nothing. exited hears
 // the same exit once the hold has let it go, so the liveness pass can write the agent exited at
-// once; nil hears nothing.
-func NewPtyHold(provider types.PtyProvider, screens types.HeldScreens, settings func() types.HeldPtySettings, ended func(key string, exit types.PtyExit, screen string), exited func()) *ptyHold {
+// once; nil hears nothing. logger gets what no caller can act on: a screen that cannot draw or end.
+func NewPtyHold(provider types.PtyProvider, screens types.HeldScreens, settings func() types.HeldPtySettings, ended func(key string, exit types.PtyExit, screen string), exited func(), logger types.Logger) *ptyHold {
 	if ended == nil {
 		ended = func(string, types.PtyExit, string) {}
 	}
 	if exited == nil {
 		exited = func() {}
 	}
-	return &ptyHold{provider: provider, screens: screens, settings: settings, ended: ended, exited: exited, entries: map[string]*heldEntry{}, starting: map[string]struct{}{}, relaunching: map[string]struct{}{}}
+	return &ptyHold{provider: provider, screens: screens, settings: settings, ended: ended, exited: exited, logger: logger, entries: map[string]*heldEntry{}, starting: map[string]struct{}{}, relaunching: map[string]struct{}{}}
+}
+
+// report logs an error that no caller of the hold can act on.
+func (h *ptyHold) report(event string, err error) {
+	h.logger.Warn(event, orchlog.Text("error", err.Error()))
 }
 
 func alreadyHeld(key string) error { return fmt.Errorf("a PTY is already held for %s", key) }
@@ -149,7 +156,9 @@ func (h *ptyHold) subscribersOf(entry *heldEntry) []*heldSubscriber {
 // output draws data on the entry's screen, then hands it to the entry's subscribers.
 func (h *ptyHold) output(entry *heldEntry, data string) {
 	h.mu.Lock()
-	entry.screen.Write(data)
+	if err := entry.screen.Write(data); err != nil {
+		h.report("held.screen-write-failed", err)
+	}
 	subscribers := h.subscribersOf(entry)
 	h.mu.Unlock()
 	for _, subscriber := range subscribers {
@@ -169,7 +178,9 @@ func (h *ptyHold) end(key string, entry *heldEntry, exit types.PtyExit) {
 	}
 	subscribers := h.subscribersOf(entry)
 	entry.subscribers = map[*heldSubscriber]struct{}{}
-	entry.screen.Dispose()
+	if err := entry.screen.Dispose(); err != nil {
+		h.report("held.screen-dispose-failed", err)
+	}
 	_, relaunching := h.relaunching[key]
 	h.mu.Unlock()
 	if entry.pty != nil {
@@ -248,7 +259,7 @@ func (h *ptyHold) Write(terminal types.HeldTerminal, data string) error {
 		return err
 	}
 	if entry.pty != nil {
-		entry.pty.Write(data)
+		return entry.pty.Write(data)
 	}
 	return nil
 }
@@ -261,7 +272,9 @@ func (h *ptyHold) Resize(terminal types.HeldTerminal, cols, rows int64) error {
 		return err
 	}
 	if entry.pty != nil {
-		entry.pty.Resize(cols, rows)
+		if err := entry.pty.Resize(cols, rows); err != nil {
+			return err
+		}
 	}
 	entry.screen.Resize(cols, rows)
 	return nil
@@ -278,7 +291,7 @@ func (h *ptyHold) byPid(pid int64) (string, *heldEntry) {
 }
 
 // WriteToPid types into the PTY whose program has pid: a backend role addresses a held agent by
-// the handle it recorded, which is that pid. False when no PTY held here runs it.
+// the handle it recorded, which is that pid. False when no PTY held here runs it, or its write failed.
 func (h *ptyHold) WriteToPid(pid int64, data string) bool {
 	h.mu.Lock()
 	_, entry := h.byPid(pid)
@@ -286,7 +299,10 @@ func (h *ptyHold) WriteToPid(pid int64, data string) bool {
 	if entry == nil {
 		return false
 	}
-	entry.pty.Write(data)
+	if err := entry.pty.Write(data); err != nil {
+		h.report("held.pid-write-failed", err)
+		return false
+	}
 	return true
 }
 
@@ -309,7 +325,15 @@ func (h *ptyHold) RelaunchPid(ctx context.Context, pid int64, args []string, env
 	h.relaunching[key] = struct{}{}
 	h.mu.Unlock()
 	defer h.endRelaunch(key)
-	entry.pty.Kill()
+	if err := entry.pty.Kill(); err != nil {
+		h.mu.Lock()
+		entry.subscribers = map[*heldSubscriber]struct{}{}
+		for _, subscriber := range subscribers {
+			entry.subscribers[subscriber] = struct{}{}
+		}
+		h.mu.Unlock()
+		return nil, err
+	}
 	exit := <-exited
 	request := entry.request
 	request.Args, request.Env = append([]string(nil), args...), env
@@ -327,7 +351,9 @@ func (h *ptyHold) RelaunchPid(ctx context.Context, pid int64, args []string, env
 		return nil, err
 	}
 	if next.pty != nil {
-		next.pty.Resize(cols, rows)
+		if err := next.pty.Resize(cols, rows); err != nil {
+			h.report("held.relaunch-resize-failed", err)
+		}
 	}
 	next.screen.Resize(cols, rows)
 	for _, subscriber := range subscribers {
@@ -355,7 +381,7 @@ func (h *ptyHold) Kill(key string) error {
 		return err
 	}
 	if entry.pty != nil {
-		entry.pty.Kill()
+		return entry.pty.Kill()
 	} else {
 		entry.close()
 	}
@@ -380,6 +406,8 @@ func (h *ptyHold) Ids() []string {
 
 func (h *ptyHold) KillAll() {
 	for _, key := range h.Ids() {
-		_ = h.Kill(key)
+		if err := h.Kill(key); err != nil {
+			h.report("held.kill-failed", err)
+		}
 	}
 }

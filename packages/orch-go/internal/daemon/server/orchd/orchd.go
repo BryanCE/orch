@@ -326,7 +326,7 @@ func StartDaemon(ctx context.Context, reg *settings.Registry, asMain bool) (*ser
 			state.LivenessTick.Pass()
 		}
 	}
-	held := server.NewPtyHold(pty.NodePtyProvider{}, pty.HeldScreens, func() types.HeldPtySettings {
+	held := server.NewPtyHold(pty.NodePtyProvider{Logger: daemonServices.Logger}, pty.HeldScreens, func() types.HeldPtySettings {
 		current, err := daemonServices.Settings.Current()
 		if err != nil {
 			warnOf(daemonServices.Logger, "settings.read-failed", err)
@@ -343,7 +343,7 @@ func StartDaemon(ctx context.Context, reg *settings.Registry, asMain bool) (*ser
 		} else {
 			logger.Warn("held.exit", orchlog.Int("exitCode", ended.ExitCode), signal, orchlog.Text("screen", screen))
 		}
-	}, processEnded)
+	}, processEnded, daemonServices.Logger)
 	observeToolExec := func(exec types.ToolExecRecord) {
 		fields := []types.LogField{orchlog.Text("binary", exec.Binary), orchlog.Text("args", strings.Join(exec.Args, " ")), orchlog.Int("attempt", int64(exec.Attempt)), orchlog.Bool("ok", exec.OK), orchlog.Int("elapsedMs", exec.ElapsedMs)}
 		current, _ := state.Services.Settings.Current()
@@ -382,7 +382,7 @@ func StartDaemon(ctx context.Context, reg *settings.Registry, asMain bool) (*ser
 		StatusLog:   server.NewStatusLog(),
 		Control:     control.NewPrompts(),
 		Held:        held,
-		Pipes:       nodePipesProvider{},
+		Pipes:       nodePipesProvider{logger: daemonServices.Logger},
 		Root:        root,
 	}
 	state.Receipts = server.NewReceipts(func() float64 {

@@ -102,5 +102,6 @@
       "run",
       "./tools/typed"
     ]
-  }
+  },
+  "line_said_s": 30
 }

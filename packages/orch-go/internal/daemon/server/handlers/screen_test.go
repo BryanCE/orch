@@ -5,6 +5,8 @@ import (
 	"context"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
+
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -57,7 +59,7 @@ func TestHeldScreenHandlersBuilds(t *testing.T) {
 
 func TestAttachHeldRefusesWhenNothingHeld(t *testing.T) {
 	holder := emptyHolder{}
-	err := AttachHeld(holder, nil, types.LoginHeldTerminal{ID: "k"}, screenSize{Cols: 80, Rows: 24}, 1024, nil)
+	err := AttachHeld(holder, nil, types.LoginHeldTerminal{ID: "k"}, screenSize{Cols: 80, Rows: 24}, 1024, nil, logtest.NewRecorder())
 	if err == nil {
 		t.Error("attaching a terminal nobody holds returned no error")
 	}

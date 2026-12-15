@@ -43,7 +43,7 @@ func (p *parityACPProcess) Spawn(request types.PipesSpawn) types.PipesProcess {
 		exited <- types.PipesExit{Code: code}
 		close(exited)
 	}()
-	return types.PipesProcess{PID: int64(command.Process.Pid), Input: stdin, Output: stdout, OnStderr: func(func(string)) {}, Exited: exited, Kill: func() { _ = command.Process.Kill() }}
+	return types.PipesProcess{PID: int64(command.Process.Pid), Input: stdin, Output: stdout, OnStderr: func(func(string)) {}, Exited: exited, Kill: command.Process.Kill}
 }
 
 func TestAcpDriverParity(t *testing.T) {

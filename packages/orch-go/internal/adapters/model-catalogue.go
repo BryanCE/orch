@@ -51,7 +51,7 @@ type modelCatalogue struct {
 
 // CreateModelCatalogue builds one model catalogue for one composed process. Its in-memory answers
 // and in-flight queries are deliberately private to this instance.
-func CreateModelCatalogue(ctx context.Context, orchDir types.OrchDir, deps CatalogueDependencies) types.ModelCatalogue {
+func CreateModelCatalogue(ctx context.Context, _ types.OrchDir, deps CatalogueDependencies) types.ModelCatalogue {
 	if deps.Now == nil {
 		deps.Now = time.Now
 	}
@@ -67,7 +67,6 @@ func CreateModelCatalogue(ctx context.Context, orchDir types.OrchDir, deps Catal
 			}
 		}
 	}
-	_ = orchDir
 	return &modelCatalogue{ctx: ctx, deps: deps, active: make(map[string]chan struct{})}
 }
 

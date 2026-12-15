@@ -200,8 +200,7 @@ func (a *codexAdapter) Message(request types.MessageRequest) *types.AdapterComma
 }
 
 // ListModels reads Codex's cached model catalogue.
-func (a *codexAdapter) ListModels(catalogue types.ModelCatalogue) []orchd.HarnessModel {
-	_ = catalogue
+func (a *codexAdapter) ListModels(_ types.ModelCatalogue) []orchd.HarnessModel {
 	data, err := os.ReadFile(filepath.Join(codexHome(os.Getenv), "models_cache.json"))
 	if err != nil {
 		return []orchd.HarnessModel{}

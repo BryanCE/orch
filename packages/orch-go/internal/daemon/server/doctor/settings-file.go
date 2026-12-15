@@ -20,8 +20,7 @@ import (
 )
 
 // CheckSpawnLimits reports whether the configured per-space caps fit under the total fleet cap.
-func CheckSpawnLimits(ctx context.Context, configured *types.OrchSettings) types.CheckResult {
-	_ = ctx
+func CheckSpawnLimits(_ context.Context, configured *types.OrchSettings) types.CheckResult {
 	c := check{"spawn-limits", "Spawn limits"}
 	violations := make([]string, 0)
 	if configured != nil && configured.Fleet.MaxAgentsTotal != nil {
@@ -40,8 +39,7 @@ func CheckSpawnLimits(ctx context.Context, configured *types.OrchSettings) types
 }
 
 // CheckCommandLocks reports whether every enabled harness asks orchd's tool gate before a shell command runs.
-func CheckCommandLocks(ctx context.Context, configured *types.OrchSettings, gatesCommands func(adapterID string) bool) types.CheckResult {
-	_ = ctx
+func CheckCommandLocks(_ context.Context, configured *types.OrchSettings, gatesCommands func(adapterID string) bool) types.CheckResult {
 	label := "Command locks"
 	count := 0
 	if configured != nil {
@@ -63,8 +61,7 @@ func CheckCommandLocks(ctx context.Context, configured *types.OrchSettings, gate
 }
 
 // checkSettingsFile checks settings.json and offers its automatic repair when one is available.
-func checkSettingsFile(ctx context.Context, reg *settings.Registry, orchDir types.OrchDir) (result types.CheckResult) {
-	_ = ctx
+func checkSettingsFile(_ context.Context, reg *settings.Registry, orchDir types.OrchDir) (result types.CheckResult) {
 	file := string(settings.SettingsPath(string(orchDir)))
 	if _, err := os.Stat(file); err != nil {
 		return types.CheckResult{ID: "settings", Label: "Settings validity", Status: types.CheckStatusOk, Detail: "no settings.json"}
@@ -129,8 +126,7 @@ func IsDrvFsPath(resolved string) bool {
 }
 
 // checkOrchDirLocation reports whether ORCH_DIR is on a filesystem suitable for SQLite WAL.
-func checkOrchDirLocation(ctx context.Context, getenv func(string) string, orchDir types.OrchDir) types.CheckResult {
-	_ = ctx
+func checkOrchDirLocation(_ context.Context, getenv func(string) string, orchDir types.OrchDir) types.CheckResult {
 	c := check{"orchdir-location", "ORCH_DIR location"}
 	resolved, err := filepath.EvalSymlinks(string(orchDir))
 	if err != nil {
@@ -195,8 +191,7 @@ func checkWorktreeGitignore(ctx context.Context, getenv func(string) string, con
 }
 
 // CheckProjectSettings reports whether the asking CLI's project settings are valid.
-func CheckProjectSettings(ctx context.Context, project *types.ProjectSettings) types.CheckResult {
-	_ = ctx
+func CheckProjectSettings(_ context.Context, project *types.ProjectSettings) types.CheckResult {
 	id := "project-settings"
 	label := "Project settings"
 	if project == nil {

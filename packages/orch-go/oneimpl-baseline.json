@@ -2,7 +2,6 @@
   "internal/acp.AcpSession <- internal/acp.acpSession",
   "internal/agent.Settings <- internal/agent.compactionSettings",
   "internal/commands/status.RefreshController <- internal/commands/status.refreshController",
-  "internal/protocol/wire.Schemas <- internal/schema.Document",
   "internal/settings.HeldSettingsStorage <- internal/settings.memoryStorage",
   "internal/types.AgentRecords <- internal/presence.storeRecords",
   "internal/types.CompactionRole <- internal/shared.compactionRole",

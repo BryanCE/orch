@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -166,6 +167,7 @@ type runningOpencodeServer struct {
 	mu            sync.Mutex
 	listeners     map[serverListener]struct{}
 	closed        bool
+	logger        types.Logger
 	reconnect     time.Duration
 }
 
@@ -282,7 +284,9 @@ func (s *runningOpencodeServer) close() {
 		listeners = append(listeners, listener)
 	}
 	s.mu.Unlock()
-	s.child.Kill()
+	if err := s.child.Kill(); err != nil {
+		s.logger.Warn("opencode.server-kill-failed", orchlog.Text("error", err.Error()))
+	}
 	for _, listener := range listeners {
 		listener.Lost(errors.New("the opencode server exited"))
 	}
@@ -388,19 +392,15 @@ func (o *opencodeServerOwner) start(ctx context.Context, open types.SessionOpenC
 	select {
 	case result := <-ready:
 		if result.err != nil {
-			child.Kill()
-			return nil, result.err
+			return nil, errors.Join(result.err, child.Kill())
 		}
 		url = result.url
 	case <-child.Exited:
-		child.Kill()
-		return nil, errors.New("opencode serve exited before it listened")
+		return nil, errors.Join(errors.New("opencode serve exited before it listened"), child.Kill())
 	case <-timer.C:
-		child.Kill()
-		return nil, fmt.Errorf("opencode serve did not say it is listening within %d ms", readyMs)
+		return nil, errors.Join(fmt.Errorf("opencode serve did not say it is listening within %d ms", readyMs), child.Kill())
 	case <-ctx.Done():
-		child.Kill()
-		return nil, ctx.Err()
+		return nil, errors.Join(ctx.Err(), child.Kill())
 	}
 	passwordEncoded := base64.StdEncoding.EncodeToString([]byte("opencode:" + password))
 	server := &runningOpencodeServer{
@@ -409,6 +409,7 @@ func (o *opencodeServerOwner) start(ctx context.Context, open types.SessionOpenC
 		env:           map[string]string{PasswordEnv: password},
 		exited:        make(chan struct{}),
 		child:         child,
+		logger:        open.Logger,
 		authorization: "Basic " + passwordEncoded,
 		listeners:     make(map[serverListener]struct{}),
 		reconnect:     time.Duration(settings.Servers.ReconnectMS) * time.Millisecond,

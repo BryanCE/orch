@@ -4,6 +4,8 @@ import (
 	"io"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
+
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -14,13 +16,13 @@ func TestNodePipesParity(t *testing.T) {
 			t.Fatalf("unknown parity function %q", call.Fn)
 		}
 		request := parity.Arg[types.PipesSpawn](t, call, 0)
-		_, err := NodePipes(request)
+		_, err := NodePipes(request, logtest.NewRecorder())
 		parity.Same(t, call, err)
 	}
 }
 
 func TestNodePipesProcess(t *testing.T) {
-	process, err := NodePipes(types.PipesSpawn{Argv: []string{"/bin/sh", "-c", "printf pipe-ok"}, Cwd: t.TempDir(), Env: map[string]string{}})
+	process, err := NodePipes(types.PipesSpawn{Argv: []string{"/bin/sh", "-c", "printf pipe-ok"}, Cwd: t.TempDir(), Env: map[string]string{}}, logtest.NewRecorder())
 	if err != nil {
 		t.Fatal(err)
 	}

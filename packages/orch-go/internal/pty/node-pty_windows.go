@@ -11,6 +11,7 @@ import (
 	"syscall"
 	"unsafe"
 
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -31,8 +32,12 @@ type processInformation struct {
 }
 
 // NodePtyProvider opens the host OS's native PTY device.
-type NodePtyProvider struct{}
+type NodePtyProvider struct {
+	// Logger gets what no caller can act on: a failure while a program ends.
+	Logger types.Logger `json:"-"`
+}
 type windowsPtyProcess struct {
+	logger        types.Logger
 	pseudoConsole uintptr
 	input         *os.File
 	output        *os.File
@@ -41,7 +46,7 @@ type windowsPtyProcess struct {
 	listeners     listeners
 }
 
-func (NodePtyProvider) Spawn(ctx context.Context, request types.PtySpawnRequest) (result types.PtyProcess, err error) {
+func (provider NodePtyProvider) Spawn(ctx context.Context, request types.PtySpawnRequest) (result types.PtyProcess, err error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -134,12 +139,16 @@ func (NodePtyProvider) Spawn(ctx context.Context, request types.PtySpawnRequest)
 	if ok == 0 {
 		return nil, winCallError("CreateProcessW", callErr)
 	}
-	_ = syscall.CloseHandle(info.thread)
-	process := &windowsPtyProcess{pseudoConsole: pseudo, input: os.NewFile(uintptr(inputWrite), "pty-input"), output: os.NewFile(uintptr(outputRead), "pty-output"), process: info.process, pid: int64(info.processID)}
+	if err := syscall.CloseHandle(info.thread); err != nil {
+		provider.Logger.Warn("pty.thread-close-failed", orchlog.Text("error", err.Error()))
+	}
+	process := &windowsPtyProcess{logger: provider.Logger, pseudoConsole: pseudo, input: os.NewFile(uintptr(inputWrite), "pty-input"), output: os.NewFile(uintptr(outputRead), "pty-output"), process: info.process, pid: int64(info.processID)}
 	inputWrite, outputRead = 0, 0
 	cleanupPipes = false
 	if request.Cols > 0 && request.Rows > 0 {
-		process.Resize(request.Cols, request.Rows)
+		if err := process.Resize(request.Cols, request.Rows); err != nil {
+			provider.Logger.Warn("pty.resize-failed", orchlog.Text("error", err.Error()))
+		}
 	}
 	go process.readOutput()
 	go process.wait()
@@ -160,13 +169,26 @@ func winCallError(name string, err error) error {
 	return fmt.Errorf("%s: %w", name, err)
 }
 func (p *windowsPtyProcess) Pid() int64        { return p.pid }
-func (p *windowsPtyProcess) Write(data string) { _, _ = p.input.Write([]byte(data)) }
-func (p *windowsPtyProcess) Resize(cols, rows int64) {
-	size := coord{x: int16(cols), y: int16(rows)}
-	_, _, _ = syscall.NewLazyDLL("kernel32.dll").NewProc("ResizePseudoConsole").Call(p.pseudoConsole, uintptr(*(*uint32)(unsafe.Pointer(&size))))
+func (p *windowsPtyProcess) Write(data string) error {
+	_, err := p.input.Write([]byte(data))
+	return err
 }
-func (p *windowsPtyProcess) Kill() {
-	_, _, _ = syscall.NewLazyDLL("kernel32.dll").NewProc("TerminateProcess").Call(uintptr(p.process), 1)
+
+// Resize answers an HRESULT: zero is success.
+func (p *windowsPtyProcess) Resize(cols, rows int64) error {
+	size := coord{x: int16(cols), y: int16(rows)}
+	hresult, _, _ := syscall.NewLazyDLL("kernel32.dll").NewProc("ResizePseudoConsole").Call(p.pseudoConsole, uintptr(*(*uint32)(unsafe.Pointer(&size))))
+	if hresult != 0 {
+		return fmt.Errorf("ResizePseudoConsole failed: HRESULT 0x%x", hresult)
+	}
+	return nil
+}
+func (p *windowsPtyProcess) Kill() error {
+	ok, _, callErr := syscall.NewLazyDLL("kernel32.dll").NewProc("TerminateProcess").Call(uintptr(p.process), 1)
+	if ok == 0 {
+		return winCallError("TerminateProcess", callErr)
+	}
+	return nil
 }
 func (p *windowsPtyProcess) OnData(listener func(string))        { p.listeners.onData(listener) }
 func (p *windowsPtyProcess) OnExit(listener func(types.PtyExit)) { p.listeners.onExit(listener) }
@@ -184,13 +206,13 @@ func (p *windowsPtyProcess) readOutput() {
 }
 func (p *windowsPtyProcess) wait() {
 	kernel32 := syscall.NewLazyDLL("kernel32.dll")
-	_, _, _ = kernel32.NewProc("WaitForSingleObject").Call(uintptr(p.process), ^uintptr(0))
+	_, err := syscall.WaitForSingleObject(p.process, syscall.INFINITE)
 	var code uint32
-	_, _, _ = kernel32.NewProc("GetExitCodeProcess").Call(uintptr(p.process), uintptr(unsafe.Pointer(&code)))
-	_ = p.input.Close()
-	_ = p.output.Close()
-	_ = syscall.CloseHandle(p.process)
-	_, _, _ = kernel32.NewProc("ClosePseudoConsole").Call(p.pseudoConsole)
+	err = errors.Join(err, syscall.GetExitCodeProcess(p.process, &code), p.input.Close(), p.output.Close(), syscall.CloseHandle(p.process))
+	kernel32.NewProc("ClosePseudoConsole").Call(p.pseudoConsole)
+	if err != nil {
+		p.logger.Warn("pty.end-failed", orchlog.Text("error", err.Error()))
+	}
 	result := types.PtyExit{ExitCode: int64(int32(code))}
 	p.listeners.finish(result)
 }

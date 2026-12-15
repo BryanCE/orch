@@ -130,11 +130,12 @@ class PreGate(unittest.TestCase):
         held, recorded = root / "held.json", []
         held.write_text(json.dumps({"packages/orch-go/a.go": "old"}))
         with mock.patch.multiple(f, QUEUE=root / "queue", cell_of=lambda cause: (root, held), snapshot=lambda tree: {"packages/orch-go/a.go": "new"},
-                                 pre_gate=lambda *ignored: found, record=lambda event, cause, **facts: recorded.append((event, facts))):
-            try:
+                                 pre_gate=lambda *ignored: found, record=lambda event, cause, **facts: recorded.append((event, facts)),
+                                 await_verdict=lambda cause: (0, "LANDED any")):
+            with self.assertRaises(SystemExit) as ended:
                 f.land({"cell": "any", "proof": ""})
-            except SystemExit as refused:
-                self.assertIn("NOT IN THE LINE", str(refused))
+        if found:
+            self.assertIn("NOT IN THE LINE", str(ended.exception.code))
         return (root / "queue" / "any").exists(), recorded
 
     def test_a_pre_gate_finding_stops_the_ticket(self):
@@ -185,6 +186,38 @@ class ThreeWay(unittest.TestCase):
         held = {"packages/x.ts": f.digest(repo / "base" / "packages" / "x.ts")}
         with mock.patch.multiple(f, REPO=repo / "checkout", base_of=lambda name: repo / "base", clean_since=lambda *ignored: None, tier_findings=lambda *ignored: []):
             self.assertEqual(f.pre_gate({"cell": "any"}, repo / "cell", held, ["packages/x.ts"]), [])
+
+
+class Runner(unittest.TestCase):
+    def line(self):
+        root = Path(tempfile.mkdtemp())
+        (root / "queue").mkdir()
+        (root / "queue" / "any").write_text("")
+        return root, mock.patch.multiple(f, ROOT=root, QUEUE=root / "queue", BATCH=root / "batch", outcome=lambda cause: (0, "LANDED any"),
+                                         CONFIG={**f.CONFIG, "line_said_s": 0})
+
+    def test_a_landing_runs_the_gate_when_no_one_does(self):
+        root, patched = self.line()
+        batches = []
+        with patched, mock.patch.object(f, "run_batch", lambda: (batches.append(1), (root / "queue" / "any").unlink())):
+            self.assertEqual(f.await_verdict({"cell": "any"}), (0, "LANDED any"))
+        self.assertEqual(batches, [1])
+
+    def test_a_landing_only_watches_while_another_runs_the_gate(self):
+        root, patched = self.line()
+        with patched, mock.patch.object(f, "run_batch", lambda: self.fail("a second runner")), f.one_at_a_time() as held:
+            self.assertTrue(held)
+            threading.Timer(1.2, (root / "queue" / "any").unlink).start()
+            with mock.patch("builtins.print") as said:
+                self.assertEqual(f.await_verdict({"cell": "any"}), (0, "LANDED any"))
+            self.assertIn("0 pieces before yours", said.call_args_list[0].args[0])
+
+    def test_the_gate_never_queues_behind_a_run(self):
+        root, patched = self.line()
+        with patched, mock.patch.object(f, "run_batch", lambda: self.fail("a second runner")), f.one_at_a_time():
+            with mock.patch("builtins.print") as said:
+                f.gate()
+            self.assertIn("in progress", said.call_args.args[0])
 
 
 class Budget(unittest.TestCase):

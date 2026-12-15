@@ -4,6 +4,8 @@ import (
 	"context"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
+
 	"github.com/BryanCE/orch/packages/orch-go/internal/pty"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -16,16 +18,19 @@ type fakeHeldPty struct {
 
 func (p *fakeHeldPty) Pid() int64 { return p.pid }
 
-func (p *fakeHeldPty) Write(string) {}
+func (p *fakeHeldPty) Write(string) error { return nil }
 
-func (p *fakeHeldPty) Resize(int64, int64) {}
+func (p *fakeHeldPty) Resize(int64, int64) error { return nil }
 
 func (p *fakeHeldPty) OnData(func(data string)) {}
 
 func (p *fakeHeldPty) OnExit(listener func(exit types.PtyExit)) { p.onExit = listener }
 
 // Kill ends the program the way a PTY does when it is killed: the exit listener hears it.
-func (p *fakeHeldPty) Kill() { p.finish(types.PtyExit{ExitCode: 0}) }
+func (p *fakeHeldPty) Kill() error {
+	p.finish(types.PtyExit{ExitCode: 0})
+	return nil
+}
 
 // finish ends the program with exit, and the exit listener hears it.
 func (p *fakeHeldPty) finish(exit types.PtyExit) {
@@ -52,7 +57,7 @@ func TestHeldProgramExitCallsExitedOnce(t *testing.T) {
 	exits := 0
 	hold := NewPtyHold(provider, pty.HeldScreens, func() types.HeldPtySettings {
 		return types.HeldPtySettings{ScrollbackLines: 100, Cols: 80, Rows: 24, Term: "xterm-256color"}
-	}, nil, func() { exits++ })
+	}, nil, func() { exits++ }, logtest.NewRecorder())
 	if _, err := hold.Start(context.Background(), "agent-a", types.HeldStartRequest{File: "sh"}); err != nil {
 		t.Fatal(err)
 	}
@@ -70,7 +75,7 @@ func TestHeldRelaunchDoesNotCallExited(t *testing.T) {
 	exits := 0
 	hold := NewPtyHold(provider, pty.HeldScreens, func() types.HeldPtySettings {
 		return types.HeldPtySettings{ScrollbackLines: 100, Cols: 80, Rows: 24, Term: "xterm-256color"}
-	}, nil, func() { exits++ })
+	}, nil, func() { exits++ }, logtest.NewRecorder())
 	started, err := hold.Start(context.Background(), "agent-a", types.HeldStartRequest{File: "sh"})
 	if err != nil {
 		t.Fatal(err)

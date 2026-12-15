@@ -31,7 +31,7 @@ type unit struct {
 	ended bool
 	depth int
 	// after is what runs once the outermost unit has committed: listeners that tell the outside world.
-	after []func(context.Context)
+	after []func(context.Context) error
 	// facts is the unit's own copy of the agent cache, or nil while the unit has refreshed no agent. The
 	// store's fleet lock guards it. The commit makes it the store's cache; a rollback drops it.
 	facts *fleetFacts
@@ -57,8 +57,8 @@ func (u *unit) end() {
 	u.mu.Unlock()
 }
 
-// afterCommit queues run for after the outermost unit commits.
-func (u *unit) afterCommit(run func(context.Context)) {
+// afterCommit queues run for after the outermost unit commits; an error it returns joins the error of Atomically.
+func (u *unit) afterCommit(run func(context.Context) error) {
 	u.mu.Lock()
 	u.after = append(u.after, run)
 	u.mu.Unlock()
@@ -68,7 +68,7 @@ func (u *unit) afterCommit(run func(context.Context)) {
 // the transaction. It lands the queued writes first, commits when run returns nil, and rolls back when run
 // returns an error or panics. A call inside a unit is a savepoint: a failed inner run undoes its own writes
 // and returns its error, and the outer run decides what that means for itself.
-func (s *Store) Atomically(ctx context.Context, run func(ctx context.Context) error) error {
+func (s *Store) Atomically(ctx context.Context, run func(ctx context.Context) error) (err error) {
 	if open := s.unitOf(ctx); open != nil {
 		return open.nested(ctx, run)
 	}
@@ -87,7 +87,7 @@ func (s *Store) Atomically(ctx context.Context, run func(ctx context.Context) er
 	defer func() {
 		if !committed {
 			open.end()
-			_ = tx.Rollback()
+			err = errors.Join(err, tx.Rollback())
 		}
 	}()
 	if err := run(context.WithValue(ctx, unitKey{}, open)); err != nil {
@@ -101,13 +101,13 @@ func (s *Store) Atomically(ctx context.Context, run func(ctx context.Context) er
 	s.adoptFleet(open)
 	release()
 	for _, run := range open.after {
-		run(ctx)
+		err = errors.Join(err, run(ctx))
 	}
-	return nil
+	return err
 }
 
 // nested runs run as a savepoint of the open unit.
-func (u *unit) nested(ctx context.Context, run func(ctx context.Context) error) error {
+func (u *unit) nested(ctx context.Context, run func(ctx context.Context) error) (err error) {
 	if u.isEnded() {
 		return errUnitEnded
 	}
@@ -130,8 +130,9 @@ func (u *unit) nested(ctx context.Context, run func(ctx context.Context) error) 
 			u.after = u.after[:queued]
 			u.mu.Unlock()
 			u.restoreFleet(saved)
-			_, _ = u.tx.ExecContext(ctx, "ROLLBACK TO "+name)
-			_, _ = u.tx.ExecContext(ctx, "RELEASE "+name)
+			_, rollbackErr := u.tx.ExecContext(ctx, "ROLLBACK TO "+name)
+			_, releaseErr := u.tx.ExecContext(ctx, "RELEASE "+name)
+			err = errors.Join(err, rollbackErr, releaseErr)
 		}
 	}()
 	if err := run(ctx); err != nil {
@@ -202,7 +203,7 @@ func (s *Store) afterUnit(ctx context.Context, run func(ctx context.Context) err
 	if open == nil {
 		return run(ctx)
 	}
-	open.afterCommit(func(ctx context.Context) { _ = run(ctx) })
+	open.afterCommit(run)
 	return nil
 }
 

@@ -1,6 +1,7 @@
 package store
 
 import (
+	"errors"
 	"context"
 	"database/sql"
 	"fmt"
@@ -76,20 +77,16 @@ func Open(ctx context.Context, orchDir string, busyTimeout time.Duration) (*Stor
 	}
 	db.SetMaxOpenConns(1)
 	if err := rejectPredatingMigrations(ctx, db); err != nil {
-		_ = db.Close()
-		return nil, fmt.Errorf("open store %s: %w", path, err)
+		return nil, errors.Join(fmt.Errorf("open store %s: %w", path, err), db.Close())
 	}
 	if err := migrate(ctx, db, Migrations); err != nil {
-		_ = db.Close()
-		return nil, fmt.Errorf("migrate store %s: %w", path, err)
+		return nil, errors.Join(fmt.Errorf("migrate store %s: %w", path, err), db.Close())
 	}
 	if _, err := db.ExecContext(ctx, "PRAGMA journal_mode = WAL"); err != nil {
-		_ = db.Close()
-		return nil, fmt.Errorf("set store journal mode: %w", err)
+		return nil, errors.Join(fmt.Errorf("set store journal mode: %w", err), db.Close())
 	}
 	if _, err := db.ExecContext(ctx, "PRAGMA synchronous = NORMAL"); err != nil {
-		_ = db.Close()
-		return nil, fmt.Errorf("set store synchronous mode: %w", err)
+		return nil, errors.Join(fmt.Errorf("set store synchronous mode: %w", err), db.Close())
 	}
 	s := newStore(db, true, busyTimeout)
 	return s, nil
@@ -129,8 +126,7 @@ func openSQLite(ctx context.Context, path string, busyTimeout time.Duration, ext
 		return nil, fmt.Errorf("open store %s: %w", path, err)
 	}
 	if err := db.PingContext(ctx); err != nil {
-		_ = db.Close()
-		return nil, fmt.Errorf("open store %s: %w", path, err)
+		return nil, errors.Join(fmt.Errorf("open store %s: %w", path, err), db.Close())
 	}
 	return db, nil
 }
@@ -147,12 +143,16 @@ func rejectPredatingMigrations(ctx context.Context, db *sql.DB) error {
 	return err
 }
 
-func migrate(ctx context.Context, db *sql.DB, migrations []Migration) error {
+func migrate(ctx context.Context, db *sql.DB, migrations []Migration) (err error) {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
-	defer func() { _ = tx.Rollback() }()
+	defer func() {
+		if rollbackErr := tx.Rollback(); !errors.Is(rollbackErr, sql.ErrTxDone) {
+			err = errors.Join(err, rollbackErr)
+		}
+	}()
 	if _, err := tx.ExecContext(ctx, "CREATE TABLE IF NOT EXISTS \"__drizzle_migrations\" (\n\t\t\t\tid INTEGER PRIMARY KEY,\n\t\t\t\thash text NOT NULL,\n\t\t\t\tcreated_at numeric,\n\t\t\t\tname text,\n\t\t\t\tapplied_at TEXT\n\t\t\t)"); err != nil {
 		return err
 	}

@@ -71,7 +71,13 @@ func (d acpDriver) Connect(_ context.Context, opts types.BackendSpawnOpts, env m
 		opts:     opts,
 		context:  context,
 		manifest: d.hooks.manifest,
-		release:  func() { release.Do(child.Kill) },
+		release: func() {
+			release.Do(func() {
+				if err := child.Kill(); err != nil {
+					context.Logger.Warn("acp.child-kill-failed", orchlog.Text("error", err.Error()))
+				}
+			})
+		},
 	}, nil
 }
 

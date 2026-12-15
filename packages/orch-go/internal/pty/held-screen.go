@@ -25,13 +25,14 @@ func HeldScreens(cols, rows, scrollback int64) types.HeldScreen {
 	return &heldScreen{terminal: vt.NewWithScrollback(int(cols), int(rows), int(scrollback))}
 }
 
-func (s *heldScreen) Write(data string) {
+func (s *heldScreen) Write(data string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	_, _ = s.terminal.Write([]byte(data))
+	_, err := s.terminal.Write([]byte(data))
 	// The emulator queues its answers to a program's queries. A held screen answers nothing,
 	// as the TypeScript side does: the answers are dropped.
 	s.terminal.TakeResponses()
+	return err
 }
 
 func (s *heldScreen) Resize(cols, rows int64) {
@@ -86,8 +87,8 @@ func (s *heldScreen) Serialize(scrollback int64) string {
 	return string(snapshot.Replay(state))
 }
 
-func (s *heldScreen) Dispose() {
+func (s *heldScreen) Dispose() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	_ = s.terminal.Close()
+	return s.terminal.Close()
 }

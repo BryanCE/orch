@@ -8,11 +8,12 @@ import (
 	"os/exec"
 	"sync"
 
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 // NodePipes starts a program with piped standard streams.
-func NodePipes(request types.PipesSpawn) (types.PipesProcess, error) {
+func NodePipes(request types.PipesSpawn, logger types.Logger) (types.PipesProcess, error) {
 	if len(request.Argv) == 0 || request.Argv[0] == "" {
 		return types.PipesProcess{}, fmt.Errorf("a pipes program needs an executable")
 	}
@@ -47,7 +48,11 @@ func NodePipes(request types.PipesSpawn) (types.PipesProcess, error) {
 	listeners := make([]func(string), 0)
 	var mu sync.Mutex
 	go func() {
-		defer func() { _ = stderr.Close() }()
+		defer func() {
+			if err := stderr.Close(); err != nil {
+				logger.Warn("pipes.stderr-close-failed", orchlog.Text("error", err.Error()))
+			}
+		}()
 		buf := make([]byte, 4096)
 		for {
 			n, readErr := stderr.Read(buf)
@@ -83,7 +88,12 @@ func NodePipes(request types.PipesSpawn) (types.PipesProcess, error) {
 	}()
 	return types.PipesProcess{PID: int64(cmd.Process.Pid), Input: input, Output: output,
 		OnStderr: func(listener func(string)) { mu.Lock(); listeners = append(listeners, listener); mu.Unlock() },
-		Exited:   exited, Kill: func() { _ = cmd.Process.Kill() }}, nil
+		Exited:   exited, Kill: func() error {
+			if err := cmd.Process.Kill(); !errors.Is(err, os.ErrProcessDone) {
+				return err
+			}
+			return nil
+		}}, nil
 }
 
 func environment(env map[string]string) []string {

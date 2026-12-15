@@ -17,7 +17,7 @@ func TestEndHeldAgentsParity(t *testing.T) {
 	ctx, state := servertest.IdleState(t, dir)
 	state.Held = server.NewPtyHold(nil, pty.HeldScreens, func() types.HeldPtySettings {
 		return types.HeldPtySettings{Cols: 80, Rows: 24, ScrollbackLines: 100, Term: "xterm-256color"}
-	}, nil, nil)
+	}, nil, nil, state.Services.Logger)
 	for _, call := range calls {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {

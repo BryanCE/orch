@@ -1,6 +1,7 @@
 package server
 
 import (
+	"errors"
 	"bufio"
 	"context"
 	"encoding/json"
@@ -66,16 +67,17 @@ func (p *acpFakePipes) Spawn(request types.PipesSpawn) types.PipesProcess {
 		Output:   clientReads,
 		OnStderr: func(func(string)) {},
 		Exited:   exited,
-		Kill: func() {
+		Kill: func() error {
+			var closeErr error
 			killOnce.Do(func() {
 				agent.mu.Lock()
 				agent.kills++
 				agent.mu.Unlock()
-				_ = agentReads.Close()
-				_ = agentWrites.Close()
+				closeErr = errors.Join(agentReads.Close(), agentWrites.Close())
 				exited <- types.PipesExit{}
 				close(exited)
 			})
+			return closeErr
 		},
 	}
 }

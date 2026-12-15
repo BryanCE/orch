@@ -2,19 +2,14 @@ package store
 
 import (
 	"context"
-	"encoding/json"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 // InsertControlOutcome records what an agent did with a control command.
 func (s *Store) InsertControlOutcome(ctx context.Context, outcome types.ControlOutcomeRecord) error {
-	requested, err := json.Marshal(outcome.Requested)
-	if err != nil {
-		return err
-	}
 	if err := s.QueueWrite(ctx, func(ctx context.Context, q queryer) error {
-		_, err := q.ExecContext(ctx, "INSERT INTO control_outcomes (id, agent_id, command, requested, settled_at, error) VALUES (?, ?, ?, ?, ?, ?)", outcome.ID, outcome.AgentID, outcome.Command, string(requested), outcome.SettledAt, outcome.Error)
+		_, err := q.ExecContext(ctx, "INSERT INTO control_outcomes (id, agent_id, command, requested, settled_at, error) VALUES (?, ?, ?, ?, ?, ?)", outcome.ID, outcome.AgentID, outcome.Command, string(outcome.Requested), outcome.SettledAt, outcome.Error)
 		return err
 	}); err != nil {
 		return err

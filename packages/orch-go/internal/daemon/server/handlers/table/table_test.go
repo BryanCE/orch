@@ -58,13 +58,20 @@ func TestReceiptID(t *testing.T) {
 	}
 }
 
-func TestOnceResultReadsTheAnswerAsTheMethodsResult(t *testing.T) {
-	got, err := onceResult[wire.ProcessLiveResult]("process-live", wire.ProcessLiveResult{Live: true})
+func TestOnceReplyReadsTheAnswerAsTheMethodsResult(t *testing.T) {
+	receipts := server.NewReceipts(func() float64 { return 60 }, func() float64 { return 0 })
+	got, err := onceReply(receipts, "process-live", func() (wire.ProcessLiveResult, error) {
+		return wire.ProcessLiveResult{Live: true}, nil
+	})
 	if err != nil || !got.Live {
-		t.Fatalf("onceResult = %+v, %v", got, err)
+		t.Fatalf("onceReply = %+v, %v", got, err)
 	}
-	if _, err := onceResult[wire.ProcessLiveResult]("process-live", "not an object"); err == nil {
-		t.Fatal("an answer of another type was read")
+	replayed, err := onceReply(receipts, "process-live", func() (wire.ProcessLiveResult, error) {
+		t.Fatal("a repeated request ran again")
+		return wire.ProcessLiveResult{}, nil
+	})
+	if err != nil || !replayed.Live {
+		t.Fatalf("replayed onceReply = %+v, %v", replayed, err)
 	}
 }
 

@@ -23,7 +23,7 @@ var protocolSchemas = sync.OnceValues(func() (*schema.Document, error) {
 
 // Protocol is the schemas of the orchd protocol, read once from the document the generator embeds
 // in package orchd. It panics when that document does not load.
-func Protocol() Schemas {
+func Protocol() *schema.Document {
 	document, err := protocolSchemas()
 	if err != nil {
 		panic(fmt.Sprintf("wire: the embedded protocol schemas do not load: %v", err))

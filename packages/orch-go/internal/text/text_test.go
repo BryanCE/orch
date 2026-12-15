@@ -1,7 +1,6 @@
 package text
 
 import (
-	"encoding/json"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -12,19 +11,11 @@ func TestTextParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/text.ts") {
 		switch call.Fn {
 		case "textValue":
-			var value orchd.JsonValue
-			if err := json.Unmarshal(call.Args[0], &value); err != nil {
-				t.Fatal(err)
-			}
-			parity.Same(t, call, TextValue(value))
+			parity.Same(t, call, textValue(parity.Arg[orchd.JsonValue](t, call, 0)))
 		case "truncate":
 			parity.Same(t, call, Truncate(parity.Arg[string](t, call, 0), parity.Arg[int](t, call, 1)))
 		case "truncateOptional":
-			var value orchd.JsonValue
-			if err := json.Unmarshal(call.Args[0], &value); err != nil {
-				t.Fatal(err)
-			}
-			parity.Same(t, call, TruncateOptional(value, parity.Arg[int](t, call, 1)))
+			parity.Same(t, call, truncateOptional(parity.Arg[orchd.JsonValue](t, call, 0), parity.Arg[int](t, call, 1)))
 		case "firstNonEmptyText":
 			values := make([]*string, len(call.Args))
 			for i := range call.Args {

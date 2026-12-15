@@ -2,9 +2,9 @@ package entities
 
 import (
 	"context"
+	testprobe "github.com/BryanCE/orch/packages/orch-go/internal/processidentity/processtest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
-	testprobe "github.com/BryanCE/orch/packages/orch-go/internal/processidentity/processtest"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
@@ -125,8 +125,8 @@ func TestHandleString(t *testing.T) {
 	if handleString(types.PlacedHandle("%4")) != "%4" {
 		t.Fatal("a placed handle is its coordinate")
 	}
-	if handleString(types.HeadlessHandle{PID: 1, Key: "k"}) != "[object Object]" {
-		t.Fatal("a headless handle reads as an object")
+	if handleString(types.HeadlessHandle{PID: 1, Key: "k"}) != "1:k" {
+		t.Fatal("a headless handle is its pid and key")
 	}
 }
 

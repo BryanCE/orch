@@ -1,14 +1,17 @@
 // Package server contains daemon server helpers.
 package server
 
-import "sync"
+import (
+	"encoding/json"
+	"sync"
+)
 
 type receipt struct {
 	outcome chan receiptResult
 	at      float64
 }
 type receiptResult struct {
-	value any
+	value json.RawMessage
 	err   error
 }
 
@@ -26,7 +29,7 @@ func NewReceipts(ttl func() float64, now func() float64) *Receipts {
 }
 
 // Once runs a request once and returns its first outcome on repeats.
-func (r *Receipts) Once(id string, run func() (any, error)) (any, error) {
+func (r *Receipts) Once(id string, run func() (json.RawMessage, error)) (json.RawMessage, error) {
 	at, ttl := r.now(), r.ttl()
 	r.mu.Lock()
 	for key, item := range r.taken {

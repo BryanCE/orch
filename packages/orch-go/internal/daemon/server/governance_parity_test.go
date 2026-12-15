@@ -15,7 +15,7 @@ func TestGovernanceParity(t *testing.T) {
 	dir := t.TempDir()
 	calls := parity.Calls(t, "scripts/parity/daemon/server/governance.ts", dir)
 	ctx, state := servertest.IdleState(t, dir)
-	handler := server.Governed(state, func(_ context.Context, params json.RawMessage, _ types.RpcEventEmitter, _ types.RpcRequestContext) (any, error) {
+	handler := server.Governed(state, func(_ context.Context, params json.RawMessage, _ types.RpcEventEmitter, _ types.RpcRequestContext) (json.RawMessage, error) {
 		return params, nil
 	})
 	for _, call := range calls {

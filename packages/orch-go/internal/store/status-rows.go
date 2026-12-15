@@ -9,7 +9,7 @@ import (
 
 // SelectAgentStatus returns one agent's latest status row.
 func (s *Store) SelectAgentStatus(ctx context.Context, agentID string) (*orchd.AgentStatusRow, error) {
-	return agentRecord(ctx, s.db, stmt("SELECT "+AgentStatusColumns+" FROM agent_status WHERE agent_id = ? LIMIT 1", agentID), ScanAgentStatus, func(row AgentStatusRow) (orchd.AgentStatusRow, error) {
+	return queryRecord(ctx, s.db, stmt("SELECT "+AgentStatusColumns+" FROM agent_status WHERE agent_id = ? LIMIT 1", agentID), ScanAgentStatus, func(row AgentStatusRow) (orchd.AgentStatusRow, error) {
 		return *statusRecord(row), nil
 	})
 }

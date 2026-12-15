@@ -244,7 +244,7 @@ func (b *orcaBackend) split(handle orcaHandle, split *types.BackendSplit) (orcaH
 	if split != nil && *split == types.BackendSplitRight {
 		direction = "horizontal"
 	}
-	created, err := jsonOf[splitTerminal](b.cli, []string{"terminal", "split", "--terminal", string(handle), "--direction", direction}, terminalSplitSchema)
+	created, err := backends.ReadCliJSON(b.cli.JSON, "orca", []string{"terminal", "split", "--terminal", string(handle), "--direction", direction}, terminalSplitSchema)
 	if err != nil {
 		return "", err
 	}
@@ -296,96 +296,51 @@ func (b *orcaBackend) terminalsOnTab(tab string) ([]orcaTerminal, error) {
 
 // splitTerminal is the answer of terminal split.
 type splitTerminal struct {
-	Handle string
+	Handle string `json:"handle"`
 }
 
 // createdTerminal is the answer of terminal create.
 type createdTerminal struct {
-	Handle string
-	TabID  string
+	Handle string `json:"handle"`
+	TabID  string `json:"tabId"`
 }
 
 // readTerminal is the answer of terminal read.
 type readTerminal struct {
-	Tail []string
+	Tail []string `json:"tail"`
 }
 
-// jsonOf runs an Orca read command and returns its answer as the schema's type.
-func jsonOf[T any](cli *cli, args []string, schema func(json.RawMessage) (T, error)) (T, error) {
-	return backends.ParsePlexerJSON(func() (T, error) {
-		raw, err := cli.JSON(args)
-		if err != nil {
-			var zero T
-			return zero, err
-		}
-		value, err := schema(raw)
-		if err != nil {
-			var zero T
-			return zero, fmt.Errorf("orca %s answered an unexpected shape: %s", strings.Join(args, " "), err)
-		}
-		return value, nil
-	})
-}
-
-// recordOf decodes a JSON object.
-func recordOf(raw json.RawMessage) (map[string]json.RawMessage, error) {
-	var record map[string]json.RawMessage
-	if err := json.Unmarshal(raw, &record); err != nil || record == nil {
-		return nil, errors.New("expected object")
+// decodeRecord decodes a JSON object into T and fails when a required field is absent.
+func decodeRecord[T any](raw json.RawMessage, required ...string) (T, error) {
+	var value T
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &fields); err != nil || fields == nil {
+		return value, errors.New("expected object")
 	}
-	return record, nil
-}
-
-// stringOf reads a string field of a JSON object.
-func stringOf(record map[string]json.RawMessage, name string) (string, error) {
-	var value string
-	if err := json.Unmarshal(record[name], &value); err != nil {
-		return "", fmt.Errorf("%s: expected string", name)
+	for _, name := range required {
+		if _, ok := fields[name]; !ok {
+			return value, fmt.Errorf("%s: missing", name)
+		}
+	}
+	if err := json.Unmarshal(raw, &value); err != nil {
+		return value, err
 	}
 	return value, nil
 }
 
 // terminalCreateSchema is the shape terminal create answers: a handle and a tab id.
 func terminalCreateSchema(raw json.RawMessage) (createdTerminal, error) {
-	record, err := recordOf(raw)
-	if err != nil {
-		return createdTerminal{}, err
-	}
-	handle, err := stringOf(record, "handle")
-	if err != nil {
-		return createdTerminal{}, err
-	}
-	tabID, err := stringOf(record, "tabId")
-	if err != nil {
-		return createdTerminal{}, err
-	}
-	return createdTerminal{Handle: handle, TabID: tabID}, nil
+	return decodeRecord[createdTerminal](raw, "handle", "tabId")
 }
 
 // terminalSplitSchema is the shape terminal split answers: a handle.
 func terminalSplitSchema(raw json.RawMessage) (splitTerminal, error) {
-	record, err := recordOf(raw)
-	if err != nil {
-		return splitTerminal{}, err
-	}
-	handle, err := stringOf(record, "handle")
-	if err != nil {
-		return splitTerminal{}, err
-	}
-	return splitTerminal{Handle: handle}, nil
+	return decodeRecord[splitTerminal](raw, "handle")
 }
 
 // terminalReadSchema is the shape terminal read answers: the tail lines of the screen.
 func terminalReadSchema(raw json.RawMessage) (readTerminal, error) {
-	record, err := recordOf(raw)
-	if err != nil {
-		return readTerminal{}, err
-	}
-	var tail []string
-	if err := json.Unmarshal(record["tail"], &tail); err != nil || tail == nil {
-		return readTerminal{}, errors.New("tail: expected array")
-	}
-	return readTerminal{Tail: tail}, nil
+	return decodeRecord[readTerminal](raw, "tail")
 }
 
 // worktreeSelector names the worktree a terminal opens in: by id when the workspace is known, else by path.
@@ -593,7 +548,7 @@ func (r orcaPlacement) Open(ctx context.Context, request types.PlacementRequest[
 		return types.Placement[orcaHandle]{Handle: handle}, nil
 	}
 	// Orca has no create-time env flag; spawn types env assignments into the shell.
-	created, err := jsonOf[createdTerminal](r.orca.cli, []string{"terminal", "create", "--worktree", worktreeSelector(request.Workspace, request.Cwd)}, terminalCreateSchema)
+	created, err := backends.ReadCliJSON(r.orca.cli.JSON, "orca", []string{"terminal", "create", "--worktree", worktreeSelector(request.Workspace, request.Cwd)}, terminalCreateSchema)
 	if err != nil {
 		return types.Placement[orcaHandle]{}, err
 	}
@@ -706,7 +661,7 @@ func (r orcaScreen) Read(ctx context.Context, handle orcaHandle, lines int) (str
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
-	result, err := jsonOf[readTerminal](r.orca.cli, []string{"terminal", "read", "--terminal", string(handle), "--screen"}, terminalReadSchema)
+	result, err := backends.ReadCliJSON(r.orca.cli.JSON, "orca", []string{"terminal", "read", "--terminal", string(handle), "--screen"}, terminalReadSchema)
 	if err != nil {
 		return "", err
 	}
@@ -768,7 +723,7 @@ func (r orcaGroupHome) Create(ctx context.Context, request types.CreateGroupRequ
 	if request.Label != nil && *request.Label != "" {
 		args = append(args, "--title", *request.Label)
 	}
-	created, err := jsonOf[createdTerminal](r.orca.cli, args, terminalCreateSchema)
+	created, err := backends.ReadCliJSON(r.orca.cli.JSON, "orca", args, terminalCreateSchema)
 	if err != nil {
 		return types.CreatedGroup[orcaHandle]{}, err
 	}

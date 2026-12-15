@@ -75,12 +75,12 @@ func TestWireFilesDeclareEachMethodsTypes(t *testing.T) {
 		"ProcessLive func(ctx context.Context, params ProcessLiveParams, emit types.RpcEventEmitter, request types.RpcRequestContext) (ProcessLiveResult, error)",
 		"SettingsReload func(ctx context.Context, emit types.RpcEventEmitter, request types.RpcRequestContext) error",
 		"func (h Handlers) Table() types.RpcHandlers {",
-		"table[\"process-live\"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {",
+		"table[\"process-live\"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {",
 		"var params ProcessLiveParams",
-		"return h.ProcessLive(ctx, params, emit, request)",
-		"table[\"daemon-status\"] = func(ctx context.Context, _ json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {",
-		"return h.DaemonStatus(ctx, emit, request)",
-		"return nil, h.SettingsReload(ctx, emit, request)",
+		"return encodeReply(h.ProcessLive(ctx, params, emit, request))",
+		"table[\"daemon-status\"] = func(ctx context.Context, _ json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {",
+		"return encodeReply(h.DaemonStatus(ctx, emit, request))",
+		"return noReply(h.SettingsReload(ctx, emit, request))",
 	} {
 		if !strings.Contains(source, want) {
 			t.Errorf("the generated file lacks %q", want)

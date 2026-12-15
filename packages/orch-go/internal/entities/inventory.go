@@ -32,14 +32,16 @@ type fleet struct {
 	census       CensusSnapshot
 }
 
-// handleString is a pane handle as the TypeScript String() reads it: a placed handle is its coordinate.
+// handleString is a pane handle as the TypeScript String() reads it: a placed handle is its coordinate,
+// a headless handle is its pid and key.
 func handleString(handle types.BackendHandle) string {
 	switch placed := handle.(type) {
 	case types.PlacedHandle:
 		return string(placed)
-	default:
-		return "[object Object]"
+	case types.HeadlessHandle:
+		return strconv.FormatInt(placed.PID, 10) + ":" + placed.Key
 	}
+	return ""
 }
 
 func handlesByKey(f fleet, backend registry.Backend) map[string]string {

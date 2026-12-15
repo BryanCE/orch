@@ -1,6 +1,7 @@
 package store
 
 import (
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -52,11 +53,11 @@ func seedControlOutcomes(t *testing.T, dir string) *Store {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := written.InsertControlOutcome(ctx, types.ControlOutcomeRecord{ID: "outcome-a", AgentID: "agent-a", Command: "focus", Requested: map[string]string{"pane": "one"}, SettledAt: 10}); err != nil {
+	if err := written.InsertControlOutcome(ctx, types.ControlOutcomeRecord{ID: "outcome-a", AgentID: "agent-a", Command: "focus", Requested: json.RawMessage(`{"pane":"one"}`), SettledAt: 10}); err != nil {
 		t.Fatal(err)
 	}
 	failure := "failed"
-	if err := written.InsertControlOutcome(ctx, types.ControlOutcomeRecord{ID: "outcome-b", AgentID: "agent-a", Command: "focus", Requested: map[string]string{"pane": "two"}, SettledAt: 20, Error: &failure}); err != nil {
+	if err := written.InsertControlOutcome(ctx, types.ControlOutcomeRecord{ID: "outcome-b", AgentID: "agent-a", Command: "focus", Requested: json.RawMessage(`{"pane":"two"}`), SettledAt: 20, Error: &failure}); err != nil {
 		t.Fatal(err)
 	}
 	return written

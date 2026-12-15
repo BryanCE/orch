@@ -14,11 +14,15 @@ import (
 // RecordControlOutcome records an agent's report of a control command and hands it to whoever waits on it.
 func RecordControlOutcome(ctx context.Context, report types.ControlOutcomeReport, db *store.Store, book *presence.Book, prompts *control.Prompts, now func() time.Time) error {
 	settledAt := now().UnixMilli()
+	requested, err := json.Marshal(report.Requested)
+	if err != nil {
+		return err
+	}
 	if err := db.InsertControlOutcome(ctx, types.ControlOutcomeRecord{
 		ID:        report.ID,
 		AgentID:   report.Key,
 		Command:   report.Command,
-		Requested: report.Requested,
+		Requested: requested,
 		SettledAt: float64(settledAt),
 		Error:     report.Error,
 	}); err != nil {

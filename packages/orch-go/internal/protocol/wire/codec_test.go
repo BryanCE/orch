@@ -10,47 +10,63 @@ import (
 
 func TestCodecParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/protocol/codec.ts") {
-		switch call.Fn {
-		case "decodeLine":
-			parity.Same(t, call, DecodeLine(parity.Arg[string](t, call, 0)))
-		case "parseRpcLine":
-			parity.Same(t, call, ParseRpcLine(parity.Arg[json.RawMessage](t, call, 0)))
-		case "encodeLine":
-			data, err := json.Marshal(call.Args[0])
-			if err != nil {
-				t.Fatal(err)
-			}
-			line := ParseRpcLine(data)
-			if line == nil {
-				t.Fatal("encodeLine fixture is not a server line")
-			}
-			parity.Same(t, call, EncodeLine(line))
-		case "errorResponse":
-			id := parity.Arg[*int64](t, call, 0)
-			parity.Same(t, call, ErrorResponse(id, orchd.ErrorCode(parity.Arg[string](t, call, 1)), parity.Arg[string](t, call, 2)))
-		case "encodeRequest":
-			id := parity.Arg[int64](t, call, 0)
-			method := parity.Arg[string](t, call, 1)
-			params := json.RawMessage(nil)
-			var once *string
-			// The script records undefined params as null and places once in the fourth argument.
-			if len(call.Args) == 4 {
-				value := parity.Arg[string](t, call, 3)
-				once = &value
-			}
-			parity.Same(t, call, EncodeRequest(id, method, params, once))
-		case "parseRequest":
-			line := parity.Arg[string](t, call, 0)
-			request, refusal := ParseRequest(line, Protocol())
-			if refusal != nil {
-				parity.Same(t, call, *refusal)
-				continue
-			}
-			parity.Same(t, call, request)
-		default:
-			t.Fatalf("unknown parity function %q", call.Fn)
-		}
+		checkCodecCall(t, call)
 	}
+}
+
+func checkCodecCall(t *testing.T, call parity.Call) {
+	switch call.Fn {
+	case "decodeLine":
+		parity.Same(t, call, DecodeLine(parity.Arg[string](t, call, 0)))
+	case "parseRpcLine":
+		parity.Same(t, call, ParseRpcLine(parity.Arg[json.RawMessage](t, call, 0)))
+	case "encodeLine":
+		checkEncodeLine(t, call)
+	case "errorResponse":
+		id := parity.Arg[*int64](t, call, 0)
+		parity.Same(t, call, ErrorResponse(id, orchd.ErrorCode(parity.Arg[string](t, call, 1)), parity.Arg[string](t, call, 2)))
+	case "encodeRequest":
+		checkEncodeRequest(t, call)
+	case "parseRequest":
+		checkParseRequest(t, call)
+	default:
+		t.Fatalf("unknown parity function %q", call.Fn)
+	}
+}
+
+func checkEncodeLine(t *testing.T, call parity.Call) {
+	data, err := json.Marshal(call.Args[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	line := ParseRpcLine(data)
+	if line == nil {
+		t.Fatal("encodeLine fixture is not a server line")
+	}
+	parity.Same(t, call, EncodeLine(line))
+}
+
+func checkEncodeRequest(t *testing.T, call parity.Call) {
+	id := parity.Arg[int64](t, call, 0)
+	method := parity.Arg[string](t, call, 1)
+	params := json.RawMessage(nil)
+	var once *string
+	// The script records undefined params as null and places once in the fourth argument.
+	if len(call.Args) == 4 {
+		tag := parity.Arg[string](t, call, 3)
+		once = &tag
+	}
+	parity.Same(t, call, EncodeRequest(id, method, params, once))
+}
+
+func checkParseRequest(t *testing.T, call parity.Call) {
+	line := parity.Arg[string](t, call, 0)
+	request, refusal := ParseRequest(line, Protocol())
+	if refusal != nil {
+		parity.Same(t, call, *refusal)
+		return
+	}
+	parity.Same(t, call, request)
 }
 
 func TestDecodeReplyIdShapes(t *testing.T) {

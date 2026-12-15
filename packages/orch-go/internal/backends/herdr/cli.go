@@ -69,11 +69,7 @@ func (c *HerdrCLI) herdr(args []string, policy types.RetryPolicy) (json.RawMessa
 		if err != nil {
 			return nil, err
 		}
-		var value json.RawMessage
-		if err := json.Unmarshal([]byte(output), &value); err != nil {
-			return nil, err
-		}
-		return value, nil
+		return backends.DecodeJSONOutput(output)
 	})
 }
 
@@ -109,8 +105,8 @@ func (c *HerdrCLI) JSON(args []string) (json.RawMessage, error) {
 	if err != nil {
 		return nil, err
 	}
-	var value json.RawMessage
-	if err := json.Unmarshal([]byte(output), &value); err != nil {
+	value, err := backends.DecodeJSONOutput(output)
+	if err != nil {
 		return nil, err
 	}
 	return unwrapResult(value), nil
@@ -175,12 +171,12 @@ func (c *HerdrCLI) Panes() ([]herdrPane, error) {
 	}
 	return value.Panes, nil
 }
-func (c *HerdrCLI) Names() (map[string]string, error) {
+func (c *HerdrCLI) Names() (map[types.PlacedHandle]string, error) {
 	value, err := list(c, []string{"agent", "list"}, func(v agentListReply) bool { return v.Agents != nil })
 	if err != nil {
 		return nil, err
 	}
-	result := make(map[string]string)
+	result := make(map[types.PlacedHandle]string)
 	for _, agent := range value.Agents {
 		if agent.PaneID != nil && *agent.PaneID != "" && agent.Name != nil && *agent.Name != "" {
 			result[*agent.PaneID] = *agent.Name
@@ -199,7 +195,7 @@ func (c *HerdrCLI) Tabs() (map[string]herdrTab, error) {
 	}
 	return result, nil
 }
-func (c *HerdrCLI) ShownPanes() ([]string, error) {
+func (c *HerdrCLI) ShownPanes() ([]types.PlacedHandle, error) {
 	value, err := list(c, []string{"api", "snapshot"}, func(v shownPanesReply) bool { return v.Snapshot.Workspaces != nil && v.Snapshot.Layouts != nil })
 	if err != nil {
 		return nil, err
@@ -210,7 +206,7 @@ func (c *HerdrCLI) ShownPanes() ([]string, error) {
 			active[*workspace.ActiveTabID] = true
 		}
 	}
-	shown := make([]string, 0)
+	shown := make([]types.PlacedHandle, 0)
 	for _, layout := range value.Snapshot.Layouts {
 		if active[layout.TabID] && layout.FocusedPaneID != nil {
 			shown = append(shown, *layout.FocusedPaneID)

@@ -10,7 +10,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-func failingHandler(context.Context, json.RawMessage, types.RpcEventEmitter, types.RpcRequestContext) (any, error) {
+func failingHandler(context.Context, json.RawMessage, types.RpcEventEmitter, types.RpcRequestContext) (json.RawMessage, error) {
 	return nil, errors.New("handler failed")
 }
 

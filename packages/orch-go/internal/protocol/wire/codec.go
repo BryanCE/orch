@@ -22,7 +22,6 @@ func DecodeLine(text string) Line {
 
 // ParseRpcLine accepts JSON that is a valid server line, or returns nil.
 func ParseRpcLine(data []byte) Line {
-	var err error
 	var envelope map[string]json.RawMessage
 	if json.Unmarshal(data, &envelope) != nil {
 		return nil
@@ -33,64 +32,60 @@ func ParseRpcLine(data []byte) Line {
 	}
 	switch kind {
 	case "reply", "error":
-		id, present := envelope["id"]
-		if !present {
+		integerData, ok := withIntegerID(envelope, data)
+		if !ok {
 			return nil
 		}
-		if !bytes.Equal(id, []byte("null")) {
-			var number float64
-			if json.Unmarshal(id, &number) != nil || !js.IsSafeInteger(number) {
-				return nil
-			}
-			integer := int64(number)
-			id, err = json.Marshal(integer)
-			if err != nil {
-				return nil
-			}
-			envelope["id"] = id
-			data, err = json.Marshal(envelope)
-			if err != nil {
-				return nil
-			}
-		}
 		if kind == "reply" {
-			var line orchd.ServerLineReply
-			if json.Unmarshal(data, &line) == nil {
-				return ReplyLine(line)
-			}
-		} else {
-			var line orchd.ServerLineError
-			if json.Unmarshal(data, &line) == nil {
-				return ErrorLine(line)
-			}
+			return decodedLine[ReplyLine](integerData)
 		}
+		return decodedLine[ErrorLine](integerData)
 	case "event":
-		var line orchd.SubscribeEventsLineEvent
-		if json.Unmarshal(data, &line) == nil {
-			return EventLine(line)
-		}
+		return decodedLine[EventLine](data)
 	case "delivery":
-		var line orchd.ServerLineDelivery
-		if json.Unmarshal(data, &line) == nil {
-			return DeliveryLine(line)
-		}
+		return decodedLine[DeliveryLine](data)
 	case "monitor":
-		var line orchd.WatchLineMonitor
-		if json.Unmarshal(data, &line) == nil {
-			return MonitorLine(line)
-		}
+		return decodedLine[MonitorLine](data)
 	case "snapshot-required":
-		var line orchd.WatchLineSnapshotRequired
-		if json.Unmarshal(data, &line) == nil {
-			return SnapshotRequiredLine(line)
-		}
+		return decodedLine[SnapshotRequiredLine](data)
 	case "screen":
-		var line orchd.ServerLineScreen
-		if json.Unmarshal(data, &line) == nil {
-			return ScreenLine(line)
-		}
+		return decodedLine[ScreenLine](data)
 	}
 	return nil
+}
+
+// decodedLine reads data as the line type L, and returns nil when data does not decode as L.
+func decodedLine[L Line](data []byte) Line {
+	var line L
+	if json.Unmarshal(data, &line) != nil {
+		return nil
+	}
+	return line
+}
+
+// withIntegerID returns the line with its id rewritten as an integer. A null id stays as it is.
+func withIntegerID(envelope map[string]json.RawMessage, data []byte) ([]byte, bool) {
+	id, present := envelope["id"]
+	if !present {
+		return nil, false
+	}
+	if bytes.Equal(id, []byte("null")) {
+		return data, true
+	}
+	var number float64
+	if json.Unmarshal(id, &number) != nil || !js.IsSafeInteger(number) {
+		return nil, false
+	}
+	integerID, err := json.Marshal(int64(number))
+	if err != nil {
+		return nil, false
+	}
+	envelope["id"] = integerID
+	rewritten, err := json.Marshal(envelope)
+	if err != nil {
+		return nil, false
+	}
+	return rewritten, true
 }
 
 // EncodeLine encodes a line and appends a newline.
@@ -175,40 +170,62 @@ func ParseRequest(line string, schemas Schemas) (Request, *orchd.ServerLineError
 	if json.Unmarshal([]byte(line), &raw) != nil || raw == nil {
 		return Request{}, refusal(nil, "INVALID_REQUEST", "Request must be a JSON object")
 	}
-	id, idPresent := raw["id"]
-	idPtr := (*int64)(nil)
-	if idPresent {
-		if bytes.Equal(id, []byte("null")) {
-			idPtr = nil
-		} else {
-			var n int64
-			if json.Unmarshal(id, &n) != nil || n > js.MaxSafeInteger || n < -js.MaxSafeInteger {
-				return Request{}, refusal(nil, "INVALID_REQUEST", "Request id must be a number or null")
-			}
-			idPtr = &n
-		}
+	id, refused := requestID(raw)
+	if refused != nil {
+		return Request{}, refused
 	}
-	methodRaw, present := raw["method"]
-	var method string
-	if !present || json.Unmarshal(methodRaw, &method) != nil || method == "" {
-		return Request{}, refusal(idPtr, "INVALID_REQUEST", "Request method must be a non-empty string")
+	method, refused := requestMethod(raw, id)
+	if refused != nil {
+		return Request{}, refused
 	}
-	var once *string
-	if text, present := raw["once"]; present {
-		var value string
-		if json.Unmarshal(text, &value) != nil {
-			return Request{}, refusal(idPtr, "INVALID_REQUEST", "Request once must be a string")
-		}
-		once = &value
+	once, refused := requestOnce(raw, id)
+	if refused != nil {
+		return Request{}, refused
 	}
 	if !isRPCMethodName(method) {
-		return Request{}, refusal(idPtr, "METHOD_NOT_FOUND", fmt.Sprintf("Unknown method: %s", method))
+		return Request{}, refusal(id, "METHOD_NOT_FOUND", fmt.Sprintf("Unknown method: %s", method))
 	}
 	params, err := schemas.Params(method, raw["params"])
 	if err != nil {
-		return Request{}, refusal(idPtr, "INVALID_PARAMS", err.Error())
+		return Request{}, refusal(id, "INVALID_PARAMS", err.Error())
 	}
-	return Request{ID: idPtr, Method: method, Params: params, Once: once}, nil
+	return Request{ID: id, Method: method, Params: params, Once: once}, nil
+}
+
+// requestID reads the id of a request: nil when it is absent or null.
+func requestID(raw map[string]json.RawMessage) (*int64, *orchd.ServerLineError) {
+	id, present := raw["id"]
+	if !present || bytes.Equal(id, []byte("null")) {
+		return nil, nil
+	}
+	var number int64
+	if json.Unmarshal(id, &number) != nil || number > js.MaxSafeInteger || number < -js.MaxSafeInteger {
+		return nil, refusal(nil, "INVALID_REQUEST", "Request id must be a number or null")
+	}
+	return &number, nil
+}
+
+// requestMethod reads the method name of a request, which must be a non-empty string.
+func requestMethod(raw map[string]json.RawMessage, id *int64) (string, *orchd.ServerLineError) {
+	methodRaw, present := raw["method"]
+	var method string
+	if !present || json.Unmarshal(methodRaw, &method) != nil || method == "" {
+		return "", refusal(id, "INVALID_REQUEST", "Request method must be a non-empty string")
+	}
+	return method, nil
+}
+
+// requestOnce reads the optional once key of a request, which must be a string when present.
+func requestOnce(raw map[string]json.RawMessage, id *int64) (*string, *orchd.ServerLineError) {
+	text, present := raw["once"]
+	if !present {
+		return nil, nil
+	}
+	var tag string
+	if json.Unmarshal(text, &tag) != nil {
+		return nil, refusal(id, "INVALID_REQUEST", "Request once must be a string")
+	}
+	return &tag, nil
 }
 
 func refusal(id *int64, code, message string) *orchd.ServerLineError {

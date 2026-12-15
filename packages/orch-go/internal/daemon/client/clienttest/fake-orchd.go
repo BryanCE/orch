@@ -136,36 +136,57 @@ func (f *Fake) handle(t *testing.T, conn net.Conn) {
 		f.mu.Lock()
 		f.sent = append(f.sent, line)
 		f.mu.Unlock()
-		id := requestID(line)
-		var answer string
-		switch f.mode {
-		case ModeAccept:
-			answer = fmt.Sprintf("{\"kind\":\"reply\",\"id\":%s,\"result\":{\"ok\":true}}\n", id)
-		case ModeRefuse:
-			answer = refusedLine(id)
-		case ModeClose:
-			if err := conn.Close(); err != nil && !errors.Is(err, net.ErrClosed) {
-				t.Errorf("close fake connection: %v", err)
-			}
+		answer, stop := f.answerLine(t, conn, line)
+		if stop {
 			return
-		case ModeAnswers:
-			reply := f.answer(line)
-			if reply.Hangup {
-				if err := conn.Close(); err != nil && !errors.Is(err, net.ErrClosed) {
-					t.Errorf("close fake connection: %v", err)
-				}
-				return
-			}
-			answer = fmt.Sprintf("{\"kind\":\"reply\",\"id\":%s,\"result\":%s}\n", id, reply.Result)
-			if reply.Refused {
-				answer = refusedLine(id)
-			}
-		case ModeSilent:
+		}
+		if answer == "" {
 			continue
 		}
 		if _, err := io.WriteString(conn, answer); err != nil {
 			return
 		}
+	}
+}
+
+// answerLine is the line the Fake's mode answers request line with. An empty answer is silence, and stop
+// closes the connection.
+func (f *Fake) answerLine(t *testing.T, conn net.Conn, line string) (answer string, stop bool) {
+	id := requestID(line)
+	switch f.mode {
+	case ModeAccept:
+		return fmt.Sprintf("{\"kind\":\"reply\",\"id\":%s,\"result\":{\"ok\":true}}\n", id), false
+	case ModeRefuse:
+		return refusedLine(id), false
+	case ModeClose:
+		closeFakeConn(t, conn)
+		return "", true
+	case ModeAnswers:
+		return f.answersLine(t, conn, line)
+	case ModeSilent:
+		return "", false
+	}
+	return "", false
+}
+
+// answersLine answers a request line the way the Fake's answer function says.
+func (f *Fake) answersLine(t *testing.T, conn net.Conn, line string) (string, bool) {
+	id := requestID(line)
+	reply := f.answer(line)
+	if reply.Hangup {
+		closeFakeConn(t, conn)
+		return "", true
+	}
+	if reply.Refused {
+		return refusedLine(id), false
+	}
+	return fmt.Sprintf("{\"kind\":\"reply\",\"id\":%s,\"result\":%s}\n", id, reply.Result), false
+}
+
+// closeFakeConn closes a connection the Fake hangs up on, failing the test when the close errors.
+func closeFakeConn(t *testing.T, conn net.Conn) {
+	if err := conn.Close(); err != nil && !errors.Is(err, net.ErrClosed) {
+		t.Errorf("close fake connection: %v", err)
 	}
 }
 

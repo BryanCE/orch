@@ -25,7 +25,15 @@ func grantDigest(action types.GrantAction) (string, error) {
 	for _, key := range keys {
 		fields = append(fields, [2]string{key, action.Params[key]})
 	}
-	encoded, err := json.Marshal([]any{action.Kind, fields})
+	kind, err := json.Marshal(action.Kind)
+	if err != nil {
+		return "", err
+	}
+	fieldList, err := json.Marshal(fields)
+	if err != nil {
+		return "", err
+	}
+	encoded, err := json.Marshal([2]json.RawMessage{kind, fieldList})
 	if err != nil {
 		return "", err
 	}

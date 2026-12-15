@@ -186,17 +186,15 @@ func TestAskMultiIsNilOnCancel(t *testing.T) {
 }
 
 func TestSubmittedText(t *testing.T) {
-	if got := tui.SubmittedText("line", "typed"); got != "typed" {
+	typed, empty := "typed", ""
+	if got := tui.SubmittedText("line", &typed); got != "typed" {
 		t.Errorf("a typed answer = %q", got)
 	}
-	if got := tui.SubmittedText("line", ""); got != "line" {
+	if got := tui.SubmittedText("line", &empty); got != "line" {
 		t.Errorf("an empty answer = %q", got)
 	}
 	if got := tui.SubmittedText("line", nil); got != "line" {
 		t.Errorf("no answer = %q", got)
-	}
-	if got := tui.SubmittedText("line", 3); got != "line" {
-		t.Errorf("an answer that is not text = %q", got)
 	}
 }
 

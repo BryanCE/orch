@@ -12,7 +12,7 @@ type parseResult[T any] struct {
 	Data    *T   `json:"data,omitempty"`
 }
 
-func parsed[T any](data []byte, parse func([]byte) (T, error)) parseResult[T] {
+func parsed[T any](data json.RawMessage, parse func(json.RawMessage) (T, error)) parseResult[T] {
 	value, err := parse(data)
 	if err != nil {
 		return parseResult[T]{Success: false}

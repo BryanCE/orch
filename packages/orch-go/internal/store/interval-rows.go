@@ -99,7 +99,7 @@ func locationOf(row AgentHostsRow) types.AgentLocation {
 
 // openLocationOf returns agentID's open agent_hosts row as a location, or nil when it has none.
 func openLocationOf(ctx context.Context, q queryer, agentID string) (*types.AgentLocation, error) {
-	return agentRecord(ctx, q, stmt("SELECT "+AgentHostsColumns+" FROM "+AgentHostsTable+" WHERE agent_id = ? AND until IS NULL", agentID), ScanAgentHosts, func(row AgentHostsRow) (types.AgentLocation, error) {
+	return queryRecord(ctx, q, stmt("SELECT "+AgentHostsColumns+" FROM "+AgentHostsTable+" WHERE agent_id = ? AND until IS NULL", agentID), ScanAgentHosts, func(row AgentHostsRow) (types.AgentLocation, error) {
 		return locationOf(row), nil
 	})
 }
@@ -334,21 +334,21 @@ func (s *Store) CurrentProcesses(ctx context.Context) (map[string]StoredProcess,
 
 // CurrentHandle returns agentID's open handle, or nil when it has none.
 func (s *Store) CurrentHandle(ctx context.Context, agentID string) (*handleRow, error) {
-	return agentRecord(ctx, s.db, stmt("SELECT "+AgentHandlesColumns+" FROM "+AgentHandlesTable+" WHERE agent_id = ? AND until IS NULL", agentID), ScanAgentHandles, func(row AgentHandlesRow) (handleRow, error) {
+	return queryRecord(ctx, s.db, stmt("SELECT "+AgentHandlesColumns+" FROM "+AgentHandlesTable+" WHERE agent_id = ? AND until IS NULL", agentID), ScanAgentHandles, func(row AgentHandlesRow) (handleRow, error) {
 		return handleRow(row), nil
 	})
 }
 
 // CurrentSpace returns agentID's open space, or nil when it has none.
 func (s *Store) CurrentSpace(ctx context.Context, agentID string) (*agentSpaceRow, error) {
-	return agentRecord(ctx, s.db, stmt("SELECT "+AgentSpacesColumns+" FROM "+AgentSpacesTable+" WHERE agent_id = ? AND until IS NULL", agentID), ScanAgentSpaces, func(row AgentSpacesRow) (agentSpaceRow, error) {
+	return queryRecord(ctx, s.db, stmt("SELECT "+AgentSpacesColumns+" FROM "+AgentSpacesTable+" WHERE agent_id = ? AND until IS NULL", agentID), ScanAgentSpaces, func(row AgentSpacesRow) (agentSpaceRow, error) {
 		return agentSpaceRow(row), nil
 	})
 }
 
 // CurrentTuning returns agentID's open tuning, or nil when it has none.
 func (s *Store) CurrentTuning(ctx context.Context, agentID string) (*tuningRow, error) {
-	return agentRecord(ctx, s.db, stmt("SELECT "+AgentTuningsColumns+" FROM "+AgentTuningsTable+" WHERE agent_id = ? AND until IS NULL", agentID), ScanAgentTunings, func(row AgentTuningsRow) (tuningRow, error) {
+	return queryRecord(ctx, s.db, stmt("SELECT "+AgentTuningsColumns+" FROM "+AgentTuningsTable+" WHERE agent_id = ? AND until IS NULL", agentID), ScanAgentTunings, func(row AgentTuningsRow) (tuningRow, error) {
 		return tuningRow(row), nil
 	})
 }

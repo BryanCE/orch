@@ -84,16 +84,16 @@ func unescapeLineSeparators(text string) string {
 }
 
 // OrderedField is one key of a JSON object and the value it holds.
-type OrderedField struct {
+type OrderedField[T any] struct {
 	Key   string
-	Value any
+	Value T
 }
 
 // OrderedObject is a JSON object whose keys are written in the order they are listed.
-type OrderedObject []OrderedField
+type OrderedObject[T any] []OrderedField[T]
 
 // MarshalJSON writes the object with its keys in the order they are listed.
-func (object OrderedObject) MarshalJSON() ([]byte, error) {
+func (object OrderedObject[T]) MarshalJSON() ([]byte, error) {
 	var buffer bytes.Buffer
 	buffer.WriteByte('{')
 	for index, field := range object {

@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -63,7 +64,7 @@ func TestHerdrCliErrorsAndSchema(t *testing.T) {
 	validating := newHerdrCli(context.Background(), func(_ context.Context, _ string, _ []string, _ types.ExecFileSyncOptionsWithStringEncoding, _ types.RetryPolicy) (string, error) {
 		return `{"result":{"ok":true}}`, nil
 	}, time.Now)
-	got, err := herdrJSON(validating, []string{"x"}, func(value []byte) (map[string]bool, error) {
+	got, err := backends.ReadCliJSON(validating.JSON, "herdr", []string{"x"}, func(value json.RawMessage) (map[string]bool, error) {
 		var result map[string]bool
 		if err := json.Unmarshal(value, &result); err != nil {
 			return nil, err

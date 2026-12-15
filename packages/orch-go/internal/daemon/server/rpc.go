@@ -380,7 +380,7 @@ func callResponseOf(line wire.Line) (callResponse, error) {
 }
 
 // answerResult writes the reply that carries a handler's result, once its bytes have left the connection when written is set.
-func answerResult(w *socketWriter, state *connectionState, id *int64, result any, written func()) error {
+func answerResult[R any](w *socketWriter, state *connectionState, id *int64, result R, written func()) error {
 	encoded, err := json.Marshal(result)
 	if err != nil {
 		return err
@@ -440,7 +440,7 @@ func (s *rpcServer) failRequest(w *socketWriter, state *connectionState, id *int
 }
 
 // invoke calls the handler of a request's method and returns its result and error.
-func (s *rpcServer) invoke(ctx context.Context, handlers types.RpcHandlers, request wire.Request, emit types.RpcEventEmitter, requestContext types.RpcRequestContext) (any, error) {
+func (s *rpcServer) invoke(ctx context.Context, handlers types.RpcHandlers, request wire.Request, emit types.RpcEventEmitter, requestContext types.RpcRequestContext) (json.RawMessage, error) {
 	handler := handlers[request.Method]
 	if handler == nil {
 		return nil, errors.New("handlers[method] is not a function")
@@ -986,10 +986,7 @@ func (s *rpcServer) subscribeRequest(w *socketWriter, state *connectionState, re
 func (s *rpcServer) identityRequest(w *socketWriter, state *connectionState, request wire.Request, transport string, daemonToken string) {
 	startedAt := time.Now()
 	go func() {
-		reply, err := s.identityReply(state, request, daemonToken)
-		if err == nil {
-			err = answerResult(w, state, request.ID, reply, ignoreWritten)
-		}
+		err := s.answerIdentity(w, state, request, daemonToken)
 		if err != nil {
 			s.failRequest(w, state, request.ID, request.Method, err, transport, startedAt, ignoreWritten)
 			return
@@ -998,28 +995,32 @@ func (s *rpcServer) identityRequest(w *socketWriter, state *connectionState, req
 	}()
 }
 
-// identityReply does the register-session or claim-identity work of a request. A registered session
-// is the identity its connection keeps; a claim keeps none.
-func (s *rpcServer) identityReply(state *connectionState, request wire.Request, daemonToken string) (any, error) {
+// answerIdentity does the register-session or claim-identity work of a request and answers it. A
+// registered session is the identity its connection keeps; a claim keeps none.
+func (s *rpcServer) answerIdentity(w *socketWriter, state *connectionState, request wire.Request, daemonToken string) error {
 	if request.Method == "register-session" {
 		params, err := paramsOf[wire.RegisterSessionParams](request.Params)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		registered, err := RegisterSession(s.ctx, s.state, params, daemonToken, s.logger)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		state.mu.Lock()
 		state.identity = &types.SessionAgentIdentity{ID: registered.Id, Label: registered.Label, Kind: string(registered.Kind)}
 		state.mu.Unlock()
-		return registered, nil
+		return answerResult(w, state, request.ID, registered, ignoreWritten)
 	}
 	params, err := paramsOf[wire.ClaimIdentityParams](request.Params)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	return ClaimIdentity(s.ctx, s.state, params, daemonToken)
+	claimed, err := ClaimIdentity(s.ctx, s.state, params, daemonToken)
+	if err != nil {
+		return err
+	}
+	return answerResult(w, state, request.ID, claimed, ignoreWritten)
 }
 
 // handleLine handles one request line from a connection: the connection-level methods here, the rest through their handlers.

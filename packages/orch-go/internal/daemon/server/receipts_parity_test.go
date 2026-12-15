@@ -1,6 +1,7 @@
 package server_test
 
 import (
+	"encoding/json"
 	"strconv"
 	"testing"
 
@@ -17,7 +18,7 @@ func TestReceiptsParity(t *testing.T) {
 			case "once":
 				id := parity.Arg[string](t, call, 0)
 				value := parity.Arg[string](t, call, 1)
-				got, err := receipts.Once(id, func() (any, error) { return value, nil })
+				got, err := receipts.Once(id, func() (json.RawMessage, error) { return json.Marshal(value) })
 				parity.SameResult(t, call, got, err)
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)

@@ -51,10 +51,10 @@ func ToolOutputText(value any) string {
 
 // ToolErrorRecord is the fixed set of details read from a tool failure.
 type ToolErrorRecord struct {
-	Message  types.Null[string]  `json:"message"`
-	Status   types.Null[float64] `json:"status"`
-	Stderr   types.Null[string]  `json:"stderr"`
-	Stdout   types.Null[string]  `json:"stdout"`
+	Message  types.Null[string] `json:"message"`
+	Status   types.Null[int]    `json:"status"`
+	Stderr   types.Null[string] `json:"stderr"`
+	Stdout   types.Null[string] `json:"stdout"`
 	original json.RawMessage
 }
 
@@ -106,7 +106,7 @@ func ToolErrorRecordFromError(err error) ToolErrorRecord {
 	record := ToolErrorRecord{Message: types.Null[string]{Set: true, Value: err.Error()}}
 	var exit *exec.ExitError
 	if errors.As(err, &exit) {
-		record.Status = types.Null[float64]{Set: true, Value: float64(exit.ExitCode())}
+		record.Status = types.Null[int]{Set: true, Value: exit.ExitCode()}
 		record.Stderr = types.Null[string]{Set: true, Value: string(exit.Stderr)}
 	}
 	return record

@@ -288,9 +288,9 @@ func MultiSelect(ctx context.Context, screen Screen, choices []string, disabled 
 // into the LINE but not into the answer, so Enter on a prefilled prompt nobody typed into submits
 // nothing, which is how a pre-filled answer used to vanish on Enter. An answer that is text is
 // taken when it holds anything, and the line otherwise.
-func SubmittedText(userInput string, answer any) string {
-	if text, ok := answer.(string); ok && len(text) > 0 {
-		return text
+func SubmittedText(userInput string, answer *string) string {
+	if answer != nil && len(*answer) > 0 {
+		return *answer
 	}
 	return userInput
 }

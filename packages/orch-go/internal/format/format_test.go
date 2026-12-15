@@ -7,18 +7,18 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 )
 
-func ageValueOf(value any) AgeValue {
+func formatAgeOf(value any, now float64) string {
 	switch typed := value.(type) {
 	case float64:
-		return AgeMilliseconds(typed)
+		return formatAge(ageMilliseconds(typed), now)
 	case int:
-		return AgeInteger(typed)
+		return formatAge(ageInteger(typed), now)
 	case json.Number:
-		return AgeJSONNumber(typed)
+		return formatAge(ageJSONNumber(typed), now)
 	case string:
-		return AgeDate(typed)
+		return formatAge(ageDate(typed), now)
 	default:
-		return AgeOther{}
+		return formatAge(ageOther{}, now)
 	}
 }
 
@@ -34,7 +34,7 @@ func TestFormatParity(t *testing.T) {
 		case "formatHostOffline":
 			parity.Same(t, call, FormatHostOffline(parity.Arg[string](t, call, 0), parity.Arg[*float64](t, call, 1), parity.Arg[float64](t, call, 2)))
 		case "formatAge":
-			parity.Same(t, call, FormatAge(ageValueOf(parity.Arg[any](t, call, 0)), parity.Arg[float64](t, call, 1)))
+			parity.Same(t, call, formatAgeOf(parity.Arg[any](t, call, 0), parity.Arg[float64](t, call, 1)))
 		default:
 			t.Errorf("unknown parity function %q", call.Fn)
 		}

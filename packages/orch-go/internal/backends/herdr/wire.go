@@ -26,16 +26,16 @@ type AgentSession struct {
 	Value string `json:"value"`
 }
 type herdrPane struct {
-	Label        *string       `json:"label,omitempty"`
-	Focused      *bool         `json:"focused,omitempty"`
-	AgentStatus  *string       `json:"agent_status,omitempty"`
-	PaneID       string        `json:"pane_id"`
-	TabID        *string       `json:"tab_id,omitempty"`
-	WorkspaceID  *string       `json:"workspace_id,omitempty"`
-	Name         *string       `json:"name,omitempty"`
-	Agent        *string       `json:"agent,omitempty"`
-	AgentSession *AgentSession `json:"agent_session,omitempty"`
-	Rect         *Rect         `json:"rect,omitempty"`
+	Label        *string            `json:"label,omitempty"`
+	Focused      *bool              `json:"focused,omitempty"`
+	AgentStatus  *string            `json:"agent_status,omitempty"`
+	PaneID       types.PlacedHandle `json:"pane_id"`
+	TabID        *string            `json:"tab_id,omitempty"`
+	WorkspaceID  *string            `json:"workspace_id,omitempty"`
+	Name         *string            `json:"name,omitempty"`
+	Agent        *string            `json:"agent,omitempty"`
+	AgentSession *AgentSession      `json:"agent_session,omitempty"`
+	Rect         *Rect              `json:"rect,omitempty"`
 }
 type herdrTab struct {
 	Label       *string  `json:"label,omitempty"`
@@ -56,8 +56,8 @@ type herdrWorkspace struct {
 	TabCount    *float64 `json:"tab_count,omitempty"`
 }
 type herdrAgent struct {
-	PaneID *string `json:"pane_id,omitempty"`
-	Name   *string `json:"name,omitempty"`
+	PaneID *types.PlacedHandle `json:"pane_id,omitempty"`
+	Name   *string             `json:"name,omitempty"`
 }
 type paneListReply struct {
 	Panes []herdrPane `json:"panes"`
@@ -90,7 +90,7 @@ type MoveResult struct {
 	Changed *bool   `json:"changed,omitempty"`
 	Reason  *string `json:"reason,omitempty"`
 	Pane    *struct {
-		PaneID *string `json:"pane_id,omitempty"`
+		PaneID *types.PlacedHandle `json:"pane_id,omitempty"`
 	} `json:"pane,omitempty"`
 }
 type moveReply struct {
@@ -101,8 +101,8 @@ type paneOpenReply struct {
 	RootPane *herdrPane `json:"root_pane,omitempty"`
 }
 type layoutPane struct {
-	PaneID string `json:"pane_id"`
-	Rect   Rect   `json:"rect"`
+	PaneID types.PlacedHandle `json:"pane_id"`
+	Rect   Rect               `json:"rect"`
 }
 type Layout struct {
 	TabID string       `json:"tab_id"`
@@ -124,8 +124,8 @@ type Snapshot struct {
 		ActiveTabID *string `json:"active_tab_id,omitempty"`
 	} `json:"workspaces"`
 	Layouts []struct {
-		TabID         string  `json:"tab_id"`
-		FocusedPaneID *string `json:"focused_pane_id,omitempty"`
+		TabID         string              `json:"tab_id"`
+		FocusedPaneID *types.PlacedHandle `json:"focused_pane_id,omitempty"`
 	} `json:"layouts"`
 }
 type shownPanesReply struct {
@@ -248,18 +248,21 @@ func parse[T any](data []byte, required ...string) (T, error) {
 	}
 	return value, nil
 }
-func parsePane(data []byte) (herdrPane, error) { return parse[herdrPane](data, "pane_id") }
-func parseTab(data []byte) (herdrTab, error)   { return parse[herdrTab](data, "tab_id") }
-func parsePaneListReply(data []byte) (paneListReply, error) {
+func parsePane(data json.RawMessage) (herdrPane, error) { return parse[herdrPane](data, "pane_id") }
+func parseTab(data json.RawMessage) (herdrTab, error)   { return parse[herdrTab](data, "tab_id") }
+func parsePaneListReply(data json.RawMessage) (paneListReply, error) {
 	return parse[paneListReply](data, "panes")
 }
-func parseTabListReply(data []byte) (tabListReply, error) { return parse[tabListReply](data, "tabs") }
-func parseAgentListReply(data []byte) (agentListReply, error) {
+func parseTabListReply(data json.RawMessage) (tabListReply, error) {
+	return parse[tabListReply](data, "tabs")
+}
+func parseAgentListReply(data json.RawMessage) (agentListReply, error) {
 	return parse[agentListReply](data, "agents")
 }
-func parseProcessInfoReply(data []byte) (processInfoReply, error) {
+func parseProcessInfoReply(data json.RawMessage) (processInfoReply, error) {
 	return parse[processInfoReply](data)
 }
+
 // herdrReply unwraps a herdr {result} envelope, or returns a bare reply unchanged.
 func herdrReply(data []byte) ([]byte, error) {
 	var envelope map[string]json.RawMessage
@@ -272,26 +275,30 @@ func herdrReply(data []byte) ([]byte, error) {
 	return data, nil
 }
 
-func parseNotificationAnswer(data []byte) (notificationAnswer, error) {
+func parseNotificationAnswer(data json.RawMessage) (notificationAnswer, error) {
 	unwrapped, err := herdrReply(data)
 	if err != nil {
 		return notificationAnswer{}, err
 	}
 	return parse[notificationAnswer](unwrapped, "shown")
 }
-func parseTabOpenReply(data []byte) (tabOpenReply, error) {
+func parseTabOpenReply(data json.RawMessage) (tabOpenReply, error) {
 	return parse[tabOpenReply](data, "tab", "root_pane")
 }
-func parseMoveReply(data []byte) (moveReply, error) { return parse[moveReply](data) }
-func parsePaneOpenReply(data []byte) (paneOpenReply, error) { return parse[paneOpenReply](data) }
-func parseLayoutReply(data []byte) (layoutReply, error)     { return parse[layoutReply](data, "layout") }
-func parseWorkspaceOpenReply(data []byte) (workspaceOpenReply, error) {
+func parseMoveReply(data json.RawMessage) (moveReply, error) { return parse[moveReply](data) }
+func parsePaneOpenReply(data json.RawMessage) (paneOpenReply, error) {
+	return parse[paneOpenReply](data)
+}
+func parseLayoutReply(data json.RawMessage) (layoutReply, error) {
+	return parse[layoutReply](data, "layout")
+}
+func parseWorkspaceOpenReply(data json.RawMessage) (workspaceOpenReply, error) {
 	return parse[workspaceOpenReply](data)
 }
-func parseWorkspaceListReply(data []byte) (workspaceListReply, error) {
+func parseWorkspaceListReply(data json.RawMessage) (workspaceListReply, error) {
 	return parse[workspaceListReply](data, "workspaces")
 }
-func parseShownPanesReply(data []byte) (shownPanesReply, error) {
+func parseShownPanesReply(data json.RawMessage) (shownPanesReply, error) {
 	return parse[shownPanesReply](data, "snapshot")
 }
 

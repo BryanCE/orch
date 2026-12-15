@@ -32,45 +32,45 @@ func FormatHostOffline(host string, lastSeen *float64, now float64) string {
 	return host + " offline, last seen " + FormatAgeAt(*lastSeen, now) + " ago"
 }
 
-// AgeValue is one JSON value shape FormatAge can read.
-type AgeValue interface {
+// ageValue is one JSON value shape formatAge can read.
+type ageValue interface {
 	isAgeValue()
 }
 
-type AgeMilliseconds float64
-type AgeInteger int
-type AgeJSONNumber json.Number
-type AgeDate string
-type AgeOther struct{}
+type ageMilliseconds float64
+type ageInteger int
+type ageJSONNumber json.Number
+type ageDate string
+type ageOther struct{}
 
-func (AgeMilliseconds) isAgeValue() {}
-func (AgeInteger) isAgeValue()      {}
-func (AgeJSONNumber) isAgeValue()   {}
-func (AgeDate) isAgeValue()         {}
-func (AgeOther) isAgeValue()        {}
+func (ageMilliseconds) isAgeValue() {}
+func (ageInteger) isAgeValue()      {}
+func (ageJSONNumber) isAgeValue()   {}
+func (ageDate) isAgeValue()         {}
+func (ageOther) isAgeValue()        {}
 
-// FormatAge formats how long before now the instant a JSON value names was, coarsest unit first: 42s, 5m, 3h, 2d.
+// formatAge formats how long before now the instant a JSON value names was, coarsest unit first: 42s, 5m, 3h, 2d.
 // The value may be a number of milliseconds or a date string; `?` for one that names no instant.
-func FormatAge(value AgeValue, now float64) string {
+func formatAge(value ageValue, now float64) string {
 	var when float64
 	switch typed := value.(type) {
-	case AgeMilliseconds:
+	case ageMilliseconds:
 		when = float64(typed)
-	case AgeInteger:
+	case ageInteger:
 		when = float64(typed)
-	case AgeJSONNumber:
+	case ageJSONNumber:
 		parsed, err := json.Number(typed).Float64()
 		if err != nil {
 			return "?"
 		}
 		when = parsed
-	case AgeDate:
+	case ageDate:
 		parsed, ok := parseDate(string(typed))
 		if !ok {
 			return "?"
 		}
 		when = parsed
-	case AgeOther:
+	case ageOther:
 		return "?"
 	}
 	return FormatAgeAt(when, now)

@@ -15,29 +15,45 @@ import (
 
 // DaemonDiscoveryFiles returns the machine-wide daemon registration path.
 func DaemonDiscoveryFiles(getenv func(string) string, hostOS string, tempDir, home string) types.DaemonDiscoveryFiles {
-	root := getenv("ORCH_DAEMON_DISCOVERY_DIR")
-	if root == "" {
-		root = getenv("XDG_RUNTIME_DIR")
-	}
-	if root == "" && hostOS == "windows" {
-		root = getenv("LOCALAPPDATA")
-	}
-	if root == "" {
-		if tempDir == "" {
-			tempDir = os.TempDir()
-		}
-		if home == "" {
-			home = shared.HomeDir(getenv)
-		}
-		safeHome := strings.Map(func(r rune) rune {
-			if r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune("_.-", r) {
-				return r
-			}
-			return '_'
-		}, home)
-		root = filepath.Join(tempDir, "orchd-"+safeHome)
-	}
+	root := discoveryRoot(getenv, hostOS, tempDir, home)
 	return types.DaemonDiscoveryFiles{Registration: filepath.Join(root, orchd.DaemonFilesRegistration)}
+}
+
+// discoveryRoot is the directory the registration lives in: the first env dir that is set, else a per-user temp dir.
+func discoveryRoot(getenv func(string) string, hostOS string, tempDir, home string) string {
+	if root := getenv("ORCH_DAEMON_DISCOVERY_DIR"); root != "" {
+		return root
+	}
+	if root := getenv("XDG_RUNTIME_DIR"); root != "" {
+		return root
+	}
+	if hostOS == "windows" {
+		if root := getenv("LOCALAPPDATA"); root != "" {
+			return root
+		}
+	}
+	return perUserRoot(getenv, tempDir, home)
+}
+
+// perUserRoot is the temp directory named for the user's home.
+func perUserRoot(getenv func(string) string, tempDir, home string) string {
+	if tempDir == "" {
+		tempDir = os.TempDir()
+	}
+	if home == "" {
+		home = shared.HomeDir(getenv)
+	}
+	return filepath.Join(tempDir, "orchd-"+safePathPart(home))
+}
+
+// safePathPart keeps the letters, digits and "_.-" of a name, and writes every other rune as "_".
+func safePathPart(name string) string {
+	return strings.Map(func(r rune) rune {
+		if r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune("_.-", r) {
+			return r
+		}
+		return '_'
+	}, name)
 }
 
 // DaemonRuntimeFiles returns the paths owned by the daemon in one orch directory.

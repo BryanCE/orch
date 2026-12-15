@@ -1,87 +1,68 @@
-# Go port: task list
+# Go port: the factory work doc
 
-Goal: the Go code in `packages/orch-go` matches the spec in `go-port/plan.md`, is idiomatic Go, and is fast to change. The work is a list of chunks. Each chunk removes one problem from the whole tree.
+Goal: the Go code in `packages/orch-go` is clean by the `quality` and `injection` skills, `bun check` passes on WSL, and the Go orch runs. Go does the same things as TypeScript, and it does them in idiomatic Go.
+
+This is the one work doc. `python3 go-port/factory/f.py` reads the causes from the section "Causes" below. No other file holds work, rules or shapes. `go-port/plan.md` is the spec of the Go rules; it is not a work doc.
 
 ## How work runs
 
-One loop runs every piece of work on the Go port: a failed test, a guard line, a chunk. The target host is WSL (Linux). Nothing in this loop waits for a person: the lead decides, the agents type, the checks judge.
+1. **The list is the section "Causes".** A cause is one base problem with the one point of its fix and a proof command. Work is a cause of the list. A finding outside the list is one line under "Not in the list". It is not work until Bryan moves it.
+2. **One cause, one cell, one gate.** A writer edits a copy of the repo on the Linux disk: `python3 go-port/factory/f.py cell <cause>[.<piece>]`. `f.py land` puts the piece in the line. The lead runs `f.py gate`: one `bun check` for each waiting piece together, on top of the checkout, and a piece goes in only when no finding is new. No tool edits `packages/` in the checkout. A worker runs no check.
+3. **Fix the cause at its one point, with good code.** The shape of each cause is written below its cause. The `quality` and `injection` skills give the shape of the lines the fix touches. A guard finding takes the shape of the `FIX` line that its guard prints.
+4. **The checks decide.** The count of findings goes down. No check that passed fails. No test is skipped, deleted or weakened. A baseline only goes down.
+5. **The lead delegates and keeps each cause moving.** A sub agent is haiku, or sonnet when haiku fails. The lead decides each shape and writes it here. Nothing waits for Bryan.
+6. **A cause is done when its proof passes in the gate.** `f.py status` and `go-port/factory/report.html` show the state. `go-port/factory/ledger.jsonl` records each landing and each refusal.
+7. **Bryan commits.** `/cmt` is his word to commit. `bun run build:orch:dev` is his.
 
-1. **The list is what the checks print.** It is the output of the last `bun check` and of the last Go test run on Linux, grouped by cause. A cause is one line with its members and the one point of its fix.
-2. **One cause, one cell, one gate.** `go-port/factory/causes.json` is the list of causes, and it is frozen. A writer edits a copy of the repo on the Linux disk: `python3 go-port/factory/f.py cell <cause>[.<piece>]`. `f.py land` runs `bun check` on that change on top of the checkout and copies it in only when no finding is new. No tool edits `packages/` in the checkout. Many cells run at the same time. `f.py status` and `go-port/factory/report.html` show the state; `go-port/factory/WORKER.md` is the rule of each agent. A sub agent is haiku or sonnet.
-3. **Fix the cause at its one point.** The class of a cause is each place where it lives. One change covers all of them, however many files that is.
-4. **The fix is good code.** A guard finding takes the shape of its `FIX` line in `packages/orch-go/tools/gate/pattern.go`. The `quality` and `injection` skills give the shape of the lines the fix touches. A dependency comes in through the signature. A nil panic is fixed where the value is built, never with a nil check where it is read.
-5. **A reviewer reads each fix to production code.** One agent in its own context gets the changed lines and the TypeScript source, and its one job is to find why the fix is wrong, with a `file:line` for each claim. A wrong fix gets a correction task at once, or is undone.
-6. **The checks decide.** The count of failures goes down and no check that passed fails. No test is skipped, deleted or weakened.
-7. **The lead decides each shape.** When a cause has two possible shapes or needs a new type, the lead picks the shape from the TypeScript source and the `quality` and `injection` skills, writes it into the task, and the work goes on.
-8. **A finding that is not in the list has one home.** A guard line is already a count in the table below. Anything else is one line under "Not discussed yet". No other file holds findings.
-9. **A cause that can return gets a rule.** It is one line under "Go rules" in `go-port/plan.md`. The chunk that fixes the class lands its guard.
-10. **Green before better.** A chunk starts only when `bun check` passes.
-11. **A comment that defends a workaround marks wrong code.** Fix the code.
-12. **Bryan commits.** `/cmt` is his word to commit.
+Commands: `python3 go-port/factory/f.py status | measure | cell <cause>[.<piece>] | run <piece> <dir> <command> | rebase <piece> | land <piece> | gate | park <cause> <reason> | report`. The page for Bryan: `bun factory`.
 
-A chunk adds two things. Its pattern, with one real example from the tree, is in this file before the first edit. Its list is the findings of its guard, and each item names its sites: an item is done when each site holds the shape of the pattern and `bun check` prints the lower count. The last item of a chunk deletes the baseline file of its guard.
+## Worker rules
 
-Rules 1, 5, 6, 10 and 11 are how Bun moved from Zig to Rust: https://bun.com/blog/bun-in-rust.md
+You fix one piece of one cause. `F` is `python3 go-port/factory/f.py`. Run each command from `/mnt/c/dev/personal/orch`.
 
-## Guards
+1. **Make your cell**: `F cell <piece>`. It prints the cell path, the point of the fix and the proof. The cell is a full copy of the repo on the Linux disk.
+2. **Edit only below `<cell>/packages/`.** Never edit `/mnt/c/dev/personal/orch/packages/`: the tool refuses it.
+3. **You do not run a check.** The lead runs the checks one time, at the gate, for each waiting piece together. The tool refuses `go test ./...`, `go vet ./...`, a guard (`go run ./tools/...`) and `bun check` in a cell. You may run only:
+   - the compile: `F run <piece> packages/orch-go go build ./...`
+   - the tests of the packages you edited: `F run <piece> packages/orch-go go test ./internal/<package>/...`
+   - the generator, when your piece changes it: `F run <piece> packages/orch-go go run ./cmd/apigen`
+   Run each of these few times: after a group of edits, not after each edit.
+4. **Write good Go.** Follow the shape written below your cause. A type parameter, a struct, a sealed interface or a named type takes the place of `any`. An error is returned, not a panic. No cast and no suppression makes a compile error go away: fix the type.
+5. **Never**: edit `packages/orch-go/tools/`, `.golangci.yml` or a `*.gen.go` file by hand; add a line to a `*-baseline.json` file; delete, skip or weaken a test; run a `-prune`; edit the code of another piece.
+6. **When the piece compiles and the tests of your packages pass**: `F land <piece>`. It puts the piece in the line and returns at once. Do not edit the cell after this. End with your report.
+7. **If the lead sends you findings of the gate**: fix them in the cell. If the text says "the checkout changed below the cell", run `F rebase <piece>` first; a file that both sides changed has your copy beside it as `<file>.mine`: put your change into the file again, then delete the `.mine` copy. Then `F land <piece>` again.
+8. **Final message**: one line. `in the line: <piece> | files: <n> | left: <what and why>` or `blocked: <piece> | <the exact error>`.
 
-A guard is a lint rule or a check. No hook runs a guard. A ready-made linter does the job where one exists; our own check does it where none exists.
+### Rules for a cause of `any`
 
-- `bun check` is the one check for the workspace. Its Go part is `bun run check:go`, the Go gate: the type check, then, at the same time, each guard, the parity cases and each Go test.
-- `bun run check:go:changed` is the same gate for one Go edit: it skips the parity cases and tests only the changed packages and their importers. With warm caches the guards take about 6 seconds, and the tests run beside them. A change to `.golangci.yml`, or to a package that many packages import, empties the caches: the next run takes about a minute.
-- Each guard holds a baseline of what it found when it landed. A baseline only goes down. A new finding fails the gate.
-- A guard has no baseline line left when the chunk that fixes its problem is done. The final commit of the chunk deletes the baseline file.
-- Each failed guard prints the pattern that fixes its findings: a `FIX` line and a `NOT A FIX` line. `packages/orch-go/tools/gate/pattern.go` holds every pattern, and a guard with no pattern fails.
-- A new guard lands one time, in the change that adds it: its pattern goes into `tools/gate/pattern.go`, then `go run ./tools/habits -land <habit>` or `go run ./tools/lint -land <linter>` writes its first baseline lines. A guard that holds a line never lands again.
-- To lower a baseline after a fix: `go run ./tools/typed -prune`, `go run ./tools/habits -prune`, `go run ./tools/lint -prune`, `go run ./tools/twins -prune`.
+- Do the whole unit: each site of it, and each caller that a changed signature needs, in every package, tests included. No file limit.
+- The shape of your section is decided. Follow it. If one site does not fit the shape, leave that site and name it in your report with the reason; never invent a second shape.
+- Never replace `any` with a name that only hides it (`type x = any`, `interface{}`, an empty interface with another name), except where your section says a declaration states a library's contract one time.
+- No cast that hides a wrong type, no type assertion on a value the code built itself, no `//nolint`, no nil-check default in a callee, no panic. Never weaken, skip or delete a test.
+- Do not touch a plain string id or a pointer field (generator passes own those). Never edit `*.gen.go`, a `*-baseline.json`, `.golangci.yml`, `tools/`, or a file under `packages/orch/parity-cases/`.
+- Edit with exact replacements; other agents edit other lines of the same packages. Keep the module compiling: work in steps that each compile, and finish each step before the next.
+- Functions stay small (cyclomatic 12 or less), names say the value in 2 to 4 words.
+The site list of chunk 2 is `go-port/factory/chunk2/any-sites.tsv` (tab-separated: class, package, file:line, enclosing function, position, unit, place, note, source line). The line numbers moved since the list was made: find each site by its function and source text in the cell.
 
-| Problem | Guard | Left now |
-|---|---|---|
-| A test goes around the interface | `testpackage` in `tools/lint` | 738 |
-| A dropped error | `errcheck` in `tools/lint` | 304 |
-| A mutable package variable | `gochecknoglobals` in `tools/lint` | 282 |
-| A function that returns an interface | `ireturn` in `tools/lint` | 246 |
-| A switch on a closed kind lacks a case | `exhaustive` in `tools/lint`, `tools/sumswitch` | 60, 40 |
-| `panic` and `recover` | `forbidigo` in `tools/lint`, `tools/habits` | 41 |
-| A type assertion with no check | `forcetypeassert` in `tools/lint` | 29 |
-| A parameter or a function that nothing uses | `unparam`, `unused` in `tools/lint` | 14, 12 |
-| A large interface | `interfacebloat` in `tools/lint` | 5 |
-| `any` where a type exists | `tools/habits` | 355 |
-| A type assertion | `tools/habits` | 117 |
-| A struct field that is a pointer to a string, a bool or a number | `tools/habits` | 669 |
-| An id that is a plain `string` | `tools/habits` | 563 |
-| A function that only forwards its parameters | `tools/habits` | 42 |
-| A `Deps` struct | `tools/habits` | 14 |
-| A call result given to the blank name | `tools/habits` | 205 |
-| A `//nolint` comment | `tools/habits` | 0 |
-| A function above complexity 12 | `cyclop` in `tools/lint` | landed |
-| A library outside the allowed list | `depguard` in `tools/lint` | landed |
-| A type changed through JSON (`Reshape`) | `tools/habits` | 2 |
-| A hand struct with the keys of a generated type | `tools/twins` | 37 |
-| An interface with one implementation | `tools/oneimpl` | 61 |
-| An exported name with no user in another package | `tools/exported` | 91 packages |
-| `nil` for a function parameter | `tools/nilfunc` | 26 |
-| A float printed with `%v` | `tools/floatverb` | 3 |
-| A store call outside its unit of work | `tools/unitctx` | 0 |
-| A client import of server code, SQL outside the store | `tools/layers` | 1 |
-| Two functions with the same body | `tools/dupes` | 0 |
+## Causes
 
-The ready-made linters run from `packages/orch-go/.golangci.yml`, through `golangci-lint` v2.16.0, which `tools/lint` builds with the Go version of the module.
+The order is the order of work. Chunk names are the chunks of the first list.
 
-## Chunk 1. One type set
+### Green before better
 
-Problem: hand-written code states a shape that `internal/orchd` generates. 37 hand structs have a generated twin, and conversion code joins the two sets.
+### cause: compile
+title: The Go module compiles and each Go test passes
+point: internal/daemon/server/handlers: 9 callers give a struct to link.Call and link.Deliver (internal/hosts/link/link.go), which take json.RawMessage: grant-linked.go:43,111 host.go:118,203 lifecycle.go:326,825 machine.go:229 review.go:140 status.go:76. The params are encoded one time, at one point.
+proof: cd packages/orch-go && go vet ./... && go test ./...
 
-Size: one chunk, 1 to 3 pieces, one fast pass, 1 or 2 commits before the final commit.
+### cause: guards
+title: bun check passes: each guard finding is fixed by its pattern
+point: The edits of the last days left findings above the guard baselines, and many stale baseline lines. Each finding takes the shape of its FIX line in packages/orch-go/tools/gate/pattern.go. A baseline is pruned, never raised.
+proof: bun check
 
-Pattern: `type X = orchd.Y` in `internal/types`. The hand struct and its conversion code are deleted. A caller that used a different field name or type is changed in the same piece.
+### Chunk 1. One type set: done
 
-Check: `tools/twins` fails when a hand-written struct has 80% or more of the JSON keys of a generated type. `twins-baseline.json` is the work list: 37 twins, in `internal/types` and in 8 other packages.
-
-- [x] 1a. Write the check.
-- [x] 1b. Alias the twins with the same fields. Done; `HeldPtySettings` is `types.OrchSettingsPty`.
-- [x] 1c. Alias the twins that drifted, and change their callers. Done: `Peer`, `AgentWorktree`, `DoctorBackendReport`, `GuardChallenge` (the guard returns the wire result with the id, in TypeScript and in Go; `interface GuardChallenge` is gone). `SpawnRegistration` stays, see below.
-- [ ] Final: tests, checks, fix, commit.
+37 hand structs had a generated twin. 8 stay in `twins-baseline.json`, each with its reason.
 
 Stays hand-written, with the reason:
 - `AttemptRow`, `TaskRow`: decoded database rows. They move to `internal/store`.
@@ -103,65 +84,127 @@ Waits for another chunk:
 - `ControlOutcome`: its twin is a union. It aliases after the sum type chunk.
 - `OrchSettings`, `GlobalSettings`, `SettingsFile`: three settings types from a second generator. One owner, as its own piece.
 
-## Chunk 2. No `any`
+### Chunk 2. No `any`
 
-Problem: `any` holds a value where a type exists. 355 uses in hand-written code; a type parameter does not count.
+`any` holds a value where a type exists. The backend CLI result (a type parameter) is done.
 
-Size: one chunk, split into sub-sets by cause. Each sub-set is small enough for one fast pass.
+### cause: handler-reply
+title: A handler reply has a type
+point: internal/apigen/method-types.go: WireFiles (:25) writes Handlers.Table() through writeHandler (:131), so types.RpcHandler returns any. The generator writes the reply type, and the reply is encoded one time.
+proof: cd packages/orch-go && ! grep -nE '^type RpcHandler .*\(any, error\)' internal/types/daemon.go
 
-Patterns, one per cause:
+Shape:
+1. `types.RpcHandler` returns `(json.RawMessage, error)`: the encoded reply.
+2. The generator encodes the typed result one time, in the Table entry: `writeHandler` in `internal/apigen/method-types.go` writes `return encodeReply(h.X(...))`, or `return noReply(h.X(...))` for a method that answers nothing. The generator writes the two helpers one time into `methods.gen.go`. `json.Marshal` stays the encoder, so the bytes on the wire stay the same.
+3. Generate in the cell: `go run ./cmd/apigen`. Never edit a `*.gen.go` file by hand.
+4. Hand code follows the type: `invoke`, `answerResult[R any]`, `identityReply`, the governance wrappers, `Receipts.Once`. No `any` stays in the reply path.
 
-| The `any` holds | Go shape |
-|---|---|
-| A value of one known shape | The struct |
-| One of a closed set of shapes | A sealed interface and a type switch |
-| JSON that is not decoded yet | `json.RawMessage`, decoded one time at the boundary |
-| JSON that the contract leaves open | `orchd.JsonValue` |
-| An element of a container that works for each type | A type parameter |
-| Arguments for `database/sql` or a format call | `...any` stays, in the one function that calls the library |
+### cause: store-statement
+title: The store has one statement value
+point: internal/store: a SQL text and its values travel apart (query string, args []any). One statement value, built by stmt(text, values...), and one named row reader. agent-view.go readLocations still builds var args []any.
+proof: cd packages/orch-go && test "$(jq '[.[]|select(startswith("internal/store any "))|split(" ")[2]|tonumber]|add // 0' habits-baseline.json)" -le 6
 
-Check: `tools/habits` holds the count of `any` per package in `habits-baseline.json`.
+Unit rows: the three `store:` units (SQL arguments 103, scan destinations 42, bound SQL values 9). Package `internal/store` only.
+Cause: a SQL text and its values travel as two loose things (`query string, args []any`), so `[]any` is written at about 100 call sites, and each row reader spells `func(dest ...any) error`.
+Shape:
+1. New file `internal/store/statement.go`:
+   - `type statement struct { text string; args []any }`: one SQL text with the values bound to its placeholders.
+   - `func stmt(text string, args ...any) statement`: the one place where values enter.
+   - `func (s statement) and(text string, args ...any) statement`: returns a statement with `text` appended and `args` appended, for code that builds a query in steps (today `var args []any` plus `append`).
+   These three, the `ExecContext/QueryContext/QueryRowContext` method sets (`write-queue.go`, `lease-rows.go`) and the functions that call them are the only places that spell `any` for arguments.
+2. Each function that takes `query string, args []any` or `args ...any` takes one `statement`: `queryRows`, `queryRow`, `queryColumn`, `queryMap`, `queryRecords`, `queryRecord`, `agentRecord`, `satelliteAxis` (`agent-view.go`), `execOne`, `changeUnrunnable` (`task-rows.go`), `selectCommandLockRows`, `liveAgentID`, `updateAgentRow`, `agentRowsWhere`, `grantRequests`, `selectOutbox`, and each other one the rows list. A call becomes `queryRow(ctx, s.db, stmt("SELECT ... WHERE id = ?", agentID), ScanAgents)`. The function that calls the library passes `s.text, s.args...`.
+3. Bound values: a `var x any` that holds a value or nil for one placeholder goes away. Pass the pointer itself (`database/sql` binds a nil pointer as NULL and a non-nil pointer as its value), or `sql.NullString` / `sql.NullInt64` / `sql.NullFloat64` / `sql.NullBool` where the value is not a pointer.
+4. Scan destinations: declare one time, in `statement.go`: `type scanRow = func(dest ...any) error` (an alias, so the generated `ScanXxx` functions of `schema.gen.go` still fit; this declaration states the contract of `database/sql` one time), `type rowReader[T any] func(scanRow) (T, error)`, and `type cells = []any` for the destination list of `scanInto`. Each hand-written signature and scanner uses these names in place of the spelled-out function type.
+Tests: the tests of `internal/store` pass unchanged in what they assert.
 
-- [x] 2a. Classify each use into one row of the table, by script. 282 uses at the time of the count, by cause:
+### cause: any
+title: No any where a type exists
+point: The causes are the rows of the table in go-port/todo.md, Chunk 2, step 2a: JSON of any shape, a value that only reaches the encoder, a record with fixed keys, one of a few known types. One piece per row, each at its one point.
+proof: cd packages/orch-go && test "$(jq '[.[]|select(test(" any "))|split(" ")[2]|tonumber]|add // 0' habits-baseline.json)" -le 18
 
-| Cause | Uses | Shape |
-|---|---|---|
-| Store: a SQL text and its values travel apart (`query string, args []any`) | 112 | One `statement` value, built by `stmt(text, values...)` |
-| Store: each row reader spells `func(dest ...any) error` | 42 | Declared one time, with a name |
-| JSON of any shape | 31 | `orchd.JsonValue`, read in `internal/json/json-value.go` |
-| A value that only reaches the encoder | 21 | A type parameter, or `json.RawMessage` at the border |
-| Backend CLI result with a type assertion (`ParsePlexerJSON`) | 15 | A type parameter |
-| Handler reply (`types.RpcHandler` returns `any`) | 11 | `json.RawMessage`, encoded one time. The reply loses its type in generated code: `WireFiles` (`internal/apigen/method-types.go:25`) writes `Handlers.Table()` through `writeHandler` (`:131`), so the generator changes first |
-| A record with fixed keys | 17 | The struct |
-| One of a few known types | 16 | A sealed interface |
-| Forced by a library signature (kin-openapi `Extensions`, acp `HandleRequest`) | 12 | Stays |
+Pieces, one cell each: `any.u2`, `any.u3`, `any.u6`, `any.u7`.
 
-- [ ] 2b. One piece per sub-set. Where the uses are now:
+**any.u2: open JSON value.** Unit rows: `JSON value tree`, except the rows of `internal/parity` (the test half; leave it) and `internal/log` (done).
+Cause: a decoded JSON value of any shape travels as `any`.
+Shape: the value is `orchd.JsonValue` (generated in `internal/orchd`; read its declaration and its methods first). `internal/json/json-value.go` is the one file that knows how to read the tree (kind, text, number, list, record, value at a path); each other package calls functions of that file and holds no `any`: `util.ValueAtPath`, `util.OptionalString`, `text.TextValue`, `text.TruncateOptional`, the settings value readers and writers (`internal/settings/read_options.go`, `write.go`), the host validators, `ControlOutcomeRecord.Requested`. Where a function only passes the value on to an encoder, it takes `json.RawMessage`. Parity tests of the packages you edit must pass.
 
-| Package | `any` |
-|---|---|
-| `internal/store` | 176 |
-| `internal/apigen` | 45 |
-| `internal/settings` | 26 |
-| `internal/commands/verbs` | 24 |
-| `internal/types`, `daemon/server/handlers`, `daemon/client` | 19 each |
-| `internal/daemon/server` | 18 |
-| `internal/hosts/link` | 16 |
-| `internal/backends`, `backends/herdr`, `backends/orca` | 15, 14, 10 |
-| `internal/util`, `parity`, `handlers/table`, `json`, `agent` | 14, 12, 12, 11, 11 |
-| The other packages | 10 or less each |
+**any.u3: values that only reach the encoder.** Unit rows: `marshal sinks`, except the rows of `internal/parity`.
+Cause: a parameter is `any` and its only use is `json.Marshal` (or `Unmarshal` into a typed target).
+Shape: where the caller always knows the type, the function takes a type parameter (`json.Stringify[T]`, `json.Text[T]`, `commands.PrintJSON[T]`). Where the value crosses an interface method or a connection (`internal/daemon/client` request, `internal/hosts/link` `Call`/`Deliver`/`request`, `internal/protocol/wire`, the herdr HUD request), the method takes `json.RawMessage` and the caller encodes one time with the generic encoder of `internal/json`. `json.Reshape` is not yours.
+Done part with a better shape: `internal/hosts/link` `Call`, `Deliver` and `ask` take a generated `wire.Call[R]`, and `wire.CallParams` encodes the params one time, for the link and for `internal/daemon/client`.
 
-- [ ] Final: tests, checks, fix, commit.
+**any.u6: records with fixed keys.** Unit rows: `json record read by fixed key` and `literal record built with fixed keys` (class A; `internal/backends/tool-exec.go`, `internal/backends/headless/index.go`, `cmd/orch-ding/main.go`, `internal/acp/session.go`, `internal/agent/recipient.go`, and the rows of the second unit).
+Cause: code decodes JSON into `map[string]any` and reads fixed keys, or builds `map[string]any{...}` with fixed keys.
+Shape: one struct with those fields and json tags, decoded or encoded one time. Use a generated type of `internal/orchd` when one has those fields.
 
-## Chunk 3. An optional is not a pointer
+**any.u7: closed sets.** Unit rows: each row of class B that is not in U1 to U6.
+Cause: a value is one of a few known types and travels as `any` with a type switch or assertions.
+Shape: a sealed interface (an unexported marker method) with one type for each variant, and a type switch with a case for each variant and no default that hides a new one. Where only two or three call sites exist and each knows its type, a type parameter is the shape.
 
-In discussion. No pattern is decided.
+### Chunk 3. An optional is not a pointer
 
-Facts: about 1,975 exported struct fields are pointers. 1,202 are generated (string 519, bool 236, number 223, the rest structs and containers). 773 are hand-written (string 466, bool 39, number 86, the rest structs and containers). A generator pass for optional strings (194 fields) and one for containers (24 fields) are written and tested in `internal/apigen`, and switched off in `wired`.
+### cause: optionals
+title: An optional is not a pointer
+point: internal/apigen/apigen.go: the passes optionalStrings and optionalContainers are written and off in wired. Switch them on and generate; hand code follows the generated field. 669 sites.
+proof: cd packages/orch-go && grep -qE 'optionalStrings: +true' internal/apigen/apigen.go && test "$(jq '[.[]|select(test(" pointer-field "))|split(" ")[2]|tonumber]|add // 0' habits-baseline.json)" -eq 0
 
-The same problem outside struct fields: `lockStateOf` returns `*orchd.AgentState`, `SpaceOf` takes a `*string` key, and `processLookup` returns `*rowProcess`.
+Pattern (decided 2026-12-15 by the lead; the first list left it open): an optional holds a value, never a pointer to a string, a number or a bool.
+1. **Zero means absent**: a string where the empty string has no other meaning, a list, a map. The field has the plain type and `omitempty`. The passes `optionalStrings` and `optionalContainers` write this for the API types.
+2. **Zero is a value of its own**: a number, a bool, a string where the empty string is legal. The field is `orchd.Optional[T]`, a value type with `Value T` and `Set bool`, and the tag `omitzero`. One hand file holds it: `internal/orchd/optional.go`, with `Some(value)`, `Or(fallback)` and the JSON methods. A generator pass writes it for each such optional of the API types, and the generator of the settings file types (`internal/apigen/settings-types.go`) writes it for `settings-file.gen.go` (174 fields).
+3. **Hand structs follow the same two rules.** A hand struct that copies a generated type is a twin: delete it (chunk 1).
+4. **Outside struct fields**, a function that can have no answer returns `(value, ok)`: `lockStateOf`, `processLookup`. A parameter that can be absent is two functions or a plain value.
 
-## Not discussed yet
+Pieces: `optionals` (the two passes that exist, and the hand code that reads those fields). Then `optionals.values` (the type `Optional[T]` and its two generators). Then one piece per package for the hand structs, largest first: `internal/types`, `internal/agent`, `internal/backends/herdr`, `internal/daemon/server`, `internal/commands/verbs`, `internal/store`, `internal/notify`.
+
+### The other generator passes
+
+### cause: sum-types
+title: A tagged union is a sum type
+point: internal/apigen/apigen.go: the pass sealedUnions is written and off in wired. 29 of 38 unions are one wide struct. Switch the pass on, generate, then each switch on a kind has a case for each variant.
+proof: cd packages/orch-go && grep -qE 'sealedUnions: +true' internal/apigen/apigen.go && test "$(jq length sumswitch-baseline.json)" -eq 0
+
+### cause: named-ids
+title: An id has its own type
+point: internal/apigen/apigen.go: the pass namedIds is written and off in wired. Switch it on and generate; hand code takes the named type from the generated field. 563 sites.
+proof: cd packages/orch-go && grep -qE 'namedIds: +true' internal/apigen/apigen.go && test "$(jq '[.[]|select(test(" string-id "))|split(" ")[2]|tonumber]|add // 0' habits-baseline.json)" -eq 0
+
+Gap: the pass needs the mark `x-orch-id` on each id of the API description; the TypeScript protocol shapes write no mark, and only `HostId` has a schema. The mark is built first, in the TypeScript shapes.
+
+Shape:
+1. Each id of the protocol is one zod schema in `packages/orch/src/protocol/shapes/` with `.meta({ id: "<Name>", type: "string", "x-orch-id": true })`, as `HOST_ID` has in `host.ts`. Each wire field of that id uses the schema in place of `z.string()`.
+2. In the cell, `bun run protocol` in `packages/orch` writes `protocol/openapi.json`. Then `go run ./cmd/apigen` in `packages/orch-go`, with `namedIds: true` in `wired`, writes `type <Name> string`.
+3. Hand code takes the type from the generated field. One type per id: a hand type of the same id (`types.HostId`, `types.AgentId`, `types.TaskId`) becomes the generated type, and the hand copy is deleted.
+4. Pieces: `named-ids` marks `HostId` and proves the path. Then one piece per id, by count of fields: agent, dispatch, session, question, harness, space, pack, request.
+
+### From the handoff of 2026-12-15
+
+### cause: settings-registry
+title: The settings registry is a value that the root builds
+point: internal/settings: package-level tables with panic (schema-tree.go, unknown-keys.go, SettingsDefaults, SettingSpec.Read, SettingsManager.Text). One registry value, built at the composition root with an error return, and passed in.
+proof: cd packages/orch-go && test "$(jq '[.[]|select(test("^internal/settings.* panic "))]|length' habits-baseline.json)" -eq 0
+
+Shape:
+1. One type `Registry` in `internal/settings` holds what the package state holds now: the rows (`SETTINGS_REGISTRY`, `settingRows`), the defaults (`settingsDefaults`), the schema tree and the file schema (`settings_json_schema`).
+2. One constructor `LoadRegistry() (*Registry, error)` decodes the embedded schema one time. Each `panic` of the package becomes an error that this constructor or a method returns: `schema-tree.go:35,39`, `unknown-keys.go:41,45,49`, `registry.go:158,416`, `schema.go:70`, `manager.go:263`.
+3. The package-level variables and each `init` and `sync.Once` that fills them are deleted. A function that read them becomes a method of `*Registry`, or takes the part it reads as a parameter.
+4. Each root builds the registry one time and passes it down: `services.CreateServices` (`internal/services/services.go`) and the command root (`internal/commands/index/index.go`). The users are `internal/commands/verbs` and `internal/settings/shell`. A consumer takes the narrow part it uses.
+5. A test builds the registry with `LoadRegistry` in the test. No test patches a package variable.
+
+### cause: clock
+title: One clock comes from the root
+point: Logic reads the clock itself as a float of milliseconds, two ways, in many files. One now function, built at the composition root (cmd/orch, cmd/orchd) and passed in.
+proof: cd packages/orch-go && test "$(grep -rnE 'float64\(time\.Now\(\)' internal --include=*.go | grep -v _test.go | wc -l)" -le 1
+
+### cause: json-test
+title: The JSON value test asserts the real answer
+point: internal/json/json-value_test.go: an agent replaced IsJsonValue(value) with the constant false. Read json-value.go and the TypeScript source, then put the real assertion back.
+proof: cd packages/orch-go && ! grep -n 'parity.Same(t, call, false)' internal/json/json-value_test.go
+
+## Guards
+
+A guard is a lint rule or a check. `bun check` is the one check; its Go part is `go run ./tools/check` in `packages/orch-go`. Each guard holds a baseline of what it found when it landed, and a new finding fails. Each failed guard prints the pattern that fixes its findings; `packages/orch-go/tools/gate/pattern.go` holds every pattern. To lower a baseline after a fix: `go run ./tools/typed -prune`, `go run ./tools/habits -prune`, `go run ./tools/lint -prune`, `go run ./tools/twins -prune`. A count guard prunes only when no count is above its baseline.
+
+## Not in the list
 
 Type system:
 - 29 of 38 tagged unions are one wide struct, not a sum type. The generator pass is written and switched off.

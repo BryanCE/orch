@@ -41,10 +41,10 @@ type herdrMetadataRequest struct {
 }
 
 type herdrMetadataParameters struct {
-	PaneID       string `json:"pane_id"`
-	Source       string `json:"source"`
-	CustomStatus string `json:"custom_status"`
-	Seq          int64  `json:"seq"`
+	PaneID       types.PlacedHandle `json:"pane_id"`
+	Source       string             `json:"source"`
+	CustomStatus string             `json:"custom_status"`
+	Seq          int64              `json:"seq"`
 }
 
 // herdrHudDeps supplies machine operations used by the Herdr pane HUD.
@@ -130,7 +130,7 @@ func (h *HerdrHud) ReadPaneLabels(ctx context.Context, records types.AgentRecord
 		wg.Wait()
 		labels := orchd.PaneLabels{}
 		if paneErr == nil && tabErr == nil {
-			pane := findHerdrPane(panes, *handle)
+			pane := findHerdrPane(panes, types.PlacedHandle(*handle))
 			if pane != nil {
 				labels.Label = pane.Label
 				if pane.TabID != nil {
@@ -189,7 +189,7 @@ func (h *HerdrHud) sendMetadata(ctx context.Context, socket, paneID, status stri
 	payload := herdrMetadataRequest{
 		ID:     fmt.Sprintf("%s:%d:%s", herdrMetadataSource, h.deps.Now().UnixMilli(), randomBase36(h.random)),
 		Method: "pane.report_metadata",
-		Params: herdrMetadataParameters{PaneID: paneID, Source: herdrMetadataSource, CustomStatus: status, Seq: seq},
+		Params: herdrMetadataParameters{PaneID: types.PlacedHandle(paneID), Source: herdrMetadataSource, CustomStatus: status, Seq: seq},
 	}
 	encoded, err := orchjson.Stringify(payload, false)
 	if err != nil {
@@ -214,7 +214,7 @@ func currentCustomStatus(snapshot types.PaneStatusSnapshot) string {
 	return ""
 }
 
-func findHerdrPane(panes []herdrPane, handle string) *herdrPane {
+func findHerdrPane(panes []herdrPane, handle types.PlacedHandle) *herdrPane {
 	for i := range panes {
 		if panes[i].PaneID == handle {
 			return &panes[i]

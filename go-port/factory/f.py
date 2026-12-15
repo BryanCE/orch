@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The factory: a frozen list of causes, one cell per cause, and one gate into the checkout.
+"""The factory: the causes of go-port/todo.md, one cell per cause, and one gate into the checkout.
 
   status                      the list, the open cells, the measured state of the checkout
   measure                     run the check on the checkout as it is now, in a mirror
@@ -32,7 +32,8 @@ REPO = HERE.parent.parent
 CONFIG = json.loads((HERE / "factory.json").read_text())
 ROOT = Path(CONFIG["root"])
 MAIN, GATE, CELLS, LOGS = ROOT / "main", ROOT / "gate", ROOT / "cells", ROOT / "logs"
-LEDGER, CAUSES, BASE = HERE / "ledger.jsonl", HERE / "causes.json", ROOT / "base.json"
+LEDGER, DOC, BASE = HERE / "ledger.jsonl", HERE.parent / "todo.md", ROOT / "base.json"
+QUEUE = ROOT / "queue"
 TOOL = "python3 go-port/factory/f.py"
 # The way findings are read. A base that was read another way is measured again.
 READS = 3
@@ -41,7 +42,14 @@ READS = 3
 # ---------- the list and the ledger
 
 def causes():
-    return json.loads(CAUSES.read_text())
+    """The causes of the one work doc: each `### cause: <id>` block with its title, point and proof lines."""
+    listed = []
+    for block in re.split(r"^### cause: ", DOC.read_text(), flags=re.MULTILINE)[1:]:
+        name, _, body = block.partition("\n")
+        fields = dict(line.split(": ", 1) for line in body.split("\n\n")[0].splitlines() if ": " in line)
+        listed.append({"id": name.strip(), "title": fields["title"], "point": fields["point"], "proof": fields["proof"],
+                       "opens": [pattern for pattern in fields.get("opens", "").split(", ") if pattern]})
+    return listed
 
 
 def cause_named(name):
@@ -50,7 +58,7 @@ def cause_named(name):
             return {**cause, "cell": name}
     known = ", ".join(cause["id"] for cause in causes())
     sys.exit(f"factory: no cause '{name}'. The list is frozen: {known}.\n"
-             "A finding outside the list is one line under 'Not discussed yet' in go-port/todo.md. It is not work.")
+             "A finding outside the list is one line under 'Not in the list' in go-port/todo.md. It is not work.")
 
 
 def events():
@@ -127,11 +135,21 @@ def overlay(source, target, paths):
 
 
 @contextmanager
-def one_at_a_time():
+def locked(name):
     ROOT.mkdir(parents=True, exist_ok=True)
-    with (ROOT / "lock").open("w") as lock:
+    with (ROOT / name).open("w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         yield
+
+
+def one_at_a_time():
+    """The line of landings: one check in the gate at a time."""
+    return locked("lock")
+
+
+def main_held():
+    """The short lock on the copy of the checkout. A cell and a rebase take only this, so they do not wait for a check."""
+    return locked("main.lock")
 
 
 # ---------- the check and its findings
@@ -262,12 +280,13 @@ def check(tree, log):
 
 def measured_checkout():
     """The checkout as it is now and the findings of the check on it. A checkout that changed outside the gate is measured again."""
-    sync(REPO, MAIN)
-    checkout = snapshot(MAIN)
+    with main_held():
+        sync(REPO, MAIN)
+        checkout = snapshot(MAIN)
+        sync(MAIN, GATE)
     base = json.loads(BASE.read_text()) if BASE.exists() else None
     if base is None or base.get("reads") != READS or base["manifest"] != checkout:
         drifted = changes(base["manifest"], checkout) if base else []
-        sync(MAIN, GATE)
         base = {"manifest": checkout, "reads": READS, **check(GATE, LOGS / "base.txt")}
         BASE.write_text(json.dumps(base))
         record("measured", None, findings=len(base["findings"]), changed_outside_the_gate=drifted[:40], changed_count=len(drifted))
@@ -336,7 +355,7 @@ def cell_of(cause):
 def make_cell(cause):
     cell = CELLS / cause["cell"]
     if not cell.is_dir():
-        with one_at_a_time():
+        with main_held():
             sync(REPO, MAIN)
             sync(MAIN, cell)
             if (GATE / "node_modules").exists():
@@ -344,12 +363,36 @@ def make_cell(cause):
             (CELLS / f"{cause['cell']}.json").write_text(json.dumps(snapshot(cell)))
             record("cell", cause["cell"])
     print(f"cell   {cell}\ncause  {cause['cell']}: {cause['title']}\npoint  {cause['point']}\nproof  {cause['proof']}\n"
+          f"Rules and the shape of this cause: go-port/todo.md, sections 'Worker rules' and 'Causes'.\n"
           f"Edit only below the cell. Run a command in it: {TOOL} run {cause['cell']} packages/orch-go go test ./internal/...\n"
           f"Land a piece: {TOOL} land {cause['cell']}   (the check decides; a piece that makes nothing worse goes in)")
 
 
+HEAVY = re.compile(r"go\s+(test|vet)\b[^;&|]*\./\.\.\.|go\s+run\s+\./tools/|bun\s+(run\s+)?check|golangci")
+
+
+def run_slot():
+    """Wait for one of the run slots and keep it for the command: a few commands run at a time, so the machine stays usable."""
+    ROOT.mkdir(parents=True, exist_ok=True)
+    while True:
+        for number in range(CONFIG["run_slots"]):
+            slot = os.open(ROOT / f"slot.{number}", os.O_CREAT | os.O_RDWR)
+            try:
+                fcntl.flock(slot, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                os.set_inheritable(slot, True)
+                return
+            except BlockingIOError:
+                os.close(slot)
+        time.sleep(1)
+
+
 def run_in_cell(cause, folder, command):
     cell, _ = cell_of(cause)
+    if HEAVY.search(" ".join(command)) and not os.environ.get("FACTORY_LEAD"):
+        sys.exit("factory: a worker does not run the whole-module checks or a guard: the lead runs them one time at the gate.\n"
+                 "In a cell: compile with `go build ./...`, and test only the packages you edited: go test ./internal/<package>/...\n"
+                 f"When the piece compiles and those tests pass: {TOOL} land {cause['cell']}   (it puts the piece in the line), then end with your report.")
+    run_slot()
     os.chdir(cell / folder)
     os.execvp(command[0], command)
 
@@ -357,7 +400,7 @@ def run_in_cell(cause, folder, command):
 def rebase(cause):
     """Take what other causes landed. A file that both sides changed gets the checkout's copy; the cell's copy is saved beside it as <file>.mine."""
     cell, held_file = cell_of(cause)
-    with one_at_a_time():
+    with main_held():
         sync(REPO, MAIN)
         held, checkout, mine = json.loads(held_file.read_text()), snapshot(MAIN), snapshot(cell)
         both = []
@@ -371,45 +414,155 @@ def rebase(cause):
     print(f"rebased {cause['cell']}. " + (f"Both sides changed {len(both)} files. Put your change into each again, from its .mine copy, then delete the copy:\n  " + "\n  ".join(both) if both else "No file needs a hand merge."))
 
 
-def refuse(cause, reason, details):
-    record("refused", cause["cell"], reason=reason, details=details[:40], count=len(details))
-    shown = "\n  ".join(details[:40])
-    sys.exit(f"REFUSED {cause['cell']}: {reason}\n  {shown}\nNothing went into the checkout. Fix the cell and land again.")
+def refuse(piece, reason, details):
+    record("refused", piece["cell"], reason=reason, details=details[:40], count=len(details))
+    (QUEUE / piece["cell"]).unlink(missing_ok=True)
 
 
-def land(cause):
-    cell, held_file = cell_of(cause)
-    with one_at_a_time():
-        checkout, base = measured_checkout()
-        held, mine = json.loads(held_file.read_text()), snapshot(cell)
-        changed = changes(held, mine)
+def waiting_pieces():
+    """Each cell that asked to land, with its change. A cell with no change leaves the line."""
+    pieces = []
+    for ticket in sorted(QUEUE.iterdir(), key=lambda path: path.stat().st_mtime):
+        cause = cause_named(ticket.name)
+        cell, held_file = cell_of(cause)
+        mine = snapshot(cell)
+        changed = changes(json.loads(held_file.read_text()), mine)
         if not changed:
-            sys.exit(f"factory: the cell of '{cause['cell']}' holds no change.")
-        behind = [path for path in changed if checkout.get(path) != held.get(path)]
-        if behind:
-            refuse(cause, f"the checkout changed below the cell. Run: {TOOL} rebase {cause['cell']}", behind)
-        early = refusals_before_check(cause, cell, changed)
-        if early:
-            refuse(cause, "the change does what no landing may do", early)
-        sync(MAIN, GATE)
-        overlay(cell, GATE, changed)
-        log = LOGS / f"{cause['cell']}-{time.strftime('%H%M%S')}.txt"
+            ticket.unlink(missing_ok=True)
+            continue
+        pieces.append({**cause, "tree": cell, "held_file": held_file, "mine": mine, "changed": changed})
+    return pieces
+
+
+def may_enter(piece, checkout):
+    """Refuse a piece that is behind the checkout or does what no landing may do. True when the piece can go to the check."""
+    held = json.loads(piece["held_file"].read_text())
+    behind = [path for path in piece["changed"] if checkout.get(path) != held.get(path)]
+    if behind:
+        refuse(piece, f"the checkout changed below the cell. Run: {TOOL} rebase {piece['cell']}", behind)
+        return False
+    early = refusals_before_check(piece, piece["tree"], piece["changed"])
+    if early:
+        refuse(piece, "the change does what no landing may do", early)
+    return not early
+
+
+def apart(pieces):
+    """Split pieces into those that change different files, and those that share a file with an earlier one."""
+    together, later, taken = [], [], set()
+    for piece in pieces:
+        if taken & set(piece["changed"]):
+            later.append(piece)
+        else:
+            together.append(piece)
+            taken |= set(piece["changed"])
+    return together, later
+
+
+def land_together(pieces):
+    """Land pieces with one check. When the check finds a new problem, each half is tried alone, so one bad piece does not stop the others."""
+    if not pieces:
+        return
+    checkout, base = measured_checkout()
+    together, later = apart([piece for piece in pieces if may_enter(piece, checkout)])
+    if together:
+        for piece in together:
+            overlay(piece["tree"], GATE, piece["changed"])
+        names = "+".join(piece["cell"] for piece in together)
+        log = LOGS / f"{names[:80]}-{time.strftime('%H%M%S')}.txt"
         measure = check(GATE, log)
         found, ran_before = measure["findings"], set(base["ran"])
         # A finding of a check that did not run on the checkout was hidden there, not made by this change.
         worse = sorted(finding for finding in set(found) - set(base["findings"])
                        if finding.split(" ")[0] in ran_before or not finding.startswith("check:"))
-        if worse:
-            refuse(cause, f"the check finds {len(worse)} new problems (full text: {log})", worse)
-        overlay(cell, REPO, changed)
-        proved = subprocess.run(["bash", "-c", cause["proof"]], cwd=GATE, capture_output=True).returncode == 0
-        landed = {**checkout, **{path: mine.get(path) for path in changed}}
-        BASE.write_text(json.dumps({"manifest": {path: digest for path, digest in landed.items() if digest}, "reads": READS, **measure}))
-        held_file.write_text(json.dumps(mine))
-        fixed = len(set(base["findings"]) - set(found))
-        record("landed", cause["cell"], files=changed[:60], file_count=len(changed), fixed=fixed, left=len(found), proved=proved)
-    print(f"LANDED {cause['cell']}: {len(changed)} files, {fixed} findings gone, {len(found)} left in the checkout.")
-    print(f"DONE: the proof passes. Remove the cell: rm -rf {cell}" if proved else f"The proof does not pass yet: {cause['proof']}")
+        if worse and len(together) > 1:
+            half = len(together) // 2
+            land_together(together[:half])
+            land_together(together[half:])
+        elif worse:
+            refuse(together[0], f"the check finds {len(worse)} new problems (full text: {log})", worse)
+        else:
+            enter(together, checkout, base, measure)
+    land_together(later)
+
+
+def enter(pieces, checkout, base, measure):
+    """Copy each piece into the checkout and record it. The check passed on all of them together."""
+    landed = dict(checkout)
+    with main_held():
+        for piece in pieces:
+            overlay(piece["tree"], REPO, piece["changed"])
+            landed.update({path: piece["mine"].get(path) for path in piece["changed"]})
+    BASE.write_text(json.dumps({"manifest": {path: digest for path, digest in landed.items() if digest}, "reads": READS, **measure}))
+    fixed = len(set(base["findings"]) - set(measure["findings"]))
+    for piece in pieces:
+        proved = subprocess.run(["bash", "-c", piece["proof"]], cwd=GATE, capture_output=True).returncode == 0
+        piece["held_file"].write_text(json.dumps(piece["mine"]))
+        record("landed", piece["cell"], files=piece["changed"][:60], file_count=len(piece["changed"]), fixed=fixed,
+               left=len(measure["findings"]), proved=proved, together=[other["cell"] for other in pieces if other is not piece])
+        (QUEUE / piece["cell"]).unlink(missing_ok=True)
+    commit_landed(pieces, len(measure["findings"]))
+
+
+def commit(title, bullets):
+    """One commit of the checkout, on the Windows side, with the alias that adds each change. Bryan's word: the factory commits each landing."""
+    history = events()
+    done = sum(state_of(cause["id"], history) == "done" for cause in causes())
+    lines = [title[:70], "", *[f"- {bullet}" for bullet in bullets], f"- {done} of {len(causes())} causes done ({done * 100 // len(causes())}%)"]
+    script = ROOT / "commit.ps1"
+    script.write_text("Set-Location " + windows_path(REPO) + "\n$message = @'\n" + "\n".join(lines).replace("'@", "' @") + "\n'@\n"
+                      "git cmt $message\ngit log -1 --format=%h\n")
+    done_run = subprocess.run([CONFIG["powershell"], "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", windows_path(script)],
+                              capture_output=True, text=True)
+    commit_id = done_run.stdout.strip().splitlines()[-1] if done_run.returncode == 0 and done_run.stdout.strip() else ""
+    record("committed", None, commit=commit_id, title=title[:70], failed=done_run.stderr.strip()[-300:] if not commit_id else "")
+    return commit_id
+
+
+def windows_path(path):
+    return subprocess.run(["wslpath", "-w", str(path)], capture_output=True, text=True, check=True).stdout.strip()
+
+
+def commit_landed(pieces, left):
+    names = ", ".join(piece["cell"] for piece in pieces)
+    return commit(f"Go port: {names} land; {left} findings left" if len(names) < 36 else f"Go port: {len(pieces)} pieces land; {left} findings left",
+                  [f"{piece['cell']}: {piece['title']} ({len(piece['changed'])} files)" for piece in pieces])
+
+
+def outcome(cause):
+    """The last landing or refusal of the cell, as the text its worker reads."""
+    mine = [entry for entry in events() if entry["cause"] == cause["cell"] and entry["event"] in ("landed", "refused")]
+    if not mine:
+        return 1, f"factory: '{cause['cell']}' has no landing and no refusal yet. Run land again."
+    last = mine[-1]
+    if last["event"] == "refused":
+        shown = "\n  ".join(last["details"])
+        return 1, f"REFUSED {cause['cell']} at {last['at'][11:]}: {last['reason']}\n  {shown}\nNothing went into the checkout. Fix the cell and land again."
+    proof = "DONE: the proof passes." if last["proved"] else f"The proof does not pass yet: {cause['proof']}"
+    return 0, (f"LANDED {cause['cell']} at {last['at'][11:]}: {last['file_count']} files, {last['fixed']} findings gone, "
+               f"{last['left']} left in the checkout.\n{proof}")
+
+
+def land(cause):
+    """Put the piece in the line. The lead's gate checks each waiting piece with one check."""
+    cell, held_file = cell_of(cause)
+    if not changes(json.loads(held_file.read_text()), snapshot(cell)):
+        sys.exit(f"factory: the cell of '{cause['cell']}' holds no change now. Its last result:\n{outcome(cause)[1]}")
+    QUEUE.mkdir(parents=True, exist_ok=True)
+    (QUEUE / cause["cell"]).write_text(time.strftime("%H:%M:%S"))
+    print(f"IN THE LINE: {cause['cell']}. The lead runs one check for each waiting piece; you do not run a check and you do not wait.\n"
+          "Do not edit the cell after this. End with your report. If the gate refuses the piece, the lead sends you the findings.")
+
+
+def gate():
+    """The lead's verb: one check for each piece in the line, then the result of each."""
+    QUEUE.mkdir(parents=True, exist_ok=True)
+    asked = [ticket.name for ticket in QUEUE.iterdir()]
+    with one_at_a_time():
+        land_together(waiting_pieces())
+    for name in sorted(asked):
+        print(outcome(cause_named(name))[1] + "\n")
+    print(checkout_line())
 
 
 def park(cause, reason):
@@ -443,7 +596,7 @@ def checkout_line():
 
 
 def status():
-    lines = ["FACTORY go-port/factory: the list is frozen, one cell per cause, `land` is the one way into packages/.",
+    lines = ["FACTORY go-port/factory: the list is go-port/todo.md, one cell per cause, `land` is the one way into packages/.",
              checkout_line()]
     for row in rows():
         lines.append(f"  {row['state']:6} {row['id']:18} landed {row['landed']}  refused {row['refused']}  {row['title']}")
@@ -454,28 +607,126 @@ def status():
     return "\n".join(lines)
 
 
+def habit_counts():
+    """The count of each habit in the baseline of the checkout: the sites that the chunks remove."""
+    counts = {}
+    for line in json.loads((REPO / CONFIG["gate_dir"] / "habits-baseline.json").read_text()):
+        _, kind, count = line.rsplit(" ", 2)
+        counts[kind] = counts.get(kind, 0) + int(count)
+    return sorted(counts.items(), key=lambda pair: -pair[1])
+
+
+def table(head, body):
+    cell = lambda text: f"<td>{html.escape(str(text))}</td>"
+    lines = "".join(f"<tr class='{html.escape(str(line[0]))}'>" + "".join(cell(text) for text in line) + "</tr>" for line in body)
+    return "<table><tr>" + "".join(f"<th>{name}</th>" for name in head) + f"</tr>{lines}</table>"
+
+
+COLUMNS = (("open", "Not started"), ("work", "In work"), ("line", "In the line for the gate"),
+           ("refused", "Refused by the gate"), ("landed", "Landed in the checkout"), ("done", "Done: the proof passes"))
+
+
+def cards():
+    """One card per piece and per cause without a cell: its column, its name, its title and the fact of its last event."""
+    history, titles = events(), {cause["id"]: cause["title"] for cause in causes()}
+    waiting = {ticket.name for ticket in QUEUE.iterdir()} if QUEUE.is_dir() else set()
+    last = {}
+    for entry in history:
+        if entry["cause"] and entry["event"] in ("cell", "landed", "refused"):
+            last[entry["cause"]] = entry
+    for cause in causes():
+        state = state_of(cause["id"], history)
+        if state == "done":
+            yield {"column": "done", "name": cause["id"], "title": cause["title"], "fact": ""}
+        elif not any(name.split(".")[0] == cause["id"] for name in last):
+            yield {"column": "open", "name": cause["id"], "title": cause["title"], "fact": "parked" if state == "parked" else ""}
+    for name, entry in sorted(last.items(), key=lambda pair: pair[1]["at"], reverse=True):
+        if state_of(name.split(".")[0], history) == "done":
+            continue
+        column = "line" if name in waiting else {"cell": "work", "refused": "refused", "landed": "landed"}[entry["event"]]
+        fact = {"cell": f"since {entry['at'][11:16]}",
+                "refused": f"{entry['at'][11:16]}  {entry.get('reason', '').split(' (full text')[0]}",
+                "landed": f"{entry['at'][11:16]}  {entry.get('file_count', 0)} files, {entry.get('fixed', 0)} findings gone"}[entry["event"]]
+        yield {"column": column, "name": name, "title": titles.get(name.split(".")[0], ""), "fact": fact}
+
+
+def board():
+    listed = list(cards())
+    columns = ""
+    for key, title in COLUMNS:
+        mine = [card for card in listed if card["column"] == key]
+        body = "".join(f"<div class='card'><b>{html.escape(card['name'])}</b><i>{html.escape(card['title'])}</i>"
+                       f"<span>{html.escape(card['fact'])}</span></div>" for card in mine)
+        columns += f"<section class='col {key}'><h3>{title} <em>{len(mine)}</em></h3>{body}</section>"
+    return f"<div class='board'>{columns}</div>"
+
+
+def trend_points(history):
+    """The count of findings after each measure and each landing, from the time the count reads each guard."""
+    points = [entry["findings"] if entry["event"] == "measured" else entry["left"]
+              for entry in history if entry["event"] in ("measured", "landed")]
+    return [count for count in points if count < 200]
+
+
+def sparkline(points):
+    if len(points) < 2:
+        return ""
+    top, width, height = max(points) or 1, 260, 54
+    step = width / (len(points) - 1)
+    path = " ".join(f"{index * step:.0f},{height - 4 - (count / top) * (height - 8):.0f}" for index, count in enumerate(points))
+    return f"<svg width='{width}' height='{height}'><polyline points='{path}' fill='none' stroke='#6c6' stroke-width='2'/></svg>"
+
+
+def headline(found, history):
+    counts = dict(habit_counts())
+    done = sum(state_of(cause["id"], history) == "done" for cause in causes())
+    tiles = (("Findings of bun check", len(found), "0 is green"), ("Causes done", f"{done} / {len(causes())}", "the list of todo.md"),
+             ("any", counts.get("any", 0), "chunk 2, baseline"), ("pointer fields", counts.get("pointer-field", 0), "chunk 3, baseline"),
+             ("plain string ids", counts.get("string-id", 0), "named ids, baseline"), ("panics", counts.get("panic", 0), "baseline"))
+    body = "".join(f"<div class='tile'><b>{html.escape(str(number))}</b><span>{name}</span><i>{note}</i></div>" for name, number, note in tiles)
+    return f"<div class='tiles'>{body}<div class='tile wide'>{sparkline(trend_points(history))}<span>findings over time</span></div></div>"
+
+
+STYLE = """body{font:14px system-ui;margin:20px;background:#111;color:#ddd}h1{margin:0 0 4px}h3{margin:0 0 8px;font-size:13px}
+table{border-collapse:collapse;margin:12px 0 28px}td,th{border:1px solid #333;padding:4px 8px;text-align:left;vertical-align:top}
+.done td,.landed td{color:#6c6}.parked td{color:#888}.cell td{color:#fc6}.refused td{color:#f77}
+pre{background:#1a1a1a;padding:12px;max-height:420px;overflow:auto}
+.tiles{display:flex;gap:10px;margin:14px 0;flex-wrap:wrap}.tile{background:#1b1b1b;border:1px solid #333;border-radius:8px;padding:10px 16px;min-width:120px}
+.tile b{display:block;font-size:30px;color:#fff}.tile span{display:block}.tile i{color:#777;font-size:12px}
+.board{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;align-items:start;margin:8px 0 30px}
+.col{background:#181818;border:1px solid #2c2c2c;border-radius:8px;padding:10px;border-top:4px solid #555}.col em{color:#888;font-style:normal}
+.col.work{border-top-color:#fc6}.col.line{border-top-color:#6af}.col.refused{border-top-color:#f55}.col.landed{border-top-color:#6c6}.col.done{border-top-color:#2f2}
+.card{background:#232323;border-radius:6px;padding:7px 9px;margin:0 0 7px}.card b{display:block;color:#fff}.card i{display:block;color:#aaa;font-size:12px}
+.card span{display:block;color:#888;font-size:12px}.refused .card span{color:#f99}details{margin:10px 0}summary{cursor:pointer;font-size:16px;font-weight:600}"""
+
+
 def report():
-    td = lambda text: f"<td>{html.escape(str(text))}</td>"
-    causes_table = "".join(f"<tr class='{row['state']}'>" + "".join(td(row[key]) for key in ("state", "id", "title", "landed", "refused", "last", "proof")) + "</tr>" for row in rows())
-    ledger_table = "".join("<tr>" + td(entry["at"]) + td(entry["event"]) + td(entry["cause"] or "") + td(json.dumps({key: entry[key] for key in entry if key not in ("at", "event", "cause")})[:600]) + "</tr>" for entry in reversed(events()[-80:]))
+    history = events()
     found = json.loads(BASE.read_text())["findings"] if BASE.exists() else []
-    page = f"""<!doctype html><meta charset="utf-8"><title>Factory</title>
-<style>body{{font:14px system-ui;margin:24px;background:#111;color:#ddd}}table{{border-collapse:collapse;margin:12px 0 28px}}
-td,th{{border:1px solid #333;padding:4px 8px;text-align:left;vertical-align:top}}.done td{{color:#6c6}}.parked td{{color:#888}}.cell td{{color:#fc6}}
-pre{{background:#1a1a1a;padding:12px;max-height:420px;overflow:auto}}</style>
-<h1>Factory: Go port</h1><p>Written {time.strftime('%Y-%m-%d %H:%M:%S')}. {html.escape(checkout_line())}</p>
-<h2>Causes</h2><table><tr><th>State</th><th>Cause</th><th>Title</th><th>Landed</th><th>Refused</th><th>Last</th><th>Proof</th></tr>{causes_table}</table>
-<h2>Findings of the check on the checkout ({len(found)})</h2><pre>{html.escape(chr(10).join(found))}</pre>
-<h2>Ledger, newest first</h2><table><tr><th>At</th><th>Event</th><th>Cause</th><th>Facts</th></tr>{ledger_table}</table>"""
+    causes_table = table(("State", "Cause", "Title", "Landed", "Refused", "Last", "Proof"),
+                         [[row[key] for key in ("state", "id", "title", "landed", "refused", "last", "proof")] for row in rows()])
+    ledger_table = table(("At", "Event", "Cause", "Facts"),
+                         [[entry["at"], entry["event"], entry["cause"] or "",
+                           json.dumps({key: entry[key] for key in entry if key not in ("at", "event", "cause")})[:600]] for entry in reversed(history)])
+    page = f"""<!doctype html><meta charset="utf-8"><title>Factory</title><style>{STYLE}</style>
+<h1>Factory: Go port</h1><p>Written {time.strftime('%Y-%m-%d %H:%M:%S')}. Run <code>bun factory</code> for the state now.</p>
+{headline(found, history)}{board()}
+<details open><summary>Findings of bun check on the checkout ({len(found)})</summary><pre>{html.escape(chr(10).join(found))}</pre></details>
+<details><summary>Causes and proofs</summary>{causes_table}</details>
+<details><summary>Habit sites in the baseline of the checkout</summary>{table(("Habit", "Sites"), habit_counts())}</details>
+<details><summary>Ledger, newest first</summary>{ledger_table}</details>"""
     (HERE / "report.html").write_text(page)
     print(HERE / "report.html")
+    shown = subprocess.run(["wslpath", "-w", HERE / "report.html"], capture_output=True, text=True).stdout.strip()
+    if shown and shutil.which("explorer.exe"):
+        subprocess.run(["explorer.exe", shown])
 
 
 # ---------- hooks
 
 FILE_TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
 AGENT_TOOLS = ("Agent", "Task")
-OWNED = ("go-port/factory/causes.json", "go-port/factory/ledger.jsonl")
+OWNED = ("go-port/factory/ledger.jsonl",)
 SHELL_WRITE = re.compile(r"\b(sed|perl)\s+-\w*i|\b(tee|rm|patch|truncate)\s|\bgit\s+(checkout|restore)\b")
 SHELL_COPY = re.compile(r"\b(cp|mv|rsync|install)\s")
 
@@ -514,7 +765,7 @@ def denial(tool, asked, cwd):
         path = Path(os.path.normpath(target if os.path.isabs(target) else os.path.join(cwd, target)))
         inside = path.relative_to(REPO).as_posix() if path.is_relative_to(REPO) else ""
         if inside in OWNED:
-            return f"{inside} is not yours to edit. The list is Bryan's; the ledger is written by {TOOL}."
+            return f"{inside} is not yours to edit. It is written by {TOOL}."
         if in_checkout(target, cwd):
             return (f"No tool edits {inside} in the checkout. Edit the same path in the cell of your cause "
                     f"({TOOL} cell <cause> prints it), then {TOOL} land <cause>.")
@@ -549,7 +800,7 @@ def hook(event):
 
 
 def main(arguments):
-    verbs = {"status": 0, "measure": 0, "report": 0, "hook": 1, "cell": 1, "rebase": 1, "land": 1, "park": 2, "run": 3}
+    verbs = {"status": 0, "measure": 0, "report": 0, "gate": 0, "commit": 1, "hook": 1, "cell": 1, "rebase": 1, "land": 1, "park": 2, "run": 3}
     if not arguments or arguments[0] not in verbs or len(arguments) - 1 < verbs[arguments[0]]:
         sys.exit(__doc__)
     verb, rest = arguments[0], arguments[1:]
@@ -569,6 +820,10 @@ def main(arguments):
         run_in_cell(cause_named(rest[0]), rest[1], rest[2:])
     elif verb == "rebase":
         rebase(cause_named(rest[0]))
+    elif verb == "commit":
+        print(commit(rest[0], rest[1:]) or "factory: the commit failed; see the last ledger line.")
+    elif verb == "gate":
+        gate()
     elif verb == "land":
         land(cause_named(rest[0]))
     elif verb == "park":

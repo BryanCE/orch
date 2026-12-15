@@ -3,7 +3,6 @@ package settings
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"strings"
 
@@ -56,16 +55,7 @@ func readRawSettings(file string) (rawSettings, error) {
 
 // issuePathKey is a path through the settings as the dotted key it names.
 func issuePathKey(path []schema.PathStep) string {
-	parts := make([]string, len(path))
-	for i, step := range path {
-		switch value := step.(type) {
-		case schema.PathKey:
-			parts[i] = string(value)
-		case schema.PathIndex:
-			parts[i] = fmt.Sprint(int(value))
-		}
-	}
-	return strings.Join(parts, ".")
+	return strings.Join(pathSteps(path), ".")
 }
 
 // SettingsDefectsIn is what this build cannot read in a settings file's text, nil for no file.

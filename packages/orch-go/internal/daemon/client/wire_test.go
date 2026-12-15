@@ -21,9 +21,9 @@ type errorRecord struct {
 
 // absentRecord is a DaemonAbsentError as the TypeScript case records it.
 type absentRecord struct {
-	Name      string  `json:"name"`
-	Code      string  `json:"code"`
-	Message   string  `json:"message"`
+	Name      string             `json:"name"`
+	Code      string             `json:"code"`
+	Message   string             `json:"message"`
 	LastEvent types.Null[string] `json:"lastEvent"`
 }
 

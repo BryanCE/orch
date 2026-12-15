@@ -146,62 +146,74 @@ func (r *replyRouter) forget(id int64) {
 // client returned and sent with the recording.
 func TestSocketParity(t *testing.T) {
 	base := t.TempDir()
-	ctx := t.Context()
 	for _, call := range parity.Calls(t, "scripts/parity/daemon/client/socket.ts") {
-		switch call.Fn {
-		case "readPortFile":
-			dir, _ := setUp(t, base, call)
-			sameScrubbed(t, call, base, ReadPortFile(types.OrchDir(dir)))
-		case "daemonEndpoints":
-			dir, _ := setUp(t, base, call)
-			sameScrubbed(t, call, base, DaemonEndpoints(types.OrchDir(dir)))
-		case "requestJsonLine":
-			_, fake := setUp(t, base, call)
-			endpoint := SocketPath(inBase(parity.Arg[string](t, call, 1), base))
-			payload, err := orchjson.Stringify(struct {
-				ID     int    `json:"id"`
-				Method string `json:"method"`
-			}{ID: 1, Method: "daemon-status"}, false)
-			if err != nil {
-				t.Fatal(err)
-			}
-			value, err := RequestJsonLine(ctx, endpoint, json.RawMessage(payload), parity.Arg[int64](t, call, 2))
-			sameScrubbed(t, call, base, withSent{Value: outcome(value, err), Sent: sentOf(fake)})
-		case "requestOnce":
-			dir, fake := setUp(t, base, call)
-			params := parity.Arg[json.RawMessage](t, call, 1)
-			value, err := RelayOnce(ctx, types.OrchDir(dir), "report-status", params, parity.Arg[int64](t, call, 2))
-			sameScrubbed(t, call, base, withSent{Value: outcome(value, err), Sent: sentOf(fake)})
-		case "reportOnce":
-			dir, fake := setUp(t, base, call)
-			params := parity.Arg[wire.ReportStatusParams](t, call, 1)
-			accepted, err := ReportOnce(ctx, types.OrchDir(dir), wire.ReportStatusCall(params), parity.Arg[int64](t, call, 2))
-			sameScrubbed(t, call, base, withSent{Value: outcome(accepted, err), Sent: sentOf(fake)})
-		case "reportUntilAccepted":
-			dir, fake := setUp(t, base, call)
-			params := parity.Arg[wire.ReportStatusParams](t, call, 1)
-			// The reporter the TypeScript case passes: the report's key, and a caller with pid 1 and no launch or session.
-			reporter := Reporter{Key: params.Key, Caller: orchd.Caller{Pid: 1}}
-			accepted, err := ReportUntilAccepted(ctx, types.OrchDir(dir), reporter, wire.ReportStatusCall(params), parity.Arg[ReportTiming](t, call, 2))
-			if err != nil {
-				sameScrubbed(t, call, base, outcome(accepted, err))
-			} else {
-				sameScrubbed(t, call, base, withSent{Value: outcome(accepted, nil), Sent: sentOf(fake)})
-			}
-		case "requestOutcome":
-			dir, fake := setUp(t, base, call)
-			params := parity.Arg[wire.ReportStatusParams](t, call, 1)
-			answer, err := requestOutcome(ctx, types.OrchDir(dir), wire.ReportStatusCall(params), parity.Arg[int64](t, call, 2))
-			sameScrubbed(t, call, base, withSent{Value: answerValue(answer, err), Sent: sentOf(fake)})
-		case "openJsonLineLink":
-			_, fake := setUp(t, base, call)
-			endpoint := SocketPath(inBase(parity.Arg[string](t, call, 1), base))
-			record := runLink(t, endpoint)
-			sameScrubbed(t, call, base, withSent{Value: record, Sent: sentOf(fake)})
-		default:
-			t.Fatalf("unknown parity function %q", call.Fn)
-		}
+		checkSocketCall(t, call, base)
 	}
+}
+
+func checkSocketCall(t *testing.T, call parity.Call, base string) {
+	ctx := t.Context()
+	switch call.Fn {
+	case "readPortFile":
+		dir, _ := setUp(t, base, call)
+		sameScrubbed(t, call, base, ReadPortFile(types.OrchDir(dir)))
+	case "daemonEndpoints":
+		dir, _ := setUp(t, base, call)
+		sameScrubbed(t, call, base, DaemonEndpoints(types.OrchDir(dir)))
+	case "requestJsonLine":
+		checkRequestJsonLine(t, call, base)
+	case "requestOnce":
+		dir, fake := setUp(t, base, call)
+		params := parity.Arg[json.RawMessage](t, call, 1)
+		value, err := RelayOnce(ctx, types.OrchDir(dir), "report-status", params, parity.Arg[int64](t, call, 2))
+		sameScrubbed(t, call, base, withSent{Value: outcome(value, err), Sent: sentOf(fake)})
+	case "reportOnce":
+		dir, fake := setUp(t, base, call)
+		params := parity.Arg[wire.ReportStatusParams](t, call, 1)
+		accepted, err := ReportOnce(ctx, types.OrchDir(dir), wire.ReportStatusCall(params), parity.Arg[int64](t, call, 2))
+		sameScrubbed(t, call, base, withSent{Value: outcome(accepted, err), Sent: sentOf(fake)})
+	case "reportUntilAccepted":
+		checkReportUntilAccepted(t, call, base)
+	case "requestOutcome":
+		dir, fake := setUp(t, base, call)
+		params := parity.Arg[wire.ReportStatusParams](t, call, 1)
+		answer, err := requestOutcome(ctx, types.OrchDir(dir), wire.ReportStatusCall(params), parity.Arg[int64](t, call, 2))
+		sameScrubbed(t, call, base, withSent{Value: answerValue(answer, err), Sent: sentOf(fake)})
+	case "openJsonLineLink":
+		_, fake := setUp(t, base, call)
+		endpoint := SocketPath(inBase(parity.Arg[string](t, call, 1), base))
+		record := runLink(t, endpoint)
+		sameScrubbed(t, call, base, withSent{Value: record, Sent: sentOf(fake)})
+	default:
+		t.Fatalf("unknown parity function %q", call.Fn)
+	}
+}
+
+func checkRequestJsonLine(t *testing.T, call parity.Call, base string) {
+	_, fake := setUp(t, base, call)
+	endpoint := SocketPath(inBase(parity.Arg[string](t, call, 1), base))
+	payload, err := orchjson.Stringify(struct {
+		ID     int    `json:"id"`
+		Method string `json:"method"`
+	}{ID: 1, Method: "daemon-status"}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	value, err := RequestJsonLine(t.Context(), endpoint, json.RawMessage(payload), parity.Arg[int64](t, call, 2))
+	sameScrubbed(t, call, base, withSent{Value: outcome(value, err), Sent: sentOf(fake)})
+}
+
+func checkReportUntilAccepted(t *testing.T, call parity.Call, base string) {
+	dir, fake := setUp(t, base, call)
+	params := parity.Arg[wire.ReportStatusParams](t, call, 1)
+	// The reporter the TypeScript case passes: the report's key, and a caller with pid 1 and no launch or session.
+	reporter := Reporter{Key: params.Key, Caller: orchd.Caller{Pid: 1}}
+	accepted, err := ReportUntilAccepted(t.Context(), types.OrchDir(dir), reporter, wire.ReportStatusCall(params), parity.Arg[ReportTiming](t, call, 2))
+	if err != nil {
+		sameScrubbed(t, call, base, outcome(accepted, err))
+		return
+	}
+	sameScrubbed(t, call, base, withSent{Value: outcome(accepted, nil), Sent: sentOf(fake)})
 }
 
 // TestLinkFiftyConcurrentCalls has fifty goroutines call at once on one connection. The reader goroutine hands each

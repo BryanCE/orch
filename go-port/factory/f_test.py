@@ -84,8 +84,7 @@ class Hooks(unittest.TestCase):
         self.assertFalse(self.denied("Edit", {"file_path": f"{REPO}/go-port/todo.md"}))
         self.assertFalse(self.denied("Edit", {"file_path": f"{REPO}/go-port/factory/f.py"}))
 
-    def test_the_list_and_the_ledger_have_one_writer(self):
-        self.assertTrue(self.denied("Edit", {"file_path": f"{REPO}/go-port/factory/causes.json"}))
+    def test_the_ledger_has_one_writer(self):
         self.assertTrue(self.denied("Write", {"file_path": "go-port/factory/ledger.jsonl"}))
 
     def test_a_sub_agent_names_an_allowed_model(self):

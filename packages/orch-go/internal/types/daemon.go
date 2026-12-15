@@ -29,9 +29,9 @@ type UnleasedAgent struct {
 type RpcMethod string
 
 // RpcHandler answers one method of the line protocol from the request's raw params, after the
-// method's schema checked them. Package wire's generated Handlers builds one from a function that
-// takes the method's own params type and returns its own result type.
-type RpcHandler func(ctx context.Context, params json.RawMessage, emit RpcEventEmitter, request RpcRequestContext) (any, error)
+// method's schema checked them, and returns the encoded reply. Package wire's generated Handlers
+// builds one from a function that takes the method's own params type and returns its own result type.
+type RpcHandler func(ctx context.Context, params json.RawMessage, emit RpcEventEmitter, request RpcRequestContext) (json.RawMessage, error)
 
 // RpcHandlers is one handler per method, by the method's name. The identity handshake, watch and
 // await-pushes have none: the server answers those itself.

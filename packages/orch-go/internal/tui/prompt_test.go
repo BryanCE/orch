@@ -173,7 +173,8 @@ func TestInputEditsAndRefuses(t *testing.T) {
 }
 
 func TestSubmittedText(t *testing.T) {
-	if SubmittedText("line", "typed") != "typed" || SubmittedText("line", "") != "line" || SubmittedText("line", nil) != "line" {
+	typed, empty := "typed", ""
+	if SubmittedText("line", &typed) != "typed" || SubmittedText("line", &empty) != "line" || SubmittedText("line", nil) != "line" {
 		t.Fatal("SubmittedText")
 	}
 }

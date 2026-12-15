@@ -96,7 +96,21 @@ func TestHookToolCall(t *testing.T) {
 	}
 }
 
-func TestRuledCall(t *testing.T) {
+// rewrittenCall runs a ruling that must rewrite the call, and returns the rewritten call.
+func rewrittenCall(t *testing.T, call toolCall, ruling orchd.ToolGateResult) callRewritten {
+	t.Helper()
+	result, err := RuledCall(call, ruling)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rewritten, ok := result.(callRewritten)
+	if !ok {
+		t.Fatalf("ruling = %T, want callRewritten", result)
+	}
+	return rewritten
+}
+
+func TestRuledCallRunsOrRefuses(t *testing.T) {
 	call := callOf(t, `{"tool":"Bash","command":"bun test"}`)
 	run, err := RuledCall(call, rulingOf(t, `{"ruling":"run"}`))
 	if err != nil || run != (callRuns{}) {
@@ -106,33 +120,17 @@ func TestRuledCall(t *testing.T) {
 	if err != nil || refused != (callRefused{Reason: "no"}) {
 		t.Fatalf("refuse = %+v, %v", refused, err)
 	}
-	locked, err := RuledCall(call, rulingOf(t, `{"ruling":"lock","command":"orch lock -- 'bun test'","lockWaitMs":180000}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var lockedCall callRewritten
-	switch ruling := locked.(type) {
-	case callRewritten:
-		lockedCall = ruling
-	case callRuns, callRefused:
-		t.Fatalf("lock ruling = %T, want callRewritten", locked)
-	}
-	if text := string(lockedCall.Call.Input.JSON()); text != `{"tool":"Bash","command":"orch lock -- 'bun test'","timeout":300000}` {
+}
+
+func TestRuledCallRewritesLock(t *testing.T) {
+	call := callOf(t, `{"tool":"Bash","command":"bun test"}`)
+	locked := rewrittenCall(t, call, rulingOf(t, `{"ruling":"lock","command":"orch lock -- 'bun test'","lockWaitMs":180000}`))
+	if text := string(locked.Call.Input.JSON()); text != `{"tool":"Bash","command":"orch lock -- 'bun test'","timeout":300000}` {
 		t.Fatalf("lock call = %s", text)
 	}
 	long := callOf(t, `{"tool":"Bash","command":"bun test","timeout":500000}`)
-	capped, err := RuledCall(long, rulingOf(t, `{"ruling":"lock","command":"L","lockWaitMs":180000}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var cappedCall callRewritten
-	switch ruling := capped.(type) {
-	case callRewritten:
-		cappedCall = ruling
-	case callRuns, callRefused:
-		t.Fatalf("capped ruling = %T, want callRewritten", capped)
-	}
-	if text := string(cappedCall.Call.Input.JSON()); text != `{"tool":"Bash","command":"L","timeout":600000}` {
+	capped := rewrittenCall(t, long, rulingOf(t, `{"ruling":"lock","command":"L","lockWaitMs":180000}`))
+	if text := string(capped.Call.Input.JSON()); text != `{"tool":"Bash","command":"L","timeout":600000}` {
 		t.Fatalf("capped lock call = %s", text)
 	}
 }
@@ -173,41 +171,61 @@ func TestToolGateParity(t *testing.T) {
 	for _, c := range parity.Calls(t, "scripts/parity/extensions/claude/tool-gate.ts") {
 		switch c.Fn {
 		case "isGatedTool":
-			parity.Same(t, c, IsGatedTool(parity.Arg[string](t, c, 0)))
+			checkIsGated(t, c)
 		case "gateRequest":
-			request, err := GateRequest(parity.Arg[string](t, c, 0), parity.Arg[string](t, c, 1), parity.Arg[map[string]string](t, c, 2), callFromRecord(parity.Arg[*Record](t, c, 3)))
-			if err != nil {
-				t.Fatal(err)
-			}
-			parity.Same(t, c, request)
+			checkGateRequest(t, c)
 		case "hookToolCall":
-			call, ok := HookToolCall(parity.Arg[hookPayload](t, c, 0))
-			if !ok {
-				parity.Same(t, c, nil)
-			} else {
-				parity.Same(t, c, call.Input)
-			}
+			checkHookToolCall(t, c)
 		case "preToolUseOutput":
-			var ruling *orchd.ToolGateResult
-			if len(c.Args) > 1 {
-				ruling = parity.Arg[*orchd.ToolGateResult](t, c, 1)
-			}
-			output, err := PreToolUseOutput(callFromRecord(parity.Arg[*Record](t, c, 0)), ruling)
-			if err != nil {
-				parity.Same(t, c, err)
-			} else {
-				parity.Same(t, c, output)
-			}
+			checkPreToolUseOutput(t, c)
 		case "ruledCall":
-			call := callFromRecord(parity.Arg[*Record](t, c, 0))
-			result, err := RuledCall(call, parity.Arg[orchd.ToolGateResult](t, c, 1))
-			if err != nil {
-				parity.Same(t, c, err)
-			} else {
-				parity.Same(t, c, ruledJSON(call, result))
-			}
+			checkRuledCall(t, c)
 		default:
 			t.Fatalf("unknown function %q", c.Fn)
 		}
 	}
+}
+
+func checkIsGated(t *testing.T, c parity.Call) {
+	parity.Same(t, c, IsGatedTool(parity.Arg[string](t, c, 0)))
+}
+
+func checkGateRequest(t *testing.T, c parity.Call) {
+	request, err := GateRequest(parity.Arg[string](t, c, 0), parity.Arg[string](t, c, 1), parity.Arg[map[string]string](t, c, 2), callFromRecord(parity.Arg[*Record](t, c, 3)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	parity.Same(t, c, request)
+}
+
+func checkHookToolCall(t *testing.T, c parity.Call) {
+	call, ok := HookToolCall(parity.Arg[hookPayload](t, c, 0))
+	if !ok {
+		parity.Same(t, c, nil)
+		return
+	}
+	parity.Same(t, c, call.Input)
+}
+
+func checkPreToolUseOutput(t *testing.T, c parity.Call) {
+	var ruling *orchd.ToolGateResult
+	if len(c.Args) > 1 {
+		ruling = parity.Arg[*orchd.ToolGateResult](t, c, 1)
+	}
+	output, err := PreToolUseOutput(callFromRecord(parity.Arg[*Record](t, c, 0)), ruling)
+	if err != nil {
+		parity.Same(t, c, err)
+		return
+	}
+	parity.Same(t, c, output)
+}
+
+func checkRuledCall(t *testing.T, c parity.Call) {
+	call := callFromRecord(parity.Arg[*Record](t, c, 0))
+	result, err := RuledCall(call, parity.Arg[orchd.ToolGateResult](t, c, 1))
+	if err != nil {
+		parity.Same(t, c, err)
+		return
+	}
+	parity.Same(t, c, ruledJSON(call, result))
 }

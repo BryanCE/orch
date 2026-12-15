@@ -246,11 +246,6 @@ func queryRecord[T, R any](ctx context.Context, q queryer, query statement, scan
 	return &record, nil
 }
 
-// agentRecord reads the one row of table that agentID holds, narrowed by where (appended after `WHERE agent_id = ?`, may be ""), through scan and convert; nil when it holds none.
-func agentRecord[T, R any](ctx context.Context, q queryer, query statement, scan rowReader[T], convert func(T) (R, error)) (*R, error) {
-	return queryRecord(ctx, q, query, scan, convert)
-}
-
 // scanInto is a scan for a T whose columns fields names, in select order.
 func scanInto[T any](fields func(row *T) cells) rowReader[T] {
 	return func(scan scanRow) (T, error) {

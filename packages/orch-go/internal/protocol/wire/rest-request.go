@@ -14,9 +14,9 @@ import (
 )
 
 type restRequest struct {
-	Verb    string            `json:"verb"`
-	Target  string            `json:"target"`
-	Headers map[string]string `json:"headers"`
+	Verb    string             `json:"verb"`
+	Target  string             `json:"target"`
+	Headers map[string]string  `json:"headers"`
 	Body    types.Null[string] `json:"body"`
 }
 
@@ -69,7 +69,7 @@ func compactJSON(raw json.RawMessage) string {
 
 // restRequestFor builds the HTTP request that calls one method over REST.
 func restRequestFor(method string, params json.RawMessage, route Route) (restRequest, error) {
-	var rest []restField
+	var rest restFieldList
 	if params != nil {
 		fields, ok := restFields(params)
 		if !ok {
@@ -77,75 +77,103 @@ func restRequestFor(method string, params json.RawMessage, route Route) (restReq
 		}
 		rest = fields
 	}
-	take := func(name string) (json.RawMessage, bool) {
-		for i, field := range rest {
-			if field.key == name {
-				rest = append(rest[:i:i], rest[i+1:]...)
-				return field.raw, true
-			}
-		}
-		return nil, false
-	}
 	headers := map[string]string{}
-	path := route.Path
-	for {
-		start := strings.Index(path, "{")
-		if start < 0 {
-			break
-		}
-		end := strings.Index(path[start:], "}")
-		if end < 0 {
-			break
-		}
-		end += start
-		name := path[start+1 : end]
-		raw, ok := take(name)
-		if !ok {
-			return restRequest{}, fmt.Errorf("%s needs %s", method, name)
-		}
-		text, err := queryValueText(raw)
-		if err != nil {
-			return restRequest{}, err
-		}
-		path = path[:start] + encodeURIComponent(text) + path[end+1:]
+	path, err := fillPath(method, route.Path, &rest)
+	if err != nil {
+		return restRequest{}, err
 	}
-	if raw, ok := take("caller"); ok {
+	if raw, ok := rest.take("caller"); ok {
 		headers[protocol.CallerHeader] = compactJSON(raw)
 	}
 	if IsBodylessVerb(route.Verb) {
-		var query []string
-		for _, field := range rest {
-			values := []json.RawMessage{field.raw}
-			if orchjson.Kind(field.raw) == '[' {
-				if err := json.Unmarshal(field.raw, &values); err != nil {
-					return restRequest{}, err
-				}
-			}
-			for _, value := range values {
-				text, err := queryValueText(value)
-				if err != nil {
-					return restRequest{}, err
-				}
-				query = append(query, urlSearchEscape(field.key)+"="+urlSearchEscape(text))
-			}
-		}
-		target := path
-		if len(query) != 0 {
-			target += "?" + strings.Join(query, "&")
+		target, err := queryTarget(path, rest)
+		if err != nil {
+			return restRequest{}, err
 		}
 		return restRequest{route.Verb, target, headers, types.Null[string]{}}, nil
 	}
 	headers["content-type"] = orchd.ContentTypesJSON
+	body, err := jsonBody(rest)
+	if err != nil {
+		return restRequest{}, err
+	}
+	return restRequest{route.Verb, path, headers, types.Null[string]{Set: true, Value: body}}, nil
+}
+
+// restFieldList is the members of a params object that are not yet sent as a path param, the caller or a query.
+type restFieldList []restField
+
+// take removes the named member from the list and returns its value.
+func (list *restFieldList) take(name string) (json.RawMessage, bool) {
+	for i, field := range *list {
+		if field.key == name {
+			*list = append((*list)[:i:i], (*list)[i+1:]...)
+			return field.raw, true
+		}
+	}
+	return nil, false
+}
+
+// fillPath writes each {name} of the path from the member of that name, taking it out of the list.
+func fillPath(method string, path string, rest *restFieldList) (string, error) {
+	for {
+		start := strings.Index(path, "{")
+		if start < 0 {
+			return path, nil
+		}
+		end := strings.Index(path[start:], "}")
+		if end < 0 {
+			return path, nil
+		}
+		end += start
+		name := path[start+1 : end]
+		raw, ok := rest.take(name)
+		if !ok {
+			return "", fmt.Errorf("%s needs %s", method, name)
+		}
+		text, err := queryValueText(raw)
+		if err != nil {
+			return "", err
+		}
+		path = path[:start] + encodeURIComponent(text) + path[end+1:]
+	}
+}
+
+// queryTarget appends the members left over to the path as a query string.
+func queryTarget(path string, rest restFieldList) (string, error) {
+	var query []string
+	for _, field := range rest {
+		values := []json.RawMessage{field.raw}
+		if orchjson.Kind(field.raw) == '[' {
+			if err := json.Unmarshal(field.raw, &values); err != nil {
+				return "", err
+			}
+		}
+		for _, value := range values {
+			text, err := queryValueText(value)
+			if err != nil {
+				return "", err
+			}
+			query = append(query, urlSearchEscape(field.key)+"="+urlSearchEscape(text))
+		}
+	}
+	if len(query) == 0 {
+		return path, nil
+	}
+	return path + "?" + strings.Join(query, "&"), nil
+}
+
+// jsonBody writes the members left over as one JSON object, each value as its own text.
+func jsonBody(rest restFieldList) (string, error) {
 	members := make([]string, len(rest))
 	for i, field := range rest {
 		key, err := json.Marshal(field.key)
 		if err != nil {
-			return restRequest{}, err
+			return "", err
 		}
 		members[i] = string(key) + ":" + compactJSON(field.raw)
 	}
-	body := "{" + strings.Join(members, ",") + "}"
-	return restRequest{route.Verb, path, headers, types.Null[string]{Set: true, Value: body}}, nil
+	return "{" + strings.Join(members, ",") + "}", nil
 }
 
 // queryValueText is how JavaScript's String() writes one JSON value: a list joins its members with commas, an object is "[object Object]".

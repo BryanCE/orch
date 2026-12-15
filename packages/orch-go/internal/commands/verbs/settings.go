@@ -1135,7 +1135,7 @@ const agentColumn = "agent"
 
 func printSettingsJSON(current types.OrchSettings, provenance []provenanceRow, project types.ProjectSettings) {
 	enabledSet := len(current.Enabled.Adapters) > 0 || len(current.Enabled.Backends) > 0
-	out := orchjson.OrderedObject{}
+	out := orchjson.OrderedObject[orchd.SettingProvenance]{}
 	positions := map[string]int{}
 	put := func(key string, entry orchd.SettingProvenance) {
 		if position, present := positions[key]; present {
@@ -1143,7 +1143,7 @@ func printSettingsJSON(current types.OrchSettings, provenance []provenanceRow, p
 			return
 		}
 		positions[key] = len(out)
-		out = append(out, orchjson.OrderedField{Key: key, Value: entry})
+		out = append(out, orchjson.OrderedField[orchd.SettingProvenance]{Key: key, Value: entry})
 	}
 	for _, row := range provenance {
 		put(row.Key, orchd.SettingProvenance{Value: row.Value, Source: orchd.SettingProvenanceSource(row.Source), AgentWritable: row.AgentWritable})

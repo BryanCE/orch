@@ -86,44 +86,68 @@ func RpcCall[R any](ctx context.Context, orchDir string, call wire.Call[R], time
 		return zero, err
 	}
 	const id int64 = 1
-	params, err := wire.CallParams(call)
-	if err != nil {
+	if err := sendCall(conn, id, call); err != nil {
 		return zero, closeConn(conn, err)
 	}
-	line, err := encodeRequestLine(id, call.Method(), params)
-	if err != nil {
-		return zero, closeConn(conn, err)
-	}
-	if _, err := io.WriteString(conn, line); err != nil {
-		return zero, closeConn(conn, err)
-	}
-	var result json.RawMessage
-	var failure error
-	err = receiveResponse(conn, timeoutMs, func(reply wire.Line) bool {
-		switch held := reply.(type) {
-		case wire.ErrorLine:
-			if held.Id != nil && *held.Id != id {
-				return false
-			}
-			failure = ResponseError(orchd.ServerLineError(held))
-			return true
-		case wire.ReplyLine:
-			if held.Id == nil || *held.Id != id {
-				return false
-			}
-			result = held.Result
-			return true
-		case wire.DeliveryLine, wire.EventLine, wire.MonitorLine, wire.ScreenLine, wire.SnapshotRequiredLine:
-		}
-		return false
-	})
+	outcome, err := awaitCallOutcome(conn, id, timeoutMs)
 	if err != nil {
 		return zero, err
 	}
-	if failure != nil {
-		return zero, failure
+	if outcome.failure != nil {
+		return zero, outcome.failure
 	}
-	return wire.DecodeResult[R](call.Method(), result)
+	return wire.DecodeResult[R](call.Method(), outcome.result)
+}
+
+// sendCall writes the request line of one call to the connection.
+func sendCall[R any](conn net.Conn, id int64, call wire.Call[R]) error {
+	params, err := wire.CallParams(call)
+	if err != nil {
+		return err
+	}
+	line, err := encodeRequestLine(id, call.Method(), params)
+	if err != nil {
+		return err
+	}
+	_, err = io.WriteString(conn, line)
+	return err
+}
+
+// callOutcome is the answer a call's reply carries: its result, or the error it was answered with.
+type callOutcome struct {
+	result  json.RawMessage
+	failure error
+}
+
+// awaitCallOutcome reads the connection until the reply to request id arrives.
+func awaitCallOutcome(conn net.Conn, id int64, timeoutMs int64) (callOutcome, error) {
+	var outcome callOutcome
+	err := receiveResponse(conn, timeoutMs, func(reply wire.Line) bool {
+		answer, answered := matchCallReply(reply, id)
+		if answered {
+			outcome = answer
+		}
+		return answered
+	})
+	return outcome, err
+}
+
+// matchCallReply reads a reply line as the answer to request id, and says whether it is that answer.
+func matchCallReply(reply wire.Line, id int64) (callOutcome, bool) {
+	switch held := reply.(type) {
+	case wire.ErrorLine:
+		if held.Id != nil && *held.Id != id {
+			return callOutcome{}, false
+		}
+		return callOutcome{failure: ResponseError(orchd.ServerLineError(held))}, true
+	case wire.ReplyLine:
+		if held.Id == nil || *held.Id != id {
+			return callOutcome{}, false
+		}
+		return callOutcome{result: held.Result}, true
+	case wire.DeliveryLine, wire.EventLine, wire.MonitorLine, wire.ScreenLine, wire.SnapshotRequiredLine:
+	}
+	return callOutcome{}, false
 }
 
 // SubscribeOptions are what a subscription takes beyond the daemon it follows. Place resumes
@@ -184,138 +208,197 @@ func (s *subscription) isClosed() bool {
 	return s.closed
 }
 
+// newSubscription makes a subscription that resumes from the options' place, waiting between reconnects as they say.
+func newSubscription(options SubscribeOptions) *subscription {
+	baseWait, capWait := reconnectWaits(options)
+	return &subscription{place: options.Place, baseWait: baseWait, capWait: capWait, delay: baseWait}
+}
+
+// reconnectWaits is the first and the largest wait between reconnects, from the options or else the settings.
+func reconnectWaits(options SubscribeOptions) (time.Duration, time.Duration) {
+	defaults := settings.SettingsDefaults().Daemon
+	baseMs, capMs := defaults.ReconnectBaseMs, defaults.ReconnectCapMs
+	if options.ReconnectBaseMs != nil {
+		baseMs = *options.ReconnectBaseMs
+	}
+	if options.ReconnectCapMs != nil {
+		capMs = *options.ReconnectCapMs
+	}
+	return time.Duration(baseMs) * time.Millisecond, time.Duration(capMs) * time.Millisecond
+}
+
+// attach holds conn as the live connection and returns the place to resume from; false when closed.
+func (s *subscription) attach(conn net.Conn) (*orchd.EventLogPlace, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed {
+		return nil, false
+	}
+	s.conn = conn
+	return s.place, true
+}
+
+// detach drops conn as the live connection when it still is.
+func (s *subscription) detach(conn net.Conn) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.conn == conn {
+		s.conn = nil
+	}
+}
+
+// scheduleRetry calls connect after the current wait, then doubles the wait up to the cap.
+func (s *subscription) scheduleRetry(connect func()) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed {
+		return
+	}
+	wait := s.delay
+	s.delay = min(s.delay*2, s.capWait)
+	s.retry = time.AfterFunc(wait, connect)
+}
+
+// recordEvent keeps the sequence and place of an event and returns the last sequence number.
+func (s *subscription) recordEvent(held wire.EventLine) int64 {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if held.Seq != nil {
+		s.lastSeq = *held.Seq
+		if s.log != "" {
+			s.place = &orchd.EventLogPlace{Log: s.log, Seq: *held.Seq}
+		}
+	}
+	return s.lastSeq
+}
+
+// forgetPlace drops the place, so the next subscription starts from the daemon's current state.
+func (s *subscription) forgetPlace() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.place = nil
+}
+
+// adoptReply takes the log the daemon confirmed for this subscription and resets the wait.
+func (s *subscription) adoptReply(held wire.ReplyLine, id int64) {
+	if held.Id == nil || *held.Id != id {
+		return
+	}
+	subscribed, err := wire.DecodeResult[orchd.SubscribeEventsResult]("subscribe-events", held.Result)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.delay = s.baseWait
+	if err == nil {
+		s.log = subscribed.Place.Log
+	}
+}
+
 // IgnoreRefusal is the onRefused of a subscription whose refusal nothing shows.
 func IgnoreRefusal(string) {}
+
+// follower runs one subscription: it connects, sends the subscribe request, and hands each line on.
+type follower struct {
+	sub       *subscription
+	ctx       context.Context
+	orchDir   string
+	options   SubscribeOptions
+	onEvent   func(event types.NotifyEvent, seq int64)
+	onRefused func(reason string)
+	ids       int64
+}
 
 // SubscribeEvents follows the daemon's events. It reconnects with a doubling wait, resuming from the
 // last event it passed on, until the caller closes it. onRefused gets the reason when the daemon
 // refuses the subscription, and the subscription ends.
 func SubscribeEvents(ctx context.Context, orchDir string, options SubscribeOptions, onEvent func(event types.NotifyEvent, seq int64), onRefused func(reason string)) types.EventSubscription {
-	defaults := settings.SettingsDefaults().Daemon
-	baseMs := defaults.ReconnectBaseMs
-	if options.ReconnectBaseMs != nil {
-		baseMs = *options.ReconnectBaseMs
+	sub := newSubscription(options)
+	follow := &follower{sub: sub, ctx: ctx, orchDir: orchDir, options: options, onEvent: onEvent, onRefused: onRefused}
+	go follow.connect()
+	return sub
+}
+
+// connect dials the daemon and subscribes on the new connection, or schedules the next try.
+func (f *follower) connect() {
+	if f.sub.isClosed() {
+		return
 	}
-	capMs := defaults.ReconnectCapMs
-	if options.ReconnectCapMs != nil {
-		capMs = *options.ReconnectCapMs
+	conn, err := ConnectDaemon(f.ctx, f.orchDir, f.options.TimeoutMs)
+	if err != nil {
+		f.sub.scheduleRetry(f.connect)
+		return
 	}
-	sub := &subscription{
-		place:    options.Place,
-		baseWait: time.Duration(baseMs) * time.Millisecond,
-		capWait:  time.Duration(capMs) * time.Millisecond,
+	place, attached := f.sub.attach(conn)
+	if !attached {
+		f.closeLogged(conn, nil)
+		return
 	}
-	sub.delay = sub.baseWait
-	logFailure := func(event string, err error) {
-		if options.Logger == nil {
-			return
+	f.ids++
+	id := f.ids
+	if err := f.sendSubscribe(conn, id, place); err != nil {
+		f.closeLogged(conn, err)
+		f.sub.scheduleRetry(f.connect)
+		return
+	}
+	go decodeScan(conn, func(reply wire.Line) {
+		if f.handle(reply, id) {
+			f.closeLogged(conn, nil)
 		}
-		options.Logger.Info(event, log.Text("error", util.ErrorMessage(err)))
+	}, func() {
+		f.sub.detach(conn)
+		f.sub.scheduleRetry(f.connect)
+	})
+}
+
+// sendSubscribe writes the subscribe-events request that resumes from place.
+func (f *follower) sendSubscribe(conn net.Conn, id int64, place *orchd.EventLogPlace) error {
+	params, err := json.Marshal(wire.SubscribeEventsParams{Place: place, Stream: f.options.Stream, Verb: f.options.Verb, Caller: f.options.Caller})
+	if err != nil {
+		return err
 	}
-	var connect func()
-	scheduleRetry := func() {
-		sub.mu.Lock()
-		defer sub.mu.Unlock()
-		if sub.closed {
-			return
-		}
-		wait := sub.delay
-		sub.delay = min(sub.delay*2, sub.capWait)
-		sub.retry = time.AfterFunc(wait, connect)
+	line, err := encodeRequestLine(id, "subscribe-events", params)
+	if err != nil {
+		return err
 	}
-	handle := func(reply wire.Line, id int64) (done bool) {
-		switch held := reply.(type) {
-		case wire.EventLine:
-			event := held.Event
-			sub.mu.Lock()
-			if held.Seq != nil {
-				sub.lastSeq = *held.Seq
-				if sub.log != "" {
-					sub.place = &orchd.EventLogPlace{Log: sub.log, Seq: *held.Seq}
-				}
-			}
-			seq := sub.lastSeq
-			sub.mu.Unlock()
-			onEvent(event, seq)
-		case wire.ErrorLine:
-			if held.Id != nil && *held.Id != id {
-				return false
-			}
-			sub.Close()
-			onRefused(ResponseError(orchd.ServerLineError(held)).Error())
-			return true
-		case wire.SnapshotRequiredLine:
-			sub.mu.Lock()
-			sub.place = nil
-			sub.mu.Unlock()
-		case wire.DeliveryLine, wire.MonitorLine, wire.ScreenLine:
-		case wire.ReplyLine:
-			if held.Id == nil || *held.Id != id {
-				return false
-			}
-			subscribed, err := wire.DecodeResult[orchd.SubscribeEventsResult]("subscribe-events", held.Result)
-			sub.mu.Lock()
-			sub.delay = sub.baseWait
-			if err == nil {
-				sub.log = subscribed.Place.Log
-			}
-			sub.mu.Unlock()
-		}
+	_, err = io.WriteString(conn, line)
+	return err
+}
+
+// handle passes one line of the subscription on. It returns true when the subscription has ended.
+func (f *follower) handle(reply wire.Line, id int64) bool {
+	switch held := reply.(type) {
+	case wire.EventLine:
+		f.onEvent(held.Event, f.sub.recordEvent(held))
+	case wire.ErrorLine:
+		return f.refuse(held, id)
+	case wire.SnapshotRequiredLine:
+		f.sub.forgetPlace()
+	case wire.ReplyLine:
+		f.sub.adoptReply(held, id)
+	case wire.DeliveryLine, wire.MonitorLine, wire.ScreenLine:
+	}
+	return false
+}
+
+// refuse ends the subscription with the reason the daemon refused it, when the refusal is for request id.
+func (f *follower) refuse(held wire.ErrorLine, id int64) bool {
+	if held.Id != nil && *held.Id != id {
 		return false
 	}
-	var ids int64
-	connect = func() {
-		if sub.isClosed() {
-			return
-		}
-		conn, err := ConnectDaemon(ctx, orchDir, options.TimeoutMs)
-		if err != nil {
-			scheduleRetry()
-			return
-		}
-		sub.mu.Lock()
-		if sub.closed {
-			sub.mu.Unlock()
-			if err := closeConn(conn, nil); err != nil {
-				logFailure("events.subscribe-failed", err)
-			}
-			return
-		}
-		sub.conn = conn
-		place := sub.place
-		sub.mu.Unlock()
-		ids++
-		id := ids
-		params, err := json.Marshal(wire.SubscribeEventsParams{Place: place, Stream: options.Stream, Verb: options.Verb, Caller: options.Caller})
-		if err != nil {
-			logFailure("events.subscribe-failed", closeConn(conn, err))
-			scheduleRetry()
-			return
-		}
-		line, err := encodeRequestLine(id, "subscribe-events", params)
-		if err == nil {
-			_, err = io.WriteString(conn, line)
-		}
-		if err != nil {
-			logFailure("events.subscribe-failed", closeConn(conn, err))
-			scheduleRetry()
-			return
-		}
-		go decodeScan(conn, func(reply wire.Line) {
-			if handle(reply, id) {
-				if err := closeConn(conn, nil); err != nil {
-					logFailure("events.subscribe-failed", err)
-				}
-			}
-		}, func() {
-			sub.mu.Lock()
-			if sub.conn == conn {
-				sub.conn = nil
-			}
-			sub.mu.Unlock()
-			scheduleRetry()
-		})
+	f.sub.Close()
+	f.onRefused(ResponseError(orchd.ServerLineError(held)).Error())
+	return true
+}
+
+// closeLogged closes conn, logging the error that closing leaves beside the cause.
+func (f *follower) closeLogged(conn net.Conn, cause error) {
+	if err := closeConn(conn, cause); err != nil {
+		f.logFailure(err)
 	}
-	go connect()
-	return sub
+}
+
+func (f *follower) logFailure(err error) {
+	if f.options.Logger == nil {
+		return
+	}
+	f.options.Logger.Info("events.subscribe-failed", log.Text("error", util.ErrorMessage(err)))
 }

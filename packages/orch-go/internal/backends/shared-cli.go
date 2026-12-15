@@ -90,14 +90,24 @@ func RunPlexer(ctx context.Context, executor PlexerExecutor, binary, label strin
 	return output, nil
 }
 
-// ParsePlexerJSON reads a backend CLI's JSON result as its schema's type.
-func ParsePlexerJSON[T any](read func() (T, error)) (T, error) {
-	parsed, err := read()
+// DecodeJSONOutput reads a backend CLI's whole output as one JSON value.
+func DecodeJSONOutput(output string) (json.RawMessage, error) {
+	var value json.RawMessage
+	if err := json.Unmarshal([]byte(output), &value); err != nil {
+		return nil, err
+	}
+	return value, nil
+}
+
+// ReadCliJSON runs a backend CLI read with args and parses its JSON answer as the schema's type.
+// label names the CLI in the unexpected-shape error.
+func ReadCliJSON[T any](read func([]string) (json.RawMessage, error), label string, args []string, schema func(json.RawMessage) (T, error)) (T, error) {
+	raw, err := read(args)
 	if err != nil {
 		var zero T
 		return zero, err
 	}
-	return parsed, nil
+	return parseCliJson(raw, schema, label+" "+strings.Join(args, " "))
 }
 
 // BuildCommandFailure formats a failed command and its detail.

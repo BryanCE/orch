@@ -1,6 +1,10 @@
 package types
 
-import "github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+import (
+	"encoding/json"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+)
 
 type AgentInput struct {
 	ID        string             `json:"id"`
@@ -155,12 +159,12 @@ type OutboxMessage struct {
 	NextAttemptAt float64       `json:"nextAttemptAt"`
 }
 type ControlOutcomeRecord struct {
-	ID        string  `json:"id"`
-	AgentID   string  `json:"agentId"`
-	Command   string  `json:"command"`
-	Requested any     `json:"requested"`
-	SettledAt float64 `json:"settledAt"`
-	Error     *string `json:"error,omitempty"`
+	ID        string          `json:"id"`
+	AgentID   string          `json:"agentId"`
+	Command   string          `json:"command"`
+	Requested json.RawMessage `json:"requested"`
+	SettledAt float64         `json:"settledAt"`
+	Error     *string         `json:"error,omitempty"`
 }
 
 // HostedSpawnRegistration is the reference a spawning orchd keeps for an agent a linked host runs: the agent row, its

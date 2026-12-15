@@ -97,7 +97,7 @@ func (s *Store) QuestionByID(ctx context.Context, id string) (*QuestionRow, erro
 
 // PendingQuestion returns the oldest question this agent has open.
 func (s *Store) PendingQuestion(ctx context.Context, agentID string) (*QuestionRow, error) {
-	return agentRecord(ctx, s.db, stmt("SELECT "+QuestionsColumns+" FROM questions WHERE agent_id = ? AND answered_at IS NULL ORDER BY asked_at ASC, id ASC LIMIT 1", agentID), ScanQuestions, func(row QuestionsRow) (QuestionRow, error) {
+	return queryRecord(ctx, s.db, stmt("SELECT "+QuestionsColumns+" FROM questions WHERE agent_id = ? AND answered_at IS NULL ORDER BY asked_at ASC, id ASC LIMIT 1", agentID), ScanQuestions, func(row QuestionsRow) (QuestionRow, error) {
 		return *questionRow(row), nil
 	})
 }

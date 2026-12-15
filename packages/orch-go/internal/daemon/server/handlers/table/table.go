@@ -4,6 +4,7 @@ package table
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"os"
@@ -12,8 +13,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/council"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers"
-	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/launch"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers/self"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/launch"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn/admission"
 	spawnindex "github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn/index"
@@ -61,14 +62,21 @@ func receiptID(context types.RpcRequestContext) *string {
 	return &id
 }
 
-// onceResult reads what a request answered under a receipt as the result its method gives.
-func onceResult[R any](method string, answer any) (R, error) {
-	result, ok := answer.(R)
-	if !ok {
-		var zero R
-		return zero, fmt.Errorf("%s: orchd answered a result this orch cannot read", method)
+// onceReply runs a request once per receipt and reads its answer back as the result its method gives.
+func onceReply[R any](receipts *server.Receipts, id string, run func() (R, error)) (R, error) {
+	answer, err := receipts.Once(id, func() (json.RawMessage, error) {
+		result, err := run()
+		if err != nil {
+			return nil, err
+		}
+		return json.Marshal(result)
+	})
+	var result R
+	if err != nil {
+		return result, err
 	}
-	return result, nil
+	err = json.Unmarshal(answer, &result)
+	return result, err
 }
 
 // withDeps binds a handler that takes the daemon state, what a spawn reads from the machine and the
@@ -414,11 +422,7 @@ func RpcHandlers(state *server.DaemonState, facts launch.HostFacts) (types.RpcHa
 			if id == nil {
 				return act(ctx, params, emit, request)
 			}
-			answer, err := state.Receipts.Once(*id, func() (any, error) { return act(ctx, params, emit, request) })
-			if err != nil {
-				return wire.PeerWorktreeResult{}, err
-			}
-			return onceResult[wire.PeerWorktreeResult]("peer-worktree", answer)
+			return onceReply(state.Receipts, *id, func() (wire.PeerWorktreeResult, error) { return act(ctx, params, emit, request) })
 		},
 		SettingsRead:  withContext(state, handlers.ReadSettings),
 		SettingsWrite: withContext(state, handlers.WriteSettings),
@@ -449,11 +453,7 @@ func RpcHandlers(state *server.DaemonState, facts launch.HostFacts) (types.RpcHa
 			if id == nil {
 				return handlers.PeerDrive(ctx, state, params, request)
 			}
-			answer, err := state.Receipts.Once(*id, func() (any, error) { return handlers.PeerDrive(ctx, state, params, request) })
-			if err != nil {
-				return wire.PeerDriveResult{}, err
-			}
-			return onceResult[wire.PeerDriveResult]("peer-drive", answer)
+			return onceReply(state.Receipts, *id, func() (wire.PeerDriveResult, error) { return handlers.PeerDrive(ctx, state, params, request) })
 		},
 		Grant:          withGrants(state, handlers.DecideGrantAnywhere),
 		GrantChallenge: withGrants(state, handlers.ChallengeGrantAnywhere),
@@ -640,7 +640,6 @@ const (
 	governedByCaller
 	governedOrPeer
 )
-
 
 // governedAs wraps a handler so it is stamped with who asked, or lets a linked host's request through.
 func governedAs(state *server.DaemonState, handler types.RpcHandler, orPeer bool) types.RpcHandler {

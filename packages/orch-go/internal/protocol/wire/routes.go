@@ -90,6 +90,31 @@ var paramSegment = regexp.MustCompile(`^\{([A-Za-z][A-Za-z0-9]*)\}$`)
 
 // RouteMatcher builds a matcher for a complete route table.
 func RouteMatcher(table map[string]Route) (func(verb, path string) RouteOutcome, error) {
+	list, err := compileRoutes(table)
+	if err != nil {
+		return nil, err
+	}
+	sort.Slice(list, func(i, j int) bool { return routeBefore(list[i].segments, list[j].segments) })
+	return func(verb, path string) RouteOutcome {
+		segments, ok := decodeSegments(trimTrailingSlash(path))
+		if !ok {
+			return NoPath{}
+		}
+		fits := fittingRoutes(list, segments)
+		if len(fits) == 0 {
+			return NoPath{}
+		}
+		for _, fit := range fits {
+			if fit.candidate.route.Verb == verb {
+				return RouteMatch{fit.candidate.method, fit.params}
+			}
+		}
+		return NoVerb{}
+	}, nil
+}
+
+// compileRoutes lists each route of the table with its path split into segments.
+func compileRoutes(table map[string]Route) ([]compiledRoute, error) {
 	seen := map[string]bool{}
 	list := []compiledRoute{}
 	for method, route := range table {
@@ -103,65 +128,81 @@ func RouteMatcher(table map[string]Route) (func(verb, path string) RouteOutcome,
 		seen[key] = true
 		list = append(list, compiledRoute{method, route, strings.Split(route.Path, "/")})
 	}
-	sort.Slice(list, func(i, j int) bool {
-		a, b := list[i].segments, list[j].segments
-		n := len(a)
-		if len(b) < n {
-			n = len(b)
+	return list, nil
+}
+
+// routeBefore orders two route paths: a literal segment before a param, then by text.
+func routeBefore(a, b []string) bool {
+	n := len(a)
+	if len(b) < n {
+		n = len(b)
+	}
+	for index := 0; index < n; index++ {
+		aParam, bParam := paramSegment.MatchString(a[index]), paramSegment.MatchString(b[index])
+		if aParam != bParam {
+			return !aParam
 		}
-		for index := 0; index < n; index++ {
-			aParam, bParam := paramSegment.MatchString(a[index]), paramSegment.MatchString(b[index])
-			if aParam != bParam {
-				return !aParam
-			}
-			if !aParam && a[index] != b[index] {
-				return a[index] < b[index]
-			}
+		if !aParam && a[index] != b[index] {
+			return a[index] < b[index]
 		}
-		return len(a) < len(b)
-	})
-	return func(verb, path string) RouteOutcome {
-		if path != "/" && strings.HasSuffix(path, "/") {
-			path = strings.TrimSuffix(path, "/")
+	}
+	return len(a) < len(b)
+}
+
+// trimTrailingSlash drops one slash at the end of a path, unless the path is the root.
+func trimTrailingSlash(path string) string {
+	if path != "/" && strings.HasSuffix(path, "/") {
+		return strings.TrimSuffix(path, "/")
+	}
+	return path
+}
+
+// decodeSegments splits a path and unescapes each segment; false when a segment is not valid escaping.
+func decodeSegments(path string) ([]string, bool) {
+	raw := strings.Split(path, "/")
+	segments := make([]string, len(raw))
+	for index, segment := range raw {
+		decoded, err := url.PathUnescape(segment)
+		if err != nil {
+			return nil, false
 		}
-		raw := strings.Split(path, "/")
-		segments := make([]string, len(raw))
-		for index, segment := range raw {
-			decoded, err := url.PathUnescape(segment)
-			if err != nil {
-				return NoPath{}
-			}
-			segments[index] = decoded
+		segments[index] = decoded
+	}
+	return segments, true
+}
+
+// routeFit is a route whose path fits a request path, with the params that path gives it.
+type routeFit struct {
+	candidate compiledRoute
+	params    map[string]string
+}
+
+// fittingRoutes lists the routes, in table order, whose path fits the segments.
+func fittingRoutes(list []compiledRoute, segments []string) []routeFit {
+	var fits []routeFit
+	for _, candidate := range list {
+		if params, ok := candidate.match(segments); ok {
+			fits = append(fits, routeFit{candidate, params})
 		}
-		pathMatched := false
-		for _, candidate := range list {
-			if len(candidate.segments) != len(segments) {
-				continue
-			}
-			params := map[string]string{}
-			matched := true
-			for index, segment := range segments {
-				match := paramSegment.FindStringSubmatch(candidate.segments[index])
-				if match != nil {
-					params[match[1]] = segment
-				} else if candidate.segments[index] != segment {
-					matched = false
-					break
-				}
-			}
-			if !matched {
-				continue
-			}
-			pathMatched = true
-			if candidate.route.Verb == verb {
-				return RouteMatch{candidate.method, params}
-			}
+	}
+	return fits
+}
+
+// match returns the params the segments give the route, and false when the path does not fit.
+func (c compiledRoute) match(segments []string) (map[string]string, bool) {
+	if len(c.segments) != len(segments) {
+		return nil, false
+	}
+	params := map[string]string{}
+	for index, segment := range segments {
+		captured := paramSegment.FindStringSubmatch(c.segments[index])
+		if captured != nil {
+			params[captured[1]] = segment
+		} else if c.segments[index] != segment {
+			return nil, false
 		}
-		if pathMatched {
-			return NoVerb{}
-		}
-		return NoPath{}
-	}, nil
+	}
+	return params, true
 }
 
 // QueryParams converts query values according to the fields declared by a method's params schema.
@@ -229,29 +270,15 @@ func queryNumber(text string) (float64, bool, bool) {
 	if trimmed == "" {
 		return 0, true, false
 	}
-	if len(trimmed) > 2 && trimmed[0] == '0' {
-		base := 0
-		switch trimmed[1] {
-		case 'x', 'X':
-			base = 16
-		case 'o', 'O':
-			base = 8
-		case 'b', 'B':
-			base = 2
+	if base := radixOf(trimmed); base != 0 {
+		parsed, err := strconv.ParseUint(trimmed[2:], base, 64)
+		if err != nil {
+			return 0, false, false
 		}
-		if base != 0 {
-			parsed, err := strconv.ParseUint(trimmed[2:], base, 64)
-			if err != nil {
-				return 0, false, false
-			}
-			return float64(parsed), true, false
-		}
+		return float64(parsed), true, false
 	}
-	switch trimmed {
-	case "Infinity", "+Infinity":
-		return math.Inf(1), true, false
-	case "-Infinity":
-		return math.Inf(-1), true, false
+	if infinite, ok := infinityNumber(trimmed); ok {
+		return infinite, true, false
 	}
 	if strings.ContainsAny(strings.ToLower(trimmed), "nixp_") {
 		return 0, false, false
@@ -265,6 +292,33 @@ func queryNumber(text string) (float64, bool, bool) {
 		return 0, false, false
 	}
 	return parsed, true, false
+}
+
+// radixOf is the base of a 0x, 0o or 0b prefixed integer, or 0 when the text has no such prefix.
+func radixOf(text string) int {
+	if len(text) <= 2 || text[0] != '0' {
+		return 0
+	}
+	switch text[1] {
+	case 'x', 'X':
+		return 16
+	case 'o', 'O':
+		return 8
+	case 'b', 'B':
+		return 2
+	}
+	return 0
+}
+
+// infinityNumber is the value of the spelled infinities, and false for any other text.
+func infinityNumber(text string) (float64, bool) {
+	switch text {
+	case "Infinity", "+Infinity":
+		return math.Inf(1), true
+	case "-Infinity":
+		return math.Inf(-1), true
+	}
+	return 0, false
 }
 
 // RouteParams merges the query, body, path params and caller in that order.

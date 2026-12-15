@@ -380,12 +380,12 @@ func (s *Store) AgentHost(ctx context.Context, agentID string) (types.AgentLocat
 // sorted order.
 func (s *Store) HostsRunningLiveAgents(ctx context.Context, except orchd.HostId) ([]orchd.HostId, error) {
 	hostIDs, err := queryRows(ctx, s.db, stmt("SELECT DISTINCT "+AgentHostsTable+".host_id FROM "+AgentHostsTable+
-			" LEFT JOIN "+AgentEndingsTable+" ON "+AgentEndingsTable+".agent_id = "+AgentHostsTable+".agent_id"+
-			" WHERE "+AgentHostsTable+".until IS NULL AND "+AgentEndingsTable+".agent_id IS NULL"), func(scan func(dest ...any) error) (orchd.HostId, error) {
-			var id orchd.HostId
-			err := scan(&id)
-			return id, err
-		})
+		" LEFT JOIN "+AgentEndingsTable+" ON "+AgentEndingsTable+".agent_id = "+AgentHostsTable+".agent_id"+
+		" WHERE "+AgentHostsTable+".until IS NULL AND "+AgentEndingsTable+".agent_id IS NULL"), func(scan func(dest ...any) error) (orchd.HostId, error) {
+		var id orchd.HostId
+		err := scan(&id)
+		return id, err
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -417,7 +417,7 @@ func (s *Store) OriginOf(ctx context.Context, agentID string) (*types.AgentOrigi
 
 // originOf reads the origin row of agentID, or nil when it has none.
 func originOf(ctx context.Context, q queryer, agentID string) (*types.AgentOrigin, error) {
-	return agentRecord(ctx, q, stmt("SELECT "+AgentOriginsColumns+" FROM "+AgentOriginsTable+" WHERE agent_id = ?", agentID), ScanAgentOrigins, func(row AgentOriginsRow) (types.AgentOrigin, error) {
+	return queryRecord(ctx, q, stmt("SELECT "+AgentOriginsColumns+" FROM "+AgentOriginsTable+" WHERE agent_id = ?", agentID), ScanAgentOrigins, func(row AgentOriginsRow) (types.AgentOrigin, error) {
 		return types.AgentOrigin{AskedBy: types.HostId(row.AskedByHostID), Spawner: row.SpawnerID}, nil
 	})
 }
@@ -433,11 +433,11 @@ type askingHostRow struct {
 // id when this store never learned the name. One read for a whole fleet.
 func (s *Store) AskingHostNames(ctx context.Context) (map[string]string, error) {
 	rows, err := queryRows(ctx, s.db, stmt("SELECT "+AgentOriginsTable+".agent_id, "+AgentOriginsTable+".asked_by_host_id, "+HostsTable+".name FROM "+AgentOriginsTable+
-			" LEFT JOIN "+HostsTable+" ON "+HostsTable+".id = "+AgentOriginsTable+".asked_by_host_id"), func(scan func(dest ...any) error) (askingHostRow, error) {
-			var row askingHostRow
-			err := scan(&row.agentID, &row.hostID, &row.name)
-			return row, err
-		})
+		" LEFT JOIN "+HostsTable+" ON "+HostsTable+".id = "+AgentOriginsTable+".asked_by_host_id"), func(scan func(dest ...any) error) (askingHostRow, error) {
+		var row askingHostRow
+		err := scan(&row.agentID, &row.hostID, &row.name)
+		return row, err
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -475,7 +475,7 @@ func setProject(ctx context.Context, q queryer, agentID, path string) error {
 
 // ProjectOf returns the project directory agentID was launched for. Nil for an agent orch did not launch.
 func (s *Store) ProjectOf(ctx context.Context, agentID string) (*string, error) {
-	return agentRecord(ctx, s.db, stmt("SELECT "+AgentProjectsColumns+" FROM "+AgentProjectsTable+" WHERE agent_id = ?", agentID), ScanAgentProjects, func(row AgentProjectsRow) (string, error) {
+	return queryRecord(ctx, s.db, stmt("SELECT "+AgentProjectsColumns+" FROM "+AgentProjectsTable+" WHERE agent_id = ?", agentID), ScanAgentProjects, func(row AgentProjectsRow) (string, error) {
 		return row.Path, nil
 	})
 }

@@ -1025,1128 +1025,1144 @@ type Handlers struct {
 func (h Handlers) Table() types.RpcHandlers {
 	table := types.RpcHandlers{}
 	if h.DaemonStatus != nil {
-		table["daemon-status"] = func(ctx context.Context, _ json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
-			return h.DaemonStatus(ctx, emit, request)
+		table["daemon-status"] = func(ctx context.Context, _ json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
+			return encodeReply(h.DaemonStatus(ctx, emit, request))
 		}
 	}
 	if h.SubscribeEvents != nil {
-		table["subscribe-events"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["subscribe-events"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params SubscribeEventsParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.SubscribeEvents(ctx, params, emit, request)
+			return encodeReply(h.SubscribeEvents(ctx, params, emit, request))
 		}
 	}
 	if h.Watch != nil {
-		table["watch"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["watch"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params WatchParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.Watch(ctx, params, emit, request)
+			return encodeReply(h.Watch(ctx, params, emit, request))
 		}
 	}
 	if h.EnvironmentLabels != nil {
-		table["environment-labels"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["environment-labels"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params EnvironmentLabelsParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.EnvironmentLabels(ctx, params, emit, request)
+			return encodeReply(h.EnvironmentLabels(ctx, params, emit, request))
 		}
 	}
 	if h.PeerView != nil {
-		table["peer-view"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["peer-view"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params PeerViewParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.PeerView(ctx, params, emit, request)
+			return encodeReply(h.PeerView(ctx, params, emit, request))
 		}
 	}
 	if h.Notify != nil {
-		table["notify"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["notify"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params NotifyParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.Notify(ctx, params, emit, request)
+			return encodeReply(h.Notify(ctx, params, emit, request))
 		}
 	}
 	if h.ReportStatus != nil {
-		table["report-status"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["report-status"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params ReportStatusParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.ReportStatus(ctx, params, emit, request)
+			return encodeReply(h.ReportStatus(ctx, params, emit, request))
 		}
 	}
 	if h.ReportResult != nil {
-		table["report-result"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["report-result"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params ReportResultParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.ReportResult(ctx, params, emit, request)
+			return encodeReply(h.ReportResult(ctx, params, emit, request))
 		}
 	}
 	if h.ReportPrompt != nil {
-		table["report-prompt"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["report-prompt"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params ReportPromptParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.ReportPrompt(ctx, params, emit, request)
+			return encodeReply(h.ReportPrompt(ctx, params, emit, request))
 		}
 	}
 	if h.ReportHarnessEvent != nil {
-		table["report-harness-event"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["report-harness-event"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params ReportHarnessEventParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.ReportHarnessEvent(ctx, params, emit, request)
+			return encodeReply(h.ReportHarnessEvent(ctx, params, emit, request))
 		}
 	}
 	if h.ToolGate != nil {
-		table["tool-gate"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["tool-gate"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params ToolGateParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.ToolGate(ctx, params, emit, request)
+			return encodeReply(h.ToolGate(ctx, params, emit, request))
 		}
 	}
 	if h.CommandLock != nil {
-		table["command-lock"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["command-lock"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params CommandLockParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.CommandLock(ctx, params, emit, request)
+			return encodeReply(h.CommandLock(ctx, params, emit, request))
 		}
 	}
 	if h.CommandUnlock != nil {
-		table["command-unlock"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["command-unlock"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params CommandUnlockParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.CommandUnlock(ctx, params, emit, request)
+			return encodeReply(h.CommandUnlock(ctx, params, emit, request))
 		}
 	}
 	if h.Enqueue != nil {
-		table["enqueue"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["enqueue"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params EnqueueParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.Enqueue(ctx, params, emit, request)
+			return encodeReply(h.Enqueue(ctx, params, emit, request))
 		}
 	}
 	if h.Status != nil {
-		table["status"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["status"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params StatusParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.Status(ctx, params, emit, request)
+			return encodeReply(h.Status(ctx, params, emit, request))
 		}
 	}
 	if h.Attach != nil {
-		table["attach"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["attach"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params AttachParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.Attach(ctx, params, emit, request)
+			return encodeReply(h.Attach(ctx, params, emit, request))
 		}
 	}
 	if h.Dispatch != nil {
-		table["dispatch"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["dispatch"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params DispatchParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.Dispatch(ctx, params, emit, request)
+			return encodeReply(h.Dispatch(ctx, params, emit, request))
 		}
 	}
 	if h.Message != nil {
-		table["message"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["message"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params MessageParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.Message(ctx, params, emit, request)
+			return encodeReply(h.Message(ctx, params, emit, request))
 		}
 	}
 	if h.SetModel != nil {
-		table["set-model"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["set-model"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params SetModelParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.SetModel(ctx, params, emit, request)
+			return encodeReply(h.SetModel(ctx, params, emit, request))
 		}
 	}
 	if h.Lifecycle != nil {
-		table["lifecycle"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["lifecycle"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params LifecycleParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.Lifecycle(ctx, params, emit, request)
+			return encodeReply(h.Lifecycle(ctx, params, emit, request))
 		}
 	}
 	if h.SettingsReload != nil {
-		table["settings-reload"] = func(ctx context.Context, _ json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
-			return h.SettingsReload(ctx, emit, request)
+		table["settings-reload"] = func(ctx context.Context, _ json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
+			return encodeReply(h.SettingsReload(ctx, emit, request))
 		}
 	}
 	if h.SettingsRead != nil {
-		table["settings-read"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["settings-read"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params SettingsReadParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.SettingsRead(ctx, params, emit, request)
+			return encodeReply(h.SettingsRead(ctx, params, emit, request))
 		}
 	}
 	if h.SettingsWrite != nil {
-		table["settings-write"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["settings-write"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params SettingsWriteParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.SettingsWrite(ctx, params, emit, request)
+			return encodeReply(h.SettingsWrite(ctx, params, emit, request))
 		}
 	}
 	if h.SkillsInstall != nil {
-		table["skills-install"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["skills-install"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params SkillsInstallParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.SkillsInstall(ctx, params, emit, request)
+			return encodeReply(h.SkillsInstall(ctx, params, emit, request))
 		}
 	}
 	if h.PromptEntries != nil {
-		table["prompt-entries"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["prompt-entries"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params PromptEntriesParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.PromptEntries(ctx, params, emit, request)
+			return encodeReply(h.PromptEntries(ctx, params, emit, request))
 		}
 	}
 	if h.HarnessCatalogues != nil {
-		table["harness-catalogues"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["harness-catalogues"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params HarnessCataloguesParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.HarnessCatalogues(ctx, params, emit, request)
+			return encodeReply(h.HarnessCatalogues(ctx, params, emit, request))
 		}
 	}
 	if h.CatalogueRefresh != nil {
-		table["catalogue-refresh"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["catalogue-refresh"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params CatalogueRefreshParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.CatalogueRefresh(ctx, params, emit, request)
+			return encodeReply(h.CatalogueRefresh(ctx, params, emit, request))
 		}
 	}
 	if h.AdmitModel != nil {
-		table["admit-model"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["admit-model"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params AdmitModelParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.AdmitModel(ctx, params, emit, request)
+			return encodeReply(h.AdmitModel(ctx, params, emit, request))
 		}
 	}
 	if h.HarnessFilesSync != nil {
-		table["harness-files-sync"] = func(ctx context.Context, _ json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
-			return h.HarnessFilesSync(ctx, emit, request)
+		table["harness-files-sync"] = func(ctx context.Context, _ json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
+			return encodeReply(h.HarnessFilesSync(ctx, emit, request))
 		}
 	}
 	if h.Doctor != nil {
-		table["doctor"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["doctor"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params DoctorParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.Doctor(ctx, params, emit, request)
+			return encodeReply(h.Doctor(ctx, params, emit, request))
 		}
 	}
 	if h.SetupPrerequisites != nil {
-		table["setup-prerequisites"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["setup-prerequisites"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params SetupPrerequisitesParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.SetupPrerequisites(ctx, params, emit, request)
+			return encodeReply(h.SetupPrerequisites(ctx, params, emit, request))
 		}
 	}
 	if h.SetupInstall != nil {
-		table["setup-install"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["setup-install"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params SetupInstallParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.SetupInstall(ctx, params, emit, request)
+			return encodeReply(h.SetupInstall(ctx, params, emit, request))
 		}
 	}
 	if h.SetupIntegrate != nil {
-		table["setup-integrate"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["setup-integrate"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params SetupIntegrateParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.SetupIntegrate(ctx, params, emit, request)
+			return encodeReply(h.SetupIntegrate(ctx, params, emit, request))
 		}
 	}
 	if h.NotifierProbe != nil {
-		table["notifier-probe"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["notifier-probe"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params NotifierProbeParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.NotifierProbe(ctx, params, emit, request)
+			return encodeReply(h.NotifierProbe(ctx, params, emit, request))
 		}
 	}
 	if h.PlexersAvailable != nil {
-		table["plexers-available"] = func(ctx context.Context, _ json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
-			return h.PlexersAvailable(ctx, emit, request)
+		table["plexers-available"] = func(ctx context.Context, _ json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
+			return encodeReply(h.PlexersAvailable(ctx, emit, request))
 		}
 	}
 	if h.NotifyTest != nil {
-		table["notify-test"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["notify-test"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params NotifyTestParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.NotifyTest(ctx, params, emit, request)
+			return encodeReply(h.NotifyTest(ctx, params, emit, request))
 		}
 	}
 	if h.ClearSession != nil {
-		table["clear-session"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["clear-session"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params ClearSessionParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.ClearSession(ctx, params, emit, request)
+			return encodeReply(h.ClearSession(ctx, params, emit, request))
 		}
 	}
 	if h.Abort != nil {
-		table["abort"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["abort"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params AbortParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.Abort(ctx, params, emit, request)
+			return encodeReply(h.Abort(ctx, params, emit, request))
 		}
 	}
 	if h.SpawnHeadless != nil {
-		table["spawn-headless"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["spawn-headless"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params SpawnHeadlessParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.SpawnHeadless(ctx, params, emit, request)
+			return encodeReply(h.SpawnHeadless(ctx, params, emit, request))
 		}
 	}
 	if h.Spawn != nil {
-		table["spawn"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["spawn"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params SpawnParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.Spawn(ctx, params, emit, request)
+			return encodeReply(h.Spawn(ctx, params, emit, request))
 		}
 	}
 	if h.CouncilConvene != nil {
-		table["council-convene"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["council-convene"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params CouncilConveneParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.CouncilConvene(ctx, params, emit, request)
+			return encodeReply(h.CouncilConvene(ctx, params, emit, request))
 		}
 	}
 	if h.CouncilRound != nil {
-		table["council-round"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["council-round"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params CouncilRoundParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.CouncilRound(ctx, params, emit, request)
+			return encodeReply(h.CouncilRound(ctx, params, emit, request))
 		}
 	}
 	if h.CouncilMessage != nil {
-		table["council-message"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["council-message"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params CouncilMessageParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.CouncilMessage(ctx, params, emit, request)
+			return encodeReply(h.CouncilMessage(ctx, params, emit, request))
 		}
 	}
 	if h.CouncilClose != nil {
-		table["council-close"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["council-close"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params CouncilCloseParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.CouncilClose(ctx, params, emit, request)
+			return encodeReply(h.CouncilClose(ctx, params, emit, request))
 		}
 	}
 	if h.CouncilScores != nil {
-		table["council-scores"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["council-scores"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params CouncilScoresParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.CouncilScores(ctx, params, emit, request)
+			return encodeReply(h.CouncilScores(ctx, params, emit, request))
 		}
 	}
 	if h.Tile != nil {
-		table["tile"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["tile"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params TileParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.Tile(ctx, params, emit, request)
+			return encodeReply(h.Tile(ctx, params, emit, request))
 		}
 	}
 	if h.Tab != nil {
-		table["tab"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["tab"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params TabParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.Tab(ctx, params, emit, request)
+			return encodeReply(h.Tab(ctx, params, emit, request))
 		}
 	}
 	if h.AgentClosed != nil {
-		table["agent-closed"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["agent-closed"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params AgentClosedParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.AgentClosed(ctx, params, emit, request)
+			return encodeReply(h.AgentClosed(ctx, params, emit, request))
 		}
 	}
 	if h.AdoptAgent != nil {
-		table["adopt-agent"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["adopt-agent"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params AdoptAgentParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.AdoptAgent(ctx, params, emit, request)
+			return encodeReply(h.AdoptAgent(ctx, params, emit, request))
 		}
 	}
 	if h.Detach != nil {
-		table["detach"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["detach"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params DetachParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.Detach(ctx, params, emit, request)
+			return encodeReply(h.Detach(ctx, params, emit, request))
 		}
 	}
 	if h.Adopt != nil {
-		table["adopt"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["adopt"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params AdoptParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.Adopt(ctx, params, emit, request)
+			return encodeReply(h.Adopt(ctx, params, emit, request))
 		}
 	}
 	if h.Rename != nil {
-		table["rename"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["rename"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params RenameParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.Rename(ctx, params, emit, request)
+			return encodeReply(h.Rename(ctx, params, emit, request))
 		}
 	}
 	if h.Reap != nil {
-		table["reap"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["reap"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params ReapParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.Reap(ctx, params, emit, request)
+			return encodeReply(h.Reap(ctx, params, emit, request))
 		}
 	}
 	if h.ReapCandidates != nil {
-		table["reap-candidates"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["reap-candidates"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params ReapCandidatesParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.ReapCandidates(ctx, params, emit, request)
+			return encodeReply(h.ReapCandidates(ctx, params, emit, request))
 		}
 	}
 	if h.Reclaim != nil {
-		table["reclaim"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["reclaim"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params ReclaimParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.Reclaim(ctx, params, emit, request)
+			return encodeReply(h.Reclaim(ctx, params, emit, request))
 		}
 	}
 	if h.SetHandle != nil {
-		table["set-handle"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["set-handle"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params SetHandleParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.SetHandle(ctx, params, emit, request)
+			return encodeReply(h.SetHandle(ctx, params, emit, request))
 		}
 	}
 	if h.Spaces != nil {
-		table["spaces"] = func(ctx context.Context, _ json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
-			return h.Spaces(ctx, emit, request)
+		table["spaces"] = func(ctx context.Context, _ json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
+			return encodeReply(h.Spaces(ctx, emit, request))
 		}
 	}
 	if h.SpaceFocus != nil {
-		table["space-focus"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["space-focus"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params SpaceFocusParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.SpaceFocus(ctx, params, emit, request)
+			return encodeReply(h.SpaceFocus(ctx, params, emit, request))
 		}
 	}
 	if h.SpaceCreate != nil {
-		table["space-create"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["space-create"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params SpaceCreateParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.SpaceCreate(ctx, params, emit, request)
+			return encodeReply(h.SpaceCreate(ctx, params, emit, request))
 		}
 	}
 	if h.SpaceRename != nil {
-		table["space-rename"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["space-rename"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params SpaceRenameParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.SpaceRename(ctx, params, emit, request)
+			return encodeReply(h.SpaceRename(ctx, params, emit, request))
 		}
 	}
 	if h.SpaceDelete != nil {
-		table["space-delete"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["space-delete"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params SpaceDeleteParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.SpaceDelete(ctx, params, emit, request)
+			return encodeReply(h.SpaceDelete(ctx, params, emit, request))
 		}
 	}
 	if h.Grants != nil {
-		table["grants"] = func(ctx context.Context, _ json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
-			return h.Grants(ctx, emit, request)
+		table["grants"] = func(ctx context.Context, _ json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
+			return encodeReply(h.Grants(ctx, emit, request))
 		}
 	}
 	if h.Hosts != nil {
-		table["hosts"] = func(ctx context.Context, _ json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
-			return h.Hosts(ctx, emit, request)
+		table["hosts"] = func(ctx context.Context, _ json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
+			return encodeReply(h.Hosts(ctx, emit, request))
 		}
 	}
 	if h.HostCheck != nil {
-		table["host-check"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["host-check"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params HostCheckParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.HostCheck(ctx, params, emit, request)
+			return encodeReply(h.HostCheck(ctx, params, emit, request))
 		}
 	}
 	if h.HostForget != nil {
-		table["host-forget"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["host-forget"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params HostForgetParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.HostForget(ctx, params, emit, request)
+			return encodeReply(h.HostForget(ctx, params, emit, request))
 		}
 	}
 	if h.HostScan != nil {
-		table["host-scan"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["host-scan"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params HostScanParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.HostScan(ctx, params, emit, request)
+			return encodeReply(h.HostScan(ctx, params, emit, request))
 		}
 	}
 	if h.HostTrust != nil {
-		table["host-trust"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["host-trust"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params HostTrustParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.HostTrust(ctx, params, emit, request)
+			return encodeReply(h.HostTrust(ctx, params, emit, request))
 		}
 	}
 	if h.HostKey != nil {
-		table["host-key"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["host-key"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params HostKeyParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.HostKey(ctx, params, emit, request)
+			return encodeReply(h.HostKey(ctx, params, emit, request))
 		}
 	}
 	if h.HostAuthorize != nil {
-		table["host-authorize"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["host-authorize"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params HostAuthorizeParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.HostAuthorize(ctx, params, emit, request)
+			return encodeReply(h.HostAuthorize(ctx, params, emit, request))
 		}
 	}
 	if h.PeerAlive != nil {
-		table["peer-alive"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["peer-alive"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params PeerAliveParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.PeerAlive(ctx, params, emit, request)
+			return encodeReply(h.PeerAlive(ctx, params, emit, request))
 		}
 	}
 	if h.PeerDrive != nil {
-		table["peer-drive"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["peer-drive"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params PeerDriveParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.PeerDrive(ctx, params, emit, request)
+			return encodeReply(h.PeerDrive(ctx, params, emit, request))
 		}
 	}
 	if h.PeerRead != nil {
-		table["peer-read"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["peer-read"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params PeerReadParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.PeerRead(ctx, params, emit, request)
+			return encodeReply(h.PeerRead(ctx, params, emit, request))
 		}
 	}
 	if h.PeerQuestions != nil {
-		table["peer-questions"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["peer-questions"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params PeerQuestionsParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.PeerQuestions(ctx, params, emit, request)
+			return encodeReply(h.PeerQuestions(ctx, params, emit, request))
 		}
 	}
 	if h.PeerGrants != nil {
-		table["peer-grants"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["peer-grants"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params PeerGrantsParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.PeerGrants(ctx, params, emit, request)
+			return encodeReply(h.PeerGrants(ctx, params, emit, request))
 		}
 	}
 	if h.PeerGrant != nil {
-		table["peer-grant"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["peer-grant"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params PeerGrantParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.PeerGrant(ctx, params, emit, request)
+			return encodeReply(h.PeerGrant(ctx, params, emit, request))
 		}
 	}
 	if h.PeerStatus != nil {
-		table["peer-status"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["peer-status"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params PeerStatusParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.PeerStatus(ctx, params, emit, request)
+			return encodeReply(h.PeerStatus(ctx, params, emit, request))
 		}
 	}
 	if h.AgentRead != nil {
-		table["agent-read"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["agent-read"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params AgentReadParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.AgentRead(ctx, params, emit, request)
+			return encodeReply(h.AgentRead(ctx, params, emit, request))
 		}
 	}
 	if h.AgentPane != nil {
-		table["agent-pane"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["agent-pane"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params AgentPaneParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.AgentPane(ctx, params, emit, request)
+			return encodeReply(h.AgentPane(ctx, params, emit, request))
 		}
 	}
 	if h.AgentWait != nil {
-		table["agent-wait"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["agent-wait"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params AgentWaitParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.AgentWait(ctx, params, emit, request)
+			return encodeReply(h.AgentWait(ctx, params, emit, request))
 		}
 	}
 	if h.Reviews != nil {
-		table["reviews"] = func(ctx context.Context, _ json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
-			return h.Reviews(ctx, emit, request)
+		table["reviews"] = func(ctx context.Context, _ json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
+			return encodeReply(h.Reviews(ctx, emit, request))
 		}
 	}
 	if h.AgentWorktree != nil {
-		table["agent-worktree"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["agent-worktree"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params AgentWorktreeParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.AgentWorktree(ctx, params, emit, request)
+			return encodeReply(h.AgentWorktree(ctx, params, emit, request))
 		}
 	}
 	if h.PeerWorktree != nil {
-		table["peer-worktree"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["peer-worktree"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params PeerWorktreeParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.PeerWorktree(ctx, params, emit, request)
+			return encodeReply(h.PeerWorktree(ctx, params, emit, request))
 		}
 	}
 	if h.EndStreams != nil {
-		table["end-streams"] = func(ctx context.Context, _ json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
-			return h.EndStreams(ctx, emit, request)
+		table["end-streams"] = func(ctx context.Context, _ json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
+			return encodeReply(h.EndStreams(ctx, emit, request))
 		}
 	}
 	if h.AttachScreen != nil {
-		table["attach-screen"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["attach-screen"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params AttachScreenParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.AttachScreen(ctx, params, emit, request)
+			return encodeReply(h.AttachScreen(ctx, params, emit, request))
 		}
 	}
 	if h.PeerAttachScreen != nil {
-		table["peer-attach-screen"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["peer-attach-screen"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params PeerAttachScreenParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.PeerAttachScreen(ctx, params, emit, request)
+			return encodeReply(h.PeerAttachScreen(ctx, params, emit, request))
 		}
 	}
 	if h.ScreenInput != nil {
-		table["screen-input"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["screen-input"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params ScreenInputParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.ScreenInput(ctx, params, emit, request)
+			return encodeReply(h.ScreenInput(ctx, params, emit, request))
 		}
 	}
 	if h.ScreenResize != nil {
-		table["screen-resize"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["screen-resize"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params ScreenResizeParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.ScreenResize(ctx, params, emit, request)
+			return encodeReply(h.ScreenResize(ctx, params, emit, request))
 		}
 	}
 	if h.ScreenDetach != nil {
-		table["screen-detach"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["screen-detach"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params ScreenDetachParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.ScreenDetach(ctx, params, emit, request)
+			return encodeReply(h.ScreenDetach(ctx, params, emit, request))
 		}
 	}
 	if h.Grant != nil {
-		table["grant"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["grant"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params GrantParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.Grant(ctx, params, emit, request)
+			return encodeReply(h.Grant(ctx, params, emit, request))
 		}
 	}
 	if h.GrantChallenge != nil {
-		table["grant-challenge"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["grant-challenge"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params GrantChallengeParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.GrantChallenge(ctx, params, emit, request)
+			return encodeReply(h.GrantChallenge(ctx, params, emit, request))
 		}
 	}
 	if h.GrantTest != nil {
-		table["grant-test"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["grant-test"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params GrantTestParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.GrantTest(ctx, params, emit, request)
+			return encodeReply(h.GrantTest(ctx, params, emit, request))
 		}
 	}
 	if h.GrantSigned != nil {
-		table["grant-signed"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["grant-signed"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params GrantSignedParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.GrantSigned(ctx, params, emit, request)
+			return encodeReply(h.GrantSigned(ctx, params, emit, request))
 		}
 	}
 	if h.GrantSigner != nil {
-		table["grant-signer"] = func(ctx context.Context, _ json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
-			return h.GrantSigner(ctx, emit, request)
+		table["grant-signer"] = func(ctx context.Context, _ json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
+			return encodeReply(h.GrantSigner(ctx, emit, request))
 		}
 	}
 	if h.GrantSignerSet != nil {
-		table["grant-signer-set"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["grant-signer-set"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params GrantSignerSetParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.GrantSignerSet(ctx, params, emit, request)
+			return encodeReply(h.GrantSignerSet(ctx, params, emit, request))
 		}
 	}
 	if h.QueueList != nil {
-		table["queue-list"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["queue-list"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params QueueListParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.QueueList(ctx, params, emit, request)
+			return encodeReply(h.QueueList(ctx, params, emit, request))
 		}
 	}
 	if h.QueueCancel != nil {
-		table["queue-cancel"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["queue-cancel"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params QueueCancelParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.QueueCancel(ctx, params, emit, request)
+			return encodeReply(h.QueueCancel(ctx, params, emit, request))
 		}
 	}
 	if h.QueueEdit != nil {
-		table["queue-edit"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["queue-edit"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params QueueEditParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.QueueEdit(ctx, params, emit, request)
+			return encodeReply(h.QueueEdit(ctx, params, emit, request))
 		}
 	}
 	if h.QueueTakeOn != nil {
-		table["queue-take-on"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["queue-take-on"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params QueueTakeOnParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.QueueTakeOn(ctx, params, emit, request)
+			return encodeReply(h.QueueTakeOn(ctx, params, emit, request))
 		}
 	}
 	if h.QueueReap != nil {
-		table["queue-reap"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["queue-reap"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params QueueReapParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.QueueReap(ctx, params, emit, request)
+			return encodeReply(h.QueueReap(ctx, params, emit, request))
 		}
 	}
 	if h.QueueIntake != nil {
-		table["queue-intake"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["queue-intake"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params QueueIntakeParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.QueueIntake(ctx, params, emit, request)
+			return encodeReply(h.QueueIntake(ctx, params, emit, request))
 		}
 	}
 	if h.Clean != nil {
-		table["clean"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["clean"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params CleanParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.Clean(ctx, params, emit, request)
+			return encodeReply(h.Clean(ctx, params, emit, request))
 		}
 	}
 	if h.Fleet != nil {
-		table["fleet"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["fleet"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params FleetParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.Fleet(ctx, params, emit, request)
+			return encodeReply(h.Fleet(ctx, params, emit, request))
 		}
 	}
 	if h.Capacity != nil {
-		table["capacity"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["capacity"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params CapacityParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.Capacity(ctx, params, emit, request)
+			return encodeReply(h.Capacity(ctx, params, emit, request))
 		}
 	}
 	if h.Runs != nil {
-		table["runs"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["runs"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params RunsParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.Runs(ctx, params, emit, request)
+			return encodeReply(h.Runs(ctx, params, emit, request))
 		}
 	}
 	if h.Run != nil {
-		table["run"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["run"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params RunParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.Run(ctx, params, emit, request)
+			return encodeReply(h.Run(ctx, params, emit, request))
 		}
 	}
 	if h.AgentStatus != nil {
-		table["agent-status"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["agent-status"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params AgentStatusParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.AgentStatus(ctx, params, emit, request)
+			return encodeReply(h.AgentStatus(ctx, params, emit, request))
 		}
 	}
 	if h.ProcessLive != nil {
-		table["process-live"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["process-live"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params ProcessLiveParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.ProcessLive(ctx, params, emit, request)
+			return encodeReply(h.ProcessLive(ctx, params, emit, request))
 		}
 	}
 	if h.ResolveTarget != nil {
-		table["resolve-target"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["resolve-target"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params ResolveTargetParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.ResolveTarget(ctx, params, emit, request)
+			return encodeReply(h.ResolveTarget(ctx, params, emit, request))
 		}
 	}
 	if h.Self != nil {
-		table["self"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["self"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params SelfParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.Self(ctx, params, emit, request)
+			return encodeReply(h.Self(ctx, params, emit, request))
 		}
 	}
 	if h.ResolveLifecycle != nil {
-		table["resolve-lifecycle"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["resolve-lifecycle"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params ResolveLifecycleParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.ResolveLifecycle(ctx, params, emit, request)
+			return encodeReply(h.ResolveLifecycle(ctx, params, emit, request))
 		}
 	}
 	if h.CloseTargets != nil {
-		table["close-targets"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["close-targets"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params CloseTargetsParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.CloseTargets(ctx, params, emit, request)
+			return encodeReply(h.CloseTargets(ctx, params, emit, request))
 		}
 	}
 	if h.OwnedAgents != nil {
-		table["owned-agents"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["owned-agents"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params OwnedAgentsParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.OwnedAgents(ctx, params, emit, request)
+			return encodeReply(h.OwnedAgents(ctx, params, emit, request))
 		}
 	}
 	if h.Orphans != nil {
-		table["orphans"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["orphans"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params OrphansParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.Orphans(ctx, params, emit, request)
+			return encodeReply(h.Orphans(ctx, params, emit, request))
 		}
 	}
 	if h.Orchs != nil {
-		table["orchs"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["orchs"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params OrchsParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.Orchs(ctx, params, emit, request)
+			return encodeReply(h.Orchs(ctx, params, emit, request))
 		}
 	}
 	if h.OrchPair != nil {
-		table["orch-pair"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["orch-pair"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params OrchPairParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.OrchPair(ctx, params, emit, request)
+			return encodeReply(h.OrchPair(ctx, params, emit, request))
 		}
 	}
 	if h.OrchUnpair != nil {
-		table["orch-unpair"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["orch-unpair"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params OrchUnpairParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.OrchUnpair(ctx, params, emit, request)
+			return encodeReply(h.OrchUnpair(ctx, params, emit, request))
 		}
 	}
 	if h.MailText != nil {
-		table["mail-text"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["mail-text"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params MailTextParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.MailText(ctx, params, emit, request)
+			return encodeReply(h.MailText(ctx, params, emit, request))
 		}
 	}
 	if h.Question != nil {
-		table["question"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["question"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params QuestionParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.Question(ctx, params, emit, request)
+			return encodeReply(h.Question(ctx, params, emit, request))
 		}
 	}
 	if h.DropQuestion != nil {
-		table["drop-question"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["drop-question"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params DropQuestionParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.DropQuestion(ctx, params, emit, request)
+			return encodeReply(h.DropQuestion(ctx, params, emit, request))
 		}
 	}
 	if h.AwaitAnswer != nil {
-		table["await-answer"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["await-answer"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params AwaitAnswerParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.AwaitAnswer(ctx, params, emit, request)
+			return encodeReply(h.AwaitAnswer(ctx, params, emit, request))
 		}
 	}
 	if h.AwaitPushes != nil {
-		table["await-pushes"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["await-pushes"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params AwaitPushesParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.AwaitPushes(ctx, params, emit, request)
+			return encodeReply(h.AwaitPushes(ctx, params, emit, request))
 		}
 	}
 	if h.Questions != nil {
-		table["questions"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["questions"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params QuestionsParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.Questions(ctx, params, emit, request)
+			return encodeReply(h.Questions(ctx, params, emit, request))
 		}
 	}
 	if h.Ack != nil {
-		table["ack"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["ack"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params AckParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.Ack(ctx, params, emit, request)
+			return encodeReply(h.Ack(ctx, params, emit, request))
 		}
 	}
 	if h.ControlOutcome != nil {
-		table["control-outcome"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["control-outcome"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params ControlOutcomeParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.ControlOutcome(ctx, params, emit, request)
+			return encodeReply(h.ControlOutcome(ctx, params, emit, request))
 		}
 	}
 	if h.Reload != nil {
-		table["reload"] = func(ctx context.Context, _ json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
-			return h.Reload(ctx, emit, request)
+		table["reload"] = func(ctx context.Context, _ json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
+			return encodeReply(h.Reload(ctx, emit, request))
 		}
 	}
 	if h.UpdateCheck != nil {
-		table["update-check"] = func(ctx context.Context, _ json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
-			return h.UpdateCheck(ctx, emit, request)
+		table["update-check"] = func(ctx context.Context, _ json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
+			return encodeReply(h.UpdateCheck(ctx, emit, request))
 		}
 	}
 	if h.Update != nil {
-		table["update"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["update"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params UpdateParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.Update(ctx, params, emit, request)
+			return encodeReply(h.Update(ctx, params, emit, request))
 		}
 	}
 	if h.RegisterSession != nil {
-		table["register-session"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["register-session"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params RegisterSessionParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.RegisterSession(ctx, params, emit, request)
+			return encodeReply(h.RegisterSession(ctx, params, emit, request))
 		}
 	}
 	if h.ClaimIdentity != nil {
-		table["claim-identity"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["claim-identity"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params ClaimIdentityParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.ClaimIdentity(ctx, params, emit, request)
+			return encodeReply(h.ClaimIdentity(ctx, params, emit, request))
 		}
 	}
 	if h.PeerHello != nil {
-		table["peer-hello"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (any, error) {
+		table["peer-hello"] = func(ctx context.Context, raw json.RawMessage, emit types.RpcEventEmitter, request types.RpcRequestContext) (json.RawMessage, error) {
 			var params PeerHelloParams
 			if err := json.Unmarshal(raw, &params); err != nil {
 				return nil, err
 			}
-			return h.PeerHello(ctx, params, emit, request)
+			return encodeReply(h.PeerHello(ctx, params, emit, request))
 		}
 	}
 	return table
+}
+
+// encodeReply encodes a handler's typed result as the reply's bytes.
+func encodeReply[R any](result R, err error) (json.RawMessage, error) {
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(result)
+}
+
+// noReply is the reply of a method that answers nothing: null.
+func noReply(err error) (json.RawMessage, error) {
+	if err != nil {
+		return nil, err
+	}
+	return json.RawMessage("null"), nil
 }
 
 // Call is one request to orchd: a method, the params it takes, and the result R it answers with.

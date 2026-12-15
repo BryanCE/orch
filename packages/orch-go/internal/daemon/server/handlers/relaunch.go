@@ -346,7 +346,7 @@ func relaunchInPlace(ctx context.Context, state *server.DaemonState, agent types
 	if err != nil {
 		return nil, err
 	}
-	if _, err := Reclaim(ctx, db, wire.ReclaimParams{Target: key, Relaunch: &planned.relaunch}); err != nil {
+	if err := reclaimAgent(ctx, state, key, &planned.relaunch); err != nil {
 		return nil, err
 	}
 	if err := server.RelaunchPlace(ctx, state, agent, server.RelaunchTarget{Role: role, Handle: handle}, planned.argv, opts); err != nil {
@@ -402,7 +402,7 @@ func restartAttached(ctx context.Context, state *server.DaemonState, agent types
 		return nil, err
 	}
 	command := session.ShellCommand(types.ShellDialectPosix, prepared.Program())
-	if _, err := Reclaim(ctx, db, wire.ReclaimParams{Target: key, Relaunch: &plan.relaunch}); err != nil {
+	if err := reclaimAgent(ctx, state, key, &plan.relaunch); err != nil {
 		return nil, err
 	}
 	if err := server.RelaunchTerminal(ctx, state, agent, quitText, prepared.Program(), prepared.Opts()); err != nil {
@@ -496,7 +496,7 @@ func restartHere(ctx context.Context, state *server.DaemonState, agent types.Her
 			return nil, fmt.Errorf("cannot relaunch %s on another harness or model: its environment takes no input. Close it and spawn again.", key)
 		}
 		// The relaunched harness claims the row afresh, so the old claim goes first.
-		if _, err := Reclaim(ctx, db, wire.ReclaimParams{Target: key}); err != nil {
+		if err := reclaimAgent(ctx, state, key, nil); err != nil {
 			return nil, err
 		}
 		return verbAndAwaitBridge(ctx, state, agent, types.LifecycleVerbRestart, nil)
@@ -516,7 +516,7 @@ func restartHere(ctx context.Context, state *server.DaemonState, agent types.Her
 		reason := fmt.Sprintf("agent did not exit after %s - skipping relaunch", quitText)
 		return outcomeOf(ctx, state, agent, orchd.LifecycleOutcome{Ok: false, Reason: &reason, Command: &planned.command})
 	}
-	if _, err := Reclaim(ctx, db, wire.ReclaimParams{Target: key, Relaunch: &planned.relaunch}); err != nil {
+	if err := reclaimAgent(ctx, state, key, &planned.relaunch); err != nil {
 		return nil, err
 	}
 	if err := pane.Input.Submit(ctx, pane.Handle, line); err != nil {
@@ -574,7 +574,7 @@ func ApplyLifecycle(ctx context.Context, state *server.DaemonState, params wire.
 				return orchd.LifecycleOutcome{}, err
 			}
 			if answer.Relaunched != nil {
-				if _, err := Reclaim(ctx, state.Store.Get(), wire.ReclaimParams{Target: target, Relaunch: answer.Relaunched}); err != nil {
+				if err := reclaimAgent(ctx, state, target, answer.Relaunched); err != nil {
 					return orchd.LifecycleOutcome{}, err
 				}
 			}

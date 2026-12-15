@@ -140,7 +140,7 @@ type callerFacts struct {
 	environment claimedEnvironment
 }
 
-func getCallerFacts(ctx context.Context, backends *registry.Registry, db *store.Store, claim orchd.SessionClaim, daemonToken string) (callerFacts, error) {
+func getCallerFacts(ctx context.Context, backends *registry.Registry, db *store.Store, claim orchd.SessionClaim, daemonToken string, clock func() time.Time) (callerFacts, error) {
 	if claim.Token != daemonToken {
 		return callerFacts{}, client.NewRpcError("IDENTITY_REQUIRED", "identity RPC requires the daemon token")
 	}
@@ -157,7 +157,7 @@ func getCallerFacts(ctx context.Context, backends *registry.Registry, db *store.
 	if err != nil {
 		return callerFacts{}, err
 	}
-	plexer := backends.DetectPlexer(ctx, shared.PlexerEnv(claim.PlexerEnv), time.Now, run.Exec)
+	plexer := backends.DetectPlexer(ctx, shared.PlexerEnv(claim.PlexerEnv), clock, run.Exec)
 	return callerFacts{claim: claim, verified: verified, harness: harness, cwd: cwd, environment: claimedEnvironmentFor(claim, host, plexer)}, nil
 }
 
@@ -179,7 +179,7 @@ func enclosingIdentity(ctx context.Context, db *store.Store, id string) (orchd.R
 // RegisterSession resolves a caller that registers this session with orchd.
 func RegisterSession(ctx context.Context, state *DaemonState, params orchd.SessionClaim, daemonToken string, logger types.Logger) (orchd.RegisteredSession, error) {
 	db := state.Store.Get()
-	facts, err := getCallerFacts(ctx, state.Backends, db, params, daemonToken)
+	facts, err := getCallerFacts(ctx, state.Backends, db, params, daemonToken, state.Clock)
 	if err != nil {
 		return orchd.RegisteredSession{}, err
 	}
@@ -244,7 +244,7 @@ func ClaimIdentity(ctx context.Context, state *DaemonState, params wire.ClaimIde
 		Cwd: params.Cwd, Harness: params.Harness, Label: params.Label, Pid: params.Pid, PlexerEnv: params.PlexerEnv,
 		SessionToken: orchd.PatchSet(sessionToken), Space: params.Space, Token: params.Token,
 	}
-	facts, err := getCallerFacts(ctx, state.Backends, db, claim, daemonToken)
+	facts, err := getCallerFacts(ctx, state.Backends, db, claim, daemonToken, state.Clock)
 	if err != nil {
 		return orchd.ClaimIdentityResult{}, err
 	}
@@ -256,7 +256,7 @@ func ClaimIdentity(ctx context.Context, state *DaemonState, params wire.ClaimIde
 	if token == nil {
 		return orchd.ClaimIdentityResult{}, client.NewRpcError("IDENTITY_REQUIRED", "claim-identity requires a session token")
 	}
-	result, err := db.ClaimAgent(ctx, id, *token, time.Now().UnixMilli())
+	result, err := db.ClaimAgent(ctx, id, *token, state.Clock().UnixMilli())
 	if err != nil {
 		return orchd.ClaimIdentityResult{}, err
 	}

@@ -312,7 +312,7 @@ func ConveneCouncil(ctx context.Context, state *server.DaemonState, deps spawnin
 	for index, agent := range spawned.Agents {
 		members[index] = types.CouncilMember{AgentId: agent.Key, Name: agent.Name}
 	}
-	record := types.CouncilRecord{Id: id, Name: params.Name, Directory: directory, ConvenedBy: convenedBy, Scale: float64(scale), ConvenedAt: time.Now().UnixMilli(), ClosedAt: nil}
+	record := types.CouncilRecord{Id: id, Name: params.Name, Directory: directory, ConvenedBy: convenedBy, Scale: float64(scale), ConvenedAt: state.Clock().UnixMilli(), ClosedAt: nil}
 	if err := db.InsertCouncil(ctx, record, members); err != nil {
 		return none, err
 	}
@@ -404,7 +404,7 @@ func CouncilRound(ctx context.Context, state *server.DaemonState, params wire.Co
 			return accepted{}, err
 		}
 		result := accepted{ID: taken.Id, Ack: taken.Ack}
-		if err := db.AskReview(ctx, store.ReviewRequest{DispatchID: result.ID, CouncilID: council.Id, Round: round, Member: member.Name, AskedAt: time.Now().UnixMilli()}); err != nil {
+		if err := db.AskReview(ctx, store.ReviewRequest{DispatchID: result.ID, CouncilID: council.Id, Round: round, Member: member.Name, AskedAt: state.Clock().UnixMilli()}); err != nil {
 			return accepted{}, err
 		}
 		return result, nil
@@ -554,7 +554,7 @@ func CloseCouncilNamed(ctx context.Context, state *server.DaemonState, params wi
 		}
 		closed = append(closed, seat.Member.Name)
 	}
-	if err := dbOf(state).CloseCouncil(ctx, council.Id, time.Now().UnixMilli()); err != nil {
+	if err := dbOf(state).CloseCouncil(ctx, council.Id, state.Clock().UnixMilli()); err != nil {
 		return none, err
 	}
 	state.Wake.Wake()

@@ -57,6 +57,7 @@ func TestHostLinkGreetingRefusalParity(t *testing.T) {
 			Events:   func(types.LinkedHost, types.NotifyEvent) {},
 			Agents:   func(types.LinkedHost, []orchd.StatusRow, int64) {},
 			Changed:  func(string) {},
+			Now:      func() time.Time { return time.UnixMilli(0) },
 			Spawn: func(types.OrchDir, types.HostSettings, types.OrchSettingsLinks, []string) (linkProcess, error) {
 				return process, nil
 			},

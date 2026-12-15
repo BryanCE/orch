@@ -63,7 +63,7 @@ func lockSettings(waitMs int64) LockSettings {
 func noPublish(orchd.NotifyEvent) {}
 
 func testLockCommand(ctx context.Context, db *store.Store, book *presence.Book, liveness *processplace.Liveness, settings LockSettings, params LockRequest, hold bool, publish lockPublish) (wire.CommandLockResult, error) {
-	state := &server.DaemonState{Wake: server.CreateWakeSignal(), Liveness: liveness}
+	state := &server.DaemonState{Wake: server.CreateWakeSignal(), Liveness: liveness, Clock: time.Now}
 	return LockCommand(state, ctx, db, book, settings, params, hold, publish)
 }
 
@@ -74,7 +74,7 @@ func holderRequest(t *testing.T, pid int, command string) LockRequest {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return LockRequest{Command: command, Cwd: "/repo", Process: process, WaitingSince: float64(time.Now().UnixMilli()), Held: []string{}}
+	return LockRequest{Command: command, Cwd: "/repo", Process: process, WaitingSince: types.Millis(time.Now()), Held: []string{}}
 }
 
 // testHolder is the test process, a live `bun test` holder on this host.
@@ -90,7 +90,7 @@ func testCaller(t *testing.T) LockRequest {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return LockRequest{Command: "bun test", Cwd: "/repo", Process: process, WaitingSince: float64(time.Now().UnixMilli()), Held: []string{}}
+	return LockRequest{Command: "bun test", Cwd: "/repo", Process: process, WaitingSince: types.Millis(time.Now()), Held: []string{}}
 }
 
 // holdLock asks for the lock with hold set, in its own goroutine, and returns the channel of its reply.

@@ -5,6 +5,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/servertest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
 	"testing"
+	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/link"
@@ -24,6 +25,7 @@ func hostTestState(t *testing.T) (context.Context, *server.DaemonState) {
 		Store:    state.Store.Get(),
 		Settings: func() types.GlobalSettings { return types.GlobalSettings{} },
 		Logger:   logtest.Discard{},
+		Now:      func() time.Time { return time.UnixMilli(0) },
 	})
 	t.Cleanup(state.Hosts.CloseAll)
 	return ctx, state

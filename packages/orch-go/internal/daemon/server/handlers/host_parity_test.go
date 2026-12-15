@@ -4,6 +4,7 @@ import (
 	"context"
 	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
 	"testing"
+	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/servertest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/link"
@@ -22,6 +23,7 @@ func TestHostParity(t *testing.T) {
 		Store:    state.Store.Get(),
 		Settings: func() types.GlobalSettings { return types.GlobalSettings{} },
 		Logger:   logtest.Discard{},
+		Now:      func() time.Time { return time.UnixMilli(0) },
 	})
 	t.Cleanup(state.Hosts.CloseAll)
 	for _, call := range calls {

@@ -172,8 +172,8 @@ type OpenFleetHomeRequest struct {
 
 // LeaseOptions contains the time and deliberate-steal options for a lease operation.
 type LeaseOptions struct {
-	Now   *int64 `json:"now,omitempty"`
-	Steal *bool  `json:"steal,omitempty"`
+	Now   int64 `json:"now"`
+	Steal *bool `json:"steal,omitempty"`
 }
 
 // PreparedAgent carries one agent between preparation phases.

@@ -568,7 +568,7 @@ func RunWorkLoop(ctx context.Context, state *DaemonState, options types.WorkOpti
 		if err != nil {
 			return err
 		}
-		nowMs := time.Now().UnixMilli()
+		nowMs := state.Clock().UnixMilli()
 		if interval := install.Retention.SweepIntervalMS; interval != nil && (!swept || nowMs-lastSweepAt >= *interval) {
 			lastSweepAt = nowMs
 			swept = true

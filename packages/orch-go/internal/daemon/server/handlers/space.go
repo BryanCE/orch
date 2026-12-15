@@ -6,7 +6,6 @@ package handlers
 import (
 	"context"
 	"fmt"
-	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn"
@@ -103,7 +102,7 @@ func CreateSpace(ctx context.Context, state *server.DaemonState, params wire.Spa
 	if err != nil {
 		return wire.SpaceCreateResult{}, err
 	}
-	if err := db.InsertSpace(ctx, id, params.Name, params.Actor, time.Now().UnixMilli()); err != nil {
+	if err := db.InsertSpace(ctx, id, params.Name, params.Actor, state.Clock().UnixMilli()); err != nil {
 		return wire.SpaceCreateResult{}, err
 	}
 	plexerID, home, err := homePlexer(state)

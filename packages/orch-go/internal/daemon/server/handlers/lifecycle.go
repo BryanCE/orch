@@ -241,7 +241,7 @@ func spawnDetached(ctx context.Context, state *server.DaemonState, adapter types
 	if err != nil {
 		return wire.SpawnHeadlessResult{}, err
 	}
-	if err := server.OpenLaunchRun(state, ctx, state.Store.Get(), key, prompt, time.Now().UnixMilli()); err != nil {
+	if err := server.OpenLaunchRun(state, ctx, state.Store.Get(), key, prompt, state.Clock().UnixMilli()); err != nil {
 		return wire.SpawnHeadlessResult{}, err
 	}
 	running, err := headless.Process().Running(ctx, handle)
@@ -380,7 +380,7 @@ func deliverAgentControl(ctx context.Context, state *server.DaemonState, agent t
 	if err != nil {
 		return nil, err
 	}
-	return dispatch.DeliverControl(ctx, state.Liveness, state.Backends, state.Directory, dbOf(state), state.Presence, state.Control, state.PackageRoot(), settings, state.Services.Models, agent, action, time.Now, run.Exec)
+	return dispatch.DeliverControl(ctx, state.Liveness, state.Backends, state.Directory, dbOf(state), state.Presence, state.Control, state.PackageRoot(), settings, state.Services.Models, agent, action, state.Clock, run.Exec)
 }
 
 // applyModel switches the model of an agent this orchd runs, ruled on already.
@@ -438,7 +438,7 @@ func closeAgent(ctx context.Context, state *server.DaemonState, params wire.Agen
 			closedBy = params.Actor
 		}
 	}
-	if err := db.EndAgent(ctx, key, time.Now().UnixMilli(), closedBy); err != nil {
+	if err := db.EndAgent(ctx, key, state.Clock().UnixMilli(), closedBy); err != nil {
 		return err
 	}
 	// The event is the TypeScript notify object, published as the notify union the server carries.
@@ -453,7 +453,7 @@ func closeAgent(ctx context.Context, state *server.DaemonState, params wire.Agen
 		Model:    nil,
 		OldState: oldState,
 		NewState: orchd.NotifyEventClosedNewStateClosed,
-		Ts:       time.Now().UTC().Format("2006-01-02T15:04:05.000Z"),
+		Ts:       state.Clock().UTC().Format("2006-01-02T15:04:05.000Z"),
 	})
 	if err != nil {
 		return err
@@ -519,7 +519,7 @@ func clearHere(ctx context.Context, state *server.DaemonState, agent types.HereA
 	if before != nil && before.State == "working" {
 		return wire.ClearSessionResult{}, fmt.Errorf("%s is mid-turn (working), so its session cannot be cleared. %s", name, abortHint(name))
 	}
-	sentAt := time.Now().UnixMilli()
+	sentAt := state.Clock().UnixMilli()
 	if err := db.ReclaimAgent(ctx, key); err != nil {
 		return wire.ClearSessionResult{}, err
 	}
@@ -573,29 +573,35 @@ func applyVerb(ctx context.Context, state *server.DaemonState, agent types.HereA
 }
 
 // Reclaim lets an agent's row be claimed afresh, and records the relaunch it is about to make.
-func Reclaim(ctx context.Context, db *store.Store, params wire.ReclaimParams) (wire.ReclaimResult, error) {
+func Reclaim(ctx context.Context, db *store.Store, params wire.ReclaimParams, now time.Time) (wire.ReclaimResult, error) {
 	if err := db.ReclaimAgent(ctx, params.Target); err != nil {
 		return wire.ReclaimResult{}, err
 	}
 	if relaunch := params.Relaunch; relaunch != nil {
-		now := time.Now().UnixMilli()
-		if err := db.SetHarness(ctx, params.Target, relaunch.HarnessId, now); err != nil {
+		at := now.UnixMilli()
+		if err := db.SetHarness(ctx, params.Target, relaunch.HarnessId, at); err != nil {
 			return wire.ReclaimResult{}, err
 		}
-		if err := db.SetExtension(ctx, params.Target, now, relaunch.Extension); err != nil {
+		if err := db.SetExtension(ctx, params.Target, at, relaunch.Extension); err != nil {
 			return wire.ReclaimResult{}, err
 		}
 		thinking := string(relaunch.Thinking)
-		if err := db.SetTuning(ctx, params.Target, now, types.TuningValues{Model: relaunch.Model, Thinking: &thinking}); err != nil {
+		if err := db.SetTuning(ctx, params.Target, at, types.TuningValues{Model: relaunch.Model, Thinking: &thinking}); err != nil {
 			return wire.ReclaimResult{}, err
 		}
 	}
 	return wire.ReclaimResult{Ok: true}, nil
 }
 
+// reclaimAgent frees an agent's row for its relaunched harness to claim, on the harness and tuning of relaunch when set.
+func reclaimAgent(ctx context.Context, state *server.DaemonState, key string, relaunch *orchd.Relaunch) error {
+	_, err := Reclaim(ctx, dbOf(state), wire.ReclaimParams{Target: key, Relaunch: relaunch}, state.Clock())
+	return err
+}
+
 // MoveHandle records that the pane moved; the agent did not become a different agent. The handle
 // is an interval on its own axis, so the old one closes and a new one opens.
-func MoveHandle(ctx context.Context, db *store.Store, params wire.SetHandleParams) (wire.SetHandleResult, error) {
+func MoveHandle(ctx context.Context, db *store.Store, params wire.SetHandleParams, now time.Time) (wire.SetHandleResult, error) {
 	view, err := db.AgentView(ctx, params.Target)
 	if err != nil {
 		return wire.SetHandleResult{}, err
@@ -608,7 +614,7 @@ func MoveHandle(ctx context.Context, db *store.Store, params wire.SetHandleParam
 	if err != nil {
 		return wire.SetHandleResult{}, err
 	}
-	if err := db.SetHandle(ctx, agent, time.Now().UnixMilli(), params.Handle); err != nil {
+	if err := db.SetHandle(ctx, agent, now.UnixMilli(), params.Handle); err != nil {
 		return wire.SetHandleResult{}, err
 	}
 	return wire.SetHandleResult{Ok: true}, nil
@@ -646,9 +652,9 @@ func RecordAgentQuestion(ctx context.Context, db *store.Store, params wire.Quest
 }
 
 // DropAgentQuestion drops a question an agent asked.
-func DropAgentQuestion(ctx context.Context, db *store.Store, params wire.DropQuestionParams) (wire.DropQuestionResult, error) {
+func DropAgentQuestion(ctx context.Context, db *store.Store, params wire.DropQuestionParams, now time.Time) (wire.DropQuestionResult, error) {
 	err := changeQuestion(ctx, db, params.AgentId, func() error {
-		return db.DropQuestion(ctx, params.QuestionId, time.Now().UnixMilli())
+		return db.DropQuestion(ctx, params.QuestionId, now.UnixMilli())
 	})
 	if err != nil {
 		return wire.DropQuestionResult{}, err

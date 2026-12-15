@@ -340,9 +340,9 @@ func AcceptStatusReport(state *DaemonState, ctx context.Context, orchDir types.O
 	if previous != nil && orchd.AgentState(previous.State).Valid() && orchd.AgentState(written.Current.State).Valid() && previous.State != written.Current.State {
 		var event orchd.NotifyEvent
 		if written.Current.State == "asking" {
-			event, err = askingEventFromRow(ctx, db, written.Current, agentstate.ParseAgentState(previous.State), 1, false, time.Now())
+			event, err = askingEventFromRow(ctx, db, written.Current, agentstate.ParseAgentState(previous.State), 1, false, time.UnixMilli(now))
 		} else {
-			event, err = TransitionEventFromRow(ctx, db, written.Current, agentstate.ParseAgentState(previous.State), orchd.TransitionState(written.Current.State), time.Now())
+			event, err = TransitionEventFromRow(ctx, db, written.Current, agentstate.ParseAgentState(previous.State), orchd.TransitionState(written.Current.State), time.UnixMilli(now))
 		}
 		if err != nil {
 			return ReportAccepted{}, err
@@ -668,7 +668,7 @@ func StartLivenessTick(state *DaemonState, ctx context.Context, orchDir types.Or
 			if entry.Liveness != "dead" {
 				continue
 			}
-			now := time.Now().UnixMilli()
+			now := state.Clock().UnixMilli()
 			exitedState, finishedAt := orchd.AgentState("exited"), float64(now)
 			written, err := WriteAgentState(state, ctx, db, row.AgentId, types.PlaceFreeStatusPatch{State: &exitedState, FinishedAt: orchd.PatchSet(finishedAt)}, now)
 			if err != nil {
@@ -687,14 +687,14 @@ func StartLivenessTick(state *DaemonState, ctx context.Context, orchDir types.Or
 		if err := ReleaseDeadHolders(ctx, state.Liveness, db); err != nil {
 			logger.Error("tick.liveness.failed", orchlog.Err(err))
 		}
-		ended, err := state.Presence.EndDeadAgents(ctx, time.Now().UnixMilli())
+		ended, err := state.Presence.EndDeadAgents(ctx, state.Clock().UnixMilli())
 		if err != nil {
 			return err
 		}
 		if len(ended) > 0 {
 			logger.Info("agents.ended", orchlog.Text("agents", strings.Join(ended, ",")))
 		}
-		reaped, err := state.Presence.ReapDeadAgentRecords(ctx, prompts, endedRowsMs(), time.Now().UnixMilli())
+		reaped, err := state.Presence.ReapDeadAgentRecords(ctx, prompts, endedRowsMs(), state.Clock().UnixMilli())
 		if err != nil {
 			return err
 		}

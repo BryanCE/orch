@@ -80,8 +80,8 @@ type HostLinkDeps struct {
 	Changed func(host string)
 	// Spawn starts the far process. Nil starts ssh.
 	Spawn linkSpawner
-	// Now is the wall clock in milliseconds. Nil reads the system clock.
-	Now func() int64
+	// Now is the clock of this orchd.
+	Now func() time.Time
 }
 
 // linkState is where a link stands. Greeting is set while synchronizing and up, Since once up,
@@ -193,10 +193,7 @@ func newHostLink(ctx context.Context, name string, host types.HostSettings, deps
 func ms(value int64) time.Duration { return time.Duration(value) * time.Millisecond }
 
 func (l *HostLink) now() int64 {
-	if l.deps.Now != nil {
-		return l.deps.Now()
-	}
-	return time.Now().UnixMilli()
+	return l.deps.Now().UnixMilli()
 }
 
 // Current returns where the link stands.

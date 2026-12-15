@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"strings"
-	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/agent"
 	"github.com/BryanCE/orch/packages/orch-go/internal/control"
@@ -42,14 +41,6 @@ func liveRecordedProcess(ctx context.Context, liveness *processplace.Liveness, d
 		return false, err
 	}
 	return liveness.AgentIsLive(ctx, types.AgentId(agentID), linked)
-}
-
-// leaseNow is the time a lease write is stamped with: the one given, or now.
-func leaseNow(opts types.LeaseOptions) int64 {
-	if opts.Now != nil {
-		return *opts.Now
-	}
-	return time.Now().UnixMilli()
 }
 
 // actorOrDie is the orch a lease verb acts as. A caller with no registered identity holds nothing.
@@ -158,7 +149,7 @@ func assertNotHeldByLiveForeignOrch(ctx context.Context, liveness *processplace.
 // that same lease, so detach is the only way out and must never be blocked by the thing it exists to
 // clear. C4: taking it from a LIVE orch is deliberate, and that is what --steal is.
 func detachAgent(ctx context.Context, liveness *processplace.Liveness, db *store.Store, target, orchID string, opts types.LeaseOptions) (wire.DetachResult, error) {
-	now := leaseNow(opts)
+	now := opts.Now
 	row, err := resolveTarget(ctx, db, target)
 	if err != nil {
 		return wire.DetachResult{}, err
@@ -190,7 +181,7 @@ func detachAgent(ctx context.Context, liveness *processplace.Liveness, db *store
 // live orch still holds. C5: this writes lease rows and nothing else, so the agent is not reset, not
 // re-attached, and loses no context.
 func AdoptAgent(ctx context.Context, liveness *processplace.Liveness, db *store.Store, target, orchID string, opts types.LeaseOptions) (adoptedAgent, error) {
-	now := leaseNow(opts)
+	now := opts.Now
 	row, err := resolveTarget(ctx, db, target)
 	if err != nil {
 		return adoptedAgent{}, err
@@ -423,7 +414,7 @@ func Detach(ctx context.Context, state *server.DaemonState, params wire.DetachPa
 	if err != nil {
 		return wire.DetachResult{}, err
 	}
-	return detachAgent(ctx, state.Liveness, state.Store.Get(), params.Target, actor, types.LeaseOptions{Steal: params.Steal})
+	return detachAgent(ctx, state.Liveness, state.Store.Get(), params.Target, actor, types.LeaseOptions{Now: state.Clock().UnixMilli(), Steal: params.Steal})
 }
 
 // Adopt adopts the named targets. `--all` adopts every orphan. A live holder's agent and a root (a
@@ -441,7 +432,7 @@ func Adopt(ctx context.Context, state *server.DaemonState, params wire.AdoptPara
 			return wire.AdoptResult{}, errors.New("adopt names its targets or asks for --all")
 		}
 		for _, target := range targets {
-			adopted, err := AdoptAgent(ctx, state.Liveness, db, target, orchID, types.LeaseOptions{Steal: params.Steal})
+			adopted, err := AdoptAgent(ctx, state.Liveness, db, target, orchID, types.LeaseOptions{Now: state.Clock().UnixMilli(), Steal: params.Steal})
 			if err != nil {
 				return wire.AdoptResult{}, err
 			}
@@ -462,7 +453,7 @@ func Adopt(ctx context.Context, state *server.DaemonState, params wire.AdoptPara
 			return wire.AdoptResult{}, err
 		}
 		if orphan {
-			adopted, err := AdoptAgent(ctx, state.Liveness, db, row.ID, orchID, types.LeaseOptions{})
+			adopted, err := AdoptAgent(ctx, state.Liveness, db, row.ID, orchID, types.LeaseOptions{Now: state.Clock().UnixMilli()})
 			if err != nil {
 				return wire.AdoptResult{}, err
 			}

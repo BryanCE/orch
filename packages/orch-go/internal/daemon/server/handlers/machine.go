@@ -5,7 +5,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"os"
 	"sync"
-	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/doctor"
@@ -173,7 +172,7 @@ func notifyTest(ctx context.Context, state *server.DaemonState, params wire.Noti
 		OldState: orchd.AgentStateWorking,
 		NewState: params.State,
 		Task:     &task,
-		Ts:       time.Now().UTC().Format("2006-01-02T15:04:05.000Z"),
+		Ts:       state.Clock().UTC().Format("2006-01-02T15:04:05.000Z"),
 	})
 	if err != nil {
 		return wire.NotifyTestResult{}, err

@@ -25,13 +25,13 @@ func (r storeRecords) RegisterSpawned(ctx context.Context, input types.SpawnRegi
 	return err
 }
 
-func (r storeRecords) RecordRelaunch(ctx context.Context, key string, process types.ProcessInstance, handle string) error {
+func (r storeRecords) RecordRelaunch(ctx context.Context, key string, process types.ProcessInstance, handle string, at time.Time) error {
 	db := r.db()
 	agent, err := processplace.PlaceHere(ctx, db, key)
 	if err != nil {
 		return err
 	}
-	now := time.Now().UnixMilli()
+	now := at.UnixMilli()
 	if err := db.RecordProcess(ctx, agent, now, process); err != nil {
 		return err
 	}

@@ -9,7 +9,6 @@ import (
 	"os"
 	"regexp"
 	"strconv"
-	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/control"
 	dispatch "github.com/BryanCE/orch/packages/orch-go/internal/control/dispatch"
@@ -87,7 +86,7 @@ func sessionMessageEvent(ctx context.Context, state *server.DaemonState, agent t
 		Host:       host,
 		NewState:   orchd.NotifyEventMessageNewStateMessage,
 		DispatchId: id,
-		Ts:         time.Now().UTC().Format("2006-01-02T15:04:05.000Z"),
+		Ts:         state.Clock().UTC().Format("2006-01-02T15:04:05.000Z"),
 		Mail:       orchd.NotifyMail{Id: id, From: mail.From, Text: mail.Text},
 	}
 	if view != nil {
@@ -741,7 +740,7 @@ func answerHere(ctx context.Context, state *server.DaemonState, agent types.Here
 	default:
 		return Accepted{}, fmt.Errorf("unknown control outcome %v", outcome)
 	}
-	settled, err := db.SettleQuestion(ctx, current.ID, text, time.Now().UnixMilli())
+	settled, err := db.SettleQuestion(ctx, current.ID, text, state.Clock().UnixMilli())
 	if err != nil {
 		return Accepted{}, err
 	}

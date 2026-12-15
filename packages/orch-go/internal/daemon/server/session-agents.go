@@ -217,7 +217,7 @@ func (events *sessionLinkEvents) guarded(what string, run func() error) {
 
 func (events *sessionLinkEvents) report(patch types.StatusPatch) {
 	events.guarded("status", func() error {
-		_, err := AcceptStatusReport(events.state, context.Background(), events.state.Directory, events.state.Store.Get(), events.state.Control, events.key, patch, publishTo(events.state), time.Now().UnixMilli())
+		_, err := AcceptStatusReport(events.state, context.Background(), events.state.Directory, events.state.Store.Get(), events.state.Control, events.key, patch, publishTo(events.state), events.state.Clock().UnixMilli())
 		return err
 	})
 }
@@ -261,7 +261,7 @@ func (events *sessionLinkEvents) OnTurnEnded(outcome types.TurnOutcome, text str
 	events.report(types.StatusPatch{State: &state, LastError: orchd.PatchSetOrKeep(outcome.Error), LastText: orchd.PatchSet(text), FinishedAt: orchd.PatchSet(finished)})
 	if outcome.State == orchd.AgentStateDone {
 		events.guarded("result", func() error {
-			_, err := AcceptResultReport(events.state, context.Background(), events.state.Directory, events.state.Store.Get(), events.key, types.ResultReport{Text: text, DispatchId: orchd.PatchSetOrKeep(events.dispatchID), FinishedAt: finished}, time.Now().UnixMilli())
+			_, err := AcceptResultReport(events.state, context.Background(), events.state.Directory, events.state.Store.Get(), events.key, types.ResultReport{Text: text, DispatchId: orchd.PatchSetOrKeep(events.dispatchID), FinishedAt: finished}, events.state.Clock().UnixMilli())
 			return err
 		})
 	}
@@ -276,7 +276,7 @@ func (events *sessionLinkEvents) OnAsk(ask types.SessionAsk) string {
 			ID:       id,
 			AgentID:  events.key,
 			Question: ask.Title,
-			AskedAt:  time.Now().UnixMilli(),
+			AskedAt:  events.state.Clock().UnixMilli(),
 			Options:  ask.Options,
 		}, false); err != nil {
 			return err
@@ -299,7 +299,7 @@ func (events *sessionLinkEvents) OnAsksSettled() {
 // OnAskDropped drops a question the session no longer asks.
 func (events *sessionLinkEvents) OnAskDropped(questionID string) {
 	events.guarded("question", func() error {
-		if err := events.state.Store.Get().DropQuestion(context.Background(), questionID, time.Now().UnixMilli()); err != nil {
+		if err := events.state.Store.Get().DropQuestion(context.Background(), questionID, events.state.Clock().UnixMilli()); err != nil {
 			return err
 		}
 		QuestionWaiters.Changed(events.key)
@@ -318,7 +318,7 @@ func (events *sessionLinkEvents) OnApplied(deliveryID string) {
 // OnOutcome records what an agent did with one control command.
 func (events *sessionLinkEvents) OnOutcome(outcome types.ControlOutcome) {
 	events.guarded("outcome", func() error {
-		return RecordControlOutcome(context.Background(), types.ControlOutcomeReport{ControlOutcome: outcome, Key: events.key}, events.state.Store.Get(), events.state.Presence, events.state.Control, time.Now)
+		return RecordControlOutcome(context.Background(), types.ControlOutcomeReport{ControlOutcome: outcome, Key: events.key}, events.state.Store.Get(), events.state.Presence, events.state.Control, events.state.Clock)
 	})
 }
 
@@ -360,7 +360,7 @@ func reportAttached(ctx context.Context, state *DaemonState, key string, link ty
 		return err
 	}
 	idle := orchd.AgentStateIdle
-	_, err = AcceptStatusReport(state, ctx, state.Directory, db, state.Control, key, types.StatusPatch{State: &idle, SessionId: orchd.PatchSet(sessionID), SessionPath: orchd.PatchSet(logPath)}, publishTo(state), time.Now().UnixMilli())
+	_, err = AcceptStatusReport(state, ctx, state.Directory, db, state.Control, key, types.StatusPatch{State: &idle, SessionId: orchd.PatchSet(sessionID), SessionPath: orchd.PatchSet(logPath)}, publishTo(state), state.Clock().UnixMilli())
 	return err
 }
 

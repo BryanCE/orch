@@ -111,6 +111,13 @@ func withStore[P, R any](state *server.DaemonState, handler func(ctx context.Con
 	}
 }
 
+// withStoreAt binds a handler that takes the store, the method's params and the time of the call.
+func withStoreAt[P, R any](state *server.DaemonState, handler func(ctx context.Context, db *store.Store, params P, now time.Time) (R, error)) func(context.Context, P, types.RpcEventEmitter, types.RpcRequestContext) (R, error) {
+	return func(ctx context.Context, params P, _ types.RpcEventEmitter, _ types.RpcRequestContext) (R, error) {
+		return handler(ctx, state.Store.Get(), params, state.Clock())
+	}
+}
+
 // withGrants binds a handler that takes the store, the global file's grant settings and the method's params.
 func withGrants[P, R any](state *server.DaemonState, handler func(ctx context.Context, state *server.DaemonState, settings types.GrantSettings, params P) (R, error)) func(context.Context, P, types.RpcEventEmitter, types.RpcRequestContext) (R, error) {
 	return func(ctx context.Context, params P, _ types.RpcEventEmitter, _ types.RpcRequestContext) (R, error) {
@@ -185,7 +192,7 @@ func RpcHandlers(state *server.DaemonState, facts launch.HostFacts) (types.RpcHa
 			result := wire.DaemonStatusResult{
 				Pid:       int64(os.Getpid()),
 				StartedAt: state.Boot.StartedAt.UTC().Format("2006-01-02T15:04:05.000Z"),
-				UptimeSec: time.Since(state.Boot.StartedAt).Milliseconds() / units.MSPerSecond,
+				UptimeSec: state.Clock().Sub(state.Boot.StartedAt).Milliseconds() / units.MSPerSecond,
 				CodeHash:  state.Boot.CodeHash,
 				Socket:    "unknown",
 				Held:      state.Held.Count(),
@@ -262,7 +269,7 @@ func RpcHandlers(state *server.DaemonState, facts launch.HostFacts) (types.RpcHa
 			if err != nil || ignored {
 				return wire.ReportStatusResult{Ok: true}, err
 			}
-			accepted, err := server.AcceptStatusReport(state, ctx, directory, state.Store.Get(), state.Control, params.Key, params.Status, publish, time.Now().UnixMilli())
+			accepted, err := server.AcceptStatusReport(state, ctx, directory, state.Store.Get(), state.Control, params.Key, params.Status, publish, state.Clock().UnixMilli())
 			return wire.ReportStatusResult{Ok: orchd.OkOk(accepted.Ok)}, err
 		},
 		ReportResult: func(ctx context.Context, params wire.ReportResultParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.ReportResultResult, error) {
@@ -271,7 +278,7 @@ func RpcHandlers(state *server.DaemonState, facts launch.HostFacts) (types.RpcHa
 			if err != nil || ignored {
 				return wire.ReportResultResult{Ok: true}, err
 			}
-			accepted, err := server.AcceptResultReport(state, ctx, directory, state.Store.Get(), params.Key, params.Result, time.Now().UnixMilli())
+			accepted, err := server.AcceptResultReport(state, ctx, directory, state.Store.Get(), params.Key, params.Result, state.Clock().UnixMilli())
 			return wire.ReportResultResult{Ok: orchd.OkOk(accepted.Ok)}, err
 		},
 		ReportPrompt: func(ctx context.Context, params wire.ReportPromptParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.ReportPromptResult, error) {
@@ -280,7 +287,7 @@ func RpcHandlers(state *server.DaemonState, facts launch.HostFacts) (types.RpcHa
 			if params.Delivery != nil {
 				delivery = &server.PromptDeliveryValue{Action: orchd.ReportPromptBodyDeliveryAction(params.Delivery.Action), Id: params.Delivery.Id}
 			}
-			accepted, err := server.AcceptPromptReport(state, ctx, directory, state.Store.Get(), state.Control, params.Key, params.Prompt, delivery, publish, time.Now().UnixMilli())
+			accepted, err := server.AcceptPromptReport(state, ctx, directory, state.Store.Get(), state.Control, params.Key, params.Prompt, delivery, publish, state.Clock().UnixMilli())
 			return wire.ReportPromptResult{Ok: orchd.OkOk(accepted.Ok)}, err
 		},
 		ReportHarnessEvent: func(ctx context.Context, params wire.ReportHarnessEventParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.ReportHarnessEventResult, error) {
@@ -373,8 +380,8 @@ func RpcHandlers(state *server.DaemonState, facts launch.HostFacts) (types.RpcHa
 		Rename:         withState(state, handlers.Rename),
 		Reap:           withState(state, handlers.Reap),
 		ReapCandidates: withState(state, handlers.ReapCandidateList),
-		Reclaim:        withStore(state, handlers.Reclaim),
-		SetHandle:      withStore(state, handlers.MoveHandle),
+		Reclaim:        withStoreAt(state, handlers.Reclaim),
+		SetHandle:      withStoreAt(state, handlers.MoveHandle),
 		Spaces: func(ctx context.Context, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.SpacesResult, error) {
 			return handlers.SpaceListings(ctx, state)
 		},
@@ -446,7 +453,7 @@ func RpcHandlers(state *server.DaemonState, facts launch.HostFacts) (types.RpcHa
 			return handlers.PeerGrants(ctx, state.Store.Get(), request)
 		}),
 		PeerGrant: withContext(state, func(ctx context.Context, state *server.DaemonState, params wire.PeerGrantParams, request types.RpcRequestContext) (wire.PeerGrantResult, error) {
-			return handlers.PeerGrant(ctx, state.Store.Get(), params, request, time.Now())
+			return handlers.PeerGrant(ctx, state.Store.Get(), params, request, state.Clock())
 		}),
 		PeerDrive: func(ctx context.Context, params wire.PeerDriveParams, _ types.RpcEventEmitter, request types.RpcRequestContext) (wire.PeerDriveResult, error) {
 			id := receiptID(request)
@@ -487,7 +494,7 @@ func RpcHandlers(state *server.DaemonState, facts launch.HostFacts) (types.RpcHa
 			if err != nil {
 				return wire.CleanResult{}, err
 			}
-			return handlers.CleanStore(ctx, directory, state.Store.Get(), state.Probe, state.Presence, state.Control, install.Worktrees, services.Logger, orchd.CleanBody{All: params.All, WorktreesIn: params.WorktreesIn}, time.Now(), run.Exec)
+			return handlers.CleanStore(ctx, directory, state.Store.Get(), state.Probe, state.Presence, state.Control, install.Worktrees, services.Logger, orchd.CleanBody{All: params.All, WorktreesIn: params.WorktreesIn}, state.Clock(), run.Exec)
 		},
 		Fleet:       withState(state, handlers.FleetSnapshot),
 		Capacity:    withState(state, handlers.CapacityOf),
@@ -512,7 +519,7 @@ func RpcHandlers(state *server.DaemonState, facts launch.HostFacts) (types.RpcHa
 			return wire.OrchsResult{Orchs: orchs}, err
 		}),
 		OrchPair: withStore(state, func(ctx context.Context, db *store.Store, params wire.OrchPairParams) (wire.OrchPairResult, error) {
-			return server.PairOrchs(ctx, db, params, time.Now)
+			return server.PairOrchs(ctx, db, params, state.Clock)
 		}),
 		OrchUnpair: withStore(state, server.UnpairOrchs),
 		MailText: withStore(state, func(ctx context.Context, db *store.Store, params wire.MailTextParams) (wire.MailTextResult, error) {
@@ -524,7 +531,7 @@ func RpcHandlers(state *server.DaemonState, facts launch.HostFacts) (types.RpcHa
 		}),
 		Question:     withStore(state, handlers.RecordAgentQuestion),
 		AwaitAnswer:  withStore(state, handlers.AwaitAnswer),
-		DropQuestion: withStore(state, handlers.DropAgentQuestion),
+		DropQuestion: withStoreAt(state, handlers.DropAgentQuestion),
 		Questions:    withState(state, handlers.ListPendingQuestions),
 		Ack: withState(state, func(ctx context.Context, state *server.DaemonState, params wire.AckParams) (wire.AckResult, error) {
 			acked, err := server.AckOutboxRow(ctx, state, params.Id)
@@ -546,7 +553,7 @@ func RpcHandlers(state *server.DaemonState, facts launch.HostFacts) (types.RpcHa
 				ControlOutcome: types.ControlOutcome{ID: params.Id, Command: params.Command, Requested: types.ControlRequested{Model: params.Requested.Model}, Applied: applied, Error: params.Error},
 				Key:            params.Key,
 			}
-			if err := server.RecordControlOutcome(ctx, report, db, state.Presence, state.Control, time.Now); err != nil {
+			if err := server.RecordControlOutcome(ctx, report, db, state.Presence, state.Control, state.Clock); err != nil {
 				return wire.ControlOutcomeResult{}, err
 			}
 			return wire.ControlOutcomeResult{Ok: true}, nil

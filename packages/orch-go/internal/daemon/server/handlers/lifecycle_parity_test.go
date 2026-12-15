@@ -17,7 +17,7 @@ func TestLifecycleParity(t *testing.T) {
 			switch call.Fn {
 			case "moveHandle":
 				params := parity.Arg[wire.SetHandleParams](t, call, 0)
-				got, err := MoveHandle(ctx, state.Store.Get(), params)
+				got, err := MoveHandle(ctx, state.Store.Get(), params, state.Clock())
 				parity.SameResult(t, call, got, err)
 			case "recordAgentQuestion":
 				params := parity.Arg[wire.QuestionParams](t, call, 0)

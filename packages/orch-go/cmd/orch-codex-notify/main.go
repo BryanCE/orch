@@ -20,14 +20,14 @@ import (
 )
 
 func main() {
-	if err := run(); err != nil {
+	if err := run(time.Now); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(orchd.ExitCodeFailure)
 	}
 }
 
 // run reports one Codex turn to orchd. A session with no agent credential, or no settings file, has nothing to report.
-func run() error {
+func run(now func() time.Time) error {
 	key, err := launch.LaunchCredentialValue(os.Getenv)
 	if err != nil {
 		return err
@@ -64,7 +64,7 @@ func run() error {
 		raw := os.Args[1]
 		output = &raw
 	}
-	report := codex.NotifyReports(output, codex.NotifySessionPath(os.Getenv), util.ProjectRoot(os.Getenv, cwd), time.Now().UnixMilli(), current.Daemon.ReportTextChars)
+	report := codex.NotifyReports(output, codex.NotifySessionPath(os.Getenv), util.ProjectRoot(os.Getenv, cwd), now().UnixMilli(), current.Daemon.ReportTextChars)
 	ctx := context.Background()
 	timeoutMs := current.Daemon.ReportTimeoutMS
 	status := orchd.StatusPatch{

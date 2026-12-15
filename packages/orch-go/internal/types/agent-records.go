@@ -1,6 +1,9 @@
 package types
 
-import "context"
+import (
+	"context"
+	"time"
+)
 
 // AgentRecords is what a backend reads and records about the agents it runs. orchd supplies it: a
 // backend never knows what holds the records.
@@ -8,7 +11,7 @@ type AgentRecords interface {
 	// RegisterSpawned records a new agent a backend started.
 	RegisterSpawned(ctx context.Context, input SpawnRegistration) error
 	// RecordRelaunch records a new process and handle for an agent the records already hold.
-	RecordRelaunch(ctx context.Context, key string, process ProcessInstance, handle string) error
+	RecordRelaunch(ctx context.Context, key string, process ProcessInstance, handle string, at time.Time) error
 	// RecordedHandle is the handle recorded for an agent that runs here, or nil when it has none.
 	RecordedHandle(ctx context.Context, agent HereAgent) (*string, error)
 	// PaneHandle is the handle of the pane an agent sits in on this machine under backend, or nil

@@ -7,7 +7,6 @@ import (
 	"context"
 	"fmt"
 	"math"
-	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
 	"github.com/BryanCE/orch/packages/orch-go/internal/control/dispatch"
@@ -79,7 +78,7 @@ func RelaunchPlace(ctx context.Context, state *DaemonState, agent types.HereAgen
 		if err != nil {
 			return err
 		}
-		now := time.Now().UnixMilli()
+		now := state.Clock().UnixMilli()
 		if err := db.RecordProcess(ctx, agent, now, launched.Process.ProcessInstance); err != nil {
 			return err
 		}

@@ -43,6 +43,7 @@ func OpenHome(ctx context.Context, state *DaemonState, request types.OpenHomeReq
 	}
 	err = recordSubjectHome(ctx, state.Store.Get(), guard, subjectHomeRecord{
 		subject: request.Subject, plexerID: request.PlexerId, handle: created.Coordinate, grant: request.Grant, actor: request.Actor,
+		at: state.Clock(),
 	})
 	if err != nil {
 		return types.CreatedHome[types.BackendHandle]{}, err
@@ -83,6 +84,7 @@ type subjectHomeRecord struct {
 	handle   string
 	grant    *types.GrantAction
 	actor    *string
+	at       time.Time
 }
 
 // recordSubjectHome records a home the caller's plexer opened. A home opened on a human's approval spends that
@@ -98,5 +100,5 @@ func recordSubjectHome(ctx context.Context, db *store.Store, guard types.Guard, 
 			return errors.New("the approval to open this home was already spent by another spawn; run the spawn again to ask for a new one")
 		}
 	}
-	return db.RecordHome(ctx, record.subject, record.plexerID, record.handle, time.Now().UnixMilli())
+	return db.RecordHome(ctx, record.subject, record.plexerID, record.handle, record.at.UnixMilli())
 }

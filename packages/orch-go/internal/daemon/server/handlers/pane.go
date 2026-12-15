@@ -3,7 +3,6 @@ package handlers
 import (
 	"context"
 	"fmt"
-	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
 	"github.com/BryanCE/orch/packages/orch-go/internal/control"
@@ -234,7 +233,7 @@ func movePane(ctx context.Context, state *server.DaemonState, agent types.HereAg
 	if err := home.Move(ctx, types.MoveRequest[types.PlacedHandle]{Handle: handle, Group: group, Split: split, Against: against, Label: action.Label}); err != nil {
 		return nil, err
 	}
-	if err := dbOf(state).SetHandle(ctx, agent, time.Now().UnixMilli(), fmt.Sprint(handle)); err != nil {
+	if err := dbOf(state).SetHandle(ctx, agent, state.Clock().UnixMilli(), fmt.Sprint(handle)); err != nil {
 		return nil, err
 	}
 	return group, nil

@@ -401,6 +401,7 @@ func StartDaemon(ctx context.Context, reg *settings.Registry, asMain bool) (*ser
 			return current
 		},
 		Logger: daemonServices.Logger,
+		Now:    clock,
 		Changed: func(string) {
 			probed, err := book.ProbeAllProcesses(ctx)
 			if err != nil {

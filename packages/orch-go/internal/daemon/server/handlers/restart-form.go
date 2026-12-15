@@ -7,13 +7,11 @@ import (
 	"context"
 	"fmt"
 	"sync"
-	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/held"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/launch"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -119,14 +117,14 @@ func swapProcess(ctx context.Context, state *server.DaemonState, agent types.Her
 		if err := endHeldProcess(ctx, state, agent); err != nil {
 			return err
 		}
-		if _, err := Reclaim(ctx, dbOf(state), wire.ReclaimParams{Target: key}); err != nil {
+		if err := reclaimAgent(ctx, state, key, nil); err != nil {
 			return err
 		}
 		if err := start(); err != nil {
 			return err
 		}
 		if form != nil {
-			return dbOf(state).SetForm(ctx, key, time.Now().UnixMilli(), *form)
+			return dbOf(state).SetForm(ctx, key, state.Clock().UnixMilli(), *form)
 		}
 		return nil
 	})

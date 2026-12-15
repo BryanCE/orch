@@ -371,13 +371,13 @@ func recordHeldAgent(ctx context.Context, records types.AgentRecords, adapter ty
 }
 
 // recordHeldProcess records a new process and handle for a held agent the store already holds.
-func recordHeldProcess(ctx context.Context, records types.AgentRecords, key string, pid int64) (backends.LaunchedAgent, error) {
+func recordHeldProcess(ctx context.Context, records types.AgentRecords, key string, pid int64, clock func() time.Time) (backends.LaunchedAgent, error) {
 	launched, err := launchedHere(ctx, pid)
 	if err != nil {
 		return backends.LaunchedAgent{}, err
 	}
 	process := types.ProcessInstance{Pid: launched.Process.Pid, StartToken: launched.Process.StartToken}
-	if err := records.RecordRelaunch(ctx, key, process, launched.Handle); err != nil {
+	if err := records.RecordRelaunch(ctx, key, process, launched.Handle, clock()); err != nil {
 		return backends.LaunchedAgent{}, err
 	}
 	return launched, nil
@@ -402,7 +402,7 @@ func RecordHeld(ctx context.Context, records types.AgentRecords, recording HeldR
 	case HeldRecordingNewAgent:
 		return recordHeldAgent(ctx, records, adapter, opts, key, pid, clock)
 	case HeldRecordingExistingAgent:
-		return recordHeldProcess(ctx, records, key, pid)
+		return recordHeldProcess(ctx, records, key, pid, clock)
 	default:
 		return backends.LaunchedAgent{}, fmt.Errorf("unknown held recording %s", string(recording))
 	}

@@ -72,7 +72,7 @@
     "-n",
     "15"
   ],
-  "run_width": 6,
+  "run_width": 4,
   "page_age_s": 10,
   "named_baselines": [
     "habits",

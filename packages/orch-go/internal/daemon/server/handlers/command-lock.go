@@ -75,7 +75,7 @@ func lockStateOf(ctx context.Context, book *presence.Book, agent string) (*orchd
 
 // moveAgent records the agent's lock state and publishes the move, with why in `reason`.
 func moveAgent(state *server.DaemonState, ctx context.Context, db *store.Store, agent string, from orchd.AgentState, to orchd.AgentState, reason string, publish lockPublish) error {
-	now := time.Now()
+	now := state.Clock()
 	write, err := server.WriteAgentState(state, ctx, db, agent, types.PlaceFreeStatusPatch{State: &to}, now.UnixMilli())
 	if err != nil {
 		return err
@@ -191,7 +191,7 @@ func LockCommand(state *server.DaemonState, ctx context.Context, db *store.Store
 		if !waiting {
 			return ruling, nil
 		}
-		waitedMs := time.Now().UnixMilli() - int64(params.WaitingSince)
+		waitedMs := state.Clock().UnixMilli() - int64(params.WaitingSince)
 		held, err := server.LockWaiters.SettledWithin(ctx, []string{pattern}, time.Duration(settings.LockWaitMs-waitedMs)*time.Millisecond, func() (bool, error) {
 			next, err := ruleLock(state, ctx, db, book, settings, params, publish)
 			if err != nil {
@@ -266,11 +266,11 @@ func ruleLock(state *server.DaemonState, ctx context.Context, db *store.Store, b
 			break
 		}
 	}
-	waitedMs := time.Now().UnixMilli() - int64(params.WaitingSince)
+	waitedMs := state.Clock().UnixMilli() - int64(params.WaitingSince)
 	if blocking != nil {
 		return blockedVerdict(state, ctx, db, book, settings.LockWaitMs, waitedMs, *blocking, agent, publish)
 	}
-	acquiredAt := time.Now().UnixMilli()
+	acquiredAt := state.Clock().UnixMilli()
 	taken := []store.CommandLockRow{}
 	for _, pattern := range wanted {
 		held := false

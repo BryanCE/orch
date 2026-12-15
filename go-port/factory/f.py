@@ -395,7 +395,7 @@ def run_in_cell(cause, folder, command):
                  f"When the piece compiles and those tests pass: {TOOL} land {cause['cell']}   (it puts the piece in the line), then end with your report.")
     run_slot()
     os.chdir(cell / folder)
-    os.execvp(command[0], command)
+    os.execvp("nice", ["nice", "-n", "15", *command])
 
 
 def rebase(cause):

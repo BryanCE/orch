@@ -19,6 +19,9 @@
     "packages/orch/scripts/check-*.ts"
   ],
   "check": [
+    "nice",
+    "-n",
+    "15",
     "bun",
     "check"
   ],

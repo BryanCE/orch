@@ -292,7 +292,7 @@ func installKey(ctx context.Context, services types.DaemonClient, host types.Hos
 	var output strings.Builder
 	view := commands.ScreenView{Key: key, Replace: false}
 	view.Open = func(send commands.ScreenSend, size commands.ScreenSize) {
-		send(commands.NewScreenRequest("host-authorize", wire.HostAuthorizeParams{Caller: commands.CallerParam(os.Getenv), Host: host, Key: key, Cols: int64(size.Cols), Rows: int64(size.Rows)}))
+		commands.SendCall(send, wire.HostAuthorizeCall(wire.HostAuthorizeParams{Caller: commands.CallerParam(os.Getenv), Host: host, Key: key, Cols: int64(size.Cols), Rows: int64(size.Rows)}))
 	}
 	view.Opened = func(orchd.AttachScreenResult) {}
 	view.Output = func(data string) { output.WriteString(data) }

@@ -94,24 +94,23 @@ type screenEnd struct {
 	Message string `json:"message,omitempty"`
 }
 
-// screenParams are the params of the requests a viewing connection sends.
-type screenParams interface {
-	wire.AttachScreenParams | wire.HostAuthorizeParams | wire.ScreenInputParams | wire.ScreenResizeParams
-}
-
-// screenRequest is one request on the viewing connection: a method and its params.
+// screenRequest is one request on the viewing connection: a method and its params as JSON.
 type screenRequest struct {
 	method string
-	params any
-}
-
-// NewScreenRequest is the request that calls method with params.
-func NewScreenRequest[P screenParams](method string, params P) screenRequest {
-	return screenRequest{method: method, params: params}
+	params json.RawMessage
 }
 
 // ScreenSend sends one request on the viewing connection.
 type ScreenSend func(request screenRequest)
+
+// SendCall sends call on the viewing connection. A call whose params will not encode is not sent.
+func SendCall[R any](send ScreenSend, call wire.Call[R]) {
+	params, err := wire.CallParams(call)
+	if err != nil {
+		return
+	}
+	send(screenRequest{method: call.Method(), params: params})
+}
 
 // CallerParam is the caller credential read from an environment, as orchd's requests carry it.
 func CallerParam(getenv func(string) string) orchd.Caller {
@@ -195,7 +194,7 @@ func attachTerminal(ctx context.Context, services types.DaemonClient, target str
 		Key:     key,
 		Replace: true,
 		Open: func(send ScreenSend, size ScreenSize) {
-			send(NewScreenRequest("attach-screen", wire.AttachScreenParams{Caller: CallerParam(os.Getenv), Key: key, Cols: int64(size.Cols), Rows: int64(size.Rows)}))
+			SendCall(send, wire.AttachScreenCall(wire.AttachScreenParams{Caller: CallerParam(os.Getenv), Key: key, Cols: int64(size.Cols), Rows: int64(size.Rows)}))
 		},
 		Opened: func(result orchd.AttachScreenResult) {
 			host, linked = result.Host, result.Linked
@@ -265,10 +264,6 @@ func ViewScreen(ctx context.Context, services types.DaemonClient, conn net.Conn,
 	done := make(chan screenEnd, 1)
 	stop := make(chan struct{})
 	send := func(request screenRequest) {
-		encodedParams, err := json.Marshal(request.params)
-		if err != nil {
-			return
-		}
 		mutex.Lock()
 		defer mutex.Unlock()
 		if closed {
@@ -276,7 +271,7 @@ func ViewScreen(ctx context.Context, services types.DaemonClient, conn net.Conn,
 		}
 		id := nextID
 		nextID++
-		_, _ = io.WriteString(conn, wire.EncodeRequest(id, request.method, encodedParams, nil))
+		_, _ = io.WriteString(conn, wire.EncodeRequest(id, request.method, request.params, nil))
 	}
 	finish := func(end screenEnd) {
 		mutex.Lock()
@@ -387,7 +382,7 @@ func ViewScreen(ctx context.Context, services types.DaemonClient, conn net.Conn,
 				var data string
 				data, pending = decodeUTF8(pending, forward)
 				if len(data) > 0 {
-					send(NewScreenRequest("screen-input", wire.ScreenInputParams{Key: key, Data: data}))
+					SendCall(send, wire.ScreenInputCall(wire.ScreenInputParams{Key: key, Data: data}))
 				}
 				if detached {
 					finish(screenEnd{Kind: "detached"})
@@ -408,7 +403,7 @@ func ViewScreen(ctx context.Context, services types.DaemonClient, conn net.Conn,
 		current := terminalSize(last)
 		if current != last {
 			last = current
-			send(NewScreenRequest("screen-resize", wire.ScreenResizeParams{Key: key, Cols: int64(current.Cols), Rows: int64(current.Rows)}))
+			SendCall(send, wire.ScreenResizeCall(wire.ScreenResizeParams{Key: key, Cols: int64(current.Cols), Rows: int64(current.Rows)}))
 		}
 	})
 	go func() {

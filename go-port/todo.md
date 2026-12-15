@@ -216,6 +216,13 @@ measure: grep -rnE 'float64\(time\.Now\(\)' packages/orch-go/internal --include=
 from: 24
 to: 1
 
+Shape:
+1. One clock type: `func() time.Time`. The two other seam types (`func() float64`, `func() int64`) become this type at each field and parameter: `types/daemon.go` `Now`, `types/command.go` `Now`, `types/core.go` `Now`, `Receipts`, `phaseClock`.
+2. One owner turns a time into the milliseconds that the wire and the store hold: one small function in `internal/types` (for example `Millis(at time.Time) float64`). Each `float64(time.Now().UnixMilli())` and each copy of that arithmetic calls it with a time that came in through a parameter.
+3. The roots build the clock one time and pass it down. The daemon root `orchd.StartDaemon` (`internal/daemon/server/orchd/orchd.go`) puts `time.Now` in the daemon state; a handler reads the clock of the state. The command root (`internal/commands/index/index.go`) puts it in the value that each command already receives; a command reads it there. Logic below the roots never calls `time.Now()` to stamp a record or to compare with a stored time.
+4. Stays: a `time.Now()` that only measures a wait or sets an I/O deadline (`time.Since`, `SetDeadline`, `context.WithTimeout`). That is not domain time.
+5. A test passes a fixed clock through the same parameter. No test patches a package variable.
+
 ### cause: json-test
 title: The JSON value test asserts the real answer
 point: internal/json/json-value_test.go: an agent replaced IsJsonValue(value) with the constant false. Read json-value.go and the TypeScript source, then put the real assertion back.

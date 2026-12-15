@@ -90,7 +90,7 @@ func governed[R any](call wire.Call[R], gov types.WriteGovernance) (wire.Call[R]
 	if gov.CrossSpace {
 		fields["crossSpace"] = json.RawMessage("true")
 	}
-	return call.Over(fields), nil
+	return call.Over(fields)
 }
 
 // requestTimeoutMs is the timeout a call uses when it names none: the daemon's request timeout setting.

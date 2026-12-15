@@ -19,5 +19,5 @@ func DefaultSettings(t testing.TB, dir string) types.SettingsManager {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return settings.InMemorySettingsManager(reg, &text, settings.ReportedSettingsPath(filepath.Join(dir, "settings.json")))
+	return settings.InMemorySettingsManager(reg, &text, types.SettingsFilePath(filepath.Join(dir, "settings.json")))
 }

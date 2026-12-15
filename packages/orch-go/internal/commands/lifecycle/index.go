@@ -4,7 +4,9 @@ package lifecycle
 import (
 	"context"
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
 	"os"
 	"strings"
 
@@ -70,7 +72,7 @@ func CmdWait(ctx context.Context, services types.Services, args []string) error 
 	if err != nil {
 		return err
 	}
-	waited, err := commands.ReadRpc(ctx, client, wire.AgentWaitCall(wire.AgentWaitParams{Caller: commands.CallerParam(os.Getenv), Target: resolved.Key, Until: until, TimeoutMs: int64(timeout)}), &callTimeout)
+	waited, err := commands.ReadRpc(ctx, client, wire.AgentWaitCall(wire.AgentWaitParams{Caller: identity.CallerCredential(os.Getenv), Target: resolved.Key, Until: until, TimeoutMs: int64(timeout)}), &callTimeout)
 	if err != nil {
 		return err
 	}
@@ -79,7 +81,7 @@ func CmdWait(ctx context.Context, services types.Services, args []string) error 
 		if waited.State != nil {
 			last = string(*waited.State)
 		}
-		return commands.Die(fmt.Sprintf("wait for %s %s \"%s\" timed out; its last state is %s.", name, util.ARROW, status, last))
+		return refusal.Die(fmt.Sprintf("wait for %s %s \"%s\" timed out; its last state is %s.", name, util.ARROW, status, last))
 	}
 	if asJSON {
 		commands.Print(orchjson.Text(struct {
@@ -164,7 +166,7 @@ func requireLifecycleTargets(ctx context.Context, services types.DaemonClient, v
 		return requiredTargets{}, err
 	}
 	if len(required.Targets) == 0 {
-		return requiredTargets{}, commands.Die(fmt.Sprintf("orch %s --all: you own no agents. Name the agent instead: orch %s <target>.", verb, verb))
+		return requiredTargets{}, refusal.Die(fmt.Sprintf("orch %s --all: you own no agents. Name the agent instead: orch %s <target>.", verb, verb))
 	}
 	return required, nil
 }

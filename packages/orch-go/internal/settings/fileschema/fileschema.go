@@ -53,10 +53,10 @@ func fileOf(document *schema.Value, name string) (file, error) {
 		return file{}, fmt.Errorf("fileschema: the embedded settings file schemas hold no %s schema", name)
 	}
 	checked := schema.New(root)
-	noFixedPath := schema.Check{Message: policy.FixedPathMessage, OK: func(command string) bool { return !policy.HasFixedPath(command) }}
+	noFixedPath := schema.Check{Message: policy.FixedPathMessage, OK: func(command string) bool { return !policy.FixedPathPattern.MatchString(command) }}
 	checked.Register(checkNoFixedPath, noFixedPath)
 	// A command pattern is a settings command first: the TypeScript schema refines one from the other.
-	checked.Register(checkCommandPattern, noFixedPath, schema.Check{Message: policy.CommandPatternMessage, OK: policy.IsCommandPattern})
+	checked.Register(checkCommandPattern, noFixedPath, schema.Check{Message: policy.CommandPatternMessage, OK: policy.CommandWords.MatchString})
 	checked.Register(checkHTTPURL, schema.Check{Message: httpURLMessage, OK: isHTTPURL})
 	checked.Register(checkRelativePath, schema.Check{Message: relativePathMessage, OK: func(value string) bool {
 		return isRelativePath(value, runtime.GOOS == "windows")

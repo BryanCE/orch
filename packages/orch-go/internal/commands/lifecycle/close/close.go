@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"os"
@@ -17,7 +18,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
-	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 // closeTargetWire is one target orchd answers to close-targets.
@@ -76,7 +76,7 @@ func closeEachTarget(ctx context.Context, services closeServices, targets []clos
 		name := target.Name
 		result := closeOne(ctx, services, target)
 		if result.Failure != nil {
-			failure := util.ErrorMessage(result.Failure)
+			failure := result.Failure.Error()
 			logger.Error("close.failed", orchlog.Text("target", target.Key), orchlog.TextOrNull("handle", handle), orchlog.Text("error", failure))
 			sweep.results = append(sweep.results, closeOutcome{Target: target.Key, Handle: handle, Outcome: "error", Error: &failure})
 			if !asJSON {
@@ -141,7 +141,7 @@ func reportClose(ctx context.Context, services closeServices, outcome closeSweep
 // CloseAgentQuietly closes one agent as another command's step: refused or failed ends that command.
 func CloseAgentQuietly(ctx context.Context, services types.Services, target string) error {
 	client := commands.DaemonClientOf(services)
-	answer, err := commands.ReadRpc(ctx, client, wire.CloseTargetsCall(wire.CloseTargetsParams{Caller: commands.CallerParam(os.Getenv), Targets: []string{target}, All: false}), nil)
+	answer, err := commands.ReadRpc(ctx, client, wire.CloseTargetsCall(wire.CloseTargetsParams{Caller: identity.CallerCredential(os.Getenv), Targets: []string{target}, All: false}), nil)
 	if err != nil {
 		return err
 	}
@@ -173,7 +173,7 @@ func CmdClose(ctx context.Context, services types.Services, args []string) error
 		return cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
 	}
 	client := commands.DaemonClientOf(services)
-	answer, err := commands.ReadRpc(ctx, client, wire.CloseTargetsCall(wire.CloseTargetsParams{Caller: commands.CallerParam(os.Getenv), Targets: append([]string{}, positional...), All: shape.all}), nil)
+	answer, err := commands.ReadRpc(ctx, client, wire.CloseTargetsCall(wire.CloseTargetsParams{Caller: identity.CallerCredential(os.Getenv), Targets: append([]string{}, positional...), All: shape.all}), nil)
 	if err != nil {
 		return err
 	}

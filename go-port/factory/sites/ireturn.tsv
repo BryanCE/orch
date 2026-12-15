@@ -1,0 +1,2 @@
+file	site	decision	owner
+internal/** and cmd/**	each function that the linter ireturn names: its result type is an interface	one rewrite program by type information: where each return statement gives one concrete type, the result type becomes that concrete type (scratchpad `irettool/run.sh <module dir>`); a function that returns two or more concrete types, or a value of an outside package, stays an interface and goes to the residual list with its reason (a real seam has two adapters)	program

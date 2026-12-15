@@ -14,7 +14,7 @@ func statusJSONText(names orchd.FleetNames, rows []orchd.StatusRow, hide map[str
 	return orchjson.Text(orchd.StatusOutput{Names: names, Rows: visible}, true)
 }
 
-func statusOutputRow(row orchd.StatusRow, hidden map[string]struct{}) orchd.StatusOutputRow {
+func FilterRowKeys(row orchd.StatusRow, hidden map[string]struct{}) orchd.StatusOutputRow {
 	output := orchd.StatusOutputRow{
 		Key: &row.Key, PaneId: orchd.PatchSetOrReset(row.PaneId), Managed: &row.Managed,
 		Name: orchd.PatchSetOrReset(row.Name), Agent: orchd.PatchSetOrReset(row.Agent), Focused: &row.Focused,

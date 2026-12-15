@@ -3,6 +3,7 @@ package registry
 import (
 	"context"
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"strings"
 	"sync"
 	"time"
@@ -12,7 +13,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/herdr"
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/orca"
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/tmux"
-	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -116,7 +116,7 @@ func NewRegistry(ctx context.Context, getenv func(string) string, now func() tim
 	orcaBackend := orca.NewOrcaBackend(getenv, now, observeToolExec)
 	r := NewRegistryOf(
 		Wrap(herdrBackend),
-		Wrap(headless.NewHeadlessBackend(headless.SystemHeadlessDeps(records, headlessExit))),
+		Wrap(headless.NewHeadlessBackend(records, headlessExit)),
 		Wrap(tmux.NewTmuxBackend(getenv, now, observeToolExec)),
 		Wrap(orcaBackend),
 		Wrap(held.NewHeldBackend(ptys)),
@@ -198,7 +198,7 @@ func (r *Registry) supportedIds() string {
 func (r *Registry) validateBackend(id string) (Backend, error) {
 	backend, found := r.GetBackend(types.BackendId(id))
 	if !found {
-		return nil, fmt.Errorf("Unknown backend %s. Supported backends: %s", orchjson.Quote(id), r.supportedIds())
+		return nil, fmt.Errorf("Unknown backend %s. Supported backends: %s", js.Quote(id), r.supportedIds())
 	}
 	return backend, nil
 }

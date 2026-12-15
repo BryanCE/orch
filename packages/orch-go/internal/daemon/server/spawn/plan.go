@@ -13,7 +13,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
-	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 	"github.com/BryanCE/orch/packages/orch-go/internal/worktrees"
 )
 
@@ -39,7 +38,7 @@ func SelectBackend(backends *registry.Registry, explicit *string, settings types
 	}
 	backend, err := backends.ResolveBackend(context.Background(), registry.ResolveBackendOptions{Explicit: explicit, Configured: configured})
 	if err != nil {
-		return nil, refusal.NewSpawnRefusalError(util.ErrorMessage(err))
+		return nil, refusal.NewSpawnRefusalError(err.Error())
 	}
 	return registry.AgentBackend(context.Background(), backend)
 }

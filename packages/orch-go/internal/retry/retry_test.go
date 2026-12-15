@@ -31,14 +31,14 @@ func TestParity(t *testing.T) {
 			label := parity.Arg[string](t, call, 0)
 			if len(call.Args) == 2 && call.Result[0] != '{' { // success case has a numeric result
 				value := parity.Arg[int](t, call, 1)
-				got, err := RetryingAsync(label, func() (int, error) { return value, nil }, policy, Options[int]{Sleep: func(float64) {}})
+				got, err := RetryingSync(label, func() (int, error) { return value, nil }, policy, Options[int]{Sleep: func(float64) {}})
 				if err != nil {
 					t.Fatal(err)
 				}
 				parity.Same(t, call, got)
 			} else {
 				policy.Attempts = int64(parity.Arg[int](t, call, 1))
-				_, err := RetryingAsync[int](label, func() (int, error) { return 0, errors.New("failed") }, policy, Options[int]{Sleep: func(float64) {}})
+				_, err := RetryingSync[int](label, func() (int, error) { return 0, errors.New("failed") }, policy, Options[int]{Sleep: func(float64) {}})
 				parity.Same(t, call, err)
 			}
 		default:

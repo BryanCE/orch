@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
-	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 // Options configures retry behavior.
@@ -31,7 +30,7 @@ func pow(value float64, exponent int64) float64 {
 }
 
 func exhausted(label string, policy types.RetryPolicy, last error) error {
-	return fmt.Errorf("%s failed after %d attempts: %s", label, policy.Attempts, util.ErrorMessage(last))
+	return fmt.Errorf("%s failed after %d attempts: %s", label, policy.Attempts, last.Error())
 }
 
 // RetryingSync reattempts a synchronous operation until it succeeds or the policy runs out, then returns an error.
@@ -67,9 +66,4 @@ func RetryingSync[T any](label string, operation func() (T, error), policy types
 		}
 	}
 	return zero, exhausted(label, policy, last)
-}
-
-// RetryingAsync reattempts an operation until it succeeds or the policy runs out, then returns an error.
-func RetryingAsync[T any](label string, operation func() (T, error), policy types.RetryPolicy, options Options[T]) (T, error) {
-	return RetryingSync(label, operation, policy, options)
 }

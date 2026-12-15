@@ -62,12 +62,6 @@ func PresenceRootFault(root types.OrchDir) *string {
 	return &message
 }
 
-// removePresenceAgentDir removes one presence directory and everything in it. A directory that is not there is
-// not an error.
-func removePresenceAgentDir(dir string) error {
-	return os.RemoveAll(dir)
-}
-
 // SpawnedRecords is every agent that has NOT ended, indexed by its minted id. An ended agent is out, because this
 // index is the live fleet.
 func SpawnedRecords(ctx context.Context, db *store.Store) (map[string]orchd.AgentView, error) {
@@ -374,7 +368,7 @@ func ReapMalformedPresenceDirs(root types.OrchDir) ([]string, error) {
 	}
 	removed := []string{}
 	for _, entry := range malformed {
-		if err := removePresenceAgentDir(entry.Dir); err != nil {
+		if err := os.RemoveAll(entry.Dir); err != nil {
 			return nil, err
 		}
 		removed = append(removed, entry.Name)
@@ -442,7 +436,7 @@ func (book *Book) ReapExpiredPresenceDirs(ctx context.Context, olderThan time.Ti
 		if last >= cutoff {
 			continue
 		}
-		if err := removePresenceAgentDir(dir); err != nil {
+		if err := os.RemoveAll(dir); err != nil {
 			return nil, err
 		}
 		removed = append(removed, name)

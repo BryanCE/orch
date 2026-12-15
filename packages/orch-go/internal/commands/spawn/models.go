@@ -3,6 +3,7 @@ package spawn
 import (
 	"context"
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
 	"os"
 	"sync"
 
@@ -14,7 +15,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
-	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 // admittedModel is a model orchd admitted on a harness, and whether that harness's running sessions take a new one.
@@ -29,7 +29,7 @@ func AdmitModel(ctx context.Context, services types.DaemonClient, harness types.
 	timeout := settings.Timeouts.AdapterCommandMS
 	admitted, err := commands.AskDaemon(ctx, services, wire.AdmitModelCall(wire.AdmitModelParams{Harness: harness, Model: model, Agent: agent}), &timeout)
 	if err != nil {
-		return admittedModel{}, refusal.NewSpawnRefusalError(util.ErrorMessage(err))
+		return admittedModel{}, refusal.NewSpawnRefusalError(err.Error())
 	}
 	return admitted, nil
 }
@@ -41,7 +41,7 @@ func deliverModelPin(ctx context.Context, services types.DaemonClient, key, mode
 	if startup != nil {
 		up, err := AgentCameUp(ctx, services, key, *startup)
 		if err != nil {
-			message := util.ErrorMessage(err)
+			message := err.Error()
 			return &message
 		}
 		if !up {
@@ -51,13 +51,13 @@ func deliverModelPin(ctx context.Context, services types.DaemonClient, key, mode
 	}
 	settings, err := services.Settings.Current()
 	if err != nil {
-		message := util.ErrorMessage(err)
+		message := err.Error()
 		return &message
 	}
-	caller := commands.CallerParam(os.Getenv)
+	caller := identity.CallerCredential(os.Getenv)
 	call := wire.SetModelCall(wire.SetModelParams{Caller: &caller, Target: key, Model: model})
 	if _, err := client.RpcCall(ctx, string(services.OrchDir), call, settings.Daemon.RequestTimeoutMS); err != nil {
-		message := util.ErrorMessage(err)
+		message := err.Error()
 		return &message
 	}
 	return nil

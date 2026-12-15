@@ -19,18 +19,6 @@ func Kind(raw []byte) byte {
 	return trimmed[0]
 }
 
-// Reshape is value read back as T through its JSON form: a struct as the map its fields encode to, a map
-// as the struct it decodes into, one generated type as another of the same shape. Every conversion that
-// goes through JSON goes through it.
-func Reshape[T, S any](value S) (T, error) {
-	encoded, err := json.Marshal(value)
-	if err != nil {
-		var zero T
-		return zero, err
-	}
-	return Decode[T](encoded)
-}
-
 // Decode is data read as a T.
 func Decode[T any](data []byte) (T, error) {
 	var value T
@@ -104,7 +92,7 @@ func (object OrderedObject[T]) MarshalJSON() ([]byte, error) {
 		if err != nil {
 			return nil, err
 		}
-		buffer.WriteString(Quote(field.Key) + ":" + value)
+		buffer.WriteString(js.Quote(field.Key) + ":" + value)
 	}
 	buffer.WriteByte('}')
 	return buffer.Bytes(), nil
@@ -135,9 +123,4 @@ func TextIndent[T any](value T, prefix string) string {
 		return "null"
 	}
 	return text
-}
-
-// Quote is JSON.stringify(text) for a string, as js.Quote writes it.
-func Quote(text string) string {
-	return js.Quote(text)
 }

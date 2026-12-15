@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
 	"math"
 	"os"
 	"os/exec"
@@ -78,9 +79,9 @@ func settleLock(verdict lockVerdict) ([]string, error) {
 		return verdict.Patterns, nil
 	}
 	if verdict.Verdict == "gave-up" {
-		return nil, Die(fmt.Sprintf("orch lock: gave up on \"%s\" after %ds (timeouts.lock_wait_ms); %s still holds it. The command did not run.\nDo your other work first, then run the same command again. Stop and report only when no other work is left.", verdict.Pattern, int64(jsRound(verdict.WaitedMs/units.MSPerSecond)), verdict.Holder))
+		return nil, refusal.Die(fmt.Sprintf("orch lock: gave up on \"%s\" after %ds (timeouts.lock_wait_ms); %s still holds it. The command did not run.\nDo your other work first, then run the same command again. Stop and report only when no other work is left.", verdict.Pattern, int64(jsRound(verdict.WaitedMs/units.MSPerSecond)), verdict.Holder))
 	}
-	return nil, Die(fmt.Sprintf("orch lock: orchd still reports a wait on \"%s\" after a held request.", verdict.Pattern))
+	return nil, refusal.Die(fmt.Sprintf("orch lock: orchd still reports a wait on \"%s\" after a held request.", verdict.Pattern))
 }
 
 // awaitLock asks orchd once; on a wait, it holds one request until the command may run or the wait limit has passed. It returns the patterns this process now holds.

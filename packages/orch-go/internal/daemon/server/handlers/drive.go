@@ -18,7 +18,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
-	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 // recordAbortedTurn ends the turn of an agent orchd aborted through a channel nothing reports from.
@@ -107,7 +106,7 @@ func releaseWorktree(ctx context.Context, state *server.DaemonState, agent types
 		}
 	}
 	if err != nil {
-		state.Services.Logger.ForAgent(string(agent.ID)).Warn("close.worktree-failed", orchlog.Text("message", util.ErrorMessage(err)))
+		state.Services.Logger.ForAgent(string(agent.ID)).Warn("close.worktree-failed", orchlog.Text("message", err.Error()))
 	}
 }
 
@@ -128,7 +127,7 @@ func closeHere(ctx context.Context, state *server.DaemonState, agent types.HereA
 		sessionCtx := context.WithoutCancel(ctx)
 		go func() {
 			if err := server.EndSessionAgent(sessionCtx, string(agent.ID)); err != nil {
-				state.Services.Logger.ForAgent(string(agent.ID)).Warn("held-session.end-failed", orchlog.Text("message", util.ErrorMessage(err)))
+				state.Services.Logger.ForAgent(string(agent.ID)).Warn("held-session.end-failed", orchlog.Text("message", err.Error()))
 			}
 		}()
 	}

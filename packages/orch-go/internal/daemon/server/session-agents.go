@@ -211,7 +211,7 @@ func newSessionLinkEvents(state *DaemonState, key string, screen types.PtyScreen
 // it closes: what it says then is logged and dropped, never thrown into the session's own work.
 func (events *sessionLinkEvents) guarded(what string, run func() error) {
 	if err := run(); err != nil {
-		events.logger.Warn("held-session.report-dropped", orchlog.Text("what", what), orchlog.Text("message", util.ErrorMessage(err)))
+		events.logger.Warn("held-session.report-dropped", orchlog.Text("what", what), orchlog.Text("message", err.Error()))
 	}
 }
 
@@ -241,7 +241,7 @@ func (events *sessionLinkEvents) OnTurnStarted(deliveryID string) {
 // OnEntries appends the session's entries to its log, and paints each one that renders on the screen.
 func (events *sessionLinkEvents) OnEntries(entries []orchd.SessionViewEntry) {
 	if err := agent.AppendSessionEntries(events.logPath, entries); err != nil {
-		events.logger.Error("held-session.append-failed", orchlog.Text("message", util.ErrorMessage(err)))
+		events.logger.Error("held-session.append-failed", orchlog.Text("message", err.Error()))
 		return
 	}
 	if events.screen == nil {
@@ -333,7 +333,7 @@ func (events *sessionLinkEvents) OnError(err error) {
 func (events *sessionLinkEvents) OnLoad() {
 	slot, err := agent.SetAsideSessionLog(events.logPath)
 	if err != nil {
-		events.logger.Error("held-session.set-aside-failed", orchlog.Text("message", util.ErrorMessage(err)))
+		events.logger.Error("held-session.set-aside-failed", orchlog.Text("message", err.Error()))
 		events.setAside.current = nil
 		return
 	}
@@ -417,7 +417,7 @@ func StartSessionAgent(ctx context.Context, state *DaemonState, adapter types.Ag
 	// One step of the ending that fails is logged, and the steps after it still run.
 	step := func(name string, run func() error) {
 		if err := run(); err != nil {
-			logger.Warn("held-session.exit", orchlog.Text("step", name), orchlog.Text("message", util.ErrorMessage(err)))
+			logger.Warn("held-session.exit", orchlog.Text("step", name), orchlog.Text("message", err.Error()))
 		}
 	}
 	var entry *sessionEntry
@@ -456,7 +456,7 @@ func StartSessionAgent(ctx context.Context, state *DaemonState, adapter types.Ag
 			go func() {
 				defer close(closed)
 				if err := current.Close(endCtx); err != nil {
-					logger.Warn("held-session.close-failed", orchlog.Text("message", util.ErrorMessage(err)))
+					logger.Warn("held-session.close-failed", orchlog.Text("message", err.Error()))
 				}
 			}()
 			select {

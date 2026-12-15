@@ -130,6 +130,7 @@ Shape: a sealed interface (an unexported marker method) with one type for each v
 ### cause: optionals
 title: An optional is not a pointer
 covers: habits:pointer-field
+method: program bash /tmp/claude-1000/s/256241897944/scratchpad/opttool/run.sh <module dir> -hand
 point: internal/apigen/apigen.go: the passes optionalStrings and optionalContainers are written and off in wired. Switch them on and generate; hand code follows the generated field. 669 sites.
 proof: cd packages/orch-go && grep -qE 'optionalStrings: +true' internal/apigen/apigen.go && test "$(jq '[.[]|select(test(" pointer-field "))|split(" ")[2]|tonumber]|add // 0' habits-baseline.json)" -eq 0
 measure: jq '[.[]|select(test(" pointer-field "))|split(" ")[2]|tonumber]|add // 0' packages/orch-go/habits-baseline.json
@@ -149,12 +150,14 @@ Pieces: `optionals` (the two passes that exist, and the hand code that reads tho
 ### cause: sum-types
 title: A tagged union is a sum type
 covers: sumswitch
+method: program the generator pass `sealedUnions` of internal/apigen, one set of unions per round; then each switch gets its cases
 point: internal/apigen/apigen.go: the pass sealedUnions is written and off in wired. 29 of 38 unions are one wide struct. Switch the pass on, generate, then each switch on a kind has a case for each variant.
 proof: cd packages/orch-go && grep -qE 'sealedUnions: +true' internal/apigen/apigen.go && test "$(jq length sumswitch-baseline.json)" -eq 0
 
 ### cause: named-ids
 title: An id has its own type
 covers: habits:string-id
+method: program bash /tmp/claude-1000/s/256241897944/scratchpad/idtool/run.sh retype <rules>
 point: internal/apigen/apigen.go: the pass namedIds is written and off in wired. Switch it on and generate; hand code takes the named type from the generated field. 563 sites.
 proof: cd packages/orch-go && grep -qE 'namedIds: +true' internal/apigen/apigen.go && test "$(jq '[.[]|select(test(" string-id "))|split(" ")[2]|tonumber]|add // 0' habits-baseline.json)" -eq 0
 measure: jq '[.[]|select(test(" string-id "))|split(" ")[2]|tonumber]|add // 0' packages/orch-go/habits-baseline.json
@@ -217,6 +220,7 @@ The decision per site group: `go-port/factory/sites/clock-stamps.tsv`.
 ### cause: errors
 title: An error is returned or reported, never dropped
 covers: habits:discard habits:panic habits:recover lint:errcheck lint:forbidigo
+method: hand each dropped error needs its own decision: return it, join it on a cleanup path, or report it through a logger that the function receives; done by package group
 point: 96 blank discards (`_ = f()`, `_, _ = f()`) and 5 panics outside internal/settings. The guard states the pattern: an error is a value that the caller gets. The decision per site group: `go-port/factory/sites/errors.tsv`.
 proof: cd packages/orch-go && test "$(jq -s '[.[][]|select(test(" (discard|panic|recover|errcheck|forbidigo) "))|split(" ")[2]|tonumber]|add // 0' habits-baseline.json lint-baseline.json)" -eq 0
 measure: jq -s '[.[][]|select(test(" (discard|panic|recover|errcheck|forbidigo) "))|split(" ")[2]|tonumber]|add // 0' packages/orch-go/habits-baseline.json packages/orch-go/lint-baseline.json
@@ -226,6 +230,7 @@ to: 0
 ### cause: middle-men
 title: A caller calls the target, and a consumer takes the narrow thing it uses
 covers: habits:forwarder habits:deps habits:reshape
+method: hand the 32 forwarders are deleted by script already; the 8 deps structs need one design each
 point: 32 forwarder functions, 8 deps structs and 1 reshape through JSON. The guard states each pattern: delete the forwarder and call the target; a consumer interface in place of a deps struct; one typed mapper in place of a marshal and unmarshal trip. The decision per site group: `go-port/factory/sites/middle-men.tsv`.
 proof: cd packages/orch-go && test "$(jq '[.[]|select(test(" (forwarder|deps|reshape) "))|split(" ")[2]|tonumber]|add // 0' habits-baseline.json)" -eq 0
 measure: jq '[.[]|select(test(" (forwarder|deps|reshape) "))|split(" ")[2]|tonumber]|add // 0' packages/orch-go/habits-baseline.json
@@ -235,6 +240,7 @@ to: 0
 ### cause: globals
 title: Package state is built at the root and passed in
 covers: lint:gochecknoglobals
+method: hand each package variable moves to the composition root that builds it; one root per round
 point: 96 package variables (linter gochecknoglobals). By class: 30 hold state, 9 only name a function of another package, 49 are tables of constants, 8 are other. State is built at the composition root and passed through signatures; a re-export is deleted and its callers call the target; a table of constants stays, with its row. Sites: `go-port/factory/sites/lint-sites.txt`. Decisions: `go-port/factory/sites/globals.tsv`.
 proof: cd packages/orch-go && test "$(jq '[.[]|select(test(" (gochecknoglobals) "))|split(" ")[2]|tonumber]|add // 0' lint-baseline.json)" -le 49
 measure: jq '[.[]|select(test(" (gochecknoglobals) "))|split(" ")[2]|tonumber]|add // 0' packages/orch-go/lint-baseline.json
@@ -253,6 +259,7 @@ to: 0
 ### cause: assert
 title: A type switch over a sealed type, not a type assertion
 covers: habits:assert
+method: hand each assertion becomes a type switch over a sealed type; it follows the sealed unions of sum-types
 point: 45 type assertions (`x.(T)`). The guard states the pattern: a checked variant. Most follow the `sum-types` cause: an owner starts after that cause lands.
 proof: cd packages/orch-go && test "$(jq '[.[]|select(test(" assert "))|split(" ")[2]|tonumber]|add // 0' habits-baseline.json)" -eq 0
 measure: jq '[.[]|select(test(" assert "))|split(" ")[2]|tonumber]|add // 0' packages/orch-go/habits-baseline.json
@@ -262,6 +269,7 @@ to: 0
 ### cause: cyclop
 title: One function does one job: complexity 12 or less
 covers: lint:cyclop
+method: hand each function is split by the jobs it does; one package per helper, the owner reviews each split
 point: 354 functions above cyclomatic 12. Split by job; a branch on a kind becomes a table or a type.
 proof: cd packages/orch-go && test "$(jq '[.[]|select(test(" cyclop "))|split(" ")[2]|tonumber]|add // 0' lint-baseline.json)" -eq 0
 measure: jq '[.[]|select(test(" cyclop "))|split(" ")[2]|tonumber]|add // 0' packages/orch-go/lint-baseline.json
@@ -271,6 +279,7 @@ to: 0
 ### cause: ireturn
 title: A constructor returns its concrete type
 covers: lint:ireturn
+method: program bash /tmp/claude-1000/s/256241897944/scratchpad/irettool/run.sh <module dir> (to write first: the result type becomes the one concrete type that each return gives)
 point: 218 functions that return an interface. Accept interfaces, return structs; a seam with one adapter goes away.
 proof: cd packages/orch-go && test "$(jq '[.[]|select(test(" ireturn "))|split(" ")[2]|tonumber]|add // 0' lint-baseline.json)" -eq 0
 measure: jq '[.[]|select(test(" ireturn "))|split(" ")[2]|tonumber]|add // 0' packages/orch-go/lint-baseline.json
@@ -280,6 +289,7 @@ to: 0
 ### cause: testpackage
 title: A test crosses the seam that callers cross
 covers: lint:testpackage
+method: program bash /tmp/claude-1000/s/256241897944/scratchpad/tptool/run.sh <module dir> (to write first: a test file that uses only exported names moves to the _test package)
 point: 734 test files in the package under test. A test uses the package's interface from the `_test` package; a need to test past the interface shows the wrong shape.
 proof: cd packages/orch-go && test "$(jq '[.[]|select(test(" testpackage "))|split(" ")[2]|tonumber]|add // 0' lint-baseline.json)" -eq 0
 measure: jq '[.[]|select(test(" testpackage "))|split(" ")[2]|tonumber]|add // 0' packages/orch-go/lint-baseline.json
@@ -289,6 +299,7 @@ to: 0
 ### cause: exported
 title: A package exports only what another package uses
 covers: exported
+method: program bash /tmp/claude-1000/s/256241897944/scratchpad/exptool/run.sh <module dir> (to write first: a name that no other package uses is renamed to its unexported form, with each reference)
 point: 1475 exported names with no user outside their package, in 77 packages.
 proof: cd packages/orch-go && test "$(jq '[.[]|split(" ")[1]|tonumber]|add // 0' exported-baseline.json)" -eq 0
 measure: jq '[.[]|split(" ")[1]|tonumber]|add // 0' packages/orch-go/exported-baseline.json

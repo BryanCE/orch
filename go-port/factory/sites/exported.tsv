@@ -1,0 +1,2 @@
+file	site	decision	owner
+internal/** and cmd/**	each exported name (type, function, constant, variable, method, field) that no other package uses, as the guard `exported` of tools/typed counts it	one rewrite program by type information unexports the name and each reference in its package (scratchpad `exptool/run.sh <module dir>`); a name that an interface of another package, an encoding (json field), reflection or a generated file needs stays, with its reason in the residual list	program

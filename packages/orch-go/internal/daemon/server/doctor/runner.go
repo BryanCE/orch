@@ -3,6 +3,7 @@ package doctor
 import (
 	"context"
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"maps"
 	"net/http"
@@ -17,7 +18,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/assets"
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity/launch"
-	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
@@ -35,7 +35,7 @@ func runnerFailure(id string, label string, detail string) types.CheckResult {
 func isolated(id string, label string, check func() (types.CheckResult, error)) types.CheckResult {
 	found, err := check()
 	if err != nil {
-		return runnerFailure(id, label, util.ErrorMessage(err))
+		return runnerFailure(id, label, err.Error())
 	}
 	return found
 }
@@ -49,7 +49,7 @@ func runnerPlain(check func() types.CheckResult) func() (types.CheckResult, erro
 func settingsDependent(reg *orchsettings.Registry, orchDir types.OrchDir, current *types.OrchSettings, id string, label string, check func(current *types.OrchSettings) (types.CheckResult, error)) types.CheckResult {
 	defects, err := orchsettings.SettingsDefects(reg, string(orchsettings.SettingsPath(string(orchDir))))
 	if err != nil {
-		return runnerFailure(id, label, util.ErrorMessage(err))
+		return runnerFailure(id, label, err.Error())
 	}
 	if len(defects) > 0 {
 		return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusSkip, Detail: "settings.json has " + strconv.Itoa(len(defects)) + " unreadable key(s); fix: orch settings"}
@@ -143,16 +143,16 @@ func checkLivePair(backends *registry.Registry, orchDir types.OrchDir, book *pre
 	label := adapterID + " + " + backendID + " live pair"
 	adapter, err := adapters.ResolveAdapter(types.AdapterId(adapterID), packageRoot, book)
 	if err != nil {
-		return runnerFailure(id, label, util.ErrorMessage(err))
+		return runnerFailure(id, label, err.Error())
 	}
 	if _, found := backends.GetBackend(types.BackendId(backendID)); !found {
-		return runnerFailure(id, label, "unknown backend "+orchjson.Quote(backendID))
+		return runnerFailure(id, label, "unknown backend "+js.Quote(backendID))
 	}
 	diagnosis := types.CheckResult{ID: "shim-" + adapterID, Label: adapterID + " integration", Status: types.CheckStatusSkip, Detail: adapterID + " declares no integration shim"}
 	if adapter.Shim != nil {
 		diagnosis, err = adapter.Shim.DiagnoseShim(orchDir, current, logger)
 		if err != nil {
-			return runnerFailure(id, label, util.ErrorMessage(err))
+			return runnerFailure(id, label, err.Error())
 		}
 	}
 	diagnosis.ID, diagnosis.Label = id, label
@@ -544,10 +544,10 @@ func RefreshStaleShims(orchDir types.OrchDir, logger types.Logger, harnesses []s
 		}
 		if err := refreshShim(orchDir, logger, id, *current, packageRoot, book, &refreshed); err != nil {
 			// A broken shim diagnosis warns; it never blocks the command that asked.
-			message := util.ErrorMessage(err)
+			message := err.Error()
 			logger.Warn("doctor.shim-refresh-failed", orchlog.Text("adapter", id), orchlog.Text("error", message))
 			if _, writeErr := fmt.Fprintf(os.Stdout, "warning: %s integration refresh failed: %s\n", id, message); writeErr != nil {
-				logger.Warn("doctor.shim-warning-unwritten", orchlog.Text("adapter", id), orchlog.Text("error", util.ErrorMessage(writeErr)))
+				logger.Warn("doctor.shim-warning-unwritten", orchlog.Text("adapter", id), orchlog.Text("error", writeErr.Error()))
 			}
 		}
 	}
@@ -588,5 +588,5 @@ func withLoadError(result types.CheckResult, loadErr error) types.CheckResult {
 	if loadErr == nil || result.Status == types.CheckStatusFail {
 		return result
 	}
-	return types.CheckResult{ID: result.ID, Label: result.Label, Status: types.CheckStatusFail, Detail: "orchd could not read its settings: " + util.ErrorMessage(loadErr)}
+	return types.CheckResult{ID: result.ID, Label: result.Label, Status: types.CheckStatusFail, Detail: "orchd could not read its settings: " + loadErr.Error()}
 }

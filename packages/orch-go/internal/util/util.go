@@ -220,13 +220,10 @@ func BinaryOnPath(getenv func(string) string, bin, hostOS string) bool {
 	return found
 }
 
-// ErrorMessage returns an error's message, or the string form of another value.
-func ErrorMessage(err error) string { return err.Error() }
-
 // ErrorTrace returns the message plus the traceback of the goroutine that calls it, for logs a human reads after the
 // fact. Go keeps no traceback on an error value, so the trace is the caller's: call it where the failure is caught.
 func ErrorTrace(err error) string {
-	return ErrorMessage(err) + "\n" + string(debug.Stack())
+	return err.Error() + "\n" + string(debug.Stack())
 }
 
 // Collapse replaces whitespace runs with one space and trims the result.

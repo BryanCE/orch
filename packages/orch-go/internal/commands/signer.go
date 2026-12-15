@@ -86,7 +86,7 @@ func forgetReplaced(ctx context.Context, services types.DaemonClient, before, af
 		return
 	}
 	if _, err := runGuardHere(ctx, services, "forget", *before, "", runner); err != nil {
-		services.Logger.Warn("signer.old-key-retained", orchlog.Text("kind", string(before.Kind)), orchlog.Text("keyName", before.KeyName), orchlog.Text("error", util.ErrorMessage(err)))
+		services.Logger.Warn("signer.old-key-retained", orchlog.Text("kind", string(before.Kind)), orchlog.Text("keyName", before.KeyName), orchlog.Text("error", err.Error()))
 	}
 }
 

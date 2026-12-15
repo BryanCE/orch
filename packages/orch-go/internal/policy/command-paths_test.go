@@ -9,7 +9,7 @@ func TestCommandPathsParity(t *testing.T) {
 	for _, call := range parity.LiveCalls(t, "scripts/parity/policy/command-paths.ts") {
 		switch call.Fn {
 		case "hasFixedPath":
-			parity.Same(t, call, HasFixedPath(parity.Arg[string](t, call, 0)))
+			parity.Same(t, call, FixedPathPattern.MatchString(parity.Arg[string](t, call, 0)))
 		case "windowsPath":
 			parity.Same(t, call, WindowsPath(parity.Arg[string](t, call, 0), optionalArg[*string](t, call, 1)))
 		case "commandIn":

@@ -33,7 +33,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
-	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 // spawnResult is the answer to `spawn`.
@@ -358,7 +357,7 @@ func executeHeadlessSpawn(ctx context.Context, state *server.DaemonState, deps D
 		if err != nil {
 			// Stop asking for more, but report the agents already launched: a caller told only
 			// "failed" retries the whole spawn and ends up with a duplicate fleet.
-			message := util.ErrorMessage(err)
+			message := err.Error()
 			spawn.DiscardUnusedWorkspace(deps.Process, services.Logger, settings.Worktree, worktree)
 			services.Logger.Error("spawn.failed", orchlog.Text("backend", settings.Backend), orchlog.Text("name", name), orchlog.Text("error", message))
 			notes.Push(settings.Backend + " spawn failed for " + name + ": " + message)
@@ -508,7 +507,7 @@ func createSpawnGroup(ctx context.Context, groupHome types.GroupHomeRole[types.B
 	root := &prepared[0]
 	created, err := groupHome.Create(ctx, types.CreateGroupRequest{Workspace: workspace, Cwd: root.Cwd, Label: &label, Env: root.Env})
 	if err != nil {
-		return orchd.BackendGroup{}, refusal.NewSpawnRefusalError("group create failed: " + util.ErrorMessage(err))
+		return orchd.BackendGroup{}, refusal.NewSpawnRefusalError("group create failed: " + err.Error())
 	}
 	handle := created.RootHandle
 	root.Handle = &handle
@@ -526,7 +525,7 @@ type groupPlace struct {
 // recordFailure records one agent's failed step: log gets its name and error, the notes a warning
 // that the step named noted failed, and failures the line that the step named failed failed.
 func recordFailure(log func(fields ...types.LogField), name string, err error, noted, failed string, notes *spawn.SpawnNotes, failures *[]string) {
-	message := util.ErrorMessage(err)
+	message := err.Error()
 	log(orchlog.Text("name", name), orchlog.Text("error", message))
 	notes.Push("warning: could not " + noted + " " + name + ": " + message)
 	*failures = append(*failures, "could not "+failed+" "+name+": "+message)
@@ -1143,7 +1142,7 @@ func TileAgent(ctx context.Context, state *server.DaemonState, deps Deps, params
 	created, err := spawn.SpawnOneIntoTab(ctx, db, state.Presence, daemonContext(state), spec)
 	if err != nil {
 		spawn.DiscardUnusedWorkspace(deps.Process, services.Logger, intent, workspace.Worktree)
-		return wire.TileResult{}, refusal.NewSpawnRefusalError("tile failed: " + util.ErrorMessage(err))
+		return wire.TileResult{}, refusal.NewSpawnRefusalError("tile failed: " + err.Error())
 	}
 	extension, err := db.AgentExtension(ctx, created.Key, adapter)
 	if err != nil {

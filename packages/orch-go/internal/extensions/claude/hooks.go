@@ -93,16 +93,12 @@ func firstSet(raw *Record, keys ...string) Value {
 func firstText(raw *Record, keys ...string) types.Null[string] {
 	switch value := firstSet(raw, keys...).(type) {
 	case textValue:
-		if text := textTrimmed(string(value)); text != nil {
+		if text := text.TextString(string(value)); text != nil {
 			return types.Null[string]{Set: true, Value: *text}
 		}
 	case nullValue, boolValue, numberValue, listValue, *Record, nil:
 	}
 	return types.Null[string]{}
-}
-
-func textTrimmed(value string) *string {
-	return text.TextString(value)
 }
 
 func textPointer(value types.Null[string]) *string {
@@ -118,7 +114,7 @@ func textPointer(value types.Null[string]) *string {
 func modelOf(raw *Record) *orchd.ModelRef {
 	switch model := firstSet(raw, "model", "model_id", "modelId").(type) {
 	case textValue:
-		if id := textTrimmed(string(model)); id != nil {
+		if id := text.TextString(string(model)); id != nil {
 			return &orchd.ModelRef{Provider: "anthropic", Id: *id}
 		}
 	case *Record:

@@ -7,6 +7,7 @@ package council
 import (
 	"context"
 	"encoding/json"
+	"path/filepath"
 
 	"fmt"
 	"os"
@@ -38,7 +39,7 @@ func closingBy(by orchd.Governance, key string) wire.AgentClosedParams {
 // memberAgent is a lineup member as the agent a council launches: read-only, with no prompt, and its
 // own directory under the council's to write in.
 func memberAgent(member orchd.TileAgent, directory string) orchd.SpawnAgent {
-	out := lib.MemberDirectory(directory, member.Name)
+	out := filepath.Join(directory, member.Name)
 	return orchd.SpawnAgent{Name: member.Name, Harness: member.Harness, Model: member.Model, Thinking: member.Thinking, Prompt: nil, ReadOnly: &orchd.ReadOnlySpawn{Out: &out}}
 }
 
@@ -86,7 +87,7 @@ func sendToEach(ctx context.Context, members []sittingMember, send func(ctx cont
 		if errs[index] == nil {
 			sent.Deliveries = append(sent.Deliveries, delivery)
 		} else {
-			sent.Refused = append(sent.Refused, orchd.CouncilRefusal{Member: members[index].Member.Name, Reason: util.ErrorMessage(errs[index])})
+			sent.Refused = append(sent.Refused, orchd.CouncilRefusal{Member: members[index].Member.Name, Reason: (errs[index]).Error()})
 		}
 	}
 	return sent

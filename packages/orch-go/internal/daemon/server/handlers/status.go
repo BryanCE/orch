@@ -15,7 +15,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
-	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 // withHostFacts is what an agent's host knows of it now, laid over a row: its environment, state, model
@@ -75,7 +74,7 @@ func hostRows(ctx context.Context, state *server.DaemonState, rows []orchd.Statu
 			}
 			answer, err := link.Call(ctx, hostLink, wire.PeerStatusCall(orchd.PeerStatusRequest{}), 0)
 			if err != nil {
-				state.Services.Logger.Warn("status.host-rows-failed", orchlog.Text("host", host.Name), orchlog.Text("error", util.ErrorMessage(err)))
+				state.Services.Logger.Warn("status.host-rows-failed", orchlog.Text("host", host.Name), orchlog.Text("error", err.Error()))
 				return
 			}
 			answers[index] = answer.Rows

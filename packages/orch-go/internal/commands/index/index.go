@@ -4,6 +4,7 @@ package index
 import (
 	"context"
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
+	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
 	"io/fs"
 	"os"
 	"strings"
@@ -101,7 +102,7 @@ func preflightSkew(directory types.OrchDir, argv []string) ([]string, error) {
 		return nil, err
 	}
 	if code.State() == client.DaemonCodeStale {
-		return nil, commands.Die("Refusing orch " + cmd + ": daemon hash=" + code.Running() + " differs from installed hash=" + code.Disk() + "; fix: orch daemon reload; override: --stale-ok")
+		return nil, refusal.Die("Refusing orch " + cmd + ": daemon hash=" + code.Running() + " differs from installed hash=" + code.Disk() + "; fix: orch daemon reload; override: --stale-ok")
 	}
 	return sanitized, nil
 }
@@ -163,8 +164,8 @@ type Handler func(ctx context.Context, services types.Services, args []string) e
 // command unwinds. Every failure is logged here before it is rendered; refusals
 // and unexpected failures follow the same boundary behavior.
 func reportCommandFailure(logger types.Logger, err error) {
-	logger.Error("command.failed", orchlog.Text("error", util.ErrorMessage(err)))
-	commands.Print(util.ErrorMessage(err) + "\n")
+	logger.Error("command.failed", orchlog.Text("error", err.Error()))
+	commands.Print(err.Error() + "\n")
 	commands.ExitCode = orchd.ExitCodeFailure
 }
 
@@ -307,13 +308,13 @@ func RunCommand(ctx context.Context, deps Deps, argv []string) {
 	// No logger exists before the orch dir is known, so a bad ORCH_DIR is printed and nothing else.
 	orchDir, err := orchdir.EnvOrchDir(deps.Getenv)
 	if err != nil {
-		commands.Print(util.ErrorMessage(err) + "\n")
+		commands.Print(err.Error() + "\n")
 		commands.ExitCode = orchd.ExitCodeFailure
 		return
 	}
 	reg, err := settings.LoadRegistry()
 	if err != nil {
-		commands.Print(util.ErrorMessage(err) + "\n")
+		commands.Print(err.Error() + "\n")
 		commands.ExitCode = orchd.ExitCodeFailure
 		return
 	}
@@ -323,7 +324,7 @@ func RunCommand(ctx context.Context, deps Deps, argv []string) {
 		Settings: settings.ProjectViewSettingsManager(reg, util.ProjectRoot(deps.Getenv, deps.Cwd), installed),
 	})
 	if err != nil {
-		commands.Print(util.ErrorMessage(err) + "\n")
+		commands.Print(err.Error() + "\n")
 		commands.ExitCode = orchd.ExitCodeFailure
 		return
 	}
@@ -358,7 +359,7 @@ func RunCommand(ctx context.Context, deps Deps, argv []string) {
 			return
 		}
 		if composition.CompositionUnrecorded(current) {
-			reportCommandFailure(created.Logger, commands.Die(SetupRequiredMessage(directory)))
+			reportCommandFailure(created.Logger, refusal.Die(SetupRequiredMessage(directory)))
 			return
 		}
 	}

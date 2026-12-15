@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
 	"os"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -23,7 +24,7 @@ type hostedReading struct {
 // ReadAgentThroughOrchd asks this host's orchd to read an agent, wherever it runs: the reading, and the linked
 // host it came from, nil when the agent runs here.
 func ReadAgentThroughOrchd(ctx context.Context, services types.DaemonClient, key string, read orchd.AgentRead) (hostedReading, error) {
-	answer, err := ReadRpc(ctx, services, wire.AgentReadCall(wire.AgentReadParams{Caller: CallerParam(os.Getenv), Key: key, Read: read}), nil)
+	answer, err := ReadRpc(ctx, services, wire.AgentReadCall(wire.AgentReadParams{Caller: identity.CallerCredential(os.Getenv), Key: key, Read: read}), nil)
 	if err != nil {
 		return hostedReading{}, err
 	}

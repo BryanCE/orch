@@ -212,7 +212,7 @@ func dispatchSpawnPrompts(ctx context.Context, services types.DaemonClient, self
 		workerContext := orchd.WorkerCallerContext{MaySpawn: maySpawn, Cwd: &cwd, WorktreeBranch: agent.Branch, SpawnerRepliable: &repliable}
 		dispatched, err := control.DispatchToAgent(ctx, services, logger, agent.Key, *prompt, types.DispatchToAgentOptions{Harness: agent.Harness, Context: &workerContext})
 		if err != nil {
-			message := util.ErrorMessage(err)
+			message := err.Error()
 			spawnLogger(logger, agent.Key).Error("spawn.dispatch-failed", orchlog.Text("name", agent.Name), orchlog.Text("error", message))
 			commands.Print(fmt.Sprintf("warning: could not dispatch %s: %s\n", agent.Name, message))
 			continue

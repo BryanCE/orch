@@ -4,7 +4,9 @@ package commands
 import (
 	"context"
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
 	"os"
 	"path/filepath"
 	"strings"
@@ -31,7 +33,7 @@ func pairDone(verb string) (string, bool) {
 
 // ReadOrchs asks orchd for the leading orchs the caller may reach.
 func ReadOrchs(ctx context.Context, services types.Services) ([]orchd.PeerOrch, error) {
-	answer, err := ReadRpc(ctx, DaemonClientOf(services), wire.OrchsCall(wire.OrchsParams{Caller: CallerParam(os.Getenv)}), nil)
+	answer, err := ReadRpc(ctx, DaemonClientOf(services), wire.OrchsCall(wire.OrchsParams{Caller: identity.CallerCredential(os.Getenv)}), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -72,9 +74,9 @@ func changePair(ctx context.Context, services types.Services, verb string, invoc
 	var call wire.Call[wire.OrchPairResult]
 	switch verb {
 	case "pair":
-		call = wire.OrchPairCall(wire.OrchPairParams{Caller: CallerParam(os.Getenv), Orchs: orchsPair})
+		call = wire.OrchPairCall(wire.OrchPairParams{Caller: identity.CallerCredential(os.Getenv), Orchs: orchsPair})
 	case "unpair":
-		call = wire.OrchUnpairCall(wire.OrchUnpairParams{Caller: CallerParam(os.Getenv), Orchs: orchsPair})
+		call = wire.OrchUnpairCall(wire.OrchUnpairParams{Caller: identity.CallerCredential(os.Getenv), Orchs: orchsPair})
 	default:
 		return cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
 	}
@@ -179,10 +181,10 @@ func onlyOrch(orchs []orchd.PeerOrch, target string) (orchd.PeerOrch, error) {
 		return matches[0], nil
 	}
 	if len(matches) > 1 {
-		return orchd.PeerOrch{}, Die(fmt.Sprintf("%s names several leading orchs. Name one:\n%s", target, candidateLines(matches)))
+		return orchd.PeerOrch{}, refusal.Die(fmt.Sprintf("%s names several leading orchs. Name one:\n%s", target, candidateLines(matches)))
 	}
 	if len(orchs) == 0 {
-		return orchd.PeerOrch{}, Die(noOrchs)
+		return orchd.PeerOrch{}, refusal.Die(noOrchs)
 	}
-	return orchd.PeerOrch{}, Die(fmt.Sprintf("No leading orch you may reach matches %s. Live orchs:\n%s", target, candidateLines(orchs)))
+	return orchd.PeerOrch{}, refusal.Die(fmt.Sprintf("No leading orch you may reach matches %s. Live orchs:\n%s", target, candidateLines(orchs)))
 }

@@ -57,21 +57,3 @@ func TestStringifyMatchesJSONStringify(t *testing.T) {
 		t.Fatalf("TextIndent = %q", got)
 	}
 }
-
-func TestReshapeReadsAValueBackAsAnotherShape(t *testing.T) {
-	type pair struct {
-		Name  string `json:"name"`
-		Count int    `json:"count,omitempty"`
-	}
-	fields, err := Reshape[map[string]any](pair{Name: "a<b"})
-	if err != nil || len(fields) != 1 || fields["name"] != "a<b" {
-		t.Fatalf("Reshape to a map = %v, %v; want only name a<b", fields, err)
-	}
-	back, err := Reshape[pair](map[string]any{"name": "x", "count": 2})
-	if err != nil || back != (pair{Name: "x", Count: 2}) {
-		t.Fatalf("Reshape to a struct = %+v, %v", back, err)
-	}
-	if _, err := Reshape[pair](map[string]any{"count": "two"}); err == nil {
-		t.Fatal("Reshape of a field of the wrong type was no error")
-	}
-}

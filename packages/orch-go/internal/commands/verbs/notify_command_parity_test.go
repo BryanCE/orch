@@ -35,7 +35,7 @@ func TestCmdNotifyParity(t *testing.T) {
 				Settings: settings.InMemorySettingsManager(
 					reg,
 					&settingsText,
-					settings.ReportedSettingsPath(filepath.Join(dir, "settings.json")),
+					types.SettingsFilePath(filepath.Join(dir, "settings.json")),
 				),
 			}
 			output := commandstest.Capture(&commands.Stdout, func() { err = CmdNotify(t.Context(), services, args) })

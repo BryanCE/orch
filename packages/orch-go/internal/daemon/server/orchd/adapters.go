@@ -6,7 +6,6 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/pty"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
-	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 // discardInput is the input of a program that never started: what is written to it is dropped.
@@ -23,7 +22,7 @@ func (provider nodePipesProvider) Spawn(request types.PipesSpawn) types.PipesPro
 	if err == nil {
 		return process
 	}
-	reason := util.ErrorMessage(err)
+	reason := err.Error()
 	exited := make(chan types.PipesExit, 1)
 	exited <- types.PipesExit{Signal: &reason}
 	close(exited)

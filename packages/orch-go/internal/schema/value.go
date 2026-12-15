@@ -10,7 +10,6 @@ import (
 	"strconv"
 	"strings"
 	"unicode/utf16"
-	"unicode/utf8"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 )
@@ -291,9 +290,4 @@ func utf16Length(text string) int {
 		length += utf16.RuneLen(char)
 	}
 	return length
-}
-
-// codePointLength is the number of code points in a string.
-func codePointLength(text string) int {
-	return utf8.RuneCountInString(text)
 }

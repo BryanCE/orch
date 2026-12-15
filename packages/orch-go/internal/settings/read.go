@@ -14,7 +14,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
-	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 // providerIdIssue describes a rejected provider id: the value and the closed set.
@@ -130,7 +129,7 @@ func parseSettingsValue(reg *Registry, raw *schema.Value, file string) (parsedSe
 func validateSettingsJSON(text, file string) error {
 	var value json.RawMessage
 	if err := json.Unmarshal([]byte(text), &value); err != nil {
-		return fmt.Errorf("%s: expected valid JSON, found %s", file, util.ErrorMessage(err))
+		return fmt.Errorf("%s: expected valid JSON, found %s", file, err.Error())
 	}
 	return nil
 }
@@ -142,7 +141,7 @@ func decodeSettingsText(text string, file string) (*schema.Value, error) {
 	}
 	root, err := schema.Decode([]byte(text))
 	if err != nil {
-		return nil, fmt.Errorf("%s: expected valid JSON, found %s", file, util.ErrorMessage(err))
+		return nil, fmt.Errorf("%s: expected valid JSON, found %s", file, err.Error())
 	}
 	return root, nil
 }

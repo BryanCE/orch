@@ -43,9 +43,6 @@ import (
 // msPerSecond is the milliseconds in one second.
 const msPerSecond = 1000
 
-// refuseWith is the refusal a launch or a spawn raises: the command refusal the message names.
-func refuseWith(message string) error { return commandrefusal.Die(message) }
-
 // heldBackend is the held backend the registry holds, typed as the spawn plan takes it.
 func heldBackend(backends *registry.Registry) (types.Backend[types.BackendHandle], error) {
 	registered, err := backends.Backend(types.BackendIdHeld)
@@ -120,7 +117,7 @@ func SpawnHeadless(ctx context.Context, state *server.DaemonState, params wire.S
 		Name:     params.Name,
 		ReadOnly: params.ReadOnly,
 		Worker:   params.Role == "worker",
-	}, refuseWith)
+	}, commandrefusal.Die)
 	if err != nil {
 		return wire.SpawnHeadlessResult{}, err
 	}
@@ -128,7 +125,7 @@ func SpawnHeadless(ctx context.Context, state *server.DaemonState, params wire.S
 	if err != nil {
 		return wire.SpawnHeadlessResult{}, err
 	}
-	extension, err := shared.SpawnExtension(adapter, &prepared.Extension, settings.Timeouts.AdapterCommandMS, refuseWith)
+	extension, err := shared.SpawnExtension(adapter, &prepared.Extension, settings.Timeouts.AdapterCommandMS, commandrefusal.Die)
 	if err != nil {
 		return wire.SpawnHeadlessResult{}, err
 	}

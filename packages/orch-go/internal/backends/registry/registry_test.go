@@ -121,7 +121,7 @@ func TestResolveBackend(t *testing.T) {
 func TestResolveBackendFallsBackToHeadless(t *testing.T) {
 	r := NewRegistryOf(
 		Wrap[types.PlacedHandle](fakeBackend{id: "alpha", available: false, group: true}),
-		Wrap(headless.NewHeadlessBackend(headless.SystemHeadlessDeps(nil, func() {}))),
+		Wrap(headless.NewHeadlessBackend(nil, func() {})),
 	)
 	chosen, err := r.ResolveBackend(context.Background(), ResolveBackendOptions{})
 	if err != nil || chosen.ID() != types.BackendIdHeadless {

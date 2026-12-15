@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
+	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
 	"io"
 	"net"
 	"os"
@@ -112,11 +113,6 @@ func SendCall[R any](send ScreenSend, call wire.Call[R]) {
 	send(screenRequest{method: call.Method(), params: params})
 }
 
-// CallerParam is the caller credential read from an environment, as orchd's requests carry it.
-func CallerParam(getenv func(string) string) orchd.Caller {
-	return identity.CallerCredential(getenv)
-}
-
 // ScreenView describes one screen orchd streams to this terminal.
 type ScreenView struct {
 	// Key is the key orchd streams the screen under.
@@ -163,7 +159,7 @@ func CmdAttach(ctx context.Context, services types.DaemonClient, args []string) 
 		return usageError(invocation)
 	}
 	if !util.IsTerminal(os.Stdin) || !util.IsTerminal(os.Stdout) {
-		return Die("orch attach needs a terminal: run it in one")
+		return refusal.Die("orch attach needs a terminal: run it in one")
 	}
 	return attachTerminal(ctx, services, invocation.Positional[0])
 }
@@ -194,7 +190,7 @@ func attachTerminal(ctx context.Context, services types.DaemonClient, target str
 		Key:     key,
 		Replace: true,
 		Open: func(send ScreenSend, size ScreenSize) {
-			SendCall(send, wire.AttachScreenCall(wire.AttachScreenParams{Caller: CallerParam(os.Getenv), Key: key, Cols: int64(size.Cols), Rows: int64(size.Rows)}))
+			SendCall(send, wire.AttachScreenCall(wire.AttachScreenParams{Caller: identity.CallerCredential(os.Getenv), Key: key, Cols: int64(size.Cols), Rows: int64(size.Rows)}))
 		},
 		Opened: func(result orchd.AttachScreenResult) {
 			host, linked = result.Host, result.Linked
@@ -205,7 +201,7 @@ func attachTerminal(ctx context.Context, services types.DaemonClient, target str
 		return err
 	}
 	if end.Kind == "refused" {
-		return Die(end.Message)
+		return refusal.Die(end.Message)
 	}
 	if end.Kind == "detached" {
 		where := ""

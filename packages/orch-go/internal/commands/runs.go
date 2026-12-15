@@ -3,6 +3,7 @@ package commands
 import (
 	"context"
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
 	"math"
 	"os"
 	"strconv"
@@ -117,7 +118,7 @@ func CmdRuns(ctx context.Context, services types.DaemonClient, args []string) er
 		return err
 	}
 	json := flags.Has("--json")
-	params := wire.RunsParams{Caller: CallerParam(os.Getenv)}
+	params := wire.RunsParams{Caller: identity.CallerCredential(os.Getenv)}
 	if len(positional) > 0 {
 		params.Target = &positional[0]
 	}

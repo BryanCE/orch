@@ -428,7 +428,7 @@ func EnsureDaemonOrWarn(ctx context.Context, source TimeoutsSource, getenv func(
 	if err == nil {
 		return
 	}
-	message := util.ErrorMessage(err)
+	message := err.Error()
 	logger.Warn("daemon.unavailable", orchlog.Text("error", message))
 	_, _ = fmt.Fprintf(stdout, "warning: %s\n", message)
 }
@@ -441,7 +441,7 @@ func TranslateDaemonError(source TimeoutsSource, getenv func(string) string, dir
 		if absent.LastEvent == nil {
 			hint = "run 'orch daemon start'"
 		}
-		return fmt.Errorf("orch daemon unavailable; %s: %s", hint, util.ErrorMessage(err))
+		return fmt.Errorf("orch daemon unavailable; %s: %s", hint, err.Error())
 	}
 	var unreachable *DaemonUnreachableError
 	if errors.As(err, &unreachable) {

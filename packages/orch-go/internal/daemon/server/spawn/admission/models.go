@@ -15,7 +15,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
-	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 // OfferedModels returns the models each harness offers now, read from orchd's catalogue.
@@ -39,7 +38,7 @@ func OfferedModels(catalogue types.ModelCatalogue, packageRoot string, book *pre
 func ResolveAdapterOrDie(id string, packageRoot string, book *presence.Book) (types.AgentAdapter, error) {
 	adapter, err := adapters.ResolveAdapter(types.AdapterId(id), packageRoot, book)
 	if err != nil {
-		return types.AgentAdapter{}, refusal.NewSpawnRefusalError(util.ErrorMessage(err))
+		return types.AgentAdapter{}, refusal.NewSpawnRefusalError(err.Error())
 	}
 	return adapter, nil
 }
@@ -78,7 +77,7 @@ func AdmitLaunchModel(settings types.OrchSettings, adapterID types.AdapterId, ca
 	}
 	admitted, err := placement.AdmitModel(settings, adapter, catalogue, model)
 	if err != nil {
-		return "", refusal.NewSpawnRefusalError(util.ErrorMessage(err))
+		return "", refusal.NewSpawnRefusalError(err.Error())
 	}
 	return admitted, nil
 }
@@ -131,7 +130,7 @@ func admitAgentModel(settings types.OrchSettings, adapterID types.AdapterId, cat
 	if other, found := otherHarnessFor(settings, catalogue, adapterID, model, packageRoot, book); found {
 		hint = " " + name + " runs " + string(adapterID) + ", and only a restart changes its harness. Run orch restart " + name + " --harness " + string(other.harness) + " --model " + other.model + ", then try again."
 	}
-	return "", refusal.NewSpawnRefusalError(util.ErrorMessage(err) + hint)
+	return "", refusal.NewSpawnRefusalError(err.Error() + hint)
 }
 
 // AdmitModelFor answers admit-model: the spec a model runs as on a harness, admitted by orchd's

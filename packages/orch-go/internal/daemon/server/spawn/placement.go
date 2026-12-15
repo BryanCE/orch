@@ -23,7 +23,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store/registration"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
-	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 	"github.com/BryanCE/orch/packages/orch-go/internal/worktrees"
 )
 
@@ -144,7 +143,7 @@ func OpenFleetHome(ctx context.Context, state *server.DaemonState, request types
 		Cwd: request.Cwd, Label: homeName(request.LabelDirectory, request.Home.Subject), Env: request.Env, Grant: &grant, Actor: request.Actor,
 	})
 	if err != nil {
-		return types.CreatedHome[types.BackendHandle]{}, refusal.NewSpawnRefusalError("could not open a home for this fleet: " + util.ErrorMessage(err))
+		return types.CreatedHome[types.BackendHandle]{}, refusal.NewSpawnRefusalError("could not open a home for this fleet: " + err.Error())
 	}
 	return created, nil
 }
@@ -457,7 +456,7 @@ func GrowFleetIntoGroup(ctx context.Context, proc Process, packageRoot string, d
 			agent, err = placeAgent(ctx, proc, packageRoot, db, book, services, settings, local, launch, place, backend, self, role, prepareTerminal)
 		}
 		if err != nil {
-			message := util.ErrorMessage(err)
+			message := err.Error()
 			logger.Warn("spawn.place-failed", orchlog.Text("backend", string(backend.ID())), orchlog.Text("name", name), orchlog.Text("error", message))
 			notes.Push("warning: could not place agent " + name + ": " + message)
 			continue

@@ -35,6 +35,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"unicode/utf8"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 )
@@ -507,7 +508,7 @@ func lengths(schema *Value, minimumKey, maximumKey string, input *Value, issues 
 		if origin == "string" {
 			// zod counts code points once the code units are close enough to the bound to matter.
 			if (!bound.tooBig && length >= limit.Num && length < limit.Num*2) || (bound.tooBig && length > limit.Num) {
-				length = float64(codePointLength(input.Str))
+				length = float64(utf8.RuneCountInString(input.Str))
 			}
 		}
 		if (!bound.tooBig && length >= limit.Num) || (bound.tooBig && length <= limit.Num) {

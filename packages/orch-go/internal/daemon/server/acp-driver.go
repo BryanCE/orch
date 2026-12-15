@@ -19,13 +19,8 @@ type acpDriver struct {
 	hooks acpProbeHooks
 }
 
-// AcpDriver builds the held-session driver for a harness that speaks ACP over stdio.
-func AcpDriver(role types.AcpRole) types.HeldSessionDriver {
-	return newAcpDriver(role)
-}
-
-// newAcpDriver is the ACP driver of role. Its hooks read the facts of the running process.
-func newAcpDriver(role types.AcpRole) acpDriver {
+// AcpDriver is the ACP driver of role. Its hooks read the facts of the running process.
+func AcpDriver(role types.AcpRole) acpDriver {
 	return acpDriver{role: role, hooks: acpProbeHooks{environ: os.Environ, getwd: os.Getwd, manifest: util.PackageManifestAt}}
 }
 

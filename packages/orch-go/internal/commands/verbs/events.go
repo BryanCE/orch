@@ -5,8 +5,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
+	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
 	"os"
 	"os/signal"
 	"strings"
@@ -415,7 +417,7 @@ func readSinceSeq(invocation cli.Invocation, value *string) (*int64, error) {
 	if value == nil {
 		return nil, nil
 	}
-	parsed, numeric := commands.JsNumber(*value)
+	parsed, numeric := wire.QueryNumber(*value)
 	if !numeric || !js.IsSafeInteger(parsed) {
 		reason := fmt.Sprintf("--since-seq needs an integer, got \"%s\"", *value)
 		return nil, cli.UsageErrorFor(invocation.Command, invocation.Path, &reason)
@@ -508,7 +510,7 @@ func eventsItems(ctx context.Context, services types.DaemonClient, options Event
 			return nil, err
 		}
 		if resolved.Entity.Presence == nil {
-			return nil, commands.Die(fmt.Sprintf("Target \"%s\" has no agent dir to watch.", target))
+			return nil, refusal.Die(fmt.Sprintf("Target \"%s\" has no agent dir to watch.", target))
 		}
 		items[resolved.Entity.Presence.Key] = struct{}{}
 	}
@@ -674,7 +676,7 @@ func startEventsTransport(ctx context.Context, eventsContext EventsContext, serv
 	daemonSettings := services.Settings.Effective().Daemon
 	timeoutMs := daemonSettings.RequestTimeoutMs
 	orchDir := string(services.OrchDir)
-	caller := commands.CallerParam(os.Getenv)
+	caller := identity.CallerCredential(os.Getenv)
 	stream := int64(os.Getpid())
 	reconnectBaseMs := daemonSettings.ReconnectBaseMs
 	reconnectCapMs := daemonSettings.ReconnectCapMs

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"sync"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -16,15 +15,11 @@ type snapshot struct {
 	tuned    types.TunedSettings
 }
 
-func (m *settingsManager) snapshotOf(settings *types.OrchSettings) (snapshot, error) {
+func (m *settingsManager) snapshotOf(settings *types.OrchSettings) snapshot {
 	if settings == nil {
-		return snapshot{tuned: m.registry.Defaults()}, nil
+		return snapshot{tuned: m.registry.Defaults()}
 	}
-	tuned, err := orchjson.Reshape[types.TunedSettings](settings)
-	if err != nil {
-		return snapshot{}, err
-	}
-	return snapshot{settings: settings, tuned: tuned}, nil
+	return snapshot{settings: settings, tuned: tunedOf(settings)}
 }
 
 type settingsManager struct {
@@ -115,7 +110,7 @@ func ProjectSettingsManager(reg *Registry, directory string, global types.Settin
 	if len(storageOf) > 0 && storageOf[0] != nil {
 		makeStorage = storageOf[0]
 	}
-	storage := makeStorage(projectSettingsPath(*resolved))
+	storage := makeStorage(types.SettingsFilePath(*resolved))
 	manager := &settingsManager{file: storage.File(), scope: types.ProjectSettingsScope{Directory: directory, Global: global}, storage: storage, registry: reg}
 	manager.read = storage.Read
 	manager.reloadFirst = reloaderOf(global)
@@ -202,10 +197,7 @@ func (m *settingsManager) loadLocked() (snapshot, error) {
 	if err != nil {
 		return snapshot{}, err
 	}
-	loaded, err := m.snapshotOf(settings)
-	if err != nil {
-		return snapshot{}, err
-	}
+	loaded := m.snapshotOf(settings)
 	m.good = &loaded
 	if m.holds && (settings != nil || m.holdsAbsence) {
 		m.held = &loaded

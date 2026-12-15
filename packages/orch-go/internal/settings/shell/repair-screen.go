@@ -8,7 +8,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/tui"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
-	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 // repairChoiceOf is what a key chooses on the repair screen, and whether the screen answers to the key.
@@ -69,7 +68,7 @@ func repairOnce(ctx context.Context, terminal Terminal, state types.RepairState,
 		if key.Name == "up" || key.Name == "down" {
 			next, err := settings.RepairReducer(session.state, types.RepairAction{Type: types.RepairActionMove, Direction: types.MoveDirection(key.Name)})
 			if err != nil {
-				message := util.ErrorMessage(err)
+				message := err.Error()
 				session.status = &message
 				return promptContinue
 			}
@@ -79,7 +78,7 @@ func repairOnce(ctx context.Context, terminal Terminal, state types.RepairState,
 		if choice, ok := repairChoiceOf(strings.ToLower(key.Char)); ok {
 			next, err := settings.RepairReducer(session.state, types.RepairAction{Type: types.RepairActionChoose, Choice: choice})
 			if err != nil {
-				message := util.ErrorMessage(err)
+				message := err.Error()
 				session.status = &message
 				return promptContinue
 			}
@@ -136,7 +135,7 @@ func repairSettingsFile(ctx context.Context, layers SettingsLayers, terminal Ter
 			continue
 		}
 		if err := layers.Save(ctx, func() error { return settings.ApplySettingsRepairs(layers.Registry, ctx, manager, repairs) }); err != nil {
-			message := util.ErrorMessage(err)
+			message := err.Error()
 			status = &message
 			continue
 		}

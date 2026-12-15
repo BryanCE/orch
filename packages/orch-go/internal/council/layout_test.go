@@ -1,6 +1,7 @@
 package council
 
 import (
+	"path/filepath"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -12,7 +13,7 @@ func TestLayoutParity(t *testing.T) {
 		case "councilDirectory":
 			parity.Same(t, call, CouncilDirectory(parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1), parity.Arg[string](t, call, 2)))
 		case "memberDirectory":
-			parity.Same(t, call, MemberDirectory(parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1)))
+			parity.Same(t, call, filepath.Join(parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1)))
 		case "roundFilePath":
 			parity.Same(t, call, RoundFilePath(parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1), parity.Arg[int](t, call, 2)))
 		default:

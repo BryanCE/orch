@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
 	"io"
 	"os"
 	"path/filepath"
@@ -112,12 +113,12 @@ func CallDaemon[R any](ctx context.Context, services types.DaemonClient, call wi
 	if err != nil {
 		return zero, err
 	}
-	return daemonCall(ctx, services, request, timeoutMs)
+	return AskDaemon(ctx, services, request, timeoutMs)
 }
 
-// daemonCall sends one call to this machine's orchd, starting it when it is not up, and words a
+// AskDaemon sends one call to this machine's orchd, starting it when it is not up, and words a
 // failure to reach it for a human.
-func daemonCall[R any](ctx context.Context, services types.DaemonClient, call wire.Call[R], timeoutMs *int64) (R, error) {
+func AskDaemon[R any](ctx context.Context, services types.DaemonClient, call wire.Call[R], timeoutMs *int64) (R, error) {
 	var zero R
 	directory := services.OrchDir
 	limit, err := requestTimeoutMs(services, timeoutMs)
@@ -139,14 +140,9 @@ func WriteRpc[R any](ctx context.Context, services types.DaemonClient, call wire
 	result, err := CallDaemon(ctx, services, call, gov, timeoutMs)
 	if err != nil {
 		var zero R
-		return zero, Die(util.ErrorMessage(err))
+		return zero, refusal.Die(err.Error())
 	}
 	return result, nil
-}
-
-// AskDaemon makes one read from orchd. Nothing is stamped: a read carries no governance. It returns the refusal text; the caller owns what an unreachable daemon costs.
-func AskDaemon[R any](ctx context.Context, services types.DaemonClient, call wire.Call[R], timeoutMs *int64) (R, error) {
-	return daemonCall(ctx, services, call, timeoutMs)
 }
 
 // ReadRpc is the daemon read whose failure ends the command.
@@ -154,7 +150,7 @@ func ReadRpc[R any](ctx context.Context, services types.DaemonClient, call wire.
 	result, err := AskDaemon(ctx, services, call, timeoutMs)
 	if err != nil {
 		var zero R
-		return zero, Die(util.ErrorMessage(err))
+		return zero, refusal.Die(err.Error())
 	}
 	return result, nil
 }
@@ -167,7 +163,7 @@ func startDaemon(ctx context.Context, source client.TimeoutsSource, orchDir type
 		left, _ := filepath.Abs(global.OrchDir)
 		right, _ := filepath.Abs(string(directory))
 		if left != right {
-			return Die(client.DaemonStartRefusal(*global))
+			return refusal.Die(client.DaemonStartRefusal(*global))
 		}
 	}
 	livePid := client.LiveDaemonPid(os.Getenv, directory)
@@ -204,7 +200,7 @@ func startDaemon(ctx context.Context, source client.TimeoutsSource, orchDir type
 		if err != nil {
 			return err
 		}
-		return Die(client.StarvedDaemonRefusal(directory, livePid, silence))
+		return refusal.Die(client.StarvedDaemonRefusal(directory, livePid, silence))
 	}
 	// Nothing is listening: a still-alive lock pid is wedged — terminate it so a fresh
 	// instance can take the lock instead of being refused it forever. With no live pid,
@@ -233,7 +229,7 @@ func startDaemon(ctx context.Context, source client.TimeoutsSource, orchDir type
 	// cannot take the lock, and its reason is in the log.
 	status, err := waitForDaemon(ctx, source, directory, nil)
 	if err != nil {
-		return Die("orchd did not answer after start; see " + logpkg.LogFile(directory))
+		return refusal.Die("orchd did not answer after start; see " + logpkg.LogFile(directory))
 	}
 	if jsonOut {
 		Print(orchjson.Text(orchd.DaemonStartOutput{Running: true, Pid: status.Pid, Started: true}, false) + "\n")
@@ -272,9 +268,9 @@ func confirmEndsHeld(verb string, held *int64, confirmed bool) error {
 		one = "an update"
 	}
 	if held == nil {
-		return Die(fmt.Sprintf("orchd did not answer, so how many agents it holds is unknown, and %s ends every one. %s", one, rerun))
+		return refusal.Die(fmt.Sprintf("orchd did not answer, so how many agents it holds is unknown, and %s ends every one. %s", one, rerun))
 	}
-	return Die(fmt.Sprintf("orchd holds %d agent%s, and %s ends %s. %s", *held, plural(*held, "", "s"), one, plural(*held, "it", "every one"), rerun))
+	return refusal.Die(fmt.Sprintf("orchd holds %d agent%s, and %s ends %s. %s", *held, plural(*held, "", "s"), one, plural(*held, "it", "every one"), rerun))
 }
 
 func endedText(held *int64) string {
@@ -297,7 +293,7 @@ func stopDaemon(ctx context.Context, orchDir types.OrchDir, jsonOut bool, confir
 	}
 	pid := client.ProvenDaemonPid(directory, os.Getenv, string(host.HostOsCurrent()), os.TempDir(), "")
 	if pid == nil {
-		return Die(client.UnprovenLockRefusal(directory, *lockPid))
+		return refusal.Die(client.UnprovenLockRefusal(directory, *lockPid))
 	}
 	held := heldAgentCount(ctx, directory, statusTimeoutMs)
 	if err := confirmEndsHeld("stop", held, confirmed); err != nil {

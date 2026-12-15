@@ -438,7 +438,7 @@ func installAdapterShims(orchDir types.OrchDir, settings types.OrchSettings, log
 			continue
 		}
 		if err := role.InstallShim(orchDir, settings, logger, &types.ShimInstallOpts{Copy: &copyBins}); err != nil {
-			message := util.ErrorMessage(err)
+			message := err.Error()
 			gap := fmt.Sprintf("%s: integration install failed - %s", id, message)
 			logger.Warn("setup.shim-install-failed", orchlog.Text("adapter", string(id)), orchlog.Text("error", message))
 			say("  WARNING " + gap)
@@ -465,7 +465,7 @@ func alignEntrypointToRuntime(facts HostFacts, getenv func(string) string, runti
 		return
 	}
 	if err := doctor.WriteShebangRuntime(target, runtimeValue); err != nil {
-		say(fmt.Sprintf("  could not point %s at %s: %s. Re-run setup as the owner of that file, or choose runtime node.", target, runtimeValue, util.ErrorMessage(err)))
+		say(fmt.Sprintf("  could not point %s at %s: %s. Re-run setup as the owner of that file, or choose runtime node.", target, runtimeValue, err.Error()))
 		return
 	}
 	say(fmt.Sprintf("  entrypoint %s now runs under %s", target, runtimeValue))
@@ -503,7 +503,7 @@ func repointBin(bin binOnPath, pkgRoot string, copyBins bool, say Say) {
 		return
 	}
 	if err := linkBin(bin.packageBin, bin.resolved, copyBins, say); err != nil {
-		say(fmt.Sprintf("  could not replace stale %s at %s: %s", bin.name, bin.resolved, util.ErrorMessage(err)))
+		say(fmt.Sprintf("  could not replace stale %s at %s: %s", bin.name, bin.resolved, err.Error()))
 		return
 	}
 	say(fmt.Sprintf("  replaced stale bin %s  (%s)", bin.name, bin.resolved))

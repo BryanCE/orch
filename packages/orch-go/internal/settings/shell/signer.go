@@ -7,7 +7,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/tui"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
-	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 const orchNote = "level 1: orch's own grants, approved by your answer in your own terminal"
@@ -58,7 +57,7 @@ func editSigner(ctx context.Context, session *Session) error {
 		if setErr == nil {
 			return nil
 		}
-		message := fmt.Sprintf("%s: %s", grantSignerKey, util.ErrorMessage(setErr))
+		message := fmt.Sprintf("%s: %s", grantSignerKey, setErr.Error())
 		session.Status = &message
 		return shown(ctx, terminal, fmt.Sprintf("\n✗ %s\n", message))
 	})

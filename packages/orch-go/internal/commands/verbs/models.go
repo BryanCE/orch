@@ -3,6 +3,7 @@ package verbs
 import (
 	"context"
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
 	"math"
 	"strconv"
 	"strings"
@@ -16,7 +17,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/setup/composition"
 	"github.com/BryanCE/orch/packages/orch-go/internal/text"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
-	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 // `orch models` is what each installed harness says it can run.
@@ -28,7 +28,7 @@ import (
 // readTargets is the harnesses to list: the one named by --harness, else every installed one in order.
 func readTargets(only *string, enabled []types.AdapterId) ([]types.AdapterId, error) {
 	if len(enabled) == 0 {
-		return nil, commands.Die("no harnesses are installed - run: orch setup")
+		return nil, refusal.Die("no harnesses are installed - run: orch setup")
 	}
 	if only == nil {
 		return append([]types.AdapterId{}, enabled...), nil
@@ -190,7 +190,7 @@ func RenderSections(sections []orchd.ModelsHarnessOutput) string {
 // PickedSpec is the one spec a `--pick` names; it returns an error naming why it named none. A numeric pick reads the
 // displayed index, so it needs exactly one harness section to be unambiguous.
 func PickedSpec(sections []orchd.ModelsHarnessOutput, pick string) (string, error) {
-	wanted, numeric := commands.JsNumber(pick)
+	wanted, numeric := wire.QueryNumber(pick)
 	if numeric && !math.IsInf(wanted, 0) && math.Trunc(wanted) == wanted {
 		if len(sections) != 1 {
 			return "", fmt.Errorf("--pick=%s is ambiguous across %d harnesses - name one with --harness <harness>", pick, len(sections))
@@ -229,7 +229,7 @@ func PickedSpec(sections []orchd.ModelsHarnessOutput, pick string) (string, erro
 func writePickedSpec(sections []orchd.ModelsHarnessOutput, pick string) error {
 	spec, err := PickedSpec(sections, pick)
 	if err != nil {
-		return commands.Die(util.ErrorMessage(err))
+		return refusal.Die(err.Error())
 	}
 	commands.Print(spec + "\n")
 	return nil
@@ -254,11 +254,11 @@ func CmdModels(ctx context.Context, services types.Services, args []string) erro
 	asJSON := flags.Has("--json")
 	pick := flags.Value("--pick")
 	if pick != nil && asJSON {
-		return commands.Die("--pick prints one model spec and --json prints the catalogue; pass one or the other")
+		return refusal.Die("--pick prints one model spec and --json prints the catalogue; pass one or the other")
 	}
 	settings, err := services.Settings.Current()
 	if err != nil {
-		return commands.Die(util.ErrorMessage(err))
+		return refusal.Die(err.Error())
 	}
 	search := flags.Value("--search")
 	targets, err := readTargets(flags.Value("--harness"), settings.Enabled.Adapters)

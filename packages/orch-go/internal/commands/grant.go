@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
 	"os"
 	"strings"
 	"time"
@@ -96,7 +97,7 @@ func approve(ctx context.Context, client types.DaemonClient, request listedReque
 	}
 	expiresAt, err := signGrant(ctx, client, request.Id, run.Exec)
 	if err != nil {
-		return nil, Die(fmt.Sprintf("grant %s is not approved: %s", request.Id, util.ErrorMessage(err)))
+		return nil, refusal.Die(fmt.Sprintf("grant %s is not approved: %s", request.Id, err.Error()))
 	}
 	expiry := float64(expiresAt)
 	return &expiry, nil
@@ -132,7 +133,7 @@ func askGrantTest(ctx context.Context, client types.DaemonClient, test *string) 
 // testSignature signs a request that approves nothing, then has orchd use it once as it uses a real grant.
 func testSignature(ctx context.Context, client types.DaemonClient, terminal grantTerminal) error {
 	if !terminal.IsTerminal() {
-		return Die("orch grant test asks for your PIN: run it in your own terminal.")
+		return refusal.Die("orch grant test asks for your PIN: run it in your own terminal.")
 	}
 	asked, err := askGrantTest(ctx, client, nil)
 	if err != nil {
@@ -145,7 +146,7 @@ func testSignature(ctx context.Context, client types.DaemonClient, terminal gran
 	switch askedKind {
 	case orchd.GrantTestResultKindAsked:
 	case orchd.GrantTestResultKindUsed:
-		return Die("orchd did not start the test: run orch grant test again.")
+		return refusal.Die("orchd did not start the test: run orch grant test again.")
 	}
 	started, err := asked.AsAsked()
 	if err != nil {
@@ -153,7 +154,7 @@ func testSignature(ctx context.Context, client types.DaemonClient, terminal gran
 	}
 	Print(fmt.Sprintf("Testing your %s signer. garm asks for your PIN; this approves nothing.\n", started.Signer))
 	if _, err := signGrant(ctx, client, started.RequestId, run.Exec); err != nil {
-		return Die("✗ your signature was not accepted: " + util.ErrorMessage(err))
+		return refusal.Die("✗ your signature was not accepted: " + err.Error())
 	}
 	Print("✓ orchd checked your signature against your key\n")
 	usedAnswer, err := askGrantTest(ctx, client, &started.Test)
@@ -176,7 +177,7 @@ func testSignature(ctx context.Context, client types.DaemonClient, terminal gran
 		return fmt.Errorf("grant-test: unexpected state kind %q after the signature", usedKind)
 	}
 	if !accepted {
-		return Die("✗ orchd took your signature but refused the approval when it came to use it: report this, it is a bug in orch.")
+		return refusal.Die("✗ orchd took your signature but refused the approval when it came to use it: report this, it is a bug in orch.")
 	}
 	Print("✓ the signed approval was used once, as a real grant is\n")
 	Print(fmt.Sprintf("Your %s signer works.\n", started.Signer))
@@ -203,7 +204,7 @@ func waitingRequests(ctx context.Context, client types.DaemonClient) ([]listedRe
 func requestsToReview(terminal grantTerminal, requests []listedRequest, requested *string) ([]listedRequest, error) {
 	if !terminal.IsTerminal() {
 		listRequests(requests)
-		return nil, Die("approving needs a terminal: open one and run 'orch grant <id>' yourself. No flag answers this prompt.")
+		return nil, refusal.Die("approving needs a terminal: open one and run 'orch grant <id>' yourself. No flag answers this prompt.")
 	}
 	if requested == nil {
 		return requests, nil
@@ -213,14 +214,14 @@ func requestsToReview(terminal grantTerminal, requests []listedRequest, requeste
 			return []listedRequest{request}, nil
 		}
 	}
-	return nil, Die(fmt.Sprintf("no pending request %s; 'orch grant list' shows what is waiting.", *requested))
+	return nil, refusal.Die(fmt.Sprintf("no pending request %s; 'orch grant list' shows what is waiting.", *requested))
 }
 
 // reviewRequests reviews each request in turn, signing each approval when a signer is set.
 func reviewRequests(ctx context.Context, client types.DaemonClient, terminal grantTerminal, requests []listedRequest, clock func() time.Time) error {
 	signing, err := CurrentSigning(ctx, client)
 	if err != nil {
-		return Die(util.ErrorMessage(err))
+		return refusal.Die(err.Error())
 	}
 	// Not chosen: orchd refuses the plain approval and says to choose.
 	signed := signing != nil && SigningKind(signing) != "orch"

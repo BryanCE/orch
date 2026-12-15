@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
 	"os"
 	"strconv"
 	"strings"
@@ -673,7 +674,7 @@ func CmdMove(ctx context.Context, services types.Services, args []string) error 
 	}
 	acted, err := actOnPane(ctx, services, self, options, action)
 	if err != nil {
-		return commands.Die("move failed: " + util.ErrorMessage(err))
+		return refusal.Die("move failed: " + err.Error())
 	}
 	if acted == nil {
 		return nil

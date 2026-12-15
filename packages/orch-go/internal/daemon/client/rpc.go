@@ -16,7 +16,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
-	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 // isNotListening is whether a dial failed because nothing listens there.
@@ -391,5 +390,5 @@ func (f *follower) logFailure(err error) {
 	if f.options.Logger == nil {
 		return
 	}
-	f.options.Logger.Info("events.subscribe-failed", log.Text("error", util.ErrorMessage(err)))
+	f.options.Logger.Info("events.subscribe-failed", log.Text("error", err.Error()))
 }

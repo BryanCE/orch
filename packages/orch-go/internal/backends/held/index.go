@@ -185,11 +185,6 @@ func (r heldRelaunchRole) Relaunch(ctx context.Context, handle heldHandle, argv 
 	return types.RelaunchedProcess[heldHandle]{Handle: next, Process: running}, nil
 }
 
-// heldProcessOf starts, probes and signals the processes of held handles.
-func heldProcessOf(deps backends.LocalProcessDeps) types.ProcessRole[heldHandle] {
-	return backends.NewLocalProcessRole[heldHandle](heldPid, deps)
-}
-
 // heldBackend is the held backend: a harness whose PTY orchd holds.
 type heldBackend struct {
 	process     types.ProcessRole[heldHandle]
@@ -202,7 +197,7 @@ var _ types.Backend[heldHandle] = (*heldBackend)(nil)
 // NewHeldBackend builds the held backend over the PTYs orchd holds.
 func NewHeldBackend(ptys types.HeldPtysByPid) *heldBackend {
 	held := heldPtys{ptys: ptys}
-	process := heldProcessOf(backends.SystemProcessDeps)
+	process := backends.NewLocalProcessRole[heldHandle](heldPid, backends.SystemOS{})
 	return &heldBackend{
 		process:     process,
 		input:       heldInputRole{held},
@@ -341,7 +336,7 @@ func HeldAgentEnv(opts types.BackendSpawnOpts) map[string]string {
 
 func launchedHere(ctx context.Context, pid int64) (backends.LaunchedAgent, error) {
 	handle := strconv.FormatInt(pid, 10)
-	running, err := heldProcessOf(backends.SystemProcessDeps).Running(ctx, heldHandle(handle))
+	running, err := backends.NewLocalProcessRole[heldHandle](heldPid, backends.SystemOS{}).Running(ctx, heldHandle(handle))
 	if err != nil {
 		return backends.LaunchedAgent{}, err
 	}

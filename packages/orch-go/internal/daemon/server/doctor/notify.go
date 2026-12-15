@@ -3,7 +3,7 @@ package doctor
 import (
 	"context"
 	"fmt"
-	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"net/url"
 	"os"
 	"regexp"
@@ -165,7 +165,7 @@ func CheckNotifySinks(backends *registry.Registry, current *types.OrchSettings, 
 				binary = argv[0]
 			}
 			if binary == "" || !util.BinaryOnPath(os.Getenv, binary, string(host.HostOsCurrent())) {
-				unavailable = append(unavailable, name+" binary "+orchjson.Quote(binary)+" is not on PATH")
+				unavailable = append(unavailable, name+" binary "+js.Quote(binary)+" is not on PATH")
 			}
 		case "sound":
 			if !sinks.SoundAvailable(os.Getenv) {

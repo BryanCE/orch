@@ -11,7 +11,8 @@
   ],
   "skipped": [
     "*Facts.bend",
-    "*.mine"
+    "*.mine",
+    "*.theirs"
   ],
   "frozen": [
     "packages/orch-go/tools/*",
@@ -31,7 +32,8 @@
   "agent_models": [
     "haiku",
     "sonnet",
-    "opus"
+    "opus",
+    "fable"
   ],
   "spawn_models_banned": "fable|mythos|opus",
   "powershell": "/mnt/c/Program Files/PowerShell/7/pwsh.exe",
@@ -103,5 +105,8 @@
       "./tools/typed"
     ]
   },
-  "line_said_s": 30
+  "line_said_s": 30,
+  "history_depth": 40,
+  "backups_kept": 3,
+  "program_sites": 30
 }

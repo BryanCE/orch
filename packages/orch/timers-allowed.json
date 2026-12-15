@@ -83,12 +83,6 @@
       "reason": "deadline: The timer only bounds the wait for an agent report, which arrives through SettleControlOutcome."
     }
   },
-  "packages/orch-go/internal/daemon/client/process.go": {
-    "retrying": {
-      "count": 1,
-      "reason": "deadline: The operating system emits no exit event observable here for the pid, so retries bound the wait for process liveness to change."
-    }
-  },
   "packages/orch-go/internal/daemon/client/rpc.go": {
     "context.WithTimeout": {
       "count": 1,
@@ -137,10 +131,6 @@
     "sleep": {
       "count": 1,
       "reason": "pacing: A terminal program reads two key presses that arrive together as one sequence, and nothing says it took the first, so the second waits the configured gap."
-    },
-    "retrying": {
-      "count": 1,
-      "reason": "sample: quitToShell reads the terminal's foreground process, which belongs to the terminal program and announces nothing when the agent's program has quit."
     }
   },
   "packages/orch-go/internal/daemon/server/wake.go": {

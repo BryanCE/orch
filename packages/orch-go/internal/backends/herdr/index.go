@@ -293,7 +293,7 @@ func (b *herdrBackend) readForeground(ctx context.Context, handle herdrHandle) (
 	if err := json.Unmarshal([]byte(out), &raw); err != nil {
 		return types.ForegroundProcesses{}, err
 	}
-	parsed, err := parseProcessInfoReply(unwrapResult(raw))
+	parsed, err := parse[processInfoReply](unwrapResult(raw))
 	if err != nil {
 		return types.ForegroundProcesses{}, fmt.Errorf("herdr pane process-info returned invalid response for %s", handle)
 	}
@@ -446,11 +446,11 @@ type herdrGroupHome struct{ herdr *herdrBackend }
 
 // List is every tab, in the order herdr lists them.
 func (r herdrGroupHome) List(ctx context.Context) ([]orchd.BackendGroup, error) {
-	result, err := backends.ReadCliJSON(r.herdr.cli.JSON, "herdr", []string{"tab", "list"}, parseTabListReply)
+	tabs, err := r.herdr.tabs()
 	if err != nil {
 		return nil, err
 	}
-	return mapped(result.Tabs, groupFromTab), nil
+	return mapped(tabs, groupFromTab), nil
 }
 
 // Create opens a tab in the workspace, without focus, and returns its root pane.
@@ -462,7 +462,7 @@ func (r herdrGroupHome) Create(ctx context.Context, request types.CreateGroupReq
 	args := []string{"tab", "create", "--workspace", workspace, "--cwd", request.Cwd, "--no-focus"}
 	args = append(args, backends.LabelArgs("--label", request.Label)...)
 	args = append(args, paneEnvFlags(request.Env)...)
-	result, err := backends.ReadCliJSON(r.herdr.cli.JSON, "herdr", args, parseTabOpenReply)
+	result, err := backends.ReadCliJSON(r.herdr.cli.JSON, "herdr", args, parse[tabOpenReply])
 	if err != nil {
 		return types.CreatedGroup[herdrHandle]{}, err
 	}
@@ -492,7 +492,7 @@ func (r herdrGroupHome) Move(ctx context.Context, request types.MoveRequest[herd
 		if request.Label != nil && *request.Label != "" {
 			args = append(args, "--label", *request.Label)
 		}
-		_, err := backends.ReadCliJSON(r.herdr.cli.JSON, "herdr", args, parseMoveReply)
+		_, err := backends.ReadCliJSON(r.herdr.cli.JSON, "herdr", args, parse[moveReply])
 		return err
 	}
 	against := request.Against
@@ -513,7 +513,7 @@ func (r herdrGroupHome) Move(ctx context.Context, request types.MoveRequest[herd
 		}
 		return fmt.Errorf("herdr refused to move %s into %s: %s", request.Handle, *request.Group, reason)
 	}
-	bounced, err := backends.ReadCliJSON(r.herdr.cli.JSON, "herdr", []string{"pane", "move", string(request.Handle), "--new-tab", "--no-focus"}, parseMoveReply)
+	bounced, err := backends.ReadCliJSON(r.herdr.cli.JSON, "herdr", []string{"pane", "move", string(request.Handle), "--new-tab", "--no-focus"}, parse[moveReply])
 	if err != nil {
 		return err
 	}
@@ -570,7 +570,7 @@ type herdrSpaceHome struct{ herdr *herdrBackend }
 
 // List is every workspace, as a home with its label.
 func (r herdrSpaceHome) List(ctx context.Context) ([]types.PlexerHome, error) {
-	result, err := backends.ReadCliJSON(r.herdr.cli.JSON, "herdr", []string{"workspace", "list"}, parseWorkspaceListReply)
+	result, err := backends.ReadCliJSON(r.herdr.cli.JSON, "herdr", []string{"workspace", "list"}, parse[workspaceListReply])
 	if err != nil {
 		return nil, err
 	}
@@ -879,7 +879,7 @@ func (b *herdrBackend) openPane(workspace string, cwd string, env map[string]str
 	} else {
 		args = append([]string{"tab", "create", "--workspace", workspace}, flags...)
 	}
-	result, err := backends.ReadCliJSON(b.cli.JSON, "herdr", args, parsePaneOpenReply)
+	result, err := backends.ReadCliJSON(b.cli.JSON, "herdr", args, parse[paneOpenReply])
 	if err != nil {
 		return "", err
 	}
@@ -946,14 +946,20 @@ func (b *herdrBackend) panesWithMetadata() ([]types.BackendTarget[herdrHandle], 
 	}), nil
 }
 
+// tabs is every tab, in the order herdr lists them.
+func (b *herdrBackend) tabs() ([]herdrTab, error) {
+	result, err := backends.ReadCliJSON(b.cli.JSON, "herdr", []string{"tab", "list"}, parse[tabListReply])
+	return result.Tabs, err
+}
+
 // tabsByID is every tab keyed by its id.
 func (b *herdrBackend) tabsByID() (map[string]herdrTab, error) {
-	result, err := backends.ReadCliJSON(b.cli.JSON, "herdr", []string{"tab", "list"}, parseTabListReply)
+	listed, err := b.tabs()
 	if err != nil {
 		return nil, err
 	}
-	tabs := make(map[string]herdrTab, len(result.Tabs))
-	for _, tab := range result.Tabs {
+	tabs := make(map[string]herdrTab, len(listed))
+	for _, tab := range listed {
 		tabs[tab.TabID] = tab
 	}
 	return tabs, nil
@@ -974,7 +980,7 @@ func (b *herdrBackend) movePaneIntoTab(handle herdrHandle, group string, split t
 	if against != nil {
 		args = append(args, "--target-pane", string(*against))
 	}
-	result, err := backends.ReadCliJSON(b.cli.JSON, "herdr", args, parseMoveReply)
+	result, err := backends.ReadCliJSON(b.cli.JSON, "herdr", args, parse[moveReply])
 	if err != nil {
 		return paneMove{}, err
 	}
@@ -991,7 +997,7 @@ func (b *herdrBackend) movePaneIntoTab(handle herdrHandle, group string, split t
 
 // tabLayoutOf is the geometry of the tab containing a pane, as herdr's layout reply gives it.
 func (b *herdrBackend) tabLayoutOf(handle types.PlacedHandle) (types.BackendGroupLayout[herdrHandle], error) {
-	result, err := backends.ReadCliJSON(b.cli.JSON, "herdr", []string{"pane", "layout", "--pane", string(handle)}, parseLayoutReply)
+	result, err := backends.ReadCliJSON(b.cli.JSON, "herdr", []string{"pane", "layout", "--pane", string(handle)}, parse[layoutReply])
 	if err != nil {
 		return types.BackendGroupLayout[herdrHandle]{}, err
 	}
@@ -1007,7 +1013,7 @@ func (b *herdrBackend) openWorkspace(cwd string, label string, env map[string]st
 	if label != "" {
 		args = append(args, "--label", label)
 	}
-	result, err := backends.ReadCliJSON(b.cli.JSON, "herdr", args, parseWorkspaceOpenReply)
+	result, err := backends.ReadCliJSON(b.cli.JSON, "herdr", args, parse[workspaceOpenReply])
 	if err != nil {
 		return types.CreatedHome[herdrHandle]{}, err
 	}

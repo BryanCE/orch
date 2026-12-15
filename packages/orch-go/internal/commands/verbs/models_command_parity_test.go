@@ -32,7 +32,7 @@ func TestCmdModelsParity(t *testing.T) {
 			}
 			services := types.Services{
 				OrchDir:  types.OrchDir(dir),
-				Settings: settings.InMemorySettingsManager(reg, &settingsText, settings.ReportedSettingsPath(filepath.Join(dir, "settings.json"))),
+				Settings: settings.InMemorySettingsManager(reg, &settingsText, types.SettingsFilePath(filepath.Join(dir, "settings.json"))),
 			}
 			var message *string
 			output := commandstest.Capture(&commands.Stdout, func() {

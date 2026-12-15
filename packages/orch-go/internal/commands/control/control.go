@@ -4,6 +4,8 @@ import (
 	"context"
 	jsonpkg "encoding/json"
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
 	"os"
 	"strings"
 
@@ -134,7 +136,7 @@ func CmdPipe(ctx context.Context, services types.DaemonClient, args []string) er
 		resultTextValue = verbs.HumanResult(lookup.Payload)
 	}
 	if resultTextValue == "" {
-		return commands.Die(fmt.Sprintf("No result text available for \"%s\".", src))
+		return refusal.Die(fmt.Sprintf("No result text available for \"%s\".", src))
 	}
 	resolvedDestination, err := commands.ResolveEntity(ctx, services, dst, commands.ResolveOptions{})
 	if err != nil {
@@ -155,7 +157,7 @@ func readMessage(ctx context.Context, services types.DaemonClient, invocation cl
 		return cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
 	}
 	code := invocation.Positional[0]
-	mail, err := commands.ReadRpc(ctx, services, wire.MailTextCall(wire.MailTextParams{Caller: commands.CallerParam(os.Getenv), Code: code}), nil)
+	mail, err := commands.ReadRpc(ctx, services, wire.MailTextCall(wire.MailTextParams{Caller: identity.CallerCredential(os.Getenv), Code: code}), nil)
 	if err != nil {
 		return err
 	}
@@ -251,7 +253,7 @@ func messageEach(ctx context.Context, services types.DaemonClient, targets []nam
 	return util.MapWithLimit(ctx.Done(), targets, max(1, len(targets)), func(target namedTarget) (messageOutcome, error) {
 		result, err := commands.WriteRpc(ctx, services, wire.MessageCall(wire.MessageParams{Target: target.Key, Text: body}), gov, nil)
 		if err != nil {
-			return messageOutcome{Key: target.Key, Name: target.Name, Reason: util.ErrorMessage(err)}, nil
+			return messageOutcome{Key: target.Key, Name: target.Name, Reason: err.Error()}, nil
 		}
 		return messageOutcome{Sent: true, Key: target.Key, Name: target.Name, Result: result}, nil
 	})
@@ -306,7 +308,7 @@ func CmdMessage(ctx context.Context, services types.DaemonClient, args []string)
 		return err
 	}
 	if len(targets) == 0 {
-		return commands.Die("No live agent you hold to message.")
+		return refusal.Die("No live agent you hold to message.")
 	}
 	outcomes, err := messageEach(ctx, services, targets, body, gov)
 	if err != nil {
@@ -364,7 +366,7 @@ func CmdModel(ctx context.Context, services types.DaemonClient, args []string) e
 		handle = *ent.PaneId
 	}
 	if resolved.View == nil || resolved.View.HarnessId == "" {
-		return commands.Die(fmt.Sprintf("Target \"%s\" has no recorded harness - cannot determine its model mechanism.", target))
+		return refusal.Die(fmt.Sprintf("Target \"%s\" has no recorded harness - cannot determine its model mechanism.", target))
 	}
 	adapter, err := commands.AdapterIdOrDie(resolved.View.HarnessId)
 	if err != nil {
@@ -492,7 +494,7 @@ func recordAdoptedAgent(ctx context.Context, services types.DaemonClient, self c
 	// An agent whose environment can address nothing has no process orch can watch, and adopting it
 	// would register a row that reads as dead at once.
 	if ent.Backend == nil || ent.PaneId == nil {
-		return commands.Die(fmt.Sprintf("cannot adopt %s: it sits in no pane orch can read, so orch cannot watch it. Spawn it with orch instead.", shared.DisplayName(ent.Name, ent.Key)))
+		return refusal.Die(fmt.Sprintf("cannot adopt %s: it sits in no pane orch can read, so orch cannot watch it. Spawn it with orch instead.", shared.DisplayName(ent.Name, ent.Key)))
 	}
 	cwd, err := os.Getwd()
 	if err != nil {
@@ -517,14 +519,14 @@ func recordAdoptedAgent(ctx context.Context, services types.DaemonClient, self c
 func renameBeforeDispatch(ctx context.Context, services types.DaemonClient, settings dispatchSettings, currentName, newName string, gov types.WriteGovernance) error {
 	resolved, err := commands.ResolveLifecycle(ctx, services, settings.Ent.Key)
 	if err != nil {
-		return commands.Die("orch dispatch: " + util.ErrorMessage(err))
+		return refusal.Die("orch dispatch: " + err.Error())
 	}
 	outcome, err := lifecycle.RenameAgent(ctx, services, resolved, newName, gov)
 	if err != nil {
-		return commands.Die("orch dispatch: " + util.ErrorMessage(err))
+		return refusal.Die("orch dispatch: " + err.Error())
 	}
 	if outcome == nil {
-		return commands.Die(fmt.Sprintf("Could not rename %s.", currentName))
+		return refusal.Die(fmt.Sprintf("Could not rename %s.", currentName))
 	}
 	if !settings.JSON {
 		commands.Print(fmt.Sprintf("%s\n", lifecycle.RenamedLine(currentName, newName, *outcome)))
@@ -671,7 +673,7 @@ func promptBody(flags dispatchFlagSet) (string, error) {
 		return typed, nil
 	}
 	if typed != "" {
-		return "", commands.Die("Give the prompt as arguments or as --file, not both.")
+		return "", refusal.Die("Give the prompt as arguments or as --file, not both.")
 	}
 	return commands.ReadPromptFile(*flags.PromptFile)
 }

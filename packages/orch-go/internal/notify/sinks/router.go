@@ -116,7 +116,7 @@ func (r *NotifierRegistry) warnFailure(message string) {
 // Deliver sends one event through the configured notifier, returning false when it cannot deliver.
 func (r *NotifierRegistry) Deliver(ctx context.Context, entry types.NotifyEntry, event types.NotifyEvent, getenv func(string) string) (bool, error) {
 	state := eventStateFromJSON(event)
-	if state == nil || !containsState(statesFor(entry), *state) {
+	if state == nil || !slices.Contains(statesFor(entry), *state) {
 		return true, nil
 	}
 	notifier, exists := r.notifiers[entry.ID]
@@ -148,10 +148,6 @@ func eventStateFromJSON(event types.NotifyEvent) *orchd.AgentState {
 		return nil
 	}
 	return notify.EventState(view)
-}
-
-func containsState(values []orchd.AgentState, target orchd.AgentState) bool {
-	return slices.Contains(values, target)
 }
 
 // Validate checks whether a notifier exists and its required configuration is present.
@@ -239,7 +235,7 @@ func (r *NotifierRegistry) DeliverAll(ctx context.Context, entries []types.Notif
 func (r *NotifierRegistry) Notify(ctx context.Context, entries []types.NotifyEntry, event types.NotifyEvent, getenv func(string) string) {
 	state := eventStateFromJSON(event)
 	for _, entry := range entries {
-		if state == nil || !containsState(statesFor(entry), *state) {
+		if state == nil || !slices.Contains(statesFor(entry), *state) {
 			continue
 		}
 		go func(entry types.NotifyEntry) {

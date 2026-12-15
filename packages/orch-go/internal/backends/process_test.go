@@ -34,15 +34,28 @@ func TestOwnProcessAndSignalGuard(t *testing.T) {
 	}
 }
 
+// fakeOS is an operating system whose answers the test sets.
+type fakeOS struct {
+	alive    *bool
+	token    *string
+	spawned  types.StartedProcess
+	signaled *string
+}
+
+func (f fakeOS) IsAlive(int64) bool       { return *f.alive }
+func (f fakeOS) StartToken(int64) *string { return f.token }
+func (f fakeOS) Spawn(types.StartRequest) (types.StartedProcess, error) {
+	return f.spawned, nil
+}
+func (f fakeOS) Signal(_ types.LocalProcess, signal string) error { *f.signaled = signal; return nil }
+
 func TestLocalProcessRoleUsesInjectedDependencies(t *testing.T) {
 	alive := true
 	token := "one"
 	spawned := types.StartedProcess{LocalProcess: types.LocalProcess{ProcessInstance: types.ProcessInstance{Pid: 3}}, StartToken: token}
 	var signaled string
-	role := NewLocalProcessRole(func(handle int) *int64 { pid := int64(handle); return &pid }, LocalProcessDeps{
-		IsAlive: func(int64) bool { return alive }, StartToken: func(int64) *string { return &token },
-		Spawn:  func(types.StartRequest) (types.StartedProcess, error) { return spawned, nil },
-		Signal: func(_ types.LocalProcess, signal string) error { signaled = signal; return nil },
+	role := NewLocalProcessRole(func(handle int) *int64 { pid := int64(handle); return &pid }, fakeOS{
+		alive: &alive, token: &token, spawned: spawned, signaled: &signaled,
 	})
 	ctx := context.Background()
 	started, err := role.Start(ctx, types.StartRequest{Argv: []string{"fake"}})

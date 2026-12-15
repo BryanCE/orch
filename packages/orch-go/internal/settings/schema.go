@@ -74,19 +74,9 @@ func SettingsPath(orchDir string) types.SettingsFilePath {
 	return types.SettingsFilePath(filepath.Join(orchDir, SETTINGS_FILE))
 }
 
-// projectSettingsPath marks a project's settings file path.
-func projectSettingsPath(file string) types.SettingsFilePath {
-	return types.SettingsFilePath(file)
-}
-
-// ReportedSettingsPath marks a settings file path named by orchd.
-func ReportedSettingsPath(file string) types.SettingsFilePath {
-	return types.SettingsFilePath(file)
-}
-
 // SettingsTemporaryPath returns the temporary path used while writing a settings file.
 func SettingsTemporaryPath(file string, pid int) string {
-	return file + "." + itoa(pid) + ".tmp"
+	return file + "." + strconv.Itoa(pid) + ".tmp"
 }
 
 // namesFile reports whether filename names the settings file base or the temporary file its write
@@ -98,8 +88,4 @@ func namesFile(base string, filename *string) bool {
 	}
 	name := *filename
 	return name == base || (strings.HasPrefix(name, base+".") && strings.HasSuffix(name, ".tmp"))
-}
-
-func itoa(value int) string {
-	return strconv.Itoa(value)
 }

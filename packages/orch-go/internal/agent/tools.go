@@ -18,7 +18,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/text"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/units"
-	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 	"github.com/BryanCE/orch/packages/orch-go/internal/workerprompt"
 )
 
@@ -607,7 +606,7 @@ func completeSettledAgentRun(presence *agentPresence, harnessCtx types.HarnessCo
 	if finalText != "" {
 		if err := presence.WriteResult(context.Background(), finalText); err != nil {
 			withPresenceLock(presence, func() {
-				message := util.ErrorMessage(err)
+				message := err.Error()
 				presence.State.LastError = &message
 				presence.State.State = orchd.AgentStateError
 			})

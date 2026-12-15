@@ -11,7 +11,6 @@ import (
 
 var flagToken = regexp.MustCompile(`^--?[a-zA-Z]`)
 
-func isFlagToken(token string) bool { return flagToken.MatchString(token) }
 func splitAssignment(token string) (string, *string) {
 	index := strings.IndexByte(token, '=')
 	if index < 0 {
@@ -99,7 +98,7 @@ func addUndeclared(store map[string]UndeclaredFlag, name string, assigned *strin
 		store[name] = UndeclaredFlag{Text: assigned}
 		return 0
 	}
-	if index+1 < len(argv) && !isFlagToken(argv[index+1]) {
+	if index+1 < len(argv) && !flagToken.MatchString(argv[index+1]) {
 		store[name] = UndeclaredFlag{Text: &argv[index+1]}
 		return 1
 	}
@@ -112,7 +111,7 @@ func readFlags(spec orchd.CommandSpec, path []string, declared []orchd.FlagSpec,
 	positional := []string{}
 	for index := 0; index < len(argv); index++ {
 		token := argv[index]
-		if !isFlagToken(token) {
+		if !flagToken.MatchString(token) {
 			positional = append(positional, token)
 			continue
 		}

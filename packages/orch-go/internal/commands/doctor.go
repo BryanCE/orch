@@ -34,7 +34,7 @@ func AskDoctor(ctx context.Context, services types.DaemonClient, params wire.Doc
 
 // unreachedOrchd is the one check the CLI answers itself: whether it reached orchd, which runs every other.
 func unreachedOrchd(err error) orchd.CheckFinding {
-	return orchd.CheckFinding{Id: "orchd-reach", Label: "orchd reach", Status: "fail", Detail: "this CLI could not reach orchd: " + util.ErrorMessage(err)}
+	return orchd.CheckFinding{Id: "orchd-reach", Label: "orchd reach", Status: "fail", Detail: "this CLI could not reach orchd: " + err.Error()}
 }
 
 func currentProjectRoot() (string, error) {

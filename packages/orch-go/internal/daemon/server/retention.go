@@ -12,7 +12,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/units"
-	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 // orch_log_max_bytes is the maximum size for each orch-owned JSONL log before the next retention sweep.
@@ -67,7 +66,7 @@ func removeExpiredLogs(ctx context.Context, orchDir types.OrchDir, book *presenc
 		}
 		pruned, err := (*pruning).Prune(ctx, cutoff, liveKeys, orchDir, logger)
 		if err != nil {
-			logger.Warn("retention.sweep-failed", log.Text("area", "logs"), log.Text("backend", string(backend.ID())), log.Text("error", util.ErrorMessage(err)))
+			logger.Warn("retention.sweep-failed", log.Text("area", "logs"), log.Text("backend", string(backend.ID())), log.Text("error", err.Error()))
 			continue
 		}
 		backendRemoved += pruned
@@ -119,7 +118,7 @@ func SweepExpiredRows(ctx context.Context, orchDir types.OrchDir, db *store.Stor
 		removed, err := entry.remove()
 		if err != nil {
 			if logger != nil {
-				logger.Warn("retention.sweep-failed", log.Text("area", entry.name), log.Text("error", util.ErrorMessage(err)))
+				logger.Warn("retention.sweep-failed", log.Text("area", entry.name), log.Text("error", err.Error()))
 			}
 			continue
 		}

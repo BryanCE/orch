@@ -420,7 +420,7 @@ func resolveDefaultModel(p setup.Prompter, request defaultModelRequest) (string,
 		return "", true, nil
 	}
 	if err := placement.AssertModelListed(request.harnessID, request.offered, chosen); err != nil {
-		return "", false, refusal.Die(util.ErrorMessage(err))
+		return "", false, refusal.Die(err.Error())
 	}
 	return chosen, true, nil
 }

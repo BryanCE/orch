@@ -3,6 +3,7 @@ package commands
 import (
 	"context"
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
 	"io"
 	"os"
 	"strings"
@@ -62,7 +63,7 @@ func reportWorktrees(worktrees orchd.WorktreesCleaned, json bool) (int64, error)
 		if err != nil {
 			return 0, err
 		}
-		return 0, Die(refused.Refused)
+		return 0, refusal.Die(refused.Refused)
 	case "cleaned":
 		cleaned, err := worktrees.AsWorktreesCleanedDone()
 		if err != nil {
@@ -158,7 +159,7 @@ func CmdClean(ctx context.Context, services types.DaemonClient, args []string) e
 		return err
 	}
 	if self.Kind == "agent" {
-		return Die("orch clean is operator-only: a spawned agent never reaps records it does not own. Ask the user or your orch to run it.")
+		return refusal.Die("orch clean is operator-only: a spawned agent never reaps records it does not own. Ask the user or your orch to run it.")
 	}
 	invocation, err := parseNoPositionals("clean", args)
 	if err != nil {

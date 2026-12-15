@@ -17,8 +17,10 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
 	"github.com/BryanCE/orch/packages/orch-go/internal/format"
+	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
+	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/setup"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
@@ -207,14 +209,14 @@ func hostFromFlags(invocation cli.Invocation, saved *types.HostSettings) (types.
 	port := invocation.Flags.Value("--port")
 	shell := invocation.Flags.Value("--shell")
 	if port != nil && !portNumber.MatchString(*port) {
-		return types.HostSettings{}, commands.Die(fmt.Sprintf("--port %s is not a port number", *port))
+		return types.HostSettings{}, refusal.Die(fmt.Sprintf("--port %s is not a port number", *port))
 	}
 	if shell != nil && !types.HostShell(*shell).Valid() {
 		names := make([]string, len(orchd.HostShellValues))
 		for i, known := range orchd.HostShellValues {
 			names[i] = string(known)
 		}
-		return types.HostSettings{}, commands.Die(fmt.Sprintf("--shell %s is not one of %s", *shell, strings.Join(names, ", ")))
+		return types.HostSettings{}, refusal.Die(fmt.Sprintf("--shell %s is not one of %s", *shell, strings.Join(names, ", ")))
 	}
 	host := types.HostSettings{}
 	if saved != nil {
@@ -256,12 +258,12 @@ func presentedKeys(ctx context.Context, services types.DaemonClient, host types.
 	if err != nil {
 		return wire.HostScanResult{}, err
 	}
-	scan, err := commands.AskDaemon(ctx, services, wire.HostScanCall(wire.HostScanParams{Caller: commands.CallerParam(os.Getenv), Host: host}), &timeout)
+	scan, err := commands.AskDaemon(ctx, services, wire.HostScanCall(wire.HostScanParams{Caller: identity.CallerCredential(os.Getenv), Host: host}), &timeout)
 	if err != nil {
-		return wire.HostScanResult{}, commands.Die(fmt.Sprintf("could not fetch %s's host key: %s", host.Dest, util.ErrorMessage(err)))
+		return wire.HostScanResult{}, refusal.Die(fmt.Sprintf("could not fetch %s's host key: %s", host.Dest, err.Error()))
 	}
 	if len(scan.Keys) == 0 {
-		return wire.HostScanResult{}, commands.Die(host.Dest + " presented no host key")
+		return wire.HostScanResult{}, refusal.Die(host.Dest + " presented no host key")
 	}
 	return scan, nil
 }
@@ -292,7 +294,7 @@ func installKey(ctx context.Context, services types.DaemonClient, host types.Hos
 	var output strings.Builder
 	view := commands.ScreenView{Key: key, Replace: false}
 	view.Open = func(send commands.ScreenSend, size commands.ScreenSize) {
-		commands.SendCall(send, wire.HostAuthorizeCall(wire.HostAuthorizeParams{Caller: commands.CallerParam(os.Getenv), Host: host, Key: key, Cols: int64(size.Cols), Rows: int64(size.Rows)}))
+		commands.SendCall(send, wire.HostAuthorizeCall(wire.HostAuthorizeParams{Caller: identity.CallerCredential(os.Getenv), Host: host, Key: key, Cols: int64(size.Cols), Rows: int64(size.Rows)}))
 	}
 	view.Opened = func(orchd.AttachScreenResult) {}
 	view.Output = func(data string) { output.WriteString(data) }
@@ -301,7 +303,7 @@ func installKey(ctx context.Context, services types.DaemonClient, host types.Hos
 		return nil, err
 	}
 	if end.Kind == "refused" {
-		return nil, commands.Die(end.Message)
+		return nil, refusal.Die(end.Message)
 	}
 	if shared.AuthorizedIn(output.String()) {
 		text := output.String()
@@ -320,7 +322,7 @@ func askWindowsShell(name string) (types.HostShell, error) {
 		return "", err
 	}
 	if answer == nil {
-		return "", commands.Die(name + " was not added.")
+		return "", refusal.Die(name + " was not added.")
 	}
 	return types.HostShell(*answer), nil
 }
@@ -360,17 +362,17 @@ func addHost(ctx context.Context, reg *settings.Registry, services types.DaemonC
 		return err
 	}
 	if self.Kind != "operator" {
-		return commands.Die("orch host add is the human's to run: it decides which machines orch may reach.")
+		return refusal.Die("orch host add is the human's to run: it decides which machines orch may reach.")
 	}
 	if !util.IsTerminal(os.Stdin) {
-		return commands.Die("orch host add asks you to confirm the host's key; run it in a terminal.")
+		return refusal.Die("orch host add asks you to confirm the host's key; run it in a terminal.")
 	}
 	name, err := requiredWord(invocation, 0)
 	if err != nil {
 		return err
 	}
 	if !hostName.MatchString(name) {
-		return commands.Die(fmt.Sprintf("host name %s must be letters, digits, - and _", name))
+		return refusal.Die(fmt.Sprintf("host name %s must be letters, digits, - and _", name))
 	}
 	current, err := services.Settings.Current()
 	if err != nil {
@@ -398,7 +400,7 @@ func addHost(ctx context.Context, reg *settings.Registry, services types.DaemonC
 		return err
 	}
 	if !trusted {
-		return commands.Die(name + " was not added.")
+		return refusal.Die(name + " was not added.")
 	}
 	var shell types.HostShell
 	if stated.Shell != nil {
@@ -416,15 +418,15 @@ func addHost(ctx context.Context, reg *settings.Registry, services types.DaemonC
 		value := orchd.HostShell(shell)
 		host.Shell = &value
 	}
-	if _, err := commands.ReadRpc(ctx, services, wire.HostTrustCall(wire.HostTrustParams{Caller: commands.CallerParam(os.Getenv), Host: host, Keys: scan.Keys}), nil); err != nil {
+	if _, err := commands.ReadRpc(ctx, services, wire.HostTrustCall(wire.HostTrustParams{Caller: identity.CallerCredential(os.Getenv), Host: host, Keys: scan.Keys}), nil); err != nil {
 		return err
 	}
 	session, err := commands.OpenSettingsSession(ctx, reg, services, nil, nil)
 	if err != nil {
-		return commands.Die(util.ErrorMessage(err))
+		return refusal.Die(err.Error())
 	}
 	if err := session.Save(ctx, func() error { return settings.WriteSettingsValue(reg, ctx, session.Global, "hosts."+name, host) }); err != nil {
-		return commands.Die(util.ErrorMessage(err))
+		return refusal.Die(err.Error())
 	}
 	commands.Print(fmt.Sprintf("\nLogging in to %s once, as %s, to install orch's key. Type that account's password if ssh asks.\n\n", name, host.Dest))
 	output, err := installKey(ctx, services, host)
@@ -441,7 +443,7 @@ func addHost(ctx context.Context, reg *settings.Registry, services types.DaemonC
 	}
 	orch := shared.ReportedOrch(*output)
 	if problem := unusableOrch(name, host, orch); problem != nil {
-		return commands.Die(*problem)
+		return refusal.Die(*problem)
 	}
 	reported := ""
 	if orch != nil {
@@ -459,7 +461,7 @@ func printHostKey(ctx context.Context, services types.DaemonClient, name string)
 	}
 	host, present := current.Hosts[name]
 	if !present {
-		return commands.Die(fmt.Sprintf("no host named %s in settings.hosts; add it with orch host add %s --dest user@host", name, name))
+		return refusal.Die(fmt.Sprintf("no host named %s in settings.hosts; add it with orch host add %s --dest user@host", name, name))
 	}
 	step, err := commands.ReadRpc(ctx, services, wire.HostKeyCall(wire.HostKeyParams{Host: host}), nil)
 	if err != nil {

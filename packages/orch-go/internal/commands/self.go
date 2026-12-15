@@ -3,6 +3,7 @@ package commands
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
 	"os"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
@@ -16,11 +17,6 @@ import (
 // DaemonClientOf is the part of the services a command needs to reach orchd.
 func DaemonClientOf(services types.Services) types.DaemonClient {
 	return types.DaemonClient{OrchDir: services.OrchDir, Settings: services.Settings, Logger: services.Logger}
-}
-
-// JsNumber is Number(text): the number the text spells, and false when it is NaN.
-func JsNumber(text string) (float64, bool) {
-	return wire.QueryNumber(text)
 }
 
 // CallerSelf is the caller as orchd sees it.
@@ -71,7 +67,7 @@ func RegisterCaller(ctx context.Context, services types.DaemonClient) error {
 // RegisteredId is the caller's orch id, which RegisterCaller recorded before the command ran.
 func RegisteredId(self CallerSelf) (string, error) {
 	if self.Id == nil {
-		return "", Die("orch has no row for this caller; run orch whoami to register it.")
+		return "", refusal.Die("orch has no row for this caller; run orch whoami to register it.")
 	}
 	return *self.Id, nil
 }
@@ -88,7 +84,7 @@ func callerId(ctx context.Context, services types.DaemonClient) (string, error) 
 // RefuseNonOperatorOverride refuses an owner-gate override unless the caller is the operator. A spawned agent or a driving session may touch exactly what it holds.
 func RefuseNonOperatorOverride(self CallerSelf, flag string) error {
 	if string(self.Kind) != "operator" {
-		return Die(flag + " is operator-only: a driving session may only touch agents it holds.")
+		return refusal.Die(flag + " is operator-only: a driving session may only touch agents it holds.")
 	}
 	return nil
 }

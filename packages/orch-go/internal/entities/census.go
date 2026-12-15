@@ -10,7 +10,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
-	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 // CensusSnapshot is what each environment answers it still holds, by handle, keyed by backend id.
@@ -69,7 +68,7 @@ func listPanes(ctx context.Context, backend registry.Backend) (map[string]types.
 		return nil, false, nil
 	}
 	if err != nil {
-		return nil, true, fmt.Errorf("%s did not list its panes: %s. Run: orch doctor", backend.ID(), util.ErrorMessage(err))
+		return nil, true, fmt.Errorf("%s did not list its panes: %s. Run: orch doctor", backend.ID(), err.Error())
 	}
 	panes := make(map[string]types.BackendTarget[types.BackendHandle], len(targets))
 	for _, target := range targets {

@@ -8,11 +8,9 @@ import (
 // OutboxPayload is what one outbox write asks an agent to do. It is closed: only the payloads below
 // implement it, so a write the outbox cannot read back does not compile.
 type OutboxPayload interface {
-	outboxAction() string
+	isOutboxPayload()
+	OutboxAction() string
 }
-
-// OutboxActionOf is the action an outbox payload asks for.
-func OutboxActionOf(payload OutboxPayload) string { return payload.outboxAction() }
 
 // DispatchPayload is work for an agent: a task.
 type DispatchPayload struct {
@@ -41,17 +39,23 @@ type ModelPayload struct {
 // AbortPayload stops the run an agent is in.
 type AbortPayload struct{}
 
-func (DispatchPayload) outboxAction() string { return "dispatch" }
-func (MessagePayload) outboxAction() string  { return "message" }
-func (answerPayload) outboxAction() string   { return "answer" }
-func (ModelPayload) outboxAction() string    { return "model" }
-func (AbortPayload) outboxAction() string    { return "abort" }
+func (DispatchPayload) isOutboxPayload() {}
+func (MessagePayload) isOutboxPayload()  {}
+func (answerPayload) isOutboxPayload()   {}
+func (ModelPayload) isOutboxPayload()    {}
+func (AbortPayload) isOutboxPayload()    {}
+
+func (DispatchPayload) OutboxAction() string { return "dispatch" }
+func (MessagePayload) OutboxAction() string  { return "message" }
+func (answerPayload) OutboxAction() string   { return "answer" }
+func (ModelPayload) OutboxAction() string    { return "model" }
+func (AbortPayload) OutboxAction() string    { return "abort" }
 
 func (p DispatchPayload) MarshalJSON() ([]byte, error) {
 	return json.Marshal(struct {
 		Action string `json:"action"`
 		Text   string `json:"text"`
-	}{p.outboxAction(), p.Text})
+	}{p.OutboxAction(), p.Text})
 }
 
 func (p MessagePayload) MarshalJSON() ([]byte, error) {
@@ -60,7 +64,7 @@ func (p MessagePayload) MarshalJSON() ([]byte, error) {
 		From   string `json:"from"`
 		Sender string `json:"sender"`
 		Text   string `json:"text"`
-	}{p.outboxAction(), p.From, p.Sender, p.Text})
+	}{p.OutboxAction(), p.From, p.Sender, p.Text})
 }
 
 func (p answerPayload) MarshalJSON() ([]byte, error) {
@@ -69,20 +73,20 @@ func (p answerPayload) MarshalJSON() ([]byte, error) {
 		Text       string  `json:"text"`
 		QuestionID string  `json:"questionId"`
 		OptionID   *string `json:"optionId"`
-	}{p.outboxAction(), p.Text, p.QuestionID, p.OptionID})
+	}{p.OutboxAction(), p.Text, p.QuestionID, p.OptionID})
 }
 
 func (p ModelPayload) MarshalJSON() ([]byte, error) {
 	return json.Marshal(struct {
 		Action string `json:"action"`
 		Model  string `json:"model"`
-	}{p.outboxAction(), p.Model})
+	}{p.OutboxAction(), p.Model})
 }
 
 func (p AbortPayload) MarshalJSON() ([]byte, error) {
 	return json.Marshal(struct {
 		Action string `json:"action"`
-	}{p.outboxAction()})
+	}{p.OutboxAction()})
 }
 
 // DecodeOutboxPayload reads the payload of an outbox row. It refuses a payload no kind above writes: an unknown

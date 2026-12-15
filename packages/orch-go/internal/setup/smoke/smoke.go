@@ -18,7 +18,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/units"
-	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 // smokeAgentName is the name the smoke agent is spawned under.
@@ -209,7 +208,7 @@ func RunSetupSmoke(ctx context.Context, getenv func(string) string, services typ
 	timeoutMs := *step.TimeoutMs
 	key, err := step.SpawnHeadless(cwd, step.Prompt)
 	if err != nil {
-		message := util.ErrorMessage(err)
+		message := err.Error()
 		services.Logger.Error("setup.smoke-spawn-failed", orchlog.Text("error", message))
 		commands.Print("Smoke failed: orch could not deliver work - the headless spawn was rejected (" + message + ").\n" +
 			"  \"setup completed\" does not yet mean orch can deliver work; check 'orch daemon status'.\n")

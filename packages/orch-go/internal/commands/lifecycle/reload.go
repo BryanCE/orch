@@ -13,7 +13,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
-	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 // reloadResult is the outcome of one reload or restart target.
@@ -79,12 +78,12 @@ func reasonOf(reason *string, fallback string) string {
 func reloadOne(ctx context.Context, services types.Services, self commands.CallerSelf, target string, steal bool) reloadResult {
 	request, err := orchd.NewLifecycleRequestReload(orchd.LifecycleRequestReload{Verb: orchd.Reload})
 	if err != nil {
-		reason := util.ErrorMessage(err)
+		reason := err.Error()
 		return reloadResult{Handle: target, OK: false, Reason: &reason}
 	}
 	done, err := relaunch(ctx, services, self, target, steal, request)
 	if err != nil {
-		reason := util.ErrorMessage(err)
+		reason := err.Error()
 		return reloadResult{Handle: target, OK: false, Reason: &reason}
 	}
 	if done.outcome.Ok {
@@ -114,7 +113,7 @@ func reportReloads(results []reloadResult, asJSON bool) {
 			if result.OK {
 				commands.Print("RELOADED " + result.Handle + "\n")
 			} else {
-				commands.Print("FAILED " + result.Handle + ": " + util.ErrorMessage(errors.New(reasonOf(result.Reason, "reload failed"))) + "\n")
+				commands.Print("FAILED " + result.Handle + ": " + errors.New(reasonOf(result.Reason, "reload failed")).Error() + "\n")
 			}
 		}
 		commands.Print("SIGNALED settings\n")
@@ -182,7 +181,7 @@ func CmdRestart(ctx context.Context, services types.Services, args []string) err
 	for _, target := range required.Targets {
 		done, err := relaunch(ctx, services, required.Self, target, required.Steal, request)
 		if err != nil {
-			reason := util.ErrorMessage(err)
+			reason := err.Error()
 			results = append(results, reloadResult{Handle: target, OK: false, Reason: &reason})
 			if !required.JSON {
 				commands.Print("FAILED " + target + ": " + reason + "\n")

@@ -11,7 +11,6 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
-	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 // settingsEdit is one leaf a write set or dropped: a repair of kind set or drop.
@@ -29,7 +28,7 @@ func rootOf(file string, text *string) (*schema.Value, error) {
 	}
 	root, err := schema.Decode([]byte(*text))
 	if err != nil {
-		return nil, fmt.Errorf("%s is not JSON, so orch cannot tell what changed in it: %s", file, util.ErrorMessage(err))
+		return nil, fmt.Errorf("%s is not JSON, so orch cannot tell what changed in it: %s", file, err.Error())
 	}
 	return root, nil
 }

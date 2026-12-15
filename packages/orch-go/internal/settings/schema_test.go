@@ -2,6 +2,7 @@ package settings
 
 import (
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -62,9 +63,9 @@ func TestSchemaParity(t *testing.T) {
 		case "SettingsPath":
 			parity.Same(t, call, SettingsPath(parity.Arg[string](t, call, 0)))
 		case "ProjectSettingsPath":
-			parity.Same(t, call, projectSettingsPath(parity.Arg[string](t, call, 0)))
+			parity.Same(t, call, types.SettingsFilePath(parity.Arg[string](t, call, 0)))
 		case "ReportedSettingsPath":
-			parity.Same(t, call, ReportedSettingsPath(parity.Arg[string](t, call, 0)))
+			parity.Same(t, call, types.SettingsFilePath(parity.Arg[string](t, call, 0)))
 		case "processId":
 			if err := json.Unmarshal(call.Result, &processID); err != nil {
 				t.Fatal(err)

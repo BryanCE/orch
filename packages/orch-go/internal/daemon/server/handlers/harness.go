@@ -12,7 +12,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
-	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 // harnessCatalogue is what one harness reports it can run.
@@ -55,7 +54,7 @@ func HarnessCatalogues(ctx context.Context, state *server.DaemonState, params wi
 				warmed = adapter.ModelWarm.WarmModels(ctx, models)
 			}
 			if warmed != nil {
-				message := util.ErrorMessage(warmed)
+				message := warmed.Error()
 				logger.Error("models.catalogue-failed", orchlog.Text("adapter", string(id)), orchlog.Text("error", message))
 				catalogues[index] = harnessCatalogue{Id: id, Models: []orchd.HarnessModel{}, Suggested: suggested, Compaction: compaction, SignIn: signIn, Error: &message}
 				return

@@ -13,7 +13,7 @@ func TestProjectDirectoryOf(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := `{"schemaVersion":1,"runtime":"bun","enabled":{"adapters":[],"backends":[]}}`
-	install := settings.SettingsManagerOver(reg, settings.InMemorySettingsStorage(&text, settings.ReportedSettingsPath("/tmp/orch/settings.json")))
+	install := settings.SettingsManagerOver(reg, settings.InMemorySettingsStorage(&text, types.SettingsFilePath("/tmp/orch/settings.json")))
 	if got := ProjectDirectoryOf(install); got != nil {
 		t.Fatalf("global scope has no project, got %q", *got)
 	}

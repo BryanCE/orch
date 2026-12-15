@@ -298,7 +298,7 @@ func AdmitSpawn(settings types.SpawnSettings) error {
 	}
 	// A plexer may reject an invalid prefix, so no placement side effect may precede it.
 	if err := policy.AssertValidAgentName(settings.Prefix); err != nil {
-		return refusal.NewSpawnRefusalError(util.ErrorMessage(err))
+		return refusal.NewSpawnRefusalError(err.Error())
 	}
 	return nil
 }
@@ -308,7 +308,7 @@ func AdmitSpawn(settings types.SpawnSettings) error {
 func ClaimSpawnNames(views map[string]orchd.AgentView, presenceByID map[string]*orchd.PresenceEntry, names []string, space *string) ([]string, error) {
 	for _, name := range names {
 		if err := policy.AssertNameFree(views, presenceByID, name, space); err != nil {
-			return nil, refusal.NewSpawnRefusalError(util.ErrorMessage(err))
+			return nil, refusal.NewSpawnRefusalError(err.Error())
 		}
 	}
 	return append([]string{}, names...), nil

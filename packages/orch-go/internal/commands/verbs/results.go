@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"os"
@@ -64,7 +65,7 @@ func resolveResultTarget(ctx context.Context, services types.DaemonClient, targe
 		return nil, nil, err
 	}
 	limit := int64(1)
-	runs, runsErr := commands.ReadRpc(ctx, services, wire.RunsCall(wire.RunsParams{Caller: commands.CallerParam(os.Getenv), Target: &target, Limit: &limit}), nil)
+	runs, runsErr := commands.ReadRpc(ctx, services, wire.RunsCall(wire.RunsParams{Caller: identity.CallerCredential(os.Getenv), Target: &target, Limit: &limit}), nil)
 	if runsErr == nil && len(runs.Runs) > 0 && runs.Runs[0].Result.Ptr() != nil {
 		services.Logger.Info("result.history-fallback", orchlog.Text("target", target))
 		return nil, &HostedResult{Lookup: types.FoundResultLookup{Source: types.ResultSourceHistory, Payload: *runs.Runs[0].Result.Ptr()}}, nil
@@ -265,7 +266,7 @@ func isoTime(millis float64) string {
 
 func writeQuestions(ctx context.Context, services types.DaemonClient, options questionOptions, now float64) error {
 	// Pending questions come from orchd; the daemon owns their answerable state.
-	answer, err := commands.ReadRpc(ctx, services, wire.QuestionsCall(wire.QuestionsParams{Caller: commands.CallerParam(os.Getenv), All: &options.all}), nil)
+	answer, err := commands.ReadRpc(ctx, services, wire.QuestionsCall(wire.QuestionsParams{Caller: identity.CallerCredential(os.Getenv), All: &options.all}), nil)
 	if err != nil {
 		return err
 	}
@@ -400,7 +401,7 @@ func readTail(ctx context.Context, services types.DaemonClient, key string, line
 	}
 	switch found := lookup.(type) {
 	case types.MissingTailLookup:
-		return nil, nil, orchd.SessionView{}, commands.Die(found.Reason)
+		return nil, nil, orchd.SessionView{}, refusal.Die(found.Reason)
 	case types.FoundTailLookup:
 		return reading.Host, found.SessionPath, found.View, nil
 	}
@@ -581,7 +582,7 @@ func CmdSession(ctx context.Context, services types.Services, args []string) err
 	}
 	switch found := lookup.(type) {
 	case types.MissingSessionLookup:
-		return commands.Die(found.Reason)
+		return refusal.Die(found.Reason)
 	case types.FoundSessionLookup:
 		if invocation.Flags.Has("--json") {
 			writeSessionJSON(reading.Host, found.SessionPath, found.View)

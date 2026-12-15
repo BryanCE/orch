@@ -64,7 +64,7 @@ func TestW11PolicyParity(t *testing.T) {
 			case "wholeCommandMatch":
 				parity.Same(t, call, WholeCommandMatch(parity.Arg[string](t, call, 0), parity.Arg[[]string](t, call, 1)))
 			case "isCommandPattern":
-				parity.Same(t, call, IsCommandPattern(parity.Arg[string](t, call, 0)))
+				parity.Same(t, call, CommandWords.MatchString(parity.Arg[string](t, call, 0)))
 			case "matchedPatterns":
 				parity.Same(t, call, MatchedPatterns(parity.Arg[string](t, call, 0), parity.Arg[[]string](t, call, 1)))
 			case "gatedPatterns":

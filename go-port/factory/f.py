@@ -50,7 +50,7 @@ def causes():
         fields = dict(line.split(": ", 1) for line in body.split("\n\n")[0].splitlines() if ": " in line)
         listed.append({"id": name.strip(), "title": fields["title"], "point": fields["point"], "proof": fields["proof"],
                        "opens": [pattern for pattern in fields.get("opens", "").split(", ") if pattern],
-                       "covers": [name for name in fields["covers"].split() if name != "-"],
+                       "covers": [name for name in fields["covers"].split() if name != "-"], "method": fields.get("method", ""),
                        "measure": fields.get("measure"), "from": int(fields.get("from", 0)), "to": int(fields.get("to", 0))})
     return listed
 
@@ -140,6 +140,11 @@ def digest(path):
     return hashlib.sha1(path.read_bytes()).hexdigest()
 
 
+def present(hashes):
+    """The files of {path: hash} that exist: a path with no hash is a file that is gone."""
+    return {path: sha for path, sha in hashes.items() if sha}
+
+
 def changes(before, after):
     return sorted(path for path in before.keys() | after.keys() if before.get(path) != after.get(path))
 
@@ -157,7 +162,8 @@ def put(source, target, content=None):
     """Give target the content of source (or `content`, with the mode of source) by a rename: a hard link to the old target keeps the old text."""
     target.parent.mkdir(parents=True, exist_ok=True)
     fresh = target.with_name(f".{target.name}.{os.getpid()}.new")
-    shutil.copy(source, fresh)
+    if source.exists():
+        shutil.copy(source, fresh)
     if content is not None:
         fresh.write_bytes(content)
     fresh.replace(target)
@@ -168,28 +174,89 @@ def base_of(name):
     return ROOT / "bases" / name
 
 
-def keep_base(name):
-    """Make the cell's base the copy of the checkout as it is now: hard links into it, so it costs no copy. A file there is only ever replaced, never written in place."""
+def link_copy(source, target):
+    """Make target a hard-link copy of the gated folders of source. It holds each file as it is now, because the tool only ever replaces a file, never writes it in place."""
     for gated in CONFIG["gated"]:
-        target = base_of(name) / gated
-        target.mkdir(parents=True, exist_ok=True)
+        (target / gated).mkdir(parents=True, exist_ok=True)
         kept = [flag for folder in CONFIG["kept"] for flag in ("--exclude", folder)]
-        subprocess.run(["rsync", "-a", "--delete", *kept, f"--link-dest={MAIN / gated}", f"{MAIN / gated}/", f"{target}/"], check=True)
+        subprocess.run(["rsync", "-a", "--delete", *kept, f"--link-dest={source / gated}", f"{source / gated}/", f"{target / gated}/"], check=True)
+
+
+def keep_base(name):
+    """Make the cell's base the copy of the checkout as it is now."""
+    link_copy(MAIN, base_of(name))
+
+
+def held_texts(wanted):
+    """The content of each file at its held digest, found in the last `history_depth` commits of the checkout (git, read only): {path: bytes}."""
+    revs = subprocess.run(["git", "-C", REPO, "rev-list", "-n", str(CONFIG["history_depth"]), "HEAD"], capture_output=True, text=True).stdout.split()
+    asked = [(rev, path) for rev in revs for path in wanted]
+    if not asked:
+        return {}
+    stream = subprocess.run(["git", "-C", REPO, "cat-file", "--batch"], input="".join(f"{rev}:{path}\n" for rev, path in asked).encode(), capture_output=True).stdout
+    found, position = {}, 0
+    for _, path in asked:
+        end = stream.find(b"\n", position)
+        if end < 0:
+            break
+        header, position = stream[position:end].split(), end + 1
+        if len(header) == 3 and header[1] == b"blob":
+            content, position = stream[position:position + int(header[2])], position + int(header[2]) + 1
+            if hashlib.sha1(content).hexdigest() == wanted[path]:
+                found.setdefault(path, content)
+    return found
+
+
+def recover_base(name, held, late):
+    """Give a cell made before bases its base: the checkout copy, and for each file the checkout changed below the cell, its content at the held digest. A file not found there has no base."""
+    keep_base(name)
+    base = base_of(name)
+    found = held_texts({path: held[path] for path in late if held.get(path)})
+    for path in late:
+        if path in found:
+            put(base / path, base / path, found[path])
+        else:
+            (base / path).unlink(missing_ok=True)
+
+
+def same_file(first, second):
+    """Whether two paths hold the same bytes; two missing files are the same."""
+    if first.exists() != second.exists():
+        return False
+    return not first.exists() or first.read_bytes() == second.read_bytes()
+
+
+def back_up(name, cell):
+    """Save the cell as hard links below <root>/backups before a rebase writes in it, and keep the last `backups_kept` of it. Returns the path."""
+    saved = ROOT / "backups" / f"{name}-{time.strftime('%H%M%S')}"
+    link_copy(cell, saved)
+    mine = sorted((folder for folder in saved.parent.iterdir() if folder.name.rsplit("-", 1)[0] == name), key=lambda folder: folder.stat().st_mtime)
+    for gone in mine[:-CONFIG["backups_kept"]]:
+        shutil.rmtree(gone)
+    return saved
+
+
+def theirs_left(cell):
+    """Each `.theirs` copy in the cell: a conflict that the owner has not merged yet."""
+    return sorted(path.relative_to(cell).as_posix() for gated in CONFIG["gated"] for path in (cell / gated).rglob("*.theirs"))
 
 
 def three_way(mine, base, theirs):
     """The three-way merge of one file with diff3: the merged bytes, or None on a real conflict or a side that lacks the file."""
+    if mine.exists() and theirs.exists() and mine.read_bytes() == theirs.read_bytes():
+        return theirs.read_bytes()
     if not (mine.exists() and base.exists() and theirs.exists()):
         return None
-    done = subprocess.run(["diff3", "-m", mine, base, theirs], capture_output=True)
+    done = subprocess.run(["diff3", "-m", "-E", mine, base, theirs], capture_output=True)
     return done.stdout if done.returncode == 0 else None
 
 
 def merge_behind(name, cell, late, checkout_tree):
-    """The merge of each file that the checkout changed below the cell: {path: merged bytes}, and the paths that conflict. A cell with no base yet conflicts on each."""
+    """The merge of each file that the checkout changed below the cell: {path: merged bytes}, and the paths that conflict. A cell with no base yet, or a file whose `.theirs` copy waits, conflicts."""
     base, merges, conflicts = base_of(name), {}, []
     for path in late:
-        merged = three_way(cell / path, base / path, checkout_tree / path) if base.is_dir() else None
+        unmerged = not base.is_dir() or (cell / f"{path}.theirs").exists()
+        merged = None if unmerged else three_way(cell / path, base / path, checkout_tree / path)
         if merged is None:
             conflicts.append(path)
         else:
@@ -394,6 +461,34 @@ def uncovered(counts, listed):
     return sorted((name, count) for name, count in counts.items() if count > 0 and name not in covered)
 
 
+def has_method(cause):
+    """Whether the cause names how its sites change: `program <command>`, or `hand <reason>`."""
+    kind, _, rest = cause["method"].partition(" ")
+    return kind in ("program", "hand") and bool(rest.strip())
+
+
+def site_count(cause):
+    """The sites of a cause: from minus to, or fewer when the checkout counts fewer now."""
+    span = cause["from"] - cause["to"]
+    return min(span, count_now(cause) - cause["to"]) if cause["measure"] else span
+
+
+def without_program(listed):
+    """Each cause over `program_sites` sites that names no method, with its sites."""
+    return [(cause["id"], sites) for cause in listed for sites in [site_count(cause)] if sites > CONFIG["program_sites"] and not has_method(cause)]
+
+
+def no_program_line():
+    """The open causes that would start by hand at many sites, as one line, or None."""
+    left = without_program(open_causes())
+    return "NO PROGRAM: " + ", ".join(f"{name} {sites} sites" for name, sites in left) + ". Write its `method:` line in go-port/todo.md before its owner starts." if left else None
+
+
+def alarms():
+    """The lines that the lead reads first: counts outside the list, causes with many sites and no program."""
+    return [line for line in (not_in_the_list(), no_program_line()) if line]
+
+
 def not_in_the_list():
     """The counts of the checkout's guard baselines that no cause covers, as one line, or None."""
     left = uncovered(baseline_counts(REPO / CONFIG["gate_dir"]), causes())
@@ -455,6 +550,10 @@ def make_cell(cause):
     if not cell.is_dir() and not (HERE / "sites" / f"{cause['id']}.tsv").exists():
         sys.exit(f"factory: banned: work with no decided fix. Find the shared point of '{cause['id']}' and write the decision per site group in "
                  f"go-port/factory/sites/{cause['id']}.tsv first. See go-port/SYSTEM.md, outer loop, steps 1 and 2.")
+    sites = site_count(cause)
+    if not cell.is_dir() and sites > CONFIG["program_sites"] and not has_method(cause):
+        sys.exit(f"NO PROGRAM: {cause['id']} has {sites} sites. A change at many sites is one rewrite program (go-port/SYSTEM.md, \"The lesson of optionals\"). "
+                 'Write the line "method: program <command>" in go-port/todo.md, or "method: hand <reason>".')
     if not cell.is_dir():
         with main_held():
             sync(REPO, MAIN)
@@ -660,24 +759,39 @@ def tier_findings(cause, cell, packages, tier):
 
 
 def rebase(cause):
-    """Take what other causes landed. A file that both sides changed is merged three ways; on a real conflict it gets the checkout's copy and the cell's copy is saved beside it as <file>.mine."""
+    """Take what other causes landed. A file that equals its base takes the checkout's copy; an edited one is merged three ways; on a real conflict the owner's copy stays and the checkout's goes beside it as <file>.theirs."""
     cell, held_file = cell_of(cause)
+    waiting = theirs_left(cell)
+    if waiting:
+        sys.exit("factory: merge each .theirs copy into its file and delete the copy, then rebase again:\n  " + "\n  ".join(waiting))
+    taken, merged, conflicts = [], [], []
     with main_held():
         sync(REPO, MAIN)
-        held, checkout, mine = json.loads(held_file.read_text()), snapshot(MAIN), snapshot(cell)
+        saved = back_up(cause["cell"], cell)
+        held, checkout, base = json.loads(held_file.read_text()), snapshot(MAIN), base_of(cause["cell"])
         late = changes(held, checkout)
-        merges, conflicts = merge_behind(cause["cell"], cell, [path for path in late if mine.get(path) not in (held.get(path), checkout.get(path))], MAIN)
+        if not base.is_dir():
+            recover_base(cause["cell"], held, late)
         for path in late:
-            if path in conflicts and (cell / path).exists():
-                shutil.copyfile(cell / path, cell / f"{path}.mine")
-            if path in merges:
-                put(cell / path, cell / path, merges[path])
-            else:
-                overlay(MAIN, cell, [path])
-            held[path] = checkout.get(path)
-        held_file.write_text(json.dumps({path: digest for path, digest in held.items() if digest}))
-        keep_base(cause["cell"])
-    print(f"rebased {cause['cell']}. {len(merges)} files that both sides changed merged cleanly. " + (f"{len(conflicts)} have a real conflict. Put your change into each again, from its .mine copy, then delete the copy:\n  " + "\n  ".join(conflicts) if conflicts else "No file needs a hand merge."))
+            untouched = same_file(cell / path, base / path)
+            text = None if untouched else three_way(cell / path, base / path, MAIN / path)
+            if untouched or text is not None:
+                (taken if untouched else merged).append(path)
+                if untouched:
+                    overlay(MAIN, cell, [path])
+                else:
+                    put(cell / path, cell / path, text)
+                held[path] = checkout.get(path)
+                overlay(MAIN, base, [path])
+                continue
+            conflicts.append(path)
+            put(MAIN / path, cell / f"{path}.theirs", None if (MAIN / path).exists() else b"")
+            if not (base / path).exists():
+                overlay(MAIN, base, [path])
+        held_file.write_text(json.dumps(present(held)))
+    print(f"rebased {cause['cell']}. The cell before it: {saved}. {len(taken)} files taken from the checkout, {len(merged)} merged three ways. "
+          + (f"{len(conflicts)} real conflicts: your copy stays, and the checkout's copy is beside it as <file>.theirs. Merge it into yours, delete the .theirs copy, then rebase again:\n  "
+             + "\n  ".join(conflicts) if conflicts else "No conflict."))
 
 
 def refuse(piece, reason, details):
@@ -801,12 +915,14 @@ def enter(pieces, checkout, base, measure):
         for piece in pieces:
             overlay(GATE, REPO, piece["changed"])  # the copy that the check read, not the tree that an owner can edit meanwhile
             landed.update({path: piece["mine"].get(path) for path in piece["changed"]})
-    BASE.write_text(json.dumps({"manifest": {path: digest for path, digest in landed.items() if digest}, "reads": READS, **measure}))
+    BASE.write_text(json.dumps({"manifest": present(landed), "reads": READS, **measure}))
     fixed = len(set(base["findings"]) - set(measure["findings"]))
     for piece in pieces:
         whole_check = piece["proof"].split() == CONFIG["check"]
         proved = not measure["findings"] if whole_check else subprocess.run(["bash", "-c", piece["proof"]], cwd=GATE, capture_output=True).returncode == 0
-        piece["held_file"].write_text(json.dumps(piece["mine"]))
+        landed = {path: digest(GATE / path) if (GATE / path).exists() else None for path in piece["changed"]}
+        held = {**json.loads(piece["held_file"].read_text()), **landed}
+        piece["held_file"].write_text(json.dumps(present(held)))
         settle(piece)
         record("landed", piece["cell"], files=piece["changed"][:60], file_count=len(piece["changed"]), fixed=fixed,
                left=len(measure["findings"]), proved=proved, together=[other["cell"] for other in pieces if other is not piece])
@@ -1040,7 +1156,7 @@ def checkout_line():
 
 def status():
     lines = ["FACTORY: read go-port/SYSTEM.md first: the system and what is banned. The list is go-port/todo.md. One problem, one owner, small checked tasks, one gate, one commit per landing.",
-             *filter(None, [not_in_the_list()]), *loop_lines(), checkout_line()]
+             *alarms(), *loop_lines(), checkout_line()]
     for row in rows():
         lines.append(f"  {row['state']:6} {row['id']:18} landed {row['landed']}  refused {row['refused']}  {row['title']}")
     cells = sorted(path.name for path in CELLS.glob("*") if path.is_dir()) if CELLS.is_dir() else []
@@ -1099,6 +1215,18 @@ def count_live(cause):
     return int(printed) if printed.isdigit() else None
 
 
+def live_doubt(cause, history):
+    """Why the work copy's count is not used, or None: it is used only when the last check of the work copy passed and nothing below it changed after."""
+    checks = [entry for entry in history if entry["event"] == "checked" and entry["cause"] == cause["id"]]
+    if not checks:
+        return "work copy has no check yet"
+    if checks[-1]["count"]:
+        return f"work copy does not pass its check ({checks[-1]['count']} findings at {checks[-1]['at'][11:19]})"
+    since = time.mktime(time.strptime(checks[-1]["at"], "%Y-%m-%d %H:%M:%S"))
+    changed = any(next(edited(CELLS / cause["id"] / gated, since), None) is not None for gated in CONFIG["gated"])
+    return "work copy changed after its last check" if changed else None
+
+
 def progress(history):
     """Each cause with its count in the checkout (`now`, `landed`) and in its cell (`live`, `percent`). A cause without a count is 0 or 100 by its proof."""
     for cause in causes():
@@ -1107,10 +1235,11 @@ def progress(history):
             yield {**cause, "now": None, "live": None, "landed": 100 if done else 0, "percent": 100 if done else 0}
             continue
         now, span = count_now(cause), cause["from"] - cause["to"]
-        live = count_live(cause)
+        doubt = live_doubt(cause, history) if (CELLS / cause["id"]).is_dir() else None
+        live = None if doubt else count_live(cause)
         live = now if live is None else min(now, live)
         share = lambda count: max(0, min(99, (cause["from"] - count) * 100 // span))
-        yield {**cause, "now": now, "live": live, "landed": share(now), "percent": share(live)}
+        yield {**cause, "now": now, "live": live, "landed": share(now), "percent": share(live), "doubt": doubt}
 
 
 def activity():
@@ -1162,7 +1291,8 @@ def counts_line(row):
     """The count of a cause in words: what is committed, what an owner fixed that waits for its landing, what is left to do."""
     waiting = row["now"] - row["live"]
     return " · ".join([f"committed: {row['from'] - row['now']} of {row['from'] - row['to']}",
-                       *([f"fixed by the owner, not committed yet: {waiting}"] if waiting > 0 else []), f"{row['live'] - row['to']} to do"])
+                       *([f"fixed by the owner, not committed yet: {waiting}"] if waiting > 0 else []), f"{row['live'] - row['to']} to do",
+                       *([row["doubt"]] if row.get("doubt") else [])])
 
 
 def bars(listed):
@@ -1173,7 +1303,7 @@ def bars(listed):
         + "</span></div>" for row in listed)
     return (f"<div class='whole'><b>{whole['percent']}%</b>{track(whole, 'big')}"
             "</div><div class='legend'><i class='fill'></i>committed: in the checkout, the full check passed"
-            "<i class='fill cell'></i>fixed by an owner in its work copy, waits for the full check<i class='todo'></i>to do</div>"
+            "<i class='fill cell'></i>fixed by an owner in its work copy, which passes its check; waits for the full check<i class='todo'></i>to do</div>"
             "<p>A row is done only when it is all bright green and reads 100%.</p>"
             "<p>An owner edits in its own work copy of the repo. A landing copies its files into the checkout after the full check passes, and commits.</p>"
             f"<div class='bars'>{lines}</div>")
@@ -1268,12 +1398,6 @@ h2{font-size:15px;margin:14px 0 4px}.missing{background:#3a1010;border:2px solid
 SHOWN_STATE = {"cell": "in work"}
 
 
-def missing_banner():
-    """The counts that no cause covers, in red above the bars: the percent leaves them out."""
-    missing = not_in_the_list()
-    return f"<div class='missing'>{html.escape(missing)}</div>" if missing else ""
-
-
 def report(history, listed):
     """Write the page from the ledger and the progress of each cause."""
     found = json.loads(BASE.read_text())["findings"] if BASE.exists() else []
@@ -1284,7 +1408,7 @@ def report(history, listed):
                            json.dumps({key: entry[key] for key in entry if key not in ("at", "event", "cause")})[:600]] for entry in reversed(history)])
     page = f"""<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="5"><title>Factory</title><style>{STYLE}</style>
 <h1>Factory: Go port</h1><p>Written {time.strftime('%H:%M:%S')}. Each owner command rewrites it; <code>bun factory</code> in your terminal keeps it live too.</p>
-{missing_banner()}{bars(listed)}{headline(found, history)}{moving()}{loops(listed)}{board()}
+{bars(listed)}{headline(found, history)}{moving()}{loops(listed)}{board()}
 <details open><summary>Findings of bun check on the checkout ({len(found)})</summary><pre>{html.escape(chr(10).join(found))}</pre></details>
 <details><summary>Causes and proofs</summary>{causes_table}</details>
 <details><summary>Habit sites in the baseline of the checkout</summary>{table(("Habit", "Sites"), habit_counts())}</details>
@@ -1455,12 +1579,12 @@ def hook(event):
     elif event == "start":
         print(status())
     elif event == "stop" and not asked.get("stop_hook_active") and not os.environ.get("ORCH_WORKER"):
-        left, missing = open_causes(), not_in_the_list()
+        left, missing = open_causes(), " ".join(alarms())
         if left or missing:
             names = ", ".join(cause["id"] for cause in left)
             print(json.dumps({"decision": "block", "reason": f"Factory: {missing + ' ' if missing else ''}{len(left)} causes are open: {names}. "
                               + (f"The next one is '{left[0]['id']}'. " if left else "") +
-                              f"If Bryan asked a question, answer it first. Each open problem has one owner that works it by go-port/SYSTEM.md; give each problem that has none to an owner. "
+                              f"If Bryan asked a question, answer it first. One subject at a time (go-port/SYSTEM.md): agents run for the subject only, and the next problem starts when the subject is committed. "
                               f"The lead never waits (go-port/SYSTEM.md): read each gate refusal and send the owner the finding, run the gate when a cell waits, "
                               f"and open the next problem of the hill with its table and an owner. A job over a minute goes to a sub agent. Status: {TOOL} status"}))
 

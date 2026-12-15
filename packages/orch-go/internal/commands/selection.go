@@ -43,7 +43,7 @@ func PickAdapter(flags types.AgentFlags, settings types.OrchSettings) (types.Ada
 		selected = string(*settings.Defaults.Adapter)
 	}
 	if selected == "" {
-		return "", Die("no harness selected - pass --harness <harness> or run `orch setup` to pick one")
+		return "", refusal.Die("no harness selected - pass --harness <harness> or run `orch setup` to pick one")
 	}
 	return AdapterIdOrDie(selected)
 }
@@ -58,7 +58,7 @@ func AgentAdapter(flags types.AgentFlags, settings types.OrchSettings, recorded 
 		return "", err
 	}
 	if flags.AdapterFlag != nil && *flags.AdapterFlag != string(adapter) {
-		return "", Die(fmt.Sprintf("this agent runs %s; --harness %s cannot change it", adapter, *flags.AdapterFlag))
+		return "", refusal.Die(fmt.Sprintf("this agent runs %s; --harness %s cannot change it", adapter, *flags.AdapterFlag))
 	}
 	return adapter, nil
 }

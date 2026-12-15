@@ -15,7 +15,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
-	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 	"github.com/BryanCE/orch/packages/orch-go/internal/worktrees"
 )
 
@@ -69,11 +68,11 @@ func checkSettingsFile(_ context.Context, reg *settings.Registry, orchDir types.
 	try := func() types.CheckResult {
 		defects, err := settings.SettingsDefects(reg, file)
 		if err != nil {
-			return types.CheckResult{ID: "settings", Label: "Settings validity", Status: types.CheckStatusFail, Detail: util.ErrorMessage(err)}
+			return types.CheckResult{ID: "settings", Label: "Settings validity", Status: types.CheckStatusFail, Detail: err.Error()}
 		}
 		ignored, err := settings.IgnoredSettingsKeys(reg, file)
 		if err != nil {
-			return types.CheckResult{ID: "settings", Label: "Settings validity", Status: types.CheckStatusFail, Detail: util.ErrorMessage(err)}
+			return types.CheckResult{ID: "settings", Label: "Settings validity", Status: types.CheckStatusFail, Detail: err.Error()}
 		}
 		if len(defects) == 0 && len(ignored) > 0 {
 			return types.CheckResult{ID: "settings", Label: "Settings validity", Status: types.CheckStatusWarn, Detail: fmt.Sprintf("this orch ignores %s: another orch build wrote them, newer or older. Delete them from %s once no build you run reads them", strings.Join(ignored, ", "), file)}
@@ -83,7 +82,7 @@ func checkSettingsFile(_ context.Context, reg *settings.Registry, orchDir types.
 		}
 		repair, err := settings.AutomaticSettingsRepair(reg, settings.FileSettingsManager(reg, orchDir))
 		if err != nil {
-			return types.CheckResult{ID: "settings", Label: "Settings validity", Status: types.CheckStatusFail, Detail: util.ErrorMessage(err)}
+			return types.CheckResult{ID: "settings", Label: "Settings validity", Status: types.CheckStatusFail, Detail: err.Error()}
 		}
 		fixHint := "orch settings"
 		if repair != nil {

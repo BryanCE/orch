@@ -22,7 +22,7 @@ func TestSettingsSessionParity(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				global := settings.InMemorySettingsManager(reg, &text, settings.ReportedSettingsPath("/tmp/orch/settings.json"))
+				global := settings.InMemorySettingsManager(reg, &text, types.SettingsFilePath("/tmp/orch/settings.json"))
 				var manager types.SettingsManager = global
 				switch kind {
 				case "global":

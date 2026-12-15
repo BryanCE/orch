@@ -66,7 +66,7 @@ func settingsDaemon(services types.Services) types.DaemonClient {
 func currentSettings(session *commands.SettingsSession) (types.OrchSettings, error) {
 	current, err := session.Shown.Current()
 	if err != nil {
-		return types.OrchSettings{}, refusal.Die(util.ErrorMessage(err))
+		return types.OrchSettings{}, refusal.Die(err.Error())
 	}
 	return current, nil
 }
@@ -96,7 +96,7 @@ func hasRawSetting(global types.SettingsManager, keys ...string) (bool, error) {
 // save runs one write against the session's files and has orchd write them, or exits with the refusal.
 func save(ctx context.Context, session *commands.SettingsSession, write func() error) error {
 	if err := session.Save(ctx, write); err != nil {
-		return refusal.Die(util.ErrorMessage(err))
+		return refusal.Die(err.Error())
 	}
 	return nil
 }
@@ -1029,11 +1029,11 @@ func launchSettingsEditor(ctx context.Context, services types.Services, session 
 	}
 	terminal, restore, err := tui.OpenTerminal()
 	if err != nil {
-		return refusal.Die(util.ErrorMessage(err))
+		return refusal.Die(err.Error())
 	}
 	defer restore()
 	if err := shell.RunSettingsEditor(ctx, layers, saveMode, commands.SetupProbes(client, session.Host).Offers, terminal); err != nil {
-		return refusal.Die(util.ErrorMessage(err))
+		return refusal.Die(err.Error())
 	}
 	return nil
 }
@@ -1231,7 +1231,7 @@ func settingsRoot(ctx context.Context, services types.DaemonClient, session *com
 	}
 	project, err := projectFileOf(session)
 	if err != nil {
-		return refusal.Die(util.ErrorMessage(err))
+		return refusal.Die(err.Error())
 	}
 	current := project.Settings
 	switched, err := switchSettingsDefaults(ctx, session, flags.Value("--harness"), flags.Value("--plexer"))
@@ -1277,7 +1277,7 @@ func CmdSettings(ctx context.Context, reg *settings.Registry, services types.Ser
 	client := settingsDaemon(services)
 	opened, err := commands.OpenSettingsSession(ctx, reg, client, host, directory)
 	if err != nil {
-		return refusal.Die(util.ErrorMessage(err))
+		return refusal.Die(err.Error())
 	}
 	session := &opened
 	if editing {

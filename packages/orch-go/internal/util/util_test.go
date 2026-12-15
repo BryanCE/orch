@@ -56,7 +56,7 @@ func TestParity(t *testing.T) {
 		case "collapse":
 			parity.Same(t, call, Collapse(parity.Arg[string](t, call, 0)))
 		case "errorMessage":
-			parity.Same(t, call, ErrorMessage(errors.New(parity.Arg[string](t, call, 0))))
+			parity.Same(t, call, errors.New(parity.Arg[string](t, call, 0)).Error())
 		case "errnoCode":
 			var value map[string]any
 			if err := json.Unmarshal(call.Args[0], &value); err != nil {

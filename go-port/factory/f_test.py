@@ -1,4 +1,5 @@
 """Tests of the factory rules. Run: python3 go-port/factory/f_test.py"""
+import hashlib
 import json
 import os
 import threading
@@ -267,6 +268,91 @@ class Covers(unittest.TestCase):
         self.assertEqual(f.uncovered(counts, listed), [("lint:errcheck", 4), ("twins", 2)])
 
 
+class Rebase(unittest.TestCase):
+    def rebased(self, mine, base, theirs):
+        """Rebase a cell whose file x.go is `mine`, on a checkout where it is `theirs`; the cell took it as `base` (None: a cell with no base copy). Returns the cell."""
+        root = Path(tempfile.mkdtemp())
+        repo, cell = root / "repo", root / "cells" / "any"
+        for tree, text in ((repo, theirs), (cell, mine)):
+            (tree / "packages").mkdir(parents=True)
+            (tree / "packages" / "x.go").write_text(text)
+        held = root / "cells" / "any.json"
+        held.write_text(json.dumps({"packages/x.go": hashlib.sha1(base.encode()).hexdigest()}))
+        if base is not None and "with_base" in self._testMethodName:
+            (root / "bases" / "any" / "packages").mkdir(parents=True)
+            (root / "bases" / "any" / "packages" / "x.go").write_text(base)
+        with mock.patch.multiple(f, ROOT=root, REPO=repo, MAIN=root / "main", CELLS=root / "cells", cell_of=lambda cause: (cell, held)), \
+                mock.patch("builtins.print"):
+            f.rebase({"cell": "any"})
+        return cell / "packages"
+
+    def test_a_rebase_never_overwrites_an_edit_of_the_owner(self):
+        cell = self.rebased("a\nMINE\nc\n", "a\nb\nc\n", "a\nTHEIRS\nc\n")
+        self.assertEqual((cell / "x.go").read_text(), "a\nMINE\nc\n")
+        self.assertEqual((cell / "x.go.theirs").read_text(), "a\nTHEIRS\nc\n")
+
+    def test_a_rebase_with_base_merges_edits_on_other_lines(self):
+        cell = self.rebased("a\nMINE\nc\nd\ne\n", "a\nb\nc\nd\ne\n", "a\nb\nc\nd\nTHEIRS\n")
+        self.assertEqual((cell / "x.go").read_text(), "a\nMINE\nc\nd\nTHEIRS\n")
+
+    def test_a_rebase_with_base_takes_the_checkout_copy_of_an_unedited_file(self):
+        cell = self.rebased("a\nb\nc\n", "a\nb\nc\n", "a\nTHEIRS\nc\n")
+        self.assertEqual((cell / "x.go").read_text(), "a\nTHEIRS\nc\n")
+
+    def test_a_rebase_with_base_keeps_a_conflict_in_the_owner_copy(self):
+        cell = self.rebased("a\nMINE\nc\n", "a\nb\nc\n", "a\nTHEIRS\nc\n")
+        self.assertEqual((cell / "x.go").read_text(), "a\nMINE\nc\n")
+        self.assertTrue((cell / "x.go.theirs").exists())
+
+
+class HonestCount(unittest.TestCase):
+    def doubt(self, checks, edited_after):
+        root = Path(tempfile.mkdtemp())
+        source = root / "optionals" / "packages" / "a.go"
+        source.parent.mkdir(parents=True)
+        source.write_text("package a")
+        old = time.time() - 600
+        for touched in (source, source.parent, source.parent.parent):
+            os.utime(touched, (old, old))
+        if edited_after:
+            source.write_text("package a // edited")
+        history = [{"event": "checked", "cause": "optionals", "count": count, "at": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(time.time() - 300))}
+                   for count in checks]
+        with mock.patch.object(f, "CELLS", root):
+            return f.live_doubt({"id": "optionals"}, history)
+
+    def test_a_work_copy_that_fails_its_check_is_not_counted(self):
+        self.assertIn("does not pass its check (600 findings", self.doubt([0, 600], False))
+
+    def test_a_work_copy_edited_after_its_clean_check_is_not_counted(self):
+        self.assertEqual(self.doubt([0], True), "work copy changed after its last check")
+
+    def test_a_work_copy_that_passed_and_did_not_change_is_counted(self):
+        self.assertIsNone(self.doubt([600, 0], False))
+        self.assertEqual(self.doubt([], False), "work copy has no check yet")
+
+    def test_the_row_says_why_its_work_copy_is_not_counted(self):
+        row = {"from": 52, "to": 7, "now": 52, "live": 52, "doubt": "work copy changed after its last check"}
+        self.assertEqual(f.counts_line(row), "committed: 0 of 45 · 45 to do · work copy changed after its last check")
+
+
+class Method(unittest.TestCase):
+    def cause(self, method, sites=120):
+        return {"id": "wide", "cell": "wide", "title": "", "point": "", "proof": "", "measure": None, "from": sites, "to": 0, "method": method}
+
+    def test_a_cause_with_many_sites_names_its_method(self):
+        listed = [self.cause(""), self.cause("hand"), self.cause("hand one judgement per site"), self.cause("program bash run.sh"), self.cause("", sites=12)]
+        self.assertEqual(f.without_program(listed), [("wide", 120), ("wide", 120)])
+
+    def test_a_cell_for_many_sites_with_no_program_is_refused(self):
+        here = Path(tempfile.mkdtemp())
+        (here / "sites").mkdir()
+        (here / "sites" / "wide.tsv").write_text("files\tdecision\tshape\towner\n")
+        with self.assertRaises(SystemExit) as refused, mock.patch.multiple(f, HERE=here, CELLS=here / "cells"):
+            f.make_cell(self.cause(""))
+        self.assertIn("NO PROGRAM: wide has 120 sites", str(refused.exception))
+
+
 class Hooks(unittest.TestCase):
     def denied(self, tool, asked, cwd=REPO):
         return f.denial(tool, asked, cwd) is not None
@@ -304,7 +390,7 @@ class Hooks(unittest.TestCase):
 
     def test_a_sub_agent_names_an_allowed_model(self):
         self.assertTrue(self.denied("Agent", {"prompt": "x"}))
-        self.assertTrue(self.denied("Agent", {"prompt": "x", "model": "fable"}))
+        self.assertTrue(self.denied("Agent", {"prompt": "x", "model": "no-such-model"}))
         self.assertTrue(self.denied("Agent", {"prompt": "x", "subagent_type": "fork"}))
         self.assertFalse(self.denied("Agent", {"prompt": "x", "model": "sonnet"}))
         self.assertFalse(self.denied("Task", {"prompt": "x", "model": "haiku"}))

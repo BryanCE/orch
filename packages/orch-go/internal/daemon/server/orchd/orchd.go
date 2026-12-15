@@ -52,13 +52,13 @@ var exit = os.Exit
 
 func logFatalAndExit(state *server.DaemonState, kind string, failure error) {
 	state.FatalLogged = true
-	state.Services.Logger.Error("daemon.crashed", orchlog.Text("kind", kind), orchlog.Text("message", util.ErrorMessage(failure)), orchlog.Text("trace", util.ErrorTrace(failure)))
+	state.Services.Logger.Error("daemon.crashed", orchlog.Text("kind", kind), orchlog.Text("message", failure.Error()), orchlog.Text("trace", util.ErrorTrace(failure)))
 	exit(1)
 }
 
 // warnOf logs a failure that stops one step and not the daemon.
 func warnOf(logger types.Logger, event string, err error) {
-	logger.Warn(event, orchlog.Text("error", util.ErrorMessage(err)))
+	logger.Warn(event, orchlog.Text("error", err.Error()))
 }
 
 // releaseOwnership lets go of this store's daemon lock and the machine registration.
@@ -82,7 +82,7 @@ func runOutboxLoop(ctx context.Context, state *server.DaemonState) {
 	for {
 		seen := server.OutboxWakeCount(state.Wake)
 		if _, err := server.DrainOutbox(ctx, state, handlers.OutboxDeps(state)); err != nil {
-			logger.Error("outbox.drain-failed", orchlog.Text("error", util.ErrorMessage(err)))
+			logger.Error("outbox.drain-failed", orchlog.Text("error", err.Error()))
 		}
 		if ctx.Err() != nil {
 			return
@@ -91,7 +91,7 @@ func runOutboxLoop(ctx context.Context, state *server.DaemonState) {
 		wait := server.NoDeadline
 		next, found, err := state.Store.Get().SelectNextOutboxAttempt(ctx, nowMs)
 		if err != nil {
-			logger.Error("outbox.drain-failed", orchlog.Text("error", util.ErrorMessage(err)))
+			logger.Error("outbox.drain-failed", orchlog.Text("error", err.Error()))
 		} else if found {
 			wait = time.Duration(next-nowMs) * time.Millisecond
 		}
@@ -357,7 +357,7 @@ func StartDaemon(ctx context.Context, reg *settings.Registry, asMain bool) (*ser
 	// a held agent reaches its PTY through the held PTYs, and a headless exit wakes the liveness pass.
 	liveness := processplace.NewLiveness(probe, db)
 	book := presence.NewBook(db, directory, liveness, func(err error) {
-		daemonServices.Logger.Error("history.append-failed", orchlog.Text("error", util.ErrorMessage(err)))
+		daemonServices.Logger.Error("history.append-failed", orchlog.Text("error", err.Error()))
 	})
 	backends := registry.NewRegistry(ctx, os.Getenv, clock, mathrand.Float64, book.Records(), held, processEnded, observeToolExec)
 
@@ -434,7 +434,7 @@ func StartDaemon(ctx context.Context, reg *settings.Registry, asMain bool) (*ser
 		}()
 	}
 	db.Get().ReportWriteFailures(func(err error) {
-		state.Services.Logger.Error("store.write-failed", orchlog.Text("error", util.ErrorMessage(err)))
+		state.Services.Logger.Error("store.write-failed", orchlog.Text("error", err.Error()))
 	})
 	db.Get().OnRunUpserted(func(upserted *store.Store, record proto.RunRecord) {
 		if err := servercouncil.ScoreFinishedRun(ctx, upserted, book, record, clock()); err != nil {
@@ -478,12 +478,12 @@ func StartDaemon(ctx context.Context, reg *settings.Registry, asMain bool) (*ser
 		},
 		TcpPort: &tcpPort,
 		OnTcpError: func(err error, port int64) {
-			state.Services.Logger.Error("daemon.tcp-listener-failed", orchlog.Int("port", port), orchlog.Text("error", util.ErrorMessage(err)))
+			state.Services.Logger.Error("daemon.tcp-listener-failed", orchlog.Int("port", port), orchlog.Text("error", err.Error()))
 		},
 		OnBridgeAttached: func(key string) {
 			go func() {
 				if err := server.RedeliverOpenRows(ctx, state, key, handlers.OutboxDeps(state)); err != nil {
-					state.Services.Logger.Error("outbox.redeliver-failed", orchlog.Text("target", key), orchlog.Text("error", util.ErrorMessage(err)))
+					state.Services.Logger.Error("outbox.redeliver-failed", orchlog.Text("target", key), orchlog.Text("error", err.Error()))
 				}
 			}()
 			state.Wake.Wake()
@@ -583,7 +583,7 @@ func StartDaemon(ctx context.Context, reg *settings.Registry, asMain bool) (*ser
 		modelChoices = nextChoices
 		go func() {
 			if err := adapters.RefreshAdapterCatalogues(workCtx, state.Services.Models, root, book); err != nil {
-				state.Services.Logger.Warn("models.refresh-failed", orchlog.Text("error", util.ErrorMessage(err)))
+				state.Services.Logger.Warn("models.refresh-failed", orchlog.Text("error", err.Error()))
 			}
 		}()
 	})
@@ -624,7 +624,7 @@ func StartDaemon(ctx context.Context, reg *settings.Registry, asMain bool) (*ser
 			key := fields.Key
 			go func() {
 				if err := server.EndSessionAgent(ctx, key); err != nil {
-					state.Services.Logger.ForAgent(key).Warn("held-session.end-failed", orchlog.Text("message", util.ErrorMessage(err)))
+					state.Services.Logger.ForAgent(key).Warn("held-session.end-failed", orchlog.Text("message", err.Error()))
 				}
 			}()
 		}
@@ -678,7 +678,7 @@ func StartDaemon(ctx context.Context, reg *settings.Registry, asMain bool) (*ser
 				logFatalAndExit(state, "unhandled rejection", err)
 				return
 			}
-			state.Services.Logger.Error("work-loop.failed", orchlog.Text("error", util.ErrorMessage(err)))
+			state.Services.Logger.Error("work-loop.failed", orchlog.Text("error", err.Error()))
 		}
 	}()
 

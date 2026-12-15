@@ -10,7 +10,6 @@ import (
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
-	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 // projectSettingsFile is a project file as it is written: the global file's shape without its
@@ -152,7 +151,7 @@ func ProjectSettings(reg *Registry, directory string, global types.SettingsManag
 	}
 	held, readErr := read(*file)
 	if readErr != nil {
-		message := *file + ": " + util.ErrorMessage(readErr)
+		message := *file + ": " + readErr.Error()
 		return types.ProjectSettings{File: file, State: types.ProjectSettingsState{Kind: "invalid", Message: &message}, Settings: base}, nil
 	}
 	if held == nil {
@@ -160,12 +159,12 @@ func ProjectSettings(reg *Registry, directory string, global types.SettingsManag
 	}
 	values, parseErr := ParseProjectSettingsText(reg, *held, *file, string(global.File()))
 	if parseErr != nil {
-		message := util.ErrorMessage(parseErr)
+		message := parseErr.Error()
 		return types.ProjectSettings{File: file, State: types.ProjectSettingsState{Kind: "invalid", Message: &message}, Settings: base}, nil
 	}
 	merged, mergeErr := MergeProjectSettings(*file, base, values)
 	if mergeErr != nil {
-		message := util.ErrorMessage(mergeErr)
+		message := mergeErr.Error()
 		return types.ProjectSettings{File: file, State: types.ProjectSettingsState{Kind: "invalid", Message: &message}, Settings: base}, nil
 	}
 	valueMap := map[string]json.RawMessage{}

@@ -197,7 +197,7 @@ func ReviewsOf(ctx context.Context, state *server.DaemonState, runner run.Runner
 		}
 		read, err := actOnWorktree(ctx, state, view.Id, worktreeActionReview, runner)
 		if err != nil {
-			state.Services.Logger.Debug("review.unreadable", orchlog.Text("key", view.Id), orchlog.Text("error", util.ErrorMessage(err)))
+			state.Services.Logger.Debug("review.unreadable", orchlog.Text("key", view.Id), orchlog.Text("error", err.Error()))
 			continue
 		}
 		kind, err := read.Acted.Kind()

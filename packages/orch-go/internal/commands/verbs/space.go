@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
 	"os"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
@@ -11,7 +12,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
-	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 // `orch space` is orch's OWN grouping of work.
@@ -163,7 +163,7 @@ func runSpace(ctx context.Context, services types.DaemonClient, args []string) e
 // CmdSpace is `orch space`.
 func CmdSpace(ctx context.Context, services types.Services, args []string) error {
 	if err := runSpace(ctx, commands.DaemonClientOf(services), args); err != nil {
-		return commands.Die(util.ErrorMessage(err))
+		return refusal.Die(err.Error())
 	}
 	return nil
 }

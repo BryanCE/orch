@@ -39,7 +39,7 @@ func environMap(environ []string) map[string]*string {
 // ProbeBinding starts the binding's ACP agent, asks it to initialize and kills it. It fails when no
 // reply comes within timeoutMs.
 func ProbeBinding(ctx context.Context, pipes types.PipesProvider, role types.AcpRole, timeoutMs int64) (acp.AcpAgentProbe, error) {
-	return probeBinding(ctx, pipes, role, timeoutMs, newAcpDriver(role).hooks)
+	return probeBinding(ctx, pipes, role, timeoutMs, AcpDriver(role).hooks)
 }
 
 func probeBinding(ctx context.Context, pipes types.PipesProvider, role types.AcpRole, timeoutMs int64, hooks acpProbeHooks) (probe acp.AcpAgentProbe, err error) {

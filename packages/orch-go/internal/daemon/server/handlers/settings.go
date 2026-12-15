@@ -68,11 +68,6 @@ func editTarget(state *server.DaemonState, project *string) (types.SettingsManag
 	return target, nil
 }
 
-// textOrNil is a manager's text for the wire: a file that does not exist reads as null.
-func textOrNil(manager types.SettingsManager) (*string, error) {
-	return manager.Text()
-}
-
 // ReadSettings answers the text of the global file and of a project's file, here or on a linked host.
 func ReadSettings(ctx context.Context, state *server.DaemonState, params wire.SettingsReadParams, request types.RpcRequestContext) (wire.SettingsReadResult, error) {
 	if params.Host != nil {
@@ -104,13 +99,13 @@ func ReadSettings(ctx context.Context, state *server.DaemonState, params wire.Se
 	}
 	result := wire.SettingsReadResult{Host: nil}
 	result.Global.File = string(global.File())
-	globalText, err := textOrNil(global)
+	globalText, err := global.Text()
 	if err != nil {
 		return wire.SettingsReadResult{}, err
 	}
 	result.Global.Text = globalText
 	if project != nil && params.Project != nil {
-		projectText, err := textOrNil(project)
+		projectText, err := project.Text()
 		if err != nil {
 			return wire.SettingsReadResult{}, err
 		}

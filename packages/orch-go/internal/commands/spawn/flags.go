@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
 	"os"
 	"path/filepath"
 	"strings"
@@ -15,7 +16,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared/session"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
-	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 	"github.com/BryanCE/orch/packages/orch-go/internal/workerprompt"
 )
 
@@ -276,14 +276,14 @@ func resolveSpawnPrompts(flags SpawnFlags, n int) ([]*string, error) {
 func readTasksFile(source string, n int) ([]string, error) {
 	body, err := os.ReadFile(source)
 	if err != nil {
-		return nil, commands.Die("could not read tasks file: " + util.ErrorMessage(err))
+		return nil, refusal.Die("could not read tasks file: " + err.Error())
 	}
-	notStrings := commands.Die(fmt.Sprintf("--tasks must be a JSON array of exactly %d strings", n))
+	notStrings := refusal.Die(fmt.Sprintf("--tasks must be a JSON array of exactly %d strings", n))
 	var items []*string
 	var syntax *json.SyntaxError
 	err = json.Unmarshal(body, &items)
 	if errors.As(err, &syntax) {
-		return nil, commands.Die("could not read tasks file: " + err.Error())
+		return nil, refusal.Die("could not read tasks file: " + err.Error())
 	}
 	if err != nil || len(items) != n {
 		return nil, notStrings
@@ -469,7 +469,7 @@ func ResolveSpawnSettings(flags SpawnFlags, settings types.OrchSettings) (SpawnR
 	agents := make([]orchd.SpawnAgent, len(names))
 	for index, name := range names {
 		if index >= len(adapters) || index >= len(prompts) {
-			return SpawnRequest{}, commands.Die("could not resolve spawn agent plan")
+			return SpawnRequest{}, refusal.Die("could not resolve spawn agent plan")
 		}
 		readOnly, err := readOnlyFor(flags, outs[index])
 		if err != nil {

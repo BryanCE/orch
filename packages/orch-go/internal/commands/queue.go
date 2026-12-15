@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
 	"strconv"
 	"strings"
 
@@ -15,7 +16,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/text"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
-	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 // RenderQueueTasks prints the queue as a table, or says it is empty.
@@ -77,7 +77,7 @@ func withQueueCaller(ctx context.Context, services types.DaemonClient, run func(
 		err = run(callerID)
 	}
 	if err != nil {
-		return Die(util.ErrorMessage(err))
+		return refusal.Die(err.Error())
 	}
 	return nil
 }
@@ -89,7 +89,7 @@ func orchAgent(ctx context.Context, services types.DaemonClient, target string) 
 		return orchd.AgentView{}, err
 	}
 	if resolved.View == nil {
-		return orchd.AgentView{}, Die(fmt.Sprintf("Target %q is not an agent orch spawned.", target))
+		return orchd.AgentView{}, refusal.Die(fmt.Sprintf("Target %q is not an agent orch spawned.", target))
 	}
 	return *resolved.View, nil
 }
@@ -105,7 +105,7 @@ func scopeFromFlags(ctx context.Context, services types.DaemonClient, flags type
 		}
 	}
 	if chosen > 1 {
-		return types.TaskScopeSelection{}, Die("Choose exactly one of --agent, --pack or --space")
+		return types.TaskScopeSelection{}, refusal.Die("Choose exactly one of --agent, --pack or --space")
 	}
 	if flags.Agent != nil {
 		agent, err := orchAgent(ctx, services, *flags.Agent)
@@ -141,7 +141,7 @@ func takerOptions(flags cli.ParsedFlags) (types.TaskOptions, error) {
 	if lane != nil {
 		parsed, ok := protocol.ParseLane(*lane)
 		if !ok {
-			return options, Die(fmt.Sprintf("--lane %s is not a lane name; give non-blank text with no space at either end", orchjson.Text(*lane, false)))
+			return options, refusal.Die(fmt.Sprintf("--lane %s is not a lane name; give non-blank text with no space at either end", orchjson.Text(*lane, false)))
 		}
 		value := string(parsed)
 		options.Lane = &value
@@ -152,7 +152,7 @@ func takerOptions(flags cli.ParsedFlags) (types.TaskOptions, error) {
 			for i, id := range orchd.AdapterIdValues {
 				ids[i] = string(id)
 			}
-			return options, Die(fmt.Sprintf("--harness %s is not a harness; use one of %s", *harness, strings.Join(ids, ", ")))
+			return options, refusal.Die(fmt.Sprintf("--harness %s is not a harness; use one of %s", *harness, strings.Join(ids, ", ")))
 		}
 		options.Harness = harness
 	}
@@ -215,7 +215,7 @@ func queueLoad(ctx context.Context, services types.DaemonClient, invocation cli.
 	}
 	sections := planSections(body)
 	if len(sections) == 0 {
-		return Die(file + " has no '## ' section; each task starts at a '## ' heading.")
+		return refusal.Die(file + " has no '## ' section; each task starts at a '## ' heading.")
 	}
 	tasks, err := enqueueTexts(ctx, services, invocation.Flags, sections)
 	if err != nil {

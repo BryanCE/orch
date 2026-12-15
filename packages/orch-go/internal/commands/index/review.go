@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
 	"io"
 	"os"
 	"strings"
@@ -91,7 +92,7 @@ func reviewApprove(ctx context.Context, services types.Services, invocation cli.
 		return err
 	}
 	if action != orchd.WorktreeActedKindLand {
-		return commands.Die(fmt.Sprintf("orchd answered %s to land", action))
+		return refusal.Die(fmt.Sprintf("orchd answered %s to land", action))
 	}
 	land, err := landed.AsLand()
 	if err != nil {
@@ -136,10 +137,10 @@ func reviewReject(ctx context.Context, services types.Services, invocation cli.I
 		return err
 	}
 	if item.Ended {
-		return commands.Die(fmt.Sprintf("Cannot reject %s: the agent has ended. Its branch %s is still there to land or clear.", item.Target, item.Branch))
+		return refusal.Die(fmt.Sprintf("Cannot reject %s: the agent has ended. Its branch %s is still there to land or clear.", item.Target, item.Branch))
 	}
 	if _, present := shared.IndexPresenceByID(fleet.Presence)[item.Key]; !present {
-		return commands.Die(fmt.Sprintf("Cannot reject %s: agent presence is missing.", item.Target))
+		return refusal.Die(fmt.Sprintf("Cannot reject %s: agent presence is missing.", item.Target))
 	}
 	if _, err := commands.WriteRpc(ctx, client, wire.MessageCall(wire.MessageParams{Target: item.Key, Text: *feedback}), types.WriteGovernance{}, nil); err != nil {
 		return err
@@ -240,5 +241,5 @@ func findReviewItem(items []reviewItem, target string) (reviewItem, error) {
 			}
 		}
 	}
-	return reviewItem{}, commands.Die(fmt.Sprintf("No reviewable worktree matches \"%s\". Run 'orch review list'.", target))
+	return reviewItem{}, refusal.Die(fmt.Sprintf("No reviewable worktree matches \"%s\". Run 'orch review list'.", target))
 }

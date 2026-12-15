@@ -262,7 +262,7 @@ func OpenViewers(ctx context.Context, plan viewerPlan, where ViewerContext, host
 			handle, err = openViewer(ctx, plan, &group, cwd, env, command)
 		}
 		if err != nil {
-			message := util.ErrorMessage(err)
+			message := err.Error()
 			logger.Warn("spawn.viewer-failed", orchlog.Text("backend", string(plan.Backend.ID())), orchlog.Text("name", agent.Name), orchlog.Text("error", message))
 			notes.Push("warning: no pane shows " + agent.Name + ": " + message + ". orch attach " + agent.Name + " shows it.")
 			continue
@@ -363,6 +363,6 @@ func labelViewer(ctx context.Context, labeling *types.LabelRole[types.BackendHan
 		return
 	}
 	if err := (*labeling).SetLabel(ctx, types.PlacedHandle(handle), label); err != nil {
-		logger.Warn("spawn.viewer-label-failed", orchlog.Text("handle", handle), orchlog.Text("label", label), orchlog.Text("error", util.ErrorMessage(err)))
+		logger.Warn("spawn.viewer-label-failed", orchlog.Text("handle", handle), orchlog.Text("label", label), orchlog.Text("error", err.Error()))
 	}
 }

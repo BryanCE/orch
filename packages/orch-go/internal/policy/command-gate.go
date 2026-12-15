@@ -17,7 +17,8 @@ const HeldLocksEnv = orchd.EnvHeldLocks
 // CommandPatternMessage explains the literal words accepted as a locked or gated command.
 const CommandPatternMessage = "a locked or gated command is the literal words of the command, like `bun test`: no prose, no `*`, no `<file>`, no parentheses or commas"
 
-var commandWords = regexp.MustCompile(`^[\w@%+=:./-]+(?: [\w@%+=:./-]+)*$`)
+// CommandWords matches a pattern made only of literal command words.
+var CommandWords = regexp.MustCompile(`^[\w@%+=:./-]+(?: [\w@%+=:./-]+)*$`)
 
 // askedLock is a command the caller already runs under a lock, through either CLI: `orch lock --` or
 // `orch-go lock --`.
@@ -66,9 +67,6 @@ type heredoc struct {
 	delimiter string
 	stripTabs bool
 }
-
-// IsCommandPattern reports whether a pattern is literal command words: no prose, no globs, no placeholders.
-func IsCommandPattern(pattern string) bool { return commandWords.MatchString(pattern) }
 
 // WholeCommandMatch returns the first pattern the command line runs with no arguments of its own; redirects and pipes may follow.
 func WholeCommandMatch(command string, patterns []string) *string {

@@ -25,6 +25,15 @@ This is the software life cycle, split over agents. Each loop is slower than the
 
 The lead does no code work and no long job: that goes to an Opus agent. The sections below give the detail of the outer and the inner loop.
 
+## The lesson of `optionals`: change the type one time, with a program
+
+A problem whose fix is "this type becomes that type" is ONE scripted rewrite by type information, for the whole module, in one pass. It is not hand edits, and it is not helpers that chase compiler errors.
+
+- What happened: 435 pointer fields stood still for hours. Three owners changed fields by hand; each fix showed the next 10 compiler errors, each rebase gave conflicts, and no round landed. One program (`go/packages` with type information: change the field type, then change each use by its type) changed 473 fields and 1300 uses in 12 seconds.
+- The order for each problem of this kind (`optionals`, `named-ids`, `sum-types`, `ireturn`, `testpackage`, `exported`): (1) decide the shape; (2) write the rewrite program first, test it on a copy, make it safe to run two times; (3) run it on the work copy; (4) only the sites that the program cannot decide go to helpers, split by package, all at one time; (5) one check, the tests of the changed packages one time, one landing. After a rebase, run the program again in place of a hand merge.
+- The first question of the lead for a new problem: "which program does this change?" If the answer is "none, by hand", the lead asks again before it starts an owner.
+- A count that falls is not a landing: the page shows "fixed, not committed" until the tree compiles, the tests pass and the gate commits it.
+
 ## The two loops
 
 **Outer loop: one problem, one owner, until it is closed.**
@@ -60,9 +69,10 @@ The gate's check runs at normal priority and takes no cores from the budget. Eac
 1. Add the problem to `go-port/todo.md`: `### cause: <id>` with `title:`, `point:`, `proof:` (a command that passes when the problem is closed) and `measure:`, `from:`, `to:` (a command that prints the number).
 2. If no check goes red when the fault returns, add the guard first (`packages/orch-go/tools/`), with its baseline at the real count.
 3. Do the investigation of outer step 1. Write `go-port/factory/sites/<id>.tsv`.
-4. `python3 go-port/factory/f.py cell <id>` makes the cell: a plain copy of the repo on the Linux disk, not a git worktree.
-5. Give the problem to one owner with: the problem, the table, the cell, the two loops, the rules below.
-6. If the root of the factory (`root` in `go-port/factory/factory.json`) is gone after a reboot, `f.py status` builds it again from the checkout. Cells that did not land are lost: this is one more reason to land early.
+4. Before the work copy: the line `method: program <command>` (the rewrite program that changes each site) or `method: hand <reason>`. `f.py cell` refuses a cause over `program_sites` sites (factory.json) without it, and `status`, the page and the Stop hook show each open one as `NO PROGRAM`.
+5. `python3 go-port/factory/f.py cell <id>` makes the cell: a plain copy of the repo on the Linux disk, not a git worktree.
+6. Give the problem to one owner with: the problem, the table, the cell, the two loops, the rules below.
+7. If the root of the factory (`root` in `go-port/factory/factory.json`) is gone after a reboot, `f.py status` builds it again from the checkout. Cells that did not land are lost: this is one more reason to land early.
 
 ## Rules for an owner and its helpers
 
@@ -71,8 +81,12 @@ The gate's check runs at normal priority and takes no cores from the budget. Eac
 3. Fix the shared point, then follow the compile errors. Never patch an error in place with a cast, a nil check, a conversion, a `//nolint` or a renamed token.
 4. Never edit `tools/`, `.golangci.yml`, a `*.gen.go` file (change the generator, then generate) or a `*-baseline.json` file. Never weaken or delete a test. A parity test keeps its answer.
 5. No git command. No build, no install, no daemon command (CLAUDE.md Rule 1).
-6. Land with `f.py land <cell>`: it waits for the verdict of the piece; no `f.py gate` after it. On "the checkout changed below the cell": `f.py rebase <cell>`, merge each `.mine` copy, check, land again. On new findings: fix them in the cell, land again.
+6. Land with `f.py land <cell>`: it waits for the verdict of the piece; no `f.py gate` after it. On "the checkout changed below the cell": `f.py rebase <cell>`. It saves the cell first (`<root>/backups/<cell>-<HHMMSS>`, the last 3), takes the checkout's copy only of a file that equals the cell's base, merges each edited file three ways, and on a real conflict keeps your copy and puts the checkout's beside it as `<file>.theirs`: merge it into yours, delete the `.theirs` copy, rebase again, check, land again. Nothing lands or rebases while a `.theirs` copy waits. On new findings: fix them in the cell, land again.
 7. The final message is short: the gate result, the number now, each site that stays with its reason.
+
+## The lesson of optionals
+
+Three owners changed 435 pointer fields by hand for hours. One rewrite program changed 473 fields and about 1300 uses in 12 seconds. A change at many sites is one rewrite program that the owner writes first and runs on the work copy; the hand fixes only what the program reports it cannot do.
 
 ## Banned
 
@@ -94,6 +108,7 @@ Each line is a method that failed here for three days. The right column says wha
 | A background process that Bryan did not start | He could not see it or stop it | The tool starts none; `bun factory` runs in his terminal |
 | The lead reads the same source again, or plans again, when the system is written | Days of circles | This file is the system. Open it, then work the next step of the loop |
 | The lead stops to wait for owners, sends a status in place of work, or runs a long job itself | Idle capacity; Bryan had to push each step and could not talk to the lead | "The lead never waits and stays free to talk" above; the Stop hook says the next step |
-| More owners than the machine holds | 11 owners with helpers: load 50 on 24 cores, each command slow for everyone, no landing | At most 5 owners at one time: the subject, plus owners that hold a finished round to land. A new owner starts only when one closes |
+| A type change done by hand, field by field, by an owner or by helpers | `optionals`: 435 fields stood still for hours; errors came 10 at a time; each rebase gave conflicts; nothing landed | "The lesson of `optionals`" above: one rewrite program by type information does the whole module; helpers get only what the program cannot decide |
+| More agents than the subject needs | 11 owners at 15:00, then 9 agents again at 15:40 for many problems at one time: load 50 on 24 cores, each command slow for everyone, Bryan's own terminal stalled, no landing | The lead runs agents for ONE subject: its owner, the owner's helpers, and at most one more agent for the factory script. No agent for a second problem starts before the subject is committed. The one exception: when Bryan orders an agent on a problem, the lead starts it at once. Before each start the lead reads the load (`uptime`): above 24 it starts nothing |
 | Helpers that build, vet or test | The same checks over and over on a full machine | A helper only edits. The owner runs one quick check after each chunk; `land` runs the full pre-check one time |
 | A commit that mixes many things, or no commit | No trail of steps that build on each other | The gate commits each landing with its numbers |

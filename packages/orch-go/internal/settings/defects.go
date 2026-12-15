@@ -8,7 +8,6 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
-	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 // rawSettings is what a settings file's text holds: nothing when there is no file, the parsed
@@ -26,7 +25,7 @@ func rawSettingsOf(text *string) rawSettings {
 	}
 	parsed, err := schema.Decode([]byte(*text))
 	if err != nil {
-		message := util.ErrorMessage(err)
+		message := err.Error()
 		return rawSettings{found: true, broken: &message}
 	}
 	return rawSettings{found: true, parsed: parsed}

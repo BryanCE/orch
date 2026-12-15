@@ -469,7 +469,7 @@ func requireOwnDispatch(ctx context.Context, db *store.Store, key string, delive
 	if err != nil {
 		return err
 	}
-	if row == nil || row.Target != key || types.OutboxActionOf(row.Payload) != "dispatch" || (run != nil && run.AgentKey != key) {
+	if row == nil || row.Target != key || row.Payload.OutboxAction() != "dispatch" || (run != nil && run.AgentKey != key) {
 		return fmt.Errorf("delivery %s is not a dispatch for %s", delivery.Id, key)
 	}
 	return nil

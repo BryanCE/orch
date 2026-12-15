@@ -184,7 +184,7 @@ func initializeSetup(ctx context.Context, reg *settings.Registry, options compos
 	}
 	if repair != nil {
 		if err := repair.Apply(); err != nil {
-			commands.Print("  could not repair settings.json: " + util.ErrorMessage(err) + "\n")
+			commands.Print("  could not repair settings.json: " + err.Error() + "\n")
 		} else {
 			var changes strings.Builder
 			for _, change := range repair.Changes {

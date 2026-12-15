@@ -8,7 +8,6 @@ import (
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
-	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 // EndStreams ends the CLI streams (orch events, orch monitor) subscribed to this orchd. Each one
@@ -28,7 +27,7 @@ func EndStreams(_ context.Context, state *server.DaemonState) (orchd.EndStreamsR
 			err = backends.SignalOtherProcess(process, "SIGTERM", backends.SignalOsProcess)
 		}
 		if err != nil {
-			state.Services.Logger.Debug("streams.end-failed", orchlog.Int("pid", int64(pid)), orchlog.Text("error", util.ErrorMessage(err)))
+			state.Services.Logger.Debug("streams.end-failed", orchlog.Int("pid", int64(pid)), orchlog.Text("error", err.Error()))
 			continue
 		}
 		ended++

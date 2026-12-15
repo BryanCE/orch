@@ -232,35 +232,75 @@ func (s *Snapshot) UnmarshalJSON(data []byte) error {
 	return json.Unmarshal(data, (*plain)(s))
 }
 
-func parse[T any](data []byte, required ...string) (T, error) {
+// parse reads data as a T; T's UnmarshalJSON refuses data that lacks a required field.
+func parse[T any](data json.RawMessage) (T, error) {
 	var value T
-	if err := json.Unmarshal(data, &value); err != nil {
-		return value, err
+	err := json.Unmarshal(data, &value)
+	return value, err
+}
+
+func (r *paneListReply) UnmarshalJSON(data []byte) error {
+	if err := requireFields(data, "panes"); err != nil {
+		return err
 	}
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(data, &fields); err != nil {
-		return value, err
+	type plain paneListReply
+	return json.Unmarshal(data, (*plain)(r))
+}
+
+func (r *tabListReply) UnmarshalJSON(data []byte) error {
+	if err := requireFields(data, "tabs"); err != nil {
+		return err
 	}
-	for _, field := range required {
-		if _, ok := fields[field]; !ok {
-			return value, fmt.Errorf("missing required field %q", field)
-		}
+	type plain tabListReply
+	return json.Unmarshal(data, (*plain)(r))
+}
+
+func (r *agentListReply) UnmarshalJSON(data []byte) error {
+	if err := requireFields(data, "agents"); err != nil {
+		return err
 	}
-	return value, nil
+	type plain agentListReply
+	return json.Unmarshal(data, (*plain)(r))
 }
-func parsePane(data json.RawMessage) (herdrPane, error) { return parse[herdrPane](data, "pane_id") }
-func parseTab(data json.RawMessage) (herdrTab, error)   { return parse[herdrTab](data, "tab_id") }
-func parsePaneListReply(data json.RawMessage) (paneListReply, error) {
-	return parse[paneListReply](data, "panes")
+
+func (r *notificationAnswer) UnmarshalJSON(data []byte) error {
+	if err := requireFields(data, "shown"); err != nil {
+		return err
+	}
+	type plain notificationAnswer
+	return json.Unmarshal(data, (*plain)(r))
 }
-func parseTabListReply(data json.RawMessage) (tabListReply, error) {
-	return parse[tabListReply](data, "tabs")
+
+func (r *tabOpenReply) UnmarshalJSON(data []byte) error {
+	if err := requireFields(data, "tab", "root_pane"); err != nil {
+		return err
+	}
+	type plain tabOpenReply
+	return json.Unmarshal(data, (*plain)(r))
 }
-func parseAgentListReply(data json.RawMessage) (agentListReply, error) {
-	return parse[agentListReply](data, "agents")
+
+func (r *layoutReply) UnmarshalJSON(data []byte) error {
+	if err := requireFields(data, "layout"); err != nil {
+		return err
+	}
+	type plain layoutReply
+	return json.Unmarshal(data, (*plain)(r))
 }
-func parseProcessInfoReply(data json.RawMessage) (processInfoReply, error) {
-	return parse[processInfoReply](data)
+
+func (r *workspaceListReply) UnmarshalJSON(data []byte) error {
+	if err := requireFields(data, "workspaces"); err != nil {
+		return err
+	}
+	type plain workspaceListReply
+	return json.Unmarshal(data, (*plain)(r))
+}
+
+func (r *shownPanesReply) UnmarshalJSON(data []byte) error {
+	if err := requireFields(data, "snapshot"); err != nil {
+		return err
+	}
+	type plain shownPanesReply
+	return json.Unmarshal(data, (*plain)(r))
 }
 
 // herdrReply unwraps a herdr {result} envelope, or returns a bare reply unchanged.
@@ -280,26 +320,7 @@ func parseNotificationAnswer(data json.RawMessage) (notificationAnswer, error) {
 	if err != nil {
 		return notificationAnswer{}, err
 	}
-	return parse[notificationAnswer](unwrapped, "shown")
-}
-func parseTabOpenReply(data json.RawMessage) (tabOpenReply, error) {
-	return parse[tabOpenReply](data, "tab", "root_pane")
-}
-func parseMoveReply(data json.RawMessage) (moveReply, error) { return parse[moveReply](data) }
-func parsePaneOpenReply(data json.RawMessage) (paneOpenReply, error) {
-	return parse[paneOpenReply](data)
-}
-func parseLayoutReply(data json.RawMessage) (layoutReply, error) {
-	return parse[layoutReply](data, "layout")
-}
-func parseWorkspaceOpenReply(data json.RawMessage) (workspaceOpenReply, error) {
-	return parse[workspaceOpenReply](data)
-}
-func parseWorkspaceListReply(data json.RawMessage) (workspaceListReply, error) {
-	return parse[workspaceListReply](data, "workspaces")
-}
-func parseShownPanesReply(data json.RawMessage) (shownPanesReply, error) {
-	return parse[shownPanesReply](data, "snapshot")
+	return parse[notificationAnswer](unwrapped)
 }
 
 // ReadNotificationAnswer returns a valid notification answer, or nil for invalid JSON or data.

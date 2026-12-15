@@ -4,6 +4,7 @@ package commands
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
 	"os"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
@@ -41,7 +42,7 @@ func LifecycleTargetName(resolved ResolvedLifecycle) string {
 // ResolveLifecycle is the lifecycle resolver, answered by orchd: the agent, who holds it, and where
 // it runs. It hands out no backend. A verb that acts on the agent asks orchd, which acts where it runs.
 func ResolveLifecycle(ctx context.Context, services types.DaemonClient, target string) (ResolvedLifecycle, error) {
-	return ReadRpc(ctx, services, wire.ResolveLifecycleCall(wire.ResolveLifecycleParams{Caller: CallerParam(os.Getenv), Target: target}), nil)
+	return ReadRpc(ctx, services, wire.ResolveLifecycleCall(wire.ResolveLifecycleParams{Caller: identity.CallerCredential(os.Getenv), Target: target}), nil)
 }
 
 // ResolveLifecycleArgument validates and resolves the first target in a lifecycle invocation.
@@ -66,7 +67,7 @@ func ResolveOwnedLifecycle(ctx context.Context, services types.DaemonClient, sel
 
 // OwnedAgentKeys returns the identity keys held by this orch, optionally limited to live agents.
 func OwnedAgentKeys(ctx context.Context, services types.DaemonClient, live bool) ([]string, error) {
-	owned, err := ReadRpc(ctx, services, wire.OwnedAgentsCall(wire.OwnedAgentsParams{Caller: CallerParam(os.Getenv), Live: live}), nil)
+	owned, err := ReadRpc(ctx, services, wire.OwnedAgentsCall(wire.OwnedAgentsParams{Caller: identity.CallerCredential(os.Getenv), Live: live}), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -105,7 +106,7 @@ func RefuseForeignHolder(self CallerSelf, target string, holder *string, callerO
 
 // ResolveEntity asks orchd to resolve one target for this caller.
 func ResolveEntity(ctx context.Context, services types.DaemonClient, target string, options ResolveOptions) (ResolvedTarget, error) {
-	params := wire.ResolveTargetParams{Caller: CallerParam(os.Getenv), Target: target}
+	params := wire.ResolveTargetParams{Caller: identity.CallerCredential(os.Getenv), Target: target}
 	if options.All {
 		params.All = &options.All
 	}

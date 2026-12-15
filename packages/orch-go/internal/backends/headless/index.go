@@ -28,29 +28,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
-// headlessBackendDeps are the dependencies a headlessBackend is composed from, every function required.
-type headlessBackendDeps struct {
-	pidAlive func(pid int64) bool
-	killer   func(process types.LocalProcess, signal string) error
-	records  types.AgentRecords
-	now      func() time.Time
-	onExit   func()
-}
-
-// SystemHeadlessDeps are the dependencies of a headless backend that runs on this operating system, told
-// of every child exit through onExit.
-func SystemHeadlessDeps(records types.AgentRecords, onExit func()) headlessBackendDeps {
-	return headlessBackendDeps{
-		pidAlive: func(pid int64) bool { return util.PIDAlive(int(pid)) },
-		killer: func(process types.LocalProcess, signal string) error {
-			return backends.SignalOtherProcess(process, signal, backends.SignalOsProcess)
-		},
-		records: records,
-		now:     time.Now,
-		onExit:  onExit,
-	}
-}
-
 const headlessBackendID = types.BackendIdHeadless
 
 // pointerMap returns the values as the map of optional strings the launch environment takes.
@@ -143,9 +120,9 @@ func headlessPidOfRecorded(recorded string) *int64 {
 // headlessBackend is the detached process backend. Dead entries stay observable in the agent store,
 // while close can only signal a registered process with matching presence ownership.
 type headlessBackend struct {
-	deps         headlessBackendDeps
-	isPidAlive   func(pid int64) bool
-	killer       func(process types.LocalProcess, signal string) error
+	records      types.AgentRecords
+	now          func() time.Time
+	onExit       func()
 	process      types.ProcessRole[types.HeadlessHandle]
 	handleLookup types.HandleLookupRole[types.HeadlessHandle]
 	logPruning   types.LogPruningRole
@@ -153,20 +130,11 @@ type headlessBackend struct {
 
 var _ types.Backend[types.HeadlessHandle] = (*headlessBackend)(nil)
 
-// NewHeadlessBackend composes the headless backend from its dependencies.
-func NewHeadlessBackend(deps headlessBackendDeps) *headlessBackend {
-	b := &headlessBackend{deps: deps}
-	b.isPidAlive = deps.pidAlive
-	b.killer = deps.killer
-	processDeps := backends.SystemProcessDeps
-	processDeps.IsAlive = b.isPidAlive
-	processDeps.Signal = func(process types.LocalProcess, signal string) error {
-		if signal == "SIGTERM" {
-			return b.killer(process, signal)
-		}
-		return backends.SignalOtherProcess(process, signal, backends.SignalOsProcess)
-	}
-	b.process = backends.NewLocalProcessRole[types.HeadlessHandle](headlessPid, processDeps)
+// NewHeadlessBackend composes the headless backend on this operating system: records holds its
+// agents, and onExit is told of every child exit.
+func NewHeadlessBackend(records types.AgentRecords, onExit func()) *headlessBackend {
+	b := &headlessBackend{records: records, now: time.Now, onExit: onExit}
+	b.process = backends.NewLocalProcessRole[types.HeadlessHandle](headlessPid, backends.SystemOS{})
 	b.handleLookup = headlessHandleLookup{backend: b}
 	b.logPruning = headlessLogPruning{backend: b}
 	return b
@@ -276,12 +244,12 @@ func (b *headlessBackend) Spawn(ctx context.Context, adapter types.AgentAdapter,
 	if err != nil {
 		return types.HeadlessHandle{}, err
 	}
-	now := float64(b.deps.now().UnixMilli())
+	now := float64(b.now().UnixMilli())
 	input := backends.UnplacedRegistration(cwd, now, headlessBackendID, string(adapter.Id), launched.handle.Key, opts, backends.LaunchedAgent{Handle: recorded, Process: hosted})
-	if b.deps.records == nil {
+	if b.records == nil {
 		return types.HeadlessHandle{}, errors.New("headless spawn requires the agent records of orchd")
 	}
-	if err := b.deps.records.RegisterSpawned(ctx, input); err != nil {
+	if err := b.records.RegisterSpawned(ctx, input); err != nil {
 		return types.HeadlessHandle{}, err
 	}
 	return launched.handle, nil
@@ -415,7 +383,7 @@ func (b *headlessBackend) launch(ctx context.Context, adapter types.AgentAdapter
 	// its exit wakes the exit listener, which is the liveness pass in orchd.
 	go func() {
 		cmd.Wait()
-		b.deps.onExit()
+		b.onExit()
 	}()
 
 	pid := int64(cmd.Process.Pid)
@@ -435,15 +403,15 @@ func (b *headlessBackend) launch(ctx context.Context, adapter types.AgentAdapter
 // under some other plexer does not parse here. Private: `HandleLookup` is the one public
 // address for this (2.2).
 func (b *headlessBackend) liveHandle(ctx context.Context, agent types.HereAgent) (*types.HeadlessHandle, error) {
-	if b.deps.records == nil {
+	if b.records == nil {
 		return nil, errors.New("headless handle lookup requires the agent records of orchd")
 	}
-	handleText, err := b.deps.records.RecordedHandle(ctx, agent)
+	handleText, err := b.records.RecordedHandle(ctx, agent)
 	if err != nil || handleText == nil {
 		return nil, err
 	}
 	recorded := parseHeadlessHandle(*handleText)
-	if recorded == nil || recorded.Key != string(agent.ID) || !b.isPidAlive(recorded.PID) {
+	if recorded == nil || recorded.Key != string(agent.ID) || !util.PIDAlive(int(recorded.PID)) {
 		return nil, nil
 	}
 	alive := true
@@ -497,7 +465,7 @@ func (b *headlessBackend) pruneLogFiles(ctx context.Context, cutoff time.Time, l
 			continue
 		}
 		if err := os.Remove(file); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			logger.Warn("retention.sweep-failed", orchlog.Text("area", "logs"), orchlog.Text("file", file), orchlog.Text("error", util.ErrorMessage(err)))
+			logger.Warn("retention.sweep-failed", orchlog.Text("area", "logs"), orchlog.Text("file", file), orchlog.Text("error", err.Error()))
 			continue
 		}
 		removed++
@@ -510,5 +478,5 @@ func keyText(key *string) string {
 	if key == nil {
 		return "undefined"
 	}
-	return orchjson.Quote(*key)
+	return js.Quote(*key)
 }

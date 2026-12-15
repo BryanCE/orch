@@ -1,0 +1,2 @@
+file	site	decision	owner
+internal/** test files	each test file in the package under test (linter testpackage)	one rewrite program by type information: a test file that uses only exported names moves to the `_test` package (package clause, import of the package, each name qualified) (scratchpad `tptool/run.sh <module dir>`); a file that reaches an unexported name goes to the residual list: its test is written again through the interface, package by package	program

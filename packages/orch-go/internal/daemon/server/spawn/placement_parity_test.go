@@ -12,7 +12,7 @@ import (
 func TestPlacementDirectParity(t *testing.T) {
 	calls := parity.Calls(t, "scripts/parity/daemon/server/spawn/placement.ts")
 	ctx := context.Background()
-	backend := registry.Wrap(headless.NewHeadlessBackend(headless.SystemHeadlessDeps(nil, func() {})))
+	backend := registry.Wrap(headless.NewHeadlessBackend(nil, func() {}))
 	for _, call := range calls {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {

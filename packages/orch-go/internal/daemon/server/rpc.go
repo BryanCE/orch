@@ -422,7 +422,7 @@ func (s *rpcServer) logRpc(method string, id *int64, transport string, startedAt
 		orchlog.Int("elapsedMs", time.Since(startedAt).Milliseconds()),
 	}
 	if err != nil {
-		fields = append(fields, orchlog.Text("error", util.ErrorMessage(err)))
+		fields = append(fields, orchlog.Text("error", err.Error()))
 	}
 	s.logger.Trace("rpc", fields...)
 }
@@ -434,7 +434,7 @@ func (s *rpcServer) failRequest(w *socketWriter, state *connectionState, id *int
 	if errors.As(err, &rpcErr) {
 		code = rpcErr.Code
 	}
-	answerWritten(w, state, wire.ErrorLine(wire.ErrorResponse(id, code, util.ErrorMessage(err))), written)
+	answerWritten(w, state, wire.ErrorLine(wire.ErrorResponse(id, code, err.Error())), written)
 	s.logRpc(method, id, transport, startedAt, err)
 }
 
@@ -496,7 +496,7 @@ func (s *rpcServer) peerHello(w *socketWriter, state *connectionState, request w
 		err = answerResult(w, state, request.ID, greeting, ignoreWritten)
 	}
 	if err != nil {
-		answer(w, state, wire.ErrorResponse(request.ID, "HANDLER_ERROR", util.ErrorMessage(err)))
+		answer(w, state, wire.ErrorResponse(request.ID, "HANDLER_ERROR", err.Error()))
 	}
 }
 
@@ -573,9 +573,9 @@ func (s *rpcServer) attachRequest(w *socketWriter, state *connectionState, reque
 		err = s.attachLink(params.Key, link)
 	}
 	if err != nil {
-		answer(w, state, wire.ErrorResponse(request.ID, "UNKNOWN_AGENT", util.ErrorMessage(err)))
+		answer(w, state, wire.ErrorResponse(request.ID, "UNKNOWN_AGENT", err.Error()))
 		s.logRpc(request.Method, request.ID, transport, startedAt, err)
-		s.logger.Info("bridge.refused", orchlog.Text("key", params.Key), orchlog.Text("reason", util.ErrorMessage(err)))
+		s.logger.Info("bridge.refused", orchlog.Text("key", params.Key), orchlog.Text("reason", err.Error()))
 		return nil, true
 	}
 	s.logger.Info("bridge.attached", orchlog.Text("key", params.Key))
@@ -594,7 +594,7 @@ func (s *rpcServer) monitorEntry(caller orchd.Caller, buffered types.BufferedEve
 		Caller orchd.Caller `json:"caller"`
 	}{Caller: caller})
 	if err != nil {
-		s.logger.Warn("rpc.monitor-failed", orchlog.Text("error", util.ErrorMessage(err)))
+		s.logger.Warn("rpc.monitor-failed", orchlog.Text("error", err.Error()))
 		return orchd.MonitorEntry{}, false
 	}
 	if callerSelf.Id == nil || callerSelf.View == nil {
@@ -602,7 +602,7 @@ func (s *rpcServer) monitorEntry(caller orchd.Caller, buffered types.BufferedEve
 	}
 	event, err := notify.ViewOf(buffered.Event)
 	if err != nil {
-		s.logger.Warn("rpc.monitor-failed", orchlog.Text("error", util.ErrorMessage(err)))
+		s.logger.Warn("rpc.monitor-failed", orchlog.Text("error", err.Error()))
 		return orchd.MonitorEntry{}, false
 	}
 	monitorSettings := s.shared.monitor()
@@ -648,7 +648,7 @@ func (s *rpcServer) startWatch(w *socketWriter, state *connectionState, watch *w
 func (s *rpcServer) missedSince(w *socketWriter, place orchd.EventLogPlace, origin *orchd.HostId) ([]types.BufferedEvent, bool) {
 	missed, ok, err := s.shared.replayBuffer.Resume(s.ctx, place, origin)
 	if err != nil {
-		s.logger.Warn("rpc.replay-failed", orchlog.Text("error", util.ErrorMessage(err)))
+		s.logger.Warn("rpc.replay-failed", orchlog.Text("error", err.Error()))
 		return nil, false
 	}
 	if !ok {
@@ -661,7 +661,7 @@ func (s *rpcServer) missedSince(w *socketWriter, place orchd.EventLogPlace, orig
 func (s *rpcServer) replayPlace(w *socketWriter, state *connectionState, request wire.Request) (orchd.EventLogPlace, bool) {
 	place, err := s.shared.replayBuffer.Place(s.ctx)
 	if err != nil {
-		answer(w, state, wire.ErrorResponse(request.ID, "HANDLER_ERROR", util.ErrorMessage(err)))
+		answer(w, state, wire.ErrorResponse(request.ID, "HANDLER_ERROR", err.Error()))
 		return orchd.EventLogPlace{}, false
 	}
 	return place, true
@@ -684,7 +684,7 @@ func (s *rpcServer) watchRequest(w *socketWriter, state *connectionState, reques
 	}
 	s.startWatch(w, state, watch)
 	if err := answerResult(w, state, request.ID, orchd.WatchResult{Watching: true, Place: place}, ignoreWritten); err != nil {
-		answer(w, state, wire.ErrorResponse(request.ID, "HANDLER_ERROR", util.ErrorMessage(err)))
+		answer(w, state, wire.ErrorResponse(request.ID, "HANDLER_ERROR", err.Error()))
 		return
 	}
 	if params.Place == nil || w.WritableEnded() {
@@ -854,7 +854,7 @@ func (s *rpcServer) awaitPushesRequest(w *socketWriter, state *connectionState, 
 		}
 		runAll(cleanups)
 		if err := answerResult(w, state, request.ID, result, ignoreWritten); err != nil {
-			answer(w, state, wire.ErrorResponse(request.ID, "HANDLER_ERROR", util.ErrorMessage(err)))
+			answer(w, state, wire.ErrorResponse(request.ID, "HANDLER_ERROR", err.Error()))
 		}
 	}
 	queueSettle := func() {
@@ -883,7 +883,7 @@ func (s *rpcServer) awaitPushesRequest(w *socketWriter, state *connectionState, 
 		})
 		if watch.Place != nil {
 			if replay, ok, err := s.shared.replayBuffer.Resume(s.ctx, *watch.Place, nil); err != nil {
-				s.logger.Warn("rpc.replay-failed", orchlog.Text("error", util.ErrorMessage(err)))
+				s.logger.Warn("rpc.replay-failed", orchlog.Text("error", err.Error()))
 			} else if ok {
 				for _, buffered := range replay {
 					watcher.push(buffered)
@@ -903,8 +903,8 @@ func (s *rpcServer) awaitPushesRequest(w *socketWriter, state *connectionState, 
 		}
 		if linkErr != nil {
 			pending.runCleanups()
-			answer(w, state, wire.ErrorResponse(request.ID, "UNKNOWN_AGENT", util.ErrorMessage(linkErr)))
-			s.logger.Info("bridge.refused", orchlog.Text("key", attach.Key), orchlog.Text("reason", util.ErrorMessage(linkErr)))
+			answer(w, state, wire.ErrorResponse(request.ID, "UNKNOWN_AGENT", linkErr.Error()))
+			s.logger.Info("bridge.refused", orchlog.Text("key", attach.Key), orchlog.Text("reason", linkErr.Error()))
 			return
 		}
 		if onBridgeAttached != nil {
@@ -958,7 +958,7 @@ func (s *rpcServer) subscribeRequest(w *socketWriter, state *connectionState, re
 	if params.Caller != nil {
 		selfIdentity, err := selfid.SelfIdentityOf(s.ctx, s.database(), *params.Caller)
 		if err != nil {
-			answer(w, state, wire.ErrorResponse(request.ID, "HANDLER_ERROR", util.ErrorMessage(err)))
+			answer(w, state, wire.ErrorResponse(request.ID, "HANDLER_ERROR", err.Error()))
 			return false
 		}
 		if selfIdentity != nil {
@@ -1116,7 +1116,7 @@ func (s *rpcServer) attachConnection(w *socketWriter, conn net.Conn, handlers ty
 	begin := func() {
 		go func() {
 			if err := readConnection(conn, reader); err != nil {
-				s.logger.Error("rpc.envelope-failed", orchlog.Text("error", util.ErrorMessage(err)))
+				s.logger.Error("rpc.envelope-failed", orchlog.Text("error", err.Error()))
 			}
 			detach()
 			w.Destroy()
@@ -1143,7 +1143,7 @@ func (s *rpcServer) publish(raw json.RawMessage, subscriberQueueBytes func() int
 	}
 	buffered, err := s.shared.replayBuffer.Push(s.ctx, event)
 	if err != nil {
-		s.logger.Warn("rpc.publish-failed", orchlog.Text("error", util.ErrorMessage(err)))
+		s.logger.Warn("rpc.publish-failed", orchlog.Text("error", err.Error()))
 		return
 	}
 	s.shared.mu.Lock()

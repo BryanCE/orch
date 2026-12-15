@@ -141,11 +141,6 @@ func FirstDesktopTier(getenv func(string) string, exists func(string) bool, runn
 	return nil
 }
 
-// desktopTier is the package's own name for FirstDesktopTier.
-func desktopTier(getenv func(string) string, exists func(string) bool, runner run.Runner) *DesktopTier {
-	return FirstDesktopTier(getenv, exists, runner)
-}
-
 func deliverDesktop(ctx context.Context, event types.NotifyEvent, titleChars int64, tiers []DesktopTier) bool {
 	view, err := notify.ViewOf(event)
 	if err != nil {
@@ -210,7 +205,7 @@ func (n *Notifiers) CreateBuiltinNotifiers(getenv func(string) string, exists fu
 	result = append(result,
 		sinkNotifier{id: "desktop", label: "Desktop", metadata: types.NotifierMetadata{Description: stringPtr("Desktop notifications on Linux, macOS and WSL")},
 			available: func(*types.GlobalSettings) (bool, error) {
-				return desktopTier(getenv, exists, runner) != nil, nil
+				return FirstDesktopTier(getenv, exists, runner) != nil, nil
 			},
 			deliver: func(ctx context.Context, event types.NotifyEvent, _ types.SinkConfig, settings types.GlobalSettings) (bool, error) {
 				return deliverDesktop(ctx, event, settings.Notification.TitleChars, tiers), nil

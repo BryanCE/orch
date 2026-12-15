@@ -211,7 +211,7 @@ func InputOverlay(key, input string, err *string, example *string) []string {
 	}
 	return lines
 }
-func repairActionLabel(defect ViewDefect, choice types.RepairChoice) string {
+func RepairActionLabel(defect ViewDefect, choice types.RepairChoice) string {
 	switch choice {
 	case types.RepairChoiceRename:
 		s := ""
@@ -228,10 +228,6 @@ func repairActionLabel(defect ViewDefect, choice types.RepairChoice) string {
 	return "leave"
 }
 
-// RepairActionLabel says what one standing choice will do to the file.
-func RepairActionLabel(defect ViewDefect, choice types.RepairChoice) string {
-	return repairActionLabel(defect, choice)
-}
 func visibleWindow(lines []string, focus, budget int) []string {
 	start, end := WindowBounds(len(lines), focus, budget)
 	result := append([]string{}, lines[start:end]...)
@@ -341,7 +337,7 @@ func RepairFrame(screen RepairScreen, columns, rows int) string {
 			value = "= " + DisplayTree(d.Value)
 		}
 		text := fmt.Sprintf("%s%s  %s  %s", map[bool]string{true: " > ", false: "   "}[focused], path, value, d.Problem)
-		tag := "[" + repairActionLabel(d, choice) + "]"
+		tag := "[" + RepairActionLabel(d, choice) + "]"
 		text = fitView(text, columns-1-len([]rune(tag))-2)
 		if focused {
 			focus = len(lines)

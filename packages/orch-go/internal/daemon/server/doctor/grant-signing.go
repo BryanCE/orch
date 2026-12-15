@@ -9,7 +9,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
-	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 const grantSigningID = "grant-signing"
@@ -22,11 +21,11 @@ func CheckGrantSigning(ctx context.Context, orchDir types.OrchDir, grants *types
 	}
 	guard, err := registry.GuardOf(ctx, orchDir, db, *grants, now, getenv, environment, packageRoot, goos, goarch, runner)
 	if err != nil {
-		return grantSigningResult(nil, util.ErrorMessage(err))
+		return grantSigningResult(nil, err.Error())
 	}
 	signing, err := guard.Signing(ctx)
 	if err != nil {
-		return grantSigningResult(nil, util.ErrorMessage(err))
+		return grantSigningResult(nil, err.Error())
 	}
 	return grantSigningResult(signing, "")
 }

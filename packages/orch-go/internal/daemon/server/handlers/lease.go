@@ -22,7 +22,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
-	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 // chromeOutcome is what a rename did to the pane showing the agent, apart from the name orch records.
@@ -541,7 +540,7 @@ func showName(ctx context.Context, state *server.DaemonState, here types.HereAge
 }
 
 func chromeFailed(state *server.DaemonState, here types.HereAgent, route *dispatch.TargetRoute, cause error) chromeOutcome {
-	message := util.ErrorMessage(cause)
+	message := cause.Error()
 	state.Services.Logger.ForAgent(string(here.ID)).Warn("rename.chrome-failed", orchlog.Text("handle", fmt.Sprint(route.Handle)), orchlog.Text("error", message))
 	return chromeOutcome{Chrome: orchd.ChromeStateFailed, ChromeError: &message}
 }

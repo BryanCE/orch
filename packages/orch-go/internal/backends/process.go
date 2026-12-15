@@ -46,39 +46,34 @@ func SignalOtherProcess(target types.LocalProcess, signal string, signalProcess 
 	return signalProcess(int(target.Pid), signalValue(signal))
 }
 
-// LocalProcessDeps provides the OS operations used by localProcessRole, every one required.
-type LocalProcessDeps struct {
-	IsAlive    func(int64) bool
-	StartToken func(int64) *string
-	Spawn      func(types.StartRequest) (types.StartedProcess, error)
-	Signal     func(types.LocalProcess, string) error
+// LocalOS is the operating system a local process role starts, probes and signals processes on.
+type LocalOS interface {
+	IsAlive(pid int64) bool
+	StartToken(pid int64) *string
+	Spawn(request types.StartRequest) (types.StartedProcess, error)
+	Signal(process types.LocalProcess, signal string) error
 }
 
 // localProcessRole implements process operations for one backend's handles.
 type localProcessRole[Handle comparable] struct {
-	pidOf func(Handle) *int64
-	deps  LocalProcessDeps
+	pidOf  func(Handle) *int64
+	system LocalOS
 }
 
-// NewLocalProcessRole composes a process role for backend handles.
-func NewLocalProcessRole[Handle comparable](pidOf func(Handle) *int64, deps LocalProcessDeps) *localProcessRole[Handle] {
-	return &localProcessRole[Handle]{pidOf: pidOf, deps: deps}
+// NewLocalProcessRole composes a process role for backend handles on an operating system.
+func NewLocalProcessRole[Handle comparable](pidOf func(Handle) *int64, system LocalOS) *localProcessRole[Handle] {
+	return &localProcessRole[Handle]{pidOf: pidOf, system: system}
 }
 
-// SystemProcessDeps are the operations of the operating system this process runs on.
-var SystemProcessDeps = LocalProcessDeps{
-		IsAlive: func(pid int64) bool { return util.PIDAlive(int(pid)) },
-		StartToken: func(pid int64) *string {
-			value, ok := processidentity.FreshStartToken(int(pid))
-			if !ok {
-				return nil
-			}
-			return &value
-		},
-		Spawn: startLocalProcess,
-		Signal: func(process types.LocalProcess, signal string) error {
-			return SignalOtherProcess(process, signal, SignalOsProcess)
-		},
+// SystemOS is the operating system this process runs on.
+type SystemOS struct{}
+
+// IsAlive reports whether the process is running.
+func (SystemOS) IsAlive(pid int64) bool { return util.PIDAlive(int(pid)) }
+
+// Signal signals a process that is not orch or its parent.
+func (SystemOS) Signal(process types.LocalProcess, signal string) error {
+	return SignalOtherProcess(process, signal, SignalOsProcess)
 }
 
 // ShellProcessRole is the process role of a backend whose pane process is the pane's own shell: the
@@ -91,10 +86,11 @@ func ShellProcessRole[Handle comparable](readForeground func(context.Context, Ha
 			return nil
 		}
 		return foreground.ShellPID
-	}, SystemProcessDeps)
+	}, SystemOS{})
 }
 
-func startLocalProcess(request types.StartRequest) (types.StartedProcess, error) {
+// Spawn starts a detached process and returns it with its start token.
+func (system SystemOS) Spawn(request types.StartRequest) (types.StartedProcess, error) {
 	if len(request.Argv) == 0 || request.Argv[0] == "" {
 		return types.StartedProcess{}, fmt.Errorf("process start requires a non-empty argv")
 	}
@@ -111,7 +107,7 @@ func startLocalProcess(request types.StartRequest) (types.StartedProcess, error)
 		return types.StartedProcess{}, err
 	}
 	pid := int64(cmd.Process.Pid)
-	token := freshToken(pid)
+	token := system.StartToken(pid)
 	if token == nil {
 		return types.StartedProcess{}, errors.Join(
 			fmt.Errorf("process %s did not provide a start token", request.Argv[0]),
@@ -144,7 +140,8 @@ func mergedEnvironment(extra map[string]string) []string {
 	return env
 }
 
-func freshToken(pid int64) *string {
+// StartToken is the process's start token, or nil when it has none.
+func (SystemOS) StartToken(pid int64) *string {
 	value, ok := processidentity.FreshStartToken(int(pid))
 	if !ok {
 		return nil
@@ -160,7 +157,7 @@ func (role *localProcessRole[Handle]) Start(ctx context.Context, request types.S
 	if err := ctx.Err(); err != nil {
 		return types.StartedProcess{}, err
 	}
-	return role.deps.Spawn(request)
+	return role.system.Spawn(request)
 }
 
 // Running returns the local process reported by a backend handle.
@@ -172,15 +169,15 @@ func (role *localProcessRole[Handle]) Running(ctx context.Context, handle Handle
 	if pid == nil {
 		return types.LocalProcess{}, fmt.Errorf("this environment reports no process for %s", fmt.Sprint(handle))
 	}
-	return types.LocalProcess{ProcessInstance: processInstance(*pid, role.deps.StartToken(*pid))}, nil
+	return types.LocalProcess{ProcessInstance: processInstance(*pid, role.system.StartToken(*pid))}, nil
 }
 
 // IsAlive reports whether a pid is alive, through the role's injected dependency.
-func (role *localProcessRole[Handle]) IsAlive(pid int) bool { return role.deps.IsAlive(int64(pid)) }
+func (role *localProcessRole[Handle]) IsAlive(pid int) bool { return role.system.IsAlive(int64(pid)) }
 
 // StartToken reads a pid's start token, through the role's injected dependency.
 func (role *localProcessRole[Handle]) StartToken(pid int) (string, bool) {
-	value := role.deps.StartToken(int64(pid))
+	value := role.system.StartToken(int64(pid))
 	if value == nil {
 		return "", false
 	}
@@ -195,7 +192,7 @@ func (role *localProcessRole[Handle]) State(ctx context.Context, process types.L
 	if processidentity.RecordedInstanceIsLive(process, role) {
 		return types.ProcessStateAlive, nil
 	}
-	if role.deps.IsAlive(process.Pid) {
+	if role.system.IsAlive(process.Pid) {
 		return types.ProcessStateReplaced, nil
 	}
 	return types.ProcessStateDead, nil
@@ -210,7 +207,7 @@ func (role *localProcessRole[Handle]) Kill(ctx context.Context, process types.Lo
 	if state != types.ProcessStateAlive {
 		return fmt.Errorf("cannot kill process %d: process instance is %s", process.Pid, state)
 	}
-	return role.deps.Signal(process, signal)
+	return role.system.Signal(process, signal)
 }
 
 // PlacedShellPid reads the shell process of a handle from its foreground role.

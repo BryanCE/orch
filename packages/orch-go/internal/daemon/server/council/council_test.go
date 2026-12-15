@@ -4,19 +4,18 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
-	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	testprobe "github.com/BryanCE/orch/packages/orch-go/internal/processidentity/processtest"
+	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
+	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
 	"time"
-
-	lib "github.com/BryanCE/orch/packages/orch-go/internal/council"
-	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
-	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
-	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 func TestClosingByCarriesWhoGovernsAndTheAgent(t *testing.T) {
@@ -68,7 +67,7 @@ func TestSendToEachKeepsOneRefusalFromHidingTheOthers(t *testing.T) {
 func TestMemberAgentIsTheMemberReadOnlyInItsOwnDirectory(t *testing.T) {
 	member := orchd.TileAgent{Name: "opus", Harness: "claude", Model: "anthropic/opus", Thinking: "high"}
 	got := memberAgent(member, "/councils/review")
-	out := lib.MemberDirectory("/councils/review", "opus")
+	out := filepath.Join("/councils/review", "opus")
 	want := orchd.SpawnAgent{Name: "opus", Harness: "claude", Model: "anthropic/opus", Thinking: "high", ReadOnly: &orchd.ReadOnlySpawn{Out: &out}}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("memberAgent = %+v, want %+v", got, want)

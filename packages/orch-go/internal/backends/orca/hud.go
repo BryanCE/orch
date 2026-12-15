@@ -73,7 +73,7 @@ func createPaneStatusReporterInternal(ctx context.Context, records types.AgentRe
 		mu.Lock()
 		defer mu.Unlock()
 		pane := paneID
-		current := backends.ResolveHudPane(ctx, records, id, types.BackendIdOrca)
+		current := backends.ResolvePaneHandle(ctx, records, id, types.BackendIdOrca)
 		if pane == nil || current == nil || *pane != *current {
 			return
 		}

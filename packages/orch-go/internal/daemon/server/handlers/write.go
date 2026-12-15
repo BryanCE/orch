@@ -444,11 +444,11 @@ func acceptTextWrite(ctx context.Context, state *server.DaemonState, target stri
 		return "", err
 	}
 	server.OutboxQueued(ctx, state.Wake, db)
-	state.Services.Logger.ForCorrelation(id).Info("dispatch.accepted", orchlog.Text("target", target), orchlog.Text("action", types.OutboxActionOf(payload)))
+	state.Services.Logger.ForCorrelation(id).Info("dispatch.accepted", orchlog.Text("target", target), orchlog.Text("action", payload.OutboxAction()))
 	if err := server.DeliverOutboxMessage(ctx, state, id, OutboxDeps(state)); err != nil {
 		return "", err
 	}
-	return writeAck(ctx, state, id, target, types.OutboxActionOf(payload))
+	return writeAck(ctx, state, id, target, payload.OutboxAction())
 }
 
 // DeliverTaskPrompt records a queued task's prompt as a dispatch in its agent's outbox, under the

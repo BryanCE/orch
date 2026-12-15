@@ -293,11 +293,6 @@ func statusHide(names []string) StatusHide {
 	return hide
 }
 
-// FilterRowKeys fills a status output row with the columns that were not hidden.
-func FilterRowKeys(row orchd.StatusRow, columns map[string]struct{}) orchd.StatusOutputRow {
-	return statusOutputRow(row, columns)
-}
-
 // readAgentTarget is `--agent=<target>`: one agent to show, whatever its state. orchd resolves it.
 func readAgentTarget(invocation cli.CommandAt, given *string) (*string, error) {
 	if given == nil {

@@ -4,9 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	testprobe "github.com/BryanCE/orch/packages/orch-go/internal/processidentity/processtest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
-	testprobe "github.com/BryanCE/orch/packages/orch-go/internal/processidentity/processtest"
 	"os"
 	"path/filepath"
 	"testing"
@@ -91,7 +91,7 @@ func TestStorePresenceParity(t *testing.T) {
 
 // TestRemovePresenceAgentDirMissing: a directory that is not there is not an error.
 func TestRemovePresenceAgentDirMissing(t *testing.T) {
-	if err := removePresenceAgentDir(filepath.Join(t.TempDir(), "gone")); err != nil {
+	if err := os.RemoveAll(filepath.Join(t.TempDir(), "gone")); err != nil {
 		t.Fatalf("remove a missing dir: %v", err)
 	}
 }

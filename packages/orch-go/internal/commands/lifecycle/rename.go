@@ -143,7 +143,7 @@ func CmdRename(ctx context.Context, services types.Services, args []string) erro
 		outcome, err = RenameAgent(ctx, client, resolved, name, types.WriteGovernance{Steal: steal})
 	}
 	if err != nil {
-		return refusal.Die("orch rename: " + util.ErrorMessage(err))
+		return refusal.Die("orch rename: " + err.Error())
 	}
 	if outcome == nil {
 		return refusal.Die(fmt.Sprintf("Could not rename %s.", targetName))

@@ -47,7 +47,7 @@ func pollReady(state *DaemonState, label string, probe func() (bool, error)) (bo
 	readyMs := settings.Timeouts.ResetReadyMS
 	pollMs := settings.Timeouts.ResetPollMS
 	policy := types.RetryPolicy{Attempts: int64(math.Ceil(float64(readyMs) / float64(pollMs))), DelayMs: pollMs, Backoff: 1, Retryable: retry.EachError}
-	return retry.RetryingAsync(label, probe, policy, retry.Options[bool]{RetryOnResult: func(held bool) bool { return !held }})
+	return retry.RetryingSync(label, probe, policy, retry.Options[bool]{RetryOnResult: func(held bool) bool { return !held }})
 }
 
 // ClearPrompt clears whatever is typed at the agent's prompt before typing a command of orch's.

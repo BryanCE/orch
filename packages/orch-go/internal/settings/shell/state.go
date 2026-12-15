@@ -13,7 +13,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
-	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 // rawRoot is a settings file's raw root, read through its manager. A project file that is absent or
@@ -25,7 +24,7 @@ func rawRoot(manager types.SettingsManager, absentIsEmpty bool) (*schema.Value, 
 		if absentIsEmpty {
 			return &schema.Value{Kind: schema.Object}, nil
 		}
-		return nil, fmt.Errorf("Could not read %s: %s", manager.File(), util.ErrorMessage(err))
+		return nil, fmt.Errorf("Could not read %s: %s", manager.File(), err.Error())
 	}
 	return root, nil
 }
@@ -439,7 +438,7 @@ func shadowNote(session *Session) string {
 // applyWrite runs one write, shows status or the write's error, and re-reads the files with focus on key.
 func applyWrite(ctx context.Context, session *Session, key string, write func() error, status string) error {
 	if err := session.Layers.Save(ctx, write); err != nil {
-		message := util.ErrorMessage(err)
+		message := err.Error()
 		session.Status = &message
 	} else {
 		session.Status = &status
@@ -452,7 +451,7 @@ func applyPrompts(ctx context.Context, session *Session, change orchd.PromptChan
 	listed, err := session.Layers.Prompts(ctx, change)
 	var message string
 	if err != nil {
-		message = util.ErrorMessage(err)
+		message = err.Error()
 	} else {
 		message = status(listed)
 	}

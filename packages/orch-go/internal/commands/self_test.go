@@ -3,6 +3,7 @@ package commands
 import (
 	"bytes"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"math"
 	"testing"
 
@@ -25,9 +26,9 @@ func TestJsNumber(t *testing.T) {
 		ok   bool
 	}{{"", 0, true}, {" 12 ", 12, true}, {"1.5", 1.5, true}, {"0x10", 16, true}, {"abc", 0, false}, {"nan", 0, false}, {"-Infinity", math.Inf(-1), true}}
 	for _, c := range cases {
-		got, ok := JsNumber(c.text)
+		got, ok := wire.QueryNumber(c.text)
 		if ok != c.ok || (ok && got != c.want) {
-			t.Errorf("JsNumber(%q) = %v, %v", c.text, got, ok)
+			t.Errorf("wire.QueryNumber(%q) = %v, %v", c.text, got, ok)
 		}
 	}
 }

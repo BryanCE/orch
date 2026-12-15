@@ -87,7 +87,7 @@ func runOutboxLoop(ctx context.Context, state *server.DaemonState) {
 		if ctx.Err() != nil {
 			return
 		}
-		nowMs := float64(time.Now().UnixMilli())
+		nowMs := types.Millis(state.Clock())
 		wait := server.NoDeadline
 		next, found, err := state.Store.Get().SelectNextOutboxAttempt(ctx, nowMs)
 		if err != nil {
@@ -111,7 +111,7 @@ func shutDown(ctx context.Context, state *server.DaemonState, reason string) {
 	state.Services.SettingsHandler.Stop()
 	state.Hosts.CloseAll()
 	// Stopping ends every agent whose PTY this orchd holds; `orch daemon stop` asked first.
-	if err := server.EndHeldAgents(ctx, state, fmt.Sprintf("stopped (%s)", reason), time.Now); err != nil {
+	if err := server.EndHeldAgents(ctx, state, fmt.Sprintf("stopped (%s)", reason), state.Clock); err != nil {
 		warnOf(logger, "held.end-failed", err)
 	}
 	if err := server.EndSessionAgents(ctx); err != nil {
@@ -275,6 +275,7 @@ func presenceEventOf(event proto.NotifyEvent) (presenceEvent, error) {
 // claim, comes back with nothing started. asMain is whether this process is the daemon itself: only
 // then do crashes end the process.
 func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) {
+	clock := time.Now
 	proc := proto.Orchd
 	clientServices, err := services.CreateServices(services.ServicesOptions{Proc: &proc})
 	if err != nil {
@@ -295,7 +296,7 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 	if err != nil {
 		return nil, err
 	}
-	boot, err := server.BootState(entrypoint, time.Now())
+	boot, err := server.BootState(entrypoint, clock())
 	if err != nil {
 		return nil, err
 	}
@@ -358,12 +359,13 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 	book := presence.NewBook(db, directory, liveness, func(err error) {
 		daemonServices.Logger.Error("history.append-failed", orchlog.Text("error", util.ErrorMessage(err)))
 	})
-	backends := registry.NewRegistry(ctx, os.Getenv, time.Now, mathrand.Float64, book.Records(), held, processEnded, observeToolExec)
+	backends := registry.NewRegistry(ctx, os.Getenv, clock, mathrand.Float64, book.Records(), held, processEnded, observeToolExec)
 
 	wake := server.CreateWakeSignal()
 	state = &server.DaemonState{
 		Boot:        boot,
 		Services:    daemonServices,
+		Clock:       clock,
 		Directory:   directory,
 		Store:       db,
 		Probe:       probe,
@@ -385,11 +387,11 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 	state.Receipts = server.NewReceipts(func() float64 {
 		current, _ := daemonServices.Settings.Current()
 		return float64(current.Links.ReceiptTTLMS)
-	}, func() float64 { return float64(time.Now().UnixMilli()) })
+	}, clock)
 	capacity := server.NewCapacityCache(directory, db.Get(), book)
 	state.Capacity = capacity
 	state.Presence = book
-	state.Fleet = server.NewFleet(db, book, liveness, state.Census, daemonServices.GlobalSettings, root, daemonServices.Logger, time.Now)
+	state.Fleet = server.NewFleet(db, book, liveness, state.Census, daemonServices.GlobalSettings, root, daemonServices.Logger, clock)
 	state.Hosts = link.NewHostLinks(ctx, link.HostLinkDeps{
 		OrchDir: directory,
 		Store:   db.Get(),
@@ -409,12 +411,12 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 			}
 		},
 		Events: func(host types.LinkedHost, event types.NotifyEvent) {
-			if err := server.ApplyHostEvent(ctx, state, host, event, time.Now()); err != nil {
+			if err := server.ApplyHostEvent(ctx, state, host, event, clock()); err != nil {
 				warnOf(daemonServices.Logger, "host.event-failed", err)
 			}
 		},
 		Agents: func(host types.LinkedHost, rows []proto.StatusRow, askedAt int64) {
-			if err := server.ReconcileHostAgents(ctx, state, host, rows, askedAt, time.Now()); err != nil {
+			if err := server.ReconcileHostAgents(ctx, state, host, rows, askedAt, clock()); err != nil {
 				warnOf(daemonServices.Logger, "host.agents-failed", err)
 			}
 		},
@@ -433,7 +435,7 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 		state.Services.Logger.Error("store.write-failed", orchlog.Text("error", util.ErrorMessage(err)))
 	})
 	db.Get().OnRunUpserted(func(upserted *store.Store, record proto.RunRecord) {
-		if err := servercouncil.ScoreFinishedRun(ctx, upserted, book, record, time.Now()); err != nil {
+		if err := servercouncil.ScoreFinishedRun(ctx, upserted, book, record, clock()); err != nil {
 			warnOf(state.Services.Logger, "council.score-failed", err)
 		}
 	})

@@ -11,6 +11,9 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
+// fixedClock is the time every replay test runs at.
+func fixedClock() time.Time { return time.UnixMilli(1000) }
+
 func replayStore(t *testing.T) *store.Store {
 	t.Helper()
 	db, err := store.Open(context.Background(), t.TempDir(), time.Second)
@@ -68,7 +71,7 @@ func TestEventLogIDJoinsStoreAndBuild(t *testing.T) {
 func TestReplayBufferPushAndPlace(t *testing.T) {
 	ctx := context.Background()
 	db := replayStore(t)
-	buffer := NewReplayBuffer(db, "boot")
+	buffer := NewReplayBuffer(db, "boot", fixedClock)
 	first, err := buffer.Push(ctx, replayEvent(t, "a"))
 	if err != nil {
 		t.Fatal(err)
@@ -96,7 +99,7 @@ func TestReplayBufferPushAndPlace(t *testing.T) {
 func TestReplayBufferResume(t *testing.T) {
 	ctx := context.Background()
 	db := replayStore(t)
-	buffer := NewReplayBuffer(db, "boot")
+	buffer := NewReplayBuffer(db, "boot", fixedClock)
 	if _, err := buffer.Push(ctx, replayEvent(t, "a")); err != nil {
 		t.Fatal(err)
 	}
@@ -124,7 +127,7 @@ func TestReplayBufferResume(t *testing.T) {
 func TestReplayBufferResumeRefusesAPlaceThatDoesNotContinue(t *testing.T) {
 	ctx := context.Background()
 	db := replayStore(t)
-	buffer := NewReplayBuffer(db, "boot")
+	buffer := NewReplayBuffer(db, "boot", fixedClock)
 	if _, err := buffer.Push(ctx, replayEvent(t, "a")); err != nil {
 		t.Fatal(err)
 	}
@@ -143,7 +146,7 @@ func TestReplayBufferResumeRefusesAPlaceThatDoesNotContinue(t *testing.T) {
 func TestReplayBufferResumeRefusesMoreThanOneWindow(t *testing.T) {
 	ctx := context.Background()
 	db := replayStore(t)
-	buffer := NewReplayBuffer(db, "boot")
+	buffer := NewReplayBuffer(db, "boot", fixedClock)
 	for i := 0; i < replayWindow+2; i++ {
 		if _, err := buffer.Push(ctx, replayEvent(t, "a")); err != nil {
 			t.Fatal(err)

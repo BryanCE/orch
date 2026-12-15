@@ -469,6 +469,7 @@ def land_together(pieces):
     if together:
         for piece in together:
             overlay(piece["tree"], GATE, piece["changed"])
+        run_prunes()
         names = "+".join(piece["cell"] for piece in together)
         log = LOGS / f"{names[:80]}-{time.strftime('%H%M%S')}.txt"
         measure = check(GATE, log)
@@ -492,12 +493,13 @@ def enter(pieces, checkout, base, measure):
     landed = dict(checkout)
     with main_held():
         for piece in pieces:
-            overlay(piece["tree"], REPO, piece["changed"])
+            overlay(GATE, REPO, piece["changed"])  # the copy that the check read, not the tree that an owner can edit meanwhile
             landed.update({path: piece["mine"].get(path) for path in piece["changed"]})
     BASE.write_text(json.dumps({"manifest": {path: digest for path, digest in landed.items() if digest}, "reads": READS, **measure}))
     fixed = len(set(base["findings"]) - set(measure["findings"]))
     for piece in pieces:
-        proved = subprocess.run(["bash", "-c", piece["proof"]], cwd=GATE, capture_output=True).returncode == 0
+        whole_check = piece["proof"].split() == CONFIG["check"][-2:]
+        proved = not measure["findings"] if whole_check else subprocess.run(["bash", "-c", piece["proof"]], cwd=GATE, capture_output=True).returncode == 0
         piece["held_file"].write_text(json.dumps(piece["mine"]))
         record("landed", piece["cell"], files=piece["changed"][:60], file_count=len(piece["changed"]), fixed=fixed,
                left=len(measure["findings"]), proved=proved, together=[other["cell"] for other in pieces if other is not piece])
@@ -508,11 +510,15 @@ def enter(pieces, checkout, base, measure):
     commit_landed(pieces, len(measure["findings"]))
 
 
+def run_prunes():
+    """Run each guard's prune in the gate copy: a count that fell is then the baseline, before the check reads it."""
+    for command in CONFIG["prunes"]:
+        subprocess.run(command, cwd=GATE / CONFIG["gate_dir"], capture_output=True)
+
+
 def lower_baselines():
     """Run each guard's prune in the gate copy and take each baseline that only went down into the checkout. The counts are then the real counts."""
     folder = GATE / CONFIG["gate_dir"]
-    for command in CONFIG["prunes"]:
-        subprocess.run(command, cwd=folder, capture_output=True)
     base, lowered = json.loads(BASE.read_text()), []
     with main_held():
         for file in sorted(folder.glob("*-baseline.json")):
@@ -531,6 +537,7 @@ def prune():
     """The lead's verb: lower each baseline of the checkout to the real counts, and commit."""
     with one_at_a_time():
         measured_checkout()
+        run_prunes()
         lowered = lower_baselines()
     if lowered:
         commit(f"Go port: {len(lowered)} guard baselines lowered to the real counts", [Path(path).name for path in lowered])
@@ -560,6 +567,72 @@ def commit_landed(pieces, left):
     names = ", ".join(piece["cell"] for piece in pieces)
     return commit(f"Go port: {names} land; {left} findings left" if len(names) < 36 else f"Go port: {len(pieces)} pieces land; {left} findings left",
                   [f"{piece['cell']}: {piece['title']} ({len(piece['changed'])} files)" for piece in pieces])
+
+
+def subject():
+    """The one problem in work: the outer loop. The doc names it in the line `subject: <cause>`."""
+    named = re.search(r"^subject: (\S+)$", DOC.read_text(), re.MULTILINE)
+    return named[1] if named else None
+
+
+def tasks(name):
+    """The inner loop of a subject: each owner of its site table with the files it owns. A row with owner `-` stays as it is."""
+    owned = {}
+    for line in (HERE / "sites" / f"{name}.tsv").read_text().splitlines()[1:]:
+        file, _, _, owner = line.split("\t")
+        if owner != "-":
+            owned.setdefault(owner, []).extend(part.strip() for part in file.split(",") if "/" in part)
+    return owned
+
+
+def task_states(name):
+    """The last check of each task of the subject: `verified`, `failed`, or `open` when it has none."""
+    last = {}
+    for entry in events():
+        if entry["event"] == "task" and entry["cause"] == name:
+            last[entry["task"]] = entry
+    return {owner: last.get(owner, {"state": "open"}) for owner in tasks(name)}
+
+
+def verify(owner):
+    """The fast check of one task: the module compiles, and the packages of the task pass vet and their tests. A check on the same files does not run twice."""
+    name = subject()
+    files = tasks(name).get(owner) or sys.exit(f"factory: the subject '{name}' has no task '{owner}'. Tasks: {', '.join(tasks(name))}")
+    tree = CELLS / name / CONFIG["gate_dir"]
+    folders = sorted({os.path.dirname(file) for file in files})
+    digest = hashlib.sha1(b"".join(path.read_bytes() for folder in folders for path in sorted((tree / folder).glob("*.go")))).hexdigest()
+    before = task_states(name)[owner]
+    if before.get("digest") == digest:
+        print(f"{owner}: {before['state']} already, on the same files. No check runs twice.\n" + "\n".join(before.get("errors", [])))
+        return
+    packages = [f"./{folder}/..." for folder in folders]
+    errors = []
+    for step in (["go", "build", "./..."], ["go", "vet", *packages], ["go", "test", *packages]):
+        done = subprocess.run(["nice", "-n", "15", *step], cwd=tree, capture_output=True, text=True)
+        if done.returncode != 0:
+            errors = [f"FAILED: {' '.join(step)}"] + [line for line in (done.stdout + done.stderr).splitlines() if line.strip() and not line.startswith("ok ")][:60]
+            break
+    record("task", name, task=owner, state="failed" if errors else "verified", digest=digest, errors=errors)
+    print(f"{owner}: " + ("failed\n" + "\n".join(errors) if errors else "verified"))
+
+
+def close_subject():
+    """End of the outer loop: each task is verified, then one full check lands the subject and commits it."""
+    name = subject()
+    unverified = [owner for owner, last in task_states(name).items() if last["state"] != "verified"]
+    if unverified:
+        sys.exit(f"factory: the subject '{name}' is not ready. Tasks without a passed check: {', '.join(unverified)}. Run: {TOOL} verify <task>")
+    land(cause_named(name))
+    gate()
+
+
+def loop_lines():
+    name = subject()
+    if not name:
+        return ["subject: none. Name one in go-port/todo.md with the line `subject: <cause>`."]
+    states = task_states(name)
+    return [f"SUBJECT (outer loop): {name}. Tasks (inner loop): " + ", ".join(f"{owner} {last['state']}" for owner, last in states.items()),
+            f"  one task: edit its files in {CELLS / name}, then {TOOL} verify <task>. All verified: {TOOL} close"]
 
 
 def outcome(cause):
@@ -629,8 +702,8 @@ def checkout_line():
 
 
 def status():
-    lines = ["FACTORY go-port/factory: the list is go-port/todo.md, one cell per cause, `land` is the one way into packages/.",
-             checkout_line()]
+    lines = ["FACTORY go-port/factory: the list is go-port/todo.md. One subject at a time; its tasks get one fast check each; one full check closes it.",
+             *loop_lines(), checkout_line()]
     for row in rows():
         lines.append(f"  {row['state']:6} {row['id']:18} landed {row['landed']}  refused {row['refused']}  {row['title']}")
     cells = sorted(path.name for path in CELLS.glob("*") if path.is_dir()) if CELLS.is_dir() else []
@@ -672,6 +745,42 @@ def progress(history):
             continue
         now, span = count_now(cause), cause["from"] - cause["to"]
         yield {**cause, "now": now, "percent": max(0, min(99, (cause["from"] - now) * 100 // span))}
+
+
+def activity():
+    """Each work tree that agents edit now: how many files changed after the tree was made, and when the last edit was."""
+    rows = []
+    for held in sorted(CELLS.glob("*.json")) if CELLS.is_dir() else []:
+        tree, made, edited, last = CELLS / held.stem, held.stat().st_mtime, 0, 0.0
+        for gated in CONFIG["gated"]:
+            for folder, folders, files in os.walk(tree / gated):
+                folders[:] = [name for name in folders if name not in CONFIG["kept"]]
+                for name in files:
+                    changed = os.lstat(os.path.join(folder, name)).st_mtime
+                    if changed > made + 60:
+                        edited, last = edited + 1, max(last, changed)
+        if edited and time.time() - last < 1800:
+            rows.append((held.stem, edited, int(time.time() - last)))
+    return sorted(rows, key=lambda row: row[2])
+
+
+def moving():
+    rows = "".join(f"<div class='task {'ok' if idle < 90 else 'wait'}'><b>{html.escape(name)}</b>{edited} files edited<span style='color:#aaa'>last edit {idle}s ago</span></div>"
+                   for name, edited, idle in activity())
+    return f"<h2>Work trees that move now</h2><div class='tasks'>{rows or 'no tree was edited in the last 30 minutes'}</div>"
+
+
+def loops(listed):
+    """The outer loop as one row of subjects in the order of the list, and the inner loop as the tasks of the subject in work."""
+    name = subject()
+    steps = "".join(f"<div class='step {'now' if row['id'] == name else 'past' if row['percent'] == 100 else ''}'><b>{html.escape(row['id'])}</b>{row['percent']}%</div>" for row in listed)
+    inner = ""
+    if name:
+        marks = {"verified": "ok", "failed": "bad", "open": "wait"}
+        inner = "".join(f"<div class='task {marks[last['state']]}'><b>{html.escape(owner)}</b>{last['state']}<span>{html.escape(' | '.join(last.get('errors', [])[:2]))}</span></div>"
+                        for owner, last in task_states(name).items())
+    return (f"<h2>Outer loop: one owner per problem</h2><div class='steps'>{steps}</div>"
+            f"<h2>Inner loop: the tasks of '{html.escape(name or 'no subject')}', one fast check each</h2><div class='tasks'>{inner}</div>")
 
 
 def bars(listed):
@@ -762,6 +871,10 @@ pre{background:#1a1a1a;padding:12px;max-height:420px;overflow:auto}
 .whole{display:flex;align-items:center;gap:14px;margin:12px 0 6px}.whole b{font-size:44px;color:#fff}.whole span{color:#999}
 .track{background:#2a2a2a;border-radius:6px;height:10px;width:220px;overflow:hidden}.track.big{height:22px;width:520px}.fill{background:#4c4;height:100%}
 .bars{margin:0 0 18px}.bar{display:flex;align-items:center;gap:10px;margin:3px 0}.bar label{width:150px;color:#fff}.bar b{width:44px;text-align:right}.bar span{color:#888;font-size:12px}
+.steps,.tasks{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 16px}.step,.task{background:#1b1b1b;border:1px solid #333;border-radius:8px;padding:8px 12px;color:#999}
+.step b,.task b{display:block;color:#ddd}.step.past{border-color:#4c4;color:#6c6}.step.now{border:2px solid #fc6;background:#2a2410;color:#fc6}.step.now b{color:#fff}
+.task.ok{border-color:#4c4;color:#6c6}.task.bad{border-color:#f55;color:#f77}.task.wait{border-color:#fc6;color:#fc6}.task span{display:block;font-size:11px;color:#f99;max-width:340px}
+h2{font-size:15px;margin:14px 0 4px}
 .card span{display:block;color:#888;font-size:12px}.refused .card span{color:#f99}details{margin:10px 0}summary{cursor:pointer;font-size:16px;font-weight:600}"""
 
 
@@ -773,18 +886,40 @@ def report():
     ledger_table = table(("At", "Event", "Cause", "Facts"),
                          [[entry["at"], entry["event"], entry["cause"] or "",
                            json.dumps({key: entry[key] for key in entry if key not in ("at", "event", "cause")})[:600]] for entry in reversed(history)])
-    page = f"""<!doctype html><meta charset="utf-8"><title>Factory</title><style>{STYLE}</style>
-<h1>Factory: Go port</h1><p>Written {time.strftime('%Y-%m-%d %H:%M:%S')}. Run <code>bun factory</code> for the state now.</p>
-{bars(list(progress(history)))}{headline(found, history)}{board()}
+    page = f"""<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="5"><title>Factory</title><style>{STYLE}</style>
+<h1>Factory: Go port</h1><p>Live: written {time.strftime('%H:%M:%S')}, and again each 5 seconds while the watcher runs (<code>bun factory</code> starts it).</p>
+{loops(list(progress(history)))}{moving()}{bars(list(progress(history)))}{headline(found, history)}{board()}
 <details open><summary>Findings of bun check on the checkout ({len(found)})</summary><pre>{html.escape(chr(10).join(found))}</pre></details>
 <details><summary>Causes and proofs</summary>{causes_table}</details>
 <details><summary>Habit sites in the baseline of the checkout</summary>{table(("Habit", "Sites"), habit_counts())}</details>
 <details><summary>Ledger, newest first</summary>{ledger_table}</details>"""
-    (HERE / "report.html").write_text(page)
+    fresh = HERE / "report.html.new"
+    fresh.write_text(page)
+    fresh.replace(HERE / "report.html")
+
+
+def show_report():
+    """Bryan's verb: write the page, start the watcher that keeps it live, and open it."""
+    report()
+    subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "watch"], start_new_session=True,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL)
     print(HERE / "report.html")
     shown = subprocess.run(["wslpath", "-w", HERE / "report.html"], capture_output=True, text=True).stdout.strip()
     if shown and shutil.which("explorer.exe"):
         subprocess.run(["explorer.exe", shown])
+
+
+def watch():
+    """Write the page each 5 seconds for 4 hours. A newer watcher takes the place of this one."""
+    mark = ROOT / "watch.pid"
+    mark.write_text(str(os.getpid()))
+    until = time.time() + 4 * 3600
+    while time.time() < until and mark.read_text() == str(os.getpid()):
+        try:
+            report()
+        except Exception as problem:  # the page must not stop for one bad read of a file that an agent writes at this moment
+            (ROOT / "watch.error").write_text(repr(problem))
+        time.sleep(5)
 
 
 # ---------- hooks
@@ -865,7 +1000,7 @@ def hook(event):
 
 
 def main(arguments):
-    verbs = {"status": 0, "measure": 0, "report": 0, "gate": 0, "prune": 0, "commit": 1, "hook": 1, "cell": 1, "rebase": 1, "land": 1, "park": 2, "run": 3}
+    verbs = {"status": 0, "measure": 0, "report": 0, "gate": 0, "prune": 0, "tasks": 0, "close": 0, "watch": 0, "verify": 1, "commit": 1, "hook": 1, "cell": 1, "rebase": 1, "land": 1, "park": 2, "run": 3}
     if not arguments or arguments[0] not in verbs or len(arguments) - 1 < verbs[arguments[0]]:
         sys.exit(__doc__)
     verb, rest = arguments[0], arguments[1:]
@@ -876,7 +1011,9 @@ def main(arguments):
             measured_checkout()
         print(checkout_line())
     elif verb == "report":
-        report()
+        show_report()
+    elif verb == "watch":
+        watch()
     elif verb == "hook":
         hook(rest[0])
     elif verb == "cell":
@@ -887,6 +1024,12 @@ def main(arguments):
         rebase(cause_named(rest[0]))
     elif verb == "commit":
         print(commit(rest[0], rest[1:]) or "factory: the commit failed; see the last ledger line.")
+    elif verb == "tasks":
+        print("\n".join(loop_lines()))
+    elif verb == "verify":
+        verify(rest[0])
+    elif verb == "close":
+        close_subject()
     elif verb == "prune":
         prune()
     elif verb == "gate":

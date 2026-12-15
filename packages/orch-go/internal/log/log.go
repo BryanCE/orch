@@ -9,7 +9,6 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
-	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -136,10 +135,7 @@ func (l *logger) write(level types.LogLevel, event string, fields []types.LogFie
 	if severity(level) > l.threshold {
 		return
 	}
-	at := float64(time.Now().UnixMilli())
-	if l.options.Now != nil {
-		at = l.options.Now()
-	}
+	at := types.Millis(l.options.Now())
 	encodedFields := make(map[string]json.RawMessage, len(fields))
 	for _, field := range fields {
 		value, err := json.Marshal(field.Value)

@@ -3,6 +3,7 @@ package server_test
 import (
 	"encoding/json"
 	"testing"
+	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/servertest"
@@ -19,7 +20,7 @@ func TestOutboxParity(t *testing.T) {
 		Deliver: func(string, json.RawMessage, string) (types.OutboxDelivery, error) {
 			return types.OutboxDeliveryAcked, nil
 		},
-		Now:         func() int64 { return 1000 },
+		Now:         func() time.Time { return time.UnixMilli(1000) },
 		MaxAttempts: 3,
 	}
 	for _, call := range calls {

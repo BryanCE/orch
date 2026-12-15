@@ -4,6 +4,9 @@ package server
 import (
 	"encoding/json"
 	"sync"
+	"time"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 type receipt struct {
@@ -20,17 +23,17 @@ type Receipts struct {
 	mu    sync.Mutex
 	taken map[string]receipt
 	ttl   func() float64
-	now   func() float64
+	now   func() time.Time
 }
 
 // NewReceipts constructs a receipt cache with its TTL and clock.
-func NewReceipts(ttl func() float64, now func() float64) *Receipts {
+func NewReceipts(ttl func() float64, now func() time.Time) *Receipts {
 	return &Receipts{taken: map[string]receipt{}, ttl: ttl, now: now}
 }
 
 // Once runs a request once and returns its first outcome on repeats.
 func (r *Receipts) Once(id string, run func() (json.RawMessage, error)) (json.RawMessage, error) {
-	at, ttl := r.now(), r.ttl()
+	at, ttl := types.Millis(r.now()), r.ttl()
 	r.mu.Lock()
 	for key, item := range r.taken {
 		if at-item.at <= ttl {

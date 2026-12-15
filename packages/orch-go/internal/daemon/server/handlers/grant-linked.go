@@ -130,7 +130,7 @@ func approveLinked(ctx context.Context, state *server.DaemonState, guard types.G
 	if !spent {
 		return 0, fmt.Errorf("grant %s was approved here but the approval did not pass: report this, it is a bug in orch.", linked.Request.Id)
 	}
-	ttlMs := expiresAt - float64(time.Now().UnixMilli())
+	ttlMs := expiresAt - types.Millis(state.Clock())
 	if ttlMs <= 0 {
 		return 0, fmt.Errorf("grant %s expired before it reached %s: approve it again.", linked.Request.Id, linked.Host)
 	}

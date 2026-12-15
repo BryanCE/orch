@@ -40,16 +40,17 @@ const replayWindow = 1_000
 type ReplayBuffer struct {
 	db           *store.Store
 	bootCodeHash string
+	clock        func() time.Time
 }
 
 // NewReplayBuffer makes the buffer over a store, for the build whose code hash is bootCodeHash.
-func NewReplayBuffer(db *store.Store, bootCodeHash string) *ReplayBuffer {
-	return &ReplayBuffer{db: db, bootCodeHash: bootCodeHash}
+func NewReplayBuffer(db *store.Store, bootCodeHash string, clock func() time.Time) *ReplayBuffer {
+	return &ReplayBuffer{db: db, bootCodeHash: bootCodeHash, clock: clock}
 }
 
 // Push appends an event to the log and returns it with the sequence number the log gave it.
 func (b *ReplayBuffer) Push(ctx context.Context, event types.NotifyEvent) (types.BufferedEvent, error) {
-	stored, err := b.db.AppendEvent(ctx, float64(time.Now().UnixMilli()), event)
+	stored, err := b.db.AppendEvent(ctx, types.Millis(b.clock()), event)
 	if err != nil {
 		return types.BufferedEvent{}, err
 	}

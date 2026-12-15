@@ -7,7 +7,6 @@ import (
 	"os"
 	"reflect"
 	"runtime"
-	"time"
 
 	dispatch "github.com/BryanCE/orch/packages/orch-go/internal/control/dispatch"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
@@ -92,8 +91,7 @@ func gatedRuling(ctx context.Context, state *server.DaemonState, settings types.
 		return nil, nil
 	}
 	key := call.request.Key
-	now := func() float64 { return float64(time.Now().UnixMilli()) }
-	guard, err := registry.GuardFor(ctx, state.Directory, state.Store.Get(), settings.Grants, key, now, os.Getenv, os.Environ(), state.PackageRoot(), runtime.GOOS, runtime.GOARCH, run.Exec)
+	guard, err := registry.GuardFor(ctx, state.Directory, state.Store.Get(), settings.Grants, key, state.Clock, os.Getenv, os.Environ(), state.PackageRoot(), runtime.GOOS, runtime.GOARCH, run.Exec)
 	if err != nil {
 		return nil, err
 	}

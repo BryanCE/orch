@@ -1,0 +1,15 @@
+file	site	decision	owner
+internal/store/write-queue.go	queryer method set, connection, direct: (query string, args ...any) x9	the interface takes a statement value: Exec, Query, QueryRow(ctx, statement); only connection and direct spread it into database/sql	store
+internal/store/write-queue.go	rowScanner.Scan(dest ...any), failedRow.Scan(...any)	use the one type scanRow	store
+internal/store/lease-rows.go	second copy of the method set x3	delete; use the one interface	store
+internal/store/agent-rows.go, lease-rows.go, task-rows.go	updateAgentRow = closeLease = execOne	one owner execOne(ctx, q, statement)	store
+internal/store/row-values.go	SetNonNullField(record map[string]any, value any)	STAYS: only its parity case calls it; no production code uses it. Delete it with its case on Bryan's word	-
+internal/store/statement.go	args []any, stmt(...any), and(...any), scanRow, cells, withColumns, inList	STAYS: the one place where database/sql's own signature is written	store
+internal/apigen/*.go	map[string]any for kin-openapi Extensions x8	one owner setExtension; the map type is written one time	apigen
+internal/apigen/shapes.go	fail(format string, args ...any)	fail takes the built message	apigen
+internal/json/json.go	Reshape[T any](value any)	Reshape[T, S any](value S)	lead
+internal/daemon/server/doctor/backends.go	offered: any(*role) != nil	offered[Role comparable]: compare with the zero Role	lead
+internal/backends/tool-exec.go	ToolOutputText(value any)	STAYS: only its parity case calls it; no production code uses it. Delete it with its case on Bryan's word	-
+internal/acp/session.go	HandleRequest returns (any, error)	STAYS: the signature of the acp library's client interface	-
+internal/backends/registry/registry.go	Backend.Unwrap() any x2	STAYS in this pass: callers assert an open set of capability interfaces; needs its own design	-
+internal/parity/parity.go	Same(got any), normalize(v any) x10	STAYS: test helper that compares JSON of an unknown shape	-

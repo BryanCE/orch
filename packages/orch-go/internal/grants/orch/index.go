@@ -4,6 +4,7 @@ package orch
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/grants"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -14,7 +15,7 @@ import (
 const noSignature = "orch's own grants take no signature: your answer in your own terminal approves a grant"
 
 // OrchGrants returns orch's own grants for a store. Until chosen, no request is approved.
-func OrchGrants(ctx context.Context, db *store.Store, settings types.GrantSettings, chosen bool, now func() float64) types.GrantLayerGuard {
+func OrchGrants(ctx context.Context, db *store.Store, settings types.GrantSettings, chosen bool, now func() time.Time) types.GrantLayerGuard {
 	return grantGuard{GrantLayerGuard: grants.StoreGrants(ctx, db, now), db: db, settings: settings, chosen: chosen, now: now}
 }
 
@@ -37,7 +38,7 @@ type grantGuard struct {
 	db       *store.Store
 	settings types.GrantSettings
 	chosen   bool
-	now      func() float64
+	now      func() time.Time
 }
 
 func (g grantGuard) Signing(context.Context) (*types.GrantSigning, error) {
@@ -54,7 +55,7 @@ func (g grantGuard) Approve(ctx context.Context, id string) (float64, error) {
 	if err := requirePending(ctx, g.db, id); err != nil {
 		return 0, err
 	}
-	at := g.now()
+	at := types.Millis(g.now())
 	expires := at + float64(g.settings.ApprovalTTLMS)
 	expiresAt := int64(expires)
 	if err := g.db.DecideGrantRequest(ctx, id, "approve", int64(at), &expiresAt); err != nil {
@@ -67,7 +68,7 @@ func (g grantGuard) Deny(ctx context.Context, id string) error {
 	if err := requirePending(ctx, g.db, id); err != nil {
 		return err
 	}
-	return g.db.DecideGrantRequest(ctx, id, "deny", int64(g.now()), nil)
+	return g.db.DecideGrantRequest(ctx, id, "deny", g.now().UnixMilli(), nil)
 }
 
 func (grantGuard) Challenge(context.Context, string) (types.GuardChallenge, error) {

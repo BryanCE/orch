@@ -23,7 +23,8 @@ func TestSharedCliParity(t *testing.T) {
 		case "ParseCliJson":
 			value := parity.Arg[json.RawMessage](t, call, 0)
 			command := parity.Arg[string](t, call, 2)
-			parsed, err := parseCliJson(value, func(input json.RawMessage) (map[string]string, error) {
+			answer := func([]string) (json.RawMessage, error) { return value, nil }
+			parsed, err := ReadCliJSON(answer, command, nil, func(input json.RawMessage) (map[string]string, error) {
 				var object map[string]json.RawMessage
 				if err := json.Unmarshal(input, &object); err != nil || object == nil {
 					return nil, errors.New("Invalid input: expected object, received " + rawJSONType(input))
@@ -33,7 +34,7 @@ func TestSharedCliParity(t *testing.T) {
 					return nil, errors.New("Invalid input: expected string, received " + rawJSONType(object["value"]))
 				}
 				return map[string]string{"value": text}, nil
-			}, command)
+			})
 			if err != nil {
 				parity.Same(t, call, err)
 			} else {

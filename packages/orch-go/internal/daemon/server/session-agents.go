@@ -255,7 +255,7 @@ func (events *sessionLinkEvents) OnEntries(entries []orchd.SessionViewEntry) {
 
 // OnTurnEnded reports how a turn ended, and records its result when it finished done.
 func (events *sessionLinkEvents) OnTurnEnded(outcome types.TurnOutcome, text string) {
-	finished := float64(time.Now().UnixMilli())
+	finished := types.Millis(events.state.Clock())
 	state := outcome.State
 	events.report(types.StatusPatch{State: &state, LastError: orchd.PatchSetOrKeep(outcome.Error), LastText: orchd.PatchSet(text), FinishedAt: orchd.PatchSet(finished)})
 	if outcome.State == orchd.AgentStateDone {

@@ -36,12 +36,12 @@ func TestRegistryParity(t *testing.T) {
 	runner := func(context.Context, run.Command) ([]byte, error) { return nil, nil }
 	for _, call := range calls {
 		t.Run(call.Fn, func(t *testing.T) {
-			guard, err := GuardOf(ctx, orchDir, db, settings, func() float64 { return 100 }, getenv, nil, "", "linux", "amd64", runner)
+			guard, err := GuardOf(ctx, orchDir, db, settings, func() time.Time { return time.UnixMilli(100) }, getenv, nil, "", "linux", "amd64", runner)
 			if err != nil {
 				t.Fatal(err)
 			}
 			if call.Fn == "guardFor.signing" || call.Fn == "guardFor.signer" || call.Fn == "guardFor.pending" || call.Fn == "guardFor.approve" {
-				guard, err = GuardFor(ctx, orchDir, db, settings, "agent-without-origin", func() float64 { return 100 }, getenv, nil, "", "linux", "amd64", runner)
+				guard, err = GuardFor(ctx, orchDir, db, settings, "agent-without-origin", func() time.Time { return time.UnixMilli(100) }, getenv, nil, "", "linux", "amd64", runner)
 				if err != nil {
 					t.Fatal(err)
 				}

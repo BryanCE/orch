@@ -88,7 +88,7 @@ func processLookup(
 // Status is the fleet for caller, each row marked with whether a bridge is attached to its agent. It
 // logs what each phase of the build spent.
 func (fleet *Fleet) Status(ctx context.Context, caller *string) (orchd.FleetStatus, error) {
-	clock := NewPhaseClock(func() float64 { return float64(fleet.now().UnixNano()) / float64(time.Millisecond) })
+	clock := NewPhaseClock(fleet.now)
 	built, err := fleet.Build(ctx, caller, clock.Lap)
 	if err != nil {
 		return orchd.FleetStatus{}, err

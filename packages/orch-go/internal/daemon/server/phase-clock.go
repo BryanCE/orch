@@ -3,6 +3,7 @@ package server
 
 import (
 	"math"
+	"time"
 
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -10,20 +11,20 @@ import (
 
 // phaseClock closes named phases and reports milliseconds spent in each.
 type phaseClock struct {
-	last  float64
-	now   func() float64
+	last  time.Time
+	now   func() time.Time
 	spent map[string]float64
 }
 
 // NewPhaseClock constructs a phase clock from a millisecond clock.
-func NewPhaseClock(now func() float64) *phaseClock {
+func NewPhaseClock(now func() time.Time) *phaseClock {
 	return &phaseClock{last: now(), now: now, spent: map[string]float64{}}
 }
 
 // Lap closes the phase running since the last lap, under this name.
 func (p *phaseClock) Lap(phase string) {
 	at := p.now()
-	p.spent[phase] = math.Round(at - p.last)
+	p.spent[phase] = math.Round(float64(at.Sub(p.last)) / float64(time.Millisecond))
 	p.last = at
 }
 

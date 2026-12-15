@@ -33,7 +33,7 @@ func openRegistryTestStore(t *testing.T) (context.Context, types.OrchDir, *store
 
 func TestGuardOfDefaultsToUnchosenOrchGrants(t *testing.T) {
 	ctx, orchDir, db, settings, getenv, runner := openRegistryTestStore(t)
-	guard, err := GuardOf(ctx, orchDir, db, settings, func() float64 { return 100 }, getenv, nil, "", "linux", "amd64", runner)
+	guard, err := GuardOf(ctx, orchDir, db, settings, func() time.Time { return time.UnixMilli(100) }, getenv, nil, "", "linux", "amd64", runner)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,7 +55,7 @@ func TestGuardOfDefaultsToUnchosenOrchGrants(t *testing.T) {
 
 func TestGuardForUsesLocalGuardWhenAgentHasNoOrigin(t *testing.T) {
 	ctx, orchDir, db, settings, getenv, runner := openRegistryTestStore(t)
-	guard, err := GuardFor(ctx, orchDir, db, settings, "agent-without-origin", func() float64 { return 200 }, getenv, nil, "", "linux", "amd64", runner)
+	guard, err := GuardFor(ctx, orchDir, db, settings, "agent-without-origin", func() time.Time { return time.UnixMilli(200) }, getenv, nil, "", "linux", "amd64", runner)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +66,7 @@ func TestGuardForUsesLocalGuardWhenAgentHasNoOrigin(t *testing.T) {
 
 func TestSetSigningChoosesOrchLayer(t *testing.T) {
 	ctx, orchDir, db, settings, getenv, runner := openRegistryTestStore(t)
-	guard, err := GuardOf(ctx, orchDir, db, settings, func() float64 { return 300 }, getenv, nil, "", "linux", "amd64", runner)
+	guard, err := GuardOf(ctx, orchDir, db, settings, func() time.Time { return time.UnixMilli(300) }, getenv, nil, "", "linux", "amd64", runner)
 	if err != nil {
 		t.Fatal(err)
 	}

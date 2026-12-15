@@ -306,15 +306,11 @@ func registerAgentTools(harness types.HarnessApi, presence *agentPresence, optio
 	})
 
 	harness.On("tool_execution_start", func(event json.RawMessage, _ types.HarnessContext) json.RawMessage {
-		fields, ok := eventHas(event, "toolName", "args")
+		name, args, ok := toolEvent(event, "args")
 		if !ok {
 			return nil
 		}
-		name, hasName := decodeAs[string](fields["toolName"])
-		if !hasName {
-			return nil
-		}
-		file := currentFileCandidate(fields["args"])
+		file := currentFileCandidate(args)
 		var write bool
 		withPresenceLock(presence, func() {
 			previousTool := presence.State.LastTool
@@ -645,15 +641,10 @@ func settleAgentRun(presence *agentPresence, harnessCtx types.HarnessContext) {
 // it. When the gate rewrites the call, the hook returns {"input": ...}: the call's input with the command the
 // gate chose in place of its own, and the lock wait added to its timeout. Any other allowed call returns nothing.
 func toolCallGate(presence *agentPresence, options types.AgentToolsOptions, event json.RawMessage) json.RawMessage {
-	fields, ok := eventHas(event, "toolName", "input")
+	toolName, rawInput, ok := toolEvent(event, "input")
 	if !ok {
 		return nil
 	}
-	toolName, isName := decodeAs[string](fields["toolName"])
-	if !isName {
-		return nil
-	}
-	rawInput := fields["input"]
 	if options.ReadOnly != nil {
 		gate := policy.ReadOnlyGateData{Out: options.ReadOnly.Out, Cwd: options.ReadOnly.Cwd, Tools: options.ReadOnly.Tools}
 		if refusal := policy.ReadOnlyRefusal(gate, toolName, rawInput); refusal != nil {
@@ -717,6 +708,16 @@ func toolCallGate(presence *agentPresence, options types.AgentToolsOptions, even
 	default:
 		return blockedCall(policy.NoRuling)
 	}
+}
+
+// toolEvent reads a tool event's tool name and its raw argsKey field.
+func toolEvent(event json.RawMessage, argsKey string) (string, json.RawMessage, bool) {
+	fields, ok := eventHas(event, "toolName", argsKey)
+	if !ok {
+		return "", nil, false
+	}
+	name, isName := decodeAs[string](fields["toolName"])
+	return name, fields[argsKey], isName
 }
 
 // blockedCall is the tool_call result that stops the call, with the reason the model is told.

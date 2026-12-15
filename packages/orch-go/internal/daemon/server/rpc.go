@@ -1234,7 +1234,7 @@ func StartRpcServer(ctx context.Context, state *DaemonState, handlers types.RpcH
 		subscriberQueueSize: options.SubscriberQueueBytes,
 		shared: &serverShared{
 			subscriptions: make(map[*socketWriter]struct{}),
-			replayBuffer:  NewReplayBuffer(state.Store.Get(), state.Boot.CodeHash),
+			replayBuffer:  NewReplayBuffer(state.Store.Get(), state.Boot.CodeHash, state.Clock),
 			peers:         make(map[*socketWriter]types.HostId),
 			streams:       make(map[*socketWriter]cliStream),
 			watches:       make(map[*socketWriter]*watchState),

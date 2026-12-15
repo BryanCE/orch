@@ -3,12 +3,13 @@ package doctor
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 func TestCheckGrantSigningUnreadableSettings(t *testing.T) {
-	got := CheckGrantSigning(context.Background(), "/orch", nil, nil, nil, nil, nil, "", "", "", nil)
+	got := CheckGrantSigning(context.Background(), "/orch", nil, nil, time.Now, nil, nil, "", "", "", nil)
 	if got.ID != grantSigningID || got.Label != grantSigningLabel || got.Status != types.CheckStatusSkip || got.Detail != "settings.json is unreadable, so orch cannot ask garm" {
 		t.Fatalf("unexpected result: %#v", got)
 	}

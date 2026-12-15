@@ -102,25 +102,20 @@ func DecodeJSONOutput(output string) (json.RawMessage, error) {
 // ReadCliJSON runs a backend CLI read with args and parses its JSON answer as the schema's type.
 // label names the CLI in the unexpected-shape error.
 func ReadCliJSON[T any](read func([]string) (json.RawMessage, error), label string, args []string, schema func(json.RawMessage) (T, error)) (T, error) {
+	var zero T
 	raw, err := read(args)
 	if err != nil {
-		var zero T
 		return zero, err
 	}
-	return parseCliJson(raw, schema, label+" "+strings.Join(args, " "))
+	parsed, err := schema(raw)
+	if err != nil {
+		command := strings.Join(append([]string{label}, args...), " ")
+		return zero, fmt.Errorf("%s answered an unexpected shape: %w", command, err)
+	}
+	return parsed, nil
 }
 
 // BuildCommandFailure formats a failed command and its detail.
 func BuildCommandFailure(command string, args []string, detail string) string {
 	return fmt.Sprintf("%s %s failed: %s", command, strings.Join(args, " "), detail)
-}
-
-// parseCliJson validates a CLI response as T, or returns an unexpected-shape error.
-func parseCliJson[T any](value json.RawMessage, schema func(json.RawMessage) (T, error), command string) (T, error) {
-	parsed, err := schema(value)
-	if err != nil {
-		var zero T
-		return zero, fmt.Errorf("%s answered an unexpected shape: %w", command, err)
-	}
-	return parsed, nil
 }

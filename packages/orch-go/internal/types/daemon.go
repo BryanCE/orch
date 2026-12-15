@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"time"
 )
 
 // Compile-time utilities expanded here: ResultOf, ParamsOf, Exclude, Readonly, Omit and Pick.
@@ -148,7 +149,7 @@ func (v OutboxDelivery) Valid() bool {
 type OutboxDeps struct {
 	Logger      *Logger                                                                         `json:"-"`
 	Deliver     func(target string, payload json.RawMessage, id string) (OutboxDelivery, error) `json:"-"`
-	Now         func() int64                                                                    `json:"-"`
+	Now         func() time.Time                                                                `json:"-"`
 	MaxAttempts int64                                                                           `json:"maxAttempts"`
 }
 

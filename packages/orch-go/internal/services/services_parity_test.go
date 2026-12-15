@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -27,7 +28,7 @@ func TestDaemonServicesOfParity(t *testing.T) {
 	calls := parity.Calls(t, "scripts/parity/services.ts")
 	orchDir := types.OrchDir("/work/project")
 	manager := settings.FileSettingsManager(orchDir)
-	logger := log.CreateLogger(types.LoggerOptions{File: "/work/project/orch.log", Level: types.LogLevelInfo, Proc: orchd.Cli})
+	logger := log.CreateLogger(types.LoggerOptions{File: "/work/project/orch.log", Level: types.LogLevelInfo, Proc: orchd.Cli, Now: time.Now})
 	host := types.Host{Os: types.HostOsLinux, Wsl: false}
 	client := types.Services{OrchDir: orchDir, Settings: manager, Logger: logger, Host: host}
 	daemon := DaemonServicesOf(client, parityCatalogue{})

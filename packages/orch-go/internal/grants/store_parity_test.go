@@ -31,7 +31,7 @@ func TestStoreGrantsParity(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	guard := StoreGrants(ctx, db, func() float64 { return 12 })
+	guard := StoreGrants(ctx, db, func() time.Time { return time.UnixMilli(12) })
 	for _, call := range calls {
 		t.Run(call.Fn, func(t *testing.T) {
 			var value json.RawMessage

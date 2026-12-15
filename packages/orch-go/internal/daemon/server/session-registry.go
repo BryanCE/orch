@@ -207,7 +207,7 @@ func RegisterSession(ctx context.Context, state *DaemonState, params orchd.Sessi
 		HarnessID: facts.harness, Cwd: facts.cwd, Label: label,
 		Host: facts.environment.host, PlexerID: facts.environment.plexerID,
 		PlexerVersion: facts.environment.plexerVersion, Handle: facts.environment.handle,
-		Space: facts.environment.space, SpawnedBy: startedInside, Now: float64(time.Now().UnixMilli()),
+		Space: facts.environment.space, SpawnedBy: startedInside, Now: types.Millis(state.Clock()),
 	}
 	identityResult, err := db.GetOrCreateSessionAgent(ctx, input)
 	if err != nil {

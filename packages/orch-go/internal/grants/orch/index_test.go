@@ -23,7 +23,7 @@ func openGrantStore(t *testing.T) (*store.Store, context.Context) {
 
 func TestOrchGrantsApproval(t *testing.T) {
 	db, ctx := openGrantStore(t)
-	guard := OrchGrants(ctx, db, types.GrantSettings{ApprovalTTLMS: 50}, true, func() float64 { return 10 })
+	guard := OrchGrants(ctx, db, types.GrantSettings{ApprovalTTLMS: 50}, true, func() time.Time { return time.UnixMilli(10) })
 	request, err := guard.Request(ctx, types.GrantAction{Kind: types.GrantKindCommandRun, Params: map[string]string{"command": "echo"}}, nil, false)
 	if err != nil {
 		t.Fatal(err)
@@ -47,7 +47,7 @@ func TestOrchGrantsApproval(t *testing.T) {
 
 func TestOrchGrantsUnchosenAndSigningOff(t *testing.T) {
 	db, ctx := openGrantStore(t)
-	guard := OrchGrants(ctx, db, types.GrantSettings{ApprovalTTLMS: 50}, false, func() float64 { return 10 })
+	guard := OrchGrants(ctx, db, types.GrantSettings{ApprovalTTLMS: 50}, false, func() time.Time { return time.UnixMilli(10) })
 	signing, err := guard.Signing(ctx)
 	if err != nil || signing != nil {
 		t.Fatalf("Signing() = (%v, %v), want (nil, nil)", signing, err)
@@ -69,7 +69,7 @@ func TestOrchGrantsUnchosenAndSigningOff(t *testing.T) {
 
 func TestOrchGrantsDenyAndUnknownRequest(t *testing.T) {
 	db, ctx := openGrantStore(t)
-	guard := OrchGrants(ctx, db, types.GrantSettings{}, true, func() float64 { return 20 })
+	guard := OrchGrants(ctx, db, types.GrantSettings{}, true, func() time.Time { return time.UnixMilli(20) })
 	if err := requirePending(ctx, db, "missing"); err == nil {
 		t.Fatal("requirePending accepted an unknown request")
 	} else if refusalErr, ok := err.(grants.GuardRefusal); !ok || refusalErr.Code != "unknown" {

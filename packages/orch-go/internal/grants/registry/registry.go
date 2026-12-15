@@ -4,6 +4,7 @@ package registry
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/grants"
 	"github.com/BryanCE/orch/packages/orch-go/internal/grants/garm"
@@ -16,7 +17,7 @@ import (
 )
 
 // GuardOf returns the grant system for orchDir: garm while it holds a signer; otherwise orch's own grants.
-func GuardOf(ctx context.Context, orchDir types.OrchDir, db *store.Store, settings types.GrantSettings, now func() float64, getenv func(string) string, environment []string, packageRoot, goos, goarch string, runner run.Runner) (types.Guard, error) {
+func GuardOf(ctx context.Context, orchDir types.OrchDir, db *store.Store, settings types.GrantSettings, now func() time.Time, getenv func(string) string, environment []string, packageRoot, goos, goarch string, runner run.Runner) (types.Guard, error) {
 	layer, err := db.SelectGrantLayer(ctx)
 	if err != nil {
 		return nil, err
@@ -37,7 +38,7 @@ func GuardOf(ctx context.Context, orchDir types.OrchDir, db *store.Store, settin
 }
 
 // GuardFor returns the grants of the host that asked for agent's work, when another host did; otherwise this host's own.
-func GuardFor(ctx context.Context, orchDir types.OrchDir, db *store.Store, settings types.GrantSettings, agent string, now func() float64, getenv func(string) string, environment []string, packageRoot, goos, goarch string, runner run.Runner) (types.Guard, error) {
+func GuardFor(ctx context.Context, orchDir types.OrchDir, db *store.Store, settings types.GrantSettings, agent string, now func() time.Time, getenv func(string) string, environment []string, packageRoot, goos, goarch string, runner run.Runner) (types.Guard, error) {
 	origin, err := db.OriginOf(ctx, agent)
 	if err != nil {
 		return nil, err
@@ -53,7 +54,7 @@ type composedGuard struct {
 	db    *store.Store
 	guard garm.Garm
 	held  *types.GrantSigner
-	now   func() float64
+	now   func() time.Time
 }
 
 func (g composedGuard) Pending(ctx context.Context) ([]orchd.GrantRequest, error) {
@@ -78,7 +79,7 @@ func (g composedGuard) SetSigning(ctx context.Context, to types.SigningChoice, k
 				return step, err
 			}
 		}
-		if err := g.db.ChooseGrantLayer(ctx, types.GrantLayerOrch, int64(g.now())); err != nil {
+		if err := g.db.ChooseGrantLayer(ctx, types.GrantLayerOrch, g.now().UnixMilli()); err != nil {
 			return types.SigningStep{}, err
 		}
 		return types.SigningStep{State: "set", Signing: &types.GrantSigning{Kind: types.SignerKind("orch")}}, nil
@@ -90,7 +91,7 @@ func (g composedGuard) SetSigning(ctx context.Context, to types.SigningChoice, k
 	if step.Signing == nil || step.Signing.Kind == types.SignerKind("off") {
 		return types.SigningStep{}, fmt.Errorf("garm set signing off when asked for %s", to)
 	}
-	if err := g.db.ChooseGrantLayer(ctx, types.GrantLayerGarm, int64(g.now())); err != nil {
+	if err := g.db.ChooseGrantLayer(ctx, types.GrantLayerGarm, g.now().UnixMilli()); err != nil {
 		return types.SigningStep{}, err
 	}
 	return step, nil

@@ -3,6 +3,7 @@ package server_test
 import (
 	"encoding/json"
 	"testing"
+	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/servertest"
@@ -50,7 +51,7 @@ func TestStateParity(t *testing.T) {
 	dir := t.TempDir()
 	calls := parity.Calls(t, "scripts/parity/daemon/server/state.ts", dir)
 	ctx, state := servertest.IdleState(t, dir)
-	state.Services.Logger = log.CreateLogger(types.LoggerOptions{File: log.LogFile(state.Directory), Level: types.LogLevelTrace, Proc: orchd.Orchd})
+	state.Services.Logger = log.CreateLogger(types.LoggerOptions{File: log.LogFile(state.Directory), Level: types.LogLevelTrace, Proc: orchd.Orchd, Now: time.Now})
 	for _, call := range calls {
 		t.Run(call.Fn, func(t *testing.T) {
 			var got any

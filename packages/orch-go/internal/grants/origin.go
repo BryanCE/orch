@@ -3,6 +3,7 @@ package grants
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
@@ -45,7 +46,7 @@ func cloneParams(params map[string]string) map[string]string {
 }
 
 // OriginGrants manages grants for work this host runs for origin.
-func OriginGrants(ctx context.Context, db *store.Store, origin types.HostId, now func() float64) types.Guard {
+func OriginGrants(ctx context.Context, db *store.Store, origin types.HostId, now func() time.Time) types.Guard {
 	return originGuard{GrantLayerGuard: StoreGrants(ctx, db, now), ctx: ctx, db: db, origin: origin}
 }
 

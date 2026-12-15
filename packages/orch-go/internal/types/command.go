@@ -1,6 +1,10 @@
 package types
 
-import "github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+import (
+	"time"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+)
 
 // DispatchToAgentOptions controls a dispatch to an agent.
 type DispatchToAgentOptions struct {
@@ -67,7 +71,7 @@ type SmokeSteps struct {
 	AwaitResult    func(key string, waitMs int64) (bool, error)
 	ReadResultText func(key string) (*string, error)
 	Cleanup        func(key string) error
-	Now            func() int64
+	Now            func() time.Time
 	// TimeoutMs is the smoke deadline. Nil leaves the default in place; a pointer to zero is a zero deadline.
 	TimeoutMs *int64
 }

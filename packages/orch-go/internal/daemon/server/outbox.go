@@ -136,7 +136,7 @@ func attemptDelivery(ctx context.Context, state *DaemonState, message types.Outb
 		return attemptUndeliverable, nil
 	}
 	delay := retryDelay(float64(message.Attempts))
-	if err := db.BumpOutboxAttempt(ctx, message.ID, retryAt(float64(deps.Now()), float64(message.Attempts))); err != nil {
+	if err := db.BumpOutboxAttempt(ctx, message.ID, retryAt(types.Millis(deps.Now()), float64(message.Attempts))); err != nil {
 		return "", err
 	}
 	if outcome == types.OutboxDeliveryQueued {
@@ -183,7 +183,7 @@ func RedeliverOpenRows(ctx context.Context, state *DaemonState, target string, d
 // DrainOutbox drains due messages, resuming pending rows left before a restart.
 func DrainOutbox(ctx context.Context, state *DaemonState, deps types.OutboxDeps) (map[string]int64, error) {
 	db := state.Store.Get()
-	messages, err := db.SelectPendingOutbox(ctx, float64(deps.Now()))
+	messages, err := db.SelectPendingOutbox(ctx, types.Millis(deps.Now()))
 	if err != nil {
 		return nil, err
 	}

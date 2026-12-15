@@ -20,7 +20,7 @@ func TestStoreGrantsSpend(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	guard := StoreGrants(ctx, db, func() float64 { return 10 })
+	guard := StoreGrants(ctx, db, func() time.Time { return time.UnixMilli(10) })
 	action := types.GrantAction{Kind: types.GrantKindCommandRun, Params: map[string]string{"command": "echo"}}
 
 	spent, err := guard.Spend(ctx, action, nil)
@@ -66,7 +66,7 @@ func TestStoreGrants(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	guard := StoreGrants(ctx, db, func() float64 { return 10 })
+	guard := StoreGrants(ctx, db, func() time.Time { return time.UnixMilli(10) })
 	action := types.GrantAction{Kind: types.GrantKindCommandRun, Params: map[string]string{"command": "echo"}}
 	request, err := guard.Request(ctx, action, nil, false)
 	if err != nil {

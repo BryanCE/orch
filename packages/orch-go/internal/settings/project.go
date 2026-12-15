@@ -117,9 +117,6 @@ func MergeProjectSettings(file string, global types.OrchSettings, project projec
 		enabled.Backends = append(enabled.Backends, string(backend))
 	}
 	composition := types.SettingsFile{Runtime: &runtime, Enabled: enabled, Defaults: project.Defaults}
-	if err := requireEnabledComposition(file, composition); err != nil {
-		return types.OrchSettings{}, err
-	}
 	base, err := writeJSONValue(global)
 	if err != nil {
 		return types.OrchSettings{}, err
@@ -129,7 +126,7 @@ func MergeProjectSettings(file string, global types.OrchSettings, project projec
 		return types.OrchSettings{}, err
 	}
 	overlaySections(base, stored, nil)
-	return orchjson.Decode[types.OrchSettings](schema.Encode(base))
+	return composedSettings(file, composition, base)
 }
 
 // GlobalOnlySettings returns the global file alone, as a project with no file.

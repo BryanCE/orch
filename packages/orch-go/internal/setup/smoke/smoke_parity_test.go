@@ -6,6 +6,7 @@ import (
 	"errors"
 	"strconv"
 	"testing"
+	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -45,15 +46,15 @@ func runSmokeParityCase(t *testing.T, name string) smokeParityResult {
 	}
 	steps.Prompt = "ready"
 	nowReads := 0
-	steps.Now = func() int64 {
+	steps.Now = func() time.Time {
 		nowReads++
 		if nowReads == 1 {
-			return 0
+			return time.UnixMilli(0)
 		}
 		if name == "expired" {
-			return 1_000
+			return time.UnixMilli(1_000)
 		}
-		return 0
+		return time.UnixMilli(0)
 	}
 	steps.AwaitResult = func(key string, waitMs int64) (bool, error) {
 		trace = append(trace, "wait:"+key+":"+strconv.FormatInt(waitMs, 10))

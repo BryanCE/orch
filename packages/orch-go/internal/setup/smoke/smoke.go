@@ -160,7 +160,7 @@ func defaultSmokeSteps(ctx context.Context, getenv func(string) string, services
 		},
 		ReadResultText: func(key string) (*string, error) { return readSmokeResult(ctx, getenv, services, key) },
 		Cleanup:        func(key string) error { return closeSmokeAgent(ctx, services, key) },
-		Now:            func() int64 { return time.Now().UnixMilli() },
+		Now:            time.Now,
 		TimeoutMs:      &timeoutMs,
 	}, nil
 }
@@ -215,10 +215,10 @@ func RunSetupSmoke(ctx context.Context, getenv func(string) string, services typ
 			"  \"setup completed\" does not yet mean orch can deliver work; check 'orch daemon status'.\n")
 		return false, nil
 	}
-	deadline := step.Now() + timeoutMs
+	deadline := step.Now().UnixMilli() + timeoutMs
 	var result *string
 	stored := false
-	if waitMs := deadline - step.Now(); waitMs > 0 {
+	if waitMs := deadline - step.Now().UnixMilli(); waitMs > 0 {
 		stored, err = step.AwaitResult(key, waitMs)
 		if err != nil {
 			return false, err

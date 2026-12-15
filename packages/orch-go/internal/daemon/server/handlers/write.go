@@ -302,7 +302,7 @@ func OutboxDeps(state *server.DaemonState) types.OutboxDeps {
 		Deliver: func(target string, payload json.RawMessage, id string) (types.OutboxDelivery, error) {
 			return deliverOutboxWrite(context.Background(), state, target, payload, id)
 		},
-		Now:         func() int64 { return time.Now().UnixMilli() },
+		Now:         state.Clock,
 		MaxAttempts: state.Services.Settings.Effective().Daemon.OutboxMaxAttempts,
 		Logger:      &logger,
 	}

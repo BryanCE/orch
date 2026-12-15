@@ -59,7 +59,7 @@ func TestReceiptID(t *testing.T) {
 }
 
 func TestOnceReplyReadsTheAnswerAsTheMethodsResult(t *testing.T) {
-	receipts := server.NewReceipts(func() float64 { return 60 }, func() float64 { return 0 })
+	receipts := server.NewReceipts(func() float64 { return 60 }, func() time.Time { return time.UnixMilli(0) })
 	got, err := onceReply(receipts, "process-live", func() (wire.ProcessLiveResult, error) {
 		return wire.ProcessLiveResult{Live: true}, nil
 	})

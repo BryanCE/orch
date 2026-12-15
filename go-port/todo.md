@@ -4,6 +4,15 @@ Goal: the Go code in `packages/orch-go` is clean by the `quality` and `injection
 
 This is the one work doc. `python3 go-port/factory/f.py` reads the causes from the section "Causes" below. No other file holds work, rules or shapes. `go-port/plan.md` is the spec of the Go rules; it is not a work doc.
 
+## The two loops
+
+subject: any
+
+- **Outer loop: one problem, one owner.** The line above names the subject of the lead. Each other problem in work has one owner agent, which runs the same two loops in its own tree. The owner first finds the fix that removes the most code and makes the wrong state impossible, and writes it as the table `go-port/factory/sites/<subject>.tsv`: one row per site with its decision and its owner.
+- **Inner loop: one small task.** A task is one owner of the table with its files. All tasks of a subject share one work tree, and each file has one owner, so no task waits for another. The owner edits its files and runs nothing. The lead runs `python3 go-port/factory/f.py verify <task>`: the compile, then vet and the tests of only the packages of the task. A failure goes back to the owner with its lines. The tool does not check the same files twice.
+- **Close.** When each task is verified: `python3 go-port/factory/f.py close`. It runs the one full `bun check` for the subject, lands it, lowers the baselines and commits. Then the lead names the next subject.
+- The full check never runs for a task. A guard never runs in a cell. The page `bun factory` shows the two loops.
+
 ## How work runs
 
 1. **The list is the section "Causes".** A cause is one base problem with the one point of its fix and a proof command. A cause with a count has a `measure` command and the count `from` its start `to` its goal: the page shows the percent. Work is a cause of the list. A finding outside the list is one line under "Not in the list". It is not work until Bryan moves it.

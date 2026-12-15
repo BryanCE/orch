@@ -2,6 +2,7 @@ package services
 
 import (
 	"testing"
+	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -12,7 +13,7 @@ import (
 func TestCreateServicesUsesProvidedServices(t *testing.T) {
 	orchDir := types.OrchDir(t.TempDir())
 	manager := settings.FileSettingsManager(orchDir)
-	logger := log.CreateLogger(types.LoggerOptions{File: log.LogFile(orchDir), Level: types.LogLevelInfo, Proc: orchd.Cli})
+	logger := log.CreateLogger(types.LoggerOptions{File: log.LogFile(orchDir), Level: types.LogLevelInfo, Proc: orchd.Cli, Now: time.Now})
 	host := types.Host{Os: types.HostOsLinux, Wsl: true}
 	services, err := CreateServices(ServicesOptions{OrchDir: &orchDir, Settings: manager, Logger: logger, Host: &host})
 	if err != nil {

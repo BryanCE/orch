@@ -11,7 +11,6 @@ import (
 	"os"
 	"runtime"
 	"strings"
-	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
@@ -77,7 +76,7 @@ func guardOf(state *server.DaemonState, deps Deps) func(ctx context.Context, gra
 		if runner == nil {
 			runner = run.Exec
 		}
-		return grantsregistry.GuardOf(ctx, state.Directory, state.Store.Get(), grants, func() float64 { return float64(time.Now().UnixMilli()) }, os.Getenv, os.Environ(), deps.OrchRoot, runtime.GOOS, runtime.GOARCH, runner)
+		return grantsregistry.GuardOf(ctx, state.Directory, state.Store.Get(), grants, state.Clock, os.Getenv, os.Environ(), deps.OrchRoot, runtime.GOOS, runtime.GOARCH, runner)
 	}
 }
 

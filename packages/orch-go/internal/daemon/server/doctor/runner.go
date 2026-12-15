@@ -410,8 +410,7 @@ func RunDoctor(ctx context.Context, liveness *processplace.Liveness, services Do
 		if settings != nil {
 			grants = &settings.Grants
 		}
-		nowMs := func() float64 { return float64(now().UnixMilli()) }
-		return CheckGrantSigning(ctx, orchDir, grants, db, nowMs, services.Getenv, os.Environ(), services.PackageRoot, runtime.GOOS, runtime.GOARCH, services.Runner), nil
+		return CheckGrantSigning(ctx, orchDir, grants, db, now, services.Getenv, os.Environ(), services.PackageRoot, runtime.GOOS, runtime.GOARCH, services.Runner), nil
 	})
 	addSettingsDependent(current, "orch-release", "orch release", func(settings *types.OrchSettings) (types.CheckResult, error) {
 		var update *types.UpdateSettings

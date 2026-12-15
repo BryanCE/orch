@@ -3,6 +3,7 @@ package services
 
 import (
 	"os"
+	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/host"
 	"github.com/BryanCE/orch/packages/orch-go/internal/log"
@@ -48,7 +49,7 @@ func CreateServices(options ...ServicesOptions) (types.Services, error) {
 			proc = *opts.Proc
 		}
 		logLevel := settings.LogLevelFor(os.Getenv, settings.LogSettings{Logging: settings.LogLevelSettings{Level: types.LogLevel(manager.Effective().Logging.Level)}})
-		logger = log.CreateLogger(types.LoggerOptions{File: log.LogFile(orchDir), Level: logLevel, Proc: proc})
+		logger = log.CreateLogger(types.LoggerOptions{File: log.LogFile(orchDir), Level: logLevel, Proc: proc, Now: time.Now})
 	}
 	resolvedHost := opts.Host
 	if resolvedHost == nil {

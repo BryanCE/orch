@@ -21,7 +21,7 @@ func TestStoreGrantRequestsAreReusedByExactAction(t *testing.T) {
 		}
 	})
 	clockCalls := 0
-	guard := StoreGrants(ctx, db, func() float64 { clockCalls++; return 12 })
+	guard := StoreGrants(ctx, db, func() time.Time { clockCalls++; return time.UnixMilli(12) })
 	action := types.GrantAction{Kind: types.GrantKindCommandRun, Params: map[string]string{"command": "echo hello"}}
 	by := "operator"
 	first, err := guard.Request(ctx, action, &by, false)

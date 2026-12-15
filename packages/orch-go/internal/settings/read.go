@@ -305,9 +305,6 @@ func settingsValues(root types.SettingsFile) (*schema.Value, error) {
 
 // SettingsFromFile turns a validated file root into the fully populated settings every reader uses.
 func SettingsFromFile(file string, root types.SettingsFile) (types.OrchSettings, error) {
-	if err := requireEnabledComposition(file, root); err != nil {
-		return types.OrchSettings{}, err
-	}
 	values, err := settingsValues(root)
 	if err != nil {
 		return types.OrchSettings{}, err
@@ -321,6 +318,14 @@ func SettingsFromFile(file string, root types.SettingsFile) (types.OrchSettings,
 	enabled.Set("adapters", types.TextTree(enabledIds(root, true)))
 	enabled.Set("backends", types.TextTree(enabledIds(root, false)))
 	values.Set("enabled", enabled)
+	return composedSettings(file, root, values)
+}
+
+// composedSettings decodes values as settings once the file's composition passes requireEnabledComposition.
+func composedSettings(file string, composition types.SettingsFile, values *schema.Value) (types.OrchSettings, error) {
+	if err := requireEnabledComposition(file, composition); err != nil {
+		return types.OrchSettings{}, err
+	}
 	return orchjson.Decode[types.OrchSettings](schema.Encode(values))
 }
 

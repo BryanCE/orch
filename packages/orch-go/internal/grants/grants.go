@@ -3,6 +3,7 @@ package grants
 
 import (
 	"context"
+	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
@@ -10,7 +11,7 @@ import (
 )
 
 // StoreGrants asks, gates and spends grants in the store.
-func StoreGrants(ctx context.Context, db *store.Store, now func() float64) types.GrantLayerGuard {
+func StoreGrants(ctx context.Context, db *store.Store, now func() time.Time) types.GrantLayerGuard {
 	request := func(ctx context.Context, action types.GrantAction, by *string, reuse bool) (orchd.GrantRequest, error) {
 		if reuse {
 			pending, err := db.PendingGrantFor(ctx, action)
@@ -21,7 +22,7 @@ func StoreGrants(ctx context.Context, db *store.Store, now func() float64) types
 				return *pending, nil
 			}
 		}
-		request, err := db.RecordGrantRequest(ctx, action, by, int64(now()))
+		request, err := db.RecordGrantRequest(ctx, action, by, now().UnixMilli())
 		if err != nil {
 			return orchd.GrantRequest{}, err
 		}
@@ -32,7 +33,7 @@ func StoreGrants(ctx context.Context, db *store.Store, now func() float64) types
 
 type storeGuard struct {
 	db      *store.Store
-	now     func() float64
+	now     func() time.Time
 	request func(context.Context, types.GrantAction, *string, bool) (orchd.GrantRequest, error)
 }
 
@@ -53,7 +54,7 @@ func (g storeGuard) Request(ctx context.Context, action types.GrantAction, by *s
 	return g.request(ctx, action, by, reuse)
 }
 func (g storeGuard) Gate(ctx context.Context, action types.GrantAction, by *string) (types.GateVerdict, error) {
-	now := int64(g.now())
+	now := g.now().UnixMilli()
 	id, err := g.db.AdmissibleGrant(ctx, action, now)
 	if err != nil {
 		return types.GateVerdict{}, err
@@ -69,7 +70,7 @@ func (g storeGuard) Gate(ctx context.Context, action types.GrantAction, by *stri
 }
 func (g storeGuard) Spend(ctx context.Context, action types.GrantAction, by *string) (bool, error) {
 	spent := false
-	now := int64(g.now())
+	now := g.now().UnixMilli()
 	err := g.db.Atomically(ctx, func(ctx context.Context) error {
 		id, err := g.db.AdmissibleGrant(ctx, action, now)
 		if err != nil || id == nil {

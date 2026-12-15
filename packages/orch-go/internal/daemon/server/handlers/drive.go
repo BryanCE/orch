@@ -7,7 +7,6 @@ import (
 	"fmt"
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"os"
-	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/agentstate"
 	"github.com/BryanCE/orch/packages/orch-go/internal/control/links"
@@ -32,10 +31,10 @@ func recordAbortedTurn(ctx context.Context, state *server.DaemonState, agentID t
 	if status == nil || !agentstate.IsTurnState(orchd.AgentState(status.State)) {
 		return nil
 	}
-	finishedAt := float64(time.Now().UnixMilli())
+	finishedAt := types.Millis(state.Clock())
 	_, err = server.AcceptStatusReport(state, ctx, state.Directory, dbOf(state), state.Control, key, orchd.StatusPatch{State: ptrOf(orchd.AgentStateAborted), FinishedAt: orchd.PatchSet(finishedAt)}, func(event orchd.NotifyEvent) {
 		server.PublishFromOrchd(state, types.NotifyEvent(event))
-	}, time.Now().UnixMilli())
+	}, state.Clock().UnixMilli())
 	return err
 }
 

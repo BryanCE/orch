@@ -5,7 +5,6 @@ package handlers
 import (
 	"context"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
-	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/entities"
@@ -24,7 +23,7 @@ func FleetSnapshot(ctx context.Context, state *server.DaemonState, params wire.F
 	if err != nil {
 		return wire.FleetResult{}, err
 	}
-	clock := server.NewPhaseClock(func() float64 { return float64(time.Now().UnixNano()) / float64(time.Millisecond) })
+	clock := server.NewPhaseClock(state.Clock)
 	views, err := db.AgentViews(ctx)
 	if err != nil {
 		return wire.FleetResult{}, err

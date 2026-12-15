@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"sync"
+	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/control"
@@ -23,6 +24,8 @@ type DaemonState struct {
 	Boot      Boot
 	Services  types.DaemonServices
 	Directory types.OrchDir
+	// Clock is the one time source of this orchd. StartDaemon sets it; every site reads it from here.
+	Clock func() time.Time
 	// Store is the store connection orchd holds for its whole life. The TypeScript side finds it
 	// by Directory; a Go function reads it with Store.Get().
 	Store *store.Handle

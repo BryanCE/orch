@@ -3,6 +3,7 @@ package types
 
 import (
 	"encoding/json"
+	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 )
@@ -26,10 +27,10 @@ type LogProc = orchd.LogRecordProc
 
 // LoggerOptions configures a logger.
 type LoggerOptions struct {
-	File  string         `json:"file"`
-	Level LogLevel       `json:"level"`
-	Proc  LogProc        `json:"proc"`
-	Now   func() float64 `json:"-"`
+	File  string           `json:"file"`
+	Level LogLevel         `json:"level"`
+	Proc  LogProc          `json:"proc"`
+	Now   func() time.Time `json:"-"`
 }
 
 // JsonRecord is a parsed JSON object.

@@ -3,6 +3,7 @@ package doctor
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -15,7 +16,7 @@ func TestCheckGrantSigningParity(t *testing.T) {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {
 			case "checkGrantSigning":
-				got := CheckGrantSigning(context.Background(), types.OrchDir(dir), nil, nil, nil, nil, nil, "", "", "", nil)
+				got := CheckGrantSigning(context.Background(), types.OrchDir(dir), nil, nil, time.Now, nil, nil, "", "", "", nil)
 				parity.SameResult(t, call, got, nil)
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)

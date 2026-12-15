@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/commandstest"
 	"testing"
+	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client/clienttest"
@@ -19,7 +20,7 @@ func TestCmdStatusVerbParity(t *testing.T) {
 				return clienttest.Reply{Refused: true}
 			})
 			args := parity.Arg[[]string](t, call, 0)
-			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(dir)}
+			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(dir), Now: func() time.Time { return time.UnixMilli(0) }}
 			var err error
 			output := commandstest.Capture(&commands.Stdout, func() { err = CmdStatusVerb(t.Context(), services, args) })
 			var message *string

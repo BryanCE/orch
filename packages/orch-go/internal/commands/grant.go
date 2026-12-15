@@ -102,7 +102,7 @@ func approve(ctx context.Context, client types.DaemonClient, request listedReque
 	return &expiry, nil
 }
 
-func reviewRequest(ctx context.Context, client types.DaemonClient, terminal grantTerminal, request listedRequest, signed bool) error {
+func reviewRequest(ctx context.Context, client types.DaemonClient, terminal grantTerminal, request listedRequest, signed bool, clock func() time.Time) error {
 	Print("\n" + shownRequest(request) + "\n\n")
 	answer, err := terminal.Confirm("Approve this exact action?", false)
 	if err != nil || !answer {
@@ -116,7 +116,7 @@ func reviewRequest(ctx context.Context, client types.DaemonClient, terminal gran
 	if err != nil {
 		return err
 	}
-	now := float64(time.Now().UnixMilli())
+	now := types.Millis(clock())
 	if expiresAt == nil {
 		expiresAt = &now
 	}
@@ -217,7 +217,7 @@ func requestsToReview(terminal grantTerminal, requests []listedRequest, requeste
 }
 
 // reviewRequests reviews each request in turn, signing each approval when a signer is set.
-func reviewRequests(ctx context.Context, client types.DaemonClient, terminal grantTerminal, requests []listedRequest) error {
+func reviewRequests(ctx context.Context, client types.DaemonClient, terminal grantTerminal, requests []listedRequest, clock func() time.Time) error {
 	signing, err := CurrentSigning(ctx, client)
 	if err != nil {
 		return Die(util.ErrorMessage(err))
@@ -225,7 +225,7 @@ func reviewRequests(ctx context.Context, client types.DaemonClient, terminal gra
 	// Not chosen: orchd refuses the plain approval and says to choose.
 	signed := signing != nil && SigningKind(signing) != "orch"
 	for _, request := range requests {
-		if err := reviewRequest(ctx, client, terminal, request, signed); err != nil {
+		if err := reviewRequest(ctx, client, terminal, request, signed, clock); err != nil {
 			return err
 		}
 	}
@@ -275,5 +275,5 @@ func CmdGrant(ctx context.Context, services types.Services, args []string, termi
 	if err != nil {
 		return err
 	}
-	return reviewRequests(ctx, client, terminal, toReview)
+	return reviewRequests(ctx, client, terminal, toReview, services.Now)
 }

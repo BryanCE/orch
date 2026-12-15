@@ -138,7 +138,7 @@ func localBuild() (LocalBuild, error) {
 	return LocalBuild{Version: manifest.Version, Commit: buildstamp.BuildCommit()}, nil
 }
 
-func listHosts(ctx context.Context, services types.DaemonClient, json bool) error {
+func listHosts(ctx context.Context, services types.DaemonClient, json bool, clock func() time.Time) error {
 	answer, err := commands.ReadRpc(ctx, services, wire.HostsCall(), nil)
 	if err != nil {
 		return err
@@ -150,7 +150,7 @@ func listHosts(ctx context.Context, services types.DaemonClient, json bool) erro
 	if err != nil {
 		return err
 	}
-	commands.Print(FormatHostsTable(answer.Hosts, local, float64(time.Now().UnixMilli())) + "\n")
+	commands.Print(FormatHostsTable(answer.Hosts, local, types.Millis(clock())) + "\n")
 	return nil
 }
 
@@ -479,32 +479,33 @@ func pinnedOrigin(invocation cli.Invocation) (orchd.HostId, error) {
 }
 
 // CmdHost is `orch host`.
-func CmdHost(ctx context.Context, services types.DaemonClient, args []string) error {
+func CmdHost(ctx context.Context, services types.Services, args []string) error {
 	invocation, json, err := commands.ParseCommandJson("host", args)
 	if err != nil {
 		return err
 	}
+	daemon := commands.DaemonClientOf(services)
 	switch invocation.Command.Name {
 	case "add":
-		return addHost(ctx, services, invocation)
+		return addHost(ctx, daemon, invocation)
 	case "key":
 		name, err := commands.FirstPositional(invocation)
 		if err != nil {
 			return err
 		}
-		return printHostKey(ctx, services, name)
+		return printHostKey(ctx, daemon, name)
 	case "check":
 		name, err := commands.FirstPositional(invocation)
 		if err != nil {
 			return err
 		}
-		return checkHost(ctx, services, name, json)
+		return checkHost(ctx, daemon, name, json)
 	case "forget":
 		name, err := commands.FirstPositional(invocation)
 		if err != nil {
 			return err
 		}
-		return forgetHost(ctx, services, name, json)
+		return forgetHost(ctx, daemon, name, json)
 	case "serve":
 		origin, err := pinnedOrigin(invocation)
 		if err != nil {
@@ -519,6 +520,6 @@ func CmdHost(ctx context.Context, services types.DaemonClient, args []string) er
 		if len(invocation.Positional) > 0 {
 			return cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
 		}
-		return listHosts(ctx, services, json)
+		return listHosts(ctx, daemon, json, services.Now)
 	}
 }

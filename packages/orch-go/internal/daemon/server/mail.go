@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
 	dispatch "github.com/BryanCE/orch/packages/orch-go/internal/control/dispatch"
@@ -213,13 +214,13 @@ type queuedMessage struct {
 // queueMessage queues a message orchd sends on an agent's behalf: a settled task's result to its
 // enqueuer. The task was ruled on when it was queued, so only the space wall rules here. The outbox
 // drain delivers the row, and MessageLanding picks its route then. The logger may be nil.
-func queueMessage(ctx context.Context, wake *WakeSignal, db *store.Store, fleet types.OrchSettingsFleet, target string, row messageBody, logger types.Logger) (queuedMessage, error) {
+func queueMessage(ctx context.Context, wake *WakeSignal, db *store.Store, fleet types.OrchSettingsFleet, target string, row messageBody, at time.Time, logger types.Logger) (queuedMessage, error) {
 	if err := authority.SpaceWall(ctx, db, &row.From, target, fleet.CrossSpace); err != nil {
 		return queuedMessage{}, err
 	}
 	id := util.RandomUUID()
 	payload := types.MessagePayload{From: row.From, Sender: row.Sender, Text: row.Text}
-	if err := db.InsertOutboxMessage(ctx, types.OutboxMessageInput{ID: id, Target: target, Payload: payload}); err != nil {
+	if err := db.InsertOutboxMessage(ctx, types.OutboxMessageInput{ID: id, Target: target, Payload: payload, CreatedAt: types.Millis(at)}); err != nil {
 		return queuedMessage{}, err
 	}
 	OutboxQueued(ctx, wake, db)

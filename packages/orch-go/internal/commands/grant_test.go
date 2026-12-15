@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -46,7 +47,7 @@ func TestRequestsToReview(t *testing.T) {
 
 func TestCmdGrantRefusesStrayWords(t *testing.T) {
 	for _, args := range [][]string{{"test", "extra"}, {"list", "extra"}, {"a", "b"}} {
-		err := CmdGrant(context.Background(), types.Services{}, args, terminalOf(true))
+		err := CmdGrant(context.Background(), types.Services{Now: func() time.Time { return time.UnixMilli(0) }}, args, terminalOf(true))
 		if err == nil || !strings.HasPrefix(err.Error(), "usage: orch grant") {
 			t.Fatalf("%v: err = %v", args, err)
 		}

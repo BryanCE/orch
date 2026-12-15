@@ -5,7 +5,6 @@ import (
 	"errors"
 	"io"
 	"os"
-	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
@@ -128,7 +127,7 @@ func writeStatusRows(ctx context.Context, services types.Services, options statu
 			return err
 		}
 	} else {
-		table := FormatStatusTable(result.FleetStatus, statusTableOptions{All: options.All, Host: result.Host, CallerId: caller.ID, Human: options.Human, Columns: columnNames(options.Hide.Columns), Now: float64(time.Now().UnixMilli())})
+		table := FormatStatusTable(result.FleetStatus, statusTableOptions{All: options.All, Host: result.Host, CallerId: caller.ID, Human: options.Human, Columns: columnNames(options.Hide.Columns), Now: types.Millis(services.Now())})
 		if err := writeStdout(table + "\n"); err != nil {
 			return err
 		}

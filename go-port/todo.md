@@ -4,56 +4,11 @@ Goal: the Go code in `packages/orch-go` is clean by the `quality` and `injection
 
 This is the one work doc. `python3 go-port/factory/f.py` reads the causes from the section "Causes" below. No other file holds work, rules or shapes. `go-port/plan.md` is the spec of the Go rules; it is not a work doc.
 
-## The two loops
+## The system
+
+Read `go-port/SYSTEM.md` before any work: the two loops, the rules, how we track, and what is banned. This file is only the list.
 
 subject: any
-
-- **Outer loop: one problem, one owner.** The line above names the subject of the lead. Each other problem in work has one owner agent, which runs the same two loops in its own tree. The owner first finds the fix that removes the most code and makes the wrong state impossible, and writes it as the table `go-port/factory/sites/<subject>.tsv`: one row per site with its decision and its owner.
-- **Inner loop: one small task.** A task is one owner of the table with its files. All tasks of a subject share one work tree, and each file has one owner, so no task waits for another. The owner edits its files and runs nothing. The lead runs `python3 go-port/factory/f.py verify <task>`: the compile, then vet and the tests of only the packages of the task. A failure goes back to the owner with its lines. The tool does not check the same files twice.
-- **Close.** When each task is verified: `python3 go-port/factory/f.py close`. It runs the one full `bun check` for the subject, lands it, lowers the baselines and commits. Then the lead names the next subject.
-- **Models.** The owner of a problem is an Opus agent, and only on Bryan's order. Each helper in its inner loop is haiku: it edits the files that the owner gives it and runs nothing.
-- **Commits.** Each landing through the gate is one commit. Nobody else commits.
-- The full check never runs for a task. A guard never runs in a cell. The page `bun factory` shows the two loops.
-
-## How work runs
-
-1. **The list is the section "Causes".** A cause is one base problem with the one point of its fix and a proof command. A cause with a count has a `measure` command and the count `from` its start `to` its goal: the page shows the percent. Work is a cause of the list. A finding outside the list is one line under "Not in the list". It is not work until Bryan moves it.
-2. **One cause, one cell, one gate.** A writer edits a copy of the repo on the Linux disk: `python3 go-port/factory/f.py cell <cause>[.<piece>]`. `f.py land` puts the piece in the line. The lead runs `f.py gate`: one `bun check` for each waiting piece together, on top of the checkout, and a piece goes in only when no finding is new. No tool edits `packages/` in the checkout. A worker runs no check.
-3. **Fix the cause at its one point, with good code.** The shape of each cause is written below its cause. The `quality` and `injection` skills give the shape of the lines the fix touches. A guard finding takes the shape of the `FIX` line that its guard prints.
-4. **The checks decide.** The count of findings goes down. No check that passed fails. No test is skipped, deleted or weakened. A baseline only goes down.
-5. **The lead delegates and keeps each cause moving.** A sub agent is haiku, or sonnet when haiku fails. The lead decides each shape and writes it here. Nothing waits for Bryan.
-6. **A cause is done when its proof passes in the gate.** `f.py status` and `go-port/factory/report.html` show the state. `go-port/factory/ledger.jsonl` records each landing and each refusal.
-7. **Bryan commits.** `/cmt` is his word to commit. `bun run build:orch:dev` is his.
-
-Commands: `python3 go-port/factory/f.py status | measure | cell <cause>[.<piece>] | run <piece> <dir> <command> | rebase <piece> | land <piece> | gate | park <cause> <reason> | report`. The page for Bryan: `bun factory`.
-
-## Worker rules
-
-You fix one piece of one cause. `F` is `python3 go-port/factory/f.py`. Run each command from `/mnt/c/dev/personal/orch`.
-
-1. **Make your cell**: `F cell <piece>`. It prints the cell path, the point of the fix and the proof. The cell is a full copy of the repo on the Linux disk.
-2. **Edit only below `<cell>/packages/`.** Never edit `/mnt/c/dev/personal/orch/packages/`: the tool refuses it.
-3. **You do not run a check.** The lead runs the checks one time, at the gate, for each waiting piece together. The tool refuses `go test ./...`, `go vet ./...`, a guard (`go run ./tools/...`) and `bun check` in a cell. You may run only:
-   - the compile: `F run <piece> packages/orch-go go build ./...`
-   - the tests of the packages you edited: `F run <piece> packages/orch-go go test ./internal/<package>/...`
-   - the generator, when your piece changes it: `F run <piece> packages/orch-go go run ./cmd/apigen`
-   Run each of these few times: after a group of edits, not after each edit.
-4. **Write good Go.** Follow the shape written below your cause. A type parameter, a struct, a sealed interface or a named type takes the place of `any`. An error is returned, not a panic. No cast and no suppression makes a compile error go away: fix the type.
-5. **Never**: edit `packages/orch-go/tools/`, `.golangci.yml` or a `*.gen.go` file by hand; add a line to a `*-baseline.json` file; delete, skip or weaken a test; run a `-prune`; edit the code of another piece.
-6. **When the piece compiles and the tests of your packages pass**: `F land <piece>`. It puts the piece in the line and returns at once. Do not edit the cell after this. End with your report.
-7. **If the lead sends you findings of the gate**: fix them in the cell. If the text says "the checkout changed below the cell", run `F rebase <piece>` first; a file that both sides changed has your copy beside it as `<file>.mine`: put your change into the file again, then delete the `.mine` copy. Then `F land <piece>` again.
-8. **Final message**: one line. `in the line: <piece> | files: <n> | left: <what and why>` or `blocked: <piece> | <the exact error>`.
-
-### Rules for a cause of `any`
-
-- Do the whole unit: each site of it, and each caller that a changed signature needs, in every package, tests included. No file limit.
-- The shape of your section is decided. Follow it. If one site does not fit the shape, leave that site and name it in your report with the reason; never invent a second shape.
-- Never replace `any` with a name that only hides it (`type x = any`, `interface{}`, an empty interface with another name), except where your section says a declaration states a library's contract one time.
-- No cast that hides a wrong type, no type assertion on a value the code built itself, no `//nolint`, no nil-check default in a callee, no panic. Never weaken, skip or delete a test.
-- Do not touch a plain string id or a pointer field (generator passes own those). Never edit `*.gen.go`, a `*-baseline.json`, `.golangci.yml`, `tools/`, or a file under `packages/orch/parity-cases/`.
-- Edit with exact replacements; other agents edit other lines of the same packages. Keep the module compiling: work in steps that each compile, and finish each step before the next.
-- Functions stay small (cyclomatic 12 or less), names say the value in 2 to 4 words.
-The site list of chunk 2 is `go-port/factory/chunk2/any-sites.tsv` (tab-separated: class, package, file:line, enclosing function, position, unit, place, note, source line). The line numbers moved since the list was made: find each site by its function and source text in the cell.
 
 ## Causes
 

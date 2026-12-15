@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/commandstest"
 	"testing"
+	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client/clienttest"
@@ -30,7 +31,7 @@ func TestCmdWaitParity(t *testing.T) {
 					return clienttest.Reply{Refused: true}
 				}
 			})
-			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(dir)}
+			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(dir), Now: func() time.Time { return time.UnixMilli(0) }}
 			var err error
 			output := commandstest.Capture(&commands.Stdout, func() {
 				err = CmdWait(t.Context(), services, args)

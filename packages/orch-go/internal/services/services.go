@@ -20,6 +20,7 @@ type ServicesOptions struct {
 	Logger   types.Logger
 	Proc     *types.LogProc
 	Host     *types.Host
+	Now      func() time.Time
 }
 
 // CreateServices builds a process's services once, at a root. Nothing below a root calls this. A client (the CLI, the web UI) runs on these; orchd adds what only it holds, its model catalogue, at its own root.
@@ -38,6 +39,10 @@ func CreateServices(options ...ServicesOptions) (types.Services, error) {
 		}
 		orchDir = fromEnv
 	}
+	now := opts.Now
+	if now == nil {
+		now = time.Now
+	}
 	manager := opts.Settings
 	if manager == nil {
 		manager = settings.FileSettingsManager(orchDir)
@@ -49,7 +54,7 @@ func CreateServices(options ...ServicesOptions) (types.Services, error) {
 			proc = *opts.Proc
 		}
 		logLevel := settings.LogLevelFor(os.Getenv, settings.LogSettings{Logging: settings.LogLevelSettings{Level: types.LogLevel(manager.Effective().Logging.Level)}})
-		logger = log.CreateLogger(types.LoggerOptions{File: log.LogFile(orchDir), Level: logLevel, Proc: proc, Now: time.Now})
+		logger = log.CreateLogger(types.LoggerOptions{File: log.LogFile(orchDir), Level: logLevel, Proc: proc, Now: now})
 	}
 	resolvedHost := opts.Host
 	if resolvedHost == nil {
@@ -59,7 +64,7 @@ func CreateServices(options ...ServicesOptions) (types.Services, error) {
 		value := types.Host{Os: detected.Os, Wsl: detected.Wsl}
 		resolvedHost = &value
 	}
-	return types.Services{OrchDir: orchDir, Settings: manager, Logger: logger, Host: *resolvedHost}, nil
+	return types.Services{OrchDir: orchDir, Settings: manager, Logger: logger, Host: *resolvedHost, Now: now}, nil
 }
 
 // DaemonServicesOf is orchd's services over a client's: the settings handler composed first, as the

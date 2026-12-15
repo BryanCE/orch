@@ -10,7 +10,6 @@ import (
 	"os/signal"
 	"strings"
 	"syscall"
-	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
 	"github.com/BryanCE/orch/packages/orch-go/internal/host"
@@ -213,7 +212,7 @@ func CmdLock(ctx context.Context, services types.Services, args []string, runShe
 		return 0, err
 	}
 	pid := os.Getpid()
-	taken, err := awaitLock(ctx, client, wire.CommandLockParams{Command: command, Cwd: cwd, Pid: int64(pid), Agent: self.Id, Held: held, WaitingSince: float64(time.Now().UnixMilli())})
+	taken, err := awaitLock(ctx, client, wire.CommandLockParams{Command: command, Cwd: cwd, Pid: int64(pid), Agent: self.Id, Held: held, WaitingSince: types.Millis(services.Now())})
 	if err != nil {
 		return 0, err
 	}

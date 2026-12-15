@@ -277,7 +277,7 @@ func presenceEventOf(event proto.NotifyEvent) (presenceEvent, error) {
 func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) {
 	clock := time.Now
 	proc := proto.Orchd
-	clientServices, err := services.CreateServices(services.ServicesOptions{Proc: &proc})
+	clientServices, err := services.CreateServices(services.ServicesOptions{Proc: &proc, Now: clock})
 	if err != nil {
 		return nil, err
 	}

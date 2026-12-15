@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -198,7 +199,7 @@ func TestHeldRecordingValid(t *testing.T) {
 }
 
 func TestRecordHeldRefusesAnUnknownRecording(t *testing.T) {
-	_, err := RecordHeld(context.Background(), nil, HeldRecording("bogus"), types.AgentAdapter{}, types.BackendSpawnOpts{}, "key", 1)
+	_, err := RecordHeld(context.Background(), nil, HeldRecording("bogus"), types.AgentAdapter{}, types.BackendSpawnOpts{}, "key", 1, func() time.Time { return time.UnixMilli(0) })
 	if err == nil || err.Error() != "unknown held recording bogus" {
 		t.Fatalf("error = %v", err)
 	}
@@ -212,7 +213,7 @@ func TestStartHeldAgentKillsAnAgentItCannotRecord(t *testing.T) {
 	holder := &recordingHolder{pid: 4321}
 	cwd := t.TempDir()
 	program := HeldProgram{File: "sh", Args: []string{"-c", "true"}}
-	_, err = StartHeldAgent(context.Background(), nil, holder, types.AgentAdapter{Id: "claude"}, types.BackendSpawnOpts{Key: &id, Cwd: &cwd}, HeldRecording("bogus"), &program)
+	_, err = StartHeldAgent(context.Background(), nil, holder, types.AgentAdapter{Id: "claude"}, types.BackendSpawnOpts{Key: &id, Cwd: &cwd}, HeldRecording("bogus"), &program, func() time.Time { return time.UnixMilli(0) })
 	if err == nil || err.Error() != "unknown held recording bogus" {
 		t.Fatalf("error = %v", err)
 	}
@@ -227,7 +228,7 @@ func TestStartHeldAgentKillsAnAgentItCannotRecord(t *testing.T) {
 func TestStartHeldAgentChecksTheKeyBeforeStarting(t *testing.T) {
 	holder := &recordingHolder{}
 	program := HeldProgram{File: "sh"}
-	_, err := StartHeldAgent(context.Background(), nil, holder, types.AgentAdapter{Id: "claude"}, types.BackendSpawnOpts{}, HeldRecordingNewAgent, &program)
+	_, err := StartHeldAgent(context.Background(), nil, holder, types.AgentAdapter{Id: "claude"}, types.BackendSpawnOpts{}, HeldRecordingNewAgent, &program, func() time.Time { return time.UnixMilli(0) })
 	if err == nil || holder.started.File != "" {
 		t.Fatalf("started %+v after error %v", holder.started, err)
 	}

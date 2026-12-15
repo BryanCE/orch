@@ -7,7 +7,6 @@ import (
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"os"
 	"strings"
-	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
@@ -49,7 +48,7 @@ func CmdWait(ctx context.Context, services types.Services, args []string) error 
 	}
 	timeout := float64(settings.Timeouts.WaitMS)
 	if text := flags.Value("--timeout"); text != nil {
-		timeout, err = cli.DurationSpan(*text, float64(time.Now().UnixMilli()))
+		timeout, err = cli.DurationSpan(*text, types.Millis(services.Now()))
 		if err != nil {
 			return err
 		}

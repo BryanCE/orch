@@ -38,7 +38,7 @@ func TestCreateServicesBuildsMissingServices(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if services.OrchDir == "" || services.Settings == nil || services.Logger == nil || services.Host.Os == "" {
+	if services.OrchDir == "" || services.Settings == nil || services.Logger == nil || services.Host.Os == "" || services.Now == nil {
 		t.Fatalf("incomplete services: %#v", services)
 	}
 }

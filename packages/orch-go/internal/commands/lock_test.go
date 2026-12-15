@@ -8,6 +8,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
@@ -113,7 +114,7 @@ func TestCmdLockRefusesAnEmptyCommand(t *testing.T) {
 	ran := false
 	runner := func(context.Context, string, []string) int { ran = true; return 0 }
 	for _, args := range [][]string{{}, {"--"}, {"--", "  "}, {"extra", "--", "ls"}} {
-		_, err := CmdLock(context.Background(), types.Services{}, args, runner)
+		_, err := CmdLock(context.Background(), types.Services{Now: func() time.Time { return time.UnixMilli(0) }}, args, runner)
 		if err == nil || !strings.HasPrefix(err.Error(), "usage: orch lock -- '<command>'") {
 			t.Fatalf("%v: err = %v", args, err)
 		}

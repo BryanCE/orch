@@ -439,7 +439,7 @@ func acceptTextWrite(ctx context.Context, state *server.DaemonState, target stri
 		if err := gate(ctx, id); err != nil {
 			return err
 		}
-		return db.InsertOutboxMessage(ctx, types.OutboxMessageInput{ID: id, Target: target, Payload: payload})
+		return db.InsertOutboxMessage(ctx, types.OutboxMessageInput{ID: id, Target: target, Payload: payload, CreatedAt: types.Millis(state.Clock())})
 	})
 	if err != nil {
 		return "", err

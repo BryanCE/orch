@@ -249,7 +249,7 @@ func CmdQuestions(ctx context.Context, services types.Services, args []string) e
 			return err
 		}
 	}
-	return writeQuestions(ctx, client, options, float64(time.Now().UnixMilli()))
+	return writeQuestions(ctx, client, options, types.Millis(services.Now()))
 }
 
 func orDash(value *string) string {

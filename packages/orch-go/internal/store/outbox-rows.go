@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"time"
 	"unicode/utf16"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -36,12 +35,8 @@ func (s *Store) InsertOutboxMessage(ctx context.Context, message types.OutboxMes
 	if err != nil {
 		return err
 	}
-	createdAt := float64(time.Now().UnixMilli())
-	if message.CreatedAt != nil {
-		createdAt = *message.CreatedAt
-	}
 	if err := s.QueueWrite(ctx, func(ctx context.Context, q queryer) error {
-		_, err := q.Exec(ctx, stmt("INSERT INTO outbox (id, target, payload, state, created_at, next_attempt_at) VALUES (?, ?, ?, 'pending', ?, 0)", message.ID, message.Target, string(payload), createdAt))
+		_, err := q.Exec(ctx, stmt("INSERT INTO outbox (id, target, payload, state, created_at, next_attempt_at) VALUES (?, ?, ?, 'pending', ?, 0)", message.ID, message.Target, string(payload), message.CreatedAt))
 		return err
 	}); err != nil {
 		return err

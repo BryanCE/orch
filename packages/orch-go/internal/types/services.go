@@ -2,6 +2,7 @@ package types
 
 import (
 	"context"
+	"time"
 )
 
 // SettingsScope identifies which settings file a manager writes.
@@ -65,6 +66,8 @@ type Services struct {
 	Settings SettingsManager `json:"-"`
 	Logger   Logger          `json:"-"`
 	Host     Host            `json:"host"`
+	// Now is the one clock of the process: CreateServices sets it at the root.
+	Now func() time.Time `json:"-"`
 }
 
 // GlobalSettingsManager is orchd's view of the global file.

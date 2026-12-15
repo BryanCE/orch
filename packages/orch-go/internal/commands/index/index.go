@@ -260,7 +260,7 @@ func commandHandlers(version string, prompter setup.Prompter, stdinIsTTY bool) m
 		"zoom":      verbs.CmdZoom,
 		"move":      verbs.CmdMove,
 		"space":     verbs.CmdSpace,
-		"host":      onDaemon(verbs.CmdHost),
+		"host":      verbs.CmdHost,
 		"clean":     onDaemon(commands.CmdClean),
 		"grant":     grant,
 		"lock":      lock,

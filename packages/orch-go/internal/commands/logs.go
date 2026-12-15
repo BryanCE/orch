@@ -105,7 +105,7 @@ func selectedRecords(ctx context.Context, services types.Services, options types
 
 // CmdLogs prints the structured diagnosis records.
 func CmdLogs(ctx context.Context, services types.Services, args []string) error {
-	options, err := parseLogOptions(args, float64(time.Now().UnixMilli()))
+	options, err := parseLogOptions(args, types.Millis(services.Now()))
 	if err != nil {
 		return err
 	}

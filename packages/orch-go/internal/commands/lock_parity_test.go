@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/commandstest"
 	"testing"
+	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client/clienttest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -19,7 +20,7 @@ func TestCmdLockParity(t *testing.T) {
 				return clienttest.Reply{Refused: true}
 			})
 			args := parity.Arg[[]string](t, call, 0)
-			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(dir)}
+			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(dir), Now: func() time.Time { return time.UnixMilli(0) }}
 			var runShell shellRunner = func(context.Context, string, []string) int { return 0 }
 			var code int
 			var err error

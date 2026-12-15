@@ -138,7 +138,7 @@ type OutboxMessageInput struct {
 	ID        string        `json:"id"`
 	Target    string        `json:"target"`
 	Payload   OutboxPayload `json:"payload"`
-	CreatedAt *float64      `json:"createdAt,omitempty"`
+	CreatedAt float64       `json:"createdAt"`
 }
 type OutboxState string
 

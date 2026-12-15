@@ -185,14 +185,14 @@ func cmdStatusLive(ctx context.Context, services types.Services, options statusO
 		mu.Lock()
 		if err != nil {
 			frame := "daemon unreachable - retrying on next event"
-			rendered := renderLiveStatus(fleet, tableOptions(), time.Now(), &frame)
+			rendered := renderLiveStatus(fleet, tableOptions(), services.Now(), &frame)
 			mu.Unlock()
 			commands.Print(rendered)
 			return
 		}
 		fleet = result.FleetStatus
 		host = result.Host
-		rendered := renderLiveStatus(fleet, tableOptions(), time.Now(), nil)
+		rendered := renderLiveStatus(fleet, tableOptions(), services.Now(), nil)
 		mu.Unlock()
 		commands.Print(rendered)
 	})

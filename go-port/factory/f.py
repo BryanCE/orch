@@ -355,6 +355,11 @@ def cell_of(cause):
 
 def make_cell(cause):
     cell = CELLS / cause["cell"]
+    if not cell.is_dir() and cause["cell"] != cause["id"]:
+        sys.exit(f"factory: banned: a cell per piece ('{cause['cell']}'). One problem has one cell, named for the problem, and one owner: {TOOL} cell {cause['id']}. See go-port/SYSTEM.md.")
+    if not cell.is_dir() and not (HERE / "sites" / f"{cause['id']}.tsv").exists():
+        sys.exit(f"factory: banned: work with no decided fix. Find the shared point of '{cause['id']}' and write the decision per site group in "
+                 f"go-port/factory/sites/{cause['id']}.tsv first. See go-port/SYSTEM.md, outer loop, steps 1 and 2.")
     if not cell.is_dir():
         with main_held():
             sync(REPO, MAIN)
@@ -364,7 +369,7 @@ def make_cell(cause):
             (CELLS / f"{cause['cell']}.json").write_text(json.dumps(snapshot(cell)))
             record("cell", cause["cell"])
     print(f"cell   {cell}\ncause  {cause['cell']}: {cause['title']}\npoint  {cause['point']}\nproof  {cause['proof']}\n"
-          f"Rules and the shape of this cause: go-port/todo.md, sections 'Worker rules' and 'Causes'.\n"
+          f"The system and the rules: go-port/SYSTEM.md. The shape of this cause: go-port/todo.md.\n"
           f"Edit only below the cell. Run a command in it: {TOOL} run {cause['cell']} packages/orch-go go test ./internal/...\n"
           f"Land a piece: {TOOL} land {cause['cell']}   (the check decides; a piece that makes nothing worse goes in)")
 
@@ -506,7 +511,7 @@ def enter(pieces, checkout, base, measure):
         (QUEUE / piece["cell"]).unlink(missing_ok=True)
     lower_baselines()
     whole = list(progress(events()))
-    record("progress", None, percent=sum(row["percent"] for row in whole) // len(whole), counts={row["id"]: row["now"] for row in whole if row["now"] is not None})
+    record("progress", None, percent=sum(row["landed"] for row in whole) // len(whole), counts={row["id"]: row["now"] for row in whole if row["now"] is not None})
     commit_landed(pieces, len(measure["findings"]))
 
 
@@ -702,7 +707,7 @@ def checkout_line():
 
 
 def status():
-    lines = ["FACTORY go-port/factory: the list is go-port/todo.md. One subject at a time; its tasks get one fast check each; one full check closes it.",
+    lines = ["FACTORY: read go-port/SYSTEM.md first: the system and what is banned. The list is go-port/todo.md. One problem, one owner, small checked tasks, one gate, one commit per landing.",
              *loop_lines(), checkout_line()]
     for row in rows():
         lines.append(f"  {row['state']:6} {row['id']:18} landed {row['landed']}  refused {row['refused']}  {row['title']}")
@@ -736,15 +741,47 @@ def count_now(cause):
     return int(printed) if printed.isdigit() else cause["from"]
 
 
+def counted_cell(cell):
+    """A folder that holds the habit counts of the cell's code as it is now. The guard's own counter writes them; the cell is not changed. One count per cell each 20 seconds."""
+    module = CONFIG["gate_dir"]
+    folder = ROOT / "live" / cell.resolve().name
+    written = folder / module / "habits-baseline.json"
+    if written.exists() and time.time() - written.stat().st_mtime < 20:
+        return folder
+    counter, source = ROOT / "habits", GATE / module / "tools" / "habits" / "main.go"
+    if not counter.exists() or counter.stat().st_mtime < source.stat().st_mtime:
+        subprocess.run(["go", "build", "-o", counter, "./tools/habits"], cwd=GATE / module, capture_output=True)
+    written.parent.mkdir(parents=True, exist_ok=True)
+    fresh = written.with_suffix(".new")
+    fresh.unlink(missing_ok=True)
+    subprocess.run(["nice", "-n", "15", counter, "-baseline", fresh, "-prune"], cwd=cell / module, capture_output=True)
+    if fresh.exists():
+        fresh.replace(written)
+    return folder
+
+
+def count_live(cause):
+    """The count of the cause in the cell of its owner, as the code is at this moment. None when the cause has no cell."""
+    cell = CELLS / cause["id"]
+    if not cell.is_dir() or cause["measure"] == "findings":
+        return None
+    where = counted_cell(cell) if "habits-baseline.json" in cause["measure"] else cell
+    printed = subprocess.run(["bash", "-c", cause["measure"]], cwd=where, capture_output=True, text=True).stdout.strip()
+    return int(printed) if printed.isdigit() else None
+
+
 def progress(history):
-    """Each cause with its count now and its percent done. A cause without a count is 0 or 100 by its proof."""
+    """Each cause with its count in the checkout (`now`, `landed`) and in its cell (`live`, `percent`). A cause without a count is 0 or 100 by its proof."""
     for cause in causes():
         done = state_of(cause["id"], history) == "done"
         if done or not cause["measure"]:
-            yield {**cause, "now": None, "percent": 100 if done else 0}
+            yield {**cause, "now": None, "live": None, "landed": 100 if done else 0, "percent": 100 if done else 0}
             continue
         now, span = count_now(cause), cause["from"] - cause["to"]
-        yield {**cause, "now": now, "percent": max(0, min(99, (cause["from"] - now) * 100 // span))}
+        live = count_live(cause)
+        live = now if live is None else min(now, live)
+        share = lambda count: max(0, min(99, (cause["from"] - count) * 100 // span))
+        yield {**cause, "now": now, "live": live, "landed": share(now), "percent": share(live)}
 
 
 def activity():
@@ -786,14 +823,21 @@ def loops(listed):
             f"<h2>Inner loop: the tasks of '{html.escape(name or 'no subject')}', one fast check each</h2><div class='tasks'>{inner}</div>")
 
 
+def track(row, size=""):
+    """One bar: bright for what is in the checkout, dim for what is fixed in the cell and waits for its landing."""
+    return (f"<div class='track {size}'><div class='fill' style='width:{row['landed']}%'></div>"
+            f"<div class='fill cell' style='width:{row['percent'] - row['landed']}%'></div></div>")
+
+
 def bars(listed):
-    whole = sum(row["percent"] for row in listed) // len(listed)
+    whole = {key: sum(row[key] for row in listed) // len(listed) for key in ("percent", "landed")}
     lines = "".join(
-        f"<div class='bar'><label>{html.escape(row['id'])}</label><div class='track'><div class='fill' style='width:{row['percent']}%'></div></div>"
-        f"<b>{row['percent']}%</b><span>{html.escape(row['title'])}"
-        + (f" &nbsp; {row['now']} now, from {row['from']} to {row['to']}" if row["now"] is not None else "") + "</span></div>" for row in listed)
-    return (f"<div class='whole'><b>{whole}%</b><div class='track big'><div class='fill' style='width:{whole}%'></div></div>"
-            f"<span>of the Go port list is done: the mean of the {len(listed)} causes below</span></div><div class='bars'>{lines}</div>")
+        f"<div class='bar'><label>{html.escape(row['id'])}</label>{track(row)}<b>{row['percent']}%</b><span>{html.escape(row['title'])}"
+        + (f" &nbsp; <u>{row['live']} in the cell now</u>, {row['now']} in the checkout, from {row['from']} to {row['to']}" if row["now"] is not None else "")
+        + "</span></div>" for row in listed)
+    return (f"<div class='whole'><b>{whole['percent']}%</b>{track(whole, 'big')}"
+            f"<span>live: the code as the owners edit it now. Bright: {whole['landed']}% is in the checkout (committed). Dim: fixed in a cell, not landed yet.</span></div>"
+            f"<div class='bars'>{lines}</div>")
 
 
 COLUMNS = (("open", "Not started"), ("work", "In work"), ("line", "In the line for the gate"),
@@ -872,7 +916,7 @@ pre{background:#1a1a1a;padding:12px;max-height:420px;overflow:auto}
 .col.work{border-top-color:#fc6}.col.line{border-top-color:#6af}.col.refused{border-top-color:#f55}.col.landed{border-top-color:#6c6}.col.done{border-top-color:#2f2}
 .card{background:#232323;border-radius:6px;padding:7px 9px;margin:0 0 7px}.card b{display:block;color:#fff}.card i{display:block;color:#aaa;font-size:12px}
 .whole{display:flex;align-items:center;gap:14px;margin:12px 0 6px}.whole b{font-size:44px;color:#fff}.whole span{color:#999}
-.track{background:#2a2a2a;border-radius:6px;height:10px;width:220px;overflow:hidden}.track.big{height:22px;width:520px}.fill{background:#4c4;height:100%}
+.track{background:#2a2a2a;border-radius:6px;height:10px;width:220px;overflow:hidden}.track.big{height:22px;width:520px}.track{display:flex}.fill{background:#4c4;height:100%}.fill.cell{background:#2f6f2f}.bar u{color:#fff;text-decoration:none}
 .bars{margin:0 0 18px}.bar{display:flex;align-items:center;gap:10px;margin:3px 0}.bar label{width:150px;color:#fff}.bar b{width:44px;text-align:right}.bar span{color:#888;font-size:12px}
 .steps,.tasks{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 16px}.step,.task{background:#1b1b1b;border:1px solid #333;border-radius:8px;padding:8px 12px;color:#999}
 .step b,.task b{display:block;color:#ddd}.step.past{border-color:#4c4;color:#6c6}.step.now{border:2px solid #fc6;background:#2a2410;color:#fc6}.step.now b{color:#fff}
@@ -915,9 +959,10 @@ def show_report():
             history = events()
             listed = list(progress(history))
             done = sum(row["percent"] for row in listed) // max(len(listed), 1)
+            landed = sum(row["landed"] for row in listed) // max(len(listed), 1)
             found = len(json.loads(BASE.read_text())["findings"]) if BASE.exists() else 0
             editing = ", ".join(f"{name} {idle}s" for name, _, idle in activity() if idle < 120) or "no cell"
-            print(f"{time.strftime('%H:%M:%S')}  {done}% done  {found} findings  edited in the last 2 minutes: {editing}", flush=True)
+            print(f"{time.strftime('%H:%M:%S')}  {done}% live  {landed}% landed  {found} findings  edited in the last 2 minutes: {editing}", flush=True)
             time.sleep(5)
             report()
         print("A newer `bun factory` keeps the page live now. This one stops.")
@@ -930,6 +975,7 @@ def show_report():
 FILE_TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
 AGENT_TOOLS = ("Agent", "Task")
 OWNED = ("go-port/factory/ledger.jsonl",)
+DOCS = ("go-port/SYSTEM.md", "go-port/todo.md")
 SHELL_WRITE = re.compile(r"\b(sed|perl)\s+-\w*i|\b(tee|rm|patch|truncate)\s|\bgit\s+(checkout|restore)\b")
 SHELL_COPY = re.compile(r"\b(cp|mv|rsync|install)\s")
 
@@ -969,6 +1015,8 @@ def denial(tool, asked, cwd):
         inside = path.relative_to(REPO).as_posix() if path.is_relative_to(REPO) else ""
         if inside in OWNED:
             return f"{inside} is not yours to edit. It is written by {TOOL}."
+        if tool == "Write" and inside.startswith("go-port/") and inside.endswith(".md") and inside not in DOCS and not path.exists():
+            return "Banned: a new document below go-port/. The system is go-port/SYSTEM.md and the list is go-port/todo.md. Put the text there."
         if in_checkout(target, cwd):
             return (f"No tool edits {inside} in the checkout. Edit the same path in the cell of your cause "
                     f"({TOOL} cell <cause> prints it), then {TOOL} land <cause>.")
@@ -998,8 +1046,8 @@ def hook(event):
         if left:
             names = ", ".join(cause["id"] for cause in left)
             print(json.dumps({"decision": "block", "reason": f"Factory: {len(left)} causes are open: {names}. The next one is '{left[0]['id']}'. "
-                              f"If Bryan asked a question, answer it first. Then work the cause in its cell or give it to an agent, and land it. "
-                              f"End the turn only when an agent that you wait for holds each cause that can move. Status: {TOOL} status"}))
+                              f"If Bryan asked a question, answer it first. Each open problem has one owner that works it by go-port/SYSTEM.md; give each problem that has none to an owner. "
+                              f"End the turn only when an owner that you wait for holds each problem that can move. Status: {TOOL} status"}))
 
 
 def main(arguments):

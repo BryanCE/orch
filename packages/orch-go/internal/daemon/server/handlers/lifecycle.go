@@ -276,7 +276,7 @@ func spawnHeldLaunch(ctx context.Context, state *server.DaemonState, adapter typ
 	case types.FormStdio(form) == types.StdioKindTerminal && attach != nil:
 		launched, err = server.StartAttachedTerminal(ctx, state, adapter, attach, opts, nil, "new-agent")
 	default:
-		launched, err = registry.StartHeldAgent(ctx, state.Records(), state.Held, adapter, opts, "new-agent", nil)
+		launched, err = registry.StartHeldAgent(ctx, state.Records(), state.Held, adapter, opts, "new-agent", nil, state.Clock)
 	}
 	if err != nil {
 		return wire.SpawnHeadlessResult{}, err
@@ -285,7 +285,7 @@ func spawnHeldLaunch(ctx context.Context, state *server.DaemonState, adapter typ
 	// A spawn with no work idles until its first dispatch.
 	if firstPrompt != nil {
 		id := util.RandomUUID()
-		message := types.OutboxMessageInput{ID: id, Target: key, Payload: types.DispatchPayload{Text: *firstPrompt}}
+		message := types.OutboxMessageInput{ID: id, Target: key, Payload: types.DispatchPayload{Text: *firstPrompt}, CreatedAt: types.Millis(state.Clock())}
 		if err := state.Store.Get().InsertOutboxMessage(ctx, message); err != nil {
 			return wire.SpawnHeadlessResult{}, err
 		}

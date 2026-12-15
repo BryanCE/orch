@@ -146,12 +146,13 @@ type hook struct {
 	orchDir  types.OrchDir
 	settings types.OrchSettings
 	project  string
+	now      func() time.Time
 }
 
 // RunHook runs the hook command for one event. args are the command's arguments, which name the event, and stdin
 // carries the event's JSON payload. A session orch did not spawn reports nothing. Every other session's event is
 // reported to orchd, and a tool call's ruling is printed on stdout for Claude Code to read.
-func RunHook(ctx context.Context, args []string, stdin io.Reader, stdout io.Writer) error {
+func RunHook(ctx context.Context, args []string, stdin io.Reader, stdout io.Writer, now func() time.Time) error {
 	input := readJsonStdin(stdin)
 	session, err := client.ResolvePresenceSession(os.Getenv)
 	if err != nil {
@@ -177,6 +178,7 @@ func RunHook(ctx context.Context, args []string, stdin io.Reader, stdout io.Writ
 		orchDir:  orch.OrchDir,
 		settings: orch.Settings,
 		project:  util.ProjectRoot(os.Getenv, cwd),
+		now:      now,
 	}
 	cliEvent := CliEvent(args)
 	handlers := map[string]func() error{
@@ -418,7 +420,7 @@ func (h *hook) ReportQuestion(question, reply string, usage *transcriptUsageTota
 		QuestionId: util.RandomUUID(),
 		Question:   asked,
 		Options:    []orchd.QuestionOption{},
-		AskedAt:    float64(time.Now().UnixMilli()),
+		AskedAt:    types.Millis(h.now()),
 	}
 	if _, err := report(h, wire.QuestionCall(notice)); err != nil {
 		return err
@@ -434,7 +436,7 @@ func (h *hook) ReportQuestion(question, reply string, usage *transcriptUsageTota
 
 // ReportDone settles the run as done, with its final text as the result when there is one.
 func (h *hook) ReportDone(reply *string, usage *transcriptUsageTotals) error {
-	finishedAt := float64(time.Now().UnixMilli())
+	finishedAt := types.Millis(h.now())
 	done := orchd.AgentStateDone
 	status := h.sessionStatus()
 	status.State = &done
@@ -475,7 +477,7 @@ func (h *hook) ReportStopFailure() error {
 	status.State = &failed
 	status.LastError = orchd.PatchSet(reason)
 	status.LastText = h.lastTextPatch(textPointer(h.input.lastAssistant))
-	status.FinishedAt = orchd.PatchSet(float64(time.Now().UnixMilli()))
+	status.FinishedAt = orchd.PatchSet(types.Millis(h.now()))
 	return h.reportStatus(status)
 }
 
@@ -495,7 +497,7 @@ func (h *hook) ReportEvent(cliEvent *string) error {
 		Summary string `json:"summary"`
 	}{{
 		Event:   classicEventPrefix + *name,
-		At:      time.Now().UnixMilli(),
+		At:      h.now().UnixMilli(),
 		Summary: EventSummary(h.input.raw, int(h.settings.Daemon.HarnessEventChars)),
 	}}}
 	_, err := report(h, wire.ReportHarnessEventCall(params))

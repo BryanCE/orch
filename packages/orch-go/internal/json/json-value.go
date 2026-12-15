@@ -6,20 +6,20 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 )
 
-// PathStep is one key or index in a JSON value path.
-type PathStep interface {
-	pathStep()
+// pathStep is one key or index in a JSON value path.
+type pathStep interface {
+	isPathStep()
 }
 
-// Key selects a key in a JSON object.
-type Key string
+// key selects a key in a JSON object.
+type key string
 
-func (Key) pathStep() {}
+func (key) isPathStep() {}
 
-// Index selects an element in a JSON list.
-type Index int
+// index selects an element in a JSON list.
+type index int
 
-func (Index) pathStep() {}
+func (index) isPathStep() {}
 
 // JsonValueFrom encodes a typed value as a generated JSON value tree.
 func JsonValueFrom[T any](value T) (orchd.JsonValue, error) {
@@ -52,28 +52,8 @@ func JsonValueText(value orchd.JsonValue) (string, bool) {
 	return text, err == nil
 }
 
-// JsonValueNumber returns a JSON number value and whether it has that shape.
-func JsonValueNumber(value orchd.JsonValue) (float64, bool) {
-	kind := JsonValueKind(value)
-	if kind != '-' && (kind < '0' || kind > '9') {
-		return 0, false
-	}
-	number, err := value.AsJsonValue2()
-	return number, err == nil
-}
-
-// JsonValueBool returns a JSON boolean value and whether it has that shape.
-func JsonValueBool(value orchd.JsonValue) (bool, bool) {
-	kind := JsonValueKind(value)
-	if kind != 't' && kind != 'f' {
-		return false, false
-	}
-	boolean, err := value.AsJsonValue1()
-	return boolean, err == nil
-}
-
-// JsonValueList returns a JSON list value and whether it has that shape.
-func JsonValueList(value orchd.JsonValue) ([]*orchd.JsonValue, bool) {
+// jsonValueList returns a JSON list value and whether it has that shape.
+func jsonValueList(value orchd.JsonValue) ([]*orchd.JsonValue, bool) {
 	if JsonValueKind(value) != '[' {
 		return nil, false
 	}
@@ -81,8 +61,8 @@ func JsonValueList(value orchd.JsonValue) ([]*orchd.JsonValue, bool) {
 	return list, err == nil
 }
 
-// JsonValueRecord returns a JSON object value and whether it has that shape.
-func JsonValueRecord(value orchd.JsonValue) (map[string]*orchd.JsonValue, bool) {
+// jsonValueRecord returns a JSON object value and whether it has that shape.
+func jsonValueRecord(value orchd.JsonValue) (map[string]*orchd.JsonValue, bool) {
 	if JsonValueKind(value) != '{' {
 		return nil, false
 	}
@@ -90,19 +70,19 @@ func JsonValueRecord(value orchd.JsonValue) (map[string]*orchd.JsonValue, bool) 
 	return record, err == nil
 }
 
-// IsJsonValue reports whether value is valid JSON of any shape.
-func IsJsonValue(value orchd.JsonValue) bool {
+// isJsonValue reports whether value is valid JSON of any shape.
+func isJsonValue(value orchd.JsonValue) bool {
 	raw, err := value.MarshalJSON()
 	return err == nil && json.Valid(raw)
 }
 
-// ValueAt returns the value at path, and false when a step has no value or the shape does not match.
-func ValueAt(root orchd.JsonValue, path ...PathStep) (orchd.JsonValue, bool) {
+// valueAt returns the value at path, and false when a step has no value or the shape does not match.
+func valueAt(root orchd.JsonValue, path ...pathStep) (orchd.JsonValue, bool) {
 	current := root
 	for _, step := range path {
 		switch part := step.(type) {
-		case Key:
-			record, ok := JsonValueRecord(current)
+		case key:
+			record, ok := jsonValueRecord(current)
 			if !ok {
 				return orchd.JsonValue{}, false
 			}
@@ -111,8 +91,8 @@ func ValueAt(root orchd.JsonValue, path ...PathStep) (orchd.JsonValue, bool) {
 				return orchd.JsonValue{}, false
 			}
 			current = *value
-		case Index:
-			list, ok := JsonValueList(current)
+		case index:
+			list, ok := jsonValueList(current)
 			if !ok || part < 0 || int(part) >= len(list) || list[int(part)] == nil {
 				return orchd.JsonValue{}, false
 			}

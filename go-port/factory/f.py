@@ -48,7 +48,8 @@ def causes():
         name, _, body = block.partition("\n")
         fields = dict(line.split(": ", 1) for line in body.split("\n\n")[0].splitlines() if ": " in line)
         listed.append({"id": name.strip(), "title": fields["title"], "point": fields["point"], "proof": fields["proof"],
-                       "opens": [pattern for pattern in fields.get("opens", "").split(", ") if pattern]})
+                       "opens": [pattern for pattern in fields.get("opens", "").split(", ") if pattern],
+                       "measure": fields.get("measure"), "from": int(fields.get("from", 0)), "to": int(fields.get("to", 0))})
     return listed
 
 
@@ -501,7 +502,39 @@ def enter(pieces, checkout, base, measure):
         record("landed", piece["cell"], files=piece["changed"][:60], file_count=len(piece["changed"]), fixed=fixed,
                left=len(measure["findings"]), proved=proved, together=[other["cell"] for other in pieces if other is not piece])
         (QUEUE / piece["cell"]).unlink(missing_ok=True)
+    lower_baselines()
+    whole = list(progress(events()))
+    record("progress", None, percent=sum(row["percent"] for row in whole) // len(whole), counts={row["id"]: row["now"] for row in whole if row["now"] is not None})
     commit_landed(pieces, len(measure["findings"]))
+
+
+def lower_baselines():
+    """Run each guard's prune in the gate copy and take each baseline that only went down into the checkout. The counts are then the real counts."""
+    folder = GATE / CONFIG["gate_dir"]
+    for command in CONFIG["prunes"]:
+        subprocess.run(command, cwd=folder, capture_output=True)
+    base, lowered = json.loads(BASE.read_text()), []
+    with main_held():
+        for file in sorted(folder.glob("*-baseline.json")):
+            path = file.relative_to(GATE).as_posix()
+            before, after = read_lines(REPO / path), read_lines(file)
+            if before != after and not baseline_grew(before, after):
+                shutil.copyfile(file, REPO / path)
+                shutil.copyfile(file, MAIN / path)
+                base["manifest"][path] = hashlib.sha1(file.read_bytes()).hexdigest()
+                lowered.append(path)
+    BASE.write_text(json.dumps(base))
+    return lowered
+
+
+def prune():
+    """The lead's verb: lower each baseline of the checkout to the real counts, and commit."""
+    with one_at_a_time():
+        measured_checkout()
+        lowered = lower_baselines()
+    if lowered:
+        commit(f"Go port: {len(lowered)} guard baselines lowered to the real counts", [Path(path).name for path in lowered])
+    print("lowered: " + (", ".join(Path(path).name for path in lowered) or "nothing"))
 
 
 def commit(title, bullets):
@@ -622,6 +655,35 @@ def table(head, body):
     return "<table><tr>" + "".join(f"<th>{name}</th>" for name in head) + f"</tr>{lines}</table>"
 
 
+def count_now(cause):
+    """The count of the cause in the checkout as of the last landing: the findings of the check, or what its measure command prints."""
+    if cause["measure"] == "findings":
+        return len(json.loads(BASE.read_text())["findings"]) if BASE.exists() else cause["from"]
+    printed = subprocess.run(["bash", "-c", cause["measure"]], cwd=MAIN, capture_output=True, text=True).stdout.strip()
+    return int(printed) if printed.isdigit() else cause["from"]
+
+
+def progress(history):
+    """Each cause with its count now and its percent done. A cause without a count is 0 or 100 by its proof."""
+    for cause in causes():
+        done = state_of(cause["id"], history) == "done"
+        if done or not cause["measure"]:
+            yield {**cause, "now": None, "percent": 100 if done else 0}
+            continue
+        now, span = count_now(cause), cause["from"] - cause["to"]
+        yield {**cause, "now": now, "percent": max(0, min(99, (cause["from"] - now) * 100 // span))}
+
+
+def bars(listed):
+    whole = sum(row["percent"] for row in listed) // len(listed)
+    lines = "".join(
+        f"<div class='bar'><label>{html.escape(row['id'])}</label><div class='track'><div class='fill' style='width:{row['percent']}%'></div></div>"
+        f"<b>{row['percent']}%</b><span>{html.escape(row['title'])}"
+        + (f" &nbsp; {row['now']} now, from {row['from']} to {row['to']}" if row["now"] is not None else "") + "</span></div>" for row in listed)
+    return (f"<div class='whole'><b>{whole}%</b><div class='track big'><div class='fill' style='width:{whole}%'></div></div>"
+            f"<span>of the Go port list is done: the mean of the {len(listed)} causes below</span></div><div class='bars'>{lines}</div>")
+
+
 COLUMNS = (("open", "Not started"), ("work", "In work"), ("line", "In the line for the gate"),
            ("refused", "Refused by the gate"), ("landed", "Landed in the checkout"), ("done", "Done: the proof passes"))
 
@@ -697,6 +759,9 @@ pre{background:#1a1a1a;padding:12px;max-height:420px;overflow:auto}
 .col{background:#181818;border:1px solid #2c2c2c;border-radius:8px;padding:10px;border-top:4px solid #555}.col em{color:#888;font-style:normal}
 .col.work{border-top-color:#fc6}.col.line{border-top-color:#6af}.col.refused{border-top-color:#f55}.col.landed{border-top-color:#6c6}.col.done{border-top-color:#2f2}
 .card{background:#232323;border-radius:6px;padding:7px 9px;margin:0 0 7px}.card b{display:block;color:#fff}.card i{display:block;color:#aaa;font-size:12px}
+.whole{display:flex;align-items:center;gap:14px;margin:12px 0 6px}.whole b{font-size:44px;color:#fff}.whole span{color:#999}
+.track{background:#2a2a2a;border-radius:6px;height:10px;width:220px;overflow:hidden}.track.big{height:22px;width:520px}.fill{background:#4c4;height:100%}
+.bars{margin:0 0 18px}.bar{display:flex;align-items:center;gap:10px;margin:3px 0}.bar label{width:150px;color:#fff}.bar b{width:44px;text-align:right}.bar span{color:#888;font-size:12px}
 .card span{display:block;color:#888;font-size:12px}.refused .card span{color:#f99}details{margin:10px 0}summary{cursor:pointer;font-size:16px;font-weight:600}"""
 
 
@@ -710,7 +775,7 @@ def report():
                            json.dumps({key: entry[key] for key in entry if key not in ("at", "event", "cause")})[:600]] for entry in reversed(history)])
     page = f"""<!doctype html><meta charset="utf-8"><title>Factory</title><style>{STYLE}</style>
 <h1>Factory: Go port</h1><p>Written {time.strftime('%Y-%m-%d %H:%M:%S')}. Run <code>bun factory</code> for the state now.</p>
-{headline(found, history)}{board()}
+{bars(list(progress(history)))}{headline(found, history)}{board()}
 <details open><summary>Findings of bun check on the checkout ({len(found)})</summary><pre>{html.escape(chr(10).join(found))}</pre></details>
 <details><summary>Causes and proofs</summary>{causes_table}</details>
 <details><summary>Habit sites in the baseline of the checkout</summary>{table(("Habit", "Sites"), habit_counts())}</details>
@@ -800,7 +865,7 @@ def hook(event):
 
 
 def main(arguments):
-    verbs = {"status": 0, "measure": 0, "report": 0, "gate": 0, "commit": 1, "hook": 1, "cell": 1, "rebase": 1, "land": 1, "park": 2, "run": 3}
+    verbs = {"status": 0, "measure": 0, "report": 0, "gate": 0, "prune": 0, "commit": 1, "hook": 1, "cell": 1, "rebase": 1, "land": 1, "park": 2, "run": 3}
     if not arguments or arguments[0] not in verbs or len(arguments) - 1 < verbs[arguments[0]]:
         sys.exit(__doc__)
     verb, rest = arguments[0], arguments[1:]
@@ -822,6 +887,8 @@ def main(arguments):
         rebase(cause_named(rest[0]))
     elif verb == "commit":
         print(commit(rest[0], rest[1:]) or "factory: the commit failed; see the last ledger line.")
+    elif verb == "prune":
+        prune()
     elif verb == "gate":
         gate()
     elif verb == "land":

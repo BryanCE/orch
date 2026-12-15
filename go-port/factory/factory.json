@@ -34,5 +34,37 @@
   ],
   "spawn_models_banned": "fable|mythos|opus",
   "run_slots": 4,
-  "powershell": "/mnt/c/Program Files/PowerShell/7/pwsh.exe"
+  "powershell": "/mnt/c/Program Files/PowerShell/7/pwsh.exe",
+  "prunes": [
+    [
+      "go",
+      "run",
+      "./tools/habits",
+      "-prune"
+    ],
+    [
+      "go",
+      "run",
+      "./tools/typed",
+      "-prune"
+    ],
+    [
+      "go",
+      "run",
+      "./tools/lint",
+      "-prune"
+    ],
+    [
+      "go",
+      "run",
+      "./tools/dupes",
+      "-prune"
+    ],
+    [
+      "go",
+      "run",
+      "./tools/twins",
+      "-prune"
+    ]
+  ]
 }

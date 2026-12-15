@@ -9,9 +9,8 @@ import (
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/buildstamp"
-	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
-	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 )
 
 // stampPackage sets the build stamp for one test and restores the previous stamp when the test ends.
@@ -64,16 +63,6 @@ func TestParity(t *testing.T) {
 				t.Fatal(err)
 			}
 			parity.Same(t, call, value["code"])
-		case "valueAtPath":
-			var root orchd.JsonValue
-			if err := json.Unmarshal(call.Args[0], &root); err != nil {
-				t.Fatal(err)
-			}
-			value, ok := orchjson.ValueAt(root, orchjson.Key("nested"), orchjson.Index(1))
-			if !ok {
-				t.Fatal("value at path is absent")
-			}
-			parity.Same(t, call, value)
 		case "definedEnv":
 			var values map[string]*string
 			if err := json.Unmarshal(call.Args[0], &values); err != nil {

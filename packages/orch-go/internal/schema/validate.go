@@ -176,9 +176,9 @@ func (d *Document) check(schema *Value, raw []byte, params bool) ([]byte, error)
 	return Encode(output), nil
 }
 
-// Validate runs a schema node over a value and returns zod's issues for it, in zod's order. A nil
+// validate runs a schema node over a value and returns zod's issues for it, in zod's order. A nil
 // value stands for an absent one.
-func (d *Document) Validate(schema *Value, value *Value) []Issue {
+func (d *Document) validate(schema *Value, value *Value) []Issue {
 	issues, _ := d.run(schema, value)
 	return issues
 }
@@ -809,7 +809,7 @@ func (d *Document) record(schema *Value, input *Value) ([]Issue, *Value) {
 }
 
 type patternCache struct {
-	sync.Mutex
+	mu     sync.Mutex
 	values map[string]*regexp.Regexp
 }
 
@@ -818,8 +818,8 @@ var patterns = patternCache{values: map[string]*regexp.Regexp{}}
 // matches runs a JavaScript regular expression from the document over text. Go's syntax differs in
 // what `\s`, `\S` and `.` cover, so those three are rewritten to JavaScript's meaning first.
 func matches(pattern, text string) bool {
-	patterns.Lock()
-	defer patterns.Unlock()
+	patterns.mu.Lock()
+	defer patterns.mu.Unlock()
 	expression := patterns.values[pattern]
 	if expression == nil {
 		compiled, err := regexp.Compile(goPattern(pattern))

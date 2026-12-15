@@ -47,11 +47,11 @@ func message(t *testing.T, loaded *Document, component, value string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	issues := loaded.Validate(loaded.Schema(component), decoded)
+	issues := loaded.validate(loaded.Schema(component), decoded)
 	if len(issues) == 0 {
 		return ""
 	}
-	return Message(issues)
+	return issuesMessage(issues)
 }
 
 func TestIssuesPrintAsZodPrintsThem(t *testing.T) {

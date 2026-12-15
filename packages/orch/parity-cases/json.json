@@ -6,6 +6,22 @@
         "a b c<&>\\u2028"
       ],
       "result": "\"a b c<&>\\\\u2028\""
+    },
+    {
+      "fn": "valueAtPath",
+      "args": [
+        {
+          "nested": [
+            1,
+            "λ"
+          ]
+        },
+        [
+          "nested",
+          1
+        ]
+      ],
+      "result": "λ"
     }
   ]
 }

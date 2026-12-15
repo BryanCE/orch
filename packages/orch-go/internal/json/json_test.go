@@ -1,8 +1,10 @@
 package json
 
 import (
+	"encoding/json"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 )
 
@@ -15,6 +17,16 @@ func TestJSONParity(t *testing.T) {
 				t.Fatalf("stringify: %v", err)
 			}
 			parity.Same(t, call, got)
+		case "valueAtPath":
+			var root orchd.JsonValue
+			if err := json.Unmarshal(call.Args[0], &root); err != nil {
+				t.Fatal(err)
+			}
+			value, ok := valueAt(root, key("nested"), index(1))
+			if !ok {
+				t.Fatal("value at path is absent")
+			}
+			parity.Same(t, call, value)
 		default:
 			t.Fatalf("unknown function %q", call.Fn)
 		}

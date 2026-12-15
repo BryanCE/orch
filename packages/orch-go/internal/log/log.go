@@ -77,8 +77,8 @@ func matches(r orchd.LogRecord, f RecordFilter) bool {
 
 // boundIDs are the ids a logger stamps on every record it writes.
 type boundIDs struct {
-	CorrelationID *string
-	AgentID       *string
+	correlationID *string
+	agentID       *string
 }
 
 type logger struct {
@@ -119,12 +119,16 @@ func (l *logger) Trace(event string, fields ...types.LogField) {
 }
 func (l *logger) ForCorrelation(id string) types.Logger {
 	next := *l
-	next.bound.CorrelationID = &id
+	next.bound.correlationID = &id
 	return &next
 }
-func (l *logger) ForAgent(id string) types.Logger { next := *l; next.bound.AgentID = &id; return &next }
+func (l *logger) ForAgent(id string) types.Logger { next := *l; next.bound.agentID = &id; return &next }
+
+// logRecord names the generated record, so the record embeds it and its fields are written flat.
+type logRecord = orchd.LogRecord
+
 type logRecordJSON struct {
-	orchd.LogRecord
+	logRecord
 	Fields map[string]json.RawMessage `json:"fields,omitempty"`
 }
 
@@ -148,7 +152,7 @@ func (l *logger) write(level types.LogLevel, event string, fields []types.LogFie
 	if len(encodedFields) > 0 {
 		recordFields = encodedFields
 	}
-	record := logRecordJSON{LogRecord: orchd.LogRecord{Proc: l.options.Proc, Pid: int64(l.pid), At: at, Level: orchd.LogLevel(level), Event: event, CorrelationId: l.bound.CorrelationID, AgentId: l.bound.AgentID}, Fields: recordFields}
+	record := logRecordJSON{logRecord: logRecord{Proc: l.options.Proc, Pid: int64(l.pid), At: at, Level: orchd.LogLevel(level), Event: event, CorrelationId: l.bound.correlationID, AgentId: l.bound.agentID}, Fields: recordFields}
 	data, err := json.Marshal(record)
 	if err != nil {
 		return
@@ -212,8 +216,8 @@ func Err(err error) types.LogField {
 	return Text("error", err.Error())
 }
 
-// JSON is a field that holds a value already written as JSON.
-func JSON(key string, raw json.RawMessage) types.LogField {
+// rawJSON is a field that holds a value already written as JSON.
+func rawJSON(key string, raw json.RawMessage) types.LogField {
 	return types.LogField{Key: key, Value: types.LogJSON(raw)}
 }
 

@@ -31,6 +31,6 @@ func TestJsonParity(t *testing.T) {
 		if err := json.Unmarshal(call.Args[0], &value); err != nil {
 			t.Fatal(err)
 		}
-		parity.Same(t, call, IsJsonValue(value))
+		parity.Same(t, call, isJsonValue(value))
 	}
 }

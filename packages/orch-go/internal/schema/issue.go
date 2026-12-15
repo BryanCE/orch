@@ -58,6 +58,10 @@ func (i Issue) Code() string {
 			switch value := f.value.(type) {
 			case valueContent:
 				return value.value.Str
+			case issuesContent:
+				return ""
+			case nestedIssuesContent:
+				return ""
 			}
 		}
 	}
@@ -129,9 +133,9 @@ func halted(issues []Issue) bool {
 	return false
 }
 
-// Message is the text of zod's error.message for these issues: the list as JSON, indented by two
-// spaces, exactly as JSON.stringify(issues, null, 2) prints it.
-func Message(issues []Issue) string {
+// issuesMessage is the text of zod's error.message for these issues: the list as JSON, indented by
+// two spaces, exactly as JSON.stringify(issues, null, 2) prints it.
+func issuesMessage(issues []Issue) string {
 	var out strings.Builder
 	writeIssues(&out, issues, 0)
 	return out.String()
@@ -199,7 +203,7 @@ type Error struct {
 }
 
 // Error is the issues as zod prints them.
-func (e *Error) Error() string { return Message(e.Issues) }
+func (e *Error) Error() string { return issuesMessage(e.Issues) }
 
 // Pretty is the issues as zod's prettifyError prints them: each message on a line of its own, with
 // the place it is at beneath it, shallowest place first.

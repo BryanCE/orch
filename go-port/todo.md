@@ -6,7 +6,7 @@ This is the one work doc. `python3 go-port/factory/f.py` reads the causes from t
 
 ## How work runs
 
-1. **The list is the section "Causes".** A cause is one base problem with the one point of its fix and a proof command. Work is a cause of the list. A finding outside the list is one line under "Not in the list". It is not work until Bryan moves it.
+1. **The list is the section "Causes".** A cause is one base problem with the one point of its fix and a proof command. A cause with a count has a `measure` command and the count `from` its start `to` its goal: the page shows the percent. Work is a cause of the list. A finding outside the list is one line under "Not in the list". It is not work until Bryan moves it.
 2. **One cause, one cell, one gate.** A writer edits a copy of the repo on the Linux disk: `python3 go-port/factory/f.py cell <cause>[.<piece>]`. `f.py land` puts the piece in the line. The lead runs `f.py gate`: one `bun check` for each waiting piece together, on top of the checkout, and a piece goes in only when no finding is new. No tool edits `packages/` in the checkout. A worker runs no check.
 3. **Fix the cause at its one point, with good code.** The shape of each cause is written below its cause. The `quality` and `injection` skills give the shape of the lines the fix touches. A guard finding takes the shape of the `FIX` line that its guard prints.
 4. **The checks decide.** The count of findings goes down. No check that passed fails. No test is skipped, deleted or weakened. A baseline only goes down.
@@ -59,6 +59,9 @@ proof: cd packages/orch-go && go vet ./... && go test ./...
 title: bun check passes: each guard finding is fixed by its pattern
 point: The edits of the last days left findings above the guard baselines, and many stale baseline lines. Each finding takes the shape of its FIX line in packages/orch-go/tools/gate/pattern.go. A baseline is pruned, never raised.
 proof: bun check
+measure: findings
+from: 32
+to: 0
 
 ### Chunk 1. One type set: done
 
@@ -103,6 +106,9 @@ Shape:
 title: The store has one statement value
 point: internal/store: a SQL text and its values travel apart (query string, args []any). One statement value, built by stmt(text, values...), and one named row reader. agent-view.go readLocations still builds var args []any.
 proof: cd packages/orch-go && test "$(jq '[.[]|select(startswith("internal/store any "))|split(" ")[2]|tonumber]|add // 0' habits-baseline.json)" -le 6
+measure: jq '[.[]|select(test("^internal/store any "))|split(" ")[2]|tonumber]|add // 0' packages/orch-go/habits-baseline.json
+from: 160
+to: 6
 
 Unit rows: the three `store:` units (SQL arguments 103, scan destinations 42, bound SQL values 9). Package `internal/store` only.
 Cause: a SQL text and its values travel as two loose things (`query string, args []any`), so `[]any` is written at about 100 call sites, and each row reader spells `func(dest ...any) error`.
@@ -121,6 +127,9 @@ Tests: the tests of `internal/store` pass unchanged in what they assert.
 title: No any where a type exists
 point: The causes are the rows of the table in go-port/todo.md, Chunk 2, step 2a: JSON of any shape, a value that only reaches the encoder, a record with fixed keys, one of a few known types. One piece per row, each at its one point.
 proof: cd packages/orch-go && test "$(jq '[.[]|select(test(" any "))|split(" ")[2]|tonumber]|add // 0' habits-baseline.json)" -le 18
+measure: jq '[.[]|select(test(" any "))|split(" ")[2]|tonumber]|add // 0' packages/orch-go/habits-baseline.json
+from: 355
+to: 18
 
 Pieces, one cell each: `any.u2`, `any.u3`, `any.u6`, `any.u7`.
 
@@ -147,6 +156,9 @@ Shape: a sealed interface (an unexported marker method) with one type for each v
 title: An optional is not a pointer
 point: internal/apigen/apigen.go: the passes optionalStrings and optionalContainers are written and off in wired. Switch them on and generate; hand code follows the generated field. 669 sites.
 proof: cd packages/orch-go && grep -qE 'optionalStrings: +true' internal/apigen/apigen.go && test "$(jq '[.[]|select(test(" pointer-field "))|split(" ")[2]|tonumber]|add // 0' habits-baseline.json)" -eq 0
+measure: jq '[.[]|select(test(" pointer-field "))|split(" ")[2]|tonumber]|add // 0' packages/orch-go/habits-baseline.json
+from: 669
+to: 0
 
 Pattern (decided 2026-12-15 by the lead; the first list left it open): an optional holds a value, never a pointer to a string, a number or a bool.
 1. **Zero means absent**: a string where the empty string has no other meaning, a list, a map. The field has the plain type and `omitempty`. The passes `optionalStrings` and `optionalContainers` write this for the API types.
@@ -167,6 +179,9 @@ proof: cd packages/orch-go && grep -qE 'sealedUnions: +true' internal/apigen/api
 title: An id has its own type
 point: internal/apigen/apigen.go: the pass namedIds is written and off in wired. Switch it on and generate; hand code takes the named type from the generated field. 563 sites.
 proof: cd packages/orch-go && grep -qE 'namedIds: +true' internal/apigen/apigen.go && test "$(jq '[.[]|select(test(" string-id "))|split(" ")[2]|tonumber]|add // 0' habits-baseline.json)" -eq 0
+measure: jq '[.[]|select(test(" string-id "))|split(" ")[2]|tonumber]|add // 0' packages/orch-go/habits-baseline.json
+from: 563
+to: 0
 
 Gap: the pass needs the mark `x-orch-id` on each id of the API description; the TypeScript protocol shapes write no mark, and only `HostId` has a schema. The mark is built first, in the TypeScript shapes.
 
@@ -182,6 +197,9 @@ Shape:
 title: The settings registry is a value that the root builds
 point: internal/settings: package-level tables with panic (schema-tree.go, unknown-keys.go, SettingsDefaults, SettingSpec.Read, SettingsManager.Text). One registry value, built at the composition root with an error return, and passed in.
 proof: cd packages/orch-go && test "$(jq '[.[]|select(test("^internal/settings.* panic "))]|length' habits-baseline.json)" -eq 0
+measure: jq '[.[]|select(test("^internal/settings.* panic "))|split(" ")[2]|tonumber]|add // 0' packages/orch-go/habits-baseline.json
+from: 15
+to: 0
 
 Shape:
 1. One type `Registry` in `internal/settings` holds what the package state holds now: the rows (`SETTINGS_REGISTRY`, `settingRows`), the defaults (`settingsDefaults`), the schema tree and the file schema (`settings_json_schema`).
@@ -194,6 +212,9 @@ Shape:
 title: One clock comes from the root
 point: Logic reads the clock itself as a float of milliseconds, two ways, in many files. One now function, built at the composition root (cmd/orch, cmd/orchd) and passed in.
 proof: cd packages/orch-go && test "$(grep -rnE 'float64\(time\.Now\(\)' internal --include=*.go | grep -v _test.go | wc -l)" -le 1
+measure: grep -rnE 'float64\(time\.Now\(\)' packages/orch-go/internal --include=*.go | grep -v _test.go | wc -l
+from: 24
+to: 1
 
 ### cause: json-test
 title: The JSON value test asserts the real answer

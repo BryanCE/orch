@@ -11,6 +11,8 @@ subject: any
 - **Outer loop: one problem, one owner.** The line above names the subject of the lead. Each other problem in work has one owner agent, which runs the same two loops in its own tree. The owner first finds the fix that removes the most code and makes the wrong state impossible, and writes it as the table `go-port/factory/sites/<subject>.tsv`: one row per site with its decision and its owner.
 - **Inner loop: one small task.** A task is one owner of the table with its files. All tasks of a subject share one work tree, and each file has one owner, so no task waits for another. The owner edits its files and runs nothing. The lead runs `python3 go-port/factory/f.py verify <task>`: the compile, then vet and the tests of only the packages of the task. A failure goes back to the owner with its lines. The tool does not check the same files twice.
 - **Close.** When each task is verified: `python3 go-port/factory/f.py close`. It runs the one full `bun check` for the subject, lands it, lowers the baselines and commits. Then the lead names the next subject.
+- **Models.** The owner of a problem is an Opus agent, and only on Bryan's order. Each helper in its inner loop is haiku: it edits the files that the owner gives it and runs nothing.
+- **Commits.** Each landing through the gate is one commit. Nobody else commits.
 - The full check never runs for a task. A guard never runs in a cell. The page `bun factory` shows the two loops.
 
 ## How work runs

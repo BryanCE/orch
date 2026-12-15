@@ -709,7 +709,7 @@ def status():
     cells = sorted(path.name for path in CELLS.glob("*") if path.is_dir()) if CELLS.is_dir() else []
     lines.append(f"cells: {', '.join(cells) or 'none'}  (below {CELLS})")
     lines += [f"  {entry['at'][5:16]} {entry['event']:8} {entry['cause'] or ''} {entry.get('reason', '')}"[:150] for entry in events()[-5:]]
-    lines.append(f"commands: {TOOL} cell|run|rebase|land|park|report. A sub agent is haiku or sonnet. Work is a cause of the list, in its cell.")
+    lines.append(f"commands: {TOOL} cell|run|rebase|land|park|report. An owner of a problem is Opus on Bryan's order; a helper is haiku. Work is a cause of the list, in its cell. Bryan's page: bun factory (runs in his terminal; Ctrl+C stops it).")
     return "\n".join(lines)
 
 
@@ -890,7 +890,7 @@ def report():
                          [[entry["at"], entry["event"], entry["cause"] or "",
                            json.dumps({key: entry[key] for key in entry if key not in ("at", "event", "cause")})[:600]] for entry in reversed(history)])
     page = f"""<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="5"><title>Factory</title><style>{STYLE}</style>
-<h1>Factory: Go port</h1><p>Live: written {time.strftime('%H:%M:%S')}, and again each 5 seconds while the watcher runs (<code>bun factory</code> starts it).</p>
+<h1>Factory: Go port</h1><p>Written {time.strftime('%H:%M:%S')}. Live only while <code>bun factory</code> runs in your terminal; Ctrl+C there stops it.</p>
 {bars(list(progress(history)))}{headline(found, history)}{moving()}{loops(list(progress(history)))}{board()}
 <details open><summary>Findings of bun check on the checkout ({len(found)})</summary><pre>{html.escape(chr(10).join(found))}</pre></details>
 <details><summary>Causes and proofs</summary>{causes_table}</details>
@@ -902,27 +902,27 @@ def report():
 
 
 def show_report():
-    """Bryan's verb: write the page, start the watcher that keeps it live, and open it."""
+    """Bryan's verb: open the page, then keep it live from this terminal. Ctrl+C stops it. Nothing runs in the background."""
     report()
-    subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "watch"], start_new_session=True,
-                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL)
-    print(HERE / "report.html")
     shown = subprocess.run(["wslpath", "-w", HERE / "report.html"], capture_output=True, text=True).stdout.strip()
     if shown and shutil.which("explorer.exe"):
         subprocess.run(["explorer.exe", shown])
-
-
-def watch():
-    """Write the page each 5 seconds for 4 hours. A newer watcher takes the place of this one."""
     mark = ROOT / "watch.pid"
     mark.write_text(str(os.getpid()))
-    until = time.time() + 4 * 3600
-    while time.time() < until and mark.read_text() == str(os.getpid()):
-        try:
+    print(f"factory page: {HERE / 'report.html'}\nLive while this command runs. Ctrl+C stops it.")
+    try:
+        while mark.read_text() == str(os.getpid()):
+            history = events()
+            listed = list(progress(history))
+            done = sum(row["percent"] for row in listed) // max(len(listed), 1)
+            found = len(json.loads(BASE.read_text())["findings"]) if BASE.exists() else 0
+            editing = ", ".join(f"{name} {idle}s" for name, _, idle in activity() if idle < 120) or "no cell"
+            print(f"{time.strftime('%H:%M:%S')}  {done}% done  {found} findings  edited in the last 2 minutes: {editing}", flush=True)
+            time.sleep(5)
             report()
-        except Exception as problem:  # the page must not stop for one bad read of a file that an agent writes at this moment
-            (ROOT / "watch.error").write_text(repr(problem))
-        time.sleep(5)
+        print("A newer `bun factory` keeps the page live now. This one stops.")
+    except KeyboardInterrupt:
+        print("\nStopped. The page stays as written; it is not live now.")
 
 
 # ---------- hooks
@@ -1003,7 +1003,7 @@ def hook(event):
 
 
 def main(arguments):
-    verbs = {"status": 0, "measure": 0, "report": 0, "gate": 0, "prune": 0, "tasks": 0, "close": 0, "watch": 0, "verify": 1, "commit": 1, "hook": 1, "cell": 1, "rebase": 1, "land": 1, "park": 2, "run": 3}
+    verbs = {"status": 0, "measure": 0, "report": 0, "gate": 0, "prune": 0, "tasks": 0, "close": 0, "verify": 1, "commit": 1, "hook": 1, "cell": 1, "rebase": 1, "land": 1, "park": 2, "run": 3}
     if not arguments or arguments[0] not in verbs or len(arguments) - 1 < verbs[arguments[0]]:
         sys.exit(__doc__)
     verb, rest = arguments[0], arguments[1:]
@@ -1015,8 +1015,6 @@ def main(arguments):
         print(checkout_line())
     elif verb == "report":
         show_report()
-    elif verb == "watch":
-        watch()
     elif verb == "hook":
         hook(rest[0])
     elif verb == "cell":

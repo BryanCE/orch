@@ -35,10 +35,10 @@ type CatalogueDependencies struct {
 
 type catalogueQuery struct {
 	command string
-	binary  *string
+	binary  types.Null[string]
 	bin     string
 	argv    []string
-	stdin   *string
+	stdin   types.Null[string]
 }
 
 type modelCatalogue struct {
@@ -77,7 +77,7 @@ func (c *modelCatalogue) query(bin string, argv []string, stdin *string) catalog
 	if c.deps.BinaryStamp != nil {
 		stamp = c.deps.BinaryStamp(bin)
 	}
-	return catalogueQuery{command: command, binary: stamp, bin: bin, argv: append([]string{}, argv...), stdin: stdin}
+	return catalogueQuery{command: command, binary: optionalString(stamp), bin: bin, argv: append([]string{}, argv...), stdin: optionalString(stdin)}
 }
 
 func (c *modelCatalogue) cataloguesLocked() error {
@@ -107,10 +107,24 @@ func (c *modelCatalogue) cached(query catalogueQuery) (types.StoredCatalogue, bo
 		return types.StoredCatalogue{}, false, err
 	}
 	entry, ok := c.stored[query.command]
-	if !ok || !js.SameOptional(entry.Binary, query.binary) {
+	if !ok || !js.SameOptional(entry.Binary, stringFromOptional(query.binary)) {
 		return types.StoredCatalogue{}, false, nil
 	}
 	return entry, true, nil
+}
+
+func optionalString(value *string) types.Null[string] {
+	if value == nil {
+		return types.Null[string]{}
+	}
+	return types.Null[string]{Set: true, Value: *value}
+}
+
+func stringFromOptional(value types.Null[string]) *string {
+	if !value.Set {
+		return nil
+	}
+	return &value.Value
 }
 
 func (c *modelCatalogue) record(query catalogueQuery, binary *string, stdout string) error {
@@ -130,8 +144,8 @@ func (c *modelCatalogue) execute(ctx context.Context, query catalogueQuery) (str
 		return "", fmt.Errorf("model catalogue runner is required")
 	}
 	input := ""
-	if query.stdin != nil {
-		input = *query.stdin
+	if query.stdin.Set {
+		input = query.stdin.Value
 	}
 	commandCtx, cancel := context.WithTimeout(ctx, catalogueTimeout)
 	defer cancel()
@@ -184,12 +198,12 @@ func (c *modelCatalogue) startQuery(ctx context.Context, query catalogueQuery) <
 		}()
 		stdout, err := c.retry(ctx, query)
 		if err == nil {
-			_ = c.record(query, query.binary, stdout)
+			_ = c.record(query, stringFromOptional(query.binary), stdout)
 			return
 		}
 		answer, ok, cachedErr := c.cached(query)
 		if cachedErr == nil {
-			binary := query.binary
+			binary := stringFromOptional(query.binary)
 			if ok {
 				binary = answer.Binary
 				stdout = answer.Stdout
@@ -217,17 +231,17 @@ func (c *modelCatalogue) Read(bin string, argv []string, stdin *string) string {
 			c.deps.Logger.Warn("models.catalogue-failed", orchlog.Text("command", query.command), orchlog.Text("bin", query.bin), orchlog.Err(queryErr))
 		}
 		_, _ = fmt.Printf("  warning: %s failed; %s lists no models (%s)\n", query.command, query.bin, queryErr)
-		_ = c.record(query, query.binary, "")
+		_ = c.record(query, stringFromOptional(query.binary), "")
 		return ""
 	}
-	_ = c.record(query, query.binary, stdout)
+	_ = c.record(query, stringFromOptional(query.binary), stdout)
 	return stdout
 }
 
 // Warm reads a harness's catalogue into the store without blocking unrelated callers.
 func (c *modelCatalogue) Warm(ctx context.Context, bin string, argv []string, stdin *string) error {
 	query := c.query(bin, argv, stdin)
-	if query.binary == nil {
+	if !query.binary.Set {
 		return nil
 	}
 	if _, ok, err := c.cached(query); err == nil && ok {

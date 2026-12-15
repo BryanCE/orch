@@ -22,11 +22,11 @@ func NotifierRemediation(id string, command []string, declared *string) string {
 		install := shared.InstallCommand(&entry, host.IsNixOs(osName, func(path string) bool {
 			_, err := os.Stat(path)
 			return err == nil
-		}), types.HostOs(osName))
+		}), osName)
 		if install == nil {
 			return defaultRemediation
 		}
-		if osName == host.HostOsLinux && (os.Getenv("WSL_DISTRO_NAME") != "" || strings.Contains(strings.ToLower(osInfoRelease()), "microsoft") || strings.Contains(strings.ToLower(osInfoRelease()), "wsl")) {
+		if osName == types.HostOsLinux && (os.Getenv("WSL_DISTRO_NAME") != "" || strings.Contains(strings.ToLower(osInfoRelease()), "microsoft") || strings.Contains(strings.ToLower(osInfoRelease()), "wsl")) {
 			return "fix: install notify-send (`" + *install + "`) or ensure powershell.exe and wslpath are reachable"
 		}
 		return "fix: install notify-send (`" + *install + "`)"

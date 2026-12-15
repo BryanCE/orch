@@ -9,19 +9,12 @@ import (
 	"runtime"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
-)
-
-// HostOs is an operating system orch can be installed on.
-type HostOs string
-
-const (
-	HostOsLinux   HostOs = "linux"
-	HostOsWindows HostOs = "windows"
-	HostOsDarwin  HostOs = "darwin"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 )
 
 type Host struct {
-	Os  HostOs `json:"os"`
+	Os  orchd.HostOs `json:"os"`
 	Wsl bool   `json:"wsl"`
 }
 
@@ -48,19 +41,29 @@ func HostIdFrom(value string) (hostId, error) {
 }
 
 // isHostId reports whether a value is a non-blank string with no surrounding space.
-func isHostId(value any) bool {
-	s, ok := value.(string)
-	return ok && s != "" && js.Trim(s) == s
+func isHostId(value string) bool {
+	return value != "" && js.Trim(value) == value
+}
+
+// IsHostId reports whether a JSON value is a valid host id.
+func IsHostId(value orchd.JsonValue) bool {
+	text, ok := orchjson.JsonValueText(value)
+	return ok && isHostId(text)
 }
 
 // IsHostOs reports whether a value is one of the supported host operating systems.
-func IsHostOs(value any) bool {
-	s, ok := value.(string)
-	return ok && (s == "linux" || s == "windows" || s == "darwin")
+func IsHostOs(value orchd.JsonValue) bool {
+	text, ok := orchjson.JsonValueText(value)
+	return ok && IsHostOsName(orchd.HostOs(text))
+}
+
+// IsHostOsName reports whether value is a supported operating system name.
+func IsHostOsName(value orchd.HostOs) bool {
+	return value == orchd.HostOsLinux || value == orchd.HostOsWindows || value == orchd.HostOsDarwin
 }
 
 // HostOsCurrent returns the operating system for the current Go runtime.
-func HostOsCurrent() HostOs {
+func HostOsCurrent() orchd.HostOs {
 	os, _ := HostOsOf(NodePlatform(runtime.GOOS))
 	return os
 }
@@ -87,30 +90,30 @@ func NodeArch(goarch string) string {
 }
 
 // HostOsOf returns the host operating system for a runtime platform name.
-func HostOsOf(platform string) (HostOs, error) {
+func HostOsOf(platform string) (orchd.HostOs, error) {
 	switch platform {
 	case "win32":
-		return HostOsWindows, nil
+		return orchd.HostOsWindows, nil
 	case "darwin":
-		return HostOsDarwin, nil
+		return orchd.HostOsDarwin, nil
 	case "linux":
-		return HostOsLinux, nil
+		return orchd.HostOsLinux, nil
 	default:
 		return "", fmt.Errorf("unsupported host OS %s", platform)
 	}
 }
 
 // HostShell returns the argv prefix that runs one shell line on this host.
-func HostShellOf(os HostOs) shellArgv {
-	if os == HostOsWindows {
+func HostShellOf(os orchd.HostOs) shellArgv {
+	if os == orchd.HostOsWindows {
 		return shellArgv{"cmd.exe", "/d", "/s", "/c"}
 	}
 	return shellArgv{"sh", "-c"}
 }
 
 // HostShellDialectOf returns the dialect of the shell HostShellOf runs.
-func HostShellDialectOf(os HostOs) HostShellDialect {
-	if os == HostOsWindows {
+func HostShellDialectOf(os orchd.HostOs) HostShellDialect {
+	if os == orchd.HostOsWindows {
 		return HostShellDialectCmd
 	}
 	return HostShellDialectPosix
@@ -138,11 +141,11 @@ func IsWsl(release, wslDistro string) bool {
 }
 
 // IsNixOs reports whether Linux has the NixOS marker.
-func IsNixOs(os HostOs, exists func(string) bool) bool {
-	return os == HostOsLinux && exists("/etc/NIXOS")
+func IsNixOs(os orchd.HostOs, exists func(string) bool) bool {
+	return os == orchd.HostOsLinux && exists("/etc/NIXOS")
 }
 
 // DetectHost returns the host operating system and whether it is WSL.
-func DetectHost(os HostOs, release, wslDistro string) Host {
+func DetectHost(os orchd.HostOs, release, wslDistro string) Host {
 	return Host{Os: os, Wsl: IsWsl(release, wslDistro)}
 }

@@ -53,19 +53,7 @@ func checkBackendsOf(reports []types.DoctorBackendReport) *[]orchd.CheckBackend 
 	if reports == nil {
 		return nil
 	}
-	backends := make([]orchd.CheckBackend, len(reports))
-	for index, report := range reports {
-		backends[index].Active = report.Active
-		backends[index].Detected = report.Detected
-		backends[index].Enabled = report.Enabled
-		backends[index].Id = report.ID
-		backends[index].InsideSession = report.InsideSession
-		if report.Roles != nil {
-			backends[index].Roles = report.Roles
-		}
-		backends[index].Space = report.Space
-	}
-	return &backends
+	return &reports
 }
 
 // checkFixOf is the fix one check offers, nil when it offers none.
@@ -222,23 +210,23 @@ type backendInstaller interface {
 }
 
 // MachineHandlers builds the machine methods over `state`.
-func MachineHandlers(state *server.DaemonState) machineHandlerSet {
+func MachineHandlers(state *server.DaemonState, facts launch.HostFacts) machineHandlerSet {
 	return machineHandlerSet{
 		Doctor: func(ctx context.Context, params wire.DoctorParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.DoctorResult, error) {
 			return doctorRun(ctx, state, params)
 		},
 		SetupPrerequisites: func(ctx context.Context, params wire.SetupPrerequisitesParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.SetupPrerequisitesResult, error) {
-			return launch.SetupPrerequisites(ctx, state.Backends, os.Getenv, state.PackageRoot(), state.Presence, params)
+			return launch.SetupPrerequisites(facts, ctx, state.Backends, os.Getenv, state.PackageRoot(), state.Presence, params)
 		},
 		SetupInstall: func(ctx context.Context, params wire.SetupInstallParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.SetupInstallResult, error) {
-			return launch.SetupInstall(ctx, state.Backends, os.Getenv, state.PackageRoot(), state.Presence, state.Services.Logger, params, run.Exec)
+			return launch.SetupInstall(facts, ctx, state.Backends, os.Getenv, state.PackageRoot(), state.Presence, state.Services.Logger, params, run.Exec)
 		},
 		SetupIntegrate: func(ctx context.Context, params wire.SetupIntegrateParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.SetupIntegrateResult, error) {
-			return launch.SetupIntegrate(ctx, state.Backends, os.Getenv, state.Services, state.Presence, params, state.PackageRoot())
+			return launch.SetupIntegrate(facts, ctx, state.Backends, os.Getenv, state.Services, state.Presence, params, state.PackageRoot())
 		},
 		NotifierProbe: func(ctx context.Context, params wire.NotifierProbeParams, _ types.RpcEventEmitter, request types.RpcRequestContext) (wire.NotifierProbeResult, error) {
 			if params.Host != nil {
-				answer, err := forwardTo[wire.NotifierProbeResult](ctx, state, request, *params.Host, "notifier-probe", wire.NotifierProbeParams{Host: nil})
+				answer, err := forwardTo(ctx, state, request, *params.Host, wire.NotifierProbeCall(wire.NotifierProbeParams{Host: nil}))
 				if err != nil {
 					return wire.NotifierProbeResult{}, err
 				}

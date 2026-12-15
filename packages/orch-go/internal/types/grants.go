@@ -10,6 +10,8 @@ type GuardSigner struct {
 	Kind    SignerKind `json:"kind"`
 	KeyName string     `json:"keyName"`
 }
+type GuardChallenge = orchd.GrantChallengeResult
+
 type SigningStep struct {
 	State     string        `json:"state"`
 	RequestID string        `json:"requestId,omitempty"`
@@ -32,7 +34,7 @@ type GrantLayerGuard interface {
 	Spend(ctx context.Context, action GrantAction, by *string) (bool, error)
 	Approve(ctx context.Context, id string) (float64, error)
 	Deny(ctx context.Context, id string) error
-	Challenge(ctx context.Context, id string) (orchd.GrantChallengeResult, error)
+	Challenge(ctx context.Context, id string) (GuardChallenge, error)
 	ApproveSigned(ctx context.Context, id, nonce, signature string) (float64, error)
 }
 type Guard interface {

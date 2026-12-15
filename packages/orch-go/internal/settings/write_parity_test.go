@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/runtime"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -28,7 +29,7 @@ func TestSettingsWriteParity(t *testing.T) {
 			case "WriteSettingsPreferredModels":
 				err = WriteSettingsPreferredModels(ctx, manager, parity.Arg[map[types.AdapterId][]string](t, call, 1))
 			case "WriteSettingsValue":
-				err = WriteSettingsValue(ctx, manager, parity.Arg[string](t, call, 1), parity.Arg[any](t, call, 2))
+				err = WriteSettingsValue(ctx, manager, parity.Arg[string](t, call, 1), parity.Arg[orchd.JsonValue](t, call, 2))
 			case "ApplySettingsRepairs":
 				err = ApplySettingsRepairs(ctx, manager, parity.Arg[[]types.SettingsRepair](t, call, 1))
 			case "ClearSettingsValue":

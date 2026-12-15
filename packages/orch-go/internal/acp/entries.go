@@ -7,7 +7,6 @@ import (
 	"sync"
 
 	acpgo "github.com/BryanCE/orch/packages/acp-go"
-	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -16,7 +15,7 @@ import (
 type pendingMessage struct {
 	role      orchd.SessionViewEntryRole
 	text      string
-	messageID *string
+	messageID types.Null[string]
 }
 
 // toolState is what the builder remembers of a tool call between its updates.
@@ -40,12 +39,15 @@ func newAcpEntryBuilder() *entryBuilder {
 }
 
 // messageIDOf turns the id of a chunk into the text the builder compares.
-func messageIDOf(id *acpgo.MessageId) *string {
+func messageIDOf(id *acpgo.MessageId) types.Null[string] {
 	if id == nil {
-		return nil
+		return types.Null[string]{}
 	}
-	text := string(*id)
-	return &text
+	return types.Null[string]{Set: true, Value: string(*id)}
+}
+
+func sameMessageID(a, b types.Null[string]) bool {
+	return a.Set == b.Set && (!a.Set || a.Value == b.Value)
 }
 
 // rawText is a raw JSON value as text: a string as itself, anything else as compact JSON, and an
@@ -87,10 +89,11 @@ func (b *entryBuilder) Flush() []orchd.SessionViewEntry {
 func (b *entryBuilder) chunk(role orchd.SessionViewEntryRole, chunk acpgo.ContentChunk) []orchd.SessionViewEntry {
 	messageID := messageIDOf(chunk.MessageID)
 	var entries []orchd.SessionViewEntry
-	if b.pending != nil && (b.pending.role != role || !js.SameOptional(b.pending.messageID, messageID)) {
+	if b.pending != nil && (b.pending.role != role || !sameMessageID(b.pending.messageID, messageID)) {
 		entries = b.flush()
 	}
-	if block, ok := chunk.Content.(acpgo.TextContent); ok {
+	switch block := chunk.Content.(type) {
+	case acpgo.TextContent:
 		if b.pending == nil {
 			b.pending = &pendingMessage{role: role, text: block.Text, messageID: messageID}
 		} else {
@@ -137,8 +140,10 @@ func (b *entryBuilder) toolUpdate(entries []orchd.SessionViewEntry, update acpgo
 	}
 	var texts []string
 	for _, item := range tool.content {
-		if content, ok := item.(acpgo.ContentToolCallContent); ok {
-			if block, ok := content.Content.Content.(acpgo.TextContent); ok {
+		switch content := item.(type) {
+		case acpgo.ContentToolCallContent:
+			switch block := content.Content.Content.(type) {
+			case acpgo.TextContent:
 				texts = append(texts, block.Text)
 			}
 		}

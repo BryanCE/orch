@@ -8,7 +8,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
-	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 func sortedSetValues(values map[string]struct{}) []string {
@@ -54,12 +53,12 @@ func TestOptionsParity(t *testing.T) {
 					Caller   *struct {
 						ID      *string `json:"id"`
 						Ceiling *string `json:"ceiling"`
-						Kind    string  `json:"kind"`
+						Kind    orchd.CallerKind `json:"kind"`
 					} `json:"caller"`
 				}](t, call, 1)
 				options := fleetScope{All: input.All, Only: stringSet(input.Only), Hide: stringSet(input.Hide), AgentKey: input.AgentKey, Space: input.Space}
 				if input.Caller != nil {
-					options.Caller = &CallerScope{ID: input.Caller.ID, Ceiling: input.Caller.Ceiling, Kind: types.CallerKind(input.Caller.Kind)}
+					options.Caller = &CallerScope{ID: input.Caller.ID, Ceiling: input.Caller.Ceiling, Kind: input.Caller.Kind}
 				}
 				parity.Same(t, call, ScopeFleetRows(parity.Arg[[]orchd.StatusRow](t, call, 0), options))
 			case "ownsLiveWorker":

@@ -1,12 +1,19 @@
 package types
 
 import (
-	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"encoding/json"
 	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 )
 
 func TestHostParity(t *testing.T) {
 	for _, c := range parity.Calls(t, "scripts/parity/types/host.ts") {
-		parity.Same(t, c, IsHostId(parity.Arg[any](t, c, 0)))
+		var value orchd.JsonValue
+		if err := json.Unmarshal(c.Args[0], &value); err != nil {
+			t.Fatal(err)
+		}
+		parity.Same(t, c, IsHostId(value))
 	}
 }

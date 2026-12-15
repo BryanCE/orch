@@ -203,7 +203,7 @@ func CmdTile(ctx context.Context, services types.Services, args []string) error 
 		Cwd:    directory,
 	}
 	if worktree != nil {
-		params.Worktree = &orchd.SpawnWorktree{Provider: orchd.WorktreeProvider(worktree.Provider)}
+		params.Worktree = &orchd.SpawnWorktree{Provider: worktree.Provider}
 	}
 	budget := LaunchBudgetMs(settings, 1, worktree != nil)
 	result, err := launchResponse(ctx, services, wire.TileCall(params), budget)

@@ -51,13 +51,7 @@ type WorkerPolicy struct {
 	CompactAtTokens CompactionTable `json:"compactAtTokens"`
 	ReadOnly        *ReadOnly       `json:"readOnly"`
 }
-type CallerKind string
-
-const (
-	CallerKindOperator CallerKind = "operator"
-	CallerKindSession  CallerKind = "session"
-	CallerKindAgent    CallerKind = "agent"
-)
+type CallerKind = orchd.CallerKind
 
 type CloseAuthority struct {
 	Kind    string `json:"kind"`

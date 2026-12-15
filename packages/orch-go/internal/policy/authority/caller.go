@@ -24,11 +24,11 @@ func CallerKindOf(ctx context.Context, db *store.Store, credential orchd.Caller)
 			return "", err
 		}
 		if row != nil && row.ClaimedAt != nil && row.SessionToken != nil && session != nil && session.SessionId != nil && *row.SessionToken == *session.SessionId {
-			return types.CallerKindAgent, nil
+			return orchd.CallerKindAgent, nil
 		}
 	}
 	if session != nil || id != nil {
-		return types.CallerKindSession, nil
+		return orchd.CallerKindSession, nil
 	}
 	self, err := selfid.SelfIdentityOf(ctx, db, credential)
 	if err != nil {
@@ -43,7 +43,7 @@ func CallerKindOf(ctx context.Context, db *store.Store, credential orchd.Caller)
 			return row.Kind, nil
 		}
 	}
-	return types.CallerKindSession, nil
+	return orchd.CallerKindSession, nil
 }
 
 // RequireOperator returns an error unless the caller is the operator, the human's own terminal.
@@ -52,7 +52,7 @@ func RequireOperator(ctx context.Context, db *store.Store, credential orchd.Call
 	if err != nil {
 		return err
 	}
-	if kind != types.CallerKindOperator {
+	if kind != orchd.CallerKindOperator {
 		return fmt.Errorf("%s is the human's to run, from their own terminal.", act)
 	}
 	return nil

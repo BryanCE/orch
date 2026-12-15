@@ -49,7 +49,7 @@ type LinkedHost struct {
 func (s *Store) BindHostName(ctx context.Context, name string, host orchd.HostIdentity, now int64) (hostBinding, error) {
 	binding := hostBinding{Kind: "bound"}
 	err := s.Atomically(ctx, func(ctx context.Context) error {
-		bound, found, err := queryRow(ctx, s.db, "SELECT host_id FROM host_names WHERE name = ?", []any{name}, scanValue[orchd.HostId])
+		bound, found, err := queryRow(ctx, s.db, stmt("SELECT host_id FROM host_names WHERE name = ?", name), scanValue[orchd.HostId])
 		if err != nil {
 			return err
 		}
@@ -70,7 +70,7 @@ func (s *Store) BindHostName(ctx context.Context, name string, host orchd.HostId
 
 // HostIDOfName returns the host id a settings name is bound to, or null before that host first answered.
 func (s *Store) HostIDOfName(ctx context.Context, name string) (*orchd.HostId, error) {
-	id, found, err := queryRow(ctx, s.db, "SELECT host_id FROM host_names WHERE name = ?", []any{name}, scanValue[orchd.HostId])
+	id, found, err := queryRow(ctx, s.db, stmt("SELECT host_id FROM host_names WHERE name = ?", name), scanValue[orchd.HostId])
 	if err != nil || !found {
 		return nil, err
 	}
@@ -85,7 +85,7 @@ func (s *Store) UnbindHostName(ctx context.Context, name string) error {
 
 // HostEventCursor returns this orchd's place in a host's event log, or null when it holds none.
 func (s *Store) HostEventCursor(ctx context.Context, hostID orchd.HostId) (*orchd.EventLogPlace, error) {
-	cursor, found, err := queryRow(ctx, s.db, "SELECT seq, log FROM host_event_cursors WHERE host_id = ?", []any{hostID}, func(scan func(dest ...any) error) (orchd.EventLogPlace, error) {
+	cursor, found, err := queryRow(ctx, s.db, stmt("SELECT seq, log FROM host_event_cursors WHERE host_id = ?", hostID), func(scan func(dest ...any) error) (orchd.EventLogPlace, error) {
 		var cursor orchd.EventLogPlace
 		err := scan(&cursor.Seq, &cursor.Log)
 		return cursor, err
@@ -109,7 +109,7 @@ func (s *Store) ForgetHostEventCursor(ctx context.Context, hostID orchd.HostId) 
 }
 
 func closeOpenLink(ctx context.Context, tx queryer, hostID orchd.HostId, at int64) error {
-	since, found, err := queryRow(ctx, tx, "SELECT since FROM host_links WHERE host_id = ? AND until IS NULL", []any{hostID}, scanValue[int64])
+	since, found, err := queryRow(ctx, tx, stmt("SELECT since FROM host_links WHERE host_id = ? AND until IS NULL", hostID), scanValue[int64])
 	if err != nil {
 		return err
 	}
@@ -132,7 +132,7 @@ func (s *Store) OpenHostLink(ctx context.Context, hostID orchd.HostId, now int64
 		if err := closeOpenLink(ctx, s.db, hostID, now); err != nil {
 			return err
 		}
-		since, found, err := queryRow(ctx, s.db, "SELECT until FROM host_links WHERE host_id = ? ORDER BY since DESC LIMIT 1", []any{hostID}, scanValue[sql.NullInt64])
+		since, found, err := queryRow(ctx, s.db, stmt("SELECT until FROM host_links WHERE host_id = ? ORDER BY since DESC LIMIT 1", hostID), scanValue[sql.NullInt64])
 		if err != nil {
 			return err
 		}
@@ -165,7 +165,7 @@ func (s *Store) CloseOrphanedHostLinks(ctx context.Context) error {
 			id       orchd.HostId
 			lastSeen int64
 		}
-		links, err := queryRows(ctx, s.db, "SELECT host_id, last_seen FROM host_links WHERE until IS NULL", nil, func(scan func(dest ...any) error) (openLink, error) {
+		links, err := queryRows(ctx, s.db, stmt("SELECT host_id, last_seen FROM host_links WHERE until IS NULL"), func(scan func(dest ...any) error) (openLink, error) {
 			var link openLink
 			err := scan(&link.id, &link.lastSeen)
 			return link, err
@@ -200,7 +200,7 @@ func (s *Store) EnsureHostPlexer(ctx context.Context, hostID orchd.HostId, plexe
 		return fmt.Errorf("host plexer version must not be empty")
 	}
 	return s.Atomically(ctx, func(ctx context.Context) error {
-		current, found, err := queryRow(ctx, s.db, "SELECT since, version FROM host_plexers WHERE host_id = ? AND plexer_id = ? AND until IS NULL", []any{hostID, plexerID}, func(scan func(dest ...any) error) (struct {
+		current, found, err := queryRow(ctx, s.db, stmt("SELECT since, version FROM host_plexers WHERE host_id = ? AND plexer_id = ? AND until IS NULL", hostID, plexerID), func(scan func(dest ...any) error) (struct {
 			since   int64
 			version string
 		}, error) {
@@ -250,14 +250,14 @@ func (s *Store) HostPlexers(ctx context.Context, hostID *orchd.HostId, plexerID 
 		query += " WHERE " + strings.Join(conditions, " AND ")
 	}
 	query += " ORDER BY host_id, plexer_id, since"
-	return queryRecords(ctx, s.db, query, args, ScanHostPlexers, func(row HostPlexersRow) (hostPlexerRecord, error) {
+	return queryRecords(ctx, s.db, stmt(query, args...), ScanHostPlexers, func(row HostPlexersRow) (hostPlexerRecord, error) {
 		return hostPlexerRecord{HostID: row.HostID, PlexerID: row.PlexerID, Since: row.Since, Until: row.Until, Version: row.Version}, nil
 	})
 }
 
 // LatestHostLink returns the latest recorded link for a host, or null if none exists.
 func (s *Store) LatestHostLink(ctx context.Context, hostID orchd.HostId) (*hostLinkRecord, error) {
-	return queryRecord(ctx, s.db, "SELECT since, until, last_seen FROM host_links WHERE host_id = ? ORDER BY since DESC LIMIT 1", []any{hostID}, func(scan func(dest ...any) error) (hostLinkRecord, error) {
+	return queryRecord(ctx, s.db, stmt("SELECT since, until, last_seen FROM host_links WHERE host_id = ? ORDER BY since DESC LIMIT 1", hostID), func(scan func(dest ...any) error) (hostLinkRecord, error) {
 		var link hostLinkRecord
 		err := scan(&link.Since, &link.Until, &link.LastSeen)
 		return link, err
@@ -283,7 +283,7 @@ func (s *Store) LinkedHosts(ctx context.Context) (map[orchd.HostId]LinkedHost, e
 
 // linkedHostsOf reads every linked host by id.
 func linkedHostsOf(ctx context.Context, q queryer) (map[orchd.HostId]LinkedHost, error) {
-	rows, err := queryRows(ctx, q, "SELECT host_id, name FROM host_names", nil, func(scan func(dest ...any) error) (LinkedHost, error) {
+	rows, err := queryRows(ctx, q, stmt("SELECT host_id, name FROM host_names"), func(scan func(dest ...any) error) (LinkedHost, error) {
 		var host LinkedHost
 		err := scan(&host.ID, &host.Name)
 		return host, err

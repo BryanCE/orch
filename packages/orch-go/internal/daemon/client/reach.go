@@ -197,7 +197,7 @@ func orchdRecord(line string) *orchd.LogRecord {
 	if json.Unmarshal([]byte(line), &record) != nil {
 		return nil
 	}
-	if record.Proc != orchd.LogRecordProc(types.LogProcOrchd) || !record.Level.Valid() || record.Event == "" {
+	if record.Proc != orchd.Orchd || !record.Level.Valid() || record.Event == "" {
 		return nil
 	}
 	return &record

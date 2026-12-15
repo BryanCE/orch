@@ -51,8 +51,8 @@ func ContextOf(state *server.DaemonState, project string, socket *string) Doctor
 
 // lookupOnPath finds an executable on this machine's PATH.
 func lookupOnPath(name string) *string {
-	found := util.BinaryPath(os.Getenv, name, string(host.HostOsCurrent()))
-	if found == "" {
+	found, exists := util.BinaryPath(os.Getenv, name, string(host.HostOsCurrent()))
+	if !exists {
 		return nil
 	}
 	return &found

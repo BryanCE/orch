@@ -1,0 +1,17 @@
+{
+  "root": "/tmp/claude-1000/s/256241897944/scratchpad/factory",
+  "gated": ["packages"],
+  "kept": [".git", "node_modules", "target", ".turbo"],
+  "skipped": ["*Facts.bend", "*.mine"],
+  "frozen": [
+    "packages/orch-go/tools/*",
+    "packages/orch-go/.golangci.yml",
+    "packages/orch/scripts/check-*.ts"
+  ],
+  "check": ["bun", "check"],
+  "gate_dir": "packages/orch-go",
+  "check_timeout_s": 1200,
+  "install": ["bun", "install"],
+  "agent_models": ["haiku", "sonnet"],
+  "spawn_models_banned": "fable|mythos|opus"
+}

@@ -6,7 +6,6 @@ import (
 	"math"
 	"time"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/agentstate"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -67,7 +66,7 @@ func lockStateOf(ctx context.Context, book *presence.Book, agent string) (*orchd
 	if err != nil {
 		return nil, err
 	}
-	if entry == nil || entry.Status == nil || !agentstate.IsAgentState(orchd.AgentState(entry.Status.State)) {
+	if entry == nil || entry.Status == nil || !orchd.AgentState(entry.Status.State).Valid() {
 		return nil, nil
 	}
 	state := orchd.AgentState(entry.Status.State)

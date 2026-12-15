@@ -35,8 +35,17 @@ func (fakeHarness) ExtractResult(context.Context, types.ResultExtractionInput) (
 func newTestBackend(reply func(run.Command) ([]byte, error)) (*TmuxBackend, *run.Recorder) {
 	recorder := &run.Recorder{Reply: reply}
 	env := map[string]string{"TMUX": "/tmp/tmux-1000/default,1,0", "TMUX_PANE": "%0"}
-	backend := tmuxBackendOf(tmuxDepsOf(recorder.Run, func(name string) string { return env[name] }, time.Now, func(types.ToolExecRecord) {}))
+	backend := testBackend(recorder.Run, func(name string) string { return env[name] })
 	return backend, recorder
+}
+
+func testBackend(runner run.Runner, getenv func(string) string) *TmuxBackend {
+	observe := func(types.ToolExecRecord) {}
+	now := time.Now
+	homeExec := func(ctx context.Context, args []string) (string, error) {
+		return execTmux(ctx, runner, observe, now, args)
+	}
+	return tmuxBackendOf(runner, getenv, homeExec, observe, now)
 }
 
 func replyWith(output string) func(run.Command) ([]byte, error) {
@@ -81,7 +90,7 @@ func TestForegroundReadsShellPidAndCommand(t *testing.T) {
 func TestPlacementOpenSplitsTargetWithSortedEnv(t *testing.T) {
 	backend, recorder := newTestBackend(replyWith("%7\n"))
 	target := tmuxHandle("%1")
-	right := types.BackendSplitRight
+	right := orchd.PaneActionMoveSplitRight
 	got, err := (*backend.Placement()).Open(context.Background(), types.PlacementRequest[tmuxHandle]{
 		Cwd:          "/work",
 		Split:        &right,
@@ -198,12 +207,12 @@ func TestSpaceHomeCreateNamesSessionFromSubject(t *testing.T) {
 func TestSpaceHomeListUsesInjectedHomeExec(t *testing.T) {
 	recorder := &run.Recorder{}
 	var asked []string
-	deps := tmuxDepsOf(recorder.Run, func(string) string { return "" }, time.Now, func(types.ToolExecRecord) {})
-	deps.HomeExec = func(_ context.Context, args []string) (string, error) {
+	observe := func(types.ToolExecRecord) {}
+	homeExec := func(_ context.Context, args []string) (string, error) {
 		asked = args
 		return "alpha\n\nbeta\n", nil
 	}
-	backend := tmuxBackendOf(deps)
+	backend := tmuxBackendOf(recorder.Run, func(string) string { return "" }, homeExec, observe, time.Now)
 	homes, err := (*backend.SpaceHome()).List(context.Background())
 	if err != nil {
 		t.Fatal(err)
@@ -217,8 +226,8 @@ func TestSpaceHomeListUsesInjectedHomeExec(t *testing.T) {
 }
 
 func TestIsInsideSessionReadsTmuxVariable(t *testing.T) {
-	inside := tmuxBackendOf(tmuxDepsOf(nil, func(name string) string { return map[string]string{"TMUX": "/s,1,0"}[name] }, time.Now, func(types.ToolExecRecord) {}))
-	outside := tmuxBackendOf(tmuxDepsOf(nil, func(string) string { return "" }, time.Now, func(types.ToolExecRecord) {}))
+	inside := testBackend(nil, func(name string) string { return map[string]string{"TMUX": "/s,1,0"}[name] })
+	outside := testBackend(nil, func(string) string { return "" })
 	if !inside.IsInsideSession() || outside.IsInsideSession() {
 		t.Fatal("IsInsideSession did not read TMUX")
 	}

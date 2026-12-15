@@ -79,7 +79,7 @@ func trimmedText(value *string) *string {
 	if value == nil {
 		return nil
 	}
-	return text.TextValue(*value)
+	return text.TextString(*value)
 }
 
 func eventSpace(event View) string {
@@ -115,7 +115,7 @@ func transitionSummary(event View) string {
 		if last := trimmedText(event.LastText); last != nil {
 			return *last
 		}
-		if trimmed := text.TextValue(task); trimmed != nil {
+		if trimmed := text.TextString(task); trimmed != nil {
 			return *trimmed
 		}
 		return "state changed"
@@ -229,23 +229,30 @@ func NotificationText(event View, colorize bool, summaryChars int) Text {
 // notificationPayload is the structured form of the canonical notification text and event metadata.
 // Its fields are in the order the payload is written.
 type notificationPayload struct {
-	Title      string   `json:"title"`
-	Body       string   `json:"body"`
-	Space      string   `json:"space"`
-	SpaceColor string   `json:"spaceColor"`
-	Host       string   `json:"host"`
-	Key        string   `json:"key"`
-	Agent      string   `json:"agent"`
-	Name       *string  `json:"name"`
-	Tab        *string  `json:"tab"`
-	Model      *string  `json:"model"`
-	OldState   *string  `json:"oldState"`
-	NewState   string   `json:"newState"`
-	Seq        *float64 `json:"seq"`
-	Task       *string  `json:"task"`
-	Cost       *float64 `json:"cost"`
-	Ts         string   `json:"ts"`
-	LastError  *string  `json:"lastError"`
+	Title      string              `json:"title"`
+	Body       string              `json:"body"`
+	Space      string              `json:"space"`
+	SpaceColor string              `json:"spaceColor"`
+	Host       string              `json:"host"`
+	Key        string              `json:"key"`
+	Agent      string              `json:"agent"`
+	Name       types.Null[string]  `json:"name"`
+	Tab        types.Null[string]  `json:"tab"`
+	Model      types.Null[string]  `json:"model"`
+	OldState   types.Null[string]  `json:"oldState"`
+	NewState   string              `json:"newState"`
+	Seq        types.Null[float64] `json:"seq"`
+	Task       types.Null[string]  `json:"task"`
+	Cost       types.Null[float64] `json:"cost"`
+	Ts         string              `json:"ts"`
+	LastError  types.Null[string]  `json:"lastError"`
+}
+
+func payloadValue[T any](value *T) types.Null[T] {
+	if value == nil {
+		return types.Null[T]{}
+	}
+	return types.Null[T]{Set: true, Value: *value}
 }
 
 // Payload builds the canonical structured payload consumed by non-text sinks, as JSON.
@@ -260,16 +267,16 @@ func Payload(event View, summaryChars int) string {
 		Host:       event.Host.Name,
 		Key:        event.Key,
 		Agent:      eventAgent(event, space),
-		Name:       event.Name,
-		Tab:        event.Tab,
-		Model:      event.Model,
-		OldState:   event.OldState,
+		Name:       payloadValue(event.Name),
+		Tab:        payloadValue(event.Tab),
+		Model:      payloadValue(event.Model),
+		OldState:   payloadValue(event.OldState),
 		NewState:   event.NewState,
-		Seq:        event.Seq,
-		Task:       event.Task,
-		Cost:       event.Cost,
+		Seq:        payloadValue(event.Seq),
+		Task:       payloadValue(event.Task),
+		Cost:       payloadValue(event.Cost),
 		Ts:         event.Ts,
-		LastError:  event.LastError,
+		LastError:  payloadValue(event.LastError),
 	}, false)
 	if err != nil {
 		return ""

@@ -17,21 +17,17 @@ func TestOrcaHudParity(t *testing.T) {
 			paneID := parity.Arg[*string](t, call, 1)
 			state := parity.Arg[string](t, call, 2)
 			asked := []string{}
-			hud := createOrcaHud(orcaHudDeps{
-				ShellPIDOf: func(context.Context, string) (*int64, error) {
-					asked = append(asked, "shell")
-					pid := int64(42)
-					return &pid, nil
-				},
-				TTYOf: func(int) *string {
-					asked = append(asked, "tty")
-					tty := "/dev/pts/7"
-					return &tty
-				},
-				WriteTTY: func(tty, frame string) error {
-					asked = append(asked, "write:"+tty+":"+frame)
-					return nil
-				},
+			hud := createOrcaHud(func(context.Context, string) (*int64, error) {
+				asked = append(asked, "shell")
+				pid := int64(42)
+				return &pid, nil
+			}, func(int) *string {
+				asked = append(asked, "tty")
+				tty := "/dev/pts/7"
+				return &tty
+			}, func(tty, frame string) error {
+				asked = append(asked, "write:"+tty+":"+frame)
+				return nil
 			})
 			hud.CreatePaneStatusReporter(context.Background(), nil, id, paneID)(types.PaneStatusSnapshot{State: state})
 			parity.Same(t, call, struct {
@@ -39,7 +35,7 @@ func TestOrcaHudParity(t *testing.T) {
 				Asked     []string `json:"asked"`
 			}{HudActive: hud.HudActive(context.Background(), nil, id), Asked: asked})
 		case "readLabels":
-			result := <-createOrcaHud(orcaHudDeps{}).ReadLabels(context.Background(), func(orchd.PaneLabels) {})
+			result := <-createOrcaHud(nil, nil, nil).ReadLabels(context.Background(), func(orchd.PaneLabels) {})
 			parity.Same(t, call, result)
 		default:
 			t.Fatalf("unknown parity function %q", call.Fn)

@@ -109,7 +109,7 @@ func TestSpawnRegistrationParity(t *testing.T) {
 	if _, err := RegisterSpawnedAgent(ctx, goStore, types.SpawnRegistration{
 		Form: types.FormIdTui, Key: "agent-one", HarnessID: "claude", BackendID: ptrTo("tmux"), Placed: true, Handle: ptrTo("%1"),
 		Cwd: "/work/one", Project: ptrTo("/work/one-proj"), Name: "one", Space: ptrTo("space-a"), Model: "opus", Thinking: ptrTo(types.ThinkingLevel("high")),
-		Extension: ptrTo("pi-ext"), Worktree: &types.AgentWorktree{Path: "/work/one-wt", Branch: "one-branch", Base: "main", Provider: types.WorktreeProviderIdGit},
+		Extension: ptrTo("pi-ext"), Worktree: &types.AgentWorktree{Path: "/work/one-wt", Branch: "one-branch", Base: "main", Provider: orchd.Git},
 		ReadOnly: &types.ReadOnly{Out: ptrTo("/work/out-one")}, Worker: true, Lane: ptrTo(types.Lane("build")),
 		Origin: &types.AgentOrigin{AskedBy: types.HostId(hostB.Id), Spawner: nil}, Process: orchd.HostedProcess{Host: here.Id, Pid: 4242, StartToken: ptrTo("tok-1")}, Now: ptrTo(10.0),
 	}); err != nil {

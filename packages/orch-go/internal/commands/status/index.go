@@ -3,7 +3,9 @@ package status
 import (
 	"context"
 	"errors"
+	"io"
 	"os"
+	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
@@ -86,17 +88,15 @@ func writeCapacityStatus(ctx context.Context, services types.Services, options s
 		return err
 	}
 	if options.JSON {
-		_, _ = commands.Stdout.Write([]byte(orchjson.Text(orchd.StatusCapacityOutput{
+		return writeStdout(orchjson.Text(orchd.StatusCapacityOutput{
 			Capacity: output.Capacity,
 			Memory: orchd.StatusMemory{
 				AvailableMb: float64(output.Memory.AvailableMb),
 				FloorMb:     float64(output.Memory.FloorMb),
 			},
-		}, true) + "\n"))
-	} else {
-		_, _ = commands.Stdout.Write([]byte(output.Line + "\n"))
+		}, true) + "\n")
 	}
-	return nil
+	return writeStdout(output.Line + "\n")
 }
 
 func writeStatusRows(ctx context.Context, services types.Services, options statusOptions, caller CallerScope, orchID *string) error {
@@ -109,8 +109,7 @@ func writeStatusRows(ctx context.Context, services types.Services, options statu
 		return err
 	}
 	if options.JSON {
-		_, _ = commands.Stdout.Write([]byte(statusJSONText(result.Names, result.Rows, options.Hide.Columns) + "\n"))
-		return nil
+		return writeStdout(statusJSONText(result.Names, result.Rows, options.Hide.Columns) + "\n")
 	}
 	settings, err := services.Settings.CurrentOrNull()
 	if err != nil {
@@ -125,13 +124,28 @@ func writeStatusRows(ctx context.Context, services types.Services, options statu
 		footer = &output.Line
 	}
 	if shouldShowNoRows(options, result.Rows, caller.ID) {
-		_, _ = commands.Stdout.Write([]byte(FormatNoRowsMessage(noRowsInfo{OtherLive: result.OtherLive, Roots: result.Roots})))
+		if err := writeStdout(FormatNoRowsMessage(noRowsInfo{OtherLive: result.OtherLive, Roots: result.Roots})); err != nil {
+			return err
+		}
 	} else {
-		table := FormatStatusTable(result.FleetStatus, statusTableOptions{All: options.All, Host: result.Host, CallerId: caller.ID, Human: options.Human, Columns: columnNames(options.Hide.Columns)})
-		_, _ = commands.Stdout.Write([]byte(table + "\n"))
+		table := FormatStatusTable(result.FleetStatus, statusTableOptions{All: options.All, Host: result.Host, CallerId: caller.ID, Human: options.Human, Columns: columnNames(options.Hide.Columns), Now: float64(time.Now().UnixMilli())})
+		if err := writeStdout(table + "\n"); err != nil {
+			return err
+		}
 	}
 	if footer != nil {
-		_, _ = commands.Stdout.Write([]byte(*footer + "\n"))
+		return writeStdout(*footer + "\n")
+	}
+	return nil
+}
+
+func writeStdout(text string) error {
+	written, err := commands.Stdout.Write([]byte(text))
+	if err != nil {
+		return err
+	}
+	if written != len(text) {
+		return io.ErrShortWrite
 	}
 	return nil
 }

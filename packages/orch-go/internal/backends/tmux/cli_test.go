@@ -2,24 +2,20 @@ package tmux
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
-	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
 	"testing"
-	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
-	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 func TestNoTmuxServerParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/backends/tmux/cli.ts") {
-		var value any
-		if len(call.Args) > 0 {
-			value = parity.Arg[any](t, call, 0)
-		}
 		switch call.Fn {
 		case "noTmuxServer":
+			value := toolErrorRecordArg(t, parity.Arg[json.RawMessage](t, call, 0))
 			parity.Same(t, call, noServerDetail(backends.ToolErrorDetail(value)))
 		default:
 			t.Fatalf("unknown parity function %q", call.Fn)
@@ -27,9 +23,19 @@ func TestNoTmuxServerParity(t *testing.T) {
 	}
 }
 
+func toolErrorRecordArg(t *testing.T, raw json.RawMessage) backends.ToolErrorRecord {
+	t.Helper()
+	record, err := backends.ToolErrorRecordFromJSON(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return record
+}
+
 func TestTmuxCommands(t *testing.T) {
 	recorder := &run.Recorder{Reply: func(run.Command) ([]byte, error) { return []byte("%1\t80\t24\t0\t0\n"), nil }}
-	got, err := windowPaneRects(context.Background(), testTmuxDeps(recorder.Run), "@2")
+	backend := testBackend(recorder.Run, func(string) string { return "" })
+	got, err := windowPaneRects(context.Background(), backend.runner, backend.observe, backend.now, "@2")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,15 +53,11 @@ func TestTmuxCommands(t *testing.T) {
 func TestTmuxFailureAndBestEffort(t *testing.T) {
 	failure := errors.New("no server running")
 	recorder := &run.Recorder{Reply: func(run.Command) ([]byte, error) { return nil, failure }}
-	if got := bestEffortTmux(context.Background(), testTmuxDeps(recorder.Run), []string{"list-panes"}); got != nil {
+	backend := testBackend(recorder.Run, func(string) string { return "" })
+	if got := bestEffortTmux(context.Background(), backend.runner, backend.observe, backend.now, []string{"list-panes"}); got != nil {
 		t.Fatalf("best effort = %q", *got)
 	}
-	if _, err := execTmux(context.Background(), testTmuxDeps(recorder.Run), []string{"list-panes"}); err == nil {
+	if _, err := execTmux(context.Background(), backend.runner, backend.observe, backend.now, []string{"list-panes"}); err == nil {
 		t.Fatal("ExecTmux succeeded")
 	}
-}
-
-// testTmuxDeps is the dependencies of a tmux backend that runs through runner, on the real clock, and observes nothing.
-func testTmuxDeps(runner run.Runner) tmuxBackendDeps {
-	return tmuxDepsOf(runner, func(string) string { return "" }, time.Now, func(types.ToolExecRecord) {})
 }

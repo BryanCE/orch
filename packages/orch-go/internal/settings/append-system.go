@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -96,9 +97,9 @@ func promptLevelFor(settingsFile string, named *string) promptLevel {
 	return promptLevel{directory: directory, file: namedPromptFile{Path: promptPathFrom(directory, *named, func(string) string { return "" })}}
 }
 
-func projectPromptLevel(project types.ProjectSettings) *promptLevel {
+func projectPromptLevel(project types.ProjectSettings) (*promptLevel, error) {
 	if project.File == nil {
-		return nil
+		return nil, nil
 	}
 	var named *string
 	if project.Values != nil {
@@ -108,14 +109,16 @@ func projectPromptLevel(project types.ProjectSettings) *promptLevel {
 			} `json:"orchs"`
 		}
 		if raw := project.Values["orchs"]; len(raw) != 0 {
-			_ = json.Unmarshal(raw, &values.Orchs)
+			if err := json.Unmarshal(raw, &values.Orchs); err != nil {
+				return nil, fmt.Errorf("%s: invalid orchs settings: %w", APPEND_SYSTEM_KEY, err)
+			}
 		}
 		if values.Orchs != nil {
 			named = values.Orchs.AppendSystemPrompt
 		}
 	}
 	level := promptLevelFor(*project.File, named)
-	return &level
+	return &level, nil
 }
 
 func globalPromptLevel(project types.ProjectSettings, globalFile string) promptLevel {
@@ -188,7 +191,10 @@ func promptEntryStrings(entries []PromptEntry) []string {
 
 // AppendedEntries returns the entries for this project's agents, falling back to the global level when appropriate.
 func AppendedEntries(project types.ProjectSettings, globalFile string) ([]PromptEntry, error) {
-	own := projectPromptLevel(project)
+	own, err := projectPromptLevel(project)
+	if err != nil {
+		return nil, err
+	}
 	if own != nil {
 		entries, err := readPromptEntries(own.file)
 		if err != nil {
@@ -224,7 +230,11 @@ func managedPromptLevel(manager types.SettingsManager) (promptLevel, error) {
 		if err != nil {
 			return promptLevel{}, err
 		}
-		if level := projectPromptLevel(project); level != nil {
+		level, err := projectPromptLevel(project)
+		if err != nil {
+			return promptLevel{}, err
+		}
+		if level != nil {
 			return *level, nil
 		}
 		return globalPromptLevel(project, string(projectScope.Global.File())), nil
@@ -305,7 +315,11 @@ func namePromptFile(ctx context.Context, manager types.SettingsManager, file pro
 	if err := handle.Close(); err != nil {
 		return err
 	}
-	return WriteSettingsValue(ctx, manager, APPEND_SYSTEM_KEY, string(file))
+	value, err := orchjson.JsonValueFrom(string(file))
+	if err != nil {
+		return err
+	}
+	return WriteSettingsValue(ctx, manager, APPEND_SYSTEM_KEY, value)
 }
 
 // writeAppendSystemPrompt writes a file path or one prompt entry, using the current directory as its base.

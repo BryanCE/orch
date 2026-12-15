@@ -110,8 +110,11 @@ func TestRuledCall(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	lockedCall, ok := locked.(callRewritten)
-	if !ok {
+	var lockedCall callRewritten
+	switch ruling := locked.(type) {
+	case callRewritten:
+		lockedCall = ruling
+	case callRuns, callRefused:
 		t.Fatalf("lock ruling = %T, want callRewritten", locked)
 	}
 	if text := string(lockedCall.Call.Input.JSON()); text != `{"tool":"Bash","command":"orch lock -- 'bun test'","timeout":300000}` {
@@ -122,8 +125,11 @@ func TestRuledCall(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cappedCall, ok := capped.(callRewritten)
-	if !ok {
+	var cappedCall callRewritten
+	switch ruling := capped.(type) {
+	case callRewritten:
+		cappedCall = ruling
+	case callRuns, callRefused:
 		t.Fatalf("capped ruling = %T, want callRewritten", capped)
 	}
 	if text := string(cappedCall.Call.Input.JSON()); text != `{"tool":"Bash","command":"L","timeout":600000}` {

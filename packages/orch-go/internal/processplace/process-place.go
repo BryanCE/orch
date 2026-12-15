@@ -71,12 +71,13 @@ func HostOfPlace(place types.AgentPlace) (orchd.HostId, error) {
 
 // HereOrNull is the agent, when it runs here; nil when it runs on another host.
 func HereOrNull(place types.AgentPlace) *types.HereAgent {
-	here, ok := place.(types.HereAgentPlace)
-	if !ok {
+	switch here := place.(type) {
+	case types.HereAgentPlace:
+		agent := here.Agent
+		return &agent
+	default:
 		return nil
 	}
-	agent := here.Agent
-	return &agent
 }
 
 // PlaceAgent places an agent, from its open host row. Total for every agent the store holds; an unknown id is an
@@ -259,16 +260,16 @@ func (liveness *Liveness) Placed(ctx context.Context, place types.AgentPlace, pr
 // and the doctor all ask, so they never disagree about whether a holder is dead. An agent here is live
 // while its recorded process instance is, start token checked, so a reused pid reads as dead. An agent on
 // another host is live until its ending is recorded. An id the store does not hold is not live.
-func (liveness *Liveness) AgentIsLive(ctx context.Context, agentID string, linked map[orchd.HostId]store.LinkedHost) (bool, error) {
+func (liveness *Liveness) AgentIsLive(ctx context.Context, agentID types.AgentId, linked map[orchd.HostId]store.LinkedHost) (bool, error) {
 	db := liveness.handle.Get()
-	place, err := PlaceAgentIfAny(ctx, db, agentID, linked)
+	place, err := PlaceAgentIfAny(ctx, db, string(agentID), linked)
 	if err != nil || place == nil {
 		return false, err
 	}
 	if here := HereOrNull(place); here != nil {
 		return liveness.HereIsLive(ctx, *here)
 	}
-	row, err := db.AgentByID(ctx, agentID)
+	row, err := db.AgentByID(ctx, string(agentID))
 	if err != nil {
 		return false, err
 	}

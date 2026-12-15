@@ -23,21 +23,21 @@ func (s *Store) SelectCommandLocks(ctx context.Context, patterns []string) ([]Co
 	if len(patterns) == 0 {
 		return []CommandLockRow{}, nil
 	}
-	args := make([]any, len(patterns))
-	for i, pattern := range patterns {
-		args[i] = pattern
+	query := stmt("SELECT "+CommandLocksColumns+" FROM command_locks WHERE pattern IN ("+strings.TrimRight(strings.Repeat("?,", len(patterns)), ",")+")")
+	for _, pattern := range patterns {
+		query = query.and("", pattern)
 	}
-	return s.selectCommandLockRows(ctx, "SELECT "+CommandLocksColumns+" FROM command_locks WHERE pattern IN ("+strings.TrimRight(strings.Repeat("?,", len(patterns)), ",")+")", args)
+	return s.selectCommandLockRows(ctx, query)
 }
 
 // SelectAllCommandLocks returns every held row, whoever holds it.
 func (s *Store) SelectAllCommandLocks(ctx context.Context) ([]CommandLockRow, error) {
-	return s.selectCommandLockRows(ctx, "SELECT "+CommandLocksColumns+" FROM command_locks", nil)
+	return s.selectCommandLockRows(ctx, stmt("SELECT "+CommandLocksColumns+" FROM command_locks"))
 }
 
 // selectCommandLockRows runs a query over CommandLocksColumns and returns its rows as CommandLockRow.
-func (s *Store) selectCommandLockRows(ctx context.Context, query string, args []any) ([]CommandLockRow, error) {
-	rows, err := queryRows(ctx, s.db, query, args, ScanCommandLocks)
+func (s *Store) selectCommandLockRows(ctx context.Context, query statement) ([]CommandLockRow, error) {
+	rows, err := queryRows(ctx, s.db, query, ScanCommandLocks)
 	if err != nil {
 		return nil, err
 	}
@@ -81,7 +81,7 @@ func (s *Store) ReleaseCommandLocks(ctx context.Context, process orchd.HostedPro
 	var patterns []string
 	err := s.Atomically(ctx, func(ctx context.Context) error {
 		var err error
-		patterns, err = queryColumn[string](ctx, s.db, "SELECT pattern FROM command_locks WHERE "+where, args)
+		patterns, err = queryColumn[string](ctx, s.db, stmt("SELECT pattern FROM command_locks WHERE "+where, args...))
 		if err != nil {
 			return err
 		}

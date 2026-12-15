@@ -124,7 +124,11 @@ func MergeProjectSettings(file string, global types.OrchSettings, project projec
 	if err != nil {
 		return types.OrchSettings{}, err
 	}
-	overlaySections(base, storedValue(project), nil)
+	stored, err := storedValue(project)
+	if err != nil {
+		return types.OrchSettings{}, err
+	}
+	overlaySections(base, stored, nil)
 	return orchjson.Decode[types.OrchSettings](schema.Encode(base))
 }
 
@@ -136,9 +140,6 @@ func GlobalOnlySettings(global types.SettingsManager) (types.ProjectSettings, er
 	}
 	return types.ProjectSettings{File: nil, State: types.ProjectSettingsState{Kind: "none"}, Settings: current}, nil
 }
-
-// ReadProjectFile reads the text of a project file from disk.
-func ReadProjectFile(file string) (*string, error) { return readSettingsText(file) }
 
 // ProjectSettingsFor reads a project's file now, without a cache, and merges it over the global file's settings.
 func ProjectSettings(directory string, global types.SettingsManager, read func(file string) (*string, error)) (types.ProjectSettings, error) {
@@ -172,7 +173,10 @@ func ProjectSettings(directory string, global types.SettingsManager, read func(f
 		return types.ProjectSettings{File: file, State: types.ProjectSettingsState{Kind: "invalid", Message: &message}, Settings: base}, nil
 	}
 	valueMap := map[string]json.RawMessage{}
-	stored := storedValue(values)
+	stored, err := storedValue(values)
+	if err != nil {
+		return types.ProjectSettings{}, err
+	}
 	for _, key := range stored.Keys {
 		valueMap[key] = json.RawMessage(schema.Encode(stored.Get(key)))
 	}

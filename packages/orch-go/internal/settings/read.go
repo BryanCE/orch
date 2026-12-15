@@ -155,7 +155,7 @@ func parseSettingsText(text string, file string) (parsedSettings, error) {
 
 // ReadSettingsFile parses and schema-validates settings.json, or returns nil when the file is absent. Fails loudly on any defect.
 func ReadSettingsFile(file string) (*types.SettingsFile, error) {
-	text, err := readSettingsText(file)
+	text, err := ReadProjectFile(file)
 	if err != nil {
 		return nil, err
 	}
@@ -229,21 +229,21 @@ func requireEnabledComposition(file string, root types.SettingsFile) error {
 }
 
 // settingsDefaultsValue is the built-in settings as an object every caller may change.
-func settingsDefaultsValue() *schema.Value {
+func settingsDefaultsValue() (*schema.Value, error) {
 	defaults, err := schema.Decode([]byte(orchd.SettingsDefaultsJSON))
 	if err != nil {
-		panic(err)
+		return nil, fmt.Errorf("decode built-in settings defaults: %w", err)
 	}
-	return defaults
+	return defaults, nil
 }
 
-// storedValue is a settings file as the JSON tree it writes. A settings file holds only JSON values, so it always encodes.
-func storedValue(root types.SettingsFile) *schema.Value {
+// storedValue is a settings file as the JSON tree it writes.
+func storedValue(root types.SettingsFile) (*schema.Value, error) {
 	stored, err := writeJSONValue(root)
 	if err != nil {
-		panic(err)
+		return nil, fmt.Errorf("encode settings file: %w", err)
 	}
-	return stored
+	return stored, nil
 }
 
 // overlaySections lies each section of over onto base, field by field, except the skipped keys: a section that is
@@ -269,9 +269,15 @@ func overlaySections(base, over *schema.Value, skipped []string) {
 // The result holds every section except runtime and enabled, as the JSON tree of OrchSettings.
 // Each section lies over its defaults field by field: an absent field takes its default, and a stored
 // field wins, null included, because a stored null is the user's own choice.
-func settingsValues(root types.SettingsFile) *schema.Value {
-	stored := storedValue(root)
-	values := settingsDefaultsValue()
+func settingsValues(root types.SettingsFile) (*schema.Value, error) {
+	stored, err := storedValue(root)
+	if err != nil {
+		return nil, err
+	}
+	values, err := settingsDefaultsValue()
+	if err != nil {
+		return nil, err
+	}
 	overlaySections(values, stored, []string{schema_version_key, "runtime", "enabled"})
 	withEmptyField := func(section *schema.Value, field string, empty *schema.Value) {
 		if section.Get(field) == nil {
@@ -294,7 +300,7 @@ func settingsValues(root types.SettingsFile) *schema.Value {
 	withSection("fleet", map[string]func() *schema.Value{"max_agents_per_space": newObject})
 	withSection("workers", map[string]func() *schema.Value{"allow_tools": emptyList, "verify_commands": emptyList})
 	withSection("models", map[string]func() *schema.Value{"allowed": newObject, "preferred": newObject})
-	return values
+	return values, nil
 }
 
 // SettingsFromFile turns a validated file root into the fully populated settings every reader uses.
@@ -302,7 +308,10 @@ func SettingsFromFile(file string, root types.SettingsFile) (types.OrchSettings,
 	if err := requireEnabledComposition(file, root); err != nil {
 		return types.OrchSettings{}, err
 	}
-	values := settingsValues(root)
+	values, err := settingsValues(root)
+	if err != nil {
+		return types.OrchSettings{}, err
+	}
 	runtime := ""
 	if root.Runtime != nil {
 		runtime = *root.Runtime

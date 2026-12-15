@@ -36,12 +36,14 @@ func titleOf(payload string) string {
 	if js.Trim(payload) == "" {
 		return untitled
 	}
-	var parsed map[string]any
+	var parsed struct {
+		Title string `json:"title"`
+	}
 	if json.Unmarshal([]byte(payload), &parsed) != nil {
 		return untitled
 	}
-	if title, ok := parsed["title"].(string); ok && js.Trim(title) != "" {
-		return title
+	if js.Trim(parsed.Title) != "" {
+		return parsed.Title
 	}
 	return untitled
 }
@@ -79,7 +81,7 @@ func main() {
 		}
 	}
 	if util.IsTerminal(os.Stdout) {
-		_, _ = io.WriteString(os.Stdout, fmt.Sprintf("ding: %s\n", title))
+		fmt.Printf("ding: %s\n", title)
 	}
 	exists := func(path string) bool { _, err := os.Stat(path); return err == nil }
 	run := func(ctx context.Context, name string, args ...string) ([]byte, error) {

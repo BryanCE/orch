@@ -66,7 +66,7 @@ type paneHudProvider struct {
 }
 
 // paneHudProviders are the providers, asked in order.
-func paneHudProviders(herdrHud *herdr.HerdrHud, orcaHud orca.OrcaHud) []paneHudProvider {
+func paneHudProviders(herdrHud *herdr.HerdrHud, orcaHud *orca.OrcaHud) []paneHudProvider {
 	return []paneHudProvider{
 		{
 			isActive: herdrHud.HudActive,

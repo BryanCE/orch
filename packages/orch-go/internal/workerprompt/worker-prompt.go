@@ -17,8 +17,8 @@ const workerHeaderLead = "[orch worker] You work for a lead orch. Keep working t
 
 // placeContext is the cwd and worktree branch a worker header names; a worker with no place names neither.
 type placeContext struct {
-	Cwd            *string `json:"cwd,omitempty"`
-	WorktreeBranch *string `json:"worktreeBranch,omitempty"`
+	Cwd            string `json:"cwd,omitempty"`
+	WorktreeBranch string `json:"worktreeBranch,omitempty"`
 }
 
 // WorkerPlaceContext returns the cwd and worktree branch for a worker header.
@@ -26,7 +26,11 @@ func WorkerPlaceContext(place *placement.WorkerPlace) placeContext {
 	if place == nil {
 		return placeContext{}
 	}
-	return placeContext{Cwd: &place.Environment.Cwd, WorktreeBranch: place.Environment.Branch}
+	context := placeContext{Cwd: place.Environment.Cwd}
+	if place.Environment.Branch != nil {
+		context.WorktreeBranch = *place.Environment.Branch
+	}
+	return context
 }
 
 // WorkerRules returns the rules this machine puts in every worker header, whoever launched the worker.

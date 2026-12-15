@@ -2,6 +2,7 @@ package backends
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"os"
@@ -112,9 +113,11 @@ func startLocalProcess(request types.StartRequest) (types.StartedProcess, error)
 	pid := int64(cmd.Process.Pid)
 	token := freshToken(pid)
 	if token == nil {
-		_ = cmd.Process.Kill()
-		_ = cmd.Process.Release()
-		return types.StartedProcess{}, fmt.Errorf("process %s did not provide a start token", request.Argv[0])
+		return types.StartedProcess{}, errors.Join(
+			fmt.Errorf("process %s did not provide a start token", request.Argv[0]),
+			cmd.Process.Kill(),
+			cmd.Process.Release(),
+		)
 	}
 	if err := cmd.Process.Release(); err != nil {
 		return types.StartedProcess{}, err

@@ -14,7 +14,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
-	"github.com/BryanCE/orch/packages/orch-go/internal/testprobe"
+	testprobe "github.com/BryanCE/orch/packages/orch-go/internal/processidentity/processtest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -33,7 +33,7 @@ func TestCleanParity(t *testing.T) {
 				opened := handle.Get()
 				defaults := settings.SettingsDefaults().Worktrees
 				worktreeConfig := types.WorktreeConfig{
-					Provider:          types.WorktreeProviderId(defaults.Provider),
+					Provider:          defaults.Provider,
 					BranchPrefix:      defaults.BranchPrefix,
 					Directory:         defaults.Directory,
 					WorktrunkCommands: defaults.WorktrunkCommands,

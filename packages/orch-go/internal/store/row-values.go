@@ -5,11 +5,11 @@ import "encoding/json"
 
 // nullableJSONText returns JSON text for a value, or nil (SQL NULL) when the value is undefined, which is a nil
 // value here. A value that cannot be encoded is an error.
-func nullableJSONText(value any) (*string, error) {
+func nullableJSONText[T any](value *T) (*string, error) {
 	if value == nil {
 		return nil, nil
 	}
-	text, err := json.Marshal(value)
+	text, err := json.Marshal(*value)
 	if err != nil {
 		return nil, err
 	}

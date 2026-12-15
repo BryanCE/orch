@@ -4,7 +4,7 @@ import (
 	"context"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
-	"github.com/BryanCE/orch/packages/orch-go/internal/testprobe"
+	testprobe "github.com/BryanCE/orch/packages/orch-go/internal/processidentity/processtest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"testing"
 

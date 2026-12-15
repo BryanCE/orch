@@ -260,7 +260,6 @@ func parseAgentListReply(data []byte) (agentListReply, error) {
 func parseProcessInfoReply(data []byte) (processInfoReply, error) {
 	return parse[processInfoReply](data)
 }
-
 // herdrReply unwraps a herdr {result} envelope, or returns a bare reply unchanged.
 func herdrReply(data []byte) ([]byte, error) {
 	var envelope map[string]json.RawMessage
@@ -283,7 +282,7 @@ func parseNotificationAnswer(data []byte) (notificationAnswer, error) {
 func parseTabOpenReply(data []byte) (tabOpenReply, error) {
 	return parse[tabOpenReply](data, "tab", "root_pane")
 }
-func parseMoveReply(data []byte) (moveReply, error)         { return parse[moveReply](data) }
+func parseMoveReply(data []byte) (moveReply, error) { return parse[moveReply](data) }
 func parsePaneOpenReply(data []byte) (paneOpenReply, error) { return parse[paneOpenReply](data) }
 func parseLayoutReply(data []byte) (layoutReply, error)     { return parse[layoutReply](data, "layout") }
 func parseWorkspaceOpenReply(data []byte) (workspaceOpenReply, error) {

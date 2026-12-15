@@ -113,7 +113,8 @@ func ParseSession(sessionPath *string) sessionData {
 			}
 		}
 	}
-	data.Model = first(state.lastModelChange, state.lastAsstModel)
+	model := first(state.lastModelChange, state.lastAsstModel)
+	data.Model = model
 	data.Provider = state.lastAsstProvider
 	data.Thinking = state.lastThinkChange
 	return data

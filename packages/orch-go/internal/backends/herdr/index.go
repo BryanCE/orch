@@ -67,7 +67,7 @@ func reportGoneHandle(handle herdrHandle, deliver func() error) error {
 }
 
 // paneWorkspace is the workspace holding one pane, or nil when herdr no longer lists it.
-func paneWorkspace(handle herdrHandle, cli herdrCli) (*string, error) {
+func paneWorkspace(handle herdrHandle, cli HerdrCLI) (*string, error) {
 	panes, err := cli.Panes()
 	if err != nil {
 		return nil, err
@@ -155,11 +155,19 @@ func optionalPid(value *float64) *int64 {
 
 // herdrJSON runs a herdr command and parses its reply with parse. The CLI unwraps the result envelope
 // before parse sees the reply.
-func herdrJSON[T any](cli herdrCli, args []string, parse func([]byte) (T, error)) (T, error) {
-	return backends.ParsePlexerJSON[T]("herdr", args, func() (any, error) {
-		return cli.JSON(args, func(raw json.RawMessage) (any, error) {
-			return parse(raw)
-		})
+func herdrJSON[T any](cli HerdrCLI, args []string, parse func([]byte) (T, error)) (T, error) {
+	return backends.ParsePlexerJSON(func() (T, error) {
+		value, err := cli.JSON(args)
+		if err != nil {
+			var zero T
+			return zero, err
+		}
+		parsed, err := parse(value)
+		if err != nil {
+			var zero T
+			return zero, &herdrCommandError{Message: fmt.Sprintf("herdr %s answered an unexpected shape: %s", strings.Join(args, " "), err)}
+		}
+		return parsed, nil
 	})
 }
 
@@ -207,7 +215,7 @@ func herdrEnv(getenv func(string) string) shared.PlexerEnv {
 }
 
 // herdrVersion is the version role: the installed herdr and the version this integration supports.
-type herdrVersion struct{ cli herdrCli }
+type herdrVersion struct{ cli HerdrCLI }
 
 // Installed is the version of the installed herdr client, or nil when it cannot be read.
 func (r herdrVersion) Installed(ctx context.Context) (*string, error) {
@@ -218,7 +226,7 @@ func (r herdrVersion) Installed(ctx context.Context) (*string, error) {
 func (r herdrVersion) Supported() string { return supportedHerdr }
 
 // herdrServer is the server-info role: herdr's server as the version port describes one.
-type herdrServer struct{ cli herdrCli }
+type herdrServer struct{ cli HerdrCLI }
 
 // Running is herdr's server, or nil when it is not running. A client that cannot run, or a server that
 // does not answer, IS the answer: no server. Throwing here made one missing binary the failure of every
@@ -607,7 +615,7 @@ func (r herdrSpaceHome) Focus(ctx context.Context, coordinate string) error {
 
 // herdrBackend is the herdr pane backend: it adapts the herdr CLI to the plexer Backend port.
 type herdrBackend struct {
-	cli      herdrCli
+	cli      HerdrCLI
 	notifier types.Notifier
 	getenv   func(string) string
 }
@@ -615,7 +623,7 @@ type herdrBackend struct {
 var _ types.Backend[herdrHandle] = (*herdrBackend)(nil)
 
 // NewHerdrBackendOnCli composes the herdr backend over a CLI. getenv reads the caller's environment.
-func NewHerdrBackendOnCli(cli herdrCli, getenv func(string) string) *herdrBackend {
+func NewHerdrBackendOnCli(cli HerdrCLI, getenv func(string) string) *herdrBackend {
 	b := &herdrBackend{cli: cli, getenv: getenv}
 	b.notifier = createHerdrNotifier(cli)
 	return b
@@ -856,7 +864,10 @@ func (b *herdrBackend) launchArgs(adapter types.AgentAdapter, opts types.Backend
 	args := argv[1:]
 	for _, arg := range args {
 		if controlCharacter.MatchString(arg) {
-			quoted, _ := json.Marshal(arg)
+			quoted, err := json.Marshal(arg)
+			if err != nil {
+				return nil, fmt.Errorf("encode rejected herdr agent argument: %w", err)
+			}
 			return nil, fmt.Errorf("herdr refuses control characters in agent arguments: %s", quoted)
 		}
 	}
@@ -891,7 +902,10 @@ func (b *herdrBackend) openPane(workspace string, cwd string, env map[string]str
 		handle = result.RootPane.PaneID
 	}
 	if handle == "" {
-		encoded, _ := json.Marshal(result)
+		encoded, err := json.Marshal(result)
+		if err != nil {
+			return "", fmt.Errorf("encode herdr %s response without a pane: %w", command, err)
+		}
 		return "", fmt.Errorf("herdr %s returned no pane: %s", command, encoded)
 	}
 	return herdrHandle(handle), nil
@@ -1022,7 +1036,10 @@ func (b *herdrBackend) openWorkspace(cwd string, label string, env map[string]st
 		rootHandle = result.RootPane.PaneID
 	}
 	if coordinate == "" || rootGroup == "" || rootHandle == "" {
-		encoded, _ := json.Marshal(result)
+		encoded, err := json.Marshal(result)
+		if err != nil {
+			return types.CreatedHome[herdrHandle]{}, fmt.Errorf("encode incomplete herdr workspace response: %w", err)
+		}
 		return types.CreatedHome[herdrHandle]{}, fmt.Errorf("herdr workspace create returned no workspace/root tab/root pane: %s", encoded)
 	}
 	return types.CreatedHome[herdrHandle]{Coordinate: coordinate, RootGroup: rootGroup, RootHandle: herdrHandle(rootHandle)}, nil

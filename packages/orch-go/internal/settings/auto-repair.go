@@ -34,7 +34,10 @@ func AutomaticSettingsRepair(manager types.SettingsManager) (*automaticRepair, e
 	if state == nil {
 		return nil, nil
 	}
-	repairs := PlannedRepairs(*state)
+	repairs, err := PlannedRepairs(*state)
+	if err != nil {
+		return nil, err
+	}
 	changes := make([]string, len(state.Defects))
 	for index, defect := range state.Defects {
 		choice := types.RepairChoiceLeave

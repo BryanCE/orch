@@ -80,8 +80,13 @@ var (
 	envelopeDigits    = regexp.MustCompile(`^[0-9]+$`)
 )
 
+type envelopeRouting struct {
+	match  func(verb, path string) wire.RouteOutcome
+	fields map[string][]orchd.RouteField
+}
+
 // envelopeRoutes is every method's route as the router reads it, and the fields of each method's params.
-var envelopeRoutes = sync.OnceValues(func() (func(verb, path string) wire.RouteOutcome, map[string][]orchd.RouteField) {
+var envelopeRoutes = sync.OnceValues(func() (envelopeRouting, error) {
 	table := make(map[string]wire.Route, len(orchd.Routes))
 	fields := make(map[string][]orchd.RouteField, len(orchd.Routes))
 	for _, route := range orchd.Routes {
@@ -91,9 +96,9 @@ var envelopeRoutes = sync.OnceValues(func() (func(verb, path string) wire.RouteO
 	}
 	match, err := wire.RouteMatcher(table)
 	if err != nil {
-		panic(fmt.Sprintf("server: the route table does not build: %v", err))
+		return envelopeRouting{}, fmt.Errorf("server: the route table does not build: %w", err)
 	}
-	return match, fields
+	return envelopeRouting{match: match, fields: fields}, nil
 })
 
 // callResponse is the one-reply result or error carried by a REST call.
@@ -153,6 +158,7 @@ type envelopeReader struct {
 	head     envelopeHead
 	exchange *httpExchange
 	buffer   []byte
+	err      error
 }
 
 // refuse answers a request with its status and ends the connection.
@@ -176,8 +182,12 @@ func (r *envelopeReader) readStartLine(line string) envelopePhase {
 	if !wire.IsHTTPVerb(verb) {
 		return r.refuse("405 Method Not Allowed")
 	}
-	match, _ := envelopeRoutes()
-	switch found := match(verb, path).(type) {
+	routing, err := envelopeRoutes()
+	if err != nil {
+		r.err = fmt.Errorf("server: match HTTP route: %w", err)
+		return r.refuse("500 Internal Server Error")
+	}
+	switch found := routing.match(verb, path).(type) {
 	case wire.RouteMatch:
 		query, _ := url.ParseQuery(search)
 		r.head = envelopeHead{call: restCall{Match: found, Verb: verb, Query: query}}
@@ -269,8 +279,12 @@ func (r *envelopeReader) readBody() envelopePhase {
 		caller = json.RawMessage(*call.Caller)
 	}
 	method := call.Match.Method
-	_, fields := envelopeRoutes()
-	params := wire.RouteParams(fields[method], call.Query, bodyParams, call.Match.PathParams, caller, callerPresent)
+	routing, err := envelopeRoutes()
+	if err != nil {
+		r.err = fmt.Errorf("server: read HTTP route fields: %w", err)
+		return r.refuse("500 Internal Server Error")
+	}
+	params := wire.RouteParams(routing.fields[method], call.Query, bodyParams, call.Match.PathParams, caller, callerPresent)
 	exchange.Unread = 0
 	if wire.IsStreamMethod(method) {
 		r.socket.Write(envelopeAccepted)
@@ -310,35 +324,41 @@ func (r *envelopeReader) readLine(raw string) envelopePhase {
 	return next
 }
 
-func (r *envelopeReader) read(chunk []byte) {
+func (r *envelopeReader) read(chunk []byte) error {
 	if r.phase == phaseClosed {
-		return
+		return r.err
 	}
 	r.buffer = append(r.buffer, chunk...)
 	for {
 		if r.phase == phaseBody {
 			if len(r.buffer) < r.exchange.Unread {
-				return
+				return nil
 			}
 			r.phase = r.readBody()
+			if r.err != nil {
+				return r.err
+			}
 		}
 		if r.phase == phaseClosed {
 			r.buffer = nil
-			return
+			return r.err
 		}
 		newline := bytes.IndexByte(r.buffer, '\n')
 		if newline < 0 {
-			return
+			return nil
 		}
 		raw := string(r.buffer[:newline])
 		r.buffer = r.buffer[newline+1:]
 		r.phase = r.readLine(raw)
+		if r.err != nil {
+			return r.err
+		}
 	}
 }
 
 // EnvelopeReader consumes chunks, not lines: Content-Length also terminates a final line without a
 // newline. An incomplete body is retained without dispatch; the end of the connection discards it.
-func EnvelopeReader(w exchangeSocket, options envelopeOptions) func([]byte) {
+func EnvelopeReader(w exchangeSocket, options envelopeOptions) func([]byte) error {
 	reader := &envelopeReader{socket: w, options: options, phase: phaseStart}
 	return reader.read
 }

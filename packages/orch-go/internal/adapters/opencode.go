@@ -86,7 +86,7 @@ func (a *opencodeAdapter) ExtractResult(_ context.Context, input types.ResultExt
 		if record.Type != "text" {
 			continue
 		}
-		body := text.TextValue(record.Part.Text)
+		body := text.TextString(record.Part.Text)
 		if body == nil {
 			continue
 		}
@@ -96,7 +96,7 @@ func (a *opencodeAdapter) ExtractResult(_ context.Context, input types.ResultExt
 		if input.Output == nil {
 			return nil, nil
 		}
-		return text.TextValue(*input.Output), nil
+		return text.TextString(*input.Output), nil
 	}
 	lastMessage := parts[len(parts)-1].message
 	var builder strings.Builder

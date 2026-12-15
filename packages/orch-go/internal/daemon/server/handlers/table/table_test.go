@@ -3,12 +3,12 @@ package table
 import (
 	"context"
 	"encoding/json"
-	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
 	"testing"
 	"time"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/control"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/launch"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/servertest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
@@ -17,10 +17,7 @@ import (
 
 func tableTestState(t *testing.T) (context.Context, *server.DaemonState) {
 	t.Helper()
-	ctx := context.Background()
-	dir := t.TempDir()
-	handle := storetest.Handle(t, dir)
-	return ctx, &server.DaemonState{Directory: types.OrchDir(dir), Store: handle, Wake: server.CreateWakeSignal(), Control: control.NewPrompts()}
+	return servertest.IdleState(t, t.TempDir())
 }
 
 func TestWakingWakesTheWorkLoopAfterTheHandlerRan(t *testing.T) {
@@ -142,7 +139,7 @@ func TestBindersPassTheStateAndTheParams(t *testing.T) {
 
 func TestRpcHandlersServesEveryMethodOfTheTable(t *testing.T) {
 	_, state := tableTestState(t)
-	table, err := RpcHandlers(state)
+	table, err := RpcHandlers(state, launch.HostFacts{Os: orchd.HostOsLinux})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -140,7 +140,7 @@ type acpOffer struct {
 	// Close is whether the agent offers `session/close`.
 	Close bool
 	// ModelOption is the id of the option that selects the model, or nil when there is none.
-	ModelOption *string
+	ModelOption types.Null[string]
 }
 
 // AcpClientInfo is the client identity sent during initialization.
@@ -186,11 +186,13 @@ const modelCategory = "model"
 
 // selectValues is every value a select option offers, across its groups. A non-select option offers none.
 func selectValues(option acpgo.SessionConfigOption) []string {
-	selection, ok := option.Kind.(acpgo.SessionConfigSelect)
-	if !ok {
+	var values []acpgo.SessionConfigValueId
+	switch selection := option.Kind.(type) {
+	case acpgo.SessionConfigSelect:
+		values = selection.Values()
+	default:
 		return nil
 	}
-	values := selection.Values()
 	out := make([]string, len(values))
 	for i, value := range values {
 		out[i] = string(value)
@@ -200,11 +202,12 @@ func selectValues(option acpgo.SessionConfigOption) []string {
 
 // selectedValue is the value a select option has selected now, and false for any other option.
 func selectedValue(option acpgo.SessionConfigOption) (string, bool) {
-	selection, ok := option.Kind.(acpgo.SessionConfigSelect)
-	if !ok {
+	switch selection := option.Kind.(type) {
+	case acpgo.SessionConfigSelect:
+		return string(selection.CurrentValue), true
+	default:
 		return "", false
 	}
-	return string(selection.CurrentValue), true
 }
 
 // categoryOf is the category of an option, empty when it has none.
@@ -253,25 +256,33 @@ func initializeAgent(ctx context.Context, conn *acpgo.Conn, info AcpClientInfo) 
 }
 
 // offeredSessions says which ways to reopen a session the agent said it supports.
-func offeredSessions(initialized acpgo.InitializeResponse) (load, resume, closing bool) {
+type sessionOffers struct {
+	load    bool
+	resume  bool
+	closing bool
+}
+
+func offeredSessions(initialized acpgo.InitializeResponse) sessionOffers {
 	caps := initialized.AgentCapabilities
-	return caps.LoadSession, caps.SessionCapabilities.Resume != nil, caps.SessionCapabilities.Close != nil
+	return sessionOffers{load: caps.LoadSession, resume: caps.SessionCapabilities.Resume != nil, closing: caps.SessionCapabilities.Close != nil}
 }
 
 // ProbeAcpAgent connects, initializes, and reports who the agent is and which ways it reopens a
 // session. It opens no session and ends the connection.
-func ProbeAcpAgent(ctx context.Context, streams AcpStreams, info AcpClientInfo) (AcpAgentProbe, error) {
+func ProbeAcpAgent(ctx context.Context, streams AcpStreams, info AcpClientInfo) (probe AcpAgentProbe, retErr error) {
 	conn := acpgo.NewConn(streams.Output, streams.Input, nil)
 	defer func() {
-		_ = conn.Close()
+		if err := conn.Close(); err != nil {
+			retErr = errors.Join(retErr, fmt.Errorf("close ACP connection: %w", err))
+		}
 		<-conn.Done()
 	}()
 	initialized, err := initializeAgent(ctx, conn, info)
 	if err != nil {
 		return AcpAgentProbe{}, err
 	}
-	load, resume, _ := offeredSessions(initialized)
-	probe := AcpAgentProbe{ProtocolVersion: int64(initialized.ProtocolVersion), Load: load, Resume: resume}
+	offers := offeredSessions(initialized)
+	probe = AcpAgentProbe{ProtocolVersion: int64(initialized.ProtocolVersion), Load: offers.load, Resume: offers.resume}
 	if agent := initialized.AgentInfo; agent != nil {
 		name, version := agent.Name, agent.Version
 		probe.Name, probe.Version = &name, &version
@@ -357,7 +368,8 @@ func (s *acpSession) update(notification acpgo.SessionNotification) {
 
 // observe records the options an update reports and hands the update on.
 func (s *acpSession) observe(update acpgo.SessionUpdate) {
-	if changed, ok := update.(acpgo.ConfigOptionUpdated); ok {
+	switch changed := update.(type) {
+	case acpgo.ConfigOptionUpdated:
 		s.mu.Lock()
 		s.options = changed.ConfigOptions
 		s.mu.Unlock()
@@ -395,7 +407,7 @@ type permissionAnswer struct {
 
 // permission asks the handlers about one permission request. An ask for another session, or one
 // cancelled before it is answered, is answered as cancelled.
-func (s *acpSession) permission(ctx context.Context, request acpgo.RequestPermissionRequest) (any, error) {
+func (s *acpSession) permission(ctx context.Context, request acpgo.RequestPermissionRequest) (acpgo.RequestPermissionResponse, error) {
 	s.mu.Lock()
 	id, known := s.id, s.hasID
 	s.mu.Unlock()
@@ -429,7 +441,7 @@ func (s *acpSession) permission(ctx context.Context, request acpgo.RequestPermis
 		return acpgo.RequestPermissionResponse{Outcome: acpgo.OutcomeCancelled{}}, nil
 	case answer := <-answered:
 		if answer.err != nil {
-			return nil, answer.err
+			return acpgo.RequestPermissionResponse{}, answer.err
 		}
 		if answer.optionID == nil {
 			return acpgo.RequestPermissionResponse{Outcome: acpgo.OutcomeCancelled{}}, nil
@@ -461,9 +473,9 @@ func openAcpSession(ctx context.Context, streams AcpStreams, open AcpOpen, handl
 		close(s.ended)
 	}()
 	if err := s.start(ctx, open, info); err != nil {
-		_ = s.conn.Close()
+		closeErr := s.conn.Close()
 		<-s.ended
-		return nil, err
+		return nil, errors.Join(err, closeErr)
 	}
 	return s, nil
 }
@@ -477,21 +489,21 @@ func (s *acpSession) start(ctx context.Context, open AcpOpen, info AcpClientInfo
 	if int(initialized.ProtocolVersion) != acpgo.ProtocolVersion {
 		return fmt.Errorf("ACP protocol version %d does not match client version %d", initialized.ProtocolVersion, acpgo.ProtocolVersion)
 	}
-	load, resume, closing := offeredSessions(initialized)
+	offers := offeredSessions(initialized)
 	mode := open.Kind()
 	if mode == AcpOpenKindExisting {
 		mode = AcpOpenKindResume
-		if load {
+		if offers.load {
 			mode = AcpOpenKindLoad
 		}
 	}
-	if open.Kind() == AcpOpenKindExisting && !load && !resume {
+	if open.Kind() == AcpOpenKindExisting && !offers.load && !offers.resume {
 		return errors.New("Agent offers neither session/load nor session/resume")
 	}
-	if mode == AcpOpenKindLoad && !load {
+	if mode == AcpOpenKindLoad && !offers.load {
 		return errors.New("Agent does not offer session/load")
 	}
-	if mode == AcpOpenKindResume && !resume {
+	if mode == AcpOpenKindResume && !offers.resume {
 		return errors.New("Agent does not offer session/resume")
 	}
 	var configOptions []acpgo.SessionConfigOption
@@ -542,16 +554,16 @@ func (s *acpSession) start(ctx context.Context, open AcpOpen, info AcpClientInfo
 	}
 	s.order.Unlock()
 	s.mu.Lock()
-	var modelOption *string
+	var modelOption types.Null[string]
 	for _, option := range s.options {
 		if categoryOf(option) == modelCategory {
 			optionID := string(option.ID)
-			modelOption = &optionID
+			modelOption = types.Null[string]{Set: true, Value: optionID}
 			break
 		}
 	}
 	s.mu.Unlock()
-	s.offer = acpOffer{Load: load, Resume: resume, Close: closing, ModelOption: modelOption}
+	s.offer = acpOffer{Load: offers.load, Resume: offers.resume, Close: offers.closing, ModelOption: modelOption}
 	return nil
 }
 
@@ -720,7 +732,7 @@ func (s *acpSession) Close(ctx context.Context) error {
 	if s.offer.Close {
 		err = s.conn.Call(ctx, acpgo.MethodSessionClose, acpgo.CloseSessionRequest{SessionID: acpgo.SessionId(s.currentID())}, nil)
 	}
-	_ = s.conn.Close()
+	closeErr := s.conn.Close()
 	<-s.ended
-	return err
+	return errors.Join(err, closeErr)
 }

@@ -20,7 +20,7 @@ func openUnitStore(t *testing.T, busy time.Duration) *Store {
 }
 
 func harnessNamed(ctx context.Context, s *Store, id string) (bool, error) {
-	_, found, err := queryRow(ctx, s.db, "SELECT name FROM harnesses WHERE id = ?", []any{id}, scanValue[string])
+	_, found, err := queryRow(ctx, s.db, stmt("SELECT name FROM harnesses WHERE id = ?", id), scanValue[string])
 	return found, err
 }
 

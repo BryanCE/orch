@@ -1,6 +1,7 @@
 package pty
 
 import (
+	"errors"
 	"os"
 	"strconv"
 	"syscall"
@@ -18,13 +19,11 @@ func openPty() (*os.File, string, error) {
 	}
 	var unlock int32
 	if err := util.Ioctl(master.Fd(), syscall.TIOCSPTLCK, uintptr(unsafe.Pointer(&unlock))); err != nil {
-		_ = master.Close()
-		return nil, "", err
+		return nil, "", errors.Join(err, master.Close())
 	}
 	var number uint32
 	if err := util.Ioctl(master.Fd(), syscall.TIOCGPTN, uintptr(unsafe.Pointer(&number))); err != nil {
-		_ = master.Close()
-		return nil, "", err
+		return nil, "", errors.Join(err, master.Close())
 	}
 	return master, "/dev/pts/" + strconv.FormatUint(uint64(number), 10), nil
 }

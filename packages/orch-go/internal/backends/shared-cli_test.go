@@ -1,7 +1,8 @@
 package backends
 
 import (
-	"fmt"
+	"encoding/json"
+	"errors"
 	"testing"
 	"time"
 
@@ -20,18 +21,18 @@ func TestSharedCliParity(t *testing.T) {
 		case "BuildCommandFailure":
 			parity.Same(t, call, BuildCommandFailure(parity.Arg[string](t, call, 0), parity.Arg[[]string](t, call, 1), parity.Arg[string](t, call, 2)))
 		case "ParseCliJson":
-			value := parity.Arg[any](t, call, 0)
+			value := parity.Arg[json.RawMessage](t, call, 0)
 			command := parity.Arg[string](t, call, 2)
-			parsed, err := parseCliJson(value, func(input any) (any, []string) {
-				object, ok := input.(map[string]any)
-				if !ok {
-					return nil, []string{"Invalid input: expected object, received " + jsonType(input)}
+			parsed, err := parseCliJson(value, func(input json.RawMessage) (map[string]string, error) {
+				var object map[string]json.RawMessage
+				if err := json.Unmarshal(input, &object); err != nil || object == nil {
+					return nil, errors.New("Invalid input: expected object, received " + rawJSONType(input))
 				}
-				text, ok := object["value"].(string)
-				if !ok {
-					return nil, []string{"Invalid input: expected string, received " + jsonType(object["value"])}
+				var text string
+				if err := json.Unmarshal(object["value"], &text); err != nil {
+					return nil, errors.New("Invalid input: expected string, received " + rawJSONType(object["value"]))
 				}
-				return map[string]any{"value": text}, nil
+				return map[string]string{"value": text}, nil
 			}, command)
 			if err != nil {
 				parity.Same(t, call, err)
@@ -44,21 +45,24 @@ func TestSharedCliParity(t *testing.T) {
 	}
 }
 
-func jsonType(value any) string {
-	switch value.(type) {
-	case nil:
-		return "undefined"
-	case string:
-		return "string"
-	case float64:
-		return "number"
-	case bool:
-		return "boolean"
-	case []any:
-		return "array"
-	case map[string]any:
-		return "object"
-	default:
-		return fmt.Sprintf("%T", value)
+func rawJSONType(value json.RawMessage) string {
+	for _, char := range value {
+		switch char {
+		case ' ', '\n', '\r', '\t':
+			continue
+		case '{':
+			return "object"
+		case '[':
+			return "array"
+		case '"':
+			return "string"
+		case 't', 'f':
+			return "boolean"
+		case 'n':
+			return "null"
+		default:
+			return "number"
+		}
 	}
+	return "undefined"
 }

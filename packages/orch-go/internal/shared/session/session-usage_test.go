@@ -14,8 +14,13 @@ func TestSessionUsageParity(t *testing.T) {
 			parity.Same(t, c, IsSessionUsage(parity.Arg[json.RawMessage](t, c, 0)))
 		case "sessionUsageCost":
 			var u types.SessionUsage
-			b, _ := json.Marshal(parity.Arg[map[string]any](t, c, 0))
-			_ = json.Unmarshal(b, &u)
+			b, err := json.Marshal(parity.Arg[map[string]any](t, c, 0))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := json.Unmarshal(b, &u); err != nil {
+				t.Fatal(err)
+			}
 			parity.Same(t, c, SessionUsageCost(u))
 		default:
 			t.Fatalf("unknown function %q", c.Fn)

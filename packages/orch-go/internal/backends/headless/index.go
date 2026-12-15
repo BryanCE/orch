@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -101,17 +102,22 @@ func makeHeadlessHandle(pid int64, key string, alive *bool) types.HeadlessHandle
 }
 
 func parseHeadlessHandle(value string) *types.HeadlessHandle {
-	var parsed any
-	if err := json.Unmarshal([]byte(value), &parsed); err != nil {
+	var record struct {
+		PID json.RawMessage `json:"pid"`
+		Key json.RawMessage `json:"key"`
+	}
+	if err := json.Unmarshal([]byte(value), &record); err != nil || record.PID == nil || record.Key == nil {
 		return nil
 	}
-	record, ok := parsed.(map[string]any)
-	if !ok {
+	pid, err := strconv.ParseFloat(string(record.PID), 64)
+	if err != nil {
 		return nil
 	}
-	pid, pidIsNumber := record["pid"].(float64)
-	key, keyIsText := record["key"].(string)
-	if !pidIsNumber || !keyIsText || !js.IsInteger(pid) || !safeKey(key) {
+	var key string
+	if err := json.Unmarshal(record.Key, &key); err != nil {
+		return nil
+	}
+	if !js.IsInteger(pid) || !safeKey(key) {
 		return nil
 	}
 	handle := makeHeadlessHandle(int64(pid), key, nil)
@@ -408,7 +414,7 @@ func (b *headlessBackend) launch(ctx context.Context, adapter types.AgentAdapter
 	// The child is not waited on for its result. Reaping it keeps it from lingering as a zombie, and
 	// its exit wakes the exit listener, which is the liveness pass in orchd.
 	go func() {
-		_ = cmd.Wait()
+		cmd.Wait()
 		b.deps.onExit()
 	}()
 

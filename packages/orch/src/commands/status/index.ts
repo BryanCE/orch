@@ -54,7 +54,7 @@ async function writeStatusRows(services: Services, options: StatusOptions, calle
   if (shouldShowNoRows(options, result.rows, caller.id)) {
     process.stdout.write(formatNoRowsMessage({ otherLive: result.otherLive, roots: result.roots }));
   } else {
-    process.stdout.write(formatStatusTable(result, { all: options.all, host: result.host, callerId: caller.id, human: options.human, columns: options.hide.columns }) + "\n");
+    process.stdout.write(formatStatusTable(result, { all: options.all, host: result.host, callerId: caller.id, human: options.human, columns: options.hide.columns, now: Date.now() }) + "\n");
   }
   if (footer !== null) process.stdout.write(footer + "\n");
 }

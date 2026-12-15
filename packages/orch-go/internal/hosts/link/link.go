@@ -279,14 +279,14 @@ func (l *HostLink) RequireUp(ctx context.Context) (orchd.HostGreeting, error) {
 	}
 	tail := "orch has never reached it."
 	if seen != nil {
-		tail = fmt.Sprintf("Last seen %s ago.", format.FormatAge(float64(*seen)))
+		tail = fmt.Sprintf("Last seen %s ago.", format.FormatAgeAt(float64(*seen), float64(l.now())))
 	}
 	return orchd.HostGreeting{}, fmt.Errorf("%s is offline: %s. %s", l.name, err, tail)
 }
 
 // Ping proves the far orchd answers.
 func (l *HostLink) Ping(ctx context.Context) (orchd.DaemonStatusResult, error) {
-	return ask[orchd.DaemonStatusResult](ctx, l, "daemon-status", nil)
+	return ask(ctx, l, wire.DaemonStatusCall(), 0)
 }
 
 // Alive reports whether each process is alive on this host, in order: a caller on this host proving
@@ -300,7 +300,7 @@ func (l *HostLink) Alive(ctx context.Context, processes []orchd.HostedProcess) (
 			return nil, err
 		}
 	}
-	result, err := Call[orchd.PeerAliveResult](ctx, l, "peer-alive", orchd.PeerAliveRequest{Processes: processes}, 0)
+	result, err := Call(ctx, l, wire.PeerAliveCall(orchd.PeerAliveRequest{Processes: processes}), 0)
 	if err != nil {
 		return nil, err
 	}
@@ -390,34 +390,39 @@ func (l *HostLink) lastSeen(ctx context.Context) (*int64, error) {
 // Call asks the host's orchd once the link is up. It fails while the link is down, or with the far
 // orchd's refusal. waitMs is how long the far orchd may take on top of the link's own request time:
 // a verb that waits on its agent there answers only once that wait ends.
-func Call[T any](ctx context.Context, l *HostLink, method string, params any, waitMs int64) (T, error) {
-	var zero T
+func Call[R any](ctx context.Context, l *HostLink, call wire.Call[R], waitMs int64) (R, error) {
 	if !l.IsUp() {
+		var zero R
 		return zero, fmt.Errorf("%s is not linked, so orch cannot ask it", l.name)
 	}
-	raw, err := l.request(ctx, method, params, waitMs, nil)
-	if err != nil {
-		return zero, err
-	}
-	return wire.DecodeResult[T](method, raw)
+	return ask(ctx, l, call, waitMs)
 }
 
 // ask asks the host's orchd whatever the link state is.
-func ask[T any](ctx context.Context, l *HostLink, method string, params any) (T, error) {
-	var zero T
-	raw, err := l.request(ctx, method, params, 0, nil)
+func ask[R any](ctx context.Context, l *HostLink, call wire.Call[R], waitMs int64) (R, error) {
+	var zero R
+	params, err := wire.CallParams(call)
 	if err != nil {
 		return zero, err
 	}
-	return wire.DecodeResult[T](method, raw)
+	raw, err := l.request(ctx, call.Method(), params, waitMs, nil)
+	if err != nil {
+		return zero, err
+	}
+	return wire.DecodeResult[R](call.Method(), raw)
 }
 
 // Deliver asks the host's orchd to do something once. A request the link dropped under, or that got
 // no answer in time, may or may not have been taken, so it is sent again under the same id once the
 // link is back: the far orchd answers a request it already took with what it answered then. It gives
 // up links.deliver_timeout_ms after the first send.
-func Deliver[T any](ctx context.Context, l *HostLink, method string, params any, waitMs int64) (T, error) {
-	var zero T
+func Deliver[R any](ctx context.Context, l *HostLink, call wire.Call[R], waitMs int64) (R, error) {
+	var zero R
+	method := call.Method()
+	params, err := wire.CallParams(call)
+	if err != nil {
+		return zero, err
+	}
 	once, err := newOnce()
 	if err != nil {
 		return zero, err
@@ -445,7 +450,7 @@ func Deliver[T any](ctx context.Context, l *HostLink, method string, params any,
 		}
 		raw, err := l.request(ctx, method, params, waitMs, &once)
 		if err == nil {
-			return wire.DecodeResult[T](method, raw)
+			return wire.DecodeResult[R](method, raw)
 		}
 		var unanswered *linkUnanswered
 		if !errors.As(err, &unanswered) || l.now() >= *deadline {
@@ -479,15 +484,7 @@ func newOnce() (string, error) {
 
 // request sends one request and waits for its reply, which the reader goroutine hands over on a
 // channel. A call that is not answered in time, or whose link ends under it, fails as unanswered.
-func (l *HostLink) request(ctx context.Context, method string, params any, waitMs int64, once *string) (json.RawMessage, error) {
-	var raw json.RawMessage
-	if params != nil {
-		encoded, err := json.Marshal(params)
-		if err != nil {
-			return nil, err
-		}
-		raw = encoded
-	}
+func (l *HostLink) request(ctx context.Context, method string, params json.RawMessage, waitMs int64, once *string) (json.RawMessage, error) {
 	l.mu.Lock()
 	process := l.process
 	if process == nil {
@@ -502,7 +499,7 @@ func (l *HostLink) request(ctx context.Context, method string, params any, waitM
 	l.mu.Unlock()
 
 	l.writeMu.Lock()
-	_, writeErr := io.WriteString(process.Stdin(), wire.EncodeRequest(id, method, raw, once))
+	_, writeErr := io.WriteString(process.Stdin(), wire.EncodeRequest(id, method, params, once))
 	l.writeMu.Unlock()
 	if writeErr != nil {
 		l.forget(id)
@@ -553,10 +550,10 @@ type screenSource struct {
 	viewerID int64
 }
 
-func (s *screenSource) sendScreenRequest(method string, params map[string]any) <-chan error {
+func sendScreenCall[R any](s *screenSource, call wire.Call[R]) <-chan error {
 	out := make(chan error, 1)
 	go func() {
-		_, err := Call[json.RawMessage](s.ctx, s.link, method, params, 0)
+		_, err := Call(s.ctx, s.link, call, 0)
 		out <- err
 	}()
 	return out
@@ -564,7 +561,7 @@ func (s *screenSource) sendScreenRequest(method string, params map[string]any) <
 
 // Input sends keystrokes to the screen on the far host.
 func (s *screenSource) Input(data string) <-chan error {
-	return s.sendScreenRequest("screen-input", map[string]any{"key": s.key, "data": data})
+	return sendScreenCall(s, wire.ScreenInputCall(wire.ScreenInputParams{Key: s.key, Data: data}))
 }
 
 // Resize asks the far terminal for a new size.
@@ -575,7 +572,7 @@ func (s *screenSource) Resize(cols int64, rows int64) <-chan error {
 		current.rows = rows
 	}
 	s.link.mu.Unlock()
-	return s.sendScreenRequest("screen-resize", map[string]any{"key": s.key, "cols": cols, "rows": rows})
+	return sendScreenCall(s, wire.ScreenResizeCall(wire.ScreenResizeParams{Key: s.key, Cols: cols, Rows: rows}))
 }
 
 // Refresh asks the far orchd to stream the screen again, which starts with a fresh snapshot.
@@ -607,7 +604,7 @@ func (l *HostLink) AttachScreen(ctx context.Context, key string, cols int64, row
 	source := &screenSource{link: l, ctx: ctx, key: key, viewerID: viewerID}
 	started := make(chan error, 1)
 	go func() {
-		_, err := Call[json.RawMessage](ctx, l, "peer-attach-screen", map[string]any{"key": key, "cols": cols, "rows": rows}, 0)
+		_, err := Call(ctx, l, wire.PeerAttachScreenCall(wire.PeerAttachScreenParams{Key: key, Cols: cols, Rows: rows}), 0)
 		started <- err
 	}()
 	return source, started
@@ -624,7 +621,7 @@ func (l *HostLink) restreamScreen(ctx context.Context, key string) {
 	cols, rows := screen.cols, screen.rows
 	l.mu.Unlock()
 	go func() {
-		if _, err := Call[json.RawMessage](ctx, l, "peer-attach-screen", map[string]any{"key": key, "cols": cols, "rows": rows}, 0); err != nil {
+		if _, err := Call(ctx, l, wire.PeerAttachScreenCall(wire.PeerAttachScreenParams{Key: key, Cols: cols, Rows: rows}), 0); err != nil {
 			l.deps.Logger.Warn("host.screen-refresh-failed", orchlog.Text("host", l.name), orchlog.Text("key", key), orchlog.Text("error", err.Error()))
 		}
 	}()
@@ -645,7 +642,7 @@ func (l *HostLink) releaseScreen(ctx context.Context, key string, viewerID int64
 		return
 	}
 	go func() {
-		if _, err := Call[json.RawMessage](ctx, l, "screen-detach", map[string]any{"key": key}, 0); err != nil {
+		if _, err := Call(ctx, l, wire.ScreenDetachCall(wire.ScreenDetachParams{Key: key}), 0); err != nil {
 			l.deps.Logger.Debug("host.screen-detach-failed", orchlog.Text("host", l.name), orchlog.Text("key", key), orchlog.Text("error", err.Error()))
 		}
 	}()
@@ -682,8 +679,7 @@ func (l *HostLink) reattachScreens() {
 	l.mu.Unlock()
 	for _, item := range list {
 		go func(item reattach) {
-			_, err := Call[json.RawMessage](l.ctx, l, "peer-attach-screen", map[string]any{"key": item.key, "cols": item.cols, "rows": item.rows}, 0)
-			if err != nil {
+			if _, err := Call(l.ctx, l, wire.PeerAttachScreenCall(wire.PeerAttachScreenParams{Key: item.key, Cols: item.cols, Rows: item.rows}), 0); err != nil {
 				l.endScreen(item.key, fmt.Sprintf("%s no longer streams %s: %s", l.name, item.key, err))
 			}
 		}(item)
@@ -1097,7 +1093,7 @@ func (l *HostLink) subscribe(ctx context.Context, hostID orchd.HostId, lastSeen 
 		}
 	}
 	askedAt := l.now()
-	if _, err := ask[json.RawMessage](ctx, l, "subscribe-events", orchd.SubscribeEventsBody{Place: place}); err != nil {
+	if _, err := ask(ctx, l, wire.SubscribeEventsCall(wire.SubscribeEventsParams{Place: place}), 0); err != nil {
 		return err
 	}
 	// By now the far orchd has replayed what was missed, or said the place does not continue.
@@ -1113,7 +1109,7 @@ func (l *HostLink) subscribe(ctx context.Context, hostID orchd.HostId, lastSeen 
 // reload reads what the far orchd holds now of the agents this host asked it to run, hands it on, and
 // holds the place in its log that state was read at. askedAt is when the state was asked for.
 func (l *HostLink) reload(ctx context.Context, hostID orchd.HostId, askedAt int64) error {
-	status, err := ask[orchd.PeerFleetStatus](ctx, l, "peer-status", struct{}{})
+	status, err := ask(ctx, l, wire.PeerStatusCall(wire.PeerStatusParams{}), 0)
 	if err != nil {
 		return err
 	}

@@ -59,7 +59,7 @@ describe("commands/status", () => {
       statusRowFixture({ key: "unset", name: "unset", agent: "pi", form: null }),
     ];
     for (const human of [false, true]) {
-      const lines = formatStatusTable(fleetFixture(rows), { all: false, host: false, human, columns: new Set() }).split("\n");
+      const lines = formatStatusTable(fleetFixture(rows), { all: false, host: false, human, columns: new Set(), now: 0 }).split("\n");
       expect(lines.find((line) => line.includes("FORM"))).toMatch(/(?:AGENT|HARNESS)\s+FORM/);
       expect(lines.find((line) => line.includes("terminal"))).toMatch(/pi\s+tui\s/);
       expect(lines.find((line) => line.includes("unset"))).toMatch(/pi\s+-\s/);
@@ -253,7 +253,7 @@ describe("commands/status", () => {
     const table = formatStatusTable(fleetFixture([
       statusRowFixture({ key: "headless-id", agentId: "headless-id", paneId: null, name: "headless" }),
       statusRowFixture({ key: "leased-id", agentId: "leased-id", paneId: "%7", name: "leased", lease: { holderId: "orch", holderAlive: true } }),
-    ], { agents: { orch: "Orchestrator" } }), { all: false, host: false, columns: new Set() });
+    ], { agents: { orch: "Orchestrator" } }), { all: false, host: false, columns: new Set(), now: 0 });
     expect(table).toContain("ID");
     expect(table).toContain("ENV");
     expect(table).toContain("headless-id");
@@ -267,7 +267,7 @@ describe("commands/status", () => {
     const table = formatStatusTable(fleetFixture([
       statusRowFixture({ key: "caller", name: "boss", owned: true }),
       statusRowFixture({ key: "worker", name: "worker", owned: true }),
-    ]), { all: false, host: false, callerId: "caller", columns: new Set() });
+    ]), { all: false, host: false, callerId: "caller", columns: new Set(), now: 0 });
     expect(table).toContain("boss (you, orch)");
   });
 
@@ -275,13 +275,13 @@ describe("commands/status", () => {
     const table = formatStatusTable(fleetFixture([
       statusRowFixture({ key: "caller", name: "boss", owned: true }),
       statusRowFixture({ key: "worker", name: "worker", owned: true, lease: { holderId: "caller", holderAlive: true } }),
-    ], { agents: { caller: "boss" } }), { all: false, host: false, callerId: "caller", columns: new Set() });
+    ], { agents: { caller: "boss" } }), { all: false, host: false, callerId: "caller", columns: new Set(), now: 0 });
     expect(table).not.toContain("OWNER");
     expect(table).not.toContain("owner:");
   });
 
   test("human table shows harness and working directory facts", () => {
-    const table = formatStatusTable(fleetFixture([statusRowFixture({ name: "worker", agent: "claude", cwd: "/repo", worktree: "feature", branch: "main", lease: { holderId: "orch", holderAlive: true } })], { agents: { orch: "Orchestrator" } }), { all: false, host: false, human: true, columns: new Set() });
+    const table = formatStatusTable(fleetFixture([statusRowFixture({ name: "worker", agent: "claude", cwd: "/repo", worktree: "feature", branch: "main", lease: { holderId: "orch", holderAlive: true } })], { agents: { orch: "Orchestrator" } }), { all: false, host: false, human: true, columns: new Set(), now: 0 });
     expect(table).toContain("HARNESS");
     expect(table).toContain("CWD");
     expect(table).toContain("WORKTREE");

@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 )
 
@@ -93,19 +94,21 @@ func ParseRpcLine(data []byte) Line {
 }
 
 // EncodeLine encodes a line and appends a newline.
-func EncodeLine(line any) string {
-	if raw, ok := line.(json.RawMessage); ok {
-		var out bytes.Buffer
-		if json.Compact(&out, raw) != nil {
-			return string(raw) + "\n"
-		}
-		return out.String() + "\n"
-	}
+func EncodeLine(line Line) string {
 	data, err := json.Marshal(line)
 	if err != nil {
 		return ""
 	}
 	return string(data) + "\n"
+}
+
+// EncodeRawLine compacts a line already encoded as JSON and appends a newline.
+func EncodeRawLine(raw json.RawMessage) string {
+	var out bytes.Buffer
+	if json.Compact(&out, raw) != nil {
+		return string(raw) + "\n"
+	}
+	return out.String() + "\n"
 }
 
 // ErrorResponse builds an RPC error line.
@@ -114,6 +117,16 @@ func ErrorResponse(id *int64, code orchd.ErrorCode, message string) orchd.Server
 }
 
 // EncodeRequest encodes a request line and appends a newline.
+// CallParams is the params of call as JSON, nil for a method that takes none. Each sender of a call
+// encodes its params here.
+func CallParams[R any](call Call[R]) (json.RawMessage, error) {
+	if call.Params() == nil {
+		return nil, nil
+	}
+	encoded, err := orchjson.Stringify(call.Params(), false)
+	return json.RawMessage(encoded), err
+}
+
 func EncodeRequest(id int64, method string, params json.RawMessage, once *string) string {
 	var out bytes.Buffer
 	out.WriteString(`{"id":`)
@@ -137,12 +150,12 @@ func EncodeRequest(id int64, method string, params json.RawMessage, once *string
 
 // isRPCMethod reports whether method names an RPC method.
 func isRPCMethodName(method string) bool {
-	switch method {
-	case "daemon-status", "subscribe-events", "watch", "environment-labels", "peer-view", "notify", "report-status", "report-result", "report-prompt", "report-harness-event", "tool-gate", "command-lock", "command-unlock", "enqueue", "status", "attach", "dispatch", "message", "set-model", "lifecycle", "settings-reload", "settings-read", "settings-write", "skills-install", "prompt-entries", "harness-catalogues", "catalogue-refresh", "admit-model", "harness-files-sync", "doctor", "setup-prerequisites", "setup-install", "setup-integrate", "notifier-probe", "plexers-available", "notify-test", "clear-session", "abort", "spawn-headless", "spawn", "council-convene", "council-round", "council-message", "council-close", "council-scores", "tile", "tab", "agent-closed", "adopt-agent", "detach", "adopt", "rename", "reap", "reap-candidates", "reclaim", "set-handle", "spaces", "space-focus", "space-create", "space-rename", "space-delete", "grants", "hosts", "host-check", "host-forget", "host-scan", "host-trust", "host-key", "host-authorize", "peer-alive", "peer-drive", "peer-read", "peer-questions", "peer-grants", "peer-grant", "peer-status", "agent-read", "agent-pane", "agent-wait", "reviews", "agent-worktree", "peer-worktree", "end-streams", "attach-screen", "peer-attach-screen", "screen-input", "screen-resize", "screen-detach", "grant", "grant-challenge", "grant-test", "grant-signed", "grant-signer", "grant-signer-set", "queue-list", "queue-cancel", "queue-edit", "queue-take-on", "queue-reap", "queue-intake", "clean", "fleet", "capacity", "runs", "run", "agent-status", "process-live", "resolve-target", "self", "resolve-lifecycle", "close-targets", "owned-agents", "orphans", "orchs", "orch-pair", "orch-unpair", "mail-text", "question", "drop-question", "await-answer", "await-pushes", "questions", "ack", "control-outcome", "reload", "update-check", "update", "register-session", "claim-identity", "peer-hello":
-		return true
-	default:
-		return false
+	for _, route := range orchd.Routes {
+		if string(route.Method) == method {
+			return true
+		}
 	}
+	return false
 }
 
 // Request is one parsed request line; Params is the method's params as its schema outputs them.
@@ -199,6 +212,6 @@ func ParseRequest(line string, schemas Schemas) (Request, *orchd.ServerLineError
 }
 
 func refusal(id *int64, code, message string) *orchd.ServerLineError {
-	line := ErrorResponse(id, orchd.ErrorCode(code), message)
+	line := orchd.ServerLineError(ErrorResponse(id, orchd.ErrorCode(code), message))
 	return &line
 }

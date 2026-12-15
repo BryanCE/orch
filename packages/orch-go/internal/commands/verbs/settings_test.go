@@ -2,14 +2,15 @@ package verbs
 
 import (
 	"encoding/json"
-	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
-	"github.com/BryanCE/orch/packages/orch-go/internal/commands/commandstest"
-	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"os"
 	"reflect"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/commandstest"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings/shell"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
@@ -44,7 +45,11 @@ func TestBareSettingsWithoutTerminalTakesPrintPath(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _ = devNull.Close() }()
+	t.Cleanup(func() {
+		if err := devNull.Close(); err != nil {
+			t.Errorf("close dev null: %v", err)
+		}
+	})
 	saved := os.Stdin
 	os.Stdin = devNull
 	defer func() { os.Stdin = saved }()
@@ -79,7 +84,9 @@ func TestQuotedAndIndentJSON(t *testing.T) {
 	if got := quoted("a<b\"c"); got != `"a<b\"c"` {
 		t.Fatalf("quoted = %s", got)
 	}
-	got := orchjson.TextIndent(map[string]any{"a": []int{1}}, "  ")
+	got := orchjson.TextIndent(struct {
+		A []int `json:"a"`
+	}{A: []int{1}}, "  ")
 	if want := "{\n    \"a\": [\n      1\n    ]\n  }"; got != want {
 		t.Fatalf("indentJSON = %q, want %q", got, want)
 	}
@@ -140,7 +147,7 @@ func TestSinkFieldsAreReadFromDeclaredFlags(t *testing.T) {
 	if _, ok := sinkFieldValue(given, "bare"); ok {
 		t.Fatal("a bare flag was read as a value")
 	}
-	if names := fieldNames([]map[string]string{{"name": "url"}}); !reflect.DeepEqual(names, []string{"url"}) {
+	if names := fieldNames([]orchd.NotifierField{{Name: "url"}}); !reflect.DeepEqual(names, []string{"url"}) {
 		t.Fatalf("fieldNames = %v", names)
 	}
 }

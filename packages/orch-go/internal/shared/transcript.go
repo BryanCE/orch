@@ -121,7 +121,9 @@ func LastAssistantFromJsonl(raw *string) *string {
 	VisitJsonlLines(*raw, func(line []byte) {
 		records := []json.RawMessage{line}
 		if orchjson.Kind(line) == '[' {
-			_ = json.Unmarshal(line, &records)
+			if err := json.Unmarshal(line, &records); err != nil {
+				records = []json.RawMessage{line}
+			}
 		}
 		for _, record := range records {
 			if text := assistantText(record); text != nil {

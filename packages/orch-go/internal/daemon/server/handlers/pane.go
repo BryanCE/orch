@@ -214,9 +214,9 @@ func movePane(ctx context.Context, state *server.DaemonState, agent types.HereAg
 		group = &destination
 	}
 	// Default: land on the destination group's biggest pane so it stays balanced; an explicit split wins.
-	split := types.BackendSplitRight
+	split := orchd.PaneActionMoveSplitRight
 	if action.Split != nil {
-		split = types.BackendSplit(*action.Split)
+		split = *action.Split
 	}
 	var against *types.PlacedHandle
 	if action.Split == nil && group != nil {

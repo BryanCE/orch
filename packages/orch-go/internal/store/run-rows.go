@@ -80,7 +80,7 @@ func (s *Store) SelectRuns(ctx context.Context, agentKey *string, limit *int) ([
 		query += " LIMIT ?"
 		args = append(args, *limit)
 	}
-	return queryRecords(ctx, s.db, query, args, ScanRuns, runFromRow)
+	return queryRecords(ctx, s.db, stmt(query, args...), ScanRuns, runFromRow)
 }
 
 // LatestResultTexts returns the newest text result for each agent in one read.
@@ -90,7 +90,7 @@ func (s *Store) LatestResultTexts(ctx context.Context) (map[string]string, error
 		Raw    *string
 		Latest sql.NullInt64
 	}
-	rows, err := queryRows(ctx, s.db, "SELECT agent_key, result, MAX(started_at) FROM runs WHERE result IS NOT NULL GROUP BY agent_key", nil, func(scan func(dest ...any) error) (resultRow, error) {
+	rows, err := queryRows(ctx, s.db, stmt("SELECT agent_key, result, MAX(started_at) FROM runs WHERE result IS NOT NULL GROUP BY agent_key"), func(scan func(dest ...any) error) (resultRow, error) {
 		var row resultRow
 		err := scan(&row.Key, &row.Raw, &row.Latest)
 		return row, err
@@ -112,7 +112,7 @@ func (s *Store) LatestResultTexts(ctx context.Context) (map[string]string, error
 
 // SettledDispatchIds returns dispatch ids whose runs carry a result.
 func (s *Store) SettledDispatchIds(ctx context.Context) (map[string]struct{}, error) {
-	ids, err := queryRows(ctx, s.db, "SELECT dispatch_id FROM runs WHERE result IS NOT NULL", nil, scanValue[string])
+	ids, err := queryRows(ctx, s.db, stmt("SELECT dispatch_id FROM runs WHERE result IS NOT NULL"), scanValue[string])
 	if err != nil {
 		return nil, err
 	}
@@ -125,7 +125,7 @@ func (s *Store) SettledDispatchIds(ctx context.Context) (map[string]struct{}, er
 
 // SelectRun returns the one run named by a dispatch id.
 func (s *Store) SelectRun(ctx context.Context, dispatchID string) (*orchd.RunRecord, error) {
-	return queryRecord(ctx, s.db, "SELECT "+RunsColumns+" FROM runs WHERE dispatch_id = ? LIMIT 1", []any{dispatchID}, ScanRuns, runFromRow)
+	return queryRecord(ctx, s.db, stmt("SELECT "+RunsColumns+" FROM runs WHERE dispatch_id = ? LIMIT 1", dispatchID), ScanRuns, runFromRow)
 }
 
 // DeleteRunsBefore removes runs started before cutoff.

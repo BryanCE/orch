@@ -7,6 +7,6 @@ import (
 
 func TestWorktreeParity(t *testing.T) {
 	for _, c := range parity.Calls(t, "scripts/parity/types/worktree.ts") {
-		parity.Same(t, c, IsWorktreeProviderId(parity.Arg[string](t, c, 0)))
+		parity.Same(t, c, WorktreeProviderId(parity.Arg[string](t, c, 0)).Valid())
 	}
 }

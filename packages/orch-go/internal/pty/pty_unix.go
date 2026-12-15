@@ -39,13 +39,11 @@ func spawn(_ context.Context, request types.PtySpawnRequest) (types.PtyProcess, 
 		return nil, err
 	}
 	if err := setSize(master, request.Cols, request.Rows); err != nil {
-		_ = master.Close()
-		return nil, err
+		return nil, errors.Join(err, master.Close())
 	}
 	slave, err := os.OpenFile(slaveName, os.O_RDWR|syscall.O_NOCTTY, 0)
 	if err != nil {
-		_ = master.Close()
-		return nil, err
+		return nil, errors.Join(err, master.Close())
 	}
 	cmd := exec.Command(request.File, request.Args...)
 	cmd.Dir = request.Cwd
@@ -56,10 +54,12 @@ func spawn(_ context.Context, request types.PtySpawnRequest) (types.PtyProcess, 
 	// input, descriptor 0 in the child.
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true, Setctty: true, Ctty: 0}
 	err = cmd.Start()
-	_ = slave.Close()
+	slaveErr := slave.Close()
 	if err != nil {
-		_ = master.Close()
-		return nil, err
+		return nil, errors.Join(err, slaveErr, master.Close())
+	}
+	if slaveErr != nil {
+		return nil, errors.Join(slaveErr, cmd.Process.Kill(), cmd.Wait(), master.Close())
 	}
 	child := &process{master: master, cmd: cmd}
 	go child.run()

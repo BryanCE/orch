@@ -23,6 +23,9 @@ type NewTask struct {
 	CreatedAt  *int64          `json:"createdAt,omitempty"`
 }
 
+// TaskId identifies a queued task.
+type TaskId string
+
 // TaskRow is the store shape of a task; instants are epoch milliseconds.
 type TaskRow struct {
 	Id           string          `json:"id"`

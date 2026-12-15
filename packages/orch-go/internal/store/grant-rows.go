@@ -47,7 +47,7 @@ func mintGrantRequestID() (string, error) {
 
 // SelectGrantLayer returns which layer approves grants, or null until the human chooses.
 func (s *Store) SelectGrantLayer(ctx context.Context) (*types.GrantLayer, error) {
-	layer, found, err := queryRow(ctx, s.db, "SELECT layer FROM grant_choice WHERE id = 1", nil, scanValue[string])
+	layer, found, err := queryRow(ctx, s.db, stmt("SELECT layer FROM grant_choice WHERE id = 1"), scanValue[string])
 	if err != nil || !found {
 		return nil, err
 	}
@@ -68,7 +68,7 @@ func grantRequest(ctx context.Context, q queryer, row GrantRequestsRow) (*orchd.
 	if !policy.IsGrantKind(row.Kind) {
 		return nil, nil
 	}
-	params, err := queryRows(ctx, q, "SELECT name, value FROM grant_request_params WHERE request_id = ? ORDER BY name", []any{row.ID}, func(scan func(dest ...any) error) (struct {
+	params, err := queryRows(ctx, q, stmt("SELECT name, value FROM grant_request_params WHERE request_id = ? ORDER BY name", row.ID), func(scan func(dest ...any) error) (struct {
 		name  string
 		value string
 	}, error) {
@@ -95,7 +95,7 @@ func (s *Store) grantRequests(ctx context.Context, condition string, args ...any
 		query += " AND " + condition
 	}
 	query += " ORDER BY r.requested_at DESC"
-	pending, err := queryRows(ctx, s.db, query, args, ScanGrantRequests)
+	pending, err := queryRows(ctx, s.db, stmt(query, args...), ScanGrantRequests)
 	if err != nil {
 		return nil, err
 	}
@@ -162,7 +162,7 @@ func (s *Store) RecordGrantRequest(ctx context.Context, action types.GrantAction
 
 // GrantRequestState reports whether a request is unknown, pending, or decided.
 func (s *Store) GrantRequestState(ctx context.Context, id string) (string, error) {
-	decided, found, err := queryRow(ctx, s.db, "SELECT d.request_id FROM grant_requests r LEFT JOIN grant_decisions d ON d.request_id = r.id WHERE r.id = ?", []any{id}, scanValue[sql.NullString])
+	decided, found, err := queryRow(ctx, s.db, stmt("SELECT d.request_id FROM grant_requests r LEFT JOIN grant_decisions d ON d.request_id = r.id WHERE r.id = ?", id), scanValue[sql.NullString])
 	if err != nil {
 		return "", err
 	}
@@ -192,7 +192,7 @@ func admissibleGrantIn(ctx context.Context, q queryer, action types.GrantAction,
 	if err != nil {
 		return nil, err
 	}
-	id, found, err := queryRow(ctx, q, "SELECT r.id FROM grant_requests r INNER JOIN grant_decisions d ON d.request_id = r.id LEFT JOIN grant_spends s ON s.request_id = r.id WHERE r.digest = ? AND d.decision = 'approve' AND d.expires_at > ? AND s.request_id IS NULL ORDER BY d.decided_at LIMIT 1", []any{digest, now}, scanValue[string])
+	id, found, err := queryRow(ctx, q, stmt("SELECT r.id FROM grant_requests r INNER JOIN grant_decisions d ON d.request_id = r.id LEFT JOIN grant_spends s ON s.request_id = r.id WHERE r.digest = ? AND d.decision = 'approve' AND d.expires_at > ? AND s.request_id IS NULL ORDER BY d.decided_at LIMIT 1", digest, now), scanValue[string])
 	if err != nil || !found {
 		return nil, err
 	}

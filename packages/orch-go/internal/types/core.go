@@ -22,15 +22,7 @@ const (
 )
 
 // LogProc identifies which process emitted a log record.
-type LogProc string
-
-const (
-	LogProcOrchd LogProc = "orchd"
-	LogProcCli   LogProc = "cli"
-)
-
-// Valid reports whether the process is declared.
-func (v LogProc) Valid() bool { return v == LogProcOrchd || v == LogProcCli }
+type LogProc = orchd.LogRecordProc
 
 // LoggerOptions configures a logger.
 type LoggerOptions struct {

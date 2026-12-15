@@ -27,6 +27,47 @@ func writeModule(t *testing.T) string {
 	return root
 }
 
+func twinReport(t *testing.T, generated, hand string) string {
+	t.Helper()
+	root := t.TempDir()
+	for name, body := range map[string]string{"internal/orchd/orchd.gen.go": generated, "internal/types/hand.go": hand} {
+		path := filepath.Join(root, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var out bytes.Buffer
+	check(root, "twins-baseline.json", false, &out)
+	return out.String()
+}
+
+func TestSameKeysWithSameKindsAreATwin(t *testing.T) {
+	generated := "package orchd\n\ntype Out struct {\n\tA string `json:\"a\"`\n\tB []string `json:\"b\"`\n\tC int `json:\"c\"`\n\tD bool `json:\"d\"`\n}\n"
+	hand := "package types\n\ntype Count int64\n\ntype In struct {\n\tA string `json:\"a\"`\n\tB []int `json:\"b\"`\n\tC *Count `json:\"c\"`\n\tD bool `json:\"d\"`\n}\n"
+	if printed := twinReport(t, generated, hand); !strings.Contains(printed, "internal/types.In ~ internal/orchd.Out: 100%") {
+		t.Errorf("same kinds are a twin: %s", printed)
+	}
+}
+
+func TestSameKeysWithDifferentKindsAreNoTwin(t *testing.T) {
+	generated := "package orchd\n\ntype Out struct {\n\tA string `json:\"a\"`\n\tB float64 `json:\"b\"`\n\tC int `json:\"c\"`\n\tD bool `json:\"d\"`\n}\n"
+	hand := "package types\n\ntype In struct {\n\tA string `json:\"a\"`\n\tB []string `json:\"b\"`\n\tC int `json:\"c\"`\n\tD bool `json:\"d\"`\n}\n"
+	if printed := twinReport(t, generated, hand); strings.Contains(printed, "types.In") {
+		t.Errorf("a slice and a number are two types: %s", printed)
+	}
+}
+
+func TestAnUnknownKindMatchesAnyKind(t *testing.T) {
+	generated := "package orchd\n\ntype Out struct {\n\tA string `json:\"a\"`\n\tB string `json:\"b\"`\n\tC int `json:\"c\"`\n}\n"
+	hand := "package types\n\ntype In struct {\n\tA string `json:\"a\"`\n\tB any `json:\"b\"`\n\tC int `json:\"c\"`\n}\n"
+	if printed := twinReport(t, generated, hand); !strings.Contains(printed, "internal/types.In ~ internal/orchd.Out: 100%") {
+		t.Errorf("any matches a string: %s", printed)
+	}
+}
+
 func TestAHandStructWithTheKeysOfAGeneratedOneIsATwin(t *testing.T) {
 	root := writeModule(t)
 	var out bytes.Buffer

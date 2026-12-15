@@ -73,10 +73,15 @@ func TestEventsParity(t *testing.T) {
 				}
 				sort.Strings(only)
 				sort.Strings(hide)
-				parity.Same(t, call, map[string]any{
-					"json": got.JSON, "sinceSeq": got.SinceSeq, "once": got.Once, "scope": got.Scope,
-					"only": only, "hide": hide, "targets": got.Targets,
-				})
+				parity.Same(t, call, struct {
+					JSON     bool                     `json:"json"`
+					SinceSeq *int64                   `json:"sinceSeq"`
+					Once     bool                     `json:"once"`
+					Scope    policy.CallerScopeChoice `json:"scope"`
+					Only     []string                 `json:"only"`
+					Hide     []string                 `json:"hide"`
+					Targets  []string                 `json:"targets"`
+				}{JSON: got.JSON, SinceSeq: got.SinceSeq, Once: got.Once, Scope: got.Scope, Only: only, Hide: hide, Targets: got.Targets})
 			case "renderEvent":
 				event := parity.Arg[orchd.NotifyEvent](t, call, 0)
 				asJSON := parity.Arg[bool](t, call, 1)

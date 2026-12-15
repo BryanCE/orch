@@ -8,6 +8,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
+const globalOnlySettings = "runtime enabled skills project settings_file daemon links hosts servers lock retention logging doctor grants update timeouts queue pty attach notify notification monitor monitor_tool counts tiling spaces mail questions gated_commands denied_commands agents fleet.max_agents_total fleet.max_agents_per_space fleet.min_free_memory_mb fleet.cross_space"
+
 // formIDList is every form id, joined for the help text.
 func formIDList() string {
 	ids := make([]string, 0, len(orchd.FormIdValues))
@@ -21,13 +23,7 @@ func formIDList() string {
 // one-line help. It passes each global-only section and fleet cap to addGlobalOnly, in the order the TypeScript
 // registry lists them. This is the only roster: the registry is built from these calls.
 func declareSettings(add func(settingDecl), addGlobalOnly func(string)) {
-	for _, name := range []string{
-		"runtime", "enabled", "skills", "project", "settings_file", "daemon", "links", "hosts", "servers", "lock",
-		"retention", "logging", "doctor", "grants", "update", "timeouts", "queue", "pty", "attach", "notify",
-		"notification", "monitor", "monitor_tool", "counts", "tiling", "spaces", "mail", "questions",
-		"gated_commands", "denied_commands", "agents",
-		"fleet.max_agents_total", "fleet.max_agents_per_space", "fleet.min_free_memory_mb", "fleet.cross_space",
-	} {
+	for _, name := range strings.Fields(globalOnlySettings) {
 		addGlobalOnly(name)
 	}
 	orchTerm := policy.Term("orch")

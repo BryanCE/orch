@@ -139,7 +139,7 @@ func SpawnHeadless(ctx context.Context, state *server.DaemonState, params wire.S
 		Form:     form,
 		Key:      &key,
 		Name:     &params.Name,
-		Worktree: spawnWorktree(params.Worktree),
+		Worktree: params.Worktree,
 		Env:      prepared.Env,
 		OrchDir:  directory,
 		Project:  params.Project,
@@ -175,19 +175,6 @@ func SpawnHeadless(ctx context.Context, state *server.DaemonState, params wire.S
 	}
 	opts.Spawner = params.Spawner
 	return spawnDetached(ctx, state, adapter, key, opts, *prompt)
-}
-
-// spawnWorktree is the worktree an agent launches into, or nil for none.
-func spawnWorktree(worktree *orchd.AgentWorktree) *types.AgentWorktree {
-	if worktree == nil {
-		return nil
-	}
-	return &types.AgentWorktree{
-		Path:     worktree.Path,
-		Branch:   worktree.Branch,
-		Base:     worktree.Base,
-		Provider: types.WorktreeProviderId(worktree.Provider),
-	}
 }
 
 // spawnLane is the lane an agent launches on, or nil for none.
@@ -336,7 +323,7 @@ func spawnOnHost(ctx context.Context, state *server.DaemonState, hostName string
 		Thinking: params.Thinking, Prompt: params.Prompt, Worker: params.Worker, Cwd: params.Cwd, Project: *params.Cwd,
 		ReadOnly: params.ReadOnly, Role: params.Role, Lane: params.Lane, Form: params.Form,
 	}
-	launched, err := link.Deliver[wire.SpawnHeadlessResult](ctx, hostLink, "spawn-headless", forwarded, 0)
+	launched, err := link.Deliver(ctx, hostLink, wire.SpawnHeadlessCall(forwarded), 0)
 	if err != nil {
 		return wire.SpawnHeadlessResult{}, err
 	}
@@ -437,7 +424,7 @@ func closeAgent(ctx context.Context, state *server.DaemonState, params wire.Agen
 		return wire.AgentClosedResult{}, err
 	}
 	oldState := orchd.AgentState("exited")
-	if entry != nil && entry.Status != nil && agentstate.IsAgentState(orchd.AgentState(entry.Status.State)) {
+	if entry != nil && entry.Status != nil && orchd.AgentState(entry.Status.State).Valid() {
 		oldState = agentstate.ParseAgentState(entry.Status.State)
 	}
 	var closedBy *string
@@ -716,7 +703,7 @@ func questionVisibleTo(ctx context.Context, db *store.Store, credential orchd.Ca
 	if err != nil {
 		return nil, err
 	}
-	if kind == types.CallerKindOperator {
+	if kind == orchd.CallerKindOperator {
 		return func(string) (bool, error) { return true, nil }, nil
 	}
 	self, err := selfid.SelfIdentityOf(ctx, db, credential)
@@ -835,7 +822,7 @@ func linkedQuestions(ctx context.Context, state *server.DaemonState) ([]orchd.Pe
 		if err != nil {
 			return nil, err
 		}
-		answer, err := link.Deliver[wire.PeerQuestionsResult](ctx, hostLink, "peer-questions", wire.PeerQuestionsParams{}, 0)
+		answer, err := link.Deliver(ctx, hostLink, wire.PeerQuestionsCall(wire.PeerQuestionsParams{}), 0)
 		if err != nil {
 			return nil, err
 		}

@@ -3,7 +3,7 @@ import { formatStatusTable } from "../src/commands/status/table.ts";
 import { fleetFixture, statusRowFixture } from "./helpers/status-row.ts";
 import type { StatusRow } from "../src/protocol/shapes/fleet.ts";
 
-const localStatusTable = (fleet: Parameters<typeof formatStatusTable>[0], all: boolean): string => formatStatusTable(fleet, { all, host: false, columns: new Set() });
+const localStatusTable = (fleet: Parameters<typeof formatStatusTable>[0], all: boolean): string => formatStatusTable(fleet, { all, host: false, columns: new Set(), now: 0 });
 
 function statusRow(overrides: Partial<StatusRow>): StatusRow {
   return statusRowFixture({ key: "agent00001", agentId: "agent00001", name: "worker", tab: "-", agent: "pi", model: "anthropic/luna", state: "idle", backend: "headless", ...overrides });
@@ -30,7 +30,7 @@ function formatCallerTable(): string {
   return formatStatusTable(fleetFixture([
     statusRow({ key: "caller", agentId: "caller", name: "orchestrator", owned: true }),
     statusRow({ key: "agent00002", agentId: "agent00002", name: "worker", owned: true, lease: { holderId: "caller", holderAlive: true } }),
-  ]), { all: false, host: false, callerId: "caller", columns: new Set() });
+  ]), { all: false, host: false, callerId: "caller", columns: new Set(), now: 0 });
 }
 
 /** The cell under `header` on the table's `lineIndex`th line counting the header and the rule,
@@ -63,7 +63,7 @@ describe("the rendered status table carries the owner column", () => {
       statusRow({ key: "caller", agentId: "caller", name: "orchestrator", lease: null }),
       statusRow({ key: "agent00002", agentId: "agent00002", name: "worker", lease: { holderId: "captain", holderAlive: true } }),
       statusRow({ key: "agent00003", agentId: "agent00003", name: "other", lease: { holderId: "other-orch", holderAlive: true } }),
-    ], { agents: { captain: "captain", "other-orch": "other-orch" } }), { all: false, host: false, callerId: "caller", columns: new Set() });
+    ], { agents: { captain: "captain", "other-orch": "other-orch" } }), { all: false, host: false, callerId: "caller", columns: new Set(), now: 0 });
 
     expect(cellUnder(table, "OWNER", 2)).toBe("-");
     expect(cellUnder(table, "OWNER", 3)).toBe("captain");
@@ -80,7 +80,7 @@ describe("the rendered status table carries the owner column", () => {
     const table = formatStatusTable(fleetFixture([
       statusRow({ key: "caller", agentId: "caller", name: "orchestrator", owned: true }),
       statusRow({ key: "agent00002", agentId: "agent00002", owned: false, lease: { holderId: "caller", holderAlive: true } }),
-    ], { agents: { caller: "orchestrator" } }), { all: false, host: false, callerId: "caller", columns: new Set() });
+    ], { agents: { caller: "orchestrator" } }), { all: false, host: false, callerId: "caller", columns: new Set(), now: 0 });
 
     expect(table).toContain("owner: orchestrator");
   });
@@ -89,7 +89,7 @@ describe("the rendered status table carries the owner column", () => {
     const table = formatStatusTable(fleetFixture([
       statusRow({ key: "caller", agentId: "caller", state: "unknown", stateFallback: true }),
       statusRow({ key: "agent00002", agentId: "agent00002", state: "unknown", stateFallback: true }),
-    ]), { all: false, host: false, callerId: "caller", columns: new Set() });
+    ]), { all: false, host: false, callerId: "caller", columns: new Set(), now: 0 });
 
     expect(cellUnder(table, "STATE", 2)).toBe("-");
     expect(cellUnder(table, "STATE", 3)).toBe("unknown?");

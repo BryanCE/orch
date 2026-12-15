@@ -10,7 +10,7 @@ import (
 
 func TestParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/retry.ts") {
-		policy := types.RetryPolicy{Attempts: 3, DelayMs: 2, Backoff: 2}
+		policy := types.RetryPolicy{Attempts: 3, DelayMs: 2, Backoff: 2, Retryable: EachError}
 		switch call.Fn {
 		case "retryingSync":
 			label := parity.Arg[string](t, call, 0)

@@ -16,13 +16,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// heldPtys is every PTY this orchd holds, as each of its users reaches them.
-type heldPtys interface {
-	types.PtyHolder
-	types.HeldPtysByPid
-	types.PtyScreens
-}
-
 // DaemonState is what one running orchd holds. The fields above Mu are set once, before any
 // goroutine reads the state. The fields below it change while orchd runs and are read and written
 // with Mu held.
@@ -42,7 +35,7 @@ type DaemonState struct {
 	// Receipts is what this orchd answered to requests linked hosts sent to be done once.
 	Receipts *Receipts
 	// Held is the PTY of every agent this orchd runs as an interactive session.
-	Held heldPtys
+	Held *ptyHold
 	// Pipes starts the programs orchd runs on pipes: an agent in the `acp` form, and the doctor's probes.
 	Pipes types.PipesProvider
 	// Root is the directory the orch package is installed in. Adapters, bridge bundles and grant

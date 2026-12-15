@@ -23,7 +23,8 @@ import (
 )
 
 // recordAbortedTurn ends the turn of an agent orchd aborted through a channel nothing reports from.
-func recordAbortedTurn(ctx context.Context, state *server.DaemonState, key string) error {
+func recordAbortedTurn(ctx context.Context, state *server.DaemonState, agentID types.AgentId) error {
+	key := string(agentID)
 	status, err := dbOf(state).SelectAgentStatus(ctx, key)
 	if err != nil {
 		return err
@@ -56,7 +57,7 @@ func abortHere(ctx context.Context, state *server.DaemonState, agent types.HereA
 		return answer, nil
 	case types.ControlBoundaryInvokeOutcome:
 		if o.Ack == types.ControlAckNone {
-			if err := recordAbortedTurn(ctx, state, string(agent.ID)); err != nil {
+			if err := recordAbortedTurn(ctx, state, agent.ID); err != nil {
 				return wire.AbortResult{}, err
 			}
 		}
@@ -155,8 +156,8 @@ func closeHere(ctx context.Context, state *server.DaemonState, agent types.HereA
 	if err != nil {
 		return "", err
 	}
-	if attempt.Failure != nil {
-		return "", fmt.Errorf("%s", *attempt.Failure)
+	if attempt.Failure != "" {
+		return "", fmt.Errorf("%s", attempt.Failure)
 	}
 	endSession()
 	if _, err := closeAgent(ctx, state, record); err != nil {

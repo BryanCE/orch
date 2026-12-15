@@ -41,7 +41,7 @@ func liveRecordedProcess(ctx context.Context, liveness *processplace.Liveness, d
 	if err != nil {
 		return false, err
 	}
-	return liveness.AgentIsLive(ctx, agentID, linked)
+	return liveness.AgentIsLive(ctx, types.AgentId(agentID), linked)
 }
 
 // leaseNow is the time a lease write is stamped with: the one given, or now.

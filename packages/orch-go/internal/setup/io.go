@@ -3,8 +3,10 @@ package setup
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
+	"log"
 	"os"
 	"strings"
 	"sync"
@@ -275,7 +277,11 @@ type terminalPrompter struct {
 // terminal already shows and left there once answered.
 var DefaultPrompter Prompter = terminalPrompter{
 	open: tui.OpenTerminal,
-	line: func(text string) { _, _ = io.WriteString(os.Stdout, text) },
+	line: func(text string) {
+		if _, err := io.WriteString(os.Stdout, text); err != nil {
+			log.Printf("write setup prompt: %v", err)
+		}
+	},
 }
 
 // PrompterOn asks on a terminal that is already open.
@@ -476,21 +482,31 @@ func (p terminalPrompter) PromptAutocompleteMultiselect(message string, options 
 
 // WithSpinner wraps a side-effecting call in a spinner, marking the stop line failed if it returns an error.
 func WithSpinner[T any](startMsg string, stopMsg string, fn func() (T, error)) (T, error) {
-	stop := startSpinner(os.Stdout, startMsg)
-	result, err := fn()
+	stop, err := startSpinner(os.Stdout, startMsg)
 	if err != nil {
-		stop(stopMsg + " (failed)")
-		return result, err
+		var zero T
+		return zero, err
 	}
-	stop(stopMsg)
-	return result, nil
+	result, err := fn()
+	finishedText := stopMsg
+	if err != nil {
+		finishedText += " (failed)"
+	}
+	finished := stop(finishedText)
+	if err != nil {
+		return result, errors.Join(err, finished)
+	}
+	return result, finished
 }
 
 // startSpinner turns a spinner beside message on out until the returned func stops it with a
 // finished line.
-func startSpinner(out io.Writer, message string) (stop func(finished string)) {
-	_, _ = io.WriteString(out, tui.HideCursor+gray(markBar)+"\n")
+func startSpinner(out io.Writer, message string) (stop func(finished string) error, err error) {
+	if _, err := io.WriteString(out, tui.HideCursor+gray(markBar)+"\n"); err != nil {
+		return nil, err
+	}
 	done := make(chan struct{})
+	writeErrors := make(chan error, 1)
 	var turning sync.WaitGroup
 	turning.Add(1)
 	go func() {
@@ -498,7 +514,10 @@ func startSpinner(out io.Writer, message string) (stop func(finished string)) {
 		ticker := time.NewTicker(spinnerInterval)
 		defer ticker.Stop()
 		for frame := 0; ; frame++ {
-			_, _ = io.WriteString(out, "\r"+tui.ClearLineEnd+magenta(spinnerFrame(frame))+"  "+message)
+			if _, err := io.WriteString(out, "\r"+tui.ClearLineEnd+magenta(spinnerFrame(frame))+"  "+message); err != nil {
+				writeErrors <- err
+				return
+			}
 			select {
 			case <-done:
 				return
@@ -507,13 +526,20 @@ func startSpinner(out io.Writer, message string) (stop func(finished string)) {
 		}
 	}()
 	var once sync.Once
-	return func(finished string) {
+	return func(finished string) error {
+		var writeErr error
 		once.Do(func() {
 			close(done)
 			turning.Wait()
-			_, _ = io.WriteString(out, "\r"+tui.ClearLineEnd+green(markSubmit)+"  "+finished+"\n"+tui.ShowCursor)
+			_, writeErr = io.WriteString(out, "\r"+tui.ClearLineEnd+green(markSubmit)+"  "+finished+"\n"+tui.ShowCursor)
 		})
-	}
+		select {
+		case err := <-writeErrors:
+			return errors.Join(err, writeErr)
+		default:
+			return writeErr
+		}
+	}, nil
 }
 
 // LogStep emits one progress line inside the wizard's guide rail.

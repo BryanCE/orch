@@ -24,7 +24,7 @@ type absentRecord struct {
 	Name      string  `json:"name"`
 	Code      string  `json:"code"`
 	Message   string  `json:"message"`
-	LastEvent *string `json:"lastEvent"`
+	LastEvent types.Null[string] `json:"lastEvent"`
 }
 
 // unreachableRecord is a DaemonUnreachableError as the TypeScript case records it.
@@ -76,8 +76,13 @@ func TestWireParity(t *testing.T) {
 			failure := ResponseError(parity.Arg[orchd.ServerLineError](t, call, 0))
 			sameScrubbed(t, call, base, errorRecord{Name: "RpcError", Code: string(failure.Code), Message: failure.Message})
 		case "DaemonAbsentError":
-			absent := newDaemonAbsentError(types.OrchDir(inBase(parity.Arg[string](t, call, 0), base)), parity.Arg[*string](t, call, 1))
-			sameScrubbed(t, call, base, absentRecord{Name: "DaemonAbsentError", Code: absent.Code, Message: absent.Error(), LastEvent: absent.LastEvent})
+			lastEventValue := parity.Arg[*string](t, call, 1)
+			lastEvent := types.Null[string]{}
+			if lastEventValue != nil {
+				lastEvent = types.Null[string]{Set: true, Value: *lastEventValue}
+			}
+			absent := newDaemonAbsentError(types.OrchDir(inBase(parity.Arg[string](t, call, 0), base)), lastEventValue)
+			sameScrubbed(t, call, base, absentRecord{Name: "DaemonAbsentError", Code: absent.Code, Message: absent.Error(), LastEvent: lastEvent})
 		case "DaemonUnreachableError":
 			unreachable := newDaemonUnreachableError(parity.Arg[daemonSilence](t, call, 0))
 			sameScrubbed(t, call, base, unreachableRecord{Name: "DaemonUnreachableError", Code: unreachable.Code, Message: unreachable.Error(), Silence: unreachable.Silence})
@@ -130,8 +135,12 @@ func TestFramedLineReaderDeliversLines(t *testing.T) {
 func TestLineResponseWritesOneLine(t *testing.T) {
 	server, client := net.Pipe()
 	go func() {
-		LineResponse(server, json.RawMessage(`{"kind":"reply"}`))
-		_ = server.Close()
+		if err := LineResponse(server, json.RawMessage(`{"kind":"reply"}`)); err != nil {
+			t.Errorf("write response: %v", err)
+		}
+		if err := server.Close(); err != nil {
+			t.Errorf("close response socket: %v", err)
+		}
 	}()
 	data, err := io.ReadAll(client)
 	if err != nil {
@@ -145,7 +154,13 @@ func TestLineResponseWritesOneLine(t *testing.T) {
 // TestWriteEncodedLineDropsClosedSocket checks that a write to a socket that is gone returns without a panic.
 func TestWriteEncodedLineDropsClosedSocket(t *testing.T) {
 	server, client := net.Pipe()
-	_ = client.Close()
-	_ = server.Close()
-	WriteEncodedLine(server, "{\"kind\":\"reply\"}\n")
+	if err := client.Close(); err != nil {
+		t.Fatalf("close client socket: %v", err)
+	}
+	if err := server.Close(); err != nil {
+		t.Fatalf("close server socket: %v", err)
+	}
+	if err := WriteEncodedLine(server, "{\"kind\":\"reply\"}\n"); err == nil {
+		t.Fatal("write to closed socket succeeded")
+	}
 }

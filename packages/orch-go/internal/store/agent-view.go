@@ -127,10 +127,10 @@ func satelliteAxis[T any](key types.EnvironmentAxisKey, table, columns string, o
 	return environmentAxis{
 		key: key,
 		fleet: func(ctx context.Context, s *Store) (map[string]string, error) {
-			return queryMap(ctx, s.db, fleetQuery, nil, scan, pair)
+			return queryMap(ctx, s.db, stmt(fleetQuery), scan, pair)
 		},
 		one: func(ctx context.Context, s *Store, agentID string) (string, bool, error) {
-			row, found, err := queryRow(ctx, s.db, oneQuery, []any{agentID}, scan)
+			row, found, err := queryRow(ctx, s.db, stmt(oneQuery, agentID), scan)
 			if err != nil || !found {
 				return "", false, err
 			}
@@ -160,8 +160,8 @@ var environmentAxes = []environmentAxis{
 
 // queryRows reads every row of query through q, a store connection or a transaction, each one scanned by
 // scan. Every read of many rows goes through it. No rows is an empty slice, never nil, so it encodes as [].
-func queryRows[T any](ctx context.Context, q queryer, query string, args []any, scan func(func(dest ...any) error) (T, error)) ([]T, error) {
-	rows, err := q.QueryContext(ctx, query, args...)
+func queryRows[T any](ctx context.Context, q queryer, query statement, scan func(scanRow) (T, error)) ([]T, error) {
+	rows, err := q.QueryContext(ctx, query.text, query.args...)
 	if err != nil {
 		return nil, err
 	}
@@ -178,8 +178,8 @@ func queryRows[T any](ctx context.Context, q queryer, query string, args []any, 
 }
 
 // queryColumn returns the one column a query selects, one value per row.
-func queryColumn[T any](ctx context.Context, q queryer, query string, args []any) ([]T, error) {
-	return queryRows(ctx, q, query, args, func(scan func(dest ...any) error) (T, error) {
+func queryColumn[T any](ctx context.Context, q queryer, query statement) ([]T, error) {
+	return queryRows(ctx, q, query, func(scan scanRow) (T, error) {
 		var value T
 		err := scan(&value)
 		return value, err
@@ -188,9 +188,9 @@ func queryColumn[T any](ctx context.Context, q queryer, query string, args []any
 
 // queryRow reads the one row of query through q, a store connection or a transaction, scanned by scan,
 // and reports whether the query returned one. Every read of one row goes through it.
-func queryRow[T any](ctx context.Context, q queryer, query string, args []any, scan func(func(dest ...any) error) (T, error)) (T, bool, error) {
+func queryRow[T any](ctx context.Context, q queryer, query statement, scan rowReader[T]) (T, bool, error) {
 	var zero T
-	row, err := scan(q.QueryRowContext(ctx, query, args...).Scan)
+	row, err := scan(q.QueryRowContext(ctx, query.text, query.args...).Scan)
 	if errors.Is(err, sql.ErrNoRows) {
 		return zero, false, nil
 	}
@@ -202,8 +202,8 @@ func queryRow[T any](ctx context.Context, q queryer, query string, args []any, s
 
 // queryMap reads query's rows through q into a map, each row giving one entry by entry. A later row
 // with the same key replaces an earlier one.
-func queryMap[T any, K comparable, V any](ctx context.Context, q queryer, query string, args []any, scan func(func(dest ...any) error) (T, error), entry func(T) (K, V)) (map[K]V, error) {
-	rows, err := queryRows(ctx, q, query, args, scan)
+func queryMap[T any, K comparable, V any](ctx context.Context, q queryer, query statement, scan rowReader[T], entry func(T) (K, V)) (map[K]V, error) {
+	rows, err := queryRows(ctx, q, query, scan)
 	if err != nil {
 		return nil, err
 	}
@@ -216,8 +216,8 @@ func queryMap[T any, K comparable, V any](ctx context.Context, q queryer, query 
 }
 
 // queryRecords reads query's rows through q and makes each a record by convert, in order.
-func queryRecords[T, R any](ctx context.Context, q queryer, query string, args []any, scan func(func(dest ...any) error) (T, error), convert func(T) (R, error)) ([]R, error) {
-	rows, err := queryRows(ctx, q, query, args, scan)
+func queryRecords[T, R any](ctx context.Context, q queryer, query statement, scan rowReader[T], convert func(T) (R, error)) ([]R, error) {
+	rows, err := queryRows(ctx, q, query, scan)
 	if err != nil {
 		return nil, err
 	}
@@ -234,8 +234,8 @@ func queryRecords[T, R any](ctx context.Context, q queryer, query string, args [
 
 // queryRecord reads the one row of query through q and makes it a record by convert: nil when the
 // query returns no row.
-func queryRecord[T, R any](ctx context.Context, q queryer, query string, args []any, scan func(func(dest ...any) error) (T, error), convert func(T) (R, error)) (*R, error) {
-	row, found, err := queryRow(ctx, q, query, args, scan)
+func queryRecord[T, R any](ctx context.Context, q queryer, query statement, scan rowReader[T], convert func(T) (R, error)) (*R, error) {
+	row, found, err := queryRow(ctx, q, query, scan)
 	if err != nil || !found {
 		return nil, err
 	}
@@ -247,13 +247,13 @@ func queryRecord[T, R any](ctx context.Context, q queryer, query string, args []
 }
 
 // agentRecord reads the one row of table that agentID holds, narrowed by where (appended after `WHERE agent_id = ?`, may be ""), through scan and convert; nil when it holds none.
-func agentRecord[T, R any](ctx context.Context, q queryer, table, columns, where, agentID string, scan func(func(dest ...any) error) (T, error), convert func(T) (R, error)) (*R, error) {
-	return queryRecord(ctx, q, "SELECT "+columns+" FROM "+table+" WHERE agent_id = ?"+where, []any{agentID}, scan, convert)
+func agentRecord[T, R any](ctx context.Context, q queryer, query statement, scan rowReader[T], convert func(T) (R, error)) (*R, error) {
+	return queryRecord(ctx, q, query, scan, convert)
 }
 
 // scanInto is a scan for a T whose columns fields names, in select order.
-func scanInto[T any](fields func(row *T) []any) func(scan func(dest ...any) error) (T, error) {
-	return func(scan func(dest ...any) error) (T, error) {
+func scanInto[T any](fields func(row *T) cells) rowReader[T] {
+	return func(scan scanRow) (T, error) {
 		var row T
 		err := scan(fields(&row)...)
 		return row, err
@@ -261,8 +261,8 @@ func scanInto[T any](fields func(row *T) []any) func(scan func(dest ...any) erro
 }
 
 // scanValue scans a row of one column: the scan queryRows and queryRow take for a query that selects one
-// value, such as queryRows(ctx, q, "SELECT id FROM ...", args, scanValue[string]).
-func scanValue[T any](scan func(dest ...any) error) (T, error) {
+// value, such as queryRows(ctx, q, stmt("SELECT id FROM ...", args...), scanValue[string]).
+func scanValue[T any](scan scanRow) (T, error) {
 	var value T
 	err := scan(&value)
 	return value, err
@@ -471,7 +471,7 @@ func (s *Store) HolderOf(ctx context.Context, agentID string) (*agentHolder, err
 
 // loadFleet reads the whole fleet, one query per table, and composes every agent's view.
 func loadFleet(ctx context.Context, s *Store) (*fleetFacts, error) {
-	hubs, err := queryRows(ctx, s.db, "SELECT "+AgentsColumns+" FROM "+AgentsTable+" ORDER BY created_at ASC, id ASC", nil, ScanAgents)
+	hubs, err := queryRows(ctx, s.db, stmt("SELECT "+AgentsColumns+" FROM "+AgentsTable+" ORDER BY created_at ASC, id ASC"), ScanAgents)
 	if err != nil {
 		return nil, err
 	}
@@ -529,7 +529,7 @@ func loadFleet(ctx context.Context, s *Store) (*fleetFacts, error) {
 
 // agentRow reads one agent row, and reports whether the store holds that agent.
 func (s *Store) agentRow(ctx context.Context, agentID string) (AgentsRow, bool, error) {
-	return queryRow(ctx, s.db, "SELECT "+AgentsColumns+" FROM "+AgentsTable+" WHERE id = ?", []any{agentID}, ScanAgents)
+	return queryRow(ctx, s.db, stmt("SELECT "+AgentsColumns+" FROM "+AgentsTable+" WHERE id = ?", agentID), ScanAgents)
 }
 
 // spawnerNames returns the name of every agent in hubs and of every agent one of them was spawned by.
@@ -562,7 +562,7 @@ func leaseHolder(row AgentLeasesRow) agentHolder {
 
 // currentHolders returns the orch holding each held agent.
 func (s *Store) currentHolders(ctx context.Context) (map[string]agentHolder, error) {
-	return queryMap(ctx, s.db, "SELECT "+AgentLeasesColumns+" FROM "+AgentLeasesTable+" WHERE until IS NULL", nil, ScanAgentLeases, func(row AgentLeasesRow) (string, agentHolder) {
+	return queryMap(ctx, s.db, stmt("SELECT "+AgentLeasesColumns+" FROM "+AgentLeasesTable+" WHERE until IS NULL"), ScanAgentLeases, func(row AgentLeasesRow) (string, agentHolder) {
 		return row.AgentID, leaseHolder(row)
 	})
 }
@@ -589,11 +589,11 @@ func (s *Store) readLocations(ctx context.Context, agentID *string) (map[string]
 		query += " AND agent_id = ?"
 		args = append(args, *agentID)
 	}
-	rows, err := queryRows(ctx, s.db, query, args, ScanAgentHosts)
+	rows, err := queryRows(ctx, s.db, stmt(query, args...), ScanAgentHosts)
 	if err != nil {
 		return nil, err
 	}
-	hostRows, err := queryRows(ctx, s.db, "SELECT "+HostsColumns+" FROM "+HostsTable, nil, ScanHosts)
+	hostRows, err := queryRows(ctx, s.db, stmt("SELECT "+HostsColumns+" FROM "+HostsTable), ScanHosts)
 	if err != nil {
 		return nil, err
 	}
@@ -625,14 +625,14 @@ func tuningOf(row AgentTuningsRow) policy.AgentTuning {
 
 // currentTunings returns the open tuning of each tuned agent.
 func (s *Store) currentTunings(ctx context.Context) (map[string]policy.AgentTuning, error) {
-	return queryMap(ctx, s.db, "SELECT "+AgentTuningsColumns+" FROM "+AgentTuningsTable+" WHERE until IS NULL", nil, ScanAgentTunings, func(row AgentTuningsRow) (string, policy.AgentTuning) {
+	return queryMap(ctx, s.db, stmt("SELECT "+AgentTuningsColumns+" FROM "+AgentTuningsTable+" WHERE until IS NULL"), ScanAgentTunings, func(row AgentTuningsRow) (string, policy.AgentTuning) {
 		return row.AgentID, tuningOf(row)
 	})
 }
 
 // currentForms returns the open form of each agent whose form is one orch knows.
 func (s *Store) currentForms(ctx context.Context) (map[string]orchd.FormId, error) {
-	rows, err := queryRows(ctx, s.db, "SELECT "+AgentFormsColumns+" FROM "+AgentFormsTable+" WHERE until IS NULL", nil, ScanAgentForms)
+	rows, err := queryRows(ctx, s.db, stmt("SELECT "+AgentFormsColumns+" FROM "+AgentFormsTable+" WHERE until IS NULL"), ScanAgentForms)
 	if err != nil {
 		return nil, err
 	}
@@ -647,7 +647,7 @@ func (s *Store) currentForms(ctx context.Context) (map[string]orchd.FormId, erro
 
 // currentEndings returns when each ended agent ended.
 func (s *Store) currentEndings(ctx context.Context) (map[string]int64, error) {
-	return queryMap(ctx, s.db, "SELECT "+AgentEndingsColumns+" FROM "+AgentEndingsTable, nil, ScanAgentEndings, func(row AgentEndingsRow) (string, int64) {
+	return queryMap(ctx, s.db, stmt("SELECT "+AgentEndingsColumns+" FROM "+AgentEndingsTable), ScanAgentEndings, func(row AgentEndingsRow) (string, int64) {
 		return row.AgentID, row.EndedAt
 	})
 }
@@ -793,7 +793,7 @@ func (s *Store) refreshHub(ctx context.Context, facts *fleetFacts, agentID strin
 
 // refreshSatellites re-reads every fact one agent has in a satellite table, and the location.
 func (s *Store) refreshSatellites(ctx context.Context, facts *fleetFacts, agentID string) error {
-	holder, found, err := queryRow(ctx, s.db, "SELECT "+AgentLeasesColumns+" FROM "+AgentLeasesTable+" WHERE agent_id = ? AND until IS NULL", []any{agentID}, ScanAgentLeases)
+	holder, found, err := queryRow(ctx, s.db, stmt("SELECT "+AgentLeasesColumns+" FROM "+AgentLeasesTable+" WHERE agent_id = ? AND until IS NULL", agentID), ScanAgentLeases)
 	if err != nil {
 		return err
 	}
@@ -822,7 +822,7 @@ func (s *Store) refreshSatellites(ctx context.Context, facts *fleetFacts, agentI
 			delete(facts.axes[axis.key], agentID)
 		}
 	}
-	tuning, found, err := queryRow(ctx, s.db, "SELECT "+AgentTuningsColumns+" FROM "+AgentTuningsTable+" WHERE agent_id = ? AND until IS NULL", []any{agentID}, ScanAgentTunings)
+	tuning, found, err := queryRow(ctx, s.db, stmt("SELECT "+AgentTuningsColumns+" FROM "+AgentTuningsTable+" WHERE agent_id = ? AND until IS NULL", agentID), ScanAgentTunings)
 	if err != nil {
 		return err
 	}
@@ -831,7 +831,7 @@ func (s *Store) refreshSatellites(ctx context.Context, facts *fleetFacts, agentI
 	} else {
 		delete(facts.tunings, agentID)
 	}
-	form, found, err := queryRow(ctx, s.db, "SELECT "+AgentFormsColumns+" FROM "+AgentFormsTable+" WHERE agent_id = ? AND until IS NULL", []any{agentID}, ScanAgentForms)
+	form, found, err := queryRow(ctx, s.db, stmt("SELECT "+AgentFormsColumns+" FROM "+AgentFormsTable+" WHERE agent_id = ? AND until IS NULL", agentID), ScanAgentForms)
 	if err != nil {
 		return err
 	}
@@ -840,7 +840,7 @@ func (s *Store) refreshSatellites(ctx context.Context, facts *fleetFacts, agentI
 	} else {
 		delete(facts.forms, agentID)
 	}
-	ending, found, err := queryRow(ctx, s.db, "SELECT "+AgentEndingsColumns+" FROM "+AgentEndingsTable+" WHERE agent_id = ?", []any{agentID}, ScanAgentEndings)
+	ending, found, err := queryRow(ctx, s.db, stmt("SELECT "+AgentEndingsColumns+" FROM "+AgentEndingsTable+" WHERE agent_id = ?", agentID), ScanAgentEndings)
 	if err != nil {
 		return err
 	}

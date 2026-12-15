@@ -7,7 +7,7 @@ import (
 
 // ReadCatalogues returns catalogues ordered by command.
 func (s *Store) ReadCatalogues(ctx context.Context) (map[string]types.StoredCatalogue, error) {
-	return queryMap(ctx, s.db, "SELECT "+CataloguesColumns+" FROM "+CataloguesTable+" ORDER BY command", nil, ScanCatalogues, func(row CataloguesRow) (string, types.StoredCatalogue) {
+	return queryMap(ctx, s.db, stmt("SELECT "+CataloguesColumns+" FROM "+CataloguesTable+" ORDER BY command"), ScanCatalogues, func(row CataloguesRow) (string, types.StoredCatalogue) {
 		return row.Command, types.StoredCatalogue{Binary: row.Binary, At: float64(row.At), Stdout: row.Stdout}
 	})
 }

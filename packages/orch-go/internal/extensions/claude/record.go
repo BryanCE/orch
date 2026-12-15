@@ -81,20 +81,35 @@ func (r *Record) Get(key string) Value {
 
 // Text returns the string under key, untrimmed, and whether the key holds one.
 func (r *Record) Text(key string) (string, bool) {
-	text, ok := r.Get(key).(textValue)
-	return string(text), ok
+	switch value := r.Get(key).(type) {
+	case textValue:
+		return string(value), true
+	case nullValue, boolValue, numberValue, listValue, *Record, nil:
+		return "", false
+	}
+	return "", false
 }
 
 // Number returns the number under key and whether the key holds one.
 func (r *Record) Number(key string) (float64, bool) {
-	number, ok := r.Get(key).(numberValue)
-	return float64(number), ok
+	switch value := r.Get(key).(type) {
+	case numberValue:
+		return float64(value), true
+	case nullValue, boolValue, listValue, textValue, *Record, nil:
+		return 0, false
+	}
+	return 0, false
 }
 
 // Object returns the record under key and whether the key holds one.
 func (r *Record) Object(key string) (*Record, bool) {
-	nested, ok := r.Get(key).(*Record)
-	return nested, ok
+	switch value := r.Get(key).(type) {
+	case *Record:
+		return value, true
+	case nullValue, boolValue, numberValue, textValue, listValue, nil:
+		return nil, false
+	}
+	return nil, false
 }
 
 // ListLength is the number of items in the list under key, or zero when the key holds no list.
@@ -103,8 +118,13 @@ func (r *Record) ListLength(key string) int {
 }
 
 func listOf(value Value) listValue {
-	list, _ := value.(listValue)
-	return list
+	switch list := value.(type) {
+	case listValue:
+		return list
+	case nullValue, boolValue, numberValue, textValue, *Record, nil:
+		return nil
+	}
+	return nil
 }
 
 // Delete removes key and its value.
@@ -218,10 +238,12 @@ func (r *Record) UnmarshalJSON(data []byte) error {
 	if err != nil {
 		return err
 	}
-	record, ok := fromSchema(value).(*Record)
-	if !ok {
+	switch record := fromSchema(value).(type) {
+	case *Record:
+		*r = *record
+		return nil
+	case nullValue, boolValue, numberValue, textValue, listValue, nil:
 		return errors.New("claude record: not a JSON object")
 	}
-	*r = *record
-	return nil
+	return errors.New("claude record: not a JSON object")
 }

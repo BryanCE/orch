@@ -64,7 +64,7 @@ func scanProcessRow(scan func(dest ...any) error) (processRow, error) {
 // the next row opens. until > since forbids closing a row at its own start, so a row opened this same
 // millisecond closes one later.
 func closeOpen(ctx context.Context, tx queryer, table, agentID string, now int64) (int64, error) {
-	since, found, err := queryRow(ctx, tx, "SELECT since FROM "+table+" WHERE agent_id = ? AND until IS NULL", []any{agentID}, scanValue[int64])
+	since, found, err := queryRow(ctx, tx, stmt("SELECT since FROM "+table+" WHERE agent_id = ? AND until IS NULL", agentID), scanValue[int64])
 	if err != nil {
 		return 0, err
 	}
@@ -99,7 +99,7 @@ func locationOf(row AgentHostsRow) types.AgentLocation {
 
 // openLocationOf returns agentID's open agent_hosts row as a location, or nil when it has none.
 func openLocationOf(ctx context.Context, q queryer, agentID string) (*types.AgentLocation, error) {
-	return agentRecord(ctx, q, AgentHostsTable, AgentHostsColumns, " AND until IS NULL", agentID, ScanAgentHosts, func(row AgentHostsRow) (types.AgentLocation, error) {
+	return agentRecord(ctx, q, stmt("SELECT "+AgentHostsColumns+" FROM "+AgentHostsTable+" WHERE agent_id = ? AND until IS NULL", agentID), ScanAgentHosts, func(row AgentHostsRow) (types.AgentLocation, error) {
 		return locationOf(row), nil
 	})
 }
@@ -171,7 +171,7 @@ func (s *Store) AgentLocation(ctx context.Context, agentID string) (*types.Agent
 
 // AgentLocations returns every agent's open agent_hosts row, by agent id, in one read.
 func (s *Store) AgentLocations(ctx context.Context) (map[string]types.AgentLocation, error) {
-	return queryMap(ctx, s.db, "SELECT "+AgentHostsColumns+" FROM "+AgentHostsTable+" WHERE until IS NULL", nil, ScanAgentHosts, func(row AgentHostsRow) (string, types.AgentLocation) {
+	return queryMap(ctx, s.db, stmt("SELECT "+AgentHostsColumns+" FROM "+AgentHostsTable+" WHERE until IS NULL"), ScanAgentHosts, func(row AgentHostsRow) (string, types.AgentLocation) {
 		return row.AgentID, locationOf(row)
 	})
 }
@@ -268,7 +268,7 @@ func (s *Store) SetAgentPlexer(ctx context.Context, agent types.HereAgent, plexe
 
 // setAgentPlexer puts an agent in a plexer. It refuses when the agent already has one.
 func setAgentPlexer(ctx context.Context, q queryer, agentID string, plexerID string) error {
-	_, found, err := queryRow(ctx, q, "SELECT agent_id FROM "+AgentPlexersTable+" WHERE agent_id = ?", []any{agentID}, scanValue[string])
+	_, found, err := queryRow(ctx, q, stmt("SELECT agent_id FROM "+AgentPlexersTable+" WHERE agent_id = ?", agentID), scanValue[string])
 	if err != nil {
 		return err
 	}
@@ -288,7 +288,7 @@ func (s *Store) openProcesses(ctx context.Context, agentID *string) (map[string]
 		query += " AND p.agent_id = ?"
 		args = append(args, *agentID)
 	}
-	return queryMap(ctx, s.db, query, args, scanProcessRow, func(row processRow) (string, StoredProcess) {
+	return queryMap(ctx, s.db, stmt(query, args...), scanProcessRow, func(row processRow) (string, StoredProcess) {
 		return row.agentID, StoredProcess{
 			HostedProcess: orchd.HostedProcess{Host: row.host, Pid: row.pid, StartToken: row.startToken},
 			Since:         row.since,
@@ -299,7 +299,7 @@ func (s *Store) openProcesses(ctx context.Context, agentID *string) (map[string]
 // openProcessIn returns agentID's open process, wherever it runs, or nil when it has none. q is the database or a
 // transaction, so a writer that reads the process and then writes it does both in one transaction.
 func openProcessIn(ctx context.Context, q queryer, agentID string) (*StoredProcess, error) {
-	row, found, err := queryRow(ctx, q, processesQuery+" AND p.agent_id = ?", []any{agentID}, scanProcessRow)
+	row, found, err := queryRow(ctx, q, stmt(processesQuery+" AND p.agent_id = ?", agentID), scanProcessRow)
 	if err != nil || !found {
 		return nil, err
 	}
@@ -334,21 +334,21 @@ func (s *Store) CurrentProcesses(ctx context.Context) (map[string]StoredProcess,
 
 // CurrentHandle returns agentID's open handle, or nil when it has none.
 func (s *Store) CurrentHandle(ctx context.Context, agentID string) (*handleRow, error) {
-	return agentRecord(ctx, s.db, AgentHandlesTable, AgentHandlesColumns, " AND until IS NULL", agentID, ScanAgentHandles, func(row AgentHandlesRow) (handleRow, error) {
+	return agentRecord(ctx, s.db, stmt("SELECT "+AgentHandlesColumns+" FROM "+AgentHandlesTable+" WHERE agent_id = ? AND until IS NULL", agentID), ScanAgentHandles, func(row AgentHandlesRow) (handleRow, error) {
 		return handleRow(row), nil
 	})
 }
 
 // CurrentSpace returns agentID's open space, or nil when it has none.
 func (s *Store) CurrentSpace(ctx context.Context, agentID string) (*agentSpaceRow, error) {
-	return agentRecord(ctx, s.db, AgentSpacesTable, AgentSpacesColumns, " AND until IS NULL", agentID, ScanAgentSpaces, func(row AgentSpacesRow) (agentSpaceRow, error) {
+	return agentRecord(ctx, s.db, stmt("SELECT "+AgentSpacesColumns+" FROM "+AgentSpacesTable+" WHERE agent_id = ? AND until IS NULL", agentID), ScanAgentSpaces, func(row AgentSpacesRow) (agentSpaceRow, error) {
 		return agentSpaceRow(row), nil
 	})
 }
 
 // CurrentTuning returns agentID's open tuning, or nil when it has none.
 func (s *Store) CurrentTuning(ctx context.Context, agentID string) (*tuningRow, error) {
-	return agentRecord(ctx, s.db, AgentTuningsTable, AgentTuningsColumns, " AND until IS NULL", agentID, ScanAgentTunings, func(row AgentTuningsRow) (tuningRow, error) {
+	return agentRecord(ctx, s.db, stmt("SELECT "+AgentTuningsColumns+" FROM "+AgentTuningsTable+" WHERE agent_id = ? AND until IS NULL", agentID), ScanAgentTunings, func(row AgentTuningsRow) (tuningRow, error) {
 		return tuningRow(row), nil
 	})
 }

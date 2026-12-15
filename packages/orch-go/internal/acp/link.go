@@ -9,7 +9,6 @@ import (
 	acpgo "github.com/BryanCE/orch/packages/acp-go"
 	"github.com/BryanCE/orch/packages/orch-go/internal/control"
 	"github.com/BryanCE/orch/packages/orch-go/internal/control/links"
-	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -48,7 +47,7 @@ type acpLink struct {
 	running    bool
 	closed     bool
 	text       string
-	messageID  *string
+	messageID  types.Null[string]
 	continuing bool
 }
 
@@ -105,16 +104,22 @@ func (h linkHandlers) OnLoad() {
 // OnUpdate keeps the text of the reply being streamed and turns the update into entries.
 func (h linkHandlers) OnUpdate(update acpgo.SessionUpdate) {
 	l := h.link
-	chunk, isAgent := update.(acpgo.AgentMessageChunk)
+	var chunk acpgo.AgentMessageChunk
 	var block acpgo.TextContent
 	isText := false
-	if isAgent {
-		block, isText = chunk.Content.(acpgo.TextContent)
+	switch value := update.(type) {
+	case acpgo.AgentMessageChunk:
+		chunk = value
+		switch content := value.Content.(type) {
+		case acpgo.TextContent:
+			block = content
+			isText = true
+		}
 	}
 	l.mu.Lock()
 	if isText {
 		id := messageIDOf(chunk.MessageID)
-		if l.continuing && js.SameOptional(l.messageID, id) {
+		if l.continuing && sameMessageID(l.messageID, id) {
 			l.text += block.Text
 		} else {
 			l.text = block.Text
@@ -196,7 +201,7 @@ func (l *acpLink) runPrompt(prompt queuedPrompt) {
 
 // Takes lists the actions the link takes: a model change only when the agent offers a model option.
 func (l *acpLink) Takes() []types.BridgeAction {
-	if l.session.Offer().ModelOption == nil {
+	if !l.session.Offer().ModelOption.Set {
 		return []types.BridgeAction{"dispatch", "message", "answer"}
 	}
 	return []types.BridgeAction{"dispatch", "message", "answer", "model"}

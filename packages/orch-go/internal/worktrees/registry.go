@@ -3,6 +3,7 @@ package worktrees
 import (
 	"errors"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -10,9 +11,9 @@ import (
 // look a tool up on PATH.
 func WorktreeProvider(getenv func(string) string, id types.WorktreeProviderId, config types.WorktreeConfig, exec types.WorktreeExec) (types.WorktreeProvider, error) {
 	switch id {
-	case types.WorktreeProviderIdGit:
+	case orchd.Git:
 		return gitWorktrees(config, exec), nil
-	case types.WorktreeProviderIdWorktrunk:
+	case orchd.Worktrunk:
 		return WorktrunkWorktrees(getenv, config, exec), nil
 	}
 	return nil, errors.New("PROVIDERS[id] is not a function")

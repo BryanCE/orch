@@ -17,7 +17,11 @@ func TestHandleReopenFollowsTheReplacedFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = handle.Close() })
+	t.Cleanup(func() {
+		if err := handle.Close(); err != nil {
+			t.Errorf("close handle: %v", err)
+		}
+	})
 	first := handle.Get()
 	if _, err := first.db.ExecContext(ctx, "CREATE TABLE handle_probe (id INTEGER)"); err != nil {
 		t.Fatal(err)
@@ -57,7 +61,11 @@ func TestHandleReopenKeepsTheConnectionWhenTheNewFileDoesNotOpen(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = handle.Close() })
+	t.Cleanup(func() {
+		if err := handle.Close(); err != nil {
+			t.Errorf("close handle: %v", err)
+		}
+	})
 	first := handle.Get()
 	handle.orchDir = filepath.Join(orchDir, "missing", "directory")
 	if err := handle.Reopen(ctx); err == nil {

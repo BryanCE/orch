@@ -6,6 +6,8 @@ import (
 	"io"
 	"strings"
 	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/tui"
 )
 
 // scriptedTerminal is a terminal whose keys are written ahead, and whose output is kept.
@@ -184,16 +186,16 @@ func TestAskMultiIsNilOnCancel(t *testing.T) {
 }
 
 func TestSubmittedText(t *testing.T) {
-	if got := submittedText("line", "typed"); got != "typed" {
+	if got := tui.SubmittedText("line", "typed"); got != "typed" {
 		t.Errorf("a typed answer = %q", got)
 	}
-	if got := submittedText("line", ""); got != "line" {
+	if got := tui.SubmittedText("line", ""); got != "line" {
 		t.Errorf("an empty answer = %q", got)
 	}
-	if got := submittedText("line", nil); got != "line" {
+	if got := tui.SubmittedText("line", nil); got != "line" {
 		t.Errorf("no answer = %q", got)
 	}
-	if got := submittedText("line", 3); got != "line" {
+	if got := tui.SubmittedText("line", 3); got != "line" {
 		t.Errorf("an answer that is not text = %q", got)
 	}
 }

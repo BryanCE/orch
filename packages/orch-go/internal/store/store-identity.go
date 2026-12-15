@@ -17,7 +17,7 @@ func (s *Store) StoreID(ctx context.Context) (string, error) {
 	var id string
 	err := s.Atomically(ctx, func(ctx context.Context) error {
 		found, err := false, error(nil)
-		id, found, err = queryRow(ctx, s.db, "SELECT id FROM store_identity", nil, scanValue[string])
+		id, found, err = queryRow(ctx, s.db, stmt("SELECT id FROM store_identity"), scanValue[string])
 		if err != nil || found {
 			return err
 		}

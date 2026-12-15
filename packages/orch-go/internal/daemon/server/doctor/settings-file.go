@@ -134,7 +134,12 @@ func checkOrchDirLocation(ctx context.Context, getenv func(string) string, orchD
 	c := check{"orchdir-location", "ORCH_DIR location"}
 	resolved, err := filepath.EvalSymlinks(string(orchDir))
 	if err != nil {
-		resolved, _ = filepath.Abs(string(orchDir))
+		absolute, absErr := filepath.Abs(string(orchDir))
+		if absErr == nil {
+			resolved = absolute
+		} else {
+			resolved = filepath.Clean(string(orchDir))
+		}
 	}
 	if resolved == "" {
 		resolved = filepath.Clean(string(orchDir))

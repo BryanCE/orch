@@ -7,6 +7,17 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 )
 
+// PathStep is one key or array index in a schema issue's path.
+type PathStep interface {
+	isPathStep()
+}
+
+type PathKey string
+type PathIndex int
+
+func (PathKey) isPathStep()   {}
+func (PathIndex) isPathStep() {}
+
 // Issue is one problem zod reports, with its keys in zod's order. zod builds each issue as an object
 // whose key order depends on which schema or check raised it, and prints the list as JSON, so the
 // order is part of the error text. Every issue ends with its path and its message.
@@ -21,18 +32,32 @@ type Issue struct {
 	halt bool
 }
 
-// field is one key of an issue. Its value is a *Value, a []Issue, or a [][]Issue.
+// fieldContent is one of the value shapes an issue carries.
+type fieldContent interface {
+	isFieldContent()
+}
+
+type valueContent struct{ value *Value }
+type issuesContent struct{ value []Issue }
+type nestedIssuesContent struct{ value [][]Issue }
+
+func (valueContent) isFieldContent()        {}
+func (issuesContent) isFieldContent()       {}
+func (nestedIssuesContent) isFieldContent() {}
+
+// field is one key of an issue and its closed value shape.
 type field struct {
 	key   string
-	value any
+	value fieldContent
 }
 
 // Code is the issue's zod code, such as "invalid_type" or "too_small".
 func (i Issue) Code() string {
 	for _, f := range i.fields {
 		if f.key == "code" {
-			if value, ok := f.value.(*Value); ok {
-				return value.Str
+			switch value := f.value.(type) {
+			case valueContent:
+				return value.value.Str
 			}
 		}
 	}
@@ -40,13 +65,13 @@ func (i Issue) Code() string {
 }
 
 // Path is where the issue is, from the root: each element is an object key or an array index.
-func (i Issue) Path() []any {
-	path := make([]any, len(i.path))
+func (i Issue) Path() []PathStep {
+	path := make([]PathStep, len(i.path))
 	for index, part := range i.path {
 		if part.Kind == Number {
-			path[index] = int(part.Num)
+			path[index] = PathIndex(part.Num)
 		} else {
-			path[index] = part.Str
+			path[index] = PathKey(part.Str)
 		}
 	}
 	return path
@@ -60,13 +85,20 @@ func number(value float64) *Value { return &Value{Kind: Number, Num: value} }
 func boolean(value bool) *Value   { return &Value{Kind: Bool, Bool: value} }
 
 // issue builds an issue from key and value pairs, in zod's order for that issue.
-func issue(message string, pairs ...any) Issue {
-	built := Issue{text: message, path: []*Value{}}
-	for index := 0; index+1 < len(pairs); index += 2 {
-		key, _ := pairs[index].(string)
-		built.fields = append(built.fields, field{key: key, value: pairs[index+1]})
-	}
-	return built
+func valueField(key string, value *Value) field {
+	return field{key: key, value: valueContent{value: value}}
+}
+
+func issuesField(key string, value []Issue) field {
+	return field{key: key, value: issuesContent{value: value}}
+}
+
+func nestedIssuesField(key string, value [][]Issue) field {
+	return field{key: key, value: nestedIssuesContent{value: value}}
+}
+
+func issue(message string, fields ...field) Issue {
+	return Issue{text: message, path: []*Value{}, fields: fields}
 }
 
 // under puts every issue under one more path element, as zod's prefixIssues does.
@@ -141,12 +173,12 @@ func writeIssue(out *strings.Builder, each Issue, depth int) {
 		out.WriteString(js.Quote(f.key))
 		out.WriteString(": ")
 		switch value := f.value.(type) {
-		case *Value:
-			writeValue(out, value, issueIndent, depth+1)
-		case []Issue:
-			writeIssues(out, value, depth+1)
-		case [][]Issue:
-			writeList(out, value, depth+1, writeIssues)
+		case valueContent:
+			writeValue(out, value.value, issueIndent, depth+1)
+		case issuesContent:
+			writeIssues(out, value.value, depth+1)
+		case nestedIssuesContent:
+			writeList(out, value.value, depth+1, writeIssues)
 		}
 		out.WriteByte(',')
 	}

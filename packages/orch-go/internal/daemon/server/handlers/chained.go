@@ -6,6 +6,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/link"
+	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -19,7 +20,7 @@ func RefuseChained(context types.RpcRequestContext, host string) error {
 
 // forwardTo is method's answer from host's orchd. A write forwarded from a linked host names no
 // further host.
-func forwardTo[R any](ctx context.Context, state *server.DaemonState, request types.RpcRequestContext, host string, method string, params any) (R, error) {
+func forwardTo[R any](ctx context.Context, state *server.DaemonState, request types.RpcRequestContext, host string, call wire.Call[R]) (R, error) {
 	var none R
 	if err := RefuseChained(request, host); err != nil {
 		return none, err
@@ -28,5 +29,5 @@ func forwardTo[R any](ctx context.Context, state *server.DaemonState, request ty
 	if err != nil {
 		return none, err
 	}
-	return link.Call[R](ctx, hostLink, method, params, 0)
+	return link.Call(ctx, hostLink, call, 0)
 }

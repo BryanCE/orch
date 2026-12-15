@@ -63,7 +63,7 @@ func (s *Store) SelectEventsSince(ctx context.Context, seq int64, limit int, ori
 	}
 	query += " ORDER BY seq ASC LIMIT ?"
 	args = append(args, limit)
-	rows, err := queryRows(ctx, s.db, query, args, ScanEvents)
+	rows, err := queryRows(ctx, s.db, stmt(query, args...), ScanEvents)
 	if err != nil {
 		return nil, err
 	}
@@ -81,7 +81,7 @@ func (s *Store) SelectEventsSince(ctx context.Context, seq int64, limit int, ori
 
 // OldestEventSeq returns the oldest event sequence, or nil when the log is empty.
 func (s *Store) OldestEventSeq(ctx context.Context) (*int64, error) {
-	seq, found, err := queryRow(ctx, s.db, "SELECT seq FROM events ORDER BY seq ASC LIMIT 1", nil, scanValue[int64])
+	seq, found, err := queryRow(ctx, s.db, stmt("SELECT seq FROM events ORDER BY seq ASC LIMIT 1"), scanValue[int64])
 	if err != nil || !found {
 		return nil, err
 	}

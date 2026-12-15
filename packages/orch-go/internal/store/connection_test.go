@@ -12,7 +12,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
-	"github.com/BryanCE/orch/packages/orch-go/internal/testprobe"
+	testprobe "github.com/BryanCE/orch/packages/orch-go/internal/processidentity/processtest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -194,6 +194,7 @@ func TestHandleTracksItsStoreFile(t *testing.T) {
 }
 
 func TestAssertStoreRecreatable(t *testing.T) {
+	t.Setenv(orchd.LaunchEnv, "")
 	dir := types.OrchDir(t.TempDir())
 	if err := assertStoreRecreatable(dir, testprobe.Process{}); err != nil {
 		t.Fatalf("AssertStoreRecreatable returned %v", err)

@@ -21,7 +21,7 @@ func setLane(ctx context.Context, q queryer, agentID string, now int64, lane str
 
 // LaneOf returns the lane an agent drains, or nil for an agent in no lane.
 func (s *Store) LaneOf(ctx context.Context, agentID string) (*string, error) {
-	row, found, err := queryRow(ctx, s.db, "SELECT "+AgentLanesColumns+" FROM agent_lanes WHERE agent_id = ?", []any{agentID}, ScanAgentLanes)
+	row, found, err := queryRow(ctx, s.db, stmt("SELECT "+AgentLanesColumns+" FROM agent_lanes WHERE agent_id = ?", agentID), ScanAgentLanes)
 	if err != nil || !found {
 		return nil, err
 	}
@@ -29,7 +29,10 @@ func (s *Store) LaneOf(ctx context.Context, agentID string) (*string, error) {
 		return nil, err
 	}
 	if row.Lane == "" || js.Trim(row.Lane) != row.Lane {
-		encoded, _ := json.Marshal(row.Lane)
+		encoded, err := json.Marshal(row.Lane)
+		if err != nil {
+			return nil, fmt.Errorf("marshal malformed lane for agent %s: %w", agentID, err)
+		}
 		return nil, fmt.Errorf("Malformed lane for agent %s: %s", agentID, encoded)
 	}
 	value := row.Lane

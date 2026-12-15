@@ -10,9 +10,7 @@ import (
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
-	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/text"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
@@ -60,31 +58,16 @@ func livePeers(ctx context.Context, daemon types.DaemonLink, ownKey string, allS
 			if peer.Key == ownKey {
 				continue
 			}
-			peers = append(peers, peerOf(peer))
+			peers = append(peers, peer)
 		}
 	}
 	sort.Slice(peers, func(i, j int) bool { return peers[i].Key < peers[j].Key })
 	return peers, view, nil
 }
 
-func peerOf(item orchd.PeerViewPeer) types.Peer {
-	return types.Peer{Key: item.Key, Name: item.Name, Harness: item.Harness, SpawnedBy: item.SpawnedBy, SpawnedByName: item.SpawnedByName, Worktree: item.Worktree, Branch: item.Branch, Status: peerStatus(item.Status), Result: item.Result}
-}
-
-func peerStatus(status *orchd.PeerStatus) *types.JsonRecord {
-	if status == nil {
-		return nil
-	}
-	result, err := orchjson.Reshape[types.JsonRecord](status)
-	if err != nil {
-		return nil
-	}
-	return &result
-}
-
 type peerSpawner struct {
 	key  string
-	name *string
+	name types.Null[string]
 }
 
 func ownSpawner(ctx context.Context, daemon types.DaemonLink, getenv func(string) string) (*peerSpawner, error) {
@@ -112,7 +95,11 @@ func ownSpawner(ctx context.Context, daemon types.DaemonLink, getenv func(string
 	if response.View == nil || response.View.SpawnedBy == nil || *response.View.SpawnedBy == "" {
 		return nil, nil
 	}
-	return &peerSpawner{key: *response.View.SpawnedBy, name: response.View.SpawnedByName}, nil
+	name := types.Null[string]{}
+	if response.View.SpawnedByName != nil {
+		name = types.Null[string]{Set: true, Value: *response.View.SpawnedByName}
+	}
+	return &peerSpawner{key: *response.View.SpawnedBy, name: name}, nil
 }
 
 func liveSpawnerPeer(ctx context.Context, daemon types.DaemonLink, ownKey, key string) (*types.Peer, error) {
@@ -120,9 +107,8 @@ func liveSpawnerPeer(ctx context.Context, daemon types.DaemonLink, ownKey, key s
 	if err != nil || view == nil || view.Peers == nil {
 		return nil, err
 	}
-	for _, item := range *view.Peers {
-		if item.Key == key {
-			peer := peerOf(item)
+	for _, peer := range *view.Peers {
+		if peer.Key == key {
 			return &peer, nil
 		}
 	}
@@ -143,8 +129,8 @@ func resolveSpawnerPeer(ctx context.Context, daemon types.DaemonLink, ownKey str
 	}
 	if peer == nil {
 		name := spawner.key
-		if spawner.name != nil {
-			name = *spawner.name
+		if spawner.name.Set {
+			name = spawner.name.Value
 		}
 		return types.PeerResolutionError{Error: "error: spawner " + name + " has no live status record to reply to." + unreachableSpawnerAdvice}, nil
 	}
@@ -211,39 +197,13 @@ func resolvePeer(ctx context.Context, daemon types.DaemonLink, target, ownKey st
 	if err != nil {
 		return nil, err
 	}
-	if spawner != nil && spawner.name != nil && *spawner.name == target {
+	if spawner != nil && spawner.name.Set && spawner.name.Value == target {
 		return resolveSpawnerPeer(ctx, daemon, ownKey, getenv)
 	}
 	return types.PeerResolutionError{Error: "error: target not found. Candidates: " + strings.Join(peerCandidateLabels(peers), ", ")}, nil
 }
 
-func peerString(status *types.JsonRecord, key string) *string {
-	if status == nil {
-		return nil
-	}
-	var value string
-	if json.Unmarshal((*status)[key], &value) != nil {
-		return nil
-	}
-	return &value
-}
-func peerModel(status *types.JsonRecord) *string {
-	if status == nil {
-		return nil
-	}
-	var model struct {
-		Provider string `json:"provider"`
-		ID       string `json:"id"`
-	}
-	if json.Unmarshal((*status)["model"], &model) != nil || model.Provider == "" || model.ID == "" {
-		return nil
-	}
-	value := policy.ModelSpec(model.Provider+"/"+model.ID, peerString(status, "thinking"))
-	return &value
-}
-
 func summarizePeer(peer types.Peer, view *orchd.PeerView, spawnerKey *string) types.PeerSummary {
-	status := peer.Status
 	space := view.Spaces[peer.Key]
 	drive, ok := view.Drive[peer.Key]
 	if !ok {
@@ -254,28 +214,16 @@ func summarizePeer(peer types.Peer, view *orchd.PeerView, spawnerKey *string) ty
 		yes := true
 		isSpawner = &yes
 	}
-	task := peerString(status, "task")
-	last := ""
-	if value := peerString(status, "lastText"); value != nil {
-		last = *value
-	}
-	last = text.Truncate(last, 120)
-	var cost *float64
-	if status != nil {
-		var value float64
-		if json.Unmarshal((*status)["cost"], &value) == nil {
-			cost = &value
+	state, task, last := "unknown", (*string)(nil), ""
+	if peer.Status != nil {
+		state, task = peer.Status.State, peer.Status.Task
+		if peer.Status.LastText != nil {
+			last = text.Truncate(*peer.Status.LastText, 120)
 		}
 	}
-	return types.PeerSummary{Key: peer.Key, Name: nullableString(peer.Name), Harness: nullableString(peer.Harness), Space: space, State: orString(peerString(status, "state"), "unknown"), Drive: drive, IsSpawner: isSpawner, SpawnedBy: peer.SpawnedBy, SpawnedByLabel: peer.SpawnedByName, Worktree: peer.Worktree, Branch: peer.Branch, Model: peerModel(status), Task: task, LastText: last, Cost: cost, UpdatedAt: peerString(status, "updatedAt")}
+	return types.PeerSummary{Key: peer.Key, Name: nullableString(peer.Name), Harness: nullableString(peer.Harness), Space: space, State: state, Drive: drive, IsSpawner: isSpawner, SpawnedBy: peer.SpawnedBy, SpawnedByLabel: peer.SpawnedByName, Worktree: peer.Worktree, Branch: peer.Branch, Task: task, LastText: last}
 }
 func nullableString(s string) *string { return &s }
-func orString(s *string, fallback string) string {
-	if s == nil {
-		return fallback
-	}
-	return *s
-}
 
 // resolveLivePeer returns the resolved peer, or the resolution failure text.
 func resolveLivePeer(ctx context.Context, daemon types.DaemonLink, target, ownKey string, allSpaces bool, getenv func(string) string) (*types.Peer, string, error) {

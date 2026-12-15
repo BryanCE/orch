@@ -115,6 +115,7 @@ func (c *refreshController) Stop() {
 
 // renderLiveStatus renders one frame of the live view: the header, an error line when there is one, and the table.
 func renderLiveStatus(fleet orchd.FleetStatus, options statusTableOptions, date time.Time, errorText *string) string {
+	options.Now = float64(date.UnixMilli())
 	rendered := FormatStatusTable(fleet, options)
 	errorLine := ""
 	if errorText != nil {

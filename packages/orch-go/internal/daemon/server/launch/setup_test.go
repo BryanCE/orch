@@ -110,8 +110,8 @@ func TestRunInstallRecordsTheCommand(t *testing.T) {
 	recorder := &run.Recorder{}
 	logger := logtest.NewRecorder()
 	var lines []string
-	runInstall(context.Background(), logger, "bun", "echo hi", func(line string) { lines = append(lines, line) }, recorder.Run)
-	shell, args := installShell("echo hi")
+	runInstall(HostFacts{Os: orchd.HostOsLinux}, context.Background(), logger, "bun", "echo hi", func(line string) { lines = append(lines, line) }, recorder.Run)
+	shell, args := installShell(HostFacts{Os: orchd.HostOsLinux}, "echo hi")
 	if len(recorder.Calls) != 1 || recorder.Calls[0].Name != shell || strings.Join(recorder.Calls[0].Args, " ") != strings.Join(args, " ") {
 		t.Fatalf("recorded %+v", recorder.Calls)
 	}
@@ -124,7 +124,7 @@ func TestRunInstallFailureNamesTheCommand(t *testing.T) {
 	recorder := &run.Recorder{Reply: func(run.Command) ([]byte, error) { return nil, errors.New("exit 1") }}
 	logger := logtest.NewRecorder()
 	var lines []string
-	runInstall(context.Background(), logger, "bun", "install-bun", func(line string) { lines = append(lines, line) }, recorder.Run)
+	runInstall(HostFacts{Os: orchd.HostOsLinux}, context.Background(), logger, "bun", "install-bun", func(line string) { lines = append(lines, line) }, recorder.Run)
 	if warnings := logger.Events(types.LogLevelWarn); len(warnings) != 1 || warnings[0] != "setup.install-failed" {
 		t.Fatalf("warnings %q", warnings)
 	}

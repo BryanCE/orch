@@ -4,20 +4,7 @@ package types
 import "github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 
 // WorktreeProviderId is every tool orch can make an agent's worktree with.
-type WorktreeProviderId string
-
-const (
-	WorktreeProviderIdGit       WorktreeProviderId = "git"
-	WorktreeProviderIdWorktrunk WorktreeProviderId = "worktrunk"
-)
-
-// Valid reports whether the worktree provider is declared.
-func (v WorktreeProviderId) Valid() bool {
-	return v == WorktreeProviderIdGit || v == WorktreeProviderIdWorktrunk
-}
-
-// IsWorktreeProviderId reports whether value is a declared worktree provider.
-func IsWorktreeProviderId(value string) bool { return WorktreeProviderId(value).Valid() }
+type WorktreeProviderId = orchd.WorktreeProvider
 
 // WorktreeConfig is the worktrees section of settings.json, fully resolved.
 type WorktreeConfig struct {
@@ -30,12 +17,7 @@ type WorktreeConfig struct {
 }
 
 // AgentWorktree is one worktree an agent runs in.
-type AgentWorktree struct {
-	Path     string             `json:"path"`
-	Branch   string             `json:"branch"`
-	Base     string             `json:"base"`
-	Provider WorktreeProviderId `json:"provider"`
-}
+type AgentWorktree = orchd.AgentWorktree
 
 // WorktreeCreateRequest asks to make the worktree and branch.
 type WorktreeCreateRequest struct {

@@ -10,12 +10,12 @@ import (
 )
 
 // createHerdrNotifier returns Herdr's native notification sink.
-func createHerdrNotifier(cli herdrCli) types.Notifier {
+func createHerdrNotifier(cli HerdrCLI) types.Notifier {
 	return herdrNotifier{cli: cli}
 }
 
 type herdrNotifier struct {
-	cli herdrCli
+	cli HerdrCLI
 }
 
 func (h herdrNotifier) Id() string    { return "herdr" }

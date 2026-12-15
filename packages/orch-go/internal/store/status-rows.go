@@ -9,14 +9,14 @@ import (
 
 // SelectAgentStatus returns one agent's latest status row.
 func (s *Store) SelectAgentStatus(ctx context.Context, agentID string) (*orchd.AgentStatusRow, error) {
-	return agentRecord(ctx, s.db, "agent_status", AgentStatusColumns, " LIMIT 1", agentID, ScanAgentStatus, func(row AgentStatusRow) (orchd.AgentStatusRow, error) {
+	return agentRecord(ctx, s.db, stmt("SELECT "+AgentStatusColumns+" FROM agent_status WHERE agent_id = ? LIMIT 1", agentID), ScanAgentStatus, func(row AgentStatusRow) (orchd.AgentStatusRow, error) {
 		return *statusRecord(row), nil
 	})
 }
 
 // SelectAgentStatuses returns all latest status rows, ordered by agent id.
 func (s *Store) SelectAgentStatuses(ctx context.Context) ([]orchd.AgentStatusRow, error) {
-	rows, err := queryRows(ctx, s.db, "SELECT "+AgentStatusColumns+" FROM agent_status ORDER BY agent_id ASC", nil, ScanAgentStatus)
+	rows, err := queryRows(ctx, s.db, stmt("SELECT "+AgentStatusColumns+" FROM agent_status ORDER BY agent_id ASC"), ScanAgentStatus)
 	if err != nil {
 		return nil, err
 	}

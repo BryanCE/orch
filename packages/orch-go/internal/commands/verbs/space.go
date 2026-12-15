@@ -27,7 +27,7 @@ import (
 // Only `focus` genuinely needs the home, so only `focus` can be answered with an
 // absence, and that answer names the space and the verb (E14) and exits zero.
 
-func emit(value any, text string, asJSON bool) {
+func emit[T any](value T, text string, asJSON bool) {
 	if asJSON {
 		commands.Print(orchjson.Text(value, false) + "\n")
 		return
@@ -59,16 +59,12 @@ func listSpaces(ctx context.Context, services types.DaemonClient, asJSON bool) e
 	return nil
 }
 
-func changeSpace[T any](ctx context.Context, services types.DaemonClient, call wire.Call[T]) (T, error) {
-	return commands.CallDaemon(ctx, services, call, types.WriteGovernance{}, nil)
-}
-
 func createSpace(ctx context.Context, services types.DaemonClient, name string, asJSON bool) error {
 	cwd, err := os.Getwd()
 	if err != nil {
 		return err
 	}
-	created, err := changeSpace(ctx, services, wire.SpaceCreateCall(wire.SpaceCreateParams{Name: name, Cwd: cwd}))
+	created, err := commands.CallDaemon(ctx, services, wire.SpaceCreateCall(wire.SpaceCreateParams{Name: name, Cwd: cwd}), types.WriteGovernance{}, nil)
 	if err != nil {
 		return err
 	}
@@ -78,7 +74,7 @@ func createSpace(ctx context.Context, services types.DaemonClient, name string, 
 }
 
 func renameSpace(ctx context.Context, services types.DaemonClient, target, name string, asJSON bool) error {
-	renamed, err := changeSpace(ctx, services, wire.SpaceRenameCall(wire.SpaceRenameParams{Target: target, Name: name}))
+	renamed, err := commands.CallDaemon(ctx, services, wire.SpaceRenameCall(wire.SpaceRenameParams{Target: target, Name: name}), types.WriteGovernance{}, nil)
 	if err != nil {
 		return err
 	}

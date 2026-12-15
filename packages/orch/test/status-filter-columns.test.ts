@@ -21,7 +21,7 @@ function headerLine(table: string): string {
 describe("orch status --hide on columns", () => {
   test("drops the named columns from the default table", () => {
     const rows = [statusRow({}), statusRow({ key: "agent00002", agentId: "agent00002", paneId: "%8", lease: { holderId: "orch00002", holderAlive: true } })];
-    const table = formatStatusTable(fleetFixture(rows, NAMES), { all: false, host: false, columns: new Set(["owner", "env"]) });
+    const table = formatStatusTable(fleetFixture(rows, NAMES), { all: false, host: false, columns: new Set(["owner", "env"]), now: 0 });
     const headers = headerLine(table).split(/\s+/);
     expect(headers).not.toContain("OWNER");
     expect(headers).not.toContain("ENV");
@@ -32,12 +32,12 @@ describe("orch status --hide on columns", () => {
   });
 
   test("a hidden owner column leaves no shared-owner footer", () => {
-    const table = formatStatusTable(fleetFixture([statusRow({})], NAMES), { all: false, host: false, columns: new Set(["owner"]) });
+    const table = formatStatusTable(fleetFixture([statusRow({})], NAMES), { all: false, host: false, columns: new Set(["owner"]), now: 0 });
     expect(table).not.toContain("owner: Orchestrator");
   });
 
   test("drops the named columns from the human table", () => {
-    const table = formatStatusTable(fleetFixture([statusRow({})], NAMES), { all: false, host: false, human: true, columns: new Set(["cwd", "harness"]) });
+    const table = formatStatusTable(fleetFixture([statusRow({})], NAMES), { all: false, host: false, human: true, columns: new Set(["cwd", "harness"]), now: 0 });
     const headers = headerLine(table).split(/\s+/);
     expect(headers).not.toContain("CWD");
     expect(headers).not.toContain("HARNESS");

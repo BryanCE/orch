@@ -84,19 +84,19 @@ func ReapTask(ctx context.Context, s *store.Store, id string, _ ...string) (bool
 	return s.DeleteUnrunnableTask(ctx, id)
 }
 
-func agentMayClaim(task orchd.Task, agentID string) bool {
-	return (task.ScopeAgentId != nil && *task.ScopeAgentId == agentID) || task.ScopePackId != nil || task.ScopeSpaceId != nil
+func agentMayClaim(task orchd.Task, agentID types.AgentId) bool {
+	return (task.ScopeAgentId != nil && *task.ScopeAgentId == string(agentID)) || task.ScopePackId != nil || task.ScopeSpaceId != nil
 }
 
-func fitsAgent(ctx context.Context, s *store.Store, task orchd.Task, agentID string) (bool, error) {
-	lane, err := s.LaneOf(ctx, agentID)
+func fitsAgent(ctx context.Context, s *store.Store, task orchd.Task, agentID types.AgentId) (bool, error) {
+	lane, err := s.LaneOf(ctx, string(agentID))
 	if err != nil {
 		return false, err
 	}
 	if task.Opts.Lane != nil && *task.Opts.Lane != valueOrEmpty(lane) || task.Opts.Lane == nil && lane != nil {
 		return false, nil
 	}
-	agent, err := s.AgentByID(ctx, agentID)
+	agent, err := s.AgentByID(ctx, string(agentID))
 	if err != nil {
 		return false, err
 	}
@@ -106,7 +106,7 @@ func fitsAgent(ctx context.Context, s *store.Store, task orchd.Task, agentID str
 	if task.Opts.Model == nil {
 		return true, nil
 	}
-	tuning, err := s.CurrentTuning(ctx, agentID)
+	tuning, err := s.CurrentTuning(ctx, string(agentID))
 	if err != nil {
 		return false, err
 	}
@@ -122,14 +122,15 @@ func valueOrEmpty(value *string) string {
 
 // ClaimTask records an attempt when an agent can claim the task.
 func ClaimTask(ctx context.Context, s *store.Store, id, agentID, dispatchID string) (bool, error) {
+	agent := types.AgentId(agentID)
 	task, err := RequireTask(ctx, s, id)
 	if err != nil {
 		return false, err
 	}
-	if task.State != orchd.TaskStateQueued && task.State != orchd.TaskStateFailed || !agentMayClaim(task, agentID) {
+	if task.State != orchd.TaskStateQueued && task.State != orchd.TaskStateFailed || !agentMayClaim(task, agent) {
 		return false, nil
 	}
-	fits, err := fitsAgent(ctx, s, task, agentID)
+	fits, err := fitsAgent(ctx, s, task, agent)
 	if err != nil || !fits {
 		return false, err
 	}
@@ -145,7 +146,7 @@ func ClaimTask(ctx context.Context, s *store.Store, id, agentID, dispatchID stri
 		}
 	}
 	if !eligible && task.State == orchd.TaskStateFailed {
-		eligible, err = scopeIncludesAgent(ctx, s, task, agentID)
+		eligible, err = scopeIncludesAgent(ctx, s, task, agent)
 		if err != nil {
 			return false, err
 		}
@@ -167,8 +168,8 @@ func ClaimTask(ctx context.Context, s *store.Store, id, agentID, dispatchID stri
 	return true, nil
 }
 
-func scopeIncludesAgent(ctx context.Context, s *store.Store, task orchd.Task, agentID string) (bool, error) {
-	agent, err := s.AgentByID(ctx, agentID)
+func scopeIncludesAgent(ctx context.Context, s *store.Store, task orchd.Task, agentID types.AgentId) (bool, error) {
+	agent, err := s.AgentByID(ctx, string(agentID))
 	if err != nil {
 		return false, err
 	}
@@ -176,13 +177,14 @@ func scopeIncludesAgent(ctx context.Context, s *store.Store, task orchd.Task, ag
 		return false, nil
 	}
 	if task.ScopeAgentId != nil {
-		return *task.ScopeAgentId == agentID, nil
+		return *task.ScopeAgentId == string(agentID), nil
 	}
 	if task.ScopePackId != nil {
 		return *task.ScopePackId == agent.RootAgentID, nil
 	}
 	if task.ScopeSpaceId != nil {
-		rows, err := s.OpenTasksInScope(ctx, types.ScopeQuery{AgentId: &agentID})
+		agentString := string(agentID)
+		rows, err := s.OpenTasksInScope(ctx, types.ScopeQuery{AgentId: &agentString})
 		if err != nil {
 			return false, err
 		}
@@ -208,18 +210,19 @@ func NextQueuedTask(ctx context.Context, s *store.Store, agentID string, maxRetr
 		}
 	}
 	eligible := []orchd.Task{}
+	agent := types.AgentId(agentID)
 	for _, task := range tasks {
 		if task.State != orchd.TaskStateQueued && task.State != orchd.TaskStateFailed {
 			continue
 		}
-		inScope, err := scopeIncludesAgent(ctx, s, task, agentID)
+		inScope, err := scopeIncludesAgent(ctx, s, task, agent)
 		if err != nil {
 			return nil, err
 		}
 		if !inScope {
 			continue
 		}
-		fits, err := fitsAgent(ctx, s, task, agentID)
+		fits, err := fitsAgent(ctx, s, task, agent)
 		if err != nil {
 			return nil, err
 		}

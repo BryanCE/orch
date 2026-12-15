@@ -135,7 +135,7 @@ func buildTaskHeader(ctx context.Context, state *DaemonState, view *orchd.AgentV
 	// a presence key is that spawner's minted id.
 	spawnerRepliable := false
 	if view != nil && view.SpawnedBy != nil {
-		live, err := state.Liveness.AgentIsLive(ctx, *view.SpawnedBy, nil)
+		live, err := state.Liveness.AgentIsLive(ctx, types.AgentId(*view.SpawnedBy), nil)
 		if err != nil {
 			return "", err
 		}
@@ -531,10 +531,18 @@ func anySwept(counts types.SweepCounts) bool {
 	return counts.Queue > 0 || counts.Outbox > 0 || counts.ControlOutcomes > 0 || counts.Events > 0 || counts.Runs > 0 || counts.EndedAgents > 0 || counts.Logs > 0
 }
 
+func waitForWork(ctx, signal context.Context, tickMs int64, next func(context.Context, int64) error) error {
+	waitCtx := ctx
+	if signal != nil {
+		waitCtx = signal
+	}
+	return next(waitCtx, tickMs)
+}
+
 // RunWorkLoop drives the task queue: claim queued work for idle agents and settle what they
 // finish. It emits TASK events only: presence transitions belong to `startPresenceWatch`, and
 // deriving them here too is what published every agent transition twice.
-func RunWorkLoop(ctx context.Context, state *DaemonState, options types.WorkOptions) error {
+func RunWorkLoop(ctx context.Context, state *DaemonState, options types.WorkOptions, nextWake func(context.Context, int64) error) error {
 	orchDir := state.Directory
 	once := options.Once != nil && *options.Once
 	continuous := options.Continuous != nil && *options.Continuous
@@ -694,11 +702,7 @@ func RunWorkLoop(ctx context.Context, state *DaemonState, options types.WorkOpti
 			return nil
 		}
 		options.Logger.Trace("tick.work", orchlog.Int("idle", int64(len(idle))), orchlog.Int("claimed", int64(assigned)), orchlog.Int("open", int64(len(tasks))), orchlog.Int("elapsedMs", time.Since(passStartedAt).Milliseconds()))
-		waitCtx := ctx
-		if options.Signal != nil {
-			waitCtx = options.Signal
-		}
-		if err := options.Wake.Next(waitCtx, options.TickMs()); err != nil {
+		if err := waitForWork(ctx, options.Signal, options.TickMs(), nextWake); err != nil {
 			return err
 		}
 	}

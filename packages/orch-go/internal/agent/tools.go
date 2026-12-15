@@ -47,6 +47,17 @@ type askParams struct {
 	Question string `json:"question"`
 }
 
+type askToolProperty struct {
+	Type        string `json:"type"`
+	Description string `json:"description"`
+}
+
+type askToolParameters struct {
+	Type       string                     `json:"type"`
+	Properties map[string]askToolProperty `json:"properties"`
+	Required   []string                   `json:"required"`
+}
+
 // askTool is orch_ask: it asks the orchestrator a blocking question and waits for its answer.
 type askTool struct {
 	presence *agentPresence
@@ -67,12 +78,12 @@ func (tool askTool) PromptGuidelines() []string {
 	return []string{"Use orch_ask when blocked on a decision the " + policy.Term("orch") + " must make (ambiguous spec, missing file, risky choice) - it blocks until the " + policy.Term("orch") + " answers; do not use it for things you can verify yourself."}
 }
 func (askTool) Parameters() json.RawMessage {
-	data, _ := json.Marshal(map[string]any{
-		"type": "object",
-		"properties": map[string]any{
-			"question": map[string]any{"type": "string", "description": "Decision question for the " + policy.Term("orch")},
+	data, _ := json.Marshal(askToolParameters{
+		Type: "object",
+		Properties: map[string]askToolProperty{
+			"question": {Type: "string", Description: "Decision question for the " + policy.Term("orch")},
 		},
-		"required": []string{"question"},
+		Required: []string{"question"},
 	})
 	return data
 }
@@ -189,9 +200,9 @@ func registerAgentTools(harness types.HarnessApi, presence *agentPresence, optio
 	harness.On("model_select", func(event json.RawMessage, _ types.HarnessContext) json.RawMessage {
 		if fields, ok := eventHas(event, "model"); ok {
 			if model, isObject := decodeAs[map[string]json.RawMessage](fields["model"]); isObject {
-				provider, _ := decodeAs[string](model["provider"])
-				id, _ := decodeAs[string](model["id"])
-				if provider != "" && id != "" {
+				provider, hasProvider := decodeAs[string](model["provider"])
+				id, hasID := decodeAs[string](model["id"])
+				if hasProvider && hasID && provider != "" && id != "" {
 					withPresenceLock(presence, func() {
 						presence.State.Model = &orchd.ModelRef{Provider: provider, Id: id}
 					})
@@ -267,7 +278,10 @@ func registerAgentTools(harness types.HarnessApi, presence *agentPresence, optio
 		if !ok || !IsAssistantMessageLike(fields["message"]) {
 			return nil
 		}
-		message, _ := decodeAs[types.AssistantMessageLike](fields["message"])
+		message, ok := decodeAs[types.AssistantMessageLike](fields["message"])
+		if !ok {
+			return nil
+		}
 		body := ExtractText(message.Content)
 		if js.Trim(body) != "" {
 			withPresenceLock(presence, func() {
@@ -296,7 +310,10 @@ func registerAgentTools(harness types.HarnessApi, presence *agentPresence, optio
 		if !ok {
 			return nil
 		}
-		name, _ := decodeAs[string](fields["toolName"])
+		name, hasName := decodeAs[string](fields["toolName"])
+		if !hasName {
+			return nil
+		}
 		file := currentFileCandidate(fields["args"])
 		var write bool
 		withPresenceLock(presence, func() {
@@ -491,7 +508,10 @@ func currentFileCandidate(args json.RawMessage) string {
 		if isMissing(fields[key]) {
 			continue
 		}
-		candidate, _ := decodeAs[string](fields[key])
+		candidate, ok := decodeAs[string](fields[key])
+		if !ok {
+			return ""
+		}
 		return candidate
 	}
 	return ""
@@ -516,7 +536,10 @@ func finalFailedAssistantMessage(messages []json.RawMessage) (types.AssistantMes
 		if !IsAssistantMessageLike(messages[i]) {
 			continue
 		}
-		message, _ := decodeAs[types.AssistantMessageLike](messages[i])
+		message, ok := decodeAs[types.AssistantMessageLike](messages[i])
+		if !ok {
+			continue
+		}
 		if reason := messageStopReason(message); reason != "error" && reason != "aborted" {
 			return types.AssistantMessageLike{}, false
 		}
@@ -656,8 +679,14 @@ func toolCallGate(presence *agentPresence, options types.AgentToolsOptions, even
 	if json.Unmarshal(rawInput, &input) != nil {
 		return blockedCall(policy.NoRuling)
 	}
-	cwd, _ := os.Getwd()
-	params, _ := json.Marshal(wire.ToolGateParams{Key: key, Cwd: cwd, Tool: toolName, Input: &input, Command: &command, Env: map[string]string{}})
+	cwd, err := os.Getwd()
+	if err != nil {
+		return blockedCall(policy.NoRuling)
+	}
+	params, err := json.Marshal(wire.ToolGateParams{Key: key, Cwd: cwd, Tool: toolName, Input: &input, Command: &command, Env: map[string]string{}})
+	if err != nil {
+		return blockedCall(policy.NoRuling)
+	}
 	response, err := options.Daemon.Ask(context.Background(), types.RpcMethod("tool-gate"), params)
 	if err != nil || isMissing(response) {
 		return blockedCall(policy.NoRuling)

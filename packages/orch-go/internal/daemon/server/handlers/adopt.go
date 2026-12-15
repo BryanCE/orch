@@ -8,7 +8,6 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
-	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store/registration"
@@ -60,9 +59,7 @@ func AdoptPaneAgent(ctx context.Context, state *server.DaemonState, params wire.
 		thinking := types.ThinkingLevel(*params.Thinking)
 		input.Thinking = &thinking
 	}
-	if params.Worktree != nil {
-		input.Worktree = adoptedWorktree(*params.Worktree)
-	}
+	input.Worktree = params.Worktree
 	if _, err := registration.RegisterSpawnedAgent(ctx, state.Store.Get(), input); err != nil {
 		return wire.AdoptAgentResult{}, err
 	}
@@ -70,7 +67,3 @@ func AdoptPaneAgent(ctx context.Context, state *server.DaemonState, params wire.
 	return wire.AdoptAgentResult{Ok: true}, nil
 }
 
-// adoptedWorktree is the worktree a pane's agent was found in, as the store records one.
-func adoptedWorktree(worktree orchd.AgentWorktree) *types.AgentWorktree {
-	return &types.AgentWorktree{Path: worktree.Path, Branch: worktree.Branch, Base: worktree.Base, Provider: types.WorktreeProviderId(worktree.Provider)}
-}

@@ -2,6 +2,7 @@ package commands
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"os"
@@ -119,7 +120,7 @@ func shellPath() string {
 	if shell, set := os.LookupEnv("SHELL"); set {
 		return shell
 	}
-	if host.HostOsCurrent() == host.HostOsWindows {
+	if host.HostOsCurrent() == types.HostOsWindows {
 		return "bash"
 	}
 	return "/bin/sh"
@@ -180,7 +181,7 @@ func environMap() map[string]string {
 }
 
 // CmdLock parses only what precedes `--`; everything after it is the command, verbatim. It returns the command's exit code.
-func CmdLock(ctx context.Context, services types.Services, args []string, runShell shellRunner) (int, error) {
+func CmdLock(ctx context.Context, services types.Services, args []string, runShell shellRunner) (code int, retErr error) {
 	separator := -1
 	for i, arg := range args {
 		if arg == "--" {
@@ -219,7 +220,9 @@ func CmdLock(ctx context.Context, services types.Services, args []string, runShe
 	// An unlock orchd never heard is stale once this process exits; the next taker replaces it.
 	defer func() {
 		if len(taken) > 0 {
-			_, _ = AskDaemon(ctx, client, wire.CommandUnlockCall(wire.CommandUnlockParams{Pid: int64(pid)}), nil)
+			if _, err := AskDaemon(ctx, client, wire.CommandUnlockCall(wire.CommandUnlockParams{Pid: int64(pid)}), nil); err != nil {
+				retErr = errors.Join(retErr, fmt.Errorf("unlock acquired command lock: %w", err))
+			}
 		}
 	}()
 	return runShell(ctx, command, append(append([]string{}, held...), taken...)), nil

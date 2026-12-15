@@ -89,7 +89,7 @@ func TestSkillHelpersAndInstall(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(placements) != 2 || placements[1].Target == nil {
+	if len(placements) != 2 || placements[1].Target == "" {
 		t.Fatalf("placements %#v", placements)
 	}
 	link := filepath.Join(root, "harness", "skills", "alpha")

@@ -49,7 +49,7 @@ func callerScopeOf(self commands.CallerSelf) CallerScope {
 	if string(self.Kind) != "operator" && self.Id != nil {
 		ceiling = self.Space
 	}
-	return CallerScope{ID: self.Id, Ceiling: ceiling, Kind: types.CallerKind(self.Kind)}
+	return CallerScope{ID: self.Id, Ceiling: ceiling, Kind: self.Kind}
 }
 
 // fleetScope is which rows of the fleet a caller asked for.
@@ -109,7 +109,7 @@ func keepsFleetRow(row orchd.StatusRow, opts fleetScope, caller CallerScope) boo
 
 // ScopeFleetRows keeps the rows the scope asks for, the caller's own first.
 func ScopeFleetRows(rows []orchd.StatusRow, opts fleetScope) []orchd.StatusRow {
-	caller := CallerScope{Kind: types.CallerKind("operator")}
+	caller := CallerScope{Kind: orchd.CallerKindOperator}
 	if opts.Caller != nil {
 		caller = *opts.Caller
 	}

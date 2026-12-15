@@ -6,7 +6,6 @@ import (
 	"os"
 	"sync"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/agentstate"
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
@@ -19,22 +18,11 @@ const (
 )
 
 // OrcaHud is Orca's HUD provider.
-type OrcaHud interface {
-	backends.PaneHudProvider
-	Notify(ctx context.Context, event types.BridgeNotifyEvent, display types.NotificationSettings)
-	ReadLabels(ctx context.Context, apply func(orchd.PaneLabels)) <-chan bool
-}
-
-// orcaHudDeps supplies machine operations used by the Orca pane HUD.
-type orcaHudDeps struct {
-	ShellPIDOf func(context.Context, string) (*int64, error)
-	TTYOf      func(int) *string
-	WriteTTY   func(string, string) error
-}
-
-type orcaHud struct {
+type OrcaHud struct {
 	backends.HudPaneRoleSet
-	deps orcaHudDeps
+	shellPIDOf func(context.Context, string) (*int64, error)
+	ttyOf      func(int) *string
+	writeTTY   func(string, string) error
 }
 
 var orcaState = map[orchd.AgentState]string{
@@ -50,7 +38,7 @@ var orcaState = map[orchd.AgentState]string{
 }
 
 func frameFor(snapshot types.PaneStatusSnapshot) *string {
-	if !agentstate.IsAgentState(orchd.AgentState(snapshot.State)) {
+	if !orchd.AgentState(snapshot.State).Valid() {
 		return nil
 	}
 	state, ok := orcaState[orchd.AgentState(snapshot.State)]
@@ -72,7 +60,7 @@ func frameFor(snapshot types.PaneStatusSnapshot) *string {
 	return &frame
 }
 
-func createPaneStatusReporterInternal(ctx context.Context, records types.AgentRecords, deps orcaHudDeps, id *string, paneID *string) func(types.PaneStatusSnapshot) {
+func createPaneStatusReporterInternal(ctx context.Context, records types.AgentRecords, shellPIDOf func(context.Context, string) (*int64, error), ttyOf func(int) *string, writeTTY func(string, string) error, id *string, paneID *string) func(types.PaneStatusSnapshot) {
 	var mu sync.Mutex
 	var lastFrame *string
 	var tty *string
@@ -89,17 +77,17 @@ func createPaneStatusReporterInternal(ctx context.Context, records types.AgentRe
 			return
 		}
 		if tty == nil {
-			shellPID, err := deps.ShellPIDOf(ctx, *pane)
+			shellPID, err := shellPIDOf(ctx, *pane)
 			if err != nil || shellPID == nil {
 				return
 			}
-			found := deps.TTYOf(int(*shellPID))
+			found := ttyOf(int(*shellPID))
 			if found == nil {
 				return
 			}
 			tty = found
 		}
-		if err := deps.WriteTTY(*tty, *frame); err != nil {
+		if err := writeTTY(*tty, *frame); err != nil {
 			tty = nil
 			return
 		}
@@ -108,20 +96,20 @@ func createPaneStatusReporterInternal(ctx context.Context, records types.AgentRe
 }
 
 // createOrcaHud builds the Orca HUD provider with its machine operations.
-func createOrcaHud(deps orcaHudDeps) OrcaHud {
-	return &orcaHud{HudPaneRoleSet: backends.HudPaneRoles(types.BackendIdOrca), deps: deps}
+func createOrcaHud(shellPIDOf func(context.Context, string) (*int64, error), ttyOf func(int) *string, writeTTY func(string, string) error) *OrcaHud {
+	return &OrcaHud{HudPaneRoleSet: backends.HudPaneRoles(types.BackendIdOrca), shellPIDOf: shellPIDOf, ttyOf: ttyOf, writeTTY: writeTTY}
 }
 
-func (h *orcaHud) CreatePaneStatusReporter(ctx context.Context, records types.AgentRecords, id *string, paneID *string) func(types.PaneStatusSnapshot) {
-	return createPaneStatusReporterInternal(ctx, records, h.deps, id, paneID)
+func (h *OrcaHud) CreatePaneStatusReporter(ctx context.Context, records types.AgentRecords, id *string, paneID *string) func(types.PaneStatusSnapshot) {
+	return createPaneStatusReporterInternal(ctx, records, h.shellPIDOf, h.ttyOf, h.writeTTY, id, paneID)
 }
 
 // Notify is a no-op because Orca has no notification verb.
-func (h *orcaHud) Notify(ctx context.Context, event types.BridgeNotifyEvent, display types.NotificationSettings) {
+func (h *OrcaHud) Notify(ctx context.Context, event types.BridgeNotifyEvent, display types.NotificationSettings) {
 }
 
 // ReadLabels reports false because Orca has no label-reading HUD operation.
-func (h *orcaHud) ReadLabels(ctx context.Context, apply func(orchd.PaneLabels)) <-chan bool {
+func (h *OrcaHud) ReadLabels(ctx context.Context, apply func(orchd.PaneLabels)) <-chan bool {
 	result := make(chan bool, 1)
 	result <- false
 	close(result)
@@ -129,22 +117,18 @@ func (h *orcaHud) ReadLabels(ctx context.Context, apply func(orchd.PaneLabels)) 
 }
 
 // NewOrcaHud is Orca's HUD provider over the Orca backend it reads a pane's shell through.
-func NewOrcaHud(backend *orcaBackend) OrcaHud {
-	return createOrcaHud(orcaHudDeps{
-		ShellPIDOf: func(ctx context.Context, paneID string) (*int64, error) {
-			foreground := backend.Foreground()
-			if foreground == nil || *foreground == nil {
-				return nil, nil
-			}
-			processes, err := (*foreground).Read(ctx, types.PlacedHandle(paneID))
-			if err != nil {
-				return nil, err
-			}
-			return processes.ShellPID, nil
-		},
-		TTYOf: processidentity.LinuxTtyOf,
-		WriteTTY: func(tty string, frame string) error {
-			return os.WriteFile(tty, []byte(frame), 0o600)
-		},
+func NewOrcaHud(backend *orcaBackend) *OrcaHud {
+	return createOrcaHud(func(ctx context.Context, paneID string) (*int64, error) {
+		foreground := backend.Foreground()
+		if foreground == nil || *foreground == nil {
+			return nil, nil
+		}
+		processes, err := (*foreground).Read(ctx, types.PlacedHandle(paneID))
+		if err != nil {
+			return nil, err
+		}
+		return processes.ShellPID, nil
+	}, processidentity.LinuxTtyOf, func(tty string, frame string) error {
+		return os.WriteFile(tty, []byte(frame), 0o600)
 	})
 }

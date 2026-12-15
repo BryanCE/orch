@@ -47,6 +47,8 @@ export interface StatusTableOptions {
   human?: boolean;
   /** Columns `--hide` removed. */
   columns: ReadonlySet<string>;
+  /** The instant, in milliseconds, every age in the table is counted from. */
+  now: number;
 }
 
 function tableFlags(fleet: FleetStatus, all: boolean, human: boolean, callerId: string | null): TableFlags {
@@ -107,12 +109,12 @@ function whoMadeIt(row: StatusRow, names: FleetNames, callerId: string | null): 
 
 /** The line under each row: what it is, who made it, where it runs (its host, whole, and its
  *  directory), and when orch made it; then, whole, that its host is offline or why it ended. */
-function provenanceLine(row: StatusRow, names: FleetNames, callerId: string | null, columns: ReadonlySet<string>): string {
+function provenanceLine(row: StatusRow, names: FleetNames, callerId: string | null, columns: ReadonlySet<string>, now: number): string {
   // `--hide cwd` keeps the directory off this line too.
   const where = columns.has("cwd") ? row.host.name : `${row.host.name}:${row.cwd ?? "-"}`;
-  const when = row.createdAt === null ? "creation unrecorded" : `created ${formatAge(row.createdAt)} ago`;
+  const when = row.createdAt === null ? "creation unrecorded" : `created ${formatAge(row.createdAt, now)} ago`;
   // Whatever the LAST column cuts short of an offline host or an ending is said here whole.
-  const note = row.hostOffline !== undefined || row.endReason !== null ? [lastText(row)] : [];
+  const note = row.hostOffline !== undefined || row.endReason !== null ? [lastText(row, now)] : [];
   return `  ${[whatItIs(row), whoMadeIt(row, names, callerId), where, when, ...note].join(" | ")}`;
 }
 
@@ -139,13 +141,13 @@ function tableContextCell(row: StatusRow): string {
 
 /** The LAST cell: what the agent last said, or, while its host's link is down, that the
  *  host is offline and when it was last seen. */
-function tableLastCell(row: StatusRow): string {
-  return truncate(lastText(row), 50);
+function tableLastCell(row: StatusRow, now: number): string {
+  return truncate(lastText(row, now), 50);
 }
 
 /** What the row last says: that its host is offline, else why it ended, else what it last said. */
-function lastText(row: StatusRow): string {
-  if (row.hostOffline !== undefined) return formatHostOffline(row.host.name, row.hostOffline.lastSeen);
+function lastText(row: StatusRow, now: number): string {
+  if (row.hostOffline !== undefined) return formatHostOffline(row.host.name, row.hostOffline.lastSeen, now);
   if (row.endReason !== null) return `ended: ${collapse(row.endReason)}`;
   return collapse(row.lastText ?? "");
 }
@@ -158,23 +160,23 @@ function humanTableCells(row: StatusRow, names: FleetNames, host: boolean, calle
   ];
 }
 
-function standardTableCells(row: StatusRow, names: FleetNames, flags: TableFlags, host: boolean, callerId: string | null, ownsOthers: boolean): string[] {
+function standardTableCells(row: StatusRow, names: FleetNames, flags: TableFlags, host: boolean, callerId: string | null, ownsOthers: boolean, now: number): string[] {
   const prefix = host
     ? [row.host.name, localIdCell(row), environmentCell(row), localNameCell(row, names, flags, callerId, ownsOthers)]
     : [localIdCell(row), environmentCell(row), localNameCell(row, names, flags, callerId, ownsOthers)];
   return [
     ...prefix, ...tableOptionalCells(row, names, flags, callerId), row.tab ?? "-", row.agent ?? "-", row.form ?? "-", 
     modelShort(row.model) || "-", tableStateCell(row, true, callerId), tableCostCell(row),
-    tableContextCell(row), truncate(collapse(row.task ?? ""), 40), tableLastCell(row),
+    tableContextCell(row), truncate(collapse(row.task ?? ""), 40), tableLastCell(row, now),
   ];
 }
 
-function tableRow(row: StatusRow, names: FleetNames, flags: TableFlags, host: boolean, callerId: string | null, ownsOthers: boolean): string[] {
+function tableRow(row: StatusRow, names: FleetNames, flags: TableFlags, host: boolean, callerId: string | null, ownsOthers: boolean, now: number): string[] {
   const baseName = row.name ?? "-";
   const name = callerNameLabel(baseName, row, callerId, ownsOthers);
   return flags.human
     ? humanTableCells(row, names, host, callerId, name)
-    : standardTableCells(row, names, flags, host, callerId, ownsOthers);
+    : standardTableCells(row, names, flags, host, callerId, ownsOthers, now);
 }
 
 function ownerBranchHeaders(flags: TableFlags): string[] {
@@ -233,15 +235,15 @@ function hasOwnerFooter(fleet: FleetStatus, flags: TableFlags, columns: Readonly
     : null;
 }
 
-export function renderStatusTable(fleet: FleetStatus, flags: TableFlags, options: { host: boolean; columns: ReadonlySet<string>; callerId?: string | null }): string {
+export function renderStatusTable(fleet: FleetStatus, flags: TableFlags, options: { host: boolean; columns: ReadonlySet<string>; callerId?: string | null }, now: number): string {
   const { names, rows } = fleet;
   if (!rows.length) return "";
   const { headers, caps } = tableColumns(flags, options.host);
   const ownsOthers = ownsLiveWorker(rows, options.callerId ?? null);
-  const cells = rows.map((row) => visibleColumns(tableRow(row, names, flags, options.host, options.callerId ?? null, ownsOthers), headers, options.columns));
+  const cells = rows.map((row) => visibleColumns(tableRow(row, names, flags, options.host, options.callerId ?? null, ownsOthers, now), headers, options.columns));
   const rendered = renderTable(visibleColumns(headers, headers, options.columns), cells, visibleColumns(caps, headers, options.columns)).split("\n");
   const out: string[] = [rendered[0] ?? "", rendered[1] ?? ""];
-  appendRenderedRows(out, rendered, rows, (row) => provenanceLine(row, names, options.callerId ?? null, options.columns));
+  appendRenderedRows(out, rendered, rows, (row) => provenanceLine(row, names, options.callerId ?? null, options.columns, now));
   const owner = hasOwnerFooter(fleet, flags, options.columns, options.callerId ?? null);
   if (owner !== null) out.push(`owner: ${owner}`);
   return out.join("\n");
@@ -249,5 +251,5 @@ export function renderStatusTable(fleet: FleetStatus, flags: TableFlags, options
 
 export function formatStatusTable(fleet: FleetStatus, options: StatusTableOptions): string {
   const callerId = options.callerId ?? null;
-  return renderStatusTable(fleet, tableFlags(fleet, options.all, options.human === true, callerId), { host: options.host, columns: options.columns, callerId });
+  return renderStatusTable(fleet, tableFlags(fleet, options.all, options.human === true, callerId), { host: options.host, columns: options.columns, callerId }, options.now);
 }

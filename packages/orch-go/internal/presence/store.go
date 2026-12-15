@@ -144,8 +144,13 @@ func reapedHere(ctx context.Context, db *store.Store, agentID string) (bool, err
 	if err != nil {
 		return false, err
 	}
-	_, here := place.(types.HereAgentPlace)
-	return here, nil
+	switch place.(type) {
+	case types.HereAgentPlace:
+		return true, nil
+	case types.LinkedAgentPlace, types.UnreachableAgentPlace:
+		return false, nil
+	}
+	return false, nil
 }
 
 func partitionPresenceRows(presence []types.PresenceEntry) ([]types.PresenceEntry, []types.PresenceEntry) {
@@ -541,11 +546,13 @@ func (book *Book) heldPresenceOf(ctx context.Context, db *store.Store) (*heldPre
 			return nil, err
 		}
 		var process *store.StoredProcess
-		if _, here := place.(types.HereAgentPlace); here {
+		switch place.(type) {
+		case types.HereAgentPlace:
 			if found, ok := recorded[agentID]; ok {
 				process = &found
 				current.processes[agentID] = found
 			}
+		case types.LinkedAgentPlace, types.UnreachableAgentPlace:
 		}
 		liveness, err := book.livenessOf(ctx, db, agentID, place, process, linked)
 		if err != nil {
@@ -562,10 +569,14 @@ func (book *Book) heldPresenceOf(ctx context.Context, db *store.Store) (*heldPre
 	book.held[db] = current
 	book.heldMu.Unlock()
 	db.OnAgentRefreshed(func(agentID string) {
-		_ = book.refreshProcess(context.Background(), db, agentID)
+		if err := book.refreshProcess(context.Background(), db, agentID); err != nil {
+			book.reportFailure(err)
+		}
 	})
 	db.OnRunUpserted(func(s *store.Store, run orchd.RunRecord) {
-		_ = book.applyRun(context.Background(), s, run)
+		if err := book.applyRun(context.Background(), s, run); err != nil {
+			book.reportFailure(err)
+		}
 	})
 	return current, nil
 }
@@ -778,12 +789,14 @@ func (book *Book) refreshProcess(ctx context.Context, db *store.Store, agentID s
 		return nil
 	}
 	var process *store.StoredProcess
-	if here, ok := place.(types.HereAgentPlace); ok {
+	switch here := place.(type) {
+	case types.HereAgentPlace:
 		found, err := db.CurrentProcess(ctx, here.Agent)
 		if err != nil {
 			return err
 		}
 		process = found
+	case types.LinkedAgentPlace, types.UnreachableAgentPlace:
 	}
 	linked, err := db.LinkedHosts(ctx)
 	if err != nil {

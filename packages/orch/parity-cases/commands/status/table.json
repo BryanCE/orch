@@ -275,7 +275,8 @@
         {
           "host": false,
           "columns": []
-        }
+        },
+        1700000000000
       ],
       "result": "ID  ENV       NAME                              TAB  AGENT  FORM  MODEL            STATE    COST  CTX  TASK               LAST\n--  --------  --------------------------------  ---  -----  ----  ---------------  -------  ----  ---  -----------------  ----\na   headless  a very long agent name to tes...  -    -      -     -                working             任务 é with unicode\n  spawned agent | no spawner recorded | local-host:/tmp | creation unrecorded\nb   headless  beta                              -    -      -     claude-sonnet-4  ready               second task\n  spawned agent | no spawner recorded | local-host:/tmp | creation unrecorded\nc   headless  gamma                             -    -      -     gpt-4.1          blocked\n  spawned agent | no spawner recorded | local-host:/tmp | creation unrecorded\nd   headless  delta                             -    -      -     model            done                finished\n  spawned agent | no spawner recorded | local-host:/tmp | creation unrecorded\ne   headless  epsilon                           -    -      -     -                exited              ended\n  spawned agent | no spawner recorded | local-host:/tmp | creation unrecorded"
     },
@@ -498,7 +499,8 @@
         {
           "all": false,
           "host": false,
-          "columns": []
+          "columns": [],
+          "now": 1700000000000
         }
       ],
       "result": "ID  ENV       NAME                              TAB  AGENT  FORM  MODEL            STATE    COST  CTX  TASK               LAST\n--  --------  --------------------------------  ---  -----  ----  ---------------  -------  ----  ---  -----------------  ----\na   headless  a very long agent name to tes...  -    -      -     -                working             任务 é with unicode\n  spawned agent | no spawner recorded | local-host:/tmp | creation unrecorded\nb   headless  beta                              -    -      -     claude-sonnet-4  ready               second task\n  spawned agent | no spawner recorded | local-host:/tmp | creation unrecorded\nc   headless  gamma                             -    -      -     gpt-4.1          blocked\n  spawned agent | no spawner recorded | local-host:/tmp | creation unrecorded\nd   headless  delta                             -    -      -     model            done                finished\n  spawned agent | no spawner recorded | local-host:/tmp | creation unrecorded\ne   headless  epsilon                           -    -      -     -                exited              ended\n  spawned agent | no spawner recorded | local-host:/tmp | creation unrecorded"

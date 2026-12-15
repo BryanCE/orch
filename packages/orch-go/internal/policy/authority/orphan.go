@@ -24,7 +24,7 @@ func IsOrphan(ctx context.Context, liveness *processplace.Liveness, db *store.St
 	if err != nil {
 		return false, err
 	}
-	live, err := liveness.AgentIsLive(ctx, lease.OrchID, linked)
+	live, err := liveness.AgentIsLive(ctx, types.AgentId(lease.OrchID), linked)
 	return !live, err
 }
 

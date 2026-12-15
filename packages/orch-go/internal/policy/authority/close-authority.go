@@ -3,13 +3,14 @@ package authority
 import (
 	"context"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 // CallerAuthority returns the authority of a caller, or nil when an unregistered caller has none.
 func CallerAuthority(kind types.CallerKind, self *types.SelfIdentity) *types.CloseAuthority {
-	if kind == types.CallerKindOperator {
+	if kind == orchd.CallerKindOperator {
 		return &types.CloseAuthority{Kind: "human"}
 	}
 	if self == nil {

@@ -2,6 +2,7 @@ package store
 
 import (
 	"bytes"
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -76,7 +77,7 @@ func TestAgentRowsParity(t *testing.T) {
 			id, err := s.AgentIDByProcess(ctx, parity.Arg[orchd.HostedProcess](t, call, 0))
 			sameOrError(t, call, id, err)
 		case "isLiveAgentIdentity":
-			live, err := s.IsLiveAgentIdentity(ctx, parity.Arg[any](t, call, 0))
+			live, err := s.IsLiveAgentIdentity(ctx, parity.Arg[json.RawMessage](t, call, 0))
 			sameOrError(t, call, live, err)
 		case "insertAgent":
 			row, err := s.InsertAgent(ctx, parity.Arg[types.AgentInput](t, call, 0))
@@ -157,7 +158,7 @@ func seedAgentRows(t *testing.T, s *Store, local orchd.HostIdentity) {
 	must(s.ReclaimAgent(ctx, "worker-b"))
 	must(s.SetHarness(ctx, "worker-b", "claude", 7))
 	must(s.SetWorktree(ctx, types.HereAgent{ID: "worker-a", Host: local.Id}, types.AgentWorktree{
-		Path: "/work/wt-a", Branch: "orch/worker-a", Base: "main", Provider: types.WorktreeProviderIdGit,
+		Path: "/work/wt-a", Branch: "orch/worker-a", Base: "main", Provider: orchd.Git,
 	}))
 	must(s.SetOrigin(ctx, "worker-b", types.AgentOrigin{AskedBy: types.HostId(agentRowsFar.Id), Spawner: stringPtr("lead")}))
 	must(s.SetProject(ctx, "worker-a", "/work/project-1"))

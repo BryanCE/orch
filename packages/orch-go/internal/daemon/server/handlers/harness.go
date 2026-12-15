@@ -24,7 +24,7 @@ type harnessCatalogue = orchd.HarnessCatalogue
 // catalogue; one that fails says why.
 func HarnessCatalogues(ctx context.Context, state *server.DaemonState, params wire.HarnessCataloguesParams, request types.RpcRequestContext) (wire.HarnessCataloguesResult, error) {
 	if params.Host != nil {
-		answer, err := forwardTo[wire.HarnessCataloguesResult](ctx, state, request, *params.Host, "harness-catalogues", wire.HarnessCataloguesParams{Harnesses: params.Harnesses, Host: nil})
+		answer, err := forwardTo(ctx, state, request, *params.Host, wire.HarnessCataloguesCall(wire.HarnessCataloguesParams{Harnesses: params.Harnesses, Host: nil}))
 		if err != nil {
 			return wire.HarnessCataloguesResult{}, err
 		}
@@ -79,7 +79,7 @@ func HarnessCatalogues(ctx context.Context, state *server.DaemonState, params wi
 // RefreshCatalogues asks every harness again, for a model installed minutes ago.
 func RefreshCatalogues(ctx context.Context, state *server.DaemonState, params wire.CatalogueRefreshParams, request types.RpcRequestContext) (wire.CatalogueRefreshResult, error) {
 	if params.Host != nil {
-		answer, err := forwardTo[wire.CatalogueRefreshResult](ctx, state, request, *params.Host, "catalogue-refresh", wire.CatalogueRefreshParams{Host: nil})
+		answer, err := forwardTo(ctx, state, request, *params.Host, wire.CatalogueRefreshCall(wire.CatalogueRefreshParams{Host: nil}))
 		if err != nil {
 			return wire.CatalogueRefreshResult{}, err
 		}

@@ -47,17 +47,8 @@ func (h *settingsHandler) emit(change types.SettingsChange) {
 	}
 	h.mu.Unlock()
 	for _, listener := range listeners {
-		h.notify(listener, change)
+		listener(change)
 	}
-}
-
-func (h *settingsHandler) notify(listener func(types.SettingsChange), change types.SettingsChange) {
-	defer func() {
-		if failure := recover(); failure != nil {
-			h.onWarn("a settings subscriber failed on a " + string(change.Kind) + " change: " + util.ErrorMessage(failure))
-		}
-	}()
-	listener(change)
 }
 
 // dropProjects lets go of every project: the global settings moved, so every project's merge and file

@@ -45,9 +45,9 @@ func AutomaticRepairState(defects []types.SettingsDefect) *types.RepairState {
 }
 
 // RepairReducer applies one repair-screen action without mutating the existing state.
-func RepairReducer(state types.RepairState, action types.RepairAction) types.RepairState {
+func RepairReducer(state types.RepairState, action types.RepairAction) (types.RepairState, error) {
 	if len(state.Defects) == 0 {
-		return state
+		return state, nil
 	}
 	switch action.Type {
 	case types.RepairActionMove:
@@ -57,15 +57,15 @@ func RepairReducer(state types.RepairState, action types.RepairAction) types.Rep
 		}
 		state.FocusedIndex = max(0, min(len(state.Defects)-1, state.FocusedIndex+delta))
 		state.Reason = ""
-		return state
+		return state, nil
 	case types.RepairActionChoose:
 		if state.FocusedIndex < 0 || state.FocusedIndex >= len(state.Defects) {
-			return state
+			return state, nil
 		}
 		defect := state.Defects[state.FocusedIndex]
 		if !slices.Contains(RepairChoicesFor(defect), action.Choice) {
 			state.Reason = refusedChoiceReason(defect, action.Choice)
-			return state
+			return state, nil
 		}
 		choices := make([]types.RepairChoice, len(state.Choices))
 		copy(choices, state.Choices)
@@ -74,9 +74,9 @@ func RepairReducer(state types.RepairState, action types.RepairAction) types.Rep
 		}
 		state.Choices = choices
 		state.Reason = ""
-		return state
+		return state, nil
 	default:
-		panic(fmt.Sprintf("unknown repair action %q", action.Type))
+		return types.RepairState{}, fmt.Errorf("unknown repair action %q", action.Type)
 	}
 }
 
@@ -101,7 +101,7 @@ func refusedChoiceReason(defect types.SettingsDefect, choice types.RepairChoice)
 }
 
 // PlannedRepairs converts the choices in state into the edits a caller may apply.
-func PlannedRepairs(state types.RepairState) []types.SettingsRepair {
+func PlannedRepairs(state types.RepairState) ([]types.SettingsRepair, error) {
 	repairs := []types.SettingsRepair{}
 	for index, defect := range state.Defects {
 		if index >= len(state.Choices) {
@@ -122,8 +122,8 @@ func PlannedRepairs(state types.RepairState) []types.SettingsRepair {
 		case types.RepairChoiceDrop:
 			repairs = append(repairs, types.SettingsRepair{Kind: types.SettingsRepairDrop, Path: &path})
 		default:
-			panic(fmt.Sprintf("unknown repair choice %q", state.Choices[index]))
+			return nil, fmt.Errorf("unknown repair choice %q", state.Choices[index])
 		}
 	}
-	return repairs
+	return repairs, nil
 }

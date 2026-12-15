@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	stdruntime "runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -115,7 +116,7 @@ func textOf(value *string) *string {
 	if value == nil {
 		return nil
 	}
-	return text.TextValue(*value)
+	return text.TextString(*value)
 }
 
 type workerSettingsRead struct {
@@ -246,12 +247,18 @@ func withOrchKeys(current *schema.Value, settingsValue types.OrchSettings) *sche
 }
 
 // throughTemporary writes text beside a target and always removes the temporary file.
-func throughTemporary(file, text string, publish func(string) error) error {
+func throughTemporary(file, text string, publish func(string) error) (err error) {
 	if err := os.MkdirAll(filepath.Dir(file), 0o777); err != nil {
 		return err
 	}
 	temporary := settings.SettingsTemporaryPath(file, os.Getpid())
-	defer func() { _ = os.Remove(temporary) }()
+	defer func() {
+		removeErr := os.Remove(temporary)
+		if errors.Is(removeErr, os.ErrNotExist) {
+			removeErr = nil
+		}
+		err = errors.Join(err, removeErr)
+	}()
 	if err := os.WriteFile(temporary, []byte(text), 0o666); err != nil {
 		return err
 	}
@@ -707,25 +714,25 @@ type pluginRefusal func(string) (*string, error)
 
 type validateFile struct {
 	Errors []struct {
-		Message *string `json:"message"`
+		Message types.Null[string] `json:"message"`
 	} `json:"errors"`
 }
 
 type validateReport struct {
-	Success  *bool          `json:"success"`
-	Manifest validateFile   `json:"manifest"`
-	Contents []validateFile `json:"contents"`
+	Success  types.Null[bool] `json:"success"`
+	Manifest validateFile     `json:"manifest"`
+	Contents []validateFile   `json:"contents"`
 }
 
 // reportedRefusal is the first error of a `claude plugin validate --json` report.
 func reportedRefusal(report validateReport) *string {
-	if report.Success == nil || *report.Success {
+	if !report.Success.Set || report.Success.Value {
 		return nil
 	}
 	for _, file := range append([]validateFile{report.Manifest}, report.Contents...) {
 		for _, found := range file.Errors {
-			if found.Message != nil {
-				return found.Message
+			if found.Message.Set {
+				return &found.Message.Value
 			}
 		}
 	}
@@ -825,7 +832,7 @@ func (a *claudeAdapter) Declared() types.AgentAdapter {
 		ModelWarm:        a,
 		// Claude takes one compaction point per launch.
 		Compaction: shared.LaunchCompaction(func(tokens float64) types.CompactionLaunch {
-			return types.CompactionLaunch{Env: map[string]string{claudeCompactWindowEnv: formatTokens(tokens)}, Args: []string{}}
+			return types.CompactionLaunch{Env: map[string]string{claudeCompactWindowEnv: strconv.FormatFloat(tokens, 'f', -1, 64)}, Args: []string{}}
 		}, []string{claudeCompactWindowEnv}),
 		Extensions: types.Extensions{
 			{

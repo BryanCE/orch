@@ -101,7 +101,8 @@ func (a *fakeAgent) record(line rpcLine) {
 
 func (a *fakeAgent) answer(line rpcLine) {
 	result := a.reply(a, line.Method, line.Params)
-	if failure, ok := result.(rpcFailure); ok {
+	switch failure := result.(type) {
+	case rpcFailure:
 		a.send(map[string]any{"jsonrpc": "2.0", "id": line.ID, "error": map[string]any{"code": -32000, "message": string(failure)}})
 		return
 	}
@@ -349,7 +350,7 @@ func TestOpenAcpSessionNew(t *testing.T) {
 	if !offer.Load || !offer.Resume || !offer.Close {
 		t.Errorf("offer = %+v, want load, resume and close", offer)
 	}
-	if offer.ModelOption == nil || *offer.ModelOption != "model" {
+	if !offer.ModelOption.Set || offer.ModelOption.Value != "model" {
 		t.Errorf("model option = %v, want model", offer.ModelOption)
 	}
 	initialize := paramsOf(t, agent.requestsOf("initialize")[0])
@@ -446,13 +447,23 @@ func TestOpenAcpSessionExistingLoadsAndReplays(t *testing.T) {
 	if len(updates) != 1 {
 		t.Fatalf("got %d updates, want the one of this session", len(updates))
 	}
-	if chunk, ok := updates[0].(acpgo.AgentMessageChunk); !ok || chunk.Content.(acpgo.TextContent).Text != "earlier" {
+	switch chunk := updates[0].(type) {
+	case acpgo.AgentMessageChunk:
+		switch content := chunk.Content.(type) {
+		case acpgo.TextContent:
+			if content.Text != "earlier" {
+				t.Errorf("update = %#v, want the replayed chunk", updates[0])
+			}
+		default:
+			t.Errorf("update content = %#v, want text", chunk.Content)
+		}
+	default:
 		t.Errorf("update = %#v, want the replayed chunk", updates[0])
 	}
 	if len(agent.requestsOf("session/load")) != 1 {
 		t.Error("the session was not loaded")
 	}
-	if session.Offer().ModelOption == nil {
+	if !session.Offer().ModelOption.Set {
 		t.Error("the options of the load response were not kept")
 	}
 }
@@ -469,7 +480,17 @@ func TestOpenAcpSessionDeliversUpdatesThatArriveBeforeTheSessionId(t *testing.T)
 	if len(updates) != 1 {
 		t.Fatalf("got %d updates, want the one of the new session", len(updates))
 	}
-	if chunk, ok := updates[0].(acpgo.AgentMessageChunk); !ok || chunk.Content.(acpgo.TextContent).Text != "early" {
+	switch chunk := updates[0].(type) {
+	case acpgo.AgentMessageChunk:
+		switch content := chunk.Content.(type) {
+		case acpgo.TextContent:
+			if content.Text != "early" {
+				t.Errorf("update = %#v, want the early chunk", updates[0])
+			}
+		default:
+			t.Errorf("update content = %#v, want text", chunk.Content)
+		}
+	default:
 		t.Errorf("update = %#v, want the early chunk", updates[0])
 	}
 }
@@ -520,7 +541,7 @@ func TestAcpSessionSetModelNeedsAModelOption(t *testing.T) {
 	if err != nil {
 		t.Fatalf("OpenAcpSession: %v", err)
 	}
-	if session.Offer().ModelOption != nil {
+	if session.Offer().ModelOption.Set {
 		t.Errorf("model option = %v, want none", session.Offer().ModelOption)
 	}
 	if err := session.SetModel(t.Context(), "deep"); err == nil || err.Error() != "Agent does not offer a model config option" {

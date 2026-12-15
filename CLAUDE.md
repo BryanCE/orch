@@ -110,5 +110,5 @@ The CLI talks to this machine's orchd and nothing else. Everything that touches 
 `packages/orch/laws/` states what orch's code must keep true, and `packages/garm/laws/` what garm's must, as Bend laws with proofs, checked by `bun check`. Its header in `LAWS.bend` explains the layout. A failing law names what breaks it: change the code until it holds. A law changes only when Bryan changes what the code means.
 Run without asking: `bun run laws`, `bun scripts/laws/facts.ts <topic>`, `cargo run --example facts` in `packages/garm/`, and `bend` on a file in either `laws/` (with `--verdict`, or `bend guide` and `bend base` to read). Each extractor writes only `laws/*Facts.bend` and a temp store it deletes.
 
-# RULE 23. GO PORT WORK RUNS BY ONE LOOP: ONE CAUSE, ONE WRITER, `bun check` DECIDES.
-Read "How work runs" in `go-port/todo.md` before the first edit under `packages/orch-go/`, and before the first edit of a parity script or a parity case file. The stage to work is the first open box in `go-port/recovery.md`. The work is one cause from the list the checks print. The class a change covers is the members of that cause in that list.
+# RULE 23. GO PORT WORK RUNS BY ONE LOOP: ONE CAUSE, ONE WRITER, THE CHECKS DECIDE.
+Read "How work runs" in `go-port/todo.md` before the first edit under `packages/orch-go/`, and before the first edit of a parity script or a parity case file. The work is the causes in the list the checks print, on WSL. The class a change covers is each place where its cause lives. Nothing in the loop waits for a person.

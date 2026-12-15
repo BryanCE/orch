@@ -30,7 +30,7 @@ func TestWorktreeIntentOf(t *testing.T) {
 		t.Fatalf("no request: %+v", got)
 	}
 	got := WorktreeIntentOf(&orchd.SpawnWorktree{Provider: "git"}, settings)
-	if got == nil || got.Provider != types.WorktreeProviderIdGit || got.Config.BranchPrefix != "orch/" {
+	if got == nil || got.Provider != orchd.Git || got.Config.BranchPrefix != "orch/" {
 		t.Fatalf("intent = %+v", got)
 	}
 }

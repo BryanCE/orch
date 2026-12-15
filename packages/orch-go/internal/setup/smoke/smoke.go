@@ -116,7 +116,9 @@ func readSmokeResult(ctx context.Context, getenv func(string) string, services t
 // closeSmokeAgent closes the headless smoke agent through orchd, as a best effort. A leaked headless
 // process is reaped by `orch clean`; teardown never masks the verdict.
 func closeSmokeAgent(ctx context.Context, services types.Services, key string) error {
-	_, _ = commands.CallDaemon(ctx, commands.DaemonClientOf(services), wire.AgentClosedCall(wire.AgentClosedParams{Key: key}), types.WriteGovernance{}, nil)
+	if _, err := commands.CallDaemon(ctx, commands.DaemonClientOf(services), wire.AgentClosedCall(wire.AgentClosedParams{Key: key}), types.WriteGovernance{}, nil); err != nil {
+		services.Logger.Error("setup.smoke-close-failed", orchlog.Text("key", key), orchlog.Text("error", err.Error()))
+	}
 	return nil
 }
 

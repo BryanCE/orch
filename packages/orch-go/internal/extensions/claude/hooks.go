@@ -24,19 +24,19 @@ import (
 // for the event's summary.
 type hookPayload struct {
 	raw            *Record
-	transcriptPath *string
-	sessionID      *string
-	hookEvent      *string
+	transcriptPath types.Null[string]
+	sessionID      types.Null[string]
+	hookEvent      types.Null[string]
 	model          *orchd.ModelRef
 	source         string
-	cwd            *string
-	prompt         *string
-	message        *string
-	lastAssistant  *string
-	errorText      *string
-	errorDetails   *string
+	cwd            types.Null[string]
+	prompt         types.Null[string]
+	message        types.Null[string]
+	lastAssistant  types.Null[string]
+	errorText      types.Null[string]
+	errorDetails   types.Null[string]
 	wakesLater     bool
-	toolName       *string
+	toolName       types.Null[string]
 	toolInput      *Record
 }
 
@@ -69,7 +69,8 @@ func payloadOf(raw *Record) hookPayload {
 	}
 	payload.source, _ = raw.Text("source")
 	if hasTool && hasInput {
-		payload.toolName, payload.toolInput = &toolName, toolInput
+		payload.toolName = types.Null[string]{Set: true, Value: toolName}
+		payload.toolInput = toolInput
 	}
 	return payload
 }
@@ -88,15 +89,27 @@ func firstSet(raw *Record, keys ...string) Value {
 
 // firstText is the trimmed text under the first of keys that is present and not null, or nil when that value is
 // no text or blank.
-func firstText(raw *Record, keys ...string) *string {
-	if text, ok := firstSet(raw, keys...).(textValue); ok {
-		return textTrimmed(string(text))
+func firstText(raw *Record, keys ...string) types.Null[string] {
+	switch value := firstSet(raw, keys...).(type) {
+	case textValue:
+		if text := textTrimmed(string(value)); text != nil {
+			return types.Null[string]{Set: true, Value: *text}
+		}
+	case nullValue, boolValue, numberValue, listValue, *Record, nil:
 	}
-	return nil
+	return types.Null[string]{}
 }
 
 func textTrimmed(value string) *string {
-	return text.TextValue(value)
+	return text.TextString(value)
+}
+
+func textPointer(value types.Null[string]) *string {
+	if !value.Set {
+		return nil
+	}
+	text := value.Value
+	return &text
 }
 
 // modelOf is the model a payload names, as provider and id, or nil when it names none. A model given as a
@@ -144,8 +157,11 @@ func RunHook(ctx context.Context, args []string, stdin io.Reader, stdout io.Writ
 	if err != nil {
 		return err
 	}
-	orch, isOrch := session.(client.PresenceSessionOK)
-	if !isOrch {
+	var orch client.PresenceSessionOK
+	switch resolved := session.(type) {
+	case client.PresenceSessionOK:
+		orch = resolved
+	default:
 		return nil
 	}
 	cwd, err := os.Getwd()
@@ -222,8 +238,8 @@ func eventName(argument *string, input hookPayload) string {
 	name := ""
 	if argument != nil {
 		name = *argument
-	} else if input.hookEvent != nil {
-		name = *input.hookEvent
+	} else if input.hookEvent.Set {
+		name = input.hookEvent.Value
 	}
 	var kept strings.Builder
 	for _, r := range strings.ToLower(name) {
@@ -251,7 +267,7 @@ func (h *hook) reportText(value *string) *string {
 	if value == nil {
 		return nil
 	}
-	return text.TruncateOptional(*value, int(h.settings.Daemon.ReportTextChars))
+	return text.TruncateStringOptional(*value, int(h.settings.Daemon.ReportTextChars))
 }
 
 // lastTextPatch sets the last text to a field shortened to the report text cap, and resets it when the field is
@@ -271,8 +287,8 @@ func usagePatches(usage *transcriptUsageTotals) (orchd.Patch[orchd.ReportedToken
 // sessionStatus is a status patch that carries the session's references.
 func (h *hook) sessionStatus() orchd.StatusPatch {
 	return orchd.StatusPatch{
-		SessionPath: orchd.PatchSetOrKeep(h.input.transcriptPath),
-		SessionId:   orchd.PatchSetOrKeep(h.input.sessionID),
+		SessionPath: orchd.PatchSetOrKeep(textPointer(h.input.transcriptPath)),
+		SessionId:   orchd.PatchSetOrKeep(textPointer(h.input.sessionID)),
 		Project:     orchd.PatchSet(h.project),
 	}
 }
@@ -295,8 +311,8 @@ func (h *hook) GateToolCall() error {
 		return nil
 	}
 	dir := h.cwd
-	if h.input.cwd != nil {
-		dir = *h.input.cwd
+	if h.input.cwd.Set {
+		dir = h.input.cwd.Value
 	}
 	params, err := GateRequest(h.key, dir, readOnlyLaunchEnv(), call)
 	if err != nil {
@@ -345,18 +361,18 @@ func (h *hook) ReportStart() error {
 
 // ReportPrompt reports each prompt Claude takes. orchd matches it to the delivery it typed by its echo.
 func (h *hook) ReportPrompt() error {
-	if h.input.prompt == nil {
+	if !h.input.prompt.Set {
 		return nil
 	}
-	_, err := report(h, wire.ReportPromptCall(wire.ReportPromptParams{Key: h.key, Prompt: *h.input.prompt}))
+	_, err := report(h, wire.ReportPromptCall(wire.ReportPromptParams{Key: h.key, Prompt: h.input.prompt.Value}))
 	return err
 }
 
 // ReportNotification reports a notification the hook's matcher passes, which waits on the human.
 func (h *hook) ReportNotification() error {
 	blocked := "Claude is waiting for input"
-	if h.input.message != nil {
-		blocked = *h.input.message
+	if h.input.message.Set {
+		blocked = h.input.message.Value
 	}
 	asking := orchd.AgentStateAsking
 	status := h.sessionStatus()
@@ -368,9 +384,9 @@ func (h *hook) ReportNotification() error {
 // ReportStop reports how a turn ended. A turn that ends on a question waits for its answer, and work in flight
 // wakes the session later, so neither ends the run. Every other turn end settles the run.
 func (h *hook) ReportStop() error {
-	transcript := readTranscript(h.input.transcriptPath)
+	transcript := readTranscript(textPointer(h.input.transcriptPath))
 	usage := TranscriptUsage(transcript)
-	final := h.input.lastAssistant
+	final := textPointer(h.input.lastAssistant)
 	if final == nil {
 		final = shared.LastAssistantFromJsonl(transcript)
 	}
@@ -434,7 +450,7 @@ func (h *hook) ReportDone(reply *string, usage *transcriptUsageTotals) error {
 	}
 	result := orchd.ResultReport{
 		Text:        *reply,
-		SessionPath: orchd.PatchSetOrReset(h.input.transcriptPath),
+		SessionPath: orchd.PatchSetOrReset(textPointer(h.input.transcriptPath)),
 		FinishedAt:  finishedAt,
 	}
 	result.Tokens, result.Turns = usagePatches(usage)
@@ -445,9 +461,9 @@ func (h *hook) ReportDone(reply *string, usage *transcriptUsageTotals) error {
 // ReportStopFailure reports a turn Claude ended on an API error, with the error as the session's last error.
 func (h *hook) ReportStopFailure() error {
 	var parts []string
-	for _, part := range []*string{h.input.errorText, h.input.errorDetails} {
-		if part != nil {
-			parts = append(parts, *part)
+	for _, part := range []types.Null[string]{h.input.errorText, h.input.errorDetails} {
+		if part.Set {
+			parts = append(parts, part.Value)
 		}
 	}
 	reason := strings.Join(parts, ": ")
@@ -458,16 +474,17 @@ func (h *hook) ReportStopFailure() error {
 	status := h.sessionStatus()
 	status.State = &failed
 	status.LastError = orchd.PatchSet(reason)
-	status.LastText = h.lastTextPatch(h.input.lastAssistant)
+	status.LastText = h.lastTextPatch(textPointer(h.input.lastAssistant))
 	status.FinishedAt = orchd.PatchSet(float64(time.Now().UnixMilli()))
 	return h.reportStatus(status)
 }
 
 // ReportEvent reports the hook event that ran, under the name the mod reports it by, with what its payload carries.
 func (h *hook) ReportEvent(cliEvent *string) error {
-	name := h.input.hookEvent
-	if name == nil {
-		name = cliEvent
+	name := cliEvent
+	if h.input.hookEvent.Set {
+		event := h.input.hookEvent.Value
+		name = &event
 	}
 	if name == nil {
 		return nil

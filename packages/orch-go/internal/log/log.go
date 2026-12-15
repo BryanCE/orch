@@ -56,7 +56,7 @@ func ReadLogRecords(dir types.OrchDir, filter RecordFilter) []orchd.LogRecord {
 }
 
 func validRecord(r orchd.LogRecord) bool {
-	return (r.Proc == orchd.LogRecordProc(types.LogProcOrchd) || r.Proc == orchd.LogRecordProc(types.LogProcCli)) && r.Level.Valid() && r.Event != ""
+	return (r.Proc == orchd.Orchd || r.Proc == orchd.Cli) && r.Level.Valid() && r.Event != ""
 }
 
 func matches(r orchd.LogRecord, f RecordFilter) bool {
@@ -123,6 +123,11 @@ func (l *logger) ForCorrelation(id string) types.Logger {
 	return &next
 }
 func (l *logger) ForAgent(id string) types.Logger { next := *l; next.bound.AgentID = &id; return &next }
+type logRecordJSON struct {
+	orchd.LogRecord
+	Fields map[string]json.RawMessage `json:"fields,omitempty"`
+}
+
 func (l *logger) write(level types.LogLevel, event string, fields []types.LogField) {
 	if severity(level) > l.threshold {
 		return
@@ -131,16 +136,19 @@ func (l *logger) write(level types.LogLevel, event string, fields []types.LogFie
 	if l.options.Now != nil {
 		at = l.options.Now()
 	}
-	var encodedFields *map[string]*any
-	if len(fields) != 0 {
-		values := make(map[string]*any, len(fields))
-		for _, field := range fields {
-			var value any = field.Value
-			values[field.Key] = &value
+	encodedFields := make(map[string]json.RawMessage, len(fields))
+	for _, field := range fields {
+		value, err := json.Marshal(field.Value)
+		if err != nil {
+			return
 		}
-		encodedFields = &values
+		encodedFields[field.Key] = value
 	}
-	record := orchd.LogRecord{Proc: orchd.LogRecordProc(l.options.Proc), Pid: int64(l.pid), At: at, Level: orchd.LogLevel(level), Event: event, CorrelationId: l.bound.CorrelationID, AgentId: l.bound.AgentID, Fields: encodedFields}
+	var recordFields map[string]json.RawMessage
+	if len(encodedFields) > 0 {
+		recordFields = encodedFields
+	}
+	record := logRecordJSON{LogRecord: orchd.LogRecord{Proc: l.options.Proc, Pid: int64(l.pid), At: at, Level: orchd.LogLevel(level), Event: event, CorrelationId: l.bound.CorrelationID, AgentId: l.bound.AgentID}, Fields: recordFields}
 	data, err := json.Marshal(record)
 	if err != nil {
 		return

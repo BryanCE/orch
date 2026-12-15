@@ -1,22 +1,24 @@
 package host
 
 import (
+	"encoding/json"
 	"os"
 	"runtime"
 	"strings"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 )
 
-func currentOs() HostOs {
+func currentOs() orchd.HostOs {
 	switch runtime.GOOS {
 	case "windows":
-		return HostOsWindows
+		return orchd.HostOsWindows
 	case "darwin":
-		return HostOsDarwin
+		return orchd.HostOsDarwin
 	default:
-		return HostOsLinux
+		return orchd.HostOsLinux
 	}
 }
 func TestRelease(t *testing.T) {
@@ -65,7 +67,11 @@ func TestHostParity(t *testing.T) {
 				parity.Same(t, c, got)
 			}
 		case "isHostOs":
-			parity.Same(t, c, IsHostOs(parity.Arg[any](t, c, 0)))
+			var value orchd.JsonValue
+			if err := json.Unmarshal(c.Args[0], &value); err != nil {
+				t.Fatal(err)
+			}
+			parity.Same(t, c, IsHostOs(value))
 		case "hostOsOf":
 			got, err := HostOsOf(parity.Arg[string](t, c, 0))
 			if err != nil {

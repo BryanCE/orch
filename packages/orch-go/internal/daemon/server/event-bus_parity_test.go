@@ -12,9 +12,9 @@ func TestEventBusParity(t *testing.T) {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {
 			case "CreateEventBus":
-				parity.Same(t, call, createEventBus(nil))
+				parity.Same(t, call, createEventBus())
 			case "Emit":
-				bus := createEventBus(nil)
+				bus := createEventBus()
 				bus.On(func(json.RawMessage) {})
 				bus.Emit(parity.Arg[json.RawMessage](t, call, 0))
 				parity.Same(t, call, nil)

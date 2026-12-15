@@ -17,6 +17,8 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/buildstamp"
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 )
@@ -186,19 +188,19 @@ func BinaryPaths(getenv func(string) string, bin, hostOS string) []string {
 	return found
 }
 
-// BinaryPath returns the executable named bin a shell runs, or empty when PATH holds none.
-func BinaryPath(getenv func(string) string, bin, hostOS string) string {
+// BinaryPath returns the executable named bin a shell runs, and whether PATH holds one.
+func BinaryPath(getenv func(string) string, bin, hostOS string) (string, bool) {
 	paths := BinaryPaths(getenv, bin, hostOS)
 	if len(paths) == 0 {
-		return ""
+		return "", false
 	}
-	return paths[0]
+	return paths[0], true
 }
 
 // BinaryStamp returns the real path and modified time of bin on PATH, or empty when absent.
 func BinaryStamp(getenv func(string) string, bin, hostOS string) string {
-	found := BinaryPath(getenv, bin, hostOS)
-	if found == "" {
+	found, exists := BinaryPath(getenv, bin, hostOS)
+	if !exists {
 		return ""
 	}
 	real, err := filepath.EvalSymlinks(found)
@@ -214,49 +216,21 @@ func BinaryStamp(getenv func(string) string, bin, hostOS string) string {
 
 // BinaryOnPath reports whether an executable named bin is found on PATH.
 func BinaryOnPath(getenv func(string) string, bin, hostOS string) bool {
-	return BinaryPath(getenv, bin, hostOS) != ""
+	_, found := BinaryPath(getenv, bin, hostOS)
+	return found
 }
 
 // ErrorMessage returns an error's message, or the string form of another value.
-func ErrorMessage(value any) string {
-	if err, ok := value.(error); ok {
-		return err.Error()
-	}
-	return fmt.Sprint(value)
-}
+func ErrorMessage(err error) string { return err.Error() }
 
 // ErrorTrace returns the message plus the traceback of the goroutine that calls it, for logs a human reads after the
 // fact. Go keeps no traceback on an error value, so the trace is the caller's: call it where the failure is caught.
-func ErrorTrace(value any) string {
-	return ErrorMessage(value) + "\n" + string(debug.Stack())
+func ErrorTrace(err error) string {
+	return ErrorMessage(err) + "\n" + string(debug.Stack())
 }
 
 // Collapse replaces whitespace runs with one space and trims the result.
 func Collapse(value string) string { return strings.Join(js.Fields(value), " ") }
-
-// ValueAtPath traverses string-keyed JSON objects and arrays by path.
-func ValueAtPath(root any, path []any) any {
-	cursor := root
-	for _, step := range path {
-		switch value := cursor.(type) {
-		case map[string]any:
-			key, ok := step.(string)
-			if !ok {
-				return nil
-			}
-			cursor = value[key]
-		case []any:
-			index, ok := step.(int)
-			if !ok || index < 0 || index >= len(value) {
-				return nil
-			}
-			cursor = value[index]
-		default:
-			return nil
-		}
-	}
-	return cursor
-}
 
 // Sleep waits for ms milliseconds.
 func Sleep(ms float64) {
@@ -325,7 +299,10 @@ func DefinedEnv(source map[string]*string) map[string]string {
 }
 
 // OptionalString returns a string, or empty when absent or the wrong type.
-func OptionalString(value any) string { result, _ := value.(string); return result }
+func OptionalString(value orchd.JsonValue) string {
+	result, _ := orchjson.JsonValueText(value)
+	return result
+}
 
 // CountOf returns a count and its noun, pluralized with a trailing s unless count is one.
 func CountOf(count float64, noun string) string {
@@ -368,19 +345,17 @@ func CreateFileExclusively(path, content string, mode fs.FileMode) (bool, error)
 	_, writeErr := file.WriteString(content)
 	closeErr := file.Close()
 	if writeErr != nil {
-		_ = os.Remove(staging)
-		return false, writeErr
+		return false, errors.Join(writeErr, os.Remove(staging))
 	}
 	if closeErr != nil {
-		_ = os.Remove(staging)
-		return false, closeErr
+		return false, errors.Join(closeErr, os.Remove(staging))
 	}
 	if err := os.Link(staging, path); err != nil {
-		_ = os.Remove(staging)
+		removeErr := os.Remove(staging)
 		if errors.Is(err, fs.ErrExist) {
-			return false, nil
+			return false, removeErr
 		}
-		return false, err
+		return false, errors.Join(err, removeErr)
 	}
 	if err := os.Remove(staging); err != nil {
 		return false, err

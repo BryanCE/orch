@@ -4,6 +4,7 @@ import (
 	"os"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -48,7 +49,7 @@ func TestWorktreeProviderParity(t *testing.T) {
 // TestWorktreeProviderUnknownID checks that an id no provider has is an error, not a provider.
 func TestWorktreeProviderUnknownID(t *testing.T) {
 	ran := []ranCommand{}
-	if _, err := WorktreeProvider(os.Getenv, types.WorktreeProviderId("hg"), types.WorktreeConfig{}, fakeExec("", &ran)); err == nil {
+	if _, err := WorktreeProvider(os.Getenv, orchd.WorktreeProvider("hg"), types.WorktreeConfig{}, fakeExec("", &ran)); err == nil {
 		t.Fatal("an unknown provider id gave a provider")
 	}
 }

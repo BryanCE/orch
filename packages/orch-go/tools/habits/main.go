@@ -114,7 +114,11 @@ func countPackages(root string) (habitCounts, error) {
 				return err
 			}
 			if byPackage[name] == nil {
-				byPackage[name] = map[gate.Habit]int{}
+				byPackage[name] = map[gate.Habit]int{
+					gate.HabitAny: 0, gate.HabitAssert: 0, gate.HabitDeps: 0, gate.HabitDiscard: 0,
+					gate.HabitForwarder: 0, gate.HabitGetter: 0, gate.HabitNolint: 0, gate.HabitPanic: 0,
+					gate.HabitPointerField: 0, gate.HabitRecover: 0, gate.HabitReshape: 0, gate.HabitStringID: 0,
+				}
 			}
 			countFile(parsed, byPackage[name])
 			return nil

@@ -1,6 +1,7 @@
 package settings
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -67,7 +68,7 @@ func (s fileStorage) Read() (*string, error) {
 	return &text, nil
 }
 
-func (s fileStorage) WithLock(policy settingsLockPolicy, fn func(*string) (string, error)) error {
+func (s fileStorage) WithLock(policy settingsLockPolicy, fn func(*string) (string, error)) (err error) {
 	if err := s.ensureDir(); err != nil {
 		return err
 	}
@@ -80,9 +81,7 @@ func (s fileStorage) WithLock(policy settingsLockPolicy, fn func(*string) (strin
 			handle = opened
 			_, err = fmt.Fprint(handle, os.Getpid())
 			if err != nil {
-				_ = handle.Close()
-				_ = os.Remove(lock)
-				return err
+				return errors.Join(err, handle.Close(), os.Remove(lock))
 			}
 			break
 		}
@@ -106,8 +105,12 @@ func (s fileStorage) WithLock(policy settingsLockPolicy, fn func(*string) (strin
 		time.Sleep(time.Duration(policy.IntervalMs) * time.Millisecond)
 	}
 	defer func() {
-		_ = handle.Close()
-		_ = os.Remove(lock)
+		closeErr := handle.Close()
+		removeErr := os.Remove(lock)
+		if removeErr != nil && os.IsNotExist(removeErr) {
+			removeErr = nil
+		}
+		err = errors.Join(err, closeErr, removeErr)
 	}()
 	if err := s.ensureDir(); err != nil {
 		return err
@@ -125,8 +128,7 @@ func (s fileStorage) WithLock(policy settingsLockPolicy, fn func(*string) (strin
 		return err
 	}
 	if err := os.Rename(temporary, string(s.file)); err != nil {
-		_ = os.Remove(temporary)
-		return err
+		return errors.Join(err, os.Remove(temporary))
 	}
 	return nil
 }

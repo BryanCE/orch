@@ -44,12 +44,7 @@ type HeldStartRequest struct {
 }
 
 // HeldPtySettings are the PTY sizes and scrollback the holder reads from settings.
-type HeldPtySettings struct {
-	ScrollbackLines int64  `json:"scrollback_lines"`
-	Cols            int64  `json:"cols"`
-	Rows            int64  `json:"rows"`
-	Term            string `json:"term"`
-}
+type HeldPtySettings = OrchSettingsPty
 
 // HeldTerminal is what one PTY this orchd holds is for.
 type HeldTerminal interface {
@@ -89,11 +84,6 @@ type HeldPtysByPid interface {
 	// RelaunchPid ends the program with pid and starts args under the same id. Nil when no PTY
 	// held here runs pid.
 	RelaunchPid(ctx context.Context, pid int64, args []string, env map[string]*string) (*int64, error)
-}
-
-// PtyScreens are screens orchd draws itself.
-type PtyScreens interface {
-	OpenScreen(key string, size PtyScreenSize) (PtyScreen, error)
 }
 
 // PtyScreenSize is the size of a screen orchd draws itself.

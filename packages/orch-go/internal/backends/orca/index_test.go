@@ -42,7 +42,7 @@ func (f *fakeOrca) executor(_ context.Context, _ string, args []string, _ types.
 }
 
 func newBackend(f *fakeOrca, env map[string]string) *orcaBackend {
-	return orcaBackendOf(orcaBackendDeps{Executor: f.executor, Getenv: func(name string) string { return env[name] }, Now: time.Now})
+	return orcaBackendOf(f.executor, func(name string) string { return env[name] }, time.Now)
 }
 
 func TestIdentityNeedsPaneKeyAndAgentID(t *testing.T) {
@@ -168,11 +168,11 @@ func TestPlacementOpenCreatesSplitsAndFindsTab(t *testing.T) {
 	}
 }
 
-func TestPlacementCloseIsBestEffort(t *testing.T) {
+func TestPlacementCloseReturnsFailure(t *testing.T) {
 	f := &fakeOrca{fail: func([]string) error { return context.Canceled }}
 	backend := newBackend(f, nil)
-	if err := (*backend.Placement()).Close(context.Background(), "h1"); err != nil {
-		t.Fatal(err)
+	if err := (*backend.Placement()).Close(context.Background(), "h1"); err == nil || !strings.Contains(err.Error(), context.Canceled.Error()) {
+		t.Fatalf("close error = %v", err)
 	}
 }
 

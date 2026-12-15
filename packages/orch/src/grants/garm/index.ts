@@ -102,7 +102,7 @@ export function garmOf(orchDir: OrchDir, settings: GrantSettings, run: GarmRunne
     },
     challenge: (id) => {
       const challenge = ask({ op: "challenge", id, ttl_ms: settings.challenge_ttl_ms }, CHALLENGE);
-      return { nonce: challenge.nonce, action: challenge.action, expiresAt: challenge.expires, signer: { kind: challenge.signer.signer, keyName: challenge.signer.key_name } };
+      return { id, nonce: challenge.nonce, action: challenge.action, expiresAt: challenge.expires, signer: { kind: challenge.signer.signer, keyName: challenge.signer.key_name } };
     },
     approveSigned: (id, nonce, signature) => ask({ op: "approve-signed", id, nonce, signature, ttl_ms: settings.approval_ttl_ms }, DECIDED).expires,
     setSigning: (to, key) => {

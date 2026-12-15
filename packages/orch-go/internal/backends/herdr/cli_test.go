@@ -39,8 +39,14 @@ func TestHerdrCliStartArguments(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{"agent", "start", "--timeout", "30000", "--", "--label", "x"}
-	got, _ := json.Marshal(recorder.Calls[0].Args)
-	encodedWant, _ := json.Marshal(want)
+	got, err := json.Marshal(recorder.Calls[0].Args)
+	if err != nil {
+		t.Fatal(err)
+	}
+	encodedWant, err := json.Marshal(want)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if string(got) != string(encodedWant) {
 		t.Fatalf("args = %s, want %s", got, encodedWant)
 	}
@@ -57,7 +63,7 @@ func TestHerdrCliErrorsAndSchema(t *testing.T) {
 	validating := newHerdrCli(context.Background(), func(_ context.Context, _ string, _ []string, _ types.ExecFileSyncOptionsWithStringEncoding, _ types.RetryPolicy) (string, error) {
 		return `{"result":{"ok":true}}`, nil
 	}, time.Now)
-	got, err := validating.JSON([]string{"x"}, func(value json.RawMessage) (any, error) {
+	got, err := herdrJSON(validating, []string{"x"}, func(value []byte) (map[string]bool, error) {
 		var result map[string]bool
 		if err := json.Unmarshal(value, &result); err != nil {
 			return nil, err
@@ -67,7 +73,11 @@ func TestHerdrCliErrorsAndSchema(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.(map[string]bool)["ok"] != true {
-		t.Fatalf("JSON() = %#v", got)
+	encoded, err := json.Marshal(got)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(encoded) != `{"ok":true}` {
+		t.Fatalf("JSON() = %s", encoded)
 	}
 }

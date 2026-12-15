@@ -16,7 +16,7 @@ func TestParity(t *testing.T) {
 		case "isRunEndState":
 			parity.Same(t, call, IsRunEndState(orchd.AgentState(parity.Arg[string](t, call, 0))))
 		case "isAgentState":
-			parity.Same(t, call, IsAgentState(orchd.AgentState(parity.Arg[string](t, call, 0))))
+			parity.Same(t, call, orchd.AgentState(parity.Arg[string](t, call, 0)).Valid())
 		case "agentStateFrom":
 			parity.Same(t, call, ParseAgentState(parity.Arg[string](t, call, 0)))
 		case "displayStatusState":

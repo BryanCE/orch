@@ -497,7 +497,7 @@ func screenReading(lookup types.ScreenLookup) (orchd.AgentReading, error) {
 	return orchd.NewAgentReadingScreen(orchd.AgentReadingScreen{Kind: orchd.AgentReadingScreenKindScreen, Lookup: value})
 }
 
-func jsonValue(value any) (*orchd.JsonValue, error) {
+func jsonValue[T any](value T) (*orchd.JsonValue, error) {
 	encoded, err := json.Marshal(value)
 	if err != nil {
 		return nil, err

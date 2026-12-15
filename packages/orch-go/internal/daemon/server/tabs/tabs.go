@@ -169,7 +169,7 @@ func assertGroupAgentsOwned(ctx context.Context, state *server.DaemonState, back
 			continue
 		}
 		holder := view.HeldBy.OrchId
-		owns := holder == selfID || (selfKind == types.CallerKindOperator && shared.SameSpace(view.Environment.Space, selfSpace))
+		owns := holder == selfID || (selfKind == orchd.CallerKindOperator && shared.SameSpace(view.Environment.Space, selfSpace))
 		if !owns {
 			return fmt.Errorf("Group %s holds agent %s owned by %s. Use --steal to override.", group, view.Id, holder)
 		}

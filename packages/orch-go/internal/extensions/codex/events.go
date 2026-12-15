@@ -85,7 +85,7 @@ func decodeRecord(raw json.RawMessage) *record {
 		}
 	}
 	for _, key := range []string{"last-assistant-message", "lastAssistantMessage", "last_assistant_message"} {
-		if found.notifyText = text.TextValue(stringValue(fields[key])); found.notifyText != nil {
+		if found.notifyText = text.TextString(stringValue(fields[key])); found.notifyText != nil {
 			break
 		}
 	}
@@ -270,7 +270,7 @@ func readTextFile(path *string) *string {
 	if err != nil {
 		return nil
 	}
-	return text.TextValue(string(data))
+	return text.TextString(string(data))
 }
 
 // transcriptResult is the last notify or assistant text in a native JSONL transcript file.

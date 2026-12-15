@@ -2,6 +2,7 @@ package lifecycle
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
@@ -113,7 +114,7 @@ func reportReloads(results []reloadResult, asJSON bool) {
 			if result.OK {
 				commands.Print("RELOADED " + result.Handle + "\n")
 			} else {
-				commands.Print("FAILED " + result.Handle + ": " + util.ErrorMessage(reasonOf(result.Reason, "reload failed")) + "\n")
+				commands.Print("FAILED " + result.Handle + ": " + util.ErrorMessage(errors.New(reasonOf(result.Reason, "reload failed"))) + "\n")
 			}
 		}
 		commands.Print("SIGNALED settings\n")

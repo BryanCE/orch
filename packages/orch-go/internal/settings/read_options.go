@@ -1,8 +1,7 @@
 package settings
 
 import (
-	"reflect"
-
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -13,64 +12,45 @@ func DeclaredRuntime(settings types.OrchSettings) orchd.OrchRuntime {
 }
 
 // settingResolution holds the resolved value and its winning source.
-type settingResolution[T any] struct {
-	Value  T                   `json:"value"`
+type settingResolution struct {
+	Value  orchd.JsonValue     `json:"value"`
 	Source types.SettingSource `json:"source"`
 }
 
 // ResolveOptions gives a setting's optional values and fallback.
-type ResolveOptions[T any] struct {
-	Flag     *T   `json:"flag,omitempty"`
-	Project  *any `json:"project,omitempty"`
-	Global   *any `json:"global,omitempty"`
-	Fallback T    `json:"fallback"`
+type ResolveOptions struct {
+	Flag     *orchd.JsonValue `json:"flag,omitempty"`
+	Project  *orchd.JsonValue `json:"project,omitempty"`
+	Global   *orchd.JsonValue `json:"global,omitempty"`
+	Fallback orchd.JsonValue  `json:"fallback"`
 }
 
 // ResolveWithSource resolves a setting with flag, project, global, and fallback precedence.
-func ResolveWithSource[T any](opts ResolveOptions[T]) settingResolution[T] {
+func ResolveWithSource(opts ResolveOptions) settingResolution {
 	if opts.Flag != nil {
-		return settingResolution[T]{Value: *opts.Flag, Source: types.SettingSourceFlag}
+		return settingResolution{Value: *opts.Flag, Source: types.SettingSourceFlag}
 	}
 	if opts.Project != nil && hasFallbackShape(*opts.Project, opts.Fallback) {
-		if value, ok := (*opts.Project).(T); ok {
-			return settingResolution[T]{Value: value, Source: types.SettingSourceProject}
-		}
+		return settingResolution{Value: *opts.Project, Source: types.SettingSourceProject}
 	}
 	if opts.Global != nil && hasFallbackShape(*opts.Global, opts.Fallback) {
-		if value, ok := (*opts.Global).(T); ok {
-			return settingResolution[T]{Value: value, Source: types.SettingSourceGlobal}
-		}
+		return settingResolution{Value: *opts.Global, Source: types.SettingSourceGlobal}
 	}
-	return settingResolution[T]{Value: opts.Fallback, Source: types.SettingSourceDefault}
+	return settingResolution{Value: opts.Fallback, Source: types.SettingSourceDefault}
 }
 
 // ResolveSetting resolves a setting with flag, project, global, and fallback precedence.
-func ResolveSetting[T any](opts ResolveOptions[T]) T {
+func ResolveSetting(opts ResolveOptions) orchd.JsonValue {
 	return ResolveWithSource(opts).Value
 }
 
-func hasFallbackShape(value any, fallback any) bool {
-	switch fallback.(type) {
-	case bool:
-		_, ok := value.(bool)
-		return ok
-	case float64, float32, int, int8, int16, int32, int64, uint, uint8, uint16, uint32, uint64:
-		switch value.(type) {
-		case float64, float32, int, int8, int16, int32, int64, uint, uint8, uint16, uint32, uint64:
-			return true
-		}
-		return false
-	case string:
-		_, ok := value.(string)
-		return ok
-	default:
-		fallbackValue := reflect.ValueOf(fallback)
-		valueValue := reflect.ValueOf(value)
-		if fallbackValue.IsValid() && (fallbackValue.Kind() == reflect.Slice || fallbackValue.Kind() == reflect.Array) {
-			return valueValue.IsValid() && (valueValue.Kind() == reflect.Slice || valueValue.Kind() == reflect.Array)
-		}
-		return valueValue.IsValid() && fallbackValue.IsValid() && valueValue.Kind() == reflect.Map && fallbackValue.Kind() == reflect.Map
+func hasFallbackShape(value, fallback orchd.JsonValue) bool {
+	valueKind := orchjson.JsonValueKind(value)
+	fallbackKind := orchjson.JsonValueKind(fallback)
+	if fallbackKind == '-' || fallbackKind >= '0' && fallbackKind <= '9' {
+		return valueKind == '-' || valueKind >= '0' && valueKind <= '9'
 	}
+	return valueKind == fallbackKind
 }
 
 // AbsentSettingsMessage is the message shown when settings.json is absent.

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client/clienttest"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
@@ -157,7 +158,14 @@ func TestSocketParity(t *testing.T) {
 		case "requestJsonLine":
 			_, fake := setUp(t, base, call)
 			endpoint := SocketPath(inBase(parity.Arg[string](t, call, 1), base))
-			value, err := RequestJsonLine(ctx, endpoint, map[string]any{"id": 1, "method": "daemon-status"}, parity.Arg[int64](t, call, 2))
+			payload, err := orchjson.Stringify(struct {
+				ID     int    `json:"id"`
+				Method string `json:"method"`
+			}{ID: 1, Method: "daemon-status"}, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			value, err := RequestJsonLine(ctx, endpoint, json.RawMessage(payload), parity.Arg[int64](t, call, 2))
 			sameScrubbed(t, call, base, withSent{Value: outcome(value, err), Sent: sentOf(fake)})
 		case "requestOnce":
 			dir, fake := setUp(t, base, call)

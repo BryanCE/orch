@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/agentstate"
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/verbs"
@@ -35,7 +34,7 @@ func CmdWait(ctx context.Context, services types.Services, args []string) error 
 	if value := flags.Value("--status"); value != nil {
 		status = *value
 	}
-	if !agentstate.IsAgentState(orchd.AgentState(status)) {
+	if !orchd.AgentState(status).Valid() {
 		agentStates := orchd.AgentStateValues
 		names := make([]string, len(agentStates))
 		for i, state := range agentStates {

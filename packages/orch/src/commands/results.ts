@@ -123,7 +123,7 @@ export async function cmdQuestions(services: Services, args: string[]): Promise<
   const options: QuestionOptions = { all: flags.has("--all"), json: flags.has("--json") };
   const self = await whoAmI(services);
   if (options.all) refuseNonOperatorOverride(self, "--all");
-  await writeQuestions(services, options);
+  await writeQuestions(services, options, Date.now());
 }
 
 interface PendingQuestion { view: PendingQuestionView }
@@ -134,12 +134,12 @@ async function collectPendingQuestions(services: Services, all: boolean): Promis
   return { pending: answer.questions.map((view) => ({ view })) };
 }
 
-async function writeQuestions(services: Services, { all, json }: QuestionOptions): Promise<void> {
+async function writeQuestions(services: Services, { all, json }: QuestionOptions, now: number): Promise<void> {
   const { pending } = await collectPendingQuestions(services, all);
   const rows: z.infer<typeof QUESTIONS_OUTPUT> = pending.map(({ view }) => ({
     key: view.key,
     name: view.name,
-    age: formatAge(view.askedAt),
+    age: formatAge(view.askedAt, now),
     id: view.questionId,
     question: view.question,
     options: view.options,
@@ -155,7 +155,7 @@ async function writeQuestions(services: Services, { all, json }: QuestionOptions
         const label = view.name ?? "-";
         const spaceLabel = view.space ?? "-";
         const name = showSpace ? `${spaceLabel} / ${label}` : label;
-        return [`${name}  ${formatAge(view.askedAt)}\n${view.question}`, ...view.options.map((option, index) => `  ${index + 1}. ${option.label}`)].join("\n");
+        return [`${name}  ${formatAge(view.askedAt, now)}\n${view.question}`, ...view.options.map((option, index) => `  ${index + 1}. ${option.label}`)].join("\n");
       })
       .join("\n\n") + "\n"
   );

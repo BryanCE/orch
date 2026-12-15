@@ -40,7 +40,7 @@ func Decode[T any](data []byte) (T, error) {
 
 // encode is JSON.stringify: <, > and & are left as they are, U+2028 and U+2029 are written as the characters
 // themselves, and there is no trailing newline.
-func encode(value any, prefix string, indent string) (string, error) {
+func encode[T any](value T, prefix string, indent string) (string, error) {
 	var buffer bytes.Buffer
 	encoder := json.NewEncoder(&buffer)
 	encoder.SetEscapeHTML(false)
@@ -111,7 +111,7 @@ func (object OrderedObject) MarshalJSON() ([]byte, error) {
 }
 
 // Stringify is JSON.stringify(value), or JSON.stringify(value, null, 2) when indent is set.
-func Stringify(value any, indent bool) (string, error) {
+func Stringify[T any](value T, indent bool) (string, error) {
 	if indent {
 		return encode(value, "", "  ")
 	}
@@ -119,7 +119,7 @@ func Stringify(value any, indent bool) (string, error) {
 }
 
 // Text is Stringify, with "null" for a value that will not encode.
-func Text(value any, indent bool) string {
+func Text[T any](value T, indent bool) string {
 	text, err := Stringify(value, indent)
 	if err != nil {
 		return "null"
@@ -129,7 +129,7 @@ func Text(value any, indent bool) string {
 
 // TextIndent is JSON.stringify(value, null, 2) with every line after the first carrying prefix, and
 // "null" for a value that will not encode.
-func TextIndent(value any, prefix string) string {
+func TextIndent[T any](value T, prefix string) string {
 	text, err := encode(value, prefix, "  ")
 	if err != nil {
 		return "null"

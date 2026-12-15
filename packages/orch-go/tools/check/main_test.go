@@ -26,11 +26,13 @@ func TestATouchedPackageIsTestedWithEachPackageThatImportsIt(t *testing.T) {
 
 func TestTheFirstFailedCheckPrintsAllOfItsOutputAndAPassedCheckItsSummaryLines(t *testing.T) {
 	var out bytes.Buffer
-	if report(&out, outcome{check: check{name: "habits"}, printed: "table\ncheck:habits ok: any 2", elapsed: time.Second}, true) {
-		t.Fatal("a passed check reports as failed")
+	failed, err := report(&out, outcome{check: check{name: "habits"}, printed: "table\ncheck:habits ok: any 2", elapsed: time.Second}, true)
+	if err != nil || failed {
+		t.Fatalf("a passed check reports as failed: %v", err)
 	}
-	if !report(&out, outcome{check: check{name: "vet"}, printed: "a.go:1: bad\nb.go:2: bad", failed: true}, true) {
-		t.Fatal("a failed check reports as passed")
+	failed, err = report(&out, outcome{check: check{name: "vet"}, printed: "a.go:1: bad\nb.go:2: bad", failed: true}, true)
+	if err != nil || !failed {
+		t.Fatalf("a failed check reports as passed: %v", err)
 	}
 	printed := out.String()
 	if strings.Contains(printed, "table") || !strings.Contains(printed, "habits ok: any 2") || !strings.Contains(printed, "a.go:1: bad\nb.go:2: bad") {
@@ -41,8 +43,9 @@ func TestTheFirstFailedCheckPrintsAllOfItsOutputAndAPassedCheckItsSummaryLines(t
 func TestALaterFailedCheckPrintsOneLineWithTheCommandThatShowsIt(t *testing.T) {
 	var out bytes.Buffer
 	later := outcome{check: check{name: "lint", argv: []string{"go", "run", "./tools/lint"}}, printed: "a.go:1: bad\nb.go:2: bad", failed: true}
-	if !report(&out, later, false) {
-		t.Fatal("a failed check reports as passed")
+	failed, err := report(&out, later, false)
+	if err != nil || !failed {
+		t.Fatalf("a failed check reports as passed: %v", err)
 	}
 	printed := out.String()
 	if strings.Contains(printed, "a.go:1: bad") || !strings.Contains(printed, "later: 2 lines, shown by `go run ./tools/lint`") || strings.Count(printed, "\n") != 1 {

@@ -9,6 +9,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
@@ -164,7 +165,9 @@ func AuthorizeHostHandler(state *server.DaemonState) func(ctx context.Context, p
 			// Nobody is left to type into the login once its viewer lets go.
 			Release: func() {
 				if held.Has(login) {
-					_ = held.Kill(key)
+					if err := held.Kill(key); err != nil {
+						state.Services.Logger.Warn("host.login-release-failed", orchlog.Text("error", err.Error()))
+					}
 				}
 			},
 		}

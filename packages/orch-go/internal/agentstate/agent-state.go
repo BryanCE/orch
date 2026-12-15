@@ -25,8 +25,6 @@ func IsRunEndState(state orchd.AgentState) bool {
 	return false
 }
 
-// IsAgentState reports whether a state is one of orch's declared agent states.
-func IsAgentState(state orchd.AgentState) bool { return state.Valid() }
 
 // ParseAgentState returns the declared state a text names, or `unknown`.
 func ParseAgentState(text string) orchd.AgentState {

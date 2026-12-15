@@ -1,25 +1,13 @@
 package orchd
 
 import (
-	"context"
 	"io"
 	"strings"
-	"time"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/pty"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
-
-// wakeSignal is the work loop's view of orchd's wake signal: it waits in milliseconds.
-type wakeSignal struct {
-	*server.WakeSignal
-}
-
-func (w wakeSignal) Next(ctx context.Context, timeoutMs int64) error {
-	return w.WakeSignal.Next(ctx, time.Duration(timeoutMs)*time.Millisecond)
-}
 
 // discardInput is the input of a program that never started: what is written to it is dropped.
 type discardInput struct{ io.Writer }

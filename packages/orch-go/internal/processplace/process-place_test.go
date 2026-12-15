@@ -181,7 +181,7 @@ func checkCall(t *testing.T, ctx context.Context, s *store.Store, liveness *Live
 		sameOrError(t, call, here, err)
 	case "recordedProcessIsLive":
 		id := parity.Arg[string](t, call, 0)
-		live, err := liveness.AgentIsLive(ctx, id, linkedOf(t, ctx, s))
+		live, err := liveness.AgentIsLive(ctx, types.AgentId(id), linkedOf(t, ctx, s))
 		sameOrError(t, call, live, err)
 	case "hereIsLive":
 		agent := parity.Arg[types.HereAgent](t, call, 0)

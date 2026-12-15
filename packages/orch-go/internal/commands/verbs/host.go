@@ -50,11 +50,11 @@ func HostCallTimeoutMs(services types.DaemonClient) (int64, error) {
 	return links.ConnectTimeoutS*units.MSPerSecond + links.RequestTimeoutMS, nil
 }
 
-func lastSeenCell(view orchd.HostLinkView) string {
+func lastSeenCell(view orchd.HostLinkView, now float64) string {
 	if view.LastSeen == nil {
 		return "never"
 	}
-	return format.FormatAge(*view.LastSeen) + " ago"
+	return format.FormatAgeAt(*view.LastSeen, now) + " ago"
 }
 
 func commitCell(commit *string) string {
@@ -124,7 +124,7 @@ func FormatHostsTable(hosts []orchd.HostLinkView, local LocalBuild, now float64)
 		if view.Greeting != nil {
 			hostCell = view.Greeting.Host.Name
 		}
-		rows[i] = []string{view.Name, view.Dest, linkCell(view), hostCell, lastSeenCell(view), reasonCell(view, local, now)}
+		rows[i] = []string{view.Name, view.Dest, linkCell(view), hostCell, lastSeenCell(view, now), reasonCell(view, local, now)}
 	}
 	return text.RenderTable([]string{"NAME", "DEST", "LINK", "HOST", "LAST SEEN", "REASON"}, rows, []int{16, 32, 14, 24, 12, 80})
 }
@@ -472,7 +472,7 @@ func printHostKey(ctx context.Context, services types.DaemonClient, name string)
 // pinnedOrigin is the origin `orch host serve` speaks for, which only the forced command can name.
 func pinnedOrigin(invocation cli.Invocation) (types.HostId, error) {
 	origin := invocation.Flags.Value("--origin")
-	if origin == nil || !types.IsHostId(*origin) {
+	if origin == nil || !types.IsHostIdText(*origin) {
 		return "", cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
 	}
 	return types.HostId(*origin), nil

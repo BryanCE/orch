@@ -33,8 +33,8 @@ func rawSettingsOf(text *string) rawSettings {
 	return rawSettings{found: true, parsed: parsed}
 }
 
-// readSettingsText is a settings file's text, or nil when there is no such file.
-func readSettingsText(file string) (*string, error) {
+// ReadProjectFile reads a settings file's text, or returns nil when there is no such file.
+func ReadProjectFile(file string) (*string, error) {
 	data, err := os.ReadFile(file)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, nil
@@ -47,7 +47,7 @@ func readSettingsText(file string) (*string, error) {
 }
 
 func readRawSettings(file string) (rawSettings, error) {
-	text, err := readSettingsText(file)
+	text, err := ReadProjectFile(file)
 	if err != nil {
 		return rawSettings{}, err
 	}
@@ -55,10 +55,15 @@ func readRawSettings(file string) (rawSettings, error) {
 }
 
 // issuePathKey is a path through the settings as the dotted key it names.
-func issuePathKey(path []any) string {
+func issuePathKey(path []schema.PathStep) string {
 	parts := make([]string, len(path))
 	for i, step := range path {
-		parts[i] = fmt.Sprint(step)
+		switch value := step.(type) {
+		case schema.PathKey:
+			parts[i] = string(value)
+		case schema.PathIndex:
+			parts[i] = fmt.Sprint(int(value))
+		}
 	}
 	return strings.Join(parts, ".")
 }
@@ -95,7 +100,7 @@ func SettingsDefectsIn(text *string) []types.SettingsDefect {
 // SettingsDefects is what this build cannot read: bad JSON, a misspelled key, or a bad value. A key
 // another build wrote is not a defect.
 func SettingsDefects(file string) ([]types.SettingsDefect, error) {
-	text, err := readSettingsText(file)
+	text, err := ReadProjectFile(file)
 	if err != nil {
 		return nil, err
 	}

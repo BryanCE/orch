@@ -44,12 +44,12 @@ func GateRequest(key, cwd string, env map[string]string, call toolCall) (orchd.T
 // HookToolCall is the call a PreToolUse payload names: its tool, and its arguments beside it, as the mod sees a
 // call. A payload with no tool name or no argument object names no call.
 func HookToolCall(input hookPayload) (toolCall, bool) {
-	if input.toolName == nil || input.toolInput == nil {
+	if !input.toolName.Set || input.toolInput == nil {
 		return toolCall{}, false
 	}
 	call := input.toolInput.Clone()
-	call.Set("tool", textValue(*input.toolName))
-	return toolCall{Tool: *input.toolName, Input: call}, true
+	call.Set("tool", textValue(input.toolName.Value))
+	return toolCall{Tool: input.toolName.Value, Input: call}, true
 }
 
 // shellTimeoutWithWait is the shell timeout with the lock wait added, so waiting for the lock never eats the

@@ -17,12 +17,12 @@ type fakeGuard struct {
 	waiting    []orchd.GrantRequest
 	approve    float64
 	approveErr error
-	challenge  orchd.GrantChallengeResult
+	challenge  types.GuardChallenge
 }
 
 func (g fakeGuard) Pending(context.Context) ([]orchd.GrantRequest, error) { return g.waiting, nil }
 func (g fakeGuard) Approve(context.Context, string) (float64, error)      { return g.approve, g.approveErr }
-func (g fakeGuard) Challenge(context.Context, string) (orchd.GrantChallengeResult, error) {
+func (g fakeGuard) Challenge(context.Context, string) (types.GuardChallenge, error) {
 	return g.challenge, g.approveErr
 }
 func (g fakeGuard) ApproveSigned(context.Context, string, string, string) (float64, error) {
@@ -75,7 +75,7 @@ func TestApproveFor(t *testing.T) {
 
 func TestChallengeAndSignedFor(t *testing.T) {
 	ctx := context.Background()
-	result, err := challengeFor(ctx, fakeGuard{challenge: orchd.GrantChallengeResult{Nonce: "n", ExpiresAt: 9}}, "g1", "typed")
+	result, err := challengeFor(ctx, fakeGuard{challenge: types.GuardChallenge{Nonce: "n", ExpiresAt: 9}}, "g1", "typed")
 	if err != nil || result.Id != "typed" || result.Nonce != "n" || result.ExpiresAt != 9 {
 		t.Fatalf("got %v %v", result, err)
 	}

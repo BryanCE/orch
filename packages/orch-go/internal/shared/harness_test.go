@@ -8,6 +8,50 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
+type installedVersionRoleFake struct {
+	calls    int
+	timeout  int64
+	version  *string
+}
+
+func (f *installedVersionRoleFake) Installed(timeout int64) *string {
+	f.calls++
+	f.timeout = timeout
+	return f.version
+}
+
+func TestSpawnExtensionUsesVersionRole(t *testing.T) {
+	required := ">=1.0.0"
+	installed := "1.2.3"
+	fake := &installedVersionRoleFake{version: &installed}
+	adapter := types.AgentAdapter{
+		Id: "fake",
+		Version: fake,
+		Extensions: []types.ExtensionRole{{Id: "plugin", Supported: &required}},
+	}
+	chosen := "plugin"
+	got, err := SpawnExtension(adapter, &chosen, 321, func(reason string) error { return fmt.Errorf("%s", reason) })
+	if err != nil || got.Id != chosen {
+		t.Fatalf("SpawnExtension = %+v, %v", got, err)
+	}
+	if fake.calls != 1 || fake.timeout != 321 {
+		t.Fatalf("version calls = %d at %dms, want one at 321ms", fake.calls, fake.timeout)
+	}
+}
+
+func TestSpawnExtensionWithoutVersionRole(t *testing.T) {
+	required := "<1.0.0"
+	adapter := types.AgentAdapter{
+		Id: "fake",
+		Extensions: []types.ExtensionRole{{Id: "plugin", Supported: &required}},
+	}
+	chosen := "plugin"
+	got, err := SpawnExtension(adapter, &chosen, 321, func(reason string) error { return fmt.Errorf("%s", reason) })
+	if err != nil || got.Id != chosen {
+		t.Fatalf("SpawnExtension without version role = %+v, %v", got, err)
+	}
+}
+
 func TestHarnessParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/shared/harness.ts") {
 		switch call.Fn {

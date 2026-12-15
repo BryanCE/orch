@@ -14,8 +14,13 @@ func TestEnvironmentParity(t *testing.T) {
 			parity.Same(t, c, ok)
 		case "environmentStamp":
 			var e EnvironmentRoles
-			b, _ := json.Marshal(parity.Arg[map[string]any](t, c, 0))
-			_ = json.Unmarshal(b, &e)
+			b, err := json.Marshal(parity.Arg[map[string]any](t, c, 0))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := json.Unmarshal(b, &e); err != nil {
+				t.Fatal(err)
+			}
 			parity.Same(t, c, EnvironmentStamp(e))
 		case "agentEnvironment":
 			raw := parity.Arg[string](t, c, 0)

@@ -10,7 +10,7 @@ import (
 
 // ListSpaces returns every space, by name then id.
 func (s *Store) ListSpaces(ctx context.Context) ([]orchd.SpaceRow, error) {
-	rows, err := queryRows(ctx, s.db, "SELECT "+SpacesColumns+" FROM "+SpacesTable+" ORDER BY name, id", nil, ScanSpaces)
+	rows, err := queryRows(ctx, s.db, stmt("SELECT "+SpacesColumns+" FROM "+SpacesTable+" ORDER BY name, id"), ScanSpaces)
 	if err != nil {
 		return nil, err
 	}

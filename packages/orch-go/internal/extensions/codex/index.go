@@ -32,7 +32,7 @@ type notifyReport struct {
 // NotifySessionPath returns the headless log path the backend recorded at spawn, read from ORCH_AGENT_LOG,
 // or nil when the variable is unset or blank.
 func NotifySessionPath(getenv func(string) string) *string {
-	return text.TextValue(getenv("ORCH_AGENT_LOG"))
+	return text.TextString(getenv("ORCH_AGENT_LOG"))
 }
 
 // NotifyReports builds what a Codex notify event reports from its payload. The event settles a turn, so its
@@ -49,7 +49,7 @@ func NotifyReports(output *string, sessionPath *string, project string, finished
 		FinishedAt:  finishedAt,
 	}}
 	if resultText != nil {
-		report.Status.LastText = text.TruncateOptional(*resultText, int(reportTextChars))
+		report.Status.LastText = text.TruncateStringOptional(*resultText, int(reportTextChars))
 		report.Result = &NotifyResult{Text: *resultText, SessionPath: sessionPath, FinishedAt: finishedAt}
 	}
 	return report

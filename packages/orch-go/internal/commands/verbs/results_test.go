@@ -99,7 +99,11 @@ func TestPrintResults(t *testing.T) {
 
 func TestJSONEntry(t *testing.T) {
 	missing := resultEntry{HostedResult: missingResult("gone"), Target: "b"}
-	if got := orchjson.Text(jsonEntry(missing), false); got != `{"target":"b","host":null,"error":"gone"}` {
+	encoded, err := jsonEntry(missing)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := orchjson.Text(encoded, false); got != `{"target":"b","host":null,"error":"gone"}` {
 		t.Fatalf("got %s", got)
 	}
 }

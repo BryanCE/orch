@@ -38,14 +38,14 @@ func (tool peerTool) Execute(_ string, params, _, _ json.RawMessage, ctx types.H
 }
 
 type peerToolOptions struct {
-	AllSpaces   *bool  `json:"all_spaces"`
+	AllSpaces   bool   `json:"all_spaces"`
 	Target      string `json:"target"`
 	Text        string `json:"text"`
-	CrossSpaces *bool  `json:"cross_spaces"`
+	CrossSpaces bool   `json:"cross_spaces"`
 }
 
-func peerToolEnabled(flag *bool) bool {
-	return flag != nil && *flag
+func peerToolEnabled(flag bool) bool {
+	return flag
 }
 
 // registerPeerTools registers the commands and tools through which this agent reaches its peers.
@@ -57,15 +57,15 @@ func registerPeerTools(harness types.HarnessApi, presence peerToolsPresence, dae
 			go func() {
 				ownKey, err := presence.OwnPresenceKey(ctx, invocation)
 				if err != nil {
-					invocation.Ui().Notify("no live peers", types.HarnessNoticeLevelInfo)
+					invocation.Notify("no live peers", types.HarnessNoticeLevelInfo)
 					return
 				}
 				peers, err := peerSummaries(ctx, daemon, ownKey, false, os.Getenv)
 				if err != nil || len(peers) == 0 {
-					invocation.Ui().Notify("no live peers", types.HarnessNoticeLevelInfo)
+					invocation.Notify("no live peers", types.HarnessNoticeLevelInfo)
 					return
 				}
-				invocation.Ui().Notify(FormatPeerLines(peers), types.HarnessNoticeLevelInfo)
+				invocation.Notify(FormatPeerLines(peers), types.HarnessNoticeLevelInfo)
 			}()
 			return nil
 		},
@@ -79,25 +79,25 @@ func registerPeerTools(harness types.HarnessApi, presence peerToolsPresence, dae
 			}
 			parts := js.Fields(input)
 			if len(parts) < 2 {
-				invocation.Ui().Notify("error: usage /tell <target> <message>", types.HarnessNoticeLevelError)
+				invocation.Notify("error: usage /tell <target> <message>", types.HarnessNoticeLevelError)
 				return nil
 			}
 			go func() {
 				ownKey, err := presence.OwnPresenceKey(ctx, invocation)
 				if err != nil {
-					invocation.Ui().Notify("error: unable to send peer message", types.HarnessNoticeLevelError)
+					invocation.Notify("error: unable to send peer message", types.HarnessNoticeLevelError)
 					return
 				}
 				result, err := sendPeerMessage(ctx, daemon, parts[0], strings.Join(parts[1:], " "), ownKey, false, os.Getenv)
 				if err != nil {
-					invocation.Ui().Notify("error: unable to send peer message", types.HarnessNoticeLevelError)
+					invocation.Notify("error: unable to send peer message", types.HarnessNoticeLevelError)
 					return
 				}
 				level := types.HarnessNoticeLevelError
 				if strings.HasPrefix(result, "sent to ") {
 					level = types.HarnessNoticeLevelInfo
 				}
-				invocation.Ui().Notify(result, level)
+				invocation.Notify(result, level)
 			}()
 			return nil
 		},
@@ -159,16 +159,20 @@ func registerPeerTools(harness types.HarnessApi, presence peerToolsPresence, dae
 		value := ""
 		if peer.Result != nil {
 			value = *peer.Result
-		} else if text := peerString(peer.Status, "lastText"); text != nil {
-			value = *text
+		} else if peer.Status != nil && peer.Status.LastText != nil {
+			value = *peer.Status.LastText
+		}
+		state := "unknown"
+		if peer.Status != nil {
+			state = peer.Status.State
 		}
 		data, err := json.Marshal(struct {
-			Key   string  `json:"key"`
-			Model *string `json:"model"`
-			Space *string `json:"space"`
-			State string  `json:"state"`
-			Text  string  `json:"text"`
-		}{peer.Key, peerModel(peer.Status), nil, orString(peerString(peer.Status, "state"), "unknown"), value})
+			Key   string             `json:"key"`
+			Model types.Null[string] `json:"model"`
+			Space types.Null[string] `json:"space"`
+			State string             `json:"state"`
+			Text  string             `json:"text"`
+		}{peer.Key, types.Null[string]{}, types.Null[string]{}, state, value})
 		return string(data), err
 	})
 	return nil

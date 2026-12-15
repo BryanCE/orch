@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -58,7 +59,7 @@ func TestWorktrunkSkipsWindowsTerminal(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	config := types.WorktreeConfig{Provider: types.WorktreeProviderIdWorktrunk, Directory: ".orch-worktrees", WorktrunkCommands: []string{"wt"}, TimeoutMs: 1000}
+	config := types.WorktreeConfig{Provider: orchd.Worktrunk, Directory: ".orch-worktrees", WorktrunkCommands: []string{"wt"}, TimeoutMs: 1000}
 	onPath := func(dir string) func(string) string {
 		return func(key string) string {
 			if key == "PATH" {

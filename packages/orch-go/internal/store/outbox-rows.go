@@ -57,7 +57,7 @@ func (s *Store) SelectPendingOutbox(ctx context.Context, now float64) ([]types.O
 // SelectNextOutboxAttempt returns the earliest retry time among open writes that are not yet due. The
 // bool is false when no open write waits.
 func (s *Store) SelectNextOutboxAttempt(ctx context.Context, now float64) (float64, bool, error) {
-	return queryRow(ctx, s.db, "SELECT next_attempt_at FROM outbox WHERE state IN ('pending', 'awaiting') AND next_attempt_at > ? ORDER BY next_attempt_at ASC LIMIT 1", []any{now}, scanValue[float64])
+	return queryRow(ctx, s.db, stmt("SELECT next_attempt_at FROM outbox WHERE state IN ('pending', 'awaiting') AND next_attempt_at > ? ORDER BY next_attempt_at ASC LIMIT 1", now), scanValue[float64])
 }
 
 // SelectOpenOutboxForTarget returns every open write for a target, including rows waiting past their retry time.
@@ -73,17 +73,17 @@ func (s *Store) SelectOutboxByIDPrefix(ctx context.Context, prefix string) ([]ty
 
 // SelectOpenOutboxTargets returns every target that still has an open write, once each.
 func (s *Store) SelectOpenOutboxTargets(ctx context.Context) ([]string, error) {
-	return queryRows(ctx, s.db, "SELECT DISTINCT target FROM outbox WHERE state IN ('pending', 'awaiting')", nil, scanValue[string])
+	return queryRows(ctx, s.db, stmt("SELECT DISTINCT target FROM outbox WHERE state IN ('pending', 'awaiting')"), scanValue[string])
 }
 
 // SelectOutboxMessage returns one message by id, whatever its state.
 func (s *Store) SelectOutboxMessage(ctx context.Context, id string) (*types.OutboxMessage, error) {
-	return queryRecord(ctx, s.db, "SELECT "+OutboxColumns+" FROM outbox WHERE id = ? LIMIT 1", []any{id}, ScanOutbox, outboxMessage)
+	return queryRecord(ctx, s.db, stmt("SELECT "+OutboxColumns+" FROM outbox WHERE id = ? LIMIT 1", id), ScanOutbox, outboxMessage)
 }
 
 // OutboxMessageState returns an outbox row's state, or null when no row has that id.
 func (s *Store) OutboxMessageState(ctx context.Context, id string) (*types.OutboxState, error) {
-	state, found, err := queryRow(ctx, s.db, "SELECT state FROM outbox WHERE id = ? LIMIT 1", []any{id}, scanValue[string])
+	state, found, err := queryRow(ctx, s.db, stmt("SELECT state FROM outbox WHERE id = ? LIMIT 1", id), scanValue[string])
 	if err != nil || !found {
 		return nil, err
 	}
@@ -96,13 +96,13 @@ func (s *Store) OutboxMessageState(ctx context.Context, id string) (*types.Outbo
 
 // OutboxMessageUnsent reports whether no channel has taken this write.
 func (s *Store) OutboxMessageUnsent(ctx context.Context, id string) (bool, error) {
-	_, found, err := queryRow(ctx, s.db, "SELECT 1 FROM outbox WHERE id = ? AND state = 'pending' LIMIT 1", []any{id}, scanValue[int])
+	_, found, err := queryRow(ctx, s.db, stmt("SELECT 1 FROM outbox WHERE id = ? AND state = 'pending' LIMIT 1", id), scanValue[int])
 	return found, err
 }
 
 // OutboxMessageOpen reports whether this write has not settled.
 func (s *Store) OutboxMessageOpen(ctx context.Context, id string) (bool, error) {
-	_, found, err := queryRow(ctx, s.db, "SELECT 1 FROM outbox WHERE id = ? AND state IN ('pending', 'awaiting') LIMIT 1", []any{id}, scanValue[int])
+	_, found, err := queryRow(ctx, s.db, stmt("SELECT 1 FROM outbox WHERE id = ? AND state IN ('pending', 'awaiting') LIMIT 1", id), scanValue[int])
 	return found, err
 }
 
@@ -138,7 +138,7 @@ func (s *Store) CloseOutboxForTarget(ctx context.Context, target string) (int64,
 
 // BumpOutboxAttempt increments attempts and sets the next retry time while the write remains open.
 func (s *Store) BumpOutboxAttempt(ctx context.Context, id string, nextAttemptAt float64) error {
-	attempts, found, err := queryRow(ctx, s.db, "SELECT attempts FROM outbox WHERE id = ?", []any{id}, scanValue[int64])
+	attempts, found, err := queryRow(ctx, s.db, stmt("SELECT attempts FROM outbox WHERE id = ?", id), scanValue[int64])
 	if err != nil || !found {
 		return err
 	}
@@ -156,5 +156,5 @@ func (s *Store) DeleteDeliveredBefore(ctx context.Context, cutoff float64) (int6
 }
 
 func (s *Store) selectOutbox(ctx context.Context, query string, args ...any) ([]types.OutboxMessage, error) {
-	return queryRecords(ctx, s.db, query, args, ScanOutbox, outboxMessage)
+	return queryRecords(ctx, s.db, stmt(query, args...), ScanOutbox, outboxMessage)
 }

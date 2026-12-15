@@ -7,10 +7,14 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/run"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 func TestHerdrHudParity(t *testing.T) {
-	hud := createHerdrHud(nil, herdrHudDeps{Now: time.Now, Request: func(context.Context, string, any, int64) (string, error) { return "", nil }})
+	runner := func(context.Context, run.Command) ([]byte, error) { return nil, nil }
+	cli := CreateHerdrCli(context.Background(), runner, time.Now, func(types.ToolExecRecord) {})
+	hud := createHerdrHud(cli, herdrHudDeps{Now: time.Now, Request: func(context.Context, string, json.RawMessage, int64) (string, error) { return "", nil }}, func() float64 { return 0.5 })
 	for _, call := range parity.Calls(t, "scripts/parity/backends/herdr/hud.ts") {
 		t.Run(call.Fn+"/"+string(call.Args[0]), func(t *testing.T) {
 			var id *string

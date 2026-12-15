@@ -7,6 +7,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/servertest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/log"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -49,7 +50,7 @@ func TestStateParity(t *testing.T) {
 	dir := t.TempDir()
 	calls := parity.Calls(t, "scripts/parity/daemon/server/state.ts", dir)
 	ctx, state := servertest.IdleState(t, dir)
-	state.Services.Logger = log.CreateLogger(types.LoggerOptions{File: log.LogFile(state.Directory), Level: types.LogLevelTrace, Proc: types.LogProcOrchd})
+	state.Services.Logger = log.CreateLogger(types.LoggerOptions{File: log.LogFile(state.Directory), Level: types.LogLevelTrace, Proc: orchd.Orchd})
 	for _, call := range calls {
 		t.Run(call.Fn, func(t *testing.T) {
 			var got any

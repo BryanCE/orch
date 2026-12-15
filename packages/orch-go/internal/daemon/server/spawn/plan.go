@@ -131,7 +131,7 @@ func WorktreeIntentOf(requested *orchd.SpawnWorktree, settings types.OrchSetting
 	if requested == nil {
 		return nil
 	}
-	return &worktrees.WorktreeIntent{Provider: types.WorktreeProviderId(requested.Provider), Config: settings.Worktrees}
+	return &worktrees.WorktreeIntent{Provider: requested.Provider, Config: settings.Worktrees}
 }
 
 // PlanSpawn returns the settings a spawn runs on. On another host the agents run with no pane: the

@@ -36,7 +36,7 @@ func LeaseHolderIsAlive(ctx context.Context, liveness *processplace.Liveness, db
 	if err != nil {
 		return false, err
 	}
-	return liveness.AgentIsLive(ctx, holderID, linked)
+	return liveness.AgentIsLive(ctx, types.AgentId(holderID), linked)
 }
 
 // SocketAnswers reports whether orchd answers a daemon-status request on its socket.

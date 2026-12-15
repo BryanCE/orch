@@ -70,38 +70,86 @@ func main() {
 // first check that fails, in the order tests, ratchets, parity cases. Each later failed check gets one line.
 func run(root string, full bool, out io.Writer) int {
 	started := time.Now()
-	if report(out, execute(root, typeCheck), true) {
-		fmt.Fprintln(out, "check NEXT: make the module compile. Fix the errors above, then run the check again. Nothing else is work.")
+	failed, err := reportTypeCheck(out, execute(root, typeCheck))
+	if err != nil || failed {
 		return 1
 	}
+	tested, err := gatePackages(root, full, out)
+	if err != nil {
+		return 1
+	}
+	checks := checksFor(tested, full)
+	work, err := reportChecks(root, checks, out)
+	if err != nil {
+		return 1
+	}
+	return finishRun(out, work, time.Since(started).Round(time.Second))
+}
+
+func reportTypeCheck(out io.Writer, done outcome) (bool, error) {
+	failed, err := report(out, done, true)
+	if err != nil || !failed {
+		return failed, err
+	}
+	_, err = fmt.Fprintln(out, "check NEXT: make the module compile. Fix the errors above, then run the check again. Nothing else is work.")
+	return true, err
+}
+
+func gatePackages(root string, full bool, out io.Writer) ([]string, error) {
 	tested, err := packagesUnderTest(root, full)
 	if err != nil {
-		fmt.Fprintf(out, "check FAIL %v\n", err)
-		return 1
+		if _, writeErr := fmt.Fprintf(out, "check FAIL %v\n", err); writeErr != nil {
+			return nil, writeErr
+		}
+		return nil, err
 	}
+	if len(tested) == 0 {
+		if _, err := fmt.Fprintln(out, "check: ok    test          no Go package changed"); err != nil {
+			return nil, err
+		}
+	}
+	return tested, nil
+}
+
+func checksFor(tested []string, full bool) []check {
 	checks := []check{}
 	if len(tested) > 0 {
 		checks = append(checks, check{"test", append([]string{"go", "test"}, tested...)})
-	} else {
-		fmt.Fprintln(out, "check: ok    test          no Go package changed")
 	}
 	checks = append(checks, ratchets...)
 	if full {
 		checks = append(checks, pairing...)
 	}
+	return checks
+}
+
+func reportChecks(root string, checks []check, out io.Writer) ([]string, error) {
 	work := []string{}
 	for _, each := range executeAll(root, checks) {
-		if report(out, each, len(work) == 0) {
+		failed, err := report(out, each, len(work) == 0)
+		if err != nil {
+			return nil, err
+		}
+		if failed {
 			work = append(work, each.check.name)
 		}
 	}
-	elapsed := time.Since(started).Round(time.Second)
+	return work, nil
+}
+
+func finishRun(out io.Writer, work []string, elapsed time.Duration) int {
 	if len(work) == 0 {
-		fmt.Fprintf(out, "check ok in %s\n", elapsed)
+		if _, err := fmt.Fprintf(out, "check ok in %s\n", elapsed); err != nil {
+			return 1
+		}
 		return 0
 	}
-	fmt.Fprintf(out, "check NEXT: fix %s, with its findings above, then run the check again. %d more checks fail, and each waits for its turn.\n", work[0], len(work)-1)
-	fmt.Fprintf(out, "check FAIL in %s\n", elapsed)
+	if _, err := fmt.Fprintf(out, "check NEXT: fix %s, with its findings above, then run the check again. %d more checks fail, and each waits for its turn.\n", work[0], len(work)-1); err != nil {
+		return 1
+	}
+	if _, err := fmt.Fprintf(out, "check FAIL in %s\n", elapsed); err != nil {
+		return 1
+	}
 	return 1
 }
 
@@ -132,23 +180,27 @@ func executeAll(root string, checks []check) []outcome {
 // report writes one line for a check that passed, with each summary line it printed. For a failed check
 // it writes everything the check printed when shown is set, else one line with the command that shows
 // it. It returns whether the check failed.
-func report(out io.Writer, done outcome, shown bool) bool {
+func report(out io.Writer, done outcome, shown bool) (bool, error) {
 	seconds := done.elapsed.Round(100 * time.Millisecond)
 	if done.failed && shown {
-		fmt.Fprintf(out, "check: FAIL  %-13s %s\n%s\n", done.check.name, seconds, done.printed)
-		return true
+		_, err := fmt.Fprintf(out, "check: FAIL  %-13s %s\n%s\n", done.check.name, seconds, done.printed)
+		return true, err
 	}
 	if done.failed {
-		fmt.Fprintf(out, "check: FAIL  %-13s %s  later: %d lines, shown by `%s`\n", done.check.name, seconds, strings.Count(done.printed, "\n")+1, strings.Join(done.check.argv, " "))
-		return true
+		_, err := fmt.Fprintf(out, "check: FAIL  %-13s %s  later: %d lines, shown by `%s`\n", done.check.name, seconds, strings.Count(done.printed, "\n")+1, strings.Join(done.check.argv, " "))
+		return true, err
 	}
-	fmt.Fprintf(out, "check: ok    %-13s %s\n", done.check.name, seconds)
+	if _, err := fmt.Fprintf(out, "check: ok    %-13s %s\n", done.check.name, seconds); err != nil {
+		return false, err
+	}
 	for line := range strings.Lines(done.printed) {
 		if summary, isSummary := strings.CutPrefix(strings.TrimSpace(line), "check:"); isSummary {
-			fmt.Fprintf(out, "            %s\n", summary)
+			if _, err := fmt.Fprintf(out, "            %s\n", summary); err != nil {
+				return false, err
+			}
 		}
 	}
-	return false
+	return false, nil
 }
 
 // packagesUnderTest is what the gate tests: every package when full is set, else the touched packages

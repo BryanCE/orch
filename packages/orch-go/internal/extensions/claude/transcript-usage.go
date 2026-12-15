@@ -7,6 +7,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 // transcriptUsageTotals are a session's token totals and the number of model calls it made. It is the
@@ -34,7 +35,7 @@ func (c *tokenCount) UnmarshalJSON(data []byte) error {
 type transcriptLine struct {
 	Type    string `json:"type"`
 	Message *struct {
-		ID    *string `json:"id"`
+		ID    types.Null[string] `json:"id"`
 		Usage *struct {
 			Input      tokenCount `json:"input_tokens"`
 			Output     tokenCount `json:"output_tokens"`
@@ -76,11 +77,11 @@ func messageUsage(line []byte) (string, orchd.ReportedTokens, bool) {
 		return "", orchd.ReportedTokens{}, false
 	}
 	message := parsed.Message
-	if message.ID == nil || message.Usage == nil {
+	if !message.ID.Set || message.Usage == nil {
 		return "", orchd.ReportedTokens{}, false
 	}
 	usage := message.Usage
-	return *message.ID, orchd.ReportedTokens{
+	return message.ID.Value, orchd.ReportedTokens{
 		Input:      float64(usage.Input),
 		Output:     float64(usage.Output),
 		CacheRead:  float64(usage.CacheRead),

@@ -29,41 +29,30 @@ type tmuxHandle = types.PlacedHandle
 // installDocsURL is where tmux's install instructions are.
 const installDocsURL = "https://github.com/tmux/tmux/wiki/Installing"
 
-// tmuxBackendDeps are the dependencies a TmuxBackend is composed from, every one required. Runner runs
-// tmux, Getenv reads the caller's environment, HomeExec runs the home commands, Now is the clock a tool
-// run is timed by, and Observe is told of every attempt to run tmux.
-type tmuxBackendDeps struct {
-	Runner   run.Runner
-	Getenv   func(string) string
-	HomeExec func(ctx context.Context, args []string) (string, error)
-	Observe  func(types.ToolExecRecord)
-	Now      func() time.Time
-}
-
 // TmuxBackend is the backend for panes managed by a tmux session.
 type TmuxBackend struct {
-	deps tmuxBackendDeps
+	runner   run.Runner
+	getenv   func(string) string
+	homeExec func(ctx context.Context, args []string) (string, error)
+	observe  func(types.ToolExecRecord)
+	now      func() time.Time
 }
 
 var _ types.Backend[tmuxHandle] = (*TmuxBackend)(nil)
 
-// tmuxBackendOf composes the tmux backend from its dependencies.
-func tmuxBackendOf(deps tmuxBackendDeps) *TmuxBackend {
-	b := &TmuxBackend{deps: deps}
-	return b
-}
-
-// tmuxDepsOf is the dependencies of a backend that runs its home commands through tmux itself.
-func tmuxDepsOf(runner run.Runner, getenv func(string) string, now func() time.Time, observe func(types.ToolExecRecord)) tmuxBackendDeps {
-	deps := tmuxBackendDeps{Runner: runner, Getenv: getenv, Now: now, Observe: observe}
-	deps.HomeExec = func(ctx context.Context, args []string) (string, error) { return execTmux(ctx, deps, args) }
-	return deps
+// tmuxBackendOf composes the tmux backend from its required dependencies.
+func tmuxBackendOf(runner run.Runner, getenv func(string) string, homeExec func(ctx context.Context, args []string) (string, error), observe func(types.ToolExecRecord), now func() time.Time) *TmuxBackend {
+	return &TmuxBackend{runner: runner, getenv: getenv, homeExec: homeExec, observe: observe, now: now}
 }
 
 // NewTmuxBackend is the tmux backend over the real runner and the environment given, timed by now, with
 // observe told of every attempt to run tmux.
 func NewTmuxBackend(getenv func(string) string, now func() time.Time, observe func(types.ToolExecRecord)) *TmuxBackend {
-	return tmuxBackendOf(tmuxDepsOf(run.Exec, getenv, now, observe))
+	runner := run.Exec
+	homeExec := func(ctx context.Context, args []string) (string, error) {
+		return execTmux(ctx, runner, observe, now, args)
+	}
+	return tmuxBackendOf(runner, getenv, homeExec, observe, now)
 }
 
 // ID is the backend's id.
@@ -85,7 +74,7 @@ func (b *TmuxBackend) IsAvailable(ctx context.Context) (bool, error) {
 	if err := ctx.Err(); err != nil {
 		return false, err
 	}
-	return util.BinaryOnPath(b.deps.Getenv, "tmux", string(host.HostOsCurrent())), nil
+	return util.BinaryOnPath(b.getenv, "tmux", string(host.HostOsCurrent())), nil
 }
 
 // IsInsideSession reports whether the caller runs inside a tmux session.
@@ -222,7 +211,7 @@ func (b *TmuxBackend) SpaceHome() *types.SpaceHomeRole[tmuxHandle] {
 func (b *TmuxBackend) env() map[string]string {
 	env := map[string]string{}
 	for _, name := range []string{"TMUX", "TMUX_PANE"} {
-		if value := b.deps.Getenv(name); value != "" {
+		if value := b.getenv(name); value != "" {
 			env[name] = value
 		}
 	}
@@ -231,17 +220,17 @@ func (b *TmuxBackend) env() map[string]string {
 
 // home runs a home command through the backend's HomeExec.
 func (b *TmuxBackend) home(ctx context.Context, args []string) (string, error) {
-	return b.deps.HomeExec(ctx, args)
+	return b.homeExec(ctx, args)
 }
 
 // exec runs tmux and lets a failure return as an error.
 func (b *TmuxBackend) exec(ctx context.Context, args []string) (string, error) {
-	return execTmux(ctx, b.deps, args)
+	return execTmux(ctx, b.runner, b.observe, b.now, args)
 }
 
 // best runs tmux and returns nil on any failure.
 func (b *TmuxBackend) best(ctx context.Context, args []string) *string {
-	return bestEffortTmux(ctx, b.deps, args)
+	return bestEffortTmux(ctx, b.runner, b.observe, b.now, args)
 }
 
 // sessionOf resolves the session owning a pane, or "" when tmux does not answer.
@@ -445,7 +434,7 @@ func (r tmuxPlacementInventory) Current(ctx context.Context) (*types.PlacementCo
 
 // List is every orch pane with its workspace, group and name.
 func (r tmuxPlacementInventory) List(ctx context.Context) ([]types.BackendTarget[tmuxHandle], error) {
-	panes := orchPanes(ctx, r.tmux.deps)
+	panes := orchPanes(ctx, r.tmux.runner, r.tmux.observe, r.tmux.now)
 	targets := make([]types.BackendTarget[tmuxHandle], 0, len(panes))
 	for _, pane := range panes {
 		name := pane.AgentName
@@ -505,7 +494,7 @@ type tmuxGroupHome struct{ tmux *TmuxBackend }
 
 // List is every window that holds an orch pane.
 func (r tmuxGroupHome) List(ctx context.Context) ([]orchd.BackendGroup, error) {
-	order, byWindow := groupPanesBy(orchPanes(ctx, r.tmux.deps), func(pane tmuxPane) string { return pane.WindowID })
+	order, byWindow := groupPanesBy(orchPanes(ctx, r.tmux.runner, r.tmux.observe, r.tmux.now), func(pane tmuxPane) string { return pane.WindowID })
 	groups := make([]orchd.BackendGroup, 0, len(order))
 	for _, windowID := range order {
 		groups = append(groups, groupFromWindowPanes(windowID, byWindow[windowID]))
@@ -575,7 +564,7 @@ func (r tmuxGroupHome) Move(ctx context.Context, request types.MoveRequest[tmuxH
 	if request.Against != nil {
 		target = string(*request.Against)
 	}
-	_, err := r.tmux.exec(ctx, []string{"join-pane", splitFlag(request.Split == types.BackendSplitRight), "-s", string(request.Handle), "-t", target})
+	_, err := r.tmux.exec(ctx, []string{"join-pane", splitFlag(request.Split == orchd.PaneActionMoveSplitRight), "-s", string(request.Handle), "-t", target})
 	return err
 }
 
@@ -584,7 +573,7 @@ type tmuxGroupLayout struct{ tmux *TmuxBackend }
 
 // Read returns every pane of the window with its geometry. A window with no panes is an error.
 func (r tmuxGroupLayout) Read(ctx context.Context, coordinate string) (types.BackendGroupLayout[tmuxHandle], error) {
-	panes, err := windowPaneRects(ctx, r.tmux.deps, coordinate)
+	panes, err := windowPaneRects(ctx, r.tmux.runner, r.tmux.observe, r.tmux.now, coordinate)
 	return types.NonEmptyLayout(coordinate, panes, err, "no panes on window", func(_ int, pane tmuxPaneRect) (tmuxHandle, types.BackendRect) {
 		return tmuxHandle(pane.PaneID), types.BackendRect{
 			Width: float64(pane.Rect.Width), Height: float64(pane.Rect.Height),
@@ -729,13 +718,18 @@ func placedHandleOf(handle *types.BackendHandle) (tmuxHandle, bool) {
 	if handle == nil {
 		return "", false
 	}
-	placed, ok := (*handle).(types.PlacedHandle)
-	return placed, ok
+	switch placed := (*handle).(type) {
+	case types.PlacedHandle:
+		return placed, true
+	case types.HeadlessHandle:
+		return "", false
+	}
+	return "", false
 }
 
 // isRight reports whether a split runs to the right.
 func isRight(split *types.BackendSplit) bool {
-	return split != nil && *split == types.BackendSplitRight
+	return split != nil && *split == orchd.PaneActionMoveSplitRight
 }
 
 // splitFlag is tmux's flag for a split: -h to the right, -v below.

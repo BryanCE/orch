@@ -293,12 +293,16 @@ const (
 )
 
 // BackendHandle is either a native placed handle or a headless process handle.
-type BackendHandle interface{ Kind() BackendHandleKind }
+type BackendHandle interface {
+	Kind() BackendHandleKind
+	isBackendHandle()
+}
 
 // PlacedHandle is a native coordinate string.
 type PlacedHandle string
 
 func (PlacedHandle) Kind() BackendHandleKind { return BackendHandlePlaced }
+func (PlacedHandle) isBackendHandle()         {}
 
 // BackendId names one supported backend.
 type BackendId = orchd.BackendId
@@ -322,15 +326,13 @@ func IsPlexer(id BackendId) bool {
 	return false
 }
 
-// BackendSplit is a split direction for placement inside a group.
-type BackendSplit string
+// BackendSplit is the protocol split direction for placement inside a group.
+type BackendSplit = orchd.PaneActionMoveSplit
 
 const (
-	BackendSplitDown  BackendSplit = "down"
-	BackendSplitRight BackendSplit = "right"
+	BackendSplitDown  BackendSplit = orchd.PaneActionMoveSplitDown
+	BackendSplitRight BackendSplit = orchd.PaneActionMoveSplitRight
 )
-
-func (v BackendSplit) Valid() bool { return v == BackendSplitDown || v == BackendSplitRight }
 
 // BackendZoomMode is a zoom state applied to one place.
 type BackendZoomMode = orchd.ZoomMode

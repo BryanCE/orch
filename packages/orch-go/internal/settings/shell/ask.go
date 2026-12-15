@@ -30,12 +30,6 @@ const (
 // screenOn is terminal as a prompt's screen, every frame drawn over the whole of it.
 func screenOn(terminal Terminal) tui.Screen { return tui.Screen{Terminal: terminal} }
 
-// runPrompt draws the frame render makes, then hands each key to handle until handle submits the
-// prompt or escape or ctrl+c cancels it. It reports whether the prompt was cancelled.
-func runPrompt(ctx context.Context, terminal Terminal, render func() string, handle func(key Key) promptAction) (bool, error) {
-	return runObservedPrompt(ctx, terminal, render, tui.IgnoreKey, handle)
-}
-
 // runObservedPrompt is runPrompt for a prompt whose key handler also sees the keys that cancel it: observe
 // gets every key first, escape and ctrl+c included, as @clack/core's key event does.
 func runObservedPrompt(ctx context.Context, terminal Terminal, render func() string, observe func(key Key), handle func(key Key) promptAction) (bool, error) {
@@ -116,10 +110,6 @@ func askMulti(ctx context.Context, session *Session, choices []string, initial [
 	}
 	return answer, nil
 }
-
-// submittedText is what a text prompt was actually submitted with: an answer that is text when it
-// holds anything, and the line otherwise.
-func submittedText(userInput string, answer any) string { return tui.SubmittedText(userInput, answer) }
 
 // blankRefusal refuses a blank value. The message names label.
 func blankRefusal(label string) func(value string) *string {

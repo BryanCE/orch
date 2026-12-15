@@ -148,14 +148,12 @@ func CodexAdapterValue() types.AgentAdapter {
 		Install:     types.Prerequisite{DocsUrl: stringPtr("https://github.com/openai/codex"), SignIn: stringPtr("codex login")},
 		SessionView: adapter, Shim: adapter, Models: adapter,
 		Compaction: shared.LaunchCompaction(func(tokens float64) types.CompactionLaunch {
-			return types.CompactionLaunch{Env: map[string]string{}, Args: []string{"-c", codexCompactKey + "=" + formatTokens(tokens)}}
+			return types.CompactionLaunch{Env: map[string]string{}, Args: []string{"-c", codexCompactKey + "=" + strconv.FormatFloat(tokens, 'f', -1, 64)}}
 		}, []string{}),
 		Extensions: types.Extensions{{Id: "notify"}}, Acp: codexACP{adapter}, Resume: codexResume{adapter},
 		SessionEnvMarker: &marker, SessionPidEnv: &pid,
 	}
 }
-
-func formatTokens(value float64) string { return strconv.FormatFloat(value, 'f', -1, 64) }
 
 // InteractiveArgv builds Codex's interactive launch command.
 func (a *codexAdapter) InteractiveArgv(opts types.SpawnOpts) ([]string, error) {

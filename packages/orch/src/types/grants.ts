@@ -1,16 +1,8 @@
 // orch's grants port: what any grant layer answers. orch's own grants (src/grants/orch/) and garm
 // (src/grants/garm/) each implement it; src/grants/registry.ts picks one from the human's choice.
-import type { GrantAction, GrantSigner, GrantSigning, SignerKind, SigningChoice } from "./store.ts";
+import type { GrantAction, GrantSigner, GrantSigning, SigningChoice } from "./store.ts";
+import type { ResultOf } from "../protocol/methods.ts";
 import type { EnrolledKey, GrantRequest } from "../protocol/shapes/grants.ts";
-
-/** A challenge for the human's signer: the nonce and the exact action it signs, when the challenge
- *  expires, and the signer that signs it. */
-export interface GuardChallenge {
-  readonly nonce: string;
-  readonly action: { readonly kind: string; readonly params: Readonly<Record<string, string>> };
-  readonly expiresAt: number;
-  readonly signer: { readonly kind: SignerKind; readonly keyName: string };
-}
 
 /** One step of choosing how grants are approved: the request the current signer must sign first,
  *  the key name a new signer enrolls under, or the choice made. */
@@ -46,7 +38,9 @@ export interface Guard {
    *  the approval expires. */
   approve(id: string): number;
   deny(id: string): void;
-  challenge(id: string): GuardChallenge;
+  /** The challenge for request `id`: the nonce and the exact action the signer signs, when it
+   *  expires, and the signer that signs it. */
+  challenge(id: string): ResultOf<"grant-challenge">;
   /** Approve request `id` with the signer's signature over the challenge `nonce`; garm checks
    *  it. Returns when the approval expires. */
   approveSigned(id: string, nonce: string, signature: string): number;

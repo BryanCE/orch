@@ -46,8 +46,8 @@ function farRow(orchDir: OrchDir): StatusRow | undefined {
 }
 
 /** The LAST cell the status table prints for the far agent. */
-function lastCell(row: StatusRow): string {
-  const table = formatStatusTable({ names: { agents: {}, spaces: {} }, rows: [row] }, { all: true, host: false, columns: NO_STATUS_HIDE.columns });
+function lastCell(row: StatusRow, now: number): string {
+  const table = formatStatusTable({ names: { agents: {}, spaces: {} }, rows: [row] }, { all: true, host: false, columns: NO_STATUS_HIDE.columns, now });
   return table.split("\n")[2] ?? "";
 }
 
@@ -91,7 +91,7 @@ test("a far agent whose host was never reached reads unknown and says so", () =>
   const row = farRow(fleetWithFarAgent());
   expect(row?.state).toBe("unknown");
   expect(row?.hostOffline).toEqual({ lastSeen: null });
-  expect(lastCell(row!)).toContain("far never reached");
+  expect(lastCell(row!, 0)).toContain("far never reached");
 });
 
 test("a far agent whose link dropped reads unknown with when its host was last seen", () => {
@@ -103,7 +103,7 @@ test("a far agent whose link dropped reads unknown with when its host was last s
   expect(row?.alive).toBe(true);
   expect(row?.exited).toBe(false);
   expect(row?.hostOffline).toEqual({ lastSeen });
-  expect(lastCell(row!)).toContain("far offline, last seen 4m ago");
+  expect(lastCell(row!, lastSeen + 4 * 60_000)).toContain("far offline, last seen 4m ago");
 });
 
 test("a far agent whose link dropped keeps the state its host last reported, marked unconfirmed", () => {
@@ -115,7 +115,7 @@ test("a far agent whose link dropped keeps the state its host last reported, mar
   expect(row?.state).toBe("working");
   expect(row?.alive).toBe(true);
   expect(row?.hostOffline).toBeDefined();
-  const table = formatStatusTable({ names: { agents: {}, spaces: {} }, rows: [row!] }, { all: true, host: false, columns: NO_STATUS_HIDE.columns });
+  const table = formatStatusTable({ names: { agents: {}, spaces: {} }, rows: [row!] }, { all: true, host: false, columns: NO_STATUS_HIDE.columns, now: 0 });
   expect(table).toMatch(/\sworking\?\s/);
   expect(table).toContain("far offline, last seen");
 });

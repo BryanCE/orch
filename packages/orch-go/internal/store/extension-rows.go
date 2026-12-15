@@ -21,7 +21,7 @@ func setExtension(ctx context.Context, q queryer, agentID string, now int64, ext
 
 // AgentExtension returns the agent's recorded extension, or its harness default.
 func (s *Store) AgentExtension(ctx context.Context, agentID string, adapter types.AgentAdapter) (types.ExtensionRole, error) {
-	extension, found, err := queryRow(ctx, s.db, "SELECT extension FROM agent_extensions WHERE agent_id = ?", []any{agentID}, scanValue[string])
+	extension, found, err := queryRow(ctx, s.db, stmt("SELECT extension FROM agent_extensions WHERE agent_id = ?", agentID), scanValue[string])
 	if !found && err == nil {
 		if len(adapter.Extensions) > 0 {
 			return adapter.Extensions[0], nil
@@ -36,6 +36,9 @@ func (s *Store) AgentExtension(ctx context.Context, agentID string, adapter type
 			return offered, nil
 		}
 	}
-	encoded, _ := json.Marshal(extension)
+	encoded, err := json.Marshal(extension)
+	if err != nil {
+		return types.ExtensionRole{}, fmt.Errorf("marshal malformed extension for agent %s: %w", agentID, err)
+	}
 	return types.ExtensionRole{}, fmt.Errorf("Malformed extension for agent %s: %s", agentID, encoded)
 }

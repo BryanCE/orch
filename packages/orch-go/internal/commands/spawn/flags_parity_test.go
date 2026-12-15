@@ -5,6 +5,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -43,7 +44,7 @@ func TestSpawnFlagsParity(t *testing.T) {
 				}
 				settings := types.OrchSettings{}
 				settings.Defaults.Worktree = input.DefaultsWorktree
-				settings.Worktrees.Provider = types.WorktreeProviderId(input.Configured)
+				settings.Worktrees.Provider = orchd.WorktreeProvider(input.Configured)
 				at := cli.CommandAt{Command: invocation.Command, Path: invocation.Path}
 				got, err := ResolveWorktreeIntent(at, WorktreeFlags{Wanted: input.Wanted, Provider: input.Provider}, settings)
 				if err != nil {

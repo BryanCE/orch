@@ -19,7 +19,7 @@ var pairHint = "The human pairs two " + policy.Term("orch") + "s from their own 
 
 // IsLeadingOrch is whether an agent is a harness session a human started: no spawner, or a raw terminal as its spawner.
 func IsLeadingOrch(ctx context.Context, s *store.Store, row types.AgentRow) (bool, error) {
-	if row.Kind != types.CallerKindSession {
+	if row.Kind != orchd.CallerKindSession {
 		return false, nil
 	}
 	if row.SpawnedBy == nil {
@@ -29,7 +29,7 @@ func IsLeadingOrch(ctx context.Context, s *store.Store, row types.AgentRow) (boo
 	if err != nil {
 		return false, err
 	}
-	return spawner != nil && spawner.Kind == types.CallerKindOperator, nil
+	return spawner != nil && spawner.Kind == orchd.CallerKindOperator, nil
 }
 
 // joinsLeadingOrchs is whether both ends of a mail are leading orchs.
@@ -124,7 +124,7 @@ func PeerOrchs(ctx context.Context, liveness *processplace.Liveness, s *store.St
 		return nil, err
 	}
 	var seen map[string]struct{}
-	if kind != types.CallerKindOperator {
+	if kind != orchd.CallerKindOperator {
 		id, err := leadingCallerID(ctx, s, credential)
 		if err != nil {
 			return nil, err
@@ -160,7 +160,7 @@ func PeerOrchs(ctx context.Context, liveness *processplace.Liveness, s *store.St
 				continue
 			}
 		}
-		live, err := liveness.AgentIsLive(ctx, row.ID, linked)
+		live, err := liveness.AgentIsLive(ctx, types.AgentId(row.ID), linked)
 		if err != nil {
 			return nil, err
 		}

@@ -40,17 +40,17 @@ func TestCloseAttemptParity(t *testing.T) {
 func TestCloseByPaneResults(t *testing.T) {
 	placer := &closeAttemptPlacer{}
 	attempt := closeByPane(context.Background(), placer, types.PlacedHandle("pane-1"))
-	if !placer.called || attempt.Failure != nil || !attempt.ClosedByBackend || attempt.AlreadyAbsent {
+	if !placer.called || attempt.Failure != "" || !attempt.ClosedByBackend || attempt.AlreadyAbsent {
 		t.Fatalf("successful close: %#v", attempt)
 	}
 	placer = &closeAttemptPlacer{err: errors.New("pane_not_found: pane-1")}
 	attempt = closeByPane(context.Background(), placer, types.PlacedHandle("pane-1"))
-	if !placer.called || attempt.Failure != nil || !attempt.ClosedByBackend || !attempt.AlreadyAbsent {
+	if !placer.called || attempt.Failure != "" || !attempt.ClosedByBackend || !attempt.AlreadyAbsent {
 		t.Fatalf("already absent: %#v", attempt)
 	}
 	placer = &closeAttemptPlacer{err: errors.New("permission denied")}
 	attempt = closeByPane(context.Background(), placer, types.PlacedHandle("pane-1"))
-	if !placer.called || attempt.Failure == nil || *attempt.Failure != "permission denied" || attempt.ClosedByBackend || attempt.AlreadyAbsent {
+	if !placer.called || attempt.Failure != "permission denied" || attempt.ClosedByBackend || attempt.AlreadyAbsent {
 		t.Fatalf("failed close: %#v", attempt)
 	}
 }

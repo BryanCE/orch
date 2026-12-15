@@ -84,8 +84,8 @@ func commandAt(invocation cli.Invocation) cli.CommandAt {
 // ResolveWorktreeIntent says whether a worktree is wanted. Naming a provider asks for a worktree; `defaults.worktree` asks for one on every launch.
 // orchd makes it, with its own worktree settings.
 func ResolveWorktreeIntent(at cli.CommandAt, flags WorktreeFlags, settings types.OrchSettings) (*worktreeIntent, error) {
-	if flags.Provider != nil && !types.IsWorktreeProviderId(*flags.Provider) {
-		providers := []string{string(types.WorktreeProviderIdGit), string(types.WorktreeProviderIdWorktrunk)}
+	if flags.Provider != nil && !types.WorktreeProviderId(*flags.Provider).Valid() {
+		providers := []string{string(orchd.Git), string(orchd.Worktrunk)}
 		return nil, usage(at, "--worktree-provider takes one of "+strings.Join(providers, ", "))
 	}
 	if !flags.Wanted && flags.Provider == nil && !settings.Defaults.Worktree {
@@ -493,7 +493,7 @@ func ResolveSpawnSettings(flags SpawnFlags, settings types.OrchSettings) (SpawnR
 		params.Form = &form
 	}
 	if worktree != nil {
-		params.Worktree = &orchd.SpawnWorktree{Provider: orchd.WorktreeProvider(worktree.Provider)}
+		params.Worktree = &orchd.SpawnWorktree{Provider: worktree.Provider}
 	}
 	if flags.Lane != nil {
 		lane := string(*flags.Lane)

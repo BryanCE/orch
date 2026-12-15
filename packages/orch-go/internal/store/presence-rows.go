@@ -12,5 +12,5 @@ func (s *Store) DeleteAgentRow(ctx context.Context, agentID string) error {
 
 // SpawnerIds returns every agent id that a remaining row names as its spawner, each once.
 func (s *Store) SpawnerIds(ctx context.Context) ([]string, error) {
-	return queryRows(ctx, s.db, "SELECT DISTINCT spawned_by FROM agents WHERE spawned_by IS NOT NULL", nil, scanValue[string])
+	return queryRows(ctx, s.db, stmt("SELECT DISTINCT spawned_by FROM agents WHERE spawned_by IS NOT NULL"), scanValue[string])
 }

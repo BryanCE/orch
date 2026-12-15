@@ -42,8 +42,8 @@ export function hostCallTimeoutMs(services: Pick<Services, "settings">): number 
   return links.connect_timeout_s * MS_PER_SECOND + links.request_timeout_ms;
 }
 
-function lastSeenCell(view: HostLinkView): string {
-  return view.lastSeen === null ? "never" : `${formatAge(view.lastSeen)} ago`;
+function lastSeenCell(view: HostLinkView, now: number): string {
+  return view.lastSeen === null ? "never" : `${formatAge(view.lastSeen, now)} ago`;
 }
 
 function commitCell(commit: string | null): string {
@@ -79,7 +79,7 @@ function reasonCell(view: HostLinkView, local: { version: string; commit: string
 /** The table `orch hosts` prints: one row per configured host. `now` is the instant a wait
  *  until the next dial is counted from. */
 export function formatHostsTable(hosts: readonly HostLinkView[], local: { version: string; commit: string | null }, now: number): string {
-  const rows = hosts.map((view) => [view.name, view.dest, linkCell(view), view.greeting?.host.name ?? "-", lastSeenCell(view), reasonCell(view, local, now)]);
+  const rows = hosts.map((view) => [view.name, view.dest, linkCell(view), view.greeting?.host.name ?? "-", lastSeenCell(view, now), reasonCell(view, local, now)]);
   return renderTable(["NAME", "DEST", "LINK", "HOST", "LAST SEEN", "REASON"], rows, [16, 32, 14, 24, 12, 80]);
 }
 

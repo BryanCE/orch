@@ -8,10 +8,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-type layoutHandle string
-
-func (layoutHandle) Kind() types.BackendHandleKind { return "placed" }
-
 type layoutRole struct {
 	value types.BackendGroupLayout[types.BackendHandle]
 }
@@ -22,23 +18,25 @@ func (r layoutRole) Read(context.Context, string) (types.BackendGroupLayout[type
 
 func TestTilingParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/backends/tiling.ts") {
-		var handle types.BackendHandle = layoutHandle("h")
+		var handle types.BackendHandle = types.PlacedHandle("h")
 		layout := types.BackendGroupLayout[types.BackendHandle]{Group: "g", Placements: []types.BackendPlacement[types.BackendHandle]{{Handle: handle, Rect: types.BackendRect{Width: 80, Height: 20}}}}
 		role := layoutRole{value: layout}
-		var got any
-		var err error
 		ctx := context.Background()
 		switch call.Fn {
 		case "readGroupLayout":
-			got, err = ReadGroupLayout(ctx, role, parity.Arg[string](t, call, 1))
+			got, err := ReadGroupLayout(ctx, role, parity.Arg[string](t, call, 1))
+			if err != nil {
+				t.Fatal(err)
+			}
+			parity.Same(t, call, got)
 		case "nextTilePlacement":
-			got, err = NextTilePlacement(ctx, role, parity.Arg[string](t, call, 1), types.TileFirstSplit(parity.Arg[string](t, call, 2)))
+			got, err := NextTilePlacement(ctx, role, parity.Arg[string](t, call, 1), types.TileFirstSplit(parity.Arg[string](t, call, 2)))
+			if err != nil {
+				t.Fatal(err)
+			}
+			parity.Same(t, call, got)
 		default:
 			t.Fatalf("unknown function %q", call.Fn)
 		}
-		if err != nil {
-			t.Fatal(err)
-		}
-		parity.Same(t, call, got)
 	}
 }

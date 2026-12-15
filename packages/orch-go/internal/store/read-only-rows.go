@@ -19,7 +19,7 @@ func setReadOnly(ctx context.Context, q queryer, agentID string, now int64, read
 
 // ReadOnlyOf returns what a read-only agent is held to, or null when it is not read-only.
 func (s *Store) ReadOnlyOf(ctx context.Context, agentID string) (*policy.ReadOnly, error) {
-	outDir, found, err := queryRow(ctx, s.db, "SELECT out_dir FROM agent_read_only WHERE agent_id = ?", []any{agentID}, scanValue[*string])
+	outDir, found, err := queryRow(ctx, s.db, stmt("SELECT out_dir FROM agent_read_only WHERE agent_id = ?", agentID), scanValue[*string])
 	if err != nil || !found {
 		return nil, err
 	}

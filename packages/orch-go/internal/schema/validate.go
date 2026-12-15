@@ -228,7 +228,7 @@ func received(value *Value) string {
 
 // invalidType is the issue every zod type raises for a value of another type.
 func invalidType(expected string, value *Value) Issue {
-	return issue("Invalid input: expected "+expected+", received "+received(value), "expected", text(expected), "code", text("invalid_type"))
+	return issue("Invalid input: expected "+expected+", received "+received(value), valueField("expected", text(expected)), valueField("code", text("invalid_type")))
 }
 
 // printed is a value as zod's util.stringifyPrimitive prints it: a string quoted, anything else bare.
@@ -269,7 +269,7 @@ func (d *Document) run(schema *Value, input *Value) ([]Issue, *Value) {
 		if input != nil && input.Kind == String && input.Str != "" && js.Trim(input.Str) == input.Str {
 			return nil, input
 		}
-		failed := issue(d.checks["host-id"], "code", text("custom"))
+		failed := issue(d.checks["host-id"], valueField("code", text("custom")))
 		failed.halt = true
 		return []Issue{failed}, input
 	}
@@ -310,7 +310,7 @@ func oneOfValues(values []*Value, input *Value) ([]Issue, *Value) {
 		}
 		message = "Invalid option: expected one of " + strings.Join(parts, "|")
 	}
-	return []Issue{issue(message, "code", text("invalid_value"), "values", &Value{Kind: Array, Items: values})}, input
+	return []Issue{issue(message, valueField("code", text("invalid_value")), valueField("values", &Value{Kind: Array, Items: values}))}, input
 }
 
 // union is z.union, or .nullable() when the options are one schema and null.
@@ -349,7 +349,7 @@ func (d *Document) firstMatch(count int, option func(index int) ([]Issue, *Value
 	if len(open) == 1 {
 		return open[0], input
 	}
-	return []Issue{issue("Invalid input", "code", text("invalid_union"), "errors", results)}, input
+	return []Issue{issue("Invalid input", valueField("code", text("invalid_union")), nestedIssuesField("errors", results))}, input
 }
 
 // typeList is a `type` list: one type and "null" is .nullable(), a longer list a union of bare types.
@@ -370,7 +370,7 @@ func (d *Document) typeList(schema *Value, kinds []*Value, input *Value) ([]Issu
 // discriminated is z.discriminatedUnion: the option is picked by the discriminator's value alone.
 func (d *Document) discriminated(options []*Value, input *Value) ([]Issue, *Value) {
 	if input == nil || input.Kind != Object {
-		return []Issue{issue("Invalid input: expected object, received "+received(input), "code", text("invalid_type"), "expected", text("object"))}, input
+		return []Issue{issue("Invalid input: expected object, received "+received(input), valueField("code", text("invalid_type")), valueField("expected", text("object")))}, input
 	}
 	resolved := make([]*Value, len(options))
 	for index, option := range options {
@@ -392,8 +392,8 @@ func (d *Document) discriminated(options []*Value, input *Value) ([]Issue, *Valu
 		quoted[index] = "'" + strings.Trim(printed(value), `"`) + "'"
 	}
 	failed := issue("Invalid discriminator value. Expected "+strings.Join(quoted, " | "),
-		"code", text("invalid_union"), "errors", &Value{Kind: Array, Items: []*Value{}}, "note", text("No matching discriminator"),
-		"discriminator", text(name), "options", &Value{Kind: Array, Items: known})
+		valueField("code", text("invalid_union")), valueField("errors", &Value{Kind: Array, Items: []*Value{}}), valueField("note", text("No matching discriminator")),
+		valueField("discriminator", text(name)), valueField("options", &Value{Kind: Array, Items: known}))
 	failed.path = []*Value{text(name)}
 	return []Issue{failed}, input
 }
@@ -521,7 +521,7 @@ func lengths(schema *Value, minimumKey, maximumKey string, input *Value, issues 
 		if bound.tooBig {
 			code, word, key = "too_big", "Too big", "maximum"
 		}
-		failed := issue(word+": expected "+origin+size, "origin", text(origin), "code", text(code), key, limit, "inclusive", boolean(true))
+		failed := issue(word+": expected "+origin+size, valueField("origin", text(origin)), valueField("code", text(code)), valueField(key, limit), valueField("inclusive", boolean(true)))
 		failed.proceed = true
 		issues = append(issues, failed)
 	}
@@ -541,13 +541,13 @@ func (d *Document) text(schema *Value, input *Value) ([]Issue, *Value) {
 		if message == "" {
 			message = "Invalid string: must match pattern /" + pattern + "/"
 		}
-		failed := issue(message, "origin", text("string"), "code", text("invalid_format"), "format", text("regex"), "pattern", text("/"+pattern+"/"))
+		failed := issue(message, valueField("origin", text("string")), valueField("code", text("invalid_format")), valueField("format", text("regex")), valueField("pattern", text("/"+pattern+"/")))
 		failed.proceed = true
 		issues = append(issues, failed)
 	}
 	if schema.Text("format") == "uri" && !aborted(issues) {
 		if parsed, err := url.Parse(js.Trim(input.Str)); err != nil || parsed.Scheme == "" {
-			failed := issue("Invalid URL", "code", text("invalid_format"), "format", text("url"))
+			failed := issue("Invalid URL", valueField("code", text("invalid_format")), valueField("format", text("url")))
 			failed.proceed = true
 			issues = append(issues, failed)
 		}
@@ -555,7 +555,7 @@ func (d *Document) text(schema *Value, input *Value) ([]Issue, *Value) {
 	name := schema.Text("x-orch-check")
 	for _, check := range d.custom[name] {
 		if !aborted(issues) && !check.OK(input.Str) {
-			failed := issue(check.Message, "code", text("custom"))
+			failed := issue(check.Message, valueField("code", text("custom")))
 			failed.proceed = true
 			issues = append(issues, failed)
 		}
@@ -563,7 +563,7 @@ func (d *Document) text(schema *Value, input *Value) ([]Issue, *Value) {
 	switch name {
 	case "non-blank":
 		if !aborted(issues) && js.Trim(input.Str) == "" {
-			failed := issue(d.checks["non-blank"], "code", text("custom"))
+			failed := issue(d.checks["non-blank"], valueField("code", text("custom")))
 			failed.proceed = true
 			issues = append(issues, failed)
 		}
@@ -581,20 +581,20 @@ func numeric(schema *Value, integer bool, input *Value) []Issue {
 		return []Issue{invalidType("number", input)}
 	}
 	if math.IsInf(input.Num, 0) {
-		return []Issue{issue("Invalid input: expected number, received "+received(input), "expected", text("number"), "code", text("invalid_type"), "received", text(received(input)))}
+		return []Issue{issue("Invalid input: expected number, received "+received(input), valueField("expected", text("number")), valueField("code", text("invalid_type")), valueField("received", text(received(input))))}
 	}
 	var issues []Issue
 	if integer {
 		if input.Num != math.Trunc(input.Num) {
-			failed := issue("Invalid input: expected int, received number", "expected", text("int"), "format", text("safeint"), "code", text("invalid_type"))
+			failed := issue("Invalid input: expected int, received number", valueField("expected", text("int")), valueField("format", text("safeint")), valueField("code", text("invalid_type")))
 			failed.halt = true
 			return []Issue{failed}
 		}
 		if math.Abs(input.Num) > js.MaxSafeInteger {
 			note := text("Integers must be within the safe integer range.")
-			failed := issue("Too big: expected int to be <=9007199254740991", "code", text("too_big"), "maximum", number(js.MaxSafeInteger), "note", note, "origin", text("int"), "inclusive", boolean(true))
+			failed := issue("Too big: expected int to be <=9007199254740991", valueField("code", text("too_big")), valueField("maximum", number(js.MaxSafeInteger)), valueField("note", note), valueField("origin", text("int")), valueField("inclusive", boolean(true)))
 			if input.Num < 0 {
-				failed = issue("Too small: expected int to be >=-9007199254740991", "code", text("too_small"), "minimum", number(-js.MaxSafeInteger), "note", note, "origin", text("int"), "inclusive", boolean(true))
+				failed = issue("Too small: expected int to be >=-9007199254740991", valueField("code", text("too_small")), valueField("minimum", number(-js.MaxSafeInteger)), valueField("note", note), valueField("origin", text("int")), valueField("inclusive", boolean(true)))
 			}
 			failed.proceed = true
 			issues = append(issues, failed)
@@ -623,7 +623,7 @@ func numeric(schema *Value, integer bool, input *Value) []Issue {
 		if bound.inclusive {
 			sign += "="
 		}
-		failed := issue(word+": expected number to be "+sign+js.Number(limit.Num), "origin", text("number"), "code", text(code), key, limit, "inclusive", boolean(bound.inclusive))
+		failed := issue(word+": expected number to be "+sign+js.Number(limit.Num), valueField("origin", text("number")), valueField("code", text(code)), valueField(key, limit), valueField("inclusive", boolean(bound.inclusive)))
 		failed.proceed = true
 		issues = append(issues, failed)
 	}
@@ -662,10 +662,10 @@ func (d *Document) tuple(schema *Value, input *Value) ([]Issue, *Value) {
 	if !hasRest {
 		count := number(float64(len(fixed)))
 		if len(input.Items) < len(fixed) {
-			return []Issue{issue("Too small: expected array to have >="+js.Number(count.Num)+" items", "code", text("too_small"), "minimum", count, "inclusive", boolean(true), "origin", text("array"))}, input
+			return []Issue{issue("Too small: expected array to have >="+js.Number(count.Num)+" items", valueField("code", text("too_small")), valueField("minimum", count), valueField("inclusive", boolean(true)), valueField("origin", text("array")))}, input
 		}
 		if len(input.Items) > len(fixed) {
-			issues = append(issues, issue("Too big: expected array to have <="+js.Number(count.Num)+" items", "code", text("too_big"), "maximum", count, "inclusive", boolean(true), "origin", text("array")))
+			issues = append(issues, issue("Too big: expected array to have <="+js.Number(count.Num)+" items", valueField("code", text("too_big")), valueField("maximum", count), valueField("inclusive", boolean(true)), valueField("origin", text("array"))))
 		}
 	}
 	for index, item := range fixed {
@@ -697,7 +697,7 @@ func unrecognized(keys []string) Issue {
 	if len(keys) > 1 {
 		word = "Unrecognized keys: "
 	}
-	failed := issue(word+strings.Join(quoted, ", "), "code", text("unrecognized_keys"), "keys", &Value{Kind: Array, Items: values})
+	failed := issue(word+strings.Join(quoted, ", "), valueField("code", text("unrecognized_keys")), valueField("keys", &Value{Kind: Array, Items: values}))
 	failed.proceed = true
 	return failed
 }
@@ -769,7 +769,7 @@ func (d *Document) object(schema *Value, input *Value) ([]Issue, *Value) {
 
 // nonoptional is zod's issue for a required key that was left out and whose schema takes an absent value.
 func nonoptional(key string) Issue {
-	missing := issue("Invalid input: expected nonoptional, received undefined", "code", text("invalid_type"), "expected", text("nonoptional"))
+	missing := issue("Invalid input: expected nonoptional, received undefined", valueField("code", text("invalid_type")), valueField("expected", text("nonoptional")))
 	missing.path = []*Value{text(key)}
 	return missing
 }
@@ -790,7 +790,7 @@ func (d *Document) record(schema *Value, input *Value) ([]Issue, *Value) {
 				unknown = append(unknown, key)
 				continue
 			}
-			bad := issue("Invalid key in record", "code", text("invalid_key"), "origin", text("record"), "issues", found)
+			bad := issue("Invalid key in record", valueField("code", text("invalid_key")), valueField("origin", text("record")), issuesField("issues", found))
 			bad.path = []*Value{text(key)}
 			issues = append(issues, bad)
 			continue
@@ -808,20 +808,27 @@ func (d *Document) record(schema *Value, input *Value) ([]Issue, *Value) {
 	return issues, output
 }
 
-var patterns sync.Map
+type patternCache struct {
+	sync.Mutex
+	values map[string]*regexp.Regexp
+}
+
+var patterns = patternCache{values: map[string]*regexp.Regexp{}}
 
 // matches runs a JavaScript regular expression from the document over text. Go's syntax differs in
 // what `\s`, `\S` and `.` cover, so those three are rewritten to JavaScript's meaning first.
 func matches(pattern, text string) bool {
-	compiled, ok := patterns.Load(pattern)
-	if !ok {
-		expression, err := regexp.Compile(goPattern(pattern))
+	patterns.Lock()
+	defer patterns.Unlock()
+	expression := patterns.values[pattern]
+	if expression == nil {
+		compiled, err := regexp.Compile(goPattern(pattern))
 		if err != nil {
 			return false
 		}
-		compiled, _ = patterns.LoadOrStore(pattern, expression)
+		expression = compiled
+		patterns.values[pattern] = expression
 	}
-	expression, _ := compiled.(*regexp.Regexp)
 	return expression.MatchString(text)
 }
 

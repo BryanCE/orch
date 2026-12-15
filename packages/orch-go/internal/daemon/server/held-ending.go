@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/agentstate"
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -60,7 +59,7 @@ func EndHeldAgents(ctx context.Context, state *DaemonState, why string, now func
 }
 
 func heldPreviousState(previous *orchd.AgentStatusRow) orchd.AgentState {
-	if previous != nil && agentstate.IsAgentState(orchd.AgentState(previous.State)) {
+	if previous != nil && orchd.AgentState(previous.State).Valid() {
 		return orchd.AgentState(previous.State)
 	}
 	return orchd.AgentStateUnknown

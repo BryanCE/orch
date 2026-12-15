@@ -4,6 +4,7 @@ package pty
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -40,7 +41,7 @@ type windowsPtyProcess struct {
 	listeners     listeners
 }
 
-func (NodePtyProvider) Spawn(ctx context.Context, request types.PtySpawnRequest) (types.PtyProcess, error) {
+func (NodePtyProvider) Spawn(ctx context.Context, request types.PtySpawnRequest) (result types.PtyProcess, err error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -58,10 +59,7 @@ func (NodePtyProvider) Spawn(ctx context.Context, request types.PtySpawnRequest)
 	cleanupPipes := true
 	defer func() {
 		if cleanupPipes {
-			_ = syscall.CloseHandle(inputRead)
-			_ = syscall.CloseHandle(inputWrite)
-			_ = syscall.CloseHandle(outputRead)
-			_ = syscall.CloseHandle(outputWrite)
+			err = errors.Join(err, closeHandle(inputRead), closeHandle(inputWrite), closeHandle(outputRead), closeHandle(outputWrite))
 		}
 	}()
 	if err := syscall.CreatePipe(&outputRead, &outputWrite, nil, 0); err != nil {
@@ -74,15 +72,22 @@ func (NodePtyProvider) Spawn(ctx context.Context, request types.PtySpawnRequest)
 	}
 	defer func() {
 		if cleanupPipes {
-			_, _, _ = closePseudoConsole.Call(pseudo)
+			closePseudoConsole.Call(pseudo)
 		}
 	}()
-	_ = syscall.CloseHandle(inputRead)
+	if err := closeHandle(inputRead); err != nil {
+		return nil, err
+	}
 	inputRead = 0
-	_ = syscall.CloseHandle(outputWrite)
+	if err := closeHandle(outputWrite); err != nil {
+		return nil, err
+	}
 	outputWrite = 0
 	var attributeBytes uintptr
-	_, _, _ = initializeProcThreadAttributeList.Call(0, 1, 0, uintptr(unsafe.Pointer(&attributeBytes)))
+	_, _, callErr = initializeProcThreadAttributeList.Call(0, 1, 0, uintptr(unsafe.Pointer(&attributeBytes)))
+	if callErr != syscall.ERROR_INSUFFICIENT_BUFFER || attributeBytes == 0 {
+		return nil, winCallError("InitializeProcThreadAttributeList", callErr)
+	}
 	attributes := make([]byte, attributeBytes)
 	attributeList := uintptr(unsafe.Pointer(&attributes[0]))
 	ok, _, callErr := initializeProcThreadAttributeList.Call(attributeList, 1, 0, uintptr(unsafe.Pointer(&attributeBytes)))
@@ -141,6 +146,13 @@ func (NodePtyProvider) Spawn(ctx context.Context, request types.PtySpawnRequest)
 	return process, nil
 }
 
+func closeHandle(handle syscall.Handle) error {
+	if handle == 0 {
+		return nil
+	}
+	return syscall.CloseHandle(handle)
+}
+
 func winCallError(name string, err error) error {
 	if err == syscall.Errno(0) {
 		return fmt.Errorf("%s failed", name)
@@ -156,7 +168,7 @@ func (p *windowsPtyProcess) Resize(cols, rows int64) {
 func (p *windowsPtyProcess) Kill() {
 	_, _, _ = syscall.NewLazyDLL("kernel32.dll").NewProc("TerminateProcess").Call(uintptr(p.process), 1)
 }
-func (p *windowsPtyProcess) OnData(listener func(string)) { p.listeners.onData(listener) }
+func (p *windowsPtyProcess) OnData(listener func(string))        { p.listeners.onData(listener) }
 func (p *windowsPtyProcess) OnExit(listener func(types.PtyExit)) { p.listeners.onExit(listener) }
 func (p *windowsPtyProcess) readOutput() {
 	buffer := make([]byte, readChunk)

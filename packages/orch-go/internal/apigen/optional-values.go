@@ -13,8 +13,8 @@ import (
 // absent key mean the same thing to the reader, so the field is left out of an encoding when it is
 // empty. A property that admits null keeps its pointer or its Patch, and so does any other optional
 // type: for a boolean or a number the zero value is a value of its own.
-func markOptionalStrings(spec *openapi3.T) {
-	_ = eachSchema(spec, func(_ string, node *openapi3.Schema) error {
+func markOptionalStrings(spec *openapi3.T) error {
+	return eachSchema(spec, func(_ string, node *openapi3.Schema) error {
 		for _, key := range slices.Sorted(maps.Keys(node.Properties)) {
 			property := node.Properties[key]
 			if slices.Contains(node.Required, key) || !isPlainString(spec, property) {

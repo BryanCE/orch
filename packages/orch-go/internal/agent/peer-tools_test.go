@@ -28,16 +28,9 @@ func (peerToolsPresenceFake) OwnPresenceKey(context.Context, types.HarnessContex
 	return "self", nil
 }
 
-type peerToolsContextFake struct {
-	types.HarnessContext
-	ui types.HarnessUi
-}
+type peerToolsContextFake struct{ types.HarnessContext }
 
-func (fake peerToolsContextFake) Ui() types.HarnessUi { return fake.ui }
-
-type peerToolsUiFake struct{ types.HarnessUi }
-
-func (peerToolsUiFake) Notify(string, types.HarnessNoticeLevel) {}
+func (peerToolsContextFake) Notify(string, types.HarnessNoticeLevel) {}
 
 type peerToolsDaemonFake struct {
 	types.DaemonLink
@@ -56,7 +49,7 @@ func TestRegisterPeerTools(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx := peerToolsContextFake{ui: peerToolsUiFake{}}
+	ctx := peerToolsContextFake{}
 	for _, test := range []struct {
 		name       string
 		credential string

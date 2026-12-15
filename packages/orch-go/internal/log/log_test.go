@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -31,7 +32,7 @@ func TestParity(t *testing.T) {
 func TestLoggerWritesJSONLAndFilters(t *testing.T) {
 	file := t.TempDir() + "/nested/orch.log"
 	now := func() float64 { return 12 }
-	logger := CreateLogger(types.LoggerOptions{File: file, Level: types.LogLevelInfo, Proc: types.LogProcOrchd, Now: now})
+	logger := CreateLogger(types.LoggerOptions{File: file, Level: types.LogLevelInfo, Proc: orchd.Orchd, Now: now})
 	logger.Info("ready")
 	got := ReadLogRecords(types.OrchDir(file[:len(file)-len("/orch.log")]), RecordFilter{})
 	if len(got) != 1 || got[0].Event != "ready" || got[0].At != 12 {
@@ -41,7 +42,7 @@ func TestLoggerWritesJSONLAndFilters(t *testing.T) {
 
 func TestLoggerWritesEachFieldKindAsItsJSONKind(t *testing.T) {
 	dir := t.TempDir()
-	logger := CreateLogger(types.LoggerOptions{File: LogFile(types.OrchDir(dir)), Level: types.LogLevelInfo, Proc: types.LogProcCli}).ForAgent("a1")
+	logger := CreateLogger(types.LoggerOptions{File: LogFile(types.OrchDir(dir)), Level: types.LogLevelInfo, Proc: orchd.Cli}).ForAgent("a1")
 	name := "n"
 	logger.Info("kinds", Text("text", "x"), TextOrNull("absent", nil), TextOrNull("named", &name), Int("int", 42), Number("number", 1.5),
 		Bool("flag", true), Texts("list", []string{"a", "b"}), Err(errors.New("boom")), Null("nothing"), JSON("raw", json.RawMessage(`{"k":1}`)))

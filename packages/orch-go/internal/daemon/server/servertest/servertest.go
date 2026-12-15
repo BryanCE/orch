@@ -8,7 +8,9 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/entities"
 	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity/processtest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
+	"github.com/BryanCE/orch/packages/orch-go/internal/pty"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
 	"os"
 	"testing"
@@ -22,6 +24,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
+var _ processidentity.InstanceProbe = processtest.Process{}
+
 // IdleState is a daemon state over the store in dir, with default settings, a recording logger and no
 // server, loop or timer. The store closes when the test ends.
 func IdleState(t *testing.T, dir string) (context.Context, *server.DaemonState) {
@@ -31,7 +35,7 @@ func IdleState(t *testing.T, dir string) (context.Context, *server.DaemonState) 
 	orchDir := types.OrchDir(dir)
 	liveness := processplace.NewLiveness(processidentity.OSProbe{}, handle)
 	book := presence.NewBook(handle, orchDir, liveness, func(error) {})
-	backends := registry.NewRegistry(ctx, os.Getenv, time.Now, book.Records(), nil, func() {}, func(types.ToolExecRecord) {})
+	backends := registry.NewRegistry(ctx, os.Getenv, time.Now, func() float64 { return 0.5 }, book.Records(), nil, func() {}, func(types.ToolExecRecord) {})
 	// The text testServices in test/helpers/services.ts gives for `settings: {}`: every default.
 	global := clienttest.DefaultSettings(dir)
 	client, err := services.CreateServices(services.ServicesOptions{OrchDir: &orchDir, Settings: global, Logger: logtest.NewRecorder()})
@@ -41,5 +45,5 @@ func IdleState(t *testing.T, dir string) (context.Context, *server.DaemonState) 
 	daemon := services.DaemonServicesOf(client, nil)
 	census := entities.NewCensus(backends)
 	fleet := server.NewFleet(handle, book, liveness, census, daemon.GlobalSettings, "", daemon.Logger, time.Now)
-	return ctx, &server.DaemonState{Services: daemon, Directory: orchDir, Store: handle, Wake: server.CreateWakeSignal(), Events: server.NewEvents(), StatusLog: server.NewStatusLog(), StatusCache: server.NewStatusCache(), Capacity: server.NewCapacityCache(orchDir, handle.Get(), book), Presence: book, Probe: processidentity.OSProbe{}, Liveness: liveness, Backends: backends, Census: census, Fleet: fleet, Control: control.NewPrompts()}
+	return ctx, &server.DaemonState{Services: daemon, Directory: orchDir, Store: handle, Wake: server.CreateWakeSignal(), Events: server.NewEvents(), StatusLog: server.NewStatusLog(), StatusCache: server.NewStatusCache(), Capacity: server.NewCapacityCache(orchDir, handle.Get(), book), Presence: book, Probe: processidentity.OSProbe{}, Liveness: liveness, Backends: backends, Census: census, Fleet: fleet, Control: control.NewPrompts(), Held: server.NewPtyHold(pty.NodePtyProvider{}, pty.HeldScreens, func() types.HeldPtySettings { return types.HeldPtySettings{} }, func(string, types.PtyExit, string) {}, func() {})}
 }

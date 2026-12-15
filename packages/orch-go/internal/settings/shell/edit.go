@@ -347,8 +347,8 @@ func editFocused(ctx context.Context, session *Session, offers composition.Harne
 	kind := opened.Focused.Spec.Type
 	switch kind.Kind {
 	case types.SettingKindBoolean:
-		held, isBool := opened.Draft.(types.BooleanValue)
-		return commitAndFlush(ctx, session, *opened, types.BooleanValue(!(isBool && bool(held))))
+		checked, _ := opened.Draft.(types.BooleanValue)
+		return commitAndFlush(ctx, session, *opened, !checked)
 	case types.SettingKindChoice:
 		return editChoice(ctx, session, *opened, kind.Choices)
 	case types.SettingKindMulti:

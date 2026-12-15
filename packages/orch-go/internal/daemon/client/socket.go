@@ -2,6 +2,7 @@ package client
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -171,11 +172,15 @@ func (requestUnreachable) Kind() requestOutcomeKind { return RequestOutcomeKindU
 // typed result, a refusal it answered with an error line, or requestUnreachable when no endpoint answered. It returns an
 // error only when the request cannot be encoded or the result is not its schema.
 func requestOutcome[R any](ctx context.Context, orchDir types.OrchDir, call wire.Call[R], timeoutMs int64) (requestAnswer, error) {
-	return sendRequest(ctx, orchDir, call.Method(), call.Params(), timeoutMs)
+	params, err := wire.CallParams(call)
+	if err != nil {
+		return nil, err
+	}
+	return sendRequest(ctx, orchDir, call.Method(), params, timeoutMs)
 }
 
 // sendRequest is the one send of every request to the daemon: a typed call, or a relayed line.
-func sendRequest(ctx context.Context, orchDir types.OrchDir, method string, params any, timeoutMs int64) (requestAnswer, error) {
+func sendRequest(ctx context.Context, orchDir types.OrchDir, method string, params json.RawMessage, timeoutMs int64) (requestAnswer, error) {
 	const id int64 = 1
 	encoded, err := encodeRequestLine(id, method, params)
 	if err != nil {
@@ -287,7 +292,7 @@ func RelayOnce(ctx context.Context, orchDir types.OrchDir, method types.RpcMetho
 // JsonLineLink is a newline-framed connection that stays open until either side closes it.
 type JsonLineLink interface {
 	// Request writes one typed daemon request. False when the socket is gone.
-	Request(ctx context.Context, id int64, method string, params any) bool
+	Request(ctx context.Context, id int64, method string, params json.RawMessage) bool
 	// Close closes the connection, and calls the close handler once.
 	Close()
 }
@@ -314,12 +319,8 @@ func OpenJsonLineLink(ctx context.Context, endpoint Endpoint, handlers LineHandl
 // RequestJsonLine connects once, writes the payload as one JSON line, and returns the first response line with its
 // trailing newline stripped. It returns ErrNoAnswer on a connect or socket error, on the end of the stream before a full
 // line, or when timeoutMs elapses.
-func RequestJsonLine(ctx context.Context, endpoint Endpoint, payload any, timeoutMs int64) (string, error) {
-	data, err := json.Marshal(payload)
-	if err != nil {
-		return "", err
-	}
-	return requestEncodedLine(ctx, endpoint, string(data)+"\n", timeoutMs)
+func RequestJsonLine(ctx context.Context, endpoint Endpoint, payload json.RawMessage, timeoutMs int64) (string, error) {
+	return requestEncodedLine(ctx, endpoint, string(payload)+"\n", timeoutMs)
 }
 
 // requestEncodedLine connects once, writes the encoded line, and returns the first response line. The connection is
@@ -345,16 +346,14 @@ func requestEncodedLine(ctx context.Context, endpoint Endpoint, encoded string, 
 }
 
 // encodeRequestLine encodes one request line. Absent params are left out of the line.
-func encodeRequestLine(id int64, method string, params any) (string, error) {
-	var raw json.RawMessage
-	if params != nil {
-		data, err := json.Marshal(params)
-		if err != nil {
+func encodeRequestLine(id int64, method string, params json.RawMessage) (string, error) {
+	var compact bytes.Buffer
+	if len(params) != 0 {
+		if err := json.Compact(&compact, params); err != nil {
 			return "", err
 		}
-		raw = data
 	}
-	return wire.EncodeRequest(id, method, raw, nil), nil
+	return wire.EncodeRequest(id, method, compact.Bytes(), nil), nil
 }
 
 // jsonLineLink is the connection behind a JsonLineLink. Writes from any goroutine are safe: each request is one write.
@@ -366,7 +365,7 @@ type jsonLineLink struct {
 }
 
 // Request writes one typed daemon request. It returns false when the link is closed, ctx has ended, or the write fails.
-func (l *jsonLineLink) Request(ctx context.Context, id int64, method string, params any) bool {
+func (l *jsonLineLink) Request(ctx context.Context, id int64, method string, params json.RawMessage) bool {
 	if ctx.Err() != nil || l.isClosed() {
 		return false
 	}

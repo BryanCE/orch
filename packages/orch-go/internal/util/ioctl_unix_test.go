@@ -15,7 +15,11 @@ func TestIsTerminalRefusesNilAndDevNull(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = devNull.Close() })
+	t.Cleanup(func() {
+		if err := devNull.Close(); err != nil {
+			t.Errorf("close /dev/null: %v", err)
+		}
+	})
 	if IsTerminal(devNull) {
 		t.Fatal("IsTerminal(/dev/null) = true")
 	}

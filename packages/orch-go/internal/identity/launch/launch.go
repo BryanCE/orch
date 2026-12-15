@@ -7,6 +7,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 type launchCredentialKind string
@@ -21,7 +22,7 @@ const (
 type LaunchCredential struct {
 	Kind  launchCredentialKind `json:"kind"`
 	Value string               `json:"value,omitempty"`
-	ID    string               `json:"id,omitempty"`
+	ID    types.AgentId        `json:"id,omitempty"`
 }
 
 func ReadLaunchCredential(getenv func(string) string) LaunchCredential {
@@ -30,7 +31,7 @@ func ReadLaunchCredential(getenv func(string) string) LaunchCredential {
 		return LaunchCredential{Kind: LaunchAbsent}
 	}
 	if shared.IsAgentId(value) {
-		return LaunchCredential{Kind: LaunchOK, ID: value}
+		return LaunchCredential{Kind: LaunchOK, ID: types.AgentId(value)}
 	}
 	return LaunchCredential{Kind: LaunchMalformed, Value: value}
 }
@@ -41,7 +42,8 @@ func LaunchCredentialValue(getenv func(string) string) (*string, error) {
 	case LaunchAbsent:
 		return nil, nil
 	case LaunchOK:
-		return &launch.ID, nil
+		id := string(launch.ID)
+		return &id, nil
 	case LaunchMalformed:
 		value, _ := json.Marshal(launch.Value)
 		return nil, fmt.Errorf("%s is set but is not an agent id: %s", orchd.LaunchEnv, value)

@@ -197,6 +197,7 @@
       ],
       "result": {
         "result": {
+          "id": "r1",
           "nonce": "n1",
           "action": {
             "kind": "command.run",

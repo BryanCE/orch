@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
@@ -89,7 +90,7 @@ func (p *gitProvider) git(directory string, args ...string) (string, error) {
 }
 
 // ID is the provider's identity.
-func (p *gitProvider) ID() types.WorktreeProviderId { return types.WorktreeProviderIdGit }
+func (p *gitProvider) ID() types.WorktreeProviderId { return orchd.Git }
 
 // RepositoryDirectory is the directory under the repository root this provider fills.
 func (p *gitProvider) RepositoryDirectory() *string {
@@ -144,14 +145,27 @@ func (p *gitProvider) Provision(request types.WorktreeProvisionRequest) error {
 
 // mergeIn merges inside the checkout that holds the base, so that checkout stays current.
 func (p *gitProvider) mergeIn(checkout string, request types.WorktreeLandRequest) (types.WorktreeLanding, error) {
-	if _, err := p.git(checkout, "merge", "--ff-only", request.Branch); err == nil {
-		return types.WorktreeLandingFastForward, nil
-	}
-	if _, err := p.git(checkout, "merge", "--no-ff", "--no-edit", request.Branch); err != nil {
-		_, _ = p.git(checkout, "merge", "--abort")
-		return "", fmt.Errorf("Merge conflict approving %s; merge aborted and both branches were left untouched. Resolve conflicts and retry, or reject with feedback. Details: %s", request.Branch, trimmedMessage(err))
-	}
-	return types.WorktreeLandingMergeCommit, nil
+	return landWithAbort(
+		func() (types.WorktreeLanding, error) {
+			if _, err := p.git(checkout, "merge", "--ff-only", request.Branch); err == nil {
+				return types.WorktreeLandingFastForward, nil
+			}
+			if _, err := p.git(checkout, "merge", "--no-ff", "--no-edit", request.Branch); err != nil {
+				return "", err
+			}
+			return types.WorktreeLandingMergeCommit, nil
+		},
+		func() error {
+			output, err := p.git(checkout, "merge", "--abort")
+			if err != nil && output != "" {
+				return fmt.Errorf("%w: %s", err, output)
+			}
+			return err
+		},
+		func(err error) string {
+			return fmt.Sprintf("Merge conflict approving %s; merge aborted and both branches were left untouched. Resolve conflicts and retry, or reject with feedback. Details: %s", request.Branch, trimmedMessage(err))
+		},
+	)
 }
 
 // fastForward moves a base that no checkout holds forward, which touches no files.

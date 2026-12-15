@@ -15,7 +15,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
-	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 // FleetSnapshot serves the fleet whole: the agent views, the presence entries and the entities.
@@ -54,7 +53,7 @@ func reapedExactKey(ctx context.Context, db *store.Store, book *presence.Book, c
 	if err != nil {
 		return false, err
 	}
-	if kind != types.CallerKindOperator {
+	if kind != orchd.CallerKindOperator {
 		return false, nil
 	}
 	entry, err := book.PresenceEntry(ctx, target)

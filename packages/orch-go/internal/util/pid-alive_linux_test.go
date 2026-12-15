@@ -14,7 +14,11 @@ func TestPIDAliveReadsAZombieAsDead(t *testing.T) {
 		t.Fatal(err)
 	}
 	pid := child.Process.Pid
-	t.Cleanup(func() { _ = child.Wait() })
+	t.Cleanup(func() {
+		if err := child.Wait(); err != nil {
+			t.Errorf("wait for child: %v", err)
+		}
+	})
 	// waitid with WNOWAIT returns when the child has exited and leaves it a zombie.
 	const pPid, wExited, wNoWait = 1, 4, 0x01000000
 	var info [128]byte

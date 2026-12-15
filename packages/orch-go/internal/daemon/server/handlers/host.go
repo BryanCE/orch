@@ -115,7 +115,7 @@ func driveOnHost(ctx context.Context, state *server.DaemonState, hostLink *link.
 	if err != nil {
 		return orchd.PeerDriveResult{}, err
 	}
-	answer, err := link.Deliver[orchd.PeerDriveResult](ctx, hostLink, "peer-drive", request, wait)
+	answer, err := link.Deliver(ctx, hostLink, wire.PeerDriveCall(request), wait)
 	if err != nil {
 		return orchd.PeerDriveResult{}, err
 	}
@@ -200,7 +200,7 @@ func ReadAgentAnywhere(ctx context.Context, state *server.DaemonState, params wi
 			return wire.AgentReadResult{Host: nil, Reading: reading}, nil
 		},
 		There: func(ctx context.Context, hostLink *link.HostLink, host types.LinkedHost) (wire.AgentReadResult, error) {
-			reading, err := link.Call[orchd.AgentReading](ctx, hostLink, "peer-read", orchd.PeerReadRequest{Key: params.Key, Read: params.Read}, 0)
+			reading, err := link.Call(ctx, hostLink, wire.PeerReadCall(orchd.PeerReadRequest{Key: params.Key, Read: params.Read}), 0)
 			if err != nil {
 				return wire.AgentReadResult{}, err
 			}

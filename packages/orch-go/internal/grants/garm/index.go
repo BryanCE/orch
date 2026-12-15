@@ -36,7 +36,7 @@ type Garm interface {
 	Spend(ctx context.Context, action types.GrantAction, by *string) (bool, error)
 	Approve(ctx context.Context, id string) (float64, error)
 	Deny(ctx context.Context, id string) error
-	Challenge(ctx context.Context, id string) (orchd.GrantChallengeResult, error)
+	Challenge(ctx context.Context, id string) (types.GuardChallenge, error)
 	ApproveSigned(ctx context.Context, id, nonce, signature string) (float64, error)
 	SetSigning(ctx context.Context, to types.SigningChoice, key *orchd.EnrolledKey) (types.SigningStep, error)
 }
@@ -67,10 +67,10 @@ type wireAction struct {
 
 // wireRequest is a request as garm holds it.
 type wireRequest struct {
-	ID     string     `json:"id"`
-	Action wireAction `json:"action"`
-	By     *string    `json:"by"`
-	At     float64    `json:"at"`
+	ID     string             `json:"id"`
+	Action wireAction         `json:"action"`
+	By     types.Null[string] `json:"by"`
+	At     float64            `json:"at"`
 }
 
 // wireSigning is garm's signing state: state "off", or state "signer" with the signer's kind, the
@@ -147,6 +147,20 @@ type challengeReply struct {
 	Signer  wireSignerRef `json:"signer"`
 }
 
+func nullableString(value *string) types.Null[string] {
+	if value == nil {
+		return types.Null[string]{}
+	}
+	return types.Null[string]{Set: true, Value: *value}
+}
+
+func stringPointer(value types.Null[string]) *string {
+	if !value.Set {
+		return nil
+	}
+	return &value.Value
+}
+
 // garmRequest is one call garm accepts. Each variant is one struct; its fields are in key order, so
 // the bytes sent are the same for every call.
 type garmRequest interface{ garmRequest() }
@@ -160,10 +174,10 @@ type pendingRequest struct {
 }
 
 type requestRequest struct {
-	Action types.GrantAction `json:"action"`
-	By     *string           `json:"by"`
-	Op     string            `json:"op"`
-	Reuse  bool              `json:"reuse"`
+	Action types.GrantAction  `json:"action"`
+	By     types.Null[string] `json:"by"`
+	Op     string             `json:"op"`
+	Reuse  bool               `json:"reuse"`
 }
 
 type admitRequest struct {
@@ -172,9 +186,9 @@ type admitRequest struct {
 }
 
 type spendRequest struct {
-	Action types.GrantAction `json:"action"`
-	By     *string           `json:"by"`
-	Op     string            `json:"op"`
+	Action types.GrantAction  `json:"action"`
+	By     types.Null[string] `json:"by"`
+	Op     string             `json:"op"`
 }
 
 type approveRequest struct {
@@ -302,7 +316,7 @@ func requestOf(request wireRequest) orchd.GrantRequest {
 		Id:          request.ID,
 		Kind:        orchd.GrantKind(request.Action.Kind),
 		Params:      request.Action.Params,
-		RequestedBy: request.By,
+		RequestedBy: stringPointer(request.By),
 		RequestedAt: request.At,
 	}
 }
@@ -334,7 +348,7 @@ func (g garmGuard) Pending(ctx context.Context) ([]orchd.GrantRequest, error) {
 // Request asks garm for action on behalf of by. With reuse, garm answers with the request already
 // pending for exactly this action.
 func (g garmGuard) Request(ctx context.Context, action types.GrantAction, by *string, reuse bool) (orchd.GrantRequest, error) {
-	asked, err := ask[requestReply](ctx, g, requestRequest{Action: action, By: by, Op: "request", Reuse: reuse})
+	asked, err := ask[requestReply](ctx, g, requestRequest{Action: action, By: nullableString(by), Op: "request", Reuse: reuse})
 	if err != nil {
 		return orchd.GrantRequest{}, err
 	}
@@ -342,7 +356,7 @@ func (g garmGuard) Request(ctx context.Context, action types.GrantAction, by *st
 		Id:          asked.Request.ID,
 		Kind:        orchd.GrantKind(action.Kind),
 		Params:      asked.Request.Action.Params,
-		RequestedBy: asked.Request.By,
+		RequestedBy: stringPointer(asked.Request.By),
 		RequestedAt: asked.Request.At,
 	}, nil
 }
@@ -366,7 +380,7 @@ func (g garmGuard) Gate(ctx context.Context, action types.GrantAction, by *strin
 
 // Spend uses garm's approval of exactly action once, on behalf of by. It reports false when none passes.
 func (g garmGuard) Spend(ctx context.Context, action types.GrantAction, by *string) (bool, error) {
-	spend, err := ask[spendReply](ctx, g, spendRequest{Action: action, By: by, Op: "spend"})
+	spend, err := ask[spendReply](ctx, g, spendRequest{Action: action, By: nullableString(by), Op: "spend"})
 	if err != nil {
 		return false, err
 	}
@@ -391,18 +405,20 @@ func (g garmGuard) Deny(ctx context.Context, id string) error {
 
 // Challenge returns the challenge the signer signs to approve request id: the nonce, the exact
 // action it signs, when it expires, and the signer that signs it.
-func (g garmGuard) Challenge(ctx context.Context, id string) (orchd.GrantChallengeResult, error) {
+func (g garmGuard) Challenge(ctx context.Context, id string) (types.GuardChallenge, error) {
 	challenge, err := ask[challengeReply](ctx, g, challengeRequest{ID: id, Op: "challenge", TTLMS: g.settings.ChallengeTTLMS})
 	if err != nil {
-		return orchd.GrantChallengeResult{}, err
+		return types.GuardChallenge{}, err
 	}
-	return orchd.GrantChallengeResult{
-		Id:        challenge.ID,
+	issued := types.GuardChallenge{
+		Id:        id,
 		Nonce:     challenge.Nonce,
-		Action:    challenge.Action,
 		ExpiresAt: challenge.Expires,
 		Signer:    orchd.SignerView{Kind: challenge.Signer.Signer, KeyName: challenge.Signer.KeyName},
-	}, nil
+	}
+	issued.Action.Kind = challenge.Action.Kind
+	issued.Action.Params = challenge.Action.Params
+	return issued, nil
 }
 
 // ApproveSigned has garm approve request id with the signer's signature over the challenge nonce.

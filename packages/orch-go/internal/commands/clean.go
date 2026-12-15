@@ -199,7 +199,7 @@ func CmdClean(ctx context.Context, services types.DaemonClient, args []string) e
 }
 
 // PrintJSON writes one JSON value and a newline to stdout, indented by two spaces when indent is set.
-func PrintJSON(value any, indent bool) error {
+func PrintJSON[T any](value T, indent bool) error {
 	text, err := orchjson.Stringify(value, indent)
 	if err != nil {
 		return err

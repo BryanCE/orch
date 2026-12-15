@@ -205,8 +205,9 @@ func launchSpawnBackend(ctx context.Context, spec types.TabSpawnSpec, opts types
 	if err != nil {
 		if spec.Placement != nil || spec.IntoHandle != nil {
 			if placement := spec.Backend.Placement(); placement != nil && place != nil {
-				// best effort
-				_ = (*placement).Close(ctx, *place)
+				if closeErr := (*placement).Close(ctx, *place); closeErr != nil {
+					err = errors.Join(err, fmt.Errorf("close failed placement: %w", closeErr))
+				}
 			}
 		}
 		return nil, err

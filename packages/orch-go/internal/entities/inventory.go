@@ -34,10 +34,12 @@ type fleet struct {
 
 // handleString is a pane handle as the TypeScript String() reads it: a placed handle is its coordinate.
 func handleString(handle types.BackendHandle) string {
-	if placed, ok := handle.(types.PlacedHandle); ok {
+	switch placed := handle.(type) {
+	case types.PlacedHandle:
 		return string(placed)
+	default:
+		return "[object Object]"
 	}
-	return "[object Object]"
 }
 
 func handlesByKey(f fleet, backend registry.Backend) map[string]string {

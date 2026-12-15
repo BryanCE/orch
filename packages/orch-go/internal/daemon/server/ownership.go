@@ -173,12 +173,7 @@ func canReclaim(probe types.SocketProbe, orchDir types.OrchDir, live func(types.
 	return !probeSocket(probe, socket)
 }
 
-func probeSocket(probe types.SocketProbe, socket string) (alive bool) {
-	defer func() {
-		if recover() != nil {
-			alive = true
-		}
-	}()
+func probeSocket(probe types.SocketProbe, socket string) bool {
 	return probe(socket)
 }
 

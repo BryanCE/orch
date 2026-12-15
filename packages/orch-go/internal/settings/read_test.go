@@ -14,10 +14,10 @@ func TestReadParity(t *testing.T) {
 			case "declaredRuntime":
 				parity.Same(t, call, DeclaredRuntime(parity.Arg[types.OrchSettings](t, call, 0)))
 			case "resolveWithSource":
-				options := parity.Arg[ResolveOptions[any]](t, call, 0)
+				options := parity.Arg[ResolveOptions](t, call, 0)
 				parity.Same(t, call, ResolveWithSource(options))
 			case "resolveSetting":
-				options := parity.Arg[ResolveOptions[any]](t, call, 0)
+				options := parity.Arg[ResolveOptions](t, call, 0)
 				parity.Same(t, call, ResolveSetting(options))
 			case "logLevelFor":
 				// An undefined environment value is left out of the recorded arguments.

@@ -50,7 +50,7 @@ describe("live status renderer", () => {
   });
 
   test("keeps the existing table renderer available", () => {
-    const table = formatStatusTable(fixture, { all: false, host: false, columns: new Set() });
+    const table = formatStatusTable(fixture, { all: false, host: false, columns: new Set(), now: 0 });
     expect(table).toContain("STATE");
   });
 });

@@ -40,8 +40,8 @@ func entrypointArgs(runtime orchd.OrchRuntime, script string, args []string) []s
 
 // runtimeArgv returns the argv that executes a plain ESM JS file under one runtime.
 func runtimeArgv(getenv func(string) string, runtime orchd.OrchRuntime, script string, args []string, scope types.ShimScope) []string {
-	bin := util.BinaryPath(getenv, string(runtime), string(host.HostOsCurrent()))
-	if bin == "" {
+	bin, found := util.BinaryPath(getenv, string(runtime), string(host.HostOsCurrent()))
+	if !found {
 		bin = string(runtime)
 	}
 	if runtime != orchd.Deno {

@@ -8,15 +8,7 @@ type FixDescriptor struct {
 	Apply       func() error `json:"-"`
 	Destructive *bool        `json:"destructive,omitempty"`
 }
-type DoctorBackendReport struct {
-	ID            string   `json:"id"`
-	Detected      *bool    `json:"detected,omitempty"`
-	Enabled       *bool    `json:"enabled,omitempty"`
-	Active        *bool    `json:"active,omitempty"`
-	InsideSession bool     `json:"insideSession"`
-	Roles         []string `json:"roles"`
-	Space         *string  `json:"space"`
-}
+type DoctorBackendReport = orchd.CheckBackend
 type IgnoredPresenceRecord struct {
 	Path   string `json:"path"`
 	Reason string `json:"reason"`
@@ -50,7 +42,7 @@ type BackendVersionObservation struct {
 }
 type BinaryStatus map[string]bool
 type PlexerInventoryEntry struct {
-	Handle any `json:"handle"`
+	Handle BackendHandle `json:"handle"`
 }
 type DeclaredVsRealityDependencies struct {
 	ProcessAlive    func(OrchDir, orchd.HostedProcess) bool     `json:"-"`

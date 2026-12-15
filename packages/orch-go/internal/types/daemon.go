@@ -179,7 +179,6 @@ type SweepCounts struct {
 // WorkOptions configures one daemon work loop.
 type WorkOptions struct {
 	OrchDir     OrchDir                                          `json:"orchDir"`
-	Wake        wakeSignal                                       `json:"-"`
 	TickMs      func() int64                                     `json:"-"`
 	Signal      context.Context                                  `json:"-"`
 	Once        *bool                                            `json:"once,omitempty"`

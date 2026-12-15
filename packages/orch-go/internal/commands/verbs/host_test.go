@@ -37,7 +37,7 @@ func TestHostCallTimeoutMs(t *testing.T) {
 }
 
 func TestCells(t *testing.T) {
-	if got := lastSeenCell(orchd.HostLinkView{}); got != "never" {
+	if got := lastSeenCell(orchd.HostLinkView{}, 0); got != "never" {
 		t.Errorf("lastSeenCell = %q", got)
 	}
 	if got := commitCell(nil); got != "source" {

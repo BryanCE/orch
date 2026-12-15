@@ -2,8 +2,8 @@ package herdr
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
-	"math/rand"
 	"os"
 	"strconv"
 	"strings"
@@ -12,6 +12,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
 	client "github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/notify"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
@@ -28,49 +29,64 @@ const (
 // hudState is the cached state for a Herdr pane HUD.
 type hudState struct {
 	mu          sync.Mutex
-	reported    *string
+	reported    types.Null[string]
 	resolved    bool
 	metadataSeq int64
+}
+
+type herdrMetadataRequest struct {
+	ID     string                  `json:"id"`
+	Method string                  `json:"method"`
+	Params herdrMetadataParameters `json:"params"`
+}
+
+type herdrMetadataParameters struct {
+	PaneID       string `json:"pane_id"`
+	Source       string `json:"source"`
+	CustomStatus string `json:"custom_status"`
+	Seq          int64  `json:"seq"`
 }
 
 // herdrHudDeps supplies machine operations used by the Herdr pane HUD.
 type herdrHudDeps struct {
 	Environment shared.PlexerEnv
 	Now         func() time.Time
-	Request     func(context.Context, string, any, int64) (string, error)
+	Request     func(context.Context, string, json.RawMessage, int64) (string, error)
 }
 
 // HerdrHud is the Herdr plexer-side pane HUD provider.
 type HerdrHud struct {
 	backends.HudPaneRoleSet
-	cli   herdrCli
-	deps  herdrHudDeps
-	state *hudState
+	cli    HerdrCLI
+	deps   herdrHudDeps
+	state  *hudState
+	random func() float64
 }
 
 // createHerdrHud builds the Herdr pane HUD provider. Every dependency in deps is required.
-func createHerdrHud(cli herdrCli, deps herdrHudDeps) *HerdrHud {
+func createHerdrHud(cli HerdrCLI, deps herdrHudDeps, random func() float64) *HerdrHud {
 	return &HerdrHud{
 		HudPaneRoleSet: backends.HudPaneRoles(types.BackendIdHerdr),
 		cli:            cli,
 		deps:           deps,
 		state:          &hudState{metadataSeq: deps.Now().UnixMilli() * 1000},
+		random:         random,
 	}
 }
 
 // NewHerdrHud builds the HUD over the real herdr binary and this process's environment, timed by now,
 // with observe told of every attempt to run herdr.
-func NewHerdrHud(now func() time.Time, observe func(types.ToolExecRecord)) *HerdrHud {
+func NewHerdrHud(now func() time.Time, random func() float64, observe func(types.ToolExecRecord)) *HerdrHud {
 	environment := shared.PlexerEnv{}
 	for _, entry := range os.Environ() {
 		if name, value, ok := strings.Cut(entry, "="); ok {
 			environment[name] = value
 		}
 	}
-	request := func(ctx context.Context, socket string, payload any, timeoutMs int64) (string, error) {
+	request := func(ctx context.Context, socket string, payload json.RawMessage, timeoutMs int64) (string, error) {
 		return client.RequestJsonLine(ctx, client.SocketPath(socket), payload, timeoutMs)
 	}
-	return createHerdrHud(CreateHerdrCli(context.Background(), run.Exec, now, observe), herdrHudDeps{Environment: environment, Now: now, Request: request})
+	return createHerdrHud(CreateHerdrCli(context.Background(), run.Exec, now, observe), herdrHudDeps{Environment: environment, Now: now, Request: request}, random)
 }
 
 // CreatePaneStatusReporter builds a reporter that sends changed status metadata to the current Herdr pane.
@@ -137,11 +153,10 @@ func (h *HerdrHud) Notify(ctx context.Context, event types.BridgeNotifyEvent, di
 		return
 	}
 	formatted := notify.NotificationText(view, true, int(display.TitleChars))
-	if h.cli == nil {
+	args := []string{"notification", "show", formatted.Title, "--body", formatted.Body, "--sound", "request", "--position", string(display.Position)}
+	if _, err := h.cli.Answer(args, nil); err != nil {
 		return
 	}
-	args := []string{"notification", "show", formatted.Title, "--body", formatted.Body, "--sound", "request", "--position", string(display.Position)}
-	_, _ = h.cli.Answer(args, nil)
 }
 
 func (h *HerdrHud) socketPath() *string {
@@ -155,13 +170,15 @@ func (h *HerdrHud) socketPath() *string {
 	defer h.state.mu.Unlock()
 	if !h.state.resolved {
 		h.state.resolved = true
-		if h.cli != nil {
-			if status, err := h.cli.ServerStatus(); err == nil && status.Socket != nil {
-				h.state.reported = status.Socket
-			}
+		if status, err := h.cli.ServerStatus(); err == nil && status.Socket != nil {
+			h.state.reported = types.Null[string]{Set: true, Value: *status.Socket}
 		}
 	}
-	return h.state.reported
+	if !h.state.reported.Set {
+		return nil
+	}
+	reported := h.state.reported.Value
+	return &reported
 }
 
 func (h *HerdrHud) sendMetadata(ctx context.Context, socket, paneID, status string) {
@@ -169,16 +186,22 @@ func (h *HerdrHud) sendMetadata(ctx context.Context, socket, paneID, status stri
 	h.state.metadataSeq++
 	seq := h.state.metadataSeq
 	h.state.mu.Unlock()
-	payload := map[string]any{
-		"id":     fmt.Sprintf("%s:%d:%s", herdrMetadataSource, h.deps.Now().UnixMilli(), randomBase36()),
-		"method": "pane.report_metadata",
-		"params": map[string]any{"pane_id": paneID, "source": herdrMetadataSource, "custom_status": status, "seq": seq},
+	payload := herdrMetadataRequest{
+		ID:     fmt.Sprintf("%s:%d:%s", herdrMetadataSource, h.deps.Now().UnixMilli(), randomBase36(h.random)),
+		Method: "pane.report_metadata",
+		Params: herdrMetadataParameters{PaneID: paneID, Source: herdrMetadataSource, CustomStatus: status, Seq: seq},
 	}
-	go func() { _, _ = h.deps.Request(ctx, socket, payload, int64(backends.PlexerHudSocketMs)) }()
+	encoded, err := orchjson.Stringify(payload, false)
+	if err != nil {
+		return
+	}
+	go func() {
+		_, _ = h.deps.Request(ctx, socket, json.RawMessage(encoded), int64(backends.PlexerHudSocketMs))
+	}()
 }
 
-func randomBase36() string {
-	return strconv.FormatUint(rand.Uint64(), 36)
+func randomBase36(random func() float64) string {
+	return strconv.FormatUint(uint64(random()*float64(^uint64(0))), 36)
 }
 
 func currentCustomStatus(snapshot types.PaneStatusSnapshot) string {

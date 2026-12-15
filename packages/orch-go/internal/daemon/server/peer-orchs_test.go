@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -26,7 +27,7 @@ func TestPeerOrchsParity(t *testing.T) {
 		switch call.Fn {
 		case "IsLeadingOrch":
 			id := parity.Arg[string](t, call, 0)
-			row := types.AgentRow{ID: id, Kind: types.CallerKindSession}
+			row := types.AgentRow{ID: id, Kind: orchd.CallerKindSession}
 			if id == "peer-b" {
 				spawner := "missing"
 				row.SpawnedBy = &spawner

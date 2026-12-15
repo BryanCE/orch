@@ -3,6 +3,7 @@ package agent
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -87,8 +88,7 @@ func AppendSessionEntries(path string, entries []orchd.SessionViewEntry) error {
 		return err
 	}
 	if _, err := file.Write(data); err != nil {
-		_ = file.Close()
-		return err
+		return errors.Join(err, file.Close())
 	}
 	return file.Close()
 }

@@ -3,12 +3,14 @@ package agent
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
+	"github.com/BryanCE/orch/packages/orch-go/internal/retry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -25,11 +27,8 @@ type resolvedModel struct {
 type findRegistryModel func(provider, id string) *resolvedModel
 
 // resolveRegistryModel resolves a model token, retrying registry misses according to policy.
-func resolveRegistryModel(requested any, find findRegistryModel, retry types.RetryPolicy) (resolvedModel, *thinkingLevel, error) {
-	value, ok := requested.(string)
-	if !ok {
-		return resolvedModel{}, nil, fmt.Errorf("Model must be a provider/id string")
-	}
+func resolveRegistryModel(requested string, find findRegistryModel, retry types.RetryPolicy) (resolvedModel, *thinkingLevel, error) {
+	value := requested
 	split := policy.SplitThinkingSuffix(value)
 	slash := strings.IndexByte(split.Bare, '/')
 	if slash <= 0 || slash == len(split.Bare)-1 {
@@ -64,14 +63,12 @@ func resolveRegistryModel(requested any, find findRegistryModel, retry types.Ret
 	return resolvedModel{}, nil, errors.New(label)
 }
 
-// modelControlDeps supplies the harness operations and reporting callbacks.
-type modelControlDeps struct {
-	Find             findRegistryModel
-	SetModel         func(resolvedModel) error
-	GetThinkingLevel func() *thinkingLevel
-	SetThinkingLevel func(thinkingLevel)
-	ReportOutcome    func(types.ControlOutcome) error
-	RefreshPresence  func()
+func resolveRegistryModelJSON(requested json.RawMessage, find findRegistryModel, retry types.RetryPolicy) (resolvedModel, *thinkingLevel, error) {
+	var value string
+	if err := json.Unmarshal(requested, &value); err != nil {
+		return resolvedModel{}, nil, errors.New("Model must be a provider/id string")
+	}
+	return resolveRegistryModel(value, find, retry)
 }
 
 // ModelControl exposes the model control commands and harness-selection callbacks.
@@ -84,31 +81,31 @@ type ModelControl struct {
 }
 
 // createModelControl creates the extension host's model-delivery applier.
-func createModelControl(deps modelControlDeps) ModelControl {
+func createModelControl(find findRegistryModel, setModel func(resolvedModel) error, getThinkingLevel func() *thinkingLevel, setThinkingLevel func(thinkingLevel), reportOutcome func(types.ControlOutcome) error, refreshPresence func()) ModelControl {
 	var pin *resolvedModel
 	var pinThinking *thinkingLevel
 	applying := false
 	apply := func(model resolvedModel, thinking *thinkingLevel) error {
 		applying = true
 		defer func() { applying = false }()
-		if err := deps.SetModel(model); err != nil {
+		if err := setModel(model); err != nil {
 			return err
 		}
 		if thinking != nil {
-			deps.SetThinkingLevel(*thinking)
+			setThinkingLevel(*thinking)
 		}
 		return nil
 	}
 	applied := func(model resolvedModel) *types.ControlApplied {
 		result := &types.ControlApplied{Model: model.Provider + "/" + model.ID}
-		if thinking := deps.GetThinkingLevel(); thinking != nil {
+		if thinking := getThinkingLevel(); thinking != nil {
 			level := types.ThinkingLevel(*thinking)
 			result.Thinking = &level
 		}
 		return result
 	}
 	applyCommand := func(model, id string) error {
-		resolved, thinking, err := resolveRegistryModel(model, deps.Find, types.RetryPolicy{})
+		resolved, thinking, err := resolveRegistryModel(model, find, types.RetryPolicy{Retryable: retry.EachError})
 		outcome := types.ControlOutcome{ID: id, Command: "model", Requested: types.ControlRequested{Model: fmt.Sprint(model)}}
 		if err != nil {
 			outcome.Error = ptr(err.Error())
@@ -119,10 +116,10 @@ func createModelControl(deps modelControlDeps) ModelControl {
 			pinThinking = thinking
 			outcome.Applied = applied(resolved)
 		}
-		if reportErr := deps.ReportOutcome(outcome); reportErr != nil {
+		if reportErr := reportOutcome(outcome); reportErr != nil {
 			return reportErr
 		}
-		deps.RefreshPresence()
+		refreshPresence()
 		return nil
 	}
 	reassert := func() error {
@@ -140,8 +137,8 @@ func createModelControl(deps modelControlDeps) ModelControl {
 		} else {
 			outcome.Applied = applied(*pin)
 		}
-		deps.RefreshPresence()
-		return deps.ReportOutcome(outcome)
+		refreshPresence()
+		return reportOutcome(outcome)
 	}
 	return ModelControl{ApplyControlCommand: applyCommand, OnSessionStart: reassert, OnModelSelect: func(model resolvedModel) error {
 		if applying || pin == nil || (model.Provider == pin.Provider && model.ID == pin.ID) {

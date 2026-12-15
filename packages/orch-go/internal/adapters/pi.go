@@ -161,7 +161,9 @@ func settingsDefaultModel(agentDir string) *string {
 	}
 	provider := piDefaultProvider
 	if len(settings.DefaultProvider) > 0 && settings.DefaultProvider[0] == '"' {
-		_ = json.Unmarshal(settings.DefaultProvider, &provider)
+		if decoded, decodeErr := decodeLoose[string](settings.DefaultProvider); decodeErr == nil {
+			provider = decoded
+		}
 	}
 	spec := provider + "/" + settings.DefaultModel
 	return &spec

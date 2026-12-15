@@ -23,7 +23,7 @@ func reportedState(ctx context.Context, state *server.DaemonState, key string) (
 	if err != nil || row == nil {
 		return nil, err
 	}
-	if !agentstate.IsAgentState(orchd.AgentState(row.State)) {
+	if !orchd.AgentState(row.State).Valid() {
 		return nil, nil
 	}
 	reported := agentstate.ParseAgentState(row.State)

@@ -23,8 +23,8 @@ type settingsUpdater interface {
 	Update(ctx context.Context, mutate func(current *string) (string, error)) error
 }
 
-// writeJSONValue returns any Go value as the JSON tree it marshals to.
-func writeJSONValue(candidate any) (*schema.Value, error) {
+// writeJSONValue returns a value as the settings tree it encodes to.
+func writeJSONValue[T any](candidate T) (*schema.Value, error) {
 	encoded, err := orchjson.Stringify(candidate, false)
 	if err != nil {
 		return nil, err
@@ -292,7 +292,7 @@ func setSettingsPath(root *schema.Value, segments []string, field *schema.Value)
 }
 
 // WriteSettingsValue writes one schema setting through the same whole-file validator as every specialised writer.
-func WriteSettingsValue(ctx context.Context, settings types.SettingsManager, key string, value any) error {
+func WriteSettingsValue[T any](ctx context.Context, settings types.SettingsManager, key string, value T) error {
 	field, err := writeJSONValue(value)
 	if err != nil {
 		return err
@@ -584,7 +584,10 @@ func WriteSettingsFullTree(ctx context.Context, settings types.SettingsManager) 
 		if err != nil {
 			return nil, err
 		}
-		values := settingsValues(file)
+		values, err := settingsValues(file)
+		if err != nil {
+			return nil, err
+		}
 		deleteKey(values, "runtime")
 		deleteKey(values, "enabled")
 		tree := cloneValue(root)

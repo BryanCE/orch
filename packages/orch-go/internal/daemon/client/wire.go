@@ -2,6 +2,7 @@ package client
 
 import (
 	"bufio"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net"
@@ -101,13 +102,14 @@ func EndpointPaths(getenv func(string) string, hostOS string, tempDir, home stri
 }
 
 // WriteEncodedLine writes one already-encoded line to a live socket. A write to a socket that is gone is dropped.
-func WriteEncodedLine(conn net.Conn, encoded string) {
-	_, _ = io.WriteString(conn, encoded)
+func WriteEncodedLine(conn net.Conn, encoded string) error {
+	_, err := io.WriteString(conn, encoded)
+	return err
 }
 
 // LineResponse encodes a server line and writes it to the socket.
-func LineResponse(conn net.Conn, line any) {
-	WriteEncodedLine(conn, wire.EncodeLine(line))
+func LineResponse(conn net.Conn, line json.RawMessage) error {
+	return WriteEncodedLine(conn, wire.EncodeRawLine(line))
 }
 
 // ResponseError is the error an error line carries, as an RpcError.

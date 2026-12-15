@@ -331,11 +331,13 @@ func AcceptStatusReport(state *DaemonState, ctx context.Context, orchDir types.O
 	// History is a bystander: a failed run write cannot reject a report.
 	if run, err := runFromRow(ctx, db, written.Current, now); err == nil && run != nil {
 		if settled, err := state.Presence.RunIsSettled(ctx, run.DispatchId); err == nil && !settled {
-			_ = db.UpsertRun(ctx, *run)
+			if err := db.UpsertRun(ctx, *run); err != nil {
+				reportRunWriteFailure(state, err)
+			}
 		}
 	}
 	previous := written.Previous
-	if previous != nil && agentstate.IsAgentState(orchd.AgentState(previous.State)) && agentstate.IsAgentState(orchd.AgentState(written.Current.State)) && previous.State != written.Current.State {
+	if previous != nil && orchd.AgentState(previous.State).Valid() && orchd.AgentState(written.Current.State).Valid() && previous.State != written.Current.State {
 		var event orchd.NotifyEvent
 		if written.Current.State == "asking" {
 			event, err = askingEventFromRow(ctx, db, written.Current, agentstate.ParseAgentState(previous.State), 1, false, time.Now())
@@ -519,11 +521,19 @@ func AcceptResultReport(state *DaemonState, ctx context.Context, orchDir types.O
 	}
 	// History is a bystander: a failed run write cannot reject a report.
 	if run, err := runFromResult(ctx, db, *dispatchID.Ptr(), key, result, now); err == nil {
-		_ = db.UpsertRun(ctx, run)
+		if err := db.UpsertRun(ctx, run); err != nil {
+			reportRunWriteFailure(state, err)
+		}
 	}
 	// The run is the stored result, so a wait for it wakes after the run is written.
 	AgentStatusChanged(state, key)
 	return ReportAccepted{Ok: true}, nil
+}
+
+func reportRunWriteFailure(state *DaemonState, err error) {
+	if logger := state.Services.Logger; logger != nil {
+		logger.Error("status.run-write-failed", orchlog.Err(err))
+	}
 }
 
 // resultRecord is the line a result report writes: its time and its agent, then the report's own fields.
@@ -652,7 +662,7 @@ func StartLivenessTick(state *DaemonState, ctx context.Context, orchDir types.Or
 		for _, key := range keys {
 			entry := held[key]
 			row := entry.Status
-			if row == nil || row.State == "exited" || !agentstate.IsAgentState(orchd.AgentState(row.State)) {
+			if row == nil || row.State == "exited" || !orchd.AgentState(row.State).Valid() {
 				continue
 			}
 			if entry.Liveness != "dead" {

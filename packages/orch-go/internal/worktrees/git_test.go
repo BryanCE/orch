@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -23,7 +24,7 @@ func TestIncludedIgnoredParity(t *testing.T) {
 
 // TestGitRemoveDiscardForces checks that a discard removes the worktree with --force and deletes the branch with -D.
 func TestGitRemoveDiscardForces(t *testing.T) {
-	config := types.WorktreeConfig{Provider: types.WorktreeProviderIdGit, Directory: ".orch-worktrees", TimeoutMs: 1000}
+	config := types.WorktreeConfig{Provider: orchd.Git, Directory: ".orch-worktrees", TimeoutMs: 1000}
 	ran := []ranCommand{}
 	request := types.WorktreeRemoveRequest{Root: "/repo", Worktree: "/repo/.orch-worktrees/a", Branch: "orch/a", Discard: true}
 	if err := gitWorktrees(config, fakeExec("", &ran)).Remove(request); err != nil {
@@ -45,7 +46,7 @@ func TestGitRemoveDiscardForces(t *testing.T) {
 
 // TestGitCreateRefusesBadName checks that a name that is not one path element is refused before git runs.
 func TestGitCreateRefusesBadName(t *testing.T) {
-	config := types.WorktreeConfig{Provider: types.WorktreeProviderIdGit, Directory: ".orch-worktrees", TimeoutMs: 1000}
+	config := types.WorktreeConfig{Provider: orchd.Git, Directory: ".orch-worktrees", TimeoutMs: 1000}
 	ran := []ranCommand{}
 	request := types.WorktreeCreateRequest{Root: "/repo", Name: "a/b", Branch: "orch/a/b", Base: "main"}
 	_, err := gitWorktrees(config, fakeExec("", &ran)).Create(request)

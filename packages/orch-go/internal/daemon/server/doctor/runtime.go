@@ -65,8 +65,8 @@ func CheckRuntime(settings types.OrchSettings, observations types.RuntimeObserva
 	resolve := observations.Resolve
 	if resolve == nil {
 		resolve = func(bin string) *string {
-			found := util.BinaryPath(getenv, bin, string(host.HostOsCurrent()))
-			if found == "" {
+			found, exists := util.BinaryPath(getenv, bin, string(host.HostOsCurrent()))
+			if !exists {
 				return nil
 			}
 			return &found

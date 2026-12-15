@@ -467,60 +467,72 @@ func (d *daemonLink) Attached() bool {
 	return d.attached
 }
 
-func (d *daemonLink) post(ctx context.Context, method types.RpcMethod, params any) (bool, error) {
-	data, err := json.Marshal(params)
-	if err != nil {
-		return false, err
-	}
-	result, err := d.Ask(ctx, method, data)
+func (d *daemonLink) post(ctx context.Context, method types.RpcMethod, params json.RawMessage) (bool, error) {
+	result, err := d.Ask(ctx, method, params)
 	return len(result) != 0, err
 }
 
 // send sends method's params on the persistent link, and over a fresh request when the link does
 // not answer. It reports whether orchd answered.
-func (d *daemonLink) send(ctx context.Context, method types.RpcMethod, params any) (bool, error) {
-	data, err := json.Marshal(params)
-	if err != nil {
-		return false, err
-	}
-	if _, err := d.requestOnLink(ctx, string(method), data); err == nil {
+func (d *daemonLink) send(ctx context.Context, method types.RpcMethod, params json.RawMessage) (bool, error) {
+	if _, err := d.requestOnLink(ctx, string(method), params); err == nil {
 		return true, nil
 	}
-	return d.post(ctx, method, json.RawMessage(data))
+	return d.post(ctx, method, params)
 }
 
 // PostAck posts an acknowledgement to orchd.
 func (d *daemonLink) PostAck(ctx context.Context, id string) (bool, error) {
-	return d.send(ctx, "ack", struct {
+	params, err := json.Marshal(struct {
 		ID string `json:"id"`
 	}{ID: id})
+	if err != nil {
+		return false, err
+	}
+	return d.send(ctx, "ack", params)
 }
 
 // PostQuestion publishes a question to orchd.
 func (d *daemonLink) PostQuestion(ctx context.Context, notice types.AgentNotice) error {
-	_, err := d.send(ctx, "question", notice)
+	params, err := json.Marshal(notice)
+	if err != nil {
+		return err
+	}
+	_, err = d.send(ctx, "question", params)
 	return err
 }
 
 // PostControlOutcome reports a control outcome to orchd.
 func (d *daemonLink) PostControlOutcome(ctx context.Context, report types.ControlOutcomeReport) (bool, error) {
-	return d.post(ctx, "control-outcome", report)
+	params, err := json.Marshal(report)
+	if err != nil {
+		return false, err
+	}
+	return d.post(ctx, "control-outcome", params)
 }
 
 // ReportStatus reports the agent's current status to orchd.
 func (d *daemonLink) ReportStatus(ctx context.Context, key string, patch orchd.StatusPatch) (bool, error) {
-	return d.send(ctx, "report-status", struct {
+	params, err := json.Marshal(struct {
 		Key    string            `json:"key"`
 		Status types.StatusPatch `json:"status"`
 	}{Key: key, Status: patch})
+	if err != nil {
+		return false, err
+	}
+	return d.send(ctx, "report-status", params)
 }
 
 // ReportResult reports the agent's settled result to orchd.
 func (d *daemonLink) ReportResult(ctx context.Context, key string, result orchd.ResultReport) (bool, error) {
-	return d.send(ctx, "report-result", struct {
+	params, err := json.Marshal(struct {
 		Key    string             `json:"key"`
 		Result types.ResultReport `json:"result"`
 	}{Key: key, Result: result})
+	if err != nil {
+		return false, err
+	}
+	return d.send(ctx, "report-result", params)
 }
 
 var _ types.DaemonLink = (*daemonLink)(nil)

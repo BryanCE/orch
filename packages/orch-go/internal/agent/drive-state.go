@@ -48,7 +48,7 @@ func storeLeaseFacts(ctx context.Context, liveness *processplace.Liveness, s *st
 			return s.AgentView(ctx, agentID)
 		},
 		HolderAlive: func(holderID string) (bool, error) {
-			return liveness.AgentIsLive(ctx, holderID, linked)
+			return liveness.AgentIsLive(ctx, types.AgentId(holderID), linked)
 		},
 	}
 }

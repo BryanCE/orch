@@ -40,19 +40,15 @@ func TestFrameFor(t *testing.T) {
 
 func TestOrcaHudReporterNoMatchingPane(t *testing.T) {
 	writes := 0
-	hud := createOrcaHud(orcaHudDeps{
-		ShellPIDOf: func(context.Context, string) (*int64, error) {
-			t.Fatal("ShellPIDOf called for a missing agent identity")
-			return nil, nil
-		},
-		TTYOf: func(int) *string {
-			t.Fatal("TTYOf called for a missing agent identity")
-			return nil
-		},
-		WriteTTY: func(string, string) error {
-			writes++
-			return nil
-		},
+	hud := createOrcaHud(func(context.Context, string) (*int64, error) {
+		t.Fatal("ShellPIDOf called for a missing agent identity")
+		return nil, nil
+	}, func(int) *string {
+		t.Fatal("TTYOf called for a missing agent identity")
+		return nil
+	}, func(string, string) error {
+		writes++
+		return nil
 	})
 	pane := "pane-1"
 	reporter := hud.CreatePaneStatusReporter(context.Background(), nil, nil, &pane)
@@ -63,7 +59,7 @@ func TestOrcaHudReporterNoMatchingPane(t *testing.T) {
 }
 
 func TestOrcaHudNoNotificationAndNoLabels(t *testing.T) {
-	hud := createOrcaHud(orcaHudDeps{})
+	hud := createOrcaHud(nil, nil, nil)
 	hud.Notify(context.Background(), types.BridgeNotifyEvent{}, types.NotificationSettings{})
 	called := false
 	result := <-hud.ReadLabels(context.Background(), func(orchd.PaneLabels) { called = true })

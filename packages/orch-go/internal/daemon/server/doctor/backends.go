@@ -15,7 +15,7 @@ func activeBackend(reports []types.DoctorBackendReport, configured *string) *typ
 	if configured != nil && *configured != "" {
 		for index := range reports {
 			report := &reports[index]
-			if report.ID != *configured {
+			if report.Id != *configured {
 				continue
 			}
 			if report.Enabled == nil || *report.Enabled {
@@ -72,7 +72,7 @@ func BackendCapabilitiesVerdict(backends []types.DoctorBackendReport, configured
 	unavailable := make([]string, 0)
 	for _, backend := range backends {
 		if (backend.Enabled == nil || *backend.Enabled) && (backend.Detected == nil || !*backend.Detected) {
-			unavailable = append(unavailable, backend.ID)
+			unavailable = append(unavailable, backend.Id)
 		}
 	}
 	failReasons := make([]string, 0)
@@ -81,7 +81,7 @@ func BackendCapabilitiesVerdict(backends []types.DoctorBackendReport, configured
 		failReasons = append(failReasons, "unavailable: "+strings.Join(unavailable, ", "))
 	}
 	if active != nil && active.Detected != nil && *active.Detected && !active.InsideSession {
-		warnReasons = append(warnReasons, fmt.Sprintf("active backend %s is not inside a live session - open a %s workspace and re-run", active.ID, active.ID))
+		warnReasons = append(warnReasons, fmt.Sprintf("active backend %s is not inside a live session - open a %s workspace and re-run", active.Id, active.Id))
 	}
 	rows := make([]string, 0, len(backends))
 	for index := range backends {
@@ -89,7 +89,7 @@ func BackendCapabilitiesVerdict(backends []types.DoctorBackendReport, configured
 		detected := backend.Detected != nil && *backend.Detected
 		enabled := backend.Enabled == nil || *backend.Enabled
 		isActive := &backends[index] == active || (backend.Active != nil && *backend.Active)
-		rows = append(rows, fmt.Sprintf("%s%s: detected=%t, enabled=%t, active=%t, insideSession=%t, roles=%s", backend.ID, activeMarker(isActive), detected, enabled, isActive, backend.InsideSession, rolesText(backend.Roles)))
+		rows = append(rows, fmt.Sprintf("%s%s: detected=%t, enabled=%t, active=%t, insideSession=%t, roles=%s", backend.Id, activeMarker(isActive), detected, enabled, isActive, backend.InsideSession, rolesText(backend.Roles)))
 	}
 	return backendVerdict("backend-environments", "Backend environments", rows, failReasons, warnReasons, "no supported backends", backends)
 }
@@ -231,7 +231,7 @@ func describeBackendEnvironments(ctx context.Context, backends *registry.Registr
 			}
 		}
 		report := types.DoctorBackendReport{
-			ID: string(backend.ID()), Detected: boolPointer(detected), Enabled: boolPointer(isEnabled),
+			Id: string(backend.ID()), Detected: boolPointer(detected), Enabled: boolPointer(isEnabled),
 			Active: boolPointer(false), InsideSession: insideSession, Space: space,
 			Roles: backendRoles(backend),
 		}

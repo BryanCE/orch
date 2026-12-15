@@ -58,7 +58,7 @@
         },
         10000
       ],
-      "result": "NAME  DEST       LINK          HOST  LAST SEEN   REASON\n----  ---------  ------------  ----  ----------  --------------------------------\ncafé  user@host  reconnecting  -     20801d ago  connection refusée. Dial 3 in 3s"
+      "result": "NAME  DEST       LINK          HOST  LAST SEEN  REASON\n----  ---------  ------------  ----  ---------  --------------------------------\ncafé  user@host  reconnecting  -     10s ago    connection refusée. Dial 3 in 3s"
     },
     {
       "fn": "formatHostsTable",
@@ -90,7 +90,7 @@
         },
         10000
       ],
-      "result": "NAME    DEST         LINK  HOST  LAST SEEN   REASON\n------  -----------  ----  ----  ----------  ------\nremote  user@remote  up    遠隔    20801d ago"
+      "result": "NAME    DEST         LINK  HOST  LAST SEEN  REASON\n------  -----------  ----  ----  ---------  ------\nremote  user@remote  up    遠隔    9s ago"
     }
   ]
 }

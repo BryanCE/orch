@@ -3,6 +3,7 @@ package types
 
 import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 )
 
@@ -37,9 +38,14 @@ const (
 type HostId string
 
 // IsHostId reports whether value is non-blank text with no surrounding space.
-func IsHostId(value any) bool {
-	text, ok := value.(string)
-	return ok && len(text) > 0 && text == js.Trim(text)
+func IsHostId(value orchd.JsonValue) bool {
+	text, ok := orchjson.JsonValueText(value)
+	return ok && IsHostIdText(text)
+}
+
+// IsHostIdText reports whether text is non-blank with no surrounding space.
+func IsHostIdText(text string) bool {
+	return len(text) > 0 && text == js.Trim(text)
 }
 
 // AgentOrigin is immutable provenance for an agent asked to run by another host.

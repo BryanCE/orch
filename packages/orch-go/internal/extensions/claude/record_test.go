@@ -15,11 +15,14 @@ func recordOf(t *testing.T, data string) *Record {
 	if err != nil {
 		t.Fatalf("Decode(%s): %v", data, err)
 	}
-	record, ok := fromSchema(value).(*Record)
-	if !ok {
+	switch record := fromSchema(value).(type) {
+	case *Record:
+		return record
+	case nullValue, boolValue, numberValue, textValue, listValue, nil:
 		t.Fatalf("%s is not a JSON object", data)
 	}
-	return record
+	t.Fatalf("%s is not a JSON object", data)
+	return nil
 }
 
 // recordFromJSON reads data as a record, or nil when it is no object.
@@ -28,8 +31,13 @@ func recordFromJSON(data []byte) (*Record, bool) {
 	if err != nil {
 		return nil, false
 	}
-	record, ok := fromSchema(value).(*Record)
-	return record, ok
+	switch record := fromSchema(value).(type) {
+	case *Record:
+		return record, true
+	case nullValue, boolValue, numberValue, textValue, listValue, nil:
+		return nil, false
+	}
+	return nil, false
 }
 
 // payloadFrom reads data as a hook payload for a test.

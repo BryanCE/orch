@@ -36,8 +36,6 @@ type EventsTransport interface {
 	Close()
 }
 
-func looksLikePaneKey(key string) bool { return shared.IsAgentId(key) }
-
 // EventsOptions is what `orch events` and `orch monitor` were asked for.
 type EventsOptions struct {
 	JSON     bool
@@ -288,7 +286,7 @@ func CmdNotify(ctx context.Context, services types.Services, args []string) erro
 	if value := invocation.Flags.Value("--state"); value != nil {
 		state = *value
 	}
-	if !agentstate.IsAgentState(orchd.AgentState(state)) || state == "asking" {
+	if !orchd.AgentState(state).Valid() || state == "asking" {
 		reason := fmt.Sprintf("--state cannot be \"%s\"", state)
 		return cli.UsageErrorFor(invocation.Command, invocation.Path, &reason)
 	}
@@ -495,7 +493,7 @@ func eventsItems(ctx context.Context, services types.DaemonClient, options Event
 		}
 		live := []orchd.PresenceEntry{}
 		for _, presence := range fleet.Presence {
-			if string(presence.Liveness) != "dead" && looksLikePaneKey(presence.Key) {
+			if string(presence.Liveness) != "dead" && shared.IsAgentId(presence.Key) {
 				live = append(live, presence)
 			}
 		}
@@ -553,16 +551,22 @@ func renderEventJSON(event orchd.NotifyEvent, coordinate *string, streamSeq int6
 	var out bytes.Buffer
 	out.WriteByte('{')
 	first := true
-	write := func(key string, value []byte) {
-		if !first {
-			out.WriteByte(',')
-		}
-		first = false
-		name, _ := json.Marshal(key)
-		out.Write(name)
-		out.WriteByte(':')
-		out.Write(value)
+	if err := copyEventJSONFields(decoder, &out, &first); err != nil {
+		return string(data)
 	}
+	if coordinate != nil {
+		if err := writeEventJSONField(&out, &first, "space", []byte(orchjson.Text(*coordinate, false))); err != nil {
+			return string(data)
+		}
+	}
+	if err := writeEventJSONField(&out, &first, "streamSeq", []byte(fmt.Sprint(streamSeq))); err != nil {
+		return string(data)
+	}
+	out.WriteByte('}')
+	return out.String()
+}
+
+func copyEventJSONFields(decoder *json.Decoder, out *bytes.Buffer, first *bool) error {
 	for decoder.More() {
 		token, err := decoder.Token()
 		if err != nil {
@@ -570,22 +574,34 @@ func renderEventJSON(event orchd.NotifyEvent, coordinate *string, streamSeq int6
 		}
 		key, ok := token.(string)
 		if !ok {
-			break
+			return fmt.Errorf("event JSON key is not a string")
 		}
 		var raw json.RawMessage
 		if decoder.Decode(&raw) != nil {
 			break
 		}
 		if key != "space" {
-			write(key, raw)
+			if err := writeEventJSONField(out, first, key, raw); err != nil {
+				return err
+			}
 		}
 	}
-	if coordinate != nil {
-		write("space", []byte(orchjson.Text(*coordinate, false)))
+	return nil
+}
+
+func writeEventJSONField(out *bytes.Buffer, first *bool, key string, value []byte) error {
+	name, err := json.Marshal(key)
+	if err != nil {
+		return err
 	}
-	write("streamSeq", []byte(fmt.Sprint(streamSeq)))
-	out.WriteByte('}')
-	return out.String()
+	if !*first {
+		out.WriteByte(',')
+	}
+	*first = false
+	out.Write(name)
+	out.WriteByte(':')
+	out.Write(value)
+	return nil
 }
 
 func eventWriter(options EventsOptions, shows func(orchd.NotifyEvent) bool, summaryChars int64) func(orchd.NotifyEvent, int64) bool {

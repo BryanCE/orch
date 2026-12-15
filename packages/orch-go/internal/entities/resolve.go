@@ -64,7 +64,7 @@ func CallerMayResolveFor(ctx context.Context, db *store.Store, credential orchd.
 	if err != nil {
 		return false, err
 	}
-	if kind == types.CallerKindOperator {
+	if kind == orchd.CallerKindOperator {
 		return true, nil
 	}
 	caller, err := selfid.SelfIdentityOf(ctx, db, credential)
@@ -203,7 +203,7 @@ func refuseBehindWall(ctx context.Context, db *store.Store, credential orchd.Cal
 	if err != nil {
 		return err
 	}
-	if kind != types.CallerKindOperator {
+	if kind != orchd.CallerKindOperator {
 		return RefuseForeignTarget(target)
 	}
 	foreign, err := matchInPool(everything, target)

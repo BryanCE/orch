@@ -2,6 +2,7 @@
 package pty
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -23,35 +24,26 @@ func NodePipes(request types.PipesSpawn) (types.PipesProcess, error) {
 	}
 	output, outputWriter, err := os.Pipe()
 	if err != nil {
-		_ = input.Close()
-		return types.PipesProcess{}, err
+		return types.PipesProcess{}, errors.Join(err, input.Close())
 	}
 	stderr, stderrWriter, err := os.Pipe()
 	if err != nil {
-		_ = input.Close()
-		_ = output.Close()
-		_ = outputWriter.Close()
-		return types.PipesProcess{}, err
+		return types.PipesProcess{}, errors.Join(err, input.Close(), output.Close(), outputWriter.Close())
 	}
 	cmd.Stdout, cmd.Stderr = outputWriter, stderrWriter
 	if err := cmd.Start(); err != nil {
-		_ = input.Close()
-		_ = output.Close()
-		_ = outputWriter.Close()
-		_ = stderr.Close()
-		_ = stderrWriter.Close()
-		return types.PipesProcess{}, err
+		return types.PipesProcess{}, errors.Join(err, input.Close(), output.Close(), outputWriter.Close(), stderr.Close(), stderrWriter.Close())
 	}
 	if cmd.Process == nil {
-		_ = input.Close()
-		_ = output.Close()
-		_ = outputWriter.Close()
-		_ = stderr.Close()
-		_ = stderrWriter.Close()
-		return types.PipesProcess{}, fmt.Errorf("could not start %s in %s", request.Argv[0], request.Cwd)
+		return types.PipesProcess{}, errors.Join(
+			fmt.Errorf("could not start %s in %s", request.Argv[0], request.Cwd),
+			input.Close(), output.Close(), outputWriter.Close(), stderr.Close(), stderrWriter.Close(),
+		)
 	}
-	_ = outputWriter.Close()
-	_ = stderrWriter.Close()
+	closeErr := errors.Join(outputWriter.Close(), stderrWriter.Close())
+	if closeErr != nil {
+		return types.PipesProcess{}, errors.Join(closeErr, cmd.Process.Kill(), cmd.Wait(), input.Close(), output.Close(), stderr.Close())
+	}
 	listeners := make([]func(string), 0)
 	var mu sync.Mutex
 	go func() {

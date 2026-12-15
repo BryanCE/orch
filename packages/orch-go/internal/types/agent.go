@@ -32,13 +32,6 @@ type harnessModelRegistry interface {
 	Find(provider, id string) *HarnessResolvedModel
 }
 
-// HarnessUi is the per-invocation UI surface.
-type HarnessUi interface {
-	Notify(message string, level HarnessNoticeLevel)
-	SetStatus(key string, text *string)
-	SetWidget(key string, content []string)
-}
-
 // HarnessNoticeLevel is the severity of a harness notification.
 type HarnessNoticeLevel string
 
@@ -70,7 +63,7 @@ type HarnessContext interface {
 	Model() *HarnessResolvedModel
 	SessionManager() harnessSessionManager
 	ModelRegistry() harnessModelRegistry
-	Ui() HarnessUi
+	Notify(message string, level HarnessNoticeLevel)
 	IsIdle() bool
 	GetContextUsage() *HarnessContextUsage
 	Compact(options HarnessCompactOptions)
@@ -163,17 +156,7 @@ type PeerSummary struct {
 }
 
 // Peer is one sibling agent as orchd's peer view reports it.
-type Peer struct {
-	Key           string      `json:"key"`
-	Name          string      `json:"name"`
-	Harness       string      `json:"harness"`
-	SpawnedBy     *string     `json:"spawnedBy"`
-	SpawnedByName *string     `json:"spawnedByName"`
-	Worktree      *string     `json:"worktree"`
-	Branch        *string     `json:"branch"`
-	Status        *JsonRecord `json:"status"`
-	Result        *string     `json:"result"`
-}
+type Peer = orchd.PeerViewPeer
 
 // PeerResolutionError carries an error resolving a peer.
 type PeerResolutionError struct {

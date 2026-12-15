@@ -79,11 +79,11 @@ export function createRefreshController(read: () => Promise<void>): RefreshContr
 
 export function renderLiveStatus(
   fleet: FleetStatus,
-  options: StatusTableOptions,
-  date = new Date(),
+  options: Omit<StatusTableOptions, "now">,
+  date: Date,
   error?: string,
 ): string {
-  const table = formatStatusTable(fleet, options);
+  const table = formatStatusTable(fleet, { ...options, now: date.getTime() });
   const errorLine = error === undefined ? "" : `${error}\n`;
   return `${CLEAR_SCREEN}${dim(liveHeader(fleet.rows.length, date))}\n${errorLine}${table}${table ? "\n" : ""}`;
 }
@@ -104,7 +104,7 @@ export async function cmdStatusLive(services: Services, options: StatusOptions):
   const done = new Promise<void>((resolve) => { resolveDone = resolve; });
   let fleet: FleetStatus = { names: { agents: {}, spaces: {} }, rows: [] };
   let host = false;
-  const tableOptions = (): StatusTableOptions => ({ all: options.all, host, human: options.human, columns: options.hide.columns });
+  const tableOptions = (): Omit<StatusTableOptions, "now"> => ({ all: options.all, host, human: options.human, columns: options.hide.columns });
   const refreshController = createRefreshController(async () => {
     if (stopped) return;
     try {
@@ -112,7 +112,7 @@ export async function cmdStatusLive(services: Services, options: StatusOptions):
       if (stopped) return;
       fleet = result;
       host = result.host;
-      process.stdout.write(renderLiveStatus(fleet, tableOptions()));
+      process.stdout.write(renderLiveStatus(fleet, tableOptions(), new Date()));
     } catch {
       if (!stopped) process.stdout.write(renderLiveStatus(fleet, tableOptions(), new Date(), "daemon unreachable - retrying on next event"));
     }

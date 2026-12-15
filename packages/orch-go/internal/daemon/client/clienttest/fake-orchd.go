@@ -5,6 +5,7 @@ package clienttest
 import (
 	"bufio"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -94,32 +95,34 @@ func serveFake(t *testing.T, dir string, fake *Fake, transport string) *Fake {
 		t.Fatal(err)
 	}
 	if transport != "unix" {
-		address, ok := fake.listener.Addr().(*net.TCPAddr)
-		if !ok {
+		var port int
+		switch address := fake.listener.Addr().(type) {
+		case *net.TCPAddr:
+			port = address.Port
+		default:
 			t.Fatalf("listener address is %T, not a TCP address", fake.listener.Addr())
 		}
-		port := address.Port
 		if err := os.WriteFile(filepath.Join(dir, orchd.DaemonFilesPort), []byte(strconv.Itoa(port)+"\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
-	go fake.accept()
+	go fake.accept(t)
 	t.Cleanup(fake.Close)
 	return fake
 }
 
-func (f *Fake) accept() {
+func (f *Fake) accept(t *testing.T) {
 	for {
 		conn, err := f.listener.Accept()
 		if err != nil {
 			return
 		}
-		go f.handle(conn)
+		go f.handle(t, conn)
 	}
 }
 
 // handle answers the request lines one connection carries, in the Mode the Fake was started with.
-func (f *Fake) handle(conn net.Conn) {
+func (f *Fake) handle(t *testing.T, conn net.Conn) {
 	f.mu.Lock()
 	f.conns = append(f.conns, conn)
 	f.mu.Unlock()
@@ -141,12 +144,16 @@ func (f *Fake) handle(conn net.Conn) {
 		case ModeRefuse:
 			answer = refusedLine(id)
 		case ModeClose:
-			_ = conn.Close()
+			if err := conn.Close(); err != nil && !errors.Is(err, net.ErrClosed) {
+				t.Errorf("close fake connection: %v", err)
+			}
 			return
 		case ModeAnswers:
 			reply := f.answer(line)
 			if reply.Hangup {
-				_ = conn.Close()
+				if err := conn.Close(); err != nil && !errors.Is(err, net.ErrClosed) {
+					t.Errorf("close fake connection: %v", err)
+				}
 				return
 			}
 			answer = fmt.Sprintf("{\"kind\":\"reply\",\"id\":%s,\"result\":%s}\n", id, reply.Result)

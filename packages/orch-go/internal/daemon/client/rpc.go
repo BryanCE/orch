@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"os"
@@ -58,8 +59,8 @@ func receiveResponse(conn net.Conn, timeoutMs int64, onLine func(line wire.Line)
 	finished := make(chan error, 1)
 	finish := func(err error) { once.Do(func() { finished <- err }) }
 	timer := time.AfterFunc(dialTimeout(timeoutMs), func() {
-		finish(newDaemonUnreachableError(daemonSilence{Stage: DaemonSilenceStageResponse, TimeoutMs: timeoutMs}))
-		_ = conn.Close()
+		err := error(newDaemonUnreachableError(daemonSilence{Stage: DaemonSilenceStageResponse, TimeoutMs: timeoutMs}))
+		finish(closeConn(conn, err))
 	})
 	defer timer.Stop()
 	go decodeScan(conn, func(line wire.Line) {
@@ -67,9 +68,14 @@ func receiveResponse(conn net.Conn, timeoutMs int64, onLine func(line wire.Line)
 			finish(nil)
 		}
 	}, func() { finish(errors.New("RPC connection closed")) })
-	err := <-finished
-	_ = conn.Close()
-	return err
+	return closeConn(conn, <-finished)
+}
+
+func closeConn(conn net.Conn, cause error) error {
+	if err := conn.Close(); err != nil && !errors.Is(err, net.ErrClosed) {
+		return errors.Join(cause, fmt.Errorf("close daemon connection: %w", err))
+	}
+	return cause
 }
 
 // RpcCall sends one request to the daemon and answers its result, or the error it answered with.
@@ -80,14 +86,16 @@ func RpcCall[R any](ctx context.Context, orchDir string, call wire.Call[R], time
 		return zero, err
 	}
 	const id int64 = 1
-	line, err := encodeRequestLine(id, call.Method(), call.Params())
+	params, err := wire.CallParams(call)
 	if err != nil {
-		_ = conn.Close()
-		return zero, err
+		return zero, closeConn(conn, err)
+	}
+	line, err := encodeRequestLine(id, call.Method(), params)
+	if err != nil {
+		return zero, closeConn(conn, err)
 	}
 	if _, err := io.WriteString(conn, line); err != nil {
-		_ = conn.Close()
-		return zero, err
+		return zero, closeConn(conn, err)
 	}
 	var result json.RawMessage
 	var failure error
@@ -268,7 +276,9 @@ func SubscribeEvents(ctx context.Context, orchDir string, options SubscribeOptio
 		sub.mu.Lock()
 		if sub.closed {
 			sub.mu.Unlock()
-			_ = conn.Close()
+			if err := closeConn(conn, nil); err != nil {
+				logFailure("events.subscribe-failed", err)
+			}
 			return
 		}
 		sub.conn = conn
@@ -276,20 +286,26 @@ func SubscribeEvents(ctx context.Context, orchDir string, options SubscribeOptio
 		sub.mu.Unlock()
 		ids++
 		id := ids
-		params := wire.SubscribeEventsParams{Place: place, Stream: options.Stream, Verb: options.Verb, Caller: options.Caller}
+		params, err := json.Marshal(wire.SubscribeEventsParams{Place: place, Stream: options.Stream, Verb: options.Verb, Caller: options.Caller})
+		if err != nil {
+			logFailure("events.subscribe-failed", closeConn(conn, err))
+			scheduleRetry()
+			return
+		}
 		line, err := encodeRequestLine(id, "subscribe-events", params)
 		if err == nil {
 			_, err = io.WriteString(conn, line)
 		}
 		if err != nil {
-			logFailure("events.subscribe-failed", err)
-			_ = conn.Close()
+			logFailure("events.subscribe-failed", closeConn(conn, err))
 			scheduleRetry()
 			return
 		}
 		go decodeScan(conn, func(reply wire.Line) {
 			if handle(reply, id) {
-				_ = conn.Close()
+				if err := closeConn(conn, nil); err != nil {
+					logFailure("events.subscribe-failed", err)
+				}
 			}
 		}, func() {
 			sub.mu.Lock()

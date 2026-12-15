@@ -112,7 +112,9 @@ func prepareSpec(spec *openapi3.T, specPath string, passes passSet) error {
 		return fmt.Errorf("mark the patch fields of %s: %w", specPath, err)
 	}
 	if passes.optionalStrings {
-		markOptionalStrings(spec)
+		if err := markOptionalStrings(spec); err != nil {
+			return fmt.Errorf("mark optional strings of %s: %w", specPath, err)
+		}
 	}
 	if err := markReplyResultRaw(spec); err != nil {
 		return fmt.Errorf("mark the reply result of %s: %w", specPath, err)

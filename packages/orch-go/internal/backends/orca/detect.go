@@ -22,7 +22,7 @@ func CallerOrcaPaneKey(env shared.PlexerEnv) *string {
 }
 
 // currentOrcaTerminal finds the terminal identified by the caller's pane key.
-func currentOrcaTerminal(cli orcaCli, env shared.PlexerEnv) *orcaTerminal {
+func currentOrcaTerminal(cli *cli, env shared.PlexerEnv) *orcaTerminal {
 	key := CallerOrcaPaneKey(env)
 	if key == nil {
 		return nil

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 	"os/exec"
+	"strconv"
 	"strings"
 	"time"
 
@@ -21,11 +22,11 @@ func PlexerExecOptions(timeoutMs ...int) types.ExecFileSyncOptionsWithStringEnco
 	if len(timeoutMs) > 0 {
 		timeout = timeoutMs[0]
 	}
-	encodedTimeout, _ := json.Marshal(timeout)
+	encodedTimeout := json.RawMessage(strconv.Itoa(timeout))
 	return types.ExecFileSyncOptionsWithStringEncoding{"encoding": json.RawMessage(`"utf8"`), "timeout": encodedTimeout, "stdio": json.RawMessage(`["ignore","pipe","pipe"]`)}
 }
 
-// RetryPolicyFor is the retry policy for external tools; retryable says which failures it retries, and nil retries every one.
+// RetryPolicyFor is the retry policy for external tools; retryable says which failures it retries.
 func RetryPolicyFor(retryable func(error) bool) types.RetryPolicy {
 	return types.RetryPolicy{Attempts: 4, DelayMs: 250, Backoff: 2, Retryable: retryable}
 }
@@ -48,29 +49,67 @@ func ToolOutputText(value any) string {
 	}
 }
 
-// ToolErrorDetail formats the useful detail of an external tool failure.
-func ToolErrorDetail(value any) string {
-	if record, ok := value.(map[string]any); ok {
-		var parts []string
-		if status, ok := record["status"].(float64); ok {
-			parts = append(parts, fmt.Sprintf("exit status %v", status))
+// ToolErrorRecord is the fixed set of details read from a tool failure.
+type ToolErrorRecord struct {
+	Message  types.Null[string]  `json:"message"`
+	Status   types.Null[float64] `json:"status"`
+	Stderr   types.Null[string]  `json:"stderr"`
+	Stdout   types.Null[string]  `json:"stdout"`
+	original json.RawMessage
+}
+
+// ToolErrorRecordFromJSON decodes the fixed tool error fields once.
+func ToolErrorRecordFromJSON(raw json.RawMessage) (ToolErrorRecord, error) {
+	var record ToolErrorRecord
+	if err := json.Unmarshal(raw, &record); err != nil {
+		var message string
+		if messageErr := json.Unmarshal(raw, &message); messageErr != nil {
+			return ToolErrorRecord{}, fmt.Errorf("decode tool error record: %w", err)
 		}
-		stderr := strings.TrimSpace(ToolOutputText(record["stderr"]))
-		stdout := strings.TrimSpace(ToolOutputText(record["stdout"]))
-		if stderr != "" {
-			parts = append(parts, "stderr: "+stderr)
-		}
-		if stdout != "" {
-			parts = append(parts, "stdout: "+stdout)
-		}
-		message, exists := record["message"]
-		if !exists {
-			message = record
-		}
-		parts = append(parts, ToolOutputText(message))
-		return strings.Join(parts, "; ")
+		record.Message = types.Null[string]{Set: true, Value: message}
 	}
-	return ToolOutputText(value)
+	record.original = raw
+	return record, nil
+}
+
+// ToolErrorDetail formats the useful detail of an external tool failure.
+func ToolErrorDetail(record ToolErrorRecord) string {
+	var parts []string
+	if record.Status.Set {
+		parts = append(parts, fmt.Sprintf("exit status %v", record.Status.Value))
+	}
+	if stderr := strings.TrimSpace(record.Stderr.Value); stderr != "" {
+		parts = append(parts, "stderr: "+stderr)
+	}
+	if stdout := strings.TrimSpace(record.Stdout.Value); stdout != "" {
+		parts = append(parts, "stdout: "+stdout)
+	}
+	message := record.Message.Value
+	if !record.Message.Set {
+		message = string(record.original)
+		if message == "" {
+			encoded, err := json.Marshal(record)
+			if err != nil {
+				return ""
+			}
+			message = string(encoded)
+		}
+	}
+	if message != "" {
+		parts = append(parts, message)
+	}
+	return strings.Join(parts, "; ")
+}
+
+// ToolErrorRecordFromError maps a tool error to the fields its detail formatter reads.
+func ToolErrorRecordFromError(err error) ToolErrorRecord {
+	record := ToolErrorRecord{Message: types.Null[string]{Set: true, Value: err.Error()}}
+	var exit *exec.ExitError
+	if errors.As(err, &exit) {
+		record.Status = types.Null[float64]{Set: true, Value: float64(exit.ExitCode())}
+		record.Stderr = types.Null[string]{Set: true, Value: string(exit.Stderr)}
+	}
+	return record
 }
 
 // RunTool runs an external tool command, retrying admitted failures.
@@ -78,7 +117,7 @@ type toolExecFunc func(binary string, args []string, options types.ExecFileSyncO
 
 func RunTool(binary string, args []string, policy types.RetryPolicy, options types.ExecFileSyncOptionsWithStringEncoding, executor toolExecFunc, observe func(types.ToolExecRecord), now func() time.Time, sleep func(float64)) (string, error) {
 	if policy.Attempts == 0 {
-		policy = RetryPolicyFor(nil)
+		policy = RetryPolicyFor(retry.EachError)
 	}
 	if options == nil {
 		options = PlexerExecOptions()
@@ -114,7 +153,9 @@ func RunnerExec(ctx context.Context, runner run.Runner) toolExecFunc {
 	return func(binary string, argv []string, options types.ExecFileSyncOptionsWithStringEncoding) (string, error) {
 		var timeout int
 		if encoded := options["timeout"]; len(encoded) > 0 {
-			_ = json.Unmarshal(encoded, &timeout)
+			if err := json.Unmarshal(encoded, &timeout); err != nil {
+				return "", fmt.Errorf("decode plexer timeout: %w", err)
+			}
 		}
 		commandContext, cancel := ctx, context.CancelFunc(func() {})
 		if timeout > 0 {
@@ -134,20 +175,8 @@ func RunnerExec(ctx context.Context, runner run.Runner) toolExecFunc {
 func RunnerPlexerExecutor(runner run.Runner, now func() time.Time, observe func(types.ToolExecRecord)) PlexerExecutor {
 	return func(ctx context.Context, command string, args []string, options types.ExecFileSyncOptionsWithStringEncoding, policy types.RetryPolicy) (string, error) {
 		if policy.Attempts == 0 {
-			policy = RetryPolicyFor(nil)
+			policy = RetryPolicyFor(retry.EachError)
 		}
 		return RunTool(command, args, policy, options, RunnerExec(ctx, runner), observe, now, util.Sleep)
 	}
-}
-
-// ToolErrorRecord is a failed tool run as ToolErrorDetail reads it: its message and, for a process that
-// exited, its exit status and stderr.
-func ToolErrorRecord(err error) map[string]any {
-	record := map[string]any{"message": err.Error()}
-	var exit *exec.ExitError
-	if errors.As(err, &exit) {
-		record["status"] = float64(exit.ExitCode())
-		record["stderr"] = string(exit.Stderr)
-	}
-	return record
 }

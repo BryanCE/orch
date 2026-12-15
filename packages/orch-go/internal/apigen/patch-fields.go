@@ -52,7 +52,10 @@ func markPatch(where string, property *openapi3.SchemaRef) error {
 	if !nullable {
 		return nil
 	}
-	goType, named := patchedGoType(alternative)
+	goType, named, err := patchedGoType(alternative)
+	if err != nil {
+		return fmt.Errorf("%s: %w", where, err)
+	}
 	if !named {
 		return fmt.Errorf("%s is optional and nullable, so it is written as a Patch, but its non-null value is not a string, number, integer, boolean, a component reference or an array of those, so it has no Go type name. The TypeScript shape must name it with .meta({ id })", where)
 	}
@@ -101,38 +104,45 @@ func isNullSchema(sref *openapi3.SchemaRef) bool {
 // patchedGoType is the Go type of a Patch's value, the non-null alternative of its property. It reports
 // false when the alternative has no Go type name: an inline object, an enum, a union or an inline array
 // of those.
-func patchedGoType(alternative *openapi3.SchemaRef) (string, bool) {
+func patchedGoType(alternative *openapi3.SchemaRef) (string, bool, error) {
 	if alternative.Ref != "" {
 		component, ok := strings.CutPrefix(alternative.Ref, componentPrefix)
 		if !ok {
-			return "", false
+			return "", false, nil
 		}
-		return codegen.SchemaNameToTypeName(component), true
+		return codegen.SchemaNameToTypeName(component), true, nil
 	}
 	node := alternative.Value
 	if node != nil {
-		if named, ok := node.Extensions["x-go-type"].(string); ok {
-			return named, true
+		if extension, exists := node.Extensions["x-go-type"]; exists {
+			named, ok := extension.(string)
+			if !ok {
+				return "", false, fmt.Errorf("x-go-type extension has type %T, want string", extension)
+			}
+			return named, true, nil
 		}
 	}
 	if node == nil || node.Enum != nil || node.Const != nil || len(node.AnyOf)+len(node.OneOf)+len(node.AllOf) > 0 {
-		return "", false
+		return "", false, nil
 	}
 	switch {
 	case node.Type.Is("string"):
-		return "string", true
+		return "string", true, nil
 	case node.Type.Is("number"):
-		return "float64", true
+		return "float64", true, nil
 	case node.Type.Is("integer"):
-		return "int64", true
+		return "int64", true, nil
 	case node.Type.Is("boolean"):
-		return "bool", true
+		return "bool", true, nil
 	case node.Type.Is("array") && node.Items != nil:
-		element, ok := patchedGoType(node.Items)
-		if !ok {
-			return "", false
+		element, ok, err := patchedGoType(node.Items)
+		if err != nil {
+			return "", false, err
 		}
-		return "[]" + element, true
+		if !ok {
+			return "", false, nil
+		}
+		return "[]" + element, true, nil
 	}
-	return "", false
+	return "", false, nil
 }

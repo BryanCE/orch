@@ -27,7 +27,7 @@ func DeliverTaskResult(ctx context.Context, wake *WakeSignal, db *store.Store, i
 	for index := len(attempts) - 1; index >= 0; index-- {
 		attempt := attempts[index]
 		if attempt.Outcome != nil {
-			settled = &attempt
+			settled = &attempt.TaskAttempt
 			break
 		}
 	}

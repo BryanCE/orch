@@ -25,48 +25,64 @@ func FormatTimestamp(timestamp float64, precision string) string {
 }
 
 // FormatHostOffline describes a host whose link is down.
-func FormatHostOffline(host string, lastSeen *float64) string {
+func FormatHostOffline(host string, lastSeen *float64, now float64) string {
 	if lastSeen == nil {
 		return host + " never reached"
 	}
-	return host + " offline, last seen " + FormatAge(*lastSeen) + " ago"
+	return host + " offline, last seen " + FormatAgeAt(*lastSeen, now) + " ago"
 }
 
-// FormatAge formats how long ago an instant was, coarsest unit first: 42s, 5m, 3h, 2d.
-func FormatAge(value any) string {
+// AgeValue is one JSON value shape FormatAge can read.
+type AgeValue interface {
+	isAgeValue()
+}
+
+type AgeMilliseconds float64
+type AgeInteger int
+type AgeJSONNumber json.Number
+type AgeDate string
+type AgeOther struct{}
+
+func (AgeMilliseconds) isAgeValue() {}
+func (AgeInteger) isAgeValue()      {}
+func (AgeJSONNumber) isAgeValue()   {}
+func (AgeDate) isAgeValue()         {}
+func (AgeOther) isAgeValue()        {}
+
+// FormatAge formats how long before now the instant a JSON value names was, coarsest unit first: 42s, 5m, 3h, 2d.
+// The value may be a number of milliseconds or a date string; `?` for one that names no instant.
+func FormatAge(value AgeValue, now float64) string {
 	var when float64
 	switch typed := value.(type) {
-	case float64:
-		when = typed
-	case int:
+	case AgeMilliseconds:
 		when = float64(typed)
-	case json.Number:
-		parsed, err := typed.Float64()
+	case AgeInteger:
+		when = float64(typed)
+	case AgeJSONNumber:
+		parsed, err := json.Number(typed).Float64()
 		if err != nil {
 			return "?"
 		}
 		when = parsed
-	case string:
-		parsed, ok := parseDate(typed)
+	case AgeDate:
+		parsed, ok := parseDate(string(typed))
 		if !ok {
 			return "?"
 		}
 		when = parsed
-	default:
-		encoded, err := json.Marshal(value)
-		if err != nil {
-			return "?"
-		}
-		parsed, ok := parseDate(string(encoded))
-		if !ok {
-			return "?"
-		}
-		when = parsed
+	case AgeOther:
+		return "?"
 	}
+	return FormatAgeAt(when, now)
+}
+
+// FormatAgeAt formats how long before now the instant when was, both in milliseconds: 42s, 5m, 3h, 2d.
+// `?` for a value that names no instant.
+func FormatAgeAt(when, now float64) string {
 	if math.IsNaN(when) || math.IsInf(when, 0) || math.Abs(when) > 8.64e15 {
 		return "?"
 	}
-	seconds := math.Max(0, math.Floor((float64(time.Now().UnixMilli())-when)/units.MSPerSecond))
+	seconds := math.Max(0, math.Floor((now-when)/units.MSPerSecond))
 	switch {
 	case seconds < units.SecondsPerMinute:
 		return strconv.FormatFloat(seconds, 'f', 0, 64) + "s"

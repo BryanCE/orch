@@ -23,10 +23,18 @@ func TestRepairParity(t *testing.T) {
 			case "repairReducer":
 				state := parity.Arg[types.RepairState](t, call, 0)
 				action := parity.Arg[types.RepairAction](t, call, 1)
-				parity.Same(t, call, RepairReducer(state, action))
+				got, err := RepairReducer(state, action)
+				if err != nil {
+					t.Fatal(err)
+				}
+				parity.Same(t, call, got)
 			case "plannedRepairs":
 				state := parity.Arg[types.RepairState](t, call, 0)
-				parity.Same(t, call, PlannedRepairs(state))
+				got, err := PlannedRepairs(state)
+				if err != nil {
+					t.Fatal(err)
+				}
+				parity.Same(t, call, got)
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}

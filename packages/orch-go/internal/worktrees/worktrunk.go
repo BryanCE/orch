@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
@@ -41,8 +42,8 @@ func runnable(getenv func(string) string, argv []string) bool {
 		_, err := os.Stat(binary)
 		return err == nil
 	}
-	found := util.BinaryPath(getenv, binary, runtime.GOOS)
-	return found != "" && !windowsTerminal.MatchString(found)
+	found, exists := util.BinaryPath(getenv, binary, runtime.GOOS)
+	return exists && !windowsTerminal.MatchString(found)
 }
 
 // installedCommand is how to run worktrunk: its own override, else the first configured entry that resolves.
@@ -126,7 +127,7 @@ func (p *worktrunkProvider) worktrunk(directory string, args ...string) (string,
 }
 
 // ID is the provider's identity.
-func (p *worktrunkProvider) ID() types.WorktreeProviderId { return types.WorktreeProviderIdWorktrunk }
+func (p *worktrunkProvider) ID() types.WorktreeProviderId { return orchd.Worktrunk }
 
 // RepositoryDirectory is nil: worktrunk picks the directory itself.
 func (p *worktrunkProvider) RepositoryDirectory() *string { return nil }
@@ -167,17 +168,30 @@ func (p *worktrunkProvider) merge(request types.WorktreeLandRequest) (bool, erro
 
 // Land puts the branch's commits on the base. Refusing leaves both branches as they were.
 func (p *worktrunkProvider) Land(request types.WorktreeLandRequest) (types.WorktreeLanding, error) {
-	rebased, err := p.merge(request)
-	if err != nil {
-		// Worktrunk stops mid-rebase on a conflict and leaves that in the worktree.
-		timeout := p.config.TimeoutMs
-		_, _ = p.exec("git", []string{"-C", request.Worktree, "rebase", "--abort"}, &timeout)
-		return "", fmt.Errorf("Could not land %s on %s; both branches were left untouched. Resolve conflicts and retry, or reject with feedback. Details: %s", request.Branch, request.Base, trimmedMessage(err))
-	}
-	if rebased {
-		return types.WorktreeLandingRebase, nil
-	}
-	return types.WorktreeLandingFastForward, nil
+	return landWithAbort(
+		func() (types.WorktreeLanding, error) {
+			rebased, err := p.merge(request)
+			if err != nil {
+				return "", err
+			}
+			if rebased {
+				return types.WorktreeLandingRebase, nil
+			}
+			return types.WorktreeLandingFastForward, nil
+		},
+		func() error {
+			// Worktrunk stops mid-rebase on a conflict and leaves that in the worktree.
+			timeout := p.config.TimeoutMs
+			output, err := p.exec("git", []string{"-C", request.Worktree, "rebase", "--abort"}, &timeout)
+			if err != nil && output != "" {
+				return fmt.Errorf("%w: %s", err, output)
+			}
+			return err
+		},
+		func(err error) string {
+			return fmt.Sprintf("Could not land %s on %s; both branches were left untouched. Resolve conflicts and retry, or reject with feedback. Details: %s", request.Branch, request.Base, trimmedMessage(err))
+		},
+	)
 }
 
 // Remove removes the worktree and its branch, in the foreground. A discard also forces both.

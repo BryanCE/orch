@@ -8,6 +8,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 	settingsroot "github.com/BryanCE/orch/packages/orch-go/internal/settings"
+	"github.com/BryanCE/orch/packages/orch-go/internal/tui"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -31,8 +32,11 @@ type pickOutcome struct {
 
 func initialPick(kind sinksKind, draft types.SettingValue) sinkPick {
 	pick := sinkPick{Checked: []string{}, Values: map[string]string{}, States: map[string][]string{}, Cursor: 0}
-	sinks, ok := draft.(types.SinksValue)
-	if !ok || sinks.Tree.Kind != schema.Array {
+	sinks, isSinks := draft.(types.SinksValue)
+	if !isSinks {
+		return pick
+	}
+	if sinks.Tree.Kind != schema.Array {
 		return pick
 	}
 	for _, row := range sinks.Tree.Items {
@@ -137,9 +141,9 @@ func pickSinks(ctx context.Context, session *Session, kind sinksKind, pick *sink
 	clearScreen(session.Terminal)
 	outcome := pickOutcome{Done: "save"}
 	drawer := &frameDrawer{session: session, keybar: settingsroot.SinksKeybar}
-	cancelled, err := runPrompt(ctx, session.Terminal, func() string {
+	cancelled, err := runObservedPrompt(ctx, session.Terminal, func() string {
 		return drawer.frame(settingsroot.MultiOverlay(kind.Choices, pick.Cursor, pick.Checked, sinkNotes(kind, *pick)))
-	}, func(key Key) promptAction {
+	}, tui.IgnoreKey, func(key Key) promptAction {
 		if key.Name == "return" {
 			return promptSubmit
 		}

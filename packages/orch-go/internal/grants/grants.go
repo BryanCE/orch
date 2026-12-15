@@ -89,8 +89,8 @@ func (g storeGuard) Approve(context.Context, string) (float64, error) {
 func (g storeGuard) Deny(context.Context, string) error {
 	return refusalError("denial is not available")
 }
-func (g storeGuard) Challenge(context.Context, string) (orchd.GrantChallengeResult, error) {
-	return orchd.GrantChallengeResult{}, refusalError("signing is not available")
+func (g storeGuard) Challenge(context.Context, string) (types.GuardChallenge, error) {
+	return types.GuardChallenge{}, refusalError("signing is not available")
 }
 func (g storeGuard) ApproveSigned(context.Context, string, string, string) (float64, error) {
 	return 0, refusalError("signing is not available")

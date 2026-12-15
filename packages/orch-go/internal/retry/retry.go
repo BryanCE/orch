@@ -15,6 +15,9 @@ type Options[T any] struct {
 	RetryOnResult func(T) bool
 }
 
+// EachError says every error is retryable.
+func EachError(error) bool { return true }
+
 func waitMs(policy types.RetryPolicy, attempt int64) float64 {
 	return float64(policy.DelayMs) * pow(policy.Backoff, attempt)
 }
@@ -27,14 +30,14 @@ func pow(value float64, exponent int64) float64 {
 	return result
 }
 
-func exhausted(label string, policy types.RetryPolicy, last any) error {
+func exhausted(label string, policy types.RetryPolicy, last error) error {
 	return fmt.Errorf("%s failed after %d attempts: %s", label, policy.Attempts, util.ErrorMessage(last))
 }
 
 // RetryingSync reattempts a synchronous operation until it succeeds or the policy runs out, then returns an error.
 func RetryingSync[T any](label string, operation func() (T, error), policy types.RetryPolicy, options Options[T]) (T, error) {
 	var zero T
-	var last any
+	var last error
 	sleep := options.Sleep
 	if sleep == nil {
 		sleep = func(ms float64) {
@@ -51,7 +54,7 @@ func RetryingSync[T any](label string, operation func() (T, error), policy types
 			}
 		} else {
 			last = err
-			if policy.Retryable != nil && !policy.Retryable(err) {
+			if !policy.Retryable(err) {
 				return zero, err
 			}
 			if attempt < policy.Attempts-1 {

@@ -10,13 +10,14 @@ import (
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 type restRequest struct {
 	Verb    string            `json:"verb"`
 	Target  string            `json:"target"`
 	Headers map[string]string `json:"headers"`
-	Body    *string           `json:"body"`
+	Body    types.Null[string] `json:"body"`
 }
 
 // restField is one member of the params object, in the order the object gave it.
@@ -27,26 +28,22 @@ type restField struct {
 
 // restFields reads the members of a JSON object in order. A params value that is a json.RawMessage is
 // read as it is, so the order and text of every member survive; any other value is marshalled first.
-func restFields(params any) ([]restField, bool) {
-	var data []byte
-	if raw, ok := params.(json.RawMessage); ok {
-		data = raw
-	} else {
-		b, err := json.Marshal(params)
-		if err != nil {
-			return nil, false
-		}
-		data = b
-	}
-	dec := json.NewDecoder(bytes.NewReader(data))
+func restFields(params json.RawMessage) ([]restField, bool) {
+	dec := json.NewDecoder(bytes.NewReader(params))
 	if token, err := dec.Token(); err != nil || token != json.Delim('{') {
 		return nil, false
 	}
 	var fields []restField
 	for dec.More() {
 		token, err := dec.Token()
-		key, isKey := token.(string)
-		if err != nil || !isKey {
+		if err != nil {
+			return nil, false
+		}
+		var key string
+		switch value := token.(type) {
+		case string:
+			key = value
+		default:
 			return nil, false
 		}
 		var raw json.RawMessage
@@ -71,7 +68,7 @@ func compactJSON(raw json.RawMessage) string {
 }
 
 // restRequestFor builds the HTTP request that calls one method over REST.
-func restRequestFor(method string, params any, route Route) (restRequest, error) {
+func restRequestFor(method string, params json.RawMessage, route Route) (restRequest, error) {
 	var rest []restField
 	if params != nil {
 		fields, ok := restFields(params)
@@ -136,7 +133,7 @@ func restRequestFor(method string, params any, route Route) (restRequest, error)
 		if len(query) != 0 {
 			target += "?" + strings.Join(query, "&")
 		}
-		return restRequest{route.Verb, target, headers, nil}, nil
+		return restRequest{route.Verb, target, headers, types.Null[string]{}}, nil
 	}
 	headers["content-type"] = orchd.ContentTypesJSON
 	members := make([]string, len(rest))
@@ -148,7 +145,7 @@ func restRequestFor(method string, params any, route Route) (restRequest, error)
 		members[i] = string(key) + ":" + compactJSON(field.raw)
 	}
 	body := "{" + strings.Join(members, ",") + "}"
-	return restRequest{route.Verb, path, headers, &body}, nil
+	return restRequest{route.Verb, path, headers, types.Null[string]{Set: true, Value: body}}, nil
 }
 
 // queryValueText is how JavaScript's String() writes one JSON value: a list joins its members with commas, an object is "[object Object]".

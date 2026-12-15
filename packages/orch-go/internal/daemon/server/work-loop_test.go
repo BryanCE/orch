@@ -113,10 +113,32 @@ func TestReaskQuestionsForgetsAnAnsweredQuestion(t *testing.T) {
 	}
 }
 
+func TestRunWorkLoopPassesWakeContextAndTick(t *testing.T) {
+	ctx := context.Background()
+	signal := context.WithValue(ctx, struct{}{}, "signal")
+	var called bool
+	err := waitForWork(ctx, signal, 25, func(gotContext context.Context, tickMs int64) error {
+		called = true
+		if gotContext != signal {
+			t.Fatal("wake did not receive the signal context")
+		}
+		if tickMs != 25 {
+			t.Fatalf("wake tick = %d, want 25", tickMs)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !called {
+		t.Fatal("wake was not called")
+	}
+}
+
 func TestRunWorkLoopReturnsAtOnceWhenTheWorkWasToldToStop(t *testing.T) {
 	ctx, stop := context.WithCancel(context.Background())
 	stop()
-	if err := RunWorkLoop(ctx, &DaemonState{}, types.WorkOptions{}); err != nil {
+	if err := RunWorkLoop(ctx, &DaemonState{}, types.WorkOptions{}, func(context.Context, int64) error { return nil }); err != nil {
 		t.Fatal(err)
 	}
 }

@@ -16,6 +16,10 @@ func Handle(t *testing.T, dir string) *store.Handle {
 	if err != nil {
 		t.Fatalf("open store handle: %v", err)
 	}
-	t.Cleanup(func() { _ = handle.Close() })
+	t.Cleanup(func() {
+		if err := handle.Close(); err != nil {
+			t.Errorf("close store handle: %v", err)
+		}
+	})
 	return handle
 }

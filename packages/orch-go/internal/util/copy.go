@@ -57,8 +57,7 @@ func CopyFile(source, destination string, mode fs.FileMode) (err error) {
 		return err
 	}
 	if _, err := io.Copy(out, in); err != nil {
-		_ = out.Close()
-		return err
+		return errors.Join(err, out.Close())
 	}
 	return out.Close()
 }

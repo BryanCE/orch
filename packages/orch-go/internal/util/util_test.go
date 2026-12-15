@@ -2,6 +2,7 @@ package util
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"regexp"
 	"runtime"
@@ -9,6 +10,8 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/buildstamp"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 )
 
 // stampPackage sets the build stamp for one test and restores the previous stamp when the test ends.
@@ -54,7 +57,7 @@ func TestParity(t *testing.T) {
 		case "collapse":
 			parity.Same(t, call, Collapse(parity.Arg[string](t, call, 0)))
 		case "errorMessage":
-			parity.Same(t, call, ErrorMessage(parity.Arg[any](t, call, 0)))
+			parity.Same(t, call, ErrorMessage(errors.New(parity.Arg[string](t, call, 0))))
 		case "errnoCode":
 			var value map[string]any
 			if err := json.Unmarshal(call.Args[0], &value); err != nil {
@@ -62,11 +65,15 @@ func TestParity(t *testing.T) {
 			}
 			parity.Same(t, call, value["code"])
 		case "valueAtPath":
-			var root any
+			var root orchd.JsonValue
 			if err := json.Unmarshal(call.Args[0], &root); err != nil {
 				t.Fatal(err)
 			}
-			parity.Same(t, call, ValueAtPath(root, []any{"nested", 1}))
+			value, ok := orchjson.ValueAt(root, orchjson.Key("nested"), orchjson.Index(1))
+			if !ok {
+				t.Fatal("value at path is absent")
+			}
+			parity.Same(t, call, value)
 		case "definedEnv":
 			var values map[string]*string
 			if err := json.Unmarshal(call.Args[0], &values); err != nil {
@@ -74,12 +81,22 @@ func TestParity(t *testing.T) {
 			}
 			parity.Same(t, call, DefinedEnv(values))
 		case "optionalString":
-			parity.Same(t, call, OptionalString(parity.Arg[any](t, call, 0)))
+			var value orchd.JsonValue
+			if err := json.Unmarshal(call.Args[0], &value); err != nil {
+				t.Fatal(err)
+			}
+			parity.Same(t, call, OptionalString(value))
 		case "countOf":
 			parity.Same(t, call, CountOf(parity.Arg[float64](t, call, 0), parity.Arg[string](t, call, 1)))
 		case "binaryPath":
 			getenv := func(key string) string { return os.Getenv(key) }
-			parity.Same(t, call, BinaryPath(getenv, parity.Arg[string](t, call, 0), runtime.GOOS))
+			path, found := BinaryPath(getenv, parity.Arg[string](t, call, 0), runtime.GOOS)
+			if found {
+				parity.Same(t, call, &path)
+			} else {
+				var absent *string
+				parity.Same(t, call, absent)
+			}
 		case "sessionFilePath":
 			parity.Same(t, call, SessionFilePath(parity.ArgText(t, call, 0)))
 		default:

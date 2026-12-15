@@ -1,6 +1,7 @@
 package verbs
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -35,7 +36,11 @@ func TestWriteEmptyOrJson(t *testing.T) {
 		t.Fatalf("rows, json: %q", out.String())
 	}
 	out.Reset()
-	if !writeEmptyOrJson([]string{"a"}, true, "none", map[string]int{"n": 1}) || out.String() != "{\n  \"n\": 1\n}\n" {
+	jsonValue, err := json.Marshal(map[string]int{"n": 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !writeEmptyOrJson([]string{"a"}, true, "none", jsonValue) || out.String() != "{\n  \"n\": 1\n}\n" {
 		t.Fatalf("rows, given json value: %q", out.String())
 	}
 }

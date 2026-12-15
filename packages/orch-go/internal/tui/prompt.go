@@ -382,11 +382,7 @@ func Input(ctx context.Context, screen Screen, initial string, refusal func(valu
 	if cancelled {
 		return nil, nil
 	}
-	var answer any
-	if typed {
-		answer = string(line)
-	}
-	text := SubmittedText(string(line), answer)
+	text := string(line)
 	return &text, nil
 }
 

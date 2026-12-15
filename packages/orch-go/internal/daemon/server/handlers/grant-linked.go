@@ -40,7 +40,7 @@ func linkedRequests(ctx context.Context, state *server.DaemonState) ([]linkedReq
 		if err != nil {
 			return nil, err
 		}
-		answer, err := link.Call[orchd.PeerGrantsResult](ctx, hostLink, "peer-grants", orchd.PeerGrantsRequest{}, 0)
+		answer, err := link.Call(ctx, hostLink, wire.PeerGrantsCall(orchd.PeerGrantsRequest{}), 0)
 		return answer.Requests, err
 	})
 	if err != nil {
@@ -108,7 +108,7 @@ func decideOnHost(ctx context.Context, state *server.DaemonState, linked linkedR
 	if err != nil {
 		return err
 	}
-	_, err = link.Call[orchd.PeerGrantResult](ctx, hostLink, "peer-grant", orchd.PeerGrantRequest{Id: linked.Request.Id, Decided: decided}, 0)
+	_, err = link.Call(ctx, hostLink, wire.PeerGrantCall(orchd.PeerGrantRequest{Id: linked.Request.Id, Decided: decided}), 0)
 	return err
 }
 

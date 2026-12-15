@@ -60,10 +60,15 @@ func unrecognizedKeysOf(message string) []string {
 }
 
 // pathSteps is an issue's path as the keys and indexes it names, in text.
-func pathSteps(path []any) []string {
+func pathSteps(path []schema.PathStep) []string {
 	steps := make([]string, len(path))
 	for index, step := range path {
-		steps[index] = fmt.Sprint(step)
+		switch value := step.(type) {
+		case schema.PathKey:
+			steps[index] = string(value)
+		case schema.PathIndex:
+			steps[index] = fmt.Sprint(int(value))
+		}
 	}
 	return steps
 }

@@ -2,6 +2,7 @@ package pty
 
 import (
 	"bytes"
+	"errors"
 	"os"
 	"syscall"
 	"unsafe"
@@ -31,8 +32,7 @@ func openPty() (*os.File, string, error) {
 		{ioctlPtyName, uintptr(unsafe.Pointer(&name[0]))},
 	} {
 		if err := util.Ioctl(master.Fd(), call.request, call.argument); err != nil {
-			_ = master.Close()
-			return nil, "", err
+			return nil, "", errors.Join(err, master.Close())
 		}
 	}
 	if end := bytes.IndexByte(name, 0); end >= 0 {

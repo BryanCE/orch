@@ -39,18 +39,26 @@ type files struct {
 	project file
 }
 
-var loaded = sync.OnceValue(func() files {
+var loaded = sync.OnceValues(func() (files, error) {
 	document, err := schema.Decode(SchemaJSON)
 	if err != nil {
-		panic(fmt.Sprintf("fileschema: the embedded settings file schemas do not load: %v", err))
+		return files{}, fmt.Errorf("fileschema: the embedded settings file schemas do not load: %w", err)
 	}
-	return files{global: fileOf(document, "global"), project: fileOf(document, "project")}
+	global, err := fileOf(document, "global")
+	if err != nil {
+		return files{}, err
+	}
+	project, err := fileOf(document, "project")
+	if err != nil {
+		return files{}, err
+	}
+	return files{global: global, project: project}, nil
 })
 
-func fileOf(document *schema.Value, name string) file {
+func fileOf(document *schema.Value, name string) (file, error) {
 	root := document.Get(name)
 	if root == nil {
-		panic(fmt.Sprintf("fileschema: the embedded settings file schemas hold no %s schema", name))
+		return file{}, fmt.Errorf("fileschema: the embedded settings file schemas hold no %s schema", name)
 	}
 	checked := schema.New(root)
 	noFixedPath := schema.Check{Message: policy.FixedPathMessage, OK: func(command string) bool { return !policy.HasFixedPath(command) }}
@@ -61,19 +69,25 @@ func fileOf(document *schema.Value, name string) file {
 	checked.Register(checkRelativePath, schema.Check{Message: relativePathMessage, OK: func(value string) bool {
 		return isRelativePath(value, runtime.GOOS == "windows")
 	}})
-	return file{document: checked, root: root}
+	return file{document: checked, root: root}, nil
 }
 
 // Global checks the root value of settings.json and returns it as the TypeScript schema's parse
 // outputs it. The error of a value the schema rejects is a *schema.Error.
 func Global(raw []byte) ([]byte, error) {
-	schemas := loaded()
+	schemas, err := loaded()
+	if err != nil {
+		return nil, err
+	}
 	return schemas.global.document.Check(schemas.global.root, raw)
 }
 
 // Project checks the root value of a project's settings file the same way.
 func Project(raw []byte) ([]byte, error) {
-	schemas := loaded()
+	schemas, err := loaded()
+	if err != nil {
+		return nil, err
+	}
 	return schemas.project.document.Check(schemas.project.root, raw)
 }
 

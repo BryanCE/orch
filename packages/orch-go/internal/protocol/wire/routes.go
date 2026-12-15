@@ -3,6 +3,7 @@ package wire
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"net/url"
@@ -190,7 +191,7 @@ func QueryParams(fields []orchd.RouteField, search url.Values) map[string]json.R
 }
 
 // encodeQueryValue is the JSON of a string, a number, a boolean or a list of those, which marshalling cannot refuse.
-func encodeQueryValue(value any) json.RawMessage {
+func encodeQueryValue[T any](value T) json.RawMessage {
 	encoded, _ := json.Marshal(value)
 	return encoded
 }
@@ -257,7 +258,8 @@ func queryNumber(text string) (float64, bool, bool) {
 	}
 	parsed, err := strconv.ParseFloat(trimmed, 64)
 	if err != nil {
-		if numError, ok := err.(*strconv.NumError); ok && numError.Err == strconv.ErrRange {
+		var numError *strconv.NumError
+		if errors.As(err, &numError) && numError.Err == strconv.ErrRange {
 			return parsed, true, true
 		}
 		return 0, false, false

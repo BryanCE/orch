@@ -7,7 +7,11 @@ import (
 )
 
 func TestModelChoicesOfAbsentSettings(t *testing.T) {
-	if got := modelChoicesOf(nil); got != "[null,null]" {
+	got, err := modelChoicesOf(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != "[null,null]" {
 		t.Fatalf("modelChoicesOf(nil) = %s", got)
 	}
 }
@@ -15,12 +19,24 @@ func TestModelChoicesOfAbsentSettings(t *testing.T) {
 func TestModelChoicesOfFollowsTheModelSettings(t *testing.T) {
 	base := types.OrchSettings{}
 	same := types.OrchSettings{}
-	if modelChoicesOf(&base) != modelChoicesOf(&same) {
+	baseChoices, err := modelChoicesOf(&base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sameChoices, err := modelChoicesOf(&same)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if baseChoices != sameChoices {
 		t.Fatal("equal model settings gave different choices")
 	}
 	changed := types.OrchSettings{}
 	changed.Defaults.Models = map[types.AdapterId]string{types.AdapterId("pi"): "other-model"}
-	if modelChoicesOf(&base) == modelChoicesOf(&changed) {
+	changedChoices, err := modelChoicesOf(&changed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if baseChoices == changedChoices {
 		t.Fatal("a changed default model gave the same choices")
 	}
 }

@@ -104,10 +104,14 @@ func watchFile[T any](file string, opts fileWatchOptions[T]) (types.SettingsWatc
 	}
 	stop := func() {
 		mu.Lock()
-		defer mu.Unlock()
-		if !stopped {
-			stopped = true
-			_ = watcher.Close()
+		if stopped {
+			mu.Unlock()
+			return
+		}
+		stopped = true
+		mu.Unlock()
+		if err := watcher.Close(); err != nil {
+			warn(fmt.Sprintf("close settings watch: %v", err))
 		}
 	}
 	// arm moves the watch to the deepest existing directory on the way to the file. It reports false
@@ -118,13 +122,17 @@ func watchFile[T any](file string, opts fileWatchOptions[T]) (types.SettingsWatc
 			mu.Unlock()
 			return false
 		}
+		var removeErr error
 		if standing != "" {
-			_ = watcher.Remove(standing)
+			removeErr = watcher.Remove(standing)
 			standing = ""
 		}
 		deepest := deepestDirectory(filepath.Dir(target), floor)
 		if deepest == nil {
 			mu.Unlock()
+			if removeErr != nil {
+				warn(fmt.Sprintf("remove settings watch: %v", removeErr))
+			}
 			stop()
 			if opts.OnGone != nil {
 				opts.OnGone()
@@ -133,11 +141,17 @@ func watchFile[T any](file string, opts fileWatchOptions[T]) (types.SettingsWatc
 		}
 		if err := watcher.Add(*deepest); err != nil {
 			mu.Unlock()
+			if removeErr != nil {
+				warn(fmt.Sprintf("remove settings watch: %v", removeErr))
+			}
 			warn(err.Error())
 			return true
 		}
 		standing = *deepest
 		mu.Unlock()
+		if removeErr != nil {
+			warn(fmt.Sprintf("remove settings watch: %v", removeErr))
+		}
 		return true
 	}
 	moved := func() {

@@ -77,8 +77,7 @@ export function approveFor(guard: Guard, id: string, shown: string): number {
 /** The challenge for request `id`, answered as `shown`, the id the human typed. */
 export function challengeFor(guard: Guard, id: string, shown: string): ResultOf<"grant-challenge"> {
   try {
-    const challenge = guard.challenge(id);
-    return { id: shown, nonce: challenge.nonce, action: challenge.action, expiresAt: challenge.expiresAt, signer: challenge.signer };
+    return { ...guard.challenge(id), id: shown };
   } catch (error: unknown) {
     throw signingRefused(error, shown);
   }

@@ -237,7 +237,7 @@ describe("the status row of an agent held on another host", () => {
     const fleet = await rpcCall(held.near.directory, "status", { caller: held.you }, SETTINGS_DEFAULTS.daemon.request_timeout_ms);
     const row = statusRow(fleet.rows, held.key);
     const rows = scopeFleetRows(fleet.rows, { all: false, caller: { id: held.you, ceiling: null, kind: "operator" }, agentKey: undefined });
-    const table = formatStatusTable({ names: fleet.names, rows }, { all: false, host: true, callerId: held.you, columns: new Set() });
+    const table = formatStatusTable({ names: fleet.names, rows }, { all: false, host: true, callerId: held.you, columns: new Set(), now: 0 });
     return { row, table };
   }
 
@@ -281,7 +281,7 @@ describe("the status row of an agent held on another host", () => {
     // On the far orchd, the same agent names the host that asked for it.
     const there = fleetStatus(held.far.state, null);
     expect(statusRow(there.rows, held.key).askedBy).toBe(hostIdentity().name);
-    const farTable = formatStatusTable(there, { all: true, host: false, callerId: null, columns: new Set() });
+    const farTable = formatStatusTable(there, { all: true, host: false, callerId: null, columns: new Set(), now: 0 });
     expect(linesOf(farTable, held.key).under).toBe(`  spawned agent | asked for by host ${hostIdentity().name}, no spawner recorded | ${hostIdentity().name}:${held.far.orchDir} | created 0s ago`);
   });
 
@@ -313,7 +313,7 @@ describe("the status row of an agent held on another host", () => {
     // The row is history now, so the CLI shows it when asked for by name.
     const fleet = await rpcCall(held.near.directory, "status", { caller: held.you }, SETTINGS_DEFAULTS.daemon.request_timeout_ms);
     const named = scopeFleetRows(fleet.rows, { all: false, caller: { id: held.you, ceiling: null, kind: "operator" }, agentKey: held.key });
-    const table = formatStatusTable({ names: fleet.names, rows: named }, { all: false, host: true, callerId: held.you, columns: new Set() });
+    const table = formatStatusTable({ names: fleet.names, rows: named }, { all: false, host: true, callerId: held.you, columns: new Set(), now: 0 });
     expect(linesOf(table, held.key).under.endsWith(`| ended: orchd on ${hostIdentity().name} restarted, which ended the PTY it held`)).toBe(true);
   });
 });

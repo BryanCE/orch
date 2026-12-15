@@ -1,0 +1,68 @@
+[
+  {
+    "id": "compile",
+    "title": "The Go module compiles and each Go test passes",
+    "point": "internal/daemon/server/handlers: 9 callers give a struct to link.Call and link.Deliver (internal/hosts/link/link.go), which take json.RawMessage: grant-linked.go:43,111 host.go:118,203 lifecycle.go:326,825 machine.go:229 review.go:140 status.go:76. The params are encoded one time, at one point.",
+    "proof": "cd packages/orch-go && go vet ./... && go test ./..."
+  },
+  {
+    "id": "guards",
+    "title": "bun check passes: each guard finding is fixed by its pattern",
+    "point": "The edits of the last days left findings above the guard baselines, and many stale baseline lines. Each finding takes the shape of its FIX line in packages/orch-go/tools/gate/pattern.go. A baseline is pruned, never raised.",
+    "proof": "bun check"
+  },
+  {
+    "id": "json-test",
+    "title": "The JSON value test asserts the real answer",
+    "point": "internal/json/json-value_test.go: an agent replaced IsJsonValue(value) with the constant false. Read json-value.go and the TypeScript source, then put the real assertion back.",
+    "proof": "cd packages/orch-go && ! grep -n 'parity.Same(t, call, false)' internal/json/json-value_test.go"
+  },
+  {
+    "id": "handler-reply",
+    "title": "A handler reply has a type",
+    "point": "internal/apigen/method-types.go: WireFiles (:25) writes Handlers.Table() through writeHandler (:131), so types.RpcHandler returns any. The generator writes the reply type, and the reply is encoded one time.",
+    "proof": "cd packages/orch-go && ! grep -nE '^type RpcHandler .*\\(any, error\\)' internal/types/daemon.go"
+  },
+  {
+    "id": "sum-types",
+    "title": "A tagged union is a sum type",
+    "point": "internal/apigen/apigen.go: the pass sealedUnions is written and off in wired. 29 of 38 unions are one wide struct. Switch the pass on, generate, then each switch on a kind has a case for each variant.",
+    "proof": "cd packages/orch-go && grep -qE 'sealedUnions: +true' internal/apigen/apigen.go && test \"$(jq length sumswitch-baseline.json)\" -eq 0"
+  },
+  {
+    "id": "named-ids",
+    "title": "An id has its own type",
+    "point": "internal/apigen/apigen.go: the pass namedIds is written and off in wired. Switch it on and generate; hand code takes the named type from the generated field. 563 sites.",
+    "proof": "cd packages/orch-go && grep -qE 'namedIds: +true' internal/apigen/apigen.go && test \"$(jq '[.[]|select(test(\" string-id \"))|split(\" \")[2]|tonumber]|add // 0' habits-baseline.json)\" -eq 0"
+  },
+  {
+    "id": "optionals",
+    "title": "An optional is not a pointer",
+    "point": "internal/apigen/apigen.go: the passes optionalStrings and optionalContainers are written and off in wired. Switch them on and generate; hand code follows the generated field. 669 sites.",
+    "proof": "cd packages/orch-go && grep -qE 'optionalStrings: +true' internal/apigen/apigen.go && test \"$(jq '[.[]|select(test(\" pointer-field \"))|split(\" \")[2]|tonumber]|add // 0' habits-baseline.json)\" -eq 0"
+  },
+  {
+    "id": "store-statement",
+    "title": "The store has one statement value",
+    "point": "internal/store: a SQL text and its values travel apart (query string, args []any). One statement value, built by stmt(text, values...), and one named row reader. agent-view.go readLocations still builds var args []any.",
+    "proof": "cd packages/orch-go && test \"$(jq '[.[]|select(startswith(\"internal/store any \"))|split(\" \")[2]|tonumber]|add // 0' habits-baseline.json)\" -le 6"
+  },
+  {
+    "id": "settings-registry",
+    "title": "The settings registry is a value that the root builds",
+    "point": "internal/settings: package-level tables with panic (schema-tree.go, unknown-keys.go, SettingsDefaults, SettingSpec.Read, SettingsManager.Text). One registry value, built at the composition root with an error return, and passed in.",
+    "proof": "cd packages/orch-go && test \"$(jq '[.[]|select(test(\"^internal/settings.* panic \"))]|length' habits-baseline.json)\" -eq 0"
+  },
+  {
+    "id": "clock",
+    "title": "One clock comes from the root",
+    "point": "Logic reads the clock itself as a float of milliseconds, two ways, in many files. One now function, built at the composition root (cmd/orch, cmd/orchd) and passed in.",
+    "proof": "cd packages/orch-go && test \"$(grep -rnE 'float64\\(time\\.Now\\(\\)' internal --include=*.go | grep -v _test.go | wc -l)\" -le 1"
+  },
+  {
+    "id": "any",
+    "title": "No any where a type exists",
+    "point": "The causes are the rows of the table in go-port/todo.md, Chunk 2, step 2a: JSON of any shape, a value that only reaches the encoder, a record with fixed keys, one of a few known types. One piece per row, each at its one point.",
+    "proof": "cd packages/orch-go && test \"$(jq '[.[]|select(test(\" any \"))|split(\" \")[2]|tonumber]|add // 0' habits-baseline.json)\" -le 18"
+  }
+]

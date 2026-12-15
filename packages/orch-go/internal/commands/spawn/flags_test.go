@@ -64,12 +64,12 @@ func TestResolveWorktreeIntent(t *testing.T) {
 	if intent, err := ResolveWorktreeIntent(flags.At, WorktreeFlags{}, settings); err != nil || intent != nil {
 		t.Fatalf("intent = %v, %v", intent, err)
 	}
-	settings.Worktrees.Provider = types.WorktreeProviderIdWorktrunk
-	if intent, err := ResolveWorktreeIntent(flags.At, WorktreeFlags{Wanted: true}, settings); err != nil || intent == nil || intent.Provider != types.WorktreeProviderIdWorktrunk {
+	settings.Worktrees.Provider = orchd.Worktrunk
+	if intent, err := ResolveWorktreeIntent(flags.At, WorktreeFlags{Wanted: true}, settings); err != nil || intent == nil || intent.Provider != orchd.Worktrunk {
 		t.Fatalf("intent = %v, %v", intent, err)
 	}
 	git := "git"
-	if intent, err := ResolveWorktreeIntent(flags.At, WorktreeFlags{Provider: &git}, settings); err != nil || intent == nil || intent.Provider != types.WorktreeProviderIdGit {
+	if intent, err := ResolveWorktreeIntent(flags.At, WorktreeFlags{Provider: &git}, settings); err != nil || intent == nil || intent.Provider != orchd.Git {
 		t.Fatalf("intent = %v, %v", intent, err)
 	}
 	bad := "svn"

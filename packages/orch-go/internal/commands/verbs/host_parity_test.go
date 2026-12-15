@@ -8,7 +8,7 @@ import (
 )
 
 func TestFormatHostsTableParity(t *testing.T) {
-	for _, call := range parity.Calls(t, "scripts/parity/commands/host.ts") {
+	for _, call := range parity.LiveCalls(t, "scripts/parity/commands/host.ts") {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {
 			case "formatHostsTable":

@@ -14,7 +14,6 @@ import (
 	"strings"
 	"unicode/utf16"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/agentstate"
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
@@ -565,19 +564,9 @@ func settingsSkills(ctx context.Context, services types.DaemonClient, session *c
 }
 
 // fieldNames are the names of the config fields a notifier declares.
-func fieldNames(fields any) []string {
-	encoded, err := json.Marshal(fields)
-	if err != nil {
-		return nil
-	}
-	var declared []struct {
-		Name string `json:"name"`
-	}
-	if json.Unmarshal(encoded, &declared) != nil {
-		return nil
-	}
-	names := make([]string, len(declared))
-	for index, field := range declared {
+func fieldNames(fields []orchd.NotifierField) []string {
+	names := make([]string, len(fields))
+	for index, field := range fields {
 		names[index] = field.Name
 	}
 	return names
@@ -625,7 +614,7 @@ func readNotifyStates(flag *string) ([]orchd.AgentState, error) {
 	valid := []orchd.AgentState{}
 	unsupported := false
 	for _, state := range states {
-		if agentstate.IsAgentState(orchd.AgentState(state)) {
+		if orchd.AgentState(state).Valid() {
 			valid = append(valid, orchd.AgentState(state))
 		} else {
 			unsupported = true
@@ -1084,18 +1073,36 @@ type provenanceRow struct {
 	AgentWritable bool
 }
 
+func projectHasValue(values map[string]json.RawMessage, path []string) bool {
+	if len(path) == 0 {
+		return false
+	}
+	value, found := values[path[0]]
+	for _, key := range path[1:] {
+		if !found {
+			return false
+		}
+		var object map[string]json.RawMessage
+		if err := json.Unmarshal(value, &object); err != nil {
+			return false
+		}
+		value, found = object[key]
+	}
+	return found
+}
+
 func collectSettingsProvenance(session *commands.SettingsSession, current types.OrchSettings, project types.ProjectSettings) []provenanceRow {
 	// One model row per installed harness: each names models in its own vocabulary,
 	// so there is no single "the model" to report.
 	modelRows := make([]provenanceRow, 0, len(current.Enabled.Adapters))
 	for _, harness := range current.Enabled.Adapters {
-		var installed *any
-		if model, ok := current.Defaults.Models[harness]; ok {
-			held := any(model)
-			installed = &held
+		model := "(none)"
+		source := types.SettingSourceDefault
+		if installed, ok := current.Defaults.Models[harness]; ok {
+			model = installed
+			source = types.SettingSourceGlobal
 		}
-		resolved := settings.ResolveWithSource(settings.ResolveOptions[string]{Global: installed, Fallback: "(none)"})
-		modelRows = append(modelRows, provenanceRow{Key: fmt.Sprintf("model (%s)", harness), Value: types.TextValue(resolved.Value), Source: resolved.Source, Display: resolved.Value})
+		modelRows = append(modelRows, provenanceRow{Key: fmt.Sprintf("model (%s)", harness), Value: types.TextValue(model), Source: source, Display: model})
 	}
 
 	provenance := []provenanceRow{}
@@ -1109,11 +1116,7 @@ func collectSettingsProvenance(session *commands.SettingsSession, current types.
 		installed := hasRawSetting(session.Global, path...)
 		inProject := false
 		if project.Values != nil {
-			keys := make([]any, len(path))
-			for index, part := range path {
-				keys[index] = part
-			}
-			inProject = util.ValueAtPath(project.Values, keys) != nil
+			inProject = projectHasValue(project.Values, path)
 		}
 		source := types.SettingSourceDefault
 		if inProject {
@@ -1259,11 +1262,6 @@ func settingsRoot(ctx context.Context, services types.DaemonClient, session *com
 
 // CmdSettings is `orch settings` and every subcommand under it, then each harness file the settings build is brought in step.
 func CmdSettings(ctx context.Context, services types.Services, args []string, runner run.Runner, prompter setup.Prompter) error {
-	return runSettingsVerb(ctx, services, args, runner, prompter)
-}
-
-// runSettingsVerb runs one settings call. A bare call on a TTY opens the editor.
-func runSettingsVerb(ctx context.Context, services types.Services, args []string, runner run.Runner, prompter setup.Prompter) error {
 	mode, editing := SettingsEditorMode(args, util.IsTerminal(os.Stdin))
 	invocation, err := commands.ParseCommand("settings", args)
 	if err != nil {

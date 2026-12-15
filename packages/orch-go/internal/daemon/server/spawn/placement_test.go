@@ -83,6 +83,27 @@ func TestFindGroupInSpace(t *testing.T) {
 	}
 }
 
+type fakeWorkspaceTrust struct {
+	cwd string
+}
+
+func (f *fakeWorkspaceTrust) PreTrustWorkspace(cwd string) error {
+	f.cwd = cwd
+	return nil
+}
+
+func TestPrepareWorkspaceUsesWorkspaceTrustRole(t *testing.T) {
+	trust := &fakeWorkspaceTrust{}
+	adapter := types.AgentAdapter{WorkspaceTrust: trust}
+	workspace, err := PrepareWorkspace(Process{}, "/from", nil, "name", adapter)
+	if err != nil || workspace.Cwd != "/from" || workspace.Worktree != nil {
+		t.Fatalf("workspace = %+v, err = %v", workspace, err)
+	}
+	if trust.cwd != "/from" {
+		t.Fatalf("trusted cwd = %q, want %q", trust.cwd, "/from")
+	}
+}
+
 func TestPrepareWorkspaceWithoutWorktree(t *testing.T) {
 	workspace, err := PrepareWorkspace(Process{}, "/from", nil, "name", types.AgentAdapter{})
 	if err != nil || workspace.Cwd != "/from" || workspace.Worktree != nil {

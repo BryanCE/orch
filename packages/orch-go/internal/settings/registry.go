@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings/fileschema"
@@ -207,6 +208,27 @@ func notifyEntry(candidate *schema.Value) (types.NotifyEntry, error) {
 // parseNotifyEntry checks one notify entry against the schema that owns its shape. The file schema
 // is the one place the entry's shape is declared, so the entry is checked as the only item of the
 // notify list of an otherwise minimal settings root, and only the issues under that item count.
+func notifyEntryPath(path []schema.PathStep) bool {
+	if len(path) < 2 {
+		return false
+	}
+	switch key := path[0].(type) {
+	case schema.PathKey:
+		if key != "notify" {
+			return false
+		}
+	case schema.PathIndex:
+		return false
+	}
+	switch index := path[1].(type) {
+	case schema.PathKey:
+		return false
+	case schema.PathIndex:
+		return index == 0
+	}
+	return false
+}
+
 func parseNotifyEntry(candidate *schema.Value) (types.NotifyEntry, error) {
 	root := newSettingsRoot()
 	root.Set("runtime", textValue(string(orchd.OrchRuntimeValues[0])))
@@ -216,8 +238,7 @@ func parseNotifyEntry(candidate *schema.Value) (types.NotifyEntry, error) {
 		var invalid *schema.Error
 		if errors.As(err, &invalid) {
 			for _, issue := range invalid.Issues {
-				path := issue.Path()
-				if len(path) >= 2 && path[0] == "notify" && path[1] == 0 {
+				if notifyEntryPath(issue.Path()) {
 					return types.NotifyEntry{}, errors.New(issue.Message())
 				}
 			}
@@ -257,7 +278,11 @@ func writeNotifySinks(ctx context.Context, manager types.SettingsManager, value 
 // additive `writeSettingsNotify` cannot say.
 func WriteNotifyEntries(ctx context.Context, manager types.SettingsManager, entries []types.NotifyEntry) error {
 	copied := append([]types.NotifyEntry{}, entries...)
-	return WriteSettingsValue(ctx, manager, "notify", copied)
+	value, err := orchjson.JsonValueFrom(copied)
+	if err != nil {
+		return err
+	}
+	return WriteSettingsValue(ctx, manager, "notify", value)
 }
 
 // writeAgentWritableSettings checks the allow list against the registry, so a typo fails here and never

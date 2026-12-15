@@ -12,6 +12,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/council"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/launch"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers/self"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn/admission"
@@ -149,7 +150,7 @@ func notifyEvent(params wire.NotifyParams, host orchd.HostIdentity, asking bool)
 }
 
 // RpcHandlers is the handler of every RPC method, bound to one daemon state.
-func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
+func RpcHandlers(state *server.DaemonState, facts launch.HostFacts) (types.RpcHandlers, error) {
 	directory := state.Directory
 	services := state.Services
 	publish := func(event orchd.NotifyEvent) {
@@ -582,7 +583,7 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 	}
 
 	// The handler sets other files own are part of the table too, each under its method's name.
-	machine := handlers.MachineHandlers(state)
+	machine := handlers.MachineHandlers(state, facts)
 	typed.Doctor = machine.Doctor
 	typed.SetupPrerequisites = machine.SetupPrerequisites
 	typed.SetupInstall = machine.SetupInstall
@@ -606,13 +607,26 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 	typed.PeerQuestions = peers.PeerQuestions
 
 	table := typed.Table()
+	governanceByMethod := map[string]governance{
+		"dispatch": governedByCaller, "message": governedByCaller, "spawn": governedByCaller, "tile": governedByCaller,
+		"council-convene": governedByCaller, "council-round": governedByCaller, "council-message": governedByCaller,
+		"council-close": governedByCaller, "tab": governedByCaller, "set-model": governedByCaller,
+		"lifecycle": governedByCaller, "clear-session": governedByCaller, "abort": governedByCaller,
+		"agent-closed": governedByCaller, "adopt-agent": governedByCaller, "detach": governedByCaller,
+		"adopt": governedByCaller, "rename": governedByCaller, "reap": governedByCaller,
+		"reap-candidates": governedByCaller, "reclaim": governedByCaller, "set-handle": governedByCaller,
+		"space-create": governedByCaller, "space-rename": governedByCaller, "space-delete": governedByCaller,
+		"agent-pane": governedByCaller, "agent-worktree": governedByCaller, "grant": governedByCaller,
+		"grant-challenge": governedByCaller, "grant-signed": governedByCaller, "grant-test": governedByCaller,
+		"grant-signer-set": governedByCaller, "queue-cancel": governedByCaller, "queue-edit": governedByCaller,
+		"queue-take-on": governedByCaller, "queue-reap": governedByCaller, "queue-intake": governedByCaller,
+		"clean": governedByCaller, "update": governedByCaller,
+		"spawn-headless": governedOrPeer, "settings-read": governedOrPeer, "settings-write": governedOrPeer,
+		"skills-install": governedOrPeer, "prompt-entries": governedOrPeer,
+	}
 	for name, handler := range table {
-		switch governanceOf(name) {
-		case governedByCaller:
-			table[name] = governedAs(state, handler, false)
-		case governedOrPeer:
-			table[name] = governedAs(state, handler, true)
-		case ungoverned:
+		if governance := governanceByMethod[name]; governance != ungoverned {
+			table[name] = governedAs(state, handler, governance == governedOrPeer)
 		}
 	}
 	return table, nil
@@ -627,23 +641,6 @@ const (
 	governedOrPeer
 )
 
-// governanceOf says whether a method's params are stamped with who asked before they are decoded, and whether a
-// linked host may also ask it.
-func governanceOf(method string) governance {
-	switch method {
-	case
-		"dispatch", "message", "spawn", "tile", "council-convene", "council-round", "council-message", "council-close",
-		"tab", "set-model", "lifecycle", "clear-session", "abort", "agent-closed", "adopt-agent", "detach", "adopt",
-		"rename", "reap", "reap-candidates", "reclaim", "set-handle", "space-create", "space-rename", "space-delete",
-		"agent-pane", "agent-worktree", "grant", "grant-challenge", "grant-signed", "grant-test", "grant-signer-set",
-		"queue-cancel", "queue-edit", "queue-take-on", "queue-reap", "queue-intake", "clean", "update":
-		return governedByCaller
-	case
-		"spawn-headless", "settings-read", "settings-write", "skills-install", "prompt-entries":
-		return governedOrPeer
-	}
-	return ungoverned
-}
 
 // governedAs wraps a handler so it is stamped with who asked, or lets a linked host's request through.
 func governedAs(state *server.DaemonState, handler types.RpcHandler, orPeer bool) types.RpcHandler {

@@ -2,6 +2,7 @@ package tui
 
 import (
 	"bufio"
+	"fmt"
 	"io"
 	"os"
 	"strconv"
@@ -118,51 +119,59 @@ func readKey(reader *bufio.Reader) (Key, error) {
 		if r == utf8.RuneError && size <= 1 {
 			continue
 		}
-		if key, ok := decodeKey(reader, r); ok {
+		key, ok, err := decodeKey(reader, r)
+		if err != nil {
+			return Key{}, err
+		}
+		if ok {
 			return key, nil
 		}
 	}
 }
 
 // decodeKey is the key r starts, reading the rest of an escape sequence from reader.
-func decodeKey(reader *bufio.Reader, r rune) (Key, bool) {
+func decodeKey(reader *bufio.Reader, r rune) (Key, bool, error) {
 	switch {
 	case r == keyEscape:
 		return escapeKey(reader)
 	case r == keyReturn || r == keyLineFeed:
-		return Key{Name: "return"}, true
+		return Key{Name: "return"}, true, nil
 	case r == keyTab:
-		return Key{Name: "tab"}, true
+		return Key{Name: "tab"}, true, nil
 	case r == keyDelete || r == keyBackspace:
-		return Key{Name: "backspace"}, true
+		return Key{Name: "backspace"}, true, nil
 	case r == ' ':
-		return Key{Name: "space", Char: " "}, true
+		return Key{Name: "space", Char: " "}, true, nil
 	case r >= keyCtrlA && r <= keyCtrlZ:
-		return Key{Name: "ctrl+" + string(rune('a'+r-keyCtrlA))}, true
+		return Key{Name: "ctrl+" + string(rune('a'+r-keyCtrlA))}, true, nil
 	case r < firstText || (r >= keyDelete && r <= lastC1):
-		return Key{}, false
+		return Key{}, false, nil
 	}
-	return Key{Char: string(r)}, true
+	return Key{Char: string(r)}, true, nil
 }
 
 // escapeKey is the key an escape byte starts: escape alone, or the key a CSI or SS3 sequence names.
 // A sequence arrives in one read, so an escape with nothing buffered behind it is the escape key.
-func escapeKey(reader *bufio.Reader) (Key, bool) {
+func escapeKey(reader *bufio.Reader) (Key, bool, error) {
 	if reader.Buffered() == 0 {
-		return Key{Name: "escape"}, true
+		return Key{Name: "escape"}, true, nil
 	}
 	next, err := reader.ReadByte()
 	if err != nil {
-		return Key{Name: "escape"}, true
+		return Key{Name: "escape"}, true, nil
 	}
 	switch next {
 	case '[':
-		return csiKey(reader)
+		key, ok := csiKey(reader)
+		return key, ok, nil
 	case 'O':
-		return ss3Key(reader)
+		key, ok := ss3Key(reader)
+		return key, ok, nil
 	}
-	_ = reader.UnreadByte()
-	return Key{Name: "escape"}, true
+	if err := reader.UnreadByte(); err != nil {
+		return Key{}, false, fmt.Errorf("restore byte after escape: %w", err)
+	}
+	return Key{Name: "escape"}, true, nil
 }
 
 // csiKey reads a control sequence to its final byte and names the key it stands for.

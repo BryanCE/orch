@@ -15,15 +15,15 @@ import (
 
 // CliCacheEntry is a cached CLI response and the time it was recorded.
 type CliCacheEntry struct {
-	At    float64 `json:"at"`
-	Value any     `json:"value"`
+	At    float64         `json:"at"`
+	Value json.RawMessage `json:"value"`
 }
 
 // cliCacheLookup is either a cache hit or a cache miss.
 type cliCacheLookup struct {
-	Kind  string `json:"kind"`
-	Key   string `json:"key"`
-	Value any    `json:"value,omitempty"`
+	Kind  string          `json:"kind"`
+	Key   string          `json:"key"`
+	Value json.RawMessage `json:"value,omitempty"`
 }
 
 // findFreshCacheEntry finds a cached response younger than ttlMs.
@@ -40,8 +40,7 @@ func findFreshCacheEntry(now float64, cache map[string]CliCacheEntry, args []str
 func CachedRead(cache map[string]CliCacheEntry, now func() time.Time, args []string, read func() (json.RawMessage, error)) (json.RawMessage, error) {
 	lookup := findFreshCacheEntry(float64(now().UnixMilli()), cache, args, float64(PlexerListCacheMs))
 	if lookup.Kind == "hit" {
-		cached, _ := lookup.Value.(json.RawMessage)
-		return cached, nil
+		return lookup.Value, nil
 	}
 	value, err := read()
 	if err != nil {
@@ -86,21 +85,17 @@ func GoneHandle[E error](deliver func() error, handle, plexer string, gone map[s
 func RunPlexer(ctx context.Context, executor PlexerExecutor, binary, label string, args []string, ms int, policy types.RetryPolicy) (string, error) {
 	output, err := executor(ctx, binary, args, PlexerExecOptions(ms), policy)
 	if err != nil {
-		return "", errors.New(BuildCommandFailure(label, args, ToolErrorDetail(ToolErrorRecord(err))))
+		return "", errors.New(BuildCommandFailure(label, args, ToolErrorDetail(ToolErrorRecordFromError(err))))
 	}
 	return output, nil
 }
 
-// ParsePlexerJSON invokes a backend CLI's JSON reader and verifies its result type.
-func ParsePlexerJSON[T any](command string, args []string, read func() (any, error)) (T, error) {
-	var zero T
-	value, err := read()
+// ParsePlexerJSON reads a backend CLI's JSON result as its schema's type.
+func ParsePlexerJSON[T any](read func() (T, error)) (T, error) {
+	parsed, err := read()
 	if err != nil {
+		var zero T
 		return zero, err
-	}
-	parsed, ok := value.(T)
-	if !ok {
-		return zero, fmt.Errorf("%s %s answered an unexpected shape", command, strings.Join(args, " "))
 	}
 	return parsed, nil
 }
@@ -110,14 +105,12 @@ func BuildCommandFailure(command string, args []string, detail string) string {
 	return fmt.Sprintf("%s %s failed: %s", command, strings.Join(args, " "), detail)
 }
 
-// cliSchema validates a decoded value and returns its parsed value and issue messages.
-type cliSchema func(value any) (any, []string)
-
-// parseCliJson validates a CLI response and returns the parsed value, or an unexpected-shape error.
-func parseCliJson(value any, schema cliSchema, command string) (any, error) {
-	parsed, issues := schema(value)
-	if len(issues) != 0 {
-		return nil, fmt.Errorf("%s answered an unexpected shape: %s", command, strings.Join(issues, ", "))
+// parseCliJson validates a CLI response as T, or returns an unexpected-shape error.
+func parseCliJson[T any](value json.RawMessage, schema func(json.RawMessage) (T, error), command string) (T, error) {
+	parsed, err := schema(value)
+	if err != nil {
+		var zero T
+		return zero, fmt.Errorf("%s answered an unexpected shape: %w", command, err)
 	}
 	return parsed, nil
 }

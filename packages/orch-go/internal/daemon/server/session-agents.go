@@ -486,7 +486,9 @@ func StartSessionAgent(ctx context.Context, state *DaemonState, adapter types.Ag
 		process.Release()
 		finish()
 		if setAside.current != nil {
-			_ = setAside.current.Restore()
+			if restoreErr := setAside.current.Restore(); restoreErr != nil {
+				err = errors.Join(err, fmt.Errorf("restore session log: %w", restoreErr))
+			}
 		}
 		return backends.LaunchedAgent{}, err
 	}

@@ -16,7 +16,7 @@ func TestPolicyConstantsParity(t *testing.T) {
 			case "ROLES":
 				parity.Same(t, call, []Role{RoleOrch, roleSlave})
 			case "CALLER_KINDS":
-				parity.Same(t, call, []CallerKind{CallerKindOperator, CallerKindSession, CallerKindAgent})
+				parity.Same(t, call, []CallerKind{orchd.CallerKindOperator, orchd.CallerKindSession, orchd.CallerKindAgent})
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}

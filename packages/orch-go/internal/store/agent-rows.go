@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"slices"
 
@@ -51,7 +52,7 @@ func agentRowOf(joined joinedAgent) types.AgentRow {
 	row := types.AgentRow{
 		ID: joined.agent.ID, SpawnedBy: joined.agent.SpawnedBy, RootAgentID: joined.agent.RootAgentID,
 		HarnessID: joined.agent.HarnessID, Name: joined.agent.Name, Label: joined.agent.Label,
-		Kind: types.CallerKind(joined.agent.Kind), ClaimedAt: floatPtr(joined.agent.ClaimedAt),
+		Kind: orchd.CallerKind(joined.agent.Kind), ClaimedAt: floatPtr(joined.agent.ClaimedAt),
 		SessionToken: joined.agent.SessionToken, CreatedAt: float64(joined.agent.CreatedAt),
 	}
 	if joined.ending != nil {
@@ -71,13 +72,13 @@ func agentRowsOf(joined []joinedAgent) []types.AgentRow {
 
 // rowExists reports whether a row of table has id.
 func rowExists(ctx context.Context, q queryer, table, id string) (bool, error) {
-	_, found, err := queryRow(ctx, q, "SELECT 1 FROM "+table+" WHERE id = ?", []any{id}, scanValue[int64])
+	_, found, err := queryRow(ctx, q, stmt("SELECT 1 FROM "+table+" WHERE id = ?", id), scanValue[int64])
 	return found, err
 }
 
 // agentByIDIn returns the agent with this id, or nil when the store holds none.
 func agentByIDIn(ctx context.Context, q queryer, id string) (*types.AgentRow, error) {
-	return queryRecord(ctx, q, selectAgentsQuery+" WHERE "+AgentsTable+".id = ?", []any{id}, scanJoinedAgent, func(joined joinedAgent) (types.AgentRow, error) {
+	return queryRecord(ctx, q, stmt(selectAgentsQuery+" WHERE "+AgentsTable+".id = ?", id), scanJoinedAgent, func(joined joinedAgent) (types.AgentRow, error) {
 		return agentRowOf(joined), nil
 	})
 }
@@ -88,7 +89,7 @@ func liveAgentID(ctx context.Context, q queryer, where string, args ...any) (*st
 	query := "SELECT " + AgentsTable + ".id FROM " + AgentsTable +
 		" LEFT JOIN " + AgentEndingsTable + " ON " + AgentEndingsTable + ".agent_id = " + AgentsTable + ".id" +
 		" WHERE (" + where + ") AND " + AgentEndingsTable + ".agent_id IS NULL LIMIT 1"
-	id, found, err := queryRow(ctx, q, query, args, scanValue[string])
+	id, found, err := queryRow(ctx, q, stmt(query, args...), scanValue[string])
 	if err != nil || !found {
 		return nil, err
 	}
@@ -116,7 +117,7 @@ func liveProcessAgentID(ctx context.Context, q queryer, process orchd.HostedProc
 		query += " AND " + extra
 		args = append(args, extraArgs...)
 	}
-	id, found, err := queryRow(ctx, q, query+" LIMIT 1", args, scanValue[string])
+	id, found, err := queryRow(ctx, q, stmt(query+" LIMIT 1", args...), scanValue[string])
 	if err != nil || !found {
 		return nil, err
 	}
@@ -150,12 +151,12 @@ func agentHostOf(ctx context.Context, q queryer, agentID string) (types.AgentLoc
 // named: then it is the agent it was started inside, and the store refuses to file it as the operator.
 func registeredKind(harnessID string, spawnedBy *string) (types.CallerKind, error) {
 	if harnessID != operatorHarnessID {
-		return types.CallerKindSession, nil
+		return orchd.CallerKindSession, nil
 	}
 	if spawnedBy != nil {
 		return "", fmt.Errorf("a %s process started inside agent %s is that agent; it is never filed as the operator", operatorHarnessID, *spawnedBy)
 	}
-	return types.CallerKindOperator, nil
+	return orchd.CallerKindOperator, nil
 }
 
 // insertAgentRow writes one agent row, with every column the row holds.
@@ -184,7 +185,7 @@ func (s *Store) updateAgentRow(ctx context.Context, id, set string, args ...any)
 
 // agentRowsWhere reads the agents selectAgentsQuery joins, under the clause given.
 func (s *Store) agentRowsWhere(ctx context.Context, clause string, args ...any) ([]types.AgentRow, error) {
-	joined, err := queryRows(ctx, s.db, selectAgentsQuery+clause, args, scanJoinedAgent)
+	joined, err := queryRows(ctx, s.db, stmt(selectAgentsQuery+clause, args...), scanJoinedAgent)
 	if err != nil {
 		return nil, err
 	}
@@ -213,7 +214,7 @@ func (s *Store) InsertAgent(ctx context.Context, input types.AgentInput) (types.
 func insertAgent(ctx context.Context, q queryer, input types.AgentInput) (types.AgentRow, error) {
 	root := input.ID
 	if input.SpawnedBy != nil {
-		parentRoot, found, err := queryRow(ctx, q, "SELECT root_agent_id FROM "+AgentsTable+" WHERE id = ?", []any{*input.SpawnedBy}, scanValue[string])
+		parentRoot, found, err := queryRow(ctx, q, stmt("SELECT root_agent_id FROM "+AgentsTable+" WHERE id = ?", *input.SpawnedBy), scanValue[string])
 		if err != nil {
 			return types.AgentRow{}, err
 		}
@@ -245,7 +246,7 @@ func insertAgent(ctx context.Context, q queryer, input types.AgentInput) (types.
 	}
 	row := AgentsRow{
 		ID: input.ID, SpawnedBy: input.SpawnedBy, RootAgentID: root, HarnessID: input.HarnessID,
-		Name: input.Name, Label: input.Label, Kind: string(types.CallerKindAgent), CreatedAt: createdAt,
+		Name: input.Name, Label: input.Label, Kind: string(orchd.CallerKindAgent), CreatedAt: createdAt,
 	}
 	if err := insertAgentRow(ctx, q, row); err != nil {
 		return types.AgentRow{}, err
@@ -261,7 +262,7 @@ func insertAgent(ctx context.Context, q queryer, input types.AgentInput) (types.
 func (s *Store) ClaimAgent(ctx context.Context, id, sessionToken string, now int64) (types.ClaimResult, error) {
 	var result types.ClaimResult
 	err := s.Atomically(ctx, func(ctx context.Context) error {
-		row, found, err := queryRow(ctx, s.db, "SELECT claimed_at, session_token FROM "+AgentsTable+" WHERE id = ?", []any{id}, func(scan func(dest ...any) error) (struct {
+		row, found, err := queryRow(ctx, s.db, stmt("SELECT claimed_at, session_token FROM "+AgentsTable+" WHERE id = ?", id), func(scan func(dest ...any) error) (struct {
 			claimedAt sql.NullInt64
 			token     sql.NullString
 		}, error) {
@@ -378,11 +379,9 @@ func (s *Store) AgentHost(ctx context.Context, agentID string) (types.AgentLocat
 // HostsRunningLiveAgents returns every host other than except that runs an agent this orchd has not seen end, in
 // sorted order.
 func (s *Store) HostsRunningLiveAgents(ctx context.Context, except orchd.HostId) ([]orchd.HostId, error) {
-	hostIDs, err := queryRows(ctx, s.db,
-		"SELECT DISTINCT "+AgentHostsTable+".host_id FROM "+AgentHostsTable+
+	hostIDs, err := queryRows(ctx, s.db, stmt("SELECT DISTINCT "+AgentHostsTable+".host_id FROM "+AgentHostsTable+
 			" LEFT JOIN "+AgentEndingsTable+" ON "+AgentEndingsTable+".agent_id = "+AgentHostsTable+".agent_id"+
-			" WHERE "+AgentHostsTable+".until IS NULL AND "+AgentEndingsTable+".agent_id IS NULL",
-		nil, func(scan func(dest ...any) error) (orchd.HostId, error) {
+			" WHERE "+AgentHostsTable+".until IS NULL AND "+AgentEndingsTable+".agent_id IS NULL"), func(scan func(dest ...any) error) (orchd.HostId, error) {
 			var id orchd.HostId
 			err := scan(&id)
 			return id, err
@@ -418,7 +417,7 @@ func (s *Store) OriginOf(ctx context.Context, agentID string) (*types.AgentOrigi
 
 // originOf reads the origin row of agentID, or nil when it has none.
 func originOf(ctx context.Context, q queryer, agentID string) (*types.AgentOrigin, error) {
-	return agentRecord(ctx, q, AgentOriginsTable, AgentOriginsColumns, "", agentID, ScanAgentOrigins, func(row AgentOriginsRow) (types.AgentOrigin, error) {
+	return agentRecord(ctx, q, stmt("SELECT "+AgentOriginsColumns+" FROM "+AgentOriginsTable+" WHERE agent_id = ?", agentID), ScanAgentOrigins, func(row AgentOriginsRow) (types.AgentOrigin, error) {
 		return types.AgentOrigin{AskedBy: types.HostId(row.AskedByHostID), Spawner: row.SpawnerID}, nil
 	})
 }
@@ -433,10 +432,8 @@ type askingHostRow struct {
 // AskingHostNames returns, for every agent another host's orchd asked this one to run, that host's name, else its
 // id when this store never learned the name. One read for a whole fleet.
 func (s *Store) AskingHostNames(ctx context.Context) (map[string]string, error) {
-	rows, err := queryRows(ctx, s.db,
-		"SELECT "+AgentOriginsTable+".agent_id, "+AgentOriginsTable+".asked_by_host_id, "+HostsTable+".name FROM "+AgentOriginsTable+
-			" LEFT JOIN "+HostsTable+" ON "+HostsTable+".id = "+AgentOriginsTable+".asked_by_host_id",
-		nil, func(scan func(dest ...any) error) (askingHostRow, error) {
+	rows, err := queryRows(ctx, s.db, stmt("SELECT "+AgentOriginsTable+".agent_id, "+AgentOriginsTable+".asked_by_host_id, "+HostsTable+".name FROM "+AgentOriginsTable+
+			" LEFT JOIN "+HostsTable+" ON "+HostsTable+".id = "+AgentOriginsTable+".asked_by_host_id"), func(scan func(dest ...any) error) (askingHostRow, error) {
 			var row askingHostRow
 			err := scan(&row.agentID, &row.hostID, &row.name)
 			return row, err
@@ -457,7 +454,7 @@ func (s *Store) AskingHostNames(ctx context.Context) (map[string]string, error) 
 
 // WorktreeOf returns the git worktree an agent this orchd runs works in; nil when it runs from the repo itself.
 func (s *Store) WorktreeOf(ctx context.Context, agent types.HereAgent) (*types.AgentWorktree, error) {
-	row, found, err := queryRow(ctx, s.db, "SELECT "+AgentWorktreesColumns+" FROM "+AgentWorktreesTable+" WHERE agent_id = ?", []any{string(agent.ID)}, ScanAgentWorktrees)
+	row, found, err := queryRow(ctx, s.db, stmt("SELECT "+AgentWorktreesColumns+" FROM "+AgentWorktreesTable+" WHERE agent_id = ?", string(agent.ID)), ScanAgentWorktrees)
 	if err != nil || !found {
 		return nil, err
 	}
@@ -478,7 +475,7 @@ func setProject(ctx context.Context, q queryer, agentID, path string) error {
 
 // ProjectOf returns the project directory agentID was launched for. Nil for an agent orch did not launch.
 func (s *Store) ProjectOf(ctx context.Context, agentID string) (*string, error) {
-	return agentRecord(ctx, s.db, AgentProjectsTable, AgentProjectsColumns, "", agentID, ScanAgentProjects, func(row AgentProjectsRow) (string, error) {
+	return agentRecord(ctx, s.db, stmt("SELECT "+AgentProjectsColumns+" FROM "+AgentProjectsTable+" WHERE agent_id = ?", agentID), ScanAgentProjects, func(row AgentProjectsRow) (string, error) {
 		return row.Path, nil
 	})
 }
@@ -520,20 +517,17 @@ func (s *Store) ChildrenOf(ctx context.Context, spawnedBy string) ([]types.Agent
 	return s.agentRowsWhere(ctx, " WHERE "+AgentsTable+".spawned_by = ? ORDER BY "+AgentsTable+".id", spawnedBy)
 }
 
-// IsLiveAgentIdentity reports whether value has the shape of a session identity and names an agent that has not
-// ended. value is what came off the wire, so every field is checked here.
-func (s *Store) IsLiveAgentIdentity(ctx context.Context, value any) (bool, error) {
-	record, ok := value.(map[string]any)
-	if !ok {
+// IsLiveAgentIdentity reports whether raw JSON has the shape of a session identity and names an agent that has not
+// ended. The identity is decoded at this boundary.
+func (s *Store) IsLiveAgentIdentity(ctx context.Context, raw json.RawMessage) (bool, error) {
+	var identity types.SessionAgentIdentity
+	if err := json.Unmarshal(raw, &identity); err != nil {
 		return false, nil
 	}
-	id, idOK := record["id"].(string)
-	_, labelOK := record["label"].(string)
-	kind, kindOK := record["kind"].(string)
-	if !idOK || id == "" || !labelOK || !kindOK || kind != "session" {
+	if identity.ID == "" || identity.Kind != "session" {
 		return false, nil
 	}
-	live, err := liveAgentID(ctx, s.db, AgentsTable+".id = ?", id)
+	live, err := liveAgentID(ctx, s.db, AgentsTable+".id = ?", identity.ID)
 	if err != nil {
 		return false, err
 	}
@@ -547,12 +541,11 @@ func (s *Store) AgentIDByProcess(ctx context.Context, process orchd.HostedProces
 
 // LiveProcessPids returns every pid an un-ended agent row runs as now on one host, sorted.
 func (s *Store) LiveProcessPids(ctx context.Context, hostID orchd.HostId) ([]int64, error) {
-	pids, err := queryColumn[int64](ctx, s.db,
+	pids, err := queryColumn[int64](ctx, s.db, stmt(
 		"SELECT DISTINCT "+AgentProcessesTable+".pid FROM "+AgentProcessesTable+
 			" INNER JOIN "+AgentHostsTable+" ON "+AgentHostsTable+".agent_id = "+AgentProcessesTable+".agent_id AND "+AgentHostsTable+".until IS NULL"+
 			" LEFT JOIN "+AgentEndingsTable+" ON "+AgentEndingsTable+".agent_id = "+AgentProcessesTable+".agent_id"+
-			" WHERE "+AgentHostsTable+".host_id = ? AND "+AgentProcessesTable+".until IS NULL AND "+AgentEndingsTable+".agent_id IS NULL",
-		[]any{hostID})
+			" WHERE "+AgentHostsTable+".host_id = ? AND "+AgentProcessesTable+".until IS NULL AND "+AgentEndingsTable+".agent_id IS NULL", hostID))
 	if err != nil {
 		return nil, err
 	}
@@ -734,8 +727,8 @@ func (s *Store) HostByID(ctx context.Context, id orchd.HostId) (*orchd.HostIdent
 
 // hostByID reads one registered host, or nil when it has none.
 func hostByID(ctx context.Context, q queryer, id orchd.HostId) (*orchd.HostIdentity, error) {
-	return queryRecord(ctx, q, "SELECT "+HostsColumns+" FROM "+HostsTable+" WHERE id = ?", []any{id}, ScanHosts, func(row HostsRow) (orchd.HostIdentity, error) {
-		if !host.IsHostOs(row.Os) {
+	return queryRecord(ctx, q, stmt("SELECT "+HostsColumns+" FROM "+HostsTable+" WHERE id = ?", id), ScanHosts, func(row HostsRow) (orchd.HostIdentity, error) {
+		if !host.IsHostOsName(orchd.HostOs(row.Os)) {
 			return orchd.HostIdentity{}, fmt.Errorf("host %s has an unknown os %s", id, row.Os)
 		}
 		return orchd.HostIdentity{Id: row.ID, Name: row.Name, Os: orchd.HostOs(row.Os)}, nil

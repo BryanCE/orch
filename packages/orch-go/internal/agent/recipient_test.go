@@ -16,7 +16,7 @@ func TestRecipientParity(t *testing.T) {
 			parity.Same(t, call, RecipientFromStatus(
 				parity.Arg[string](t, call, 0),
 				parity.Arg[string](t, call, 1),
-				parity.Arg[map[string]any](t, call, 2),
+				parity.Arg[RecipientStatus](t, call, 2),
 			))
 		default:
 			t.Errorf("unknown parity function %q", call.Fn)

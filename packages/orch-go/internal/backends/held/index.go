@@ -12,6 +12,7 @@ package held
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"strconv"
@@ -84,9 +85,12 @@ func requirePid(handle heldHandle) (int64, error) {
 }
 
 // keyBytes is the bytes a terminal reads for a key name a caller sends, and whether the name is a key.
+// enterKey is the byte a terminal sends for Enter.
+const enterKey = "\r"
+
 func keyBytes(name string) (string, bool) {
 	bytes, named := map[string]string{
-		"Enter":  "\r",
+		"Enter":  enterKey,
 		"Escape": "\x1b",
 		"Tab":    "\t",
 		"BSpace": "\x7f",
@@ -129,8 +133,7 @@ func (h heldInputRole) Submit(_ context.Context, handle heldHandle, text string)
 	if err := h.typeInto(handle, text); err != nil {
 		return err
 	}
-	enter, _ := keyBytes("Enter")
-	return h.typeInto(handle, enter)
+	return h.typeInto(handle, enterKey)
 }
 
 func (h heldInputRole) SendKeys(_ context.Context, handle heldHandle, keys []string) error {
@@ -434,8 +437,7 @@ func StartHeldAgent(ctx context.Context, records types.AgentRecords, holder type
 	launched, err := RecordHeld(ctx, records, recording, adapter, opts, key, pid)
 	if err != nil {
 		// An agent orch cannot record is one nothing could reach or close.
-		_ = holder.Kill(key)
-		return backends.LaunchedAgent{}, err
+		return backends.LaunchedAgent{}, errors.Join(err, holder.Kill(key))
 	}
 	return launched, nil
 }

@@ -90,14 +90,14 @@ func (s *Store) SettleQuestion(ctx context.Context, id, answer string, answeredA
 
 // QuestionByID returns one question by id, including questions that have already settled.
 func (s *Store) QuestionByID(ctx context.Context, id string) (*QuestionRow, error) {
-	return queryRecord(ctx, s.db, "SELECT "+QuestionsColumns+" FROM questions WHERE id = ? LIMIT 1", []any{id}, ScanQuestions, func(row QuestionsRow) (QuestionRow, error) {
+	return queryRecord(ctx, s.db, stmt("SELECT "+QuestionsColumns+" FROM questions WHERE id = ? LIMIT 1", id), ScanQuestions, func(row QuestionsRow) (QuestionRow, error) {
 		return *questionRow(row), nil
 	})
 }
 
 // PendingQuestion returns the oldest question this agent has open.
 func (s *Store) PendingQuestion(ctx context.Context, agentID string) (*QuestionRow, error) {
-	return agentRecord(ctx, s.db, "questions", QuestionsColumns, " AND answered_at IS NULL ORDER BY asked_at ASC, id ASC LIMIT 1", agentID, ScanQuestions, func(row QuestionsRow) (QuestionRow, error) {
+	return agentRecord(ctx, s.db, stmt("SELECT "+QuestionsColumns+" FROM questions WHERE agent_id = ? AND answered_at IS NULL ORDER BY asked_at ASC, id ASC LIMIT 1", agentID), ScanQuestions, func(row QuestionsRow) (QuestionRow, error) {
 		return *questionRow(row), nil
 	})
 }
@@ -112,7 +112,7 @@ func (s *Store) PendingQuestions(ctx context.Context) ([]PendingQuestionRow, err
 		QuestionID sql.NullString
 		Position   sql.NullInt64
 	}
-	rows, err := queryRows(ctx, s.db, "SELECT "+questionsColumnsQualified+", o.question_id, o.position, o.option_id, o.label, o.kind FROM questions q LEFT JOIN question_options o ON o.question_id = q.id WHERE q.answered_at IS NULL ORDER BY q.asked_at ASC, q.id ASC, o.position ASC", nil, func(scan func(dest ...any) error) (pendingRow, error) {
+	rows, err := queryRows(ctx, s.db, stmt("SELECT "+questionsColumnsQualified+", o.question_id, o.position, o.option_id, o.label, o.kind FROM questions q LEFT JOIN question_options o ON o.question_id = q.id WHERE q.answered_at IS NULL ORDER BY q.asked_at ASC, q.id ASC, o.position ASC"), func(scan func(dest ...any) error) (pendingRow, error) {
 		var row pendingRow
 		err := scan(&row.Question.ID, &row.Question.AgentID, &row.Question.Question, &row.Question.AskedAt, &row.Question.AnsweredAt, &row.Question.Answer, &row.QuestionID, &row.Position, &row.OptionID, &row.Label, &row.Kind)
 		return row, err
@@ -144,7 +144,7 @@ const questionsColumnsQualified = "q.id, q.agent_id, q.question, q.asked_at, q.a
 
 // QuestionOptionsOf returns the options a question was asked with, in the order the agent offered them.
 func (s *Store) QuestionOptionsOf(ctx context.Context, questionID string) ([]orchd.QuestionOption, error) {
-	rows, err := queryRows(ctx, s.db, "SELECT "+QuestionOptionsColumns+" FROM question_options WHERE question_id = ? ORDER BY position ASC", []any{questionID}, ScanQuestionOptions)
+	rows, err := queryRows(ctx, s.db, stmt("SELECT "+QuestionOptionsColumns+" FROM question_options WHERE question_id = ? ORDER BY position ASC", questionID), ScanQuestionOptions)
 	if err != nil {
 		return nil, err
 	}

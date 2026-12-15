@@ -83,12 +83,14 @@ func guardOf(state *server.DaemonState, deps Deps) func(ctx context.Context, gra
 
 // noEnvironmentRole answers a launch whose environment lacks the role it needs. That is an answer,
 // never a throw.
-func noEnvironmentRole(text string) spawnResult {
+func noEnvironmentRole(text string) (spawnResult, error) {
 	result := spawnResult{}
-	_ = result.FromEnvironmentAnswer(orchd.TileResultAnswer{
+	if err := result.FromEnvironmentAnswer(orchd.TileResultAnswer{
 		Outcome: "answer", Reason: "no-environment-role", Text: text,
-	})
-	return result
+	}); err != nil {
+		return spawnResult{}, err
+	}
+	return result, nil
 }
 
 // spawner returns who asked, from the credential the CLI sent. A launch from no caller is refused.
@@ -407,7 +409,7 @@ func launchHeadless(ctx context.Context, state *server.DaemonState, params wire.
 	if worktree != nil {
 		value := orchd.AgentWorktree{
 			Path: worktree.Path, Branch: worktree.Branch, Base: worktree.Base,
-			Provider: orchd.WorktreeProvider(worktree.Provider),
+			Provider: worktree.Provider,
 		}
 		wireWorktree = &value
 		branch = &worktree.Branch
@@ -767,9 +769,11 @@ func spawnIntoNewTab(ctx context.Context, state *server.DaemonState, deps Deps, 
 		}
 	}
 	if len(created) == 0 {
-		// best effort
-		_ = seat.groupHome.Close(ctx, group.Id)
-		return spawnResult{}, refusal.NewSpawnRefusalError("all spawns failed: " + strings.Join(append(placeFailures, failures...), "; "))
+		refusalErr := refusal.NewSpawnRefusalError("all spawns failed: " + strings.Join(append(placeFailures, failures...), "; "))
+		if err := seat.groupHome.Close(ctx, group.Id); err != nil {
+			return spawnResult{}, errors.Join(refusalErr, fmt.Errorf("close empty spawn group: %w", err))
+		}
+		return spawnResult{}, refusalErr
 	}
 	tab := label
 	if group.Label != nil {
@@ -914,7 +918,7 @@ func spawnPartition(ctx context.Context, state *server.DaemonState, deps Deps, p
 	}
 	groupLayout := backend.GroupLayout()
 	if groupLayout == nil {
-		return noEnvironmentRole("this environment does not provide group layout"), nil
+		return noEnvironmentRole("this environment does not provide group layout")
 	}
 	placement, err := placeSpawn(ctx, state, settings, backend, caller, environment, deps)
 	if err != nil {

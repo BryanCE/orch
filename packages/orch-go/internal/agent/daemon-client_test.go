@@ -18,7 +18,7 @@ import (
 
 type fakeDaemonConnection struct{ link *daemonLink }
 
-func (f fakeDaemonConnection) Request(_ context.Context, id int64, _ string, _ any) bool {
+func (f fakeDaemonConnection) Request(_ context.Context, id int64, _ string, _ json.RawMessage) bool {
 	f.link.lines <- wire.ReplyLine{Kind: orchd.ReplyLineKind("reply"), Id: &id, Result: json.RawMessage(fmt.Sprintf(`{"id":%d}`, id))}
 	return true
 }
@@ -97,7 +97,7 @@ func TestDaemonLinkCallsReturnErrorWhenConnectionClosesMidCall(t *testing.T) {
 
 type stalledDaemonConnection struct{}
 
-func (stalledDaemonConnection) Request(context.Context, int64, string, any) bool { return true }
+func (stalledDaemonConnection) Request(context.Context, int64, string, json.RawMessage) bool { return true }
 func (stalledDaemonConnection) Close()                                           {}
 
 type retryTestSettings struct{ types.SettingsManager }
@@ -112,7 +112,7 @@ type droppingLink struct {
 	refuseFirstAttach bool
 }
 
-func (l *droppingLink) Request(_ context.Context, id int64, method string, _ any) bool {
+func (l *droppingLink) Request(_ context.Context, id int64, method string, _ json.RawMessage) bool {
 	count := l.requests.Add(1)
 	if l.dropFirst && count == 1 {
 		l.closeOnce.Do(func() { l.handlers.OnClose() })

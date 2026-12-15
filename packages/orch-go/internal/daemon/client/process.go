@@ -216,7 +216,7 @@ func TerminateDaemon(pid int, graceMs int64, exitPollMs int64) {
 		return
 	}
 	attempts := max(int64(1), (graceMs+exitPollMs-1)/exitPollMs)
-	policy := types.RetryPolicy{Attempts: attempts, DelayMs: exitPollMs, Backoff: 1}
+	policy := types.RetryPolicy{Attempts: attempts, DelayMs: exitPollMs, Backoff: 1, Retryable: retry.EachError}
 	_, _ = retry.RetryingAsync(fmt.Sprintf("wait for daemon %d to exit", pid), func() (struct{}, error) {
 		if !util.PIDAlive(pid) {
 			return struct{}{}, nil

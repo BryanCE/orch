@@ -23,7 +23,7 @@ type orphanRow struct {
 
 // OpenLeaseRows returns every open lease, ordered by lease id.
 func (s *Store) OpenLeaseRows(ctx context.Context) ([]leaseRow, error) {
-	return queryRows(ctx, s.db, "SELECT agent_id, orch_id FROM "+AgentLeasesTable+" WHERE until IS NULL ORDER BY id ASC", nil, func(scan func(dest ...any) error) (leaseRow, error) {
+	return queryRows(ctx, s.db, stmt("SELECT agent_id, orch_id FROM "+AgentLeasesTable+" WHERE until IS NULL ORDER BY id ASC"), func(scan func(dest ...any) error) (leaseRow, error) {
 		var row leaseRow
 		err := scan(&row.AgentID, &row.HolderID)
 		return row, err
@@ -32,10 +32,10 @@ func (s *Store) OpenLeaseRows(ctx context.Context) ([]leaseRow, error) {
 
 // OpenEnvironmentRows returns the plexer and open handle of every agent with no ending, ordered by agent id.
 func (s *Store) OpenEnvironmentRows(ctx context.Context) ([]environmentRow, error) {
-	return queryRows(ctx, s.db, "SELECT p.agent_id, p.plexer_id, h.handle FROM "+AgentPlexersTable+" p"+
+	return queryRows(ctx, s.db, stmt("SELECT p.agent_id, p.plexer_id, h.handle FROM "+AgentPlexersTable+" p"+
 		" INNER JOIN "+AgentHandlesTable+" h ON h.agent_id = p.agent_id AND h.until IS NULL"+
 		" LEFT JOIN "+AgentEndingsTable+" e ON e.agent_id = p.agent_id"+
-		" WHERE e.agent_id IS NULL ORDER BY p.agent_id ASC", nil, scanInto(func(row *environmentRow) []any {
+		" WHERE e.agent_id IS NULL ORDER BY p.agent_id ASC"), scanInto(func(row *environmentRow) []any {
 		return []any{&row.AgentID, &row.PlexerID, &row.Handle}
 	}))
 }
@@ -43,11 +43,11 @@ func (s *Store) OpenEnvironmentRows(ctx context.Context) ([]environmentRow, erro
 // OpenOrphanRows returns every agent with an open process, no ending, no open lease and a spawner,
 // ordered by agent id.
 func (s *Store) OpenOrphanRows(ctx context.Context) ([]orphanRow, error) {
-	return queryRows(ctx, s.db, "SELECT a.id, a.spawned_by FROM "+AgentsTable+" a"+
+	return queryRows(ctx, s.db, stmt("SELECT a.id, a.spawned_by FROM "+AgentsTable+" a"+
 		" INNER JOIN "+AgentProcessesTable+" p ON p.agent_id = a.id AND p.until IS NULL"+
 		" LEFT JOIN "+AgentEndingsTable+" e ON e.agent_id = a.id"+
 		" LEFT JOIN "+AgentLeasesTable+" l ON l.agent_id = a.id AND l.until IS NULL"+
-		" WHERE e.agent_id IS NULL AND l.agent_id IS NULL AND a.spawned_by IS NOT NULL ORDER BY a.id ASC", nil, scanInto(func(row *orphanRow) []any {
+		" WHERE e.agent_id IS NULL AND l.agent_id IS NULL AND a.spawned_by IS NOT NULL ORDER BY a.id ASC"), scanInto(func(row *orphanRow) []any {
 		return []any{&row.AgentID, &row.SpawnerID}
 	}))
 }
@@ -55,5 +55,5 @@ func (s *Store) OpenOrphanRows(ctx context.Context) ([]orphanRow, error) {
 // AgentIDsByName returns the ids of every agent with that name, ended ones included, ordered by id.
 // Names carry no uniqueness, so more than one id is an answer.
 func (s *Store) AgentIDsByName(ctx context.Context, name string) ([]string, error) {
-	return queryRows(ctx, s.db, "SELECT id FROM "+AgentsTable+" WHERE name = ? ORDER BY id ASC", []any{name}, scanValue[string])
+	return queryRows(ctx, s.db, stmt("SELECT id FROM "+AgentsTable+" WHERE name = ? ORDER BY id ASC", name), scanValue[string])
 }

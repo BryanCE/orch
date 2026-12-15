@@ -10,6 +10,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
@@ -19,7 +20,7 @@ type versionCommand func(file string, timeoutMs int64) (string, error)
 var versionCache struct {
 	sync.Mutex
 	stamp   string
-	version *string
+	version types.Null[string]
 }
 
 func runClaudeVersion(file string, timeoutMs int64) (string, error) {
@@ -36,8 +37,8 @@ func contextWithTimeout(timeoutMs int64) (context.Context, context.CancelFunc) {
 
 // installedBinaryVersion returns the version `bin --version` prints, or nil when the binary is absent or prints none.
 func installedBinaryVersion(getenv func(string) string, bin, hostOS string, timeoutMs int64, run versionCommand) *string {
-	found := util.BinaryPath(getenv, bin, hostOS)
-	if found == "" {
+	found, exists := util.BinaryPath(getenv, bin, hostOS)
+	if !exists {
 		return nil
 	}
 	resolved, err := filepath.EvalSymlinks(found)
@@ -51,7 +52,10 @@ func installedBinaryVersion(getenv func(string) string, bin, hostOS string, time
 	versionCache.Lock()
 	defer versionCache.Unlock()
 	if versionCache.stamp == stamp {
-		return versionCache.version
+		if versionCache.version.Set {
+			return &versionCache.version.Value
+		}
+		return nil
 	}
 	if run == nil {
 		run = runClaudeVersion
@@ -61,6 +65,11 @@ func installedBinaryVersion(getenv func(string) string, bin, hostOS string, time
 	if err == nil {
 		version = shared.ExtractVersion(js.Trim(output))
 	}
-	versionCache.stamp, versionCache.version = stamp, version
+	versionCache.stamp = stamp
+	if version == nil {
+		versionCache.version = types.Null[string]{}
+	} else {
+		versionCache.version = types.Null[string]{Set: true, Value: *version}
+	}
 	return version
 }

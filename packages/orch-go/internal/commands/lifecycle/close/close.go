@@ -25,7 +25,7 @@ type closeTargetWire = orchd.CloseTarget
 
 // targetClosed is one target's close: whether it failed and why, and whether this close stopped it.
 type targetClosed struct {
-	Failure *string
+	Failure error
 	Stopped bool
 }
 
@@ -38,13 +38,11 @@ type closeServices = types.DaemonClient
 func closeOne(ctx context.Context, services closeServices, target closeTargetWire) targetClosed {
 	timeoutMs, err := verbs.HostCallTimeoutMs(services)
 	if err != nil {
-		failure := util.ErrorMessage(err)
-		return targetClosed{Failure: &failure}
+		return targetClosed{Failure: err}
 	}
 	closed, err := commands.CallDaemon(ctx, services, wire.AgentClosedCall(wire.AgentClosedParams{Key: target.Key}), types.WriteGovernance{}, &timeoutMs)
 	if err != nil {
-		failure := util.ErrorMessage(err)
-		return targetClosed{Failure: &failure}
+		return targetClosed{Failure: err}
 	}
 	return targetClosed{Stopped: closed.Outcome == "signalled"}
 }
@@ -78,10 +76,11 @@ func closeEachTarget(ctx context.Context, services closeServices, targets []clos
 		name := target.Name
 		result := closeOne(ctx, services, target)
 		if result.Failure != nil {
-			logger.Error("close.failed", orchlog.Text("target", target.Key), orchlog.TextOrNull("handle", handle), orchlog.Text("error", *result.Failure))
-			sweep.results = append(sweep.results, closeOutcome{Target: target.Key, Handle: handle, Outcome: "error", Error: result.Failure})
+			failure := util.ErrorMessage(result.Failure)
+			logger.Error("close.failed", orchlog.Text("target", target.Key), orchlog.TextOrNull("handle", handle), orchlog.Text("error", failure))
+			sweep.results = append(sweep.results, closeOutcome{Target: target.Key, Handle: handle, Outcome: "error", Error: &failure})
 			if !asJSON {
-				commands.Print(fmt.Sprintf("Could not close %s: %s\n", name, *result.Failure))
+				commands.Print(fmt.Sprintf("Could not close %s: %s\n", name, failure))
 			}
 			continue
 		}

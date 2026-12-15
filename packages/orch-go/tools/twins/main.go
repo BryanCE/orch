@@ -30,12 +30,57 @@ const (
 	sharedPercent = 80
 )
 
+// maxAliasDepth stops a named type that resolves back to itself, as a type parameter named like a type does.
+const maxAliasDepth = 8
+
+// kind is the JSON kind of a Go field type. kindUnknown matches every kind.
+type kind int
+
+const (
+	kindUnknown kind = iota
+	kindString
+	kindNumber
+	kindBool
+	kindArray
+	kindObject
+)
+
+// key is one JSON key of a struct, or one constant value of an enum, with the JSON kind of its field.
+type key struct {
+	name string
+	kind kind
+}
+
+// typeTable is the underlying type expression of each named type, keyed by "<dir>.<name>".
+type typeTable map[string]ast.Expr
+
+// sourceFile is one parsed non-test file and the directory it sits in.
+type sourceFile struct {
+	path string
+	dir  string
+	file *ast.File
+}
+
 // shape is one struct or enum declaration: where it is, its name, and its JSON keys or constant values,
-// sorted.
+// sorted by name.
 type shape struct {
 	dir  string
 	name string
-	keys []string
+	keys []key
+}
+
+// builtinKind is the JSON kind of a predeclared Go type name, and false for any other name.
+func builtinKind(name string) (kind, bool) {
+	switch name {
+	case "string":
+		return kindString, true
+	case "bool":
+		return kindBool, true
+	case "int", "int8", "int16", "int32", "int64", "uint", "uint8", "uint16", "uint32", "uint64",
+		"uintptr", "float32", "float64", "byte", "rune":
+		return kindNumber, true
+	}
+	return kindUnknown, false
 }
 
 // shapes is the struct and the enum declarations of a set of files.
@@ -78,7 +123,26 @@ func check(root string, baselinePath string, prune bool, out io.Writer) int {
 // shapesUnder is each struct with JSON keys and each enum under root's scanned directory, split into the
 // hand-written ones and the generated ones. Test files hold neither.
 func shapesUnder(root string) (hand, generated shapes, err error) {
-	err = filepath.WalkDir(filepath.Join(root, scanned), func(path string, entry fs.DirEntry, err error) error {
+	sources, declared, err := parseSources(root)
+	if err != nil {
+		return hand, generated, err
+	}
+	for _, source := range sources {
+		target := &generated
+		if loader.HandWritten(source.path) {
+			target = &hand
+		}
+		target.structs = append(target.structs, structsOf(source.file, source.dir, declared)...)
+		target.enums = append(target.enums, enumsOf(source.file, source.dir)...)
+	}
+	return hand, generated, nil
+}
+
+// parseSources is every non-test file under root's scanned directory, and the named types they declare.
+func parseSources(root string) ([]sourceFile, typeTable, error) {
+	sources := []sourceFile{}
+	declared := typeTable{}
+	err := filepath.WalkDir(filepath.Join(root, scanned), func(path string, entry fs.DirEntry, err error) error {
 		if err != nil || entry.IsDir() || !strings.HasSuffix(path, ".go") || loader.IsTest(path) {
 			return err
 		}
@@ -90,18 +154,28 @@ func shapesUnder(root string) (hand, generated shapes, err error) {
 		if err != nil {
 			return err
 		}
-		target := &generated
-		if loader.HandWritten(path) {
-			target = &hand
-		}
-		target.structs = append(target.structs, structsOf(parsed, dir)...)
-		target.enums = append(target.enums, enumsOf(parsed, dir)...)
+		sources = append(sources, sourceFile{path: path, dir: dir, file: parsed})
+		declareTypes(declared, parsed, dir)
 		return nil
 	})
-	return hand, generated, err
+	return sources, declared, err
 }
 
-func structsOf(file *ast.File, dir string) []shape {
+func declareTypes(declared typeTable, file *ast.File, dir string) {
+	for _, declaration := range file.Decls {
+		group, ok := declaration.(*ast.GenDecl)
+		if !ok || group.Tok != token.TYPE {
+			continue
+		}
+		for _, spec := range group.Specs {
+			if named, isType := spec.(*ast.TypeSpec); isType {
+				declared[dir+"."+named.Name.Name] = named.Type
+			}
+		}
+	}
+}
+
+func structsOf(file *ast.File, dir string, declared typeTable) []shape {
 	found := []shape{}
 	ast.Inspect(file, func(node ast.Node) bool {
 		spec, ok := node.(*ast.TypeSpec)
@@ -109,7 +183,7 @@ func structsOf(file *ast.File, dir string) []shape {
 			return true
 		}
 		if structure, isStruct := spec.Type.(*ast.StructType); isStruct {
-			if keys := jsonKeys(structure); len(keys) >= fewestKeys {
+			if keys := jsonKeys(structure, dir, declared); len(keys) >= fewestKeys {
 				found = append(found, shape{dir: dir, name: spec.Name.Name, keys: keys})
 			}
 		}
@@ -142,18 +216,30 @@ func enumsOf(file *ast.File, dir string) []shape {
 		}
 	}
 	found := []shape{}
-	for name, keys := range values {
-		if len(keys) >= 2 {
-			slices.Sort(keys)
-			found = append(found, shape{dir: dir, name: name, keys: keys})
+	for name, texts := range values {
+		if len(texts) >= 2 {
+			found = append(found, shape{dir: dir, name: name, keys: sortedKeys(texts, kindUnknown)})
 		}
 	}
 	return found
 }
 
-// jsonKeys is the JSON key of each field of structure that has one, sorted.
-func jsonKeys(structure *ast.StructType) []string {
-	keys := []string{}
+func sortedKeys(names []string, fieldKind kind) []key {
+	keys := make([]key, 0, len(names))
+	for _, name := range names {
+		keys = append(keys, key{name: name, kind: fieldKind})
+	}
+	sortKeys(keys)
+	return keys
+}
+
+func sortKeys(keys []key) {
+	slices.SortFunc(keys, func(a, b key) int { return strings.Compare(a.name, b.name) })
+}
+
+// jsonKeys is the JSON key of each field of structure that has one, with its kind, sorted by name.
+func jsonKeys(structure *ast.StructType, dir string, declared typeTable) []key {
+	keys := []key{}
 	for _, field := range structure.Fields.List {
 		if field.Tag == nil {
 			continue
@@ -162,13 +248,42 @@ func jsonKeys(structure *ast.StructType) []string {
 		if err != nil {
 			continue
 		}
-		key, _, _ := strings.Cut(reflect.StructTag(tag).Get("json"), ",")
-		if key != "" && key != "-" {
-			keys = append(keys, key)
+		name, _, _ := strings.Cut(reflect.StructTag(tag).Get("json"), ",")
+		if name != "" && name != "-" {
+			keys = append(keys, key{name: name, kind: kindOf(field.Type, dir, declared, 0)})
 		}
 	}
-	slices.Sort(keys)
+	sortKeys(keys)
 	return keys
+}
+
+// kindOf is the JSON kind of a field type: pointers dropped, named types of dir resolved, a generic
+// wrapper read as its type argument. What it cannot see is kindUnknown.
+func kindOf(expr ast.Expr, dir string, declared typeTable, depth int) kind {
+	switch typed := expr.(type) {
+	case *ast.Ident:
+		return identKind(typed.Name, dir, declared, depth)
+	case *ast.StarExpr:
+		return kindOf(typed.X, dir, declared, depth)
+	case *ast.IndexExpr:
+		return kindOf(typed.Index, dir, declared, depth)
+	case *ast.ArrayType:
+		return kindArray
+	case *ast.MapType, *ast.StructType:
+		return kindObject
+	}
+	return kindUnknown
+}
+
+func identKind(name, dir string, declared typeTable, depth int) kind {
+	if builtin, ok := builtinKind(name); ok {
+		return builtin
+	}
+	underlying, named := declared[dir+"."+name]
+	if !named || depth >= maxAliasDepth {
+		return kindUnknown
+	}
+	return kindOf(underlying, dir, declared, depth+1)
 }
 
 // twins is one finding for each hand-written shape that shares enough keys with a generated one, paired
@@ -191,13 +306,16 @@ func twins(hand, generated []shape, noun string) []gate.Finding {
 	return found
 }
 
-// sharedKeys is the percent of the larger key set that both sorted key sets hold.
-func sharedKeys(a, b []string) int {
+// sharedKeys is the percent of the larger key set that both sorted key sets hold with the same kind.
+func sharedKeys(a, b []key) int {
 	shared := 0
-	for _, key := range a {
-		if _, held := slices.BinarySearch(b, key); held {
+	for _, held := range a {
+		at, found := slices.BinarySearchFunc(b, held.name, func(other key, name string) int { return strings.Compare(other.name, name) })
+		if found && sameKind(held.kind, b[at].kind) {
 			shared++
 		}
 	}
 	return shared * 100 / max(len(a), len(b))
 }
+
+func sameKind(a, b kind) bool { return a == b || a == kindUnknown || b == kindUnknown }

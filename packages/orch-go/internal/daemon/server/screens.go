@@ -136,11 +136,7 @@ func (s *screens) Push(key string, chunk orchd.ScreenChunk) {
 	if kind == orchd.ScreenChunkKindEnd {
 		delete(s.attached, key)
 	}
-	encoded := wire.EncodeLine(struct {
-		Kind  string            `json:"kind"`
-		Key   string            `json:"key"`
-		Chunk orchd.ScreenChunk `json:"chunk"`
-	}{Kind: "screen", Key: key, Chunk: chunk})
+	encoded := wire.EncodeLine(wire.ScreenLine(orchd.ServerLineScreen{Kind: "screen", Key: key, Chunk: chunk}))
 	if !s.blocked && len(s.queue) == 0 {
 		s.write(encoded)
 		return

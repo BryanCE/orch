@@ -17,6 +17,6 @@ func setWorker(ctx context.Context, q queryer, agentID string, now int64) error 
 
 // IsWorkerAgent reports whether the agent was launched as a worker.
 func (s *Store) IsWorkerAgent(ctx context.Context, agentID string) (bool, error) {
-	_, found, err := queryRow(ctx, s.db, "SELECT agent_id FROM agent_workers WHERE agent_id = ?", []any{agentID}, scanValue[string])
+	_, found, err := queryRow(ctx, s.db, stmt("SELECT agent_id FROM agent_workers WHERE agent_id = ?", agentID), scanValue[string])
 	return found, err
 }

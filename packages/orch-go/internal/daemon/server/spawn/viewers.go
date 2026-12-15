@@ -2,6 +2,7 @@ package spawn
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 
@@ -291,13 +292,14 @@ func openViewer(ctx context.Context, plan viewerPlan, group **string, cwd string
 			Command:          command, IntoHandle: &root,
 		})
 		if err != nil {
-			// best effort
-			_ = plan.GroupHome.Close(ctx, created.Group.Id)
+			if closeErr := plan.GroupHome.Close(ctx, created.Group.Id); closeErr != nil {
+				return "", errors.Join(err, fmt.Errorf("close failed group: %w", closeErr))
+			}
 			return "", err
 		}
 		id := created.Group.Id
 		*group = &id
-		return handleString(opened.Handle), nil
+		return fmt.Sprint(opened.Handle), nil
 	}
 	tile, err := backends.NextTilePlacement(ctx, plan.GroupLayout, **group, plan.FirstSplit)
 	if err != nil {
@@ -310,11 +312,8 @@ func openViewer(ctx context.Context, plan viewerPlan, group **string, cwd string
 	if err != nil {
 		return "", err
 	}
-	return handleString(opened.Handle), nil
+	return fmt.Sprint(opened.Handle), nil
 }
-
-// handleString is the native coordinate a backend handle carries.
-func handleString(handle types.BackendHandle) string { return fmt.Sprint(handle) }
 
 // InventoryTargets returns the plexer targets, or none when the backend has no inventory.
 func InventoryTargets(ctx context.Context, backend types.Backend[types.BackendHandle]) ([]types.BackendTarget[types.BackendHandle], error) {
@@ -350,7 +349,7 @@ func LiveTabLabelsOf(ctx context.Context, backend types.Backend[types.BackendHan
 	}
 	targets := make([]project.PlacementTarget, 0, len(listed))
 	for _, target := range listed {
-		targets = append(targets, project.PlacementTarget{Handle: handleString(target.Handle), GroupLabel: target.GroupLabel})
+		targets = append(targets, project.PlacementTarget{Handle: fmt.Sprint(target.Handle), GroupLabel: target.GroupLabel})
 	}
 	return project.LiveTabLabels(string(backend.ID()), views, states, targets), nil
 }

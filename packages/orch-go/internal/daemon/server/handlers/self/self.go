@@ -26,7 +26,7 @@ func CallerSelf(ctx context.Context, db *store.Store, book *presence.Book, param
 	if err != nil {
 		return orchd.SelfResult{}, err
 	}
-	result := orchd.SelfResult{Kind: orchd.CallerKind(kind), Depth: 0}
+	result := orchd.SelfResult{Kind: kind, Depth: 0}
 	if self == nil {
 		return result, nil
 	}

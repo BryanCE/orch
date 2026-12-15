@@ -3,10 +3,14 @@ package tmux
 import (
 	"context"
 	"fmt"
-	"github.com/BryanCE/orch/packages/orch-go/internal/util"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
+	"github.com/BryanCE/orch/packages/orch-go/internal/run"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 // tmuxPane is one tmux pane row from the shared inventory query (D1).
@@ -47,9 +51,9 @@ func noServerDetail(detail string) bool {
 }
 
 // execTmux runs tmux and lets a failure return as an error.
-func execTmux(ctx context.Context, deps tmuxBackendDeps, args []string) (string, error) {
+func execTmux(ctx context.Context, runner run.Runner, observe func(types.ToolExecRecord), now func() time.Time, args []string) (string, error) {
 	policy := backends.RetryPolicyFor(func(err error) bool { return !NoTmuxServer(err) })
-	stdout, err := backends.RunTool("tmux", args, policy, backends.PlexerExecOptions(backends.PlexerCommandMs), backends.RunnerExec(ctx, deps.Runner), deps.Observe, deps.Now, util.Sleep)
+	stdout, err := backends.RunTool("tmux", args, policy, backends.PlexerExecOptions(backends.PlexerCommandMs), backends.RunnerExec(ctx, runner), observe, now, util.Sleep)
 	if err != nil {
 		return "", err
 	}
@@ -57,8 +61,8 @@ func execTmux(ctx context.Context, deps tmuxBackendDeps, args []string) (string,
 }
 
 // bestEffortTmux runs tmux and swallows any failure, returning nil instead of throwing.
-func bestEffortTmux(ctx context.Context, deps tmuxBackendDeps, args []string) *string {
-	stdout, err := execTmux(ctx, deps, args)
+func bestEffortTmux(ctx context.Context, runner run.Runner, observe func(types.ToolExecRecord), now func() time.Time, args []string) *string {
+	stdout, err := execTmux(ctx, runner, observe, now, args)
 	if err != nil {
 		return nil
 	}
@@ -80,9 +84,9 @@ func parsePaneRow(line string) *tmuxPane {
 }
 
 // orchPanes returns panes stamped with an orch presence key.
-func orchPanes(ctx context.Context, deps tmuxBackendDeps) []tmuxPane {
+func orchPanes(ctx context.Context, runner run.Runner, observe func(types.ToolExecRecord), now func() time.Time) []tmuxPane {
 	format := "#{pane_id}\t#{session_name}\t#{window_id}\t#{window_index}\t#{window_name}\t#{pane_title}\t#{pane_active}\t#{window_active}\t#{session_attached}\t#{@orch_agent_key}\t#{@orch_agent}\t#{@orch_agent_name}"
-	paneRows := bestEffortTmux(ctx, deps, []string{"list-panes", "-a", "-F", format})
+	paneRows := bestEffortTmux(ctx, runner, observe, now, []string{"list-panes", "-a", "-F", format})
 	if paneRows == nil || *paneRows == "" {
 		return []tmuxPane{}
 	}
@@ -97,9 +101,9 @@ func orchPanes(ctx context.Context, deps tmuxBackendDeps) []tmuxPane {
 }
 
 // windowPaneRects returns every pane of one window with its geometry.
-func windowPaneRects(ctx context.Context, deps tmuxBackendDeps, window string) ([]tmuxPaneRect, error) {
+func windowPaneRects(ctx context.Context, runner run.Runner, observe func(types.ToolExecRecord), now func() time.Time, window string) ([]tmuxPaneRect, error) {
 	format := "#{pane_id}\t#{pane_width}\t#{pane_height}\t#{pane_left}\t#{pane_top}"
-	rows, err := execTmux(ctx, deps, []string{"list-panes", "-t", window, "-F", format})
+	rows, err := execTmux(ctx, runner, observe, now, []string{"list-panes", "-t", window, "-F", format})
 	if err != nil {
 		return nil, err
 	}
@@ -111,17 +115,16 @@ func windowPaneRects(ctx context.Context, deps tmuxBackendDeps, window string) (
 		}
 		var pane tmuxPaneRect
 		pane.PaneID = fields[0]
-		if len(fields) > 1 {
-			_, _ = fmt.Sscan(fields[1], &pane.Rect.Width)
-		}
-		if len(fields) > 2 {
-			_, _ = fmt.Sscan(fields[2], &pane.Rect.Height)
-		}
-		if len(fields) > 3 {
-			_, _ = fmt.Sscan(fields[3], &pane.Rect.X)
-		}
-		if len(fields) > 4 {
-			_, _ = fmt.Sscan(fields[4], &pane.Rect.Y)
+		for index, target := range []*int{&pane.Rect.Width, &pane.Rect.Height, &pane.Rect.X, &pane.Rect.Y} {
+			field := index + 1
+			if len(fields) <= field {
+				continue
+			}
+			value, err := strconv.Atoi(fields[field])
+			if err != nil {
+				return nil, fmt.Errorf("parse tmux pane rectangle field %d: %w", field, err)
+			}
+			*target = value
 		}
 		rects = append(rects, pane)
 	}

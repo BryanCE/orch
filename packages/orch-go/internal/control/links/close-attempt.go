@@ -26,7 +26,7 @@ type closeTarget struct {
 
 // closeAttempt describes how one target was ended, or why it could not be.
 type closeAttempt struct {
-	Failure         *string `json:"failure"`
+	Failure         string `json:"failure,omitempty"`
 	Signalled       bool    `json:"signalled"`
 	ClosedByBackend bool    `json:"closedByBackend"`
 	AlreadyAbsent   bool    `json:"alreadyAbsent"`
@@ -62,7 +62,7 @@ type ExitTiming struct {
 
 func processRemains(ctx context.Context, role types.ProcessRole[types.BackendHandle], recorded types.LocalProcess, timing ExitTiming) (bool, error) {
 	attempts := max(int64(1), (timing.CloseExitMs+timing.ExitPollMs-1)/timing.ExitPollMs)
-	policy := types.RetryPolicy{Attempts: attempts, DelayMs: timing.ExitPollMs, Backoff: 1}
+	policy := types.RetryPolicy{Attempts: attempts, DelayMs: timing.ExitPollMs, Backoff: 1, Retryable: retry.EachError}
 	result, err := retry.RetryingSync("await closed process", func() (bool, error) {
 		state, err := role.State(ctx, recorded)
 		if err != nil {
@@ -75,15 +75,15 @@ func processRemains(ctx context.Context, role types.ProcessRole[types.BackendHan
 
 func closeByProcess(ctx context.Context, role types.ProcessRole[types.BackendHandle], recorded types.LocalProcess, timing ExitTiming) closeAttempt {
 	if err := role.Kill(ctx, recorded, "SIGTERM"); err != nil {
-		return closeAttempt{Failure: stringPointer(err.Error())}
+		return closeAttempt{Failure: err.Error()}
 	}
 	remains, err := processRemains(ctx, role, recorded, timing)
 	if err != nil {
-		return closeAttempt{Failure: stringPointer(err.Error()), Signalled: true}
+		return closeAttempt{Failure: err.Error(), Signalled: true}
 	}
-	var failure *string
+	failure := ""
 	if remains {
-		failure = stringPointer(fmt.Sprintf("process %d is still running after SIGTERM", recorded.Pid))
+		failure = fmt.Sprintf("process %d is still running after SIGTERM", recorded.Pid)
 	}
 	return closeAttempt{Failure: failure, Signalled: true}
 }
@@ -94,30 +94,30 @@ func closeByPane(ctx context.Context, placer types.PlacementRole[types.BackendHa
 		if strings.Contains(message, "pane_not_found") {
 			return closeAttempt{ClosedByBackend: true, AlreadyAbsent: true}
 		}
-		return closeAttempt{Failure: stringPointer(message)}
+		return closeAttempt{Failure: message}
 	}
 	return closeAttempt{ClosedByBackend: true}
 }
 
-func stillListed(ctx context.Context, target closeTarget) *string {
+func stillListed(ctx context.Context, target closeTarget) string {
 	if target.Handle == nil || target.Backend == nil {
-		return nil
+		return ""
 	}
 	inventory := target.Backend.PlacementInventory()
 	if inventory == nil || *inventory == nil {
-		return nil
+		return ""
 	}
 	entries, err := (*inventory).List(ctx)
 	if err != nil {
-		return nil
+		return ""
 	}
 	handle := shared.DescribeHandle(fmt.Sprint(target.Handle))
 	for _, entry := range entries {
 		if shared.DescribeHandle(fmt.Sprint(entry.Handle)) == handle {
-			return stringPointer(fmt.Sprintf("%s is still listed by %s after the close", handle, target.Backend.ID()))
+			return fmt.Sprintf("%s is still listed by %s after the close", handle, target.Backend.ID())
 		}
 	}
-	return nil
+	return ""
 }
 
 func chooseCloseRoute(ctx context.Context, target closeTarget, placer *types.PlacementRole[types.BackendHandle]) (closeRoute, error) {
@@ -131,18 +131,19 @@ func chooseCloseRoute(ctx context.Context, target closeTarget, placer *types.Pla
 	if role == nil {
 		return closeRoute{kind: "none"}, nil
 	}
-	here, ok := target.Recorded.(processRecordedHere)
-	if !ok {
+	switch here := target.Recorded.(type) {
+	case processRecordedHere:
+		state, err := role.State(ctx, here.Process)
+		if err != nil {
+			return closeRoute{}, err
+		}
+		if state != types.ProcessStateAlive {
+			return closeRoute{kind: "none"}, nil
+		}
+		return closeRoute{kind: "process", process: role, recorded: here.Process}, nil
+	default:
 		return closeRoute{kind: "none"}, nil
 	}
-	state, err := role.State(ctx, here.Process)
-	if err != nil {
-		return closeRoute{}, err
-	}
-	if state != types.ProcessStateAlive {
-		return closeRoute{kind: "none"}, nil
-	}
-	return closeRoute{kind: "process", process: role, recorded: here.Process}, nil
 }
 
 func takeCloseRoute(ctx context.Context, route closeRoute, timing ExitTiming) closeAttempt {
@@ -167,10 +168,10 @@ func AttemptClose(ctx context.Context, target closeTarget, timing ExitTiming) (c
 		return closeAttempt{}, err
 	}
 	attempt := takeCloseRoute(ctx, route, timing)
-	if attempt.Failure != nil || route.kind != "pane" || attempt.AlreadyAbsent {
+	if attempt.Failure != "" || route.kind != "pane" || attempt.AlreadyAbsent {
 		return attempt, nil
 	}
-	if lingering := stillListed(ctx, target); lingering != nil {
+	if lingering := stillListed(ctx, target); lingering != "" {
 		attempt.Failure = lingering
 	}
 	return attempt, nil
@@ -215,5 +216,3 @@ func CloseTargetOf(backends *registry.Registry, wire orchd.CloseTarget) (closeTa
 	}
 	return closeTarget{Key: wire.Key, Name: wire.Name, PlaceKnown: wire.PlaceKnown, Backend: backend, Handle: handle, Recorded: recorded}, nil
 }
-
-func stringPointer(value string) *string { return &value }

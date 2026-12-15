@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/host"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
@@ -20,7 +21,7 @@ type soundHost struct {
 	sound, ttyDevice string
 }
 
-func tiersFor(osName host.HostOs) soundHost {
+func tiersFor(osName orchd.HostOs) soundHost {
 	powershell := soundTier{bin: "powershell.exe", needsSoundFile: false, args: func(sound string) []string {
 		command := "[System.Media.SystemSounds]::Asterisk.Play(); Start-Sleep -Milliseconds 500"
 		if sound != "" {
@@ -29,11 +30,11 @@ func tiersFor(osName host.HostOs) soundHost {
 		return []string{"-NoProfile", "-Command", command}
 	}}
 	switch osName {
-	case host.HostOsLinux:
+	case orchd.HostOsLinux:
 		return soundHost{tiers: []soundTier{{"paplay", func(sound string) []string { return []string{sound} }, true}, {"canberra-gtk-play", func(string) []string { return []string{"-i", "complete"} }, false}, powershell}, sound: "/usr/share/sounds/freedesktop/stereo/complete.oga", ttyDevice: "/dev/tty"}
-	case host.HostOsDarwin:
+	case orchd.HostOsDarwin:
 		return soundHost{tiers: []soundTier{{"afplay", func(sound string) []string { return []string{sound} }, true}}, sound: "/System/Library/Sounds/Glass.aiff", ttyDevice: "/dev/tty"}
-	case host.HostOsWindows:
+	case orchd.HostOsWindows:
 		return soundHost{tiers: []soundTier{powershell}, ttyDevice: "CONOUT$"}
 	}
 	return soundHost{tiers: []soundTier{powershell}, ttyDevice: "CONOUT$"}

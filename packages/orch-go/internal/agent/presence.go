@@ -197,19 +197,19 @@ func createAgentPresence(options presenceOptions) *agentPresence {
 	}
 	state := agentPresenceState{Agent: options.Identity.AgentID, Cwd: options.Cwd, Project: options.Project, State: orchd.AgentStateIdle, FilesTouched: []string{}, UpdatedAt: float64(options.Now().UnixMilli()), Tokens: orchd.ReportedTokens{}}
 	presence := &agentPresence{options: options, State: state}
-	presence.ModelControl = createModelControl(modelControlDeps{Find: options.FindModel, SetModel: func(model resolvedModel) error {
+	presence.ModelControl = createModelControl(options.FindModel, func(model resolvedModel) error {
 		if options.SetModel == nil {
 			return nil
 		}
 		return options.SetModel(types.HarnessResolvedModel(model))
-	}, GetThinkingLevel: options.GetThinkingLevel, SetThinkingLevel: options.SetThinkingLevel, ReportOutcome: func(outcome types.ControlOutcome) error {
+	}, options.GetThinkingLevel, options.SetThinkingLevel, func(outcome types.ControlOutcome) error {
 		_, err := options.Daemon.PostControlOutcome(context.Background(), types.ControlOutcomeReport{ControlOutcome: outcome, Key: presence.State.Key})
 		return err
-	}, RefreshPresence: func() {
+	}, func() {
 		presence.mu.Lock()
 		defer presence.mu.Unlock()
 		_ = presence.writeStatusLocked(context.Background())
-	}})
+	})
 	return presence
 }
 

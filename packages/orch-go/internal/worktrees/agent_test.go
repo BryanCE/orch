@@ -7,6 +7,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -43,14 +44,14 @@ func agentGit(root, branchList string) *run.Recorder {
 func TestCreateAgentWorktreeForksOffCheckout(t *testing.T) {
 	root := makeRepository(t)
 	recorder := agentGit(root, "")
-	config := types.WorktreeConfig{Provider: types.WorktreeProviderIdGit, BranchPrefix: "orch/", Directory: ".orch-worktrees", TimeoutMs: 1000}
-	intent := WorktreeIntent{Provider: types.WorktreeProviderIdGit, Config: config}
+	config := types.WorktreeConfig{Provider: orchd.Git, BranchPrefix: "orch/", Directory: ".orch-worktrees", TimeoutMs: 1000}
+	intent := WorktreeIntent{Provider: orchd.Git, Config: config}
 	placed, err := CreateAgentWorktree(os.Getenv, intent, root, "agent-a", RunWorktreeCommand(recorder.Run), recorder.Run)
 	if err != nil {
 		t.Fatal(err)
 	}
 	path := filepath.Join(root, ".orch-worktrees", "agent-a")
-	if placed.Cwd != path || placed.Worktree.Path != path || placed.Worktree.Branch != "orch/agent-a" || placed.Worktree.Base != "main" || placed.Worktree.Provider != types.WorktreeProviderIdGit {
+	if placed.Cwd != path || placed.Worktree.Path != path || placed.Worktree.Branch != "orch/agent-a" || placed.Worktree.Base != "main" || placed.Worktree.Provider != orchd.Git {
 		t.Fatalf("placed %+v", placed)
 	}
 	want := []string{"-C", root, "worktree", "add", "-b", "orch/agent-a", path, "main"}
@@ -67,8 +68,8 @@ func TestCreateAgentWorktreeForksOffCheckout(t *testing.T) {
 func TestCreateAgentWorktreeRefusesLeftOverBranch(t *testing.T) {
 	root := makeRepository(t)
 	recorder := agentGit(root, "  orch/agent-a\n")
-	config := types.WorktreeConfig{Provider: types.WorktreeProviderIdGit, BranchPrefix: "orch/", Directory: ".orch-worktrees", TimeoutMs: 1000}
-	intent := WorktreeIntent{Provider: types.WorktreeProviderIdGit, Config: config}
+	config := types.WorktreeConfig{Provider: orchd.Git, BranchPrefix: "orch/", Directory: ".orch-worktrees", TimeoutMs: 1000}
+	intent := WorktreeIntent{Provider: orchd.Git, Config: config}
 	_, err := CreateAgentWorktree(os.Getenv, intent, root, "agent-a", RunWorktreeCommand(recorder.Run), recorder.Run)
 	want := "Branch orch/agent-a is left over from an earlier agent. Land it with 'orch review', clear it with 'orch clean --worktrees', or use another name."
 	if err == nil || err.Error() != want {
@@ -85,8 +86,8 @@ func TestDiscardFreshWorktreeWarnsWhenRemoveFails(t *testing.T) {
 		}
 		return nil, nil
 	}}
-	worktree := types.AgentWorktree{Path: root, Branch: "orch/agent-a", Base: "main", Provider: types.WorktreeProviderIdGit}
-	config := types.WorktreeConfig{Provider: types.WorktreeProviderIdGit, BranchPrefix: "orch/", Directory: ".orch-worktrees", TimeoutMs: 1000}
+	worktree := types.AgentWorktree{Path: root, Branch: "orch/agent-a", Base: "main", Provider: orchd.Git}
+	config := types.WorktreeConfig{Provider: orchd.Git, BranchPrefix: "orch/", Directory: ".orch-worktrees", TimeoutMs: 1000}
 	var warnings []string
 	DiscardFreshWorktree(os.Getenv, worktree, config, func(message string) { warnings = append(warnings, message) }, recorder.Run)
 	want := []string{"could not remove " + root + ": busy"}

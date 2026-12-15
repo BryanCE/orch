@@ -35,12 +35,16 @@ func taskRecord(row TasksRow) (types.TaskRow, error) {
 	return types.TaskRow{Id: row.ID, Text: row.Text, Opts: opts, EnqueuedBy: row.EnqueuedBy, ScopeAgentId: row.ScopeAgentID, ScopePackId: row.ScopePackID, ScopeSpaceId: row.ScopeSpaceID, CreatedAt: row.CreatedAt}, nil
 }
 
-func attemptRecord(row TaskAttemptsRow) (orchd.TaskAttempt, error) {
+type TaskAttemptRow struct {
+	orchd.TaskAttempt
+	TaskID types.TaskId `json:"taskId"`
+}
+
+func attemptRecord(row TaskAttemptsRow) (TaskAttemptRow, error) {
 	var outcome *orchd.TaskAttemptOutcome
 	if row.Outcome != nil {
 		if *row.Outcome != "done" && *row.Outcome != "failed" {
-			encoded, _ := json.Marshal(*row.Outcome)
-			return orchd.TaskAttempt{}, fmt.Errorf("Malformed task attempt row: outcome %s", encoded)
+			return TaskAttemptRow{}, fmt.Errorf("Malformed task attempt row: outcome %q", *row.Outcome)
 		}
 		value := orchd.TaskAttemptOutcome(*row.Outcome)
 		outcome = &value
@@ -49,11 +53,11 @@ func attemptRecord(row TaskAttemptsRow) (orchd.TaskAttempt, error) {
 	if row.Result != nil {
 		parsed, err := parseTaskJSON(*row.Result, "task attempt")
 		if err != nil {
-			return orchd.TaskAttempt{}, err
+			return TaskAttemptRow{}, err
 		}
 		var decoded orchd.JsonValue
 		if err := json.Unmarshal(parsed, &decoded); err != nil {
-			return orchd.TaskAttempt{}, err
+			return TaskAttemptRow{}, err
 		}
 		result = &decoded
 	}
@@ -62,11 +66,11 @@ func attemptRecord(row TaskAttemptsRow) (orchd.TaskAttempt, error) {
 		until := float64(*row.Until)
 		attempt.Until = &until
 	}
-	return attempt, nil
+	return TaskAttemptRow{TaskAttempt: attempt, TaskID: types.TaskId(row.TaskID)}, nil
 }
 
 func (s *Store) taskIDsInState(ctx context.Context, state types.TaskState) ([]string, error) {
-	return queryRows(ctx, s.db, "SELECT task_id FROM task_states WHERE state = ?", []any{state}, scanValue[string])
+	return queryRows(ctx, s.db, stmt("SELECT task_id FROM task_states WHERE state = ?", state), scanValue[string])
 }
 
 func (s *Store) execOne(ctx context.Context, statement string, args []any, refusal string) error {
@@ -207,7 +211,7 @@ func (s *Store) InsertCancellation(ctx context.Context, taskID, cancelledBy stri
 
 // TaskState returns a task's state, or nil when it has no state row.
 func (s *Store) TaskState(ctx context.Context, taskID string) (*types.TaskState, error) {
-	state, found, err := queryRow(ctx, s.db, "SELECT state FROM task_states WHERE task_id = ?", []any{taskID}, scanValue[sql.NullString])
+	state, found, err := queryRow(ctx, s.db, stmt("SELECT state FROM task_states WHERE task_id = ?", taskID), scanValue[sql.NullString])
 	if err == nil && (!found || !state.Valid) {
 		return nil, nil
 	}
@@ -225,7 +229,7 @@ func (s *Store) TaskState(ctx context.Context, taskID string) (*types.TaskState,
 
 // TaskByID returns one task by id.
 func (s *Store) TaskByID(ctx context.Context, taskID string) (*types.TaskRow, error) {
-	return queryRecord(ctx, s.db, "SELECT "+TasksColumns+" FROM tasks WHERE id = ?", []any{taskID}, ScanTasks, taskRecord)
+	return queryRecord(ctx, s.db, stmt("SELECT "+TasksColumns+" FROM tasks WHERE id = ?", taskID), ScanTasks, taskRecord)
 }
 
 // AgentsInTaskScope returns agents currently targeted by a task's scope.
@@ -249,12 +253,12 @@ func (s *Store) AgentsInTaskScope(ctx context.Context, taskID string) ([]string,
 	default:
 		return []string{}, nil
 	}
-	return queryRows(ctx, s.db, query, args, scanValue[string])
+	return queryRows(ctx, s.db, stmt(query, args...), scanValue[string])
 }
 
 // AllTasks returns tasks with their derived state without creating a missing store.
 func (s *Store) AllTasks(ctx context.Context) ([]taskWithState, error) {
-	rows, err := queryRows(ctx, s.db, "SELECT "+TasksColumns+", task_states.state FROM tasks INNER JOIN task_states ON task_states.task_id = tasks.id ORDER BY tasks.created_at ASC, tasks.id ASC", nil, func(scan func(dest ...any) error) (taskWithState, error) {
+	rows, err := queryRows(ctx, s.db, stmt("SELECT "+TasksColumns+", task_states.state FROM tasks INNER JOIN task_states ON task_states.task_id = tasks.id ORDER BY tasks.created_at ASC, tasks.id ASC"), func(scan func(dest ...any) error) (taskWithState, error) {
 		var actual string
 		row, err := ScanTasks(func(dest ...any) error { return scan(append(dest, &actual)...) })
 		if err != nil {
@@ -299,18 +303,18 @@ func (s *Store) DeleteSettledTasksOf(ctx context.Context, agentID string) error 
 }
 
 // AttemptsOf returns a task's attempts in since order.
-func (s *Store) AttemptsOf(ctx context.Context, taskID string) ([]orchd.TaskAttempt, error) {
-	return queryRows(ctx, s.db, "SELECT "+TaskAttemptsColumns+" FROM task_attempts WHERE task_id = ? ORDER BY since ASC", []any{taskID}, func(scan func(dest ...any) error) (orchd.TaskAttempt, error) {
+func (s *Store) AttemptsOf(ctx context.Context, taskID string) ([]TaskAttemptRow, error) {
+	return queryRows(ctx, s.db, stmt("SELECT "+TaskAttemptsColumns+" FROM task_attempts WHERE task_id = ? ORDER BY since ASC", taskID), func(scan func(dest ...any) error) (TaskAttemptRow, error) {
 		row, err := ScanTaskAttempts(scan)
 		if err != nil {
-			return orchd.TaskAttempt{}, err
+			return TaskAttemptRow{}, err
 		}
 		return attemptRecord(row)
 	})
 }
 
 func (s *Store) intakeSpaces(ctx context.Context, packID string) ([]string, error) {
-	return queryRows(ctx, s.db, "SELECT space_id FROM pack_intakes WHERE pack_id = ? AND until IS NULL", []any{packID}, scanValue[string])
+	return queryRows(ctx, s.db, stmt("SELECT space_id FROM pack_intakes WHERE pack_id = ? AND until IS NULL", packID), scanValue[string])
 }
 
 // OpenTasksInScope returns tasks a scope can still take: not cancelled, and queued or failed.
@@ -319,7 +323,7 @@ func (s *Store) OpenTasksInScope(ctx context.Context, query types.ScopeQuery) ([
 	var scopeArgs []any
 	switch {
 	case query.AgentId != nil:
-		root, _, err := queryRow(ctx, s.db, "SELECT root_agent_id FROM agents WHERE id = ?", []any{*query.AgentId}, scanValue[sql.NullString])
+		root, _, err := queryRow(ctx, s.db, stmt("SELECT root_agent_id FROM agents WHERE id = ?", *query.AgentId), scanValue[sql.NullString])
 		if err != nil {
 			return nil, err
 		}
@@ -360,7 +364,7 @@ func (s *Store) OpenTasksInScope(ctx context.Context, query types.ScopeQuery) ([
 	default:
 		return nil, errors.New("task scope names no agent, pack or space")
 	}
-	candidates, err := queryRows(ctx, s.db, "SELECT "+TasksColumns+" FROM tasks WHERE "+scopeSQL+" AND id NOT IN (SELECT task_id FROM task_cancellations)", scopeArgs, ScanTasks)
+	candidates, err := queryRows(ctx, s.db, stmt("SELECT "+TasksColumns+" FROM tasks WHERE "+scopeSQL+" AND id NOT IN (SELECT task_id FROM task_cancellations)", scopeArgs...), ScanTasks)
 	if err != nil {
 		return nil, err
 	}
@@ -395,7 +399,7 @@ func (s *Store) CloseIntake(ctx context.Context, packID, spaceID string, until i
 
 // IntakesOf returns a pack's intake history ordered by opening time.
 func (s *Store) IntakesOf(ctx context.Context, packID string) ([]orchd.PackIntake, error) {
-	return queryRows(ctx, s.db, "SELECT "+PackIntakesColumns+" FROM pack_intakes WHERE pack_id = ? ORDER BY since ASC", []any{packID}, func(scan func(dest ...any) error) (orchd.PackIntake, error) {
+	return queryRows(ctx, s.db, stmt("SELECT "+PackIntakesColumns+" FROM pack_intakes WHERE pack_id = ? ORDER BY since ASC", packID), func(scan func(dest ...any) error) (orchd.PackIntake, error) {
 		row, err := ScanPackIntakes(scan)
 		if err != nil {
 			return orchd.PackIntake{}, err

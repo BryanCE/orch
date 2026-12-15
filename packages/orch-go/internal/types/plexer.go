@@ -31,3 +31,4 @@ type HeadlessHandle struct {
 
 // Kind distinguishes a detached process handle from a native placed handle.
 func (h HeadlessHandle) Kind() BackendHandleKind { return BackendHandleHeadless }
+func (HeadlessHandle) isBackendHandle()          {}

@@ -36,7 +36,10 @@ func TestJoinSpawnedMergesLaunches(t *testing.T) {
 }
 
 func TestNoEnvironmentRole(t *testing.T) {
-	result := noEnvironmentRole("why")
+	result, err := noEnvironmentRole("why")
+	if err != nil {
+		t.Fatal(err)
+	}
 	answer, err := result.AsAnswer()
 	if err != nil || answer.Outcome != "answer" || answer.Reason != "no-environment-role" || answer.Text != "why" {
 		t.Fatalf("result = %+v, err = %v", answer, err)

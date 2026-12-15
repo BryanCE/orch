@@ -57,35 +57,24 @@ var keyBytes = map[string]string{
 
 var controlKey = regexp.MustCompile(`^C-([a-z])$`)
 
-// orcaBackendDeps are the dependencies an orcaBackend is composed from, every one required. Executor runs
-// the Orca commands, Getenv reads the caller's environment, and Now is the clock the Orca CLI's cache reads.
-type orcaBackendDeps struct {
-	Executor orcaExecutor
-	Getenv   func(string) string
-	Now      func() time.Time
-}
-
 // orcaBackend is the backend for terminals managed by Orca.
 type orcaBackend struct {
-	deps orcaBackendDeps
-	cli  orcaCli
+	getenv func(string) string
+	cli    *cli
 }
 
 var _ types.Backend[orcaHandle] = (*orcaBackend)(nil)
 
 // orcaBackendOf composes the Orca backend from its dependencies.
-func orcaBackendOf(deps orcaBackendDeps) *orcaBackend {
-	return &orcaBackend{deps: deps, cli: newOrcaCli(context.Background(), deps.Executor, deps.Now)}
+func orcaBackendOf(executor orcaExecutor, getenv func(string) string, now func() time.Time) *orcaBackend {
+	return &orcaBackend{getenv: getenv, cli: newOrcaCli(context.Background(), executor, now)}
 }
 
 // NewOrcaBackend is the Orca backend over the real runner and the environment given, timed by now, with
 // observe told of every attempt to run Orca.
 func NewOrcaBackend(getenv func(string) string, now func() time.Time, observe func(types.ToolExecRecord)) *orcaBackend {
-	return orcaBackendOf(orcaBackendDeps{Executor: backends.RunnerPlexerExecutor(run.Exec, now, observe), Getenv: getenv, Now: now})
+	return orcaBackendOf(backends.RunnerPlexerExecutor(run.Exec, now, observe), getenv, now)
 }
-
-// Cli is the Orca CLI the backend drives.
-func (b *orcaBackend) Cli() orcaCli { return b.cli }
 
 // ID is the backend's id.
 func (b *orcaBackend) ID() types.BackendId { return types.BackendIdOrca }
@@ -106,7 +95,7 @@ func (b *orcaBackend) IsAvailable(ctx context.Context) (bool, error) {
 	if err := ctx.Err(); err != nil {
 		return false, err
 	}
-	return util.BinaryOnPath(b.deps.Getenv, OrcaBinary(), string(host.HostOsCurrent())), nil
+	return util.BinaryOnPath(b.getenv, OrcaBinary(), string(host.HostOsCurrent())), nil
 }
 
 // IsInsideSession reports whether the caller runs inside an Orca pane.
@@ -148,7 +137,7 @@ func (b *orcaBackend) Spawn(ctx context.Context, adapter types.AgentAdapter, opt
 	// The pane shell is POSIX today; a Windows Orca host is a later adapter decision.
 	if err := (orcaAgentInput{orca: b}).Submit(ctx, handle, launchLine(cwd, env, command)); err != nil {
 		if !isAdopted {
-			_ = orcaPlacement{orca: b}.Close(ctx, handle)
+			err = errors.Join(err, orcaPlacement{orca: b}.Close(ctx, handle))
 		}
 		return "", err
 	}
@@ -243,7 +232,7 @@ func (b *orcaBackend) SpaceHome() *types.SpaceHomeRole[orcaHandle] { return nil 
 // env is the caller's environment as the Orca helpers read it: ORCA_PANE_KEY, when set.
 func (b *orcaBackend) env() shared.PlexerEnv {
 	env := shared.PlexerEnv{}
-	if value := b.deps.Getenv(orcaPaneKey); value != "" {
+	if value := b.getenv(orcaPaneKey); value != "" {
 		env[orcaPaneKey] = value
 	}
 	return env
@@ -322,9 +311,19 @@ type readTerminal struct {
 }
 
 // jsonOf runs an Orca read command and returns its answer as the schema's type.
-func jsonOf[T any](cli orcaCli, args []string, schema orcaSchema) (T, error) {
-	return backends.ParsePlexerJSON[T]("orca", args, func() (any, error) {
-		return cli.JSON(args, schema)
+func jsonOf[T any](cli *cli, args []string, schema func(json.RawMessage) (T, error)) (T, error) {
+	return backends.ParsePlexerJSON(func() (T, error) {
+		raw, err := cli.JSON(args)
+		if err != nil {
+			var zero T
+			return zero, err
+		}
+		value, err := schema(raw)
+		if err != nil {
+			var zero T
+			return zero, fmt.Errorf("orca %s answered an unexpected shape: %s", strings.Join(args, " "), err)
+		}
+		return value, nil
 	})
 }
 
@@ -347,44 +346,44 @@ func stringOf(record map[string]json.RawMessage, name string) (string, error) {
 }
 
 // terminalCreateSchema is the shape terminal create answers: a handle and a tab id.
-func terminalCreateSchema(raw json.RawMessage) (any, error) {
+func terminalCreateSchema(raw json.RawMessage) (createdTerminal, error) {
 	record, err := recordOf(raw)
 	if err != nil {
-		return nil, err
+		return createdTerminal{}, err
 	}
 	handle, err := stringOf(record, "handle")
 	if err != nil {
-		return nil, err
+		return createdTerminal{}, err
 	}
 	tabID, err := stringOf(record, "tabId")
 	if err != nil {
-		return nil, err
+		return createdTerminal{}, err
 	}
 	return createdTerminal{Handle: handle, TabID: tabID}, nil
 }
 
 // terminalSplitSchema is the shape terminal split answers: a handle.
-func terminalSplitSchema(raw json.RawMessage) (any, error) {
+func terminalSplitSchema(raw json.RawMessage) (splitTerminal, error) {
 	record, err := recordOf(raw)
 	if err != nil {
-		return nil, err
+		return splitTerminal{}, err
 	}
 	handle, err := stringOf(record, "handle")
 	if err != nil {
-		return nil, err
+		return splitTerminal{}, err
 	}
 	return splitTerminal{Handle: handle}, nil
 }
 
 // terminalReadSchema is the shape terminal read answers: the tail lines of the screen.
-func terminalReadSchema(raw json.RawMessage) (any, error) {
+func terminalReadSchema(raw json.RawMessage) (readTerminal, error) {
 	record, err := recordOf(raw)
 	if err != nil {
-		return nil, err
+		return readTerminal{}, err
 	}
 	var tail []string
 	if err := json.Unmarshal(record["tail"], &tail); err != nil || tail == nil {
-		return nil, errors.New("tail: expected array")
+		return readTerminal{}, errors.New("tail: expected array")
 	}
 	return readTerminal{Tail: tail}, nil
 }
@@ -603,8 +602,7 @@ func (r orcaPlacement) Open(ctx context.Context, request types.PlacementRequest[
 
 // Close closes the terminal, as a best effort.
 func (r orcaPlacement) Close(ctx context.Context, handle orcaHandle) error {
-	_ = r.orca.cli.Ack([]string{"terminal", "close", "--terminal", string(handle)}, nil, nil)
-	return nil
+	return r.orca.cli.Ack([]string{"terminal", "close", "--terminal", string(handle)}, nil, nil)
 }
 
 // orcaCommandPlacement opens terminals that run a command. Orca opens no terminal with a command, so
@@ -627,7 +625,7 @@ func (r orcaCommandPlacement) Open(ctx context.Context, request types.CommandPla
 	}
 	if err := (orcaAgentInput{orca: r.orca}).Submit(ctx, handle, launchLine(request.Cwd, request.Env, util.ShellLine(request.Command))); err != nil {
 		if !adopted {
-			_ = orcaPlacement{orca: r.orca}.Close(ctx, handle)
+			err = errors.Join(err, orcaPlacement{orca: r.orca}.Close(ctx, handle))
 		}
 		return types.Placement[orcaHandle]{}, err
 	}

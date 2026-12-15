@@ -35,10 +35,10 @@ func stampGovernance(ctx context.Context, state *DaemonState, params json.RawMes
 	if err != nil {
 		return nil, err
 	}
-	if value.Get("steal") != nil && value.Get("steal").Kind == schema.Bool && value.Get("steal").Bool && kind != types.CallerKindOperator {
+	if value.Get("steal") != nil && value.Get("steal").Kind == schema.Bool && value.Get("steal").Bool && kind != orchd.CallerKindOperator {
 		return nil, operatorOnly("--steal")
 	}
-	if value.Get("crossSpace") != nil && value.Get("crossSpace").Kind == schema.Bool && value.Get("crossSpace").Bool && kind != types.CallerKindOperator {
+	if value.Get("crossSpace") != nil && value.Get("crossSpace").Kind == schema.Bool && value.Get("crossSpace").Bool && kind != orchd.CallerKindOperator {
 		return nil, operatorOnly("--space")
 	}
 	withoutActor(value)
@@ -57,7 +57,7 @@ func stampGovernance(ctx context.Context, state *DaemonState, params json.RawMes
 	if space != nil {
 		value.Set("actorSpace", &schema.Value{Kind: schema.String, Str: *space})
 	}
-	value.Set("actorIsOperator", &schema.Value{Kind: schema.Bool, Bool: kind == types.CallerKindOperator})
+	value.Set("actorIsOperator", &schema.Value{Kind: schema.Bool, Bool: kind == orchd.CallerKindOperator})
 	return schema.Encode(value), nil
 }
 

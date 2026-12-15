@@ -151,7 +151,7 @@ func toolArgument(input json.RawMessage) string {
 		return ""
 	}
 	for _, field := range []string{fields.Command, fields.Path, fields.FilePath, fields.Pattern, fields.URL, fields.Query} {
-		if value := text.TextValue(field); value != nil {
+		if value := text.TextString(field); value != nil {
 			return *value
 		}
 	}
@@ -254,7 +254,7 @@ func openSessionOn(ctx context.Context, server opencodeServer, open types.Sessio
 		if err != nil {
 			return "", err
 		}
-		id := text.TextValue(data.ID)
+		id := text.TextString(data.ID)
 		if id == nil {
 			return "", fmt.Errorf("opencode created a session without an id")
 		}
@@ -518,7 +518,7 @@ func (s *sessionLink) onEvent(raw serverEvent) {
 		s.turnMessage = message
 		s.emit(orchd.SessionViewEntry{Role: orchd.SessionViewEntryRole("assistant"), Text: &said})
 	case toolInputStarted:
-		id, name := text.TextValue(event.ID), text.TextValue(event.Name)
+		id, name := text.TextString(event.ID), text.TextString(event.Name)
 		if id != nil && name != nil {
 			s.toolNames[*id] = *name
 		}
@@ -531,7 +531,7 @@ func (s *sessionLink) onEvent(raw serverEvent) {
 		tool := s.toolName(key)
 		delete(s.toolNames, key)
 		said := contentText(event.Content)
-		if failure := text.TextValue(event.Error.Message); event.failed && failure != nil {
+		if failure := text.TextString(event.Error.Message); event.failed && failure != nil {
 			said = *failure
 		}
 		failed := event.failed
@@ -554,7 +554,7 @@ func executionFailure(ended executionEnded) *string {
 }
 
 func (s *sessionLink) ask(request permissionRequest) {
-	id := text.TextValue(request.ID)
+	id := text.TextString(request.ID)
 	if id == nil {
 		return
 	}
@@ -563,9 +563,9 @@ func (s *sessionLink) ask(request permissionRequest) {
 			return
 		}
 	}
-	title := text.TextValue(request.Message)
+	title := text.TextString(request.Message)
 	if title == nil {
-		action := text.TextValue(request.Action)
+		action := text.TextString(request.Action)
 		prefix := "permission"
 		if action != nil {
 			prefix = *action
@@ -690,7 +690,7 @@ func lastOfType(messages []sessionMessage, kind string) int {
 // turnFailure is why opencode says a turn failed.
 func turnFailure(failure errorRecord) string {
 	fallback := "opencode reported the turn failed"
-	return text.FirstNonEmptyText(text.TextValue(failure.Message), &fallback)
+	return text.FirstNonEmptyText(text.TextString(failure.Message), &fallback)
 }
 
 // endIdleTurn ends the turn an idle message closed in the gap, with the last text the assistant said before it.
@@ -833,7 +833,7 @@ func (s *sessionLink) prompt(d orchd.BridgeDelivery, value, mode string) {
 		return
 	}
 	data, _ := dataRecord[idRecord](response, "prompt")
-	inbox := text.TextValue(data.ID)
+	inbox := text.TextString(data.ID)
 	inboxID := ""
 	if inbox != nil {
 		inboxID = *inbox

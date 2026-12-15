@@ -5,12 +5,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
+	mathrand "math/rand"
 	"os"
 	"os/signal"
 	"strings"
 	"syscall"
 	"time"
+
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
@@ -20,6 +22,7 @@ import (
 	servercouncil "github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/council"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers/table"
+	setup "github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/launch"
 	"github.com/BryanCE/orch/packages/orch-go/internal/entities"
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/link"
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity/launch"
@@ -120,7 +123,9 @@ func shutDown(ctx context.Context, state *server.DaemonState, reason string) {
 		<-state.WorkLoop
 	}
 	if state.Server != nil {
-		_ = state.Server.Close()
+		if err := state.Server.Close(); err != nil {
+			warnOf(logger, "daemon.server-close-failed", err)
+		}
 	}
 	state.Presence.FlushPresenceHistory()
 	if err := state.Store.Close(); err != nil {
@@ -134,13 +139,23 @@ func shutDown(ctx context.Context, state *server.DaemonState, reason string) {
 }
 
 // modelChoicesOf is the model settings a harness catalogue answers for, as one comparable value.
-func modelChoicesOf(current *types.OrchSettings) string {
+func modelChoicesOf(current *types.OrchSettings) (string, error) {
 	if current == nil {
-		encoded, _ := json.Marshal([]any{nil, nil})
-		return string(encoded)
+		return "[null,null]", nil
 	}
-	encoded, _ := json.Marshal([]any{current.Defaults.Models, current.Models})
-	return string(encoded)
+	defaults, err := json.Marshal(current.Defaults.Models)
+	if err != nil {
+		return "", fmt.Errorf("marshal default model choices: %w", err)
+	}
+	models, err := json.Marshal(current.Models)
+	if err != nil {
+		return "", fmt.Errorf("marshal model choices: %w", err)
+	}
+	encoded, err := json.Marshal([2]json.RawMessage{defaults, models})
+	if err != nil {
+		return "", fmt.Errorf("marshal model choice pair: %w", err)
+	}
+	return string(encoded), nil
 }
 
 // claimDaemonOwnership claims both the machine registration and this store's daemon lock, or
@@ -260,11 +275,12 @@ func presenceEventOf(event proto.NotifyEvent) (presenceEvent, error) {
 // claim, comes back with nothing started. asMain is whether this process is the daemon itself: only
 // then do crashes end the process.
 func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) {
-	proc := types.LogProcOrchd
+	proc := proto.Orchd
 	clientServices, err := services.CreateServices(services.ServicesOptions{Proc: &proc})
 	if err != nil {
 		return nil, err
 	}
+	hostFacts := setup.NewHostFacts()
 	directory := clientServices.OrchDir
 	root, err := daemonPackageRoot()
 	if err != nil {
@@ -286,7 +302,7 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 	// Everything orchd starts runs on the work context, so stopping the work ends it: a harness the
 	// model catalogue asks is a child process, and it stops with orchd.
 	workCtx, stopWork := context.WithCancel(context.Background())
-	hostOS := string(clientServices.Host.Os)
+	hostOS := string(hostFacts.Os)
 	models := adapters.CreateModelCatalogue(workCtx, directory, adapters.CatalogueDependencies{
 		Store:  db.Get(),
 		Logger: clientServices.Logger,
@@ -314,7 +330,7 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 		if err != nil {
 			warnOf(daemonServices.Logger, "settings.read-failed", err)
 		}
-		return types.HeldPtySettings(current.Pty)
+		return current.Pty
 	}, func(key string, ended types.PtyExit, screen string) {
 		signal := orchlog.Null("signal")
 		if ended.Signal != nil {
@@ -342,7 +358,7 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 	book := presence.NewBook(db, directory, liveness, func(err error) {
 		daemonServices.Logger.Error("history.append-failed", orchlog.Text("error", util.ErrorMessage(err)))
 	})
-	backends := registry.NewRegistry(ctx, os.Getenv, time.Now, book.Records(), held, processEnded, observeToolExec)
+	backends := registry.NewRegistry(ctx, os.Getenv, time.Now, mathrand.Float64, book.Records(), held, processEnded, observeToolExec)
 
 	wake := server.CreateWakeSignal()
 	state = &server.DaemonState{
@@ -440,7 +456,7 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 		return nil, errors.Join(err, releaseOwnership(directory, probe))
 	}
 	daemonServices.Logger.SetLevel(levelFor(current.Logging.Level))
-	handlerTable, err := table.RpcHandlers(state)
+	handlerTable, err := table.RpcHandlers(state, hostFacts)
 	if err != nil {
 		return nil, errors.Join(err, releaseOwnership(directory, probe))
 	}
@@ -529,13 +545,19 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 	if err != nil {
 		return nil, err
 	}
-	modelChoices := modelChoicesOf(nil)
+	modelChoices, err := modelChoicesOf(nil)
+	if err != nil {
+		return nil, err
+	}
 	if installed != nil {
 		global, err := daemonServices.GlobalSettings()
 		if err != nil {
 			return nil, err
 		}
-		modelChoices = modelChoicesOf(&global)
+		modelChoices, err = modelChoicesOf(&global)
+		if err != nil {
+			return nil, err
+		}
 	}
 	settingsHandler.Subscribe(func(change types.SettingsChange) {
 		if change.Kind != types.SettingsChangeGlobal {
@@ -546,7 +568,11 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 			warnOf(state.Services.Logger, "config.warning", err)
 			return
 		}
-		nextChoices := modelChoicesOf(&global)
+		nextChoices, err := modelChoicesOf(&global)
+		if err != nil {
+			warnOf(state.Services.Logger, "config.warning", err)
+			return
+		}
 		if nextChoices == modelChoices {
 			return
 		}
@@ -624,7 +650,6 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 		defer close(finished)
 		err := server.RunWorkLoop(state.Work, state, types.WorkOptions{
 			OrchDir: directory,
-			Wake:    wakeSignal{wake},
 			TickMs: func() int64 {
 				current, _ := daemonServices.Settings.Current()
 				return current.Daemon.WorkTickMS
@@ -638,6 +663,8 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 			},
 			OnEvent: func(event types.NotifyEvent) { server.PublishFromOrchd(state, event) },
 			Logger:  daemonServices.Logger,
+		}, func(waitCtx context.Context, timeoutMs int64) error {
+			return wake.Next(waitCtx, time.Duration(timeoutMs)*time.Millisecond)
 		})
 		state.Mu.Lock()
 		state.WorkLoopRunning = false

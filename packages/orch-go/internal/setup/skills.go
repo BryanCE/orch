@@ -17,7 +17,7 @@ import (
 // skillPlacement reports where one packaged skill landed.
 type skillPlacement struct {
 	Path   string  `json:"path"`
-	Target *string `json:"target"`
+	Target string `json:"target,omitempty"`
 }
 
 // SkillRoots names the store holding real skill files and the harness directories linked to it.
@@ -82,25 +82,37 @@ func SkillDigestFS(files fs.FS, source string) (string, error) {
 	}
 	sort.Strings(paths)
 	hash := sha256.New()
+	write := func(data []byte) error {
+		_, err := hash.Write(data)
+		return err
+	}
 	for _, relative := range paths {
 		data, err := fs.ReadFile(files, path.Join(source, relative))
 		if err != nil {
 			return "", err
 		}
-		_, _ = hash.Write([]byte(relative))
-		_, _ = hash.Write([]byte{0})
-		_, _ = hash.Write(data)
-		_, _ = hash.Write([]byte{0})
+		if err := write([]byte(relative)); err != nil {
+			return "", err
+		}
+		if err := write([]byte{0}); err != nil {
+			return "", err
+		}
+		if err := write(data); err != nil {
+			return "", err
+		}
+		if err := write([]byte{0}); err != nil {
+			return "", err
+		}
 	}
 	return hex.EncodeToString(hash.Sum(nil))[:12], nil
 }
 
 // DescribeSkillPlacement renders one placement for setup output.
 func DescribeSkillPlacement(placement skillPlacement) string {
-	if placement.Target == nil {
+	if placement.Target == "" {
 		return placement.Path
 	}
-	return placement.Path + " " + util.ARROW + " " + *placement.Target
+	return placement.Path + " " + util.ARROW + " " + placement.Target
 }
 
 // InstallSkills writes packaged skills into the store and links each into every harness directory.
@@ -130,8 +142,7 @@ func InstallSkills(getenv func(string) string, roots SkillRoots, files fs.FS) ([
 			if err := os.Symlink(stored, destination); err != nil {
 				return nil, err
 			}
-			target := stored
-			placements = append(placements, skillPlacement{Path: destination, Target: &target})
+			placements = append(placements, skillPlacement{Path: destination, Target: stored})
 		}
 	}
 	return placements, nil

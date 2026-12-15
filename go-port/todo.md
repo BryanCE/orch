@@ -4,22 +4,20 @@ Goal: the Go code in `packages/orch-go` matches the spec in `go-port/plan.md`, i
 
 ## How work runs
 
-One loop runs every piece of work on the Go port: a failed test, a guard line, a chunk. Read this section before the first edit of each item.
+One loop runs every piece of work on the Go port: a failed test, a guard line, a chunk. The target host is WSL (Linux). Nothing in this loop waits for a person: the lead decides, the agents type, the checks judge.
 
-The loop takes one cause from the list, fixes it at its one point, and proves the fix with `bun check`. A finding that is not in the list is never worked in the loop.
-
-1. **The list is what the checks print.** It is the output of the last `bun check`, plus the test run Bryan pastes in `tests.md`, grouped by cause. A cause is one line with its members and the one point of its fix. Nothing else is work.
-2. **One cause at a time, one writer.** No agent writes code. Before the first edit, write the cause and its files in the ledger of the run file, and copy each of those files to the scratchpad.
-3. **Fix the cause at its one point.** The class of a cause is its members in the list. A member outside the list is a guard count or a line in this file, and it stays out of the diff.
+1. **The list is what the checks print.** It is the output of the last `bun check` and of the last Go test run on Linux, grouped by cause. A cause is one line with its members and the one point of its fix.
+2. **One cause, one cell, one gate.** `go-port/factory/causes.json` is the list of causes, and it is frozen. A writer edits a copy of the repo on the Linux disk: `python3 go-port/factory/f.py cell <cause>[.<piece>]`. `f.py land` runs `bun check` on that change on top of the checkout and copies it in only when no finding is new. No tool edits `packages/` in the checkout. Many cells run at the same time. `f.py status` and `go-port/factory/report.html` show the state; `go-port/factory/WORKER.md` is the rule of each agent. A sub agent is haiku or sonnet.
+3. **Fix the cause at its one point.** The class of a cause is each place where it lives. One change covers all of them, however many files that is.
 4. **The fix is good code.** A guard finding takes the shape of its `FIX` line in `packages/orch-go/tools/gate/pattern.go`. The `quality` and `injection` skills give the shape of the lines the fix touches. A dependency comes in through the signature. A nil panic is fixed where the value is built, never with a nil check where it is read.
-5. **A reviewer reads each fix to production code before it lands.** One read-only agent in its own context gets the failure text, the changed lines and the TypeScript source. Its one job is to find why the fix is wrong. It answers "wrong" unless it cites a `file:line` for each claim. The writer never reviews, and the reviewer never edits.
-6. **`bun check` decides.** The count of failures goes down and no check that passed fails. No test is skipped, deleted or weakened. On any other outcome, copy the files back from the scratchpad and move the cause to Open.
-7. **Four limits send a cause to Open, untouched.** It needs more than 5 files, it takes more than 15 minutes, it has two possible shapes, or it needs a new type. Open is one line per cause in the run file. Bryan rules on Open.
+5. **A reviewer reads each fix to production code.** One agent in its own context gets the changed lines and the TypeScript source, and its one job is to find why the fix is wrong, with a `file:line` for each claim. A wrong fix gets a correction task at once, or is undone.
+6. **The checks decide.** The count of failures goes down and no check that passed fails. No test is skipped, deleted or weakened.
+7. **The lead decides each shape.** When a cause has two possible shapes or needs a new type, the lead picks the shape from the TypeScript source and the `quality` and `injection` skills, writes it into the task, and the work goes on.
 8. **A finding that is not in the list has one home.** A guard line is already a count in the table below. Anything else is one line under "Not discussed yet". No other file holds findings.
 9. **A cause that can return gets a rule.** It is one line under "Go rules" in `go-port/plan.md`. The chunk that fixes the class lands its guard.
 10. **Green before better.** A chunk starts only when `bun check` passes.
 11. **A comment that defends a workaround marks wrong code.** Fix the code.
-12. **Bryan commits.** At the end of each stage the writer hands him one `git cmt` line.
+12. **Bryan commits.** `/cmt` is his word to commit.
 
 A chunk adds two things. Its pattern, with one real example from the tree, is in this file before the first edit. Its list is the findings of its guard, and each item names its sites: an item is done when each site holds the shape of the pattern and `bun check` prints the lower count. The last item of a chunk deletes the baseline file of its guard.
 
@@ -56,8 +54,8 @@ A guard is a lint rule or a check. No hook runs a guard. A ready-made linter doe
 | A `Deps` struct | `tools/habits` | 14 |
 | A call result given to the blank name | `tools/habits` | 205 |
 | A `//nolint` comment | `tools/habits` | 0 |
-| A function above complexity 12 | `cyclop` in `tools/lint` | lands in `recovery.md` stage 3 |
-| A library outside the allowed list | `depguard` in `tools/lint` | lands in `recovery.md` stage 3 |
+| A function above complexity 12 | `cyclop` in `tools/lint` | landed |
+| A library outside the allowed list | `depguard` in `tools/lint` | landed |
 | A type changed through JSON (`Reshape`) | `tools/habits` | 2 |
 | A hand struct with the keys of a generated type | `tools/twins` | 37 |
 | An interface with one implementation | `tools/oneimpl` | 61 |
@@ -81,13 +79,24 @@ Pattern: `type X = orchd.Y` in `internal/types`. The hand struct and its convers
 Check: `tools/twins` fails when a hand-written struct has 80% or more of the JSON keys of a generated type. `twins-baseline.json` is the work list: 37 twins, in `internal/types` and in 8 other packages.
 
 - [x] 1a. Write the check.
-- [ ] 1b. Alias the twins with the same fields. Known: `CreatedAgent`, `CreatedGroup`, `FleetNames`, `GuardSigner`, `ModelRow`, `NotifierConfigField`, `HarnessResolvedModel`, `IgnoredPresenceRecord`, `DoctorBackendReport`.
-- [ ] 1c. Alias the twins that drifted, and change their callers: `Peer` (callers move to `PeerStatus`), `AgentWorktree` (delete `WorktreeProviderId`), `HarnessContextUsage`, `GuardChallenge`, `SpawnRegistration`.
+- [x] 1b. Alias the twins with the same fields. Done; `HeldPtySettings` is `types.OrchSettingsPty`.
+- [x] 1c. Alias the twins that drifted, and change their callers. Done: `Peer`, `AgentWorktree`, `DoctorBackendReport`, `GuardChallenge` (the guard returns the wire result with the id, in TypeScript and in Go; `interface GuardChallenge` is gone). `SpawnRegistration` stays, see below.
 - [ ] Final: tests, checks, fix, commit.
 
 Stays hand-written, with the reason:
 - `AttemptRow`, `TaskRow`: decoded database rows. They move to `internal/store`.
 - Ids and brands with no schema (`AgentId`, `Lane`, `OrchDir`, `PlacedHandle`, `ExtensionName`), the roles and ports, `Null[T]`, `NotifyCommand`, 12 `*Kind` enums.
+
+Left in `twins-baseline.json`, with the reason:
+- `SpawnRegistration` ~ `AdoptAgentBody`: `SPAWN_REGISTRATION` is another shape in TypeScript (it adds project, placed, process and worktree; two fields are pointers there and required in the body).
+- `SessionAgentIdentity` ~ `QuestionOption`: the key names match by chance; a session agent is not a question choice.
+- `WorktreeConfig` ~ `SettingsFileWorktrees`: the value shape against the file shape of the settings generator.
+- `garm.challengeReply` ~ `GrantChallengeResult`: garm's own wire shape (`expires`, `signer{signer,key_name}`).
+- `wire.Request` ~ `RequestLine`: `ID *int64` and `Params json.RawMessage` against `Patch[int64]` and `any`.
+- `shared.Delivery` ~ `DispatchOutput`: its action is a union of five; the generated action holds one.
+- `CheckResult`, `ControlOutcome`: wait for the pointer chunk and the sum type chunk, as below.
+
+The twin guard compares the JSON kind of each key: two structs with the same key names and different value kinds are not twins (`tools/twins/main.go`).
 
 Waits for another chunk:
 - `FixDescriptor`, `CheckResult`, `HarnessSection`: the generated twin has `*[]T`. They alias after the pointer chunk.
@@ -113,7 +122,20 @@ Patterns, one per cause:
 
 Check: `tools/habits` holds the count of `any` per package in `habits-baseline.json`.
 
-- [ ] 2a. Classify each of the 355 uses into one row of the table, by script. The classes are the sub-sets.
+- [x] 2a. Classify each use into one row of the table, by script. 282 uses at the time of the count, by cause:
+
+| Cause | Uses | Shape |
+|---|---|---|
+| Store: a SQL text and its values travel apart (`query string, args []any`) | 112 | One `statement` value, built by `stmt(text, values...)` |
+| Store: each row reader spells `func(dest ...any) error` | 42 | Declared one time, with a name |
+| JSON of any shape | 31 | `orchd.JsonValue`, read in `internal/json/json-value.go` |
+| A value that only reaches the encoder | 21 | A type parameter, or `json.RawMessage` at the border |
+| Backend CLI result with a type assertion (`ParsePlexerJSON`) | 15 | A type parameter |
+| Handler reply (`types.RpcHandler` returns `any`) | 11 | `json.RawMessage`, encoded one time. The reply loses its type in generated code: `WireFiles` (`internal/apigen/method-types.go:25`) writes `Handlers.Table()` through `writeHandler` (`:131`), so the generator changes first |
+| A record with fixed keys | 17 | The struct |
+| One of a few known types | 16 | A sealed interface |
+| Forced by a library signature (kin-openapi `Extensions`, acp `HandleRequest`) | 12 | Stays |
+
 - [ ] 2b. One piece per sub-set. Where the uses are now:
 
 | Package | `any` |
@@ -146,7 +168,7 @@ Type system:
 - Switches on a kind that have no case for each variant. `tools/sumswitch` is written; it has no baseline.
 - Ids are plain `string`. The named id pass is written and switched off.
 - 3 `Reshape` calls change a type through JSON.
-- 25 `panic` and 6 `recover` do the work of an error return.
+- 25 `panic` and 6 `recover` do the work of an error return. In `internal/settings` they sit behind package-level tables and no-error functions (the embedded schema in `schema-tree.go` and `unknown-keys.go`, `SettingsDefaults`, `SettingSpec.Read`, `SettingsManager.Text`): the shape is a settings registry that the composition root builds with an error return and passes in, as its own piece.
 - 32 calls pass `nil` for a function parameter. `tools/nilfunc` is written; it has no baseline.
 - Five setting kinds keep an open JSON tree.
 - Logic reads the clock itself, two ways: `float64(time.Now().UnixMilli())` and `float64(time.Now().UnixNano()) / float64(time.Millisecond)`, in 22 places. The shape is one `now func() float64` built at the root and passed in.
@@ -169,3 +191,9 @@ Proof of the spec:
 - No test stops one orchd and starts the other on the same orch dir.
 - `parity-baseline.json` holds two modules.
 - Not every verb is compared through both binaries.
+
+Found in the run of 2026-12-15:
+- **The instant comes in.** No formatter reads the clock: the hosts table, the status table, the questions list and `formatHostOffline` take `now`, in TypeScript and in Go, and each verb reads the clock one time. Go `format.FormatAgeAt` owns the age text; `format.FormatAge(value, now)` stays for the format parity test.
+- **Linked challenge id.** The handler sets the id of a challenge on the linked path, because a linked host answers with the id that the human typed (`TestChallengeAndSignedFor`).
+- **Open JSON in the test half.** `internal/parity` compares JSON of any shape and keeps its `any` tree.
+- **`offered` in `internal/daemon/server/doctor/backends.go`.** A generic helper compares an interface value with nil through `any(*role)`; 18 hand-written checks in its place are worse code, so it stays.

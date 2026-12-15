@@ -3,7 +3,9 @@ package handlers
 import (
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/launch"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/servertest"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -13,7 +15,7 @@ func TestMachineParity(t *testing.T) {
 	dir := t.TempDir()
 	calls := parity.Calls(t, "scripts/parity/daemon/server/handlers/machine.ts", dir)
 	ctx, state := servertest.IdleState(t, dir)
-	handlers := MachineHandlers(state)
+	handlers := MachineHandlers(state, launch.HostFacts{Os: orchd.HostOsLinux})
 	peer := types.HostId("host-a")
 	request := types.RpcRequestContext{Peer: &peer}
 	for _, call := range calls {

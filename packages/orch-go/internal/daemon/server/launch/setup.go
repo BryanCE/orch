@@ -42,20 +42,19 @@ func (c *collector) say(line string) {
 // discard drops a line of output.
 func discard(string) {}
 
-// currentHostOs is the operating system this process runs on, as the name the path and install helpers read.
-func currentHostOs() string {
-	return string(host.HostOsCurrent())
+// HostFacts are the host identity setup prerequisite operations use.
+type HostFacts struct {
+	Os    orchd.HostOs
+	NixOs bool
 }
 
-// fileExists reports whether a path exists.
-func fileExists(path string) bool {
-	_, err := os.Stat(path)
-	return err == nil
-}
-
-// isNixOs reports whether this host is NixOS.
-func isNixOs() bool {
-	return host.IsNixOs(host.HostOsCurrent(), fileExists)
+// NewHostFacts reads the host identity and NixOS marker once for daemon setup.
+func NewHostFacts() HostFacts {
+	hostOs := host.HostOsCurrent()
+	return HostFacts{
+		Os:    hostOs,
+		NixOs: host.IsNixOs(hostOs, func(path string) bool { _, err := os.Stat(path); return err == nil }),
+	}
 }
 
 // stringPtr is a pointer to a string.
@@ -74,16 +73,16 @@ func containsString(list []string, value string) bool {
 }
 
 // installShell is the shell an install command is written for: PowerShell on Windows, sh elsewhere.
-func installShell(cmd string) (string, []string) {
-	if currentHostOs() == string(types.HostOsWindows) {
+func installShell(facts HostFacts, cmd string) (string, []string) {
+	if facts.Os == types.HostOsWindows {
 		return "powershell.exe", []string{"-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", cmd}
 	}
 	return "sh", []string{"-c", cmd}
 }
 
 // runInstall installs one prerequisite. A failure names the command to run by hand.
-func runInstall(ctx context.Context, logger types.Logger, bin, cmd string, say Say, runner run.Runner) {
-	shell, args := installShell(cmd)
+func runInstall(facts HostFacts, ctx context.Context, logger types.Logger, bin, cmd string, say Say, runner run.Runner) {
+	shell, args := installShell(facts, cmd)
 	say(fmt.Sprintf("  Installing %s...", bin))
 	if _, err := runner(ctx, run.Command{Name: shell, Args: args}); err != nil {
 		logger.Warn("setup.install-failed", orchlog.Text("bin", bin), orchlog.Text("command", cmd))
@@ -166,10 +165,10 @@ func presenceLine(found bool, id, binPath string) string {
 }
 
 // pathLookup finds a binary on the PATH that getenv reads, as the binary status probe needs it.
-func pathLookup(getenv func(string) string) func(string) *string {
+func pathLookup(facts HostFacts, getenv func(string) string) func(string) *string {
 	return func(bin string) *string {
-		found := util.BinaryPath(getenv, bin, currentHostOs())
-		if found == "" {
+		found, exists := util.BinaryPath(getenv, bin, string(facts.Os))
+		if !exists {
 			return nil
 		}
 		return &found
@@ -177,12 +176,13 @@ func pathLookup(getenv func(string) string) func(string) *string {
 }
 
 // installCommand is the install command for this host, or nil when there is none.
-func installCommand(entry *types.Prerequisite) *string {
-	return shared.InstallCommand(entry, isNixOs(), types.HostOs(currentHostOs()))
+func installCommand(facts HostFacts, entry *types.Prerequisite) *string {
+	return shared.InstallCommand(entry, facts.NixOs, facts.Os)
 }
 
 // installQueue collects install commands and manual instructions for missing prerequisites.
 type installQueue struct {
+	facts   HostFacts
 	getenv  func(string) string
 	missing []missingPrerequisite
 	manual  []manualPrerequisite
@@ -204,14 +204,14 @@ func (q *installQueue) queueNeeds(entry *types.Prerequisite) {
 		return
 	}
 	for _, need := range entry.Needs {
-		if util.BinaryOnPath(q.getenv, need, currentHostOs()) {
+		if util.BinaryOnPath(q.getenv, need, string(q.facts.Os)) {
 			continue
 		}
 		var needEntry *types.Prerequisite
 		if known, ok := shared.Prerequisite(need); ok {
 			needEntry = &known
 		}
-		needCmd := installCommand(needEntry)
+		needCmd := installCommand(q.facts, needEntry)
 		if needCmd != nil && !q.hasMissing(need) {
 			q.missing = append(q.missing, missingPrerequisite{bin: need, cmd: *needCmd})
 		}
@@ -220,7 +220,7 @@ func (q *installQueue) queueNeeds(entry *types.Prerequisite) {
 
 // queue queues one missing prerequisite, or records how to install it manually.
 func (q *installQueue) queue(id string, entry *types.Prerequisite) {
-	if cmd := installCommand(entry); cmd != nil {
+	if cmd := installCommand(q.facts, entry); cmd != nil {
 		q.queueNeeds(entry)
 		if !q.hasMissing(id) {
 			q.missing = append(q.missing, missingPrerequisite{bin: id, cmd: *cmd})
@@ -235,20 +235,21 @@ func (q *installQueue) queue(id string, entry *types.Prerequisite) {
 }
 
 // probeAdapters reports each selected adapter and its bindings, queuing the missing binaries.
-func probeAdapters(selected []types.AgentAdapter, bins types.BinaryStatus, getenv func(string) string, say Say, queue func(string, *types.Prerequisite)) error {
+func probeAdapters(facts HostFacts, selected []types.AgentAdapter, bins types.BinaryStatus, getenv func(string) string, say Say, queue func(string, *types.Prerequisite)) error {
 	for i := range selected {
 		adapter := &selected[i]
 		id := string(adapter.Id)
 		binPath := ""
+		found := false
 		if bins[id] {
-			binPath = util.BinaryPath(getenv, id, currentHostOs())
+			binPath, found = util.BinaryPath(getenv, id, string(facts.Os))
 		}
-		say(presenceLine(binPath != "", id, binPath))
+		say(presenceLine(found, id, binPath))
 		if !bins[id] {
 			queue(id, &adapter.Install)
 		}
 	}
-	checks, err := doctor.CheckBindingPrerequisites(doctor.DoctorAdaptersOf(selected), pathLookup(getenv))
+	checks, err := doctor.CheckBindingPrerequisites(doctor.DoctorAdaptersOf(selected), pathLookup(facts, getenv))
 	if err != nil {
 		return err
 	}
@@ -264,7 +265,7 @@ func probeAdapters(selected []types.AgentAdapter, bins types.BinaryStatus, geten
 		return err
 	}
 	for _, binding := range bindings {
-		if !util.BinaryOnPath(getenv, binding.Command, currentHostOs()) {
+		if !util.BinaryOnPath(getenv, binding.Command, string(facts.Os)) {
 			install := binding.Acp.Install()
 			queue(binding.Command, &install)
 		}
@@ -273,7 +274,7 @@ func probeAdapters(selected []types.AgentAdapter, bins types.BinaryStatus, geten
 }
 
 // probeBackends reports each selected backend and queues those that are unavailable.
-func probeBackends(ctx context.Context, backends *registry.Registry, backendIDs []orchd.BackendId, bins types.BinaryStatus, getenv func(string) string, say Say, queue func(string, *types.Prerequisite)) error {
+func probeBackends(facts HostFacts, ctx context.Context, backends *registry.Registry, backendIDs []orchd.BackendId, bins types.BinaryStatus, getenv func(string) string, say Say, queue func(string, *types.Prerequisite)) error {
 	for _, id := range backendIDs {
 		backend, ok := backends.GetBackend(id)
 		if !ok {
@@ -286,7 +287,9 @@ func probeBackends(ctx context.Context, backends *registry.Registry, backendIDs 
 		name := string(id)
 		binPath := ""
 		if available && bins[name] {
-			binPath = util.BinaryPath(getenv, name, currentHostOs())
+			if found, exists := util.BinaryPath(getenv, name, string(facts.Os)); exists {
+				binPath = found
+			}
 		}
 		say(presenceLine(available, name, binPath))
 		if !available {
@@ -301,7 +304,7 @@ func probeBackends(ctx context.Context, backends *registry.Registry, backendIDs 
 // Prerequisites are scoped to the selected providers only. Each selected provider id is probed under the id-is-binary
 // invariant; install-only dependencies are resolved from the provider's declared needs and are never probed as an
 // unconditional requirement.
-func probePrerequisites(ctx context.Context, backends *registry.Registry, getenv func(string) string, packageRoot string, book *presence.Book, adapterIDs []types.AdapterId, backendIDs []orchd.BackendId, say Say) (prerequisiteProbe, error) {
+func probePrerequisites(facts HostFacts, ctx context.Context, backends *registry.Registry, getenv func(string) string, packageRoot string, book *presence.Book, adapterIDs []types.AdapterId, backendIDs []orchd.BackendId, say Say) (prerequisiteProbe, error) {
 	ids := make([]string, 0, len(adapterIDs)+len(backendIDs))
 	for _, id := range adapterIDs {
 		ids = append(ids, string(id))
@@ -309,7 +312,7 @@ func probePrerequisites(ctx context.Context, backends *registry.Registry, getenv
 	for _, id := range backendIDs {
 		ids = append(ids, string(id))
 	}
-	bins := doctor.BinaryStatus(ids, pathLookup(getenv))
+	bins := doctor.BinaryStatus(ids, pathLookup(facts, getenv))
 	selected := make([]types.AgentAdapter, 0, len(adapterIDs))
 	for _, id := range adapterIDs {
 		adapter, err := adapters.ResolveAdapter(id, packageRoot, book)
@@ -318,20 +321,20 @@ func probePrerequisites(ctx context.Context, backends *registry.Registry, getenv
 		}
 		selected = append(selected, adapter)
 	}
-	installs := &installQueue{getenv: getenv}
-	if err := probeAdapters(selected, bins, getenv, say, installs.queue); err != nil {
+	installs := &installQueue{facts: facts, getenv: getenv}
+	if err := probeAdapters(facts, selected, bins, getenv, say, installs.queue); err != nil {
 		return prerequisiteProbe{}, err
 	}
-	if err := probeBackends(ctx, backends, backendIDs, bins, getenv, say, installs.queue); err != nil {
+	if err := probeBackends(facts, ctx, backends, backendIDs, bins, getenv, say, installs.queue); err != nil {
 		return prerequisiteProbe{}, err
 	}
 	return prerequisiteProbe{missing: installs.missing, manual: installs.manual}, nil
 }
 
 // SetupPrerequisites answers setup-prerequisites: what is here, and what is missing with the command that installs it.
-func SetupPrerequisites(ctx context.Context, backends *registry.Registry, getenv func(string) string, packageRoot string, book *presence.Book, params wire.SetupPrerequisitesParams) (wire.SetupPrerequisitesResult, error) {
+func SetupPrerequisites(facts HostFacts, ctx context.Context, backends *registry.Registry, getenv func(string) string, packageRoot string, book *presence.Book, params wire.SetupPrerequisitesParams) (wire.SetupPrerequisitesResult, error) {
 	c := newCollector()
-	probe, err := probePrerequisites(ctx, backends, getenv, packageRoot, book, params.Adapters, params.Backends, c.say)
+	probe, err := probePrerequisites(facts, ctx, backends, getenv, packageRoot, book, params.Adapters, params.Backends, c.say)
 	if err != nil {
 		return wire.SetupPrerequisitesResult{}, err
 	}
@@ -369,10 +372,10 @@ func SetupPrerequisites(ctx context.Context, backends *registry.Registry, getenv
 
 // SetupInstall answers setup-install: it installs the named missing prerequisites in the probe's order, so a provider's
 // needs (a runtime before the harness that needs it) land first.
-func SetupInstall(ctx context.Context, backends *registry.Registry, getenv func(string) string, packageRoot string, book *presence.Book, logger types.Logger, params wire.SetupInstallParams, runner run.Runner) (wire.SetupInstallResult, error) {
+func SetupInstall(facts HostFacts, ctx context.Context, backends *registry.Registry, getenv func(string) string, packageRoot string, book *presence.Book, logger types.Logger, params wire.SetupInstallParams, runner run.Runner) (wire.SetupInstallResult, error) {
 	c := newCollector()
 	// The probe's own report was the setup-prerequisites answer; only what is missing counts here.
-	probe, err := probePrerequisites(ctx, backends, getenv, packageRoot, book, params.Adapters, params.Backends, discard)
+	probe, err := probePrerequisites(facts, ctx, backends, getenv, packageRoot, book, params.Adapters, params.Backends, discard)
 	if err != nil {
 		return wire.SetupInstallResult{}, err
 	}
@@ -380,7 +383,7 @@ func SetupInstall(ctx context.Context, backends *registry.Registry, getenv func(
 		if !containsString(params.Bins, candidate.bin) {
 			continue
 		}
-		runInstall(ctx, logger, candidate.bin, candidate.cmd, c.say, runner)
+		runInstall(facts, ctx, logger, candidate.bin, candidate.cmd, c.say, runner)
 		// fresh installs land in ~/.bun/bin or ~/.local/bin before the shell rc picks them up
 		home := shared.HomeDir(getenv)
 		path := strings.Join([]string{filepath.Join(home, ".bun", "bin"), filepath.Join(home, ".local", "bin"), getenv("PATH")}, string(os.PathListSeparator))
@@ -393,8 +396,8 @@ func SetupInstall(ctx context.Context, backends *registry.Registry, getenv func(
 			}
 			return getenv(key)
 		}
-		now := util.BinaryPath(updated, candidate.bin, currentHostOs())
-		if now != "" {
+		now, found := util.BinaryPath(updated, candidate.bin, string(facts.Os))
+		if found {
 			c.say(fmt.Sprintf("  ok      %s  (%s)", candidate.bin, now))
 		} else {
 			c.say(fmt.Sprintf("  %s still not on PATH - open a new shell and re-run orch setup", candidate.bin))
@@ -448,9 +451,9 @@ func installAdapterShims(orchDir types.OrchDir, settings types.OrchSettings, log
 // alignEntrypointToRuntime points the installed entrypoint at the runtime just recorded. Without this a deno or bun
 // install ends setup with a failing runtime check and a fix to run by hand, because the build that produced the
 // entrypoint predates the choice.
-func alignEntrypointToRuntime(getenv func(string) string, runtimeValue orchd.OrchRuntime, say Say) {
-	entrypoint := util.BinaryPath(getenv, "orch", currentHostOs())
-	if entrypoint == "" {
+func alignEntrypointToRuntime(facts HostFacts, getenv func(string) string, runtimeValue orchd.OrchRuntime, say Say) {
+	entrypoint, found := util.BinaryPath(getenv, "orch", string(facts.Os))
+	if !found {
 		return
 	}
 	target, err := filepath.EvalSymlinks(entrypoint)
@@ -507,18 +510,18 @@ func repointBin(bin binOnPath, pkgRoot string, copyBins bool, say Say) {
 }
 
 // wireBinaries wires the orch and orch-ding bins onto PATH (the repo-clone case; `bun add -g` already links bins).
-func wireBinaries(getenv func(string) string, pkgRoot string, copyBins bool, say Say) error {
+func wireBinaries(facts HostFacts, getenv func(string) string, pkgRoot string, copyBins bool, say Say) error {
 	say("bins:")
 	binDir := filepath.Join(shared.HomeDir(getenv), ".local", "bin")
 	bins := []util.Binary{util.BinaryOrch, util.BinaryDing}
 	for _, binary := range bins {
 		name := string(binary)
-		resolved := util.BinaryPath(getenv, name, currentHostOs())
+		resolved, found := util.BinaryPath(getenv, name, string(facts.Os))
 		packageBin, err := util.Sibling(binary)
 		if err != nil {
 			return err
 		}
-		if resolved != "" {
+		if found {
 			repointBin(binOnPath{name: name, resolved: resolved, packageBin: packageBin}, pkgRoot, copyBins, say)
 			continue
 		}
@@ -550,7 +553,7 @@ func diagnoseAdapters(orchDir types.OrchDir, settings types.OrchSettings, logger
 
 // smokeBlocker is why a headless smoke round-trip cannot run here, or nil when it can. The smoke launches the default
 // adapter's binary, so a missing harness is as disqualifying as a missing backend.
-func smokeBlocker(ctx context.Context, backends *registry.Registry, getenv func(string) string, settings types.OrchSettings) *string {
+func smokeBlocker(facts HostFacts, ctx context.Context, backends *registry.Registry, getenv func(string) string, settings types.OrchSettings) *string {
 	backend, found := backends.GetBackendOffering(types.StdioKindNone)
 	if !found {
 		return stringPtr("headless backend is unavailable here")
@@ -563,7 +566,7 @@ func smokeBlocker(ctx context.Context, backends *registry.Registry, getenv func(
 	if adapter == nil {
 		return stringPtr("no default harness is recorded")
 	}
-	if !util.BinaryOnPath(getenv, string(*adapter), currentHostOs()) {
+	if !util.BinaryOnPath(getenv, string(*adapter), string(facts.Os)) {
 		return stringPtr(fmt.Sprintf("%s is not on PATH", *adapter))
 	}
 	return nil
@@ -571,7 +574,7 @@ func smokeBlocker(ctx context.Context, backends *registry.Registry, getenv func(
 
 // SetupIntegrate answers setup-integrate: each harness's integration, orch's bins, the entrypoint's runtime, then each
 // integration's own diagnosis. It reads settings.json as setup just recorded it. pkgRoot is the installed orch package.
-func SetupIntegrate(ctx context.Context, backends *registry.Registry, getenv func(string) string, services types.DaemonServices, book *presence.Book, params wire.SetupIntegrateParams, pkgRoot string) (wire.SetupIntegrateResult, error) {
+func SetupIntegrate(facts HostFacts, ctx context.Context, backends *registry.Registry, getenv func(string) string, services types.DaemonServices, book *presence.Book, params wire.SetupIntegrateParams, pkgRoot string) (wire.SetupIntegrateResult, error) {
 	c := newCollector()
 	record, err := services.Settings.Reload()
 	if err != nil {
@@ -588,12 +591,12 @@ func SetupIntegrate(ctx context.Context, backends *registry.Registry, getenv fun
 	if err != nil {
 		return wire.SetupIntegrateResult{}, err
 	}
-	if err := wireBinaries(getenv, pkgRoot, params.Copy, c.say); err != nil {
+	if err := wireBinaries(facts, getenv, pkgRoot, params.Copy, c.say); err != nil {
 		return wire.SetupIntegrateResult{}, err
 	}
-	alignEntrypointToRuntime(getenv, params.Runtime, c.say)
+	alignEntrypointToRuntime(facts, getenv, params.Runtime, c.say)
 	if err := diagnoseAdapters(services.OrchDir, settings, services.Logger, pkgRoot, book, params.Adapters, c.say); err != nil {
 		return wire.SetupIntegrateResult{}, err
 	}
-	return wire.SetupIntegrateResult{Lines: c.lines, Gaps: gaps, SmokeBlocker: smokeBlocker(ctx, backends, getenv, settings)}, nil
+	return wire.SetupIntegrateResult{Lines: c.lines, Gaps: gaps, SmokeBlocker: smokeBlocker(facts, ctx, backends, getenv, settings)}, nil
 }

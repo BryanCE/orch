@@ -1,12 +1,1 @@
-[
-  "internal/backends/headless/index.go -> backends.SignalOtherProcess(signalProcess)",
-  "internal/backends/herdr/hud.go -> CreateHerdrCli(now)",
-  "internal/backends/herdr/index.go -> CreateHerdrCli(now)",
-  "internal/backends/process.go -> SignalOtherProcess(signalProcess)",
-  "internal/backends/tmux/cli.go -> backends.RunTool(now)",
-  "internal/backends/tmux/cli.go -> backends.RunTool(observe)",
-  "internal/backends/tmux/cli.go -> backends.RunTool(sleep)",
-  "internal/backends/tool-exec.go -> RunTool(observe)",
-  "internal/backends/tool-exec.go -> RunTool(sleep)",
-  "internal/daemon/server/handlers/streams.go -> backends.SignalOtherProcess(signalProcess)"
-]
+[]

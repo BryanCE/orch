@@ -49,7 +49,7 @@ func ids(all []Backend) []string {
 }
 
 func TestNewRegistryOwnsTheHerdrNotifier(t *testing.T) {
-	r := NewRegistry(context.Background(), func(string) string { return "" }, time.Now, nil, nil, func() {}, func(types.ToolExecRecord) {})
+	r := NewRegistry(context.Background(), func(string) string { return "" }, time.Now, func() float64 { return 0.5 }, nil, nil, func() {}, func(types.ToolExecRecord) {})
 	for _, notifier := range r.Notifiers() {
 		if notifier.Id() == "herdr" {
 			return

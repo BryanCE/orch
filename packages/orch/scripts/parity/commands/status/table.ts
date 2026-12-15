@@ -20,9 +20,10 @@ const fleet: FleetStatus = { names: { agents: {}, spaces: {} }, rows: [
 const names = fleet.names;
 const flags = { showSpace: false, showOwner: false, showBranch: false };
 const columns = new Set<string>();
-const options = { all: false, host: false, columns };
+const NOW = 1_700_000_000_000;
+const options = { all: false, host: false, columns, now: NOW };
 printCalls([
   call("ownerLabel", ownerLabel, fleet.rows[0]!, names),
-  call("renderStatusTable", renderStatusTable, fleet, flags, { host: false, columns }),
+  call("renderStatusTable", renderStatusTable, fleet, flags, { host: false, columns }, NOW),
   call("formatStatusTable", formatStatusTable, fleet, options),
 ]);

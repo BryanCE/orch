@@ -45,7 +45,7 @@ describe("status rendering has one row shape and one table renderer", () => {
     const directory = tempOrchDir("orch-status-row-shape-");
     tempDirs.push(directory);
     const statusRow = statusRowFromEntity(entityWithQuestion(), new Map(), fleetLeaseFacts(directory, new Map()), () => undefined, () => undefined, () => null, directory, null);
-    const table = renderStatusTable(fleetFixture([statusRow]), { showSpace: false, showOwner: false, showBranch: false }, { host: false, columns: new Set() });
+    const table = renderStatusTable(fleetFixture([statusRow]), { showSpace: false, showOwner: false, showBranch: false }, { host: false, columns: new Set() }, 0);
     expect(statusRow.task).toBe("Q: approve");
     expect(table).toContain("Q: approve");
     expect(statusRow.lastText).toBe("finished");
@@ -56,8 +56,8 @@ describe("status rendering has one row shape and one table renderer", () => {
     const local = row({ host: testHost("local") });
     const remote = row({ host: testHost("remote") });
     const flags = { showSpace: false, showOwner: false, showBranch: false };
-    const localTable = renderStatusTable(fleetFixture([local]), flags, { host: false, columns: new Set() });
-    const remoteTable = renderStatusTable(fleetFixture([remote]), flags, { host: true, columns: new Set() });
+    const localTable = renderStatusTable(fleetFixture([local]), flags, { host: false, columns: new Set() }, 0);
+    const remoteTable = renderStatusTable(fleetFixture([remote]), flags, { host: true, columns: new Set() }, 0);
     expect(localTable.split("\n")[0]).not.toContain("HOST");
     expect(remoteTable.split("\n")[0]?.startsWith("HOST")).toBe(true);
     expect(remoteTable).toContain("remote");

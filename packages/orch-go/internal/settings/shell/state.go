@@ -221,10 +221,12 @@ func openSession(layers SettingsLayers, save SaveMode, terminal Terminal) (*Sess
 
 // editTarget is the file every edit, clear and allow writes, and whose values an edit starts from.
 func editTarget(session *Session) types.SettingsManager {
-	if local, ok := session.Save.(LocalSaveMode); ok {
+	switch local := session.Save.(type) {
+	case LocalSaveMode:
 		return local.Local
+	default:
+		return session.Layers.Global
 	}
-	return session.Layers.Global
 }
 
 // localRefusal is why the local editor refuses to write spec: a global-only key has no place in a

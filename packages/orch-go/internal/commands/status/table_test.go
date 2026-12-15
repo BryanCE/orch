@@ -17,7 +17,8 @@ func TestTableParity(t *testing.T) {
 				Columns  []string `json:"columns"`
 				CallerId *string  `json:"callerId"`
 			}](t, call, 2)
-			parity.Same(t, call, RenderStatusTable(parity.Arg[FleetStatus](t, call, 0), parity.Arg[tableFlags](t, call, 1), options.Host, options.Columns, options.CallerId))
+			now := parity.Arg[float64](t, call, 3)
+			parity.Same(t, call, RenderStatusTable(parity.Arg[FleetStatus](t, call, 0), parity.Arg[tableFlags](t, call, 1), options.Host, options.Columns, options.CallerId, now))
 		case "formatStatusTable":
 			parity.Same(t, call, FormatStatusTable(parity.Arg[FleetStatus](t, call, 0), parity.Arg[statusTableOptions](t, call, 1)))
 		default:

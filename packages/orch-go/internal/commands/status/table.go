@@ -36,6 +36,8 @@ type statusTableOptions struct {
 	CallerId *string  `json:"callerId,omitempty"`
 	Human    bool     `json:"human,omitempty"`
 	Columns  []string `json:"columns"`
+	// Now is the instant, in milliseconds, every age in the table is counted from.
+	Now float64 `json:"now"`
 }
 
 // OwnerLabel returns the holder's name, or why there is none.
@@ -66,7 +68,6 @@ func value(pointer *string, fallback string) string {
 	}
 	return *pointer
 }
-func optional(pointer *string) string { return value(pointer, "-") }
 func ownerCell(row statusRow, names fleetNames, caller *string) string {
 	if js.SameOptional(&row.Key, caller) {
 		return "-"
@@ -157,9 +158,9 @@ func whoMade(row statusRow, names fleetNames, caller *string) string {
 	}
 	return asked + "spawned by " + agentName(names.Agents, *row.SpawnedBy)
 }
-func lastText(row statusRow) string {
+func lastText(row statusRow, now float64) string {
 	if row.HostOffline != nil {
-		return format.FormatHostOffline(row.Host.Name, row.HostOffline.LastSeen)
+		return format.FormatHostOffline(row.Host.Name, row.HostOffline.LastSeen, now)
 	}
 	if row.EndReason != nil {
 		return "ended: " + util.Collapse(*row.EndReason)
@@ -169,19 +170,19 @@ func lastText(row statusRow) string {
 	}
 	return ""
 }
-func provenance(row statusRow, names fleetNames, caller *string, columns []string) string {
+func provenance(row statusRow, names fleetNames, caller *string, columns []string, now float64) string {
 	where := row.Host.Name
 	if !has(columns, "cwd") {
 		where += ":" + value(row.Cwd, "-")
 	}
 	when := "creation unrecorded"
 	if row.CreatedAt != nil {
-		when = "created " + format.FormatAge(*row.CreatedAt) + " ago"
+		when = "created " + format.FormatAgeAt(*row.CreatedAt, now) + " ago"
 	}
 	parts := []string{kindText(row), whoMade(row, names, caller), where, when}
 	// Whatever the LAST column cuts short of an offline host or an ending is said here whole.
 	if row.HostOffline != nil || row.EndReason != nil {
-		parts = append(parts, lastText(row))
+		parts = append(parts, lastText(row, now))
 	}
 	return "  " + strings.Join(parts, " | ")
 }
@@ -210,14 +211,14 @@ func ctx(row statusRow) string {
 	}
 	return ""
 }
-func cells(row statusRow, names fleetNames, flags tableFlags, host bool, caller *string, ownsOthers bool) []string {
+func cells(row statusRow, names fleetNames, flags tableFlags, host bool, caller *string, ownsOthers bool, now float64) []string {
 	if flags.Human {
 		result := []string{}
 		if host {
 			result = append(result, row.Host.Name)
 		}
 		name := CallerNameLabel(value(row.Name, "-"), row, caller, ownsOthers)
-		return append(result, name, optional(row.Agent), form(row.Form), text.Truncate(value(row.Cwd, "-"), 30), text.Truncate(value(row.Worktree, "-"), 24), text.Truncate(value(row.Branch, "-"), 20), ownerCell(row, names, caller), stateCell(row, caller))
+		return append(result, name, value(row.Agent, "-"), form(row.Form), text.Truncate(value(row.Cwd, "-"), 30), text.Truncate(value(row.Worktree, "-"), 24), text.Truncate(value(row.Branch, "-"), 20), ownerCell(row, names, caller), stateCell(row, caller))
 	}
 	name := localName(row, names, flags, caller, ownsOthers)
 	result := []string{}
@@ -229,13 +230,13 @@ func cells(row statusRow, names fleetNames, flags tableFlags, host bool, caller 
 		result = append(result, ownerCell(row, names, caller))
 	}
 	if flags.ShowBranch {
-		result = append(result, optional(row.Branch))
+		result = append(result, value(row.Branch, "-"))
 	}
 	model := policy.ModelShort(row.Model)
 	if model == "" {
 		model = "-"
 	}
-	return append(result, optional(row.Tab), optional(row.Agent), form(row.Form), model, stateCell(row, caller), cost(row), ctx(row), text.Truncate(util.Collapse(value(row.Task, "")), 40), text.Truncate(lastText(row), 50))
+	return append(result, value(row.Tab, "-"), value(row.Agent, "-"), form(row.Form), model, stateCell(row, caller), cost(row), ctx(row), text.Truncate(util.Collapse(value(row.Task, "")), 40), text.Truncate(lastText(row, now), 50))
 }
 func form(value *orchd.FormId) string {
 	if value == nil {
@@ -244,8 +245,8 @@ func form(value *orchd.FormId) string {
 	return string(*value)
 }
 
-// RenderStatusTable renders the fleet rows using the supplied columns and flags.
-func RenderStatusTable(fleet FleetStatus, flags tableFlags, host bool, columns []string, caller *string) string {
+// RenderStatusTable renders the fleet rows using the supplied columns and flags; now is the instant every age counts from.
+func RenderStatusTable(fleet FleetStatus, flags tableFlags, host bool, columns []string, caller *string, now float64) string {
 	if len(fleet.Rows) == 0 {
 		return ""
 	}
@@ -287,7 +288,7 @@ func RenderStatusTable(fleet FleetStatus, flags tableFlags, host bool, columns [
 	ownsOthers := OwnsLiveWorker(fleet.Rows, caller)
 	rows := make([][]string, 0, len(fleet.Rows))
 	for _, row := range fleet.Rows {
-		all := cells(row, fleet.Names, flags, host, caller, ownsOthers)
+		all := cells(row, fleet.Names, flags, host, caller, ownsOthers, now)
 		visible := make([]string, 0, len(indexes))
 		for _, i := range indexes {
 			if i < len(all) {
@@ -312,7 +313,7 @@ func RenderStatusTable(fleet FleetStatus, flags tableFlags, host bool, columns [
 		if row.Exited && util.IsTerminal(os.Stdout) {
 			line = tui.Dim(line)
 		}
-		under := provenance(row, fleet.Names, caller, columns)
+		under := provenance(row, fleet.Names, caller, columns, now)
 		if util.IsTerminal(os.Stdout) {
 			under = tui.Dim(under)
 		}
@@ -365,7 +366,7 @@ func FormatStatusTable(fleet FleetStatus, options statusTableOptions) string {
 		branches = branches || (row.Branch != nil && *row.Branch != "")
 	}
 	flags := tableFlags{ShowSpace: options.All && spaceCount(fleet.Rows) > 1, ShowOwner: len(owners) > 1, ShowBranch: branches, Human: options.Human}
-	return RenderStatusTable(fleet, flags, options.Host, options.Columns, options.CallerId)
+	return RenderStatusTable(fleet, flags, options.Host, options.Columns, options.CallerId, options.Now)
 }
 func spaceCount(rows []statusRow) int {
 	found := map[string]bool{}

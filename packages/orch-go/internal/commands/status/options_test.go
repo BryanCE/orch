@@ -7,7 +7,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 func statusText(value string) *string { return &value }
@@ -48,11 +47,11 @@ func TestDisplaySpace(t *testing.T) {
 func TestCallerScopeOf(t *testing.T) {
 	space := "s1"
 	id := "a1"
-	agent := callerScopeOf(commands.CallerSelf{Id: &id, Kind: orchd.CallerKind("agent"), Space: &space})
+	agent := callerScopeOf(commands.CallerSelf{Id: &id, Kind: orchd.CallerKindAgent, Space: &space})
 	if agent.Ceiling == nil || *agent.Ceiling != "s1" {
 		t.Fatalf("an agent has no ceiling: %+v", agent)
 	}
-	operator := callerScopeOf(commands.CallerSelf{Id: &id, Kind: orchd.CallerKind("operator"), Space: &space})
+	operator := callerScopeOf(commands.CallerSelf{Id: &id, Kind: orchd.CallerKindOperator, Space: &space})
 	if operator.Ceiling != nil {
 		t.Fatalf("an operator has a ceiling: %+v", operator)
 	}
@@ -66,7 +65,7 @@ func TestScopeFleetRowsKeepsTheCallersFirst(t *testing.T) {
 		{"key":"theirs","managed":true,"owned":false,"alive":true,"exited":false,"state":"working"}
 	]`)
 	me := "me"
-	kept := ScopeFleetRows(rows, fleetScope{Caller: &CallerScope{ID: &me, Kind: types.CallerKind("agent")}})
+	kept := ScopeFleetRows(rows, fleetScope{Caller: &CallerScope{ID: &me, Kind: orchd.CallerKindAgent}})
 	if len(kept) != 2 || kept[0].Key != "me" || kept[1].Key != "a" {
 		t.Fatalf("ScopeFleetRows kept %+v", kept)
 	}

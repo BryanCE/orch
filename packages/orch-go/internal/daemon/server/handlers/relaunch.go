@@ -304,8 +304,8 @@ func awaitRelaunchedBridge(ctx context.Context, state *server.DaemonState, agent
 }
 
 // statusUpdatedAt is when the agent's status was last written, or nil when it has none.
-func statusUpdatedAt(ctx context.Context, db *store.Store, agentID string) (*float64, error) {
-	status, err := db.SelectAgentStatus(ctx, agentID)
+func statusUpdatedAt(ctx context.Context, db *store.Store, agentID types.AgentId) (*float64, error) {
+	status, err := db.SelectAgentStatus(ctx, string(agentID))
 	if err != nil || status == nil {
 		return nil, err
 	}
@@ -342,7 +342,7 @@ func relaunchInPlace(ctx context.Context, state *server.DaemonState, agent types
 	if err != nil {
 		return nil, err
 	}
-	wasUpdatedAt, err := statusUpdatedAt(ctx, db, key)
+	wasUpdatedAt, err := statusUpdatedAt(ctx, db, agent.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -436,7 +436,7 @@ func restartInForm(ctx context.Context, state *server.DaemonState, agent types.H
 	if request.Harness != nil || request.Model != nil || request.Thinking != nil {
 		return nil, fmt.Errorf("cannot restart %s in a form and on another harness or model at once", string(agent.ID))
 	}
-	wasUpdatedAt, err := statusUpdatedAt(ctx, db, string(agent.ID))
+	wasUpdatedAt, err := statusUpdatedAt(ctx, db, agent.ID)
 	if err != nil {
 		return nil, err
 	}

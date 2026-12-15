@@ -6,6 +6,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/host"
 	"github.com/BryanCE/orch/packages/orch-go/internal/log"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchdir"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -42,7 +43,7 @@ func CreateServices(options ...ServicesOptions) (types.Services, error) {
 	}
 	logger := opts.Logger
 	if logger == nil {
-		proc := types.LogProcCli
+		proc := orchd.Cli
 		if opts.Proc != nil {
 			proc = *opts.Proc
 		}
@@ -54,7 +55,7 @@ func CreateServices(options ...ServicesOptions) (types.Services, error) {
 		osValue := host.HostOsCurrent()
 		release, _ := os.ReadFile("/proc/version")
 		detected := host.DetectHost(osValue, string(release), os.Getenv("WSL_DISTRO_NAME"))
-		value := types.Host{Os: types.HostOs(detected.Os), Wsl: detected.Wsl}
+		value := types.Host{Os: detected.Os, Wsl: detected.Wsl}
 		resolvedHost = &value
 	}
 	return types.Services{OrchDir: orchDir, Settings: manager, Logger: logger, Host: *resolvedHost}, nil

@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
+	"github.com/BryanCE/orch/packages/orch-go/internal/tui"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
@@ -57,20 +58,32 @@ func repairScreenOf(session *repairSession, file string) settings.RepairScreen {
 func repairOnce(ctx context.Context, terminal Terminal, state types.RepairState, file string, status *string) (*types.RepairState, error) {
 	session := &repairSession{state: state, status: status}
 	clearScreen(terminal)
-	cancelled, err := runPrompt(ctx, terminal, func() string {
+	cancelled, err := runObservedPrompt(ctx, terminal, func() string {
 		columns, rows := terminalSize(terminal)
 		return settings.RepairFrame(repairScreenOf(session, file), columns, rows)
-	}, func(key Key) promptAction {
+	}, tui.IgnoreKey, func(key Key) promptAction {
 		if key.Name == "return" {
 			return promptSubmit
 		}
 		session.status = nil
 		if key.Name == "up" || key.Name == "down" {
-			session.state = settings.RepairReducer(session.state, types.RepairAction{Type: types.RepairActionMove, Direction: types.MoveDirection(key.Name)})
+			next, err := settings.RepairReducer(session.state, types.RepairAction{Type: types.RepairActionMove, Direction: types.MoveDirection(key.Name)})
+			if err != nil {
+				message := util.ErrorMessage(err)
+				session.status = &message
+				return promptContinue
+			}
+			session.state = next
 			return promptContinue
 		}
 		if choice, ok := repairChoiceOf(strings.ToLower(key.Char)); ok {
-			session.state = settings.RepairReducer(session.state, types.RepairAction{Type: types.RepairActionChoose, Choice: choice})
+			next, err := settings.RepairReducer(session.state, types.RepairAction{Type: types.RepairActionChoose, Choice: choice})
+			if err != nil {
+				message := util.ErrorMessage(err)
+				session.status = &message
+				return promptContinue
+			}
+			session.state = next
 		}
 		return promptContinue
 	})
@@ -106,7 +119,10 @@ func repairSettingsFile(ctx context.Context, layers SettingsLayers, terminal Ter
 		if chosen == nil {
 			return false, nil
 		}
-		repairs := settings.PlannedRepairs(*chosen)
+		repairs, err := settings.PlannedRepairs(*chosen)
+		if err != nil {
+			return false, err
+		}
 		if len(repairs) == 0 {
 			message := "nothing chosen yet - r/s/d picks a fix for the focused key, esc leaves the file untouched"
 			status = &message

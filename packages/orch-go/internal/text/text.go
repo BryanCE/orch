@@ -6,15 +6,26 @@ import (
 	"unicode/utf16"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 )
 
 // TextValue returns a non-blank string field, trimmed; undefined when absent, blank, or not a string.
-func TextValue(value any) *string {
-	text, ok := value.(string)
+func TextValue(value orchd.JsonValue) *string {
+	text, ok := orchjson.JsonValueText(value)
 	if !ok {
 		return nil
 	}
 	text = js.Trim(text)
+	if text == "" {
+		return nil
+	}
+	return &text
+}
+
+// TextString returns a non-blank string, trimmed.
+func TextString(value string) *string {
+	text := js.Trim(value)
 	if text == "" {
 		return nil
 	}
@@ -34,8 +45,18 @@ func Truncate(value string, max int) string {
 }
 
 // TruncateOptional applies Truncate over an optional field: undefined in, undefined out.
-func TruncateOptional(value any, max int) *string {
+func TruncateOptional(value orchd.JsonValue, max int) *string {
 	text := TextValue(value)
+	if text == nil {
+		return nil
+	}
+	result := Truncate(*text, max)
+	return &result
+}
+
+// TruncateStringOptional applies Truncate over an optional Go string: blank in, nil out.
+func TruncateStringOptional(value string, max int) *string {
+	text := TextString(value)
 	if text == nil {
 		return nil
 	}

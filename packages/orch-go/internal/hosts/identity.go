@@ -111,7 +111,7 @@ func HostIdentity() (orchd.HostIdentity, error) {
 	if isWsl() {
 		name += "-wsl"
 	}
-	return orchd.HostIdentity{Id: string(publishedHostID(machine)), Name: name, Os: orchd.HostOs(osType)}, nil
+	return orchd.HostIdentity{Id: string(publishedHostID(machine)), Name: name, Os: osType}, nil
 }
 
 // BoxHostIDs returns the hosts whose processes the OS here answers for.

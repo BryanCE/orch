@@ -172,20 +172,6 @@ type LeaseOptions struct {
 	Steal *bool  `json:"steal,omitempty"`
 }
 
-// reapClassification classifies a reap candidate.
-type reapClassification string
-
-const (
-	ReapClassificationDead reapClassification = "dead"
-	ReapClassificationHeld reapClassification = "held"
-	ReapClassificationIdle reapClassification = "idle"
-)
-
-// Valid reports whether the classification is valid.
-func (v reapClassification) Valid() bool {
-	return v == ReapClassificationDead || v == ReapClassificationHeld || v == ReapClassificationIdle
-}
-
 // PreparedAgent carries one agent between preparation phases.
 type PreparedAgent struct {
 	Name     string            `json:"name"`

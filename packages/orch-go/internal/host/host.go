@@ -28,15 +28,6 @@ type Host struct {
 // shellArgv is the argv prefix that runs a shell line on a host.
 type shellArgv []string
 
-// HostShell is where orch is installed on a host.
-type HostShell string
-
-const (
-	HostShellPosix   HostShell = "posix"
-	HostShellWsl     HostShell = "wsl"
-	HostShellWindows HostShell = "windows"
-)
-
 // HostShellDialect is the dialect of the host shell.
 type HostShellDialect string
 

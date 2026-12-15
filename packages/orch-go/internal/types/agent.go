@@ -223,12 +223,6 @@ type AssistantMessageLike struct {
 // BridgeNotifier sends bridge notifications.
 type BridgeNotifier func(event orchd.NotifyRequest)
 
-// agentPresence is the live presence binding returned by createAgentPresence.
-type agentPresence interface {
-	OwnPresenceKey(ctx context.Context, harness HarnessContext) (string, error)
-	WaitAnswer(ctx context.Context, questionID string) (string, string, error)
-}
-
 // DriveStateOptions configures the drive state query.
 type DriveStateOptions struct {
 	Directory     *OrchDir `json:"directory,omitempty"`
@@ -237,7 +231,6 @@ type DriveStateOptions struct {
 
 // AgentToolsOptions configures the tools made available to an agent.
 type AgentToolsOptions struct {
-	Presence      agentPresence   `json:"-"`
 	Daemon        DaemonLink      `json:"-"`
 	Identity      HarnessIdentity `json:"identity"`
 	Notify        BridgeNotifier  `json:"-"`

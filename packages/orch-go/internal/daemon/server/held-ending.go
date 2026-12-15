@@ -37,7 +37,7 @@ func EndHeldAgents(ctx context.Context, state *DaemonState, why string, now func
 		if err != nil {
 			return err
 		}
-		written, err := writeAgentStatus(state, ctx, db, place, types.StatusPatch{
+		written, err := writeAgentStatus(state, ctx, place, types.StatusPatch{
 			State: heldEndingStatePointer(orchd.AgentStateExited), LastError: orchd.PatchSet(reason),
 		}, at.UnixMilli())
 		if err != nil {

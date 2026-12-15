@@ -2,7 +2,6 @@ package status
 
 import (
 	"fmt"
-	"os"
 	"sort"
 	"strings"
 
@@ -14,11 +13,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
-	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
-
-// isTTY reports whether standard output is a terminal.
-func isTTY(stdout *os.File) bool { return util.IsTerminal(stdout) }
 
 // FormatSpace shows a space as its name and id, or whichever it has, or a dash.
 func FormatSpace(id *string, name *string) string {

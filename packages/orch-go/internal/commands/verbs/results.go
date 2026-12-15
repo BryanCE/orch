@@ -181,7 +181,7 @@ func printResults(entries []resultEntry, asJSON bool) error {
 	}
 	if len(entries) > 1 {
 		for _, entry := range entries {
-			if entry.Lookup.Kind() == types.ResultLookupKindMissing {
+			if entry.Lookup.Kind() == orchd.AgentResultLookupKindMissing {
 				commands.ExitCode = orchd.ExitCodeFailure
 				break
 			}

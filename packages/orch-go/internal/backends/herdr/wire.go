@@ -250,9 +250,6 @@ func parse[T any](data []byte, required ...string) (T, error) {
 }
 func parsePane(data []byte) (herdrPane, error) { return parse[herdrPane](data, "pane_id") }
 func parseTab(data []byte) (herdrTab, error)   { return parse[herdrTab](data, "tab_id") }
-func parseWorkspace(data []byte) (herdrWorkspace, error) {
-	return parse[herdrWorkspace](data, "workspace_id")
-}
 func parsePaneListReply(data []byte) (paneListReply, error) {
 	return parse[paneListReply](data, "panes")
 }

@@ -155,7 +155,7 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 	publish := func(event orchd.NotifyEvent) {
 		server.PublishFromOrchd(state, event)
 	}
-	installGrants := func(ctx context.Context) (types.GrantSettings, error) {
+	installGrants := func() (types.GrantSettings, error) {
 		install, err := state.Services.GlobalSettings()
 		return install.Grants, err
 	}
@@ -374,14 +374,14 @@ func RpcHandlers(state *server.DaemonState) (types.RpcHandlers, error) {
 		SpaceRename: withState(state, handlers.RenameSpace),
 		SpaceDelete: withState(state, handlers.DeleteSpace),
 		Grants: func(ctx context.Context, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.GrantsResult, error) {
-			grants, err := installGrants(ctx)
+			grants, err := installGrants()
 			if err != nil {
 				return wire.GrantsResult{}, err
 			}
 			return handlers.ListGrantsEverywhere(ctx, state, grants)
 		},
 		GrantSigner: func(ctx context.Context, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.GrantSignerResult, error) {
-			grants, err := installGrants(ctx)
+			grants, err := installGrants()
 			if err != nil {
 				return wire.GrantSignerResult{}, err
 			}

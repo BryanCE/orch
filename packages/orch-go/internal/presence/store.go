@@ -148,6 +148,19 @@ func reapedHere(ctx context.Context, db *store.Store, agentID string) (bool, err
 	return here, nil
 }
 
+func partitionPresenceRows(presence []types.PresenceEntry) ([]types.PresenceEntry, []types.PresenceEntry) {
+	live := []types.PresenceEntry{}
+	dead := []types.PresenceEntry{}
+	for _, entry := range presence {
+		if entry.Liveness == orchd.LivenessDead {
+			dead = append(dead, entry)
+		} else {
+			live = append(live, entry)
+		}
+	}
+	return live, dead
+}
+
 // EndDeadAgents ends every agent whose process is gone and that owns no agent still running: nothing it spawned
 // at any depth, nothing it holds. The ending is what says it is gone, because its rows can outlast it for as
 // long as another row points at them. One that still owns a running agent stays open, so the same session coming
@@ -158,17 +171,13 @@ func (book *Book) EndDeadAgents(ctx context.Context, now int64) ([]string, error
 	if err != nil {
 		return nil, err
 	}
-	running := []string{}
-	for _, entry := range presence {
-		if entry.Liveness != orchd.LivenessDead {
-			running = append(running, entry.Key)
-		}
+	live, dead := partitionPresenceRows(presence)
+	running := make([]string, len(live))
+	for i, entry := range live {
+		running[i] = entry.Key
 	}
 	ended := []string{}
-	for _, entry := range presence {
-		if entry.Liveness != orchd.LivenessDead {
-			continue
-		}
+	for _, entry := range dead {
 		view, err := db.AgentView(ctx, entry.Key)
 		if err != nil {
 			return nil, err
@@ -220,11 +229,9 @@ func (book *Book) ReapDeadAgentRecords(ctx context.Context, prompts *control.Pro
 	if err != nil {
 		return nil, err
 	}
+	_, deadPresence := partitionPresenceRows(presence)
 	dead := []string{}
-	for _, entry := range presence {
-		if entry.Liveness != orchd.LivenessDead {
-			continue
-		}
+	for _, entry := range deadPresence {
 		here, err := reapedHere(ctx, db, entry.Key)
 		if err != nil {
 			return nil, err

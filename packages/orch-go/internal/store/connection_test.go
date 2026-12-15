@@ -157,7 +157,11 @@ func TestStoreExists(t *testing.T) {
 func TestLivePresenceHoldersParity(t *testing.T) {
 	dir := t.TempDir()
 	calls := parity.Calls(t, "scripts/parity/store/connection.ts", dir)
-	parity.Same(t, calls[2], LivePresenceHolders(types.OrchDir(dir), testprobe.Process{}))
+	got, err := LivePresenceHolders(types.OrchDir(dir), testprobe.Process{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	parity.Same(t, calls[2], got)
 	parity.Same(t, calls[3], DatabasePath(types.OrchDir(dir)))
 	parity.Same(t, calls[4], storeFiles(types.OrchDir(dir)))
 	parity.Same(t, calls[5], StoreRebuildRemedy(types.OrchDir(dir)))
@@ -169,7 +173,11 @@ func TestHandleTracksItsStoreFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer handle.Close()
+	t.Cleanup(func() {
+		if err := handle.Close(); err != nil {
+			t.Error(err)
+		}
+	})
 	if handle.StoreReplaced() {
 		t.Fatal("a newly opened store reads as replaced")
 	}

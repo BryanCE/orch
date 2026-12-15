@@ -333,17 +333,7 @@ const (
 func (v BackendSplit) Valid() bool { return v == BackendSplitDown || v == BackendSplitRight }
 
 // BackendZoomMode is a zoom state applied to one place.
-type BackendZoomMode string
-
-const (
-	BackendZoomModeOn     BackendZoomMode = "on"
-	BackendZoomModeOff    BackendZoomMode = "off"
-	BackendZoomModeToggle BackendZoomMode = "toggle"
-)
-
-func (v BackendZoomMode) Valid() bool {
-	return v == BackendZoomModeOn || v == BackendZoomModeOff || v == BackendZoomModeToggle
-}
+type BackendZoomMode = orchd.ZoomMode
 
 // RoleOf is a role value as a backend's accessor hands it out.
 func RoleOf[R any](role R) *R { return &role }

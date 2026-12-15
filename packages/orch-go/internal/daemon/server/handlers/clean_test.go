@@ -27,26 +27,25 @@ func TestCleanParity(t *testing.T) {
 			got := LiveWorktreeOwner(parity.Arg[string](t, call, 0), parity.Arg[[]string](t, call, 1))
 			parity.Same(t, call, got)
 		case "cleanStore":
-			params := parity.Arg[orchd.CleanBody](t, call, 3)
-			handle := storetest.Handle(t, dir)
-			opened := handle.Get()
-			defaults := settings.SettingsDefaults().Worktrees
-			worktreeConfig := types.WorktreeConfig{
-				Provider:          types.WorktreeProviderId(defaults.Provider),
-				BranchPrefix:      defaults.BranchPrefix,
-				Directory:         defaults.Directory,
-				WorktrunkCommands: defaults.WorktrunkCommands,
-				CopyIgnored:       defaults.CopyIgnored,
-				TimeoutMs:         defaults.TimeoutMs,
-			}
-			got, err := CleanStore(context.Background(), types.OrchDir(dir), opened, testprobe.Process{}, presence.NewBook(handle, types.OrchDir(dir), processplace.NewLiveness(testprobe.Process{}, handle), func(error) {}), control.NewPrompts(), worktreeConfig, logtest.Discard{}, params, time.UnixMilli(1_800_000_000_000), run.Exec)
-			if err != nil {
-				t.Fatal(err)
-			}
-			parity.Same(t, call, got)
-			if err := opened.Close(); err != nil {
-				t.Fatal(err)
-			}
+			t.Run(call.Fn, func(t *testing.T) {
+				params := parity.Arg[orchd.CleanBody](t, call, 3)
+				handle := storetest.Handle(t, dir)
+				opened := handle.Get()
+				defaults := settings.SettingsDefaults().Worktrees
+				worktreeConfig := types.WorktreeConfig{
+					Provider:          types.WorktreeProviderId(defaults.Provider),
+					BranchPrefix:      defaults.BranchPrefix,
+					Directory:         defaults.Directory,
+					WorktrunkCommands: defaults.WorktrunkCommands,
+					CopyIgnored:       defaults.CopyIgnored,
+					TimeoutMs:         defaults.TimeoutMs,
+				}
+				got, err := CleanStore(context.Background(), types.OrchDir(dir), opened, testprobe.Process{}, presence.NewBook(handle, types.OrchDir(dir), processplace.NewLiveness(testprobe.Process{}, handle), func(error) {}), control.NewPrompts(), worktreeConfig, logtest.Discard{}, params, time.UnixMilli(1_800_000_000_000), run.Exec)
+				if err != nil {
+					t.Fatal(err)
+				}
+				parity.Same(t, call, got)
+			})
 		default:
 			t.Fatalf("unknown parity function %q", call.Fn)
 		}

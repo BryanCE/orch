@@ -66,11 +66,12 @@ type viewIndex struct {
 	byID  map[string]orchd.AgentView
 }
 
-func newViewIndex() viewIndex {
-	return viewIndex{byID: map[string]orchd.AgentView{}}
-}
+var newViewIndex viewIndex
 
 func (v *viewIndex) set(agentID string, view orchd.AgentView) {
+	if v.byID == nil {
+		v.byID = map[string]orchd.AgentView{}
+	}
 	if _, held := v.byID[agentID]; !held {
 		v.order = append(v.order, agentID)
 	}
@@ -511,7 +512,7 @@ func loadFleet(ctx context.Context, s *Store) (*fleetFacts, error) {
 		tunings:   tunings,
 		forms:     forms,
 		endings:   endings,
-		views:     newViewIndex(),
+		views:     newViewIndex,
 	}
 	for _, hub := range hubs {
 		facts.hubs[hub.ID] = hub

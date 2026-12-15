@@ -29,9 +29,7 @@ type statusResult struct {
 	Host bool
 }
 
-func noNames() fleetNames {
-	return orchd.FleetNames{Agents: map[string]string{}, Spaces: map[string]string{}}
-}
+var emptyFleetNames = orchd.FleetNames{Agents: map[string]string{}, Spaces: map[string]string{}}
 
 // NormalizeStatusRow returns the row with the state a person reads.
 func NormalizeStatusRow(row statusRow) statusRow {
@@ -106,7 +104,7 @@ func snapshot(fleet FleetStatus, callerId *string) fleetSnapshot {
 
 func readFleet(ctx context.Context, settings *types.OrchSettings, services types.DaemonClient, caller *string) (fleetSnapshot, error) {
 	if settings == nil {
-		return snapshot(FleetStatus{Names: noNames(), Rows: []statusRow{}}, caller), nil
+		return snapshot(FleetStatus{Names: emptyFleetNames, Rows: []statusRow{}}, caller), nil
 	}
 	fleet, err := commands.ReadRpc(ctx, services, wire.StatusCall(wire.StatusParams{Caller: caller}), nil)
 	if err != nil {

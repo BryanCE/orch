@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/agentstate"
-	dispatch "github.com/BryanCE/orch/packages/orch-go/internal/control/dispatch"
 	"github.com/BryanCE/orch/packages/orch-go/internal/control/links"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/entities"
@@ -41,11 +40,7 @@ func recordAbortedTurn(ctx context.Context, state *server.DaemonState, key strin
 
 // abortHere cancels the current turn of an agent this orchd runs through the control dispatcher.
 func abortHere(ctx context.Context, state *server.DaemonState, agent types.HereAgent) (wire.AbortResult, error) {
-	settings, err := server.AgentSettings(ctx, state, string(agent.ID))
-	if err != nil {
-		return wire.AbortResult{}, err
-	}
-	outcome, err := dispatch.DeliverControl(ctx, state.Liveness, state.Backends, state.Directory, dbOf(state), state.Presence, state.Control, state.PackageRoot(), settings, state.Services.Models, agent, types.ControlAbort{}, time.Now, run.Exec)
+	outcome, err := deliverAgentControl(ctx, state, agent, types.ControlAbort{})
 	if err != nil {
 		return wire.AbortResult{}, err
 	}

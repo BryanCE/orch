@@ -338,10 +338,20 @@ func ReapCandidates(rows []orchd.ReapCandidate) ([]orchd.ReapCandidate, error) {
 		if row.ProcessLive {
 			classification = orchd.ReapCandidateClassificationIdle
 		}
-		if _, err := row.Ownership.AsReapOwnershipLeased(); err == nil {
-			classification = orchd.ReapCandidateClassificationHeld
-		} else if _, err := row.Ownership.AsReapOwnershipUnleased(); err != nil {
+		kind, err := row.Ownership.Kind()
+		if err != nil {
 			return nil, fmt.Errorf("unknown reap ownership: %w", err)
+		}
+		switch kind {
+		case orchd.ReapOwnershipKindLeased:
+			if _, err := row.Ownership.AsReapOwnershipLeased(); err != nil {
+				return nil, fmt.Errorf("unknown reap ownership: %w", err)
+			}
+			classification = orchd.ReapCandidateClassificationHeld
+		case orchd.ReapOwnershipKindUnleased:
+			if _, err := row.Ownership.AsReapOwnershipUnleased(); err != nil {
+				return nil, fmt.Errorf("unknown reap ownership: %w", err)
+			}
 		}
 		row.Classification = classification
 		candidates = append(candidates, row)

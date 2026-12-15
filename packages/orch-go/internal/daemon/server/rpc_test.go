@@ -40,8 +40,9 @@ func TestAfterReplyRunsWhenItsRecordRuns(t *testing.T) {
 	if runs != 1 {
 		t.Fatalf("work runs = %d, want 1", runs)
 	}
-	if record.written() != nil {
-		t.Fatal("a record that has run its work still reports work to run")
+	record.run()
+	if runs != 1 {
+		t.Fatalf("a record that has run its work ran it again: runs = %d", runs)
 	}
 }
 

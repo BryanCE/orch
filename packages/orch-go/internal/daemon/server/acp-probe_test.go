@@ -9,14 +9,10 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
-
-// acpTestWait bounds every wait of the ACP tests.
-const acpTestWait = 5 * time.Second
 
 // acpFakeRole is an AcpRole that names a fixed command.
 type acpFakeRole struct {

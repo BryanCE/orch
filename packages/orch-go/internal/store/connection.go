@@ -49,7 +49,11 @@ func assertStoreRecreatable(orchDir types.OrchDir, probe processidentity.Instanc
 	if credential != nil {
 		return fmt.Errorf("orch: a spawned agent never rebuilds %s. Report the skew to the user or the pack's orch, who rebuilds it, and change nothing.", file)
 	}
-	workers := LivePresenceHolders(orchDir, probe).Workers
+	live, err := LivePresenceHolders(orchDir, probe)
+	if err != nil {
+		return err
+	}
+	workers := live.Workers
 	if len(workers) > 0 {
 		noun := "s are"
 		if len(workers) == 1 {
@@ -190,18 +194,22 @@ type liveHolders struct {
 }
 
 // LivePresenceHolders reads the process rows from the store, treating remote and unprovable processes as live.
-func LivePresenceHolders(orchDir types.OrchDir, probe processidentity.InstanceProbe) liveHolders {
+func LivePresenceHolders(orchDir types.OrchDir, probe processidentity.InstanceProbe) (holders liveHolders, err error) {
 	result := liveHolders{Workers: []string{}, Registered: []string{}}
 	path := filepath.Join(string(orchDir), orchd.StoreFilesDatabase)
-	address, err := storeAddress(path, readOnly())
+	address, err := storeAddress(path, readOnly)
 	if err != nil {
-		return result
+		return result, err
 	}
 	db, err := sql.Open("sqlite", address)
 	if err != nil {
-		return result
+		return result, err
 	}
-	defer db.Close()
+	defer func() {
+		if closeErr := db.Close(); closeErr != nil {
+			err = fmt.Errorf("close live presence store: %w", closeErr)
+		}
+	}()
 	type presenceRow struct {
 		AgentID    string
 		HostID     string
@@ -215,7 +223,7 @@ func LivePresenceHolders(orchDir types.OrchDir, probe processidentity.InstancePr
 		return row, err
 	})
 	if err != nil {
-		return liveHolders{Workers: []string{}, Registered: []string{}}
+		return liveHolders{Workers: []string{}, Registered: []string{}}, nil
 	}
 	for _, row := range rows {
 		local, err := processidentity.LocalProcessOf(orchd.HostedProcess{Host: orchd.HostId(row.HostID), Pid: row.Pid, StartToken: connectionNullableString(row.StartToken)})
@@ -230,7 +238,7 @@ func LivePresenceHolders(orchDir types.OrchDir, probe processidentity.InstancePr
 			result.Registered = append(result.Registered, row.AgentID)
 		}
 	}
-	return result
+	return result, nil
 }
 
 func connectionNullableString(value sql.NullString) *string {
@@ -241,6 +249,4 @@ func connectionNullableString(value sql.NullString) *string {
 }
 
 // readOnly is the query that opens a database file for reading only.
-func readOnly() url.Values {
-	return url.Values{"mode": {"ro"}}
-}
+var readOnly = url.Values{"mode": {"ro"}}

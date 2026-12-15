@@ -45,7 +45,6 @@ async function records(dir: OrchDir, seed: boolean): Promise<ParityCall[]> {
   const herePlace = placeAgent(dir, "agent-here");
   const linkedPlace = placeAgent(dir, "agent-b");
   const unreachablePlace = placeAgent(dir, "agent-z");
-  const localPlace = placeProcess(dir, localProcess);
 
   await attempt("placeProcess", [localProcess], () => placeProcess(dir, localProcess));
   await attempt("placeProcess", [linkedProcess], () => placeProcess(dir, linkedProcess));

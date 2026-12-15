@@ -100,9 +100,6 @@ var HeldCwd = held.HeldCwd
 // HeldKeyOf is the key of a held agent.
 var HeldKeyOf = held.HeldKeyOf
 
-// heldLaunchEnv is the environment a held launch starts with.
-var heldLaunchEnv = held.HeldLaunchEnv
-
 // RecordHeld records a held agent.
 var RecordHeld = held.RecordHeld
 

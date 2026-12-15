@@ -72,7 +72,7 @@ func ownerCell(row statusRow, names fleetNames, caller *string) string {
 		return "-"
 	}
 	owner := value(OwnerLabel(row, names), "-")
-	if strings.HasPrefix(owner, shared.NoOrchDriver) && isTTY(os.Stdout) {
+	if strings.HasPrefix(owner, shared.NoOrchDriver) && util.IsTerminal(os.Stdout) {
 		return tui.Dim(owner)
 	}
 	return owner
@@ -309,11 +309,11 @@ func RenderStatusTable(fleet FleetStatus, flags tableFlags, host bool, columns [
 		if i+2 < len(rendered) {
 			line = rendered[i+2]
 		}
-		if row.Exited && isTTY(os.Stdout) {
+		if row.Exited && util.IsTerminal(os.Stdout) {
 			line = tui.Dim(line)
 		}
 		under := provenance(row, fleet.Names, caller, columns)
-		if isTTY(os.Stdout) {
+		if util.IsTerminal(os.Stdout) {
 			under = tui.Dim(under)
 		}
 		output = append(output, line, under)

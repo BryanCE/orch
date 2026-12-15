@@ -50,9 +50,9 @@ var controlCharacter = regexp.MustCompile(`[\x00-\x1f\x7f]`)
 var leadingNonLetters = regexp.MustCompile(`^[^a-z]+`)
 
 var zoomFlags = map[types.BackendZoomMode]string{
-	types.BackendZoomModeOn:     "--on",
-	types.BackendZoomModeOff:    "--off",
-	types.BackendZoomModeToggle: "--toggle",
+	orchd.ZoomModeOn:     "--on",
+	orchd.ZoomModeOff:    "--off",
+	orchd.ZoomModeToggle: "--toggle",
 }
 
 // environmentStamp is the environment stamp for a herdr pane: it has labels and names the blocked event.

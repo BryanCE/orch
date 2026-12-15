@@ -108,7 +108,7 @@ func verbAndAwaitBridge(ctx context.Context, state *server.DaemonState, agent ty
 				return err
 			}
 		}
-		_, err := applyVerb(ctx, state, agent, verb)
+		err := applyVerb(ctx, state, agent, verb)
 		return err
 	}()
 	if applied != nil {

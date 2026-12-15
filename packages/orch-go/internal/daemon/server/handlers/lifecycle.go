@@ -386,14 +386,19 @@ func SetModel(ctx context.Context, state *server.DaemonState, params wire.SetMod
 	})
 }
 
-// applyModel switches the model of an agent this orchd runs, ruled on already.
-func applyModel(ctx context.Context, state *server.DaemonState, agent types.HereAgent, model string) (wire.SetModelResult, error) {
+// deliverAgentControl delivers one action through the control boundary.
+func deliverAgentControl(ctx context.Context, state *server.DaemonState, agent types.HereAgent, action types.ControlAction) (types.ControlBoundaryOutcome, error) {
 	settings, err := server.AgentSettings(ctx, state, string(agent.ID))
 	if err != nil {
-		return wire.SetModelResult{}, err
+		return nil, err
 	}
+	return dispatch.DeliverControl(ctx, state.Liveness, state.Backends, state.Directory, dbOf(state), state.Presence, state.Control, state.PackageRoot(), settings, state.Services.Models, agent, action, time.Now, run.Exec)
+}
+
+// applyModel switches the model of an agent this orchd runs, ruled on already.
+func applyModel(ctx context.Context, state *server.DaemonState, agent types.HereAgent, model string) (wire.SetModelResult, error) {
 	id := util.RandomUUID()
-	outcome, err := dispatch.DeliverControl(ctx, state.Liveness, state.Backends, state.Directory, state.Store.Get(), state.Presence, state.Control, state.PackageRoot(), settings, state.Services.Models, agent, types.ControlModel{Model: model, Id: id}, time.Now, run.Exec)
+	outcome, err := deliverAgentControl(ctx, state, agent, types.ControlModel{Model: model, Id: id})
 	if err != nil {
 		return wire.SetModelResult{}, err
 	}
@@ -530,7 +535,7 @@ func clearHere(ctx context.Context, state *server.DaemonState, agent types.HereA
 	if err := db.ReclaimAgent(ctx, key); err != nil {
 		return wire.ClearSessionResult{}, err
 	}
-	if _, err := applyVerb(ctx, state, agent, types.LifecycleVerbReset); err != nil {
+	if err := applyVerb(ctx, state, agent, types.LifecycleVerbReset); err != nil {
 		return wire.ClearSessionResult{}, err
 	}
 	current, err := state.Services.Settings.Current()
@@ -566,27 +571,17 @@ func clearHere(ctx context.Context, state *server.DaemonState, agent types.HereA
 	return wire.ClearSessionResult{Ok: true}, nil
 }
 
-// verbApplied is a lifecycle verb that went through.
-type verbApplied struct {
-	Ok   bool
-	Verb types.LifecycleVerb
-}
-
 // applyVerb applies a lifecycle verb to an agent this orchd runs, ruled on already.
-func applyVerb(ctx context.Context, state *server.DaemonState, agent types.HereAgent, verb types.LifecycleVerb) (verbApplied, error) {
-	settings, err := server.AgentSettings(ctx, state, string(agent.ID))
+func applyVerb(ctx context.Context, state *server.DaemonState, agent types.HereAgent, verb types.LifecycleVerb) error {
+	outcome, err := deliverAgentControl(ctx, state, agent, types.ControlLifecycle{Verb: verb})
 	if err != nil {
-		return verbApplied{}, err
-	}
-	outcome, err := dispatch.DeliverControl(ctx, state.Liveness, state.Backends, state.Directory, state.Store.Get(), state.Presence, state.Control, state.PackageRoot(), settings, state.Services.Models, agent, types.ControlLifecycle{Verb: verb}, time.Now, run.Exec)
-	if err != nil {
-		return verbApplied{}, err
+		return err
 	}
 	// A boundary answer is the refusal itself: waiting on a verb never sent only times out.
 	if refusal, answered := outcome.(types.ControlBoundaryAnswerOutcome); answered {
-		return verbApplied{}, fmt.Errorf("cannot %s %s: %s", verb, string(agent.ID), refusal.Text)
+		return fmt.Errorf("cannot %s %s: %s", verb, string(agent.ID), refusal.Text)
 	}
-	return verbApplied{Ok: true, Verb: verb}, nil
+	return nil
 }
 
 // Reclaim lets an agent's row be claimed afresh, and records the relaunch it is about to make.

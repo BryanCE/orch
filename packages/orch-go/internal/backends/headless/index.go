@@ -27,29 +27,26 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
-// HeadlessBackendDeps are the dependencies a headlessBackend is composed from, every function required.
-// PidAlive and Killer are the process liveness check and signaler. Records is what orchd keeps about the
-// agents the backend runs. Now reads the clock. OnExit runs when a child this backend launched exits:
-// the liveness pass in orchd.
-type HeadlessBackendDeps struct {
-	PidAlive func(pid int64) bool
-	Killer   func(process types.LocalProcess, signal string) error
-	Records  types.AgentRecords
-	Now      func() time.Time
-	OnExit   func()
+// headlessBackendDeps are the dependencies a headlessBackend is composed from, every function required.
+type headlessBackendDeps struct {
+	pidAlive func(pid int64) bool
+	killer   func(process types.LocalProcess, signal string) error
+	records  types.AgentRecords
+	now      func() time.Time
+	onExit   func()
 }
 
 // SystemHeadlessDeps are the dependencies of a headless backend that runs on this operating system, told
 // of every child exit through onExit.
-func SystemHeadlessDeps(records types.AgentRecords, onExit func()) HeadlessBackendDeps {
-	return HeadlessBackendDeps{
-		PidAlive: func(pid int64) bool { return util.PIDAlive(int(pid)) },
-		Killer: func(process types.LocalProcess, signal string) error {
+func SystemHeadlessDeps(records types.AgentRecords, onExit func()) headlessBackendDeps {
+	return headlessBackendDeps{
+		pidAlive: func(pid int64) bool { return util.PIDAlive(int(pid)) },
+		killer: func(process types.LocalProcess, signal string) error {
 			return backends.SignalOtherProcess(process, signal, backends.SignalOsProcess)
 		},
-		Records: records,
-		Now:     time.Now,
-		OnExit:  onExit,
+		records: records,
+		now:     time.Now,
+		onExit:  onExit,
 	}
 }
 
@@ -140,7 +137,7 @@ func headlessPidOfRecorded(recorded string) *int64 {
 // headlessBackend is the detached process backend. Dead entries stay observable in the agent store,
 // while close can only signal a registered process with matching presence ownership.
 type headlessBackend struct {
-	deps         HeadlessBackendDeps
+	deps         headlessBackendDeps
 	isPidAlive   func(pid int64) bool
 	killer       func(process types.LocalProcess, signal string) error
 	process      types.ProcessRole[types.HeadlessHandle]
@@ -151,11 +148,11 @@ type headlessBackend struct {
 var _ types.Backend[types.HeadlessHandle] = (*headlessBackend)(nil)
 
 // NewHeadlessBackend composes the headless backend from its dependencies.
-func NewHeadlessBackend(deps HeadlessBackendDeps) *headlessBackend {
+func NewHeadlessBackend(deps headlessBackendDeps) *headlessBackend {
 	b := &headlessBackend{deps: deps}
-	b.isPidAlive = deps.PidAlive
-	b.killer = deps.Killer
-	processDeps := backends.SystemProcessDeps()
+	b.isPidAlive = deps.pidAlive
+	b.killer = deps.killer
+	processDeps := backends.SystemProcessDeps
 	processDeps.IsAlive = b.isPidAlive
 	processDeps.Signal = func(process types.LocalProcess, signal string) error {
 		if signal == "SIGTERM" {
@@ -257,15 +254,15 @@ func (b *headlessBackend) SpaceHome() *types.SpaceHomeRole[types.HeadlessHandle]
 
 // Spawn starts the agent and records it in this orch dir's store.
 func (b *headlessBackend) Spawn(ctx context.Context, adapter types.AgentAdapter, opts types.BackendSpawnOpts) (types.HeadlessHandle, error) {
-	launched, err := b.Launch(ctx, adapter, opts)
+	launched, err := b.launch(ctx, adapter, opts)
 	if err != nil {
 		return types.HeadlessHandle{}, err
 	}
-	hosted, err := processidentity.HostedHere(launched.Process.Pid, launched.Process.StartToken)
+	hosted, err := processidentity.HostedHere(launched.process.Pid, launched.process.StartToken)
 	if err != nil {
 		return types.HeadlessHandle{}, err
 	}
-	recorded, err := orchjson.Stringify(launched.Handle, false)
+	recorded, err := orchjson.Stringify(launched.handle, false)
 	if err != nil {
 		return types.HeadlessHandle{}, err
 	}
@@ -273,21 +270,21 @@ func (b *headlessBackend) Spawn(ctx context.Context, adapter types.AgentAdapter,
 	if err != nil {
 		return types.HeadlessHandle{}, err
 	}
-	now := float64(b.deps.Now().UnixMilli())
-	input := backends.UnplacedRegistration(cwd, now, headlessBackendID, string(adapter.Id), launched.Handle.Key, opts, backends.LaunchedAgent{Handle: recorded, Process: hosted})
-	if b.deps.Records == nil {
+	now := float64(b.deps.now().UnixMilli())
+	input := backends.UnplacedRegistration(cwd, now, headlessBackendID, string(adapter.Id), launched.handle.Key, opts, backends.LaunchedAgent{Handle: recorded, Process: hosted})
+	if b.deps.records == nil {
 		return types.HeadlessHandle{}, errors.New("headless spawn requires the agent records of orchd")
 	}
-	if err := b.deps.Records.RegisterSpawned(ctx, input); err != nil {
+	if err := b.deps.records.RegisterSpawned(ctx, input); err != nil {
 		return types.HeadlessHandle{}, err
 	}
-	return launched.Handle, nil
+	return launched.handle, nil
 }
 
 // launchedHeadless is what one headless launch started: the handle of the agent and its process.
 type launchedHeadless struct {
-	Handle  types.HeadlessHandle
-	Process types.LocalProcess
+	handle  types.HeadlessHandle
+	process types.LocalProcess
 }
 
 // environmentWith returns the process environment with the entries of extra set over it.
@@ -316,7 +313,7 @@ func environmentWith(extra map[string]string) []string {
 
 // Launch starts the adapter's restricted worker command detached, redirecting output to a log,
 // and records nothing: the caller records it, here or on the host that asked for it.
-func (b *headlessBackend) Launch(ctx context.Context, adapter types.AgentAdapter, opts types.BackendSpawnOpts) (launched launchedHeadless, err error) {
+func (b *headlessBackend) launch(ctx context.Context, adapter types.AgentAdapter, opts types.BackendSpawnOpts) (launched launchedHeadless, err error) {
 	if err := ctx.Err(); err != nil {
 		return launchedHeadless{}, err
 	}
@@ -412,7 +409,7 @@ func (b *headlessBackend) Launch(ctx context.Context, adapter types.AgentAdapter
 	// its exit wakes the exit listener, which is the liveness pass in orchd.
 	go func() {
 		_ = cmd.Wait()
-		b.deps.OnExit()
+		b.deps.onExit()
 	}()
 
 	pid := int64(cmd.Process.Pid)
@@ -424,7 +421,7 @@ func (b *headlessBackend) Launch(ctx context.Context, adapter types.AgentAdapter
 	if err != nil {
 		return launchedHeadless{}, err
 	}
-	return launchedHeadless{Handle: handle, Process: running}, nil
+	return launchedHeadless{handle: handle, process: running}, nil
 }
 
 // liveHandle is the agent's recorded handle with a fresh liveness result, while its process lives.
@@ -432,10 +429,10 @@ func (b *headlessBackend) Launch(ctx context.Context, adapter types.AgentAdapter
 // under some other plexer does not parse here. Private: `HandleLookup` is the one public
 // address for this (2.2).
 func (b *headlessBackend) liveHandle(ctx context.Context, agent types.HereAgent) (*types.HeadlessHandle, error) {
-	if b.deps.Records == nil {
+	if b.deps.records == nil {
 		return nil, errors.New("headless handle lookup requires the agent records of orchd")
 	}
-	handleText, err := b.deps.Records.RecordedHandle(ctx, agent)
+	handleText, err := b.deps.records.RecordedHandle(ctx, agent)
 	if err != nil || handleText == nil {
 		return nil, err
 	}

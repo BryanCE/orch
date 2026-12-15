@@ -7,26 +7,15 @@ type Model struct {
 	ID       string
 }
 
-// harnessContext exposes context usage and compaction callbacks.
-type harnessContext interface {
-	Model() *Model
-	Compact() bool
-	Tokens() *float64
-	RequestCompact(onSettle func())
-}
-
-// harnessAPI registers a turn-end handler.
-type harnessAPI interface{ OnTurnEnd(func(harnessContext)) }
-
 // Settings provides the model-specific compaction threshold.
 type Settings interface {
 	CompactAtTokens(agentID, model string) *float64
 }
 
 // RegisterCompaction compacts once a turn ends at or past the configured point.
-func RegisterCompaction(harness harnessAPI, agentID string, settings Settings) {
+func RegisterCompaction(harness compactionHarness, agentID string, settings Settings) {
 	compacting := false
-	harness.OnTurnEnd(func(ctx harnessContext) {
+	harness.OnTurnEnd(func(ctx compactionContext) {
 		if compacting || !ctx.Compact() {
 			return
 		}

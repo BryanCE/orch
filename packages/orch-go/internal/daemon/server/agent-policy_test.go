@@ -25,7 +25,7 @@ func TestStoredHeaderContextParity(t *testing.T) {
 	for _, call := range calls {
 		switch call.Fn {
 		case "StoredHeaderContext":
-			got, err := storedHeaderContext(context.Background(), types.OrchDir(directory), parity.Arg[string](t, call, 0), db)
+			got, err := storedHeaderContext(context.Background(), parity.Arg[string](t, call, 0), db)
 			if err != nil {
 				t.Fatalf("%s: %v", call.Fn, err)
 			}

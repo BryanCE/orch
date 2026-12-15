@@ -88,12 +88,7 @@ const (
 type ResultLookup interface{ Kind() ResultLookupKind }
 
 // ResultLookupKind identifies a result lookup shape.
-type ResultLookupKind string
-
-const (
-	ResultLookupKindFound   ResultLookupKind = "found"
-	ResultLookupKindMissing ResultLookupKind = "missing"
-)
+type ResultLookupKind = orchd.AgentResultLookupKind
 
 // FoundResultLookup is a found result.
 type FoundResultLookup struct {
@@ -102,7 +97,7 @@ type FoundResultLookup struct {
 }
 
 // Kind identifies a found result.
-func (FoundResultLookup) Kind() ResultLookupKind { return ResultLookupKindFound }
+func (FoundResultLookup) Kind() ResultLookupKind { return orchd.AgentResultLookupKindFound }
 
 // MissingResultLookup is a missing result.
 type MissingResultLookup struct {
@@ -110,18 +105,13 @@ type MissingResultLookup struct {
 }
 
 // Kind identifies a missing result.
-func (MissingResultLookup) Kind() ResultLookupKind { return ResultLookupKindMissing }
+func (MissingResultLookup) Kind() ResultLookupKind { return orchd.AgentResultLookupKindMissing }
 
 // TailLookup is the agent session tail or the reason it is missing.
 type TailLookup interface{ Kind() TailLookupKind }
 
 // TailLookupKind identifies a tail lookup shape.
-type TailLookupKind string
-
-const (
-	TailLookupKindFound   TailLookupKind = "found"
-	TailLookupKindMissing TailLookupKind = "missing"
-)
+type TailLookupKind = orchd.AgentTailLookupKind
 
 // FoundTailLookup is the agent's session tail.
 type FoundTailLookup struct {
@@ -130,7 +120,7 @@ type FoundTailLookup struct {
 }
 
 // Kind identifies a found session tail.
-func (FoundTailLookup) Kind() TailLookupKind { return TailLookupKindFound }
+func (FoundTailLookup) Kind() TailLookupKind { return orchd.AgentTailLookupKindFound }
 
 // MissingTailLookup explains why a session tail is missing.
 type MissingTailLookup struct {
@@ -138,18 +128,10 @@ type MissingTailLookup struct {
 }
 
 // Kind identifies a missing session tail.
-func (MissingTailLookup) Kind() TailLookupKind { return TailLookupKindMissing }
+func (MissingTailLookup) Kind() TailLookupKind { return orchd.AgentTailLookupKindMissing }
 
 // SessionLookup is the agent session or the reason it is missing.
-type SessionLookup interface{ Kind() sessionLookupKind }
-
-// sessionLookupKind identifies a session lookup shape.
-type sessionLookupKind string
-
-const (
-	SessionLookupKindFound   sessionLookupKind = "found"
-	SessionLookupKindMissing sessionLookupKind = "missing"
-)
+type SessionLookup interface{ Kind() orchd.AgentSessionLookupKind }
 
 // FoundSessionLookup is the agent's session.
 type FoundSessionLookup struct {
@@ -158,7 +140,9 @@ type FoundSessionLookup struct {
 }
 
 // Kind identifies a found session.
-func (FoundSessionLookup) Kind() sessionLookupKind { return SessionLookupKindFound }
+func (FoundSessionLookup) Kind() orchd.AgentSessionLookupKind {
+	return orchd.AgentSessionLookupKindFound
+}
 
 // MissingSessionLookup explains why a session is missing.
 type MissingSessionLookup struct {
@@ -166,18 +150,15 @@ type MissingSessionLookup struct {
 }
 
 // Kind identifies a missing session.
-func (MissingSessionLookup) Kind() sessionLookupKind { return SessionLookupKindMissing }
+func (MissingSessionLookup) Kind() orchd.AgentSessionLookupKind {
+	return orchd.AgentSessionLookupKindMissing
+}
 
 // ScreenLookup is the last lines of an agent's screen or why it has none.
 type ScreenLookup interface{ Kind() screenLookupKind }
 
 // screenLookupKind identifies a screen lookup shape.
-type screenLookupKind string
-
-const (
-	ScreenLookupKindFound  screenLookupKind = "found"
-	ScreenLookupKindAnswer screenLookupKind = "answer"
-)
+type screenLookupKind = orchd.AgentScreenLookupKind
 
 // FoundScreenLookup is the agent's screen text.
 type FoundScreenLookup struct {
@@ -186,7 +167,7 @@ type FoundScreenLookup struct {
 }
 
 // Kind identifies a found screen.
-func (FoundScreenLookup) Kind() screenLookupKind { return ScreenLookupKindFound }
+func (FoundScreenLookup) Kind() screenLookupKind { return orchd.AgentScreenLookupKindFound }
 
 // AnswerScreenLookup explains why the agent has no screen.
 type AnswerScreenLookup struct {
@@ -195,17 +176,7 @@ type AnswerScreenLookup struct {
 }
 
 // Kind identifies an answer with no screen.
-func (AnswerScreenLookup) Kind() screenLookupKind { return ScreenLookupKindAnswer }
+func (AnswerScreenLookup) Kind() screenLookupKind { return orchd.AgentScreenLookupKindAnswer }
 
 // ScreenAnswerReason is why a screen is unavailable.
-type ScreenAnswerReason string
-
-const (
-	ScreenAnswerReasonNoPane            ScreenAnswerReason = "no-pane"
-	ScreenAnswerReasonNoEnvironmentRole ScreenAnswerReason = "no-environment-role"
-)
-
-// Valid reports whether the screen answer reason is declared.
-func (v ScreenAnswerReason) Valid() bool {
-	return v == ScreenAnswerReasonNoPane || v == ScreenAnswerReasonNoEnvironmentRole
-}
+type ScreenAnswerReason = orchd.PaneAnswerReason

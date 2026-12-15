@@ -13,11 +13,6 @@ func TestProjectSettingsWithoutAgentRow(t *testing.T) {
 	ctx := context.Background()
 	directory := t.TempDir()
 	handle := storetest.Handle(t, directory)
-	defer func() {
-		if err := handle.Close(); err != nil {
-			t.Errorf("close store: %v", err)
-		}
-	}()
 	var requested []*string
 	state := &DaemonState{
 		Directory: types.OrchDir(filepath.Clean(directory)),

@@ -65,8 +65,7 @@ func NewLocalProcessRole[Handle comparable](pidOf func(Handle) *int64, deps Loca
 }
 
 // SystemProcessDeps are the operations of the operating system this process runs on.
-func SystemProcessDeps() LocalProcessDeps {
-	return LocalProcessDeps{
+var SystemProcessDeps = LocalProcessDeps{
 		IsAlive: func(pid int64) bool { return util.PIDAlive(int(pid)) },
 		StartToken: func(pid int64) *string {
 			value, ok := processidentity.FreshStartToken(int(pid))
@@ -79,7 +78,6 @@ func SystemProcessDeps() LocalProcessDeps {
 		Signal: func(process types.LocalProcess, signal string) error {
 			return SignalOtherProcess(process, signal, SignalOsProcess)
 		},
-	}
 }
 
 // ShellProcessRole is the process role of a backend whose pane process is the pane's own shell: the
@@ -92,7 +90,7 @@ func ShellProcessRole[Handle comparable](readForeground func(context.Context, Ha
 			return nil
 		}
 		return foreground.ShellPID
-	}, SystemProcessDeps())
+	}, SystemProcessDeps)
 }
 
 func startLocalProcess(request types.StartRequest) (types.StartedProcess, error) {

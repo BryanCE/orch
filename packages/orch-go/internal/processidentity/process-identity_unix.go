@@ -28,7 +28,11 @@ func readProcessField(command string, args ...string) (string, bool) {
 // on a system with no /proc.
 func probeStartToken(pid int) (string, bool) {
 	if runtime.GOOS == "linux" {
-		return linuxStartTicks(pid)
+		fields, ok := util.LinuxStatFields(pid)
+		if !ok || len(fields) <= 19 {
+			return "", false
+		}
+		return fields[19], true
 	}
 	return readProcessField("ps", "-o", "lstart=", "-p", strconv.Itoa(pid))
 }

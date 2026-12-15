@@ -41,5 +41,5 @@ func IdleState(t *testing.T, dir string) (context.Context, *server.DaemonState) 
 	daemon := services.DaemonServicesOf(client, nil)
 	census := entities.NewCensus(backends)
 	fleet := server.NewFleet(handle, book, liveness, census, daemon.GlobalSettings, "", daemon.Logger, time.Now)
-	return ctx, &server.DaemonState{Services: daemon, Directory: orchDir, Store: handle, Wake: server.CreateWakeSignal(), Events: server.NewEvents(), StatusLog: server.NewStatusLog(), Capacity: server.NewCapacityCache(orchDir, handle.Get(), book), Presence: book, Probe: processidentity.OSProbe{}, Liveness: liveness, Backends: backends, Census: census, Fleet: fleet, Control: control.NewPrompts()}
+	return ctx, &server.DaemonState{Services: daemon, Directory: orchDir, Store: handle, Wake: server.CreateWakeSignal(), Events: server.NewEvents(), StatusLog: server.NewStatusLog(), StatusCache: server.NewStatusCache(), Capacity: server.NewCapacityCache(orchDir, handle.Get(), book), Presence: book, Probe: processidentity.OSProbe{}, Liveness: liveness, Backends: backends, Census: census, Fleet: fleet, Control: control.NewPrompts()}
 }

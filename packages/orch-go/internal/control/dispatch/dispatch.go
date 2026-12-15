@@ -117,7 +117,7 @@ func runAdapterCommand(ctx context.Context, command types.AdapterCommand, timeou
 // generic RPC timeout further up. Orch owns this ruling for every harness; the adapter is named in the
 // message, never branched on. The store decides liveness; a live agent whose bridge is not yet attached
 // queues, it is not gone.
-func requireLiveAgent(ctx context.Context, liveness *processplace.Liveness, db *store.Store, agent types.HereAgent, adapter types.AgentAdapter, action string) error {
+func requireLiveAgent(ctx context.Context, liveness *processplace.Liveness, agent types.HereAgent, adapter types.AgentAdapter, action string) error {
 	live, err := liveness.HereIsLive(ctx, agent)
 	if err != nil {
 		return err
@@ -208,7 +208,7 @@ func deliverPrompt(ctx context.Context, liveness *processplace.Liveness, backend
 		bridgeAction = "dispatch"
 	}
 	if takesLinkAction(agent, extension, bridgeAction) {
-		if err := requireLiveAgent(ctx, liveness, db, agent, adapter, string(action.kind)); err != nil {
+		if err := requireLiveAgent(ctx, liveness, agent, adapter, string(action.kind)); err != nil {
 			return nil, err
 		}
 		var delivery orchd.BridgeDelivery
@@ -296,7 +296,7 @@ func deliverAnswer(ctx context.Context, liveness *processplace.Liveness, backend
 	if !bridged && !shared.EchoesPrompts(extension) {
 		return answer("no-environment-role", fmt.Sprintf("cannot answer %s: adapter %s takes no answers", agent.ID, adapter.Id)), nil
 	}
-	if err := requireLiveAgent(ctx, liveness, db, agent, adapter, "answer"); err != nil {
+	if err := requireLiveAgent(ctx, liveness, agent, adapter, "answer"); err != nil {
 		return nil, err
 	}
 	question, err := db.PendingQuestion(ctx, string(agent.ID))
@@ -333,7 +333,7 @@ func deliverModel(ctx context.Context, liveness *processplace.Liveness, db *stor
 	if err != nil {
 		return nil, err
 	}
-	if err := requireLiveAgent(ctx, liveness, db, agent, adapter, "set model on"); err != nil {
+	if err := requireLiveAgent(ctx, liveness, agent, adapter, "set model on"); err != nil {
 		return nil, err
 	}
 	if adapter.ModelControl != nil {

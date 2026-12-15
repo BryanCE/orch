@@ -33,15 +33,14 @@ type Store struct {
 }
 
 // openReadOnly opens the store file at path for reading. It never creates or changes the file.
-// busyTimeout is how long a read waits on the writer's lock before it fails.
-func openReadOnly(ctx context.Context, path string, busyTimeout time.Duration) (*Store, error) {
+func openReadOnly(ctx context.Context, path string) (*Store, error) {
 	extra := url.Values{}
 	extra.Set("mode", "ro")
-	db, err := openSQLite(ctx, path, busyTimeout, extra)
+	db, err := openSQLite(ctx, path, 0, extra)
 	if err != nil {
 		return nil, err
 	}
-	s := newStore(db, false, busyTimeout)
+	s := newStore(db, false, 0)
 	return s, nil
 }
 

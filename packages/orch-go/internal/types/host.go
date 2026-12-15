@@ -56,24 +56,6 @@ const (
 	SignalOutcomeGone      = orchd.Gone
 )
 
-// hostLinkStateKind is the kind of state a host link is in.
-type hostLinkStateKind string
-
-const (
-	HostLinkStateKindIdle          hostLinkStateKind = "idle"
-	HostLinkStateKindConnecting    hostLinkStateKind = "connecting"
-	HostLinkStateKindSynchronizing hostLinkStateKind = "synchronizing"
-	HostLinkStateKindUp            hostLinkStateKind = "up"
-	HostLinkStateKindBackoff       hostLinkStateKind = "backoff"
-	HostLinkStateKindDown          hostLinkStateKind = "down"
-	HostLinkStateKindBlocked       hostLinkStateKind = "blocked"
-)
-
-// Valid reports whether the host-link state is declared.
-func (v hostLinkStateKind) Valid() bool {
-	return v == HostLinkStateKindIdle || v == HostLinkStateKindConnecting || v == HostLinkStateKindSynchronizing || v == HostLinkStateKindUp || v == HostLinkStateKindBackoff || v == HostLinkStateKindDown || v == HostLinkStateKindBlocked
-}
-
 // HostOffline is a host whose link is down, as a status row reports it.
 type HostOffline struct {
 	LastSeen *int64 `json:"lastSeen"`

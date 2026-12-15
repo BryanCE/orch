@@ -55,9 +55,6 @@ type Deps struct {
 	OrchRoot string
 }
 
-// randomUnit is the random source tab labels roll from.
-func randomUnit() float64 { return rand.Float64() }
-
 // callerProject is the directory the caller spawns into from cwd, and that project's settings.
 func callerProject(ctx context.Context, state *server.DaemonState, caller *string, cwd string) (string, types.ProjectSettings, error) {
 	directory, err := project.ProjectDirectory(ctx, state.Store.Get(), caller, cwd)
@@ -952,7 +949,7 @@ func spawnPartition(ctx context.Context, state *server.DaemonState, deps Deps, p
 		if err != nil {
 			return spawnResult{}, err
 		}
-		label, err = project.FreeTabLabel(labels, randomUnit)
+		label, err = project.FreeTabLabel(labels, rand.Float64)
 		if err != nil {
 			return spawnResult{}, err
 		}

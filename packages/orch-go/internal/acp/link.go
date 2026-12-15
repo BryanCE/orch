@@ -40,7 +40,7 @@ type acpLink struct {
 	ctx     context.Context
 	session AcpSession
 	events  types.SessionLinkEvents
-	builder acpEntryBuilder
+	builder *entryBuilder
 
 	mu         sync.Mutex
 	asks       []*pendingAsk

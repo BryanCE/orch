@@ -265,7 +265,7 @@ func PaneHere(ctx context.Context, state *server.DaemonState, agent types.HereAg
 			return orchd.PaneOutcome{}, err
 		}
 		return onPane(ctx, state, agent, "zoom", PaneNeedPane, paneZoomRole, func(role types.ZoomRole[types.PlacedHandle], handle types.PlacedHandle, _ types.Backend[types.PlacedHandle]) (*string, error) {
-			return nil, role.SetZoom(ctx, handle, types.BackendZoomMode(zoom.Mode))
+			return nil, role.SetZoom(ctx, handle, zoom.Mode)
 		})
 	case orchd.PaneActionKindLabel:
 		label, err := action.AsLabel()

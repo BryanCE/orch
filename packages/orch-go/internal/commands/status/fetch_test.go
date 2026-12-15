@@ -37,7 +37,7 @@ func TestRowCounts(t *testing.T) {
 }
 
 func TestSnapshotCountsNormalizedRows(t *testing.T) {
-	fleet := FleetStatus{Names: noNames(), Rows: []statusRow{{Key: "a", Kind: kindOf("agent"), Alive: true, Managed: true}}}
+	fleet := FleetStatus{Names: emptyFleetNames, Rows: []statusRow{{Key: "a", Kind: kindOf("agent"), Alive: true, Managed: true}}}
 	got := snapshot(fleet, nil)
 	if got.AgentsSeen != 1 || got.Alive != 1 || got.OtherLive != 1 || len(got.Names.Agents) != 0 {
 		t.Fatalf("got = %+v", got)

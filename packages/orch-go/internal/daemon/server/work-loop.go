@@ -178,7 +178,7 @@ func buildTaskHeader(ctx context.Context, state *DaemonState, view *orchd.AgentV
 		headerContext.WorktreeBranch = view.Environment.Branch
 	}
 	if runnerID != nil {
-		stored, err := storedHeaderContext(ctx, state.Directory, *runnerID, db)
+		stored, err := storedHeaderContext(ctx, *runnerID, db)
 		if err != nil {
 			return "", err
 		}

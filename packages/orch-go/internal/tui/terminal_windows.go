@@ -19,23 +19,23 @@ const (
 )
 
 type consoleCoord struct {
-	X int16
-	Y int16
+	x int16
+	y int16
 }
 
 type consoleSmallRect struct {
-	Left   int16
-	Top    int16
-	Right  int16
-	Bottom int16
+	left   int16
+	top    int16
+	right  int16
+	bottom int16
 }
 
 type consoleScreenBufferInfo struct {
-	Size              consoleCoord
-	CursorPosition    consoleCoord
-	Attributes        uint16
-	Window            consoleSmallRect
-	MaximumWindowSize consoleCoord
+	size              consoleCoord
+	cursorPosition    consoleCoord
+	attributes        uint16
+	window            consoleSmallRect
+	maximumWindowSize consoleCoord
 }
 
 // ErrWindowsTerminal is returned when a Windows console operation fails.
@@ -72,7 +72,7 @@ func TerminalSize(file *os.File) (cols, rows int, err error) {
 	if ok == 0 {
 		return 0, 0, windowsConsoleError("GetConsoleScreenBufferInfo", callErr)
 	}
-	return int(info.Window.Right-info.Window.Left) + 1, int(info.Window.Bottom-info.Window.Top) + 1, nil
+	return int(info.window.right-info.window.left) + 1, int(info.window.bottom-info.window.top) + 1, nil
 }
 
 // OnResize is unimplemented because Windows sends no resize signal and orch does not poll.
@@ -82,5 +82,5 @@ func windowsConsoleError(name string, err error) error {
 	if err == syscall.Errno(0) {
 		return fmt.Errorf("%s: %w", name, ErrWindowsTerminal)
 	}
-	return fmt.Errorf("%s: %w", name, err)
+	return fmt.Errorf("%s: %w: %v", name, ErrWindowsTerminal, err)
 }

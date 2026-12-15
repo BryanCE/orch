@@ -6,9 +6,7 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"sort"
 	"strings"
-	"sync"
 	"syscall"
 	"unsafe"
 
@@ -21,14 +19,14 @@ const (
 	procThreadAttributePseudoConsole = 0x00020016
 )
 
-type coord struct{ X, Y int16 }
+type coord struct{ x, y int16 }
 type startupInfoEx struct {
-	StartupInfo   syscall.StartupInfo
-	AttributeList uintptr
+	startupInfo   syscall.StartupInfo
+	attributeList uintptr
 }
 type processInformation struct {
-	Process, Thread     syscall.Handle
-	ProcessID, ThreadID uint32
+	process, thread     syscall.Handle
+	processID, threadID uint32
 }
 
 // NodePtyProvider opens the host OS's native PTY device.
@@ -39,30 +37,20 @@ type windowsPtyProcess struct {
 	output        *os.File
 	process       syscall.Handle
 	pid           int64
-	mu            sync.Mutex
-	data          []func(string)
-	exit          []func(types.PtyExit)
-	exitResult    *types.PtyExit
+	listeners     listeners
 }
-
-var (
-	kernel32                          = syscall.NewLazyDLL("kernel32.dll")
-	createPseudoConsole               = kernel32.NewProc("CreatePseudoConsole")
-	resizePseudoConsole               = kernel32.NewProc("ResizePseudoConsole")
-	closePseudoConsole                = kernel32.NewProc("ClosePseudoConsole")
-	initializeProcThreadAttributeList = kernel32.NewProc("InitializeProcThreadAttributeList")
-	updateProcThreadAttribute         = kernel32.NewProc("UpdateProcThreadAttribute")
-	deleteProcThreadAttributeList     = kernel32.NewProc("DeleteProcThreadAttributeList")
-	createProcessW                    = kernel32.NewProc("CreateProcessW")
-	waitForSingleObject               = kernel32.NewProc("WaitForSingleObject")
-	getExitCodeProcess                = kernel32.NewProc("GetExitCodeProcess")
-	terminateProcess                  = kernel32.NewProc("TerminateProcess")
-)
 
 func (NodePtyProvider) Spawn(ctx context.Context, request types.PtySpawnRequest) (types.PtyProcess, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
+	kernel32 := syscall.NewLazyDLL("kernel32.dll")
+	createPseudoConsole := kernel32.NewProc("CreatePseudoConsole")
+	closePseudoConsole := kernel32.NewProc("ClosePseudoConsole")
+	initializeProcThreadAttributeList := kernel32.NewProc("InitializeProcThreadAttributeList")
+	updateProcThreadAttribute := kernel32.NewProc("UpdateProcThreadAttribute")
+	deleteProcThreadAttributeList := kernel32.NewProc("DeleteProcThreadAttributeList")
+	createProcessW := kernel32.NewProc("CreateProcessW")
 	var inputRead, inputWrite, outputRead, outputWrite syscall.Handle
 	if err := syscall.CreatePipe(&inputRead, &inputWrite, nil, 0); err != nil {
 		return nil, err
@@ -106,8 +94,8 @@ func (NodePtyProvider) Spawn(ctx context.Context, request types.PtySpawnRequest)
 	if ok == 0 {
 		return nil, winCallError("UpdateProcThreadAttribute", callErr)
 	}
-	startup := startupInfoEx{AttributeList: attributeList}
-	startup.StartupInfo.Cb = uint32(unsafe.Sizeof(startup))
+	startup := startupInfoEx{attributeList: attributeList}
+	startup.startupInfo.Cb = uint32(unsafe.Sizeof(startup))
 	application, err := syscall.UTF16PtrFromString(request.File)
 	if err != nil {
 		return nil, err
@@ -120,7 +108,7 @@ func (NodePtyProvider) Spawn(ctx context.Context, request types.PtySpawnRequest)
 	if err != nil {
 		return nil, err
 	}
-	env, err := windowsEnvironment(request.Env)
+	env, err := syscall.UTF16FromString(strings.Join(ptyEnvironment(request.Env), "\x00") + "\x00")
 	if err != nil {
 		return nil, err
 	}
@@ -141,8 +129,8 @@ func (NodePtyProvider) Spawn(ctx context.Context, request types.PtySpawnRequest)
 	if ok == 0 {
 		return nil, winCallError("CreateProcessW", callErr)
 	}
-	_ = syscall.CloseHandle(info.Thread)
-	process := &windowsPtyProcess{pseudoConsole: pseudo, input: os.NewFile(uintptr(inputWrite), "pty-input"), output: os.NewFile(uintptr(outputRead), "pty-output"), process: info.Process, pid: int64(info.ProcessID)}
+	_ = syscall.CloseHandle(info.thread)
+	process := &windowsPtyProcess{pseudoConsole: pseudo, input: os.NewFile(uintptr(inputWrite), "pty-input"), output: os.NewFile(uintptr(outputRead), "pty-output"), process: info.process, pid: int64(info.processID)}
 	inputWrite, outputRead = 0, 0
 	cleanupPipes = false
 	if request.Cols > 0 && request.Rows > 0 {
@@ -153,20 +141,6 @@ func (NodePtyProvider) Spawn(ctx context.Context, request types.PtySpawnRequest)
 	return process, nil
 }
 
-func windowsEnvironment(values map[string]*string) ([]uint16, error) {
-	keys := make([]string, 0, len(values))
-	for key, value := range values {
-		if value != nil {
-			keys = append(keys, key)
-		}
-	}
-	sort.Strings(keys)
-	parts := make([]string, 0, len(keys))
-	for _, key := range keys {
-		parts = append(parts, key+"="+*values[key])
-	}
-	return syscall.UTF16FromString(strings.Join(parts, "\x00") + "\x00")
-}
 func winCallError(name string, err error) error {
 	if err == syscall.Errno(0) {
 		return fmt.Errorf("%s failed", name)
@@ -176,38 +150,20 @@ func winCallError(name string, err error) error {
 func (p *windowsPtyProcess) Pid() int64        { return p.pid }
 func (p *windowsPtyProcess) Write(data string) { _, _ = p.input.Write([]byte(data)) }
 func (p *windowsPtyProcess) Resize(cols, rows int64) {
-	size := coord{X: int16(cols), Y: int16(rows)}
-	_, _, _ = resizePseudoConsole.Call(p.pseudoConsole, uintptr(*(*uint32)(unsafe.Pointer(&size))))
+	size := coord{x: int16(cols), y: int16(rows)}
+	_, _, _ = syscall.NewLazyDLL("kernel32.dll").NewProc("ResizePseudoConsole").Call(p.pseudoConsole, uintptr(*(*uint32)(unsafe.Pointer(&size))))
 }
-func (p *windowsPtyProcess) Kill() { _, _, _ = terminateProcess.Call(uintptr(p.process), 1) }
-func (p *windowsPtyProcess) OnData(listener func(string)) {
-	p.mu.Lock()
-	p.data = append(p.data, listener)
-	p.mu.Unlock()
+func (p *windowsPtyProcess) Kill() {
+	_, _, _ = syscall.NewLazyDLL("kernel32.dll").NewProc("TerminateProcess").Call(uintptr(p.process), 1)
 }
-func (p *windowsPtyProcess) OnExit(listener func(types.PtyExit)) {
-	p.mu.Lock()
-	if p.exitResult != nil {
-		result := *p.exitResult
-		p.mu.Unlock()
-		listener(result)
-		return
-	}
-	p.exit = append(p.exit, listener)
-	p.mu.Unlock()
-}
+func (p *windowsPtyProcess) OnData(listener func(string)) { p.listeners.onData(listener) }
+func (p *windowsPtyProcess) OnExit(listener func(types.PtyExit)) { p.listeners.onExit(listener) }
 func (p *windowsPtyProcess) readOutput() {
-	buffer := make([]byte, 4096)
+	buffer := make([]byte, readChunk)
 	for {
 		n, err := p.output.Read(buffer)
 		if n > 0 {
-			p.mu.Lock()
-			listeners := append([]func(string){}, p.data...)
-			p.mu.Unlock()
-			text := string(buffer[:n])
-			for _, listener := range listeners {
-				listener(text)
-			}
+			p.listeners.emit(buffer[:n])
 		}
 		if err != nil {
 			return
@@ -215,22 +171,16 @@ func (p *windowsPtyProcess) readOutput() {
 	}
 }
 func (p *windowsPtyProcess) wait() {
-	_, _, _ = waitForSingleObject.Call(uintptr(p.process), ^uintptr(0))
+	kernel32 := syscall.NewLazyDLL("kernel32.dll")
+	_, _, _ = kernel32.NewProc("WaitForSingleObject").Call(uintptr(p.process), ^uintptr(0))
 	var code uint32
-	_, _, _ = getExitCodeProcess.Call(uintptr(p.process), uintptr(unsafe.Pointer(&code)))
+	_, _, _ = kernel32.NewProc("GetExitCodeProcess").Call(uintptr(p.process), uintptr(unsafe.Pointer(&code)))
 	_ = p.input.Close()
 	_ = p.output.Close()
 	_ = syscall.CloseHandle(p.process)
-	_, _, _ = closePseudoConsole.Call(p.pseudoConsole)
+	_, _, _ = kernel32.NewProc("ClosePseudoConsole").Call(p.pseudoConsole)
 	result := types.PtyExit{ExitCode: int64(int32(code))}
-	p.mu.Lock()
-	saved := result
-	p.exitResult = &saved
-	listeners := append([]func(types.PtyExit){}, p.exit...)
-	p.mu.Unlock()
-	for _, listener := range listeners {
-		listener(result)
-	}
+	p.listeners.finish(result)
 }
 
 var _ types.PtyProvider = NodePtyProvider{}

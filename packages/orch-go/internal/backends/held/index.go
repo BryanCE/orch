@@ -199,7 +199,7 @@ var _ types.Backend[heldHandle] = (*heldBackend)(nil)
 // NewHeldBackend builds the held backend over the PTYs orchd holds.
 func NewHeldBackend(ptys types.HeldPtysByPid) *heldBackend {
 	held := heldPtys{ptys: ptys}
-	process := heldProcessOf(backends.SystemProcessDeps())
+	process := heldProcessOf(backends.SystemProcessDeps)
 	return &heldBackend{
 		process:     process,
 		input:       heldInputRole{held},
@@ -338,7 +338,7 @@ func HeldAgentEnv(opts types.BackendSpawnOpts) map[string]string {
 
 func launchedHere(ctx context.Context, pid int64) (backends.LaunchedAgent, error) {
 	handle := strconv.FormatInt(pid, 10)
-	running, err := heldProcessOf(backends.SystemProcessDeps()).Running(ctx, heldHandle(handle))
+	running, err := heldProcessOf(backends.SystemProcessDeps).Running(ctx, heldHandle(handle))
 	if err != nil {
 		return backends.LaunchedAgent{}, err
 	}

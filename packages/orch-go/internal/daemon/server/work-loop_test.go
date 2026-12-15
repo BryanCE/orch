@@ -63,10 +63,9 @@ type reasked struct {
 	gaveUp   bool
 }
 
-func question(id string, askedAt int64) store.PendingQuestionRow {
+func question() store.PendingQuestionRow {
 	var row store.PendingQuestionRow
-	row.ID = id
-	row.AskedAt = askedAt
+	row.ID = "q1"
 	return row
 }
 
@@ -85,15 +84,15 @@ func TestReaskQuestionsAsksAgainOnceTheIntervalPasses(t *testing.T) {
 			},
 		})
 	}
-	run(50, question("q1", 0))
+	run(50, question())
 	if len(asked) != 0 {
 		t.Fatalf("asked before the interval: %v", asked)
 	}
-	run(100, question("q1", 0))
-	run(150, question("q1", 0))
-	run(200, question("q1", 0))
-	run(300, question("q1", 0))
-	run(900, question("q1", 0))
+	run(100, question())
+	run(150, question())
+	run(200, question())
+	run(300, question())
+	run(900, question())
 	want := []reasked{{"q1", 2, false}, {"q1", 3, true}}
 	if !reflect.DeepEqual(asked, want) {
 		t.Fatalf("asked = %v, want %v", asked, want)
@@ -102,7 +101,7 @@ func TestReaskQuestionsAsksAgainOnceTheIntervalPasses(t *testing.T) {
 
 func TestReaskQuestionsForgetsAnAnsweredQuestion(t *testing.T) {
 	state := map[string]questionReaskState{}
-	options := reaskQuestionsOptions{Questions: []store.PendingQuestionRow{question("q1", 0)}, NowMs: 10, IntervalMs: 100, Limit: 3, State: state, Emit: func(store.PendingQuestionRow, int64, bool) {}}
+	options := reaskQuestionsOptions{Questions: []store.PendingQuestionRow{question()}, NowMs: 10, IntervalMs: 100, Limit: 3, State: state, Emit: func(store.PendingQuestionRow, int64, bool) {}}
 	ReaskQuestions(options)
 	if _, held := state["q1"]; !held {
 		t.Fatal("an open question is remembered")

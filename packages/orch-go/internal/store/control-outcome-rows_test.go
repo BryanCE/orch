@@ -17,7 +17,11 @@ func TestControlOutcomeRowsParity(t *testing.T) {
 	// The script deletes as it records, so the Go side seeds the same rows and
 	// makes the same deletes in order.
 	s := seedControlOutcomes(t, t.TempDir())
-	defer s.Close()
+	t.Cleanup(func() {
+		if err := s.Close(); err != nil {
+			t.Error(err)
+		}
+	})
 	for _, call := range calls {
 		if call.Fn != "deleteControlOutcomesBefore" {
 			t.Fatalf("unknown parity function %q", call.Fn)

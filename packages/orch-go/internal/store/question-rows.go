@@ -112,7 +112,7 @@ func (s *Store) PendingQuestions(ctx context.Context) ([]PendingQuestionRow, err
 		QuestionID sql.NullString
 		Position   sql.NullInt64
 	}
-	rows, err := queryRows(ctx, s.db, "SELECT "+questionsColumnsQualified()+", o.question_id, o.position, o.option_id, o.label, o.kind FROM questions q LEFT JOIN question_options o ON o.question_id = q.id WHERE q.answered_at IS NULL ORDER BY q.asked_at ASC, q.id ASC, o.position ASC", nil, func(scan func(dest ...any) error) (pendingRow, error) {
+	rows, err := queryRows(ctx, s.db, "SELECT "+questionsColumnsQualified+", o.question_id, o.position, o.option_id, o.label, o.kind FROM questions q LEFT JOIN question_options o ON o.question_id = q.id WHERE q.answered_at IS NULL ORDER BY q.asked_at ASC, q.id ASC, o.position ASC", nil, func(scan func(dest ...any) error) (pendingRow, error) {
 		var row pendingRow
 		err := scan(&row.Question.ID, &row.Question.AgentID, &row.Question.Question, &row.Question.AskedAt, &row.Question.AnsweredAt, &row.Question.Answer, &row.QuestionID, &row.Position, &row.OptionID, &row.Label, &row.Kind)
 		return row, err
@@ -140,9 +140,7 @@ func (s *Store) PendingQuestions(ctx context.Context) ([]PendingQuestionRow, err
 	return pending, nil
 }
 
-func questionsColumnsQualified() string {
-	return "q.id, q.agent_id, q.question, q.asked_at, q.answered_at, q.answer"
-}
+const questionsColumnsQualified = "q.id, q.agent_id, q.question, q.asked_at, q.answered_at, q.answer"
 
 // QuestionOptionsOf returns the options a question was asked with, in the order the agent offered them.
 func (s *Store) QuestionOptionsOf(ctx context.Context, questionID string) ([]orchd.QuestionOption, error) {

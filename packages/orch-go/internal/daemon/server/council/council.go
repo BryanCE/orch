@@ -465,11 +465,11 @@ func CouncilMessage(ctx context.Context, state *server.DaemonState, params wire.
 	return orchd.CouncilMessageResult{Round: round, Deliveries: sent.Deliveries, Refused: sent.Refused, Finished: finished}, nil
 }
 
+// CouncilScores answers `council-scores`: every review of a council, with the model and cost of the run behind each.
 func wholeNumber(score float64) int64 { return int64(score) }
 
 func asFloat(milliseconds int64) float64 { return float64(milliseconds) }
 
-// CouncilScores answers `council-scores`: every review of a council, with the model and cost of the run behind each.
 func CouncilScores(ctx context.Context, state *server.DaemonState, params wire.CouncilScoresParams) (wire.CouncilScoresResult, error) {
 	var none wire.CouncilScoresResult
 	db := dbOf(state)

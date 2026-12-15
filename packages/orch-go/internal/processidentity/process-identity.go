@@ -20,15 +20,6 @@ type InstanceProbe interface {
 	StartToken(pid int) (string, bool)
 }
 
-// linuxStartTicks reads field 22 of /proc/<pid>/stat.
-func linuxStartTicks(pid int) (string, bool) {
-	fields, ok := util.LinuxStatFields(pid)
-	if !ok || len(fields) <= 19 {
-		return "", false
-	}
-	return fields[19], true
-}
-
 func linuxHasEnvironment(pid int, name, value string) bool {
 	data, err := os.ReadFile(filepath.Join("/proc", strconv.Itoa(pid), "environ"))
 	if err != nil {

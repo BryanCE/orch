@@ -10,9 +10,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
-// orch_ding_bin is the packaged command that plays a sound notification.
-const orch_ding_bin = "orch-ding"
-
 type soundTier struct {
 	bin            string
 	args           func(string) []string

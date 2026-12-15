@@ -117,36 +117,6 @@ func decodeAgentPlace(t *testing.T, call parity.Call) types.AgentPlace {
 	return nil
 }
 
-// processPlaceArg is a process place as the TypeScript call passed it.
-type processPlaceArg struct {
-	Kind    string          `json:"kind"`
-	Host    json.RawMessage `json:"host"`
-	Process json.RawMessage `json:"process"`
-}
-
-func decodeProcessPlace(t *testing.T, call parity.Call, index int) types.ProcessPlace {
-	t.Helper()
-	raw := parity.Arg[processPlaceArg](t, call, index)
-	switch raw.Kind {
-	case "local":
-		var process types.LocalProcess
-		unmarshal(t, raw.Process, &process)
-		return types.LocalProcessPlace{Process: process}
-	case "linked":
-		var host types.LinkedHost
-		var process orchd.HostedProcess
-		unmarshal(t, raw.Host, &host)
-		unmarshal(t, raw.Process, &process)
-		return types.LinkedProcessPlace{Host: host, Process: process}
-	case "unreachable":
-		var process orchd.HostedProcess
-		unmarshal(t, raw.Process, &process)
-		return types.UnreachableProcessPlace{Process: process}
-	}
-	t.Fatalf("%s: argument %d is a process place of unknown kind %q", call.Fn, index, raw.Kind)
-	return nil
-}
-
 func unmarshal(t *testing.T, data json.RawMessage, into any) {
 	t.Helper()
 	if err := json.Unmarshal(data, into); err != nil {
@@ -252,10 +222,6 @@ func TestProcessPlaceParity(t *testing.T) {
 	for _, call := range calls {
 		checkCall(t, ctx, s, liveness, call)
 	}
-	if err := s.Close(); err != nil {
-		t.Fatal(err)
-	}
-
 	goDir := t.TempDir()
 	goStore, err := store.Open(ctx, goDir, time.Second)
 	if err != nil {

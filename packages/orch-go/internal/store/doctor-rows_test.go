@@ -71,7 +71,11 @@ func TestStoreHandleDetectsReplacement(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer handle.Close()
+	t.Cleanup(func() {
+		if err := handle.Close(); err != nil {
+			t.Error(err)
+		}
+	})
 	if handle.StoreReplaced() {
 		t.Fatal("a store just opened reads as replaced")
 	}

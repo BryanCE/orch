@@ -148,13 +148,13 @@ func recordedSessionID(ctx context.Context, state *server.DaemonState, agentID s
 	return status.SessionId, nil
 }
 
-func prepareFormRestart(ctx context.Context, state *server.DaemonState, agent types.HereAgent, view orchd.AgentView, adapter types.AgentAdapter, form types.FormId) (types.LaunchPolicy, types.BackendSpawnOpts, error) {
+func prepareFormRestart(ctx context.Context, state *server.DaemonState, agent types.HereAgent, view orchd.AgentView, adapter types.AgentAdapter, form types.FormId) (types.BackendSpawnOpts, error) {
 	relaunch, err := launch.PrepareRelaunch(ctx, state, view, adapter, view.Tuning.Model)
 	if err != nil {
-		return types.LaunchPolicy{}, types.BackendSpawnOpts{}, err
+		return types.BackendSpawnOpts{}, err
 	}
 	opts, err := launch.RestartOpts(ctx, state, agent, view, relaunch, view.Tuning, orchd.FormId(form))
-	return relaunch, opts, err
+	return opts, err
 }
 
 // RestartPipes starts an agent that runs on pipes again, on its recorded session when it has one.
@@ -166,7 +166,7 @@ func RestartPipes(ctx context.Context, state *server.DaemonState, agent types.He
 	if view.Form == nil {
 		return formRestart{}, fmt.Errorf("%s records no form to restart in", view.Name)
 	}
-	_, opts, err := prepareFormRestart(ctx, state, agent, view, adapter, types.FormId(*view.Form))
+	opts, err := prepareFormRestart(ctx, state, agent, view, adapter, types.FormId(*view.Form))
 	if err != nil {
 		return formRestart{}, err
 	}
@@ -262,7 +262,7 @@ func prepareSwitch(ctx context.Context, state *server.DaemonState, agent types.H
 	if err != nil {
 		return orchd.AgentView{}, types.BackendSpawnOpts{}, switchPlan{}, err
 	}
-	_, opts, err := prepareFormRestart(ctx, state, agent, view, adapter, form)
+	opts, err := prepareFormRestart(ctx, state, agent, view, adapter, form)
 	if err != nil {
 		return orchd.AgentView{}, types.BackendSpawnOpts{}, switchPlan{}, err
 	}

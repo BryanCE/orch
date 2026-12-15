@@ -47,7 +47,7 @@ func (b harnessBridge) Worker() bool { return b.worker }
 type compactionHarness struct{ harness types.HarnessApi }
 
 // OnTurnEnd runs the handler as each turn ends.
-func (h compactionHarness) OnTurnEnd(handler func(harnessContext)) {
+func (h compactionHarness) OnTurnEnd(handler func(compactionContext)) {
 	h.harness.On("turn_end", func(_ json.RawMessage, ctx types.HarnessContext) json.RawMessage {
 		handler(compactionContext{ctx: ctx})
 		return nil

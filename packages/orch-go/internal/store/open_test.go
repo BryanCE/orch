@@ -31,7 +31,7 @@ func writeStore(t *testing.T, statements ...string) string {
 
 func TestOpenReadOnlyReadsStore(t *testing.T) {
 	path := writeStore(t, "CREATE TABLE item (name TEXT NOT NULL)", "INSERT INTO item (name) VALUES ('a')")
-	s, err := openReadOnly(t.Context(), path, 0)
+	s, err := openReadOnly(t.Context(), path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,7 +48,7 @@ func TestOpenReadOnlyReadsStore(t *testing.T) {
 
 func TestOpenReadOnlyRejectsWrites(t *testing.T) {
 	path := writeStore(t, "CREATE TABLE item (name TEXT NOT NULL)", "INSERT INTO item (name) VALUES ('a')")
-	s, err := openReadOnly(t.Context(), path, 0)
+	s, err := openReadOnly(t.Context(), path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +61,7 @@ func TestOpenReadOnlyRejectsWrites(t *testing.T) {
 
 func TestOpenReadOnlyDoesNotCreateMissingStore(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "missing.db")
-	_, err := openReadOnly(t.Context(), path, 0)
+	_, err := openReadOnly(t.Context(), path)
 	if err == nil || !strings.Contains(err.Error(), "open store") {
 		t.Fatalf("got error %v, want error containing %q", err, "open store")
 	}
@@ -72,7 +72,7 @@ func TestOpenReadOnlyDoesNotCreateMissingStore(t *testing.T) {
 
 func TestStoreConcurrentReads(t *testing.T) {
 	path := writeStore(t, "CREATE TABLE item (name TEXT NOT NULL)", "INSERT INTO item (name) VALUES ('a')")
-	s, err := openReadOnly(t.Context(), path, 0)
+	s, err := openReadOnly(t.Context(), path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,7 +102,7 @@ func TestStoreConcurrentReads(t *testing.T) {
 }
 
 func TestTheStoreAddressOfAnAbsolutePathHasNoHost(t *testing.T) {
-	address, err := storeAddress(filepath.Join(t.TempDir(), "orch.db"), readOnly())
+	address, err := storeAddress(filepath.Join(t.TempDir(), "orch.db"), readOnly)
 	if err != nil {
 		t.Fatal(err)
 	}

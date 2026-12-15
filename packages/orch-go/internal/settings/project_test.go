@@ -105,7 +105,7 @@ func TestProjectFileReadPaths(t *testing.T) {
 		t.Fatalf("ProjectFilePath() = %v, want %q", file, want)
 	}
 
-	project, err := ProjectSettings(directory, manager, nil)
+	project, err := ProjectSettings(directory, manager, ReadProjectFile)
 	if err != nil {
 		t.Fatal(err)
 	}

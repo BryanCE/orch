@@ -602,12 +602,12 @@ func readZoomMode(invocation cli.Invocation) (types.BackendZoomMode, error) {
 		return "", usageError(invocation, "--zoom and --no-zoom contradict each other")
 	}
 	if on {
-		return types.BackendZoomMode("on"), nil
+		return orchd.ZoomModeOn, nil
 	}
 	if off {
-		return types.BackendZoomMode("off"), nil
+		return orchd.ZoomModeOff, nil
 	}
-	return types.BackendZoomMode("toggle"), nil
+	return orchd.ZoomModeToggle, nil
 }
 
 // CmdZoom zooms an agent's pane.
@@ -620,12 +620,12 @@ func CmdZoom(ctx context.Context, services types.Services, args []string) error 
 	if err != nil {
 		return err
 	}
-	action, err := orchd.NewPaneActionZoom(orchd.PaneActionZoom{Kind: orchd.Zoom, Mode: orchd.ZoomMode(zoomMode)})
+	action, err := orchd.NewPaneActionZoom(orchd.PaneActionZoom{Kind: orchd.Zoom, Mode: zoomMode})
 	if err != nil {
 		return err
 	}
 	return runPaneAction(ctx, services, options, action, func(acted *actedPane) (orchd.ZoomOutput, string) {
-		return orchd.ZoomOutput{Target: acted.done.Handle, Mode: orchd.ZoomMode(zoomMode), Zoomed: orchd.ZoomOutputZoomedTrue}, fmt.Sprintf("Set zoom %s on %s.\n", zoomMode, acted.name)
+		return orchd.ZoomOutput{Target: acted.done.Handle, Mode: zoomMode, Zoomed: orchd.ZoomOutputZoomedTrue}, fmt.Sprintf("Set zoom %s on %s.\n", zoomMode, acted.name)
 	})
 }
 

@@ -487,7 +487,7 @@ func screenReading(lookup types.ScreenLookup) (orchd.AgentReading, error) {
 	case types.FoundScreenLookup:
 		value, err = orchd.NewAgentScreenLookupFound(orchd.AgentScreenLookupFound{Kind: orchd.AgentScreenLookupFoundKindFound, Handle: found.Handle, Text: found.Text})
 	case types.AnswerScreenLookup:
-		value, err = orchd.NewAgentScreenLookupAnswer(orchd.PaneAnswer{Kind: orchd.PaneAnswerKindAnswer, Reason: orchd.PaneAnswerReason(found.Reason), Text: found.Text})
+		value, err = orchd.NewAgentScreenLookupAnswer(orchd.PaneAnswer{Kind: orchd.PaneAnswerKindAnswer, Reason: found.Reason, Text: found.Text})
 	default:
 		return orchd.AgentReading{}, fmt.Errorf("unknown screen lookup %T", lookup)
 	}

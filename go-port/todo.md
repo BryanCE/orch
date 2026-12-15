@@ -161,6 +161,7 @@ Package design:
 - 113 packages, 34 with less than 150 lines.
 - About 100 server files name `*store.Store`. The store reaches the backends in three places.
 - Go is 108,119 lines against 57,910 for TypeScript.
+- `cmd/apigen` copies each file under `packages/orch/skills` into `internal/assets/skills`, and `go:embed` puts it in the binary. That takes `skills/orch/evals/results/`, which git ignores: 12 files of eval reports from 2026-10-13 on this disk. The generated assets then differ from one machine to the next. Point: `collectSkills` in `internal/apigen/assets.go:82`.
 
 Proof of the spec:
 - `TestOrchdRunsAHeadlessAgent` fails sometimes, and reads the herdr variables of the session that runs it.

@@ -22,7 +22,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
-	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
@@ -267,15 +266,11 @@ func routeHasInput(route *dispatch.TargetRoute) bool {
 // outbox.
 func deliverControlledWrite(ctx context.Context, state *server.DaemonState, agent types.HereAgent, kind string, text string, id string, log types.Logger) (types.OutboxDelivery, error) {
 	canonicalTarget := string(agent.ID)
-	settings, err := server.AgentSettings(ctx, state, canonicalTarget)
-	if err != nil {
-		return "", err
-	}
 	var action types.ControlAction = types.ControlMessage{Text: text, Id: id}
 	if kind == "run" {
 		action = types.ControlRun{Text: text, Id: id}
 	}
-	outcome, err := dispatch.DeliverControl(ctx, state.Liveness, state.Backends, state.Directory, dbOf(state), state.Presence, state.Control, state.PackageRoot(), settings, state.Services.Models, agent, action, time.Now, run.Exec)
+	outcome, err := deliverAgentControl(ctx, state, agent, action)
 	if err != nil {
 		if control.IsAgentGone(err) {
 			log.Warn("dispatch.gone", orchlog.Text("target", canonicalTarget), orchlog.Text("reason", err.Error()))
@@ -334,10 +329,7 @@ func GovernWrite(ctx context.Context, state *server.DaemonState, target string, 
 	if params.Actor != nil && len(*params.Actor) > 0 {
 		actor = params.Actor
 	}
-	cross, err := crossesSpaces(state, params)
-	if err != nil {
-		return err
-	}
+	cross := crossesSpaces(state, params)
 	if err := authority.SpaceWall(ctx, db, actor, target, cross); err != nil {
 		return err
 	}
@@ -371,11 +363,11 @@ func GovernWrite(ctx context.Context, state *server.DaemonState, target string, 
 
 // crossesSpaces reports whether this write may cross a space wall: the caller asked, or the
 // settings say so.
-func crossesSpaces(state *server.DaemonState, params orchd.Governance) (bool, error) {
+func crossesSpaces(state *server.DaemonState, params orchd.Governance) bool {
 	if params.CrossSpace != nil && *params.CrossSpace {
-		return true, nil
+		return true
 	}
-	return state.Services.Settings.Effective().Fleet.CrossSpace, nil
+	return state.Services.Settings.Effective().Fleet.CrossSpace
 }
 
 // refuseLiveHolder refuses a write to an agent another live orch holds, unless the space's
@@ -736,11 +728,7 @@ func answerHere(ctx context.Context, state *server.DaemonState, agent types.Here
 		text = option.Label
 	}
 	id := util.RandomUUID()
-	settings, err := server.AgentSettings(ctx, state, string(agent.ID))
-	if err != nil {
-		return Accepted{}, err
-	}
-	outcome, err := dispatch.DeliverControl(ctx, state.Liveness, state.Backends, state.Directory, db, state.Presence, state.Control, state.PackageRoot(), settings, state.Services.Models, agent, types.ControlAnswer{Text: text, OptionId: optionID, Id: id}, time.Now, run.Exec)
+	outcome, err := deliverAgentControl(ctx, state, agent, types.ControlAnswer{Text: text, OptionId: optionID, Id: id})
 	if err != nil {
 		return Accepted{}, err
 	}

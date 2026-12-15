@@ -30,9 +30,6 @@ type LocalSpawnAgentPlan struct {
 	Form types.FormId
 }
 
-// farSpawnAgentPlan is an agent on a linked host: that host's orchd resolves its form.
-type farSpawnAgentPlan = types.SpawnAgentPlan
-
 // SelectBackend returns the plexer a launch names, else the configured one, else the first that can take an agent.
 func SelectBackend(backends *registry.Registry, explicit *string, settings types.OrchSettings) (types.Backend[types.BackendHandle], error) {
 	var configured *string

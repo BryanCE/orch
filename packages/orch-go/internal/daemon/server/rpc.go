@@ -453,10 +453,10 @@ func (s *rpcServer) dispatchRequest(w *socketWriter, state *connectionState, req
 	go func() {
 		result, err := s.invoke(withAfterReply(s.ctx, record), handlers, request, emit, requestContext)
 		if err == nil {
-			err = answerResult(w, state, request.ID, result, record.written())
+			err = answerResult(w, state, request.ID, result, record.run)
 		}
 		if err != nil {
-			s.failRequest(w, state, request.ID, request.Method, err, transport, startedAt, record.written())
+			s.failRequest(w, state, request.ID, request.Method, err, transport, startedAt, record.run)
 		} else {
 			s.logRpc(request.Method, request.ID, transport, startedAt, nil)
 		}
@@ -727,17 +727,7 @@ func (r *afterReplyRecord) add(work func()) {
 	r.work = append(r.work, work)
 }
 
-// written is the callback that runs the queued work once the reply is written. With no work queued, it runs nothing.
-func (r *afterReplyRecord) written() func() {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if len(r.work) == 0 {
-		return nil
-	}
-	return r.run
-}
-
-// run takes the queued work, empties the record, and runs each function outside the lock.
+// run is the callback of a written reply: it takes the queued work, empties the record, and runs each function outside the lock.
 func (r *afterReplyRecord) run() {
 	r.mu.Lock()
 	work := r.work

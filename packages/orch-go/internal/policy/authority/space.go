@@ -72,6 +72,10 @@ var ErrWalled = errors.New("space wall")
 
 // SpaceWall is nil when ownKey may reach targetKey, the reason wrapping ErrWalled when the space wall stands
 // between them, or the store's fault.
+func boundariesDiffer(left, right *string) bool {
+	return left != nil && right != nil && *left != *right
+}
+
 func SpaceWall(ctx context.Context, db *store.Store, ownKey *string, targetKey string, crossSpace bool) error {
 	ownSpace, err := SpaceOf(ctx, db, ownKey)
 	if err != nil {
@@ -81,13 +85,13 @@ func SpaceWall(ctx context.Context, db *store.Store, ownKey *string, targetKey s
 	if err != nil {
 		return err
 	}
-	if shared.SameSpace(ownSpace, targetSpace) || crossSpace {
+	if crossSpace {
 		return nil
 	}
 	if ownSpace == nil && targetSpace == nil {
 		return repoWall(ctx, db, ownKey, targetKey)
 	}
-	if ownSpace == nil || targetSpace == nil {
+	if !boundariesDiffer(ownSpace, targetSpace) {
 		return nil
 	}
 	return fmt.Errorf("%w: actor space %s cannot write to target space %s (%s)", ErrWalled, *ownSpace, *targetSpace, targetKey)
@@ -103,7 +107,7 @@ func repoWall(ctx context.Context, db *store.Store, ownKey *string, targetKey st
 	if err != nil {
 		return err
 	}
-	if ownRepo == nil || targetRepo == nil || *ownRepo == *targetRepo {
+	if !boundariesDiffer(ownRepo, targetRepo) {
 		return nil
 	}
 	return fmt.Errorf("%w: no space is set, so the boundary is the repo root — %s cannot write to %s (%s)", ErrWalled, *ownRepo, *targetRepo, targetKey)

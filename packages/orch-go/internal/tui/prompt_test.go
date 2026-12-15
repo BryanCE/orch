@@ -39,7 +39,7 @@ func scripted(keys ...Key) (*scriptedTerminal, Screen) {
 func TestRunNeedsATerminalAndStopsOnCancel(t *testing.T) {
 	never := func(Key) Action { return Continue }
 	render := func(Phase) string { return "frame" }
-	if _, err := Run(context.Background(), Screen{}, render, nil, never); !errors.Is(err, ErrNoTerminal) {
+	if _, err := Run(context.Background(), Screen{}, render, IgnoreKey, never); !errors.Is(err, ErrNoTerminal) {
 		t.Fatalf("no terminal error = %v", err)
 	}
 	for _, key := range []Key{named("escape"), named("ctrl+c")} {
@@ -56,7 +56,7 @@ func TestRunNeedsATerminalAndStopsOnCancel(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	_, screen := scripted(named("return"))
-	if _, err := Run(ctx, screen, render, nil, never); !errors.Is(err, context.Canceled) {
+	if _, err := Run(ctx, screen, render, IgnoreKey, never); !errors.Is(err, context.Canceled) {
 		t.Fatalf("ended context error = %v", err)
 	}
 }
@@ -67,7 +67,7 @@ func TestRunInlineRedrawsInPlaceAndLeavesTheAnswer(t *testing.T) {
 	cancelled, err := Run(context.Background(), Screen{Terminal: terminal, Inline: true}, func(phase Phase) string {
 		phases = append(phases, phase)
 		return "one\ntwo"
-	}, nil, func(key Key) Action {
+	}, IgnoreKey, func(key Key) Action {
 		if key.Name == "return" {
 			return Submit
 		}
@@ -166,9 +166,9 @@ func TestInputEditsAndRefuses(t *testing.T) {
 		t.Fatalf("refusals shown = %v", shown)
 	}
 	_, screen = scripted(named("return"))
-	answer, err = Input(context.Background(), screen, "", nil, func(Phase, string, int, *string) string { return "" })
+	answer, err = Input(context.Background(), screen, "", AcceptAll, func(Phase, string, int, *string) string { return "" })
 	if err != nil || answer == nil || *answer != "" {
-		t.Fatalf("nil refusal = %v, err %v", answer, err)
+		t.Fatalf("AcceptAll refusal = %v, err %v", answer, err)
 	}
 }
 

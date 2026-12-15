@@ -37,7 +37,7 @@ func WorkerText(getenv func(string) string, ctx context.Context, state *DaemonSt
 	if err != nil {
 		return "", err
 	}
-	storedContext, err := storedHeaderContext(ctx, state.Directory, agentID, state.Store.Get())
+	storedContext, err := storedHeaderContext(ctx, agentID, state.Store.Get())
 	if err != nil {
 		return "", err
 	}

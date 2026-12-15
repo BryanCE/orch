@@ -243,21 +243,21 @@ func lockWaitKept(ctx context.Context, db *store.Store, key string, patch types.
 	return patch, nil
 }
 
-// existingAgentView is the agent's view, or an error naming the key when no such agent exists.
-func existingAgentView(ctx context.Context, db *store.Store, key string) (*orchd.AgentView, error) {
+// requireAgentExists reports an error naming the key when no such agent exists.
+func requireAgentExists(ctx context.Context, db *store.Store, key string) error {
 	view, err := db.AgentView(ctx, key)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	if view == nil {
-		return nil, fmt.Errorf("agent %s does not exist", key)
+		return fmt.Errorf("agent %s does not exist", key)
 	}
-	return view, nil
+	return nil
 }
 
 // writeAgentStatus records a status an agent here reports about itself, as Book.RecordAgentStatus
 // does, and then wakes the waiters on the agent's status.
-func writeAgentStatus(state *DaemonState, ctx context.Context, db *store.Store, agent types.HereAgent, patch types.StatusPatch, now int64) (presence.StatusWrite, error) {
+func writeAgentStatus(state *DaemonState, ctx context.Context, agent types.HereAgent, patch types.StatusPatch, now int64) (presence.StatusWrite, error) {
 	write, err := state.Presence.RecordAgentStatus(ctx, agent, patch, now)
 	if err != nil {
 		return presence.StatusWrite{}, err
@@ -286,7 +286,7 @@ type ReportAccepted struct {
 // ended: its row says exited and its process is dead. A relaunched agent has a live process, so its
 // reports are taken. An agent with no row is an error.
 func reportIsLate(ctx context.Context, db *store.Store, book *presence.Book, key string) (bool, error) {
-	if _, err := existingAgentView(ctx, db, key); err != nil {
+	if err := requireAgentExists(ctx, db, key); err != nil {
 		return false, err
 	}
 	entry, err := book.PresenceEntry(ctx, key)
@@ -315,7 +315,7 @@ func AcceptStatusReport(state *DaemonState, ctx context.Context, orchDir types.O
 	if err != nil {
 		return ReportAccepted{}, err
 	}
-	written, err := writeAgentStatus(state, ctx, db, here, kept, now)
+	written, err := writeAgentStatus(state, ctx, here, kept, now)
 	if err != nil {
 		return ReportAccepted{}, err
 	}
@@ -431,7 +431,7 @@ func OpenLaunchRun(state *DaemonState, ctx context.Context, db *store.Store, key
 	}
 	dispatchID := util.RandomUUID()
 	task := workerprompt.PrepareWorkerTask(prompt)
-	_, err = writeAgentStatus(state, ctx, db, here, types.StatusPatch{
+	_, err = writeAgentStatus(state, ctx, here, types.StatusPatch{
 		DispatchId: orchd.PatchSet(dispatchID),
 		Task:       orchd.PatchSet(task),
 		StartedAt:  orchd.PatchReset[float64](),
@@ -494,7 +494,7 @@ func AcceptPromptReport(state *DaemonState, ctx context.Context, orchDir types.O
 
 // AcceptResultReport records the result an agent reports and settles the run it belongs to.
 func AcceptResultReport(state *DaemonState, ctx context.Context, orchDir types.OrchDir, db *store.Store, key string, result types.ResultReport, now int64) (ReportAccepted, error) {
-	_, err := existingAgentView(ctx, db, key)
+	err := requireAgentExists(ctx, db, key)
 	if err != nil {
 		return ReportAccepted{}, err
 	}

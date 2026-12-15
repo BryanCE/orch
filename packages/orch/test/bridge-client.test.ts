@@ -37,14 +37,15 @@ async function listen(server: Server, path: string): Promise<void> {
   servers.push(server);
 }
 
-/** Answer one request: a refused attach gets an error line, anything else an ok reply. */
+/** Answer one request: a refused attach gets an error line, an attach its result, anything else an ok reply. */
 function answer(socket: Socket, request: Record<string, unknown>, refuseAttaches: number): void {
   if (typeof request.id !== "number") return;
   if (request.method === "attach" && refuseAttaches > 0) {
     socket.write(`${JSON.stringify({ kind: "error", id: request.id, error: { code: "UNKNOWN_AGENT", message: "not registered" } })}\n`);
     return;
   }
-  socket.write(`${JSON.stringify({ kind: "reply", id: request.id, result: { attached: true, open: 0, ok: true } })}\n`);
+  const result = request.method === "attach" ? { attached: true, open: 0 } : { ok: true };
+  socket.write(`${JSON.stringify({ kind: "reply", id: request.id, result })}\n`);
 }
 
 function parseConnections(server: Server, refuseAttaches = 0): void {

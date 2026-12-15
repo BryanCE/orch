@@ -24,7 +24,7 @@ import shutil
 import subprocess
 import sys
 import time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, wait
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -64,9 +64,18 @@ def cause_named(name):
 
 
 def events():
+    """Each entry of the ledger. A last line that another process writes at this moment is not complete JSON yet, and is skipped."""
     if not LEDGER.exists():
         return []
-    return [json.loads(line) for line in LEDGER.read_text().splitlines() if line.strip()]
+    lines = [line for line in LEDGER.read_text().splitlines() if line.strip()]
+    entries = []
+    for number, line in enumerate(lines):
+        try:
+            entries.append(json.loads(line))
+        except json.JSONDecodeError:
+            if number < len(lines) - 1:
+                raise
+    return entries
 
 
 RECORDED = []
@@ -918,7 +927,7 @@ def activity():
 def moving():
     rows = "".join(f"<div class='task {'ok' if idle < 90 else 'wait'}'><b>{html.escape(name)}</b>{edited} files edited<span style='color:#aaa'>last edit {idle}s ago</span></div>"
                    for name, edited, idle in activity())
-    return f"<h2>Cells that agents edit now (plain copies of the repo on the Linux disk, not git worktrees)</h2><div class='tasks'>{rows or 'no cell was edited in the last 30 minutes'}</div>"
+    return f"<h2>Work copies that owners edit now (plain copies of the repo on the Linux disk, not git worktrees)</h2><div class='tasks'>{rows or 'no work copy was edited in the last 30 minutes'}</div>"
 
 
 def loops(listed):
@@ -955,6 +964,7 @@ def bars(listed):
         + "</span></div>" for row in listed)
     return (f"<div class='whole'><b>{whole['percent']}%</b>{track(whole, 'big')}"
             "<span>bright = committed, dim = fixed in an owner's copy, waits for its landing</span></div>"
+            "<p>An owner edits in its own work copy of the repo. A landing copies its files into the checkout after the full check passes, and commits.</p>"
             f"<div class='bars'>{lines}</div>")
 
 
@@ -1025,7 +1035,7 @@ def headline(found, history):
 
 STYLE = """body{font:14px system-ui;margin:20px;background:#111;color:#ddd}h1{margin:0 0 4px}h3{margin:0 0 8px;font-size:13px}
 table{border-collapse:collapse;margin:12px 0 28px}td,th{border:1px solid #333;padding:4px 8px;text-align:left;vertical-align:top}
-.done td,.landed td{color:#6c6}.parked td{color:#888}.cell td{color:#fc6}.refused td{color:#f77}
+.done td,.landed td{color:#6c6}.parked td{color:#888}.in td{color:#fc6}.refused td{color:#f77}
 pre{background:#1a1a1a;padding:12px;max-height:420px;overflow:auto}
 .tiles{display:flex;gap:10px;margin:14px 0;flex-wrap:wrap}.tile{background:#1b1b1b;border:1px solid #333;border-radius:8px;padding:10px 16px;min-width:120px}
 .tile b{display:block;font-size:30px;color:#fff}.tile span{display:block}.tile i{color:#777;font-size:12px}
@@ -1043,17 +1053,21 @@ h2{font-size:15px;margin:14px 0 4px}
 .card span{display:block;color:#888;font-size:12px}.refused .card span{color:#f99}details{margin:10px 0}summary{cursor:pointer;font-size:16px;font-weight:600}"""
 
 
-def report():
-    history = events()
+# The state of a cause in Bryan's words: he reads "work copy", never "cell".
+SHOWN_STATE = {"cell": "in work"}
+
+
+def report(history, listed):
+    """Write the page from the ledger and the progress of each cause."""
     found = json.loads(BASE.read_text())["findings"] if BASE.exists() else []
     causes_table = table(("State", "Cause", "Title", "Landed", "Refused", "Last", "Proof"),
-                         [[row[key] for key in ("state", "id", "title", "landed", "refused", "last", "proof")] for row in rows()])
+                         [[SHOWN_STATE.get(row["state"], row["state"]), *(row[key] for key in ("id", "title", "landed", "refused", "last", "proof"))] for row in rows()])
     ledger_table = table(("At", "Event", "Cause", "Facts"),
                          [[entry["at"], entry["event"], entry["cause"] or "",
                            json.dumps({key: entry[key] for key in entry if key not in ("at", "event", "cause")})[:600]] for entry in reversed(history)])
     page = f"""<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="5"><title>Factory</title><style>{STYLE}</style>
 <h1>Factory: Go port</h1><p>Written {time.strftime('%H:%M:%S')}. Live only while <code>bun factory</code> runs in your terminal; Ctrl+C there stops it.</p>
-{bars(list(progress(history)))}{headline(found, history)}{moving()}{loops(list(progress(history)))}{board()}
+{bars(listed)}{headline(found, history)}{moving()}{loops(listed)}{board()}
 <details open><summary>Findings of bun check on the checkout ({len(found)})</summary><pre>{html.escape(chr(10).join(found))}</pre></details>
 <details><summary>Causes and proofs</summary>{causes_table}</details>
 <details><summary>Habit sites in the baseline of the checkout</summary>{table(("Habit", "Sites"), habit_counts())}</details>
@@ -1087,29 +1101,66 @@ def write_page():
         except BlockingIOError:
             return
         if not page_fresh():
-            report()
+            history = events()
+            report(history, list(progress(history)))
+
+
+def page_cycle():
+    """One cycle of the live page: write the page and return the status line."""
+    history = events()
+    listed = list(progress(history))
+    report(history, listed)
+    done = sum(row["percent"] for row in listed) // max(len(listed), 1)
+    landed = sum(row["landed"] for row in listed) // max(len(listed), 1)
+    found = len(json.loads(BASE.read_text())["findings"]) if BASE.exists() else 0
+    editing = ", ".join(name for name, _, idle in activity() if idle < 120) or "none"
+    return f"{done}% live  {landed}% committed  {found} findings  owners that edit now: {editing}"
+
+
+def keep_live(cycle, held, pause, say):
+    """While held() is true: one line with the time each `pause` seconds. A cycle that fails or is slow says so, and the loop goes on."""
+    shown, running = "starting", None
+    pool = ThreadPoolExecutor(max_workers=1)
+    try:
+        while held():
+            running = running or pool.submit(cycle)
+            finished, _ = wait([running], timeout=pause)
+            now = time.strftime("%H:%M:%S")
+            if not finished:
+                say(f"{now}  {shown}  (this cycle still writes the page)")
+                continue
+            try:
+                shown = running.result()
+                say(f"{now}  {shown}")
+            except Exception as error:
+                say(f"{now}  page not written this cycle: {error!r}"[:300])
+            running = None
+            time.sleep(pause)
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)
+
+
+def page_held(mark):
+    """Whether this command keeps the page: no newer `bun factory` wrote its id in the mark. A missing or unreadable mark is written again."""
+    try:
+        return mark.read_text() == str(os.getpid())
+    except OSError:
+        mark.parent.mkdir(parents=True, exist_ok=True)
+        mark.write_text(str(os.getpid()))
+        return True
 
 
 def show_report():
-    """Bryan's verb: open the page, then keep it live from this terminal. Ctrl+C stops it. Nothing runs in the background."""
-    report()
+    """Bryan's verb: open the page, then keep it live from this terminal. Only Ctrl+C or a newer `bun factory` ends it. Nothing runs in the background."""
+    mark = ROOT / "watch.pid"
+    mark.parent.mkdir(parents=True, exist_ok=True)
+    mark.write_text(str(os.getpid()))
     shown = subprocess.run(["wslpath", "-w", HERE / "report.html"], capture_output=True, text=True).stdout.strip()
     if shown and shutil.which("explorer.exe"):
         subprocess.run(["explorer.exe", shown])
-    mark = ROOT / "watch.pid"
-    mark.write_text(str(os.getpid()))
-    print(f"factory page: {HERE / 'report.html'}\nLive while this command runs. Ctrl+C stops it.")
+    print(f"factory page: {HERE / 'report.html'}\nLive while this command runs, one line each 5 seconds. Ctrl+C stops it.", flush=True)
     try:
-        while mark.read_text() == str(os.getpid()):
-            history = events()
-            listed = list(progress(history))
-            done = sum(row["percent"] for row in listed) // max(len(listed), 1)
-            landed = sum(row["landed"] for row in listed) // max(len(listed), 1)
-            found = len(json.loads(BASE.read_text())["findings"]) if BASE.exists() else 0
-            editing = ", ".join(f"{name} {idle}s" for name, _, idle in activity() if idle < 120) or "no cell"
-            print(f"{time.strftime('%H:%M:%S')}  {done}% live  {landed}% landed  {found} findings  edited in the last 2 minutes: {editing}", flush=True)
-            time.sleep(5)
-            report()
+        keep_live(page_cycle, lambda: page_held(mark), 5, lambda line: print(line, flush=True))
         print("A newer `bun factory` keeps the page live now. This one stops.")
     except KeyboardInterrupt:
         print("\nStopped. The page stays as written; it is not live now.")

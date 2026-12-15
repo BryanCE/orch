@@ -39,7 +39,6 @@
   "internal/backends/orca gochecknoglobals 4",
   "internal/backends/orca ireturn 1",
   "internal/backends/orca testpackage 6",
-  "internal/backends/registry gochecknoglobals 6",
   "internal/backends/registry ireturn 10",
   "internal/backends/registry testpackage 5",
   "internal/backends/tmux cyclop 1",

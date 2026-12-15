@@ -1,5 +1,7 @@
 """Tests of the factory rules. Run: python3 go-port/factory/f_test.py"""
+import tempfile
 import unittest
+from pathlib import Path
 
 import f
 
@@ -132,6 +134,27 @@ class Hooks(unittest.TestCase):
                         "git diff HEAD --stat -- packages/orch-go | tail -3 > /tmp/stat.txt"):
             self.assertFalse(self.denied("Bash", {"command": command}), command)
         self.assertFalse(self.denied("Bash", {"command": "ls internal 2>&1"}, cwd=f"{REPO}/packages/orch-go"))
+
+
+
+class LivePage(unittest.TestCase):
+    def test_a_cycle_that_raises_does_not_end_the_loop(self):
+        said, turns = [], iter([True, True, True, False])
+
+        def broken():
+            raise OSError("baseline replaced")
+
+        f.keep_live(broken, lambda: next(turns), 0.05, said.append)
+        self.assertEqual(sum("page not written this cycle" in line for line in said), 3)
+
+    def test_a_half_written_last_ledger_line_is_skipped(self):
+        held = f.LEDGER
+        try:
+            f.LEDGER = Path(tempfile.mkdtemp()) / "ledger.jsonl"
+            f.LEDGER.write_text('{"at": "x", "event": "cell", "cause": "a"}\n{"at": "x", "ev')
+            self.assertEqual([entry["event"] for entry in f.events()], ["cell"])
+        finally:
+            f.LEDGER = held
 
 
 if __name__ == "__main__":

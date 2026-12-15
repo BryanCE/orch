@@ -1,15 +1,6 @@
 file	site	decision	owner
-internal/store/write-queue.go	queryer method set, connection, direct: (query string, args ...any) x9	the interface takes a statement value: Exec, Query, QueryRow(ctx, statement); only connection and direct spread it into database/sql	store
-internal/store/write-queue.go	rowScanner.Scan(dest ...any), failedRow.Scan(...any)	use the one type scanRow	store
-internal/store/lease-rows.go	second copy of the method set x3	delete; use the one interface	store
-internal/store/agent-rows.go, lease-rows.go, task-rows.go	updateAgentRow = closeLease = execOne	one owner execOne(ctx, q, statement)	store
-internal/store/row-values.go	SetNonNullField(record map[string]any, value any)	STAYS: only its parity case calls it; no production code uses it. Delete it with its case on Bryan's word	-
-internal/store/statement.go	args []any, stmt(...any), and(...any), scanRow, cells, withColumns, inList	STAYS: the one place where database/sql's own signature is written	store
-internal/apigen/*.go	map[string]any for kin-openapi Extensions x8	one owner setExtension in extensions.go; the map type is written one time, as the alias extensionSet	apigen
-internal/apigen/shapes.go	fail(format string, args ...any)	fail takes the built message	apigen
-internal/json/json.go	Reshape[T any](value any)	Reshape[T, S any](value S)	lead
-internal/daemon/server/doctor/backends.go	offered: any(*role) != nil	offered[Role comparable]: compare with the zero Role	lead
-internal/backends/tool-exec.go	ToolOutputText(value any)	STAYS: only its parity case calls it; no production code uses it. Delete it with its case on Bryan's word	-
-internal/acp/session.go	HandleRequest returns (any, error)	STAYS: the signature of the acp library's client interface	-
-internal/backends/registry/registry.go	Backend.Unwrap() any x2	STAYS: a typed form needs the capabilities declared at registration (a struct of typed capability fields that each backend fills, so no caller asserts and no backend exports a new name); its own problem	-
-internal/parity/parity.go	Same(got any), SameResult, mismatch, normalize, indent x10	Same[T], SameResult[T], mismatch[T] encode at the entry; SameError and SameNull for an error-only or null result; any stays in resultJSON (the one error check) and canonical/normalize (the decoded JSON tree of an unknown shape)	parity
+internal/store/statement.go	args []any, stmt(...any), and(...any), scanRow, sqlRunner x3, failedScan, cells, withColumns x2, tuple, inList (13)	STAYS: the one place where database/sql's own signature (args ...any, Scan(dest ...any)) is written; every other store file takes a statement or a scanRow	-
+internal/acp/session.go	HandleRequest returns (any, error) (1)	STAYS: the signature of the acp library's client interface	-
+internal/backends/registry/registry.go	Backend.Unwrap() any x2 (2)	STAYS: a typed form needs the capabilities declared at registration (a struct of typed capability fields that each backend fills, so no caller asserts and no backend exports a new name); its own problem	-
+internal/parity/parity.go	resultJSON any(got).(error), canonical var tree any, normalize(tree any) any, map[string]any, []any (6)	STAYS: the one error check of the generic Same, and the one walk of a decoded JSON tree of an unknown shape	-
+internal/apigen/extensions.go	type extensionSet = map[string]any (1)	STAYS: kin-openapi's Extensions type, written one time	-

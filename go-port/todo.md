@@ -233,6 +233,62 @@ measure: jq '[.[]|select(test(" (exhaustive|depguard|unparam|forcetypeassert|unu
 from: 50
 to: 0
 
+### cause: assert
+title: A type switch over a sealed type, not a type assertion
+point: 45 type assertions (`x.(T)`). The guard states the pattern: a checked variant. Most follow the `sum-types` cause: an owner starts after that cause lands.
+proof: cd packages/orch-go && test "$(jq '[.[]|select(test(" assert "))|split(" ")[2]|tonumber]|add // 0' habits-baseline.json)" -eq 0
+measure: jq '[.[]|select(test(" assert "))|split(" ")[2]|tonumber]|add // 0' packages/orch-go/habits-baseline.json
+from: 45
+to: 0
+
+### cause: cyclop
+title: One function does one job: complexity 12 or less
+point: 354 functions above cyclomatic 12. Split by job; a branch on a kind becomes a table or a type.
+proof: cd packages/orch-go && test "$(jq '[.[]|select(test(" cyclop "))|split(" ")[2]|tonumber]|add // 0' lint-baseline.json)" -eq 0
+measure: jq '[.[]|select(test(" cyclop "))|split(" ")[2]|tonumber]|add // 0' packages/orch-go/lint-baseline.json
+from: 354
+to: 0
+
+### cause: ireturn
+title: A constructor returns its concrete type
+point: 218 functions that return an interface. Accept interfaces, return structs; a seam with one adapter goes away.
+proof: cd packages/orch-go && test "$(jq '[.[]|select(test(" ireturn "))|split(" ")[2]|tonumber]|add // 0' lint-baseline.json)" -eq 0
+measure: jq '[.[]|select(test(" ireturn "))|split(" ")[2]|tonumber]|add // 0' packages/orch-go/lint-baseline.json
+from: 218
+to: 0
+
+### cause: testpackage
+title: A test crosses the seam that callers cross
+point: 734 test files in the package under test. A test uses the package's interface from the `_test` package; a need to test past the interface shows the wrong shape.
+proof: cd packages/orch-go && test "$(jq '[.[]|select(test(" testpackage "))|split(" ")[2]|tonumber]|add // 0' lint-baseline.json)" -eq 0
+measure: jq '[.[]|select(test(" testpackage "))|split(" ")[2]|tonumber]|add // 0' packages/orch-go/lint-baseline.json
+from: 734
+to: 0
+
+### cause: exported
+title: A package exports only what another package uses
+point: 1475 exported names with no user outside their package, in 77 packages.
+proof: cd packages/orch-go && test "$(jq '[.[]|split(" ")[1]|tonumber]|add // 0' exported-baseline.json)" -eq 0
+measure: jq '[.[]|split(" ")[1]|tonumber]|add // 0' packages/orch-go/exported-baseline.json
+from: 1475
+to: 0
+
+### cause: oneimpl
+title: An interface has two adapters, or it goes away
+point: 18 interfaces with one implementation.
+proof: cd packages/orch-go && test "$(jq 'length' oneimpl-baseline.json)" -eq 0
+measure: jq 'length' packages/orch-go/oneimpl-baseline.json
+from: 18
+to: 0
+
+### cause: twins
+title: One shape has one type
+point: 8 pairs of types with the same fields.
+proof: cd packages/orch-go && test "$(jq 'length' twins-baseline.json)" -eq 0
+measure: jq 'length' packages/orch-go/twins-baseline.json
+from: 8
+to: 0
+
 ### cause: json-test
 title: The JSON value test asserts the real answer
 point: internal/json/json-value_test.go: an agent replaced IsJsonValue(value) with the constant false. Read json-value.go and the TypeScript source, then put the real assertion back.

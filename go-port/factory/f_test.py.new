@@ -1,5 +1,7 @@
 """Tests of the factory rules. Run: python3 go-port/factory/f_test.py"""
+import tempfile
 import unittest
+from pathlib import Path
 
 import f
 
@@ -70,6 +72,52 @@ class LandingRules(unittest.TestCase):
         self.assertTrue(f.baseline_grew(held, held + ["types.Other"]))
 
 
+HABITS_ROSE = """check:habits FAIL internal/store string-id 162: above the baseline. Never raise the baseline.
+check:habits FIX string-id with "named ids": a named type per id
+check:habits FAIL internal/acp any 2: the count fell; run go run ./tools/habits -prune
+"""
+FELL_ONLY = "check:typed FAIL internal/store exported 4: the count fell; run go run ./tools/typed -prune\n"
+DUPES = """check:dupes FAIL a = b: the same code twice
+check:dupes FIX dupes with "one owner": extract it
+check:dupes FAIL 1 new findings, 0 stale baseline lines. A baseline never gains a line.
+"""
+VET = """# github.com/BryanCE/orch/packages/orch-go/internal/store
+vet: internal/store/x.go:3:2: undefined: y
+"""
+
+
+class FastCheck(unittest.TestCase):
+    def test_a_count_that_rose_is_a_finding_with_its_fix_line(self):
+        self.assertEqual(f.guard_findings(HABITS_ROSE), [
+            "check:habits FAIL internal/store string-id 162: above the baseline. Never raise the baseline.",
+            'check:habits FIX string-id with "named ids": a named type per id'])
+
+    def test_a_count_that_fell_is_no_finding(self):
+        self.assertEqual(f.guard_findings(FELL_ONLY), [])
+        self.assertEqual(f.fast_findings([], [FELL_ONLY]), [])
+
+    def test_the_findings_of_each_guard_and_compile_come_back_together(self):
+        found = f.fast_findings([(1, VET), (0, "")], [HABITS_ROSE, FELL_ONLY, DUPES, "check:parity ok: 3 rows"])
+        self.assertEqual(found[0], "internal/store/x.go:3:2: undefined: y")
+        self.assertIn("check:dupes FAIL a = b: the same code twice", found)
+        self.assertIn("check:habits FAIL internal/store string-id 162: above the baseline. Never raise the baseline.", found)
+        self.assertEqual(f.counted_findings(found), 3)
+
+    def test_the_same_compile_error_from_build_and_vet_is_one_finding(self):
+        build = "# github.com/x/store\ninternal/store/x.go:3:2: undefined: y\n"
+        self.assertEqual(f.fast_findings([(1, build), (1, VET)], []), ["internal/store/x.go:3:2: undefined: y"])
+
+    def test_the_page_says_committed_waiting_and_to_do(self):
+        row = {"from": 52, "to": 7, "now": 52, "live": 17}
+        self.assertEqual(f.counts_line(row), "committed: 0 of 45 · fixed by the owner, not committed yet: 35 · 10 to do")
+        self.assertEqual(f.counts_line({**row, "now": 17}), "committed: 35 of 45 · 10 to do")
+
+    def test_an_owner_command_is_narrow(self):
+        env = f.owner_env()
+        self.assertTrue(env["GOFLAGS"].endswith(f"-p={f.CONFIG['run_width']}"))
+        self.assertEqual(env["GOMAXPROCS"], str(f.CONFIG["run_width"]))
+
+
 class Hooks(unittest.TestCase):
     def denied(self, tool, asked, cwd=REPO):
         return f.denial(tool, asked, cwd) is not None
@@ -95,7 +143,7 @@ class Hooks(unittest.TestCase):
     def test_a_worker_runs_no_whole_check(self):
         for command in ("go test ./...", "go vet ./...", "go run ./tools/habits", "bun check", "bun run check", "golangci-lint run"):
             self.assertTrue(f.HEAVY.search(command), command)
-        for command in ("go build ./...", "go test ./internal/store/", "go run ./cmd/apigen"):
+        for command in ("go build ./...", "go test ./internal/store/", "go run ./cmd/apigen", "python3 go-port/factory/f.py check any internal/store"):
             self.assertFalse(f.HEAVY.search(command), command)
 
     def test_a_cell_per_piece_and_a_cell_with_no_decision_are_banned(self):
@@ -132,6 +180,27 @@ class Hooks(unittest.TestCase):
                         "git diff HEAD --stat -- packages/orch-go | tail -3 > /tmp/stat.txt"):
             self.assertFalse(self.denied("Bash", {"command": command}), command)
         self.assertFalse(self.denied("Bash", {"command": "ls internal 2>&1"}, cwd=f"{REPO}/packages/orch-go"))
+
+
+
+class LivePage(unittest.TestCase):
+    def test_a_cycle_that_raises_does_not_end_the_loop(self):
+        said, turns = [], iter([True, True, True, False])
+
+        def broken():
+            raise OSError("baseline replaced")
+
+        f.keep_live(broken, lambda: next(turns), 0.05, said.append)
+        self.assertEqual(sum("page not written this cycle" in line for line in said), 3)
+
+    def test_a_half_written_last_ledger_line_is_skipped(self):
+        held = f.LEDGER
+        try:
+            f.LEDGER = Path(tempfile.mkdtemp()) / "ledger.jsonl"
+            f.LEDGER.write_text('{"at": "x", "event": "cell", "cause": "a"}\n{"at": "x", "ev')
+            self.assertEqual([entry["event"] for entry in f.events()], ["cell"])
+        finally:
+            f.LEDGER = held
 
 
 if __name__ == "__main__":

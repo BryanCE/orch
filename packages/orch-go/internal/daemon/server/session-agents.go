@@ -11,7 +11,8 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/agent"
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
-	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
+	"github.com/BryanCE/orch/packages/orch-go/internal/backends/headless"
+	"github.com/BryanCE/orch/packages/orch-go/internal/backends/held"
 	"github.com/BryanCE/orch/packages/orch-go/internal/control/links"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
@@ -202,7 +203,7 @@ func newSessionLinkEvents(state *DaemonState, key string, screen types.PtyScreen
 		screen:   screen,
 		setAside: setAside,
 		logger:   state.Services.Logger.ForAgent(key),
-		logPath:  registry.LogPathOf(string(state.Directory), key),
+		logPath:  headless.LogPathOf(string(state.Directory), key),
 	}
 }
 
@@ -349,7 +350,7 @@ func (events *sessionLinkEvents) OnReset(newSessionID string) {
 // reportAttached is the step after a link is attached and the session log open: the agent reports idle on its session.
 func reportAttached(ctx context.Context, state *DaemonState, key string, link types.AgentLink, sessionID string) error {
 	db := state.Store.Get()
-	logPath := registry.LogPathOf(string(state.Directory), key)
+	logPath := headless.LogPathOf(string(state.Directory), key)
 	attached, err := links.AttachLink(ctx, db, state.Presence, key, link)
 	if err != nil {
 		return err
@@ -367,12 +368,12 @@ func reportAttached(ctx context.Context, state *DaemonState, key string, link ty
 // driver starts the agent's own process or lends a shared one. sessionID nil opens a new session; otherwise
 // it opens that one. A load that replays the whole conversation sets the session log aside and writes it
 // anew; a load that fails puts it back. recording says whether the agent is new or exists.
-func StartSessionAgent(ctx context.Context, state *DaemonState, adapter types.AgentAdapter, opts types.BackendSpawnOpts, sessionID *string, recording registry.HeldRecording) (backends.LaunchedAgent, error) {
+func StartSessionAgent(ctx context.Context, state *DaemonState, adapter types.AgentAdapter, opts types.BackendSpawnOpts, sessionID *string, recording held.HeldRecording) (backends.LaunchedAgent, error) {
 	driver, err := RequireSessionDriver(adapter, opts.Form)
 	if err != nil {
 		return backends.LaunchedAgent{}, err
 	}
-	key, err := registry.HeldKeyOf(adapter, opts)
+	key, err := held.HeldKeyOf(adapter, opts)
 	if err != nil {
 		return backends.LaunchedAgent{}, err
 	}
@@ -386,7 +387,7 @@ func StartSessionAgent(ctx context.Context, state *DaemonState, adapter types.Ag
 		return backends.LaunchedAgent{}, err
 	}
 	logger := sessionCtx.Logger
-	connection, err := driver.Connect(ctx, opts, registry.HeldAgentEnv(opts), sessionCtx)
+	connection, err := driver.Connect(ctx, opts, held.HeldAgentEnv(opts), sessionCtx)
 	if err != nil {
 		return backends.LaunchedAgent{}, err
 	}
@@ -394,7 +395,7 @@ func StartSessionAgent(ctx context.Context, state *DaemonState, adapter types.Ag
 	initialSettings := sessionCtx.Settings()
 	cols, rows := initialSettings.Pty.Cols, initialSettings.Pty.Rows
 	var screen types.PtyScreen
-	launched, err := registry.RecordHeld(ctx, state.Records(), recording, adapter, opts, key, process.Pid, state.Clock)
+	launched, err := held.RecordHeld(ctx, state.Records(), recording, adapter, opts, key, process.Pid, state.Clock)
 	if err == nil {
 		screen, err = state.Held.OpenScreen(key, types.PtyScreenSize{Cols: cols, Rows: rows})
 	}
@@ -477,7 +478,7 @@ func StartSessionAgent(ctx context.Context, state *DaemonState, adapter types.Ag
 		finish()
 	}()
 
-	cwd, err := registry.HeldCwd(opts)
+	cwd, err := held.HeldCwd(opts)
 	var opened types.HeldSession
 	if err == nil {
 		opened, err = connection.Open(ctx, sessionOpen(cwd, sessionID), newSessionLinkEvents(state, key, screen, setAside))
@@ -604,14 +605,14 @@ func (prepared *preparedTerminal) Abandon()                        { prepared.ab
 // PrepareTerminal opens a terminal agent's session on its harness's server: a fresh one, or the one
 // sessionID names. What the terminal runs and needs comes back with it.
 func PrepareTerminal(ctx context.Context, state *DaemonState, adapter types.AgentAdapter, role types.TerminalAttachRole, opts types.BackendSpawnOpts, sessionID *string) (types.PreparedTerminal, error) {
-	key, err := registry.HeldKeyOf(adapter, opts)
+	key, err := held.HeldKeyOf(adapter, opts)
 	if err != nil {
 		return nil, err
 	}
 	// The terminal's own environment holds the server's credential; the agent's tools never get it.
 	clientEnv := role.ClientEnv()
 	env := map[string]string{}
-	for name, value := range registry.HeldAgentEnv(opts) {
+	for name, value := range held.HeldAgentEnv(opts) {
 		if _, owned := clientEnv[name]; !owned {
 			env[name] = value
 		}
@@ -620,7 +621,7 @@ func PrepareTerminal(ctx context.Context, state *DaemonState, adapter types.Agen
 	if err != nil {
 		return nil, err
 	}
-	cwd, err := registry.HeldCwd(opts)
+	cwd, err := held.HeldCwd(opts)
 	if err != nil {
 		return nil, err
 	}
@@ -643,7 +644,7 @@ func PrepareTerminal(ctx context.Context, state *DaemonState, adapter types.Agen
 
 // StartAttachedTerminal starts a terminal agent in a PTY orchd holds, its terminal program attached to its
 // session on the harness's server: the one sessionID names, or a fresh one.
-func StartAttachedTerminal(ctx context.Context, state *DaemonState, adapter types.AgentAdapter, role types.TerminalAttachRole, opts types.BackendSpawnOpts, sessionID *string, recording registry.HeldRecording) (backends.LaunchedAgent, error) {
+func StartAttachedTerminal(ctx context.Context, state *DaemonState, adapter types.AgentAdapter, role types.TerminalAttachRole, opts types.BackendSpawnOpts, sessionID *string, recording held.HeldRecording) (backends.LaunchedAgent, error) {
 	prepared, err := PrepareTerminal(ctx, state, adapter, role, opts, sessionID)
 	if err != nil {
 		return backends.LaunchedAgent{}, err
@@ -653,7 +654,7 @@ func StartAttachedTerminal(ctx context.Context, state *DaemonState, adapter type
 		prepared.Abandon()
 		return backends.LaunchedAgent{}, fmt.Errorf("harness %s gave an empty terminal program", adapter.Id)
 	}
-	launched, err := registry.StartHeldAgent(ctx, state.Records(), state.Held, adapter, prepared.Opts(), recording, &registry.HeldProgram{File: program[0], Args: program[1:]}, state.Clock)
+	launched, err := held.StartHeldAgent(ctx, state.Records(), state.Held, adapter, prepared.Opts(), recording, &held.HeldProgram{File: program[0], Args: program[1:]}, state.Clock)
 	if err != nil {
 		prepared.Abandon()
 		return backends.LaunchedAgent{}, err

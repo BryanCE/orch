@@ -82,30 +82,6 @@ func (r *Registry) Backend(id types.BackendId) (Backend, error) {
 	return r.validateBackend(string(id))
 }
 
-// LogPathOf is the path of the log a headless agent writes.
-var LogPathOf = headless.LogPathOf
-
-// HeldProgram is the program a held agent runs.
-type HeldProgram = held.HeldProgram
-
-// HeldRecording is what recording a held agent wrote.
-type HeldRecording = held.HeldRecording
-
-// HeldAgentEnv is the environment a held agent runs with.
-var HeldAgentEnv = held.HeldAgentEnv
-
-// HeldCwd is the directory a held agent runs in.
-var HeldCwd = held.HeldCwd
-
-// HeldKeyOf is the key of a held agent.
-var HeldKeyOf = held.HeldKeyOf
-
-// RecordHeld records a held agent.
-var RecordHeld = held.RecordHeld
-
-// StartHeldAgent starts a held agent.
-var StartHeldAgent = held.StartHeldAgent
-
 // Registry holds the backends one orchd composed, in the order it composed them, and the pane HUD of
 // each plexer among them.
 type Registry struct {

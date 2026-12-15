@@ -14,6 +14,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
 	"github.com/BryanCE/orch/packages/orch-go/internal/agentstate"
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
+	"github.com/BryanCE/orch/packages/orch-go/internal/backends/held"
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/control/dispatch"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
@@ -276,7 +277,7 @@ func spawnHeldLaunch(ctx context.Context, state *server.DaemonState, adapter typ
 	case types.FormStdio(form) == types.StdioKindTerminal && attach != nil:
 		launched, err = server.StartAttachedTerminal(ctx, state, adapter, attach, opts, nil, "new-agent")
 	default:
-		launched, err = registry.StartHeldAgent(ctx, state.Records(), state.Held, adapter, opts, "new-agent", nil, state.Clock)
+		launched, err = held.StartHeldAgent(ctx, state.Records(), state.Held, adapter, opts, "new-agent", nil, state.Clock)
 	}
 	if err != nil {
 		return wire.SpawnHeadlessResult{}, err

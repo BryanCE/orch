@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
+	"github.com/BryanCE/orch/packages/orch-go/internal/backends/held"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/launch"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -34,7 +34,7 @@ type formRole struct {
 }
 
 // existingAgent records a held process for an agent the store already holds, as every restart does.
-const existingAgent registry.HeldRecording = "existing-agent"
+const existingAgent held.HeldRecording = "existing-agent"
 
 // formRestart is what a restart in a held form leaves to its caller.
 type formRestart struct {
@@ -313,9 +313,9 @@ func switchForm(ctx context.Context, state *server.DaemonState, agent types.Here
 			if len(argv) == 0 {
 				return formRestart{}, fmt.Errorf("harness %s gave an empty resume command", adapter.Id)
 			}
-			program := registry.HeldProgram{File: argv[0], Args: argv[1:]}
+			program := held.HeldProgram{File: argv[0], Args: argv[1:]}
 			err = swapProcess(ctx, state, agent, &form, func() error {
-				_, err := registry.StartHeldAgent(ctx, state.Records(), state.Held, adapter, opts, existingAgent, &program, state.Clock)
+				_, err := held.StartHeldAgent(ctx, state.Records(), state.Held, adapter, opts, existingAgent, &program, state.Clock)
 				return err
 			})
 			if err != nil {

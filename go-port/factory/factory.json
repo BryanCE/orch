@@ -70,5 +70,33 @@
       "./tools/twins",
       "-prune"
     ]
-  ]
+  ],
+  "low_priority": [
+    "nice",
+    "-n",
+    "15"
+  ],
+  "run_width": 6,
+  "page_age_s": 10,
+  "guards": {
+    "habits": [
+      "go",
+      "run",
+      "./tools/habits"
+    ],
+    "typed": [
+      "go",
+      "run",
+      "./tools/typed"
+    ],
+    "dupes": [
+      "go",
+      "run",
+      "./tools/dupes"
+    ],
+    "parity": [
+      "bun",
+      "../orch/scripts/check-parity.ts"
+    ]
+  }
 }

@@ -5,12 +5,6 @@ import (
 	"testing"
 )
 
-type provenanceCase struct {
-	Lookup     map[string]ProvenanceNode `json:"lookup"`
-	ID         string                    `json:"id"`
-	AncestorID string                    `json:"ancestorId"`
-}
-
 func TestProvenanceParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/policy/provenance.ts") {
 		lookup := parity.Arg[map[string]ProvenanceNode](t, call, 0)

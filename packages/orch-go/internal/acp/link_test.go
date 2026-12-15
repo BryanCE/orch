@@ -166,7 +166,7 @@ func TestAcpLinkRunsQueuedPromptsInOrder(t *testing.T) {
 		promptMu.Lock()
 		prompts = append(prompts, request.Prompt[0].Text)
 		promptMu.Unlock()
-		agent.notify("session/update", chunkUpdate("s1", "re: "+request.Prompt[0].Text))
+		agent.update(chunkUpdate("s1", "re: "+request.Prompt[0].Text))
 		return json.RawMessage(`{"stopReason":"end_turn"}`)
 	}
 	events := newLinkEvents()
@@ -217,7 +217,7 @@ func TestAcpLinkRoutesAnAnswerToItsAsk(t *testing.T) {
 	results := make(chan json.RawMessage, 1)
 	config := newAgentConfig()
 	config.prompt = func(agent *fakeAgent, params json.RawMessage) any {
-		results <- agent.request("session/request_permission", permissionRequest("s1"))
+		results <- agent.askPermission(permissionRequest("s1"))
 		return json.RawMessage(`{"stopReason":"end_turn"}`)
 	}
 	events := newLinkEvents()
@@ -246,7 +246,7 @@ func TestAcpLinkAbortDropsOpenAsks(t *testing.T) {
 	results := make(chan json.RawMessage, 1)
 	config := newAgentConfig()
 	config.prompt = func(agent *fakeAgent, params json.RawMessage) any {
-		results <- agent.request("session/request_permission", permissionRequest("s1"))
+		results <- agent.askPermission(permissionRequest("s1"))
 		return json.RawMessage(`{"stopReason":"cancelled"}`)
 	}
 	events := newLinkEvents()

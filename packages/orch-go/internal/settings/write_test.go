@@ -151,7 +151,9 @@ func TestWriteSettingsDefaultOutsideEnabledIsRefused(t *testing.T) {
 
 func TestWriteSettingsModels(t *testing.T) {
 	manager := newWriteTestManager()
-	if err := WriteSettingsModels(context.Background(), manager, map[types.AdapterId]string{types.AdapterId("claude"): "opus"}); err != nil {
+	models := make(map[types.AdapterId]string)
+	models[orchd.Claude] = "opus"
+	if err := WriteSettingsModels(context.Background(), manager, models); err != nil {
 		t.Fatal(err)
 	}
 	got := objectOf(t, manager.written(t)["defaults"])["models"]
@@ -163,7 +165,10 @@ func TestWriteSettingsModels(t *testing.T) {
 func TestWriteSettingsThinking(t *testing.T) {
 	manager := newWriteTestManager()
 	level := types.ThinkingLevel("high")
-	update := thinkingUpdate{Thinking: &level, ByHarness: map[types.AdapterId]*types.ThinkingLevel{types.AdapterId("claude"): &level, types.AdapterId("pi"): &level}}
+	byHarness := make(map[types.AdapterId]*types.ThinkingLevel)
+	byHarness[orchd.Claude] = &level
+	byHarness[orchd.Pi] = &level
+	update := thinkingUpdate{Thinking: &level, ByHarness: byHarness}
 	if err := writeSettingsThinking(context.Background(), manager, update); err != nil {
 		t.Fatal(err)
 	}
@@ -174,7 +179,9 @@ func TestWriteSettingsThinking(t *testing.T) {
 	if !reflect.DeepEqual(defaults["thinking_by_harness"], map[string]any{"claude": "high", "pi": "high"}) {
 		t.Fatalf("thinking_by_harness = %v", defaults["thinking_by_harness"])
 	}
-	cleared := thinkingUpdate{ByHarness: map[types.AdapterId]*types.ThinkingLevel{types.AdapterId("pi"): nil}}
+	clearPi := make(map[types.AdapterId]*types.ThinkingLevel)
+	clearPi[orchd.Pi] = nil
+	cleared := thinkingUpdate{ByHarness: clearPi}
 	if err := writeSettingsThinking(context.Background(), manager, cleared); err != nil {
 		t.Fatal(err)
 	}
@@ -348,7 +355,9 @@ func TestWithoutEmptySectionsAndLists(t *testing.T) {
 		t.Fatalf("withoutEmptySections = %v", got)
 	}
 	lists := map[types.AdapterId][]string{orchd.Claude: {"x"}, orchd.Codex: {}, orchd.Omp: {}, orchd.Opencode: {}, orchd.Pi: {}}
-	if got := withoutEmptyLists(lists); !reflect.DeepEqual(got, map[types.AdapterId][]string{types.AdapterId("claude"): {"x"}}) {
+	want := make(map[types.AdapterId][]string)
+	want[orchd.Claude] = []string{"x"}
+	if got := withoutEmptyLists(lists); !reflect.DeepEqual(got, want) {
 		t.Fatalf("withoutEmptyLists = %v", got)
 	}
 }

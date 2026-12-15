@@ -36,17 +36,19 @@ The lead does no code work and no long job: that goes to an Opus agent. The sect
 **Inner loop: one small task, one fast check.**
 
 1. A task is one group of files with one decision. Each file has one helper. A helper is a haiku agent: it edits the files that the owner gives it, with exact instructions, and runs nothing.
-2. The owner runs the fast check: the compile of the module, then the tests of only the packages of the task (`f.py run <cell> packages/orch-go go build ./...`, or `f.py verify <task>` for the lead's subject).
-3. A failure goes back to the helper with its lines. A check does not run two times on files that did not change.
+2. Edit, then `f.py check <cell> <package>` (for example `internal/store`; with no package, each package edited since the last clean check). It builds and vets those packages and runs the cheap guards (habits, typed, dupes, parity) against their baselines, in parallel, in seconds. It prints only the findings, each with its FIX line.
+3. Fix, check again, move on. Tests of only the packages of the task run through `f.py run <cell> packages/orch-go go test ./internal/<package>/...`. A failure goes back to the helper with its lines. The gate stays the one full check.
 
 **The gate: the one full check.** `f.py land <cell>` puts a cell in the line. `f.py gate` runs one `bun check` for each cell in the line together, splits them on a failure, lands each cell that adds no finding, lowers each baseline to the real count, and commits. Nothing else runs the full check, and nothing else commits.
+Before `land` writes the ticket, it runs a pre-gate in seconds: the files that the checkout changed below the cell (fix: `f.py rebase <cell>`), then `f.py check` on each changed package. A finding prints with its FIX line, the ledger gets `prechecked`, and the cell does not enter the line. The pre-gate is an early answer; the gate's full check stays the authority.
+The gate's check runs at normal priority with no core cap. Owner commands (`run`, `check`, the pre-gate) run under `nice` with at most `run_width` cores (factory.json).
 
 ## How we track
 
 - **`go-port/todo.md`**: the list. Each problem has its point, its proof and its measure. It holds no rules.
 - **`go-port/factory/sites/<problem>.tsv`**: the decision per site group.
 - **`go-port/factory/ledger.jsonl`**: each event (cell, task, landed, refused, committed). The tool writes it.
-- **`bun factory`**: the page, live while the command runs in Bryan's terminal. The percent bars and the counts are at the top. The percent is live: the tool counts the code of each cell as the owner edits it. The bright part of a bar is in the checkout (committed); the dim part is fixed in a cell and waits for its landing. `python3 go-port/factory/f.py status` gives the same state as text.
+- **`bun factory`**: the page, live while the command runs in Bryan's terminal. The percent bars and the counts are at the top. The percent is live: the tool counts the code of each cell as the owner edits it. The bright part of a bar is in the checkout (committed); the dim part is fixed in a cell and waits for its landing. `python3 go-port/factory/f.py status` gives the same state as text. Each command that writes the ledger also rewrites the page in a child process it does not wait for, when the page is more than `page_age_s` old, so the page follows the work without `bun factory`.
 - **The baselines** (`packages/orch-go/*-baseline.json`): the counts. They only go down. The gate lowers them; nobody else edits them.
 - **Commits**: one per landing, written by the gate. Never pushed without Bryan's word.
 

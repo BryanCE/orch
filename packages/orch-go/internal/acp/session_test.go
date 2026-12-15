@@ -120,13 +120,14 @@ func (a *fakeAgent) send(message any) {
 	_, _ = a.out.Write(append(encoded, '\n'))
 }
 
-// notify sends a notification to the client.
-func (a *fakeAgent) notify(method string, params any) {
-	a.send(map[string]any{"jsonrpc": "2.0", "method": method, "params": params})
+// update sends a session/update notification to the client.
+func (a *fakeAgent) update(params any) {
+	a.send(map[string]any{"jsonrpc": "2.0", "method": "session/update", "params": params})
 }
 
-// request sends a request to the client and returns the result it answers with.
-func (a *fakeAgent) request(method string, params any) json.RawMessage {
+// askPermission sends a session/request_permission request to the client and returns the result it answers with.
+func (a *fakeAgent) askPermission(params any) json.RawMessage {
+	const method = "session/request_permission"
 	a.mu.Lock()
 	a.nextID++
 	id := fmt.Sprintf("agent-%d", a.nextID)
@@ -432,8 +433,8 @@ func TestOpenAcpSessionExistingResumesWhenLoadIsNotOffered(t *testing.T) {
 func TestOpenAcpSessionExistingLoadsAndReplays(t *testing.T) {
 	config := newAgentConfig()
 	config.load = func(agent *fakeAgent) {
-		agent.notify("session/update", chunkUpdate("old", "earlier"))
-		agent.notify("session/update", chunkUpdate("other", "not mine"))
+		agent.update(chunkUpdate("old", "earlier"))
+		agent.update(chunkUpdate("other", "not mine"))
 	}
 	handlers := &recordingHandlers{}
 	agent, session := openTestSession(t, config, handlers, AcpOpenExisting{Cwd: "/work", SessionId: "old"})
@@ -471,8 +472,8 @@ func TestOpenAcpSessionExistingLoadsAndReplays(t *testing.T) {
 func TestOpenAcpSessionDeliversUpdatesThatArriveBeforeTheSessionId(t *testing.T) {
 	config := newAgentConfig()
 	config.created = func(agent *fakeAgent, id string) {
-		agent.notify("session/update", chunkUpdate(id, "early"))
-		agent.notify("session/update", chunkUpdate("other", "stray"))
+		agent.update(chunkUpdate(id, "early"))
+		agent.update(chunkUpdate("other", "stray"))
 	}
 	handlers := &recordingHandlers{}
 	openTestSession(t, config, handlers, AcpOpenNew{Cwd: "/work"})
@@ -571,8 +572,8 @@ func TestAcpSessionSetModeAndCancel(t *testing.T) {
 func TestAcpSessionPromptDeliversUpdatesBeforeItsAnswer(t *testing.T) {
 	config := newAgentConfig()
 	config.prompt = func(agent *fakeAgent, params json.RawMessage) any {
-		agent.notify("session/update", chunkUpdate("s1", "hi"))
-		agent.notify("session/update", chunkUpdate("other", "stray"))
+		agent.update(chunkUpdate("s1", "hi"))
+		agent.update(chunkUpdate("other", "stray"))
 		return json.RawMessage(`{"stopReason":"max_tokens"}`)
 	}
 	handlers := &recordingHandlers{}
@@ -588,10 +589,17 @@ func TestAcpSessionPromptDeliversUpdatesBeforeItsAnswer(t *testing.T) {
 	if len(updates) != 1 || updates[0].SessionUpdateKind() != "agent_message_chunk" {
 		t.Fatalf("updates = %#v, want the one chunk of this session", updates)
 	}
-	params := paramsOf(t, agent.requestsOf("session/prompt")[0])
-	blocks, _ := params["prompt"].([]any)
-	if params["sessionId"] != "s1" || len(blocks) != 1 || blocks[0].(map[string]any)["text"] != "hello" || blocks[0].(map[string]any)["type"] != "text" {
-		t.Errorf("prompt params = %v, want a text block on s1", params)
+	var prompt acpgo.PromptRequest
+	if err := json.Unmarshal(agent.requestsOf("session/prompt")[0].Params, &prompt); err != nil {
+		t.Fatalf("decode prompt: %v", err)
+	}
+	var text acpgo.TextContent
+	isText := false
+	if len(prompt.Prompt) == 1 {
+		text, isText = prompt.Prompt[0].(acpgo.TextContent)
+	}
+	if prompt.SessionID != "s1" || !isText || text.Text != "hello" {
+		t.Errorf("prompt = %#v, want one text block on s1", prompt)
 	}
 }
 
@@ -652,7 +660,7 @@ func TestAcpSessionAnswersAPermissionRequest(t *testing.T) {
 	results := make(chan json.RawMessage, 1)
 	config := newAgentConfig()
 	config.prompt = func(agent *fakeAgent, params json.RawMessage) any {
-		results <- agent.request("session/request_permission", permissionRequest("s1"))
+		results <- agent.askPermission(permissionRequest("s1"))
 		return json.RawMessage(`{"stopReason":"end_turn"}`)
 	}
 	asked := make(chan types.SessionAsk, 1)
@@ -698,7 +706,7 @@ func TestAcpSessionCancelAnswersOpenAsksAsCancelled(t *testing.T) {
 	results := make(chan json.RawMessage, 1)
 	config := newAgentConfig()
 	config.prompt = func(agent *fakeAgent, params json.RawMessage) any {
-		results <- agent.request("session/request_permission", permissionRequest("s1"))
+		results <- agent.askPermission(permissionRequest("s1"))
 		return json.RawMessage(`{"stopReason":"cancelled"}`)
 	}
 	asked := make(chan struct{}, 1)
@@ -738,7 +746,7 @@ func TestAcpSessionCancelsAPermissionRequestOfAnotherSession(t *testing.T) {
 	results := make(chan json.RawMessage, 1)
 	config := newAgentConfig()
 	config.prompt = func(agent *fakeAgent, params json.RawMessage) any {
-		results <- agent.request("session/request_permission", permissionRequest("other"))
+		results <- agent.askPermission(permissionRequest("other"))
 		return json.RawMessage(`{"stopReason":"end_turn"}`)
 	}
 	asked := make(chan struct{}, 1)

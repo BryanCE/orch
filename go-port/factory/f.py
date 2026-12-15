@@ -147,10 +147,53 @@ def overlay(source, target, paths):
     """Give target the source's copy of each path; a path the source lacks is deleted."""
     for path in paths:
         if (source / path).exists():
-            (target / path).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(source / path, target / path)
+            put(source / path, target / path)
         else:
             (target / path).unlink(missing_ok=True)
+
+
+def put(source, target, content=None):
+    """Give target the content of source (or `content`, with the mode of source) by a rename: a hard link to the old target keeps the old text."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    fresh = target.with_name(f".{target.name}.{os.getpid()}.new")
+    shutil.copy(source, fresh)
+    if content is not None:
+        fresh.write_bytes(content)
+    fresh.replace(target)
+
+
+def base_of(name):
+    """The base of a cell: the gated files of the checkout as the cell last took them, for a three-way merge."""
+    return ROOT / "bases" / name
+
+
+def keep_base(name):
+    """Make the cell's base the copy of the checkout as it is now: hard links into it, so it costs no copy. A file there is only ever replaced, never written in place."""
+    for gated in CONFIG["gated"]:
+        target = base_of(name) / gated
+        target.mkdir(parents=True, exist_ok=True)
+        kept = [flag for folder in CONFIG["kept"] for flag in ("--exclude", folder)]
+        subprocess.run(["rsync", "-a", "--delete", *kept, f"--link-dest={MAIN / gated}", f"{MAIN / gated}/", f"{target}/"], check=True)
+
+
+def three_way(mine, base, theirs):
+    """The three-way merge of one file with diff3: the merged bytes, or None on a real conflict or a side that lacks the file."""
+    if not (mine.exists() and base.exists() and theirs.exists()):
+        return None
+    done = subprocess.run(["diff3", "-m", mine, base, theirs], capture_output=True)
+    return done.stdout if done.returncode == 0 else None
+
+
+def merge_behind(name, cell, late, checkout_tree):
+    """The merge of each file that the checkout changed below the cell: {path: merged bytes}, and the paths that conflict. A cell with no base yet conflicts on each."""
+    base, merges, conflicts = base_of(name), {}, []
+    for path in late:
+        merged = three_way(cell / path, base / path, checkout_tree / path) if base.is_dir() else None
+        if merged is None:
+            conflicts.append(path)
+        else:
+            merges[path] = merged
+    return merges, conflicts
 
 
 @contextmanager
@@ -390,6 +433,7 @@ def make_cell(cause):
             if (GATE / "node_modules").exists():
                 subprocess.run(["cp", "-al", GATE / "node_modules", cell / "node_modules"], check=True)
             (CELLS / f"{cause['cell']}.json").write_text(json.dumps(snapshot(cell)))
+            keep_base(cause["cell"])
             record("cell", cause["cell"])
     print(f"cell   {cell}\ncause  {cause['cell']}: {cause['title']}\npoint  {cause['point']}\nproof  {cause['proof']}\n"
           f"The system and the rules: go-port/SYSTEM.md. The shape of this cause: go-port/todo.md.\n"
@@ -550,20 +594,24 @@ def check_cell(cause, packages):
 
 
 def rebase(cause):
-    """Take what other causes landed. A file that both sides changed gets the checkout's copy; the cell's copy is saved beside it as <file>.mine."""
+    """Take what other causes landed. A file that both sides changed is merged three ways; on a real conflict it gets the checkout's copy and the cell's copy is saved beside it as <file>.mine."""
     cell, held_file = cell_of(cause)
     with main_held():
         sync(REPO, MAIN)
         held, checkout, mine = json.loads(held_file.read_text()), snapshot(MAIN), snapshot(cell)
-        both = []
-        for path in changes(held, checkout):
-            if mine.get(path) not in (held.get(path), checkout.get(path)):
-                both.append(path)
+        late = changes(held, checkout)
+        merges, conflicts = merge_behind(cause["cell"], cell, [path for path in late if mine.get(path) not in (held.get(path), checkout.get(path))], MAIN)
+        for path in late:
+            if path in conflicts and (cell / path).exists():
                 shutil.copyfile(cell / path, cell / f"{path}.mine")
-            overlay(MAIN, cell, [path])
+            if path in merges:
+                put(cell / path, cell / path, merges[path])
+            else:
+                overlay(MAIN, cell, [path])
             held[path] = checkout.get(path)
         held_file.write_text(json.dumps({path: digest for path, digest in held.items() if digest}))
-    print(f"rebased {cause['cell']}. " + (f"Both sides changed {len(both)} files. Put your change into each again, from its .mine copy, then delete the copy:\n  " + "\n  ".join(both) if both else "No file needs a hand merge."))
+        keep_base(cause["cell"])
+    print(f"rebased {cause['cell']}. {len(merges)} files that both sides changed merged cleanly. " + (f"{len(conflicts)} have a real conflict. Put your change into each again, from its .mine copy, then delete the copy:\n  " + "\n  ".join(conflicts) if conflicts else "No file needs a hand merge."))
 
 
 def refuse(piece, reason, details):
@@ -594,13 +642,38 @@ def behind(changed, held, checkout):
 def may_enter(piece, checkout):
     """Refuse a piece that is behind the checkout or does what no landing may do. True when the piece can go to the check."""
     late = behind(piece["changed"], json.loads(piece["held_file"].read_text()), checkout)
-    if late:
-        refuse(piece, f"the checkout changed below the cell. Run: {TOOL} rebase {piece['cell']}", late)
+    merges, conflicts = merge_behind(piece["cell"], piece["tree"], late, MAIN)
+    if conflicts:
+        refuse(piece, f"the checkout changed below the cell, and the three-way merge has a real conflict. Run: {TOOL} rebase {piece['cell']}", conflicts)
         return False
+    if merges:
+        merge_piece(piece, merges)
     early = refusals_before_check(piece, piece["tree"], piece["changed"])
     if early:
         refuse(piece, "the change does what no landing may do", early)
     return not early
+
+
+def merge_piece(piece, merges):
+    """Give the piece a scratch tree: the cell's changed files with each merge in place. The piece then lands the merged text."""
+    scratch = ROOT / "merged" / piece["cell"]
+    shutil.rmtree(scratch, ignore_errors=True)
+    for path in piece["changed"]:
+        if (piece["tree"] / path).exists():
+            put(piece["tree"] / path, scratch / path, merges.get(path))
+    piece["merges"] = {path: piece["mine"].get(path) for path in merges}
+    piece["mine"] = {**piece["mine"], **{path: hashlib.sha1(text).hexdigest() for path, text in merges.items()}}
+    piece["tree"] = scratch
+
+
+def settle(piece):
+    """After a landing: the cell and its base hold what landed. A merged file goes into the cell only when the owner did not edit it after the landing began."""
+    cell = CELLS / piece["cell"]
+    for path, before in piece.get("merges", {}).items():
+        if (cell / path).exists() and digest(cell / path) == before:
+            put(GATE / path, cell / path)
+    if base_of(piece["cell"]).is_dir():
+        overlay(GATE, base_of(piece["cell"]), piece["changed"])
 
 
 def apart(pieces):
@@ -656,6 +729,7 @@ def enter(pieces, checkout, base, measure):
         whole_check = piece["proof"].split() == CONFIG["check"]
         proved = not measure["findings"] if whole_check else subprocess.run(["bash", "-c", piece["proof"]], cwd=GATE, capture_output=True).returncode == 0
         piece["held_file"].write_text(json.dumps(piece["mine"]))
+        settle(piece)
         record("landed", piece["cell"], files=piece["changed"][:60], file_count=len(piece["changed"]), fixed=fixed,
                left=len(measure["findings"]), proved=proved, together=[other["cell"] for other in pieces if other is not piece])
         (QUEUE / piece["cell"]).unlink(missing_ok=True)
@@ -680,8 +754,8 @@ def lower_baselines():
             path = file.relative_to(GATE).as_posix()
             before, after = read_lines(REPO / path), read_lines(file)
             if before != after and not baseline_grew(before, after):
-                shutil.copyfile(file, REPO / path)
-                shutil.copyfile(file, MAIN / path)
+                put(file, REPO / path)
+                put(file, MAIN / path)
                 base["manifest"][path] = digest(file)
                 lowered.append(path)
     BASE.write_text(json.dumps(base))
@@ -786,10 +860,10 @@ def outcome(cause):
 
 
 def pre_gate(cause, cell, held, changed):
-    """The refusals that a landing can see in seconds: the files that the checkout changed below the cell, then the fast check of each changed package."""
+    """The refusals that a landing can see in seconds: a file that the checkout changed below the cell with a real conflict, then the fast check of each changed package."""
     on_disk = [path for path in changed if (REPO / path).exists()]
-    late = behind(changed, held, {path: digest(REPO / path) for path in on_disk})
-    found = [f"the checkout changed below the cell in {', '.join(late)}. Run: {TOOL} rebase {cause['cell']}"] if late else []
+    _, conflicts = merge_behind(cause["cell"], cell, behind(changed, held, {path: digest(REPO / path) for path in on_disk}), REPO)
+    found = [f"the checkout changed below the cell in {', '.join(conflicts)}, and the three-way merge has a real conflict. Run: {TOOL} rebase {cause['cell']}"] if conflicts else []
     prefix = f"{CONFIG['gate_dir']}/"
     folders = {os.path.dirname(path.removeprefix(prefix)) for path in changed if path.startswith(prefix) and path.endswith(".go")}
     return found + fast_check(cell, go_packages(cell / CONFIG["gate_dir"], folders))
@@ -989,7 +1063,9 @@ def bars(listed):
         + (f" &nbsp; {html.escape(counts_line(row))}" if row["now"] is not None else "")
         + "</span></div>" for row in listed)
     return (f"<div class='whole'><b>{whole['percent']}%</b>{track(whole, 'big')}"
-            "<span>bright = committed, dim = fixed in an owner's copy, waits for its landing</span></div>"
+            "</div><div class='legend'><i class='fill'></i>committed: in the checkout, the full check passed"
+            "<i class='fill cell'></i>fixed by an owner in its work copy, waits for the full check<i class='todo'></i>to do</div>"
+            "<p>A row is done only when it is all bright green and reads 100%.</p>"
             "<p>An owner edits in its own work copy of the repo. A landing copies its files into the checkout after the full check passes, and commits.</p>"
             f"<div class='bars'>{lines}</div>")
 
@@ -1070,7 +1146,7 @@ pre{background:#1a1a1a;padding:12px;max-height:420px;overflow:auto}
 .col.work{border-top-color:#fc6}.col.line{border-top-color:#6af}.col.refused{border-top-color:#f55}.col.landed{border-top-color:#6c6}.col.done{border-top-color:#2f2}
 .card{background:#232323;border-radius:6px;padding:7px 9px;margin:0 0 7px}.card b{display:block;color:#fff}.card i{display:block;color:#aaa;font-size:12px}
 .whole{display:flex;align-items:center;gap:14px;margin:12px 0 6px}.whole b{font-size:44px;color:#fff}.whole span{color:#999}
-.track{background:#2a2a2a;border-radius:6px;height:10px;width:220px;overflow:hidden}.track.big{height:22px;width:520px}.track{display:flex}.fill{background:#4c4;height:100%}.fill.cell{background:#2f6f2f}.bar u{color:#fff;text-decoration:none}
+.track{background:#2a2a2a;border-radius:6px;height:10px;width:220px;overflow:hidden}.track.big{height:22px;width:520px}.track{display:flex}.fill{background:#4c4;height:100%}.fill.cell{background:#2f6f2f}.legend{display:flex;align-items:center;gap:8px;color:#aaa;margin:4px 0}.legend i{display:inline-block;width:18px;height:12px;border-radius:3px;margin-left:12px}.legend i.todo{background:#2a2a2a;border:1px solid #444}.bar u{color:#fff;text-decoration:none}
 .bars{margin:0 0 18px}.bar{display:flex;align-items:center;gap:10px;margin:3px 0}.bar label{width:150px;color:#fff}.bar b{width:44px;text-align:right}.bar span{color:#888;font-size:12px}
 .steps,.tasks{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 16px}.step,.task{background:#1b1b1b;border:1px solid #333;border-radius:8px;padding:8px 12px;color:#999}
 .step b,.task b{display:block;color:#ddd}.step.past{border-color:#4c4;color:#6c6}.step.now{border:2px solid #fc6;background:#2a2410;color:#fc6}.step.now b{color:#fff}

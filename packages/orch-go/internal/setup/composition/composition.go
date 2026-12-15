@@ -3,6 +3,7 @@ package composition
 import (
 	"context"
 	"fmt"
+	"maps"
 	"os"
 	"strings"
 
@@ -100,7 +101,7 @@ func resolveActiveDefault[Id ~string](selected []Id, flagProvided bool, interact
 
 // ResolveModelAssignments resolves repeatable model flags to the selected harnesses without crossing vocabularies.
 func ResolveModelAssignments(flags []string, harnesses []types.AdapterId) (map[types.AdapterId]string, error) {
-	assignments := map[types.AdapterId]string{}
+	assignments := make(map[types.AdapterId]string)
 	bare := []string{}
 	for _, value := range flags {
 		if !strings.Contains(value, "=") {
@@ -166,7 +167,7 @@ type ModelChoicesWithOffers struct {
 // Explicit `harness=model` entries target only that harness; a bare model is used only when exactly one
 // harness is selected. A nil result with no error is a cancel.
 func ResolveHarnessModels(ctx context.Context, p setup.Prompter, current *types.OrchSettings, offers HarnessOffers, flags []string, harnesses []types.AdapterId, interactive bool) (*ModelChoicesWithOffers, error) {
-	choices := types.HarnessModelChoices{Defaults: map[types.AdapterId]string{}, Preferred: map[types.AdapterId][]string{}, Allowed: map[types.AdapterId][]string{}}
+	choices := types.HarnessModelChoices{Defaults: make(map[types.AdapterId]string), Preferred: make(map[types.AdapterId][]string), Allowed: make(map[types.AdapterId][]string)}
 	readOffers := map[string]HarnessOffer{}
 	listed := offers
 	if interactive {
@@ -192,7 +193,7 @@ func ResolveHarnessModels(ctx context.Context, p setup.Prompter, current *types.
 				recorded = &value
 			}
 		}
-		chosen, ok, err := resolveDefaultModel(ctx, p, defaultModelRequest{flag: targeted, harnessID: id, suggested: offer.Suggested, offered: offer.Models, interactive: interactive, recorded: recorded})
+		chosen, ok, err := resolveDefaultModel(p, defaultModelRequest{flag: targeted, harnessID: id, suggested: offer.Suggested, offered: offer.Models, interactive: interactive, recorded: recorded})
 		if err != nil {
 			return nil, err
 		}
@@ -249,10 +250,7 @@ func CouncilPickersOn(p setup.Prompter) councilPickers {
 // for it or on the one a launch of that harness would get. A harness with nothing to offer keeps what is
 // recorded for it. A nil result with no error is a cancel.
 func ResolveCouncilModels(ctx context.Context, current types.OrchSettings, offers HarnessOffers, harnesses []types.AdapterId, pick councilPickers) (map[types.AdapterId][]string, error) {
-	lineup := map[types.AdapterId][]string{}
-	for id, members := range current.Council.Models {
-		lineup[id] = members
-	}
+	lineup := overlaid(current.Council.Models, nil)
 	for _, id := range harnesses {
 		offer, err := ReadHarnessCatalogue(ctx, id, offers)
 		if err != nil {
@@ -390,7 +388,7 @@ type defaultModelRequest struct {
 // run, else its own default when non-interactive. The pick opens on the recorded default, so Enter keeps
 // it. The bool is false when the user cancels; the string is empty when the harness offers nothing and the
 // operator named nothing either.
-func resolveDefaultModel(ctx context.Context, p setup.Prompter, request defaultModelRequest) (string, bool, error) {
+func resolveDefaultModel(p setup.Prompter, request defaultModelRequest) (string, bool, error) {
 	// A harness listing nothing is not signed in. ReadHarnessCatalogue already said so; asking for a model
 	// it cannot resolve would only record a broken one.
 	if request.flag == nil && len(request.offered) == 0 {
@@ -430,34 +428,21 @@ func resolveDefaultModel(ctx context.Context, p setup.Prompter, request defaultM
 // RecordHarnessModels records what a model pick chose. Each map merges over what settings.json holds, so a
 // harness the pick never asked about keeps every list it had.
 func RecordHarnessModels(ctx context.Context, manager types.SettingsManager, current types.OrchSettings, chosen types.HarnessModelChoices) error {
-	defaults := map[types.AdapterId]string{}
-	for id, model := range current.Defaults.Models {
-		defaults[id] = model
-	}
-	for id, model := range chosen.Defaults {
-		defaults[id] = model
-	}
-	if err := settings.WriteSettingsModels(ctx, manager, defaults); err != nil {
+	if err := settings.WriteSettingsModels(ctx, manager, overlaid(current.Defaults.Models, chosen.Defaults)); err != nil {
 		return err
 	}
-	preferred := map[types.AdapterId][]string{}
-	for id, list := range current.Models.Preferred {
-		preferred[id] = list
-	}
-	for id, list := range chosen.Preferred {
-		preferred[id] = list
-	}
-	if err := settings.WriteSettingsPreferredModels(ctx, manager, preferred); err != nil {
+	if err := settings.WriteSettingsPreferredModels(ctx, manager, overlaid(current.Models.Preferred, chosen.Preferred)); err != nil {
 		return err
 	}
-	allowed := map[types.AdapterId][]string{}
-	for id, list := range current.Models.Allowed {
-		allowed[id] = list
-	}
-	for id, list := range chosen.Allowed {
-		allowed[id] = list
-	}
-	return settings.WriteSettingsAllowedModels(ctx, manager, allowed)
+	return settings.WriteSettingsAllowedModels(ctx, manager, overlaid(current.Models.Allowed, chosen.Allowed))
+}
+
+// overlaid is a new per-harness map: base, with each entry of over put on top.
+func overlaid[V any](base, over map[types.AdapterId]V) map[types.AdapterId]V {
+	merged := make(map[types.AdapterId]V, len(base)+len(over))
+	maps.Copy(merged, base)
+	maps.Copy(merged, over)
+	return merged
 }
 
 // resolveRuntime resolves the declared JS runtime from `--runtime`, the wizard, or the no-preference value.

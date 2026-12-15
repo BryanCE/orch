@@ -32,7 +32,11 @@ func freePort(t *testing.T) int {
 		t.Fatal(err)
 	}
 	defer listener.Close()
-	return listener.Addr().(*net.TCPAddr).Port
+	addr, isTCP := listener.Addr().(*net.TCPAddr)
+	if !isTCP {
+		t.Fatalf("listener address %v is not TCP", listener.Addr())
+	}
+	return addr.Port
 }
 
 // bootOrchd starts orchd in this process on an orch dir of its own and stops it when the test ends.
@@ -150,14 +154,6 @@ func (m fakeModel) answer(t *testing.T, reply string) {
 		t.Fatal(err)
 	}
 	if err := os.Rename(draft, m.file); err != nil {
-		t.Fatal(err)
-	}
-}
-
-// think makes the next run of the fake harness stay working until the next answer.
-func (m fakeModel) think(t *testing.T) {
-	t.Helper()
-	if err := os.Remove(m.file); err != nil {
 		t.Fatal(err)
 	}
 }

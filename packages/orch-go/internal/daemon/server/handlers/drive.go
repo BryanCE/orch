@@ -136,7 +136,7 @@ func closeHere(ctx context.Context, state *server.DaemonState, agent types.HereA
 	// process is not its own to signal.
 	if server.SharesProcess(string(agent.ID)) {
 		endSession()
-		if _, err := closeAgent(ctx, state, record); err != nil {
+		if err := closeAgent(ctx, state, record); err != nil {
 			return "", err
 		}
 		releaseWorktree(ctx, state, agent)
@@ -159,7 +159,7 @@ func closeHere(ctx context.Context, state *server.DaemonState, agent types.HereA
 		return "", fmt.Errorf("%s", attempt.Failure)
 	}
 	endSession()
-	if _, err := closeAgent(ctx, state, record); err != nil {
+	if err := closeAgent(ctx, state, record); err != nil {
 		return "", err
 	}
 	releaseWorktree(ctx, state, agent)
@@ -194,7 +194,7 @@ func CloseAnywhere(ctx context.Context, state *server.DaemonState, params wire.A
 			if err != nil {
 				return wire.AgentClosedResult{}, err
 			}
-			if _, err := closeAgent(ctx, state, params); err != nil {
+			if err := closeAgent(ctx, state, params); err != nil {
 				return wire.AgentClosedResult{}, err
 			}
 			return wire.AgentClosedResult{Outcome: closed.Outcome}, nil

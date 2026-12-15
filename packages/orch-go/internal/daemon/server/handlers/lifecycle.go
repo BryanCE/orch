@@ -401,12 +401,12 @@ func applyModel(ctx context.Context, state *server.DaemonState, agent types.Here
 // `agent_endings` row is written, row and history stay, and only `reap` deletes. An agent that had
 // already ended, or whose row the reaper already deleted, is left as it is and nothing is
 // published twice: closing what is gone is a no-op, never an error.
-func closeAgent(ctx context.Context, state *server.DaemonState, params wire.AgentClosedParams) (wire.AgentClosedResult, error) {
+func closeAgent(ctx context.Context, state *server.DaemonState, params wire.AgentClosedParams) error {
 	db := state.Store.Get()
 	key := params.Key
 	view, err := db.AgentView(ctx, key)
 	if err != nil {
-		return wire.AgentClosedResult{}, err
+		return err
 	}
 	// Closing ends its panes here too, even for an agent that had already stopped: a pane
 	// following an agent on another host would otherwise wait on a screen that never comes.
@@ -416,13 +416,13 @@ func closeAgent(ctx context.Context, state *server.DaemonState, params wire.Agen
 	}
 	state.Hosts.EndScreen(key, fmt.Sprintf("%s was closed", name))
 	if view == nil || view.EndedAt != nil {
-		return wire.AgentClosedResult{Outcome: orchd.Gone}, nil
+		return nil
 	}
 	// The status row is the boundary: a state it does not carry, or one orch
 	// does not know, means the agent had already left.
 	entry, err := state.Presence.PresenceEntry(ctx, key)
 	if err != nil {
-		return wire.AgentClosedResult{}, err
+		return err
 	}
 	oldState := orchd.AgentState("exited")
 	if entry != nil && entry.Status != nil && orchd.AgentState(entry.Status.State).Valid() {
@@ -432,14 +432,14 @@ func closeAgent(ctx context.Context, state *server.DaemonState, params wire.Agen
 	if params.Actor != nil {
 		actorView, err := db.AgentView(ctx, *params.Actor)
 		if err != nil {
-			return wire.AgentClosedResult{}, err
+			return err
 		}
 		if actorView != nil {
 			closedBy = params.Actor
 		}
 	}
 	if err := db.EndAgent(ctx, key, time.Now().UnixMilli(), closedBy); err != nil {
-		return wire.AgentClosedResult{}, err
+		return err
 	}
 	// The event is the TypeScript notify object, published as the notify union the server carries.
 	agent := view.Name
@@ -456,10 +456,10 @@ func closeAgent(ctx context.Context, state *server.DaemonState, params wire.Agen
 		Ts:       time.Now().UTC().Format("2006-01-02T15:04:05.000Z"),
 	})
 	if err != nil {
-		return wire.AgentClosedResult{}, err
+		return err
 	}
 	server.PublishFromOrchd(state, notification)
-	return wire.AgentClosedResult{Outcome: orchd.Signalled}, nil
+	return nil
 }
 
 // ClearSession gives an agent a clean session where it runs, and answers once it is back and

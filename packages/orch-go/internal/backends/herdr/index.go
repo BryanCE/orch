@@ -328,7 +328,7 @@ func (r herdrPlacement) Open(ctx context.Context, request types.PlacementRequest
 	if request.TargetHandle != nil {
 		target = js.Copy(request.TargetHandle)
 	} else if request.Group != nil {
-		panes, err := r.herdr.panesWithMetadata(ctx)
+		panes, err := r.herdr.panesWithMetadata()
 		if err != nil {
 			return types.Placement[herdrHandle]{}, err
 		}
@@ -401,7 +401,7 @@ func (r herdrPlacementInventory) Current(ctx context.Context) (*types.PlacementC
 
 // List is every pane with its workspace, tab, name and agent metadata.
 func (r herdrPlacementInventory) List(ctx context.Context) ([]types.BackendTarget[herdrHandle], error) {
-	return r.herdr.panesWithMetadata(ctx)
+	return r.herdr.panesWithMetadata()
 }
 
 // CoordinateOf is the workspace of the pane, or nil when herdr does not list it.
@@ -673,7 +673,7 @@ func (b *herdrBackend) Spawn(ctx context.Context, adapter types.AgentAdapter, op
 	}
 	// A handed-over pane is the caller's to clean up, and it is already seated.
 	if adopted, ok := placedHandleOf(opts.IntoHandle); ok {
-		if err := b.startAgentInPane(ctx, adapter, adopted, opts); err != nil {
+		if err := b.startAgentInPane(adapter, adopted, opts); err != nil {
 			return "", err
 		}
 		return adopted, nil
@@ -705,7 +705,7 @@ func (b *herdrBackend) Spawn(ctx context.Context, adapter types.AgentAdapter, op
 	if err != nil {
 		return "", err
 	}
-	if err := b.startAgentInPane(ctx, adapter, placed.Handle, opts); err != nil {
+	if err := b.startAgentInPane(adapter, placed.Handle, opts); err != nil {
 		if closeErr := b.cli.Ack([]string{"pane", "close", string(placed.Handle)}, nil, nil); closeErr != nil {
 			return "", fmt.Errorf("%s; cleanup failed: %s", err.Error(), closeErr.Error())
 		}
@@ -814,7 +814,7 @@ func (b *herdrBackend) env() shared.PlexerEnv { return herdrEnv(b.getenv) }
 
 // startAgentInPane names a pane for its agent and boots the harness in it. Cleanup is the caller's: only
 // it knows whether the pane is one it just opened.
-func (b *herdrBackend) startAgentInPane(ctx context.Context, adapter types.AgentAdapter, handle herdrHandle, opts types.BackendSpawnOpts) error {
+func (b *herdrBackend) startAgentInPane(adapter types.AgentAdapter, handle herdrHandle, opts types.BackendSpawnOpts) error {
 	name := paneName(adapter, opts)
 	if err := b.cli.Ack([]string{"pane", "rename", string(handle), name}, nil, nil); err != nil {
 		return err
@@ -901,7 +901,7 @@ func (b *herdrBackend) openPane(workspace string, cwd string, env map[string]str
 
 // panesWithMetadata is every pane with its workspace, tab, name and agent metadata. It is private:
 // PlacementInventory is the one public address for this.
-func (b *herdrBackend) panesWithMetadata(ctx context.Context) ([]types.BackendTarget[herdrHandle], error) {
+func (b *herdrBackend) panesWithMetadata() ([]types.BackendTarget[herdrHandle], error) {
 	tabs, err := b.tabsByID()
 	if err != nil {
 		return nil, err

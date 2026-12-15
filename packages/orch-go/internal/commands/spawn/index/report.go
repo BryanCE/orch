@@ -105,7 +105,7 @@ type harnessConfirmation struct {
 
 // confirmFleetCameUp confirms each harness's agents by that harness's own start-up signal, all at once.
 func confirmFleetCameUp(ctx context.Context, services types.DaemonClient, spawned Spawned, json bool) ([]harnessConfirmation, error) {
-	groups := map[orchd.AdapterId][]spawnedAgent{}
+	groups := make(map[orchd.AdapterId][]spawnedAgent)
 	order := []orchd.AdapterId{}
 	for _, agent := range spawned.Agents {
 		if _, seen := groups[agent.Harness]; !seen {

@@ -38,7 +38,7 @@ func SpaceListing(ctx context.Context, db *store.Store, target, plexerID string)
 
 // homePlexer is the plexer the caller works in, which settings name, and its home role when it
 // composes one.
-func homePlexer(ctx context.Context, state *server.DaemonState) (string, spaceHomeRole, error) {
+func homePlexer(state *server.DaemonState) (string, spaceHomeRole, error) {
 	settings, err := state.Services.GlobalSettings()
 	if err != nil {
 		return "", nil, err
@@ -69,7 +69,7 @@ func drivableHome(home spaceHomeRole, space orchd.SpaceListing) (spaceHomeRole, 
 // SpaceListings lists every space with the home the caller's plexer holds for it.
 func SpaceListings(ctx context.Context, state *server.DaemonState) (wire.SpacesResult, error) {
 	db := state.Store.Get()
-	plexerID, _, err := homePlexer(ctx, state)
+	plexerID, _, err := homePlexer(state)
 	if err != nil {
 		return wire.SpacesResult{}, err
 	}
@@ -106,7 +106,7 @@ func CreateSpace(ctx context.Context, state *server.DaemonState, params wire.Spa
 	if err := db.InsertSpace(ctx, id, params.Name, params.Actor, time.Now().UnixMilli()); err != nil {
 		return wire.SpaceCreateResult{}, err
 	}
-	plexerID, home, err := homePlexer(ctx, state)
+	plexerID, home, err := homePlexer(state)
 	if err != nil {
 		return wire.SpaceCreateResult{}, err
 	}
@@ -148,7 +148,7 @@ func RenameSpace(ctx context.Context, state *server.DaemonState, params wire.Spa
 	if err := db.RenameSpaceRow(ctx, space.Id, params.Name); err != nil {
 		return wire.SpaceRenameResult{}, err
 	}
-	plexerID, plexerHome, err := homePlexer(ctx, state)
+	plexerID, plexerHome, err := homePlexer(state)
 	if err != nil {
 		return wire.SpaceRenameResult{}, err
 	}
@@ -170,7 +170,7 @@ func RenameSpace(ctx context.Context, state *server.DaemonState, params wire.Spa
 // occupied space stays, and no plexer window closes for it.
 func DeleteSpace(ctx context.Context, state *server.DaemonState, params wire.SpaceDeleteParams) (wire.SpaceDeleteResult, error) {
 	db := state.Store.Get()
-	plexerID, plexerHome, err := homePlexer(ctx, state)
+	plexerID, plexerHome, err := homePlexer(state)
 	if err != nil {
 		return wire.SpaceDeleteResult{}, err
 	}
@@ -209,7 +209,7 @@ func DeleteSpace(ctx context.Context, state *server.DaemonState, params wire.Spa
 // answered with an absence, naming the space and the verb.
 func FocusSpace(ctx context.Context, state *server.DaemonState, params wire.SpaceFocusParams) (wire.SpaceFocusResult, error) {
 	db := state.Store.Get()
-	plexerID, plexerHome, err := homePlexer(ctx, state)
+	plexerID, plexerHome, err := homePlexer(state)
 	if err != nil {
 		return wire.SpaceFocusResult{}, err
 	}

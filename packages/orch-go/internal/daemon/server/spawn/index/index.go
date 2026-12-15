@@ -183,7 +183,7 @@ func spawnedResult(ctx context.Context, state *server.DaemonState, settings spaw
 		key  string
 	}
 	order := []types.AdapterId{}
-	launches := map[types.AdapterId]launchOf{}
+	launches := make(map[types.AdapterId]launchOf)
 	for _, agent := range created {
 		plan, err := planFor(settings, agent.Name)
 		if err != nil {

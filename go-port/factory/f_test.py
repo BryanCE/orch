@@ -147,11 +147,40 @@ class PreGate(unittest.TestCase):
         repo = Path(tempfile.mkdtemp())
         (repo / "packages").mkdir()
         (repo / "packages" / "x.ts").write_text("landed by another cause")
-        with mock.patch.multiple(f, REPO=repo, fast_check=lambda cell, packages: ["check:dupes FAIL a = b: the same code twice"]):
+        with mock.patch.multiple(f, REPO=repo, base_of=lambda name: repo / "no-base", fast_check=lambda cell, packages: ["check:dupes FAIL a = b: the same code twice"]):
             found = f.pre_gate({"cell": "any"}, repo, {"packages/x.ts": "the copy the cell started from"}, ["packages/x.ts"])
         self.assertIn("packages/x.ts", found[0])
         self.assertIn("f.py rebase any", found[0])
         self.assertEqual(found[1], "check:dupes FAIL a = b: the same code twice")
+
+
+class ThreeWay(unittest.TestCase):
+    def sides(self, mine, base, theirs):
+        root = Path(tempfile.mkdtemp())
+        for name, text in (("mine", mine), ("base", base), ("theirs", theirs)):
+            (root / name).write_text(text)
+        return f.three_way(root / "mine", root / "base", root / "theirs")
+
+    def test_changes_to_different_lines_merge_cleanly(self):
+        merged = self.sides("a\nB\nc\nd\ne\n", "a\nb\nc\nd\ne\n", "a\nb\nc\nd\nE\n")
+        self.assertEqual(merged, b"a\nB\nc\nd\nE\n")
+
+    def test_changes_to_the_same_line_conflict(self):
+        self.assertIsNone(self.sides("a\nB\nc\n", "a\nb\nc\n", "a\nX\nc\n"))
+
+    def test_a_side_that_lacks_the_file_conflicts(self):
+        root = Path(tempfile.mkdtemp())
+        (root / "mine").write_text("a\n")
+        self.assertIsNone(f.three_way(root / "mine", root / "base", root / "theirs"))
+
+    def test_a_clean_merge_does_not_stop_the_pre_gate(self):
+        repo = Path(tempfile.mkdtemp())
+        for tree, text in (("cell", "a\nB\nc\nd\ne\n"), ("base", "a\nb\nc\nd\ne\n"), ("checkout", "a\nb\nc\nd\nE\n")):
+            (repo / tree / "packages").mkdir(parents=True)
+            (repo / tree / "packages" / "x.ts").write_text(text)
+        held = {"packages/x.ts": f.digest(repo / "base" / "packages" / "x.ts")}
+        with mock.patch.multiple(f, REPO=repo / "checkout", base_of=lambda name: repo / "base", fast_check=lambda cell, packages: []):
+            self.assertEqual(f.pre_gate({"cell": "any"}, repo / "cell", held, ["packages/x.ts"]), [])
 
 
 class Hooks(unittest.TestCase):

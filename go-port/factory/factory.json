@@ -95,5 +95,9 @@
       "bun",
       "../orch/scripts/check-parity.ts"
     ]
-  }
+  },
+  "named_baselines": [
+    "habits",
+    "lint"
+  ]
 }

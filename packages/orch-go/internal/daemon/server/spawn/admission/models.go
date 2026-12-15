@@ -97,7 +97,8 @@ type otherHarness struct {
 }
 
 // otherHarnessFor finds another enabled harness that admits model, and the model in its own vocabulary.
-func otherHarnessFor(settings types.OrchSettings, catalogue types.ModelCatalogue, current types.AdapterId, model string, packageRoot string, book *presence.Book) (*otherHarness, error) {
+// The bool is false when no other harness admits it.
+func otherHarnessFor(settings types.OrchSettings, catalogue types.ModelCatalogue, current types.AdapterId, model string, packageRoot string, book *presence.Book) (otherHarness, bool) {
 	for _, harness := range settings.Enabled.Adapters {
 		if harness == current {
 			continue
@@ -110,9 +111,9 @@ func otherHarnessFor(settings types.OrchSettings, catalogue types.ModelCatalogue
 		if err != nil {
 			continue
 		}
-		return &otherHarness{harness: harness, model: admitted}, nil
+		return otherHarness{harness: harness, model: admitted}, true
 	}
-	return nil, nil
+	return otherHarness{}, false
 }
 
 // admitAgentModel admits a model for a running agent, which keeps its harness. A refusal names the
@@ -126,12 +127,8 @@ func admitAgentModel(settings types.OrchSettings, adapterID types.AdapterId, cat
 	if err == nil {
 		return admitted, nil
 	}
-	other, otherErr := otherHarnessFor(settings, catalogue, adapterID, model, packageRoot, book)
-	if otherErr != nil {
-		return "", otherErr
-	}
 	hint := ""
-	if other != nil {
+	if other, found := otherHarnessFor(settings, catalogue, adapterID, model, packageRoot, book); found {
 		hint = " " + name + " runs " + string(adapterID) + ", and only a restart changes its harness. Run orch restart " + name + " --harness " + string(other.harness) + " --model " + other.model + ", then try again."
 	}
 	return "", refusal.NewSpawnRefusalError(util.ErrorMessage(err) + hint)

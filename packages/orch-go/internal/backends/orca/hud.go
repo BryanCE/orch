@@ -25,23 +25,28 @@ type OrcaHud struct {
 	writeTTY   func(string, string) error
 }
 
-var orcaState = map[orchd.AgentState]string{
-	orchd.AgentStateWorking: "working",
-	orchd.AgentStateWaiting: "waiting",
-	orchd.AgentStateBlocked: "blocked",
-	orchd.AgentStateAsking:  "waiting",
-	orchd.AgentStateIdle:    "done",
-	orchd.AgentStateDone:    "done",
-	orchd.AgentStateError:   "done",
-	orchd.AgentStateAborted: "done",
-	orchd.AgentStateExited:  "done",
+// orcaStateOf is the word Orca's HUD shows for state. The bool is false for a state Orca has no word for.
+func orcaStateOf(state orchd.AgentState) (string, bool) {
+	switch state {
+	case orchd.AgentStateWorking:
+		return "working", true
+	case orchd.AgentStateWaiting, orchd.AgentStateAsking:
+		return "waiting", true
+	case orchd.AgentStateBlocked:
+		return "blocked", true
+	case orchd.AgentStateIdle, orchd.AgentStateDone, orchd.AgentStateError, orchd.AgentStateAborted, orchd.AgentStateExited:
+		return "done", true
+	case orchd.AgentStateUnknown:
+		return "", false
+	}
+	return "", false
 }
 
 func frameFor(snapshot types.PaneStatusSnapshot) *string {
 	if !orchd.AgentState(snapshot.State).Valid() {
 		return nil
 	}
-	state, ok := orcaState[orchd.AgentState(snapshot.State)]
+	state, ok := orcaStateOf(orchd.AgentState(snapshot.State))
 	if !ok {
 		return nil
 	}

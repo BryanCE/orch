@@ -555,8 +555,6 @@ func chromeFailed(state *server.DaemonState, here types.HereAgent, route *dispat
 	return chromeOutcome{Chrome: orchd.ChromeStateFailed, ChromeError: &message}
 }
 
-func leasePtr[T any](value T) *T { return &value }
-
 // ReapCandidateList lists the agents reap would take.
 func ReapCandidateList(ctx context.Context, state *server.DaemonState, params wire.ReapCandidatesParams) (wire.ReapCandidatesResult, error) {
 	actor, err := actorOrDie(params.Actor)

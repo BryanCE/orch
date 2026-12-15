@@ -21,6 +21,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/services"
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -37,13 +38,17 @@ func IdleState(t *testing.T, dir string) (context.Context, *server.DaemonState) 
 	book := presence.NewBook(handle, orchDir, liveness, func(error) {})
 	backends := registry.NewRegistry(ctx, os.Getenv, time.Now, func() float64 { return 0.5 }, book.Records(), nil, func() {}, func(types.ToolExecRecord) {})
 	// The text testServices in test/helpers/services.ts gives for `settings: {}`: every default.
-	global := clienttest.DefaultSettings(dir)
-	client, err := services.CreateServices(services.ServicesOptions{OrchDir: &orchDir, Settings: global, Logger: logtest.NewRecorder()})
+	global := clienttest.DefaultSettings(t, dir)
+	reg, err := settings.LoadRegistry()
 	if err != nil {
 		t.Fatal(err)
 	}
-	daemon := services.DaemonServicesOf(client, nil)
+	client, err := services.CreateServices(reg, services.ServicesOptions{OrchDir: &orchDir, Settings: global, Logger: logtest.NewRecorder()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	daemon := services.DaemonServicesOf(reg, client, nil)
 	census := entities.NewCensus(backends)
 	fleet := server.NewFleet(handle, book, liveness, census, daemon.GlobalSettings, "", daemon.Logger, time.Now)
-	return ctx, &server.DaemonState{Services: daemon, Clock: time.Now, Directory: orchDir, Store: handle, Wake: server.CreateWakeSignal(), Events: server.NewEvents(), StatusLog: server.NewStatusLog(), StatusCache: server.NewStatusCache(), Capacity: server.NewCapacityCache(orchDir, handle.Get(), book), Presence: book, Probe: processidentity.OSProbe{}, Liveness: liveness, Backends: backends, Census: census, Fleet: fleet, Control: control.NewPrompts(), Held: server.NewPtyHold(pty.NodePtyProvider{}, pty.HeldScreens, func() types.HeldPtySettings { return types.HeldPtySettings{} }, func(string, types.PtyExit, string) {}, func() {})}
+	return ctx, &server.DaemonState{Services: daemon, Registry: reg, Clock: time.Now, Directory: orchDir, Store: handle, Wake: server.CreateWakeSignal(), Events: server.NewEvents(), StatusLog: server.NewStatusLog(), StatusCache: server.NewStatusCache(), Capacity: server.NewCapacityCache(orchDir, handle.Get(), book), Presence: book, Probe: processidentity.OSProbe{}, Liveness: liveness, Backends: backends, Census: census, Fleet: fleet, Control: control.NewPrompts(), Held: server.NewPtyHold(pty.NodePtyProvider{}, pty.HeldScreens, func() types.HeldPtySettings { return types.HeldPtySettings{} }, func(string, types.PtyExit, string) {}, func() {})}
 }

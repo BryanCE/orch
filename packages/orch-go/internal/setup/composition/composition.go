@@ -427,14 +427,14 @@ func resolveDefaultModel(p setup.Prompter, request defaultModelRequest) (string,
 
 // RecordHarnessModels records what a model pick chose. Each map merges over what settings.json holds, so a
 // harness the pick never asked about keeps every list it had.
-func RecordHarnessModels(ctx context.Context, manager types.SettingsManager, current types.OrchSettings, chosen types.HarnessModelChoices) error {
-	if err := settings.WriteSettingsModels(ctx, manager, overlaid(current.Defaults.Models, chosen.Defaults)); err != nil {
+func RecordHarnessModels(ctx context.Context, reg *settings.Registry, manager types.SettingsManager, current types.OrchSettings, chosen types.HarnessModelChoices) error {
+	if err := settings.WriteSettingsModels(reg, ctx, manager, overlaid(current.Defaults.Models, chosen.Defaults)); err != nil {
 		return err
 	}
-	if err := settings.WriteSettingsPreferredModels(ctx, manager, overlaid(current.Models.Preferred, chosen.Preferred)); err != nil {
+	if err := settings.WriteSettingsPreferredModels(reg, ctx, manager, overlaid(current.Models.Preferred, chosen.Preferred)); err != nil {
 		return err
 	}
-	return settings.WriteSettingsAllowedModels(ctx, manager, overlaid(current.Models.Allowed, chosen.Allowed))
+	return settings.WriteSettingsAllowedModels(reg, ctx, manager, overlaid(current.Models.Allowed, chosen.Allowed))
 }
 
 // overlaid is a new per-harness map: base, with each entry of over put on top.
@@ -474,36 +474,36 @@ func modelListsNote(preferred []string, allowed []string) string {
 }
 
 // RecordComposition persists the composition selections (runtime, installed sets, active defaults) to settings.json.
-func RecordComposition(ctx context.Context, manager types.SettingsManager, runtime runtime.OrchRuntime, adapters []types.AdapterId, defaultAdapter types.AdapterId, backends []types.BackendId, defaultBackend types.BackendId, models types.HarnessModelChoices) error {
+func RecordComposition(ctx context.Context, reg *settings.Registry, manager types.SettingsManager, runtime runtime.OrchRuntime, adapters []types.AdapterId, defaultAdapter types.AdapterId, backends []types.BackendId, defaultBackend types.BackendId, models types.HarnessModelChoices) error {
 	// Record the runtime FIRST: it is a required key with no default, so no other write can produce a
 	// valid file until it is present.
-	if err := settings.WriteSettingsRuntime(ctx, manager, runtime); err != nil {
+	if err := settings.WriteSettingsRuntime(reg, ctx, manager, runtime); err != nil {
 		return err
 	}
 	// Then the installed sets: WriteSettingsDefault validates the default against them.
-	if err := settings.WriteSettingsEnabled(ctx, manager, settings.SettingsEnabled{Adapters: adapters, Backends: backends}); err != nil {
+	if err := settings.WriteSettingsEnabled(reg, ctx, manager, settings.SettingsEnabled{Adapters: adapters, Backends: backends}); err != nil {
 		return err
 	}
-	if err := settings.WriteSettingsDefault(ctx, manager, "adapter", string(defaultAdapter)); err != nil {
+	if err := settings.WriteSettingsDefault(reg, ctx, manager, "adapter", string(defaultAdapter)); err != nil {
 		return err
 	}
-	if err := settings.WriteSettingsDefault(ctx, manager, "backend", string(defaultBackend)); err != nil {
+	if err := settings.WriteSettingsDefault(reg, ctx, manager, "backend", string(defaultBackend)); err != nil {
 		return err
 	}
 	// Every launch path resolves its harness's model from here. An install without one fails at the first spawn.
-	if err := settings.WriteSettingsModels(ctx, manager, models.Defaults); err != nil {
+	if err := settings.WriteSettingsModels(reg, ctx, manager, models.Defaults); err != nil {
 		return err
 	}
 	// Two independent lists, two writers: the quicklist a harness shows in its own picker, and the gate its
 	// spawns are held to.
-	if err := settings.WriteSettingsPreferredModels(ctx, manager, models.Preferred); err != nil {
+	if err := settings.WriteSettingsPreferredModels(reg, ctx, manager, models.Preferred); err != nil {
 		return err
 	}
-	if err := settings.WriteSettingsAllowedModels(ctx, manager, models.Allowed); err != nil {
+	if err := settings.WriteSettingsAllowedModels(reg, ctx, manager, models.Allowed); err != nil {
 		return err
 	}
 	// Seed the complete live settings tree only after composition writes have landed.
-	if err := settings.WriteSettingsFullTree(ctx, manager); err != nil {
+	if err := settings.WriteSettingsFullTree(reg, ctx, manager); err != nil {
 		return err
 	}
 	var text strings.Builder

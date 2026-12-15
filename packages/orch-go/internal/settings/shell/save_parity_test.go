@@ -13,11 +13,15 @@ import (
 func TestSettingsShellSaveParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/settings/shell/save.ts") {
 		t.Run(call.Fn, func(t *testing.T) {
+			reg, err := settings.LoadRegistry()
+			if err != nil {
+				t.Fatal(err)
+			}
 			picked := parity.Arg[json.RawMessage](t, call, 0)
 			text := `{"schemaVersion":1,"runtime":"node","fleet":{"cross_space":false}}`
 			file := types.SettingsFilePath("/orch/settings.json")
-			manager := settings.SettingsManagerOver(settings.InMemorySettingsStorage(&text, file))
-			rows, err := loadEntries(SettingsLayers{Global: manager})
+			manager := settings.SettingsManagerOver(reg, settings.InMemorySettingsStorage(&text, file))
+			rows, err := loadEntries(SettingsLayers{Registry: reg, Global: manager})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -31,7 +35,7 @@ func TestSettingsShellSaveParity(t *testing.T) {
 			}
 			focused := rows[index]
 			state := settings.CreateEditorState(rows)
-			session := &Session{State: state, Layers: SettingsLayers{Global: manager, Save: func(ctx context.Context, write func() error) error { return write() }}, Save: GlobalSaveMode{}}
+			session := &Session{State: state, Layers: SettingsLayers{Registry: reg, Global: manager, Save: func(ctx context.Context, write func() error) error { return write() }}, Save: GlobalSaveMode{}}
 			editing := types.EditingState{Mode: "editing", Settings: rows, FocusedIndex: int64(index), Focused: focused, Draft: types.BooleanValue(false), PendingWrites: []types.PendingWrite{}}
 			value, err := types.DecodeSettingValue(focused.Spec.Type.Kind, picked)
 			if err != nil {

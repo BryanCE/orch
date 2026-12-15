@@ -24,7 +24,7 @@ type ServicesOptions struct {
 }
 
 // CreateServices builds a process's services once, at a root. Nothing below a root calls this. A client (the CLI, the web UI) runs on these; orchd adds what only it holds, its model catalogue, at its own root.
-func CreateServices(options ...ServicesOptions) (types.Services, error) {
+func CreateServices(reg *settings.Registry, options ...ServicesOptions) (types.Services, error) {
 	var opts ServicesOptions
 	if len(options) != 0 {
 		opts = options[0]
@@ -45,7 +45,7 @@ func CreateServices(options ...ServicesOptions) (types.Services, error) {
 	}
 	manager := opts.Settings
 	if manager == nil {
-		manager = settings.FileSettingsManager(orchDir)
+		manager = settings.FileSettingsManager(reg, orchDir)
 	}
 	logger := opts.Logger
 	if logger == nil {
@@ -70,8 +70,8 @@ func CreateServices(options ...ServicesOptions) (types.Services, error) {
 // DaemonServicesOf is orchd's services over a client's: the settings handler composed first, as the
 // base layer every setting is served from, and the model catalogue orchd's root builds. Nothing below a
 // root calls this.
-func DaemonServicesOf(client types.Services, models types.ModelCatalogue) types.DaemonServices {
-	handler := settings.CreateSettingsHandler(client.Settings, func(message string) {
+func DaemonServicesOf(reg *settings.Registry, client types.Services, models types.ModelCatalogue) types.DaemonServices {
+	handler := settings.CreateSettingsHandler(reg, client.Settings, func(message string) {
 		client.Logger.Warn("config.warning", log.Text("message", message))
 	})
 	return types.DaemonServices{

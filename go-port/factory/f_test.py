@@ -1,5 +1,8 @@
 """Tests of the factory rules. Run: python3 go-port/factory/f_test.py"""
 import json
+import os
+import threading
+import time
 import tempfile
 import unittest
 from unittest import mock
@@ -147,7 +150,8 @@ class PreGate(unittest.TestCase):
         repo = Path(tempfile.mkdtemp())
         (repo / "packages").mkdir()
         (repo / "packages" / "x.ts").write_text("landed by another cause")
-        with mock.patch.multiple(f, REPO=repo, base_of=lambda name: repo / "no-base", fast_check=lambda cell, packages: ["check:dupes FAIL a = b: the same code twice"]):
+        with mock.patch.multiple(f, REPO=repo, base_of=lambda name: repo / "no-base", clean_since=lambda *ignored: None,
+                                 tier_findings=lambda *ignored: ["check:dupes FAIL a = b: the same code twice"]):
             found = f.pre_gate({"cell": "any"}, repo, {"packages/x.ts": "the copy the cell started from"}, ["packages/x.ts"])
         self.assertIn("packages/x.ts", found[0])
         self.assertIn("f.py rebase any", found[0])
@@ -179,8 +183,55 @@ class ThreeWay(unittest.TestCase):
             (repo / tree / "packages").mkdir(parents=True)
             (repo / tree / "packages" / "x.ts").write_text(text)
         held = {"packages/x.ts": f.digest(repo / "base" / "packages" / "x.ts")}
-        with mock.patch.multiple(f, REPO=repo / "checkout", base_of=lambda name: repo / "base", fast_check=lambda cell, packages: []):
+        with mock.patch.multiple(f, REPO=repo / "checkout", base_of=lambda name: repo / "base", clean_since=lambda *ignored: None, tier_findings=lambda *ignored: []):
             self.assertEqual(f.pre_gate({"cell": "any"}, repo / "cell", held, ["packages/x.ts"]), [])
+
+
+class Budget(unittest.TestCase):
+    def test_a_command_waits_while_the_owner_cores_are_taken(self):
+        with mock.patch.multiple(f, ROOT=Path(tempfile.mkdtemp()), CONFIG={**f.CONFIG, "owner_cores": 3, "wait_said_s": 60}):
+            first = f.take_cores(2)
+            second = threading.Thread(target=f.take_cores, args=(2,), daemon=True)
+            second.start()
+            second.join(0.8)
+            self.assertTrue(second.is_alive())
+            for core in first:
+                os.close(core)
+            second.join(3)
+            self.assertFalse(second.is_alive())
+
+    def test_a_clean_check_holds_until_a_file_of_the_cell_changes(self):
+        root = Path(tempfile.mkdtemp())
+        (root / "cell" / "packages" / "orch-go").mkdir(parents=True)
+        source = root / "cell" / "packages" / "orch-go" / "a.go"
+        source.write_text("package a")
+        old = time.time() - 60
+        os.utime(source, (old, old))
+        os.utime(source.parent, (old, old))
+        os.utime(source.parent.parent, (old, old))
+        with mock.patch.multiple(f, ROOT=root, fast_check=lambda *ignored: [], record=lambda *ignored, **facts: None):
+            cause = {"cell": "any"}
+            self.assertIsNone(f.clean_since(cause, root / "cell", ["."], "quick"))
+            f.tier_findings(cause, root / "cell", ["."], "quick")
+            self.assertIsNotNone(f.clean_since(cause, root / "cell", ["."], "quick"))
+            self.assertIsNone(f.clean_since(cause, root / "cell", ["."], "full"))
+            self.assertIsNone(f.clean_since(cause, root / "cell", ["internal/other"], "quick"))
+            source.write_text("package a // edited")
+            self.assertIsNone(f.clean_since(cause, root / "cell", ["."], "quick"))
+
+
+class Covers(unittest.TestCase):
+    def test_a_baseline_count_that_no_cause_covers_is_named(self):
+        folder = Path(tempfile.mkdtemp())
+        (folder / "habits-baseline.json").write_text(json.dumps(["internal/a any 3", "internal/b any 2", "internal/a panic 1"]))
+        (folder / "lint-baseline.json").write_text(json.dumps(["internal/a errcheck 4", "internal/a cyclop 2"]))
+        (folder / "twins-baseline.json").write_text(json.dumps(["a ~ b", "c ~ d"]))
+        (folder / "exported-baseline.json").write_text(json.dumps(["internal/a 5"]))
+        (folder / "dupes-baseline.json").write_text("[]")
+        counts = f.baseline_counts(folder)
+        self.assertEqual(counts, {"habits:any": 5, "habits:panic": 1, "lint:errcheck": 4, "lint:cyclop": 2, "twins": 2, "exported": 5})
+        listed = [{"covers": ["habits:any", "habits:panic"]}, {"covers": ["lint:cyclop", "exported"]}, {"covers": []}]
+        self.assertEqual(f.uncovered(counts, listed), [("lint:errcheck", 4), ("twins", 2)])
 
 
 class Hooks(unittest.TestCase):

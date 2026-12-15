@@ -36,7 +36,7 @@ func TestClearSessionParity(t *testing.T) {
 					return clienttest.Reply{Refused: true}
 				}
 			})
-			services := types.DaemonClient{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(dir)}
+			services := types.DaemonClient{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)}
 			target := parity.Arg[string](t, call, 0)
 			steal := parity.Arg[bool](t, call, 1)
 			var result ClearedAgent

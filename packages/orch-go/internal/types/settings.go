@@ -233,7 +233,7 @@ type SettingSpec struct {
 	Help  string                                    `json:"help"`
 	Type  SettingKind                               `json:"type"`
 	Scope SettingScope                              `json:"scope"`
-	Read  func(OrchSettings) SettingValue           `json:"-"`
+	Read  func(OrchSettings) (SettingValue, error)  `json:"-"`
 	Write func(SettingsManager, SettingValue) error `json:"-"`
 	Clear func(SettingsManager) error               `json:"-"`
 }

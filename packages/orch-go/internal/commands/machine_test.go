@@ -9,7 +9,11 @@ import (
 )
 
 func TestSetupProbesAnswersBothQuestions(t *testing.T) {
-	probes := SetupProbes(types.DaemonClient{Settings: settings.InMemorySettingsManager(nil, "settings.json")}, nil)
+	reg, err := settings.LoadRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	probes := SetupProbes(types.DaemonClient{Settings: settings.InMemorySettingsManager(reg, nil, "settings.json")}, nil)
 	if probes.Offers == nil || probes.Plexers == nil {
 		t.Fatal("SetupProbes left a question unanswered")
 	}

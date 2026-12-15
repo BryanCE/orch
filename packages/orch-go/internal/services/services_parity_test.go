@@ -26,12 +26,16 @@ func (parityCatalogue) Forget()                                               {}
 
 func TestDaemonServicesOfParity(t *testing.T) {
 	calls := parity.Calls(t, "scripts/parity/services.ts")
+	reg, err := settings.LoadRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
 	orchDir := types.OrchDir("/work/project")
-	manager := settings.FileSettingsManager(orchDir)
+	manager := settings.FileSettingsManager(reg, orchDir)
 	logger := log.CreateLogger(types.LoggerOptions{File: "/work/project/orch.log", Level: types.LogLevelInfo, Proc: orchd.Cli, Now: time.Now})
 	host := types.Host{Os: types.HostOsLinux, Wsl: false}
 	client := types.Services{OrchDir: orchDir, Settings: manager, Logger: logger, Host: host}
-	daemon := DaemonServicesOf(client, parityCatalogue{})
+	daemon := DaemonServicesOf(reg, client, parityCatalogue{})
 	modelInput := "fixed"
 	for _, call := range calls {
 		switch call.Fn {

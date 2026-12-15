@@ -22,7 +22,7 @@ func TestCmdRunsParity(t *testing.T) {
 				}
 				return clienttest.Reply{Result: `{"runs":[{"dispatchId":"dispatch-a","agentKey":"agent-a","model":"model-a","task":"task-a","state":"done","startedAt":0,"finishedAt":3000,"tokensIn":10,"tokensOut":5,"cost":0.5}]}`}
 			})
-			services := types.DaemonClient{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(dir)}
+			services := types.DaemonClient{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)}
 			var output strings.Builder
 			previous := Stdout
 			Stdout = &output

@@ -73,7 +73,11 @@ func bootOrchd(t *testing.T) (context.Context, types.OrchDir) {
 	exit = func(int) {}
 	t.Cleanup(func() { exit = previous })
 	ctx := context.Background()
-	state, err := StartDaemon(ctx, false)
+	reg, err := settings.LoadRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	state, err := StartDaemon(ctx, reg, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -203,7 +207,12 @@ func fakePi(args []string) int {
 		fmt.Fprintln(os.Stderr, "fake pi runs one prompt and has none")
 		return 1
 	}
-	if err := fakePiRun(args[len(args)-1]); err != nil {
+	reg, err := settings.LoadRegistry()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "fake pi:", err)
+		return 1
+	}
+	if err := fakePiRun(reg, args[len(args)-1]); err != nil {
 		fmt.Fprintln(os.Stderr, "fake pi:", err)
 		return 1
 	}
@@ -212,9 +221,9 @@ func fakePi(args []string) int {
 
 // fakePiRun does over the daemon socket what orch's bridge does inside pi for one headless run: it identifies
 // the session, attaches, reports the run working, and when the model answers reports the result and done.
-func fakePiRun(prompt string) error {
+func fakePiRun(reg *settings.Registry, prompt string) error {
 	ctx := context.Background()
-	composed, err := services.CreateServices()
+	composed, err := services.CreateServices(reg)
 	if err != nil {
 		return err
 	}

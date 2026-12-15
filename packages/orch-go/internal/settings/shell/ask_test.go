@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/tui"
 )
 
@@ -40,8 +41,12 @@ func named(name string) Key { return Key{Name: name} }
 
 func typed(text string) Key { return Key{Char: text} }
 
-func askSession(terminal *scriptedTerminal) *Session {
-	session := stubSession(GlobalSaveMode{}, &savedWrites{}, editorRow("a.one", "a", true))
+func askSession(t testing.TB, terminal *scriptedTerminal) *Session {
+	reg, err := settings.LoadRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	session := stubSession(reg, GlobalSaveMode{}, &savedWrites{}, editorRow("a.one", "a", true))
 	if terminal != nil {
 		session.Terminal = terminal
 	}
@@ -50,21 +55,21 @@ func askSession(terminal *scriptedTerminal) *Session {
 
 func TestPromptFrameUsesTheTerminalSize(t *testing.T) {
 	terminal := scripted()
-	frame, err := promptFrame(askSession(terminal), []string{"overlay line"}, "keybar text")
+	frame, err := promptFrame(askSession(t, terminal), []string{"overlay line"}, "keybar text")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(frame, "overlay line") || !strings.Contains(frame, "keybar text") || !strings.Contains(frame, "a.one") {
 		t.Fatalf("frame = %q", frame)
 	}
-	if _, err := promptFrame(askSession(terminal), nil, "keys"); err != nil {
+	if _, err := promptFrame(askSession(t, terminal), nil, "keys"); err != nil {
 		t.Fatalf("a frame with no terminal: %v", err)
 	}
 }
 
 func TestAskChoicePicksTheChoiceUnderTheCursor(t *testing.T) {
 	terminal := scripted(named("down"), named("down"), named("return"))
-	answer, err := askChoice(context.Background(), askSession(terminal), []string{"one", "two", "three"}, nil, nil)
+	answer, err := askChoice(context.Background(), askSession(t, terminal), []string{"one", "two", "three"}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,18 +87,18 @@ func TestAskChoicePicksTheChoiceUnderTheCursor(t *testing.T) {
 func TestAskChoiceStartsOnTheInitialChoiceAndWraps(t *testing.T) {
 	initial := "two"
 	terminal := scripted(named("return"))
-	answer, err := askChoice(context.Background(), askSession(terminal), []string{"one", "two", "three"}, &initial, nil)
+	answer, err := askChoice(context.Background(), askSession(t, terminal), []string{"one", "two", "three"}, &initial, nil)
 	if err != nil || answer == nil || *answer != "two" {
 		t.Fatalf("answer = %v, err %v", answer, err)
 	}
 	unknown := "four"
 	terminal = scripted(named("up"), named("return"))
-	answer, err = askChoice(context.Background(), askSession(terminal), []string{"one", "two", "three"}, &unknown, nil)
+	answer, err = askChoice(context.Background(), askSession(t, terminal), []string{"one", "two", "three"}, &unknown, nil)
 	if err != nil || answer == nil || *answer != "three" {
 		t.Fatalf("up from the first choice = %v, err %v", answer, err)
 	}
 	terminal = scripted(typed("j"), typed("j"), typed("j"), typed("k"), named("return"))
-	answer, err = askChoice(context.Background(), askSession(terminal), []string{"one", "two", "three"}, nil, nil)
+	answer, err = askChoice(context.Background(), askSession(t, terminal), []string{"one", "two", "three"}, nil, nil)
 	if err != nil || answer == nil || *answer != "three" {
 		t.Fatalf("vim keys = %v, err %v", answer, err)
 	}
@@ -101,30 +106,30 @@ func TestAskChoiceStartsOnTheInitialChoiceAndWraps(t *testing.T) {
 
 func TestAskChoiceIsNilOnCancel(t *testing.T) {
 	terminal := scripted(named("down"), named("escape"))
-	answer, err := askChoice(context.Background(), askSession(terminal), []string{"one", "two"}, nil, nil)
+	answer, err := askChoice(context.Background(), askSession(t, terminal), []string{"one", "two"}, nil, nil)
 	if err != nil || answer != nil {
 		t.Fatalf("answer = %v, err %v", answer, err)
 	}
 	terminal = scripted(named("ctrl+c"))
-	answer, err = askChoice(context.Background(), askSession(terminal), []string{"one", "two"}, nil, nil)
+	answer, err = askChoice(context.Background(), askSession(t, terminal), []string{"one", "two"}, nil, nil)
 	if err != nil || answer != nil {
 		t.Fatalf("ctrl+c answer = %v, err %v", answer, err)
 	}
 	terminal = scripted()
-	answer, err = askChoice(context.Background(), askSession(terminal), []string{"one"}, nil, nil)
+	answer, err = askChoice(context.Background(), askSession(t, terminal), []string{"one"}, nil, nil)
 	if err != nil || answer != nil {
 		t.Fatalf("ended input answer = %v, err %v", answer, err)
 	}
 }
 
 func TestAskPromptsNeedATerminal(t *testing.T) {
-	if _, err := askChoice(context.Background(), askSession(nil), []string{"one"}, nil, nil); !errors.Is(err, errNoTerminal) {
+	if _, err := askChoice(context.Background(), askSession(t, nil), []string{"one"}, nil, nil); !errors.Is(err, errNoTerminal) {
 		t.Fatalf("AskChoice error = %v", err)
 	}
-	if _, err := askMulti(context.Background(), askSession(nil), []string{"one"}, nil); !errors.Is(err, errNoTerminal) {
+	if _, err := askMulti(context.Background(), askSession(t, nil), []string{"one"}, nil); !errors.Is(err, errNoTerminal) {
 		t.Fatalf("AskMulti error = %v", err)
 	}
-	if _, err := askValue(context.Background(), askSession(nil), "label", "", nil, blankRefusal("label")); !errors.Is(err, errNoTerminal) {
+	if _, err := askValue(context.Background(), askSession(t, nil), "label", "", nil, blankRefusal("label")); !errors.Is(err, errNoTerminal) {
 		t.Fatalf("AskValue error = %v", err)
 	}
 }
@@ -133,14 +138,14 @@ func TestAskPromptsStopWhenTheContextEnds(t *testing.T) {
 	terminal := scripted(named("down"), named("return"))
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := askChoice(ctx, askSession(terminal), []string{"one", "two"}, nil, nil); !errors.Is(err, context.Canceled) {
+	if _, err := askChoice(ctx, askSession(t, terminal), []string{"one", "two"}, nil, nil); !errors.Is(err, context.Canceled) {
 		t.Fatalf("error = %v", err)
 	}
 }
 
 func TestAskMultiChecksChoices(t *testing.T) {
 	terminal := scripted(named("space"), named("down"), named("down"), named("space"), named("return"))
-	answer, err := askMulti(context.Background(), askSession(terminal), []string{"one", "two", "three"}, nil)
+	answer, err := askMulti(context.Background(), askSession(t, terminal), []string{"one", "two", "three"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -148,12 +153,12 @@ func TestAskMultiChecksChoices(t *testing.T) {
 		t.Fatalf("answer = %v", answer)
 	}
 	terminal = scripted(named("space"), named("return"))
-	answer, err = askMulti(context.Background(), askSession(terminal), []string{"one", "two"}, []string{"one", "two"})
+	answer, err = askMulti(context.Background(), askSession(t, terminal), []string{"one", "two"}, []string{"one", "two"})
 	if err != nil || strings.Join(answer, ",") != "two" {
 		t.Fatalf("unchecking one = %v, err %v", answer, err)
 	}
 	terminal = scripted(named("return"))
-	answer, err = askMulti(context.Background(), askSession(terminal), []string{"one", "two"}, nil)
+	answer, err = askMulti(context.Background(), askSession(t, terminal), []string{"one", "two"}, nil)
 	if err != nil || answer == nil || len(answer) != 0 {
 		t.Fatalf("nothing checked = %v, err %v", answer, err)
 	}
@@ -161,17 +166,17 @@ func TestAskMultiChecksChoices(t *testing.T) {
 
 func TestAskMultiToggleAllAndInvert(t *testing.T) {
 	terminal := scripted(typed("a"), named("return"))
-	answer, err := askMulti(context.Background(), askSession(terminal), []string{"one", "two"}, nil)
+	answer, err := askMulti(context.Background(), askSession(t, terminal), []string{"one", "two"}, nil)
 	if err != nil || strings.Join(answer, ",") != "one,two" {
 		t.Fatalf("a checks all = %v, err %v", answer, err)
 	}
 	terminal = scripted(typed("a"), named("return"))
-	answer, err = askMulti(context.Background(), askSession(terminal), []string{"one", "two"}, []string{"one", "two"})
+	answer, err = askMulti(context.Background(), askSession(t, terminal), []string{"one", "two"}, []string{"one", "two"})
 	if err != nil || len(answer) != 0 {
 		t.Fatalf("a with all checked = %v, err %v", answer, err)
 	}
 	terminal = scripted(typed("i"), named("return"))
-	answer, err = askMulti(context.Background(), askSession(terminal), []string{"one", "two", "three"}, []string{"two"})
+	answer, err = askMulti(context.Background(), askSession(t, terminal), []string{"one", "two", "three"}, []string{"two"})
 	if err != nil || strings.Join(answer, ",") != "one,three" {
 		t.Fatalf("i inverts = %v, err %v", answer, err)
 	}
@@ -179,7 +184,7 @@ func TestAskMultiToggleAllAndInvert(t *testing.T) {
 
 func TestAskMultiIsNilOnCancel(t *testing.T) {
 	terminal := scripted(named("space"), named("escape"))
-	answer, err := askMulti(context.Background(), askSession(terminal), []string{"one"}, nil)
+	answer, err := askMulti(context.Background(), askSession(t, terminal), []string{"one"}, nil)
 	if err != nil || answer != nil {
 		t.Fatalf("answer = %v, err %v", answer, err)
 	}
@@ -200,7 +205,7 @@ func TestSubmittedText(t *testing.T) {
 
 func TestAskValueTakesTypedText(t *testing.T) {
 	terminal := scripted(typed("h"), typed("é"), typed("y"), named("return"))
-	answer, err := askValue(context.Background(), askSession(terminal), "url", "", nil, blankRefusal("url"))
+	answer, err := askValue(context.Background(), askSession(t, terminal), "url", "", nil, blankRefusal("url"))
 	if err != nil || answer == nil || *answer != "héy" {
 		t.Fatalf("answer = %v, err %v", answer, err)
 	}
@@ -208,12 +213,12 @@ func TestAskValueTakesTypedText(t *testing.T) {
 
 func TestAskValueEditsTheLine(t *testing.T) {
 	terminal := scripted(named("backspace"), named("left"), named("delete"), typed("X"), named("home"), typed("<"), named("end"), typed(">"), named("return"))
-	answer, err := askValue(context.Background(), askSession(terminal), "url", "abcd", nil, blankRefusal("url"))
+	answer, err := askValue(context.Background(), askSession(t, terminal), "url", "abcd", nil, blankRefusal("url"))
 	if err != nil || answer == nil || *answer != "<abX>" {
 		t.Fatalf("answer = %v, err %v", answer, err)
 	}
 	terminal = scripted(named("ctrl+u"), typed("z"), named("return"))
-	answer, err = askValue(context.Background(), askSession(terminal), "url", "abcd", nil, blankRefusal("url"))
+	answer, err = askValue(context.Background(), askSession(t, terminal), "url", "abcd", nil, blankRefusal("url"))
 	if err != nil || answer == nil || *answer != "z" {
 		t.Fatalf("ctrl+u answer = %v, err %v", answer, err)
 	}
@@ -221,7 +226,7 @@ func TestAskValueEditsTheLine(t *testing.T) {
 
 func TestAskValueRefusesABlankValueAndShowsWhy(t *testing.T) {
 	terminal := scripted(named("return"), typed("v"), named("return"))
-	answer, err := askValue(context.Background(), askSession(terminal), "url", "", nil, blankRefusal("url"))
+	answer, err := askValue(context.Background(), askSession(t, terminal), "url", "", nil, blankRefusal("url"))
 	if err != nil || answer == nil || *answer != "v" {
 		t.Fatalf("answer = %v, err %v", answer, err)
 	}
@@ -232,7 +237,7 @@ func TestAskValueRefusesABlankValueAndShowsWhy(t *testing.T) {
 
 func TestAskValueRefusesAPrefilledLineNobodyTypedInto(t *testing.T) {
 	terminal := scripted(named("return"), named("escape"))
-	answer, err := askValue(context.Background(), askSession(terminal), "url", "https://example.test", nil, blankRefusal("url"))
+	answer, err := askValue(context.Background(), askSession(t, terminal), "url", "https://example.test", nil, blankRefusal("url"))
 	if err != nil || answer != nil {
 		t.Fatalf("answer = %v, err %v", answer, err)
 	}
@@ -251,7 +256,7 @@ func TestAskValueUsesTheRefusalItIsGiven(t *testing.T) {
 	}
 	example := "https://example.test"
 	terminal := scripted(typed("x"), named("return"), named("backspace"), typed("h"), typed("t"), typed("t"), typed("p"), typed("s"), typed(":"), typed("/"), typed("/"), named("return"))
-	answer, err := askValue(context.Background(), askSession(terminal), "url", "", &example, refusal)
+	answer, err := askValue(context.Background(), askSession(t, terminal), "url", "", &example, refusal)
 	if err != nil || answer == nil || *answer != "https://" {
 		t.Fatalf("answer = %v, err %v", answer, err)
 	}
@@ -262,7 +267,7 @@ func TestAskValueUsesTheRefusalItIsGiven(t *testing.T) {
 
 func TestAskValueIsNilOnCancel(t *testing.T) {
 	terminal := scripted(typed("a"), named("escape"))
-	answer, err := askValue(context.Background(), askSession(terminal), "url", "", nil, blankRefusal("url"))
+	answer, err := askValue(context.Background(), askSession(t, terminal), "url", "", nil, blankRefusal("url"))
 	if err != nil || answer != nil {
 		t.Fatalf("answer = %v, err %v", answer, err)
 	}

@@ -20,7 +20,7 @@ func TestDaemonClientParity(t *testing.T) {
 				t.Fatal(err)
 			}
 			fake := clienttest.Serve(t, dir, clienttest.ModeAccept, "unix")
-			manager := clienttest.DefaultSettings(dir)
+			manager := clienttest.DefaultSettings(t, dir)
 			daemon := CreateDaemonLink(types.OrchDir(dir), manager)
 			value, err := daemon.PostAck(t.Context(), "message-one")
 			sent := fake.Sent()

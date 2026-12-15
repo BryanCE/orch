@@ -136,7 +136,7 @@ func cmdStatusLive(ctx context.Context, services types.Services, options statusO
 	if !util.IsTerminal(os.Stdout) || !util.IsTerminal(os.Stdin) {
 		return commands.Die("--live needs a terminal")
 	}
-	if err := client.EnsureDaemon(ctx, os.Getenv, services.OrchDir, services.Logger, commands.Stdout); err != nil {
+	if err := client.EnsureDaemon(ctx, services.Settings, os.Getenv, services.OrchDir, services.Logger, commands.Stdout); err != nil {
 		return err
 	}
 	if err := commands.RegisterCaller(ctx, commands.DaemonClientOf(services)); err != nil {
@@ -216,8 +216,7 @@ func cmdStatusLive(ctx context.Context, services types.Services, options statusO
 
 	commands.Print(tui.EnterAltScreen)
 	defer func() { commands.Print(tui.ExitAltScreen) }()
-	reconnectBaseMs, reconnectCapMs := settings.Daemon.ReconnectBaseMS, settings.Daemon.ReconnectCapMS
-	subscribed := client.SubscribeEvents(ctx, string(services.OrchDir), client.SubscribeOptions{Logger: services.Logger, TimeoutMs: settings.Daemon.RequestTimeoutMS, ReconnectBaseMs: &reconnectBaseMs, ReconnectCapMs: &reconnectCapMs}, func(types.NotifyEvent, int64) { refresh() }, client.IgnoreRefusal)
+	subscribed := client.SubscribeEvents(ctx, string(services.OrchDir), client.SubscribeOptions{Logger: services.Logger, TimeoutMs: settings.Daemon.RequestTimeoutMS, ReconnectBaseMs: settings.Daemon.ReconnectBaseMS, ReconnectCapMs: settings.Daemon.ReconnectCapMS}, func(types.NotifyEvent, int64) { refresh() }, client.IgnoreRefusal)
 	mu.Lock()
 	subscription = subscribed
 	mu.Unlock()

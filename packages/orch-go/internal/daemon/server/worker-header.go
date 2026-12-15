@@ -33,7 +33,7 @@ func WorkerText(getenv func(string) string, ctx context.Context, state *DaemonSt
 	if err != nil {
 		return "", err
 	}
-	appended, err := settings.AppendedEntries(project, string(state.Services.Settings.File()))
+	appended, err := settings.AppendedEntries(state.Registry, project, string(state.Services.Settings.File()))
 	if err != nil {
 		return "", err
 	}

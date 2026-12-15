@@ -13,6 +13,8 @@ import (
 
 // SettingsSession is one `orch settings` run's files.
 type SettingsSession struct {
+	// Registry declares the settings these files hold.
+	Registry *settings.Registry
 	// Host is the linked host whose files these are, or nil for this machine's.
 	Host *string
 	// Global is the global file every project inherits.
@@ -86,7 +88,7 @@ func writeChanged(ctx context.Context, services types.DaemonClient, host *string
 }
 
 // OpenSettingsSession reads the files from orchd: this machine's, or host's. project is the directory whose project file to read too, or nil for the global file alone.
-func OpenSettingsSession(ctx context.Context, services types.DaemonClient, host *string, project *string) (SettingsSession, error) {
+func OpenSettingsSession(ctx context.Context, reg *settings.Registry, services types.DaemonClient, host *string, project *string) (SettingsSession, error) {
 	// orchd rules on who writes; it knows a raw terminal as the human only once it has a row.
 	if err := RegisterCaller(ctx, services); err != nil {
 		return SettingsSession{}, err
@@ -100,13 +102,13 @@ func OpenSettingsSession(ctx context.Context, services types.DaemonClient, host 
 		return SettingsSession{}, err
 	}
 	globalStorage := settings.InMemorySettingsStorage(read.Global.Text, settings.ReportedSettingsPath(read.Global.File))
-	global := settings.SettingsManagerOver(globalStorage)
+	global := settings.SettingsManagerOver(reg, globalStorage)
 	files := []heldFile{{storage: globalStorage, project: nil}}
 	var local types.SettingsManager
 	if read.Project != nil {
 		projectStorage := settings.InMemorySettingsStorage(read.Project.Text, settings.ReportedSettingsPath(read.Project.File))
 		directory := read.Project.Directory
-		local, err = settings.ProjectSettingsManager(directory, global, func(types.SettingsFilePath) settings.SettingsStorage { return projectStorage })
+		local, err = settings.ProjectSettingsManager(reg, directory, global, func(types.SettingsFilePath) settings.SettingsStorage { return projectStorage })
 		if err != nil {
 			return SettingsSession{}, err
 		}
@@ -117,10 +119,11 @@ func OpenSettingsSession(ctx context.Context, services types.DaemonClient, host 
 		shown = local
 	}
 	return SettingsSession{
-		Host:   read.Host,
-		Global: global,
-		Local:  local,
-		Shown:  shown,
+		Registry: reg,
+		Host:     read.Host,
+		Global:   global,
+		Local:    local,
+		Shown:    shown,
 		Save: func(ctx context.Context, write func() error) error {
 			if err := write(); err != nil {
 				for _, held := range files {

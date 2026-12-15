@@ -115,6 +115,10 @@ func TestWaitAnywhereRegisteredAnswersWithoutACallerCheck(t *testing.T) {
 
 func TestWaitHereBridgeUpResolvesOnceALinkAttaches(t *testing.T) {
 	dir := t.TempDir()
+	reg, err := settings.LoadRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
 	ctx, state := servertest.IdleState(t, dir)
 	version := float64(settings.SETTINGS_SCHEMA)
 	runtime := string(orchd.Node)
@@ -123,9 +127,9 @@ func TestWaitHereBridgeUpResolvesOnceALinkAttaches(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := string(textBytes)
-	manager := settings.InMemorySettingsManager(&text, settings.SettingsPath(dir))
+	manager := settings.InMemorySettingsManager(reg, &text, settings.SettingsPath(dir))
 	state.Services.Settings = settings.GlobalSettingsView(manager)
-	state.Services.SettingsHandler = settings.CreateSettingsHandler(manager, func(string) {})
+	state.Services.SettingsHandler = settings.CreateSettingsHandler(reg, manager, func(string) {})
 	state.Services.SettingsFor = state.Services.SettingsHandler.ForProject
 	state.Services.Logger = logtest.Discard{}
 	db := state.Store.Get()

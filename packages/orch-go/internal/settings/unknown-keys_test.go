@@ -46,7 +46,10 @@ func TestValueAtPathWalksObjectsAndArrays(t *testing.T) {
 
 func TestCheckSettingsKeysSortsTyposFromIgnoredKeys(t *testing.T) {
 	raw := decodeRaw(t, `{"retentoin":{"queue_days":3},"zzzz_key_from_a_newer_build":1}`)
-	check := CheckSettingsKeys(raw)
+	check, err := CheckSettingsKeys(testRegistry(t), raw)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if len(check.Typos) != 1 || check.Typos[0].Meant != "retention" || check.Typos[0].Key.At[0] != "retentoin" {
 		t.Fatalf("typos = %+v", check.Typos)
 	}
@@ -56,7 +59,10 @@ func TestCheckSettingsKeysSortsTyposFromIgnoredKeys(t *testing.T) {
 }
 
 func TestCheckSettingsKeysFindsNothingInAFileOfDeclaredKeys(t *testing.T) {
-	check := CheckSettingsKeys(decodeRaw(t, `{}`))
+	check, err := CheckSettingsKeys(testRegistry(t), decodeRaw(t, `{}`))
+	if err != nil {
+		t.Fatal(err)
+	}
 	if len(check.Typos) != 0 || len(check.Ignored) != 0 {
 		t.Fatalf("check = %+v", check)
 	}

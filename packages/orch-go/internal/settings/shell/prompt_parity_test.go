@@ -9,6 +9,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 )
 
 func TestSettingsShellPromptParity(t *testing.T) {
@@ -18,7 +19,11 @@ func TestSettingsShellPromptParity(t *testing.T) {
 			focus := parity.Arg[string](t, call, 0)
 			keys := parity.Arg[[]string](t, call, 1)
 			changes := make([]json.RawMessage, 0)
-			layers := layersOver(base)
+			reg, err := settings.LoadRegistry()
+			if err != nil {
+				t.Fatal(err)
+			}
+			layers := layersOver(reg, base)
 			layers.Prompts = func(_ context.Context, change orchd.PromptChange) (wire.PromptEntriesResult, error) {
 				recorded, err := recordedPromptChange(change)
 				if err != nil {

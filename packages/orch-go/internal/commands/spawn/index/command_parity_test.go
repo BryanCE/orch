@@ -23,7 +23,7 @@ func TestCmdSpawnParity(t *testing.T) {
 				}
 				return clienttest.Reply{Result: `{"outcome":"answer","reason":"no-environment-role","text":"No environment role."}`}
 			})
-			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(dir)}
+			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)}
 			var err error
 			output := commandstest.Capture(&commands.Stdout, func() { err = CmdSpawn(t.Context(), services, args) })
 			var message *string

@@ -9,7 +9,11 @@ import (
 )
 
 func TestTimeoutMsParity(t *testing.T) {
-	services := types.DaemonClient{Settings: settings.InMemorySettingsManager(nil, "settings.json")}
+	reg, err := settings.LoadRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	services := types.DaemonClient{Settings: settings.InMemorySettingsManager(reg, nil, "settings.json")}
 	for _, call := range parity.Calls(t, "scripts/parity/commands/machine.ts") {
 		t.Run(call.Fn, func(t *testing.T) {
 			if call.Fn != "timeoutMs" {

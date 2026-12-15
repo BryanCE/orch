@@ -26,14 +26,18 @@ func TestCmdNotifyParity(t *testing.T) {
 				return clienttest.Reply{Result: `{"results":[{"sink":"desktop","ok":true}]}`}
 			})
 			settingsText := fmt.Sprintf("{\"schemaVersion\":%d,\"runtime\":\"node\",\"notify\":[{\"id\":\"desktop\"}]}", settings.SETTINGS_SCHEMA)
+			reg, err := settings.LoadRegistry()
+			if err != nil {
+				t.Fatal(err)
+			}
 			services := types.Services{
 				OrchDir: types.OrchDir(dir),
 				Settings: settings.InMemorySettingsManager(
+					reg,
 					&settingsText,
 					settings.ReportedSettingsPath(filepath.Join(dir, "settings.json")),
 				),
 			}
-			var err error
 			output := commandstest.Capture(&commands.Stdout, func() { err = CmdNotify(t.Context(), services, args) })
 			var message *string
 			if err != nil {

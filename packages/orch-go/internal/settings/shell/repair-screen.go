@@ -108,7 +108,14 @@ func repairSettingsFile(ctx context.Context, layers SettingsLayers, terminal Ter
 	file := string(manager.File())
 	var status *string
 	for {
-		defects := settings.SettingsDefectsIn(manager.Text())
+		text, err := manager.Text()
+		if err != nil {
+			return false, err
+		}
+		defects, err := settings.SettingsDefectsIn(layers.Registry, text)
+		if err != nil {
+			return false, err
+		}
 		if len(defects) == 0 {
 			return true, nil
 		}
@@ -128,7 +135,7 @@ func repairSettingsFile(ctx context.Context, layers SettingsLayers, terminal Ter
 			status = &message
 			continue
 		}
-		if err := layers.Save(ctx, func() error { return settings.ApplySettingsRepairs(ctx, manager, repairs) }); err != nil {
+		if err := layers.Save(ctx, func() error { return settings.ApplySettingsRepairs(layers.Registry, ctx, manager, repairs) }); err != nil {
 			message := util.ErrorMessage(err)
 			status = &message
 			continue

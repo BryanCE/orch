@@ -354,7 +354,7 @@ func unusableOrch(name string, host types.HostSettings, orch *string) *string {
 // addHost adds a host: confirm the key it presents, trust it, log in once to put orch's key in place,
 // and check that the orch it will start answers. It is the human's alone, at a terminal: it decides
 // which machines orch may reach.
-func addHost(ctx context.Context, services types.DaemonClient, invocation cli.Invocation) error {
+func addHost(ctx context.Context, reg *settings.Registry, services types.DaemonClient, invocation cli.Invocation) error {
 	self, err := commands.WhoAmI(ctx, services)
 	if err != nil {
 		return err
@@ -419,11 +419,11 @@ func addHost(ctx context.Context, services types.DaemonClient, invocation cli.In
 	if _, err := commands.ReadRpc(ctx, services, wire.HostTrustCall(wire.HostTrustParams{Caller: commands.CallerParam(os.Getenv), Host: host, Keys: scan.Keys}), nil); err != nil {
 		return err
 	}
-	session, err := commands.OpenSettingsSession(ctx, services, nil, nil)
+	session, err := commands.OpenSettingsSession(ctx, reg, services, nil, nil)
 	if err != nil {
 		return commands.Die(util.ErrorMessage(err))
 	}
-	if err := session.Save(ctx, func() error { return settings.WriteSettingsValue(ctx, session.Global, "hosts."+name, host) }); err != nil {
+	if err := session.Save(ctx, func() error { return settings.WriteSettingsValue(reg, ctx, session.Global, "hosts."+name, host) }); err != nil {
 		return commands.Die(util.ErrorMessage(err))
 	}
 	commands.Print(fmt.Sprintf("\nLogging in to %s once, as %s, to install orch's key. Type that account's password if ssh asks.\n\n", name, host.Dest))
@@ -479,7 +479,7 @@ func pinnedOrigin(invocation cli.Invocation) (orchd.HostId, error) {
 }
 
 // CmdHost is `orch host`.
-func CmdHost(ctx context.Context, services types.Services, args []string) error {
+func CmdHost(ctx context.Context, reg *settings.Registry, services types.Services, args []string) error {
 	invocation, json, err := commands.ParseCommandJson("host", args)
 	if err != nil {
 		return err
@@ -487,7 +487,7 @@ func CmdHost(ctx context.Context, services types.Services, args []string) error 
 	daemon := commands.DaemonClientOf(services)
 	switch invocation.Command.Name {
 	case "add":
-		return addHost(ctx, daemon, invocation)
+		return addHost(ctx, reg, daemon, invocation)
 	case "key":
 		name, err := commands.FirstPositional(invocation)
 		if err != nil {
@@ -515,7 +515,7 @@ func CmdHost(ctx context.Context, services types.Services, args []string) error 
 		if err != nil {
 			return err
 		}
-		return client.ServeHostLink(ctx, os.Stdin, os.Stdout, client.ServeOptions{OrchDir: services.OrchDir, Origin: origin, Logger: services.Logger, ConnectTimeoutMs: current.Links.RequestTimeoutMS})
+		return client.ServeHostLink(ctx, os.Stdin, os.Stdout, client.ServeOptions{Timeouts: services.Settings, OrchDir: services.OrchDir, Origin: origin, Logger: services.Logger, ConnectTimeoutMs: current.Links.RequestTimeoutMS})
 	default:
 		if len(invocation.Positional) > 0 {
 			return cli.UsageErrorFor(invocation.Command, invocation.Path, nil)

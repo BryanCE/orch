@@ -18,8 +18,11 @@ func (f fixedSettings) Scope() types.SettingsScope                  { return typ
 func (f fixedSettings) Current() (types.OrchSettings, error)        { return f.current, nil }
 func (f fixedSettings) CurrentOrNull() (*types.OrchSettings, error) { return &f.current, nil }
 func (f fixedSettings) Effective() types.TunedSettings              { return types.TunedSettings{} }
-func (f fixedSettings) Text() *string                               { return nil }
-func (f fixedSettings) Reload() (*types.OrchSettings, error)        { return &f.current, nil }
+func (f fixedSettings) Text() (*string, error)                      { return nil, nil }
+func (f fixedSettings) Timeouts() (types.OrchSettingsTimeouts, error) {
+	return types.OrchSettingsTimeouts{}, nil
+}
+func (f fixedSettings) Reload() (*types.OrchSettings, error) { return &f.current, nil }
 func (f fixedSettings) Update(context.Context, func(current *string) (string, error)) error {
 	return nil
 }

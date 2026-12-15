@@ -188,7 +188,7 @@ func onDaemon(handler func(ctx context.Context, services types.DaemonClient, arg
 }
 
 // commandHandlers is the handler of every command word. The prompter answers the commands that ask the person a question.
-func commandHandlers(version string, prompter setup.Prompter, stdinIsTTY bool) map[string]Handler {
+func commandHandlers(reg *settings.Registry, version string, prompter setup.Prompter, stdinIsTTY bool) map[string]Handler {
 	closer := func(ctx context.Context, services types.Services, args []string) error {
 		return closecmd.CmdClose(ctx, services, args)
 	}
@@ -207,10 +207,10 @@ func commandHandlers(version string, prompter setup.Prompter, stdinIsTTY bool) m
 		return nil
 	}
 	settingsHandler := func(ctx context.Context, services types.Services, args []string) error {
-		return verbs.CmdSettings(ctx, services, args, run.Exec, prompter)
+		return verbs.CmdSettings(ctx, reg, services, args, run.Exec, prompter)
 	}
 	setupHandler := func(ctx context.Context, services types.Services, args []string) error {
-		return cmdSetup(ctx, services, args, prompter, stdinIsTTY)
+		return cmdSetup(ctx, reg, services, args, prompter, stdinIsTTY)
 	}
 	return map[string]Handler{
 		"status":    status.CmdStatusVerb,
@@ -236,31 +236,35 @@ func commandHandlers(version string, prompter setup.Prompter, stdinIsTTY bool) m
 		"pane":      verbs.CmdPane,
 		"spawn":     spawnindex.CmdSpawn,
 		"tile":      spawnindex.CmdTile,
-		"council":   cmdCouncil,
-		"model":     onDaemon(control.CmdModel),
-		"models":    verbs.CmdModels,
-		"wait":      lifecycle.CmdWait,
-		"dispatch":  onDaemon(control.CmdDispatch),
-		"reload":    lifecycle.CmdReload,
-		"reset":     onDaemon(lifecycle.CmdNew),
-		"new":       onDaemon(lifecycle.CmdNew),
-		"restart":   lifecycle.CmdRestart,
-		"rename":    lifecycle.CmdRename,
-		"close":     closer,
-		"kill":      closer,
-		"detach":    commands.CmdDetach,
-		"adopt":     commands.CmdAdopt,
-		"reap":      reap,
-		"abort":     closecmd.CmdAbort,
-		"keys":      verbs.CmdKeys,
-		"peek":      verbs.CmdPeek,
-		"attach":    onDaemon(commands.CmdAttach),
-		"tab":       verbs.CmdTab,
-		"focus":     verbs.CmdFocus,
-		"zoom":      verbs.CmdZoom,
-		"move":      verbs.CmdMove,
-		"space":     verbs.CmdSpace,
-		"host":      verbs.CmdHost,
+		"council": func(ctx context.Context, services types.Services, args []string) error {
+			return cmdCouncil(ctx, reg, services, args)
+		},
+		"model":    onDaemon(control.CmdModel),
+		"models":   verbs.CmdModels,
+		"wait":     lifecycle.CmdWait,
+		"dispatch": onDaemon(control.CmdDispatch),
+		"reload":   lifecycle.CmdReload,
+		"reset":    onDaemon(lifecycle.CmdNew),
+		"new":      onDaemon(lifecycle.CmdNew),
+		"restart":  lifecycle.CmdRestart,
+		"rename":   lifecycle.CmdRename,
+		"close":    closer,
+		"kill":     closer,
+		"detach":   commands.CmdDetach,
+		"adopt":    commands.CmdAdopt,
+		"reap":     reap,
+		"abort":    closecmd.CmdAbort,
+		"keys":     verbs.CmdKeys,
+		"peek":     verbs.CmdPeek,
+		"attach":   onDaemon(commands.CmdAttach),
+		"tab":      verbs.CmdTab,
+		"focus":    verbs.CmdFocus,
+		"zoom":     verbs.CmdZoom,
+		"move":     verbs.CmdMove,
+		"space":    verbs.CmdSpace,
+		"host": func(ctx context.Context, services types.Services, args []string) error {
+			return verbs.CmdHost(ctx, reg, services, args)
+		},
 		"clean":     onDaemon(commands.CmdClean),
 		"grant":     grant,
 		"lock":      lock,
@@ -307,10 +311,16 @@ func RunCommand(ctx context.Context, deps Deps, argv []string) {
 		commands.ExitCode = orchd.ExitCodeFailure
 		return
 	}
-	installed := settings.FileSettingsManager(orchDir)
-	created, err := services.CreateServices(services.ServicesOptions{
+	reg, err := settings.LoadRegistry()
+	if err != nil {
+		commands.Print(util.ErrorMessage(err) + "\n")
+		commands.ExitCode = orchd.ExitCodeFailure
+		return
+	}
+	installed := settings.FileSettingsManager(reg, orchDir)
+	created, err := services.CreateServices(reg, services.ServicesOptions{
 		OrchDir:  &orchDir,
-		Settings: settings.ProjectViewSettingsManager(util.ProjectRoot(deps.Getenv, deps.Cwd), installed),
+		Settings: settings.ProjectViewSettingsManager(reg, util.ProjectRoot(deps.Getenv, deps.Cwd), installed),
 	})
 	if err != nil {
 		commands.Print(util.ErrorMessage(err) + "\n")
@@ -334,7 +344,7 @@ func RunCommand(ctx context.Context, deps Deps, argv []string) {
 	}
 	if needsSetup {
 		runner := func(next []string) { RunCommand(ctx, deps, next) }
-		if err := runFirstTimeSetup(ctx, created, argv, runner, deps.Prompter, deps.StdinIsTTY); err != nil {
+		if err := runFirstTimeSetup(ctx, reg, created, argv, runner, deps.Prompter, deps.StdinIsTTY); err != nil {
 			reportCommandFailure(created.Logger, err)
 		}
 		return
@@ -364,7 +374,7 @@ func RunCommand(ctx context.Context, deps Deps, argv []string) {
 		}
 		return
 	}
-	if handler, ok := commandHandlers(version, deps.Prompter, deps.StdinIsTTY)[*cmd]; ok {
+	if handler, ok := commandHandlers(reg, version, deps.Prompter, deps.StdinIsTTY)[*cmd]; ok {
 		if err := runAsCaller(ctx, created, *cmd, handler, rest); err != nil {
 			reportCommandFailure(created.Logger, err)
 		}

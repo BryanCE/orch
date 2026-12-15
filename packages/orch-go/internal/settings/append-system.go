@@ -84,20 +84,20 @@ type promptLevel struct {
 	file      promptFile
 }
 
-func defaultPromptFile(directory string) promptFile {
-	return DefaultPromptFile{Path: promptPathFrom(directory, SettingsDefaults().Orchs.AppendSystemPrompt, func(string) string { return "" })}
+func defaultPromptFile(reg *Registry, directory string) promptFile {
+	return DefaultPromptFile{Path: promptPathFrom(directory, reg.Defaults().Orchs.AppendSystemPrompt, func(string) string { return "" })}
 }
 
-func promptLevelFor(settingsFile string, named *string) promptLevel {
+func promptLevelFor(reg *Registry, settingsFile string, named *string) promptLevel {
 	directory := filepath.Dir(settingsFile)
-	defaultName := SettingsDefaults().Orchs.AppendSystemPrompt
+	defaultName := reg.Defaults().Orchs.AppendSystemPrompt
 	if named == nil || *named == defaultName {
-		return promptLevel{directory: directory, file: defaultPromptFile(directory)}
+		return promptLevel{directory: directory, file: defaultPromptFile(reg, directory)}
 	}
 	return promptLevel{directory: directory, file: namedPromptFile{Path: promptPathFrom(directory, *named, func(string) string { return "" })}}
 }
 
-func projectPromptLevel(project types.ProjectSettings) (*promptLevel, error) {
+func projectPromptLevel(reg *Registry, project types.ProjectSettings) (*promptLevel, error) {
 	if project.File == nil {
 		return nil, nil
 	}
@@ -117,12 +117,12 @@ func projectPromptLevel(project types.ProjectSettings) (*promptLevel, error) {
 			named = values.Orchs.AppendSystemPrompt
 		}
 	}
-	level := promptLevelFor(*project.File, named)
+	level := promptLevelFor(reg, *project.File, named)
 	return &level, nil
 }
 
-func globalPromptLevel(project types.ProjectSettings, globalFile string) promptLevel {
-	return promptLevelFor(globalFile, &project.Settings.Orchs.AppendSystemPrompt)
+func globalPromptLevel(reg *Registry, project types.ProjectSettings, globalFile string) promptLevel {
+	return promptLevelFor(reg, globalFile, &project.Settings.Orchs.AppendSystemPrompt)
 }
 
 var blankPromptLine = regexp.MustCompile(`\n[` + js.SpaceClass + `]*\n`)
@@ -190,8 +190,8 @@ func promptEntryStrings(entries []PromptEntry) []string {
 }
 
 // AppendedEntries returns the entries for this project's agents, falling back to the global level when appropriate.
-func AppendedEntries(project types.ProjectSettings, globalFile string) ([]PromptEntry, error) {
-	own, err := projectPromptLevel(project)
+func AppendedEntries(reg *Registry, project types.ProjectSettings, globalFile string) ([]PromptEntry, error) {
+	own, err := projectPromptLevel(reg, project)
 	if err != nil {
 		return nil, err
 	}
@@ -204,10 +204,10 @@ func AppendedEntries(project types.ProjectSettings, globalFile string) ([]Prompt
 			return entries, nil
 		}
 	}
-	return readPromptEntries(globalPromptLevel(project, globalFile).file)
+	return readPromptEntries(globalPromptLevel(reg, project, globalFile).file)
 }
 
-func managedPromptLevel(manager types.SettingsManager) (promptLevel, error) {
+func managedPromptLevel(reg *Registry, manager types.SettingsManager) (promptLevel, error) {
 	scope := manager.Scope()
 	switch scope.Kind() {
 	case types.SettingsScopeKindGlobal, types.SettingsScopeKindView:
@@ -216,7 +216,7 @@ func managedPromptLevel(manager types.SettingsManager) (promptLevel, error) {
 		if err != nil {
 			return promptLevel{}, err
 		}
-		return globalPromptLevel(project, string(global.File())), nil
+		return globalPromptLevel(reg, project, string(global.File())), nil
 	case types.SettingsScopeKindProject:
 		projectScope, ok := scope.(types.ProjectSettingsScope)
 		if !ok {
@@ -226,26 +226,26 @@ func managedPromptLevel(manager types.SettingsManager) (promptLevel, error) {
 				return promptLevel{}, fmt.Errorf("unexpected project settings scope %T", scope)
 			}
 		}
-		project, err := ManagedProjectSettings(manager, projectScope)
+		project, err := ManagedProjectSettings(reg, manager, projectScope)
 		if err != nil {
 			return promptLevel{}, err
 		}
-		level, err := projectPromptLevel(project)
+		level, err := projectPromptLevel(reg, project)
 		if err != nil {
 			return promptLevel{}, err
 		}
 		if level != nil {
 			return *level, nil
 		}
-		return globalPromptLevel(project, string(projectScope.Global.File())), nil
+		return globalPromptLevel(reg, project, string(projectScope.Global.File())), nil
 	default:
 		return promptLevel{}, fmt.Errorf("unknown settings scope %q", scope.Kind())
 	}
 }
 
 // PromptEntriesFor returns this level's file and its entries.
-func PromptEntriesFor(manager types.SettingsManager) (PromptEntries, error) {
-	level, err := managedPromptLevel(manager)
+func PromptEntriesFor(reg *Registry, manager types.SettingsManager) (PromptEntries, error) {
+	level, err := managedPromptLevel(reg, manager)
 	if err != nil {
 		return PromptEntries{}, err
 	}
@@ -257,8 +257,8 @@ func PromptEntriesFor(manager types.SettingsManager) (PromptEntries, error) {
 }
 
 // AddPromptEntry adds an entry at the end unless the level already holds it.
-func AddPromptEntry(manager types.SettingsManager, entry PromptEntry) (PromptEntries, error) {
-	current, err := PromptEntriesFor(manager)
+func AddPromptEntry(reg *Registry, manager types.SettingsManager, entry PromptEntry) (PromptEntries, error) {
+	current, err := PromptEntriesFor(reg, manager)
 	if err != nil {
 		return PromptEntries{}, err
 	}
@@ -271,8 +271,8 @@ func AddPromptEntry(manager types.SettingsManager, entry PromptEntry) (PromptEnt
 }
 
 // RemovePromptEntry removes the entry at position, counted from 1 as orch settings prompt lists them.
-func RemovePromptEntry(manager types.SettingsManager, position int) (PromptEntries, error) {
-	current, err := PromptEntriesFor(manager)
+func RemovePromptEntry(reg *Registry, manager types.SettingsManager, position int) (PromptEntries, error) {
+	current, err := PromptEntriesFor(reg, manager)
 	if err != nil {
 		return PromptEntries{}, err
 	}
@@ -285,17 +285,17 @@ func RemovePromptEntry(manager types.SettingsManager, position int) (PromptEntri
 }
 
 // ClearPromptEntries drops every entry this level adds and makes a project level fall back to the global level.
-func ClearPromptEntries(ctx context.Context, manager types.SettingsManager) (PromptEntries, error) {
-	level, err := managedPromptLevel(manager)
+func ClearPromptEntries(reg *Registry, ctx context.Context, manager types.SettingsManager) (PromptEntries, error) {
+	level, err := managedPromptLevel(reg, manager)
 	if err != nil {
 		return PromptEntries{}, err
 	}
 	if level.file.PromptFileKind() == "named" {
-		if err := clearSettingsValue(ctx, manager, APPEND_SYSTEM_KEY); err != nil {
+		if err := clearSettingsValue(reg, ctx, manager, APPEND_SYSTEM_KEY); err != nil {
 			return PromptEntries{}, err
 		}
 	}
-	return writePromptEntries(defaultPromptFile(level.directory), []PromptEntry{})
+	return writePromptEntries(defaultPromptFile(reg, level.directory), []PromptEntry{})
 }
 
 func isPromptFile(file promptPath) bool {
@@ -304,7 +304,7 @@ func isPromptFile(file promptPath) bool {
 }
 
 // namePromptFile makes file this level's file, creating it empty if needed.
-func namePromptFile(ctx context.Context, manager types.SettingsManager, file promptPath) error {
+func namePromptFile(reg *Registry, ctx context.Context, manager types.SettingsManager, file promptPath) error {
 	if err := os.MkdirAll(filepath.Dir(string(file)), 0o777); err != nil {
 		return err
 	}
@@ -319,31 +319,31 @@ func namePromptFile(ctx context.Context, manager types.SettingsManager, file pro
 	if err != nil {
 		return err
 	}
-	return WriteSettingsValue(ctx, manager, APPEND_SYSTEM_KEY, value)
+	return WriteSettingsValue(reg, ctx, manager, APPEND_SYSTEM_KEY, value)
 }
 
 // writeAppendSystemPrompt writes a file path or one prompt entry, using the current directory as its base.
-func writeAppendSystemPrompt(ctx context.Context, manager types.SettingsManager, text string) error {
+func writeAppendSystemPrompt(reg *Registry, ctx context.Context, manager types.SettingsManager, text string) error {
 	base, err := os.Getwd()
 	if err != nil {
 		return err
 	}
-	return WriteAppendSystemPromptFrom(ctx, manager, text, base, os.Getenv)
+	return WriteAppendSystemPromptFrom(reg, ctx, manager, text, base, os.Getenv)
 }
 
 // WriteAppendSystemPromptFrom writes a file path or one prompt entry, resolving relative paths against base.
-func WriteAppendSystemPromptFrom(ctx context.Context, manager types.SettingsManager, text string, base string, getenv func(string) string) error {
+func WriteAppendSystemPromptFrom(reg *Registry, ctx context.Context, manager types.SettingsManager, text string, base string, getenv func(string) string) error {
 	if js.Trim(text) == "" {
 		return errors.New(APPEND_SYSTEM_KEY + " takes a file path or the text of one entry")
 	}
 	named := promptPathFrom(base, text, getenv)
 	if isPromptFile(named) {
-		return namePromptFile(ctx, manager, named)
+		return namePromptFile(reg, ctx, manager, named)
 	}
 	entry := PromptEntryFromText(text)
 	if entry == nil || strings.IndexFunc(string(*entry), js.IsSpace) < 0 {
 		return fmt.Errorf("%s: %s names no file. Give a file that exists, or the text of one entry.", APPEND_SYSTEM_KEY, js.Trim(text))
 	}
-	_, err := AddPromptEntry(manager, *entry)
+	_, err := AddPromptEntry(reg, manager, *entry)
 	return err
 }

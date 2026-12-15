@@ -86,7 +86,7 @@ func TestSettingsEditsNamesTheFileThatIsNotJSON(t *testing.T) {
 }
 
 func TestEditedKeyOfALeafNoRegisteredKeyHoldsIsTheLeaf(t *testing.T) {
-	if got := EditedKey("zzz_no_such_key.deeper"); got != "zzz_no_such_key.deeper" {
+	if got := EditedKey(testRegistry(t), "zzz_no_such_key.deeper"); got != "zzz_no_such_key.deeper" {
 		t.Fatalf("EditedKey = %q", got)
 	}
 }
@@ -99,7 +99,7 @@ func TestEditedKeysNamesEachKeyOnceInOrder(t *testing.T) {
 		{Kind: types.SettingsRepairDrop, Path: path("zzz_b.one")},
 	}
 	want := []string{"zzz_b.one", "zzz_a"}
-	if got := EditedKeys(edits); !reflect.DeepEqual(got, want) {
+	if got := EditedKeys(testRegistry(t), edits); !reflect.DeepEqual(got, want) {
 		t.Fatalf("EditedKeys = %v, want %v", got, want)
 	}
 }

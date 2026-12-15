@@ -19,7 +19,7 @@ func TestCmdWorkArgumentParity(t *testing.T) {
 			fake := clienttest.ServeAnswers(t, dir, func(string) clienttest.Reply {
 				return clienttest.Reply{Refused: true}
 			})
-			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(dir)}
+			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)}
 			var commandErr error
 			output := commandstest.Capture(&Stdout, func() {
 				commandErr = CmdWork(context.Background(), services, args)

@@ -27,10 +27,11 @@ func scriptKey(key string) Key {
 
 // layersOver is layers over one in-memory global settings file, each write made at once. It is what
 // the TypeScript layersOver of scripts/parity/settings/shell/driven.ts builds.
-func layersOver(text string) SettingsLayers {
+func layersOver(reg *settings.Registry, text string) SettingsLayers {
 	return SettingsLayers{
-		Global: settings.SettingsManagerOver(settings.InMemorySettingsStorage(&text, settingsFile)),
-		Save:   func(_ context.Context, write func() error) error { return write() },
+		Registry: reg,
+		Global:   settings.SettingsManagerOver(reg, settings.InMemorySettingsStorage(&text, settingsFile)),
+		Save:     func(_ context.Context, write func() error) error { return write() },
 		Prompts: func(context.Context, orchd.PromptChange) (wire.PromptEntriesResult, error) {
 			return wire.PromptEntriesResult{}, nil
 		},

@@ -30,7 +30,7 @@ func TestCmdSessionParity(t *testing.T) {
 					return clienttest.Reply{Refused: true}
 				}
 			})
-			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(dir)}
+			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)}
 			var err error
 			output := commandstest.Capture(&commands.Stdout, func() { err = CmdSession(t.Context(), services, args) })
 			var message *string

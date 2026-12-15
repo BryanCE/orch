@@ -22,8 +22,8 @@ func ViewDefectOf(defect types.SettingsDefect) ViewDefect {
 }
 
 // AutomaticSettingsRepair brings a settings.json this build cannot read forward to the current shape, keeping every key it can still read. Nil when the file reads clean, or holds a defect no repair can fix (bad JSON), which only a person or a full re-record can mend.
-func AutomaticSettingsRepair(manager types.SettingsManager) (*automaticRepair, error) {
-	defects, err := SettingsDefects(string(manager.File()))
+func AutomaticSettingsRepair(reg *Registry, manager types.SettingsManager) (*automaticRepair, error) {
+	defects, err := SettingsDefects(reg, string(manager.File()))
 	if err != nil {
 		return nil, err
 	}
@@ -49,7 +49,7 @@ func AutomaticSettingsRepair(manager types.SettingsManager) (*automaticRepair, e
 	return &automaticRepair{
 		Changes: changes,
 		Apply: func() error {
-			return ApplySettingsRepairs(context.Background(), manager, repairs)
+			return ApplySettingsRepairs(reg, context.Background(), manager, repairs)
 		},
 	}, nil
 }

@@ -23,7 +23,7 @@ func TestCmdReviewParity(t *testing.T) {
 				}
 				return clienttest.Reply{Result: `{"reviews":[]}`}
 			})
-			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(dir)}
+			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)}
 			previous := commands.Stdout
 			var output strings.Builder
 			commands.Stdout = &output

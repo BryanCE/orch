@@ -8,12 +8,16 @@ import (
 )
 
 func TestProjectDirectoryOf(t *testing.T) {
+	reg, err := settings.LoadRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
 	text := `{"schemaVersion":1,"runtime":"bun","enabled":{"adapters":[],"backends":[]}}`
-	install := settings.SettingsManagerOver(settings.InMemorySettingsStorage(&text, settings.ReportedSettingsPath("/tmp/orch/settings.json")))
+	install := settings.SettingsManagerOver(reg, settings.InMemorySettingsStorage(&text, settings.ReportedSettingsPath("/tmp/orch/settings.json")))
 	if got := ProjectDirectoryOf(install); got != nil {
 		t.Fatalf("global scope has no project, got %q", *got)
 	}
-	project, err := settings.ProjectSettingsManager("/work/p", install, func(file types.SettingsFilePath) settings.SettingsStorage {
+	project, err := settings.ProjectSettingsManager(reg, "/work/p", install, func(file types.SettingsFilePath) settings.SettingsStorage {
 		return settings.InMemorySettingsStorage(nil, file)
 	})
 	if err != nil {

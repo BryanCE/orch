@@ -72,25 +72,25 @@ func currentSettings(session *commands.SettingsSession) (types.OrchSettings, err
 }
 
 // hasRawSetting says whether settings.json itself holds a nested setting, so normalized defaults do not claim its provenance.
-func hasRawSetting(global types.SettingsManager, keys ...string) bool {
-	text := global.Text()
-	if text == nil {
-		return false
+func hasRawSetting(global types.SettingsManager, keys ...string) (bool, error) {
+	text, err := global.Text()
+	if err != nil || text == nil {
+		return false, err
 	}
 	level := json.RawMessage(*text)
 	for _, key := range keys {
 		var record map[string]json.RawMessage
 		// Absent or invalid: loadSettings already surfaced any real error before this ran.
 		if json.Unmarshal(level, &record) != nil {
-			return false
+			return false, nil
 		}
 		next, present := record[key]
 		if !present {
-			return false
+			return false, nil
 		}
 		level = next
 	}
-	return true
+	return true, nil
 }
 
 // save runs one write against the session's files and has orchd write them, or exits with the refusal.
@@ -118,9 +118,10 @@ func modelListRow(label, harness string, models []string, empty string) string {
 	return fmt.Sprintf("  %s%s\n", padUTF16(label+" ("+harness+")", 20), shown)
 }
 
-func nearestSettingKeys(key string) string {
-	keys := make([]string, len(settings.SETTINGS_REGISTRY))
-	for index, setting := range settings.SETTINGS_REGISTRY {
+func nearestSettingKeys(reg *settings.Registry, key string) string {
+	specs := reg.Specs()
+	keys := make([]string, len(specs))
+	for index, setting := range specs {
 		keys[index] = setting.Key
 	}
 	return strings.Join(settings.NearestKeys(key, keys, 3), ", ")
@@ -155,8 +156,8 @@ func SettingsEditorMode(args []string, isTTY bool) (shell.SaveModeKind, bool) {
 }
 
 // writableSpec is the registry entry for key, or an exit that names the nearest real keys.
-func writableSpec(key string) (types.SettingSpec, error) {
-	for _, setting := range settings.SETTINGS_REGISTRY {
+func writableSpec(reg *settings.Registry, key string) (types.SettingSpec, error) {
+	for _, setting := range reg.Specs() {
 		if setting.Key != key {
 			continue
 		}
@@ -165,7 +166,7 @@ func writableSpec(key string) (types.SettingSpec, error) {
 		}
 		return setting, nil
 	}
-	return types.SettingSpec{}, refusal.Die(fmt.Sprintf("Unknown setting %s. Nearest valid keys: %s.", quoted(key), nearestSettingKeys(key)))
+	return types.SettingSpec{}, refusal.Die(fmt.Sprintf("Unknown setting %s. Nearest valid keys: %s.", quoted(key), nearestSettingKeys(reg, key)))
 }
 
 // projectScopeOf is the project scope a manager writes, when it writes a project's file.
@@ -183,7 +184,7 @@ func projectScopeOf(manager types.SettingsManager) (types.ProjectSettingsScope, 
 func projectFileOf(session *commands.SettingsSession) (types.ProjectSettings, error) {
 	if session.Local != nil {
 		if scope, ok := projectScopeOf(session.Local); ok {
-			return settings.ManagedProjectSettings(session.Local, scope)
+			return settings.ManagedProjectSettings(session.Registry, session.Local, scope)
 		}
 	}
 	return settings.GlobalOnlySettings(session.Global)
@@ -208,12 +209,12 @@ func settingsTarget(session *commands.SettingsSession, spec types.SettingSpec, l
 }
 
 // allowTarget is the one key allow or disallow names: registered, writable, and not the allow list itself.
-func allowTarget(invocation cli.Invocation) (string, error) {
+func allowTarget(reg *settings.Registry, invocation cli.Invocation) (string, error) {
 	if len(invocation.Positional) != 1 {
 		return "", cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
 	}
 	key := invocation.Positional[0]
-	if _, err := writableSpec(key); err != nil {
+	if _, err := writableSpec(reg, key); err != nil {
 		return "", err
 	}
 	if refused := policy.GuardSettingRefusal(key); refused != nil {
@@ -228,7 +229,7 @@ func agentInput(current types.OrchSettings) policy.AgentSettingsInput {
 
 func writeAgentWritable(ctx context.Context, session *commands.SettingsSession, keys []string) error {
 	if err := save(ctx, session, func() error {
-		return settings.WriteRegisteredSetting(session.Global, policy.WritableSettingsKey, types.TextListValue(keys))
+		return session.Registry.WriteRegisteredSetting(session.Global, policy.WritableSettingsKey, types.TextListValue(keys))
 	}); err != nil {
 		return err
 	}
@@ -240,9 +241,9 @@ func writeAgentWritable(ctx context.Context, session *commands.SettingsSession, 
 	return nil
 }
 
-// settingsAllow is `orch settings allow <key>`: let an agent write that setting.
-func settingsAllow(ctx context.Context, session *commands.SettingsSession, invocation cli.Invocation) error {
-	key, err := allowTarget(invocation)
+// settingsAgentWritable is `orch settings allow|disallow <key>`: change gives the keys an agent may write after it.
+func settingsAgentWritable(ctx context.Context, session *commands.SettingsSession, invocation cli.Invocation, change func(policy.AgentSettingsInput, string) []string) error {
+	key, err := allowTarget(session.Registry, invocation)
 	if err != nil {
 		return err
 	}
@@ -250,20 +251,7 @@ func settingsAllow(ctx context.Context, session *commands.SettingsSession, invoc
 	if err != nil {
 		return err
 	}
-	return writeAgentWritable(ctx, session, policy.AllowAgentSetting(agentInput(current), key))
-}
-
-// settingsDisallow is `orch settings disallow <key>`: the human alone writes that setting again.
-func settingsDisallow(ctx context.Context, session *commands.SettingsSession, invocation cli.Invocation) error {
-	key, err := allowTarget(invocation)
-	if err != nil {
-		return err
-	}
-	current, err := currentSettings(session)
-	if err != nil {
-		return err
-	}
-	return writeAgentWritable(ctx, session, policy.DisallowAgentSetting(agentInput(current), key))
+	return writeAgentWritable(ctx, session, change(agentInput(current), key))
 }
 
 // writeScopeOf is the writable key a set or a clear names, and the file it lands in, labelled.
@@ -275,7 +263,7 @@ type writeScopeOf struct {
 
 // writeScope finds the writable key a set or a clear names, and the file it lands in, labelled. orchd rules on who may write it.
 func writeScope(session *commands.SettingsSession, key string, local bool) (writeScopeOf, error) {
-	spec, err := writableSpec(key)
+	spec, err := writableSpec(session.Registry, key)
 	if err != nil {
 		return writeScopeOf{}, err
 	}
@@ -316,7 +304,7 @@ func setSingleSetting(ctx context.Context, services types.DaemonClient, session 
 		return refusal.Die(fmt.Sprintf("%s: %s.", key, parsed.Reason))
 	}
 	if err := save(ctx, session, func() error {
-		return settings.WriteRegisteredSetting(scope.target, key, parsed.Value)
+		return session.Registry.WriteRegisteredSetting(scope.target, key, parsed.Value)
 	}); err != nil {
 		return err
 	}
@@ -342,7 +330,7 @@ func clearSingleSetting(ctx context.Context, services types.DaemonClient, sessio
 		return err
 	}
 	if err := save(ctx, session, func() error {
-		return settings.ClearRegisteredSetting(scope.target, key)
+		return session.Registry.ClearRegisteredSetting(scope.target, key)
 	}); err != nil {
 		return err
 	}
@@ -357,13 +345,13 @@ func switchDefault(ctx context.Context, session *commands.SettingsSession, key, 
 			if err != nil {
 				return err
 			}
-			return settings.WriteRegisteredSetting(session.Global, "defaults.adapter", types.ChoiceValue(checked))
+			return session.Registry.WriteRegisteredSetting(session.Global, "defaults.adapter", types.ChoiceValue(checked))
 		}
 		checked, err := composition.ValidateSetupFlag(key, value, idStrings(orchd.BackendIdValues))
 		if err != nil {
 			return err
 		}
-		return settings.WriteRegisteredSetting(session.Global, "defaults.backend", types.ChoiceValue(checked))
+		return session.Registry.WriteRegisteredSetting(session.Global, "defaults.backend", types.ChoiceValue(checked))
 	}); err != nil {
 		return err
 	}
@@ -419,7 +407,7 @@ func settingsModels(ctx context.Context, services types.Services, prompter setup
 		return nil
 	}
 	if err := save(ctx, session, func() error {
-		return composition.RecordHarnessModels(ctx, session.Global, current, chosen.HarnessModelChoices)
+		return composition.RecordHarnessModels(ctx, session.Registry, session.Global, current, chosen.HarnessModelChoices)
 	}); err != nil {
 		return err
 	}
@@ -504,16 +492,16 @@ func writeSkillsSettings(ctx context.Context, session *commands.SettingsSession,
 		wanted = *flags.install
 	}
 	if err := save(ctx, session, func() error {
-		if err := settings.WriteRegisteredSetting(session.Global, "skills.install", types.BooleanValue(wanted)); err != nil {
+		if err := session.Registry.WriteRegisteredSetting(session.Global, "skills.install", types.BooleanValue(wanted)); err != nil {
 			return err
 		}
 		if flags.storeFlag != nil {
-			if err := settings.WriteRegisteredSetting(session.Global, "skills.store", types.TextValue(js.Trim(*flags.storeFlag))); err != nil {
+			if err := session.Registry.WriteRegisteredSetting(session.Global, "skills.store", types.TextValue(js.Trim(*flags.storeFlag))); err != nil {
 				return err
 			}
 		}
 		if flags.link != nil {
-			return settings.WriteRegisteredSetting(session.Global, "skills.link", types.MultiValue(flags.link))
+			return session.Registry.WriteRegisteredSetting(session.Global, "skills.link", types.MultiValue(flags.link))
 		}
 		return nil
 	}); err != nil {
@@ -769,7 +757,7 @@ func addNotifyEntry(ctx context.Context, services types.Services, session *comma
 	if !replaced {
 		merged = append(merged, replacement)
 	}
-	if err := WriteNotifyEntryEdit(ctx, session, session.Global, merged, false); err != nil {
+	if err := WriteNotifyEntryEdit(ctx, session.Registry, session, session.Global, merged, false); err != nil {
 		return err
 	}
 	commands.Print(fmt.Sprintf("notify  %s%s\n\n", session.Global.File(), onHost(session)))
@@ -784,12 +772,12 @@ func addNotifyEntry(ctx context.Context, services types.Services, session *comma
 }
 
 // WriteNotifyEntryEdit persists notifier entries for settings verbs and first-time setup.
-func WriteNotifyEntryEdit(ctx context.Context, session *commands.SettingsSession, manager types.SettingsManager, entries []types.NotifyEntry, upsert bool) error {
+func WriteNotifyEntryEdit(ctx context.Context, reg *settings.Registry, session *commands.SettingsSession, manager types.SettingsManager, entries []types.NotifyEntry, upsert bool) error {
 	write := func() error {
 		if upsert {
-			return settings.WriteSettingsNotify(ctx, manager, entries)
+			return settings.WriteSettingsNotify(reg, ctx, manager, entries)
 		}
-		return settings.WriteNotifyEntries(ctx, manager, entries)
+		return settings.WriteNotifyEntries(reg, ctx, manager, entries)
 	}
 	if session == nil {
 		return write()
@@ -837,7 +825,7 @@ func removeNotifyEntry(ctx context.Context, session *commands.SettingsSession, i
 		}
 		return refusal.Die(fmt.Sprintf("No \"%s\" notify sink is configured. Configured: %s.", id, listed))
 	}
-	if err := WriteNotifyEntryEdit(ctx, session, session.Global, kept, false); err != nil {
+	if err := WriteNotifyEntryEdit(ctx, session.Registry, session, session.Global, kept, false); err != nil {
 		return err
 	}
 	commands.Print(fmt.Sprintf("removed notify sink %s from %s%s\n", id, session.Global.File(), onHost(session)))
@@ -1014,9 +1002,10 @@ func launchSettingsEditor(ctx context.Context, services types.Services, session 
 		}
 	}
 	layers := shell.SettingsLayers{
-		Global:  session.Global,
-		Project: session.Local,
-		Save:    session.Save,
+		Registry: session.Registry,
+		Global:   session.Global,
+		Project:  session.Local,
+		Save:     session.Save,
 		Prompts: func(ctx context.Context, change orchd.PromptChange) (wire.PromptEntriesResult, error) {
 			if session.Host != nil {
 				// A file path on this machine means nothing on another host.
@@ -1091,7 +1080,7 @@ func projectHasValue(values map[string]json.RawMessage, path []string) bool {
 	return found
 }
 
-func collectSettingsProvenance(session *commands.SettingsSession, current types.OrchSettings, project types.ProjectSettings) []provenanceRow {
+func collectSettingsProvenance(session *commands.SettingsSession, current types.OrchSettings, project types.ProjectSettings) ([]provenanceRow, error) {
 	// One model row per installed harness: each names models in its own vocabulary,
 	// so there is no single "the model" to report.
 	modelRows := make([]provenanceRow, 0, len(current.Enabled.Adapters))
@@ -1110,10 +1099,16 @@ func collectSettingsProvenance(session *commands.SettingsSession, current types.
 	// is the single source of truth for a setting, and
 	// that includes whether the CLI shows it at all and what it is called. A setting
 	// nobody can print is a setting nobody can find.
-	for _, spec := range settings.SETTINGS_REGISTRY {
-		value := spec.Read(current)
+	for _, spec := range session.Registry.Specs() {
+		value, err := spec.Read(current)
+		if err != nil {
+			return nil, err
+		}
 		path := strings.Split(spec.Key, ".")
-		installed := hasRawSetting(session.Global, path...)
+		installed, err := hasRawSetting(session.Global, path...)
+		if err != nil {
+			return nil, err
+		}
 		inProject := false
 		if project.Values != nil {
 			inProject = projectHasValue(project.Values, path)
@@ -1127,7 +1122,7 @@ func collectSettingsProvenance(session *commands.SettingsSession, current types.
 		display := settings.DisplaySetting(value, spec.Type)
 		provenance = append(provenance, provenanceRow{Key: spec.Key, Value: value, Source: source, Display: display, AgentWritable: policy.AgentMayWriteSetting(agentInput(current), spec.Key)})
 	}
-	return append(provenance, modelRows...)
+	return append(provenance, modelRows...), nil
 }
 
 // agentColumn is the last table column: who may write the row. Blank is the human alone.
@@ -1244,7 +1239,11 @@ func settingsRoot(ctx context.Context, services types.DaemonClient, session *com
 		return err
 	}
 	provenance := []provenanceRow{}
-	for _, row := range collectSettingsProvenance(session, current, project) {
+	collected, err := collectSettingsProvenance(session, current, project)
+	if err != nil {
+		return err
+	}
+	for _, row := range collected {
 		if !local || row.Source == types.SettingSourceProject {
 			provenance = append(provenance, row)
 		}
@@ -1261,7 +1260,7 @@ func settingsRoot(ctx context.Context, services types.DaemonClient, session *com
 }
 
 // CmdSettings is `orch settings` and every subcommand under it, then each harness file the settings build is brought in step.
-func CmdSettings(ctx context.Context, services types.Services, args []string, runner run.Runner, prompter setup.Prompter) error {
+func CmdSettings(ctx context.Context, reg *settings.Registry, services types.Services, args []string, runner run.Runner, prompter setup.Prompter) error {
 	mode, editing := SettingsEditorMode(args, util.IsTerminal(os.Stdin))
 	invocation, err := commands.ParseCommand("settings", args)
 	if err != nil {
@@ -1276,7 +1275,7 @@ func CmdSettings(ctx context.Context, services types.Services, args []string, ru
 		directory = commands.ProjectDirectoryOf(services.Settings)
 	}
 	client := settingsDaemon(services)
-	opened, err := commands.OpenSettingsSession(ctx, client, host, directory)
+	opened, err := commands.OpenSettingsSession(ctx, reg, client, host, directory)
 	if err != nil {
 		return refusal.Die(util.ErrorMessage(err))
 	}
@@ -1300,9 +1299,9 @@ func CmdSettings(ctx context.Context, services types.Services, args []string, ru
 	case "prompt":
 		return settingsPrompt(ctx, client, session, invocation)
 	case "allow":
-		return settingsAllow(ctx, session, invocation)
+		return settingsAgentWritable(ctx, session, invocation, policy.AllowAgentSetting)
 	case "disallow":
-		return settingsDisallow(ctx, session, invocation)
+		return settingsAgentWritable(ctx, session, invocation, policy.DisallowAgentSetting)
 	}
 	return settingsRoot(ctx, client, session, invocation)
 }
@@ -1361,8 +1360,8 @@ func clearThinkingOverride(ctx context.Context, session *commands.SettingsSessio
 }
 
 // defaultThinking is the thinking level the settings default to.
-func defaultThinking() string {
-	encoded, err := json.Marshal(settings.SettingsDefaults())
+func defaultThinking(reg *settings.Registry) string {
+	encoded, err := json.Marshal(reg.Defaults())
 	if err != nil {
 		return ""
 	}
@@ -1385,7 +1384,7 @@ func printThinking(session *commands.SettingsSession) error {
 	}
 	level := string(current.Defaults.Thinking)
 	if level == "" {
-		level = defaultThinking()
+		level = defaultThinking(session.Registry)
 	}
 	commands.Print(fmt.Sprintf("thinking  %s\n", level))
 	for _, harness := range slices.Sorted(maps.Keys(current.Defaults.ThinkingByHarness)) {
@@ -1430,7 +1429,7 @@ func thinkingOverrides(byHarness map[types.AdapterId]types.ThinkingLevel) types.
 
 func writeThinking(ctx context.Context, session *commands.SettingsSession, key string, value types.SettingValue, output string) error {
 	if err := save(ctx, session, func() error {
-		return settings.WriteRegisteredSetting(session.Global, key, value)
+		return session.Registry.WriteRegisteredSetting(session.Global, key, value)
 	}); err != nil {
 		return err
 	}

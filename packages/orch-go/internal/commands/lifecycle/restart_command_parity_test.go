@@ -34,7 +34,7 @@ func TestCmdRestartParity(t *testing.T) {
 					return clienttest.Reply{Refused: true}
 				}
 			})
-			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(dir)}
+			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)}
 			var err error
 			commands.ExitCode = 0
 			output := commandstest.Capture(&commands.Stdout, func() { err = CmdRestart(t.Context(), services, args) })

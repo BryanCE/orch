@@ -39,8 +39,12 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	reg, err := settings.LoadRegistry()
+	if err != nil {
+		return err
+	}
 	settingsFile := string(settings.SettingsPath(string(orchDir)))
-	root, err := settings.ReadSettingsFile(settingsFile)
+	root, err := settings.ReadSettingsFile(reg, settingsFile)
 	if err != nil {
 		return err
 	}

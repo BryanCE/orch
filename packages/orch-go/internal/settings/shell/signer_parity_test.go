@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -17,7 +18,11 @@ func TestSettingsShellSignerParity(t *testing.T) {
 			shown := parity.Arg[string](t, call, 0)
 			fails := parity.Arg[bool](t, call, 1)
 			keys := parity.Arg[[]string](t, call, 2)
-			layers := layersOver(base)
+			reg, err := settings.LoadRegistry()
+			if err != nil {
+				t.Fatal(err)
+			}
+			layers := layersOver(reg, base)
 			set := []types.SigningChoice{}
 			layers.Signer = &SignerRow{
 				Shown: SignerChoice(shown),

@@ -92,7 +92,7 @@ func TestReceiveResponseReportsAClosedConnection(t *testing.T) {
 func TestSubscribeEventsKeepsTryingAnAbsentDaemonUntilClosed(t *testing.T) {
 	dir := isolatedOrchDir(t)
 	base, limit := int64(5), int64(20)
-	subscription := SubscribeEvents(context.Background(), dir, SubscribeOptions{TimeoutMs: 100, ReconnectBaseMs: &base, ReconnectCapMs: &limit},
+	subscription := SubscribeEvents(context.Background(), dir, SubscribeOptions{TimeoutMs: 100, ReconnectBaseMs: base, ReconnectCapMs: limit},
 		func(types.NotifyEvent, int64) { t.Error("an event came from an absent daemon") },
 		func(string) { t.Error("an absent daemon refused") })
 	time.Sleep(60 * time.Millisecond)

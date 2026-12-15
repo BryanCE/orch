@@ -23,7 +23,7 @@ func TestReadFleetParity(t *testing.T) {
 				}
 				return clienttest.Reply{Result: `{"entities":[],"presence":[],"views":[{"id":"agent-a","name":"agent-a","label":null,"harnessId":"pi","createdAt":1,"kind":"agent","spawnedBy":null,"spawnedByName":null,"rootAgentId":"agent-a","heldBy":null,"environment":{"plexer":null,"handle":null,"space":null,"worktree":null,"branch":null,"worktreeBase":null,"worktreeProvider":null,"host":{"id":"host-local","name":"local","os":"linux"},"cwd":"/"},"tuning":{"model":null,"thinking":null},"form":null,"endedAt":null}]}`}
 			})
-			services := types.DaemonClient{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(dir)}
+			services := types.DaemonClient{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)}
 			result, err := ReadFleet(t.Context(), services, scenario == "empty")
 			if err != nil {
 				parity.Same(t, call, map[string]string{"error": err.Error()})

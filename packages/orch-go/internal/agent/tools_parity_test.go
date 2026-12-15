@@ -11,8 +11,12 @@ import (
 )
 
 func TestAgentToolsParity(t *testing.T) {
+	reg, err := settings.LoadRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
 	settingsText := `{"schemaVersion":1,"runtime":"bun","enabled":{"adapters":["pi"],"backends":[]},"defaults":{"adapter":"pi"},"fleet":{"worker_peer_tools":false}}`
-	settingsManager := settings.InMemorySettingsManager(&settingsText, types.SettingsFilePath("/work/project/settings.json"))
+	settingsManager := settings.InMemorySettingsManager(reg, &settingsText, types.SettingsFilePath("/work/project/settings.json"))
 	for _, call := range parity.Calls(t, "scripts/parity/agent/tools.ts") {
 		harness := newAgentToolsHarness()
 		identity := types.HarnessIdentity{AgentID: "pi", SettleEvent: "agent_settled"}

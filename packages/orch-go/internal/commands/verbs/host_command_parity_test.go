@@ -9,6 +9,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client/clienttest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -20,9 +21,12 @@ func TestCmdHostParity(t *testing.T) {
 			fake := clienttest.ServeAnswers(t, dir, func(string) clienttest.Reply {
 				return clienttest.Reply{Refused: true}
 			})
-			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(dir), Now: func() time.Time { return time.UnixMilli(0) }}
-			var err error
-			output := commandstest.Capture(&commands.Stdout, func() { err = CmdHost(t.Context(), services, args) })
+			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir), Now: func() time.Time { return time.UnixMilli(0) }}
+			reg, err := settings.LoadRegistry()
+			if err != nil {
+				t.Fatal(err)
+			}
+			output := commandstest.Capture(&commands.Stdout, func() { err = CmdHost(t.Context(), reg, services, args) })
 			var message *string
 			if err != nil {
 				text := err.Error()

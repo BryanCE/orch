@@ -20,36 +20,37 @@ func TestSettingsWriteParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/settings/write.ts") {
 		t.Run(call.Fn, func(t *testing.T) {
 			base := parity.Arg[string](t, call, 0)
-			manager := InMemorySettingsManager(&base, parityWriteFile)
+			reg := testRegistry(t)
+			manager := InMemorySettingsManager(reg, &base, parityWriteFile)
 			ctx := context.Background()
 			var err error
 			switch call.Fn {
 			case "WriteSettingsAllowedModels":
-				err = WriteSettingsAllowedModels(ctx, manager, parity.Arg[map[types.AdapterId][]string](t, call, 1))
+				err = WriteSettingsAllowedModels(reg, ctx, manager, parity.Arg[map[types.AdapterId][]string](t, call, 1))
 			case "WriteSettingsPreferredModels":
-				err = WriteSettingsPreferredModels(ctx, manager, parity.Arg[map[types.AdapterId][]string](t, call, 1))
+				err = WriteSettingsPreferredModels(reg, ctx, manager, parity.Arg[map[types.AdapterId][]string](t, call, 1))
 			case "WriteSettingsValue":
-				err = WriteSettingsValue(ctx, manager, parity.Arg[string](t, call, 1), parity.Arg[orchd.JsonValue](t, call, 2))
+				err = WriteSettingsValue(reg, ctx, manager, parity.Arg[string](t, call, 1), parity.Arg[orchd.JsonValue](t, call, 2))
 			case "ApplySettingsRepairs":
-				err = ApplySettingsRepairs(ctx, manager, parity.Arg[[]types.SettingsRepair](t, call, 1))
+				err = ApplySettingsRepairs(reg, ctx, manager, parity.Arg[[]types.SettingsRepair](t, call, 1))
 			case "ClearSettingsValue":
-				err = clearSettingsValue(ctx, manager, parity.Arg[string](t, call, 1))
+				err = clearSettingsValue(reg, ctx, manager, parity.Arg[string](t, call, 1))
 			case "WriteSettingsRuntime":
-				err = WriteSettingsRuntime(ctx, manager, parity.Arg[runtime.OrchRuntime](t, call, 1))
+				err = WriteSettingsRuntime(reg, ctx, manager, parity.Arg[runtime.OrchRuntime](t, call, 1))
 			case "WriteSettingsDefault":
-				err = WriteSettingsDefault(ctx, manager, parity.Arg[string](t, call, 1), parity.Arg[string](t, call, 2))
+				err = WriteSettingsDefault(reg, ctx, manager, parity.Arg[string](t, call, 1), parity.Arg[string](t, call, 2))
 			case "WriteSettingsModels":
-				err = WriteSettingsModels(ctx, manager, parity.Arg[map[types.AdapterId]string](t, call, 1))
+				err = WriteSettingsModels(reg, ctx, manager, parity.Arg[map[types.AdapterId]string](t, call, 1))
 			case "WriteSettingsThinking":
-				err = writeSettingsThinking(ctx, manager, parity.Arg[thinkingUpdate](t, call, 1))
+				err = writeSettingsThinking(reg, ctx, manager, parity.Arg[thinkingUpdate](t, call, 1))
 			case "WriteSettingsSkills":
-				err = WriteSettingsSkills(ctx, manager, parity.Arg[SkillsUpdate](t, call, 1))
+				err = WriteSettingsSkills(reg, ctx, manager, parity.Arg[SkillsUpdate](t, call, 1))
 			case "WriteSettingsEnabled":
-				err = WriteSettingsEnabled(ctx, manager, parity.Arg[SettingsEnabled](t, call, 1))
+				err = WriteSettingsEnabled(reg, ctx, manager, parity.Arg[SettingsEnabled](t, call, 1))
 			case "WriteSettingsFullTree":
-				err = WriteSettingsFullTree(ctx, manager)
+				err = WriteSettingsFullTree(reg, ctx, manager)
 			case "WriteSettingsNotify":
-				err = WriteSettingsNotify(ctx, manager, parity.Arg[[]types.NotifyEntry](t, call, 1))
+				err = WriteSettingsNotify(reg, ctx, manager, parity.Arg[[]types.NotifyEntry](t, call, 1))
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}
@@ -57,7 +58,11 @@ func TestSettingsWriteParity(t *testing.T) {
 				parity.Same(t, call, err)
 				return
 			}
-			text := manager.Text()
+			text, err := manager.Text()
+			if err != nil {
+				parity.Same(t, call, err)
+				return
+			}
 			if text == nil {
 				parity.Same(t, call, json.RawMessage("null"))
 				return

@@ -13,6 +13,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -24,6 +25,8 @@ type DaemonState struct {
 	Boot      Boot
 	Services  types.DaemonServices
 	Directory types.OrchDir
+	// Registry declares the settings orchd serves.
+	Registry *settings.Registry
 	// Clock is the one time source of this orchd. StartDaemon sets it; every site reads it from here.
 	Clock func() time.Time
 	// Store is the store connection orchd holds for its whole life. The TypeScript side finds it

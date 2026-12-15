@@ -18,12 +18,16 @@ func TestSettingsSessionParity(t *testing.T) {
 				kind := parity.Arg[string](t, call, 0)
 				directory := parity.Arg[string](t, call, 1)
 				text := `{"schemaVersion":1,"runtime":"bun","enabled":{"adapters":["pi"],"backends":[]},"defaults":{"adapter":"pi"}}`
-				global := settings.InMemorySettingsManager(&text, settings.ReportedSettingsPath("/tmp/orch/settings.json"))
+				reg, err := settings.LoadRegistry()
+				if err != nil {
+					t.Fatal(err)
+				}
+				global := settings.InMemorySettingsManager(reg, &text, settings.ReportedSettingsPath("/tmp/orch/settings.json"))
 				var manager types.SettingsManager = global
 				switch kind {
 				case "global":
 				case "project":
-					project, err := settings.ProjectSettingsManager(directory, global, func(file types.SettingsFilePath) settings.SettingsStorage {
+					project, err := settings.ProjectSettingsManager(reg, directory, global, func(file types.SettingsFilePath) settings.SettingsStorage {
 						return settings.InMemorySettingsStorage(nil, file)
 					})
 					if err != nil {
@@ -31,7 +35,7 @@ func TestSettingsSessionParity(t *testing.T) {
 					}
 					manager = project
 				case "view":
-					manager = settings.ProjectViewSettingsManager(directory, global)
+					manager = settings.ProjectViewSettingsManager(reg, directory, global)
 				default:
 					t.Fatalf("unknown scope kind %q", kind)
 				}

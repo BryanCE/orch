@@ -94,7 +94,7 @@ func runHandlerScenario(t *testing.T, global map[string]any, run func(handlerSce
 		t.Fatal(err)
 	}
 	scene.writeGlobal(global)
-	scene.handler = CreateSettingsHandler(FileSettingsManager(types.OrchDir(orchDir)), func(string) {})
+	scene.handler = CreateSettingsHandler(testRegistry(t), FileSettingsManager(testRegistry(t), types.OrchDir(orchDir)), func(string) {})
 	defer scene.handler.Stop()
 	return run(scene)
 }

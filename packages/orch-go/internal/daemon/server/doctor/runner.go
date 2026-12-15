@@ -46,8 +46,8 @@ func runnerPlain(check func() types.CheckResult) func() (types.CheckResult, erro
 }
 
 // settingsDependent runs a check that needs settings.json readable: a file with unreadable keys skips it.
-func settingsDependent(orchDir types.OrchDir, current *types.OrchSettings, id string, label string, check func(current *types.OrchSettings) (types.CheckResult, error)) types.CheckResult {
-	defects, err := orchsettings.SettingsDefects(string(orchsettings.SettingsPath(string(orchDir))))
+func settingsDependent(reg *orchsettings.Registry, orchDir types.OrchDir, current *types.OrchSettings, id string, label string, check func(current *types.OrchSettings) (types.CheckResult, error)) types.CheckResult {
+	defects, err := orchsettings.SettingsDefects(reg, string(orchsettings.SettingsPath(string(orchDir))))
 	if err != nil {
 		return runnerFailure(id, label, util.ErrorMessage(err))
 	}
@@ -162,9 +162,11 @@ func checkLivePair(backends *registry.Registry, orchDir types.OrchDir, book *pre
 
 // DoctorContext is what orchd runs doctor with: its own services, and the transport its server answers on.
 type DoctorContext struct {
-	OrchDir types.OrchDir
-	Logger  types.Logger
-	Models  types.ModelCatalogue
+	// settingsRegistry declares the settings doctor checks.
+	settingsRegistry *orchsettings.Registry
+	OrchDir          types.OrchDir
+	Logger           types.Logger
+	Models           types.ModelCatalogue
 	// SettingsFor is the settings orchd holds: the project file of directory over the global file.
 	// Nil: the global file alone.
 	SettingsFor func(directory *string) (types.ProjectSettings, error)
@@ -355,7 +357,9 @@ func RunDoctor(ctx context.Context, liveness *processplace.Liveness, services Do
 		tail = append(tail, func() types.CheckResult { return isolated(id, label, check) })
 	}
 	addSettingsDependent := func(settings *types.OrchSettings, id string, label string, check func(current *types.OrchSettings) (types.CheckResult, error)) {
-		tail = append(tail, func() types.CheckResult { return settingsDependent(orchDir, settings, id, label, check) })
+		tail = append(tail, func() types.CheckResult {
+			return settingsDependent(services.settingsRegistry, orchDir, settings, id, label, check)
+		})
 	}
 	add("backend-environments", "Backend environments", runnerPlain(func() types.CheckResult {
 		return describeBackendEnvironments(ctx, services.Backends, read.enabledBackends, read.configuredBackend)
@@ -373,7 +377,9 @@ func RunDoctor(ctx context.Context, liveness *processplace.Liveness, services Do
 		return CheckExtensionStaleness(ctx, orchDir, services.Presence, services.PackageRoot, services.BundlePath)
 	})
 	add("help-docs", "Help docs", runnerPlain(func() types.CheckResult { return CheckHelpDocs(services.PackageRoot, services.CommandNames) }))
-	add("settings", "Settings validity", runnerPlain(func() types.CheckResult { return withLoadError(checkSettingsFile(ctx, orchDir), read.loadErr) }))
+	add("settings", "Settings validity", runnerPlain(func() types.CheckResult {
+		return withLoadError(checkSettingsFile(ctx, services.settingsRegistry, orchDir), read.loadErr)
+	}))
 	add("project-settings", "Project settings", runnerPlain(func() types.CheckResult { return CheckProjectSettings(ctx, projectFile) }))
 	add("runtime", "Declared runtime", runnerPlain(func() types.CheckResult {
 		if current == nil {

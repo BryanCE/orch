@@ -10,10 +10,10 @@ import (
 )
 
 func TestRegistryIsDisplayOrdered(t *testing.T) {
-	if len(SETTINGS_REGISTRY) == 0 {
+	if len(testRegistry(t).Specs()) == 0 {
 		t.Fatal("registry is empty")
 	}
-	first := SETTINGS_REGISTRY[0]
+	first := testRegistry(t).Specs()[0]
 	if first.Key != "runtime" || first.Group != "runtime" {
 		t.Fatalf("first setting = %q in group %q, want runtime", first.Key, first.Group)
 	}
@@ -28,7 +28,7 @@ func TestRegistryDeclaresNamedKinds(t *testing.T) {
 		"notify":                    types.SettingKindSinks,
 	}
 	for key, want := range cases {
-		spec, err := RegisteredSetting(key)
+		spec, err := testRegistry(t).RegisteredSetting(key)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -39,30 +39,30 @@ func TestRegistryDeclaresNamedKinds(t *testing.T) {
 }
 
 func TestRuntimeIsReadOnly(t *testing.T) {
-	spec, err := RegisteredSetting("runtime")
+	spec, err := testRegistry(t).RegisteredSetting("runtime")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if spec.Write != nil || spec.Clear != nil {
 		t.Fatal("runtime must declare no write and no clear")
 	}
-	if err := WriteRegisteredSetting(nil, "runtime", types.TextValue("node")); err == nil || err.Error() != "runtime is read-only" {
+	if err := testRegistry(t).WriteRegisteredSetting(nil, "runtime", types.TextValue("node")); err == nil || err.Error() != "runtime is read-only" {
 		t.Fatalf("write error = %v, want runtime is read-only", err)
 	}
 }
 
 func TestUnknownSettingIsRefused(t *testing.T) {
-	_, err := RegisteredSetting("nope")
+	_, err := testRegistry(t).RegisteredSetting("nope")
 	if err == nil || err.Error() != `unknown setting "nope"` {
 		t.Fatalf("error = %v, want unknown setting", err)
 	}
 }
 
 func TestNotifyEntryNamesItsSinkAndField(t *testing.T) {
-	if _, err := notifyEntry(treeOf(t, `{"id":"webhook"}`)); err == nil || err.Error() != "the webhook sink needs a url" {
+	if _, err := testRegistry(t).notifyEntry(treeOf(t, `{"id":"webhook"}`)); err == nil || err.Error() != "the webhook sink needs a url" {
 		t.Fatalf("webhook without url: error = %v", err)
 	}
-	if _, err := notifyEntry(treeOf(t, `{"id":"bogus"}`)); err == nil || !strings.HasPrefix(err.Error(), `unknown notify sink "bogus"`) {
+	if _, err := testRegistry(t).notifyEntry(treeOf(t, `{"id":"bogus"}`)); err == nil || !strings.HasPrefix(err.Error(), `unknown notify sink "bogus"`) {
 		t.Fatalf("unknown sink: error = %v", err)
 	}
 }
@@ -80,7 +80,7 @@ func TestNumberKindTakesExclusiveMinimumAsWholeFloor(t *testing.T) {
 }
 
 func TestAllowListRefusesReadOnlySettings(t *testing.T) {
-	if err := writeAgentWritableSettings(context.Background(), nil, treeOf(t, `["runtime"]`)); err == nil {
+	if err := testRegistry(t).writeAgentWritableSettings(context.Background(), nil, treeOf(t, `["runtime"]`)); err == nil {
 		t.Fatal("allowing a read-only setting must fail")
 	}
 }
@@ -90,14 +90,14 @@ func TestRegistryParity(t *testing.T) {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {
 			case "settingsHelp":
-				helps := make([][2]string, len(SETTINGS_REGISTRY))
-				for i, spec := range SETTINGS_REGISTRY {
+				helps := make([][2]string, len(testRegistry(t).Specs()))
+				for i, spec := range testRegistry(t).Specs() {
 					helps[i] = [2]string{spec.Key, spec.Help}
 				}
 				parity.Same(t, call, helps)
 			case "registeredSetting":
 				key := parity.Arg[string](t, call, 0)
-				spec, err := RegisteredSetting(key)
+				spec, err := testRegistry(t).RegisteredSetting(key)
 				if err != nil {
 					parity.Same(t, call, map[string]string{"error": err.Error()})
 					return
@@ -108,4 +108,14 @@ func TestRegistryParity(t *testing.T) {
 			}
 		})
 	}
+}
+
+// testRegistry is the registry a test declares settings through.
+func testRegistry(t testing.TB) *Registry {
+	t.Helper()
+	reg, err := LoadRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return reg
 }

@@ -8,6 +8,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client/clienttest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -35,9 +36,12 @@ func TestCmdCouncilParity(t *testing.T) {
 				}
 				return clienttest.Reply{Result: result}
 			})
-			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(dir)}
-			var err error
-			output := commandstest.Capture(&commands.Stdout, func() { err = cmdCouncil(t.Context(), services, args) })
+			reg, err := settings.LoadRegistry()
+			if err != nil {
+				t.Fatal(err)
+			}
+			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)}
+			output := commandstest.Capture(&commands.Stdout, func() { err = cmdCouncil(t.Context(), reg, services, args) })
 			var message *string
 			if err != nil {
 				text := err.Error()

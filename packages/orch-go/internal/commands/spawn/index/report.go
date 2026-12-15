@@ -156,8 +156,8 @@ func WriteNotes(notes []string) {
 // without orchd are UNMANAGED: no message, model pin, or result reaches them, and printing "Spawned N
 // agent(s)" over that silence is what sent an operator dispatching into a fleet that answered nothing.
 // It returns an empty string when orchd answers.
-func reportControlPlaneOutage(ctx context.Context, orchDir types.OrchDir, logger types.Logger, placementCount int) (string, error) {
-	found, err := client.DaemonOutage(ctx, os.Getenv, orchDir)
+func reportControlPlaneOutage(ctx context.Context, source client.TimeoutsSource, orchDir types.OrchDir, logger types.Logger, placementCount int) (string, error) {
+	found, err := client.DaemonOutage(ctx, source, os.Getenv, orchDir)
 	if err != nil {
 		return "", err
 	}
@@ -278,7 +278,7 @@ func reportSpawnResults(ctx context.Context, services types.DaemonClient, self c
 	}
 	outage := ""
 	if len(warnings) > 0 {
-		outage, err = reportControlPlaneOutage(ctx, services.OrchDir, logger, len(created))
+		outage, err = reportControlPlaneOutage(ctx, services.Settings, services.OrchDir, logger, len(created))
 		if err != nil {
 			return err
 		}

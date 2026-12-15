@@ -59,47 +59,50 @@ func issuePathKey(path []schema.PathStep) string {
 }
 
 // SettingsDefectsIn is what this build cannot read in a settings file's text, nil for no file.
-func SettingsDefectsIn(text *string) []types.SettingsDefect {
+func SettingsDefectsIn(reg *Registry, text *string) ([]types.SettingsDefect, error) {
 	raw := rawSettingsOf(text)
 	if !raw.found {
-		return []types.SettingsDefect{}
+		return []types.SettingsDefect{}, nil
 	}
 	if raw.broken != nil {
-		return []types.SettingsDefect{{Path: "", Problem: "not valid JSON: " + *raw.broken}}
+		return []types.SettingsDefect{{Path: "", Problem: "not valid JSON: " + *raw.broken}}, nil
 	}
-	check := CheckSettingsKeys(raw.parsed)
+	check, err := CheckSettingsKeys(reg, raw.parsed)
+	if err != nil {
+		return nil, err
+	}
 	defects := make([]types.SettingsDefect, 0, len(check.Typos)+len(check.Result.Issues))
 	for _, typo := range check.Typos {
 		meant := typo.Meant
 		defects = append(defects, types.SettingsDefect{Path: strings.Join(typo.Key.At, "."), Value: typo.Key.Value, Problem: "not a settings key", Suggestion: &meant})
 	}
 	if check.Result.Success {
-		return defects
+		return defects, nil
 	}
 	for _, issue := range check.Result.Issues {
 		path := issuePathKey(issue.Path())
 		defect := types.SettingsDefect{Path: path, Value: valueAtPath(raw.parsed, pathSteps(issue.Path())), Problem: issue.Message()}
-		if expected := pinnedSchemaValue(path); expected != nil {
+		if expected := reg.pinnedSchemaValue(path); expected != nil {
 			defect.Expected = json.RawMessage(schema.Encode(expected))
 		}
 		defects = append(defects, defect)
 	}
-	return defects
+	return defects, nil
 }
 
 // SettingsDefects is what this build cannot read: bad JSON, a misspelled key, or a bad value. A key
 // another build wrote is not a defect.
-func SettingsDefects(file string) ([]types.SettingsDefect, error) {
+func SettingsDefects(reg *Registry, file string) ([]types.SettingsDefect, error) {
 	text, err := ReadProjectFile(file)
 	if err != nil {
 		return nil, err
 	}
-	return SettingsDefectsIn(text), nil
+	return SettingsDefectsIn(reg, text)
 }
 
 // IgnoredSettingsKeys are the keys another build wrote, newer or older: this build keeps them on
 // disk and ignores them.
-func IgnoredSettingsKeys(file string) ([]string, error) {
+func IgnoredSettingsKeys(reg *Registry, file string) ([]string, error) {
 	raw, err := readRawSettings(file)
 	if err != nil {
 		return nil, err
@@ -107,9 +110,12 @@ func IgnoredSettingsKeys(file string) ([]string, error) {
 	if !raw.found || raw.broken != nil {
 		return []string{}, nil
 	}
-	ignored := CheckSettingsKeys(raw.parsed).Ignored
-	keys := make([]string, len(ignored))
-	for i, key := range ignored {
+	check, err := CheckSettingsKeys(reg, raw.parsed)
+	if err != nil {
+		return nil, err
+	}
+	keys := make([]string, len(check.Ignored))
+	for i, key := range check.Ignored {
 		keys[i] = strings.Join(key.At, ".")
 	}
 	return keys, nil

@@ -33,7 +33,7 @@ func TestAskDoctorParity(t *testing.T) {
 					return clienttest.Reply{Refused: true}
 				}
 			})
-			services := types.DaemonClient{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(dir)}
+			services := types.DaemonClient{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)}
 			var got wire.DoctorResult
 			var callErr error
 			commandstest.Capture(&Stdout, func() {

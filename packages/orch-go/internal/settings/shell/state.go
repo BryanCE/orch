@@ -31,7 +31,10 @@ func rawRoot(manager types.SettingsManager, absentIsEmpty bool) (*schema.Value, 
 }
 
 func readRoot(manager types.SettingsManager) (*schema.Value, error) {
-	text := manager.Text()
+	text, err := manager.Text()
+	if err != nil {
+		return nil, err
+	}
 	if text == nil {
 		return nil, errors.New("it is not there")
 	}
@@ -60,9 +63,10 @@ func holds(root *schema.Value, key string) bool {
 // inherits, and this directory's project file over it. Project is nil in the global file's own
 // directory. Signer is the grant signer's row, which orchd holds; nil when orchd did not answer.
 type SettingsLayers struct {
-	Global  types.SettingsManager
-	Project types.SettingsManager
-	Signer  *SignerRow
+	Registry *settings.Registry
+	Global   types.SettingsManager
+	Project  types.SettingsManager
+	Signer   *SignerRow
 	// Save makes one write: run it against the files, then have orchd write them. It returns the refusal.
 	Save func(ctx context.Context, write func() error) error
 	// Prompts lists or changes this editor's level's prompt entries, through orchd.
@@ -129,18 +133,28 @@ func loadEntries(layers SettingsLayers) ([]types.EditorSetting, error) {
 	if err != nil {
 		return nil, err
 	}
-	sourceOf := func(spec types.SettingSpec) types.RowSource {
+	sourceOf := func(spec types.SettingSpec) (types.RowSource, error) {
 		if holds(project, spec.Key) {
-			return types.RowSource{Kind: "project", Overrides: spec.Read(globalSettings)}
+			overrides, err := spec.Read(globalSettings)
+			return types.RowSource{Kind: "project", Overrides: overrides}, err
 		}
 		if holds(global, spec.Key) {
-			return types.RowSource{Kind: "global"}
+			return types.RowSource{Kind: "global"}, nil
 		}
-		return types.RowSource{Kind: "default"}
+		return types.RowSource{Kind: "default"}, nil
 	}
-	rows := make([]types.EditorSetting, 0, len(settings.SETTINGS_REGISTRY))
-	for _, spec := range settings.SETTINGS_REGISTRY {
-		rows = append(rows, types.EditorSetting{Spec: spec, Value: spec.Read(current), Source: sourceOf(spec), AgentWritable: policy.AgentMayWriteSetting(agentSettingsOf(current), spec.Key)})
+	specs := layers.Registry.Specs()
+	rows := make([]types.EditorSetting, 0, len(specs))
+	for _, spec := range specs {
+		value, err := spec.Read(current)
+		if err != nil {
+			return nil, err
+		}
+		source, err := sourceOf(spec)
+		if err != nil {
+			return nil, err
+		}
+		rows = append(rows, types.EditorSetting{Spec: spec, Value: value, Source: source, AgentWritable: policy.AgentMayWriteSetting(agentSettingsOf(current), spec.Key)})
 	}
 	if layers.Signer == nil {
 		return rows, nil
@@ -164,7 +178,7 @@ func fileProblem(layers SettingsLayers) (*string, error) {
 	default:
 		return nil, nil
 	}
-	managed, err := settings.ManagedProjectSettings(project, scope)
+	managed, err := settings.ManagedProjectSettings(layers.Registry, project, scope)
 	if err != nil {
 		return nil, err
 	}
@@ -406,7 +420,7 @@ func resetFocused(ctx context.Context, session *Session) error {
 		cleared = "local value cleared, the global value applies"
 	}
 	key := entry.Spec.Key
-	return applyWrite(ctx, session, key, func() error { return settings.ClearRegisteredSetting(target, key) }, key+": "+cleared+shadowNote(session))
+	return applyWrite(ctx, session, key, func() error { return session.Layers.Registry.ClearRegisteredSetting(target, key) }, key+": "+cleared+shadowNote(session))
 }
 
 // shadowNote is what a global write to the focused row leaves in force: a local value still wins in
@@ -475,7 +489,7 @@ func toggleAgentWritable(ctx context.Context, session *Session) error {
 		status = key + ": the human alone writes it " + where
 	}
 	return applyWrite(ctx, session, key, func() error {
-		return settings.WriteRegisteredSetting(holder, policy.WritableSettingsKey, types.TextListValue(keys))
+		return session.Layers.Registry.WriteRegisteredSetting(holder, policy.WritableSettingsKey, types.TextListValue(keys))
 	}, status)
 }
 
@@ -493,7 +507,7 @@ func writeCommitted(ctx context.Context, session *Session, committed types.Brows
 	target := editTarget(session)
 	write := func() error {
 		for _, pending := range committed.PendingWrites {
-			if err := settings.WriteRegisteredSetting(target, pending.Key, pending.Value); err != nil {
+			if err := session.Layers.Registry.WriteRegisteredSetting(target, pending.Key, pending.Value); err != nil {
 				return err
 			}
 		}

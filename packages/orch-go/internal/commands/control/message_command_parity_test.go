@@ -32,7 +32,7 @@ func TestCmdMessageParity(t *testing.T) {
 					return clienttest.Reply{Refused: true}
 				}
 			})
-			services := types.DaemonClient{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(dir)}
+			services := types.DaemonClient{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)}
 			var err error
 			output := commandstest.Capture(&rootcommands.Stdout, func() {
 				err = CmdMessage(t.Context(), services, args)

@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/setup/composition"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -24,7 +25,10 @@ func (f fixedSettings) CurrentOrNull() (*types.OrchSettings, error) { return &f.
 
 func (fixedSettings) Effective() types.TunedSettings { return types.TunedSettings{} }
 
-func (fixedSettings) Text() *string { return nil }
+func (fixedSettings) Text() (*string, error) { return nil, nil }
+func (fixedSettings) Timeouts() (types.OrchSettingsTimeouts, error) {
+	return types.OrchSettingsTimeouts{}, nil
+}
 
 func (f fixedSettings) Reload() (*types.OrchSettings, error) { return &f.settings, nil }
 
@@ -86,7 +90,11 @@ func TestTokensRefusalAcceptsEmptyAndWholePositiveCounts(t *testing.T) {
 }
 
 func TestEditCompactionCancelsWhenNoEnabledHarnessTakesAPoint(t *testing.T) {
-	session := &Session{Layers: SettingsLayers{Global: fixedSettings{}}, Save: GlobalSaveMode{}}
+	reg, err := settings.LoadRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	session := &Session{Layers: SettingsLayers{Registry: reg, Global: fixedSettings{}}, Save: GlobalSaveMode{}}
 	offers := composition.HarnessOffers(func(context.Context, []types.AdapterId) ([]composition.HarnessOffer, error) {
 		return []composition.HarnessOffer{{Id: "claude", Compaction: false}}, nil
 	})

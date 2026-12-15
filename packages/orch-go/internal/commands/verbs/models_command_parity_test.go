@@ -26,9 +26,13 @@ func TestCmdModelsParity(t *testing.T) {
 				return clienttest.Reply{Result: `{"catalogues":[{"id":"pi","models":[{"spec":"model-a"}],"suggested":null,"compaction":false,"signIn":null,"error":null}]}`}
 			})
 			settingsText := fmt.Sprintf("{\n  \"schemaVersion\": %d,\n  \"runtime\": \"node\",\n  \"enabled\": {\"adapters\": [\"pi\"], \"backends\": []}\n}\n", settings.SETTINGS_SCHEMA)
+			reg, err := settings.LoadRegistry()
+			if err != nil {
+				t.Fatal(err)
+			}
 			services := types.Services{
 				OrchDir:  types.OrchDir(dir),
-				Settings: settings.InMemorySettingsManager(&settingsText, settings.ReportedSettingsPath(filepath.Join(dir, "settings.json"))),
+				Settings: settings.InMemorySettingsManager(reg, &settingsText, settings.ReportedSettingsPath(filepath.Join(dir, "settings.json"))),
 			}
 			var message *string
 			output := commandstest.Capture(&commands.Stdout, func() {

@@ -34,7 +34,6 @@
     "opus"
   ],
   "spawn_models_banned": "fable|mythos|opus",
-  "run_slots": 4,
   "powershell": "/mnt/c/Program Files/PowerShell/7/pwsh.exe",
   "prunes": [
     [
@@ -75,16 +74,17 @@
   ],
   "run_width": 6,
   "page_age_s": 10,
-  "guards": {
+  "named_baselines": [
+    "habits",
+    "lint"
+  ],
+  "owner_cores": 16,
+  "wait_said_s": 2,
+  "quick_guards": {
     "habits": [
       "go",
       "run",
       "./tools/habits"
-    ],
-    "typed": [
-      "go",
-      "run",
-      "./tools/typed"
     ],
     "dupes": [
       "go",
@@ -96,8 +96,11 @@
       "../orch/scripts/check-parity.ts"
     ]
   },
-  "named_baselines": [
-    "habits",
-    "lint"
-  ]
+  "land_guards": {
+    "typed": [
+      "go",
+      "run",
+      "./tools/typed"
+    ]
+  }
 }

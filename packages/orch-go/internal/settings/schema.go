@@ -2,11 +2,9 @@
 package settings
 
 import (
-	"encoding/json"
 	"path/filepath"
 	"strconv"
 	"strings"
-	"sync"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -50,9 +48,6 @@ func notifyIDs() []string {
 // notify_sink_field maps each notification sink with an additional field to that field's name.
 var notify_sink_field = map[string]string{"webhook": "url", "command": "command"}
 
-var settingsDefaultsOnce sync.Once
-var settingsDefaults types.TunedSettings
-
 func notifySimpleIDs() []string {
 	ids := make([]string, 0, len(NOTIFY_IDS)-len(notify_sink_field))
 	for _, id := range NOTIFY_IDS {
@@ -63,20 +58,10 @@ func notifySimpleIDs() []string {
 	return ids
 }
 
-// SettingsDefaults decodes the default value of each setting from the generated protocol constant.
-func SettingsDefaults() types.TunedSettings {
-	settingsDefaultsOnce.Do(func() {
-		if err := json.Unmarshal([]byte(orchd.SettingsDefaultsJSON), &settingsDefaults); err != nil {
-			panic(err)
-		}
-	})
-	return settingsDefaults
-}
-
 // isGlobalOnlyKey reports whether key, a dotted settings path, may live only in the global file: it is a
 // global-only section or a global-only setting, as GlobalOnlyKeys lists them, or under one of them.
-func isGlobalOnlyKey(key string) bool {
-	for _, root := range GlobalOnlyKeys(SETTINGS_REGISTRY, globalOnlyOrder) {
+func (r *Registry) isGlobalOnlyKey(key string) bool {
+	for _, root := range GlobalOnlyKeys(r.specs, r.globalOnlyOrder) {
 		if key == root || strings.HasPrefix(key, root+".") {
 			return true
 		}

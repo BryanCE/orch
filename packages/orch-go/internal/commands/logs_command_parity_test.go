@@ -19,7 +19,7 @@ func TestCmdLogsParity(t *testing.T) {
 			fake := clienttest.ServeAnswers(t, dir, func(string) clienttest.Reply {
 				return clienttest.Reply{Refused: true}
 			})
-			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(dir), Now: func() time.Time { return time.UnixMilli(0) }}
+			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir), Now: func() time.Time { return time.UnixMilli(0) }}
 			output := commandstest.Capture(&Stdout, func() {
 				err := CmdLogs(t.Context(), services, args)
 				var message *string

@@ -15,10 +15,16 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/extensions/claude"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 )
 
 func main() {
-	if err := claude.RunHook(context.Background(), os.Args[1:], os.Stdin, os.Stdout, time.Now); err != nil {
+	reg, err := settings.LoadRegistry()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(orchd.ExitCodeFailure)
+	}
+	if err := claude.RunHook(context.Background(), reg, os.Args[1:], os.Stdin, os.Stdout, time.Now); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(orchd.ExitCodeFailure)
 	}

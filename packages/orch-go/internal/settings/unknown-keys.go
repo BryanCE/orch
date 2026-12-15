@@ -10,7 +10,6 @@ import (
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
-	"github.com/BryanCE/orch/packages/orch-go/internal/settings/fileschema"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -26,30 +25,30 @@ type settingsFileResult struct {
 }
 
 // safeParseSettingsFile checks a raw settings root against the global file schema. A nil raw is an absent value.
-func safeParseSettingsFile(raw *schema.Value) settingsFileResult {
+func (r *Registry) safeParseSettingsFile(raw *schema.Value) (settingsFileResult, error) {
 	var encoded []byte
 	if raw != nil {
 		encoded = schema.Encode(raw)
 	}
-	output, err := fileschema.Global(encoded)
+	output, err := r.files.Global(encoded)
 	if err != nil {
 		var invalid *schema.Error
 		if errors.As(err, &invalid) {
-			return settingsFileResult{Issues: invalid.Issues}
+			return settingsFileResult{Issues: invalid.Issues}, nil
 		}
 		// The value was encoded just above, so the schema reads it; any other error is a defect of the embedded schema.
-		panic(fmt.Sprintf("settings file schema: %v", err))
+		return settingsFileResult{}, fmt.Errorf("settings file schema: %w", err)
 	}
 	result := settingsFileResult{Success: true}
 	if err := json.Unmarshal(output, &result.Data); err != nil {
-		panic(fmt.Sprintf("settings file schema: its output is not a settings file: %v", err))
+		return settingsFileResult{}, fmt.Errorf("settings file schema: its output is not a settings file: %w", err)
 	}
 	decoded, err := schema.Decode(output)
 	if err != nil {
-		panic(fmt.Sprintf("settings file schema: its output is not JSON: %v", err))
+		return settingsFileResult{}, fmt.Errorf("settings file schema: its output is not JSON: %w", err)
 	}
 	result.Output = decoded
-	return result
+	return result, nil
 }
 
 // unrecognizedKeysOf is the keys named by the message of an unrecognized_keys issue.
@@ -118,10 +117,13 @@ func arrayIndexOf(step string) (int, bool) {
 }
 
 // unknownKeys is every key in the raw file that this build's schema does not declare.
-func unknownKeys(raw *schema.Value) []unknownKey {
-	result := safeParseSettingsFile(raw)
+func (r *Registry) unknownKeys(raw *schema.Value) ([]unknownKey, error) {
+	result, err := r.safeParseSettingsFile(raw)
+	if err != nil {
+		return nil, err
+	}
 	if result.Success {
-		return []unknownKey{}
+		return []unknownKey{}, nil
 	}
 	keys := []unknownKey{}
 	for _, issue := range result.Issues {
@@ -133,7 +135,7 @@ func unknownKeys(raw *schema.Value) []unknownKey {
 			keys = append(keys, unknownKey{At: at, Value: valueAtPath(raw, at)})
 		}
 	}
-	return keys
+	return keys, nil
 }
 
 // parentAt is the object a key sits in, or nil when that is not an object.
@@ -230,31 +232,37 @@ type settingsKeyCheck struct {
 }
 
 // typoMaxEdits is how many edits away a declared key may be and still be named as the one an unknown key meant.
-func typoMaxEdits(file *types.SettingsFile) int {
+func typoMaxEdits(reg *Registry, file *types.SettingsFile) int {
 	if file != nil && file.SettingsFile != nil && file.SettingsFile.TypoMaxEdits != nil {
 		return int(*file.SettingsFile.TypoMaxEdits)
 	}
-	return int(SettingsDefaults().SettingsFile.TypoMaxEdits)
+	return int(reg.Defaults().SettingsFile.TypoMaxEdits)
 }
 
 // CheckSettingsKeys validates the declared keys, and sorts each unknown key into a typo or an ignored key.
-func CheckSettingsKeys(raw *schema.Value) settingsKeyCheck {
-	unknown := unknownKeys(raw)
-	result := safeParseSettingsFile(withoutKeys(raw, unknown))
+func CheckSettingsKeys(reg *Registry, raw *schema.Value) (settingsKeyCheck, error) {
+	unknown, err := reg.unknownKeys(raw)
+	if err != nil {
+		return settingsKeyCheck{}, err
+	}
+	result, err := reg.safeParseSettingsFile(withoutKeys(raw, unknown))
+	if err != nil {
+		return settingsKeyCheck{}, err
+	}
 	var data *types.SettingsFile
 	if result.Success {
 		data = &result.Data
 	}
-	maxEdits := typoMaxEdits(data)
+	maxEdits := typoMaxEdits(reg, data)
 	typos := []Typo{}
 	ignored := []unknownKey{}
 	for _, key := range unknown {
-		meant := MisspelledKey(strings.Join(key.At, "."), schemaKeyPaths(), maxEdits)
+		meant := MisspelledKey(strings.Join(key.At, "."), reg.schemaKeyPaths(), maxEdits)
 		if meant == nil {
 			ignored = append(ignored, key)
 		} else {
 			typos = append(typos, Typo{Key: key, Meant: *meant})
 		}
 	}
-	return settingsKeyCheck{Result: result, Typos: typos, Ignored: ignored}
+	return settingsKeyCheck{Result: result, Typos: typos, Ignored: ignored}, nil
 }

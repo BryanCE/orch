@@ -45,7 +45,7 @@ func (PresenceSessionOK) Kind() presenceSessionKind { return PresenceSessionKind
 
 // PresenceSession resolves the reporting session's identity, orch root and settings. Only an agent orch spawned
 // carries a launch credential; any other session has nothing to report.
-func ResolvePresenceSession(getenv func(string) string) (PresenceSession, error) {
+func ResolvePresenceSession(reg *settings.Registry, getenv func(string) string) (PresenceSession, error) {
 	key, err := launch.LaunchCredentialValue(getenv)
 	if err != nil {
 		return nil, err
@@ -57,7 +57,7 @@ func ResolvePresenceSession(getenv func(string) string) (PresenceSession, error)
 	if err != nil {
 		return nil, err
 	}
-	values, err := settings.FileSettingsManager(orchDir).CurrentOrNull()
+	values, err := settings.FileSettingsManager(reg, orchDir).CurrentOrNull()
 	if err != nil {
 		return nil, fmt.Errorf("read reporting settings: %w", err)
 	}

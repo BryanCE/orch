@@ -18,7 +18,11 @@ func TestUnknownKeysParity(t *testing.T) {
 				parity.Same(t, call, WithKeys(root, keys))
 			case "checkSettingsKeys":
 				raw := decodeParityValue(t, call.Args[0])
-				parity.Same(t, call, checkSettingsKeysParity(t, CheckSettingsKeys(raw)))
+				check, err := CheckSettingsKeys(testRegistry(t), raw)
+				if err != nil {
+					t.Fatal(err)
+				}
+				parity.Same(t, call, checkSettingsKeysParity(t, check))
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}

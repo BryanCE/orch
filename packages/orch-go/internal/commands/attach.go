@@ -139,8 +139,8 @@ type ScreenSize struct {
 
 // DialScreen dials this machine's orchd for one viewing connection.
 func DialScreen(ctx context.Context, services types.DaemonClient) (net.Conn, error) {
-	if err := client.EnsureDaemon(ctx, os.Getenv, services.OrchDir, services.Logger, Stdout); err != nil {
-		return nil, client.TranslateDaemonError(os.Getenv, services.OrchDir, err)
+	if err := client.EnsureDaemon(ctx, services.Settings, os.Getenv, services.OrchDir, services.Logger, Stdout); err != nil {
+		return nil, client.TranslateDaemonError(services.Settings, os.Getenv, services.OrchDir, err)
 	}
 	settings, err := services.Settings.Current()
 	if err != nil {
@@ -148,7 +148,7 @@ func DialScreen(ctx context.Context, services types.DaemonClient) (net.Conn, err
 	}
 	conn, err := client.ConnectDaemon(ctx, string(services.OrchDir), settings.Timeouts.DaemonProbeMS)
 	if err != nil {
-		return nil, client.TranslateDaemonError(os.Getenv, services.OrchDir, err)
+		return nil, client.TranslateDaemonError(services.Settings, os.Getenv, services.OrchDir, err)
 	}
 	return conn, nil
 }

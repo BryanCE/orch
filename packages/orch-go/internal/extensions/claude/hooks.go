@@ -14,6 +14,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/text"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -152,9 +153,9 @@ type hook struct {
 // RunHook runs the hook command for one event. args are the command's arguments, which name the event, and stdin
 // carries the event's JSON payload. A session orch did not spawn reports nothing. Every other session's event is
 // reported to orchd, and a tool call's ruling is printed on stdout for Claude Code to read.
-func RunHook(ctx context.Context, args []string, stdin io.Reader, stdout io.Writer, now func() time.Time) error {
+func RunHook(ctx context.Context, reg *settings.Registry, args []string, stdin io.Reader, stdout io.Writer, now func() time.Time) error {
 	input := readJsonStdin(stdin)
-	session, err := client.ResolvePresenceSession(os.Getenv)
+	session, err := client.ResolvePresenceSession(reg, os.Getenv)
 	if err != nil {
 		return err
 	}

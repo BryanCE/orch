@@ -61,7 +61,7 @@ func CmdUpdate(ctx context.Context, services types.Services, args []string) erro
 		return nil
 	}
 	startedAt := fmt.Sprint(before.StartedAt)
-	after, err := waitForDaemon(ctx, services.OrchDir, &startedAt)
+	after, err := waitForDaemon(ctx, services.Settings, services.OrchDir, &startedAt)
 	if err != nil {
 		return err
 	}

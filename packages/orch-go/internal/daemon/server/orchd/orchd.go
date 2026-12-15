@@ -273,11 +273,11 @@ func presenceEventOf(event proto.NotifyEvent) (presenceEvent, error) {
 
 // StartDaemon boots orchd and returns its state. A daemon that another holds, or that is refused its
 // claim, comes back with nothing started. asMain is whether this process is the daemon itself: only
-// then do crashes end the process.
-func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) {
+// then do crashes end the process. reg declares the settings orchd serves.
+func StartDaemon(ctx context.Context, reg *settings.Registry, asMain bool) (*server.DaemonState, error) {
 	clock := time.Now
 	proc := proto.Orchd
-	clientServices, err := services.CreateServices(services.ServicesOptions{Proc: &proc, Now: clock})
+	clientServices, err := services.CreateServices(reg, services.ServicesOptions{Proc: &proc, Now: clock})
 	if err != nil {
 		return nil, err
 	}
@@ -318,7 +318,7 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 	})
 	// Settings are the base layer: composed first, held as state, and every subsystem above is served
 	// from them or told of their changes.
-	daemonServices := services.DaemonServicesOf(clientServices, models)
+	daemonServices := services.DaemonServicesOf(reg, clientServices, models)
 	// orchd holds a held or headless agent's process, so its exit is an event: liveness is read at once.
 	var state *server.DaemonState
 	processEnded := func() {
@@ -365,6 +365,7 @@ func StartDaemon(ctx context.Context, asMain bool) (*server.DaemonState, error) 
 	state = &server.DaemonState{
 		Boot:        boot,
 		Services:    daemonServices,
+		Registry:    reg,
 		Clock:       clock,
 		Directory:   directory,
 		Store:       db,

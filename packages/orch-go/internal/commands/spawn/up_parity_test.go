@@ -14,12 +14,15 @@ import (
 
 type upParitySettings struct{ settings types.OrchSettings }
 
-func (s upParitySettings) File() types.SettingsFilePath                                { return "" }
-func (s upParitySettings) Scope() types.SettingsScope                                  { return types.GlobalSettingsScope{} }
-func (s upParitySettings) Current() (types.OrchSettings, error)                        { return s.settings, nil }
-func (s upParitySettings) CurrentOrNull() (*types.OrchSettings, error)                 { return &s.settings, nil }
-func (s upParitySettings) Effective() types.TunedSettings                              { return types.TunedSettings{} }
-func (s upParitySettings) Text() *string                                               { return nil }
+func (s upParitySettings) File() types.SettingsFilePath                { return "" }
+func (s upParitySettings) Scope() types.SettingsScope                  { return types.GlobalSettingsScope{} }
+func (s upParitySettings) Current() (types.OrchSettings, error)        { return s.settings, nil }
+func (s upParitySettings) CurrentOrNull() (*types.OrchSettings, error) { return &s.settings, nil }
+func (s upParitySettings) Effective() types.TunedSettings              { return types.TunedSettings{} }
+func (s upParitySettings) Text() (*string, error)                      { return nil, nil }
+func (s upParitySettings) Timeouts() (types.OrchSettingsTimeouts, error) {
+	return types.OrchSettingsTimeouts{}, nil
+}
 func (s upParitySettings) Reload() (*types.OrchSettings, error)                        { return &s.settings, nil }
 func (s upParitySettings) Update(context.Context, func(*string) (string, error)) error { return nil }
 

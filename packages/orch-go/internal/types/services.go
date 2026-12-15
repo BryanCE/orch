@@ -55,7 +55,8 @@ type SettingsManager interface {
 	Current() (OrchSettings, error)
 	CurrentOrNull() (*OrchSettings, error)
 	Effective() TunedSettings
-	Text() *string
+	Timeouts() (OrchSettingsTimeouts, error)
+	Text() (*string, error)
 	Reload() (*OrchSettings, error)
 	Update(ctx context.Context, mutate func(current *string) (string, error)) error
 }

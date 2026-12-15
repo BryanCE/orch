@@ -25,7 +25,7 @@ func TestCmdUpdateParity(t *testing.T) {
 				}
 				return clienttest.Reply{Result: `{"name":"orch","installed":"1.0.0","latest":"1.0.0","channel":"stable","newer":false}`}
 			})
-			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(dir)}
+			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)}
 			previous := Stdout
 			var output strings.Builder
 			Stdout = &output

@@ -18,7 +18,7 @@ func TestCmdDaemonCommandParity(t *testing.T) {
 			fake := clienttest.ServeAnswers(t, dir, func(string) clienttest.Reply {
 				return clienttest.Reply{Refused: true}
 			})
-			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(dir)}
+			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)}
 			var err error
 			output := commandstest.Capture(&Stdout, func() { err = CmdDaemon(t.Context(), services, args) })
 			var message *string

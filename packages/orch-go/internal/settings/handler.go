@@ -16,6 +16,7 @@ type heldProject struct {
 }
 
 type settingsHandler struct {
+	registry     *Registry
 	global       types.SettingsManager
 	onWarn       func(string)
 	mu           sync.Mutex
@@ -28,8 +29,9 @@ type settingsHandler struct {
 
 // CreateSettingsHandler is the settings handler over global: see types.SettingsHandler. onWarn hears a
 // settings file that failed to load (the last good value stays) and a subscriber that failed.
-func CreateSettingsHandler(global types.SettingsManager, onWarn func(string)) types.SettingsHandler {
+func CreateSettingsHandler(reg *Registry, global types.SettingsManager, onWarn func(string)) types.SettingsHandler {
 	return &settingsHandler{
+		registry:  reg,
 		global:    global,
 		onWarn:    onWarn,
 		listeners: map[int]func(types.SettingsChange){},
@@ -83,7 +85,7 @@ func (h *settingsHandler) ForProject(directory *string) (types.ProjectSettings, 
 	if err != nil {
 		return types.ProjectSettings{}, err
 	}
-	value, err := ProjectSettings(key, h.global, ReadProjectFile)
+	value, err := ProjectSettings(h.registry, key, h.global, ReadProjectFile)
 	if err != nil {
 		return types.ProjectSettings{}, err
 	}
@@ -95,7 +97,7 @@ func (h *settingsHandler) ForProject(directory *string) (types.ProjectSettings, 
 	watch, err := watchFile(*file, fileWatchOptions[types.ProjectSettings]{
 		// A file that will not parse, such as one caught mid-save, keeps the last good value.
 		Load: func() (types.ProjectSettings, error) {
-			next, err := ProjectSettings(key, h.global, ReadProjectFile)
+			next, err := ProjectSettings(h.registry, key, h.global, ReadProjectFile)
 			if err != nil {
 				return types.ProjectSettings{}, err
 			}
@@ -145,7 +147,7 @@ func (h *settingsHandler) EditProject(directory string) (types.SettingsManager, 
 	if err != nil || file == nil {
 		return nil, err
 	}
-	return ProjectSettingsManager(directory, h.global)
+	return ProjectSettingsManager(h.registry, directory, h.global)
 }
 
 func (h *settingsHandler) Subscribe(listener func(types.SettingsChange)) func() {

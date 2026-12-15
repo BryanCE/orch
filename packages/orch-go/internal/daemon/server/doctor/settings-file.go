@@ -63,18 +63,18 @@ func CheckCommandLocks(ctx context.Context, configured *types.OrchSettings, gate
 }
 
 // checkSettingsFile checks settings.json and offers its automatic repair when one is available.
-func checkSettingsFile(ctx context.Context, orchDir types.OrchDir) (result types.CheckResult) {
+func checkSettingsFile(ctx context.Context, reg *settings.Registry, orchDir types.OrchDir) (result types.CheckResult) {
 	_ = ctx
 	file := string(settings.SettingsPath(string(orchDir)))
 	if _, err := os.Stat(file); err != nil {
 		return types.CheckResult{ID: "settings", Label: "Settings validity", Status: types.CheckStatusOk, Detail: "no settings.json"}
 	}
 	try := func() types.CheckResult {
-		defects, err := settings.SettingsDefects(file)
+		defects, err := settings.SettingsDefects(reg, file)
 		if err != nil {
 			return types.CheckResult{ID: "settings", Label: "Settings validity", Status: types.CheckStatusFail, Detail: util.ErrorMessage(err)}
 		}
-		ignored, err := settings.IgnoredSettingsKeys(file)
+		ignored, err := settings.IgnoredSettingsKeys(reg, file)
 		if err != nil {
 			return types.CheckResult{ID: "settings", Label: "Settings validity", Status: types.CheckStatusFail, Detail: util.ErrorMessage(err)}
 		}
@@ -84,7 +84,7 @@ func checkSettingsFile(ctx context.Context, orchDir types.OrchDir) (result types
 		if len(defects) == 0 {
 			return types.CheckResult{ID: "settings", Label: "Settings validity", Status: types.CheckStatusOk, Detail: file}
 		}
-		repair, err := settings.AutomaticSettingsRepair(settings.FileSettingsManager(orchDir))
+		repair, err := settings.AutomaticSettingsRepair(reg, settings.FileSettingsManager(reg, orchDir))
 		if err != nil {
 			return types.CheckResult{ID: "settings", Label: "Settings validity", Status: types.CheckStatusFail, Detail: util.ErrorMessage(err)}
 		}

@@ -30,7 +30,7 @@ func TestCmdPaneParity(t *testing.T) {
 					return clienttest.Reply{Refused: true}
 				}
 			})
-			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(dir)}
+			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)}
 			var commandErr error
 			output := commandstest.Capture(&commands.Stdout, func() { commandErr = CmdPane(t.Context(), services, args) })
 			var message *string

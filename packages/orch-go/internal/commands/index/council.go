@@ -137,7 +137,7 @@ func membersOf(flags spawn.SpawnFlags, name string, named []string, current type
 	return out, nil
 }
 
-func convene(ctx context.Context, services types.Services, invocation cli.Invocation) error {
+func convene(ctx context.Context, reg *settings.Registry, services types.Services, invocation cli.Invocation) error {
 	client := commands.DaemonClientOf(services)
 	if len(invocation.Positional) == 0 {
 		return usageError(invocation, nil)
@@ -153,7 +153,7 @@ func convene(ctx context.Context, services types.Services, invocation cli.Invoca
 		return err
 	}
 	install := settings.GlobalManagerOf(services.Settings)
-	project, err := settings.ProjectSettings(cwd, install, settings.ReadProjectFile)
+	project, err := settings.ProjectSettings(reg, cwd, install, settings.ReadProjectFile)
 	if err != nil {
 		return err
 	}
@@ -474,9 +474,11 @@ func printCouncilDeliveries[T any](result T, deliveries []orchd.CouncilDelivery,
 }
 
 // cmdCouncil runs `orch council <convene|round|message|scores|close>`.
-func cmdCouncil(ctx context.Context, services types.Services, args []string) error {
+func cmdCouncil(ctx context.Context, reg *settings.Registry, services types.Services, args []string) error {
 	return commands.RunSubcommand(ctx, services, "council", args, commands.Subcommands{
-		"convene": convene,
+		"convene": func(ctx context.Context, services types.Services, invocation cli.Invocation) error {
+			return convene(ctx, reg, services, invocation)
+		},
 		"round":   round,
 		"message": message,
 		"scores":  scoresCommand,

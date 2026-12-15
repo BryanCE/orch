@@ -21,6 +21,8 @@ This is the software life cycle, split over agents. Each loop is slower than the
 | Outer | one Opus owner per problem | Splits its problem into small verifiable tasks, directs the helpers, verifies one time after each chunk, lands and commits each chunk, and keeps small things from piling up into a blockage | The gate: one full check per landing, one commit |
 | Outer-outer | the lead | The slowest loop. Keeps each owner on the whole system and on the skills `quality` and `injection`: reads what landed, finds where an owner fixes a symptom or drifts from the design, and corrects it. Opens the next problem. Removes what stalls the loops | The numbers of the hill and the landed diffs |
 
+**The owner picks the fastest correct tool for each task.** A mechanical change over many sites is one scripted rewrite (`sed`, `gofmt -r`, a small rewrite program), then one check. A change that needs judgment is a direct edit by the owner. Helpers are for work that splits into parts that do not touch: they are a means, never a requirement. Speed and correctness decide.
+
 The lead does no code work and no long job: that goes to an Opus agent. The sections below give the detail of the outer and the inner loop.
 
 ## The two loops
@@ -36,12 +38,12 @@ The lead does no code work and no long job: that goes to an Opus agent. The sect
 **Inner loop: one small task, one fast check.**
 
 1. A task is one group of files with one decision. Each file has one helper. A helper is a haiku agent: it edits the files that the owner gives it, with exact instructions, and runs nothing.
-2. Edit, then `f.py check <cell> <package>` (for example `internal/store`; with no package, each package edited since the last clean check). It builds and vets those packages and runs the cheap guards (habits, typed, dupes, parity) against their baselines, in parallel, in seconds. It prints only the findings, each with its FIX line.
-3. Fix, check again, move on. Tests of only the packages of the task run through `f.py run <cell> packages/orch-go go test ./internal/<package>/...`. A failure goes back to the helper with its lines. The gate stays the one full check.
+2. After each chunk, the owner runs the quick check one time: `f.py check <cell> <package>` (for example `internal/store`; with no package, each package edited since the last clean quick check). It builds those packages and runs the parser guards (habits, dupes, parity table) against their baselines, in about 2 seconds, and prints only the findings, each with its FIX line. A check on files that did not change since its last clean run answers at once.
+3. Fix, check again, move on. Tests of only the packages of the task run through `f.py run <cell> packages/orch-go go test ./internal/<package>/...`. A failure goes back to the helper with its lines. Nobody runs vet or lint over and over: `land` runs them one time, and the gate stays the one full check.
 
 **The gate: the one full check.** `f.py land <cell>` puts a cell in the line. `f.py gate` runs one `bun check` for each cell in the line together, splits them on a failure, lands each cell that adds no finding, lowers each baseline to the real count, and commits. Nothing else runs the full check, and nothing else commits.
-Before `land` writes the ticket, it runs a pre-gate in seconds: the files that the checkout changed below the cell (fix: `f.py rebase <cell>`), then `f.py check` on each changed package. A finding prints with its FIX line, the ledger gets `prechecked`, and the cell does not enter the line. The pre-gate is an early answer; the gate's full check stays the authority.
-The gate's check runs at normal priority with no core cap. Owner commands (`run`, `check`, the pre-gate) run under `nice` with at most `run_width` cores (factory.json).
+Before `land` writes the ticket, it runs the pre-gate one time: a file that both the checkout and the cell changed is merged three ways (`diff3`, against the cell's base under the factory root), and only a real conflict refuses (fix: `f.py rebase <cell>`). Then the full tier of the check on each changed package: build, vet, the parser guards and `typed`, in turn. A finding prints with its FIX line, the ledger gets `prechecked`, and the cell does not enter the line. The pre-gate is an early answer; the gate's full check stays the authority, and it merges a piece that is behind the same way.
+The gate's check runs at normal priority and takes no cores from the budget. Each owner command (`run`, `check`, the pre-gate) runs under `nice`, takes `run_width` of the `owner_cores` (factory.json) before it starts, waits while they are taken, and says when it waited more than `wait_said_s`.
 
 ## How we track
 
@@ -49,6 +51,7 @@ The gate's check runs at normal priority with no core cap. Owner commands (`run`
 - **`go-port/factory/sites/<problem>.tsv`**: the decision per site group.
 - **`go-port/factory/ledger.jsonl`**: each event (cell, task, landed, refused, committed). The tool writes it.
 - **`bun factory`**: the page, live while the command runs in Bryan's terminal. The percent bars and the counts are at the top. The percent is live: the tool counts the code of each cell as the owner edits it. The bright part of a bar is in the checkout (committed); the dim part is fixed in a cell and waits for its landing. `python3 go-port/factory/f.py status` gives the same state as text. Each command that writes the ledger also rewrites the page in a child process it does not wait for, when the page is more than `page_age_s` old, so the page follows the work without `bun factory`.
+- **What the list covers**: each cause has a `covers:` line that names the baseline counts it owns (`habits:any`, `lint:cyclop`, `twins`; `-` for none). A count above 0 in a `*-baseline.json` that no cause covers is `NOT IN THE LIST` in `f.py status`, in red on the page, and first in the Stop hook, until a cause covers it.
 - **The baselines** (`packages/orch-go/*-baseline.json`): the counts. They only go down. The gate lowers them; nobody else edits them.
 - **Commits**: one per landing, written by the gate. Never pushed without Bryan's word.
 
@@ -80,8 +83,8 @@ Each line is a method that failed here for three days. The right column says wha
 | Work with no decided fix: agents start on a problem before the shared point and the decision per site are written | Agents fixed small random sites; the fundamental fault stayed | `f.py cell` refuses a problem that has no `sites/<problem>.tsv` |
 | Fan-out by package or by piece: many small cells and many agents on one problem with no owner | Pieces collided, each was "behind", nothing closed | `f.py cell` refuses a piece name: one cell per problem, named for the problem; one owner |
 | Many problems in work with no owner each | The lead lost track; the same percent for days | The Stop hook blocks the end of a turn while a problem has no owner; the page shows each cell and its last edit |
-| An agent or the lead runs the full check, a whole-module test or a guard per piece | Load 73 on 24 cores; a check took 5 minutes; lands timed out | `f.py run` refuses these commands; 4 run slots; the gate is the one full check, in batches |
-| The same check two times on the same files | Wasted minutes and machine | `f.py verify` keeps a digest and refuses the repeat |
+| An agent or the lead runs the full check, a whole-module test or a guard per piece | Load 73 on 24 cores; a check took 5 minutes; lands timed out | `f.py run` refuses these commands; owner commands share `owner_cores`; the gate is the one full check, in batches |
+| The same check two times on the same files | Wasted minutes and machine | `f.py check` answers from its last clean run when no file changed |
 | Work that stays in a cell | Hours of edits never reached the checkout, then went stale | Rounds: land the first round that compiles; the page shows each cell that did not land |
 | Tooling, plans and documents in place of code | 75 minutes with no code in the checkout; four documents that disagreed | One system document (this file) and one list; the hook refuses a new document below `go-port/` |
 | A baseline that is not the real count, or a raised baseline | The page showed wrong numbers; progress was invisible | The gate lowers each baseline at each landing; the guards refuse a raised count |
@@ -91,4 +94,6 @@ Each line is a method that failed here for three days. The right column says wha
 | A background process that Bryan did not start | He could not see it or stop it | The tool starts none; `bun factory` runs in his terminal |
 | The lead reads the same source again, or plans again, when the system is written | Days of circles | This file is the system. Open it, then work the next step of the loop |
 | The lead stops to wait for owners, sends a status in place of work, or runs a long job itself | Idle capacity; Bryan had to push each step and could not talk to the lead | "The lead never waits and stays free to talk" above; the Stop hook says the next step |
+| More owners than the machine holds | 11 owners with helpers: load 50 on 24 cores, each command slow for everyone, no landing | At most 5 owners at one time: the subject, plus owners that hold a finished round to land. A new owner starts only when one closes |
+| Helpers that build, vet or test | The same checks over and over on a full machine | A helper only edits. The owner runs one quick check after each chunk; `land` runs the full pre-check one time |
 | A commit that mixes many things, or no commit | No trail of steps that build on each other | The gate commits each landing with its numbers |

@@ -25,7 +25,6 @@ import (
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
-	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
@@ -67,28 +66,15 @@ func (v daemonProbe) Valid() bool {
 	return v == DaemonProbeAnswered || v == DaemonProbeNotListening || v == DaemonProbeUnreachable
 }
 
-// TimeoutsOf is the timeouts the settings file in directory sets, with the defaults filled in. With no file written it is the defaults.
-func TimeoutsOf(directory types.OrchDir) (types.OrchSettingsTimeouts, error) {
-	current, err := settings.FileSettingsManager(directory).CurrentOrNull()
-	if err != nil {
-		return types.OrchSettingsTimeouts{}, err
-	}
-	if current != nil {
-		return current.Timeouts, nil
-	}
-	var defaults struct {
-		Timeouts types.OrchSettingsTimeouts `json:"timeouts"`
-	}
-	if err := json.Unmarshal([]byte(orchd.SettingsDefaultsJSON), &defaults); err != nil {
-		return types.OrchSettingsTimeouts{}, err
-	}
-	return defaults.Timeouts, nil
+// TimeoutsSource is where the daemon timeouts come from: the settings the process runs on.
+type TimeoutsSource interface {
+	Timeouts() (types.OrchSettingsTimeouts, error)
 }
 
 // probeBudgetMs is the time a probe waits for orchd to answer. It is generous on purpose: a busy orchd blocks for seconds,
 // and this budget is what a starved probe used to mistake for a dead daemon. Idle answers cost ~2ms.
-func probeBudgetMs(directory types.OrchDir) (int64, error) {
-	timeouts, err := TimeoutsOf(directory)
+func probeBudgetMs(source TimeoutsSource) (int64, error) {
+	timeouts, err := source.Timeouts()
 	if err != nil {
 		return 0, err
 	}
@@ -96,12 +82,12 @@ func probeBudgetMs(directory types.OrchDir) (int64, error) {
 }
 
 // ProbeDaemon asks orchd whether it is there. A nil timeoutMs is the probe budget of the settings.
-func ProbeDaemon(ctx context.Context, getenv func(string) string, directory types.OrchDir, timeoutMs *int64) (daemonProbe, error) {
+func ProbeDaemon(ctx context.Context, source TimeoutsSource, getenv func(string) string, directory types.OrchDir, timeoutMs *int64) (daemonProbe, error) {
 	var budget int64
 	if timeoutMs != nil {
 		budget = *timeoutMs
 	} else {
-		fromSettings, err := probeBudgetMs(directory)
+		fromSettings, err := probeBudgetMs(source)
 		if err != nil {
 			return "", err
 		}
@@ -122,8 +108,8 @@ func ProbeDaemon(ctx context.Context, getenv func(string) string, directory type
 	return DaemonProbeUnreachable, nil
 }
 
-func probeBudget(directory types.OrchDir, deadline int64) (int64, error) {
-	timeouts, err := TimeoutsOf(directory)
+func probeBudget(source TimeoutsSource, deadline int64) (int64, error) {
+	timeouts, err := source.Timeouts()
 	if err != nil {
 		return 0, err
 	}
@@ -132,23 +118,23 @@ func probeBudget(directory types.OrchDir, deadline int64) (int64, error) {
 
 // AwaitDaemonProbe probes until orchd answers or the deadline, in epoch milliseconds, passes, reporting the last verdict —
 // covers the window where it holds the lock but has not finished binding its socket.
-func AwaitDaemonProbe(ctx context.Context, getenv func(string) string, directory types.OrchDir, deadline int64) (daemonProbe, error) {
-	pollMs, err := daemonConnectPollMs(directory)
+func AwaitDaemonProbe(ctx context.Context, source TimeoutsSource, getenv func(string) string, directory types.OrchDir, deadline int64) (daemonProbe, error) {
+	pollMs, err := daemonConnectPollMs(source)
 	if err != nil {
 		return "", err
 	}
 	return untilReached(ctx, time.UnixMilli(deadline), pollMs, func() (daemonProbe, error) {
-		budget, err := probeBudget(directory, deadline)
+		budget, err := probeBudget(source, deadline)
 		if err != nil {
 			return "", err
 		}
-		return ProbeDaemon(ctx, getenv, directory, &budget)
+		return ProbeDaemon(ctx, source, getenv, directory, &budget)
 	}, func(verdict daemonProbe) bool { return verdict == DaemonProbeAnswered })
 }
 
 // ProbeSilence is a probe that went unanswered: it never reached a command, so nothing was done.
-func ProbeSilence(directory types.OrchDir) (daemonSilence, error) {
-	budget, err := probeBudgetMs(directory)
+func ProbeSilence(source TimeoutsSource) (daemonSilence, error) {
+	budget, err := probeBudgetMs(source)
 	if err != nil {
 		return daemonSilence{}, err
 	}
@@ -273,8 +259,8 @@ func UnreachableRefusal(getenv func(string) string, directory types.OrchDir, sil
 }
 
 // DaemonOutage is orchd's silence as text a human should read, or nil when it answers.
-func DaemonOutage(ctx context.Context, getenv func(string) string, directory types.OrchDir) (*string, error) {
-	probe, err := ProbeDaemon(ctx, getenv, directory, nil)
+func DaemonOutage(ctx context.Context, source TimeoutsSource, getenv func(string) string, directory types.OrchDir) (*string, error) {
+	probe, err := ProbeDaemon(ctx, source, getenv, directory, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -282,7 +268,7 @@ func DaemonOutage(ctx context.Context, getenv func(string) string, directory typ
 		return nil, nil
 	}
 	if probe == DaemonProbeUnreachable {
-		silence, err := ProbeSilence(directory)
+		silence, err := ProbeSilence(source)
 		if err != nil {
 			return nil, err
 		}
@@ -312,8 +298,8 @@ func TerminateWedgedDaemon(ctx context.Context, getenv func(string) string, dire
 }
 
 // daemonConnectPollMs is the gap between attempts to reach an orchd that is not answering yet.
-func daemonConnectPollMs(directory types.OrchDir) (int64, error) {
-	timeouts, err := TimeoutsOf(directory)
+func daemonConnectPollMs(source TimeoutsSource) (int64, error) {
+	timeouts, err := source.Timeouts()
 	if err != nil {
 		return 0, err
 	}
@@ -342,8 +328,8 @@ func reachDaemonEnvironment() []string {
 // EnsureDaemon reaches orchd, starting one when nothing holds its lock. It RETURNS an error when it cannot be
 // reached: whether an unreachable daemon ends the command is the caller's ruling, and
 // exiting from in here is what killed a spawn that had already placed its panes.
-func EnsureDaemon(ctx context.Context, getenv func(string) string, directory types.OrchDir, logger types.Logger, stdout io.Writer) error {
-	probe, err := ProbeDaemon(ctx, getenv, directory, nil)
+func EnsureDaemon(ctx context.Context, source TimeoutsSource, getenv func(string) string, directory types.OrchDir, logger types.Logger, stdout io.Writer) error {
+	probe, err := ProbeDaemon(ctx, source, getenv, directory, nil)
 	if err != nil {
 		return err
 	}
@@ -356,10 +342,10 @@ func EnsureDaemon(ctx context.Context, getenv func(string) string, directory typ
 	// rather than a refusal — refusing is what left every later command timing out at a
 	// daemon that had been dead for hours.
 	if probe == DaemonProbeUnreachable && livePid != nil {
-		return starvedRefusal(directory, livePid)
+		return starvedRefusal(source, directory, livePid)
 	}
 	if livePid != nil {
-		done, err := settleLiveDaemon(ctx, getenv, directory, logger, livePid, stdout)
+		done, err := settleLiveDaemon(ctx, source, getenv, directory, logger, livePid, stdout)
 		if done || err != nil {
 			return err
 		}
@@ -368,17 +354,17 @@ func EnsureDaemon(ctx context.Context, getenv func(string) string, directory typ
 			return err
 		}
 	}
-	return startDaemon(ctx, getenv, directory)
+	return startDaemon(ctx, source, getenv, directory)
 }
 
 // settleLiveDaemon gives a daemon that holds its lock but is not listening yet its bind grace. It reports done
 // when the daemon answers or refuses, and terminates it when it stays silent and not starved.
-func settleLiveDaemon(ctx context.Context, getenv func(string) string, directory types.OrchDir, logger types.Logger, livePid *int64, stdout io.Writer) (bool, error) {
-	timeouts, err := TimeoutsOf(directory)
+func settleLiveDaemon(ctx context.Context, source TimeoutsSource, getenv func(string) string, directory types.OrchDir, logger types.Logger, livePid *int64, stdout io.Writer) (bool, error) {
+	timeouts, err := source.Timeouts()
 	if err != nil {
 		return false, err
 	}
-	graced, err := AwaitDaemonProbe(ctx, getenv, directory, time.Now().UnixMilli()+timeouts.DaemonBindGraceMS)
+	graced, err := AwaitDaemonProbe(ctx, source, getenv, directory, time.Now().UnixMilli()+timeouts.DaemonBindGraceMS)
 	if err != nil {
 		return false, err
 	}
@@ -386,13 +372,13 @@ func settleLiveDaemon(ctx context.Context, getenv func(string) string, directory
 		return true, nil
 	}
 	if graced == DaemonProbeUnreachable {
-		return true, starvedRefusal(directory, livePid)
+		return true, starvedRefusal(source, directory, livePid)
 	}
 	return false, TerminateWedgedDaemon(ctx, getenv, directory, logger, *livePid, timeouts.DaemonWedgedExitMS, timeouts.ExitPollMS, stdout)
 }
 
 // startDaemon starts a daemon and waits for it to answer.
-func startDaemon(ctx context.Context, getenv func(string) string, directory types.OrchDir) error {
+func startDaemon(ctx context.Context, source TimeoutsSource, getenv func(string) string, directory types.OrchDir) error {
 	entrypoint, err := DaemonEntrypoint(getenv)
 	if err != nil {
 		return err
@@ -400,11 +386,11 @@ func startDaemon(ctx context.Context, getenv func(string) string, directory type
 	if _, err := Daemonize(directory, entrypoint, []string{}, reachDaemonEnvironment()); err != nil {
 		return err
 	}
-	timeouts, err := TimeoutsOf(directory)
+	timeouts, err := source.Timeouts()
 	if err != nil {
 		return err
 	}
-	started, err := AwaitDaemonProbe(ctx, getenv, directory, time.Now().UnixMilli()+timeouts.DaemonStartGraceMS)
+	started, err := AwaitDaemonProbe(ctx, source, getenv, directory, time.Now().UnixMilli()+timeouts.DaemonStartGraceMS)
 	if err != nil {
 		return err
 	}
@@ -412,14 +398,14 @@ func startDaemon(ctx context.Context, getenv func(string) string, directory type
 		return nil
 	}
 	if started == DaemonProbeUnreachable {
-		return unreachableError(getenv, directory)
+		return unreachableError(source, getenv, directory)
 	}
 	return newDaemonAbsentError(directory, lastDaemonEvent(directory))
 }
 
 // starvedRefusal is the refusal for a live daemon that answers too slowly to be reached.
-func starvedRefusal(directory types.OrchDir, livePid *int64) error {
-	silence, err := ProbeSilence(directory)
+func starvedRefusal(source TimeoutsSource, directory types.OrchDir, livePid *int64) error {
+	silence, err := ProbeSilence(source)
 	if err != nil {
 		return err
 	}
@@ -427,8 +413,8 @@ func starvedRefusal(directory types.OrchDir, livePid *int64) error {
 }
 
 // unreachableError is the refusal for a daemon that listens and does not answer.
-func unreachableError(getenv func(string) string, directory types.OrchDir) error {
-	silence, err := ProbeSilence(directory)
+func unreachableError(source TimeoutsSource, getenv func(string) string, directory types.OrchDir) error {
+	silence, err := ProbeSilence(source)
 	if err != nil {
 		return err
 	}
@@ -437,8 +423,8 @@ func unreachableError(getenv func(string) string, directory types.OrchDir) error
 
 // EnsureDaemonOrWarn reaches orchd, or warns and carries on. For the commands specified to work with the
 // daemon absent, where its silence costs its rows and never the whole command.
-func EnsureDaemonOrWarn(ctx context.Context, getenv func(string) string, directory types.OrchDir, logger types.Logger, stdout io.Writer) {
-	err := EnsureDaemon(ctx, getenv, directory, logger, stdout)
+func EnsureDaemonOrWarn(ctx context.Context, source TimeoutsSource, getenv func(string) string, directory types.OrchDir, logger types.Logger, stdout io.Writer) {
+	err := EnsureDaemon(ctx, source, getenv, directory, logger, stdout)
 	if err == nil {
 		return
 	}
@@ -448,7 +434,7 @@ func EnsureDaemonOrWarn(ctx context.Context, getenv func(string) string, directo
 }
 
 // TranslateDaemonError translates daemon liveness failures once at the command boundary.
-func TranslateDaemonError(getenv func(string) string, directory types.OrchDir, err error) error {
+func TranslateDaemonError(source TimeoutsSource, getenv func(string) string, directory types.OrchDir, err error) error {
 	var absent *DaemonAbsentError
 	if errors.As(err, &absent) {
 		hint := "orchd did not start"
@@ -465,17 +451,17 @@ func TranslateDaemonError(getenv func(string) string, directory types.OrchDir, e
 }
 
 // RpcRegisterSession registers a driving session and returns the identity issued by the daemon.
-func RpcRegisterSession(ctx context.Context, getenv func(string) string, orchDir types.OrchDir, logger types.Logger, timeoutMs int64, label *string, stdout io.Writer) (orchd.RegisteredSession, error) {
-	if err := EnsureDaemon(ctx, getenv, orchDir, logger, stdout); err != nil {
-		return orchd.RegisteredSession{}, TranslateDaemonError(getenv, orchDir, err)
+func RpcRegisterSession(ctx context.Context, source TimeoutsSource, getenv func(string) string, orchDir types.OrchDir, logger types.Logger, timeoutMs int64, label *string, stdout io.Writer) (orchd.RegisteredSession, error) {
+	if err := EnsureDaemon(ctx, source, getenv, orchDir, logger, stdout); err != nil {
+		return orchd.RegisteredSession{}, TranslateDaemonError(source, getenv, orchDir, err)
 	}
 	claim, err := SessionClaim(getenv, orchDir, label, nil)
 	if err != nil {
-		return orchd.RegisteredSession{}, TranslateDaemonError(getenv, orchDir, err)
+		return orchd.RegisteredSession{}, TranslateDaemonError(source, getenv, orchDir, err)
 	}
 	identity, err := RpcCall(ctx, string(orchDir), wire.RegisterSessionCall(claim), timeoutMs)
 	if err != nil {
-		return orchd.RegisteredSession{}, TranslateDaemonError(getenv, orchDir, err)
+		return orchd.RegisteredSession{}, TranslateDaemonError(source, getenv, orchDir, err)
 	}
 	if identity.RegistrationWarning != nil && *identity.RegistrationWarning != "" {
 		logger.Warn("daemon.registration-warning", orchlog.Text("warning", *identity.RegistrationWarning))

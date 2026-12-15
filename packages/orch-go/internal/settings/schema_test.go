@@ -26,7 +26,7 @@ func TestSchemaParity(t *testing.T) {
 		case "NOTIFY_DEFAULT_ON":
 			parity.Same(t, call, NOTIFY_DEFAULT_ON)
 		case "MONITOR_DEFAULT_ON":
-			parity.Same(t, call, SettingsDefaults().Monitor.On)
+			parity.Same(t, call, testRegistry(t).Defaults().Monitor.On)
 		case "NOTIFY_IDS":
 			parity.Same(t, call, NOTIFY_IDS)
 		case "NOTIFY_SINK_FIELD":
@@ -34,11 +34,11 @@ func TestSchemaParity(t *testing.T) {
 		case "NOTIFY_SIMPLE_IDS":
 			parity.Same(t, call, notifySimpleIDs())
 		case "GLOBAL_ONLY_KEYS":
-			parity.Same(t, call, GlobalOnlyKeys(SETTINGS_REGISTRY, globalOnlyOrder))
+			parity.Same(t, call, GlobalOnlyKeys(testRegistry(t).Specs(), testRegistry(t).globalOnlyOrder))
 		case "SETTINGS_FILE":
 			parity.Same(t, call, SETTINGS_FILE)
 		case "SettingsDefaults":
-			got := SettingsDefaults()
+			got := testRegistry(t).Defaults()
 			parity.Same(t, call, got)
 			var expected struct {
 				Fleet struct {
@@ -58,7 +58,7 @@ func TestSchemaParity(t *testing.T) {
 				t.Fatalf("settings defaults differ from TypeScript: fleet=%d mail=%q queue=%d", got.Fleet.MaxAgentsPerPack, got.Mail.ToWorker, got.Queue.MaxRetries)
 			}
 		case "IsGlobalOnlyKey":
-			parity.Same(t, call, isGlobalOnlyKey(parity.Arg[string](t, call, 0)))
+			parity.Same(t, call, testRegistry(t).isGlobalOnlyKey(parity.Arg[string](t, call, 0)))
 		case "SettingsPath":
 			parity.Same(t, call, SettingsPath(parity.Arg[string](t, call, 0)))
 		case "ProjectSettingsPath":

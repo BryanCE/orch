@@ -47,8 +47,8 @@ func FetchDaemonStatus(ctx context.Context, orchDir types.OrchDir, timeoutMs int
 
 // waitForDaemon waits until orchd answers `daemon-status`, and when previousStartedAt is given until it answers with a
 // new start. It fails with "timed out waiting for orchd" when no such answer comes within the start grace.
-func waitForDaemon(ctx context.Context, orchDir types.OrchDir, previousStartedAt *string) (types.DaemonStatus, error) {
-	timeouts, err := client.TimeoutsOf(orchDir)
+func waitForDaemon(ctx context.Context, source client.TimeoutsSource, orchDir types.OrchDir, previousStartedAt *string) (types.DaemonStatus, error) {
+	timeouts, err := source.Timeouts()
 	if err != nil {
 		return types.DaemonStatus{}, err
 	}
@@ -124,12 +124,12 @@ func daemonCall[R any](ctx context.Context, services types.DaemonClient, call wi
 	if err != nil {
 		return zero, err
 	}
-	if err := client.EnsureDaemon(ctx, os.Getenv, directory, services.Logger, Stdout); err != nil {
-		return zero, client.TranslateDaemonError(os.Getenv, directory, err)
+	if err := client.EnsureDaemon(ctx, services.Settings, os.Getenv, directory, services.Logger, Stdout); err != nil {
+		return zero, client.TranslateDaemonError(services.Settings, os.Getenv, directory, err)
 	}
 	result, err := client.RpcCall(ctx, string(directory), call, limit)
 	if err != nil {
-		return zero, client.TranslateDaemonError(os.Getenv, directory, err)
+		return zero, client.TranslateDaemonError(services.Settings, os.Getenv, directory, err)
 	}
 	return result, nil
 }
@@ -159,7 +159,7 @@ func ReadRpc[R any](ctx context.Context, services types.DaemonClient, call wire.
 	return result, nil
 }
 
-func startDaemon(ctx context.Context, orchDir types.OrchDir, logger types.Logger, foreground bool, timeouts types.OrchSettingsTimeouts, statusTimeoutMs int64, jsonOut bool) error {
+func startDaemon(ctx context.Context, source client.TimeoutsSource, orchDir types.OrchDir, logger types.Logger, foreground bool, timeouts types.OrchSettingsTimeouts, statusTimeoutMs int64, jsonOut bool) error {
 	directory := orchDir
 	hostOS := string(host.HostOsCurrent())
 	global := client.LiveDaemonRegistration(os.Getenv, hostOS, os.TempDir(), "", nil)
@@ -175,13 +175,13 @@ func startDaemon(ctx context.Context, orchDir types.OrchDir, logger types.Logger
 	// before judging. No live lock = nothing to wait on.
 	var probe string
 	if livePid != nil {
-		verdict, err := client.AwaitDaemonProbe(ctx, os.Getenv, directory, time.Now().UnixMilli()+timeouts.DaemonBindGraceMS)
+		verdict, err := client.AwaitDaemonProbe(ctx, source, os.Getenv, directory, time.Now().UnixMilli()+timeouts.DaemonBindGraceMS)
 		if err != nil {
 			return err
 		}
 		probe = string(verdict)
 	} else {
-		verdict, err := client.ProbeDaemon(ctx, os.Getenv, directory, nil)
+		verdict, err := client.ProbeDaemon(ctx, source, os.Getenv, directory, nil)
 		if err != nil {
 			return err
 		}
@@ -200,7 +200,7 @@ func startDaemon(ctx context.Context, orchDir types.OrchDir, logger types.Logger
 		return nil
 	}
 	if probe == "unreachable" && livePid != nil {
-		silence, err := client.ProbeSilence(directory)
+		silence, err := client.ProbeSilence(source)
 		if err != nil {
 			return err
 		}
@@ -231,7 +231,7 @@ func startDaemon(ctx context.Context, orchDir types.OrchDir, logger types.Logger
 	}
 	// Never announce a start the daemon did not make: it exits silently when it
 	// cannot take the lock, and its reason is in the log.
-	status, err := waitForDaemon(ctx, directory, nil)
+	status, err := waitForDaemon(ctx, source, directory, nil)
 	if err != nil {
 		return Die("orchd did not answer after start; see " + logpkg.LogFile(directory))
 	}
@@ -358,7 +358,7 @@ func statusDaemon(ctx context.Context, orchDir types.OrchDir, jsonOut bool, time
 	return nil
 }
 
-func reloadDaemon(ctx context.Context, orchDir types.OrchDir, jsonOut bool, confirmed bool, timeoutMs int64) error {
+func reloadDaemon(ctx context.Context, source client.TimeoutsSource, orchDir types.OrchDir, jsonOut bool, confirmed bool, timeoutMs int64) error {
 	before, err := FetchDaemonStatus(ctx, orchDir, timeoutMs)
 	if err != nil {
 		return err
@@ -371,7 +371,7 @@ func reloadDaemon(ctx context.Context, orchDir types.OrchDir, jsonOut bool, conf
 		return err
 	}
 	startedAt := fmt.Sprint(before.StartedAt)
-	after, err := waitForDaemon(ctx, orchDir, &startedAt)
+	after, err := waitForDaemon(ctx, source, orchDir, &startedAt)
 	if err != nil {
 		return err
 	}
@@ -399,13 +399,13 @@ func CmdDaemon(ctx context.Context, services types.Services, args []string) erro
 	}
 	switch invocation.Command.Name {
 	case "start":
-		return startDaemon(ctx, services.OrchDir, services.Logger, invocation.Flags.Has("--fg"), current.Timeouts, current.Daemon.RequestTimeoutMS, jsonOut)
+		return startDaemon(ctx, services.Settings, services.OrchDir, services.Logger, invocation.Flags.Has("--fg"), current.Timeouts, current.Daemon.RequestTimeoutMS, jsonOut)
 	case "stop":
 		return stopDaemon(ctx, services.OrchDir, jsonOut, invocation.Flags.Has("--yes"), current.Timeouts, current.Daemon.RequestTimeoutMS)
 	case "status":
 		return statusDaemon(ctx, services.OrchDir, jsonOut, current.Daemon.RequestTimeoutMS)
 	case "reload":
-		return reloadDaemon(ctx, services.OrchDir, jsonOut, invocation.Flags.Has("--yes"), current.Daemon.RequestTimeoutMS)
+		return reloadDaemon(ctx, services.Settings, services.OrchDir, jsonOut, invocation.Flags.Has("--yes"), current.Daemon.RequestTimeoutMS)
 	default:
 		return usageError(invocation)
 	}
@@ -422,7 +422,7 @@ func CmdWork(ctx context.Context, services types.Services, args []string) error 
 	if len(invocation.Positional) > 0 {
 		return usageError(invocation)
 	}
-	if err := client.EnsureDaemon(ctx, os.Getenv, services.OrchDir, services.Logger, Stdout); err != nil {
+	if err := client.EnsureDaemon(ctx, services.Settings, os.Getenv, services.OrchDir, services.Logger, Stdout); err != nil {
 		return err
 	}
 	if jsonOut {

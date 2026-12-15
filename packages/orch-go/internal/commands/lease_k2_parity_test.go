@@ -14,7 +14,7 @@ func TestLeaseK2Parity(t *testing.T) {
 			args := parity.Arg[[]string](t, call, 0)
 			dir := t.TempDir()
 			fake := clienttest.ServeAnswers(t, dir, func(string) clienttest.Reply { return clienttest.Reply{Refused: true} })
-			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(dir)}
+			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)}
 			output := captureStdout(t)
 			var err error
 			switch call.Fn {

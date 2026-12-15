@@ -15,7 +15,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
-	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
@@ -153,7 +152,7 @@ func matchCallReply(reply wire.Line, id int64) (callOutcome, bool) {
 // SubscribeOptions are what a subscription takes beyond the daemon it follows. Place resumes
 // after the last event the caller saw. Stream and Verb narrow the events. Caller says who is
 // asking. ReconnectBaseMs and ReconnectCapMs bound the wait between reconnects; they come from
-// settings when nil.
+// settings.
 type SubscribeOptions struct {
 	Place           *orchd.EventLogPlace
 	Logger          types.Logger
@@ -161,8 +160,8 @@ type SubscribeOptions struct {
 	Verb            *orchd.StreamVerb
 	Caller          *orchd.Caller
 	TimeoutMs       int64
-	ReconnectBaseMs *int64
-	ReconnectCapMs  *int64
+	ReconnectBaseMs int64
+	ReconnectCapMs  int64
 }
 
 // subscription is a live event subscription: the connection it holds, the retry it waits on, and
@@ -214,17 +213,9 @@ func newSubscription(options SubscribeOptions) *subscription {
 	return &subscription{place: options.Place, baseWait: baseWait, capWait: capWait, delay: baseWait}
 }
 
-// reconnectWaits is the first and the largest wait between reconnects, from the options or else the settings.
+// reconnectWaits is the first and the largest wait between reconnects.
 func reconnectWaits(options SubscribeOptions) (time.Duration, time.Duration) {
-	defaults := settings.SettingsDefaults().Daemon
-	baseMs, capMs := defaults.ReconnectBaseMs, defaults.ReconnectCapMs
-	if options.ReconnectBaseMs != nil {
-		baseMs = *options.ReconnectBaseMs
-	}
-	if options.ReconnectCapMs != nil {
-		capMs = *options.ReconnectCapMs
-	}
-	return time.Duration(baseMs) * time.Millisecond, time.Duration(capMs) * time.Millisecond
+	return time.Duration(options.ReconnectBaseMs) * time.Millisecond, time.Duration(options.ReconnectCapMs) * time.Millisecond
 }
 
 // attach holds conn as the live connection and returns the place to resume from; false when closed.

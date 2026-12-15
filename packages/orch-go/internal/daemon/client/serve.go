@@ -18,6 +18,7 @@ import (
 // ServeOptions configures the far end of a host link.
 type ServeOptions struct {
 	OrchDir          types.OrchDir
+	Timeouts         TimeoutsSource
 	Origin           orchd.HostId
 	Logger           types.Logger
 	ConnectTimeoutMs int64
@@ -25,7 +26,7 @@ type ServeOptions struct {
 }
 
 func dialOrchd(ctx context.Context, options ServeOptions) (net.Conn, error) {
-	if err := EnsureDaemon(ctx, os.Getenv, options.OrchDir, options.Logger, io.Discard); err != nil {
+	if err := EnsureDaemon(ctx, options.Timeouts, os.Getenv, options.OrchDir, options.Logger, io.Discard); err != nil {
 		return nil, err
 	}
 	return ConnectDaemon(ctx, string(options.OrchDir), options.ConnectTimeoutMs)

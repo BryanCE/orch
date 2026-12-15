@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/setup/composition"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -17,7 +18,11 @@ func TestSettingsShellEditParity(t *testing.T) {
 		t.Run(call.Fn+fmt.Sprint(call.Args), func(t *testing.T) {
 			focus := parity.Arg[*string](t, call, 0)
 			keys := parity.Arg[[]string](t, call, 1)
-			parity.Same(t, call, driven(t, layersOver(base), focus, keys, func(ctx context.Context, session *Session) (any, error) {
+			reg, err := settings.LoadRegistry()
+			if err != nil {
+				t.Fatal(err)
+			}
+			parity.Same(t, call, driven(t, layersOver(reg, base), focus, keys, func(ctx context.Context, session *Session) (any, error) {
 				switch call.Fn {
 				case "BrowseOnce":
 					return browseOnce(ctx, session)

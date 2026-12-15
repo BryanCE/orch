@@ -19,7 +19,7 @@ func TestCmdReloadParity(t *testing.T) {
 				return clienttest.Reply{Refused: true}
 			})
 			args := parity.Arg[[]string](t, call, 0)
-			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(dir)}
+			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)}
 			var err error
 			output := commandstest.Capture(&commands.Stdout, func() { err = CmdReload(t.Context(), services, args) })
 			var message *string

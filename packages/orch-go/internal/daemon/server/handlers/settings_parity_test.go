@@ -15,6 +15,10 @@ import (
 func TestReadSettingsParity(t *testing.T) {
 	dir := t.TempDir()
 	calls := parity.Calls(t, "scripts/parity/daemon/server/handlers/settings.ts", dir)
+	reg, err := settings.LoadRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
 	ctx, state := servertest.IdleState(t, dir)
 	version := float64(settings.SETTINGS_SCHEMA)
 	runtime := string(orchd.Node)
@@ -23,9 +27,9 @@ func TestReadSettingsParity(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := string(textBytes) + "\n"
-	manager := settings.InMemorySettingsManager(&text, settings.SettingsPath(dir))
+	manager := settings.InMemorySettingsManager(reg, &text, settings.SettingsPath(dir))
 	state.Services.Settings = settings.GlobalSettingsView(manager)
-	state.Services.SettingsHandler = settings.CreateSettingsHandler(manager, func(string) {})
+	state.Services.SettingsHandler = settings.CreateSettingsHandler(reg, manager, func(string) {})
 	state.Services.SettingsFor = state.Services.SettingsHandler.ForProject
 	for _, call := range calls {
 		t.Run(call.Fn, func(t *testing.T) {

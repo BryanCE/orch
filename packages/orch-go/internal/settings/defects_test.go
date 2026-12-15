@@ -5,41 +5,52 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 func defectText(text string) *string { return &text }
 
+func mustDefects(t *testing.T, text *string) []types.SettingsDefect {
+	t.Helper()
+	defects, err := SettingsDefectsIn(testRegistry(t), text)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return defects
+}
+
 func TestSettingsDefectsInNoFileHasNoDefects(t *testing.T) {
-	if defects := SettingsDefectsIn(nil); len(defects) != 0 {
+	if defects := mustDefects(t, nil); len(defects) != 0 {
 		t.Fatalf("defects = %+v", defects)
 	}
 }
 
 func TestSettingsDefectsInNamesBrokenJSON(t *testing.T) {
-	defects := SettingsDefectsIn(defectText("{not json"))
+	defects := mustDefects(t, defectText("{not json"))
 	if len(defects) != 1 {
 		t.Fatalf("defects = %+v", defects)
 	}
 	if defects[0].Path != "" || defects[0].Value != nil || !strings.HasPrefix(defects[0].Problem, "not valid JSON: ") {
 		t.Fatalf("defect = %+v", defects[0])
 	}
-	if empty := SettingsDefectsIn(defectText("")); len(empty) != 1 {
+	if empty := mustDefects(t, defectText("")); len(empty) != 1 {
 		t.Fatalf("an empty file is not JSON, defects = %+v", empty)
 	}
 }
 
 func TestSettingsDefectsInAcceptsAnEmptyObject(t *testing.T) {
-	if defects := SettingsDefectsIn(defectText(`{"schemaVersion":1,"runtime":"node"}`)); len(defects) != 0 {
+	if defects := mustDefects(t, defectText(`{"schemaVersion":1,"runtime":"node"}`)); len(defects) != 0 {
 		t.Fatalf("defects = %+v", defects)
 	}
-	if defects := SettingsDefectsIn(defectText("{}")); len(defects) != 2 {
+	if defects := mustDefects(t, defectText("{}")); len(defects) != 2 {
 		t.Fatalf("an empty object lacks the two required keys, defects = %+v", defects)
 	}
 }
 
 func TestSettingsDefectsReadsTheFile(t *testing.T) {
 	dir := t.TempDir()
-	missing, err := SettingsDefects(filepath.Join(dir, "absent.json"))
+	missing, err := SettingsDefects(testRegistry(t), filepath.Join(dir, "absent.json"))
 	if err != nil || len(missing) != 0 {
 		t.Fatalf("a missing file = %+v, %v", missing, err)
 	}
@@ -47,7 +58,7 @@ func TestSettingsDefectsReadsTheFile(t *testing.T) {
 	if err := os.WriteFile(file, []byte("["), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	defects, err := SettingsDefects(file)
+	defects, err := SettingsDefects(testRegistry(t), file)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,14 +68,14 @@ func TestSettingsDefectsReadsTheFile(t *testing.T) {
 }
 
 func TestSettingsDefectsRefusesAFileItCannotRead(t *testing.T) {
-	if _, err := SettingsDefects(t.TempDir()); err == nil {
+	if _, err := SettingsDefects(testRegistry(t), t.TempDir()); err == nil {
 		t.Fatal("a directory read as a settings file")
 	}
 }
 
 func TestIgnoredSettingsKeysNeedsAReadableFile(t *testing.T) {
 	dir := t.TempDir()
-	keys, err := IgnoredSettingsKeys(filepath.Join(dir, "absent.json"))
+	keys, err := IgnoredSettingsKeys(testRegistry(t), filepath.Join(dir, "absent.json"))
 	if err != nil || len(keys) != 0 {
 		t.Fatalf("a missing file = %v, %v", keys, err)
 	}
@@ -72,7 +83,7 @@ func TestIgnoredSettingsKeysNeedsAReadableFile(t *testing.T) {
 	if err := os.WriteFile(file, []byte("{broken"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	keys, err = IgnoredSettingsKeys(file)
+	keys, err = IgnoredSettingsKeys(testRegistry(t), file)
 	if err != nil || len(keys) != 0 {
 		t.Fatalf("a broken file = %v, %v", keys, err)
 	}

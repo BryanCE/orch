@@ -60,7 +60,7 @@ func RegisterCaller(ctx context.Context, services types.DaemonClient) error {
 	if err != nil {
 		return err
 	}
-	registered, err := client.RpcRegisterSession(ctx, os.Getenv, services.OrchDir, services.Logger, settings.Daemon.RequestTimeoutMS, nil, Stdout)
+	registered, err := client.RpcRegisterSession(ctx, services.Settings, os.Getenv, services.OrchDir, services.Logger, settings.Daemon.RequestTimeoutMS, nil, Stdout)
 	if err != nil {
 		return err
 	}

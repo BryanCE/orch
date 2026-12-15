@@ -90,20 +90,20 @@ func withoutEmptyLists(lists map[types.AdapterId][]string) map[types.AdapterId][
 	}
 	return kept
 }
-func writeModelPatterns(ctx context.Context, manager types.SettingsManager, key string, patterns map[types.AdapterId][]string) error {
-	return updateSettingsFile(ctx, manager, func(root *schema.Value) (*schema.Value, error) {
+func writeModelPatterns(reg *Registry, ctx context.Context, manager types.SettingsManager, key string, patterns map[types.AdapterId][]string) error {
+	return updateSettingsFile(reg, ctx, manager, func(root *schema.Value) (*schema.Value, error) {
 		return writeWith(root, "models", writeWith(writeSection(root, "models"), key, listsValue(withoutEmptyLists(patterns)))), nil
 	})
 }
 
 // WriteSettingsAllowedModels records which models each harness may launch, replacing any previous set.
-func WriteSettingsAllowedModels(ctx context.Context, settings types.SettingsManager, allowed map[types.AdapterId][]string) error {
-	return writeModelPatterns(ctx, settings, "allowed", allowed)
+func WriteSettingsAllowedModels(reg *Registry, ctx context.Context, settings types.SettingsManager, allowed map[types.AdapterId][]string) error {
+	return writeModelPatterns(reg, ctx, settings, "allowed", allowed)
 }
 
 // WriteSettingsPreferredModels records the preferred quicklist each harness exposes to its native picker.
-func WriteSettingsPreferredModels(ctx context.Context, settings types.SettingsManager, preferred map[types.AdapterId][]string) error {
-	return writeModelPatterns(ctx, settings, "preferred", preferred)
+func WriteSettingsPreferredModels(reg *Registry, ctx context.Context, settings types.SettingsManager, preferred map[types.AdapterId][]string) error {
+	return writeModelPatterns(reg, ctx, settings, "preferred", preferred)
 }
 
 // withDefaultsAllowed adds each harness's default model to its allowlist. An empty list already allows every model.
@@ -153,8 +153,8 @@ func withDefaultsAllowed(root *schema.Value) *schema.Value {
 }
 
 // serializeSettingsRoot validates and serializes a settings root for the storage layer to write; keys another build wrote stay.
-func serializeSettingsRoot(file string, candidate *schema.Value) (string, error) {
-	parsed, err := parseSettingsValue(candidate, file)
+func serializeSettingsRoot(reg *Registry, file string, candidate *schema.Value) (string, error) {
+	parsed, err := parseSettingsValue(reg, candidate, file)
 	if err != nil {
 		return "", err
 	}
@@ -180,8 +180,8 @@ func writeProjectScopeOf(scope types.SettingsScope) (types.ProjectSettingsScope,
 
 // serializeProjectRoot validates and serializes a project file's root. A global-only key is refused by name.
 // It writes the root as the write made it, not a typed copy of it: a typed copy drops every empty list and object.
-func serializeProjectRoot(file string, scope types.ProjectSettingsScope, candidate *schema.Value) (string, error) {
-	if _, err := ParseProjectSettingsRoot(candidate, file, string(scope.Global.File())); err != nil {
+func serializeProjectRoot(reg *Registry, file string, scope types.ProjectSettingsScope, candidate *schema.Value) (string, error) {
+	if _, err := ParseProjectSettingsRoot(reg, candidate, file, string(scope.Global.File())); err != nil {
 		return "", err
 	}
 	return writeEncodeValue(writeWith(candidate, schema_version_key, numberValue(SETTINGS_SCHEMA))), nil
@@ -210,14 +210,14 @@ func newSettingsRoot() *schema.Value {
 }
 
 // updateSettingsFile applies one schema-validated mutation under the settings storage lock.
-func updateSettingsFile(ctx context.Context, settings settingsUpdater, mutate settingsMutation) error {
+func updateSettingsFile(reg *Registry, ctx context.Context, settings settingsUpdater, mutate settingsMutation) error {
 	file := string(settings.File())
 	if scope, isProject := writeProjectScopeOf(settings.Scope()); isProject {
 		globalFile := string(scope.Global.File())
 		return settings.Update(ctx, func(current *string) (string, error) {
 			root := newSettingsRoot()
 			if current != nil {
-				if _, err := ParseProjectSettingsText(*current, file, globalFile); err != nil {
+				if _, err := ParseProjectSettingsText(reg, *current, file, globalFile); err != nil {
 					return "", err
 				}
 				// The record is the file as written, so an empty list or object already in it survives the write.
@@ -230,14 +230,14 @@ func updateSettingsFile(ctx context.Context, settings settingsUpdater, mutate se
 			if err != nil {
 				return "", err
 			}
-			return serializeProjectRoot(file, scope, withoutEmptySections(mutated))
+			return serializeProjectRoot(reg, file, scope, withoutEmptySections(mutated))
 		})
 	}
 	return settings.Update(ctx, func(current *string) (string, error) {
 		root := newSettingsRoot()
 		var ignored []unknownKey
 		if current != nil {
-			parsed, err := parseSettingsText(*current, file)
+			parsed, err := parseSettingsText(reg, *current, file)
 			if err != nil {
 				return "", err
 			}
@@ -248,7 +248,7 @@ func updateSettingsFile(ctx context.Context, settings settingsUpdater, mutate se
 		if err != nil {
 			return "", err
 		}
-		return serializeSettingsRoot(file, WithKeys(mutated, ignored))
+		return serializeSettingsRoot(reg, file, WithKeys(mutated, ignored))
 	})
 }
 
@@ -292,18 +292,18 @@ func setSettingsPath(root *schema.Value, segments []string, field *schema.Value)
 }
 
 // WriteSettingsValue writes one schema setting through the same whole-file validator as every specialised writer.
-func WriteSettingsValue[T any](ctx context.Context, settings types.SettingsManager, key string, value T) error {
+func WriteSettingsValue[T any](reg *Registry, ctx context.Context, settings types.SettingsManager, key string, value T) error {
 	field, err := writeJSONValue(value)
 	if err != nil {
 		return err
 	}
-	return writeSettingsField(ctx, settings, key, field)
+	return writeSettingsField(reg, ctx, settings, key, field)
 }
 
 // writeSettingsField writes a JSON tree at a dotted key.
-func writeSettingsField(ctx context.Context, settings types.SettingsManager, key string, field *schema.Value) error {
+func writeSettingsField(reg *Registry, ctx context.Context, settings types.SettingsManager, key string, field *schema.Value) error {
 	segments := strings.Split(key, ".")
-	return updateSettingsFile(ctx, settings, func(root *schema.Value) (*schema.Value, error) {
+	return updateSettingsFile(reg, ctx, settings, func(root *schema.Value) (*schema.Value, error) {
 		return setSettingsPath(root, segments, field)
 	})
 }
@@ -367,7 +367,7 @@ func writeJSONQuote(text string) string {
 // ApplySettingsRepairs applies set, drop and rename repairs to a settings file's raw root, validating only after all
 // are made, with the schema of the file it is: the global file's, or a project file's. A file
 // that is not there starts empty.
-func ApplySettingsRepairs(ctx context.Context, settings settingsUpdater, repairs []types.SettingsRepair) error {
+func ApplySettingsRepairs(reg *Registry, ctx context.Context, settings settingsUpdater, repairs []types.SettingsRepair) error {
 	// Choosing nothing writes nothing. Falling through to the validator would reject the very
 	// file the person just decided to leave as it is, and report that decision as an error.
 	if len(repairs) == 0 {
@@ -390,9 +390,9 @@ func ApplySettingsRepairs(ctx context.Context, settings settingsUpdater, repairs
 			}
 		}
 		if isProject {
-			return serializeProjectRoot(file, scope, withoutEmptySections(candidate))
+			return serializeProjectRoot(reg, file, scope, withoutEmptySections(candidate))
 		}
-		return serializeSettingsRoot(file, candidate)
+		return serializeSettingsRoot(reg, file, candidate)
 	})
 }
 
@@ -445,9 +445,9 @@ func applyRepair(root *schema.Value, repair types.SettingsRepair) (*schema.Value
 
 // clearSettingsValue removes one setting from settings.json so its default wins again, through the same
 // whole-file validator as every write. Removing an absent key is a no-op, not an error.
-func clearSettingsValue(ctx context.Context, settings types.SettingsManager, key string) error {
+func clearSettingsValue(reg *Registry, ctx context.Context, settings types.SettingsManager, key string) error {
 	segments := strings.Split(key, ".")
-	return updateSettingsFile(ctx, settings, func(root *schema.Value) (*schema.Value, error) {
+	return updateSettingsFile(reg, ctx, settings, func(root *schema.Value) (*schema.Value, error) {
 		return deleteSettingsPath(root, segments)
 	})
 }
@@ -455,26 +455,26 @@ func clearSettingsValue(ctx context.Context, settings types.SettingsManager, key
 // WriteSettingsRuntime records the declared JS runtime as the top-level `runtime` key. Idempotent: re-recording the
 // same selection leaves the file byte-identical, and a different selection replaces the single
 // scalar in place — the shape has no room to accumulate a second runtime entry.
-func WriteSettingsRuntime(ctx context.Context, settings types.SettingsManager, runtime runtime.OrchRuntime) error {
-	return updateSettingsFile(ctx, settings, func(root *schema.Value) (*schema.Value, error) {
+func WriteSettingsRuntime(reg *Registry, ctx context.Context, settings types.SettingsManager, runtime runtime.OrchRuntime) error {
+	return updateSettingsFile(reg, ctx, settings, func(root *schema.Value) (*schema.Value, error) {
 		return writeWith(root, "runtime", textValue(string(runtime))), nil
 	})
 }
 
 // WriteSettingsDefault upserts one string entry in the `defaults` section of settings.json. The key is
 // `adapter`, with an adapter id as the value, or `backend`, with a backend id.
-func WriteSettingsDefault(ctx context.Context, settings types.SettingsManager, key string, value string) error {
+func WriteSettingsDefault(reg *Registry, ctx context.Context, settings types.SettingsManager, key string, value string) error {
 	if key != "adapter" && key != "backend" {
 		return fmt.Errorf("settings default key must be adapter or backend, found %s", writeJSONQuote(key))
 	}
-	return updateSettingsFile(ctx, settings, func(root *schema.Value) (*schema.Value, error) {
+	return updateSettingsFile(reg, ctx, settings, func(root *schema.Value) (*schema.Value, error) {
 		return writeWith(root, "defaults", writeWith(writeSection(root, "defaults"), key, textValue(value))), nil
 	})
 }
 
 // WriteSettingsModels records the model each enabled harness launches on, replacing any previous set.
-func WriteSettingsModels(ctx context.Context, settings types.SettingsManager, models map[types.AdapterId]string) error {
-	return updateSettingsFile(ctx, settings, func(root *schema.Value) (*schema.Value, error) {
+func WriteSettingsModels(reg *Registry, ctx context.Context, settings types.SettingsManager, models map[types.AdapterId]string) error {
+	return updateSettingsFile(reg, ctx, settings, func(root *schema.Value) (*schema.Value, error) {
 		recorded := newObject()
 		for _, harness := range slices.Sorted(maps.Keys(models)) {
 			recorded.Set(string(harness), textValue(models[harness]))
@@ -497,8 +497,8 @@ type thinkingUpdate struct {
 // a suffix on a stored model id. `ByHarness` carries a
 // per-harness override for a ladder that genuinely does not line up; a nil entry
 // CLEARS that override and falls back to the global default.
-func writeSettingsThinking(ctx context.Context, settings types.SettingsManager, update thinkingUpdate) error {
-	return updateSettingsFile(ctx, settings, func(root *schema.Value) (*schema.Value, error) {
+func writeSettingsThinking(reg *Registry, ctx context.Context, settings types.SettingsManager, update thinkingUpdate) error {
+	return updateSettingsFile(reg, ctx, settings, func(root *schema.Value) (*schema.Value, error) {
 		defaults := writeSection(root, "defaults")
 		current := writeSection(defaults, "thinking_by_harness")
 		for _, harness := range orchd.AdapterIdValues {
@@ -530,16 +530,16 @@ type SkillsUpdate struct {
 
 // WriteSettingsSkills records the user's answer to "may orch install its skills?" and, when they named them,
 // which store holds the files and which harness directories link into it.
-func WriteSettingsSkills(ctx context.Context, settings types.SettingsManager, skills SkillsUpdate) error {
-	return updateSettingsFile(ctx, settings, func(root *schema.Value) (*schema.Value, error) {
+func WriteSettingsSkills(reg *Registry, ctx context.Context, settings types.SettingsManager, skills SkillsUpdate) error {
+	return updateSettingsFile(reg, ctx, settings, func(root *schema.Value) (*schema.Value, error) {
 		recorded := root.Get("skills")
-		store := SettingsDefaults().Skills.Store
+		store := reg.Defaults().Skills.Store
 		if skills.Store != nil {
 			store = *skills.Store
 		} else if recordedStore := recorded.Get("store"); recordedStore != nil && recordedStore.Kind == schema.String {
 			store = recordedStore.Str
 		}
-		link := SettingsDefaults().Skills.Link
+		link := reg.Defaults().Skills.Link
 		if skills.Link != nil {
 			link = skills.Link
 		} else if recordedLink, isList := types.TreeTexts(recorded.Get("link")); isList {
@@ -560,8 +560,8 @@ type SettingsEnabled struct {
 }
 
 // WriteSettingsEnabled records the setup-enabled provider sets in settings.json.
-func WriteSettingsEnabled(ctx context.Context, settings types.SettingsManager, enabled SettingsEnabled) error {
-	return updateSettingsFile(ctx, settings, func(root *schema.Value) (*schema.Value, error) {
+func WriteSettingsEnabled(reg *Registry, ctx context.Context, settings types.SettingsManager, enabled SettingsEnabled) error {
+	return updateSettingsFile(reg, ctx, settings, func(root *schema.Value) (*schema.Value, error) {
 		section := newObject()
 		section.Set("adapters", types.TextTree(typedTexts(enabled.Adapters)))
 		section.Set("backends", types.TextTree(typedTexts(enabled.Backends)))
@@ -578,8 +578,8 @@ func typedTexts[T ~string](ids []T) []string {
 }
 
 // WriteSettingsFullTree seeds the complete settings tree while preserving every value already present.
-func WriteSettingsFullTree(ctx context.Context, settings types.SettingsManager) error {
-	return updateSettingsFile(ctx, settings, func(root *schema.Value) (*schema.Value, error) {
+func WriteSettingsFullTree(reg *Registry, ctx context.Context, settings types.SettingsManager) error {
+	return updateSettingsFile(reg, ctx, settings, func(root *schema.Value) (*schema.Value, error) {
 		file, err := writeFromRoot(root)
 		if err != nil {
 			return nil, err
@@ -606,7 +606,7 @@ func WriteSettingsFullTree(ctx context.Context, settings types.SettingsManager) 
 
 // WriteSettingsNotify upserts notifier entries into the settings.json `notify` array, keyed by sink id: an id
 // already configured is replaced where it sits, a new one is appended. One sink id, one entry.
-func WriteSettingsNotify(ctx context.Context, settings types.SettingsManager, entries []types.NotifyEntry) error {
+func WriteSettingsNotify(reg *Registry, ctx context.Context, settings types.SettingsManager, entries []types.NotifyEntry) error {
 	written := map[string]*schema.Value{}
 	for _, entry := range entries {
 		encoded, err := writeJSONValue(entry)
@@ -615,7 +615,7 @@ func WriteSettingsNotify(ctx context.Context, settings types.SettingsManager, en
 		}
 		written[entry.ID] = encoded
 	}
-	return updateSettingsFile(ctx, settings, func(root *schema.Value) (*schema.Value, error) {
+	return updateSettingsFile(reg, ctx, settings, func(root *schema.Value) (*schema.Value, error) {
 		upserted := &schema.Value{Kind: schema.Array}
 		configured := map[string]bool{}
 		if existing := root.Get("notify"); existing != nil && existing.Kind == schema.Array {

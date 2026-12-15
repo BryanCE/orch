@@ -298,9 +298,14 @@ func openFocused(session *Session) *types.EditingState {
 			return nil
 		}
 		focused := *reduced.Focused
+		draft, err := focused.Spec.Read(current)
+		if err != nil {
+			CancelEdit(session, editingState(reduced), stringPointer(err.Error()))
+			return nil
+		}
 		return &types.EditingState{
 			Mode: reduced.Mode, Settings: reduced.Settings, FocusedIndex: reduced.FocusedIndex,
-			Focused: focused, Draft: focused.Spec.Read(current), PendingWrites: reduced.PendingWrites,
+			Focused: focused, Draft: draft, PendingWrites: reduced.PendingWrites,
 		}
 	}
 	CancelEdit(session, editingState(reduced), refusal)

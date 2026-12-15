@@ -12,6 +12,7 @@ import (
 	"time"
 
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -36,8 +37,13 @@ func TestDaemonLockPidWithNoDaemon(t *testing.T) {
 
 func TestProbeDaemonFindsNothingListening(t *testing.T) {
 	getenv, directory := reachEnvironment(t)
+	reg, err := settings.LoadRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	source := settings.FileSettingsManager(reg, directory)
 	budget := int64(500)
-	verdict, err := ProbeDaemon(context.Background(), getenv, directory, &budget)
+	verdict, err := ProbeDaemon(context.Background(), source, getenv, directory, &budget)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +57,12 @@ func TestProbeDaemonFindsNothingListening(t *testing.T) {
 
 func TestAwaitDaemonProbeStopsAtThePassedDeadline(t *testing.T) {
 	getenv, directory := reachEnvironment(t)
-	verdict, err := AwaitDaemonProbe(context.Background(), getenv, directory, time.Now().UnixMilli()-1)
+	reg, err := settings.LoadRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	source := settings.FileSettingsManager(reg, directory)
+	verdict, err := AwaitDaemonProbe(context.Background(), source, getenv, directory, time.Now().UnixMilli()-1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,7 +73,12 @@ func TestAwaitDaemonProbeStopsAtThePassedDeadline(t *testing.T) {
 
 func TestProbeSilenceIsAConnectStage(t *testing.T) {
 	_, directory := reachEnvironment(t)
-	silence, err := ProbeSilence(directory)
+	reg, err := settings.LoadRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	source := settings.FileSettingsManager(reg, directory)
+	silence, err := ProbeSilence(source)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +149,12 @@ func TestUnreachableRefusalNamesADepartedDaemon(t *testing.T) {
 
 func TestDaemonOutageWhenNothingListens(t *testing.T) {
 	getenv, directory := reachEnvironment(t)
-	outage, err := DaemonOutage(context.Background(), getenv, directory)
+	reg, err := settings.LoadRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	source := settings.FileSettingsManager(reg, directory)
+	outage, err := DaemonOutage(context.Background(), source, getenv, directory)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -157,8 +178,13 @@ func TestTerminateWedgedDaemonRefusesAnUnprovenPid(t *testing.T) {
 
 func TestEnsureDaemonReportsAnEntrypointThatCannotStart(t *testing.T) {
 	getenv, directory := reachEnvironment(t)
+	reg, err := settings.LoadRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	source := settings.FileSettingsManager(reg, directory)
 	var out bytes.Buffer
-	err := EnsureDaemon(context.Background(), getenv, directory, logtest.NewRecorder(), &out)
+	err = EnsureDaemon(context.Background(), source, getenv, directory, logtest.NewRecorder(), &out)
 	if err == nil {
 		t.Fatal("EnsureDaemon reached a daemon that was never started")
 	}
@@ -166,9 +192,14 @@ func TestEnsureDaemonReportsAnEntrypointThatCannotStart(t *testing.T) {
 
 func TestEnsureDaemonOrWarnWarnsInsteadOfFailing(t *testing.T) {
 	getenv, directory := reachEnvironment(t)
+	reg, err := settings.LoadRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	source := settings.FileSettingsManager(reg, directory)
 	var out bytes.Buffer
 	logger := logtest.NewRecorder()
-	EnsureDaemonOrWarn(context.Background(), getenv, directory, logger, &out)
+	EnsureDaemonOrWarn(context.Background(), source, getenv, directory, logger, &out)
 	if !strings.HasPrefix(out.String(), "warning: ") || !strings.HasSuffix(out.String(), "\n") {
 		t.Fatalf("output = %q", out.String())
 	}
@@ -179,34 +210,44 @@ func TestEnsureDaemonOrWarnWarnsInsteadOfFailing(t *testing.T) {
 
 func TestTranslateDaemonError(t *testing.T) {
 	getenv, directory := reachEnvironment(t)
+	reg, err := settings.LoadRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	source := settings.FileSettingsManager(reg, directory)
 	absent := newDaemonAbsentError(directory, nil)
-	got := TranslateDaemonError(getenv, directory, absent)
+	got := TranslateDaemonError(source, getenv, directory, absent)
 	want := "orch daemon unavailable; run 'orch daemon start': " + absent.Error()
 	if got == nil || got.Error() != want {
 		t.Fatalf("absent = %v, want %q", got, want)
 	}
 	event := "daemon.crashed"
 	started := newDaemonAbsentError(directory, &event)
-	got = TranslateDaemonError(getenv, directory, started)
+	got = TranslateDaemonError(source, getenv, directory, started)
 	want = "orch daemon unavailable; orchd did not start: " + started.Error()
 	if got == nil || got.Error() != want {
 		t.Fatalf("absent with an event = %v, want %q", got, want)
 	}
 	silence := daemonSilence{Stage: DaemonSilenceStageResponse, TimeoutMs: 7}
-	got = TranslateDaemonError(getenv, directory, newDaemonUnreachableError(silence))
+	got = TranslateDaemonError(source, getenv, directory, newDaemonUnreachableError(silence))
 	if got == nil || got.Error() != UnreachableRefusal(getenv, directory, silence) {
 		t.Fatalf("unreachable = %v", got)
 	}
 	other := os.ErrClosed
-	if TranslateDaemonError(getenv, directory, other) != other {
+	if TranslateDaemonError(source, getenv, directory, other) != other {
 		t.Fatal("an error that is no liveness failure was changed")
 	}
 }
 
 func TestRpcRegisterSessionReportsAnEntrypointThatCannotStart(t *testing.T) {
 	getenv, directory := reachEnvironment(t)
+	reg, err := settings.LoadRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	source := settings.FileSettingsManager(reg, directory)
 	var out bytes.Buffer
-	_, err := RpcRegisterSession(context.Background(), getenv, directory, logtest.NewRecorder(), 100, nil, &out)
+	_, err = RpcRegisterSession(context.Background(), source, getenv, directory, logtest.NewRecorder(), 100, nil, &out)
 	if err == nil {
 		t.Fatal("RpcRegisterSession registered with no daemon")
 	}
@@ -214,7 +255,11 @@ func TestRpcRegisterSessionReportsAnEntrypointThatCannotStart(t *testing.T) {
 
 func TestTimeoutsOfDefaultsWhenNoFileIsWritten(t *testing.T) {
 	_, directory := reachEnvironment(t)
-	timeouts, err := TimeoutsOf(directory)
+	reg, err := settings.LoadRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	timeouts, err := settings.FileSettingsManager(reg, directory).Timeouts()
 	if err != nil {
 		t.Fatal(err)
 	}

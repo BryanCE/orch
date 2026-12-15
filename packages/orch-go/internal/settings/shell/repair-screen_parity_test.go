@@ -16,7 +16,11 @@ func TestRepairSettingsFileParity(t *testing.T) {
 			if err == nil {
 				returned = &repaired
 			}
-			parity.Same(t, call, map[string]any{"returned": returned, "error": errorText(err), "text": layers.Global.Text(), "keysLeft": len(terminal.keys)})
+			text, textErr := layers.Global.Text()
+			if textErr != nil {
+				t.Fatal(textErr)
+			}
+			parity.Same(t, call, map[string]any{"returned": returned, "error": errorText(err), "text": text, "keysLeft": len(terminal.keys)})
 		})
 	}
 }

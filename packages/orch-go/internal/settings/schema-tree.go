@@ -3,10 +3,8 @@ package settings
 import (
 	"fmt"
 	"strings"
-	"sync"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
-	"github.com/BryanCE/orch/packages/orch-go/internal/settings/fileschema"
 )
 
 // JsonSchemaNode is one node of the settings JSON Schema tree.
@@ -22,27 +20,7 @@ type JsonSchemaNode struct {
 	Nullable         bool            `json:"nullable"`
 }
 
-var settingsSchemaOnce sync.Once
-
-// settings_json_schema is the settings file schema as JSON Schema.
-var settings_json_schema *schema.Value
-var defs *schema.Value
-
-func initializeSettingsSchema() {
-	settingsSchemaOnce.Do(func() {
-		document, err := schema.Decode(fileschema.SchemaJSON)
-		if err != nil {
-			panic(fmt.Sprintf("settings schema tree: cannot decode embedded settings schema: %v", err))
-		}
-		settings_json_schema = document.Get("global")
-		if settings_json_schema == nil {
-			panic("settings schema tree: embedded settings schema has no global schema")
-		}
-		defs = settings_json_schema.Get("$defs")
-	})
-}
-
-func dereferenced(value *schema.Value) *schema.Value {
+func (r *Registry) dereferenced(value *schema.Value) *schema.Value {
 	if value == nil || value.Kind != schema.Object {
 		return value
 	}
@@ -50,10 +28,10 @@ func dereferenced(value *schema.Value) *schema.Value {
 	if ref == nil || ref.Kind != schema.String {
 		return value
 	}
-	if defs == nil {
+	if r.defs == nil {
 		return nil
 	}
-	return defs.Get(strings.TrimPrefix(ref.Str, "#/$defs/"))
+	return r.defs.Get(strings.TrimPrefix(ref.Str, "#/$defs/"))
 }
 
 func isNullNode(value *schema.Value) bool {
@@ -81,14 +59,13 @@ func nullableBranch(value *schema.Value) (*schema.Value, bool) {
 }
 
 // JsonSchemaNode returns the schema node represented by candidate, or nil when candidate is not an object.
-func jsonSchemaNode(candidate *schema.Value) *JsonSchemaNode {
-	initializeSettingsSchema()
-	named := dereferenced(candidate)
+func (r *Registry) jsonSchemaNode(candidate *schema.Value) *JsonSchemaNode {
+	named := r.dereferenced(candidate)
 	if named == nil || named.Kind != schema.Object {
 		return nil
 	}
 	node, nullable := nullableBranch(named)
-	value := dereferenced(node)
+	value := r.dereferenced(node)
 	if value == nil || value.Kind != schema.Object {
 		return nil
 	}
@@ -118,22 +95,21 @@ func numberField(value *schema.Value, key string) *float64 {
 	return &field.Num
 }
 
-func findSchemaNode(key string) *JsonSchemaNode {
-	initializeSettingsSchema()
-	var current *schema.Value = settings_json_schema
+func (r *Registry) findSchemaNode(key string) *JsonSchemaNode {
+	var current *schema.Value = r.settingsSchema
 	for _, segment := range strings.Split(key, ".") {
-		properties := jsonSchemaNode(current)
+		properties := r.jsonSchemaNode(current)
 		if properties == nil || properties.Properties == nil {
 			return nil
 		}
 		current = properties.Properties.Get(segment)
 	}
-	return jsonSchemaNode(current)
+	return r.jsonSchemaNode(current)
 }
 
 // schemaNode returns the node at a dotted key a caller has already established exists.
-func schemaNode(key string) (*JsonSchemaNode, error) {
-	node := findSchemaNode(key)
+func (r *Registry) schemaNode(key string) (*JsonSchemaNode, error) {
+	node := r.findSchemaNode(key)
 	if node == nil {
 		return nil, fmt.Errorf("settings schema has no value for %s", key)
 	}
@@ -141,8 +117,7 @@ func schemaNode(key string) (*JsonSchemaNode, error) {
 }
 
 // schemaKeyPaths returns every dotted path the schema declares, parents included.
-func schemaKeyPaths() []string {
-	initializeSettingsSchema()
+func (r *Registry) schemaKeyPaths() []string {
 	paths := make([]string, 0)
 	var walk func(node *JsonSchemaNode, prefix string)
 	walk = func(node *JsonSchemaNode, prefix string) {
@@ -155,18 +130,16 @@ func schemaKeyPaths() []string {
 				path = prefix + "." + key
 			}
 			paths = append(paths, path)
-			walk(jsonSchemaNode(node.Properties.Get(key)), path)
+			walk(r.jsonSchemaNode(node.Properties.Get(key)), path)
 		}
 	}
-	walk(jsonSchemaNode(settings_json_schema), "")
+	walk(r.jsonSchemaNode(r.settingsSchema), "")
 	return paths
 }
 
-func init() { initializeSettingsSchema() }
-
 // pinnedSchemaValue returns the one value a path accepts, when it accepts exactly one.
-func pinnedSchemaValue(key string) *schema.Value {
-	node := findSchemaNode(key)
+func (r *Registry) pinnedSchemaValue(key string) *schema.Value {
+	node := r.findSchemaNode(key)
 	if node == nil {
 		return nil
 	}

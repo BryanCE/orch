@@ -216,11 +216,11 @@ The decision per site group: `go-port/factory/sites/clock-stamps.tsv`.
 
 ### cause: errors
 title: An error is returned or reported, never dropped
-covers: habits:discard habits:panic habits:recover
+covers: habits:discard habits:panic habits:recover lint:errcheck lint:forbidigo
 point: 96 blank discards (`_ = f()`, `_, _ = f()`) and 5 panics outside internal/settings. The guard states the pattern: an error is a value that the caller gets. The decision per site group: `go-port/factory/sites/errors.tsv`.
-proof: cd packages/orch-go && test "$(jq '[.[]|select(test(" (discard|panic|recover) "))|split(" ")[2]|tonumber]|add // 0' habits-baseline.json)" -eq 0
-measure: jq '[.[]|select(test(" (discard|panic|recover) "))|split(" ")[2]|tonumber]|add // 0' packages/orch-go/habits-baseline.json
-from: 110
+proof: cd packages/orch-go && test "$(jq -s '[.[][]|select(test(" (discard|panic|recover|errcheck|forbidigo) "))|split(" ")[2]|tonumber]|add // 0' habits-baseline.json lint-baseline.json)" -eq 0
+measure: jq -s '[.[][]|select(test(" (discard|panic|recover|errcheck|forbidigo) "))|split(" ")[2]|tonumber]|add // 0' packages/orch-go/habits-baseline.json packages/orch-go/lint-baseline.json
+from: 159
 to: 0
 
 ### cause: middle-men
@@ -243,11 +243,11 @@ to: 49
 
 ### cause: lint-small
 title: Each small lint finding is fixed by its pattern
-covers: lint:exhaustive lint:depguard lint:unparam lint:forcetypeassert lint:unused lint:interfacebloat
-point: exhaustive 16, depguard 13, unparam 6, forcetypeassert 7, unused 4, interfacebloat 4. Sites: `go-port/factory/sites/lint-sites.txt`. Decisions: `go-port/factory/sites/lint-small.tsv`.
-proof: cd packages/orch-go && test "$(jq '[.[]|select(test(" (exhaustive|depguard|unparam|forcetypeassert|unused|interfacebloat) "))|split(" ")[2]|tonumber]|add // 0' lint-baseline.json)" -eq 0
-measure: jq '[.[]|select(test(" (exhaustive|depguard|unparam|forcetypeassert|unused|interfacebloat) "))|split(" ")[2]|tonumber]|add // 0' packages/orch-go/lint-baseline.json
-from: 50
+covers: lint:exhaustive lint:depguard lint:unparam lint:forcetypeassert lint:unused lint:interfacebloat floatverb layers parity
+point: exhaustive 16, depguard 13, unparam 6, forcetypeassert 7, unused 4, interfacebloat 4, and the last entries of three small baselines: floatverb 2 (a `%v` of a float pointer in internal/settings/editor.go), layers 1 (internal/daemon/client/process.go imports internal/processidentity), parity 2 (two TypeScript modules with no parity test). Sites: `go-port/factory/sites/lint-sites.txt`. Decisions: `go-port/factory/sites/lint-small.tsv`.
+proof: cd packages/orch-go && test "$(( $(jq '[.[]|select(test(" (exhaustive|depguard|unparam|forcetypeassert|unused|interfacebloat) "))|split(" ")[2]|tonumber]|add // 0' lint-baseline.json) + $(jq -s '[.[]|length]|add' floatverb-baseline.json layers-baseline.json parity-baseline.json) ))" -eq 0
+measure: echo $(( $(jq '[.[]|select(test(" (exhaustive|depguard|unparam|forcetypeassert|unused|interfacebloat) "))|split(" ")[2]|tonumber]|add // 0' packages/orch-go/lint-baseline.json) + $(jq -s '[.[]|length]|add' packages/orch-go/floatverb-baseline.json packages/orch-go/layers-baseline.json packages/orch-go/parity-baseline.json) ))
+from: 55
 to: 0
 
 ### cause: assert

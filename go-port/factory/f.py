@@ -43,13 +43,14 @@ READS = 3
 # ---------- the list and the ledger
 
 def causes():
-    """The causes of the one work doc: each `### cause: <id>` block with its title, point and proof lines."""
+    """The causes of the one work doc: each `### cause: <id>` block with its title, point, proof and covers lines. `covers: -` covers nothing."""
     listed = []
     for block in re.split(r"^### cause: ", DOC.read_text(), flags=re.MULTILINE)[1:]:
         name, _, body = block.partition("\n")
         fields = dict(line.split(": ", 1) for line in body.split("\n\n")[0].splitlines() if ": " in line)
         listed.append({"id": name.strip(), "title": fields["title"], "point": fields["point"], "proof": fields["proof"],
                        "opens": [pattern for pattern in fields.get("opens", "").split(", ") if pattern],
+                       "covers": [name for name in fields["covers"].split() if name != "-"],
                        "measure": fields.get("measure"), "from": int(fields.get("from", 0)), "to": int(fields.get("to", 0))})
     return listed
 
@@ -371,6 +372,29 @@ def counted(line):
     return (key, int(count)) if key and count.isdigit() else (line, 1)
 
 
+def baseline_counts(folder):
+    """The count in each guard baseline of folder, by `<stem>:<habit or linter>` for a baseline that names them, else by its stem."""
+    counts = {}
+    for file in sorted(folder.glob("*-baseline.json")):
+        stem = file.name.removesuffix("-baseline.json")
+        for key, count in map(counted, read_lines(file)):
+            name = f"{stem}:{key.split()[-1]}" if stem in CONFIG["named_baselines"] else stem
+            counts[name] = counts.get(name, 0) + count
+    return counts
+
+
+def uncovered(counts, listed):
+    """Each (name, count) above 0 that no cause of the list covers: a count that the page would leave out of the percent."""
+    covered = {name for cause in listed for name in cause["covers"]}
+    return sorted((name, count) for name, count in counts.items() if count > 0 and name not in covered)
+
+
+def not_in_the_list():
+    """The counts of the checkout's guard baselines that no cause covers, as one line, or None."""
+    left = uncovered(baseline_counts(REPO / CONFIG["gate_dir"]), causes())
+    return "NOT IN THE LIST: " + ", ".join(f"{name} {count}" for name, count in left) + ". Each count needs a cause in go-port/todo.md whose `covers:` names it." if left else None
+
+
 def baseline_grew(before, after):
     """A baseline only goes down: no new line, no higher count."""
     held = dict(counted(line) for line in before)
@@ -444,19 +468,28 @@ def make_cell(cause):
 HEAVY = re.compile(r"go\s+(test|vet)\b[^;&|]*\./\.\.\.|go\s+run\s+\./tools/|bun\s+(run\s+)?check|golangci")
 
 
-def run_slot():
-    """Wait for one of the run slots and hold it until the returned descriptor closes: a few commands run at a time, so the machine stays usable."""
+def take_cores(width):
+    """Wait until `width` cores of the owner budget (`owner_cores`) are free, and hold them until the returned descriptors close. A long wait is said."""
     ROOT.mkdir(parents=True, exist_ok=True)
+    started = time.time()
     while True:
-        for number in range(CONFIG["run_slots"]):
-            slot = os.open(ROOT / f"slot.{number}", os.O_CREAT | os.O_RDWR)
+        held = []
+        for number in range(CONFIG["owner_cores"]):
+            core = os.open(ROOT / f"core.{number}", os.O_CREAT | os.O_RDWR)
             try:
-                fcntl.flock(slot, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                os.set_inheritable(slot, True)
-                return slot
+                fcntl.flock(core, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                os.set_inheritable(core, True)
+                held.append(core)
             except BlockingIOError:
-                os.close(slot)
-        time.sleep(1)
+                os.close(core)
+            if len(held) == width:
+                waited = time.time() - started
+                if waited > CONFIG["wait_said_s"]:
+                    print(f"factory: waited {waited:.0f}s for {width} of the {CONFIG['owner_cores']} owner cores: the machine is the limit now.", file=sys.stderr)
+                return held
+        for core in held:
+            os.close(core)
+        time.sleep(0.5)
 
 
 def owner_env():
@@ -473,13 +506,13 @@ def run_in_cell(cause, folder, command):
                  f"The fast check of a package, with the guards: {TOOL} check {cause['cell']} internal/<package>\n"
                  "Test only the packages you edited: go test ./internal/<package>/...\n"
                  f"When the piece passes its check and those tests: {TOOL} land {cause['cell']}   (it puts the piece in the line), then end with your report.")
-    run_slot()
+    take_cores(CONFIG["run_width"])
     os.chdir(cell / folder)
     low = CONFIG["low_priority"]
     os.execvpe(low[0], [*low, *command], owner_env())
 
 
-# ---------- the fast check: the inner loop of an owner, and the pre-gate of a landing
+# ---------- the fast check: the quick tier is the inner loop of an owner, the full tier the pre-gate of a landing
 
 def guard_binary(tool):
     """The built program of the guard `./tools/<name>` of the gate copy: built one time, and again when a source of the tools is newer."""
@@ -536,19 +569,26 @@ def counted_findings(lines):
     return sum(not FIX_LINE.match(line) for line in lines)
 
 
-def fast_check(cell, packages):
-    """Compile and vet the packages (dirs below the module) and run the cheap guards, in parallel, in one run slot. Returns the findings."""
+def fast_check(cell, packages, tier):
+    """One tier of the fast check of the packages, on `run_width` owner cores. quick: the build beside the parser guards in turn. full: build, vet, each guard and typed, in turn."""
     module = cell / CONFIG["gate_dir"]
     targets = [f"./{package}" for package in packages]
-    compiles = [["go", "build", "-o", os.devnull, *targets], ["go", "vet", *targets]] if targets else []
-    guards = [guard_command(command) for command in CONFIG["guards"].values()]
-    slot = run_slot()
+    compiles = ([["go", "build", "-o", os.devnull, *targets]] + ([["go", "vet", *targets]] if tier == "full" else [])) if targets else []
+    guards = [*CONFIG["quick_guards"].values(), *(CONFIG["land_guards"].values() if tier == "full" else [])]
+    in_turn = lambda commands: [run_low(guard_command(command), module) for command in commands]
+    cores = take_cores(CONFIG["run_width"])
     try:
-        with ThreadPoolExecutor() as pool:
-            ran = list(pool.map(lambda command: run_low(command, module), compiles + guards))
+        if tier == "full":
+            compiled, guarded = in_turn(compiles), in_turn(guards)
+        else:
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                compiling = pool.submit(in_turn, compiles)
+                guarded = in_turn(guards)
+                compiled = compiling.result()
     finally:
-        os.close(slot)
-    return fast_findings(ran[:len(compiles)], [printed for _, printed in ran[len(compiles):]])
+        for core in cores:
+            os.close(core)
+    return fast_findings(compiled, [printed for _, printed in guarded])
 
 
 def go_packages(module, folders):
@@ -557,40 +597,59 @@ def go_packages(module, folders):
                    and (module / folder).is_dir() and any((module / folder).glob("*.go"))})
 
 
-def edited_packages(module, since):
-    """The packages with a .go file or a folder entry changed after the time `since`."""
-    edited = set()
-    for folder, folders, files in os.walk(module):
+def edited(tree, since):
+    """Each folder below tree, from tree, with an entry or a file changed after the time `since`."""
+    for folder, folders, files in os.walk(tree):
         folders[:] = [name for name in folders if name not in CONFIG["kept"] and not name.startswith(".")]
-        if os.stat(folder).st_mtime > since or any(name.endswith(".go") and os.stat(os.path.join(folder, name)).st_mtime > since for name in files):
-            edited.add(Path(folder).relative_to(module).as_posix())
-    return go_packages(module, edited)
+        if os.stat(folder).st_mtime > since or any(os.stat(os.path.join(folder, name)).st_mtime > since for name in files):
+            yield Path(folder).relative_to(tree).as_posix()
 
 
-def clean_mark(cause):
-    """The file whose time is the start of the cell's last clean fast check."""
-    return ROOT / "checked" / cause["cell"]
+def clean_mark(cause, tier):
+    """The record of the cell's last clean check of the tier: its time is the start of that check, its text the packages it covered."""
+    return ROOT / "checked" / f"{cause['cell']}.{tier}"
+
+
+def clean_since(cause, cell, packages, tier):
+    """The time of the last clean check of the tier when it covered the packages and no gated file of the cell changed after it, else None."""
+    mark = clean_mark(cause, tier)
+    if not mark.exists() or not set(packages) <= set(json.loads(mark.read_text())):
+        return None
+    since = mark.stat().st_mtime
+    return None if any(next(edited(cell / gated, since), None) is not None for gated in CONFIG["gated"]) else since
 
 
 def check_cell(cause, packages):
-    """The owner's verb: the fast check of the packages, or of each package edited since the cell's last clean check. Prints only the findings."""
+    """The owner's verb: the quick check of the packages, or of each package edited since the cell's last clean quick check. Prints only the findings."""
     cell, held_file = cell_of(cause)
-    module, started, mark = cell / CONFIG["gate_dir"], time.time(), clean_mark(cause)
-    since = (mark if mark.exists() else held_file).stat().st_mtime
-    asked = [Path(folder).as_posix() for folder in packages]
+    module, started, mark = cell / CONFIG["gate_dir"], time.time(), clean_mark(cause, "quick")
+    asked = sorted({Path(folder).as_posix() for folder in packages})
     unknown = sorted(set(asked) - set(go_packages(module, asked)))
     if unknown:
         sys.exit(f"factory: no Go package {', '.join(unknown)} below {module}. Name a package by its folder below {CONFIG['gate_dir']}, for example internal/store.")
-    packages = sorted(set(asked)) if asked else edited_packages(module, since)
-    found = fast_check(cell, packages)
-    record("checked", cause["cell"], packages=packages, findings=found[:20], count=counted_findings(found))
-    if not found:
-        mark.parent.mkdir(parents=True, exist_ok=True)
-        mark.touch()
-        os.utime(mark, (started, started))
+    packages = asked or go_packages(module, edited(module, (mark if mark.exists() else held_file).stat().st_mtime))
+    since = clean_since(cause, cell, packages, "quick")
+    if since is not None:
+        print(f"check: ok (no change since {time.strftime('%H:%M:%S', time.localtime(since))})")
+        return
+    found = tier_findings(cause, cell, packages, "quick")
     seconds = f"{time.time() - started:.1f}s"
     print("\n".join([*found, f"check: {counted_findings(found)} findings in {seconds}" if found else f"check: ok in {seconds}"]))
     sys.exit(1 if found else 0)
+
+
+def tier_findings(cause, cell, packages, tier):
+    """The findings of one tier on the packages, recorded in the ledger. A clean run moves the tier's mark to its start."""
+    started = time.time()
+    found = fast_check(cell, packages, tier)
+    record("checked", cause["cell"], tier=tier, packages=packages, findings=found[:20], count=counted_findings(found))
+    if not found:
+        mark = clean_mark(cause, tier)
+        mark.parent.mkdir(parents=True, exist_ok=True)
+        mark.write_text(json.dumps(packages))
+        os.utime(mark, (started, started))
+    return found
+
 
 
 def rebase(cause):
@@ -860,13 +919,14 @@ def outcome(cause):
 
 
 def pre_gate(cause, cell, held, changed):
-    """The refusals that a landing can see in seconds: a file that the checkout changed below the cell with a real conflict, then the fast check of each changed package."""
+    """The refusals that a landing can see in seconds: a file that the checkout changed below the cell with a real conflict, then the full tier of the fast check on each changed package."""
     on_disk = [path for path in changed if (REPO / path).exists()]
     _, conflicts = merge_behind(cause["cell"], cell, behind(changed, held, {path: digest(REPO / path) for path in on_disk}), REPO)
     found = [f"the checkout changed below the cell in {', '.join(conflicts)}, and the three-way merge has a real conflict. Run: {TOOL} rebase {cause['cell']}"] if conflicts else []
     prefix = f"{CONFIG['gate_dir']}/"
     folders = {os.path.dirname(path.removeprefix(prefix)) for path in changed if path.startswith(prefix) and path.endswith(".go")}
-    return found + fast_check(cell, go_packages(cell / CONFIG["gate_dir"], folders))
+    packages = go_packages(cell / CONFIG["gate_dir"], folders)
+    return found + ([] if clean_since(cause, cell, packages, "full") is not None else tier_findings(cause, cell, packages, "full"))
 
 
 def land(cause):
@@ -931,7 +991,7 @@ def checkout_line():
 
 def status():
     lines = ["FACTORY: read go-port/SYSTEM.md first: the system and what is banned. The list is go-port/todo.md. One problem, one owner, small checked tasks, one gate, one commit per landing.",
-             *loop_lines(), checkout_line()]
+             *filter(None, [not_in_the_list()]), *loop_lines(), checkout_line()]
     for row in rows():
         lines.append(f"  {row['state']:6} {row['id']:18} landed {row['landed']}  refused {row['refused']}  {row['title']}")
     cells = sorted(path.name for path in CELLS.glob("*") if path.is_dir()) if CELLS.is_dir() else []
@@ -974,7 +1034,7 @@ def counted_cell(cell):
     written.parent.mkdir(parents=True, exist_ok=True)
     fresh = written.with_suffix(".new")
     fresh.unlink(missing_ok=True)
-    run_low(guard_command([*CONFIG["guards"]["habits"], "-baseline", str(fresh), "-prune"]), cell / module)
+    run_low(guard_command([*CONFIG["quick_guards"]["habits"], "-baseline", str(fresh), "-prune"]), cell / module)
     if fresh.exists():
         fresh.replace(written)
     return folder
@@ -1151,12 +1211,18 @@ pre{background:#1a1a1a;padding:12px;max-height:420px;overflow:auto}
 .steps,.tasks{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 16px}.step,.task{background:#1b1b1b;border:1px solid #333;border-radius:8px;padding:8px 12px;color:#999}
 .step b,.task b{display:block;color:#ddd}.step.past{border-color:#4c4;color:#6c6}.step.now{border:2px solid #fc6;background:#2a2410;color:#fc6}.step.now b{color:#fff}
 .task.ok{border-color:#4c4;color:#6c6}.task.bad{border-color:#f55;color:#f77}.task.wait{border-color:#fc6;color:#fc6}.task span{display:block;font-size:11px;color:#f99;max-width:340px}
-h2{font-size:15px;margin:14px 0 4px}
+h2{font-size:15px;margin:14px 0 4px}.missing{background:#3a1010;border:2px solid #f55;color:#f77;font-weight:600;padding:10px 14px;border-radius:8px;margin:10px 0}
 .card span{display:block;color:#888;font-size:12px}.refused .card span{color:#f99}details{margin:10px 0}summary{cursor:pointer;font-size:16px;font-weight:600}"""
 
 
 # The state of a cause in Bryan's words: he reads "work copy", never "cell".
 SHOWN_STATE = {"cell": "in work"}
+
+
+def missing_banner():
+    """The counts that no cause covers, in red above the bars: the percent leaves them out."""
+    missing = not_in_the_list()
+    return f"<div class='missing'>{html.escape(missing)}</div>" if missing else ""
 
 
 def report(history, listed):
@@ -1168,8 +1234,8 @@ def report(history, listed):
                          [[entry["at"], entry["event"], entry["cause"] or "",
                            json.dumps({key: entry[key] for key in entry if key not in ("at", "event", "cause")})[:600]] for entry in reversed(history)])
     page = f"""<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="5"><title>Factory</title><style>{STYLE}</style>
-<h1>Factory: Go port</h1><p>Written {time.strftime('%H:%M:%S')}. Live only while <code>bun factory</code> runs in your terminal; Ctrl+C there stops it.</p>
-{bars(listed)}{headline(found, history)}{moving()}{loops(listed)}{board()}
+<h1>Factory: Go port</h1><p>Written {time.strftime('%H:%M:%S')}. Each owner command rewrites it; <code>bun factory</code> in your terminal keeps it live too.</p>
+{missing_banner()}{bars(listed)}{headline(found, history)}{moving()}{loops(listed)}{board()}
 <details open><summary>Findings of bun check on the checkout ({len(found)})</summary><pre>{html.escape(chr(10).join(found))}</pre></details>
 <details><summary>Causes and proofs</summary>{causes_table}</details>
 <details><summary>Habit sites in the baseline of the checkout</summary>{table(("Habit", "Sites"), habit_counts())}</details>
@@ -1340,10 +1406,11 @@ def hook(event):
     elif event == "start":
         print(status())
     elif event == "stop" and not asked.get("stop_hook_active") and not os.environ.get("ORCH_WORKER"):
-        left = open_causes()
-        if left:
+        left, missing = open_causes(), not_in_the_list()
+        if left or missing:
             names = ", ".join(cause["id"] for cause in left)
-            print(json.dumps({"decision": "block", "reason": f"Factory: {len(left)} causes are open: {names}. The next one is '{left[0]['id']}'. "
+            print(json.dumps({"decision": "block", "reason": f"Factory: {missing + ' ' if missing else ''}{len(left)} causes are open: {names}. "
+                              + (f"The next one is '{left[0]['id']}'. " if left else "") +
                               f"If Bryan asked a question, answer it first. Each open problem has one owner that works it by go-port/SYSTEM.md; give each problem that has none to an owner. "
                               f"The lead never waits (go-port/SYSTEM.md): read each gate refusal and send the owner the finding, run the gate when a cell waits, "
                               f"and open the next problem of the hill with its table and an owner. A job over a minute goes to a sub agent. Status: {TOOL} status"}))

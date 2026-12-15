@@ -55,6 +55,7 @@ func askSkillsConsent(prompter setup.Prompter, roots setup.SkillRoots, recorded 
 // offerSkills resolves skills consent from --skills/--no-skills, the prompt, or what is already recorded, then writes the store and its harness links when allowed.
 func offerSkills(
 	ctx context.Context,
+	reg *settings.Registry,
 	services types.Services,
 	forced *bool,
 	interactive bool,
@@ -82,7 +83,7 @@ func offerSkills(
 	default:
 		install = current.Skills.Install
 	}
-	if err := settings.WriteSettingsSkills(ctx, services.Settings, settings.SkillsUpdate{Install: install}); err != nil {
+	if err := settings.WriteSettingsSkills(reg, ctx, services.Settings, settings.SkillsUpdate{Install: install}); err != nil {
 		return err
 	}
 	commands.Print("Skills:\n")
@@ -161,7 +162,7 @@ func printLines(lines []string) {
 	}
 }
 
-func initializeSetup(ctx context.Context, options composition.SetupOptions, services types.Services) error {
+func initializeSetup(ctx context.Context, reg *settings.Registry, options composition.SetupOptions, services types.Services) error {
 	// Before the first prompt: the model step reads what orchd's catalogues hold, so a refresh
 	// asks every harness again now instead of stalling that step.
 	if options.Refresh {
@@ -177,7 +178,7 @@ func initializeSetup(ctx context.Context, options composition.SetupOptions, serv
 	// A reinstall moves the person forward onto the current shape: every key this build cannot read
 	// is renamed, set, or dropped to its default, and everything it can read stays. Only a file no
 	// repair can mend (bad JSON) is moved aside so re-recording can proceed.
-	repair, err := settings.AutomaticSettingsRepair(services.Settings)
+	repair, err := settings.AutomaticSettingsRepair(reg, services.Settings)
 	if err != nil {
 		return err
 	}
@@ -192,7 +193,7 @@ func initializeSetup(ctx context.Context, options composition.SetupOptions, serv
 			commands.Print("  repaired settings.json for this orch:\n" + changes.String())
 		}
 	}
-	reaped, err := settings.ReapUnreadableSettings(services.OrchDir, unreadableSettingsSuffix)
+	reaped, err := settings.ReapUnreadableSettings(reg, services.OrchDir, unreadableSettingsSuffix)
 	if err != nil {
 		return err
 	}
@@ -203,7 +204,7 @@ func initializeSetup(ctx context.Context, options composition.SetupOptions, serv
 }
 
 // installPrerequisites probes the selected providers' binaries in orchd, then has it install the chosen missing ones: all with --install, none with --no-install, else the multiselect on a TTY. It returns false only when that multiselect is cancelled, so the caller can abort.
-func installPrerequisites(ctx context.Context, services types.Services, selected composition.SetupComposition, options composition.SetupOptions, prompter setup.Prompter) (bool, error) {
+func installPrerequisites(ctx context.Context, reg *settings.Registry, services types.Services, selected composition.SetupComposition, options composition.SetupOptions, prompter setup.Prompter) (bool, error) {
 	commands.Print("Prerequisites:\n")
 	client := commands.DaemonClientOf(services)
 	machineMs := commands.MachineMs(client)
@@ -218,7 +219,7 @@ func installPrerequisites(ctx context.Context, services types.Services, selected
 		return false, err
 	}
 	if len(current.Skills.Link) == 0 && len(skillDirs) > 0 {
-		if err := settings.WriteRegisteredSetting(services.Settings, "skills.link", types.MultiValue(skillDirs)); err != nil {
+		if err := reg.WriteRegisteredSetting(services.Settings, "skills.link", types.MultiValue(skillDirs)); err != nil {
 			return false, err
 		}
 	}
@@ -278,11 +279,11 @@ type Integration struct {
 	SmokeBlocker *string
 }
 
-func installSetupComposition(ctx context.Context, services types.Services, selected composition.SetupComposition, options composition.SetupOptions, prompter setup.Prompter) (*Integration, error) {
-	if err := composition.RecordComposition(ctx, services.Settings, selected.Runtime, selected.Adapters, selected.DefaultAdapter, selected.Backends, selected.DefaultBackend, selected.Models); err != nil {
+func installSetupComposition(ctx context.Context, reg *settings.Registry, services types.Services, selected composition.SetupComposition, options composition.SetupOptions, prompter setup.Prompter) (*Integration, error) {
+	if err := composition.RecordComposition(ctx, reg, services.Settings, selected.Runtime, selected.Adapters, selected.DefaultAdapter, selected.Backends, selected.DefaultBackend, selected.Models); err != nil {
 		return nil, err
 	}
-	proceed, err := installPrerequisites(ctx, services, selected, options, prompter)
+	proceed, err := installPrerequisites(ctx, reg, services, selected, options, prompter)
 	if err != nil {
 		return nil, err
 	}
@@ -298,12 +299,12 @@ func installSetupComposition(ctx context.Context, services types.Services, selec
 	ask := func(roots setup.SkillRoots, recorded bool) (bool, error) {
 		return askSkillsConsent(prompter, roots, recorded)
 	}
-	if err := offerSkills(ctx, services, options.Skills, options.Interactive, ask); err != nil {
+	if err := offerSkills(ctx, reg, services, options.Skills, options.Interactive, ask); err != nil {
 		return nil, err
 	}
 	// Notifier configuration is an interactive-only step; --yes / non-interactive adds nothing.
 	if options.Interactive {
-		if err := configureNotifiers(ctx, services, prompter); err != nil {
+		if err := configureNotifiers(ctx, reg, services, prompter); err != nil {
 			return nil, err
 		}
 	}
@@ -369,7 +370,7 @@ func finishSetup(ctx context.Context, services types.Services, options compositi
 }
 
 // cmdSetup is the onboarding wizard: record the composition, then have orchd install prerequisites and adapter shims and wire bins, then run a closing doctor pass. The prompts are the CLI's; every step that acts on this machine runs in orchd.
-func cmdSetup(ctx context.Context, services types.Services, args []string, prompter setup.Prompter, stdinIsTTY bool) error {
+func cmdSetup(ctx context.Context, reg *settings.Registry, services types.Services, args []string, prompter setup.Prompter, stdinIsTTY bool) error {
 	invocation, err := commands.ParseCommand("setup", args)
 	if err != nil {
 		return err
@@ -378,7 +379,7 @@ func cmdSetup(ctx context.Context, services types.Services, args []string, promp
 		return usageError(invocation, reasonText("orch setup takes no arguments, got "+strings.Join(invocation.Positional, " ")))
 	}
 	options := composition.ParseSetupOptions(invocation.Flags, stdinIsTTY)
-	if err := initializeSetup(ctx, options, services); err != nil {
+	if err := initializeSetup(ctx, reg, options, services); err != nil {
 		return err
 	}
 
@@ -396,7 +397,7 @@ func cmdSetup(ctx context.Context, services types.Services, args []string, promp
 	if selected == nil {
 		return nil
 	}
-	integration, err := installSetupComposition(ctx, services, *selected, options, prompter)
+	integration, err := installSetupComposition(ctx, reg, services, *selected, options, prompter)
 	if err != nil {
 		return err
 	}
@@ -411,7 +412,7 @@ func cmdSetup(ctx context.Context, services types.Services, args []string, promp
 }
 
 // configureNotifiers is the interactive notifier onboarding: probe all notifiers in orchd, pick a set, collect each one's declared fields, and persist them as settings.json notify entries. A cancel skips the step.
-func configureNotifiers(ctx context.Context, services types.Services, prompter setup.Prompter) error {
+func configureNotifiers(ctx context.Context, reg *settings.Registry, services types.Services, prompter setup.Prompter) error {
 	machineMs := commands.MachineMs(commands.DaemonClientOf(services))
 	probe, err := commands.AskDaemon(ctx, commands.DaemonClientOf(services), wire.NotifierProbeCall(wire.NotifierProbeParams{}), &machineMs)
 	if err != nil {
@@ -466,7 +467,7 @@ func configureNotifiers(ctx context.Context, services types.Services, prompter s
 		commands.Print(fmt.Sprintf("  notifier %s: missing required fields - %s\n", failure.ID, joined))
 	}
 	if len(built.Entries) > 0 {
-		if err := verbs.WriteNotifyEntryEdit(ctx, nil, services.Settings, built.Entries, true); err != nil {
+		if err := verbs.WriteNotifyEntryEdit(ctx, reg, nil, services.Settings, built.Entries, true); err != nil {
 			return err
 		}
 		ids := make([]string, len(built.Entries))
@@ -502,9 +503,9 @@ func SetupRequiredMessage(orchDir types.OrchDir) string {
 }
 
 // runFirstTimeSetup walks the first run through the setup wizard, then dispatches the original command via the injected dispatcher.
-func runFirstTimeSetup(ctx context.Context, services types.Services, argv []string, dispatch func(argv []string), prompter setup.Prompter, stdinIsTTY bool) error {
+func runFirstTimeSetup(ctx context.Context, reg *settings.Registry, services types.Services, argv []string, dispatch func(argv []string), prompter setup.Prompter, stdinIsTTY bool) error {
 	commands.Print("First run - no harness/backend recorded yet, walking through setup.\n\n")
-	if err := cmdSetup(ctx, services, []string{}, prompter, stdinIsTTY); err != nil {
+	if err := cmdSetup(ctx, reg, services, []string{}, prompter, stdinIsTTY); err != nil {
 		return err
 	}
 	// A cancelled wizard records nothing, so the original command must not run.

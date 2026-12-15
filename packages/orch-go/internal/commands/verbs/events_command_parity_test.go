@@ -18,7 +18,7 @@ func TestEventsCommandsParity(t *testing.T) {
 			args := parity.Arg[[]string](t, call, 1)
 			dir := t.TempDir()
 			clienttest.ServeAnswers(t, dir, func(string) clienttest.Reply { return clienttest.Reply{Refused: true} })
-			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(dir)}
+			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)}
 			var err error
 			output := commandstest.Capture(&commands.Stdout, func() {
 				if call.Fn == "cmdEvents" {

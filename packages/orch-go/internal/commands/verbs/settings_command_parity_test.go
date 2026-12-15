@@ -10,6 +10,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client/clienttest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/setup"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -29,11 +30,15 @@ func TestCmdSettingsCommandParity(t *testing.T) {
 				}
 				return clienttest.Reply{Refused: true}
 			})
-			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(dir)}
+			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)}
 			previous := commands.Stdout
 			var output strings.Builder
 			commands.Stdout = &output
-			err := CmdSettings(context.Background(), services, args, run.Runner(nil), setup.Prompter(nil))
+			reg, err := settings.LoadRegistry()
+			if err != nil {
+				t.Fatal(err)
+			}
+			err = CmdSettings(context.Background(), reg, services, args, run.Runner(nil), setup.Prompter(nil))
 			commands.Stdout = previous
 			var message *string
 			if err != nil {

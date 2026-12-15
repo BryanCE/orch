@@ -25,7 +25,7 @@ func TestCmdOrchsParity(t *testing.T) {
 				}
 				return clienttest.Reply{Result: `{"orchs":[{"id":"orch-a","name":"alpha","label":null,"harness":"pi","space":null,"host":"local","cwd":"/project","project":"/project"}]}`}
 			})
-			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(dir)}
+			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)}
 			previous := Stdout
 			var output strings.Builder
 			Stdout = &output

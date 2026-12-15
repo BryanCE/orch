@@ -38,7 +38,7 @@ func TestCmdAdoptParity(t *testing.T) {
 					return clienttest.Reply{Refused: true}
 				}
 			})
-			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(dir)}
+			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)}
 			output := captureStdout(t)
 			err := CmdAdopt(t.Context(), services, nil)
 			var message *string

@@ -4,11 +4,11 @@
 package fileschema
 
 import (
+	"errors"
 	"fmt"
 	"net/url"
 	"runtime"
 	"strings"
-	"sync"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
@@ -34,26 +34,18 @@ type file struct {
 	root     *schema.Value
 }
 
-type files struct {
+// Files are the global and the project settings file schemas, ready to check values.
+type Files struct {
 	global  file
 	project file
 }
 
-var loaded = sync.OnceValues(func() (files, error) {
-	document, err := schema.Decode(SchemaJSON)
-	if err != nil {
-		return files{}, fmt.Errorf("fileschema: the embedded settings file schemas do not load: %w", err)
-	}
-	global, err := fileOf(document, "global")
-	if err != nil {
-		return files{}, err
-	}
-	project, err := fileOf(document, "project")
-	if err != nil {
-		return files{}, err
-	}
-	return files{global: global, project: project}, nil
-})
+// Load builds the two file schemas from document, the decoded SchemaJSON.
+func Load(document *schema.Value) (Files, error) {
+	global, globalErr := fileOf(document, "global")
+	project, projectErr := fileOf(document, "project")
+	return Files{global: global, project: project}, errors.Join(globalErr, projectErr)
+}
 
 func fileOf(document *schema.Value, name string) (file, error) {
 	root := document.Get(name)
@@ -74,21 +66,13 @@ func fileOf(document *schema.Value, name string) (file, error) {
 
 // Global checks the root value of settings.json and returns it as the TypeScript schema's parse
 // outputs it. The error of a value the schema rejects is a *schema.Error.
-func Global(raw []byte) ([]byte, error) {
-	schemas, err := loaded()
-	if err != nil {
-		return nil, err
-	}
-	return schemas.global.document.Check(schemas.global.root, raw)
+func (f Files) Global(raw []byte) ([]byte, error) {
+	return f.global.document.Check(f.global.root, raw)
 }
 
 // Project checks the root value of a project's settings file the same way.
-func Project(raw []byte) ([]byte, error) {
-	schemas, err := loaded()
-	if err != nil {
-		return nil, err
-	}
-	return schemas.project.document.Check(schemas.project.root, raw)
+func (f Files) Project(raw []byte) ([]byte, error) {
+	return f.project.document.Check(f.project.root, raw)
 }
 
 // isHTTPURL says whether JavaScript's `new URL(value)` parses value with the protocol http: or

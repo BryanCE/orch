@@ -34,7 +34,7 @@ func (s *managerTestStorage) WithLock(_ settingsLockPolicy, fn func(*string) (st
 
 func TestSettingsManagerOverMissingTextAndUpdate(t *testing.T) {
 	storage := &managerTestStorage{file: "settings.json"}
-	manager := SettingsManagerOver(storage)
+	manager := SettingsManagerOver(testRegistry(t), storage)
 	if got := manager.File(); got != storage.file {
 		t.Fatalf("File() = %q, want %q", got, storage.file)
 	}
@@ -52,14 +52,15 @@ func TestSettingsManagerOverMissingTextAndUpdate(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("Update() error = %v", err)
 	}
-	if got := manager.Text(); got == nil || *got != "settings text" {
+	got, err := manager.Text()
+	if err != nil || got == nil || *got != "settings text" {
 		t.Fatalf("Text() = %v, want settings text", got)
 	}
 }
 
 func TestProjectViewScopeAndInstallManager(t *testing.T) {
-	global := SettingsManagerOver(&managerTestStorage{file: "global/settings.json"})
-	view := ProjectViewSettingsManager("/project", global)
+	global := SettingsManagerOver(testRegistry(t), &managerTestStorage{file: "global/settings.json"})
+	view := ProjectViewSettingsManager(testRegistry(t), "/project", global)
 	if view.Scope().Kind() != types.SettingsScopeKindView {
 		t.Fatalf("view scope = %q", view.Scope().Kind())
 	}
@@ -74,7 +75,7 @@ func TestProjectViewScopeAndInstallManager(t *testing.T) {
 func TestSettingsManagerOverReloadOfAMalformedFileKeepsTheHeldValue(t *testing.T) {
 	text := fmt.Sprintf(`{"schemaVersion": %d, "runtime": "node", "fleet": {"max_depth": 3}}`, SETTINGS_SCHEMA)
 	storage := &managerTestStorage{file: "settings.json", text: &text}
-	manager := SettingsManagerOver(storage)
+	manager := SettingsManagerOver(testRegistry(t), storage)
 	if current, err := manager.Current(); err != nil || current.Fleet.MaxDepth != 3 {
 		t.Fatalf("Current() = %v, %v; want max_depth 3", current.Fleet.MaxDepth, err)
 	}
@@ -90,7 +91,7 @@ func TestSettingsManagerOverReloadOfAMalformedFileKeepsTheHeldValue(t *testing.T
 
 func TestProjectViewHoldsItsMergedSettingsUntilReload(t *testing.T) {
 	text := fmt.Sprintf(`{"schemaVersion": %d, "runtime": "node", "fleet": {"max_depth": 2}}`, SETTINGS_SCHEMA)
-	global := SettingsManagerOver(&managerTestStorage{file: types.SettingsFilePath(filepath.Join(t.TempDir(), "settings.json")), text: &text})
+	global := SettingsManagerOver(testRegistry(t), &managerTestStorage{file: types.SettingsFilePath(filepath.Join(t.TempDir(), "settings.json")), text: &text})
 	project := t.TempDir()
 	writeProject := func(depth int) {
 		if err := os.MkdirAll(filepath.Join(project, ".orch"), 0o755); err != nil {
@@ -102,7 +103,7 @@ func TestProjectViewHoldsItsMergedSettingsUntilReload(t *testing.T) {
 		}
 	}
 	writeProject(3)
-	view := ProjectViewSettingsManager(project, global)
+	view := ProjectViewSettingsManager(testRegistry(t), project, global)
 	if current, err := view.Current(); err != nil || current.Fleet.MaxDepth != 3 {
 		t.Fatalf("Current() = %v, %v; want max_depth 3", current.Fleet.MaxDepth, err)
 	}
@@ -121,7 +122,7 @@ func depthText(depth int) string {
 
 func TestEffectiveSeesAnUpdateOnTheNextRead(t *testing.T) {
 	text := depthText(3)
-	manager := SettingsManagerOver(&managerTestStorage{file: "settings.json", text: &text})
+	manager := SettingsManagerOver(testRegistry(t), &managerTestStorage{file: "settings.json", text: &text})
 	if got := manager.Effective().Fleet.MaxDepth; got != 3 {
 		t.Fatalf("Effective() max_depth = %d, want 3", got)
 	}
@@ -136,7 +137,7 @@ func TestEffectiveSeesAnUpdateOnTheNextRead(t *testing.T) {
 func TestEffectiveKeepsTheLastGoodValueWhenTheFileBecomesMalformed(t *testing.T) {
 	text := depthText(3)
 	storage := &managerTestStorage{file: "settings.json", text: &text}
-	manager := SettingsManagerOver(storage)
+	manager := SettingsManagerOver(testRegistry(t), storage)
 	if got := manager.Effective().Fleet.MaxDepth; got != 3 {
 		t.Fatalf("Effective() max_depth = %d, want 3", got)
 	}
@@ -153,8 +154,8 @@ func TestEffectiveKeepsTheLastGoodValueWhenTheFileBecomesMalformed(t *testing.T)
 
 func TestEffectiveOfAMalformedFirstReadIsTheDefaults(t *testing.T) {
 	malformed := "{not json"
-	manager := SettingsManagerOver(&managerTestStorage{file: "settings.json", text: &malformed})
-	if got, want := manager.Effective().Fleet.MaxDepth, SettingsDefaults().Fleet.MaxDepth; got != want {
+	manager := SettingsManagerOver(testRegistry(t), &managerTestStorage{file: "settings.json", text: &malformed})
+	if got, want := manager.Effective().Fleet.MaxDepth, testRegistry(t).Defaults().Fleet.MaxDepth; got != want {
 		t.Fatalf("Effective() max_depth = %d, want the default %d", got, want)
 	}
 }

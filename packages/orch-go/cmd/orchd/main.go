@@ -9,10 +9,16 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/orchd"
 	protocolorchd "github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 )
 
 func main() {
-	state, err := orchd.StartDaemon(context.Background(), true)
+	reg, err := settings.LoadRegistry()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(protocolorchd.ExitCodeFailure)
+	}
+	state, err := orchd.StartDaemon(context.Background(), reg, true)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(protocolorchd.ExitCodeFailure)

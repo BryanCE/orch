@@ -30,7 +30,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
-	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -1239,7 +1238,7 @@ func StartRpcServer(ctx context.Context, state *DaemonState, handlers types.RpcH
 			streams:       make(map[*socketWriter]cliStream),
 			watches:       make(map[*socketWriter]*watchState),
 			connections:   make(map[*socketWriter]func()),
-			monitor:       monitorOf(options),
+			monitor:       monitorOf(state, options),
 			greeting:      greetingOf(options),
 		},
 	}
@@ -1402,12 +1401,12 @@ func (s *rpcServer) TcpEndpoint() *string {
 }
 
 // monitorOf reads the monitor filters for each watched event: the option's, else the settings defaults.
-func monitorOf(options types.RpcServerOptions) func() types.OrchSettingsMonitor {
+func monitorOf(state *DaemonState, options types.RpcServerOptions) func() types.OrchSettingsMonitor {
 	if options.Monitor != nil {
 		return options.Monitor
 	}
 	return func() types.OrchSettingsMonitor {
-		return types.OrchSettingsMonitor(settings.SettingsDefaults().Monitor)
+		return types.OrchSettingsMonitor(state.Registry.Defaults().Monitor)
 	}
 }
 

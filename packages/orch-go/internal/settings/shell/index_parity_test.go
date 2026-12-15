@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/setup/composition"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -18,7 +19,11 @@ func scriptedRun(t *testing.T, call parity.Call) (SettingsLayers, *scriptedTermi
 	for i, key := range keys {
 		typed[i] = scriptKey(key)
 	}
-	return layersOver(parity.Arg[string](t, call, 0)), scripted(typed...)
+	reg, err := settings.LoadRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return layersOver(reg, parity.Arg[string](t, call, 0)), scripted(typed...)
 }
 
 // errorText is err's message, or nil for none: how a case records an error.
@@ -36,7 +41,11 @@ func TestRunSettingsEditorParity(t *testing.T) {
 		t.Run(fmt.Sprint(call.Args), func(t *testing.T) {
 			layers, terminal := scriptedRun(t, call)
 			err := RunSettingsEditor(t.Context(), layers, GlobalSaveMode{}, offers, terminal)
-			parity.Same(t, call, map[string]any{"error": errorText(err), "text": layers.Global.Text(), "keysLeft": len(terminal.keys)})
+			text, textErr := layers.Global.Text()
+			if textErr != nil {
+				t.Fatal(textErr)
+			}
+			parity.Same(t, call, map[string]any{"error": errorText(err), "text": text, "keysLeft": len(terminal.keys)})
 		})
 	}
 }

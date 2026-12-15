@@ -121,10 +121,10 @@ func SettingsEdits(file string, base *string, next string) ([]settingsEdit, erro
 
 // EditedKey is the registry key an edited leaf belongs to, or the leaf's own path when no
 // registered key holds it.
-func EditedKey(path string) string {
+func EditedKey(reg *Registry, path string) string {
 	held := ""
 	found := false
-	for _, spec := range SETTINGS_REGISTRY {
+	for _, spec := range reg.specs {
 		key := spec.Key
 		if (path == key || strings.HasPrefix(path, key+".")) && (!found || len(key) > len(held)) {
 			held = key
@@ -138,11 +138,11 @@ func EditedKey(path string) string {
 }
 
 // EditedKeys is each key the edits change, once, in the order they first change it.
-func EditedKeys(edits []settingsEdit) []string {
+func EditedKeys(reg *Registry, edits []settingsEdit) []string {
 	keys := []string{}
 	seen := map[string]bool{}
 	for _, edit := range edits {
-		key := EditedKey(*edit.Path)
+		key := EditedKey(reg, *edit.Path)
 		if !seen[key] {
 			seen[key] = true
 			keys = append(keys, key)

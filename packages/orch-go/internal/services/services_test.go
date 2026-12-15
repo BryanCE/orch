@@ -12,10 +12,14 @@ import (
 
 func TestCreateServicesUsesProvidedServices(t *testing.T) {
 	orchDir := types.OrchDir(t.TempDir())
-	manager := settings.FileSettingsManager(orchDir)
+	reg, err := settings.LoadRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	manager := settings.FileSettingsManager(reg, orchDir)
 	logger := log.CreateLogger(types.LoggerOptions{File: log.LogFile(orchDir), Level: types.LogLevelInfo, Proc: orchd.Cli, Now: time.Now})
 	host := types.Host{Os: types.HostOsLinux, Wsl: true}
-	services, err := CreateServices(ServicesOptions{OrchDir: &orchDir, Settings: manager, Logger: logger, Host: &host})
+	services, err := CreateServices(reg, ServicesOptions{OrchDir: &orchDir, Settings: manager, Logger: logger, Host: &host})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -34,7 +38,11 @@ func TestCreateServicesUsesProvidedServices(t *testing.T) {
 }
 
 func TestCreateServicesBuildsMissingServices(t *testing.T) {
-	services, err := CreateServices()
+	reg, err := settings.LoadRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	services, err := CreateServices(reg)
 	if err != nil {
 		t.Fatal(err)
 	}

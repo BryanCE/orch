@@ -12,7 +12,11 @@ func TestSettingsDefectsParity(t *testing.T) {
 			switch call.Fn {
 			case "settingsDefectsIn":
 				text := parity.Arg[*string](t, call, 0)
-				parity.Same(t, call, SettingsDefectsIn(text))
+				defects, err := SettingsDefectsIn(testRegistry(t), text)
+				if err != nil {
+					t.Fatal(err)
+				}
+				parity.Same(t, call, defects)
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}

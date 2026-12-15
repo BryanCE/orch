@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -89,24 +90,28 @@ func TestRenderScoresTable(t *testing.T) {
 }
 
 func TestSubjectOfWithoutReferences(t *testing.T) {
+	reg, err := settings.LoadRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
 	// Parsing happens in cmdCouncil; an unknown subcommand is a usage refusal before any RPC.
-	err := cmdCouncil(context.Background(), types.Services{}, []string{"convene"})
+	err = cmdCouncil(context.Background(), reg, types.Services{}, []string{"convene"})
 	if err == nil || !strings.HasPrefix(err.Error(), "usage: orch council convene") {
 		t.Fatalf("err = %v", err)
 	}
-	err = cmdCouncil(context.Background(), types.Services{}, []string{"scores"})
+	err = cmdCouncil(context.Background(), reg, types.Services{}, []string{"scores"})
 	if err == nil || !strings.HasPrefix(err.Error(), "usage: orch council scores") {
 		t.Fatalf("err = %v", err)
 	}
-	err = cmdCouncil(context.Background(), types.Services{}, []string{"close", "a", "b"})
+	err = cmdCouncil(context.Background(), reg, types.Services{}, []string{"close", "a", "b"})
 	if err == nil || !strings.HasPrefix(err.Error(), "usage: orch council close") {
 		t.Fatalf("err = %v", err)
 	}
-	err = cmdCouncil(context.Background(), types.Services{}, []string{"round", "a"})
+	err = cmdCouncil(context.Background(), reg, types.Services{}, []string{"round", "a"})
 	if err == nil || !strings.HasPrefix(err.Error(), "usage: orch council round") {
 		t.Fatalf("err = %v", err)
 	}
-	err = cmdCouncil(context.Background(), types.Services{}, nil)
+	err = cmdCouncil(context.Background(), reg, types.Services{}, nil)
 	if err == nil || !strings.HasPrefix(err.Error(), "usage: orch council") {
 		t.Fatalf("err = %v", err)
 	}

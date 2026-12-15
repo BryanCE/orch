@@ -12,15 +12,19 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
+	testprobe "github.com/BryanCE/orch/packages/orch-go/internal/processidentity/processtest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
-	testprobe "github.com/BryanCE/orch/packages/orch-go/internal/processidentity/processtest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 func TestCleanParity(t *testing.T) {
 	dir := t.TempDir()
 	calls := parity.Calls(t, "scripts/parity/daemon/server/handlers/clean.ts", dir)
+	reg, err := settings.LoadRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, call := range calls {
 		switch call.Fn {
 		case "liveWorktreeOwner":
@@ -31,7 +35,7 @@ func TestCleanParity(t *testing.T) {
 				params := parity.Arg[orchd.CleanBody](t, call, 3)
 				handle := storetest.Handle(t, dir)
 				opened := handle.Get()
-				defaults := settings.SettingsDefaults().Worktrees
+				defaults := reg.Defaults().Worktrees
 				worktreeConfig := types.WorktreeConfig{
 					Provider:          defaults.Provider,
 					BranchPrefix:      defaults.BranchPrefix,

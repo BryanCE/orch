@@ -42,7 +42,7 @@ func TestCmdWhoamiParity(t *testing.T) {
 				}
 				return clienttest.Reply{Result: result}
 			})
-			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(dir)}
+			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)}
 			var output strings.Builder
 			previous := Stdout
 			Stdout = &output

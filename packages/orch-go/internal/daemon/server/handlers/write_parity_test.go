@@ -15,6 +15,10 @@ import (
 func TestGovernWriteParity(t *testing.T) {
 	dir := t.TempDir()
 	calls := parity.Calls(t, "scripts/parity/daemon/server/handlers/write.ts", dir)
+	reg, err := settings.LoadRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
 	ctx, state := servertest.IdleState(t, dir)
 	version := float64(settings.SETTINGS_SCHEMA)
 	runtime := string(orchd.Node)
@@ -23,7 +27,7 @@ func TestGovernWriteParity(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := string(textBytes)
-	manager := settings.InMemorySettingsManager(&text, settings.SettingsPath(dir))
+	manager := settings.InMemorySettingsManager(reg, &text, settings.SettingsPath(dir))
 	state.Services.Settings = settings.GlobalSettingsView(manager)
 	state.Services.Logger = logtest.Discard{}
 	for _, call := range calls {

@@ -226,7 +226,7 @@ func CmdMonitor(ctx context.Context, services types.Services, args []string) err
 }
 
 func streamEvents(ctx context.Context, services types.Services, verb orchd.StreamVerb, options EventsOptions, shows func(orchd.NotifyEvent) bool) error {
-	if err := client.EnsureDaemon(ctx, os.Getenv, services.OrchDir, services.Logger, commands.Stdout); err != nil {
+	if err := client.EnsureDaemon(ctx, services.Settings, os.Getenv, services.OrchDir, services.Logger, commands.Stdout); err != nil {
 		return err
 	}
 	daemon := commands.DaemonClientOf(services)
@@ -702,8 +702,8 @@ func startEventsTransport(ctx context.Context, eventsContext EventsContext, serv
 			Verb:            &verb,
 			Caller:          &caller,
 			TimeoutMs:       timeoutMs,
-			ReconnectBaseMs: &reconnectBaseMs,
-			ReconnectCapMs:  &reconnectCapMs,
+			ReconnectBaseMs: reconnectBaseMs,
+			ReconnectCapMs:  reconnectCapMs,
 		}, func(value types.NotifyEvent, streamSeq int64) {
 			event := value
 			delivery.Lock()

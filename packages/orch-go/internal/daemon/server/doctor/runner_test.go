@@ -4,9 +4,9 @@ import (
 	"context"
 	"errors"
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
+	testprobe "github.com/BryanCE/orch/packages/orch-go/internal/processidentity/processtest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
-	testprobe "github.com/BryanCE/orch/packages/orch-go/internal/processidentity/processtest"
 	"reflect"
 	"testing"
 	"time"
@@ -32,9 +32,13 @@ func TestIsolatedTurnsAnErrorIntoItsOwnFailure(t *testing.T) {
 }
 
 func TestSettingsDependentRunsTheCheckWhenNoKeyIsUnreadable(t *testing.T) {
+	reg, err := orchsettings.LoadRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
 	var seen *types.OrchSettings
 	current := &types.OrchSettings{}
-	got := settingsDependent(types.OrchDir(t.TempDir()), current, "x", "X", func(settings *types.OrchSettings) (types.CheckResult, error) {
+	got := settingsDependent(reg, types.OrchDir(t.TempDir()), current, "x", "X", func(settings *types.OrchSettings) (types.CheckResult, error) {
 		seen = settings
 		return types.CheckResult{ID: "x", Label: "X", Status: types.CheckStatusOk}, nil
 	})
@@ -44,9 +48,13 @@ func TestSettingsDependentRunsTheCheckWhenNoKeyIsUnreadable(t *testing.T) {
 }
 
 func TestReadDoctorSettingsReadsNoneWhenThereIsNoFile(t *testing.T) {
-	handler := orchsettings.CreateSettingsHandler(orchsettings.FileSettingsManager(types.OrchDir(t.TempDir())), func(string) {})
+	reg, err := orchsettings.LoadRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler := orchsettings.CreateSettingsHandler(reg, orchsettings.FileSettingsManager(reg, types.OrchDir(t.TempDir())), func(string) {})
 	t.Cleanup(handler.Stop)
-	read, err := readDoctorSettings(DoctorContext{SettingsFor: handler.ForProject, Project: t.TempDir()})
+	read, err := readDoctorSettings(DoctorContext{settingsRegistry: reg, SettingsFor: handler.ForProject, Project: t.TempDir()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,10 +148,14 @@ func TestRunDoctorWithNoSettingsReportsEveryCheckItCanRun(t *testing.T) {
 	handle := storetest.Handle(t, dir)
 	db := handle.Get()
 	none := func(string) *string { return nil }
-	handler := orchsettings.CreateSettingsHandler(orchsettings.FileSettingsManager(types.OrchDir(dir)), func(string) {})
+	reg, err := orchsettings.LoadRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler := orchsettings.CreateSettingsHandler(reg, orchsettings.FileSettingsManager(reg, types.OrchDir(dir)), func(string) {})
 	t.Cleanup(handler.Stop)
 	services := DoctorContext{
-		OrchDir: types.OrchDir(dir), SettingsFor: handler.ForProject, Project: t.TempDir(), Store: db, Presence: presence.NewBook(handle, types.OrchDir(dir), processplace.NewLiveness(testprobe.Process{}, handle), func(error) {}), Backends: registry.NewRegistryOf(), Lookup: none, HostOS: "linux",
+		OrchDir: types.OrchDir(dir), settingsRegistry: reg, SettingsFor: handler.ForProject, Project: t.TempDir(), Store: db, Presence: presence.NewBook(handle, types.OrchDir(dir), processplace.NewLiveness(testprobe.Process{}, handle), func(error) {}), Backends: registry.NewRegistryOf(), Lookup: none, HostOS: "linux",
 		Getenv: func(string) string { return "" }, TempDir: t.TempDir(), Home: t.TempDir(),
 		Alive: func(int64) bool { return false }, Now: time.Now,
 	}

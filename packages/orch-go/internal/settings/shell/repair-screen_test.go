@@ -65,12 +65,16 @@ func TestRepairOnceShowsTheStatusUntilAKeyIsPressed(t *testing.T) {
 }
 
 func TestRepairSettingsFileNeedsNothingForAFileTheSchemaAccepts(t *testing.T) {
-	layers := SettingsLayers{Global: globalManager(`{"schemaVersion":1,"runtime":"node"}`)}
+	reg, err := settings.LoadRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	layers := SettingsLayers{Registry: reg, Global: globalManager(`{"schemaVersion":1,"runtime":"node"}`)}
 	ok, err := repairSettingsFile(context.Background(), layers, nil)
 	if err != nil || !ok {
 		t.Fatalf("ok %v, err %v", ok, err)
 	}
-	absent := SettingsLayers{Global: &stubManager{file: "/orch/settings.json", scope: types.GlobalSettingsScope{}}}
+	absent := SettingsLayers{Registry: reg, Global: &stubManager{file: "/orch/settings.json", scope: types.GlobalSettingsScope{}}}
 	if ok, err := repairSettingsFile(context.Background(), absent, nil); err != nil || !ok {
 		t.Fatalf("an absent file: ok %v, err %v", ok, err)
 	}
@@ -78,7 +82,11 @@ func TestRepairSettingsFileNeedsNothingForAFileTheSchemaAccepts(t *testing.T) {
 
 func TestRepairSettingsFileLeavesTheFileWhenThePersonQuits(t *testing.T) {
 	saved := &savedWrites{}
-	layers := SettingsLayers{Global: globalManager("{not json"), Save: saved.save}
+	reg, err := settings.LoadRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	layers := SettingsLayers{Registry: reg, Global: globalManager("{not json"), Save: saved.save}
 	terminal := scripted(named("escape"))
 	ok, err := repairSettingsFile(context.Background(), layers, terminal)
 	if err != nil || ok {
@@ -91,7 +99,11 @@ func TestRepairSettingsFileLeavesTheFileWhenThePersonQuits(t *testing.T) {
 
 func TestRepairSettingsFileAsksAgainWhenNothingIsChosen(t *testing.T) {
 	saved := &savedWrites{}
-	layers := SettingsLayers{Global: globalManager("{not json"), Save: saved.save}
+	reg, err := settings.LoadRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	layers := SettingsLayers{Registry: reg, Global: globalManager("{not json"), Save: saved.save}
 	terminal := scripted(named("return"), named("escape"))
 	ok, err := repairSettingsFile(context.Background(), layers, terminal)
 	if err != nil || ok {
@@ -106,7 +118,11 @@ func TestRepairSettingsFileAsksAgainWhenNothingIsChosen(t *testing.T) {
 }
 
 func TestRepairSettingsFileNeedsATerminal(t *testing.T) {
-	layers := SettingsLayers{Global: globalManager("{not json")}
+	reg, err := settings.LoadRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	layers := SettingsLayers{Registry: reg, Global: globalManager("{not json")}
 	if _, err := repairSettingsFile(context.Background(), layers, nil); !errors.Is(err, errNoTerminal) {
 		t.Fatalf("error = %v", err)
 	}

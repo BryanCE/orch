@@ -26,7 +26,7 @@ func TestCmdGrantParity(t *testing.T) {
 				}
 				return clienttest.Reply{Result: `{"requests":[{"host":null,"id":"request-a","kind":"command.run","params":{"command":"echo hi"},"requestedAt":1,"requestedBy":"agent-a"}],"unreachable":[]}`}
 			})
-			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(dir), Now: func() time.Time { return time.UnixMilli(0) }}
+			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir), Now: func() time.Time { return time.UnixMilli(0) }}
 			previous := Stdout
 			var output strings.Builder
 			Stdout = &output

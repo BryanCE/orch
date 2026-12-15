@@ -109,8 +109,11 @@ type parsedSettings struct {
 }
 
 // parseSettingsValue validates a raw settings root. Fails on a bad value or a misspelled key.
-func parseSettingsValue(raw *schema.Value, file string) (parsedSettings, error) {
-	check := CheckSettingsKeys(raw)
+func parseSettingsValue(reg *Registry, raw *schema.Value, file string) (parsedSettings, error) {
+	check, err := CheckSettingsKeys(reg, raw)
+	if err != nil {
+		return parsedSettings{}, err
+	}
 	if !check.Result.Success {
 		return parsedSettings{}, invalidSettingsError(file, raw, check.Result.Issues)
 	}
@@ -145,16 +148,16 @@ func decodeSettingsText(text string, file string) (*schema.Value, error) {
 }
 
 // parseSettingsText parses and validates settings text. file is only used in messages. Fails loudly on any defect.
-func parseSettingsText(text string, file string) (parsedSettings, error) {
+func parseSettingsText(reg *Registry, text string, file string) (parsedSettings, error) {
 	root, err := decodeSettingsText(text, file)
 	if err != nil {
 		return parsedSettings{}, err
 	}
-	return parseSettingsValue(root, file)
+	return parseSettingsValue(reg, root, file)
 }
 
 // ReadSettingsFile parses and schema-validates settings.json, or returns nil when the file is absent. Fails loudly on any defect.
-func ReadSettingsFile(file string) (*types.SettingsFile, error) {
+func ReadSettingsFile(reg *Registry, file string) (*types.SettingsFile, error) {
 	text, err := ReadProjectFile(file)
 	if err != nil {
 		return nil, err
@@ -162,7 +165,7 @@ func ReadSettingsFile(file string) (*types.SettingsFile, error) {
 	if text == nil {
 		return nil, nil
 	}
-	parsed, err := parseSettingsText(*text, file)
+	parsed, err := parseSettingsText(reg, *text, file)
 	if err != nil {
 		return nil, err
 	}
@@ -173,12 +176,12 @@ func ReadSettingsFile(file string) (*types.SettingsFile, error) {
 // scratch, and returns the backup path; nil when the file is absent or already readable. A file from
 // an older schema is malformed data rather than something to migrate: setup reaps it. This is the
 // one place that does so, and no ordinary command reaches it.
-func ReapUnreadableSettings(orchDir types.OrchDir, suffix string) (*string, error) {
+func ReapUnreadableSettings(reg *Registry, orchDir types.OrchDir, suffix string) (*string, error) {
 	file := string(SettingsPath(string(orchDir)))
 	if _, err := os.Stat(file); err != nil {
 		return nil, nil
 	}
-	if _, err := ReadSettingsFile(file); err == nil {
+	if _, err := ReadSettingsFile(reg, file); err == nil {
 		return nil, nil
 	}
 	backup := file + "." + suffix

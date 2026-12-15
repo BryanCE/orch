@@ -32,8 +32,9 @@ func TestAutomaticSettingsRepairParity(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			manager := FileSettingsManager(types.OrchDir(work))
-			repair, err := AutomaticSettingsRepair(manager)
+			reg := testRegistry(t)
+			manager := FileSettingsManager(reg, types.OrchDir(work))
+			repair, err := AutomaticSettingsRepair(reg, manager)
 			if err != nil {
 				parity.Same(t, call, errors.New(strings.ReplaceAll(err.Error(), work, "<dir>")))
 				return
@@ -46,13 +47,23 @@ func TestAutomaticSettingsRepairParity(t *testing.T) {
 				parity.Same(t, call, errors.New(strings.ReplaceAll(err.Error(), work, "<dir>")))
 				return
 			}
-			var after any
-			if written := manager.Text(); written != nil {
-				if err := json.Unmarshal([]byte(*written), &after); err != nil {
-					t.Fatalf("repaired text is not JSON: %v", err)
-				}
-			}
-			parity.Same(t, call, map[string]any{"changes": repair.Changes, "after": after})
+			parity.Same(t, call, map[string]any{"changes": repair.Changes, "after": writtenJSON(t, manager)})
 		})
 	}
+}
+
+// writtenJSON is the JSON the manager's file holds after a repair, or nil when no file is written.
+func writtenJSON(t *testing.T, manager types.SettingsManager) any {
+	t.Helper()
+	written, err := manager.Text()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var after any
+	if written != nil {
+		if err := json.Unmarshal([]byte(*written), &after); err != nil {
+			t.Fatalf("repaired text is not JSON: %v", err)
+		}
+	}
+	return after
 }

@@ -7,6 +7,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/setup/composition"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -39,7 +40,11 @@ func TestSettingsShellLineupParity(t *testing.T) {
 			text := parity.Arg[string](t, call, 0)
 			focus := "council.models"
 			keys := parity.Arg[[]string](t, call, 1)
-			parity.Same(t, call, driven(t, layersOver(text), &focus, keys, func(ctx context.Context, session *Session) (any, error) {
+			reg, err := settings.LoadRegistry()
+			if err != nil {
+				t.Fatal(err)
+			}
+			parity.Same(t, call, driven(t, layersOver(reg, text), &focus, keys, func(ctx context.Context, session *Session) (any, error) {
 				opened := openFocused(session)
 				if opened == nil {
 					t.Fatal("the lineup row did not open")

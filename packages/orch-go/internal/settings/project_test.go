@@ -22,20 +22,23 @@ func (m projectSettingsManager) File() types.SettingsFilePath { return m.file }
 func (m projectSettingsManager) Current() (types.OrchSettings, error) {
 	return m.settings, nil
 }
-func (m projectSettingsManager) Text() *string { return m.text }
+func (m projectSettingsManager) Text() (*string, error) { return m.text, nil }
+func (m projectSettingsManager) Timeouts() (types.OrchSettingsTimeouts, error) {
+	return types.OrchSettingsTimeouts{}, nil
+}
 
 func TestProjectSettingsParity(t *testing.T) {
 	for _, recorded := range parity.Calls(t, "scripts/parity/settings/project.ts") {
 		switch recorded.Fn {
 		case "parseProjectSettingsRoot":
-			got, err := ParseProjectSettingsRoot(parity.Arg[*schema.Value](t, recorded, 0), parity.Arg[string](t, recorded, 1), parity.Arg[string](t, recorded, 2))
+			got, err := ParseProjectSettingsRoot(testRegistry(t), parity.Arg[*schema.Value](t, recorded, 0), parity.Arg[string](t, recorded, 1), parity.Arg[string](t, recorded, 2))
 			if err != nil {
 				parity.Same(t, recorded, err)
 			} else {
 				parity.Same(t, recorded, got)
 			}
 		case "parseProjectSettingsText":
-			got, err := ParseProjectSettingsText(parity.Arg[string](t, recorded, 0), parity.Arg[string](t, recorded, 1), parity.Arg[string](t, recorded, 2))
+			got, err := ParseProjectSettingsText(testRegistry(t), parity.Arg[string](t, recorded, 0), parity.Arg[string](t, recorded, 1), parity.Arg[string](t, recorded, 2))
 			if err != nil {
 				// The JSON syntax message is the JS engine's own wording and differs by runtime and
 				// by decoder. The text before it is orch's and must match.
@@ -55,7 +58,7 @@ func TestProjectSettingsParity(t *testing.T) {
 			}
 		case "mergeProjectSettings":
 			root := parity.Arg[*schema.Value](t, recorded, 2)
-			values, err := ParseProjectSettingsRoot(root, parity.Arg[string](t, recorded, 0), "")
+			values, err := ParseProjectSettingsRoot(testRegistry(t), root, parity.Arg[string](t, recorded, 0), "")
 			if err != nil {
 				parity.Same(t, recorded, err)
 				continue
@@ -105,12 +108,12 @@ func TestProjectFileReadPaths(t *testing.T) {
 		t.Fatalf("ProjectFilePath() = %v, want %q", file, want)
 	}
 
-	project, err := ProjectSettings(directory, manager, ReadProjectFile)
+	project, err := ProjectSettings(testRegistry(t), directory, manager, ReadProjectFile)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if project.State.Kind != "none" || project.File == nil || *project.File != want {
-		t.Fatalf("ProjectSettings() = %#v, want absent project file at %q", project, want)
+		t.Fatalf("ProjectSettings(testRegistry(t), ) = %#v, want absent project file at %q", project, want)
 	}
 
 	settings.Project.File = "settings.json"
@@ -132,14 +135,14 @@ func TestProjectFileReadPaths(t *testing.T) {
 	}
 	settings.Project.File = ".orch/settings.json"
 	manager.settings = settings
-	managed, err := ManagedProjectSettings(manager, types.ProjectSettingsScope{Directory: directory, Global: manager})
+	managed, err := ManagedProjectSettings(testRegistry(t), manager, types.ProjectSettingsScope{Directory: directory, Global: manager})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if managed.State.Kind != "none" {
-		t.Fatalf("ManagedProjectSettings() state = %q, want none", managed.State.Kind)
+		t.Fatalf("ManagedProjectSettings(testRegistry(t), ) state = %q, want none", managed.State.Kind)
 	}
-	all, err := CreateSettingsHandler(manager, func(string) {}).ForProject(nil)
+	all, err := CreateSettingsHandler(testRegistry(t), manager, func(string) {}).ForProject(nil)
 	if err != nil {
 		t.Fatal(err)
 	}

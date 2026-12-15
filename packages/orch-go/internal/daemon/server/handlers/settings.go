@@ -69,7 +69,7 @@ func editTarget(state *server.DaemonState, project *string) (types.SettingsManag
 }
 
 // textOrNil is a manager's text for the wire: a file that does not exist reads as null.
-func textOrNil(manager types.SettingsManager) *string {
+func textOrNil(manager types.SettingsManager) (*string, error) {
 	return manager.Text()
 }
 
@@ -104,13 +104,21 @@ func ReadSettings(ctx context.Context, state *server.DaemonState, params wire.Se
 	}
 	result := wire.SettingsReadResult{Host: nil}
 	result.Global.File = string(global.File())
-	result.Global.Text = textOrNil(global)
+	globalText, err := textOrNil(global)
+	if err != nil {
+		return wire.SettingsReadResult{}, err
+	}
+	result.Global.Text = globalText
 	if project != nil && params.Project != nil {
+		projectText, err := textOrNil(project)
+		if err != nil {
+			return wire.SettingsReadResult{}, err
+		}
 		result.Project = &struct {
 			Directory string  `json:"directory"`
 			File      string  `json:"file"`
 			Text      *string `json:"text"`
-		}{Directory: *params.Project, File: string(project.File()), Text: textOrNil(project)}
+		}{Directory: *params.Project, File: string(project.File()), Text: projectText}
 	}
 	return result, nil
 }
@@ -226,7 +234,7 @@ func ChangePromptEntriesOn(ctx context.Context, state *server.DaemonState, param
 	var changeErr error
 	switch kind {
 	case orchd.PromptChangeKindList:
-		listed, changeErr = settings.PromptEntriesFor(target)
+		listed, changeErr = settings.PromptEntriesFor(state.Registry, target)
 	case orchd.PromptChangeKindAdd:
 		variant, err := change.AsAdd()
 		if err != nil {
@@ -236,15 +244,15 @@ func ChangePromptEntriesOn(ctx context.Context, state *server.DaemonState, param
 		if entry == nil {
 			return wire.PromptEntriesResult{}, errors.New("add needs the text of an entry")
 		}
-		listed, changeErr = settings.AddPromptEntry(target, *entry)
+		listed, changeErr = settings.AddPromptEntry(state.Registry, target, *entry)
 	case orchd.PromptChangeKindRemove:
 		variant, err := change.AsRemove()
 		if err != nil {
 			return wire.PromptEntriesResult{}, err
 		}
-		listed, changeErr = settings.RemovePromptEntry(target, int(variant.Position))
+		listed, changeErr = settings.RemovePromptEntry(state.Registry, target, int(variant.Position))
 	case orchd.PromptChangeKindClear:
-		listed, changeErr = settings.ClearPromptEntries(ctx, target)
+		listed, changeErr = settings.ClearPromptEntries(state.Registry, ctx, target)
 	case orchd.PromptChangeKindSet:
 		variant, err := change.AsSet()
 		if err != nil {
@@ -254,9 +262,9 @@ func ChangePromptEntriesOn(ctx context.Context, state *server.DaemonState, param
 		if variant.Base != nil {
 			base = *variant.Base
 		}
-		changeErr = settings.WriteAppendSystemPromptFrom(ctx, target, variant.Value, base, os.Getenv)
+		changeErr = settings.WriteAppendSystemPromptFrom(state.Registry, ctx, target, variant.Value, base, os.Getenv)
 		if changeErr == nil {
-			listed, changeErr = settings.PromptEntriesFor(target)
+			listed, changeErr = settings.PromptEntriesFor(state.Registry, target)
 		}
 	}
 	if changeErr != nil {
@@ -298,18 +306,22 @@ func WriteSettings(ctx context.Context, state *server.DaemonState, params wire.S
 	if err != nil {
 		return wire.SettingsWriteResult{}, err
 	}
-	if err := ruleOnWrite(ctx, state, governanceOfSettingsWrite(params), params.Project, request, settings.EditedKeys(edits)); err != nil {
+	if err := ruleOnWrite(ctx, state, governanceOfSettingsWrite(params), params.Project, request, settings.EditedKeys(state.Registry, edits)); err != nil {
 		return wire.SettingsWriteResult{}, err
 	}
-	if err := settings.ApplySettingsRepairs(ctx, target, edits); err != nil {
+	if err := settings.ApplySettingsRepairs(state.Registry, ctx, target, edits); err != nil {
 		return wire.SettingsWriteResult{}, err
 	}
 	written, err := SyncHarnessFiles(ctx, state)
 	if err != nil {
 		return wire.SettingsWriteResult{}, err
 	}
+	current, err := target.Text()
+	if err != nil {
+		return wire.SettingsWriteResult{}, err
+	}
 	text := ""
-	if current := target.Text(); current != nil {
+	if current != nil {
 		text = *current
 	}
 	return wire.SettingsWriteResult{Host: nil, File: string(target.File()), Text: text, Rewrote: written.Written}, nil

@@ -166,7 +166,7 @@ func readStatusResult(ctx context.Context, services types.DaemonClient, options 
 
 // spansHosts says whether a fleet whose agents run on more than one host needs the HOST column to tell them apart.
 func spansHosts(rows []statusRow) bool {
-	hosts := map[string]struct{}{}
+	hosts := map[orchd.HostId]struct{}{}
 	for _, row := range rows {
 		hosts[row.Host.Id] = struct{}{}
 	}

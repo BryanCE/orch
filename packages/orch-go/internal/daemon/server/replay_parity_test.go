@@ -9,7 +9,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/servertest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
-	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 func TestReplayParity(t *testing.T) {
@@ -32,7 +31,7 @@ func TestReplayParity(t *testing.T) {
 			case "resume":
 				place := parity.Arg[orchd.EventLogPlace](t, call, 1)
 				buffer := server.NewReplayBuffer(state.Store.Get(), strings.SplitN(log, "@", 2)[1], state.Clock)
-				got, ok, err := buffer.Resume(ctx, place, (*types.HostId)(nil))
+				got, ok, err := buffer.Resume(ctx, place, (*orchd.HostId)(nil))
 				if err != nil {
 					parity.Same(t, call, err)
 					return

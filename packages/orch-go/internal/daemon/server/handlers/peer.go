@@ -15,7 +15,7 @@ import (
 )
 
 // RequirePeer is the peer asking, refused unless the request came from a linked host's orchd.
-func RequirePeer(request types.RpcRequestContext) (types.HostId, error) {
+func RequirePeer(request types.RpcRequestContext) (orchd.HostId, error) {
 	if request.Peer == nil {
 		return "", client.NewRpcError(orchd.IDENTITYREQUIRED, "only a linked host's orchd may ask this")
 	}
@@ -24,7 +24,7 @@ func RequirePeer(request types.RpcRequestContext) (types.HostId, error) {
 
 // RequireOriginPeer is the peer asking, refused unless its host is the one that asked this host to
 // run `key`.
-func RequireOriginPeer(ctx context.Context, db *store.Store, request types.RpcRequestContext, key string) (types.HostId, error) {
+func RequireOriginPeer(ctx context.Context, db *store.Store, request types.RpcRequestContext, key string) (orchd.HostId, error) {
 	peer, err := RequirePeer(request)
 	if err != nil {
 		return "", err
@@ -33,7 +33,7 @@ func RequireOriginPeer(ctx context.Context, db *store.Store, request types.RpcRe
 	if err != nil {
 		return "", err
 	}
-	if origin == nil || types.HostId(origin.AskedBy) != peer {
+	if origin == nil || orchd.HostId(origin.AskedBy) != peer {
 		return "", fmt.Errorf("%s was not asked for by the host asking", key)
 	}
 	return peer, nil
@@ -108,7 +108,7 @@ func NewPeerHandlers(here func() orchd.HostIdentity, reader agent.AgentReader, p
 				if err != nil {
 					return wire.PeerQuestionsResult{}, err
 				}
-				if origin == nil || types.HostId(origin.AskedBy) != peer {
+				if origin == nil || orchd.HostId(origin.AskedBy) != peer {
 					continue
 				}
 				view, err := questionView(ctx, reader.Store, row)

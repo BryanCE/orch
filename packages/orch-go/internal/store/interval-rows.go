@@ -94,7 +94,7 @@ func openNext(ctx context.Context, tx queryer, table, column, agentID string, no
 
 // locationOf is an agent_hosts row as a location: the host it names, its directory and since when.
 func locationOf(row AgentHostsRow) types.AgentLocation {
-	return types.AgentLocation{Host: row.HostID, Cwd: row.Cwd, Since: row.Since}
+	return types.AgentLocation{Host: orchd.HostId(row.HostID), Cwd: row.Cwd, Since: row.Since}
 }
 
 // openLocationOf returns agentID's open agent_hosts row as a location, or nil when it has none.
@@ -151,7 +151,7 @@ func recordCallerProcess(ctx context.Context, q queryer, agentID string, now int
 	if location == nil || location.Host != process.Host {
 		where := "no host"
 		if location != nil {
-			where = location.Host
+			where = string(location.Host)
 		}
 		return fmt.Errorf("process %d runs on host %s, but %s runs on %s", process.Pid, process.Host, agentID, where)
 	}

@@ -418,7 +418,7 @@ func (s *Store) OriginOf(ctx context.Context, agentID string) (*types.AgentOrigi
 // originOf reads the origin row of agentID, or nil when it has none.
 func originOf(ctx context.Context, q queryer, agentID string) (*types.AgentOrigin, error) {
 	return queryRecord(ctx, q, stmt("SELECT "+AgentOriginsColumns+" FROM "+AgentOriginsTable+" WHERE agent_id = ?", agentID), ScanAgentOrigins, func(row AgentOriginsRow) (types.AgentOrigin, error) {
-		return types.AgentOrigin{AskedBy: types.HostId(row.AskedByHostID), Spawner: row.SpawnerID}, nil
+		return types.AgentOrigin{AskedBy: orchd.HostId(row.AskedByHostID), Spawner: row.SpawnerID}, nil
 	})
 }
 
@@ -731,6 +731,6 @@ func hostByID(ctx context.Context, q queryer, id orchd.HostId) (*orchd.HostIdent
 		if !host.IsHostOsName(orchd.HostOs(row.Os)) {
 			return orchd.HostIdentity{}, fmt.Errorf("host %s has an unknown os %s", id, row.Os)
 		}
-		return orchd.HostIdentity{Id: row.ID, Name: row.Name, Os: orchd.HostOs(row.Os)}, nil
+		return orchd.HostIdentity{Id: orchd.HostId(row.ID), Name: row.Name, Os: orchd.HostOs(row.Os)}, nil
 	})
 }

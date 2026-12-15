@@ -1,6 +1,7 @@
 package client
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"context"
 	"io"
 	"net"
@@ -44,7 +45,7 @@ func TestServeHostLinkParity(t *testing.T) {
 			output := &serveOutput{received: make(chan struct{}, 1)}
 			options := ServeOptions{
 				OrchDir: orchDir,
-				Origin:  types.HostId("host-origin"),
+				Origin:  orchd.HostId("host-origin"),
 				Dial:    func(context.Context) (net.Conn, error) { return net.Dial("unix", filepath.Join(dir, "orchd.sock")) },
 			}
 			serveErr := make(chan error, 1)

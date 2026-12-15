@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -11,7 +12,7 @@ import (
 // do not serialize.
 type recordedContext struct {
 	Transport string        `json:"transport"`
-	Peer      *types.HostId `json:"peer"`
+	Peer      *orchd.HostId `json:"peer"`
 }
 
 func TestRefuseChainedParity(t *testing.T) {

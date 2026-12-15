@@ -1,6 +1,7 @@
 package client
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"bufio"
 	"context"
 	"encoding/json"
@@ -52,7 +53,7 @@ func TestServeHostLinkHandshakeAndPipe(t *testing.T) {
 		}
 		serverErr <- remote.Close()
 	}()
-	options := ServeOptions{OrchDir: orchDir, Origin: types.HostId("host-origin"), Dial: func(context.Context) (net.Conn, error) { return local, nil }}
+	options := ServeOptions{OrchDir: orchDir, Origin: orchd.HostId("host-origin"), Dial: func(context.Context) (net.Conn, error) { return local, nil }}
 	if err := ServeHostLink(context.Background(), reader, &output, options); err != nil {
 		t.Fatal(err)
 	}

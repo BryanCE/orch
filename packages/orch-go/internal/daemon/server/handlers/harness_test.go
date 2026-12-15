@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
@@ -17,7 +18,7 @@ func TestHarnessCataloguesNoHarnesses(t *testing.T) {
 
 func TestCataloguesRefuseAChainedHost(t *testing.T) {
 	ctx, state := hostTestState(t)
-	peer := types.HostId("peer-a")
+	peer := orchd.HostId("peer-a")
 	host := "far"
 	request := types.RpcRequestContext{Peer: &peer}
 	_, err := HarnessCatalogues(ctx, state, wire.HarnessCataloguesParams{Host: &host}, request)

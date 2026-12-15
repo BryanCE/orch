@@ -160,7 +160,7 @@ func seedAgentRows(t *testing.T, s *Store, local orchd.HostIdentity) {
 	must(s.SetWorktree(ctx, types.HereAgent{ID: "worker-a", Host: local.Id}, types.AgentWorktree{
 		Path: "/work/wt-a", Branch: "orch/worker-a", Base: "main", Provider: orchd.Git,
 	}))
-	must(s.SetOrigin(ctx, "worker-b", types.AgentOrigin{AskedBy: types.HostId(agentRowsFar.Id), Spawner: stringPtr("lead")}))
+	must(s.SetOrigin(ctx, "worker-b", types.AgentOrigin{AskedBy: orchd.HostId(agentRowsFar.Id), Spawner: stringPtr("lead")}))
 	must(s.SetProject(ctx, "worker-a", "/work/project-1"))
 	must(s.SetProject(ctx, "worker-a", "/work/project-2"))
 	_, err = s.RenameAgent(ctx, "worker-b", "worker-bee")

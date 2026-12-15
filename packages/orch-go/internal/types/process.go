@@ -14,7 +14,7 @@ type LocalProcess struct {
 
 // LinkedHost is a host orch reaches over a link.
 type LinkedHost struct {
-	ID   HostId `json:"id"`
+	ID   orchd.HostId `json:"id"`
 	Name string `json:"name"`
 }
 

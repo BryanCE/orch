@@ -45,7 +45,7 @@ func TestHarnessReportIgnoredForAnUnknownAgent(t *testing.T) {
 }
 
 func TestReceiptID(t *testing.T) {
-	peer := types.HostId("peer-a")
+	peer := orchd.HostId("peer-a")
 	once := "once-1"
 	if got := receiptID(types.RpcRequestContext{Peer: &peer, Once: &once}); got == nil || *got != "peer-a:once-1" {
 		t.Fatalf("ReceiptID = %v", got)
@@ -128,7 +128,7 @@ func TestBindersPassTheStateAndTheParams(t *testing.T) {
 	if result, err := stored(ctx, 5, nil, types.RpcRequestContext{}); err != nil || result != 5 {
 		t.Fatalf("withStore = %d, %v", result, err)
 	}
-	peer := types.HostId("peer-a")
+	peer := orchd.HostId("peer-a")
 	contextual := withContext(state, func(_ context.Context, _ *server.DaemonState, params int, request types.RpcRequestContext) (int, error) {
 		if request.Peer == nil || *request.Peer != peer {
 			t.Fatal("the handler got another request")

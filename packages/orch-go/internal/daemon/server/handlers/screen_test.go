@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"context"
 	"testing"
 
@@ -40,7 +41,7 @@ func TestExitReason(t *testing.T) {
 
 func TestScreenHandlersAttachRefusesPeer(t *testing.T) {
 	handlers := ScreenHandlers(&server.DaemonState{}, func() types.PtyHolder { return nil })
-	peer := types.HostId("far")
+	peer := orchd.HostId("far")
 	_, err := handlers.AttachScreen(context.Background(), wire.AttachScreenParams{Key: "a"}, nil, types.RpcRequestContext{Peer: &peer})
 	if err == nil || err.Error() != "a linked host's orchd attaches with peer-attach-screen" {
 		t.Errorf("err = %v", err)

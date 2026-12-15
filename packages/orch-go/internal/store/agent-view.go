@@ -606,7 +606,7 @@ func (s *Store) readLocations(ctx context.Context, agentID *string) (map[string]
 			return nil, fmt.Errorf("host %s has an unknown os %s", host.ID, host.Os)
 		}
 		locations[row.AgentID] = types.AgentLocationAxes{
-			Host: orchd.HostIdentity{Id: host.ID, Name: host.Name, Os: orchd.HostOs(host.Os)},
+			Host: orchd.HostIdentity{Id: orchd.HostId(host.ID), Name: host.Name, Os: orchd.HostOs(host.Os)},
 			Cwd:  row.Cwd,
 		}
 	}

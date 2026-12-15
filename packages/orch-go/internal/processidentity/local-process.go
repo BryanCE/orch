@@ -23,7 +23,7 @@ func LocalProcessOf(process orchd.HostedProcess) (*types.LocalProcess, error) {
 		return nil, err
 	}
 	for _, id := range ids {
-		if string(id) == process.Host {
+		if id == process.Host {
 			local, err := ObservedHere(process.Pid, process.StartToken)
 			if err != nil {
 				return nil, err

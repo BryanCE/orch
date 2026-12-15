@@ -33,7 +33,7 @@ func Files(specPath string) (map[string][]byte, error) {
 	files := map[string][]byte{"schemas.gen.go": []byte(schemasSource)}
 	// wired is the passes the generated files are written with. A pass is wired in by setting it here and
 	// regenerating, which changes the type of every field it reaches.
-	wired := passSet{}
+	wired := passSet{namedIds: true}
 	sources := []struct {
 		file string
 		make func([]byte) ([]byte, error)

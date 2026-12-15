@@ -54,7 +54,7 @@ type connectionState struct {
 	identity *types.SessionAgentIdentity
 	bridge   *bridgeAttachment
 	watch    *watchState
-	peer     *types.HostId
+	peer     *orchd.HostId
 	screens  types.ScreenConnection
 	exchange *httpExchange
 	closers  []func()
@@ -67,7 +67,7 @@ type bridgeAttachment struct {
 }
 
 // peerHost returns the host whose orchd holds the connection, or nil.
-func (state *connectionState) peerHost() *types.HostId {
+func (state *connectionState) peerHost() *orchd.HostId {
 	state.mu.Lock()
 	defer state.mu.Unlock()
 	return state.peer
@@ -99,7 +99,7 @@ type serverShared struct {
 	subscriptions map[*socketWriter]struct{}
 	replayBuffer  *ReplayBuffer
 	// peers holds every peer connection, with the host it speaks for.
-	peers map[*socketWriter]types.HostId
+	peers map[*socketWriter]orchd.HostId
 	// streams holds every subscription a CLI stream holds.
 	streams map[*socketWriter]cliStream
 	watches map[*socketWriter]*watchState
@@ -134,7 +134,7 @@ func (s *rpcServer) database() *store.Store {
 // subscriberTarget is one subscribed connection, with the host it speaks for when it is a peer.
 type subscriberTarget struct {
 	w    *socketWriter
-	peer *types.HostId
+	peer *orchd.HostId
 }
 
 // pendingPushes is one await-pushes request until it settles.
@@ -484,7 +484,7 @@ func (s *rpcServer) peerHello(w *socketWriter, state *connectionState, request w
 		answer(w, state, wire.ErrorResponse(request.ID, "IDENTITY_REQUIRED", "peer-hello requires this orchd's token"))
 		return
 	}
-	origin := types.HostId(params.Origin)
+	origin := orchd.HostId(params.Origin)
 	state.mu.Lock()
 	state.peer = &origin
 	state.mu.Unlock()
@@ -646,7 +646,7 @@ func (s *rpcServer) startWatch(w *socketWriter, state *connectionState, watch *w
 // missedSince is the buffered events after place, from origin's view (nil for this host's own). ok
 // is false when there is nothing to replay: the read failed and is logged, or place is older than
 // the buffer and the connection has been told to take a snapshot.
-func (s *rpcServer) missedSince(w *socketWriter, place orchd.EventLogPlace, origin *types.HostId) ([]types.BufferedEvent, bool) {
+func (s *rpcServer) missedSince(w *socketWriter, place orchd.EventLogPlace, origin *orchd.HostId) ([]types.BufferedEvent, bool) {
 	missed, ok, err := s.shared.replayBuffer.Resume(s.ctx, place, origin)
 	if err != nil {
 		s.logger.Warn("rpc.replay-failed", orchlog.Text("error", util.ErrorMessage(err)))
@@ -1171,7 +1171,7 @@ func (s *rpcServer) publish(raw json.RawMessage, subscriberQueueBytes func() int
 		limit := subscriberQueueBytes()
 		limitBytes = &limit
 	}
-	var origin *types.HostId
+	var origin *orchd.HostId
 	originKnown := false
 	for _, target := range targets {
 		if target.peer != nil {
@@ -1198,7 +1198,7 @@ func (s *rpcServer) publish(raw json.RawMessage, subscriberQueueBytes func() int
 }
 
 // originHost returns the host that asked for the agent an event is about, or nil when none is known.
-func (s *rpcServer) originHost(event types.NotifyEvent) *types.HostId {
+func (s *rpcServer) originHost(event types.NotifyEvent) *orchd.HostId {
 	head, err := headOf(event)
 	if err != nil {
 		return nil
@@ -1235,7 +1235,7 @@ func StartRpcServer(ctx context.Context, state *DaemonState, handlers types.RpcH
 		shared: &serverShared{
 			subscriptions: make(map[*socketWriter]struct{}),
 			replayBuffer:  NewReplayBuffer(state.Store.Get(), state.Boot.CodeHash, state.Clock),
-			peers:         make(map[*socketWriter]types.HostId),
+			peers:         make(map[*socketWriter]orchd.HostId),
 			streams:       make(map[*socketWriter]cliStream),
 			watches:       make(map[*socketWriter]*watchState),
 			connections:   make(map[*socketWriter]func()),
@@ -1583,7 +1583,7 @@ func rpcIDField(id *int64) types.LogField {
 }
 
 // peerField is the peer host as a log field: null for a connection that is not a peer.
-func peerField(peer *types.HostId) types.LogField {
+func peerField(peer *orchd.HostId) types.LogField {
 	if peer == nil {
 		return orchlog.Null("peer")
 	}

@@ -62,7 +62,7 @@ func TestIntervalRowsParity(t *testing.T) {
 		case "recordCallerProcessIn":
 			err := s.Atomically(ctx, func(ctx context.Context) error {
 				return recordCallerProcess(ctx, s.db, parity.Arg[string](t, call, 0), 30, orchd.HostedProcess{
-					Host: parity.Arg[string](t, call, 1),
+					Host: orchd.HostId(parity.Arg[string](t, call, 1)),
 					Pid:  parity.Arg[int64](t, call, 2),
 				})
 			})

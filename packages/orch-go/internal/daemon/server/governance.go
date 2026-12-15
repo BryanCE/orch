@@ -62,7 +62,7 @@ func stampGovernance(ctx context.Context, state *DaemonState, params json.RawMes
 }
 
 // governedParams returns locally stamped params, or removes actor fields from a peer-governed write.
-func governedParams(ctx context.Context, state *DaemonState, params json.RawMessage, peer *types.HostId) (json.RawMessage, error) {
+func governedParams(ctx context.Context, state *DaemonState, params json.RawMessage, peer *orchd.HostId) (json.RawMessage, error) {
 	if peer == nil {
 		return stampGovernance(ctx, state, params)
 	}

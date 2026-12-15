@@ -34,9 +34,6 @@ const (
 	HostShellWindows = orchd.HostShellWindows
 )
 
-// HostId is a host's opaque identity.
-type HostId string
-
 // IsHostId reports whether value is non-blank text with no surrounding space.
 func IsHostId(value orchd.JsonValue) bool {
 	text, ok := orchjson.JsonValueText(value)
@@ -50,7 +47,7 @@ func IsHostIdText(text string) bool {
 
 // AgentOrigin is immutable provenance for an agent asked to run by another host.
 type AgentOrigin struct {
-	AskedBy HostId  `json:"askedBy"`
+	AskedBy orchd.HostId `json:"askedBy"`
 	Spawner *string `json:"spawner"`
 }
 

@@ -1,6 +1,8 @@
 package types
 
-import "context"
+import (
+	"context"
+)
 
 // SettingsScope identifies which settings file a manager writes.
 type SettingsScope interface {

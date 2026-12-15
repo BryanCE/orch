@@ -30,7 +30,7 @@ func TestPeerGrantRefusesWithoutAPeer(t *testing.T) {
 
 func TestPeerGrantsListsNothingForAPeerWithNoRequests(t *testing.T) {
 	ctx, state := servertest.IdleState(t, t.TempDir())
-	peer := types.HostId("peer-a")
+	peer := orchd.HostId("peer-a")
 	got, err := PeerGrants(ctx, state.Store.Get(), types.RpcRequestContext{Peer: &peer})
 	if err != nil || len(got.Requests) != 0 {
 		t.Fatalf("PeerGrants = %+v, %v", got, err)

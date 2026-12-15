@@ -17,7 +17,7 @@ const askedByParam = "asked_by"
 const forHostParam = "for_host"
 
 // OriginAction marks an action for the host that decides it.
-func OriginAction(action types.GrantAction, origin types.HostId) types.GrantAction {
+func OriginAction(action types.GrantAction, origin orchd.HostId) types.GrantAction {
 	params := cloneParams(action.Params)
 	params[askedByParam] = string(origin)
 	action.Params = params
@@ -46,7 +46,7 @@ func cloneParams(params map[string]string) map[string]string {
 }
 
 // OriginGrants manages grants for work this host runs for origin.
-func OriginGrants(ctx context.Context, db *store.Store, origin types.HostId, now func() time.Time) types.Guard {
+func OriginGrants(ctx context.Context, db *store.Store, origin orchd.HostId, now func() time.Time) types.Guard {
 	return originGuard{GrantLayerGuard: StoreGrants(ctx, db, now), ctx: ctx, db: db, origin: origin}
 }
 
@@ -54,7 +54,7 @@ type originGuard struct {
 	types.GrantLayerGuard
 	ctx    context.Context
 	db     *store.Store
-	origin types.HostId
+	origin orchd.HostId
 }
 
 func (g originGuard) Pending(context.Context) ([]orchd.GrantRequest, error) {
@@ -88,7 +88,7 @@ func (g originGuard) SetSigning(context.Context, types.SigningChoice, *orchd.Enr
 const decidedThere = "this request is decided on the host that asked for its agent: the human answers it there, with orch grant"
 
 // OriginRequests returns requests waiting for origin, without their marking parameter.
-func OriginRequests(ctx context.Context, db *store.Store, origin types.HostId) ([]orchd.GrantRequest, error) {
+func OriginRequests(ctx context.Context, db *store.Store, origin orchd.HostId) ([]orchd.GrantRequest, error) {
 	rows, err := db.PendingGrantRequests(ctx)
 	if err != nil {
 		return nil, err
@@ -107,7 +107,7 @@ func OriginRequests(ctx context.Context, db *store.Store, origin types.HostId) (
 }
 
 // DecideOriginRequest records origin's decision on a request waiting for that host.
-func DecideOriginRequest(ctx context.Context, db *store.Store, id string, origin types.HostId, decision string, ttlMs, now float64) (*float64, error) {
+func DecideOriginRequest(ctx context.Context, db *store.Store, id string, origin orchd.HostId, decision string, ttlMs, now float64) (*float64, error) {
 	rows, err := OriginRequests(ctx, db, origin)
 	if err != nil {
 		return nil, err

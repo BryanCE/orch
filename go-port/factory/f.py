@@ -748,10 +748,13 @@ def progress(history):
 
 
 def activity():
-    """Each work tree that agents edit now: how many files changed after the tree was made, and when the last edit was."""
-    rows = []
+    """Each cell (a plain copy of the repo, not a git worktree) that agents edit now: how many files changed after the tree was made, and when the last edit was."""
+    rows, seen = [], set()
     for held in sorted(CELLS.glob("*.json")) if CELLS.is_dir() else []:
         tree, made, edited, last = CELLS / held.stem, held.stat().st_mtime, 0, 0.0
+        if tree.resolve() in seen:
+            continue
+        seen.add(tree.resolve())
         for gated in CONFIG["gated"]:
             for folder, folders, files in os.walk(tree / gated):
                 folders[:] = [name for name in folders if name not in CONFIG["kept"]]
@@ -767,7 +770,7 @@ def activity():
 def moving():
     rows = "".join(f"<div class='task {'ok' if idle < 90 else 'wait'}'><b>{html.escape(name)}</b>{edited} files edited<span style='color:#aaa'>last edit {idle}s ago</span></div>"
                    for name, edited, idle in activity())
-    return f"<h2>Work trees that move now</h2><div class='tasks'>{rows or 'no tree was edited in the last 30 minutes'}</div>"
+    return f"<h2>Cells that agents edit now (plain copies of the repo on the Linux disk, not git worktrees)</h2><div class='tasks'>{rows or 'no cell was edited in the last 30 minutes'}</div>"
 
 
 def loops(listed):
@@ -888,7 +891,7 @@ def report():
                            json.dumps({key: entry[key] for key in entry if key not in ("at", "event", "cause")})[:600]] for entry in reversed(history)])
     page = f"""<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="5"><title>Factory</title><style>{STYLE}</style>
 <h1>Factory: Go port</h1><p>Live: written {time.strftime('%H:%M:%S')}, and again each 5 seconds while the watcher runs (<code>bun factory</code> starts it).</p>
-{loops(list(progress(history)))}{moving()}{bars(list(progress(history)))}{headline(found, history)}{board()}
+{bars(list(progress(history)))}{headline(found, history)}{moving()}{loops(list(progress(history)))}{board()}
 <details open><summary>Findings of bun check on the checkout ({len(found)})</summary><pre>{html.escape(chr(10).join(found))}</pre></details>
 <details><summary>Causes and proofs</summary>{causes_table}</details>
 <details><summary>Habit sites in the baseline of the checkout</summary>{table(("Habit", "Sites"), habit_counts())}</details>

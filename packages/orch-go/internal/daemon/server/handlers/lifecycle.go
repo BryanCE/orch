@@ -84,7 +84,7 @@ func Enqueue(ctx context.Context, state *server.DaemonState, params wire.Enqueue
 
 // SpawnHeadless starts an agent. `peer` is the host whose orchd asked for this spawn over its link:
 // the agent runs here and carries that host and its spawner as its origin. Nil: asked for on this host.
-func SpawnHeadless(ctx context.Context, state *server.DaemonState, params wire.SpawnHeadlessParams, peer *types.HostId) (wire.SpawnHeadlessResult, error) {
+func SpawnHeadless(ctx context.Context, state *server.DaemonState, params wire.SpawnHeadlessParams, peer *orchd.HostId) (wire.SpawnHeadlessResult, error) {
 	directory := state.Directory
 	view, err := state.Services.SettingsFor(&params.Project)
 	if err != nil {
@@ -188,7 +188,7 @@ func spawnLane(lane *string) *types.Lane {
 
 // spawnForm is the form an agent launches in. A local spawn's plan resolved it already; only a
 // linked host's orchd resolves it here.
-func spawnForm(backends *registry.Registry, params wire.SpawnHeadlessParams, settings types.OrchSettings, adapter types.AgentAdapter, peer *types.HostId) (types.FormId, error) {
+func spawnForm(backends *registry.Registry, params wire.SpawnHeadlessParams, settings types.OrchSettings, adapter types.AgentAdapter, peer *orchd.HostId) (types.FormId, error) {
 	if peer != nil {
 		held, err := heldBackend(backends)
 		if err != nil {

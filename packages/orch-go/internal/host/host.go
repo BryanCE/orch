@@ -29,15 +29,13 @@ const (
 	HostShellDialectCmd   HostShellDialect = "cmd"
 )
 
-type hostId string
-
 // HostIdFrom validates and returns a host id.
-func HostIdFrom(value string) (hostId, error) {
+func HostIdFrom(value string) (orchd.HostId, error) {
 	if !isHostId(value) {
 		encoded, _ := json.Marshal(value)
 		return "", fmt.Errorf("not a host id: %s", encoded)
 	}
-	return hostId(value), nil
+	return orchd.HostId(value), nil
 }
 
 // isHostId reports whether a value is a non-blank string with no surrounding space.

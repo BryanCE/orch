@@ -32,7 +32,7 @@ func PlaceProcess(process orchd.HostedProcess, linked map[orchd.HostId]store.Lin
 
 // linkedHostOf is a linked host as a placement names it.
 func linkedHostOf(host store.LinkedHost) types.LinkedHost {
-	return types.LinkedHost{ID: types.HostId(host.ID), Name: host.Name}
+	return types.LinkedHost{ID: orchd.HostId(host.ID), Name: host.Name}
 }
 
 // PlaceLocation places an agent from its open host row: here on this orchd's own host, on a linked host, or on a

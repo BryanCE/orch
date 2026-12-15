@@ -48,9 +48,9 @@ func windowsMachineID(command string) (string, error) {
 	return commandMachineID(command, []string{"query", `HKLM\SOFTWARE\Microsoft\Cryptography`, "/v", "MachineGuid"}, machineGuidPattern)
 }
 
-func publishedHostID(machine string) types.HostId {
+func publishedHostID(machine string) orchd.HostId {
 	sum := sha256.Sum256([]byte("orch-host:" + machine))
-	return types.HostId(hex.EncodeToString(sum[:])[:hostIDHexLength])
+	return orchd.HostId(hex.EncodeToString(sum[:])[:hostIDHexLength])
 }
 
 func machineID(osType types.HostOs) (string, error) {
@@ -111,16 +111,16 @@ func HostIdentity() (orchd.HostIdentity, error) {
 	if isWsl() {
 		name += "-wsl"
 	}
-	return orchd.HostIdentity{Id: string(publishedHostID(machine)), Name: name, Os: osType}, nil
+	return orchd.HostIdentity{Id: publishedHostID(machine), Name: name, Os: osType}, nil
 }
 
 // BoxHostIDs returns the hosts whose processes the OS here answers for.
-func BoxHostIDs() ([]types.HostId, error) {
+func BoxHostIDs() ([]orchd.HostId, error) {
 	identity, err := HostIdentity()
 	if err != nil {
 		return nil, err
 	}
-	ids := []types.HostId{types.HostId(identity.Id)}
+	ids := []orchd.HostId{identity.Id}
 	if isWsl() {
 		if windows, err := windowsMachineID("reg.exe"); err == nil && windows != "" {
 			ids = append(ids, publishedHostID(windows))

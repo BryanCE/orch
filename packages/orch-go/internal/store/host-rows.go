@@ -251,7 +251,7 @@ func (s *Store) HostPlexers(ctx context.Context, hostID *orchd.HostId, plexerID 
 	}
 	query += " ORDER BY host_id, plexer_id, since"
 	return queryRecords(ctx, s.db, stmt(query, args...), ScanHostPlexers, func(row HostPlexersRow) (hostPlexerRecord, error) {
-		return hostPlexerRecord{HostID: row.HostID, PlexerID: row.PlexerID, Since: row.Since, Until: row.Until, Version: row.Version}, nil
+		return hostPlexerRecord{HostID: orchd.HostId(row.HostID), PlexerID: row.PlexerID, Since: row.Since, Until: row.Until, Version: row.Version}, nil
 	})
 }
 

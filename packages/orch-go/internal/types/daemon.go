@@ -15,7 +15,7 @@ type RpcEventEmitter func(event NotifyEvent)
 type RpcRequestContext struct {
 	Transport string                `json:"transport"`
 	Identity  *SessionAgentIdentity `json:"identity,omitempty"`
-	Peer      *HostId               `json:"peer,omitempty"`
+	Peer      *orchd.HostId         `json:"peer,omitempty"`
 	Once      *string               `json:"once,omitempty"`
 	Screens   ScreenConnection      `json:"screens"`
 }

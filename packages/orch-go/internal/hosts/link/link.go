@@ -1119,7 +1119,7 @@ func (l *HostLink) reload(ctx context.Context, hostID orchd.HostId, askedAt int6
 	if !still {
 		return nil
 	}
-	l.deps.Agents(types.LinkedHost{ID: types.HostId(hostID), Name: l.name}, status.Rows, askedAt)
+	l.deps.Agents(types.LinkedHost{ID: orchd.HostId(hostID), Name: l.name}, status.Rows, askedAt)
 	place := status.Place
 	l.mu.Lock()
 	l.place = &place
@@ -1171,7 +1171,7 @@ func (l *HostLink) take(event types.NotifyEvent, seq *int64) {
 		return
 	}
 	l.mu.Unlock()
-	l.deps.Events(types.LinkedHost{ID: types.HostId(far.Host.Id), Name: l.name}, event)
+	l.deps.Events(types.LinkedHost{ID: orchd.HostId(far.Host.Id), Name: l.name}, event)
 	if seq == nil {
 		return
 	}

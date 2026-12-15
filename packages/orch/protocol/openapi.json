@@ -9276,6 +9276,7 @@
       "HostId": {
         "type": "string",
         "minLength": 1,
+        "x-orch-id": true,
         "x-orch-check": "host-id",
         "description": "A host id off the wire: checked here, a `HostId` from here on."
       },

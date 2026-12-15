@@ -18,7 +18,7 @@ import (
 // ServeOptions configures the far end of a host link.
 type ServeOptions struct {
 	OrchDir          types.OrchDir
-	Origin           types.HostId
+	Origin           orchd.HostId
 	Logger           types.Logger
 	ConnectTimeoutMs int64
 	Dial             func(context.Context) (net.Conn, error)
@@ -49,7 +49,7 @@ func ServeHostLink(ctx context.Context, input io.Reader, output io.Writer, optio
 	if err != nil {
 		return err
 	}
-	params, err := json.Marshal(orchd.PeerHelloRequest{Origin: string(options.Origin), Token: js.Trim(string(tokenData))})
+	params, err := json.Marshal(orchd.PeerHelloRequest{Origin: options.Origin, Token: js.Trim(string(tokenData))})
 	if err != nil {
 		return err
 	}

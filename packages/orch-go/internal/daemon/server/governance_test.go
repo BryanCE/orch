@@ -35,7 +35,7 @@ func TestGovernanceStampsRawParamsAgainstStore(t *testing.T) {
 		t.Fatalf("stamped params = %s, want %s", stamped, want)
 	}
 
-	peer := types.HostId("peer-a")
+	peer := orchd.HostId("peer-a")
 	forwarded, err := governedParams(ctx, state, params, &peer)
 	if err != nil {
 		t.Fatal(err)

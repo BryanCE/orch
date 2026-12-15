@@ -21,7 +21,7 @@ func TestMachineHandlersBuildsEveryMethod(t *testing.T) {
 
 func TestNotifierProbeRefusesChainedHost(t *testing.T) {
 	set := MachineHandlers(&server.DaemonState{}, launch.HostFacts{Os: orchd.HostOsLinux})
-	peer := types.HostId("near")
+	peer := orchd.HostId("near")
 	host := "far"
 	_, err := set.NotifierProbe(context.Background(), wire.NotifierProbeParams{Host: &host}, nil, types.RpcRequestContext{Peer: &peer})
 	if err == nil {

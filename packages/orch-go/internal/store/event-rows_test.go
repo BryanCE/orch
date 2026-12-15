@@ -1,13 +1,13 @@
 package store
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"context"
 	"encoding/json"
 	"testing"
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
-	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 func TestEventRowsParity(t *testing.T) {
@@ -33,9 +33,9 @@ func TestEventRowsParity(t *testing.T) {
 		case "selectEventsSince":
 			seq := parity.Arg[int64](t, c, 0)
 			limit := parity.Arg[int](t, c, 1)
-			var origin *types.HostId
+			var origin *orchd.HostId
 			if len(c.Args) > 2 && string(c.Args[2]) != "null" {
-				var value types.HostId
+				var value orchd.HostId
 				if err := json.Unmarshal(c.Args[2], &value); err != nil {
 					t.Fatal(err)
 				}

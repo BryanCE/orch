@@ -470,12 +470,12 @@ func printHostKey(ctx context.Context, services types.DaemonClient, name string)
 }
 
 // pinnedOrigin is the origin `orch host serve` speaks for, which only the forced command can name.
-func pinnedOrigin(invocation cli.Invocation) (types.HostId, error) {
+func pinnedOrigin(invocation cli.Invocation) (orchd.HostId, error) {
 	origin := invocation.Flags.Value("--origin")
 	if origin == nil || !types.IsHostIdText(*origin) {
 		return "", cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
 	}
-	return types.HostId(*origin), nil
+	return orchd.HostId(*origin), nil
 }
 
 // CmdHost is `orch host`.

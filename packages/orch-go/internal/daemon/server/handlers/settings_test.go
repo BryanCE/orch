@@ -23,7 +23,7 @@ func TestRequireOperatorForHost(t *testing.T) {
 }
 
 func TestRuleOnWriteRefusesGrantsFromPeer(t *testing.T) {
-	peer := types.HostId("far")
+	peer := orchd.HostId("far")
 	request := types.RpcRequestContext{Peer: &peer}
 	if err := ruleOnWrite(context.Background(), &server.DaemonState{}, orchd.Governance{}, nil, request, []string{"notify"}); err != nil {
 		t.Errorf("a non-grant key from a peer was refused: %v", err)
@@ -42,7 +42,7 @@ func TestRuleOnWriteAllowsOperator(t *testing.T) {
 }
 
 func TestSettingsMethodsRefuseChainedHost(t *testing.T) {
-	peer := types.HostId("near")
+	peer := orchd.HostId("near")
 	request := types.RpcRequestContext{Peer: &peer}
 	host := "far"
 	ctx := context.Background()

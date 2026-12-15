@@ -30,7 +30,7 @@ func TestSshParity(t *testing.T) {
 				parity.Same(t, call, got)
 			}
 		case "authorizedKeysLine":
-			got, err := AuthorizedKeysLine(parity.Arg[orchd.Host](t, call, 0), parity.Arg[string](t, call, 1), parity.Arg[types.HostId](t, call, 2))
+			got, err := AuthorizedKeysLine(parity.Arg[orchd.Host](t, call, 0), parity.Arg[string](t, call, 1), parity.Arg[orchd.HostId](t, call, 2))
 			if err != nil {
 				parity.Same(t, call, err)
 			} else {

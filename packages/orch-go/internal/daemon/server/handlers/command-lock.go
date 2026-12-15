@@ -39,7 +39,7 @@ type lockPublish func(event orchd.NotifyEvent)
 func heldBy(params LockRequest) func(row store.CommandLockRow) bool {
 	process := params.Process
 	return func(row store.CommandLockRow) bool {
-		return row.HostID == process.Host && row.Pid == process.Pid && js.SameOptional(row.StartToken, process.StartToken)
+		return orchd.HostId(row.HostID) == process.Host && row.Pid == process.Pid && js.SameOptional(row.StartToken, process.StartToken)
 	}
 }
 
@@ -280,7 +280,7 @@ func ruleLock(state *server.DaemonState, ctx context.Context, db *store.Store, b
 			}
 		}
 		if !held {
-			taken = append(taken, store.CommandLockRow{Pattern: pattern, HostID: params.Process.Host, Pid: params.Process.Pid, StartToken: params.Process.StartToken, AgentID: agent, Command: params.Command, AcquiredAt: acquiredAt})
+			taken = append(taken, store.CommandLockRow{Pattern: pattern, HostID: string(params.Process.Host), Pid: params.Process.Pid, StartToken: params.Process.StartToken, AgentID: agent, Command: params.Command, AcquiredAt: acquiredAt})
 		}
 	}
 	stale := []string{}

@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"context"
 	"testing"
 
@@ -21,7 +22,7 @@ func TestLoginEnded(t *testing.T) {
 
 func TestAuthorizeHostHandlerRefusesPeer(t *testing.T) {
 	handler := AuthorizeHostHandler(&server.DaemonState{})
-	peer := types.HostId("far")
+	peer := orchd.HostId("far")
 	_, err := handler(context.Background(), wire.HostAuthorizeParams{}, nil, types.RpcRequestContext{Peer: &peer})
 	if err == nil || err.Error() != "a linked host's orchd never adds a host" {
 		t.Errorf("err = %v", err)

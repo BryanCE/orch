@@ -7242,7 +7242,7 @@ type HostGreeting struct {
 }
 
 // HostId A host id off the wire: checked here, a `HostId` from here on.
-type HostId = string
+type HostId string
 
 // HostIdentity A host as the store records it: its id, the name people read, its OS.
 type HostIdentity struct {

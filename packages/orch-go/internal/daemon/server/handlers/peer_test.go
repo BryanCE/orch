@@ -14,7 +14,7 @@ func TestRequirePeer(t *testing.T) {
 	if err == nil || err.Error() != "only a linked host's orchd may ask this" {
 		t.Fatalf("a request with no peer is refused, got %v %v", err, rpcErr)
 	}
-	peer := types.HostId("h")
+	peer := orchd.HostId("h")
 	got, err := RequirePeer(types.RpcRequestContext{Peer: &peer})
 	if err != nil || got != peer {
 		t.Fatalf("got %v %v", got, err)

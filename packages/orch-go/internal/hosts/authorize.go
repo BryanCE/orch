@@ -45,7 +45,7 @@ func windowsLocateOrch(host orchd.Host) []string {
 }
 
 // AuthorizedKeysLine builds the forced authorized_keys entry for orch.
-func AuthorizedKeysLine(host orchd.Host, publicKey string, origin types.HostId) (string, error) {
+func AuthorizedKeysLine(host orchd.Host, publicKey string, origin orchd.HostId) (string, error) {
 	forced, err := RemoteOrchCommand(host, []string{"host", "serve", "--origin", string(origin)})
 	if err != nil {
 		return "", err
@@ -54,7 +54,7 @@ func AuthorizedKeysLine(host orchd.Host, publicKey string, origin types.HostId) 
 	return `restrict,command="` + forced + `" ` + publicKey, nil
 }
 
-func windowsCommand(host orchd.Host, publicKey string, origin types.HostId) (string, error) {
+func windowsCommand(host orchd.Host, publicKey string, origin orchd.HostId) (string, error) {
 	key, err := AuthorizedKeysLine(host, publicKey, origin)
 	if err != nil {
 		return "", err
@@ -70,7 +70,7 @@ func windowsCommand(host orchd.Host, publicKey string, origin types.HostId) (str
 	return strings.Join(lines, "; "), nil
 }
 
-func posixCommand(host orchd.Host, publicKey string, origin types.HostId) (string, error) {
+func posixCommand(host orchd.Host, publicKey string, origin orchd.HostId) (string, error) {
 	key, err := AuthorizedKeysLine(host, publicKey, origin)
 	if err != nil {
 		return "", err
@@ -84,14 +84,14 @@ func posixCommand(host orchd.Host, publicKey string, origin types.HostId) (strin
 	}, "; "), nil
 }
 
-func authorizeScript(host orchd.Host, publicKey string, origin types.HostId) (string, error) {
+func authorizeScript(host orchd.Host, publicKey string, origin orchd.HostId) (string, error) {
 	if landsInWindows(host) {
 		return windowsCommand(host, publicKey, origin)
 	}
 	return posixCommand(host, publicKey, origin)
 }
 
-func authorizeRemoteCommand(host orchd.Host, publicKey string, origin types.HostId) (string, error) {
+func authorizeRemoteCommand(host orchd.Host, publicKey string, origin orchd.HostId) (string, error) {
 	script, err := authorizeScript(host, publicKey, origin)
 	if err != nil {
 		return "", err
@@ -120,7 +120,7 @@ func utf16LE(value string) []byte {
 }
 
 // AuthorizeArgv returns the arguments for the one-time SSH authorization command.
-func AuthorizeArgv(orchDir types.OrchDir, host orchd.Host, links LinkSshSettings, publicKey string, origin types.HostId) ([]string, error) {
+func AuthorizeArgv(orchDir types.OrchDir, host orchd.Host, links LinkSshSettings, publicKey string, origin orchd.HostId) ([]string, error) {
 	command, err := authorizeRemoteCommand(host, publicKey, origin)
 	if err != nil {
 		return nil, err
@@ -134,7 +134,7 @@ func AuthorizeArgv(orchDir types.OrchDir, host orchd.Host, links LinkSshSettings
 }
 
 // AuthorizeStep returns the command a person can run to authorize orch's key by hand.
-func AuthorizeStep(host orchd.Host, publicKey string, origin types.HostId) (authorizationStep, error) {
+func AuthorizeStep(host orchd.Host, publicKey string, origin orchd.HostId) (authorizationStep, error) {
 	command, err := authorizeScript(host, publicKey, origin)
 	if err != nil {
 		return authorizationStep{}, err

@@ -14,7 +14,7 @@ func TestOriginParity(t *testing.T) {
 		case "constants":
 			parity.Same(t, call, map[string]string{"askedBy": askedByParam, "forHost": forHostParam})
 		case "originAction":
-			parity.Same(t, call, OriginAction(parity.Arg[types.GrantAction](t, call, 0), types.HostId(parity.Arg[string](t, call, 1))))
+			parity.Same(t, call, OriginAction(parity.Arg[types.GrantAction](t, call, 0), orchd.HostId(parity.Arg[string](t, call, 1))))
 		case "forHostAction":
 			parity.Same(t, call, ForHostAction(parity.Arg[orchd.GrantRequest](t, call, 0), parity.Arg[string](t, call, 1)))
 		case "isLinkedRequest":

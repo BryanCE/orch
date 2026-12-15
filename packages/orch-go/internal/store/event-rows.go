@@ -1,6 +1,7 @@
 package store
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -54,7 +55,7 @@ func (s *Store) AppendEvent(ctx context.Context, ts float64, event types.NotifyE
 }
 
 // SelectEventsSince returns events after seq, oldest first, optionally limited to agents asked to run by origin.
-func (s *Store) SelectEventsSince(ctx context.Context, seq int64, limit int, origin *types.HostId) ([]types.StoredEvent, error) {
+func (s *Store) SelectEventsSince(ctx context.Context, seq int64, limit int, origin *orchd.HostId) ([]types.StoredEvent, error) {
 	query := "SELECT " + EventsColumns + " FROM events WHERE seq > ?"
 	args := []any{seq}
 	if origin != nil {

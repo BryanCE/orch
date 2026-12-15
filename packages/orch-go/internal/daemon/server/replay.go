@@ -74,7 +74,7 @@ func (b *ReplayBuffer) Place(ctx context.Context) (orchd.EventLogPlace, error) {
 // it asked this host to run. The bool is false when that place does not continue here: it was read
 // from another log, this log never issued it, events after it were pruned, or more wait than one
 // replay carries. That host then reloads the state of its agents here instead.
-func (b *ReplayBuffer) Resume(ctx context.Context, place orchd.EventLogPlace, origin *types.HostId) ([]types.BufferedEvent, bool, error) {
+func (b *ReplayBuffer) Resume(ctx context.Context, place orchd.EventLogPlace, origin *orchd.HostId) ([]types.BufferedEvent, bool, error) {
 	log, err := EventLogID(ctx, b.db, b.bootCodeHash)
 	if err != nil {
 		return nil, false, err

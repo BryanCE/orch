@@ -1,7 +1,9 @@
 // Package shared contains helpers shared by the CLI and orchd.
 package shared
 
-import "strings"
+import (
+	"strings"
+)
 
 // ForegroundProcesses describes an agent's shell and foreground processes.
 type ForegroundProcesses struct {

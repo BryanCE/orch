@@ -1,7 +1,9 @@
 // Package shared contains helpers shared by the CLI and orchd.
 package shared
 
-import "sort"
+import (
+	"sort"
+)
 
 // BackendRect is geometry for one place.
 type BackendRect struct {

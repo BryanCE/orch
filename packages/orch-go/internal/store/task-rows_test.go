@@ -43,9 +43,9 @@ func seedTaskRows(t *testing.T, s *Store) {
 	}
 	ten, twenty, thirty := int64(10), int64(20), int64(30)
 	for _, task := range []types.NewTask{
-		{Id: "task-space", Text: "space task", Opts: json.RawMessage(`{"priority":1}`), EnqueuedBy: "lead", TaskScope: types.TaskScope{ScopeSpaceId: stringPtr("space-a")}, CreatedAt: &ten},
-		{Id: "task-pack", Text: "pack task", Opts: json.RawMessage("null"), EnqueuedBy: "lead", TaskScope: types.TaskScope{ScopePackId: stringPtr("pack-a")}, CreatedAt: &twenty},
-		{Id: "task-remove", Text: "remove", Opts: json.RawMessage("{}"), EnqueuedBy: "lead", TaskScope: types.TaskScope{ScopeSpaceId: stringPtr("space-a")}, CreatedAt: &thirty},
+		{Id: "task-space", Text: "space task", Opts: json.RawMessage(`{"priority":1}`), EnqueuedBy: "lead", TaskScope: types.TaskScope{ScopeSpaceId: stringPtr("space-a")}, CreatedAt: ten},
+		{Id: "task-pack", Text: "pack task", Opts: json.RawMessage("null"), EnqueuedBy: "lead", TaskScope: types.TaskScope{ScopePackId: stringPtr("pack-a")}, CreatedAt: twenty},
+		{Id: "task-remove", Text: "remove", Opts: json.RawMessage("{}"), EnqueuedBy: "lead", TaskScope: types.TaskScope{ScopeSpaceId: stringPtr("space-a")}, CreatedAt: thirty},
 	} {
 		if err := s.EnqueueTask(ctx, task); err != nil {
 			t.Fatal(err)

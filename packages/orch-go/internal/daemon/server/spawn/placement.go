@@ -1,6 +1,7 @@
 package spawn
 
 import (
+	"time"
 	"context"
 	"errors"
 	"fmt"
@@ -215,7 +216,7 @@ func launchSpawnBackend(ctx context.Context, spec types.TabSpawnSpec, opts types
 	return handle, nil
 }
 
-func registerSpawnedTabAgent(ctx context.Context, db *store.Store, spec types.TabSpawnSpec, key string, handle types.BackendHandle, thinking types.ThinkingLevel) (orchd.SpawnCreatedAgent, error) {
+func registerSpawnedTabAgent(ctx context.Context, db *store.Store, now time.Time, spec types.TabSpawnSpec, key string, handle types.BackendHandle, thinking types.ThinkingLevel) (orchd.SpawnCreatedAgent, error) {
 	// ONE writer for one record (2.1). This states every axis the agent has: harness, plexer, handle,
 	// space, model, worktree, holder, process, because a second writer filling in the rest is how the
 	// two came to disagree about which record was authoritative.
@@ -246,6 +247,7 @@ func registerSpawnedTabAgent(ctx context.Context, db *store.Store, spec types.Ta
 		Worker:   spec.Launch.Worker,
 		Lane:     spec.Lane,
 		Process:  orchd.HostedProcess{Host: host.Id, Pid: process.Pid, StartToken: process.StartToken},
+		Now:      new(types.Millis(now)),
 	})
 	if err != nil {
 		return orchd.SpawnCreatedAgent{}, err
@@ -316,7 +318,7 @@ func SpawnOneIntoTab(ctx context.Context, db *store.Store, book *presence.Book, 
 		}
 		return orchd.SpawnCreatedAgent{}, err
 	}
-	created, err := registerSpawnedTabAgent(ctx, db, spec, key, launched, thinking)
+	created, err := registerSpawnedTabAgent(ctx, db, services.Now(), spec, key, launched, thinking)
 	if err != nil {
 		return orchd.SpawnCreatedAgent{}, err
 	}

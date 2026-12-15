@@ -136,6 +136,8 @@ type DaemonServices struct {
 	// as held. Nil: the global file alone.
 	SettingsFor func(directory *string) (ProjectSettings, error) `json:"-"`
 	Models      ModelCatalogue                                   `json:"-"`
+	// Now is the one clock of the process, as the root built it.
+	Now func() time.Time `json:"-"`
 }
 
 // GlobalSettings is every key of the global file alone: for an orchd read that serves no one project.
@@ -149,6 +151,8 @@ type DaemonContext struct {
 	OrchDir  OrchDir               `json:"orchDir"`
 	Settings GlobalSettingsManager `json:"-"`
 	Logger   Logger                `json:"-"`
+	// Now is orchd's one clock: every record server code stamps reads it.
+	Now func() time.Time `json:"-"`
 }
 
 // DaemonClient is what a command needs to reach orchd.

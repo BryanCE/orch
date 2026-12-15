@@ -27,7 +27,7 @@ func TestQueueParity(t *testing.T) {
 	for _, call := range calls {
 		switch call.Fn {
 		case "requireTask":
-			_, err := RequireTask(ctx, s, parity.Arg[string](t, call, 0))
+			_, err := RequireTask(ctx, s, time.UnixMilli(0), parity.Arg[string](t, call, 0))
 			parity.Same(t, call, err)
 		case "packIntakes":
 			got, err := PackIntakes(ctx, s, parity.Arg[string](t, call, 0))
@@ -36,34 +36,34 @@ func TestQueueParity(t *testing.T) {
 			}
 			parity.Same(t, call, got)
 		case "openPackIntake":
-			_, err := OpenPackIntake(ctx, s, "pack", "space", "missing", 10)
+			_, err := OpenPackIntake(ctx, s, time.UnixMilli(10), "pack", "space", "missing")
 			parity.Same(t, call, err)
 		case "closePackIntake":
-			_, err := ClosePackIntake(ctx, s, "pack", "space", "missing", 10)
+			_, err := ClosePackIntake(ctx, s, time.UnixMilli(10), "pack", "space", "missing")
 			parity.Same(t, call, err)
 		case "addTasks":
-			_, err := AddTasks(ctx, s, []string{"text"}, orchd.TaskOptions{}, "missing", types.TaskScopeSelection{})
+			_, err := AddTasks(ctx, s, time.UnixMilli(0), []string{"text"}, orchd.TaskOptions{}, "missing", types.TaskScopeSelection{})
 			parity.Same(t, call, err)
 		case "listTasks":
-			got, err := ListTasks(ctx, s)
+			got, err := ListTasks(ctx, s, time.UnixMilli(0))
 			if err != nil {
 				t.Fatal(err)
 			}
 			parity.Same(t, call, got)
 		case "history":
-			got, err := History(ctx, s)
+			got, err := History(ctx, s, time.UnixMilli(0))
 			if err != nil {
 				t.Fatal(err)
 			}
 			parity.Same(t, call, got)
 		case "cancelTask":
-			_, err := CancelTask(ctx, s, parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1), false)
+			_, err := CancelTask(ctx, s, time.UnixMilli(0), parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1), false)
 			parity.Same(t, call, err)
 		case "editTask":
-			_, err := EditTask(ctx, s, parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1), store.TaskChanges{})
+			_, err := EditTask(ctx, s, time.UnixMilli(0), parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1), store.TaskChanges{})
 			parity.Same(t, call, err)
 		case "takeOnTask":
-			_, err := TakeOnTask(ctx, s, parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1))
+			_, err := TakeOnTask(ctx, s, time.UnixMilli(0), parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1))
 			parity.Same(t, call, err)
 		case "reapTask":
 			got, err := ReapTask(ctx, s, parity.Arg[string](t, call, 0))
@@ -73,19 +73,19 @@ func TestQueueParity(t *testing.T) {
 				parity.Same(t, call, got)
 			}
 		case "claimTask":
-			_, err := ClaimTask(ctx, s, parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1), parity.Arg[string](t, call, 2))
+			_, err := ClaimTask(ctx, s, time.UnixMilli(0), parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1), parity.Arg[string](t, call, 2))
 			parity.Same(t, call, err)
 		case "nextQueuedTask":
-			got, err := NextQueuedTask(ctx, s, parity.Arg[string](t, call, 0), parity.Arg[int](t, call, 1))
+			got, err := NextQueuedTask(ctx, s, time.UnixMilli(0), parity.Arg[string](t, call, 0), parity.Arg[int](t, call, 1))
 			if err != nil {
 				t.Fatal(err)
 			}
 			parity.Same(t, call, got)
 		case "recordTaskDone":
-			_, err := RecordTaskDone(ctx, s, parity.Arg[string](t, call, 0))
+			_, err := RecordTaskDone(ctx, s, time.UnixMilli(0), parity.Arg[string](t, call, 0))
 			parity.Same(t, call, err)
 		case "recordTaskFailure":
-			_, err := RecordTaskFailure(ctx, s, parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1))
+			_, err := RecordTaskFailure(ctx, s, time.UnixMilli(0), parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1))
 			parity.Same(t, call, err)
 		default:
 			t.Fatalf("unknown parity function %q", call.Fn)

@@ -18,7 +18,7 @@ import (
 const stale_task_age_ms int64 = 24 * 60 * 60 * 1000
 
 // RequireTask returns the task with this id, or an error when it is unknown.
-func RequireTask(ctx context.Context, s *store.Store, id string) (orchd.Task, error) {
+func RequireTask(ctx context.Context, s *store.Store, now time.Time, id string) (orchd.Task, error) {
 	row, err := s.TaskByID(ctx, id)
 	if err != nil {
 		return orchd.Task{}, err
@@ -26,10 +26,10 @@ func RequireTask(ctx context.Context, s *store.Store, id string) (orchd.Task, er
 	if row == nil {
 		return orchd.Task{}, fmt.Errorf("Unknown queue task: %s", id)
 	}
-	return mapTask(ctx, s, *row, nil)
+	return mapTask(ctx, s, now, *row, nil)
 }
 
-func mapTask(ctx context.Context, s *store.Store, row types.TaskRow, knownState *types.TaskState) (orchd.Task, error) {
+func mapTask(ctx context.Context, s *store.Store, now time.Time, row types.TaskRow, knownState *types.TaskState) (orchd.Task, error) {
 	var object map[string]json.RawMessage
 	if err := json.Unmarshal(row.Opts, &object); err != nil || object == nil {
 		return orchd.Task{}, fmt.Errorf("Malformed task options for task %s", row.Id)
@@ -69,7 +69,7 @@ func mapTask(ctx context.Context, s *store.Store, row types.TaskRow, knownState 
 		ScopeAgentId: row.ScopeAgentId, ScopePackId: row.ScopePackId, ScopeSpaceId: row.ScopeSpaceId,
 		CreatedAt: time.UnixMilli(row.CreatedAt).UTC().Format("2006-01-02T15:04:05.000Z"),
 		UpdatedAt: time.UnixMilli(updatedAt).UTC().Format("2006-01-02T15:04:05.000Z"),
-		State:     orchd.TaskState(state), Stale: state == types.TaskStateQueued && time.Now().UnixMilli()-row.CreatedAt >= stale_task_age_ms,
+		State:     orchd.TaskState(state), Stale: state == types.TaskStateQueued && now.UnixMilli()-row.CreatedAt >= stale_task_age_ms,
 		Attempts: protocolAttempts,
 	}, nil
 }
@@ -178,14 +178,11 @@ func requirePackRight(ctx context.Context, s *store.Store, packID, byAgentID typ
 }
 
 // OpenPackIntake records that a pack accepts tasks from a space.
-func OpenPackIntake(ctx context.Context, s *store.Store, packID, spaceID, byAgentID string, since ...int64) ([]orchd.PackIntake, error) {
+func OpenPackIntake(ctx context.Context, s *store.Store, now time.Time, packID, spaceID, byAgentID string) ([]orchd.PackIntake, error) {
 	if err := requirePackRight(ctx, s, types.AgentId(packID), types.AgentId(byAgentID)); err != nil {
 		return nil, err
 	}
-	at := time.Now().UnixMilli()
-	if len(since) > 0 {
-		at = since[0]
-	}
+	at := now.UnixMilli()
 	if err := s.OpenIntake(ctx, packID, spaceID, at); err != nil {
 		return nil, err
 	}
@@ -193,7 +190,7 @@ func OpenPackIntake(ctx context.Context, s *store.Store, packID, spaceID, byAgen
 }
 
 // ClosePackIntake withdraws a pack's consent to consume tasks from a space.
-func ClosePackIntake(ctx context.Context, s *store.Store, packID, spaceID, byAgentID string, until ...int64) ([]orchd.PackIntake, error) {
+func ClosePackIntake(ctx context.Context, s *store.Store, now time.Time, packID, spaceID, byAgentID string) ([]orchd.PackIntake, error) {
 	if err := requirePackRight(ctx, s, types.AgentId(packID), types.AgentId(byAgentID)); err != nil {
 		return nil, err
 	}
@@ -212,10 +209,7 @@ func ClosePackIntake(ctx context.Context, s *store.Store, packID, spaceID, byAge
 	if since == nil {
 		return nil, fmt.Errorf("Pack %s has no open intake for space %s", packID, spaceID)
 	}
-	at := time.Now().UnixMilli()
-	if len(until) > 0 {
-		at = until[0]
-	}
+	at := now.UnixMilli()
 	if at < *since+1 {
 		at = *since + 1
 	}
@@ -226,7 +220,7 @@ func ClosePackIntake(ctx context.Context, s *store.Store, packID, spaceID, byAge
 }
 
 // AddTasks enqueues every text, in order, under one scope and one set of options.
-func AddTasks(ctx context.Context, s *store.Store, texts []string, opts orchd.TaskOptions, enqueuedBy string, scope types.TaskScopeSelection) ([]orchd.Task, error) {
+func AddTasks(ctx context.Context, s *store.Store, now time.Time, texts []string, opts orchd.TaskOptions, enqueuedBy string, scope types.TaskScopeSelection) ([]orchd.Task, error) {
 	if len(texts) == 0 {
 		return nil, errors.New("task texts must not be empty")
 	}
@@ -234,7 +228,7 @@ func AddTasks(ctx context.Context, s *store.Store, texts []string, opts orchd.Ta
 	if err != nil {
 		return nil, err
 	}
-	createdAt := time.Now().UnixMilli()
+	createdAt := now.UnixMilli()
 	ids := make([]string, len(texts))
 	err = s.Atomically(ctx, func(ctx context.Context) error {
 		for index, text := range texts {
@@ -245,7 +239,7 @@ func AddTasks(ctx context.Context, s *store.Store, texts []string, opts orchd.Ta
 				return err
 			}
 			created := createdAt + int64(index)
-			err = s.EnqueueTask(ctx, types.NewTask{TaskScope: selected, Id: id, Text: text, Opts: encoded, EnqueuedBy: enqueuedBy, CreatedAt: &created})
+			err = s.EnqueueTask(ctx, types.NewTask{TaskScope: selected, Id: id, Text: text, Opts: encoded, EnqueuedBy: enqueuedBy, CreatedAt: created})
 			if err != nil {
 				return err
 			}
@@ -256,12 +250,12 @@ func AddTasks(ctx context.Context, s *store.Store, texts []string, opts orchd.Ta
 		return nil, err
 	}
 	return util.MapErr(ids, func(id string) (orchd.Task, error) {
-		return RequireTask(ctx, s, id)
+		return RequireTask(ctx, s, now, id)
 	})
 }
 
 // ListTasks returns all tasks in queue order.
-func ListTasks(ctx context.Context, s *store.Store) ([]orchd.Task, error) {
+func ListTasks(ctx context.Context, s *store.Store, now time.Time) ([]orchd.Task, error) {
 	rows, err := s.AllTasks(ctx)
 	if err != nil {
 		return nil, err
@@ -269,7 +263,7 @@ func ListTasks(ctx context.Context, s *store.Store) ([]orchd.Task, error) {
 	result := make([]orchd.Task, 0, len(rows))
 	for _, row := range rows {
 		state := row.State
-		task, err := mapTask(ctx, s, row.TaskRow, &state)
+		task, err := mapTask(ctx, s, now, row.TaskRow, &state)
 		if err != nil {
 			return nil, err
 		}
@@ -279,8 +273,8 @@ func ListTasks(ctx context.Context, s *store.Store) ([]orchd.Task, error) {
 }
 
 // History returns tasks that are done, failed, or cancelled.
-func History(ctx context.Context, s *store.Store) ([]orchd.Task, error) {
-	tasks, err := ListTasks(ctx, s)
+func History(ctx context.Context, s *store.Store, now time.Time) ([]orchd.Task, error) {
+	tasks, err := ListTasks(ctx, s, now)
 	if err != nil {
 		return nil, err
 	}

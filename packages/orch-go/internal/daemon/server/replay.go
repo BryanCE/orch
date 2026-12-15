@@ -14,8 +14,8 @@ import (
 // writing it. A place held in a log continues only in that same log: a rebuilt store numbers its
 // events from the start again, and another build may not write what the old one did. The build is
 // bootCodeHash, the hash of the code this orchd booted from.
-func EventLogID(ctx context.Context, db *store.Store, bootCodeHash string) (string, error) {
-	id, err := db.StoreID(ctx)
+func EventLogID(ctx context.Context, db *store.Store, bootCodeHash string, now time.Time) (string, error) {
+	id, err := db.StoreID(ctx, now)
 	if err != nil {
 		return "", err
 	}
@@ -63,7 +63,7 @@ func (b *ReplayBuffer) Place(ctx context.Context) (orchd.EventLogPlace, error) {
 	if err != nil {
 		return orchd.EventLogPlace{}, err
 	}
-	log, err := EventLogID(ctx, b.db, b.bootCodeHash)
+	log, err := EventLogID(ctx, b.db, b.bootCodeHash, b.clock())
 	if err != nil {
 		return orchd.EventLogPlace{}, err
 	}
@@ -75,7 +75,7 @@ func (b *ReplayBuffer) Place(ctx context.Context) (orchd.EventLogPlace, error) {
 // from another log, this log never issued it, events after it were pruned, or more wait than one
 // replay carries. That host then reloads the state of its agents here instead.
 func (b *ReplayBuffer) Resume(ctx context.Context, place orchd.EventLogPlace, origin *orchd.HostId) ([]types.BufferedEvent, bool, error) {
-	log, err := EventLogID(ctx, b.db, b.bootCodeHash)
+	log, err := EventLogID(ctx, b.db, b.bootCodeHash, b.clock())
 	if err != nil {
 		return nil, false, err
 	}

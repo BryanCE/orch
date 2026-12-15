@@ -75,7 +75,7 @@ func headlessBackend(backends *registry.Registry) (types.Backend[types.HeadlessH
 // Enqueue adds tasks to the queue and wakes the work loop.
 func Enqueue(ctx context.Context, state *server.DaemonState, params wire.EnqueueParams) (wire.EnqueueResult, error) {
 	scope := types.TaskScopeSelection{AgentId: params.Scope.AgentId, PackId: params.Scope.PackId, SpaceId: params.Scope.SpaceId}
-	tasks, err := queue.AddTasks(ctx, state.Store.Get(), params.Texts, params.Opts, params.EnqueuedBy, scope)
+	tasks, err := queue.AddTasks(ctx, state.Store.Get(), state.Clock(), params.Texts, params.Opts, params.EnqueuedBy, scope)
 	if err != nil {
 		return wire.EnqueueResult{}, err
 	}
@@ -332,6 +332,7 @@ func spawnOnHost(ctx context.Context, state *server.DaemonState, hostName string
 	_, err = registration.RegisterHostedAgent(ctx, state.Store.Get(), types.HostedSpawnRegistration{
 		Form: types.FormId(launched.Form), Key: params.Key, HarnessID: params.Adapter, Cwd: *params.Cwd, Project: params.Cwd,
 		Name: params.Name, Model: params.Model, Thinking: &thinking, Spawner: params.Spawner, Host: greeting.Host,
+		Now: new(types.Millis(state.Clock())),
 	})
 	if err != nil {
 		return wire.SpawnHeadlessResult{}, err

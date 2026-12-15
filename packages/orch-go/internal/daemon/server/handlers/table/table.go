@@ -211,7 +211,7 @@ func RpcHandlers(state *server.DaemonState, facts launch.HostFacts) (types.RpcHa
 			if err != nil {
 				return wire.SubscribeEventsResult{}, err
 			}
-			log, err := server.EventLogID(ctx, state.Store.Get(), state.Boot.CodeHash)
+			log, err := server.EventLogID(ctx, state.Store.Get(), state.Boot.CodeHash, state.Clock())
 			if err != nil {
 				return wire.SubscribeEventsResult{}, err
 			}
@@ -471,23 +471,23 @@ func RpcHandlers(state *server.DaemonState, facts launch.HostFacts) (types.RpcHa
 		GrantSignerSet: withGrants(state, func(ctx context.Context, state *server.DaemonState, settings types.GrantSettings, params wire.GrantSignerSetParams) (wire.GrantSignerSetResult, error) {
 			return handlers.SetSigner(ctx, state, settings, params)
 		}),
-		QueueList: withStore(state, func(ctx context.Context, db *store.Store, params wire.QueueListParams) (wire.QueueListResult, error) {
-			return handlers.ListQueued(ctx, db, orchd.QueueListParams{History: params.History})
+		QueueList: withStoreAt(state, func(ctx context.Context, db *store.Store, params wire.QueueListParams, now time.Time) (wire.QueueListResult, error) {
+			return handlers.ListQueued(ctx, db, orchd.QueueListParams{History: params.History}, now)
 		}),
-		QueueCancel: withStore(state, func(ctx context.Context, db *store.Store, params wire.QueueCancelParams) (wire.QueueCancelResult, error) {
-			return handlers.CancelQueued(ctx, db, handlers.CancelQueuedParams{Target: params.Target, By: params.By})
+		QueueCancel: withStoreAt(state, func(ctx context.Context, db *store.Store, params wire.QueueCancelParams, now time.Time) (wire.QueueCancelResult, error) {
+			return handlers.CancelQueued(ctx, db, handlers.CancelQueuedParams{Target: params.Target, By: params.By}, now)
 		}),
-		QueueEdit: withStore(state, func(ctx context.Context, db *store.Store, params wire.QueueEditParams) (wire.QueueEditResult, error) {
-			return handlers.EditQueued(ctx, db, handlers.EditQueuedParams{Target: params.Target, By: params.By, Text: params.Text})
+		QueueEdit: withStoreAt(state, func(ctx context.Context, db *store.Store, params wire.QueueEditParams, now time.Time) (wire.QueueEditResult, error) {
+			return handlers.EditQueued(ctx, db, handlers.EditQueuedParams{Target: params.Target, By: params.By, Text: params.Text}, now)
 		}),
-		QueueTakeOn: withStore(state, func(ctx context.Context, db *store.Store, params wire.QueueTakeOnParams) (wire.QueueTakeOnResult, error) {
-			return handlers.TakeOnQueued(ctx, db, handlers.TakeOnQueuedParams{Target: params.Target, Taker: params.Taker})
+		QueueTakeOn: withStoreAt(state, func(ctx context.Context, db *store.Store, params wire.QueueTakeOnParams, now time.Time) (wire.QueueTakeOnResult, error) {
+			return handlers.TakeOnQueued(ctx, db, handlers.TakeOnQueuedParams{Target: params.Target, Taker: params.Taker}, now)
 		}),
 		QueueReap: withStore(state, func(ctx context.Context, db *store.Store, params wire.QueueReapParams) (wire.QueueReapResult, error) {
 			return handlers.ReapQueued(ctx, db, handlers.ReapQueuedParams{Target: params.Target, By: params.By})
 		}),
-		QueueIntake: withStore(state, func(ctx context.Context, db *store.Store, params wire.QueueIntakeParams) (wire.QueueIntakeResult, error) {
-			return handlers.IntakeQueued(ctx, db, orchd.QueueIntakeBody{By: params.By, Agent: params.Agent, Space: params.Space, Close: params.Close})
+		QueueIntake: withStoreAt(state, func(ctx context.Context, db *store.Store, params wire.QueueIntakeParams, now time.Time) (wire.QueueIntakeResult, error) {
+			return handlers.IntakeQueued(ctx, db, orchd.QueueIntakeBody{By: params.By, Agent: params.Agent, Space: params.Space, Close: params.Close}, now)
 		}),
 		Clean: func(ctx context.Context, params wire.CleanParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.CleanResult, error) {
 			install, err := state.Services.GlobalSettings()

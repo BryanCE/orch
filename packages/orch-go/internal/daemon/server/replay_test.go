@@ -55,11 +55,11 @@ func replayKey(t *testing.T, event types.NotifyEvent) string {
 func TestEventLogIDJoinsStoreAndBuild(t *testing.T) {
 	ctx := context.Background()
 	db := replayStore(t)
-	id, err := db.StoreID(ctx)
+	id, err := db.StoreID(ctx, fixedClock())
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := EventLogID(ctx, db, "abc123")
+	got, err := EventLogID(ctx, db, "abc123", fixedClock())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,7 +87,7 @@ func TestReplayBufferPushAndPlace(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	log, err := EventLogID(ctx, db, "boot")
+	log, err := EventLogID(ctx, db, "boot", fixedClock())
 	if err != nil {
 		t.Fatal(err)
 	}

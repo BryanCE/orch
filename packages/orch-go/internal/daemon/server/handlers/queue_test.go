@@ -22,14 +22,14 @@ func TestQueueHandlersParity(t *testing.T) {
 		switch c.Fn {
 		case "ListQueued":
 			params := parity.Arg[orchd.QueueListParams](t, c, 1)
-			got, err := ListQueued(context.Background(), s, params)
+			got, err := ListQueued(context.Background(), s, params, time.UnixMilli(0))
 			if err != nil {
 				t.Fatal(err)
 			}
 			parity.Same(t, c, got)
 		case "CancelQueued":
 			params := parity.Arg[CancelQueuedParams](t, c, 1)
-			got, err := CancelQueued(context.Background(), s, params)
+			got, err := CancelQueued(context.Background(), s, params, time.UnixMilli(0))
 			if err != nil {
 				parity.Same(t, c, err)
 				continue
@@ -37,7 +37,7 @@ func TestQueueHandlersParity(t *testing.T) {
 			parity.Same(t, c, got)
 		case "EditQueued":
 			params := parity.Arg[EditQueuedParams](t, c, 1)
-			got, err := EditQueued(context.Background(), s, params)
+			got, err := EditQueued(context.Background(), s, params, time.UnixMilli(0))
 			if err != nil {
 				parity.Same(t, c, err)
 				continue
@@ -45,7 +45,7 @@ func TestQueueHandlersParity(t *testing.T) {
 			parity.Same(t, c, got)
 		case "TakeOnQueued":
 			params := parity.Arg[TakeOnQueuedParams](t, c, 1)
-			got, err := TakeOnQueued(context.Background(), s, params)
+			got, err := TakeOnQueued(context.Background(), s, params, time.UnixMilli(0))
 			if err != nil {
 				parity.Same(t, c, err)
 				continue
@@ -61,7 +61,7 @@ func TestQueueHandlersParity(t *testing.T) {
 			parity.Same(t, c, got)
 		case "IntakeQueued":
 			params := parity.Arg[orchd.QueueIntakeBody](t, c, 1)
-			got, err := IntakeQueued(context.Background(), s, params)
+			got, err := IntakeQueued(context.Background(), s, params, time.UnixMilli(0))
 			if err != nil {
 				parity.Same(t, c, err)
 				continue

@@ -73,7 +73,7 @@ func missingScopes(ctx context.Context, s *store.Store) ([]missingScope, error) 
 
 // checkUnrunnableTasks reports unrunnable and stale queue work without attaching an automatic fix.
 func checkUnrunnableTasks(ctx context.Context, s *store.Store, now time.Time) (types.CheckResult, error) {
-	tasks, err := queue.ListTasks(ctx, s)
+	tasks, err := queue.ListTasks(ctx, s, now)
 	if err != nil {
 		return types.CheckResult{}, err
 	}

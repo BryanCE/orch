@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/servertest"
@@ -26,7 +27,7 @@ func TestReplayParity(t *testing.T) {
 				}
 				parts := strings.SplitN(expected, "@", 2)
 				log = expected
-				got, err := server.EventLogID(ctx, state.Store.Get(), parts[1])
+				got, err := server.EventLogID(ctx, state.Store.Get(), parts[1], time.UnixMilli(0))
 				parity.SameResult(t, call, got, err)
 			case "resume":
 				place := parity.Arg[orchd.EventLogPlace](t, call, 1)

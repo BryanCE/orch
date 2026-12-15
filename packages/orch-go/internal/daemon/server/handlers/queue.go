@@ -3,6 +3,7 @@ package handlers
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/queue"
@@ -10,13 +11,13 @@ import (
 )
 
 // ListQueued returns queued tasks, or includes completed tasks when history is requested.
-func ListQueued(ctx context.Context, s *store.Store, params orchd.QueueListParams) (orchd.QueueListResult, error) {
+func ListQueued(ctx context.Context, s *store.Store, params orchd.QueueListParams, now time.Time) (orchd.QueueListResult, error) {
 	var tasks []orchd.Task
 	var err error
 	if params.History {
-		tasks, err = queue.History(ctx, s)
+		tasks, err = queue.History(ctx, s, now)
 	} else {
-		tasks, err = queue.ListTasks(ctx, s)
+		tasks, err = queue.ListTasks(ctx, s, now)
 	}
 	return orchd.QueueListResult{Tasks: tasks}, err
 }
@@ -58,20 +59,20 @@ func queuedTask(run func() (orchd.Task, error)) (orchd.TaskEnvelope, error) {
 }
 
 // CancelQueued cancels a task at the caller's request.
-func CancelQueued(ctx context.Context, s *store.Store, params CancelQueuedParams) (orchd.TaskEnvelope, error) {
-	return queuedTask(func() (orchd.Task, error) { return queue.CancelTask(ctx, s, params.Target, params.By, true) })
+func CancelQueued(ctx context.Context, s *store.Store, params CancelQueuedParams, now time.Time) (orchd.TaskEnvelope, error) {
+	return queuedTask(func() (orchd.Task, error) { return queue.CancelTask(ctx, s, now, params.Target, params.By, true) })
 }
 
 // EditQueued replaces a queued task's text.
-func EditQueued(ctx context.Context, s *store.Store, params EditQueuedParams) (orchd.TaskEnvelope, error) {
+func EditQueued(ctx context.Context, s *store.Store, params EditQueuedParams, now time.Time) (orchd.TaskEnvelope, error) {
 	return queuedTask(func() (orchd.Task, error) {
-		return queue.EditTask(ctx, s, params.Target, params.By, store.TaskChanges{Text: &params.Text})
+		return queue.EditTask(ctx, s, now, params.Target, params.By, store.TaskChanges{Text: &params.Text})
 	})
 }
 
 // TakeOnQueued assigns an unrunnable task to the taker's existing pack.
-func TakeOnQueued(ctx context.Context, s *store.Store, params TakeOnQueuedParams) (orchd.TaskEnvelope, error) {
-	task, err := queue.TakeOnTask(ctx, s, params.Target, params.Taker)
+func TakeOnQueued(ctx context.Context, s *store.Store, params TakeOnQueuedParams, now time.Time) (orchd.TaskEnvelope, error) {
+	task, err := queue.TakeOnTask(ctx, s, now, params.Target, params.Taker)
 	if err != nil {
 		return orchd.TaskEnvelope{}, err
 	}
@@ -88,7 +89,7 @@ func ReapQueued(ctx context.Context, s *store.Store, params ReapQueuedParams) (o
 }
 
 // IntakeQueued lists or changes intake consent for the caller's pack.
-func IntakeQueued(ctx context.Context, s *store.Store, params orchd.QueueIntakeBody) (orchd.QueueIntakeResult, error) {
+func IntakeQueued(ctx context.Context, s *store.Store, params orchd.QueueIntakeBody, now time.Time) (orchd.QueueIntakeResult, error) {
 	agentID := params.By
 	if params.Agent != nil {
 		agentID = *params.Agent
@@ -107,9 +108,9 @@ func IntakeQueued(ctx context.Context, s *store.Store, params orchd.QueueIntakeB
 	}
 	var intakes []orchd.PackIntake
 	if params.Close {
-		intakes, err = queue.ClosePackIntake(ctx, s, pack, *params.Space, params.By)
+		intakes, err = queue.ClosePackIntake(ctx, s, now, pack, *params.Space, params.By)
 	} else {
-		intakes, err = queue.OpenPackIntake(ctx, s, pack, *params.Space, params.By)
+		intakes, err = queue.OpenPackIntake(ctx, s, now, pack, *params.Space, params.By)
 	}
 	return orchd.QueueIntakeResult{Intakes: intakes}, err
 }

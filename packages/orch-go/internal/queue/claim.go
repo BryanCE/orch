@@ -16,8 +16,8 @@ import (
 )
 
 // CancelTask cancels a task when the caller is permitted to do so.
-func CancelTask(ctx context.Context, s *store.Store, id, cancelledBy string, human ...bool) (orchd.Task, error) {
-	task, err := RequireTask(ctx, s, id)
+func CancelTask(ctx context.Context, s *store.Store, now time.Time, id, cancelledBy string, human ...bool) (orchd.Task, error) {
+	task, err := RequireTask(ctx, s, now, id)
 	if err != nil {
 		return orchd.Task{}, err
 	}
@@ -45,15 +45,15 @@ func CancelTask(ctx context.Context, s *store.Store, id, cancelledBy string, hum
 	if task.State == orchd.TaskStateCancelled {
 		return task, nil
 	}
-	if err := s.InsertCancellation(ctx, id, cancelledBy, time.Now().UnixMilli()); err != nil {
+	if err := s.InsertCancellation(ctx, id, cancelledBy, now.UnixMilli()); err != nil {
 		return orchd.Task{}, err
 	}
-	return RequireTask(ctx, s, id)
+	return RequireTask(ctx, s, now, id)
 }
 
 // EditTask changes task text and options before its first claim.
-func EditTask(ctx context.Context, s *store.Store, id, editedBy string, changes store.TaskChanges) (orchd.Task, error) {
-	task, err := RequireTask(ctx, s, id)
+func EditTask(ctx context.Context, s *store.Store, now time.Time, id, editedBy string, changes store.TaskChanges) (orchd.Task, error) {
+	task, err := RequireTask(ctx, s, now, id)
 	if err != nil {
 		return orchd.Task{}, err
 	}
@@ -61,11 +61,11 @@ func EditTask(ctx context.Context, s *store.Store, id, editedBy string, changes 
 		task.Error = stringPtr(err.Error())
 		return task, nil
 	}
-	return RequireTask(ctx, s, id)
+	return RequireTask(ctx, s, now, id)
 }
 
 // TakeOnTask takes an orphaned task onto the taker's existing pack.
-func TakeOnTask(ctx context.Context, s *store.Store, id, takerID string) (orchd.Task, error) {
+func TakeOnTask(ctx context.Context, s *store.Store, now time.Time, id, takerID string) (orchd.Task, error) {
 	taker, err := s.AgentByID(ctx, takerID)
 	if err != nil {
 		return orchd.Task{}, err
@@ -76,7 +76,7 @@ func TakeOnTask(ctx context.Context, s *store.Store, id, takerID string) (orchd.
 	if err := s.RescopeTask(ctx, id, taker.RootAgentID); err != nil {
 		return orchd.Task{}, err
 	}
-	return RequireTask(ctx, s, id)
+	return RequireTask(ctx, s, now, id)
 }
 
 // Reap explicitly removes an unrunnable task.
@@ -121,9 +121,9 @@ func valueOrEmpty(value *string) string {
 }
 
 // ClaimTask records an attempt when an agent can claim the task.
-func ClaimTask(ctx context.Context, s *store.Store, id, agentID, dispatchID string) (bool, error) {
+func ClaimTask(ctx context.Context, s *store.Store, now time.Time, id, agentID, dispatchID string) (bool, error) {
 	agent := types.AgentId(agentID)
-	task, err := RequireTask(ctx, s, id)
+	task, err := RequireTask(ctx, s, now, id)
 	if err != nil {
 		return false, err
 	}
@@ -154,7 +154,7 @@ func ClaimTask(ctx context.Context, s *store.Store, id, agentID, dispatchID stri
 	if !eligible {
 		return false, nil
 	}
-	since := time.Now().UnixMilli()
+	since := now.UnixMilli()
 	if len(task.Attempts) > 0 && task.Attempts[len(task.Attempts)-1].Since >= float64(since) {
 		since = int64(task.Attempts[len(task.Attempts)-1].Since) + 1
 	}
@@ -198,13 +198,13 @@ func scopeIncludesAgent(ctx context.Context, s *store.Store, task orchd.Task, ag
 }
 
 // NextQueuedTask selects the oldest task this agent can claim under the retry policy.
-func NextQueuedTask(ctx context.Context, s *store.Store, agentID string, maxRetries int, knownTasks ...[]orchd.Task) (*orchd.Task, error) {
+func NextQueuedTask(ctx context.Context, s *store.Store, now time.Time, agentID string, maxRetries int, knownTasks ...[]orchd.Task) (*orchd.Task, error) {
 	tasks := []orchd.Task{}
 	if len(knownTasks) > 0 && knownTasks[0] != nil {
 		tasks = knownTasks[0]
 	} else {
 		var err error
-		tasks, err = ListTasks(ctx, s)
+		tasks, err = ListTasks(ctx, s, now)
 		if err != nil {
 			return nil, err
 		}
@@ -250,8 +250,8 @@ func openAttempt(task orchd.Task) (orchd.TaskAttempt, error) {
 	return task.Attempts[len(task.Attempts)-1], nil
 }
 
-func settleTaskAttempt(ctx context.Context, s *store.Store, id string, outcome types.TaskAttemptOutcome, values store.AttemptSettlement) (orchd.Task, error) {
-	task, err := RequireTask(ctx, s, id)
+func settleTaskAttempt(ctx context.Context, s *store.Store, now time.Time, id string, outcome types.TaskAttemptOutcome, values store.AttemptSettlement) (orchd.Task, error) {
+	task, err := RequireTask(ctx, s, now, id)
 	if err != nil {
 		return orchd.Task{}, err
 	}
@@ -259,18 +259,18 @@ func settleTaskAttempt(ctx context.Context, s *store.Store, id string, outcome t
 	if err != nil {
 		return orchd.Task{}, err
 	}
-	until := time.Now().UnixMilli()
+	until := now.UnixMilli()
 	if until <= int64(attempt.Since) {
 		until = int64(attempt.Since) + 1
 	}
 	if err := s.SettleAttempt(ctx, id, int64(attempt.Since), until, outcome, values); err != nil {
 		return orchd.Task{}, err
 	}
-	return RequireTask(ctx, s, id)
+	return RequireTask(ctx, s, now, id)
 }
 
 // RecordTaskDone settles the open attempt as done.
-func RecordTaskDone(ctx context.Context, s *store.Store, id string, result ...json.RawMessage) (orchd.Task, error) {
+func RecordTaskDone(ctx context.Context, s *store.Store, now time.Time, id string, result ...json.RawMessage) (orchd.Task, error) {
 	values := store.AttemptSettlement{}
 	if len(result) > 0 && result[0] != nil {
 		if !json.Valid(result[0]) {
@@ -278,12 +278,12 @@ func RecordTaskDone(ctx context.Context, s *store.Store, id string, result ...js
 		}
 		values.Result = result[0]
 	}
-	return settleTaskAttempt(ctx, s, id, types.TaskAttemptOutcomeDone, values)
+	return settleTaskAttempt(ctx, s, now, id, types.TaskAttemptOutcomeDone, values)
 }
 
 // RecordTaskFailure settles the open attempt as failed.
-func RecordTaskFailure(ctx context.Context, s *store.Store, id, message string) (orchd.Task, error) {
-	return settleTaskAttempt(ctx, s, id, types.TaskAttemptOutcomeFailed, store.AttemptSettlement{Error: &message})
+func RecordTaskFailure(ctx context.Context, s *store.Store, now time.Time, id, message string) (orchd.Task, error) {
+	return settleTaskAttempt(ctx, s, now, id, types.TaskAttemptOutcomeFailed, store.AttemptSettlement{Error: &message})
 }
 
 func stringPtr(value string) *string { return &value }

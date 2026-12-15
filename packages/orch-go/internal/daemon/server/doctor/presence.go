@@ -88,7 +88,7 @@ func checkMalformedPresenceRecords(orchDir types.OrchDir) (types.CheckResult, er
 // checkUnscopedTasks reports queue tasks that do not have exactly one typed scope.
 func checkUnscopedTasks(ctx context.Context, db *store.Store, now time.Time) types.CheckResult {
 	c := check{"unscoped-tasks", "Unscoped queue tasks"}
-	tasks, err := queue.ListTasks(ctx, db)
+	tasks, err := queue.ListTasks(ctx, db, now)
 	if err != nil {
 		return c.verdict(nil, "no queue")
 	}

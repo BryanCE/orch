@@ -38,7 +38,7 @@ func TestAReaderBetweenCommitAndPlacementGetsThePresence(t *testing.T) {
 	}
 	if _, err := registration.RegisterSpawnedAgent(ctx, db, types.SpawnRegistration{
 		Form: types.FormIdOneshot, Key: "agent-one", HarnessID: "pi", Placed: false, Cwd: "/work", Name: "one", Model: "fake/model",
-		Process: orchd.HostedProcess{Host: here.Id, Pid: 999999999},
+		Process: orchd.HostedProcess{Host: here.Id, Pid: 999999999}, Now: new(1.0),
 	}); err != nil {
 		t.Fatal(err)
 	}

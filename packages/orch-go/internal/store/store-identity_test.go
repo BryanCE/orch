@@ -17,11 +17,11 @@ func TestStoreIdentityParity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	id, err := s.StoreID(ctx)
+	id, err := s.StoreID(ctx, time.UnixMilli(0))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if again, err := s.StoreID(ctx); err != nil {
+	if again, err := s.StoreID(ctx, time.UnixMilli(0)); err != nil {
 		t.Fatal(err)
 	} else if again != id {
 		t.Fatalf("store id changed: %q != %q", again, id)
@@ -38,7 +38,7 @@ func TestStoreIdentityParity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := written.StoreID(ctx); err != nil {
+	if _, err := written.StoreID(ctx, time.UnixMilli(0)); err != nil {
 		t.Fatal(err)
 	}
 	if err := written.Close(); err != nil {

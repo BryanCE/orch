@@ -20,7 +20,7 @@ type NewTask struct {
 	Text       string          `json:"text"`
 	Opts       json.RawMessage `json:"opts"`
 	EnqueuedBy string          `json:"enqueuedBy"`
-	CreatedAt  *int64          `json:"createdAt,omitempty"`
+	CreatedAt  int64           `json:"createdAt"`
 }
 
 // TaskId identifies a queued task.

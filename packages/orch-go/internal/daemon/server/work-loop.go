@@ -280,6 +280,15 @@ func taskTimestamp(updatedAt string) string {
 	return updatedAt
 }
 
+// emitTaskEvent emits the event of task's move from oldState to its state now.
+func emitTaskEvent(ctx context.Context, db *store.Store, entry orchd.PresenceEntry, task orchd.Task, oldState orchd.TaskState, lastError *string, emit emitter) error {
+	event, err := taskEvent(ctx, db, entry, task, oldState, task.State, lastError)
+	if err != nil {
+		return err
+	}
+	return emit(event)
+}
+
 func taskEvent(ctx context.Context, db *store.Store, entry orchd.PresenceEntry, task orchd.Task, oldState, newState orchd.TaskState, lastError *string) (orchd.NotifyEvent, error) {
 	view, err := db.AgentView(ctx, entry.Key)
 	if err != nil {
@@ -329,7 +338,7 @@ func settleClaimedTasks(ctx context.Context, state *DaemonState, install types.G
 	if err != nil {
 		return err
 	}
-	tasks, err := queue.ListTasks(ctx, db)
+	tasks, err := queue.ListTasks(ctx, db, state.Clock())
 	if err != nil {
 		return err
 	}
@@ -345,16 +354,12 @@ func settleClaimedTasks(ctx context.Context, state *DaemonState, install types.G
 		// Failure closes this attempt. Scope, not the former runner, decides where
 		// a retry may land; pack work therefore survives one member disappearing.
 		if !held || runner.entry.Liveness == "dead" {
-			settled, err := queue.RecordTaskFailure(ctx, db, task.Id, fmt.Sprintf("claiming agent %s is gone", attempt.AgentId))
+			settled, err := queue.RecordTaskFailure(ctx, db, state.Clock(), task.Id, fmt.Sprintf("claiming agent %s is gone", attempt.AgentId))
 			if err != nil {
 				return err
 			}
 			if held {
-				event, err := taskEvent(ctx, db, runner.entry, settled, task.State, settled.State, attempt.Error)
-				if err != nil {
-					return err
-				}
-				if err := emit(event); err != nil {
+				if err := emitTaskEvent(ctx, db, runner.entry, settled, task.State, attempt.Error, emit); err != nil {
 					return err
 				}
 			}
@@ -375,16 +380,12 @@ func settleClaimedTasks(ctx context.Context, state *DaemonState, install types.G
 				result = encoded
 			}
 			settled, err := settleAndReport(ctx, state.Wake, db, install, task.Id, logger, state.Clock, func() (orchd.Task, error) {
-				return queue.RecordTaskDone(ctx, db, task.Id, result)
+				return queue.RecordTaskDone(ctx, db, state.Clock(), task.Id, result)
 			})
 			if err != nil {
 				return err
 			}
-			event, err := taskEvent(ctx, db, agent, settled, task.State, settled.State, nil)
-			if err != nil {
-				return err
-			}
-			if err := emit(event); err != nil {
+			if err := emitTaskEvent(ctx, db, agent, settled, task.State, nil, emit); err != nil {
 				return err
 			}
 		}
@@ -485,16 +486,12 @@ func settleAndReport(ctx context.Context, wake *WakeSignal, db *store.Store, ins
 func settleError(ctx context.Context, state *DaemonState, install types.GlobalSettings, task orchd.Task, failure string, entry orchd.PresenceEntry, emit emitter, logger types.Logger) error {
 	db := storeOf(state)
 	settled, err := settleAndReport(ctx, state.Wake, db, install, task.Id, logger, state.Clock, func() (orchd.Task, error) {
-		return queue.RecordTaskFailure(ctx, db, task.Id, failure)
+		return queue.RecordTaskFailure(ctx, db, state.Clock(), task.Id, failure)
 	})
 	if err != nil {
 		return err
 	}
-	event, err := taskEvent(ctx, db, entry, settled, task.State, settled.State, &failure)
-	if err != nil {
-		return err
-	}
-	return emit(event)
+	return emitTaskEvent(ctx, db, entry, settled, task.State, &failure, emit)
 }
 
 // assignTask pushes a claimed task to its agent. The task stays this agent's until a status report
@@ -510,7 +507,7 @@ func assignTask(ctx context.Context, state *DaemonState, options types.WorkOptio
 		return nil
 	}
 	db := storeOf(state)
-	current, err := queue.RequireTask(ctx, db, task.Id)
+	current, err := queue.RequireTask(ctx, db, state.Clock(), task.Id)
 	if err != nil {
 		return err
 	}
@@ -613,7 +610,7 @@ func RunWorkLoop(ctx context.Context, state *DaemonState, options types.WorkOpti
 		if err := settleClaimedTasks(ctx, state, install, emit, options.Logger); err != nil {
 			return err
 		}
-		tasks, err := queue.ListTasks(ctx, db)
+		tasks, err := queue.ListTasks(ctx, db, state.Clock())
 		if err != nil {
 			return err
 		}
@@ -647,7 +644,7 @@ func RunWorkLoop(ctx context.Context, state *DaemonState, options types.WorkOpti
 		for _, runner := range idle {
 			// The facade resolves agent/pack/space eligibility from the registered
 			// agent id and open pack intake. A foreign pack never sees this task.
-			task, err := queue.NextQueuedTask(ctx, db, runner.agentID, int(maxRetries), tasks)
+			task, err := queue.NextQueuedTask(ctx, db, state.Clock(), runner.agentID, int(maxRetries), tasks)
 			if err != nil {
 				return err
 			}
@@ -655,22 +652,18 @@ func RunWorkLoop(ctx context.Context, state *DaemonState, options types.WorkOpti
 			if task == nil {
 				continue
 			}
-			taken, err := queue.ClaimTask(ctx, db, task.Id, runner.agentID, dispatchID)
+			taken, err := queue.ClaimTask(ctx, db, state.Clock(), task.Id, runner.agentID, dispatchID)
 			if err != nil {
 				return err
 			}
 			if !taken {
 				continue
 			}
-			claimed, err := queue.RequireTask(ctx, db, task.Id)
+			claimed, err := queue.RequireTask(ctx, db, state.Clock(), task.Id)
 			if err != nil {
 				return err
 			}
-			event, err := taskEvent(ctx, db, runner.entry, claimed, task.State, claimed.State, nil)
-			if err != nil {
-				return err
-			}
-			if err := emit(event); err != nil {
+			if err := emitTaskEvent(ctx, db, runner.entry, claimed, task.State, nil, emit); err != nil {
 				return err
 			}
 			claims = append(claims, claim{entry: runner.entry, claimed: claimed})

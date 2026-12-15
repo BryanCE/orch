@@ -6,7 +6,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -52,7 +51,10 @@ func RegisterSpawnedAgent(ctx context.Context, s *store.Store, input types.Spawn
 // host's to record; nothing here names a pid.
 func RegisterHostedAgent(ctx context.Context, s *store.Store, input types.HostedSpawnRegistration) (string, error) {
 	err := s.Atomically(ctx, func(ctx context.Context) error {
-		now := nowOf(input.Now)
+		now, err := nowOf(input.Now)
+		if err != nil {
+			return err
+		}
 		spawnerID, err := insertSpawnedAgentRow(ctx, s, input.Key, input.HarnessID, input.Cwd, input.Project, input.Name, input.Spawner, input.Host, now)
 		if err != nil {
 			return err
@@ -77,7 +79,10 @@ func RegisterHostedAgent(ctx context.Context, s *store.Store, input types.Hosted
 // writeSpawnedAgent writes one placed spawn's agent model in one unit of s.
 func writeSpawnedAgent(ctx context.Context, s *store.Store, input types.SpawnRegistration) (string, error) {
 	agentID := input.Key
-	now := nowOf(input.Now)
+	now, err := nowOf(input.Now)
+	if err != nil {
+		return "", err
+	}
 	if input.Placed && input.Handle == nil {
 		return "", errors.New("a placed agent requires a handle")
 	}
@@ -253,12 +258,12 @@ func writeEnvironment(ctx context.Context, s *store.Store, agent types.HereAgent
 	return nil
 }
 
-// nowOf is the instant a registration is stamped with: the caller's when it supplies one, else the clock's.
-func nowOf(now *float64) int64 {
-	if now != nil {
-		return int64(*now)
+// nowOf is the instant a registration is stamped with: the caller's, from its root's clock.
+func nowOf(now *float64) (int64, error) {
+	if now == nil {
+		return 0, errors.New("a registration requires the caller's time")
 	}
-	return time.Now().UnixMilli()
+	return int64(*now), nil
 }
 
 // thinkingOf is a thinking level as the tuning row stores it: its text, or nil for none.

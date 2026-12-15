@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -95,11 +94,7 @@ func enqueueTask(ctx context.Context, q queryer, input types.NewTask) error {
 	if err != nil {
 		return err
 	}
-	createdAt := time.Now().UnixMilli()
-	if input.CreatedAt != nil {
-		createdAt = *input.CreatedAt
-	}
-	_, err = q.Exec(ctx, stmt("INSERT INTO tasks (id, text, opts, enqueued_by, scope_agent_id, scope_pack_id, scope_space_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", input.Id, input.Text, opts, input.EnqueuedBy, input.ScopeAgentId, input.ScopePackId, input.ScopeSpaceId, createdAt))
+	_, err = q.Exec(ctx, stmt("INSERT INTO tasks (id, text, opts, enqueued_by, scope_agent_id, scope_pack_id, scope_space_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", input.Id, input.Text, opts, input.EnqueuedBy, input.ScopeAgentId, input.ScopePackId, input.ScopeSpaceId, input.CreatedAt))
 	return err
 }
 

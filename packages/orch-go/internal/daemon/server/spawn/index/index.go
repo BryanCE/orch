@@ -66,7 +66,7 @@ func callerProject(ctx context.Context, state *server.DaemonState, caller *strin
 
 // daemonContext is what server code needs to reach orchd or a plexer.
 func daemonContext(state *server.DaemonState) types.DaemonContext {
-	return types.DaemonContext{OrchDir: state.Directory, Settings: state.Services.Settings, Logger: state.Services.Logger}
+	return types.DaemonContext{OrchDir: state.Directory, Settings: state.Services.Settings, Logger: state.Services.Logger, Now: state.Clock}
 }
 
 // guardOf returns the grant system for the global file's grant settings, as this orchd runs it.

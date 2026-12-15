@@ -148,7 +148,7 @@ func PlanViewers(ctx context.Context, request ViewerPlanRequest) (*viewerPlan, e
 		return nil, nil
 	}
 	backend := roles.backend
-	daemonContext := types.DaemonContext{OrchDir: services.OrchDir, Settings: services.Settings, Logger: services.Logger}
+	daemonContext := types.DaemonContext{OrchDir: services.OrchDir, Settings: services.Settings, Logger: services.Logger, Now: services.Now}
 	callerPlexer := string(backend.ID())
 	placement, err := ResolveSpawnPlacement(ctx, request.Store, types.SpawnPlacementRequest{
 		Services: daemonContext, Backend: backend, Space: settings.Space, PackRootId: nil,

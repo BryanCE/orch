@@ -60,6 +60,7 @@ func AdoptPaneAgent(ctx context.Context, state *server.DaemonState, params wire.
 		input.Thinking = &thinking
 	}
 	input.Worktree = params.Worktree
+	input.Now = new(types.Millis(state.Clock()))
 	if _, err := registration.RegisterSpawnedAgent(ctx, state.Store.Get(), input); err != nil {
 		return wire.AdoptAgentResult{}, err
 	}

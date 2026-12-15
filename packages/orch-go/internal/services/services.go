@@ -82,5 +82,6 @@ func DaemonServicesOf(reg *settings.Registry, client types.Services, models type
 		SettingsHandler: handler,
 		SettingsFor:     handler.ForProject,
 		Models:          models,
+		Now:             client.Now,
 	}
 }

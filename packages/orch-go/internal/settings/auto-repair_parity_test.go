@@ -35,15 +35,15 @@ func TestAutomaticSettingsRepairParity(t *testing.T) {
 			manager := FileSettingsManager(types.OrchDir(work))
 			repair, err := AutomaticSettingsRepair(manager)
 			if err != nil {
-				parity.SameResult(t, call, nil, errors.New(strings.ReplaceAll(err.Error(), work, "<dir>")))
+				parity.Same(t, call, errors.New(strings.ReplaceAll(err.Error(), work, "<dir>")))
 				return
 			}
 			if repair == nil {
-				parity.Same(t, call, nil)
+				parity.Same(t, call, json.RawMessage("null"))
 				return
 			}
 			if err := repair.Apply(); err != nil {
-				parity.SameResult(t, call, nil, errors.New(strings.ReplaceAll(err.Error(), work, "<dir>")))
+				parity.Same(t, call, errors.New(strings.ReplaceAll(err.Error(), work, "<dir>")))
 				return
 			}
 			var after any

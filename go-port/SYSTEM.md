@@ -7,8 +7,21 @@ The system takes one fundamental problem, decides the one fix at its shared poin
 ## The hill
 
 - A **problem** (a cause) is one design fault with a number: a count that a guard prints, and a goal. Example: "An optional is not a pointer: 538 pointer fields, goal 0".
-- The **guide** for the fix is the skills `quality` and `injection`, written as the language's experts write it. The Go side does the same job as the TypeScript side with idiomatic Go; it is not a copy.
+- The **guide** for each fix, in each language, is two skills: `quality` and `injection`. They decide what the code becomes. A check result never outranks the pattern. The skills `codebase-design` and `principle-type-system-discipline` are the originals of those two: extra reading, not a second guide. The fix is written as the language's experts write it.
+- **The lead never waits and stays free to talk.** While owners work, the lead reads each gate refusal and sends the owner the finding, runs the gate when a cell waits, and opens the next problem of the hill. A job that takes the lead more than a minute goes to a sub agent. The lead answers its own questions from the skills and the code, and asks Bryan only for a thing that only he can give. A report that says "each problem has an owner, I wait" is banned. The Go side does the same job as the TypeScript side with idiomatic Go; it is not a copy.
 - The **hill** is the list of problems with their numbers. Progress is a number that fell in the checkout after a commit. Nothing else is progress: not a plan, not a tool, not a document, not edits in a cell.
+
+## Three loops, three roles
+
+This is the software life cycle, split over agents. Each loop is slower than the one inside it, and each has one job.
+
+| Loop | Who | Its job | Its check |
+|---|---|---|---|
+| Inner | haiku helpers | One small task with exact instructions: a few files, one decision | `f.py check <cell> <package>`: about a second, after each small edit |
+| Outer | one Opus owner per problem | Splits its problem into small verifiable tasks, directs the helpers, verifies one time after each chunk, lands and commits each chunk, and keeps small things from piling up into a blockage | The gate: one full check per landing, one commit |
+| Outer-outer | the lead | The slowest loop. Keeps each owner on the whole system and on the skills `quality` and `injection`: reads what landed, finds where an owner fixes a symptom or drifts from the design, and corrects it. Opens the next problem. Removes what stalls the loops | The numbers of the hill and the landed diffs |
+
+The lead does no code work and no long job: that goes to an Opus agent. The sections below give the detail of the outer and the inner loop.
 
 ## The two loops
 
@@ -18,7 +31,7 @@ The system takes one fundamental problem, decides the one fix at its shared poin
 2. **Write the decision down before any agent starts.** One table, `go-port/factory/sites/<problem>.tsv`: one row per site group, with its decision and its owner. A site that stays has a row with the reason. The tool refuses a cell for a problem that has no table.
 3. **One owner.** One agent owns the problem and nothing else, in one cell. It does not stop before the number is at the goal. The owner is an Opus agent, on Bryan's order. The lead does not own a large problem; the lead keeps each problem owned and the gate moving.
 4. **Rounds.** The owner fixes the shared point first (the generator, the type), then the code that follows from it. Each round that compiles and passes its tests lands through the gate: one commit. The first round lands as early as possible. Work that does not land in 30 minutes is at risk: the checkout moves below it.
-5. **Close.** The proof of the problem passes in the checkout. The lead names the next problem.
+5. **Close.** The proof of the problem passes in the checkout. The owner reports each place where the same fault lives outside the measure. The lead adds that to the list as its own problem with its table, and gives it to an owner. A goal changes only with a row per site that stays and its reason.
 
 **Inner loop: one small task, one fast check.**
 
@@ -33,7 +46,7 @@ The system takes one fundamental problem, decides the one fix at its shared poin
 - **`go-port/todo.md`**: the list. Each problem has its point, its proof and its measure. It holds no rules.
 - **`go-port/factory/sites/<problem>.tsv`**: the decision per site group.
 - **`go-port/factory/ledger.jsonl`**: each event (cell, task, landed, refused, committed). The tool writes it.
-- **`bun factory`**: the page, live while the command runs in Bryan's terminal. The percent bars and the counts are at the top. `python3 go-port/factory/f.py status` gives the same state as text.
+- **`bun factory`**: the page, live while the command runs in Bryan's terminal. The percent bars and the counts are at the top. The percent is live: the tool counts the code of each cell as the owner edits it. The bright part of a bar is in the checkout (committed); the dim part is fixed in a cell and waits for its landing. `python3 go-port/factory/f.py status` gives the same state as text.
 - **The baselines** (`packages/orch-go/*-baseline.json`): the counts. They only go down. The gate lowers them; nobody else edits them.
 - **Commits**: one per landing, written by the gate. Never pushed without Bryan's word.
 
@@ -75,4 +88,5 @@ Each line is a method that failed here for three days. The right column says wha
 | A sub agent of a model that Bryan did not allow | Usage burned | The hook refuses the call: owners are Opus on Bryan's order, helpers are haiku |
 | A background process that Bryan did not start | He could not see it or stop it | The tool starts none; `bun factory` runs in his terminal |
 | The lead reads the same source again, or plans again, when the system is written | Days of circles | This file is the system. Open it, then work the next step of the loop |
+| The lead stops to wait for owners, sends a status in place of work, or runs a long job itself | Idle capacity; Bryan had to push each step and could not talk to the lead | "The lead never waits and stays free to talk" above; the Stop hook says the next step |
 | A commit that mixes many things, or no commit | No trail of steps that build on each other | The gate commits each landing with its numbers |

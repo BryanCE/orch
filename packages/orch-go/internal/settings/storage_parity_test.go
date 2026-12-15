@@ -1,6 +1,7 @@
 package settings
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -72,7 +73,7 @@ func TestSettingsStorageParity(t *testing.T) {
 			case "InMemorySettingsStorage.Change":
 				change := holder(name).Change()
 				if change == nil {
-					parity.Same(t, call, nil)
+					parity.Same(t, call, json.RawMessage("null"))
 					return
 				}
 				parity.Same(t, call, map[string]any{"base": change.Base, "next": change.Next})

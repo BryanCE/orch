@@ -11,7 +11,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"reflect"
 	"strings"
 	"testing"
 )
@@ -126,7 +125,7 @@ func Arg[T any](t *testing.T, call Call, index int) T {
 
 // Same checks that got, marshalled to JSON, equals the result the TypeScript function returned. A Go
 // error is compared as {"error": <its text>}. A difference fails the test.
-func Same(t *testing.T, call Call, got any) {
+func Same[T any](t *testing.T, call Call, got T) {
 	t.Helper()
 	if report := mismatch(call, got); report != "" {
 		t.Error(report)
@@ -135,7 +134,7 @@ func Same(t *testing.T, call Call, got any) {
 
 // SameResult is Same for a function that returns a value and an error: the error is compared when
 // there is one, the value otherwise.
-func SameResult(t *testing.T, call Call, got any, err error) {
+func SameResult[T any](t *testing.T, call Call, got T, err error) {
 	t.Helper()
 	if err != nil {
 		Same(t, call, err)
@@ -147,50 +146,58 @@ func SameResult(t *testing.T, call Call, got any, err error) {
 // mismatch returns the report for a difference between got and the recorded result, and "" when the
 // two are equal. It is the comparison Same runs, kept apart so a test can check it without a failing
 // sub-test, which would fail the parent test too.
-func mismatch(call Call, got any) string {
-	if err, ok := got.(error); ok {
-		got = map[string]string{"error": err.Error()}
-	}
-	gotRaw, err := json.Marshal(got)
+func mismatch[T any](call Call, got T) string {
+	gotRaw, err := resultJSON(got)
 	if err != nil {
 		return fmt.Sprintf("%s: marshal the Go result: %v", call.Fn, err)
 	}
-	have, err := decodeValue(gotRaw)
+	have, err := canonical(gotRaw)
 	if err != nil {
 		return fmt.Sprintf("%s: decode the Go result: %v", call.Fn, err)
 	}
-	want, err := decodeValue(call.Result)
+	want, err := canonical(call.Result)
 	if err != nil {
 		return fmt.Sprintf("%s: decode the TypeScript result: %v", call.Fn, err)
 	}
-	if reflect.DeepEqual(have, want) {
+	if have == want {
 		return ""
 	}
 	args, err := json.Marshal(call.Args)
 	if err != nil {
 		return fmt.Sprintf("%s: marshal the args: %v", call.Fn, err)
 	}
-	return fmt.Sprintf("%s(%s)\n got: %s\nwant: %s", call.Fn, args, indent(have), indent(want))
+	return fmt.Sprintf("%s(%s)\n got: %s\nwant: %s", call.Fn, args, have, want)
 }
 
-// decodeValue decodes JSON for comparison: numbers become float64, and object keys whose value is
-// null are dropped at every depth. Empty bytes, an undefined result, decode as null.
-func decodeValue(raw []byte) (any, error) {
+// resultJSON is got as the JSON a TypeScript result is compared with: a Go error as {"error": <its text>}.
+func resultJSON[T any](got T) ([]byte, error) {
+	if err, ok := any(got).(error); ok {
+		return json.Marshal(map[string]string{"error": err.Error()})
+	}
+	return json.Marshal(got)
+}
+
+// canonical is JSON in the one form two equal results share, indented for a failure report: numbers
+// become float64, object keys whose value is null are dropped at every depth, and keys are sorted. Empty
+// bytes, an undefined result, are null.
+func canonical(raw []byte) (string, error) {
 	if len(raw) == 0 {
-		return nil, nil
+		return "null", nil
 	}
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.UseNumber()
-	var v any
-	if err := dec.Decode(&v); err != nil {
-		return nil, err
+	var tree any
+	if err := dec.Decode(&tree); err != nil {
+		return "", err
 	}
-	return normalize(v), nil
+	out, err := json.MarshalIndent(normalize(tree), "", "  ")
+	return string(out), err
 }
 
 // normalize drops null-valued object keys and turns json.Number values into float64, at every depth.
-func normalize(v any) any {
-	switch x := v.(type) {
+// -0 becomes 0: the two are one number.
+func normalize(tree any) any {
+	switch x := tree.(type) {
 	case map[string]any:
 		for key, item := range x {
 			if item == nil {
@@ -210,19 +217,13 @@ func normalize(v any) any {
 		if err != nil {
 			return x
 		}
+		if f == 0 {
+			return 0.0
+		}
 		return f
 	default:
-		return v
+		return tree
 	}
-}
-
-// indent renders v as indented JSON for a failure report.
-func indent(v any) string {
-	out, err := json.MarshalIndent(v, "", "  ")
-	if err != nil {
-		return fmt.Sprint(v)
-	}
-	return string(out)
 }
 
 // ArgText returns the argument at index when it is a JSON string, and "" for any other JSON value, so a

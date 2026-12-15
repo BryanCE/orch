@@ -2,6 +2,7 @@ package registry
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -30,7 +31,7 @@ func TestRegistryParity(t *testing.T) {
 		case "getBackend":
 			backend, found := r.GetBackend(types.BackendId(parity.Arg[string](t, call, 0)))
 			if !found {
-				parity.Same(t, call, nil)
+				parity.Same(t, call, json.RawMessage("null"))
 				continue
 			}
 			parity.Same(t, call, string(backend.ID()))

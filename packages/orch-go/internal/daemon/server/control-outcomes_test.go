@@ -2,9 +2,10 @@ package server
 
 import (
 	"context"
+	"encoding/json"
+	testprobe "github.com/BryanCE/orch/packages/orch-go/internal/processidentity/processtest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
-	testprobe "github.com/BryanCE/orch/packages/orch-go/internal/processidentity/processtest"
 	"os"
 	"testing"
 	"time"
@@ -32,7 +33,7 @@ func TestRecordControlOutcomeParity(t *testing.T) {
 			}); err != nil {
 				t.Fatalf("%s: %v", call.Fn, err)
 			}
-			parity.Same(t, call, nil)
+			parity.Same(t, call, json.RawMessage("null"))
 		default:
 			t.Fatalf("unknown parity function %q", call.Fn)
 		}

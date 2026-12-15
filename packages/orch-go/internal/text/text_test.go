@@ -1,6 +1,7 @@
 package text
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -26,7 +27,7 @@ func TestTextParity(t *testing.T) {
 			value := parity.Arg[string](t, call, 0)
 			result := NonEmpty(&value)
 			if result == nil {
-				parity.Same(t, call, nil)
+				parity.Same(t, call, json.RawMessage("null"))
 			} else {
 				parity.Same(t, call, *result)
 			}

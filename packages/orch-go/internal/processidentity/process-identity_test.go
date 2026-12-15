@@ -1,6 +1,7 @@
 package processidentity
 
 import (
+	"encoding/json"
 	"os"
 	"os/exec"
 	"strconv"
@@ -27,14 +28,14 @@ func TestProcessIdentityParity(t *testing.T) {
 			if ok {
 				parity.Same(t, call, token)
 			} else {
-				parity.Same(t, call, nil)
+				parity.Same(t, call, json.RawMessage("null"))
 			}
 		case "freshStartToken":
 			token, ok := FreshStartToken(pid)
 			if ok {
 				parity.Same(t, call, token)
 			} else {
-				parity.Same(t, call, nil)
+				parity.Same(t, call, json.RawMessage("null"))
 			}
 		case "ancestorPids":
 			parity.Same(t, call, AncestorPids(pid))

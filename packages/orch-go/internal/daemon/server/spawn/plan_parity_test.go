@@ -16,7 +16,7 @@ func TestPlanDirectParity(t *testing.T) {
 				name := parity.Arg[string](t, call, 0)
 				form := parity.Arg[*types.FormId](t, call, 1)
 				_, err := LocalAgentPlan(SpawnAgentPlan{Name: name, Form: form})
-				parity.SameResult(t, call, nil, err)
+				parity.Same(t, call, err)
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}

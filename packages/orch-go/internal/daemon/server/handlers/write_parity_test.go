@@ -33,7 +33,7 @@ func TestGovernWriteParity(t *testing.T) {
 				target := parity.Arg[string](t, call, 0)
 				params := parity.Arg[orchd.Governance](t, call, 1)
 				err := GovernWrite(ctx, state, target, params, state.Services.Logger)
-				parity.SameResult(t, call, nil, err)
+				parity.Same(t, call, err)
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}

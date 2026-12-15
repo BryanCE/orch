@@ -21,7 +21,7 @@ func TestCreatePanePainterParity(t *testing.T) {
 				agentID := parity.Arg[string](t, call, 0)
 				snapshot := parity.Arg[types.PaneStatusSnapshot](t, call, 1)
 				err := paint(agentID, snapshot)
-				parity.SameResult(t, call, nil, err)
+				parity.Same(t, call, err)
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}

@@ -1,0 +1,216 @@
+## gochecknoglobals (96)
+internal/acp/session_test.go:282: testClientInfo is a global variable table
+internal/adapters/claude-version.go:20: versionCache is a global variable state
+internal/adapters/opencode-driver.go:46: serverDriverOnce is a global variable state
+internal/adapters/opencode-driver.go:47: serverDriver is a global variable state
+internal/backends/herdr/cli.go:20: goneHandleCodes is a global variable table
+internal/backends/herdr/cli.go:23: herdrInputRetry is a global variable other
+internal/backends/herdr/index.go:44: herdrEnvironmentStamp is a global variable other
+internal/backends/herdr/index.go:52: zoomFlags is a global variable table
+internal/backends/herdr/notify.go:89: busyPolicy is a global variable other
+internal/backends/orca/cli.go:58: goneHandleCodes is a global variable table
+internal/backends/orca/cli.go:65: orcaInputRetry is a global variable other
+internal/backends/orca/index.go:44: orcaEnvironmentStamp is a global variable other
+internal/backends/orca/index.go:47: keyBytes is a global variable table
+internal/backends/process.go:69: SystemProcessDeps is a global variable other
+internal/backends/registry/registry.go:86: LogPathOf is a global variable re-export
+internal/backends/registry/registry.go:95: HeldAgentEnv is a global variable re-export
+internal/backends/registry/registry.go:98: HeldCwd is a global variable re-export
+internal/backends/registry/registry.go:101: HeldKeyOf is a global variable re-export
+internal/backends/registry/registry.go:104: RecordHeld is a global variable re-export
+internal/backends/registry/registry.go:107: StartHeldAgent is a global variable re-export
+internal/buildstamp/build-stamp.go:13: PackageName is a global variable state
+internal/buildstamp/build-stamp.go:17: PackageVersion is a global variable state
+internal/commands/daemon.go:26: Stdout is a global variable state
+internal/commands/daemon.go:29: ExitCode is a global variable state
+internal/commands/lock.go:133: startShell is a global variable re-export
+internal/commands/status/fetch.go:32: emptyFleetNames is a global variable table
+internal/control/links/agent-links.go:17: agentLinks is a global variable state
+internal/daemon/server/http-envelope.go:78: envelopeAccepted is a global variable table
+internal/daemon/server/http-envelope.go:89: envelopeRoutes is a global variable state
+internal/daemon/server/orchd/orchd.go:51: exit is a global variable re-export
+internal/daemon/server/outbox.go:16: outboxInFlight is a global variable state
+internal/daemon/server/peer-orchs.go:18: pairHint is a global variable table
+internal/daemon/server/session-agents.go:73: heldSessionsMu is a global variable state
+internal/daemon/server/session-agents.go:74: heldSessions is a global variable state
+internal/daemon/server/waiters.go:15: QuestionWaiters is a global variable state
+internal/daemon/server/waiters.go:17: StatusWaiters is a global variable state
+internal/daemon/server/waiters.go:19: AgentWaiters is a global variable state
+internal/daemon/server/waiters.go:21: LockWaiters is a global variable state
+internal/daemon/server/waiters.go:23: OutboxWaiters is a global variable state
+internal/extensions/omp/vocabulary.go:7: OmpTools is a global variable table
+internal/extensions/omp/vocabulary.go:10: ompIdentity is a global variable table
+internal/notify/format.go:16: spaceColors is a global variable table
+internal/notify/format.go:17: spaceAnsi is a global variable table
+internal/notify/sinks/sinks.go:101: appleScriptNotify is a global variable table
+internal/orchd/cli.go:15: CLI is a global variable state
+internal/policy/agent-settings.go:14: guardSections is a global variable table
+internal/policy/command-gate.go:36: wrapperWords is a global variable table
+internal/policy/command-gate.go:39: wrapperValueFlags is a global variable table
+internal/policy/command-gate.go:49: shellKeywords is a global variable table
+internal/policy/command-gate.go:52: shellRunners is a global variable table
+internal/policy/command-gate.go:56: lockPrograms is a global variable table
+internal/policy/grant-sentence.go:13: actionSentence is a global variable table
+internal/policy/tuning.go:8: NoTuning is a global variable other
+internal/policy/vocabulary.go:4: Vocabulary is a global variable table
+internal/policy/workers.go:25: OrchTools is a global variable table
+internal/processidentity/process-identity.go:88: knownTokens is a global variable state
+internal/protocol/wire/schemas.go:20: protocolSchemas is a global variable state
+internal/schema/validate.go:469: sizes is a global variable table
+internal/schema/validate.go:816: patterns is a global variable state
+internal/settings/display.go:12: SourceLabels is a global variable table
+internal/settings/fileschema/fileschema.go:42: loaded is a global variable state
+internal/settings/handler_test.go:102: handlerScenarios is a global variable table
+internal/settings/registry.go:396: SETTINGS_REGISTRY is a global variable state
+internal/settings/registry.go:399: settingRows is a global variable state
+internal/settings/registry.go:402: globalOnlyOrder is a global variable state
+internal/settings/schema-tree.go:25: settingsSchemaOnce is a global variable state
+internal/settings/schema-tree.go:28: settings_json_schema is a global variable state
+internal/settings/schema-tree.go:29: defs is a global variable state
+internal/settings/schema.go:35: NOTIFY_DEFAULT_ON is a global variable table
+internal/settings/schema.go:38: NOTIFY_IDS is a global variable table
+internal/settings/schema.go:51: notify_sink_field is a global variable table
+internal/settings/schema.go:53: settingsDefaultsOnce is a global variable state
+internal/settings/schema.go:54: settingsDefaults is a global variable table
+internal/setup/io.go:278: DefaultPrompter is a global variable other
+internal/shared/session/session-env.go:44: ShimEnvVars is a global variable table
+internal/store/agent-rows_test.go:17: agentRowsFar is a global variable table
+internal/store/agent-view.go:69: newViewIndex is a global variable state
+internal/store/agent-view.go:144: environmentAxes is a global variable table
+internal/store/connection.go:252: readOnly is a global variable table
+internal/store/lease-rows_test.go:16: leaseHost is a global variable table
+internal/util/binaries.go:48: runningExecutable is a global variable re-export
+tools/check/main.go:30: typeCheck is a global variable table
+tools/check/main.go:34: ratchets is a global variable table
+tools/check/main.go:50: pairing is a global variable table
+tools/habits/main.go:23: scanned is a global variable table
+tools/habits/main.go:34: habits is a global variable table
+tools/habits/main.go:190: basics is a global variable table
+tools/layers/main.go:34: serverEntries is a global variable table
+tools/layers/main.go:64: clientEntries is a global variable table
+tools/layers/main.go:75: cliEntries is a global variable table
+tools/layers/main.go:83: scannedRoots is a global variable table
+tools/layers/main_test.go:20: fixture is a global variable table
+tools/layers/main_test.go:42: fixtureLoads is a global variable table
+tools/layers/sql-imports.go:16: databaseImports is a global variable table
+tools/seams/main.go:30: printers is a global variable table
+tools/seams/main.go:33: writers is a global variable table
+
+## errcheck (28)
+internal/acp/link.go:216: Error return value of `l.reportError` is not checked
+internal/acp/link.go:221: Error return value of `l.reportError` is not checked
+internal/acp/link.go:227: Error return value of `l.reportError` is not checked
+internal/acp/link.go:232: Error return value of `l.reportError` is not checked
+internal/acp/link.go:239: Error return value of `l.reportError` is not checked
+internal/acp/link.go:246: Error return value of `l.reportError` is not checked
+internal/acp/link.go:253: Error return value of `l.reportError` is not checked
+internal/acp/link.go:258: Error return value of `l.reportError` is not checked
+internal/acp/link.go:284: Error return value of `l.reportError` is not checked
+internal/acp/link.go:321: Error return value of `l.reportError` is not checked
+internal/acp/link.go:357: Error return value of `l.reportError` is not checked
+internal/backends/headless/index.go:417: Error return value of `cmd.Wait` is not checked
+internal/daemon/client/serve.go:66: Error return value is not checked
+internal/daemon/server/agent-policy_test.go:24: Error return value of `db.Close` is not checked
+internal/daemon/server/command-lock-holders_parity_test.go:46: Error return value of `written.Close` is not checked
+internal/daemon/server/handlers/queue_test.go:20: Error return value of `s.Close` is not checked
+internal/daemon/server/home_test.go:45: Error return value of `db.Close` is not checked
+internal/daemon/server/home_test.go:83: Error return value of `db.Close` is not checked
+internal/daemon/server/orchd/lifecycle_test.go:34: Error return value of `listener.Close` is not checked
+internal/daemon/server/rpc_test.go:61: Error return value of `client.Close` is not checked
+internal/daemon/server/status-events_parity_test.go:18: Error return value of `db.Close` is not checked
+internal/daemon/server/update.go:41: Error return value of `response.Body.Close` is not checked
+internal/notify/webhook.go:26: Error return value of `response.Body.Close` is not checked
+internal/tui/terminal_unix_test.go:18: Error return value of `file.Close` is not checked
+tools/exported/main.go:55: Error return value of `fmt.Fprintln` is not checked
+tools/exported/main.go:57: Error return value of `fmt.Fprintf` is not checked
+tools/exported/main.go:65: Error return value of `fmt.Fprintf` is not checked
+tools/exported/main.go:66: Error return value of `table.Flush` is not checked
+
+## forbidigo (21)
+internal/daemon/server/event-bus_test.go:24: use of `panic` forbidden because "A function that can fail returns an error."
+internal/daemon/server/event-bus_test.go:26: use of `recover` forbidden because "Nothing turns a panic into a result."
+internal/daemon/server/handlers/screen.go:33: use of `panic` forbidden because "A function that can fail returns an error."
+internal/daemon/server/handlers/screen.go:42: use of `panic` forbidden because "A function that can fail returns an error."
+internal/daemon/server/handlers/screen.go:51: use of `panic` forbidden because "A function that can fail returns an error."
+internal/daemon/server/handlers/screen_parity_test.go:60: use of `panic` forbidden because "A function that can fail returns an error."
+internal/daemon/server/handlers/screen_parity_test.go:64: use of `panic` forbidden because "A function that can fail returns an error."
+internal/orchd/cli.go:18: use of `panic` forbidden because "A function that can fail returns an error."
+internal/protocol/wire/schemas.go:29: use of `panic` forbidden because "A function that can fail returns an error."
+internal/settings/manager.go:263: use of `panic` forbidden because "A function that can fail returns an error."
+internal/settings/registry.go:158: use of `panic` forbidden because "A function that can fail returns an error."
+internal/settings/registry.go:416: use of `panic` forbidden because "A function that can fail returns an error."
+internal/settings/schema-tree.go:35: use of `panic` forbidden because "A function that can fail returns an error."
+internal/settings/schema-tree.go:39: use of `panic` forbidden because "A function that can fail returns an error."
+internal/settings/schema.go:70: use of `panic` forbidden because "A function that can fail returns an error."
+internal/settings/unknown-keys.go:41: use of `panic` forbidden because "A function that can fail returns an error."
+internal/settings/unknown-keys.go:45: use of `panic` forbidden because "A function that can fail returns an error."
+internal/settings/unknown-keys.go:49: use of `panic` forbidden because "A function that can fail returns an error."
+internal/store/unit_test.go:91: use of `recover` forbidden because "Nothing turns a panic into a result."
+internal/store/unit_test.go:94: use of `panic` forbidden because "A function that can fail returns an error."
+tools/exported/names.go:118: use of `panic` forbidden because "A function that can fail returns an error."
+
+## exhaustive (16)
+internal/acp/entries.go:196: missing cases in expression switch: acp.StopReasonMaxTokens, acp.StopReasonMaxTurnRequests, acp.StopReasonRefusal
+internal/backends/orca/hud.go:28: missing keys in map literal: orchd.AgentStateUnknown
+internal/commands/spawn/index/report.go:108: missing keys in map literal: orchd.Claude, orchd.Codex, orchd.Omp, orchd.Opencode, orchd.Pi
+internal/daemon/server/orchd/orchd_test.go:34: missing keys in map literal: orchd.Claude, orchd.Codex, orchd.Omp, orchd.Opencode
+internal/daemon/server/spawn/index/index.go:186: missing keys in map literal: orchd.Claude, orchd.Codex, orchd.Omp, orchd.Opencode, orchd.Pi
+internal/settings/write_test.go:154: missing keys in map literal: orchd.Codex, orchd.Omp, orchd.Opencode, orchd.Pi
+internal/settings/write_test.go:166: missing keys in map literal: orchd.Codex, orchd.Omp, orchd.Opencode
+internal/settings/write_test.go:177: missing keys in map literal: orchd.Claude, orchd.Codex, orchd.Omp, orchd.Opencode
+internal/settings/write_test.go:351: missing keys in map literal: orchd.Codex, orchd.Omp, orchd.Opencode, orchd.Pi
+internal/setup/composition/composition.go:103: missing keys in map literal: orchd.Claude, orchd.Codex, orchd.Omp, orchd.Opencode, orchd.Pi
+internal/setup/composition/composition.go:169: missing keys in map literal: orchd.Claude, orchd.Codex, orchd.Omp, orchd.Opencode, orchd.Pi
+internal/setup/composition/composition.go:252: missing keys in map literal: orchd.Claude, orchd.Codex, orchd.Omp, orchd.Opencode, orchd.Pi
+internal/setup/composition/composition.go:433: missing keys in map literal: orchd.Claude, orchd.Codex, orchd.Omp, orchd.Opencode, orchd.Pi
+internal/setup/composition/composition.go:443: missing keys in map literal: orchd.Claude, orchd.Codex, orchd.Omp, orchd.Opencode, orchd.Pi
+internal/setup/composition/composition.go:453: missing keys in map literal: orchd.Claude, orchd.Codex, orchd.Omp, orchd.Opencode, orchd.Pi
+tools/dupes/main.go:225: missing cases in expression switch: token.ILLEGAL, token.EOF, token.COMMENT, token.ADD, token.SUB, token.MUL, token.QUO, token.REM, token.AND, token.OR, token.XOR, token.SHL, token.SHR, token.AND_NOT, token.ADD_ASSIGN, token.SUB_ASSIGN, token.MUL_ASSIGN, token.QUO_ASSIGN, token.REM_ASSIGN, token.AND_ASSIGN, token.OR_ASSIGN, token.XOR_ASSIGN, token.SHL_ASSIGN, token.SHR_ASSIGN, token.AND_NOT_ASSIGN, token.LAND, token.LOR, token.ARROW, token.INC, token.DEC, token.EQL, token.LSS, token.GTR, token.ASSIGN, token.NOT, token.NEQ, token.LEQ, token.GEQ, token.DEFINE, token.ELLIPSIS, token.LPAREN, token.LBRACK, token.LBRACE, token.COMMA, token.PERIOD, token.RPAREN, token.RBRACK, token.RBRACE, token.SEMICOLON, token.COLON, token.BREAK, token.CASE, token.CHAN, token.CONST, token.CONTINUE, token.DEFAULT, token.DEFER, token.ELSE, token.FALLTHROUGH, token.FOR, token.FUNC, token.GO, token.GOTO, token.IF, token.IMPORT, token.INTERFACE, token.MAP, token.PACKAGE, token.RANGE, token.RETURN, token.SELECT, token.STRUCT, token.SWITCH, token.TYPE, token.VAR, token.TILDE
+
+## depguard (13)
+internal/apigen/apigen.go:17: import 'github.com/getkin/kin-openapi/openapi3' is not allowed from list 'libraries'
+internal/apigen/field-order.go:4: import 'github.com/getkin/kin-openapi/openapi3' is not allowed from list 'libraries'
+internal/apigen/named-ids.go:9: import 'github.com/getkin/kin-openapi/openapi3' is not allowed from list 'libraries'
+internal/apigen/optional-values.go:7: import 'github.com/getkin/kin-openapi/openapi3' is not allowed from list 'libraries'
+internal/apigen/patch-fields.go:9: import 'github.com/getkin/kin-openapi/openapi3' is not allowed from list 'libraries'
+internal/apigen/patch-fields_test.go:8: import 'github.com/getkin/kin-openapi/openapi3' is not allowed from list 'libraries'
+internal/apigen/reply-result.go:6: import 'github.com/getkin/kin-openapi/openapi3' is not allowed from list 'libraries'
+internal/apigen/schema-walk.go:8: import 'github.com/getkin/kin-openapi/openapi3' is not allowed from list 'libraries'
+internal/apigen/sealed-unions.go:9: import 'github.com/getkin/kin-openapi/openapi3' is not allowed from list 'libraries'
+internal/apigen/tuples.go:7: import 'github.com/getkin/kin-openapi/openapi3' is not allowed from list 'libraries'
+internal/pty/held-screen.go:7: import 'tuios.dev/vt' is not allowed from list 'libraries'
+internal/pty/held-screen.go:8: import 'tuios.dev/vt/snapshot' is not allowed from list 'libraries'
+internal/settings/watch.go:11: import 'github.com/fsnotify/fsnotify' is not allowed from list 'libraries'
+
+## forcetypeassert (7)
+internal/acp/session_test.go:593: type assertion must be checked
+internal/daemon/server/orchd/lifecycle_test.go:35: type assertion must be checked
+tools/exported/references.go:144: type assertion must be checked
+tools/sumswitch/main.go:199: type assertion must be checked
+tools/sumswitch/main.go:257: type assertion must be checked
+tools/sumswitch/main.go:298: type assertion must be checked
+tools/sumswitch/main.go:316: type assertion must be checked
+
+## unparam (10)
+internal/acp/session_test.go:124: (*fakeAgent).notify - method always receives "session/update"
+internal/acp/session_test.go:129: (*fakeAgent).request - method always receives "session/request_permission"
+internal/agent/tools.go:157: registerAgentTools - result 0 (func(active bool, label *string)) is never used
+internal/backends/herdr/index.go:817: (*herdrBackend).startAgentInPane - ctx is unused
+internal/backends/herdr/index.go:904: (*herdrBackend).panesWithMetadata - ctx is unused
+internal/daemon/server/handlers/lifecycle.go:403: closeAgent - result 0 (github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire.AgentClosedResult) is never used
+internal/daemon/server/handlers/space.go:41: homePlexer - ctx is unused
+internal/daemon/server/spawn/admission/models.go:100: otherHarnessFor - result 1 (error) is always nil
+internal/setup/composition/composition.go:393: resolveDefaultModel - ctx is unused
+tools/exported/references.go:23: referencesOf - root is unused
+
+## unused (4)
+internal/daemon/server/chained.go:7: func refuseChained is unused
+internal/daemon/server/handlers/lease.go:558: func leasePtr is unused
+internal/daemon/server/orchd/lifecycle_test.go:158: func fakeModel.think is unused
+internal/policy/provenance_test.go:8: type provenanceCase is unused
+
+## interfacebloat (4)
+internal/types/agent.go:252: the interface has more than 10 methods: 12
+internal/types/backend.go:398: the interface has more than 10 methods: 25
+internal/types/held-session.go:23: the interface has more than 10 methods: 11
+internal/types/pty.go:103: the interface has more than 10 methods: 11

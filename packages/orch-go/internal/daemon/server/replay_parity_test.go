@@ -37,7 +37,7 @@ func TestReplayParity(t *testing.T) {
 					return
 				}
 				if !ok {
-					parity.Same(t, call, nil)
+					parity.Same(t, call, json.RawMessage("null"))
 					return
 				}
 				parity.Same(t, call, got)

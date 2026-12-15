@@ -201,7 +201,7 @@ func checkGateRequest(t *testing.T, c parity.Call) {
 func checkHookToolCall(t *testing.T, c parity.Call) {
 	call, ok := HookToolCall(parity.Arg[hookPayload](t, c, 0))
 	if !ok {
-		parity.Same(t, c, nil)
+		parity.Same(t, c, json.RawMessage("null"))
 		return
 	}
 	parity.Same(t, c, call.Input)

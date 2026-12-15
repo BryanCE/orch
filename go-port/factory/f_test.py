@@ -87,6 +87,24 @@ class Hooks(unittest.TestCase):
     def test_the_ledger_has_one_writer(self):
         self.assertTrue(self.denied("Write", {"file_path": "go-port/factory/ledger.jsonl"}))
 
+    def test_a_new_document_below_the_job_is_banned(self):
+        self.assertTrue(self.denied("Write", {"file_path": "go-port/PLAN-not-there.md"}))
+        self.assertFalse(self.denied("Write", {"file_path": "go-port/SYSTEM.md"}))
+        self.assertFalse(self.denied("Write", {"file_path": "go-port/todo.md"}))
+
+    def test_a_worker_runs_no_whole_check(self):
+        for command in ("go test ./...", "go vet ./...", "go run ./tools/habits", "bun check", "bun run check", "golangci-lint run"):
+            self.assertTrue(f.HEAVY.search(command), command)
+        for command in ("go build ./...", "go test ./internal/store/", "go run ./cmd/apigen"):
+            self.assertFalse(f.HEAVY.search(command), command)
+
+    def test_a_cell_per_piece_and_a_cell_with_no_decision_are_banned(self):
+        cause = {"id": "no-such-problem", "title": "", "point": "", "proof": ""}
+        for cell in ("no-such-problem.piece", "no-such-problem"):
+            with self.assertRaises(SystemExit) as refused:
+                f.make_cell({**cause, "cell": cell})
+            self.assertIn("banned", str(refused.exception))
+
     def test_a_sub_agent_names_an_allowed_model(self):
         self.assertTrue(self.denied("Agent", {"prompt": "x"}))
         self.assertTrue(self.denied("Agent", {"prompt": "x", "model": "fable"}))

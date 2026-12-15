@@ -2,6 +2,7 @@ package control
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -15,7 +16,7 @@ func TestOutcomeParity(t *testing.T) {
 		switch call.Fn {
 		case "settleControlOutcome":
 			prompts.SettleControlOutcome(parity.Arg[types.ControlOutcomeReport](t, call, 0))
-			parity.Same(t, call, nil)
+			parity.Same(t, call, json.RawMessage("null"))
 		case "awaitControlOutcome":
 			id := parity.Arg[string](t, call, 0)
 			timeoutMs := parity.Arg[float64](t, call, 1)

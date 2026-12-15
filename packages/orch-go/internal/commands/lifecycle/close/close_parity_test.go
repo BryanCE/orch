@@ -43,7 +43,7 @@ func TestCloseAgentQuietlyParity(t *testing.T) {
 			if output != "" {
 				t.Errorf("output = %q, want empty", output)
 			}
-			parity.SameResult(t, call, nil, err)
+			parity.Same(t, call, err)
 			want := []string{"daemon-status", "close-targets"}
 			if scenario == "rows" {
 				want = append(want, "daemon-status", "agent-closed")

@@ -59,7 +59,7 @@ func TestSettingsWriteParity(t *testing.T) {
 			}
 			text := manager.Text()
 			if text == nil {
-				parity.Same(t, call, nil)
+				parity.Same(t, call, json.RawMessage("null"))
 				return
 			}
 			var root any

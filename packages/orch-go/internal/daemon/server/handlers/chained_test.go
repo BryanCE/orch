@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"encoding/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"testing"
 
@@ -25,7 +26,7 @@ func TestRefuseChainedParity(t *testing.T) {
 			if got != nil {
 				parity.Same(t, call, got)
 			} else {
-				parity.Same(t, call, nil)
+				parity.Same(t, call, json.RawMessage("null"))
 			}
 		default:
 			t.Fatalf("unknown parity function %q", call.Fn)

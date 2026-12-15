@@ -2,6 +2,7 @@ package control
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"testing"
 
@@ -49,6 +50,6 @@ func TestLinkModelParity(t *testing.T) {
 		} else if got := <-events.err; got.Error() != *outcome.Error {
 			t.Errorf("error event %q differs from outcome %q", got, *outcome.Error)
 		}
-		parity.Same(t, call, nil)
+		parity.Same(t, call, json.RawMessage("null"))
 	}
 }

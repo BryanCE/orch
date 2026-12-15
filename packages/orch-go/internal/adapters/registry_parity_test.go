@@ -1,6 +1,7 @@
 package adapters
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -20,7 +21,7 @@ func TestRegistryParity(t *testing.T) {
 		case "getAdapter":
 			adapter, found := GetAdapter(parity.Arg[types.AdapterId](t, call, 0), "", nil)
 			if !found {
-				parity.Same(t, call, nil)
+				parity.Same(t, call, json.RawMessage("null"))
 				continue
 			}
 			parity.Same(t, call, string(adapter.Id))

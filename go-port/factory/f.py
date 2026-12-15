@@ -86,7 +86,7 @@ def cells_of(name):
 def state_of(name, history):
     """done: its proof passed. parked: set aside. cell: in work. open: nobody works on it."""
     mine = [entry for entry in history if of_cause(entry, name)]
-    if any(entry["event"] == "landed" and entry.get("proved") for entry in mine):
+    if any(entry["event"] in ("landed", "proved") and entry.get("proved") for entry in mine):
         return "done"
     if mine and mine[-1]["event"] == "parked":
         return "parked"
@@ -1047,16 +1047,25 @@ def hook(event):
             names = ", ".join(cause["id"] for cause in left)
             print(json.dumps({"decision": "block", "reason": f"Factory: {len(left)} causes are open: {names}. The next one is '{left[0]['id']}'. "
                               f"If Bryan asked a question, answer it first. Each open problem has one owner that works it by go-port/SYSTEM.md; give each problem that has none to an owner. "
-                              f"End the turn only when an owner that you wait for holds each problem that can move. Status: {TOOL} status"}))
+                              f"The lead never waits (go-port/SYSTEM.md): read each gate refusal and send the owner the finding, run the gate when a cell waits, "
+                              f"and open the next problem of the hill with its table and an owner. A job over a minute goes to a sub agent. Status: {TOOL} status"}))
 
 
 def main(arguments):
-    verbs = {"status": 0, "measure": 0, "report": 0, "gate": 0, "prune": 0, "tasks": 0, "close": 0, "verify": 1, "commit": 1, "hook": 1, "cell": 1, "rebase": 1, "land": 1, "park": 2, "run": 3}
+    verbs = {"status": 0, "measure": 0, "report": 0, "gate": 0, "prune": 0, "tasks": 0, "close": 0, "prove": 1, "verify": 1, "commit": 1, "hook": 1, "cell": 1, "rebase": 1, "land": 1, "park": 2, "run": 3}
     if not arguments or arguments[0] not in verbs or len(arguments) - 1 < verbs[arguments[0]]:
         sys.exit(__doc__)
     verb, rest = arguments[0], arguments[1:]
     if verb == "status":
         print(status())
+    elif verb == "prove":
+        cause = cause_named(rest[0])
+        with one_at_a_time():
+            measured_checkout()
+            passed = subprocess.run(["bash", "-c", cause["proof"]], cwd=GATE, capture_output=True).returncode == 0
+        if passed:
+            record("proved", cause["id"], proved=True)
+        print(f"{cause['id']}: " + ("DONE: the proof passes in the checkout." if passed else f"the proof does not pass yet: {cause['proof']}"))
     elif verb == "measure":
         with one_at_a_time():
             measured_checkout()

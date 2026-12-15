@@ -1,6 +1,7 @@
 package control
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -12,7 +13,7 @@ func TestEchoParity(t *testing.T) {
 		switch call.Fn {
 		case "expectEcho":
 			prompts.ExpectEcho(parity.Arg[string](t, call, 0), parity.Arg[TypedPrompt](t, call, 1))
-			parity.Same(t, call, nil)
+			parity.Same(t, call, json.RawMessage("null"))
 		case "takeEcho":
 			parity.Same(t, call, prompts.TakeEcho(parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1)))
 		case "echoAwaited":
@@ -21,7 +22,7 @@ func TestEchoParity(t *testing.T) {
 			parity.Same(t, call, prompts.HeldPrompts(parity.Arg[string](t, call, 0)))
 		case "forgetEchoes":
 			prompts.ForgetEchoes(parity.Arg[string](t, call, 0))
-			parity.Same(t, call, nil)
+			parity.Same(t, call, json.RawMessage("null"))
 		default:
 			t.Fatalf("unknown parity function %q", call.Fn)
 		}

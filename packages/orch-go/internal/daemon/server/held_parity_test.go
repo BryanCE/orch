@@ -29,7 +29,7 @@ func TestHeldParity(t *testing.T) {
 			case "duplicateScreen":
 				key := parity.Arg[string](t, call, 0)
 				_, err := holder.OpenScreen(key, types.PtyScreenSize{Cols: 80, Rows: 24})
-				parity.SameResult(t, call, nil, err)
+				parity.Same(t, call, err)
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}

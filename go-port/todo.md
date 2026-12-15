@@ -71,10 +71,12 @@ Shape:
 ### cause: store-statement
 title: The store has one statement value
 point: internal/store: a SQL text and its values travel apart (query string, args []any). One statement value, built by stmt(text, values...), and one named row reader. agent-view.go readLocations still builds var args []any.
-proof: cd packages/orch-go && test "$(jq '[.[]|select(startswith("internal/store any "))|split(" ")[2]|tonumber]|add // 0' habits-baseline.json)" -le 6
+proof: cd packages/orch-go && test "$(jq '[.[]|select(startswith("internal/store any "))|split(" ")[2]|tonumber]|add // 0' habits-baseline.json)" -le 15
 measure: jq '[.[]|select(test("^internal/store any "))|split(" ")[2]|tonumber]|add // 0' packages/orch-go/habits-baseline.json
 from: 160
-to: 6
+to: 15
+
+The goal was 6, set before the sites were read. The floor is 15, and each site has its row in `go-port/factory/sites/any.tsv`: 13 in statement.go, the one place where the signature of database/sql is written, and 2 in `SetNonNullField`, which only its parity case calls.
 
 Unit rows: the three `store:` units (SQL arguments 103, scan destinations 42, bound SQL values 9). Package `internal/store` only.
 Cause: a SQL text and its values travel as two loose things (`query string, args []any`), so `[]any` is written at about 100 call sites, and each row reader spells `func(dest ...any) error`.
@@ -188,6 +190,48 @@ Shape:
 3. The roots build the clock one time and pass it down. The daemon root `orchd.StartDaemon` (`internal/daemon/server/orchd/orchd.go`) puts `time.Now` in the daemon state; a handler reads the clock of the state. The command root (`internal/commands/index/index.go`) puts it in the value that each command already receives; a command reads it there. Logic below the roots never calls `time.Now()` to stamp a record or to compare with a stored time.
 4. Stays: a `time.Now()` that only measures a wait or sets an I/O deadline (`time.Since`, `SetDeadline`, `context.WithTimeout`). That is not domain time.
 5. A test passes a fixed clock through the same parameter. No test patches a package variable.
+
+### cause: clock-stamps
+title: A record stamp takes the clock from the root
+point: The same fault as `clock`, in the form the first measure did not count: logic stamps a record with time.Now().UnixMilli(). The daemon state and the services hold the one clock; each stamp reads it or takes the time as a parameter. A deadline or a measured wait stays.
+proof: cd packages/orch-go && test "$(grep -rnE 'time\.Now\(\)\.UnixMilli\(\)' internal cmd --include=*.go | grep -v _test.go | wc -l)" -le 7
+measure: grep -rnE 'time\.Now\(\)\.UnixMilli\(\)' packages/orch-go/internal packages/orch-go/cmd --include=*.go | grep -v _test.go | wc -l
+from: 52
+to: 7
+
+The decision per site group: `go-port/factory/sites/clock-stamps.tsv`.
+
+### cause: errors
+title: An error is returned or reported, never dropped
+point: 96 blank discards (`_ = f()`, `_, _ = f()`) and 5 panics outside internal/settings. The guard states the pattern: an error is a value that the caller gets. The decision per site group: `go-port/factory/sites/errors.tsv`.
+proof: cd packages/orch-go && test "$(jq '[.[]|select(test(" (discard|panic|recover) "))|split(" ")[2]|tonumber]|add // 0' habits-baseline.json)" -eq 0
+measure: jq '[.[]|select(test(" (discard|panic|recover) "))|split(" ")[2]|tonumber]|add // 0' packages/orch-go/habits-baseline.json
+from: 110
+to: 0
+
+### cause: middle-men
+title: A caller calls the target, and a consumer takes the narrow thing it uses
+point: 32 forwarder functions, 8 deps structs and 1 reshape through JSON. The guard states each pattern: delete the forwarder and call the target; a consumer interface in place of a deps struct; one typed mapper in place of a marshal and unmarshal trip. The decision per site group: `go-port/factory/sites/middle-men.tsv`.
+proof: cd packages/orch-go && test "$(jq '[.[]|select(test(" (forwarder|deps|reshape) "))|split(" ")[2]|tonumber]|add // 0' habits-baseline.json)" -eq 0
+measure: jq '[.[]|select(test(" (forwarder|deps|reshape) "))|split(" ")[2]|tonumber]|add // 0' packages/orch-go/habits-baseline.json
+from: 41
+to: 0
+
+### cause: globals
+title: Package state is built at the root and passed in
+point: 96 package variables (linter gochecknoglobals). By class: 30 hold state, 9 only name a function of another package, 49 are tables of constants, 8 are other. State is built at the composition root and passed through signatures; a re-export is deleted and its callers call the target; a table of constants stays, with its row. Sites: `go-port/factory/sites/lint-sites.txt`. Decisions: `go-port/factory/sites/globals.tsv`.
+proof: cd packages/orch-go && test "$(jq '[.[]|select(test(" (gochecknoglobals) "))|split(" ")[2]|tonumber]|add // 0' lint-baseline.json)" -le 49
+measure: jq '[.[]|select(test(" (gochecknoglobals) "))|split(" ")[2]|tonumber]|add // 0' packages/orch-go/lint-baseline.json
+from: 96
+to: 49
+
+### cause: lint-small
+title: Each small lint finding is fixed by its pattern
+point: exhaustive 16, depguard 13, unparam 6, forcetypeassert 7, unused 4, interfacebloat 4. Sites: `go-port/factory/sites/lint-sites.txt`. Decisions: `go-port/factory/sites/lint-small.tsv`.
+proof: cd packages/orch-go && test "$(jq '[.[]|select(test(" (exhaustive|depguard|unparam|forcetypeassert|unused|interfacebloat) "))|split(" ")[2]|tonumber]|add // 0' lint-baseline.json)" -eq 0
+measure: jq '[.[]|select(test(" (exhaustive|depguard|unparam|forcetypeassert|unused|interfacebloat) "))|split(" ")[2]|tonumber]|add // 0' packages/orch-go/lint-baseline.json
+from: 50
+to: 0
 
 ### cause: json-test
 title: The JSON value test asserts the real answer

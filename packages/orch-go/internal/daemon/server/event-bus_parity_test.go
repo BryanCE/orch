@@ -17,7 +17,7 @@ func TestEventBusParity(t *testing.T) {
 				bus := createEventBus()
 				bus.On(func(json.RawMessage) {})
 				bus.Emit(parity.Arg[json.RawMessage](t, call, 0))
-				parity.Same(t, call, nil)
+				parity.Same(t, call, json.RawMessage("null"))
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}

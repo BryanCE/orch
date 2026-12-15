@@ -1,6 +1,7 @@
 package verbs
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -15,7 +16,7 @@ func TestSettingsEditorModeParity(t *testing.T) {
 				isTTY := parity.Arg[bool](t, call, 1)
 				mode, ok := SettingsEditorMode(args, isTTY)
 				if !ok {
-					parity.Same(t, call, nil)
+					parity.Same(t, call, json.RawMessage("null"))
 					return
 				}
 				parity.Same(t, call, string(mode))

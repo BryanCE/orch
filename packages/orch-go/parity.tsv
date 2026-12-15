@@ -90,7 +90,7 @@ src/backends/tiling.ts	internal/backends
 src/backends/tmux/cli.ts	internal/backends/tmux	
 src/backends/tmux/detect.ts	internal/backends/tmux	
 src/backends/tmux/index.ts	internal/backends/tmux	
-src/backends/tool-exec.ts	internal/backends	
+src/backends/tool-exec.ts	internal/backends	toolOutputText has no Go port: Go takes the typed record; no caller.
 src/bridge-bundles/metadata.ts	internal/adapters	
 src/build-stamp.ts	internal/buildstamp	
 src/cli/count.ts	internal/cli	
@@ -490,7 +490,7 @@ src/store/orch-pair-rows.ts	internal/store
 src/store/outbox-rows.ts	internal/store	
 src/store/question-rows.ts	internal/store	
 src/store/read-only-rows.ts	internal/store	
-src/store/row-values.ts	internal/store	
+src/store/row-values.ts	internal/store	setNonNullField has no Go port: Go takes the typed record; no caller.
 src/store/run-rows.ts	internal/store	
 src/store/session-placement.ts	internal/store/registration	
 src/store/space-rows.ts	internal/store	

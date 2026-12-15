@@ -16,10 +16,3 @@ func nullableJSONText[T any](value *T) (*string, error) {
 	encoded := string(text)
 	return &encoded, nil
 }
-
-// SetNonNullField adds a nullable database field only when the row contains a value.
-func SetNonNullField(record map[string]any, key string, value any) {
-	if value != nil {
-		record[key] = value
-	}
-}

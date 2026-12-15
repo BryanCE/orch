@@ -1,6 +1,8 @@
 """Tests of the factory rules. Run: python3 go-port/factory/f_test.py"""
+import json
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 import f
@@ -72,6 +74,86 @@ class LandingRules(unittest.TestCase):
         self.assertTrue(f.baseline_grew(held, held + ["types.Other"]))
 
 
+HABITS_ROSE = """check:habits FAIL internal/store string-id 162: above the baseline. Never raise the baseline.
+check:habits FIX string-id with "named ids": a named type per id
+check:habits FAIL internal/acp any 2: the count fell; run go run ./tools/habits -prune
+"""
+FELL_ONLY = "check:typed FAIL internal/store exported 4: the count fell; run go run ./tools/typed -prune\n"
+DUPES = """check:dupes FAIL a = b: the same code twice
+check:dupes FIX dupes with "one owner": extract it
+check:dupes FAIL 1 new findings, 0 stale baseline lines. A baseline never gains a line.
+"""
+VET = """# github.com/BryanCE/orch/packages/orch-go/internal/store
+vet: internal/store/x.go:3:2: undefined: y
+"""
+
+
+class FastCheck(unittest.TestCase):
+    def test_a_count_that_rose_is_a_finding_with_its_fix_line(self):
+        self.assertEqual(f.guard_findings(HABITS_ROSE), [
+            "check:habits FAIL internal/store string-id 162: above the baseline. Never raise the baseline.",
+            'check:habits FIX string-id with "named ids": a named type per id'])
+
+    def test_a_count_that_fell_is_no_finding(self):
+        self.assertEqual(f.guard_findings(FELL_ONLY), [])
+        self.assertEqual(f.fast_findings([], [FELL_ONLY]), [])
+
+    def test_the_findings_of_each_guard_and_compile_come_back_together(self):
+        found = f.fast_findings([(1, VET), (0, "")], [HABITS_ROSE, FELL_ONLY, DUPES, "check:parity ok: 3 rows"])
+        self.assertEqual(found[0], "internal/store/x.go:3:2: undefined: y")
+        self.assertIn("check:dupes FAIL a = b: the same code twice", found)
+        self.assertIn("check:habits FAIL internal/store string-id 162: above the baseline. Never raise the baseline.", found)
+        self.assertEqual(f.counted_findings(found), 3)
+
+    def test_the_same_compile_error_from_build_and_vet_is_one_finding(self):
+        build = "# github.com/x/store\ninternal/store/x.go:3:2: undefined: y\n"
+        self.assertEqual(f.fast_findings([(1, build), (1, VET)], []), ["internal/store/x.go:3:2: undefined: y"])
+
+    def test_the_page_says_committed_waiting_and_to_do(self):
+        row = {"from": 52, "to": 7, "now": 52, "live": 17}
+        self.assertEqual(f.counts_line(row), "committed: 0 of 45 · fixed by the owner, not committed yet: 35 · 10 to do")
+        self.assertEqual(f.counts_line({**row, "now": 17}), "committed: 35 of 45 · 10 to do")
+
+    def test_an_owner_command_is_narrow(self):
+        env = f.owner_env()
+        self.assertTrue(env["GOFLAGS"].endswith(f"-p={f.CONFIG['run_width']}"))
+        self.assertEqual(env["GOMAXPROCS"], str(f.CONFIG["run_width"]))
+
+
+class PreGate(unittest.TestCase):
+    def landed(self, found):
+        """Land a fake cell whose pre-gate finds `found`. Returns the ticket, if one was written, and the recorded events."""
+        root = Path(tempfile.mkdtemp())
+        held, recorded = root / "held.json", []
+        held.write_text(json.dumps({"packages/orch-go/a.go": "old"}))
+        with mock.patch.multiple(f, QUEUE=root / "queue", cell_of=lambda cause: (root, held), snapshot=lambda tree: {"packages/orch-go/a.go": "new"},
+                                 pre_gate=lambda *ignored: found, record=lambda event, cause, **facts: recorded.append((event, facts))):
+            try:
+                f.land({"cell": "any", "proof": ""})
+            except SystemExit as refused:
+                self.assertIn("NOT IN THE LINE", str(refused))
+        return (root / "queue" / "any").exists(), recorded
+
+    def test_a_pre_gate_finding_stops_the_ticket(self):
+        ticket, recorded = self.landed(f.fast_findings([], [HABITS_ROSE]))
+        self.assertFalse(ticket)
+        self.assertEqual(recorded[0][0], "prechecked")
+        self.assertEqual(recorded[0][1]["count"], 1)
+
+    def test_a_count_that_fell_does_not_stop_the_ticket(self):
+        self.assertEqual(self.landed(f.fast_findings([], [FELL_ONLY])), (True, []))
+
+    def test_a_file_that_the_checkout_changed_below_the_cell_is_named_with_the_rebase(self):
+        repo = Path(tempfile.mkdtemp())
+        (repo / "packages").mkdir()
+        (repo / "packages" / "x.ts").write_text("landed by another cause")
+        with mock.patch.multiple(f, REPO=repo, fast_check=lambda cell, packages: ["check:dupes FAIL a = b: the same code twice"]):
+            found = f.pre_gate({"cell": "any"}, repo, {"packages/x.ts": "the copy the cell started from"}, ["packages/x.ts"])
+        self.assertIn("packages/x.ts", found[0])
+        self.assertIn("f.py rebase any", found[0])
+        self.assertEqual(found[1], "check:dupes FAIL a = b: the same code twice")
+
+
 class Hooks(unittest.TestCase):
     def denied(self, tool, asked, cwd=REPO):
         return f.denial(tool, asked, cwd) is not None
@@ -97,7 +179,7 @@ class Hooks(unittest.TestCase):
     def test_a_worker_runs_no_whole_check(self):
         for command in ("go test ./...", "go vet ./...", "go run ./tools/habits", "bun check", "bun run check", "golangci-lint run"):
             self.assertTrue(f.HEAVY.search(command), command)
-        for command in ("go build ./...", "go test ./internal/store/", "go run ./cmd/apigen"):
+        for command in ("go build ./...", "go test ./internal/store/", "go run ./cmd/apigen", "python3 go-port/factory/f.py check any internal/store"):
             self.assertFalse(f.HEAVY.search(command), command)
 
     def test_a_cell_per_piece_and_a_cell_with_no_decision_are_banned(self):

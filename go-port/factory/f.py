@@ -5,6 +5,7 @@
   measure                     run the check on the checkout as it is now, in a mirror
   cell <cause>[.<piece>]      make a cell: a copy of the checkout on the Linux disk. A piece is one part of a cause with its own cell
   run <cause> <dir> <cmd...>  run a command in the cell, in <dir> below the cell root
+  check <cause> [<pkg>...]    the fast check of packages of the cell (dirs below packages/orch-go); none: those changed since its last clean check
   rebase <cause>              bring the landings of other causes into the cell
   land <cause>                check the cell's change on top of the checkout; copy it in only if nothing got worse
   park <cause> <reason...>    set a cause aside, with the reason
@@ -77,10 +78,14 @@ def events():
     return entries
 
 
+RECORDED = []
+
+
 def record(event, cause, **facts):
     entry = {"at": time.strftime("%Y-%m-%d %H:%M:%S"), "event": event, "cause": cause, **facts}
     with LEDGER.open("a") as ledger:
         ledger.write(json.dumps(entry) + "\n")
+    RECORDED.append(event)
 
 
 def of_cause(entry, name):
@@ -126,8 +131,12 @@ def snapshot(tree):
                 path = Path(folder) / name
                 if path.is_symlink() or any(fnmatch.fnmatch(name, skipped) for skipped in CONFIG["skipped"]):
                     continue
-                hashes[path.relative_to(tree).as_posix()] = hashlib.sha1(path.read_bytes()).hexdigest()
+                hashes[path.relative_to(tree).as_posix()] = digest(path)
     return hashes
+
+
+def digest(path):
+    return hashlib.sha1(path.read_bytes()).hexdigest()
 
 
 def changes(before, after):
@@ -221,9 +230,14 @@ def gate_findings(label, lines):
                 tests = []
             elif line.startswith("panic:"):
                 found.add(f"{label}/test {tidy(line)}")
-        elif "FAIL" in line and not STALE.search(line):
+        elif is_finding(line):
             found.add(f"{label}/{check} {tidy(line)}")
     return found
+
+
+def is_finding(line):
+    """Whether a guard's line refuses a landing: a FAIL line that is no stale baseline line and no summary."""
+    return "FAIL" in line and not STALE.search(line) and not CHATTER.search(line)
 
 
 def later_findings(printed, tree):
@@ -235,7 +249,7 @@ def later_findings(printed, tree):
         check, command = check_and_command
         done = subprocess.run(shlex.split(command), cwd=tree / CONFIG["gate_dir"], capture_output=True, text=True)
         lines = (done.stdout + done.stderr).splitlines()
-        return check, {f"{check} {tidy(line)}" for line in lines if "FAIL" in line and not STALE.search(line) and not CHATTER.search(line)}
+        return check, {f"{check} {tidy(line)}" for line in lines if is_finding(line)}
 
     with ThreadPoolExecutor() as pool:
         return dict(pool.map(shown, later))
@@ -387,7 +401,7 @@ HEAVY = re.compile(r"go\s+(test|vet)\b[^;&|]*\./\.\.\.|go\s+run\s+\./tools/|bun\
 
 
 def run_slot():
-    """Wait for one of the run slots and keep it for the command: a few commands run at a time, so the machine stays usable."""
+    """Wait for one of the run slots and hold it until the returned descriptor closes: a few commands run at a time, so the machine stays usable."""
     ROOT.mkdir(parents=True, exist_ok=True)
     while True:
         for number in range(CONFIG["run_slots"]):
@@ -395,21 +409,144 @@ def run_slot():
             try:
                 fcntl.flock(slot, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 os.set_inheritable(slot, True)
-                return
+                return slot
             except BlockingIOError:
                 os.close(slot)
         time.sleep(1)
+
+
+def owner_env():
+    """The environment of an owner command: the Go tool and the programs it builds use at most `run_width` cores."""
+    width = str(CONFIG["run_width"])
+    flags = " ".join(part for part in (os.environ.get("GOFLAGS", ""), f"-p={width}") if part)
+    return {**os.environ, "GOFLAGS": flags, "GOMAXPROCS": width}
 
 
 def run_in_cell(cause, folder, command):
     cell, _ = cell_of(cause)
     if HEAVY.search(" ".join(command)) and not os.environ.get("FACTORY_LEAD"):
         sys.exit("factory: a worker does not run the whole-module checks or a guard: the lead runs them one time at the gate.\n"
-                 "In a cell: compile with `go build ./...`, and test only the packages you edited: go test ./internal/<package>/...\n"
-                 f"When the piece compiles and those tests pass: {TOOL} land {cause['cell']}   (it puts the piece in the line), then end with your report.")
+                 f"The fast check of a package, with the guards: {TOOL} check {cause['cell']} internal/<package>\n"
+                 "Test only the packages you edited: go test ./internal/<package>/...\n"
+                 f"When the piece passes its check and those tests: {TOOL} land {cause['cell']}   (it puts the piece in the line), then end with your report.")
     run_slot()
     os.chdir(cell / folder)
-    os.execvp("nice", ["nice", "-n", "15", *command])
+    low = CONFIG["low_priority"]
+    os.execvpe(low[0], [*low, *command], owner_env())
+
+
+# ---------- the fast check: the inner loop of an owner, and the pre-gate of a landing
+
+def guard_binary(tool):
+    """The built program of the guard `./tools/<name>` of the gate copy: built one time, and again when a source of the tools is newer."""
+    module = GATE / CONFIG["gate_dir"]
+    built = ROOT / "guards" / Path(tool).name
+    newest = max(path.stat().st_mtime for path in (module / "tools").rglob("*.go"))
+    if not built.exists() or built.stat().st_mtime < newest:
+        built.parent.mkdir(parents=True, exist_ok=True)
+        fresh = built.with_name(f"{built.name}.{os.getpid()}")
+        subprocess.run(["go", "build", "-o", fresh, tool], cwd=module, capture_output=True, env=owner_env())
+        if fresh.exists():
+            fresh.replace(built)
+    return built
+
+
+def guard_command(command):
+    """A guard's command as it runs here: `go run ./tools/<name>` is its built program."""
+    if command[:2] == ["go", "run"] and command[2].startswith("./tools/"):
+        return [str(guard_binary(command[2])), *command[3:]]
+    return command
+
+
+def run_low(command, module):
+    """The exit code and the text of an owner command in the module, at low priority and narrow. It writes nothing in the module."""
+    done = subprocess.run([*CONFIG["low_priority"], *command], cwd=module, capture_output=True, text=True, env=owner_env())
+    return done.returncode, done.stdout + done.stderr
+
+
+FIX_LINE = re.compile(r"^check:\S+ (FIX|NOT A FIX) ")
+
+
+def compile_findings(printed):
+    """The errors of a go build or go vet that failed, one per line: no package header, no `vet: ` prefix."""
+    return [re.sub(r"^vet: ", "", line.strip()) for line in printed.splitlines() if line.strip() and not line.startswith("#")]
+
+
+def guard_findings(printed):
+    """The lines of a guard that refuse a landing, with the guard's FIX lines, in its order. Nothing when it found nothing."""
+    lines = [line.strip() for line in ANSI.sub("", printed).splitlines()]
+    if not any(is_finding(line) for line in lines):
+        return []
+    return [line for line in lines if is_finding(line) or FIX_LINE.match(line)]
+
+
+def fast_findings(compiled, guarded):
+    """The findings of one fast check, each line once: the errors of each failed compile, then each guard's findings."""
+    lines = [line for code, printed in compiled if code for line in compile_findings(printed)]
+    lines += [line for printed in guarded for line in guard_findings(printed)]
+    return list(dict.fromkeys(lines))
+
+
+def counted_findings(lines):
+    """How many findings the lines hold: a FIX line explains a finding and is not one."""
+    return sum(not FIX_LINE.match(line) for line in lines)
+
+
+def fast_check(cell, packages):
+    """Compile and vet the packages (dirs below the module) and run the cheap guards, in parallel, in one run slot. Returns the findings."""
+    module = cell / CONFIG["gate_dir"]
+    targets = [f"./{package}" for package in packages]
+    compiles = [["go", "build", "-o", os.devnull, *targets], ["go", "vet", *targets]] if targets else []
+    guards = [guard_command(command) for command in CONFIG["guards"].values()]
+    slot = run_slot()
+    try:
+        with ThreadPoolExecutor() as pool:
+            ran = list(pool.map(lambda command: run_low(command, module), compiles + guards))
+    finally:
+        os.close(slot)
+    return fast_findings(ran[:len(compiles)], [printed for _, printed in ran[len(compiles):]])
+
+
+def go_packages(module, folders):
+    """The folders that are Go packages of the module, sorted: they hold a .go file, outside testdata."""
+    return sorted({folder for folder in folders if "testdata" not in Path(folder).parts
+                   and (module / folder).is_dir() and any((module / folder).glob("*.go"))})
+
+
+def edited_packages(module, since):
+    """The packages with a .go file or a folder entry changed after the time `since`."""
+    edited = set()
+    for folder, folders, files in os.walk(module):
+        folders[:] = [name for name in folders if name not in CONFIG["kept"] and not name.startswith(".")]
+        if os.stat(folder).st_mtime > since or any(name.endswith(".go") and os.stat(os.path.join(folder, name)).st_mtime > since for name in files):
+            edited.add(Path(folder).relative_to(module).as_posix())
+    return go_packages(module, edited)
+
+
+def clean_mark(cause):
+    """The file whose time is the start of the cell's last clean fast check."""
+    return ROOT / "checked" / cause["cell"]
+
+
+def check_cell(cause, packages):
+    """The owner's verb: the fast check of the packages, or of each package edited since the cell's last clean check. Prints only the findings."""
+    cell, held_file = cell_of(cause)
+    module, started, mark = cell / CONFIG["gate_dir"], time.time(), clean_mark(cause)
+    since = (mark if mark.exists() else held_file).stat().st_mtime
+    asked = [Path(folder).as_posix() for folder in packages]
+    unknown = sorted(set(asked) - set(go_packages(module, asked)))
+    if unknown:
+        sys.exit(f"factory: no Go package {', '.join(unknown)} below {module}. Name a package by its folder below {CONFIG['gate_dir']}, for example internal/store.")
+    packages = sorted(set(asked)) if asked else edited_packages(module, since)
+    found = fast_check(cell, packages)
+    record("checked", cause["cell"], packages=packages, findings=found[:20], count=counted_findings(found))
+    if not found:
+        mark.parent.mkdir(parents=True, exist_ok=True)
+        mark.touch()
+        os.utime(mark, (started, started))
+    seconds = f"{time.time() - started:.1f}s"
+    print("\n".join([*found, f"check: {counted_findings(found)} findings in {seconds}" if found else f"check: ok in {seconds}"]))
+    sys.exit(1 if found else 0)
 
 
 def rebase(cause):
@@ -449,12 +586,16 @@ def waiting_pieces():
     return pieces
 
 
+def behind(changed, held, checkout):
+    """The changed files whose copy in the checkout is not the one the cell started from."""
+    return [path for path in changed if checkout.get(path) != held.get(path)]
+
+
 def may_enter(piece, checkout):
     """Refuse a piece that is behind the checkout or does what no landing may do. True when the piece can go to the check."""
-    held = json.loads(piece["held_file"].read_text())
-    behind = [path for path in piece["changed"] if checkout.get(path) != held.get(path)]
-    if behind:
-        refuse(piece, f"the checkout changed below the cell. Run: {TOOL} rebase {piece['cell']}", behind)
+    late = behind(piece["changed"], json.loads(piece["held_file"].read_text()), checkout)
+    if late:
+        refuse(piece, f"the checkout changed below the cell. Run: {TOOL} rebase {piece['cell']}", late)
         return False
     early = refusals_before_check(piece, piece["tree"], piece["changed"])
     if early:
@@ -512,7 +653,7 @@ def enter(pieces, checkout, base, measure):
     BASE.write_text(json.dumps({"manifest": {path: digest for path, digest in landed.items() if digest}, "reads": READS, **measure}))
     fixed = len(set(base["findings"]) - set(measure["findings"]))
     for piece in pieces:
-        whole_check = piece["proof"].split() == CONFIG["check"][-2:]
+        whole_check = piece["proof"].split() == CONFIG["check"]
         proved = not measure["findings"] if whole_check else subprocess.run(["bash", "-c", piece["proof"]], cwd=GATE, capture_output=True).returncode == 0
         piece["held_file"].write_text(json.dumps(piece["mine"]))
         record("landed", piece["cell"], files=piece["changed"][:60], file_count=len(piece["changed"]), fixed=fixed,
@@ -541,7 +682,7 @@ def lower_baselines():
             if before != after and not baseline_grew(before, after):
                 shutil.copyfile(file, REPO / path)
                 shutil.copyfile(file, MAIN / path)
-                base["manifest"][path] = hashlib.sha1(file.read_bytes()).hexdigest()
+                base["manifest"][path] = digest(file)
                 lowered.append(path)
     BASE.write_text(json.dumps(base))
     return lowered
@@ -600,34 +741,15 @@ def tasks(name):
 
 
 def task_states(name):
-    """The last check of each task of the subject: `verified`, `failed`, or `open` when it has none."""
-    last = {}
+    """The last fast check of the subject's cell that covered each task's packages: `verified`, `failed`, or `open` when none did."""
+    folders = {owner: {os.path.dirname(file) for file in files} for owner, files in tasks(name).items()}
+    states = {owner: {"state": "open"} for owner in folders}
     for entry in events():
-        if entry["event"] == "task" and entry["cause"] == name:
-            last[entry["task"]] = entry
-    return {owner: last.get(owner, {"state": "open"}) for owner in tasks(name)}
-
-
-def verify(owner):
-    """The fast check of one task: the module compiles, and the packages of the task pass vet and their tests. A check on the same files does not run twice."""
-    name = subject()
-    files = tasks(name).get(owner) or sys.exit(f"factory: the subject '{name}' has no task '{owner}'. Tasks: {', '.join(tasks(name))}")
-    tree = CELLS / name / CONFIG["gate_dir"]
-    folders = sorted({os.path.dirname(file) for file in files})
-    digest = hashlib.sha1(b"".join(path.read_bytes() for folder in folders for path in sorted((tree / folder).glob("*.go")))).hexdigest()
-    before = task_states(name)[owner]
-    if before.get("digest") == digest:
-        print(f"{owner}: {before['state']} already, on the same files. No check runs twice.\n" + "\n".join(before.get("errors", [])))
-        return
-    packages = [f"./{folder}/..." for folder in folders]
-    errors = []
-    for step in (["go", "build", "./..."], ["go", "vet", *packages], ["go", "test", *packages]):
-        done = subprocess.run(["nice", "-n", "15", *step], cwd=tree, capture_output=True, text=True)
-        if done.returncode != 0:
-            errors = [f"FAILED: {' '.join(step)}"] + [line for line in (done.stdout + done.stderr).splitlines() if line.strip() and not line.startswith("ok ")][:60]
-            break
-    record("task", name, task=owner, state="failed" if errors else "verified", digest=digest, errors=errors)
-    print(f"{owner}: " + ("failed\n" + "\n".join(errors) if errors else "verified"))
+        if entry["event"] == "checked" and entry["cause"] == name:
+            for owner in folders:
+                if folders[owner] <= set(entry["packages"]):
+                    states[owner] = {"state": "failed" if entry["findings"] else "verified", "errors": entry["findings"]}
+    return states
 
 
 def close_subject():
@@ -635,7 +757,7 @@ def close_subject():
     name = subject()
     unverified = [owner for owner, last in task_states(name).items() if last["state"] != "verified"]
     if unverified:
-        sys.exit(f"factory: the subject '{name}' is not ready. Tasks without a passed check: {', '.join(unverified)}. Run: {TOOL} verify <task>")
+        sys.exit(f"factory: the subject '{name}' is not ready. Tasks without a passed check: {', '.join(unverified)}. Run: {TOOL} check {name} <the package folders of the task>")
     land(cause_named(name))
     gate()
 
@@ -646,7 +768,7 @@ def loop_lines():
         return ["subject: none. Name one in go-port/todo.md with the line `subject: <cause>`."]
     states = task_states(name)
     return [f"SUBJECT (outer loop): {name}. Tasks (inner loop): " + ", ".join(f"{owner} {last['state']}" for owner, last in states.items()),
-            f"  one task: edit its files in {CELLS / name}, then {TOOL} verify <task>. All verified: {TOOL} close"]
+            f"  one task: edit its files in {CELLS / name}, then {TOOL} check {name} <its package folders>. All verified: {TOOL} close"]
 
 
 def outcome(cause):
@@ -663,14 +785,32 @@ def outcome(cause):
                f"{last['left']} left in the checkout.\n{proof}")
 
 
+def pre_gate(cause, cell, held, changed):
+    """The refusals that a landing can see in seconds: the files that the checkout changed below the cell, then the fast check of each changed package."""
+    on_disk = [path for path in changed if (REPO / path).exists()]
+    late = behind(changed, held, {path: digest(REPO / path) for path in on_disk})
+    found = [f"the checkout changed below the cell in {', '.join(late)}. Run: {TOOL} rebase {cause['cell']}"] if late else []
+    prefix = f"{CONFIG['gate_dir']}/"
+    folders = {os.path.dirname(path.removeprefix(prefix)) for path in changed if path.startswith(prefix) and path.endswith(".go")}
+    return found + fast_check(cell, go_packages(cell / CONFIG["gate_dir"], folders))
+
+
 def land(cause):
-    """Put the piece in the line. The lead's gate checks each waiting piece with one check."""
+    """Put the piece in the line, when the pre-gate finds nothing. The lead's gate checks each waiting piece with one check."""
     cell, held_file = cell_of(cause)
-    if not changes(json.loads(held_file.read_text()), snapshot(cell)):
+    held = json.loads(held_file.read_text())
+    changed = changes(held, snapshot(cell))
+    if not changed:
         sys.exit(f"factory: the cell of '{cause['cell']}' holds no change now. Its last result:\n{outcome(cause)[1]}")
+    started = time.time()
+    found = pre_gate(cause, cell, held, changed)
+    if found:
+        record("prechecked", cause["cell"], findings=found[:40], count=counted_findings(found))
+        sys.exit("\n".join([f"NOT IN THE LINE: {cause['cell']}. The pre-gate found {counted_findings(found)} findings in {time.time() - started:.1f}s:", *found,
+                             f"Fix them in the cell, check with {TOOL} check {cause['cell']}, then land again."]))
     QUEUE.mkdir(parents=True, exist_ok=True)
     (QUEUE / cause["cell"]).write_text(time.strftime("%H:%M:%S"))
-    print(f"IN THE LINE: {cause['cell']}. The lead runs one check for each waiting piece; you do not run a check and you do not wait.\n"
+    print(f"IN THE LINE: {cause['cell']} (pre-gate clean in {time.time() - started:.1f}s). The lead runs one check for each waiting piece; you do not run a check and you do not wait.\n"
           "Do not edit the cell after this. End with your report. If the gate refuses the piece, the lead sends you the findings.")
 
 
@@ -751,19 +891,16 @@ def count_now(cause):
 
 
 def counted_cell(cell):
-    """A folder that holds the habit counts of the cell's code as it is now. The guard's own counter writes them; the cell is not changed. One count per cell each 20 seconds."""
+    """A folder that holds the habit counts of the cell's code as it is now. The guard's own program writes them; the cell is not changed. One count per cell each 20 seconds."""
     module = CONFIG["gate_dir"]
     folder = ROOT / "live" / cell.resolve().name
     written = folder / module / "habits-baseline.json"
     if written.exists() and time.time() - written.stat().st_mtime < 20:
         return folder
-    counter, source = ROOT / "habits", GATE / module / "tools" / "habits" / "main.go"
-    if not counter.exists() or counter.stat().st_mtime < source.stat().st_mtime:
-        subprocess.run(["go", "build", "-o", counter, "./tools/habits"], cwd=GATE / module, capture_output=True)
     written.parent.mkdir(parents=True, exist_ok=True)
     fresh = written.with_suffix(".new")
     fresh.unlink(missing_ok=True)
-    subprocess.run(["nice", "-n", "15", counter, "-baseline", fresh, "-prune"], cwd=cell / module, capture_output=True)
+    run_low(guard_command([*CONFIG["guards"]["habits"], "-baseline", str(fresh), "-prune"]), cell / module)
     if fresh.exists():
         fresh.replace(written)
     return folder
@@ -816,7 +953,7 @@ def activity():
 def moving():
     rows = "".join(f"<div class='task {'ok' if idle < 90 else 'wait'}'><b>{html.escape(name)}</b>{edited} files edited<span style='color:#aaa'>last edit {idle}s ago</span></div>"
                    for name, edited, idle in activity())
-    return f"<h2>Cells that agents edit now (plain copies of the repo on the Linux disk, not git worktrees)</h2><div class='tasks'>{rows or 'no cell was edited in the last 30 minutes'}</div>"
+    return f"<h2>Work copies that owners edit now (plain copies of the repo on the Linux disk, not git worktrees)</h2><div class='tasks'>{rows or 'no work copy was edited in the last 30 minutes'}</div>"
 
 
 def loops(listed):
@@ -838,14 +975,22 @@ def track(row, size=""):
             f"<div class='fill cell' style='width:{row['percent'] - row['landed']}%'></div></div>")
 
 
+def counts_line(row):
+    """The count of a cause in words: what is committed, what an owner fixed that waits for its landing, what is left to do."""
+    waiting = row["now"] - row["live"]
+    return " · ".join([f"committed: {row['from'] - row['now']} of {row['from'] - row['to']}",
+                       *([f"fixed by the owner, not committed yet: {waiting}"] if waiting > 0 else []), f"{row['live'] - row['to']} to do"])
+
+
 def bars(listed):
     whole = {key: sum(row[key] for row in listed) // len(listed) for key in ("percent", "landed")}
     lines = "".join(
         f"<div class='bar'><label>{html.escape(row['id'])}</label>{track(row)}<b>{row['percent']}%</b><span>{html.escape(row['title'])}"
-        + (f" &nbsp; <u>{row['live']} in the cell now</u>, {row['now']} in the checkout, from {row['from']} to {row['to']}" if row["now"] is not None else "")
+        + (f" &nbsp; {html.escape(counts_line(row))}" if row["now"] is not None else "")
         + "</span></div>" for row in listed)
     return (f"<div class='whole'><b>{whole['percent']}%</b>{track(whole, 'big')}"
-            f"<span>live: the code as the owners edit it now. Bright: {whole['landed']}% is in the checkout (committed). Dim: fixed in a cell, not landed yet.</span></div>"
+            "<span>bright = committed, dim = fixed in an owner's copy, waits for its landing</span></div>"
+            "<p>An owner edits in its own work copy of the repo. A landing copies its files into the checkout after the full check passes, and commits.</p>"
             f"<div class='bars'>{lines}</div>")
 
 
@@ -916,7 +1061,7 @@ def headline(found, history):
 
 STYLE = """body{font:14px system-ui;margin:20px;background:#111;color:#ddd}h1{margin:0 0 4px}h3{margin:0 0 8px;font-size:13px}
 table{border-collapse:collapse;margin:12px 0 28px}td,th{border:1px solid #333;padding:4px 8px;text-align:left;vertical-align:top}
-.done td,.landed td{color:#6c6}.parked td{color:#888}.cell td{color:#fc6}.refused td{color:#f77}
+.done td,.landed td{color:#6c6}.parked td{color:#888}.in td{color:#fc6}.refused td{color:#f77}
 pre{background:#1a1a1a;padding:12px;max-height:420px;overflow:auto}
 .tiles{display:flex;gap:10px;margin:14px 0;flex-wrap:wrap}.tile{background:#1b1b1b;border:1px solid #333;border-radius:8px;padding:10px 16px;min-width:120px}
 .tile b{display:block;font-size:30px;color:#fff}.tile span{display:block}.tile i{color:#777;font-size:12px}
@@ -934,11 +1079,15 @@ h2{font-size:15px;margin:14px 0 4px}
 .card span{display:block;color:#888;font-size:12px}.refused .card span{color:#f99}details{margin:10px 0}summary{cursor:pointer;font-size:16px;font-weight:600}"""
 
 
+# The state of a cause in Bryan's words: he reads "work copy", never "cell".
+SHOWN_STATE = {"cell": "in work"}
+
+
 def report(history, listed):
     """Write the page from the ledger and the progress of each cause."""
     found = json.loads(BASE.read_text())["findings"] if BASE.exists() else []
     causes_table = table(("State", "Cause", "Title", "Landed", "Refused", "Last", "Proof"),
-                         [[row[key] for key in ("state", "id", "title", "landed", "refused", "last", "proof")] for row in rows()])
+                         [[SHOWN_STATE.get(row["state"], row["state"]), *(row[key] for key in ("id", "title", "landed", "refused", "last", "proof"))] for row in rows()])
     ledger_table = table(("At", "Event", "Cause", "Facts"),
                          [[entry["at"], entry["event"], entry["cause"] or "",
                            json.dumps({key: entry[key] for key in entry if key not in ("at", "event", "cause")})[:600]] for entry in reversed(history)])
@@ -952,6 +1101,34 @@ def report(history, listed):
     fresh = HERE / "report.html.new"
     fresh.write_text(page)
     fresh.replace(HERE / "report.html")
+
+
+def page_fresh():
+    page = HERE / "report.html"
+    return page.exists() and time.time() - page.stat().st_mtime < CONFIG["page_age_s"]
+
+
+def refresh_page():
+    """Write Bryan's page in a child process that the command does not wait for, when the page is older than `page_age_s`. It never fails the command."""
+    try:
+        if not page_fresh():
+            subprocess.Popen([*CONFIG["low_priority"], sys.executable, str(Path(__file__).resolve()), "page"], cwd=REPO, start_new_session=True,
+                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except Exception:
+        pass
+
+
+def write_page():
+    """The child of refresh_page: one writer at a time; a second one leaves at once."""
+    ROOT.mkdir(parents=True, exist_ok=True)
+    with (ROOT / "page.lock").open("w") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return
+        if not page_fresh():
+            history = events()
+            report(history, list(progress(history)))
 
 
 def page_cycle():
@@ -1097,10 +1274,17 @@ def hook(event):
 
 
 def main(arguments):
-    verbs = {"status": 0, "measure": 0, "report": 0, "gate": 0, "prune": 0, "tasks": 0, "close": 0, "prove": 1, "verify": 1, "commit": 1, "hook": 1, "cell": 1, "rebase": 1, "land": 1, "park": 2, "run": 3}
+    verbs = {"status": 0, "measure": 0, "report": 0, "page": 0, "gate": 0, "prune": 0, "tasks": 0, "close": 0, "prove": 1, "check": 1, "commit": 1, "hook": 1, "cell": 1, "rebase": 1, "land": 1, "park": 2, "run": 3}
     if not arguments or arguments[0] not in verbs or len(arguments) - 1 < verbs[arguments[0]]:
         sys.exit(__doc__)
-    verb, rest = arguments[0], arguments[1:]
+    try:
+        run_verb(arguments[0], arguments[1:])
+    finally:
+        if RECORDED:
+            refresh_page()
+
+
+def run_verb(verb, rest):
     if verb == "status":
         print(status())
     elif verb == "prove":
@@ -1117,6 +1301,8 @@ def main(arguments):
         print(checkout_line())
     elif verb == "report":
         show_report()
+    elif verb == "page":
+        write_page()
     elif verb == "hook":
         hook(rest[0])
     elif verb == "cell":
@@ -1129,8 +1315,8 @@ def main(arguments):
         print(commit(rest[0], rest[1:]) or "factory: the commit failed; see the last ledger line.")
     elif verb == "tasks":
         print("\n".join(loop_lines()))
-    elif verb == "verify":
-        verify(rest[0])
+    elif verb == "check":
+        check_cell(cause_named(rest[0]), rest[1:])
     elif verb == "close":
         close_subject()
     elif verb == "prune":

@@ -15,24 +15,6 @@
         null
       ],
       "result": null
-    },
-    {
-      "fn": "setNonNullField",
-      "args": [
-        null
-      ],
-      "result": {
-        "present": "old"
-      }
-    },
-    {
-      "fn": "setNonNullField",
-      "args": [
-        "set"
-      ],
-      "result": {
-        "present": "set"
-      }
     }
   ]
 }

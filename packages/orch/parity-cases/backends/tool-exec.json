@@ -36,36 +36,6 @@
       }
     },
     {
-      "fn": "toolOutputText",
-      "args": [
-        "text"
-      ],
-      "result": "text"
-    },
-    {
-      "fn": "toolOutputText",
-      "args": [
-        12
-      ],
-      "result": "12"
-    },
-    {
-      "fn": "toolOutputText",
-      "args": [
-        {
-          "ok": true
-        }
-      ],
-      "result": "{\"ok\":true}"
-    },
-    {
-      "fn": "toolOutputText",
-      "args": [
-        null
-      ],
-      "result": ""
-    },
-    {
       "fn": "toolErrorDetail",
       "args": [
         {

@@ -31,23 +31,6 @@ func RetryPolicyFor(retryable func(error) bool) types.RetryPolicy {
 	return types.RetryPolicy{Attempts: 4, DelayMs: 250, Backoff: 2, Retryable: retryable}
 }
 
-// ToolOutputText converts a tool output value to text.
-func ToolOutputText(value any) string {
-	switch v := value.(type) {
-	case nil:
-		return ""
-	case string:
-		return v
-	case []byte:
-		return string(v)
-	default:
-		encoded, err := json.Marshal(value)
-		if err != nil {
-			return ""
-		}
-		return string(encoded)
-	}
-}
 
 // ToolErrorRecord is the fixed set of details read from a tool failure.
 type ToolErrorRecord struct {

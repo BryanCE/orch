@@ -7,7 +7,6 @@ import (
 )
 
 func TestRowValuesParity(t *testing.T) {
-	record := map[string]any{"present": "old"}
 	for _, call := range parity.Calls(t, "scripts/parity/store/row-values.ts") {
 		switch call.Fn {
 		case "nullableJsonText":
@@ -25,10 +24,6 @@ func TestRowValuesParity(t *testing.T) {
 				t.Fatal(err)
 			}
 			parity.Same(t, call, text)
-		case "setNonNullField":
-			SetNonNullField(record, "present", parity.Arg[any](t, call, 0))
-			copy := map[string]any{"present": record["present"]}
-			parity.Same(t, call, copy)
 		default:
 			t.Fatalf("unknown parity function %q", call.Fn)
 		}

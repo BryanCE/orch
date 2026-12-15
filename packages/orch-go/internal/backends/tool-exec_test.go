@@ -34,12 +34,6 @@ func TestToolExecParity(t *testing.T) {
 				options = PlexerExecOptions(*timeout)
 			}
 			parity.Same(t, call, options)
-		case "toolOutputText":
-			var value any
-			if len(call.Args) > 0 {
-				value = decodeArg(t, call.Args[0])
-			}
-			parity.Same(t, call, ToolOutputText(value))
 		case "toolErrorDetail":
 			parity.Same(t, call, ToolErrorDetail(toolErrorRecordArg(t, call.Args[0])))
 		case "defaultRetry":
@@ -67,15 +61,6 @@ func TestToolExecParity(t *testing.T) {
 			t.Fatalf("unknown parity function %q", call.Fn)
 		}
 	}
-}
-
-func decodeArg(t *testing.T, raw json.RawMessage) any {
-	t.Helper()
-	var value any
-	if err := json.Unmarshal(raw, &value); err != nil {
-		t.Fatal(err)
-	}
-	return value
 }
 
 func toolErrorRecordArg(t *testing.T, raw json.RawMessage) ToolErrorRecord {

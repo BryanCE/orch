@@ -2,14 +2,28 @@
 
 Goal: the Go code in `packages/orch-go` matches the spec in `go-port/plan.md`, is idiomatic Go, and is fast to change. The work is a list of chunks. Each chunk removes one problem from the whole tree.
 
-## How a chunk runs
+## How work runs
 
-1. The lead defines the pattern first: the idiomatic Go shape that replaces the problem, with one real example from the tree.
-2. The lead splits the chunk into pieces that do not share a file.
-3. The pieces are edited fast, by any method: a script, `sed`, orch agents, haiku or sonnet subagents. Speed is the point.
-4. Each piece is a commit. The tree may be red between the pieces of one chunk.
-5. After the last piece: run the tests and the checks, fix what they show, and make the final commit. That commit marks the chunk off in this file.
-6. A chunk ends with a check in code that fails when the problem returns.
+One loop runs every piece of work on the Go port: a failed test, a guard line, a chunk. Read this section before the first edit of each item.
+
+The loop takes one cause from the list, fixes it at its one point, and proves the fix with `bun check`. A finding that is not in the list is never worked in the loop.
+
+1. **The list is what the checks print.** It is the output of the last `bun check`, plus the test run Bryan pastes in `tests.md`, grouped by cause. A cause is one line with its members and the one point of its fix. Nothing else is work.
+2. **One cause at a time, one writer.** No agent writes code. Before the first edit, write the cause and its files in the ledger of the run file, and copy each of those files to the scratchpad.
+3. **Fix the cause at its one point.** The class of a cause is its members in the list. A member outside the list is a guard count or a line in this file, and it stays out of the diff.
+4. **The fix is good code.** A guard finding takes the shape of its `FIX` line in `packages/orch-go/tools/gate/pattern.go`. The `quality` and `injection` skills give the shape of the lines the fix touches. A dependency comes in through the signature. A nil panic is fixed where the value is built, never with a nil check where it is read.
+5. **A reviewer reads each fix to production code before it lands.** One read-only agent in its own context gets the failure text, the changed lines and the TypeScript source. Its one job is to find why the fix is wrong. It answers "wrong" unless it cites a `file:line` for each claim. The writer never reviews, and the reviewer never edits.
+6. **`bun check` decides.** The count of failures goes down and no check that passed fails. No test is skipped, deleted or weakened. On any other outcome, copy the files back from the scratchpad and move the cause to Open.
+7. **Four limits send a cause to Open, untouched.** It needs more than 5 files, it takes more than 15 minutes, it has two possible shapes, or it needs a new type. Open is one line per cause in the run file. Bryan rules on Open.
+8. **A finding that is not in the list has one home.** A guard line is already a count in the table below. Anything else is one line under "Not discussed yet". No other file holds findings.
+9. **A cause that can return gets a rule.** It is one line under "Go rules" in `go-port/plan.md`. The chunk that fixes the class lands its guard.
+10. **Green before better.** A chunk starts only when `bun check` passes.
+11. **A comment that defends a workaround marks wrong code.** Fix the code.
+12. **Bryan commits.** At the end of each stage the writer hands him one `git cmt` line.
+
+A chunk adds two things. Its pattern, with one real example from the tree, is in this file before the first edit. Its list is the findings of its guard, and each item names its sites: an item is done when each site holds the shape of the pattern and `bun check` prints the lower count. The last item of a chunk deletes the baseline file of its guard.
+
+Rules 1, 5, 6, 10 and 11 are how Bun moved from Zig to Rust: https://bun.com/blog/bun-in-rust.md
 
 ## Guards
 
@@ -42,8 +56,8 @@ A guard is a lint rule or a check. No hook runs a guard. A ready-made linter doe
 | A `Deps` struct | `tools/habits` | 14 |
 | A call result given to the blank name | `tools/habits` | 205 |
 | A `//nolint` comment | `tools/habits` | 0 |
-| A function above complexity 12 | `cyclop` in `tools/lint` | lands in `recovery.md` S4 |
-| A library outside the allowed list | `depguard` in `tools/lint` | lands in `recovery.md` S4 |
+| A function above complexity 12 | `cyclop` in `tools/lint` | lands in `recovery.md` stage 3 |
+| A library outside the allowed list | `depguard` in `tools/lint` | lands in `recovery.md` stage 3 |
 | A type changed through JSON (`Reshape`) | `tools/habits` | 2 |
 | A hand struct with the keys of a generated type | `tools/twins` | 37 |
 | An interface with one implementation | `tools/oneimpl` | 61 |
@@ -123,6 +137,8 @@ In discussion. No pattern is decided.
 
 Facts: about 1,975 exported struct fields are pointers. 1,202 are generated (string 519, bool 236, number 223, the rest structs and containers). 773 are hand-written (string 466, bool 39, number 86, the rest structs and containers). A generator pass for optional strings (194 fields) and one for containers (24 fields) are written and tested in `internal/apigen`, and switched off in `wired`.
 
+The same problem outside struct fields: `lockStateOf` returns `*orchd.AgentState`, `SpaceOf` takes a `*string` key, and `processLookup` returns `*rowProcess`.
+
 ## Not discussed yet
 
 Type system:
@@ -133,12 +149,15 @@ Type system:
 - 25 `panic` and 6 `recover` do the work of an error return.
 - 32 calls pass `nil` for a function parameter. `tools/nilfunc` is written; it has no baseline.
 - Five setting kinds keep an open JSON tree.
+- Logic reads the clock itself, two ways: `float64(time.Now().UnixMilli())` and `float64(time.Now().UnixNano()) / float64(time.Millisecond)`, in 22 places. The shape is one `now func() float64` built at the root and passed in.
+- `DeliverTaskResult` and `SweepExpiredRows` take a logger that tests pass as `nil`, and the code checks `logger != nil`. The logger is a required parameter, and a test passes `logtest.NewRecorder()`.
 
 Package design:
 - 2,207 of 7,904 exported names have no user outside their package; 126 are exported for tests only. `tools/exported` holds the count per package.
 - 14 `Deps` structs with one implementation.
 - Forwarder functions kept for a TypeScript name, such as `RetryingAsync`.
 - 262 functions that no binary reaches, 127 of them in `internal/agent`.
+- The link request `alive` has no caller in either language: `alive` in `packages/orch/src/hosts/link.ts`, `Link.Alive` in `internal/hosts/link/link.go`, its request shape in the protocol schema, and its handler on the far host. All four go, then Bryan regenerates the protocol.
 - 113 packages, 34 with less than 150 lines.
 - About 100 server files name `*store.Store`. The store reaches the backends in three places.
 - Go is 108,119 lines against 57,910 for TypeScript.

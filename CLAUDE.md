@@ -40,7 +40,8 @@ Bryan works from two places: WSL only at home, Windows plus WSL at the office. T
   ```
   bun test packages/orch/test/<the files you touched>
   ```
-Never run tests across the boundary. A `\\wsl$` read from powershell is as slow as a `/mnt/c` read from WSL. A timeout from a cross-boundary run is not a finding. Do not report it, bump a timeout, or profile it.
+Never run tests across the boundary. A `\\wsl$` read from powershell is as slow as a `/mnt/c` read from WSL.
+The same holds for every toolchain run, not only tests: `go`, `gofmt`, `bun`, `node`, `npm`, `cargo`. On a `/mnt/<drive>` checkout, run each one through PowerShell 7 (`"/mnt/c/Program Files/PowerShell/7/pwsh.exe" -NoProfile -Command "cd <windows path>; <cmd>"`). `.claude/hooks/no-cross-boundary.sh` blocks a WSL run; `cargo zigbuild` stays allowed for garm's Windows build. A timeout from a cross-boundary run is not a finding. Do not report it, bump a timeout, or profile it.
 
 # RULE 1. BRYAN'S FILE IS GROUND TRUTH. NEVER ARGUE WITH IT.
 A file or output he hands you is the current state. Never call it stale, cached, a snapshot, or outdated. Never re-characterize it as "just warnings" or "only fallow". Open it. Fix every item.
@@ -108,3 +109,6 @@ The CLI talks to this machine's orchd and nothing else. Everything that touches 
 # RULE 22. THE LAWS HOLD. THE CODE CHANGES TO MEET THEM.
 `packages/orch/laws/` states what orch's code must keep true, and `packages/garm/laws/` what garm's must, as Bend laws with proofs, checked by `bun check`. Its header in `LAWS.bend` explains the layout. A failing law names what breaks it: change the code until it holds. A law changes only when Bryan changes what the code means.
 Run without asking: `bun run laws`, `bun scripts/laws/facts.ts <topic>`, `cargo run --example facts` in `packages/garm/`, and `bend` on a file in either `laws/` (with `--verdict`, or `bend guide` and `bend base` to read). Each extractor writes only `laws/*Facts.bend` and a temp store it deletes.
+
+# RULE 23. GO PORT WORK RUNS BY ONE LOOP: ONE CAUSE, ONE WRITER, `bun check` DECIDES.
+Read "How work runs" in `go-port/todo.md` before the first edit under `packages/orch-go/`, and before the first edit of a parity script or a parity case file. The stage to work is the first open box in `go-port/recovery.md`. The work is one cause from the list the checks print. The class a change covers is the members of that cause in that list.

@@ -51,15 +51,15 @@ func scanQuestion(row QuestionOptionsRow) (orchd.QuestionOption, bool) {
 func (s *Store) RecordQuestion(ctx context.Context, input QuestionInput, supersede bool) error {
 	return s.Atomically(ctx, func(ctx context.Context) error {
 		if supersede {
-			if err := closeQuestions(ctx, s.db, "agent_id = ?", input.AgentID, input.AskedAt); err != nil {
+			if err := closeQuestions(ctx, s.db, stmt("agent_id = ?", input.AgentID), input.AskedAt); err != nil {
 				return err
 			}
 		}
-		if _, err := s.db.ExecContext(ctx, "INSERT INTO questions (id, agent_id, question, asked_at, answered_at, answer) VALUES (?, ?, ?, ?, NULL, NULL)", input.ID, input.AgentID, input.Question, input.AskedAt); err != nil {
+		if _, err := s.db.Exec(ctx, stmt("INSERT INTO questions (id, agent_id, question, asked_at, answered_at, answer) VALUES (?, ?, ?, ?, NULL, NULL)", input.ID, input.AgentID, input.Question, input.AskedAt)); err != nil {
 			return err
 		}
 		for position, option := range input.Options {
-			if _, err := s.db.ExecContext(ctx, "INSERT INTO question_options (question_id, position, option_id, label, kind) VALUES (?, ?, ?, ?, ?)", input.ID, position, option.Id, option.Label, option.Kind); err != nil {
+			if _, err := s.db.Exec(ctx, stmt("INSERT INTO question_options (question_id, position, option_id, label, kind) VALUES (?, ?, ?, ?, ?)", input.ID, position, option.Id, option.Label, option.Kind)); err != nil {
 				return err
 			}
 		}
@@ -67,20 +67,21 @@ func (s *Store) RecordQuestion(ctx context.Context, input QuestionInput, superse
 	})
 }
 
-func closeQuestions(ctx context.Context, tx queryer, where string, arg any, at int64) error {
-	_, err := tx.ExecContext(ctx, "UPDATE questions SET answered_at = ?, answer = NULL WHERE "+where+" AND answered_at IS NULL", at, arg)
+func closeQuestions(ctx context.Context, tx queryer, where statement, at int64) error {
+	closing := stmt("UPDATE questions SET answered_at = ?, answer = NULL WHERE ", at).and(where.text, where.args...).and(" AND answered_at IS NULL")
+	_, err := tx.Exec(ctx, closing)
 	return err
 }
 
 // DropQuestion closes one open question with no answer, so it can never be answered.
 func (s *Store) DropQuestion(ctx context.Context, id string, at int64) error {
-	_, err := s.db.ExecContext(ctx, "UPDATE questions SET answered_at = ?, answer = NULL WHERE id = ? AND answered_at IS NULL", at, id)
+	_, err := s.db.Exec(ctx, stmt("UPDATE questions SET answered_at = ?, answer = NULL WHERE id = ? AND answered_at IS NULL", at, id))
 	return err
 }
 
 // SettleQuestion settles an open question, rejecting late and duplicate answers.
 func (s *Store) SettleQuestion(ctx context.Context, id, answer string, answeredAt int64) (bool, error) {
-	result, err := s.db.ExecContext(ctx, "UPDATE questions SET answered_at = ?, answer = ? WHERE id = ? AND answered_at IS NULL", answeredAt, answer, id)
+	result, err := s.db.Exec(ctx, stmt("UPDATE questions SET answered_at = ?, answer = ? WHERE id = ? AND answered_at IS NULL", answeredAt, answer, id))
 	if err != nil {
 		return false, err
 	}
@@ -112,7 +113,7 @@ func (s *Store) PendingQuestions(ctx context.Context) ([]PendingQuestionRow, err
 		QuestionID sql.NullString
 		Position   sql.NullInt64
 	}
-	rows, err := queryRows(ctx, s.db, stmt("SELECT "+questionsColumnsQualified+", o.question_id, o.position, o.option_id, o.label, o.kind FROM questions q LEFT JOIN question_options o ON o.question_id = q.id WHERE q.answered_at IS NULL ORDER BY q.asked_at ASC, q.id ASC, o.position ASC"), func(scan func(dest ...any) error) (pendingRow, error) {
+	rows, err := queryRows(ctx, s.db, stmt("SELECT "+questionsColumnsQualified+", o.question_id, o.position, o.option_id, o.label, o.kind FROM questions q LEFT JOIN question_options o ON o.question_id = q.id WHERE q.answered_at IS NULL ORDER BY q.asked_at ASC, q.id ASC, o.position ASC"), func(scan scanRow) (pendingRow, error) {
 		var row pendingRow
 		err := scan(&row.Question.ID, &row.Question.AgentID, &row.Question.Question, &row.Question.AskedAt, &row.Question.AnsweredAt, &row.Question.Answer, &row.QuestionID, &row.Position, &row.OptionID, &row.Label, &row.Kind)
 		return row, err

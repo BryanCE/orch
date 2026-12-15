@@ -1,0 +1,78 @@
+# The system: how this repo eats a codebase problem
+
+Read this before any work on a list of codebase problems. The list is `go-port/todo.md`. The tool is `go-port/factory/f.py`. The page is `bun factory`.
+
+The system takes one fundamental problem, decides the one fix at its shared point, and gives it one owner that works it in small verified tasks until its number is at the goal. Each landing is one commit, and the numbers only go down.
+
+## The hill
+
+- A **problem** (a cause) is one design fault with a number: a count that a guard prints, and a goal. Example: "An optional is not a pointer: 538 pointer fields, goal 0".
+- The **guide** for the fix is the skills `quality` and `injection`, written as the language's experts write it. The Go side does the same job as the TypeScript side with idiomatic Go; it is not a copy.
+- The **hill** is the list of problems with their numbers. Progress is a number that fell in the checkout after a commit. Nothing else is progress: not a plan, not a tool, not a document, not edits in a cell.
+
+## The two loops
+
+**Outer loop: one problem, one owner, until it is closed.**
+
+1. **Find the fundamental fix.** Count the sites by package and by source. Find the shared point that makes the most sites: a generator, one type, one seam, one interface. The fix is the one that removes the most code and makes the wrong state impossible. A problem with 500 sites has 1 to 3 causes, not 500.
+2. **Write the decision down before any agent starts.** One table, `go-port/factory/sites/<problem>.tsv`: one row per site group, with its decision and its owner. A site that stays has a row with the reason. The tool refuses a cell for a problem that has no table.
+3. **One owner.** One agent owns the problem and nothing else, in one cell. It does not stop before the number is at the goal. The owner is an Opus agent, on Bryan's order. The lead does not own a large problem; the lead keeps each problem owned and the gate moving.
+4. **Rounds.** The owner fixes the shared point first (the generator, the type), then the code that follows from it. Each round that compiles and passes its tests lands through the gate: one commit. The first round lands as early as possible. Work that does not land in 30 minutes is at risk: the checkout moves below it.
+5. **Close.** The proof of the problem passes in the checkout. The lead names the next problem.
+
+**Inner loop: one small task, one fast check.**
+
+1. A task is one group of files with one decision. Each file has one helper. A helper is a haiku agent: it edits the files that the owner gives it, with exact instructions, and runs nothing.
+2. The owner runs the fast check: the compile of the module, then the tests of only the packages of the task (`f.py run <cell> packages/orch-go go build ./...`, or `f.py verify <task>` for the lead's subject).
+3. A failure goes back to the helper with its lines. A check does not run two times on files that did not change.
+
+**The gate: the one full check.** `f.py land <cell>` puts a cell in the line. `f.py gate` runs one `bun check` for each cell in the line together, splits them on a failure, lands each cell that adds no finding, lowers each baseline to the real count, and commits. Nothing else runs the full check, and nothing else commits.
+
+## How we track
+
+- **`go-port/todo.md`**: the list. Each problem has its point, its proof and its measure. It holds no rules.
+- **`go-port/factory/sites/<problem>.tsv`**: the decision per site group.
+- **`go-port/factory/ledger.jsonl`**: each event (cell, task, landed, refused, committed). The tool writes it.
+- **`bun factory`**: the page, live while the command runs in Bryan's terminal. The percent bars and the counts are at the top. `python3 go-port/factory/f.py status` gives the same state as text.
+- **The baselines** (`packages/orch-go/*-baseline.json`): the counts. They only go down. The gate lowers them; nobody else edits them.
+- **Commits**: one per landing, written by the gate. Never pushed without Bryan's word.
+
+## Setup for a new problem
+
+1. Add the problem to `go-port/todo.md`: `### cause: <id>` with `title:`, `point:`, `proof:` (a command that passes when the problem is closed) and `measure:`, `from:`, `to:` (a command that prints the number).
+2. If no check goes red when the fault returns, add the guard first (`packages/orch-go/tools/`), with its baseline at the real count.
+3. Do the investigation of outer step 1. Write `go-port/factory/sites/<id>.tsv`.
+4. `python3 go-port/factory/f.py cell <id>` makes the cell: a plain copy of the repo on the Linux disk, not a git worktree.
+5. Give the problem to one owner with: the problem, the table, the cell, the two loops, the rules below.
+6. If the root of the factory (`root` in `go-port/factory/factory.json`) is gone after a reboot, `f.py status` builds it again from the checkout. Cells that did not land are lost: this is one more reason to land early.
+
+## Rules for an owner and its helpers
+
+1. Edit only below `<cell>/packages/`. Never edit the checkout.
+2. Run only the fast check, through `f.py run`. Never a whole-module test, a guard or `bun check`: the gate does that one time.
+3. Fix the shared point, then follow the compile errors. Never patch an error in place with a cast, a nil check, a conversion, a `//nolint` or a renamed token.
+4. Never edit `tools/`, `.golangci.yml`, a `*.gen.go` file (change the generator, then generate) or a `*-baseline.json` file. Never weaken or delete a test. A parity test keeps its answer.
+5. No git command. No build, no install, no daemon command (CLAUDE.md Rule 1).
+6. Land with `f.py land <cell>`, then `f.py gate`. On "the checkout changed below the cell": `f.py rebase <cell>`, merge each `.mine` copy, check, land again. On new findings: fix them in the cell, land again.
+7. The final message is short: the gate result, the number now, each site that stays with its reason.
+
+## Banned
+
+Each line is a method that failed here for three days. The right column says what stops it.
+
+| Banned method | What happened | What stops it |
+|---|---|---|
+| Work with no decided fix: agents start on a problem before the shared point and the decision per site are written | Agents fixed small random sites; the fundamental fault stayed | `f.py cell` refuses a problem that has no `sites/<problem>.tsv` |
+| Fan-out by package or by piece: many small cells and many agents on one problem with no owner | Pieces collided, each was "behind", nothing closed | `f.py cell` refuses a piece name: one cell per problem, named for the problem; one owner |
+| Many problems in work with no owner each | The lead lost track; the same percent for days | The Stop hook blocks the end of a turn while a problem has no owner; the page shows each cell and its last edit |
+| An agent or the lead runs the full check, a whole-module test or a guard per piece | Load 73 on 24 cores; a check took 5 minutes; lands timed out | `f.py run` refuses these commands; 4 run slots; the gate is the one full check, in batches |
+| The same check two times on the same files | Wasted minutes and machine | `f.py verify` keeps a digest and refuses the repeat |
+| Work that stays in a cell | Hours of edits never reached the checkout, then went stale | Rounds: land the first round that compiles; the page shows each cell that did not land |
+| Tooling, plans and documents in place of code | 75 minutes with no code in the checkout; four documents that disagreed | One system document (this file) and one list; the hook refuses a new document below `go-port/` |
+| A baseline that is not the real count, or a raised baseline | The page showed wrong numbers; progress was invisible | The gate lowers each baseline at each landing; the guards refuse a raised count |
+| A patch in place to make a check pass | The count stayed; the fault moved | Rule 3 above; the habit counts only go down |
+| The lead edits `packages/` in the checkout | Changes with no check | The hook refuses the edit; `land` is the one way in |
+| A sub agent of a model that Bryan did not allow | Usage burned | The hook refuses the call: owners are Opus on Bryan's order, helpers are haiku |
+| A background process that Bryan did not start | He could not see it or stop it | The tool starts none; `bun factory` runs in his terminal |
+| The lead reads the same source again, or plans again, when the system is written | Days of circles | This file is the system. Open it, then work the next step of the loop |
+| A commit that mixes many things, or no commit | No trail of steps that build on each other | The gate commits each landing with its numbers |

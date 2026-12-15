@@ -38,7 +38,7 @@ func TestOpenReadOnlyReadsStore(t *testing.T) {
 	t.Cleanup(func() { _ = s.Close() })
 
 	var name string
-	if err := s.db.QueryRowContext(t.Context(), "SELECT name FROM item").Scan(&name); err != nil {
+	if err := s.db.QueryRow(t.Context(), stmt("SELECT name FROM item"))(&name); err != nil {
 		t.Fatal(err)
 	}
 	if name != "a" {
@@ -54,7 +54,7 @@ func TestOpenReadOnlyRejectsWrites(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = s.Close() })
 
-	if _, err := s.db.ExecContext(t.Context(), "INSERT INTO item (name) VALUES ('b')"); err == nil {
+	if _, err := s.db.Exec(t.Context(), stmt("INSERT INTO item (name) VALUES ('b')")); err == nil {
 		t.Fatal("write unexpectedly succeeded")
 	}
 }
@@ -85,7 +85,7 @@ func TestStoreConcurrentReads(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			var name string
-			if err := s.db.QueryRowContext(t.Context(), "SELECT name FROM item").Scan(&name); err != nil {
+			if err := s.db.QueryRow(t.Context(), stmt("SELECT name FROM item"))(&name); err != nil {
 				errs <- err
 				return
 			}

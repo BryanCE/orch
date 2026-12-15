@@ -54,7 +54,7 @@ type processRow struct {
 const processesQuery = "SELECT p.agent_id, h.host_id, p.pid, p.start_token, p.since FROM " + AgentProcessesTable + " p" +
 	" INNER JOIN " + AgentHostsTable + " h ON h.agent_id = p.agent_id AND h.until IS NULL WHERE p.until IS NULL"
 
-func scanProcessRow(scan func(dest ...any) error) (processRow, error) {
+func scanProcessRow(scan scanRow) (processRow, error) {
 	var row processRow
 	err := scan(&row.agentID, &row.host, &row.pid, &row.startToken, &row.since)
 	return row, err
@@ -71,24 +71,21 @@ func closeOpen(ctx context.Context, tx queryer, table, agentID string, now int64
 	if !found {
 		return now, nil
 	}
-	if err != nil {
-		return 0, err
-	}
 	closesAt := max(now, since+1)
-	if _, err := tx.ExecContext(ctx, "UPDATE "+table+" SET until = ? WHERE agent_id = ? AND until IS NULL", closesAt, agentID); err != nil {
+	if _, err := tx.Exec(ctx, stmt("UPDATE "+table+" SET until = ? WHERE agent_id = ? AND until IS NULL", closesAt, agentID)); err != nil {
 		return 0, err
 	}
 	return closesAt, nil
 }
 
-// openNext closes the open row of a one-value interval table for agentID, and opens the next row with
-// value in column. The next row opens where the closed one closed.
-func openNext(ctx context.Context, tx queryer, table, column, agentID string, now int64, value any) error {
-	since, err := closeOpen(ctx, tx, table, agentID, now)
+// openNext closes agentID's open row of an interval table and opens the next row where it closed. columns
+// is the table's column list, which starts with agent_id, since and until; values fill the rest.
+func openNext(ctx context.Context, q queryer, table, columns, agentID string, now int64, values statement) error {
+	since, err := closeOpen(ctx, q, table, agentID, now)
 	if err != nil {
 		return err
 	}
-	_, err = tx.ExecContext(ctx, "INSERT INTO "+table+" (agent_id, since, until, "+column+") VALUES (?, ?, NULL, ?)", agentID, since, value)
+	_, err = q.Exec(ctx, stmt("INSERT INTO "+table+" ("+columns+") VALUES (?, ?, NULL, ", agentID, since).and(values.text+")", values.args...))
 	return err
 }
 
@@ -104,11 +101,10 @@ func openLocationOf(ctx context.Context, q queryer, agentID string) (*types.Agen
 	})
 }
 
-// openLocation opens an agent's first agent_hosts row: the host it runs on and the directory it runs in
-// there, from since.
-func openLocation(ctx context.Context, q queryer, agentID string, since int64, host orchd.HostId, cwd string) error {
-	_, err := q.ExecContext(ctx, "INSERT INTO "+AgentHostsTable+" (agent_id, since, until, host_id, cwd) VALUES (?, ?, NULL, ?, ?)", agentID, since, host, cwd)
-	return err
+// openLocation opens an agent's next agent_hosts row: the host it runs on and the directory it runs in
+// there, from now.
+func openLocation(ctx context.Context, q queryer, agentID string, now int64, host orchd.HostId, cwd string) error {
+	return openNext(ctx, q, AgentHostsTable, AgentHostsColumns, agentID, now, tuple(host, cwd))
 }
 
 // relocate moves an agent to another host and directory: its open row closes as the next opens. What
@@ -119,11 +115,7 @@ func relocate(ctx context.Context, q queryer, agentID string, now int64, host or
 	if err != nil {
 		return err
 	}
-	since, err := closeOpen(ctx, q, AgentHostsTable, agentID, now)
-	if err != nil {
-		return err
-	}
-	if err := openLocation(ctx, q, agentID, since, host, cwd); err != nil {
+	if err := openLocation(ctx, q, agentID, now, host, cwd); err != nil {
 		return err
 	}
 	if before == nil || before.Host == host {
@@ -133,7 +125,7 @@ func relocate(ctx context.Context, q queryer, agentID string, now int64, host or
 		return err
 	}
 	for _, table := range []string{AgentPlexersTable, AgentWorktreesTable, AgentProjectsTable} {
-		if _, err := q.ExecContext(ctx, "DELETE FROM "+table+" WHERE agent_id = ?", agentID); err != nil {
+		if _, err := q.Exec(ctx, stmt("DELETE FROM "+table+" WHERE agent_id = ?", agentID)); err != nil {
 			return err
 		}
 	}
@@ -155,12 +147,7 @@ func recordCallerProcess(ctx context.Context, q queryer, agentID string, now int
 		}
 		return fmt.Errorf("process %d runs on host %s, but %s runs on %s", process.Pid, process.Host, agentID, where)
 	}
-	since, err := closeOpen(ctx, q, AgentProcessesTable, agentID, now)
-	if err != nil {
-		return err
-	}
-	_, err = q.ExecContext(ctx, "INSERT INTO "+AgentProcessesTable+" (agent_id, since, until, pid, start_token) VALUES (?, ?, NULL, ?, ?)", agentID, since, process.Pid, process.StartToken)
-	return err
+	return openNext(ctx, q, AgentProcessesTable, AgentProcessesColumns, agentID, now, tuple(process.Pid, process.StartToken))
 }
 
 // AgentLocation returns where an agent runs: its open agent_hosts row. It is nil only when the store holds
@@ -202,9 +189,9 @@ func (s *Store) SetHandle(ctx context.Context, agent types.HereAgent, now int64,
 	})
 }
 
-// setHandle sets,, the place an agent occupies in its plexer from now on.
+// setHandle sets the place an agent occupies in its plexer from now on.
 func setHandle(ctx context.Context, q queryer, agentID string, now int64, handle string) error {
-	return openNext(ctx, q, AgentHandlesTable, "handle", agentID, now, handle)
+	return openNext(ctx, q, AgentHandlesTable, AgentHandlesColumns, agentID, now, tuple(handle))
 }
 
 // SetSpace puts an agent in a space from now on.
@@ -214,9 +201,9 @@ func (s *Store) SetSpace(ctx context.Context, agentID string, now int64, spaceID
 	})
 }
 
-// setSpace puts an agent in a space from now on,.
+// setSpace puts an agent in a space from now on.
 func setSpace(ctx context.Context, q queryer, agentID string, now int64, spaceID string) error {
-	return openNext(ctx, q, AgentSpacesTable, "space_id", agentID, now, spaceID)
+	return openNext(ctx, q, AgentSpacesTable, AgentSpacesColumns, agentID, now, tuple(spaceID))
 }
 
 // ClearSpace takes an agent out of its space from now on.
@@ -234,14 +221,9 @@ func (s *Store) SetTuning(ctx context.Context, agentID string, now int64, values
 	})
 }
 
-// setTuning sets,, the model and thinking level an agent runs with from now on.
+// setTuning sets the model and thinking level an agent runs with from now on.
 func setTuning(ctx context.Context, q queryer, agentID string, now int64, values types.TuningValues) error {
-	since, err := closeOpen(ctx, q, AgentTuningsTable, agentID, now)
-	if err != nil {
-		return err
-	}
-	_, err = q.ExecContext(ctx, "INSERT INTO "+AgentTuningsTable+" (agent_id, since, until, model, thinking) VALUES (?, ?, NULL, ?, ?)", agentID, since, values.Model, values.Thinking)
-	return err
+	return openNext(ctx, q, AgentTuningsTable, AgentTuningsColumns, agentID, now, tuple(values.Model, values.Thinking))
 }
 
 // SetForm sets the form an agent's harness runs in from now on. A restart in another form closes one row
@@ -252,9 +234,9 @@ func (s *Store) SetForm(ctx context.Context, agentID string, now int64, form typ
 	})
 }
 
-// setForm sets,, the form an agent's harness runs in from now on.
+// setForm sets the form an agent's harness runs in from now on.
 func setForm(ctx context.Context, q queryer, agentID string, now int64, form types.FormId) error {
-	return openNext(ctx, q, AgentFormsTable, "form", agentID, now, string(form))
+	return openNext(ctx, q, AgentFormsTable, AgentFormsColumns, agentID, now, tuple(string(form)))
 }
 
 // SetAgentPlexer puts an agent this orchd runs in a plexer. An agent is in one plexer for its whole life,
@@ -275,20 +257,18 @@ func setAgentPlexer(ctx context.Context, q queryer, agentID string, plexerID str
 	if found {
 		return fmt.Errorf("agent %s already has a plexer", agentID)
 	}
-	_, err = q.ExecContext(ctx, "INSERT INTO "+AgentPlexersTable+" (agent_id, plexer_id) VALUES (?, ?)", agentID, plexerID)
+	_, err = q.Exec(ctx, stmt("INSERT INTO "+AgentPlexersTable+" (agent_id, plexer_id) VALUES (?, ?)", agentID, plexerID))
 	return err
 }
 
 // openProcesses returns every open process by agent id, or only agentID's when it is set. Each process
 // is joined to its agent's open agent_hosts row: a process runs where its agent runs.
 func (s *Store) openProcesses(ctx context.Context, agentID *string) (map[string]StoredProcess, error) {
-	query := processesQuery
-	var args []any
+	query := stmt(processesQuery)
 	if agentID != nil {
-		query += " AND p.agent_id = ?"
-		args = append(args, *agentID)
+		query = query.and(" AND p.agent_id = ?", *agentID)
 	}
-	return queryMap(ctx, s.db, stmt(query, args...), scanProcessRow, func(row processRow) (string, StoredProcess) {
+	return queryMap(ctx, s.db, query, scanProcessRow, func(row processRow) (string, StoredProcess) {
 		return row.agentID, StoredProcess{
 			HostedProcess: orchd.HostedProcess{Host: row.host, Pid: row.pid, StartToken: row.startToken},
 			Since:         row.since,

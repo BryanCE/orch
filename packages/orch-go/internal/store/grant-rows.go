@@ -68,7 +68,7 @@ func (s *Store) SelectGrantLayer(ctx context.Context) (*types.GrantLayer, error)
 
 // ChooseGrantLayer records which layer approves grants.
 func (s *Store) ChooseGrantLayer(ctx context.Context, layer types.GrantLayer, now int64) error {
-	_, err := s.db.ExecContext(ctx, "INSERT INTO grant_choice (id, layer, chosen_at) VALUES (1, ?, ?) ON CONFLICT(id) DO UPDATE SET layer = excluded.layer, chosen_at = excluded.chosen_at", layer, now)
+	_, err := s.db.Exec(ctx, stmt("INSERT INTO grant_choice (id, layer, chosen_at) VALUES (1, ?, ?) ON CONFLICT(id) DO UPDATE SET layer = excluded.layer, chosen_at = excluded.chosen_at", layer, now))
 	return err
 }
 
@@ -76,7 +76,7 @@ func grantRequest(ctx context.Context, q queryer, row GrantRequestsRow) (*orchd.
 	if !policy.IsGrantKind(row.Kind) {
 		return nil, nil
 	}
-	params, err := queryRows(ctx, q, stmt("SELECT name, value FROM grant_request_params WHERE request_id = ? ORDER BY name", row.ID), func(scan func(dest ...any) error) (struct {
+	params, err := queryRows(ctx, q, stmt("SELECT name, value FROM grant_request_params WHERE request_id = ? ORDER BY name", row.ID), func(scan scanRow) (struct {
 		name  string
 		value string
 	}, error) {
@@ -97,13 +97,13 @@ func grantRequest(ctx context.Context, q queryer, row GrantRequestsRow) (*orchd.
 	return &orchd.GrantRequest{Id: row.ID, Kind: orchd.GrantKind(row.Kind), Params: values, RequestedBy: row.RequestedBy, RequestedAt: float64(row.RequestedAt)}, nil
 }
 
-func (s *Store) grantRequests(ctx context.Context, condition string, args ...any) ([]*orchd.GrantRequest, error) {
-	query := "SELECT " + GrantRequestsColumns + " FROM grant_requests r LEFT JOIN grant_decisions d ON d.request_id = r.id WHERE d.request_id IS NULL"
-	if condition != "" {
-		query += " AND " + condition
+func (s *Store) grantRequests(ctx context.Context, condition statement) ([]*orchd.GrantRequest, error) {
+	query := stmt("SELECT " + GrantRequestsColumns + " FROM grant_requests r LEFT JOIN grant_decisions d ON d.request_id = r.id WHERE d.request_id IS NULL")
+	if condition.text != "" {
+		query = query.and(" AND "+condition.text, condition.args...)
 	}
-	query += " ORDER BY r.requested_at DESC"
-	pending, err := queryRows(ctx, s.db, stmt(query, args...), ScanGrantRequests)
+	query = query.and(" ORDER BY r.requested_at DESC")
+	pending, err := queryRows(ctx, s.db, query, ScanGrantRequests)
 	if err != nil {
 		return nil, err
 	}
@@ -122,7 +122,7 @@ func (s *Store) grantRequests(ctx context.Context, condition string, args ...any
 
 // PendingGrantRequests returns requests no one has decided, newest first.
 func (s *Store) PendingGrantRequests(ctx context.Context) ([]*orchd.GrantRequest, error) {
-	return s.grantRequests(ctx, "")
+	return s.grantRequests(ctx, statement{})
 }
 
 // PendingGrantFor returns the pending request for exactly action, if one waits.
@@ -131,7 +131,7 @@ func (s *Store) PendingGrantFor(ctx context.Context, action types.GrantAction) (
 	if err != nil {
 		return nil, err
 	}
-	values, err := s.grantRequests(ctx, "r.digest = ?", digest)
+	values, err := s.grantRequests(ctx, stmt("r.digest = ?", digest))
 	if err != nil {
 		return nil, err
 	}
@@ -152,11 +152,11 @@ func (s *Store) RecordGrantRequest(ctx context.Context, action types.GrantAction
 		return nil, err
 	}
 	err = s.Atomically(ctx, func(ctx context.Context) error {
-		if _, err := s.db.ExecContext(ctx, "INSERT INTO grant_requests (id, digest, kind, requested_by, requested_at) VALUES (?, ?, ?, ?, ?)", id, digest, action.Kind, requestedBy, now); err != nil {
+		if _, err := s.db.Exec(ctx, stmt("INSERT INTO grant_requests (id, digest, kind, requested_by, requested_at) VALUES (?, ?, ?, ?, ?)", id, digest, action.Kind, requestedBy, now)); err != nil {
 			return err
 		}
 		for _, key := range slices.Sorted(maps.Keys(action.Params)) {
-			if _, err := s.db.ExecContext(ctx, "INSERT INTO grant_request_params (request_id, name, value) VALUES (?, ?, ?)", id, key, action.Params[key]); err != nil {
+			if _, err := s.db.Exec(ctx, stmt("INSERT INTO grant_request_params (request_id, name, value) VALUES (?, ?, ?)", id, key, action.Params[key])); err != nil {
 				return err
 			}
 		}
@@ -185,7 +185,7 @@ func (s *Store) GrantRequestState(ctx context.Context, id string) (string, error
 
 // DecideGrantRequest records the decision on a pending request.
 func (s *Store) DecideGrantRequest(ctx context.Context, id, decision string, now int64, expiresAt *int64) error {
-	_, err := s.db.ExecContext(ctx, "INSERT INTO grant_decisions (request_id, decision, decided_at, expires_at) VALUES (?, ?, ?, ?)", id, decision, now, expiresAt)
+	_, err := s.db.Exec(ctx, stmt("INSERT INTO grant_decisions (request_id, decision, decided_at, expires_at) VALUES (?, ?, ?, ?)", id, decision, now, expiresAt))
 	return err
 }
 
@@ -214,6 +214,6 @@ func (s *Store) SpendGrant(ctx context.Context, id string, spentBy *string, now 
 
 // spendGrant spends approval id once.
 func spendGrant(ctx context.Context, q queryer, id string, spentBy *string, now int64) error {
-	_, err := q.ExecContext(ctx, "INSERT INTO grant_spends (request_id, spent_by, spent_at) VALUES (?, ?, ?)", id, spentBy, now)
+	_, err := q.Exec(ctx, stmt("INSERT INTO grant_spends (request_id, spent_by, spent_at) VALUES (?, ?, ?)", id, spentBy, now))
 	return err
 }

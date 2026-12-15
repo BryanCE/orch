@@ -49,47 +49,43 @@ func (s *Store) FindSpace(ctx context.Context, target string) (orchd.SpaceRow, e
 // SpaceNameTaken reports whether a space has name, except for exceptID when provided.
 func (s *Store) SpaceNameTaken(ctx context.Context, name string, exceptID *string) (bool, error) {
 	query := "SELECT EXISTS (SELECT 1 FROM spaces WHERE name = ? AND (? IS NULL OR id <> ?))"
-	var id any
-	if exceptID != nil {
-		id = *exceptID
-	}
 	var taken bool
-	err := s.db.QueryRowContext(ctx, query, name, id, id).Scan(&taken)
+	err := s.db.QueryRow(ctx, stmt(query, name, exceptID, exceptID))(&taken)
 	return taken, err
 }
 
 // InsertSpace inserts a space and records actorID only while that agent exists.
 func (s *Store) InsertSpace(ctx context.Context, id, name string, actorID *string, now int64) error {
-	var createdBy any
+	var createdBy *string
 	if actorID != nil {
 		var present int
-		if err := s.db.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM agents WHERE id = ?)", *actorID).Scan(&present); err != nil {
+		if err := s.db.QueryRow(ctx, stmt("SELECT EXISTS (SELECT 1 FROM agents WHERE id = ?)", *actorID))(&present); err != nil {
 			return err
 		}
 		if present != 0 {
-			createdBy = *actorID
+			createdBy = actorID
 		}
 	}
-	_, err := s.db.ExecContext(ctx, "INSERT INTO spaces (id, name, created_by, created_at) VALUES (?, ?, ?, ?)", id, name, createdBy, now)
+	_, err := s.db.Exec(ctx, stmt("INSERT INTO spaces (id, name, created_by, created_at) VALUES (?, ?, ?, ?)", id, name, createdBy, now))
 	return err
 }
 
 // RenameSpaceRow changes a space's name.
 func (s *Store) RenameSpaceRow(ctx context.Context, id, name string) error {
-	_, err := s.db.ExecContext(ctx, "UPDATE spaces SET name = ? WHERE id = ?", name, id)
+	_, err := s.db.Exec(ctx, stmt("UPDATE spaces SET name = ? WHERE id = ?", name, id))
 	return err
 }
 
 // DeleteSpaceRow deletes a space.
 func (s *Store) DeleteSpaceRow(ctx context.Context, id string) error {
-	_, err := s.db.ExecContext(ctx, "DELETE FROM spaces WHERE id = ?", id)
+	_, err := s.db.Exec(ctx, stmt("DELETE FROM spaces WHERE id = ?", id))
 	return err
 }
 
 // SpaceOccupied reports whether any agent is in the space now.
 func (s *Store) SpaceOccupied(ctx context.Context, id string) (bool, error) {
 	var occupied bool
-	err := s.db.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM agent_spaces WHERE space_id = ? AND until IS NULL)", id).Scan(&occupied)
+	err := s.db.QueryRow(ctx, stmt("SELECT EXISTS (SELECT 1 FROM agent_spaces WHERE space_id = ? AND until IS NULL)", id))(&occupied)
 	return occupied, err
 }
 

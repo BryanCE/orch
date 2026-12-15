@@ -22,7 +22,7 @@ func Kind(raw []byte) byte {
 // Reshape is value read back as T through its JSON form: a struct as the map its fields encode to, a map
 // as the struct it decodes into, one generated type as another of the same shape. Every conversion that
 // goes through JSON goes through it.
-func Reshape[T any](value any) (T, error) {
+func Reshape[T, S any](value S) (T, error) {
 	encoded, err := json.Marshal(value)
 	if err != nil {
 		var zero T

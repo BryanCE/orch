@@ -28,7 +28,7 @@ func (s *Store) StoreID(ctx context.Context) (string, error) {
 		bytes[6] = (bytes[6] & 0x0f) | 0x40
 		bytes[8] = (bytes[8] & 0x3f) | 0x80
 		id = fmt.Sprintf("%x-%x-%x-%x-%x", bytes[0:4], bytes[4:6], bytes[6:8], bytes[8:10], bytes[10:16])
-		_, err = s.db.ExecContext(ctx, "INSERT INTO store_identity (id, created_at) VALUES (?, ?)", id, time.Now().UnixMilli())
+		_, err = s.db.Exec(ctx, stmt("INSERT INTO store_identity (id, created_at) VALUES (?, ?)", id, time.Now().UnixMilli()))
 		return err
 	})
 	if err != nil {

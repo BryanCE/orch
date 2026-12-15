@@ -23,7 +23,7 @@ func openDoctorStore(t *testing.T) (*Store, string) {
 func execAll(t *testing.T, s *Store, statements ...string) {
 	t.Helper()
 	for _, statement := range statements {
-		if _, err := s.db.ExecContext(t.Context(), statement); err != nil {
+		if _, err := s.db.Exec(t.Context(), stmt(statement)); err != nil {
 			t.Fatalf("%s: %v", statement, err)
 		}
 	}

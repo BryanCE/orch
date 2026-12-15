@@ -30,7 +30,7 @@ const selectAgentsQuery = "SELECT " + AgentsColumns + ", " + AgentEndingsColumns
 	" LEFT JOIN " + AgentEndingsTable + " ON " + AgentEndingsTable + ".agent_id = " + AgentsTable + ".id"
 
 // scanJoinedAgent reads one row selected as selectAgentsQuery. The ending's columns are NULL for a live agent.
-func scanJoinedAgent(scan func(dest ...any) error) (joinedAgent, error) {
+func scanJoinedAgent(scan scanRow) (joinedAgent, error) {
 	var agent AgentsRow
 	var endingAgent sql.NullString
 	var endedAt sql.NullInt64
@@ -85,11 +85,11 @@ func agentByIDIn(ctx context.Context, q queryer, id string) (*types.AgentRow, er
 
 // liveAgentID returns the id of the one agent matching where that has not ended, or nil. Every "who is this"
 // lookup joins the ending, so every one spells that join the same way.
-func liveAgentID(ctx context.Context, q queryer, where string, args ...any) (*string, error) {
-	query := "SELECT " + AgentsTable + ".id FROM " + AgentsTable +
-		" LEFT JOIN " + AgentEndingsTable + " ON " + AgentEndingsTable + ".agent_id = " + AgentsTable + ".id" +
-		" WHERE (" + where + ") AND " + AgentEndingsTable + ".agent_id IS NULL LIMIT 1"
-	id, found, err := queryRow(ctx, q, stmt(query, args...), scanValue[string])
+func liveAgentID(ctx context.Context, q queryer, where statement) (*string, error) {
+	query := stmt("SELECT "+AgentsTable+".id FROM "+AgentsTable+
+		" LEFT JOIN "+AgentEndingsTable+" ON "+AgentEndingsTable+".agent_id = "+AgentsTable+".id"+
+		" WHERE (").and(where.text, where.args...).and(") AND " + AgentEndingsTable + ".agent_id IS NULL LIMIT 1")
+	id, found, err := queryRow(ctx, q, query, scanValue[string])
 	if err != nil || !found {
 		return nil, err
 	}
@@ -102,22 +102,20 @@ func liveAgentID(ctx context.Context, q queryer, where string, args ...any) (*st
 // liveProcessAgentID returns the live agent registered as this process instance, or nil. A process instance names
 // an agent only on its own host, and only with a start token: the same pid on two hosts is two processes, and a
 // bare pid proves nothing. extra, when set, is one more condition on the agent, with its arguments.
-func liveProcessAgentID(ctx context.Context, q queryer, process orchd.HostedProcess, extra string, extraArgs ...any) (*string, error) {
+func liveProcessAgentID(ctx context.Context, q queryer, process orchd.HostedProcess, extra statement) (*string, error) {
 	if process.StartToken == nil {
 		return nil, nil
 	}
-	query := "SELECT " + AgentsTable + ".id FROM " + AgentsTable +
-		" INNER JOIN " + AgentProcessesTable + " ON " + AgentProcessesTable + ".agent_id = " + AgentsTable + ".id AND " + AgentProcessesTable + ".until IS NULL" +
-		" INNER JOIN " + AgentHostsTable + " ON " + AgentHostsTable + ".agent_id = " + AgentsTable + ".id AND " + AgentHostsTable + ".until IS NULL" +
-		" LEFT JOIN " + AgentEndingsTable + " ON " + AgentEndingsTable + ".agent_id = " + AgentsTable + ".id" +
-		" WHERE " + AgentHostsTable + ".host_id = ? AND " + AgentProcessesTable + ".pid = ? AND " + AgentProcessesTable + ".start_token = ?" +
-		" AND " + AgentEndingsTable + ".agent_id IS NULL"
-	args := []any{process.Host, process.Pid, *process.StartToken}
-	if extra != "" {
-		query += " AND " + extra
-		args = append(args, extraArgs...)
+	query := stmt("SELECT "+AgentsTable+".id FROM "+AgentsTable+
+		" INNER JOIN "+AgentProcessesTable+" ON "+AgentProcessesTable+".agent_id = "+AgentsTable+".id AND "+AgentProcessesTable+".until IS NULL"+
+		" INNER JOIN "+AgentHostsTable+" ON "+AgentHostsTable+".agent_id = "+AgentsTable+".id AND "+AgentHostsTable+".until IS NULL"+
+		" LEFT JOIN "+AgentEndingsTable+" ON "+AgentEndingsTable+".agent_id = "+AgentsTable+".id"+
+		" WHERE "+AgentHostsTable+".host_id = ? AND "+AgentProcessesTable+".pid = ? AND "+AgentProcessesTable+".start_token = ?"+
+		" AND "+AgentEndingsTable+".agent_id IS NULL", process.Host, process.Pid, *process.StartToken)
+	if extra.text != "" {
+		query = query.and(" AND "+extra.text, extra.args...)
 	}
-	id, found, err := queryRow(ctx, q, stmt(query+" LIMIT 1", args...), scanValue[string])
+	id, found, err := queryRow(ctx, q, query.and(" LIMIT 1"), scanValue[string])
 	if err != nil || !found {
 		return nil, err
 	}
@@ -161,31 +159,22 @@ func registeredKind(harnessID string, spawnedBy *string) (types.CallerKind, erro
 
 // insertAgentRow writes one agent row, with every column the row holds.
 func insertAgentRow(ctx context.Context, q queryer, row AgentsRow) error {
-	_, err := q.ExecContext(ctx, "INSERT INTO "+AgentsTable+" ("+AgentsColumns+") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-		row.ID, row.SpawnedBy, row.RootAgentID, row.HarnessID, row.Name, row.Label, row.Kind, row.SessionToken, row.ClaimedAt, row.CreatedAt)
+	_, err := q.Exec(ctx, stmt("INSERT INTO "+AgentsTable+" ("+AgentsColumns+") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", row.ID, row.SpawnedBy, row.RootAgentID, row.HarnessID, row.Name, row.Label, row.Kind, row.SessionToken, row.ClaimedAt, row.CreatedAt))
 	return err
 }
 
 // updateAgentRow sets the columns in set on one agent's row, then refreshes its view. An unknown id is an error.
-func (s *Store) updateAgentRow(ctx context.Context, id, set string, args ...any) error {
-	args = append(args, id)
-	result, err := s.db.ExecContext(ctx, "UPDATE "+AgentsTable+" SET "+set+" WHERE id = ?", args...)
-	if err != nil {
+func (s *Store) updateAgentRow(ctx context.Context, id string, set statement) error {
+	update := stmt("UPDATE "+AgentsTable+" SET ").and(set.text, set.args...).and(" WHERE id = ?", id)
+	if err := execOne(ctx, s.db, update, fmt.Errorf("unknown agent: %s", id)); err != nil {
 		return err
-	}
-	changed, err := result.RowsAffected()
-	if err != nil {
-		return err
-	}
-	if changed != 1 {
-		return fmt.Errorf("unknown agent: %s", id)
 	}
 	return s.RefreshAgent(ctx, id)
 }
 
 // agentRowsWhere reads the agents selectAgentsQuery joins, under the clause given.
-func (s *Store) agentRowsWhere(ctx context.Context, clause string, args ...any) ([]types.AgentRow, error) {
-	joined, err := queryRows(ctx, s.db, stmt(selectAgentsQuery+clause, args...), scanJoinedAgent)
+func (s *Store) agentRowsWhere(ctx context.Context, clause statement) ([]types.AgentRow, error) {
+	joined, err := queryRows(ctx, s.db, stmt(selectAgentsQuery).and(clause.text, clause.args...), scanJoinedAgent)
 	if err != nil {
 		return nil, err
 	}
@@ -262,7 +251,7 @@ func insertAgent(ctx context.Context, q queryer, input types.AgentInput) (types.
 func (s *Store) ClaimAgent(ctx context.Context, id, sessionToken string, now int64) (types.ClaimResult, error) {
 	var result types.ClaimResult
 	err := s.Atomically(ctx, func(ctx context.Context) error {
-		row, found, err := queryRow(ctx, s.db, stmt("SELECT claimed_at, session_token FROM "+AgentsTable+" WHERE id = ?", id), func(scan func(dest ...any) error) (struct {
+		row, found, err := queryRow(ctx, s.db, stmt("SELECT claimed_at, session_token FROM "+AgentsTable+" WHERE id = ?", id), func(scan scanRow) (struct {
 			claimedAt sql.NullInt64
 			token     sql.NullString
 		}, error) {
@@ -292,7 +281,7 @@ func (s *Store) ClaimAgent(ctx context.Context, id, sessionToken string, now int
 			}
 			return nil
 		}
-		if _, err := s.db.ExecContext(ctx, "UPDATE "+AgentsTable+" SET claimed_at = ?, session_token = ? WHERE id = ? AND claimed_at IS NULL", now, sessionToken, id); err != nil {
+		if _, err := s.db.Exec(ctx, stmt("UPDATE "+AgentsTable+" SET claimed_at = ?, session_token = ? WHERE id = ? AND claimed_at IS NULL", now, sessionToken, id)); err != nil {
 			return err
 		}
 		result = types.ClaimResult{Kind: types.ClaimResultStamped}
@@ -309,7 +298,7 @@ func (s *Store) ClaimAgent(ctx context.Context, id, sessionToken string, now int
 
 // ReclaimAgent gives up the agent's claim and its session token.
 func (s *Store) ReclaimAgent(ctx context.Context, id string) error {
-	return s.updateAgentRow(ctx, id, "claimed_at = NULL, session_token = NULL")
+	return s.updateAgentRow(ctx, id, stmt("claimed_at = NULL, session_token = NULL"))
 }
 
 // SetHarness moves an agent onto another harness. The id, name, and pane stay.
@@ -317,7 +306,7 @@ func (s *Store) SetHarness(ctx context.Context, id, harnessID string, now int64)
 	if err := s.EnsureHarness(ctx, harnessID, harnessID, &now); err != nil {
 		return err
 	}
-	return s.updateAgentRow(ctx, id, "harness_id = ?", harnessID)
+	return s.updateAgentRow(ctx, id, stmt("harness_id = ?", harnessID))
 }
 
 // EnsureHarness records a harness, if the store does not hold it yet.
@@ -327,7 +316,7 @@ func (s *Store) EnsureHarness(ctx context.Context, id, name string, enabledAt *i
 
 // ensureHarness records a harness, if the store does not hold it yet.
 func ensureHarness(ctx context.Context, q queryer, id, name string, enabledAt *int64) error {
-	_, err := q.ExecContext(ctx, "INSERT INTO "+HarnessesTable+" ("+HarnessesColumns+") VALUES (?, ?, ?) ON CONFLICT DO NOTHING", id, name, enabledAt)
+	_, err := q.Exec(ctx, stmt("INSERT INTO "+HarnessesTable+" ("+HarnessesColumns+") VALUES (?, ?, ?) ON CONFLICT DO NOTHING", id, name, enabledAt))
 	return err
 }
 
@@ -338,14 +327,14 @@ func (s *Store) EnsurePlexer(ctx context.Context, id, name string, enabledAt *in
 
 // ensurePlexer records a plexer, if the store does not hold it yet.
 func ensurePlexer(ctx context.Context, q queryer, id, name string, enabledAt *int64) error {
-	_, err := q.ExecContext(ctx, "INSERT INTO "+PlexersTable+" ("+PlexersColumns+") VALUES (?, ?, ?) ON CONFLICT DO NOTHING", id, name, enabledAt)
+	_, err := q.Exec(ctx, stmt("INSERT INTO "+PlexersTable+" ("+PlexersColumns+") VALUES (?, ?, ?) ON CONFLICT DO NOTHING", id, name, enabledAt))
 	return err
 }
 
 // EndAgent records an agent's ending and closes the writes still queued for it. An ended agent reads nothing, so a
 // write left open only costs every other agent a turn in the retry loop.
 func (s *Store) EndAgent(ctx context.Context, agentID string, endedAt int64, closedBy *string) error {
-	if _, err := s.db.ExecContext(ctx, "INSERT INTO "+AgentEndingsTable+" ("+AgentEndingsColumns+") VALUES (?, ?, ?)", agentID, endedAt, closedBy); err != nil {
+	if _, err := s.db.Exec(ctx, stmt("INSERT INTO "+AgentEndingsTable+" ("+AgentEndingsColumns+") VALUES (?, ?, ?)", agentID, endedAt, closedBy)); err != nil {
 		return err
 	}
 	if _, err := s.CloseOutboxForTarget(ctx, agentID); err != nil {
@@ -364,9 +353,8 @@ func (s *Store) SetWorktree(ctx context.Context, agent types.HereAgent, worktree
 
 // setWorktree records that an agent runs from a git worktree.
 func setWorktree(ctx context.Context, q queryer, agentID string, worktree types.AgentWorktree) error {
-	_, err := q.ExecContext(ctx, "INSERT INTO "+AgentWorktreesTable+" ("+AgentWorktreesColumns+") VALUES (?, ?, ?, ?, ?)"+
-		" ON CONFLICT (agent_id) DO UPDATE SET path = excluded.path, branch = excluded.branch, base = excluded.base, provider = excluded.provider",
-		agentID, worktree.Path, worktree.Branch, worktree.Base, worktree.Provider)
+	_, err := q.Exec(ctx, stmt("INSERT INTO "+AgentWorktreesTable+" ("+AgentWorktreesColumns+") VALUES (?, ?, ?, ?, ?)"+
+		" ON CONFLICT (agent_id) DO UPDATE SET path = excluded.path, branch = excluded.branch, base = excluded.base, provider = excluded.provider", agentID, worktree.Path, worktree.Branch, worktree.Base, worktree.Provider))
 	return err
 }
 
@@ -381,7 +369,7 @@ func (s *Store) AgentHost(ctx context.Context, agentID string) (types.AgentLocat
 func (s *Store) HostsRunningLiveAgents(ctx context.Context, except orchd.HostId) ([]orchd.HostId, error) {
 	hostIDs, err := queryRows(ctx, s.db, stmt("SELECT DISTINCT "+AgentHostsTable+".host_id FROM "+AgentHostsTable+
 		" LEFT JOIN "+AgentEndingsTable+" ON "+AgentEndingsTable+".agent_id = "+AgentHostsTable+".agent_id"+
-		" WHERE "+AgentHostsTable+".until IS NULL AND "+AgentEndingsTable+".agent_id IS NULL"), func(scan func(dest ...any) error) (orchd.HostId, error) {
+		" WHERE "+AgentHostsTable+".until IS NULL AND "+AgentEndingsTable+".agent_id IS NULL"), func(scan scanRow) (orchd.HostId, error) {
 		var id orchd.HostId
 		err := scan(&id)
 		return id, err
@@ -406,7 +394,7 @@ func (s *Store) SetOrigin(ctx context.Context, agentID string, origin types.Agen
 
 // setOrigin stamps,, the host and agent that asked for this one.
 func setOrigin(ctx context.Context, q queryer, agentID string, origin types.AgentOrigin) error {
-	_, err := q.ExecContext(ctx, "INSERT INTO "+AgentOriginsTable+" ("+AgentOriginsColumns+") VALUES (?, ?, ?)", agentID, origin.AskedBy, origin.Spawner)
+	_, err := q.Exec(ctx, stmt("INSERT INTO "+AgentOriginsTable+" ("+AgentOriginsColumns+") VALUES (?, ?, ?)", agentID, origin.AskedBy, origin.Spawner))
 	return err
 }
 
@@ -433,7 +421,7 @@ type askingHostRow struct {
 // id when this store never learned the name. One read for a whole fleet.
 func (s *Store) AskingHostNames(ctx context.Context) (map[string]string, error) {
 	rows, err := queryRows(ctx, s.db, stmt("SELECT "+AgentOriginsTable+".agent_id, "+AgentOriginsTable+".asked_by_host_id, "+HostsTable+".name FROM "+AgentOriginsTable+
-		" LEFT JOIN "+HostsTable+" ON "+HostsTable+".id = "+AgentOriginsTable+".asked_by_host_id"), func(scan func(dest ...any) error) (askingHostRow, error) {
+		" LEFT JOIN "+HostsTable+" ON "+HostsTable+".id = "+AgentOriginsTable+".asked_by_host_id"), func(scan scanRow) (askingHostRow, error) {
 		var row askingHostRow
 		err := scan(&row.agentID, &row.hostID, &row.name)
 		return row, err
@@ -468,8 +456,8 @@ func (s *Store) SetProject(ctx context.Context, agentID, path string) error {
 
 // setProject records,, the project directory agentID was launched for.
 func setProject(ctx context.Context, q queryer, agentID, path string) error {
-	_, err := q.ExecContext(ctx, "INSERT INTO "+AgentProjectsTable+" ("+AgentProjectsColumns+") VALUES (?, ?)"+
-		" ON CONFLICT (agent_id) DO UPDATE SET path = excluded.path", agentID, path)
+	_, err := q.Exec(ctx, stmt("INSERT INTO "+AgentProjectsTable+" ("+AgentProjectsColumns+") VALUES (?, ?)"+
+		" ON CONFLICT (agent_id) DO UPDATE SET path = excluded.path", agentID, path))
 	return err
 }
 
@@ -483,7 +471,7 @@ func (s *Store) ProjectOf(ctx context.Context, agentID string) (*string, error) 
 // RenameAgent relabels an agent by its immutable id; names are intentionally non-unique. It answers whether the
 // agent was there to rename.
 func (s *Store) RenameAgent(ctx context.Context, agentID, name string) (bool, error) {
-	result, err := s.db.ExecContext(ctx, "UPDATE "+AgentsTable+" SET name = ? WHERE id = ?", name, agentID)
+	result, err := s.db.Exec(ctx, stmt("UPDATE "+AgentsTable+" SET name = ? WHERE id = ?", name, agentID))
 	if err != nil {
 		return false, err
 	}
@@ -504,17 +492,17 @@ func (s *Store) AgentByID(ctx context.Context, id string) (*types.AgentRow, erro
 
 // LiveAgents returns every agent that has not ended, ordered by id.
 func (s *Store) LiveAgents(ctx context.Context) ([]types.AgentRow, error) {
-	return s.agentRowsWhere(ctx, " WHERE "+AgentEndingsTable+".agent_id IS NULL ORDER BY "+AgentsTable+".id")
+	return s.agentRowsWhere(ctx, stmt(" WHERE "+AgentEndingsTable+".agent_id IS NULL ORDER BY "+AgentsTable+".id"))
 }
 
 // PackMembers returns every agent under one root, ended or not, ordered by id.
 func (s *Store) PackMembers(ctx context.Context, rootAgentID string) ([]types.AgentRow, error) {
-	return s.agentRowsWhere(ctx, " WHERE "+AgentsTable+".root_agent_id = ? ORDER BY "+AgentsTable+".id", rootAgentID)
+	return s.agentRowsWhere(ctx, stmt(" WHERE "+AgentsTable+".root_agent_id = ? ORDER BY "+AgentsTable+".id", rootAgentID))
 }
 
 // ChildrenOf returns every agent spawned by one agent, ended or not, ordered by id.
 func (s *Store) ChildrenOf(ctx context.Context, spawnedBy string) ([]types.AgentRow, error) {
-	return s.agentRowsWhere(ctx, " WHERE "+AgentsTable+".spawned_by = ? ORDER BY "+AgentsTable+".id", spawnedBy)
+	return s.agentRowsWhere(ctx, stmt(" WHERE "+AgentsTable+".spawned_by = ? ORDER BY "+AgentsTable+".id", spawnedBy))
 }
 
 // IsLiveAgentIdentity reports whether raw JSON has the shape of a session identity and names an agent that has not
@@ -527,7 +515,7 @@ func (s *Store) IsLiveAgentIdentity(ctx context.Context, raw json.RawMessage) (b
 	if identity.ID == "" || identity.Kind != "session" {
 		return false, nil
 	}
-	live, err := liveAgentID(ctx, s.db, AgentsTable+".id = ?", identity.ID)
+	live, err := liveAgentID(ctx, s.db, stmt(AgentsTable+".id = ?", identity.ID))
 	if err != nil {
 		return false, err
 	}
@@ -536,7 +524,7 @@ func (s *Store) IsLiveAgentIdentity(ctx context.Context, raw json.RawMessage) (b
 
 // AgentIDByProcess returns the live agent registered as this process instance, or nil.
 func (s *Store) AgentIDByProcess(ctx context.Context, process orchd.HostedProcess) (*string, error) {
-	return liveProcessAgentID(ctx, s.db, process, "")
+	return liveProcessAgentID(ctx, s.db, process, statement{})
 }
 
 // LiveProcessPids returns every pid an un-ended agent row runs as now on one host, sorted.
@@ -560,7 +548,7 @@ func (s *Store) LiveProcessPids(ctx context.Context, hostID orchd.HostId) ([]int
 //
 // It is a lookup, and a lookup never creates a store. The caller answers "no store" itself, before it opens one.
 func (s *Store) AgentIDBySessionToken(ctx context.Context, sessionToken string) (*string, error) {
-	return liveAgentID(ctx, s.db, AgentsTable+".session_token = ?", sessionToken)
+	return liveAgentID(ctx, s.db, stmt(AgentsTable+".session_token = ?", sessionToken))
 }
 
 // sessionRegistration is the identity a registering session gets. Repointed is true when the session's process
@@ -609,7 +597,7 @@ func (s *Store) GetOrCreateSessionAgent(ctx context.Context, input types.Session
 		token := input.SessionToken
 		var existingByToken *string
 		if token != nil {
-			existingByToken, err = liveAgentID(ctx, s.db, AgentsTable+".session_token = ?", *token)
+			existingByToken, err = liveAgentID(ctx, s.db, stmt(AgentsTable+".session_token = ?", *token))
 			if err != nil {
 				return err
 			}
@@ -617,9 +605,9 @@ func (s *Store) GetOrCreateSessionAgent(ctx context.Context, input types.Session
 		existing := existingByToken
 		if existing == nil {
 			if token == nil {
-				existing, err = liveProcessAgentID(ctx, s.db, process, "")
+				existing, err = liveProcessAgentID(ctx, s.db, process, statement{})
 			} else {
-				existing, err = liveProcessAgentID(ctx, s.db, process, AgentsTable+".harness_id = ? AND "+AgentsTable+".session_token IS NOT NULL", input.HarnessID)
+				existing, err = liveProcessAgentID(ctx, s.db, process, stmt(AgentsTable+".harness_id = ? AND "+AgentsTable+".session_token IS NOT NULL", input.HarnessID))
 			}
 			if err != nil {
 				return err
@@ -628,11 +616,11 @@ func (s *Store) GetOrCreateSessionAgent(ctx context.Context, input types.Session
 		if existing != nil {
 			id := *existing
 			if token != nil && existingByToken == nil {
-				if _, err := s.db.ExecContext(ctx, "UPDATE "+AgentsTable+" SET label = ?, session_token = ? WHERE id = ?", input.Label, *token, id); err != nil {
+				if _, err := s.db.Exec(ctx, stmt("UPDATE "+AgentsTable+" SET label = ?, session_token = ? WHERE id = ?", input.Label, *token, id)); err != nil {
 					return err
 				}
 				repointed = true
-			} else if _, err := s.db.ExecContext(ctx, "UPDATE "+AgentsTable+" SET label = ? WHERE id = ?", input.Label, id); err != nil {
+			} else if _, err := s.db.Exec(ctx, stmt("UPDATE "+AgentsTable+" SET label = ? WHERE id = ?", input.Label, id)); err != nil {
 				return err
 			}
 			// A session that registers from another host moved there: its host row closes as the next opens, and
@@ -664,7 +652,7 @@ func (s *Store) GetOrCreateSessionAgent(ctx context.Context, input types.Session
 		// An ended agent keeps the token it ran under; the session registering again under it is a new agent, so
 		// the ended one gives the token up.
 		if token != nil {
-			if _, err := s.db.ExecContext(ctx, "UPDATE "+AgentsTable+" SET session_token = NULL WHERE session_token = ?", *token); err != nil {
+			if _, err := s.db.Exec(ctx, stmt("UPDATE "+AgentsTable+" SET session_token = NULL WHERE session_token = ?", *token)); err != nil {
 				return err
 			}
 		}

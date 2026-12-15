@@ -11,7 +11,7 @@ func (s *Store) SetWorker(ctx context.Context, agentID string, now int64) error 
 
 // setWorker records,, that an agent was launched as a worker.
 func setWorker(ctx context.Context, q queryer, agentID string, now int64) error {
-	_, err := q.ExecContext(ctx, "INSERT INTO agent_workers (agent_id, set_at) VALUES (?, ?)", agentID, now)
+	_, err := q.Exec(ctx, stmt("INSERT INTO agent_workers (agent_id, set_at) VALUES (?, ?)", agentID, now))
 	return err
 }
 

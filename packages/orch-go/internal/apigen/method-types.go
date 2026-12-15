@@ -185,11 +185,11 @@ var goTypeName = regexp.MustCompile(`^[A-Z][A-Za-z0-9]*$`)
 // componentType is the type package orchd declares for the component schema called name.
 func componentType(shapes *shapes, components *schema.Value, name string) string {
 	if components.Get(name) == nil {
-		shapes.fail("the document has no component schema %s", name)
+		shapes.fail(fmt.Sprintf("the document has no component schema %s", name))
 		return "json.RawMessage"
 	}
 	if !goTypeName.MatchString(name) {
-		shapes.fail("the component schema %s is not named as a Go type", name)
+		shapes.fail(fmt.Sprintf("the component schema %s is not named as a Go type", name))
 		return "json.RawMessage"
 	}
 	return "orchd." + name

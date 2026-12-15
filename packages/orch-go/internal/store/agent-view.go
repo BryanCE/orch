@@ -117,7 +117,7 @@ type environmentAxis struct {
 
 // satelliteAxis is an axis whose satellite table holds one value per agent. pair returns the agent a
 // row belongs to and the row's value. open limits the axis to the rows with no until.
-func satelliteAxis[T any](key types.EnvironmentAxisKey, table, columns string, open bool, scan func(func(dest ...any) error) (T, error), pair func(T) (string, string)) environmentAxis {
+func satelliteAxis[T any](key types.EnvironmentAxisKey, table, columns string, open bool, scan rowReader[T], pair func(T) (string, string)) environmentAxis {
 	fleetQuery := "SELECT " + columns + " FROM " + table
 	oneQuery := "SELECT " + columns + " FROM " + table + " WHERE agent_id = ?"
 	if open {
@@ -160,8 +160,8 @@ var environmentAxes = []environmentAxis{
 
 // queryRows reads every row of query through q, a store connection or a transaction, each one scanned by
 // scan. Every read of many rows goes through it. No rows is an empty slice, never nil, so it encodes as [].
-func queryRows[T any](ctx context.Context, q queryer, query statement, scan func(scanRow) (T, error)) ([]T, error) {
-	rows, err := q.QueryContext(ctx, query.text, query.args...)
+func queryRows[T any](ctx context.Context, q queryer, query statement, scan rowReader[T]) ([]T, error) {
+	rows, err := q.Query(ctx, query)
 	if err != nil {
 		return nil, err
 	}
@@ -190,7 +190,7 @@ func queryColumn[T any](ctx context.Context, q queryer, query statement) ([]T, e
 // and reports whether the query returned one. Every read of one row goes through it.
 func queryRow[T any](ctx context.Context, q queryer, query statement, scan rowReader[T]) (T, bool, error) {
 	var zero T
-	row, err := scan(q.QueryRowContext(ctx, query.text, query.args...).Scan)
+	row, err := scan(q.QueryRow(ctx, query))
 	if errors.Is(err, sql.ErrNoRows) {
 		return zero, false, nil
 	}
@@ -578,13 +578,11 @@ func (s *Store) readAxes(ctx context.Context) (map[types.EnvironmentAxisKey]map[
 // readLocations returns each agent's open agent_hosts row with its host's identity. agentID narrows
 // the read to one agent. An agent whose host row is missing has no location, as a join would drop it.
 func (s *Store) readLocations(ctx context.Context, agentID *string) (map[string]types.AgentLocationAxes, error) {
-	query := "SELECT " + AgentHostsColumns + " FROM " + AgentHostsTable + " WHERE until IS NULL"
-	var args []any
+	query := stmt("SELECT " + AgentHostsColumns + " FROM " + AgentHostsTable + " WHERE until IS NULL")
 	if agentID != nil {
-		query += " AND agent_id = ?"
-		args = append(args, *agentID)
+		query = query.and(" AND agent_id = ?", *agentID)
 	}
-	rows, err := queryRows(ctx, s.db, stmt(query, args...), ScanAgentHosts)
+	rows, err := queryRows(ctx, s.db, query, ScanAgentHosts)
 	if err != nil {
 		return nil, err
 	}

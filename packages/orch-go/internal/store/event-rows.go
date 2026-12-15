@@ -19,7 +19,7 @@ func (s *Store) NewestEventSeq(ctx context.Context) (int64, error) {
 		return known, nil
 	}
 	var seq sql.NullInt64
-	if err := s.db.QueryRowContext(ctx, "SELECT MAX(seq) FROM events").Scan(&seq); err != nil {
+	if err := s.db.QueryRow(ctx, stmt("SELECT MAX(seq) FROM events"))(&seq); err != nil {
 		return 0, err
 	}
 	if !seq.Valid {
@@ -43,7 +43,7 @@ func (s *Store) AppendEvent(ctx context.Context, ts float64, event types.NotifyE
 	}
 	seq := last + 1
 	if err := s.QueueWrite(ctx, func(ctx context.Context, q queryer) error {
-		_, err := q.ExecContext(ctx, "INSERT INTO events (seq, ts, payload) VALUES (?, ?, ?)", seq, int64(ts), string(payload))
+		_, err := q.Exec(ctx, stmt("INSERT INTO events (seq, ts, payload) VALUES (?, ?, ?)", seq, int64(ts), string(payload)))
 		return err
 	}); err != nil {
 		return types.StoredEvent{}, err
@@ -56,15 +56,12 @@ func (s *Store) AppendEvent(ctx context.Context, ts float64, event types.NotifyE
 
 // SelectEventsSince returns events after seq, oldest first, optionally limited to agents asked to run by origin.
 func (s *Store) SelectEventsSince(ctx context.Context, seq int64, limit int, origin *orchd.HostId) ([]types.StoredEvent, error) {
-	query := "SELECT " + EventsColumns + " FROM events WHERE seq > ?"
-	args := []any{seq}
+	query := stmt("SELECT "+EventsColumns+" FROM events WHERE seq > ?", seq)
 	if origin != nil {
-		query += " AND json_extract(payload, '$.key') IN (SELECT agent_id FROM agent_origins WHERE asked_by_host_id = ?)"
-		args = append(args, string(*origin))
+		query = query.and(" AND json_extract(payload, '$.key') IN (SELECT agent_id FROM agent_origins WHERE asked_by_host_id = ?)", string(*origin))
 	}
-	query += " ORDER BY seq ASC LIMIT ?"
-	args = append(args, limit)
-	rows, err := queryRows(ctx, s.db, stmt(query, args...), ScanEvents)
+	query = query.and(" ORDER BY seq ASC LIMIT ?", limit)
+	rows, err := queryRows(ctx, s.db, query, ScanEvents)
 	if err != nil {
 		return nil, err
 	}
@@ -91,7 +88,7 @@ func (s *Store) OldestEventSeq(ctx context.Context) (*int64, error) {
 
 // DeleteEventsBefore removes events whose timestamp is before cutoff.
 func (s *Store) DeleteEventsBefore(ctx context.Context, cutoff float64) (int64, error) {
-	result, err := s.db.ExecContext(ctx, "DELETE FROM events WHERE ts < ?", cutoff)
+	result, err := s.db.Exec(ctx, stmt("DELETE FROM events WHERE ts < ?", cutoff))
 	if err != nil {
 		return 0, err
 	}

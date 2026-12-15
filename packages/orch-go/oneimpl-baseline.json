@@ -4,7 +4,6 @@
   "internal/commands/status.RefreshController <- internal/commands/status.refreshController",
   "internal/protocol/wire.Schemas <- internal/schema.Document",
   "internal/settings.HeldSettingsStorage <- internal/settings.memoryStorage",
-  "internal/store.rowScanner <- internal/store.failedRow",
   "internal/types.AgentRecords <- internal/presence.storeRecords",
   "internal/types.CompactionRole <- internal/shared.compactionRole",
   "internal/types.EventSubscription <- internal/daemon/client.subscription",

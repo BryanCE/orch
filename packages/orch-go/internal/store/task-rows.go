@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"strings"
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -73,22 +72,7 @@ func (s *Store) taskIDsInState(ctx context.Context, state types.TaskState) ([]st
 	return queryRows(ctx, s.db, stmt("SELECT task_id FROM task_states WHERE state = ?", state), scanValue[string])
 }
 
-func (s *Store) execOne(ctx context.Context, statement string, args []any, refusal string) error {
-	result, err := s.db.ExecContext(ctx, statement, args...)
-	if err != nil {
-		return err
-	}
-	count, err := result.RowsAffected()
-	if err != nil {
-		return err
-	}
-	if count != 1 {
-		return errors.New(refusal)
-	}
-	return nil
-}
-
-func (s *Store) changeUnrunnable(ctx context.Context, statement string, args ...any) error {
+func (s *Store) changeUnrunnable(ctx context.Context, change statement) error {
 	ids, err := s.taskIDsInState(ctx, types.TaskStateUnrunnable)
 	if err != nil {
 		return err
@@ -96,10 +80,8 @@ func (s *Store) changeUnrunnable(ctx context.Context, statement string, args ...
 	if len(ids) == 0 {
 		return errors.New("task is not unrunnable")
 	}
-	for _, id := range ids {
-		args = append(args, id)
-	}
-	return s.execOne(ctx, statement+placeholders(len(ids))+")", args, "task is not unrunnable")
+	list := inList(ids)
+	return execOne(ctx, s.db, change.and(list.text, list.args...), errors.New("task is not unrunnable"))
 }
 
 // EnqueueTask stores a task in the queue.
@@ -117,7 +99,7 @@ func enqueueTask(ctx context.Context, q queryer, input types.NewTask) error {
 	if input.CreatedAt != nil {
 		createdAt = *input.CreatedAt
 	}
-	_, err = q.ExecContext(ctx, "INSERT INTO tasks (id, text, opts, enqueued_by, scope_agent_id, scope_pack_id, scope_space_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", input.Id, input.Text, opts, input.EnqueuedBy, input.ScopeAgentId, input.ScopePackId, input.ScopeSpaceId, createdAt)
+	_, err = q.Exec(ctx, stmt("INSERT INTO tasks (id, text, opts, enqueued_by, scope_agent_id, scope_pack_id, scope_space_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", input.Id, input.Text, opts, input.EnqueuedBy, input.ScopeAgentId, input.ScopePackId, input.ScopeSpaceId, createdAt))
 	return err
 }
 
@@ -129,19 +111,16 @@ type TaskChanges struct {
 
 // UpdateTask changes a queued task owned by its enqueuer.
 func (s *Store) UpdateTask(ctx context.Context, taskID, byAgentID string, changes TaskChanges) error {
-	sets := make([]string, 0, 2)
-	args := make([]any, 0, 4)
+	var sets []statement
 	if changes.Text != nil {
-		sets = append(sets, "text = ?")
-		args = append(args, *changes.Text)
+		sets = append(sets, stmt("text = ?", *changes.Text))
 	}
 	if changes.Opts != nil {
 		opts, err := encodeTaskJSON(changes.Opts)
 		if err != nil {
 			return err
 		}
-		sets = append(sets, "opts = ?")
-		args = append(args, opts)
+		sets = append(sets, stmt("opts = ?", opts))
 	}
 	if len(sets) == 0 {
 		return nil
@@ -153,30 +132,26 @@ func (s *Store) UpdateTask(ctx context.Context, taskID, byAgentID string, change
 	if len(ids) == 0 {
 		return errors.New("task is not editable by this enqueuer")
 	}
-	args = append(args, taskID, byAgentID)
-	query := "UPDATE tasks SET " + strings.Join(sets, ", ") + " WHERE id = ? AND enqueued_by = ? AND id IN (" + placeholders(len(ids)) + ")"
-	for _, id := range ids {
-		args = append(args, id)
-	}
-	return s.execOne(ctx, query, args, "task is not editable by this enqueuer")
+	set := joinStatements(sets, ", ")
+	list := inList(ids)
+	query := stmt("UPDATE tasks SET ").and(set.text, set.args...).and(" WHERE id = ? AND enqueued_by = ? AND id IN ", taskID, byAgentID)
+	return execOne(ctx, s.db, query.and(list.text, list.args...), errors.New("task is not editable by this enqueuer"))
 }
-
-func placeholders(count int) string { return strings.TrimRight(strings.Repeat("?,", count), ",") }
 
 // RescopeTask re-scopes an unrunnable task to a live taker's pack.
 func (s *Store) RescopeTask(ctx context.Context, taskID, packID string) error {
-	return s.changeUnrunnable(ctx, "UPDATE tasks SET scope_agent_id = NULL, scope_pack_id = ?, scope_space_id = NULL WHERE id = ? AND id IN (", packID, taskID)
+	return s.changeUnrunnable(ctx, stmt("UPDATE tasks SET scope_agent_id = NULL, scope_pack_id = ?, scope_space_id = NULL WHERE id = ? AND id IN ", packID, taskID))
 }
 
 // DeleteUnrunnableTask explicitly removes an unrunnable task.
 func (s *Store) DeleteUnrunnableTask(ctx context.Context, taskID string) (bool, error) {
-	err := s.changeUnrunnable(ctx, "DELETE FROM tasks WHERE id = ? AND id IN (", taskID)
+	err := s.changeUnrunnable(ctx, stmt("DELETE FROM tasks WHERE id = ? AND id IN ", taskID))
 	return err == nil, err
 }
 
 // InsertAttempt records a task attempt.
 func (s *Store) InsertAttempt(ctx context.Context, taskID, agentID, dispatchID string, since int64) error {
-	_, err := s.db.ExecContext(ctx, "INSERT INTO task_attempts (task_id, since, agent_id, dispatch_id) VALUES (?, ?, ?, ?)", taskID, since, agentID, dispatchID)
+	_, err := s.db.Exec(ctx, stmt("INSERT INTO task_attempts (task_id, since, agent_id, dispatch_id) VALUES (?, ?, ?, ?)", taskID, since, agentID, dispatchID))
 	return err
 }
 
@@ -188,24 +163,24 @@ type AttemptSettlement struct {
 
 // SettleAttempt closes an open task attempt.
 func (s *Store) SettleAttempt(ctx context.Context, taskID string, since, until int64, outcome types.TaskAttemptOutcome, values AttemptSettlement) error {
-	var resultText any
+	var resultText *string
 	if outcome == types.TaskAttemptOutcomeDone && values.Result != nil {
 		encoded, err := encodeTaskJSON(values.Result)
 		if err != nil {
 			return err
 		}
-		resultText = encoded
+		resultText = &encoded
 	}
-	var storedError any
+	var storedError *string
 	if outcome == types.TaskAttemptOutcomeFailed && values.Error != nil {
-		storedError = *values.Error
+		storedError = values.Error
 	}
-	return s.execOne(ctx, "UPDATE task_attempts SET until = ?, outcome = ?, result = ?, error = ? WHERE task_id = ? AND since = ? AND until IS NULL", []any{until, outcome, resultText, storedError, taskID, since}, "open task attempt not found")
+	return execOne(ctx, s.db, stmt("UPDATE task_attempts SET until = ?, outcome = ?, result = ?, error = ? WHERE task_id = ? AND since = ? AND until IS NULL", until, outcome, resultText, storedError, taskID, since), errors.New("open task attempt not found"))
 }
 
 // InsertCancellation records task cancellation.
 func (s *Store) InsertCancellation(ctx context.Context, taskID, cancelledBy string, cancelledAt int64) error {
-	_, err := s.db.ExecContext(ctx, "INSERT INTO task_cancellations (task_id, cancelled_at, cancelled_by) VALUES (?, ?, ?)", taskID, cancelledAt, cancelledBy)
+	_, err := s.db.Exec(ctx, stmt("INSERT INTO task_cancellations (task_id, cancelled_at, cancelled_by) VALUES (?, ?, ?)", taskID, cancelledAt, cancelledBy))
 	return err
 }
 
@@ -238,29 +213,26 @@ func (s *Store) AgentsInTaskScope(ctx context.Context, taskID string) ([]string,
 	if err != nil || task == nil {
 		return []string{}, err
 	}
-	var query string
-	var args []any
+	var query statement
 	switch {
 	case task.ScopeAgentId != nil:
 		// A direct scope is returned even if no agent row exists.
 		return []string{*task.ScopeAgentId}, nil
 	case task.ScopePackId != nil:
-		query = "SELECT id FROM agents WHERE root_agent_id = ?"
-		args = []any{*task.ScopePackId}
+		query = stmt("SELECT id FROM agents WHERE root_agent_id = ?", *task.ScopePackId)
 	case task.ScopeSpaceId != nil:
-		query = "SELECT DISTINCT agents.id FROM agents INNER JOIN pack_intakes ON pack_intakes.pack_id = agents.root_agent_id WHERE pack_intakes.space_id = ? AND pack_intakes.until IS NULL"
-		args = []any{*task.ScopeSpaceId}
+		query = stmt("SELECT DISTINCT agents.id FROM agents INNER JOIN pack_intakes ON pack_intakes.pack_id = agents.root_agent_id WHERE pack_intakes.space_id = ? AND pack_intakes.until IS NULL", *task.ScopeSpaceId)
 	default:
 		return []string{}, nil
 	}
-	return queryRows(ctx, s.db, stmt(query, args...), scanValue[string])
+	return queryRows(ctx, s.db, query, scanValue[string])
 }
 
 // AllTasks returns tasks with their derived state without creating a missing store.
 func (s *Store) AllTasks(ctx context.Context) ([]taskWithState, error) {
-	rows, err := queryRows(ctx, s.db, stmt("SELECT "+TasksColumns+", task_states.state FROM tasks INNER JOIN task_states ON task_states.task_id = tasks.id ORDER BY tasks.created_at ASC, tasks.id ASC"), func(scan func(dest ...any) error) (taskWithState, error) {
+	rows, err := queryRows(ctx, s.db, stmt("SELECT "+TasksColumns+", task_states.state FROM tasks INNER JOIN task_states ON task_states.task_id = tasks.id ORDER BY tasks.created_at ASC, tasks.id ASC"), func(scan scanRow) (taskWithState, error) {
 		var actual string
-		row, err := ScanTasks(func(dest ...any) error { return scan(append(dest, &actual)...) })
+		row, err := ScanTasks(withColumns(scan, &actual))
 		if err != nil {
 			return taskWithState{}, err
 		}
@@ -289,7 +261,7 @@ type taskWithState struct {
 
 // DeleteSettledTasksBefore removes settled tasks whose settlement clock is older than cutoff.
 func (s *Store) DeleteSettledTasksBefore(ctx context.Context, cutoff int64) (int64, error) {
-	result, err := s.db.ExecContext(ctx, "DELETE FROM tasks WHERE id IN (SELECT tasks.id FROM tasks INNER JOIN task_states ON task_states.task_id = tasks.id LEFT JOIN task_cancellations ON task_cancellations.task_id = tasks.id WHERE task_states.state IN ('done','failed','cancelled') AND COALESCE(task_cancellations.cancelled_at, (SELECT MAX(task_attempts.until) FROM task_attempts WHERE task_attempts.task_id = tasks.id)) < ?)", cutoff)
+	result, err := s.db.Exec(ctx, stmt("DELETE FROM tasks WHERE id IN (SELECT tasks.id FROM tasks INNER JOIN task_states ON task_states.task_id = tasks.id LEFT JOIN task_cancellations ON task_cancellations.task_id = tasks.id WHERE task_states.state IN ('done','failed','cancelled') AND COALESCE(task_cancellations.cancelled_at, (SELECT MAX(task_attempts.until) FROM task_attempts WHERE task_attempts.task_id = tasks.id)) < ?)", cutoff))
 	if err != nil {
 		return 0, err
 	}
@@ -298,13 +270,13 @@ func (s *Store) DeleteSettledTasksBefore(ctx context.Context, cutoff int64) (int
 
 // DeleteSettledTasksOf deletes settled tasks that name a gone agent.
 func (s *Store) DeleteSettledTasksOf(ctx context.Context, agentID string) error {
-	_, err := s.db.ExecContext(ctx, "DELETE FROM tasks WHERE (enqueued_by = ? OR scope_agent_id = ? OR scope_pack_id = ? OR id IN (SELECT task_id FROM task_attempts WHERE agent_id = ?) OR id IN (SELECT task_id FROM task_cancellations WHERE cancelled_by = ?)) AND id IN (SELECT task_id FROM task_states WHERE state IN ('done','failed','cancelled'))", agentID, agentID, agentID, agentID, agentID)
+	_, err := s.db.Exec(ctx, stmt("DELETE FROM tasks WHERE (enqueued_by = ? OR scope_agent_id = ? OR scope_pack_id = ? OR id IN (SELECT task_id FROM task_attempts WHERE agent_id = ?) OR id IN (SELECT task_id FROM task_cancellations WHERE cancelled_by = ?)) AND id IN (SELECT task_id FROM task_states WHERE state IN ('done','failed','cancelled'))", agentID, agentID, agentID, agentID, agentID))
 	return err
 }
 
 // AttemptsOf returns a task's attempts in since order.
 func (s *Store) AttemptsOf(ctx context.Context, taskID string) ([]TaskAttemptRow, error) {
-	return queryRows(ctx, s.db, stmt("SELECT "+TaskAttemptsColumns+" FROM task_attempts WHERE task_id = ? ORDER BY since ASC", taskID), func(scan func(dest ...any) error) (TaskAttemptRow, error) {
+	return queryRows(ctx, s.db, stmt("SELECT "+TaskAttemptsColumns+" FROM task_attempts WHERE task_id = ? ORDER BY since ASC", taskID), func(scan scanRow) (TaskAttemptRow, error) {
 		row, err := ScanTaskAttempts(scan)
 		if err != nil {
 			return TaskAttemptRow{}, err
@@ -317,54 +289,56 @@ func (s *Store) intakeSpaces(ctx context.Context, packID string) ([]string, erro
 	return queryRows(ctx, s.db, stmt("SELECT space_id FROM pack_intakes WHERE pack_id = ? AND until IS NULL", packID), scanValue[string])
 }
 
+// anyOf is the conditions joined with OR, in parentheses. A condition with no text is left out.
+func anyOf(conditions ...statement) statement {
+	var present []statement
+	for _, condition := range conditions {
+		if condition.text != "" {
+			present = append(present, condition)
+		}
+	}
+	joined := joinStatements(present, " OR ")
+	return stmt("(").and(joined.text, joined.args...).and(")")
+}
+
+// spaceScope matches a task scoped to any of spaces. It is empty when there are none.
+func spaceScope(spaces []string) statement {
+	if len(spaces) == 0 {
+		return statement{}
+	}
+	list := inList(spaces)
+	return stmt("scope_space_id IN ").and(list.text, list.args...)
+}
+
 // OpenTasksInScope returns tasks a scope can still take: not cancelled, and queued or failed.
 func (s *Store) OpenTasksInScope(ctx context.Context, query types.ScopeQuery) ([]types.TaskRow, error) {
-	var scopeSQL string
-	var scopeArgs []any
+	var scope statement
 	switch {
 	case query.AgentId != nil:
 		root, _, err := queryRow(ctx, s.db, stmt("SELECT root_agent_id FROM agents WHERE id = ?", *query.AgentId), scanValue[sql.NullString])
 		if err != nil {
 			return nil, err
 		}
-		scopeSQL = "scope_agent_id = ?"
-		scopeArgs = []any{*query.AgentId}
+		scope = stmt("scope_agent_id = ?", *query.AgentId)
 		if root.Valid {
 			spaces, err := s.intakeSpaces(ctx, root.String)
 			if err != nil {
 				return nil, err
 			}
-			scopeSQL = "(" + scopeSQL + " OR scope_pack_id = ?"
-			scopeArgs = append(scopeArgs, root.String)
-			if len(spaces) > 0 {
-				scopeSQL += " OR scope_space_id IN (" + placeholders(len(spaces)) + ")"
-				for _, space := range spaces {
-					scopeArgs = append(scopeArgs, space)
-				}
-			}
-			scopeSQL += ")"
+			scope = anyOf(scope, stmt("scope_pack_id = ?", root.String), spaceScope(spaces))
 		}
 	case query.PackId != nil:
 		spaces, err := s.intakeSpaces(ctx, *query.PackId)
 		if err != nil {
 			return nil, err
 		}
-		scopeSQL = "scope_pack_id = ?"
-		scopeArgs = []any{*query.PackId}
-		if len(spaces) > 0 {
-			scopeSQL = "(" + scopeSQL + " OR scope_space_id IN (" + placeholders(len(spaces)) + ")"
-			scopeSQL += ")"
-			for _, space := range spaces {
-				scopeArgs = append(scopeArgs, space)
-			}
-		}
+		scope = anyOf(stmt("scope_pack_id = ?", *query.PackId), spaceScope(spaces))
 	case query.SpaceId != nil:
-		scopeSQL = "scope_space_id = ?"
-		scopeArgs = []any{*query.SpaceId}
+		scope = stmt("scope_space_id = ?", *query.SpaceId)
 	default:
 		return nil, errors.New("task scope names no agent, pack or space")
 	}
-	candidates, err := queryRows(ctx, s.db, stmt("SELECT "+TasksColumns+" FROM tasks WHERE "+scopeSQL+" AND id NOT IN (SELECT task_id FROM task_cancellations)", scopeArgs...), ScanTasks)
+	candidates, err := queryRows(ctx, s.db, stmt("SELECT "+TasksColumns+" FROM tasks WHERE ").and(scope.text, scope.args...).and(" AND id NOT IN (SELECT task_id FROM task_cancellations)"), ScanTasks)
 	if err != nil {
 		return nil, err
 	}
@@ -387,19 +361,19 @@ func (s *Store) OpenTasksInScope(ctx context.Context, query types.ScopeQuery) ([
 
 // OpenIntake records that a pack has taken a space.
 func (s *Store) OpenIntake(ctx context.Context, packID, spaceID string, since int64) error {
-	_, err := s.db.ExecContext(ctx, "INSERT INTO pack_intakes (pack_id, space_id, since) VALUES (?, ?, ?)", packID, spaceID, since)
+	_, err := s.db.Exec(ctx, stmt("INSERT INTO pack_intakes (pack_id, space_id, since) VALUES (?, ?, ?)", packID, spaceID, since))
 	return err
 }
 
 // CloseIntake records that a pack stopped taking a space.
 func (s *Store) CloseIntake(ctx context.Context, packID, spaceID string, until int64) error {
-	_, err := s.db.ExecContext(ctx, "UPDATE pack_intakes SET until = ? WHERE pack_id = ? AND space_id = ? AND until IS NULL", until, packID, spaceID)
+	_, err := s.db.Exec(ctx, stmt("UPDATE pack_intakes SET until = ? WHERE pack_id = ? AND space_id = ? AND until IS NULL", until, packID, spaceID))
 	return err
 }
 
 // IntakesOf returns a pack's intake history ordered by opening time.
 func (s *Store) IntakesOf(ctx context.Context, packID string) ([]orchd.PackIntake, error) {
-	return queryRows(ctx, s.db, stmt("SELECT "+PackIntakesColumns+" FROM pack_intakes WHERE pack_id = ? ORDER BY since ASC", packID), func(scan func(dest ...any) error) (orchd.PackIntake, error) {
+	return queryRows(ctx, s.db, stmt("SELECT "+PackIntakesColumns+" FROM pack_intakes WHERE pack_id = ? ORDER BY since ASC", packID), func(scan scanRow) (orchd.PackIntake, error) {
 		row, err := ScanPackIntakes(scan)
 		if err != nil {
 			return orchd.PackIntake{}, err

@@ -280,7 +280,7 @@ func (g *valueGen) sectionType(key string, property *schema.Value) string {
 	if name, ok := referenceName(property); ok {
 		node, id = g.global.Get("$defs").Get(name), name
 		if node == nil {
-			g.types.fail("%s names no schema", property.Text("$ref"))
+			g.types.fail(fmt.Sprintf("%s names no schema", property.Text("$ref")))
 			return "json.RawMessage"
 		}
 	}
@@ -305,7 +305,7 @@ func keepAll(string) bool { return true }
 // valueTypeOf is keyed by. section is the key of the section whose defaults the struct holds.
 func (g *valueGen) structOf(name, id, section string, node *schema.Value, keep func(string) bool) string {
 	if g.declared[name] {
-		g.types.fail("two shapes are both named %s", name)
+		g.types.fail(fmt.Sprintf("two shapes are both named %s", name))
 		return name
 	}
 	g.declared[name] = true

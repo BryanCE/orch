@@ -14,10 +14,7 @@ func markReplyResultRaw(spec *openapi3.T) error {
 		return fmt.Errorf("the document has no ReplyLine.result")
 	}
 	result := line.Value.Properties["result"].Value
-	if result.Extensions == nil {
-		result.Extensions = map[string]any{}
-	}
-	result.Extensions["x-go-type"] = "json.RawMessage"
-	result.Extensions["x-go-type-import"] = map[string]any{"path": "encoding/json"}
+	setExtension(&result.Extensions, "x-go-type", "json.RawMessage")
+	setGoImport(&result.Extensions, "encoding/json")
 	return nil
 }

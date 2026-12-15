@@ -23,7 +23,7 @@ type orphanRow struct {
 
 // OpenLeaseRows returns every open lease, ordered by lease id.
 func (s *Store) OpenLeaseRows(ctx context.Context) ([]leaseRow, error) {
-	return queryRows(ctx, s.db, stmt("SELECT agent_id, orch_id FROM "+AgentLeasesTable+" WHERE until IS NULL ORDER BY id ASC"), func(scan func(dest ...any) error) (leaseRow, error) {
+	return queryRows(ctx, s.db, stmt("SELECT agent_id, orch_id FROM "+AgentLeasesTable+" WHERE until IS NULL ORDER BY id ASC"), func(scan scanRow) (leaseRow, error) {
 		var row leaseRow
 		err := scan(&row.AgentID, &row.HolderID)
 		return row, err
@@ -35,8 +35,8 @@ func (s *Store) OpenEnvironmentRows(ctx context.Context) ([]environmentRow, erro
 	return queryRows(ctx, s.db, stmt("SELECT p.agent_id, p.plexer_id, h.handle FROM "+AgentPlexersTable+" p"+
 		" INNER JOIN "+AgentHandlesTable+" h ON h.agent_id = p.agent_id AND h.until IS NULL"+
 		" LEFT JOIN "+AgentEndingsTable+" e ON e.agent_id = p.agent_id"+
-		" WHERE e.agent_id IS NULL ORDER BY p.agent_id ASC"), scanInto(func(row *environmentRow) []any {
-		return []any{&row.AgentID, &row.PlexerID, &row.Handle}
+		" WHERE e.agent_id IS NULL ORDER BY p.agent_id ASC"), scanInto(func(row *environmentRow) cells {
+		return cells{&row.AgentID, &row.PlexerID, &row.Handle}
 	}))
 }
 
@@ -47,8 +47,8 @@ func (s *Store) OpenOrphanRows(ctx context.Context) ([]orphanRow, error) {
 		" INNER JOIN "+AgentProcessesTable+" p ON p.agent_id = a.id AND p.until IS NULL"+
 		" LEFT JOIN "+AgentEndingsTable+" e ON e.agent_id = a.id"+
 		" LEFT JOIN "+AgentLeasesTable+" l ON l.agent_id = a.id AND l.until IS NULL"+
-		" WHERE e.agent_id IS NULL AND l.agent_id IS NULL AND a.spawned_by IS NOT NULL ORDER BY a.id ASC"), scanInto(func(row *orphanRow) []any {
-		return []any{&row.AgentID, &row.SpawnerID}
+		" WHERE e.agent_id IS NULL AND l.agent_id IS NULL AND a.spawned_by IS NOT NULL ORDER BY a.id ASC"), scanInto(func(row *orphanRow) cells {
+		return cells{&row.AgentID, &row.SpawnerID}
 	}))
 }
 

@@ -60,7 +60,8 @@ func sealUnions(spec *openapi3.T, sealed map[string]union) {
 		}
 		ref.Ref = ""
 		ref.Extensions = nil
-		ref.Value = &openapi3.Schema{Extensions: map[string]any{"x-go-type": fieldName(u)}}
+		ref.Value = &openapi3.Schema{}
+		setExtension(&ref.Value.Extensions, "x-go-type", fieldName(u))
 	})
 	for name, u := range sealed {
 		renameKindTags(spec, u)
@@ -76,10 +77,7 @@ func renameKindTags(spec *openapi3.T, u union) {
 	}
 	for _, v := range u.variants {
 		if property := spec.Components.Schemas[v.goType].Value.Properties[u.tag]; property != nil {
-			if property.Extensions == nil {
-				property.Extensions = map[string]any{}
-			}
-			property.Extensions["x-go-name"] = "Tag"
+			setExtension(&property.Extensions, "x-go-name", "Tag")
 		}
 	}
 }

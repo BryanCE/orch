@@ -156,7 +156,7 @@ func migrate(ctx context.Context, db *sql.DB, migrations []Migration) error {
 	if _, err := tx.ExecContext(ctx, "CREATE TABLE IF NOT EXISTS \"__drizzle_migrations\" (\n\t\t\t\tid INTEGER PRIMARY KEY,\n\t\t\t\thash text NOT NULL,\n\t\t\t\tcreated_at numeric,\n\t\t\t\tname text,\n\t\t\t\tapplied_at TEXT\n\t\t\t)"); err != nil {
 		return err
 	}
-	names, err := queryRows(ctx, direct{tx}, stmt("SELECT name FROM `__drizzle_migrations`"), func(scan func(dest ...any) error) (sql.NullString, error) {
+	names, err := queryRows(ctx, direct{tx}, stmt("SELECT name FROM `__drizzle_migrations`"), func(scan scanRow) (sql.NullString, error) {
 		var name sql.NullString
 		err := scan(&name)
 		return name, err
@@ -217,7 +217,7 @@ func LivePresenceHolders(orchDir types.OrchDir, probe processidentity.InstancePr
 		StartToken sql.NullString
 		Kind       string
 	}
-	rows, err := queryRows(context.Background(), direct{db}, stmt("SELECT p.agent_id, h.host_id, p.pid, p.start_token, a.kind FROM agent_processes p JOIN agents a ON a.id = p.agent_id JOIN agent_hosts h ON h.agent_id = p.agent_id AND h.until IS NULL WHERE p.until IS NULL"), func(scan func(dest ...any) error) (presenceRow, error) {
+	rows, err := queryRows(context.Background(), direct{db}, stmt("SELECT p.agent_id, h.host_id, p.pid, p.start_token, a.kind FROM agent_processes p JOIN agents a ON a.id = p.agent_id JOIN agent_hosts h ON h.agent_id = p.agent_id AND h.until IS NULL WHERE p.until IS NULL"), func(scan scanRow) (presenceRow, error) {
 		var row presenceRow
 		err := scan(&row.AgentID, &row.HostID, &row.Pid, &row.StartToken, &row.Kind)
 		return row, err

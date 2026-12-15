@@ -36,7 +36,7 @@ func (s *Store) RecordHome(ctx context.Context, subject types.HomeSubject, plexe
 		return err
 	}
 	table, key := homeTable(subject)
-	_, err := s.db.ExecContext(ctx, fmt.Sprintf("INSERT INTO %s (%s, since, until, plexer_id, handle) VALUES (?, ?, NULL, ?, ?)", table, key), subject.ID, now, plexerID, handle)
+	_, err := s.db.Exec(ctx, stmt(fmt.Sprintf("INSERT INTO %s (%s, since, until, plexer_id, handle) VALUES (?, ?, NULL, ?, ?)", table, key), subject.ID, now, plexerID, handle))
 	return err
 }
 
@@ -44,6 +44,6 @@ func (s *Store) RecordHome(ctx context.Context, subject types.HomeSubject, plexe
 // interval, so a subject whose home is gone must leave no open row behind or the next open is refused.
 func (s *Store) ClearHome(ctx context.Context, subject types.HomeSubject) error {
 	table, key := homeTable(subject)
-	_, err := s.db.ExecContext(ctx, fmt.Sprintf("DELETE FROM %s WHERE %s = ?", table, key), subject.ID)
+	_, err := s.db.Exec(ctx, stmt(fmt.Sprintf("DELETE FROM %s WHERE %s = ?", table, key), subject.ID))
 	return err
 }

@@ -15,7 +15,7 @@ func (s *Store) SetLane(ctx context.Context, agentID string, now int64, lane str
 
 // setLane records,, the lane an agent drains.
 func setLane(ctx context.Context, q queryer, agentID string, now int64, lane string) error {
-	_, err := q.ExecContext(ctx, "INSERT INTO agent_lanes (agent_id, lane, set_at) VALUES (?, ?, ?)", agentID, lane, now)
+	_, err := q.Exec(ctx, stmt("INSERT INTO agent_lanes (agent_id, lane, set_at) VALUES (?, ?, ?)", agentID, lane, now))
 	return err
 }
 

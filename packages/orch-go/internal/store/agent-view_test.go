@@ -121,7 +121,7 @@ func seedAgentView(t *testing.T, s *Store, local orchd.HostIdentity) {
 	far := orchd.HostIdentity{Id: "far-host", Name: "far", Os: orchd.HostOsLinux}
 	exec := func(query string, args ...any) {
 		t.Helper()
-		if _, err := s.db.ExecContext(ctx, query, args...); err != nil {
+		if _, err := s.db.Exec(ctx, stmt(query, args...)); err != nil {
 			t.Fatal(err)
 		}
 	}

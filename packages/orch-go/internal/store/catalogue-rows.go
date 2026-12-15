@@ -17,12 +17,12 @@ func (s *Store) WriteCatalogue(ctx context.Context, command string, entry types.
 	if entry.Stdout == "" {
 		return nil
 	}
-	_, err := s.db.ExecContext(ctx, "INSERT INTO catalogues (command, binary, at, stdout) VALUES (?, ?, ?, ?) ON CONFLICT(command) DO UPDATE SET binary = excluded.binary, at = excluded.at, stdout = excluded.stdout", command, entry.Binary, entry.At, entry.Stdout)
+	_, err := s.db.Exec(ctx, stmt("INSERT INTO catalogues (command, binary, at, stdout) VALUES (?, ?, ?, ?) ON CONFLICT(command) DO UPDATE SET binary = excluded.binary, at = excluded.at, stdout = excluded.stdout", command, entry.Binary, entry.At, entry.Stdout))
 	return err
 }
 
 // ClearCatalogues removes every catalogue.
 func (s *Store) ClearCatalogues(ctx context.Context) error {
-	_, err := s.db.ExecContext(ctx, "DELETE FROM catalogues")
+	_, err := s.db.Exec(ctx, stmt("DELETE FROM catalogues"))
 	return err
 }

@@ -45,19 +45,9 @@ type connection struct {
 	store *Store
 }
 
-// rowScanner is the one row a query returned.
-type rowScanner interface {
-	Scan(dest ...any) error
-}
-
-// failedRow is a row that could not be read, and answers err when it is scanned.
-type failedRow struct{ err error }
-
-func (r failedRow) Scan(...any) error { return r.err }
-
 // target is where a statement made with ctx runs: the unit's transaction, or the database once the queue is
 // drained and no other unit is open.
-func (c *connection) target(ctx context.Context) (querier, error) {
+func (c *connection) target(ctx context.Context) (sqlRunner, error) {
 	if open := c.store.unitOf(ctx); open != nil {
 		if open.isEnded() {
 			return nil, errUnitEnded
@@ -71,53 +61,70 @@ func (c *connection) target(ctx context.Context) (querier, error) {
 	return c.raw, nil
 }
 
-// querier is the statement set that both a *sql.DB and a *sql.Tx have.
-type querier interface {
-	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
-	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
-	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+// queryer is what runs one statement: the store's connection, which joins the unit of work its context
+// carries, or the transaction of one drain of the write queue.
+type queryer interface {
+	Exec(ctx context.Context, query statement) (sql.Result, error)
+	Query(ctx context.Context, query statement) (*sql.Rows, error)
+	QueryRow(ctx context.Context, query statement) scanRow
 }
 
-func (c *connection) QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error) {
+// execOne runs query through q and answers refusal unless exactly one row changed.
+func execOne(ctx context.Context, q queryer, query statement, refusal error) error {
+	result, err := q.Exec(ctx, query)
+	if err != nil {
+		return err
+	}
+	changed, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if changed != 1 {
+		return refusal
+	}
+	return nil
+}
+
+func (c *connection) Query(ctx context.Context, query statement) (*sql.Rows, error) {
 	target, err := c.target(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return target.QueryContext(ctx, query, args...)
+	return target.QueryContext(ctx, query.text, query.args...)
 }
 
-func (c *connection) QueryRowContext(ctx context.Context, query string, args ...any) rowScanner {
+func (c *connection) QueryRow(ctx context.Context, query statement) scanRow {
 	target, err := c.target(ctx)
 	if err != nil {
-		return failedRow{err}
+		return failedScan(err)
 	}
-	return target.QueryRowContext(ctx, query, args...)
+	return target.QueryRowContext(ctx, query.text, query.args...).Scan
 }
 
-func (c *connection) ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error) {
+func (c *connection) Exec(ctx context.Context, query statement) (sql.Result, error) {
 	target, err := c.target(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return target.ExecContext(ctx, query, args...)
+	return target.ExecContext(ctx, query.text, query.args...)
 }
 
 func (c *connection) PingContext(ctx context.Context) error { return c.raw.PingContext(ctx) }
 
 // direct runs statements on a database or transaction with no unit of work in between: a drain's
 // transaction, or the database while it migrates.
-type direct struct{ q querier }
+type direct struct{ q sqlRunner }
 
-func (d direct) ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error) {
-	return d.q.ExecContext(ctx, query, args...)
+func (d direct) Exec(ctx context.Context, query statement) (sql.Result, error) {
+	return d.q.ExecContext(ctx, query.text, query.args...)
 }
 
-func (d direct) QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error) {
-	return d.q.QueryContext(ctx, query, args...)
+func (d direct) Query(ctx context.Context, query statement) (*sql.Rows, error) {
+	return d.q.QueryContext(ctx, query.text, query.args...)
 }
 
-func (d direct) QueryRowContext(ctx context.Context, query string, args ...any) rowScanner {
-	return d.q.QueryRowContext(ctx, query, args...)
+func (d direct) QueryRow(ctx context.Context, query statement) scanRow {
+	return d.q.QueryRowContext(ctx, query.text, query.args...).Scan
 }
 
 // newStore wraps an open database as a Store. writable says whether the store was opened for

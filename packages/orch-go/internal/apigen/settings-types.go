@@ -55,7 +55,7 @@ func referenceIn(root *schema.Value, typeName func(string) string) func(*shapes,
 	return func(shapes *shapes, name string, node *schema.Value) string {
 		target := root.Get("$defs").Get(name)
 		if target == nil {
-			shapes.fail("%s names no schema", node.Text("$ref"))
+			shapes.fail(fmt.Sprintf("%s names no schema", node.Text("$ref")))
 			return "json.RawMessage"
 		}
 		return shapes.typeOf(typeName(name), target)

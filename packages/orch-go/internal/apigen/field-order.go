@@ -41,11 +41,8 @@ func orderFields(written *schema.Value, ref *openapi3.SchemaRef) {
 			if property == nil {
 				continue
 			}
-			if property.Extensions == nil {
-				property.Extensions = map[string]any{}
-			}
 			// oapi-codegen reads the place as the float64 a YAML or JSON number decodes to.
-			property.Extensions[orderExtension] = float64(place)
+			setExtension(&property.Extensions, orderExtension, float64(place))
 			orderFields(properties.Fields[key], property)
 		}
 	}

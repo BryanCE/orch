@@ -23,7 +23,7 @@ func TestHandleReopenFollowsTheReplacedFile(t *testing.T) {
 		}
 	})
 	first := handle.Get()
-	if _, err := first.db.ExecContext(ctx, "CREATE TABLE handle_probe (id INTEGER)"); err != nil {
+	if _, err := first.db.Exec(ctx, stmt("CREATE TABLE handle_probe (id INTEGER)")); err != nil {
 		t.Fatal(err)
 	}
 
@@ -43,7 +43,7 @@ func TestHandleReopenFollowsTheReplacedFile(t *testing.T) {
 		t.Fatal("Get returns the connection to the replaced file")
 	}
 	var count int
-	if err := second.db.QueryRowContext(ctx, "SELECT count(*) FROM sqlite_master WHERE name = 'handle_probe'").Scan(&count); err != nil {
+	if err := second.db.QueryRow(ctx, stmt("SELECT count(*) FROM sqlite_master WHERE name = 'handle_probe'"))(&count); err != nil {
 		t.Fatal(err)
 	}
 	if count != 0 {

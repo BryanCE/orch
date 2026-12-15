@@ -15,7 +15,7 @@ func (s *Store) SetExtension(ctx context.Context, agentID string, now int64, ext
 
 // setExtension records,, the extension an agent runs.
 func setExtension(ctx context.Context, q queryer, agentID string, now int64, extension string) error {
-	_, err := q.ExecContext(ctx, "INSERT INTO agent_extensions (agent_id, extension, set_at) VALUES (?, ?, ?) ON CONFLICT(agent_id) DO UPDATE SET extension = excluded.extension, set_at = excluded.set_at", agentID, extension, now)
+	_, err := q.Exec(ctx, stmt("INSERT INTO agent_extensions (agent_id, extension, set_at) VALUES (?, ?, ?) ON CONFLICT(agent_id) DO UPDATE SET extension = excluded.extension, set_at = excluded.set_at", agentID, extension, now))
 	return err
 }
 

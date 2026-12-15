@@ -25,13 +25,13 @@ func OrchPair(first, second string) (Pair, error) {
 
 // InsertOrchPair records a pair. Pairing two leads again changes nothing.
 func (s *Store) InsertOrchPair(ctx context.Context, pair Pair, now int64) error {
-	_, err := s.db.ExecContext(ctx, "INSERT INTO orch_pairs (low, high, paired_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING", pair.Low, pair.High, now)
+	_, err := s.db.Exec(ctx, stmt("INSERT INTO orch_pairs (low, high, paired_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING", pair.Low, pair.High, now))
 	return err
 }
 
 // DeleteOrchPair removes a pair. False when the two leads were not paired.
 func (s *Store) DeleteOrchPair(ctx context.Context, pair Pair) (bool, error) {
-	result, err := s.db.ExecContext(ctx, "DELETE FROM orch_pairs WHERE low = ? AND high = ?", pair.Low, pair.High)
+	result, err := s.db.Exec(ctx, stmt("DELETE FROM orch_pairs WHERE low = ? AND high = ?", pair.Low, pair.High))
 	if err != nil {
 		return false, err
 	}

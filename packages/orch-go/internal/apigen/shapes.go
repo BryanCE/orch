@@ -1,6 +1,7 @@
 package apigen
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 
@@ -48,9 +49,9 @@ func newShapes(rules shapeRules) *shapes {
 	return &shapes{rules: rules, declared: map[string]bool{}, named: map[string]string{}, resolving: map[string]bool{}}
 }
 
-func (t *shapes) fail(format string, args ...any) {
+func (t *shapes) fail(message string) {
 	if t.err == nil {
-		t.err = fmt.Errorf(format, args...)
+		t.err = errors.New(message)
 	}
 }
 
@@ -74,7 +75,7 @@ func (t *shapes) structOf(name string, node *schema.Value) string {
 		return ""
 	}
 	if t.declared[name] {
-		t.fail("two shapes are both named %s", name)
+		t.fail(fmt.Sprintf("two shapes are both named %s", name))
 		return name
 	}
 	t.declared[name] = true
@@ -145,7 +146,7 @@ func (t *shapes) typeOf(name string, node *schema.Value) string {
 			return made
 		}
 		if t.resolving[reference] {
-			t.fail("%s refers to itself", reference)
+			t.fail(fmt.Sprintf("%s refers to itself", reference))
 			return "json.RawMessage"
 		}
 		t.resolving[reference] = true

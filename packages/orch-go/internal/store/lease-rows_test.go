@@ -111,7 +111,7 @@ func seedLeaseRows(t *testing.T, s *Store) {
 	}
 	exec := func(query string, args ...any) {
 		t.Helper()
-		_, err := s.db.ExecContext(ctx, query, args...)
+		_, err := s.db.Exec(ctx, stmt(query, args...))
 		must(err)
 	}
 	// agent-rows.go owns harnesses and agents.

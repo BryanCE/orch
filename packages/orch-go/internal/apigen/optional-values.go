@@ -20,10 +20,7 @@ func markOptionalStrings(spec *openapi3.T) error {
 			if slices.Contains(node.Required, key) || !isPlainString(spec, property) {
 				continue
 			}
-			if property.Extensions == nil {
-				property.Extensions = map[string]any{}
-			}
-			property.Extensions["x-go-type-skip-optional-pointer"] = true
+			setExtension(&property.Extensions, "x-go-type-skip-optional-pointer", true)
 		}
 		return nil
 	})

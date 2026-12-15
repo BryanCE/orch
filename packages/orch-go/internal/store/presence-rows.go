@@ -6,7 +6,7 @@ import "context"
 // by cascade. A row another row still points at refuses the delete, and sqlite says so in its foreign key
 // failure.
 func (s *Store) DeleteAgentRow(ctx context.Context, agentID string) error {
-	_, err := s.db.ExecContext(ctx, "DELETE FROM agents WHERE id = ?", agentID)
+	_, err := s.db.Exec(ctx, stmt("DELETE FROM agents WHERE id = ?", agentID))
 	return err
 }
 

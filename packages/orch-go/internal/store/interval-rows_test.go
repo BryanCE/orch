@@ -108,7 +108,7 @@ func seedIntervalRows(t *testing.T, s *Store, local orchd.HostIdentity) {
 	}
 	exec := func(query string, args ...any) {
 		t.Helper()
-		_, err := s.db.ExecContext(ctx, query, args...)
+		_, err := s.db.Exec(ctx, stmt(query, args...))
 		must(err)
 	}
 	// agent-rows.go owns harnesses, plexers, agents and their hosts.

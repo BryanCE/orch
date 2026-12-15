@@ -40,12 +40,9 @@ const jsonValueRef = "#/components/schemas/JsonValue"
 func markPatch(where string, property *openapi3.SchemaRef) error {
 	if property.Ref == jsonValueRef {
 		// Any JSON value admits null itself, so an optional one has three states: left out, null, a value.
-		if property.Extensions == nil {
-			property.Extensions = map[string]any{}
-		}
-		property.Extensions["x-go-type"] = "Patch[JsonValue]"
-		property.Extensions["x-go-type-skip-optional-pointer"] = true
-		property.Extensions["x-omitzero"] = true
+		setExtension(&property.Extensions, "x-go-type", "Patch[JsonValue]")
+		setExtension(&property.Extensions, "x-go-type-skip-optional-pointer", true)
+		setExtension(&property.Extensions, "x-omitzero", true)
 		return nil
 	}
 	alternative, nullable := nullableAlternative(property)
@@ -60,12 +57,9 @@ func markPatch(where string, property *openapi3.SchemaRef) error {
 		return fmt.Errorf("%s is optional and nullable, so it is written as a Patch, but its non-null value is not a string, number, integer, boolean, a component reference or an array of those, so it has no Go type name. The TypeScript shape must name it with .meta({ id })", where)
 	}
 	node := property.Value
-	if node.Extensions == nil {
-		node.Extensions = map[string]any{}
-	}
-	node.Extensions["x-go-type"] = "Patch[" + goType + "]"
-	node.Extensions["x-go-type-skip-optional-pointer"] = true
-	node.Extensions["x-omitzero"] = true
+	setExtension(&node.Extensions, "x-go-type", "Patch["+goType+"]")
+	setExtension(&node.Extensions, "x-go-type-skip-optional-pointer", true)
+	setExtension(&node.Extensions, "x-omitzero", true)
 	return nil
 }
 

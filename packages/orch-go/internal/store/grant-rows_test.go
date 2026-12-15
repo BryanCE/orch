@@ -56,7 +56,7 @@ func compareGrantCalls(t *testing.T, s *Store, calls []parity.Call) {
 	for _, call := range calls {
 		switch call.Fn {
 		case "write:recordGrantRequest":
-			rows, err := s.db.QueryContext(ctx, "SELECT "+GrantRequestsColumns+" FROM grant_requests")
+			rows, err := s.db.Query(ctx, stmt("SELECT "+GrantRequestsColumns+" FROM grant_requests"))
 			if err != nil {
 				t.Fatal(err)
 			}

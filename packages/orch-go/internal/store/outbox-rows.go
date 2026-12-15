@@ -41,7 +41,7 @@ func (s *Store) InsertOutboxMessage(ctx context.Context, message types.OutboxMes
 		createdAt = *message.CreatedAt
 	}
 	if err := s.QueueWrite(ctx, func(ctx context.Context, q queryer) error {
-		_, err := q.ExecContext(ctx, "INSERT INTO outbox (id, target, payload, state, created_at, next_attempt_at) VALUES (?, ?, ?, 'pending', ?, 0)", message.ID, message.Target, string(payload), createdAt)
+		_, err := q.Exec(ctx, stmt("INSERT INTO outbox (id, target, payload, state, created_at, next_attempt_at) VALUES (?, ?, ?, 'pending', ?, 0)", message.ID, message.Target, string(payload), createdAt))
 		return err
 	}); err != nil {
 		return err
@@ -51,7 +51,7 @@ func (s *Store) InsertOutboxMessage(ctx context.Context, message types.OutboxMes
 
 // SelectPendingOutbox returns open messages whose retry time has arrived, oldest first.
 func (s *Store) SelectPendingOutbox(ctx context.Context, now float64) ([]types.OutboxMessage, error) {
-	return s.selectOutbox(ctx, "SELECT "+OutboxColumns+" FROM outbox WHERE state IN ('pending', 'awaiting') AND next_attempt_at <= ? ORDER BY created_at ASC", now)
+	return s.selectOutbox(ctx, stmt("SELECT "+OutboxColumns+" FROM outbox WHERE state IN ('pending', 'awaiting') AND next_attempt_at <= ? ORDER BY created_at ASC", now))
 }
 
 // SelectNextOutboxAttempt returns the earliest retry time among open writes that are not yet due. The
@@ -62,13 +62,13 @@ func (s *Store) SelectNextOutboxAttempt(ctx context.Context, now float64) (float
 
 // SelectOpenOutboxForTarget returns every open write for a target, including rows waiting past their retry time.
 func (s *Store) SelectOpenOutboxForTarget(ctx context.Context, target string) ([]types.OutboxMessage, error) {
-	return s.selectOutbox(ctx, "SELECT "+OutboxColumns+" FROM outbox WHERE target = ? AND state IN ('pending', 'awaiting') ORDER BY created_at ASC", target)
+	return s.selectOutbox(ctx, stmt("SELECT "+OutboxColumns+" FROM outbox WHERE target = ? AND state IN ('pending', 'awaiting') ORDER BY created_at ASC", target))
 }
 
 // SelectOutboxByIDPrefix returns every write whose id starts with the given prefix.
 func (s *Store) SelectOutboxByIDPrefix(ctx context.Context, prefix string) ([]types.OutboxMessage, error) {
 	length := len(utf16.Encode([]rune(prefix)))
-	return s.selectOutbox(ctx, "SELECT "+OutboxColumns+" FROM outbox WHERE substr(id, 1, ?) = ?", length, prefix)
+	return s.selectOutbox(ctx, stmt("SELECT "+OutboxColumns+" FROM outbox WHERE substr(id, 1, ?) = ?", length, prefix))
 }
 
 // SelectOpenOutboxTargets returns every target that still has an open write, once each.
@@ -107,13 +107,13 @@ func (s *Store) OutboxMessageOpen(ctx context.Context, id string) (bool, error) 
 }
 
 func (s *Store) settleOutbox(ctx context.Context, id, state string) error {
-	_, err := s.db.ExecContext(ctx, "UPDATE outbox SET state = ? WHERE id = ? AND state IN ('pending', 'awaiting')", state, id)
+	_, err := s.db.Exec(ctx, stmt("UPDATE outbox SET state = ? WHERE id = ? AND state IN ('pending', 'awaiting')", state, id))
 	return err
 }
 
 // MarkOutboxAwaiting records that a channel took the write and an ack is expected.
 func (s *Store) MarkOutboxAwaiting(ctx context.Context, id string) error {
-	_, err := s.db.ExecContext(ctx, "UPDATE outbox SET state = 'awaiting' WHERE id = ? AND state = 'pending'", id)
+	_, err := s.db.Exec(ctx, stmt("UPDATE outbox SET state = 'awaiting' WHERE id = ? AND state = 'pending'", id))
 	return err
 }
 
@@ -129,7 +129,7 @@ func (s *Store) MarkOutboxUndeliverable(ctx context.Context, id string) error {
 
 // CloseOutboxForTarget closes every open write to an agent that has ended, answering with how many.
 func (s *Store) CloseOutboxForTarget(ctx context.Context, target string) (int64, error) {
-	result, err := s.db.ExecContext(ctx, "UPDATE outbox SET state = 'undeliverable' WHERE target = ? AND state IN ('pending', 'awaiting')", target)
+	result, err := s.db.Exec(ctx, stmt("UPDATE outbox SET state = 'undeliverable' WHERE target = ? AND state IN ('pending', 'awaiting')", target))
 	if err != nil {
 		return 0, err
 	}
@@ -142,19 +142,19 @@ func (s *Store) BumpOutboxAttempt(ctx context.Context, id string, nextAttemptAt 
 	if err != nil || !found {
 		return err
 	}
-	_, err = s.db.ExecContext(ctx, "UPDATE outbox SET attempts = ?, next_attempt_at = ? WHERE id = ? AND state IN ('pending', 'awaiting')", attempts+1, nextAttemptAt, id)
+	_, err = s.db.Exec(ctx, stmt("UPDATE outbox SET attempts = ?, next_attempt_at = ? WHERE id = ? AND state IN ('pending', 'awaiting')", attempts+1, nextAttemptAt, id))
 	return err
 }
 
 // DeleteDeliveredBefore removes settled writes created before cutoff.
 func (s *Store) DeleteDeliveredBefore(ctx context.Context, cutoff float64) (int64, error) {
-	result, err := s.db.ExecContext(ctx, "DELETE FROM outbox WHERE state IN ('delivered', 'undeliverable') AND created_at < ?", cutoff)
+	result, err := s.db.Exec(ctx, stmt("DELETE FROM outbox WHERE state IN ('delivered', 'undeliverable') AND created_at < ?", cutoff))
 	if err != nil {
 		return 0, err
 	}
 	return result.RowsAffected()
 }
 
-func (s *Store) selectOutbox(ctx context.Context, query string, args ...any) ([]types.OutboxMessage, error) {
-	return queryRecords(ctx, s.db, stmt(query, args...), ScanOutbox, outboxMessage)
+func (s *Store) selectOutbox(ctx context.Context, query statement) ([]types.OutboxMessage, error) {
+	return queryRecords(ctx, s.db, query, ScanOutbox, outboxMessage)
 }

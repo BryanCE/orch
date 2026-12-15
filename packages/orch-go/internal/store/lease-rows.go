@@ -2,19 +2,10 @@ package store
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
-
-// queryer is what runs one statement: the store's connection, which joins the unit of work its context
-// carries, or the transaction of one drain of the write queue.
-type queryer interface {
-	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
-	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
-	QueryRowContext(ctx context.Context, query string, args ...any) rowScanner
-}
 
 // writeAgent runs body in one transaction, then refreshes the agent that body changed.
 func (s *Store) writeAgent(ctx context.Context, agentID string, body func(ctx context.Context) error) error {
@@ -75,7 +66,7 @@ func openLeaseID(ctx context.Context, q queryer, agentID string) (*int64, error)
 // insertLease opens a lease for orchID on agentID since the instant given, and answers its id.
 func insertLease(ctx context.Context, tx queryer, agentID, orchID string, since int64) (int64, error) {
 	var id int64
-	err := tx.QueryRowContext(ctx, "INSERT INTO "+AgentLeasesTable+" (agent_id, orch_id, since) VALUES (?, ?, ?) RETURNING id", agentID, orchID, since).Scan(&id)
+	err := tx.QueryRow(ctx, stmt("INSERT INTO "+AgentLeasesTable+" (agent_id, orch_id, since) VALUES (?, ?, ?) RETURNING id", agentID, orchID, since))(&id)
 	return id, err
 }
 
@@ -92,27 +83,15 @@ func closeLease(ctx context.Context, tx queryer, agentID string, orchID *string,
 			return errors.New("stale_fence")
 		}
 	}
-	query := "UPDATE " + AgentLeasesTable + " SET until = ?, release_reason = ? WHERE agent_id = ? AND until IS NULL"
-	args := []any{until, string(reason), agentID}
+	query := stmt("UPDATE "+AgentLeasesTable+" SET until = ?, release_reason = ? WHERE agent_id = ? AND until IS NULL", until, string(reason), agentID)
 	if orchID != nil {
-		query += " AND orch_id = ?"
-		args = append(args, *orchID)
+		query = query.and(" AND orch_id = ?", *orchID)
 	}
-	result, err := tx.ExecContext(ctx, query, args...)
-	if err != nil {
-		return err
+	refusal := errors.New("lease_holder")
+	if orchID == nil {
+		refusal = errors.New("no_lease")
 	}
-	changed, err := result.RowsAffected()
-	if err != nil {
-		return err
-	}
-	if changed != 1 {
-		if orchID == nil {
-			return errors.New("no_lease")
-		}
-		return errors.New("lease_holder")
-	}
-	return nil
+	return execOne(ctx, tx, query, refusal)
 }
 
 // OpenLeaseID returns the fencing token of the open lease on agentID, or nil when the agent is unleased.

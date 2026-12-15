@@ -249,8 +249,9 @@ func describeBackendEnvironments(ctx context.Context, backends *registry.Registr
 func boolPointer(value bool) *bool { return &value }
 
 // offered reports whether a role accessor answered a role the backend offers.
-func offered[Role any](role *Role) bool {
-	return role != nil && any(*role) != nil
+func offered[Role comparable](role *Role) bool {
+	var none Role
+	return role != nil && *role != none
 }
 
 // backendRoles names the roles a backend offers, in report order.

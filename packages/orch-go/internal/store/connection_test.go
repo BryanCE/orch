@@ -43,7 +43,7 @@ func scriptSnapshot(t *testing.T, dir string) ([]json.RawMessage, []migrationRec
 
 func goSnapshot(t *testing.T, s *Store) ([]json.RawMessage, []migrationRecord) {
 	t.Helper()
-	rows, err := s.db.QueryContext(context.Background(), "SELECT type, name, tbl_name, sql FROM sqlite_master ORDER BY type, name")
+	rows, err := s.db.Query(context.Background(), stmt("SELECT type, name, tbl_name, sql FROM sqlite_master ORDER BY type, name"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +68,7 @@ func goSnapshot(t *testing.T, s *Store) ([]json.RawMessage, []migrationRecord) {
 	if err := rows.Close(); err != nil {
 		t.Fatal(err)
 	}
-	rows, err = s.db.QueryContext(context.Background(), "SELECT id, hash, created_at, name, applied_at FROM __drizzle_migrations ORDER BY id")
+	rows, err = s.db.Query(context.Background(), stmt("SELECT id, hash, created_at, name, applied_at FROM __drizzle_migrations ORDER BY id"))
 	if err != nil {
 		t.Fatal(err)
 	}

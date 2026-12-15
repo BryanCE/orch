@@ -2,7 +2,6 @@ package store
 
 import (
 	"context"
-	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 )
@@ -23,11 +22,8 @@ func (s *Store) SelectCommandLocks(ctx context.Context, patterns []string) ([]Co
 	if len(patterns) == 0 {
 		return []CommandLockRow{}, nil
 	}
-	query := stmt("SELECT "+CommandLocksColumns+" FROM command_locks WHERE pattern IN ("+strings.TrimRight(strings.Repeat("?,", len(patterns)), ",")+")")
-	for _, pattern := range patterns {
-		query = query.and("", pattern)
-	}
-	return s.selectCommandLockRows(ctx, query)
+	list := inList(patterns)
+	return s.selectCommandLockRows(ctx, stmt("SELECT "+CommandLocksColumns+" FROM command_locks WHERE pattern IN ").and(list.text, list.args...))
 }
 
 // SelectAllCommandLocks returns every held row, whoever holds it.
@@ -52,16 +48,13 @@ func (s *Store) selectCommandLockRows(ctx context.Context, query statement) ([]C
 func (s *Store) TakeCommandLocks(ctx context.Context, held []CommandLockRow, stale []string) error {
 	return s.Atomically(ctx, func(ctx context.Context) error {
 		if len(stale) > 0 {
-			args := make([]any, len(stale))
-			for i, pattern := range stale {
-				args[i] = pattern
-			}
-			if _, err := s.db.ExecContext(ctx, "DELETE FROM command_locks WHERE pattern IN ("+strings.TrimRight(strings.Repeat("?,", len(stale)), ",")+")", args...); err != nil {
+			in := inList(stale)
+			if _, err := s.db.Exec(ctx, stmt("DELETE FROM command_locks WHERE pattern IN "+in.text, in.args...)); err != nil {
 				return err
 			}
 		}
 		for _, row := range held {
-			if _, err := s.db.ExecContext(ctx, "INSERT INTO command_locks (pattern, host_id, pid, start_token, agent_id, command, acquired_at) VALUES (?, ?, ?, ?, ?, ?, ?)", row.Pattern, row.HostID, row.Pid, row.StartToken, row.AgentID, row.Command, row.AcquiredAt); err != nil {
+			if _, err := s.db.Exec(ctx, stmt("INSERT INTO command_locks (pattern, host_id, pid, start_token, agent_id, command, acquired_at) VALUES (?, ?, ?, ?, ?, ?, ?)", row.Pattern, row.HostID, row.Pid, row.StartToken, row.AgentID, row.Command, row.AcquiredAt)); err != nil {
 				return err
 			}
 		}
@@ -72,20 +65,18 @@ func (s *Store) TakeCommandLocks(ctx context.Context, held []CommandLockRow, sta
 // ReleaseCommandLocks drops every pattern one `orch lock` process instance holds, and returns the patterns
 // dropped. It reads and deletes them in one transaction.
 func (s *Store) ReleaseCommandLocks(ctx context.Context, process orchd.HostedProcess) ([]string, error) {
-	where := "host_id = ? AND pid = ? AND start_token IS NULL"
-	args := []any{process.Host, process.Pid}
+	holder := stmt("host_id = ? AND pid = ? AND start_token IS NULL", process.Host, process.Pid)
 	if process.StartToken != nil {
-		where = "host_id = ? AND pid = ? AND start_token = ?"
-		args = append(args, *process.StartToken)
+		holder = stmt("host_id = ? AND pid = ? AND start_token = ?", process.Host, process.Pid, *process.StartToken)
 	}
 	var patterns []string
 	err := s.Atomically(ctx, func(ctx context.Context) error {
 		var err error
-		patterns, err = queryColumn[string](ctx, s.db, stmt("SELECT pattern FROM command_locks WHERE "+where, args...))
+		patterns, err = queryColumn[string](ctx, s.db, stmt("SELECT pattern FROM command_locks WHERE ").and(holder.text, holder.args...))
 		if err != nil {
 			return err
 		}
-		_, err = s.db.ExecContext(ctx, "DELETE FROM command_locks WHERE "+where, args...)
+		_, err = s.db.Exec(ctx, stmt("DELETE FROM command_locks WHERE "+holder.text, holder.args...))
 		return err
 	})
 	if err != nil {

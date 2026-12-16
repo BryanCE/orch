@@ -27,73 +27,83 @@ func CreateEditorState(settings []types.EditorSetting) types.BrowsingState {
 func EditorReducer(state types.EditorState, action types.EditorAction) types.EditorState {
 	switch action.Type {
 	case "move":
-		if state.Mode != "browsing" || len(state.Settings) == 0 {
-			return state
-		}
-		delta := int64(-1)
-		if action.Direction == "down" {
-			delta = 1
-		}
-		next := state.FocusedIndex + delta
-		if next < 0 {
-			next = 0
-		} else if next >= int64(len(state.Settings)) {
-			next = int64(len(state.Settings) - 1)
-		}
-		state.FocusedIndex = next
-		state.Reason = orchd.Optional[string]{}
-		return state
+		return moveFocus(state, action.Direction)
 	case "open":
-		if state.Mode != "browsing" {
-			return state
-		}
-		if state.FocusedIndex < 0 || state.FocusedIndex >= int64(len(state.Settings)) {
-			state.Reason = orchd.Some("No settings available")
-			return state
-		}
-		focused := state.Settings[state.FocusedIndex]
-		if focused.Spec.Write == nil {
-			state.Reason = orchd.Some(focused.Spec.Key + " is read-only")
-			return state
-		}
-		return types.EditorState{Mode: "editing", Settings: state.Settings, FocusedIndex: state.FocusedIndex, Focused: &focused, Draft: focused.Value, PendingWrites: state.PendingWrites}
+		return openFocused(state)
 	case "cancel":
 		if state.Mode != "editing" {
 			return state
 		}
 		return types.EditorState{Mode: "browsing", Settings: state.Settings, FocusedIndex: state.FocusedIndex, PendingWrites: state.PendingWrites}
 	case "commit":
-		if state.Mode != "editing" || state.Focused == nil {
-			return state
-		}
-		committed, reason := committedValue(state.Focused.Spec.Type, action.Value)
-		if reason != "" {
-			state.Reason = orchd.Some(reason)
-			return state
-		}
-		updated := *state.Focused
-		updated.Value = committed
-		settings := append([]types.EditorSetting(nil), state.Settings...)
-		if state.FocusedIndex >= 0 && state.FocusedIndex < int64(len(settings)) {
-			settings[state.FocusedIndex] = updated
-		}
-		writes := append([]types.PendingWrite(nil), state.PendingWrites...)
-		nextWrite := types.PendingWrite{Key: state.Focused.Spec.Key, Value: committed}
-		found := false
-		for i := range writes {
-			if writes[i].Key == nextWrite.Key {
-				writes[i] = nextWrite
-				found = true
-				break
-			}
-		}
-		if !found {
-			writes = append(writes, nextWrite)
-		}
-		return types.EditorState{Mode: "browsing", Settings: settings, FocusedIndex: state.FocusedIndex, PendingWrites: writes}
+		return commitDraft(state, action.Value)
 	default:
 		return state
 	}
+}
+
+// moveFocus moves the browsing focus one setting up or down, stopping at either end.
+func moveFocus(state types.EditorState, direction string) types.EditorState {
+	if state.Mode != "browsing" || len(state.Settings) == 0 {
+		return state
+	}
+	delta := int64(-1)
+	if direction == "down" {
+		delta = 1
+	}
+	state.FocusedIndex = min(max(state.FocusedIndex+delta, 0), int64(len(state.Settings)-1))
+	state.Reason = orchd.Optional[string]{}
+	return state
+}
+
+// openFocused starts editing the focused setting, or says why it cannot.
+func openFocused(state types.EditorState) types.EditorState {
+	if state.Mode != "browsing" {
+		return state
+	}
+	if state.FocusedIndex < 0 || state.FocusedIndex >= int64(len(state.Settings)) {
+		state.Reason = orchd.Some("No settings available")
+		return state
+	}
+	focused := state.Settings[state.FocusedIndex]
+	if focused.Spec.Write == nil {
+		state.Reason = orchd.Some(focused.Spec.Key + " is read-only")
+		return state
+	}
+	return types.EditorState{Mode: "editing", Settings: state.Settings, FocusedIndex: state.FocusedIndex, Focused: &focused, Draft: focused.Value, PendingWrites: state.PendingWrites}
+}
+
+// commitDraft takes the edited value into the settings and the pending writes, and goes back to
+// browsing; a value the kind refuses keeps editing with the reason.
+func commitDraft(state types.EditorState, raw []byte) types.EditorState {
+	if state.Mode != "editing" || state.Focused == nil {
+		return state
+	}
+	committed, reason := committedValue(state.Focused.Spec.Type, raw)
+	if reason != "" {
+		state.Reason = orchd.Some(reason)
+		return state
+	}
+	updated := *state.Focused
+	updated.Value = committed
+	settings := append([]types.EditorSetting(nil), state.Settings...)
+	if state.FocusedIndex >= 0 && state.FocusedIndex < int64(len(settings)) {
+		settings[state.FocusedIndex] = updated
+	}
+	writes := withPendingWrite(state.PendingWrites, types.PendingWrite{Key: state.Focused.Spec.Key, Value: committed})
+	return types.EditorState{Mode: "browsing", Settings: settings, FocusedIndex: state.FocusedIndex, PendingWrites: writes}
+}
+
+// withPendingWrite is a copy of writes with next replacing the write to the same key, or added.
+func withPendingWrite(writes []types.PendingWrite, next types.PendingWrite) []types.PendingWrite {
+	copied := append([]types.PendingWrite(nil), writes...)
+	for i := range copied {
+		if copied[i].Key == next.Key {
+			copied[i] = next
+			return copied
+		}
+	}
+	return append(copied, next)
 }
 
 // committedValue reads the JSON an action commits as a value of the kind, or says why the kind refuses it.

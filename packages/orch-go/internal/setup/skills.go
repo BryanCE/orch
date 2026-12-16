@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
@@ -29,10 +30,7 @@ type SkillRoots struct {
 // ResolveSkillRoot expands a configured skill root against the user's home directory.
 func ResolveSkillRoot(getenv func(string) string, root string) string {
 	expanded := shared.ExpandHome(getenv, root)
-	if filepath.IsAbs(expanded) {
-		return filepath.Clean(expanded)
-	}
-	return filepath.Clean(filepath.Join(shared.HomeDir(getenv), expanded))
+	return js.ResolvePath(shared.HomeDir(getenv), expanded)
 }
 
 // PackagedSkillNames returns the packaged skill directory names in sorted order.
@@ -139,7 +137,7 @@ func InstallSkills(getenv func(string) string, roots SkillRoots, files fs.FS) ([
 			if err := os.RemoveAll(destination); err != nil {
 				return nil, err
 			}
-			if err := os.Symlink(stored, destination); err != nil {
+			if err := util.LinkDir(stored, destination); err != nil {
 				return nil, err
 			}
 			placements = append(placements, skillPlacement{Path: destination, Target: stored})

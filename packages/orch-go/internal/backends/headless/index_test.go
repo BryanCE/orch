@@ -166,8 +166,8 @@ func TestLaunchStartsADetachedProcess(t *testing.T) {
 	b := NewHeadlessBackend(nil, func(error) {})
 	ctx := context.Background()
 	dir := t.TempDir()
-	adapter := types.AgentAdapter{Id: "pi", Harness: fakeHarness{headless: []string{"sleep", "30"}}}
-	launched, err := b.launch(ctx, adapter, types.BackendSpawnOpts{OrchDir: types.OrchDir(dir), Key: orchd.Some("agent-1"), Prompt: orchd.Some("go"), Project: dir})
+	adapter := types.AgentAdapter{Id: "pi", Harness: fakeHarness{headless: []string{os.Args[0], "-test.run=^TestHeadlessProcessHelper$"}}}
+	launched, err := b.launch(ctx, adapter, types.BackendSpawnOpts{OrchDir: types.OrchDir(dir), Key: orchd.Some("agent-1"), Prompt: orchd.Some("go"), Project: dir, Env: map[string]string{"ORCH_HEADLESS_PROCESS_HELPER": "1"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -184,6 +184,12 @@ func TestLaunchStartsADetachedProcess(t *testing.T) {
 	}
 	if _, err := os.Stat(LogPathOf(dir, "agent-1")); err != nil {
 		t.Fatalf("the agent's log was not made: %v", err)
+	}
+}
+
+func TestHeadlessProcessHelper(t *testing.T) {
+	if os.Getenv("ORCH_HEADLESS_PROCESS_HELPER") == "1" {
+		time.Sleep(30 * time.Second)
 	}
 }
 

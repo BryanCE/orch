@@ -20,6 +20,7 @@ import (
 	selfhandler "github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers/self"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn"
 	spawnindex "github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn/index"
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/placement"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
@@ -100,7 +101,7 @@ func directoryOf(state *server.DaemonState, ref councilRef) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return lib.CouncilDirectory(ref.Cwd, project.Settings.Council.Directory, ref.Name), nil
+	return js.ResolvePath(ref.Cwd, project.Settings.Council.Directory, ref.Name), nil
 }
 
 // councilNamed is the council a request names. One that was never convened from that directory is refused.

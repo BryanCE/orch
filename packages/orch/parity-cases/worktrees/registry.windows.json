@@ -1,0 +1,198 @@
+{
+  "calls": [
+    {
+      "fn": "worktreeProvider",
+      "args": [
+        "git",
+        {
+          "provider": "git",
+          "branch_prefix": "orch/",
+          "directory": ".orch-worktrees",
+          "worktrunk_commands": [],
+          "copy_ignored": false,
+          "timeout_ms": 5000
+        },
+        "",
+        "agent-a"
+      ],
+      "result": {
+        "id": "git",
+        "repositoryDirectory": ".orch-worktrees",
+        "unavailable": null,
+        "path": "\\repo\\.orch-worktrees\\agent-a",
+        "commands": [
+          {
+            "file": "git",
+            "args": [
+              "-C",
+              "/repo",
+              "worktree",
+              "add",
+              "-b",
+              "orch/agent-a",
+              "\\repo\\.orch-worktrees\\agent-a",
+              "main"
+            ],
+            "timeoutMs": 5000
+          }
+        ]
+      }
+    },
+    {
+      "fn": "worktreeProvider",
+      "args": [
+        "git",
+        {
+          "provider": "git",
+          "branch_prefix": "orch/",
+          "directory": ".orch-worktrees",
+          "worktrunk_commands": [],
+          "copy_ignored": false,
+          "timeout_ms": 5000
+        },
+        "",
+        "agént"
+      ],
+      "result": {
+        "id": "git",
+        "repositoryDirectory": ".orch-worktrees",
+        "unavailable": null,
+        "path": "\\repo\\.orch-worktrees\\agént",
+        "commands": [
+          {
+            "file": "git",
+            "args": [
+              "-C",
+              "/repo",
+              "worktree",
+              "add",
+              "-b",
+              "orch/agént",
+              "\\repo\\.orch-worktrees\\agént",
+              "main"
+            ],
+            "timeoutMs": 5000
+          }
+        ]
+      }
+    },
+    {
+      "fn": "worktreeProvider",
+      "args": [
+        "git",
+        {
+          "provider": "git",
+          "branch_prefix": "orch/",
+          "directory": ".orch-worktrees",
+          "worktrunk_commands": [],
+          "copy_ignored": false,
+          "timeout_ms": 5000
+        },
+        "",
+        ".."
+      ],
+      "result": {
+        "error": "Invalid worktree name: .."
+      }
+    },
+    {
+      "fn": "worktreeProvider",
+      "args": [
+        "git",
+        {
+          "provider": "git",
+          "branch_prefix": "orch/",
+          "directory": ".orch-worktrees",
+          "worktrunk_commands": [],
+          "copy_ignored": false,
+          "timeout_ms": 5000
+        },
+        "",
+        "a/b"
+      ],
+      "result": {
+        "error": "Invalid worktree name: a/b"
+      }
+    },
+    {
+      "fn": "worktreeProvider",
+      "args": [
+        "git",
+        {
+          "provider": "git",
+          "branch_prefix": "orch/",
+          "directory": ".orch-worktrees",
+          "worktrunk_commands": [],
+          "copy_ignored": false,
+          "timeout_ms": 5000
+        },
+        "",
+        ""
+      ],
+      "result": {
+        "error": "Invalid worktree name: "
+      }
+    },
+    {
+      "fn": "worktreeProvider",
+      "args": [
+        "git",
+        {
+          "provider": "git",
+          "branch_prefix": "orch/",
+          "directory": ".orch-worktrees",
+          "worktrunk_commands": [],
+          "copy_ignored": false,
+          "timeout_ms": 5000
+        },
+        "THROW",
+        "agent-a"
+      ],
+      "result": {
+        "error": "git failed"
+      }
+    },
+    {
+      "fn": "worktreeProvider",
+      "args": [
+        "worktrunk",
+        {
+          "provider": "worktrunk",
+          "branch_prefix": "orch/",
+          "directory": ".orch-worktrees",
+          "worktrunk_commands": [
+            "/bin/sh -c"
+          ],
+          "copy_ignored": true,
+          "timeout_ms": 5000
+        },
+        "{\"path\":\"/work/agent-a\"}",
+        "agent-a"
+      ],
+      "result": {
+        "error": "could not find worktrunk: tried /bin/sh -c. A shell alias is invisible to orch; say what to run with: orch settings worktrees.worktrunk_commands '[\"<command>\"]'"
+      }
+    },
+    {
+      "fn": "worktreeProvider",
+      "args": [
+        "worktrunk",
+        {
+          "provider": "worktrunk",
+          "branch_prefix": "orch/",
+          "directory": ".orch-worktrees",
+          "worktrunk_commands": [
+            "orch-no-such-worktrunk"
+          ],
+          "copy_ignored": true,
+          "timeout_ms": 5000
+        },
+        "",
+        "agent-a"
+      ],
+      "result": {
+        "error": "could not find worktrunk: tried orch-no-such-worktrunk. A shell alias is invisible to orch; say what to run with: orch settings worktrees.worktrunk_commands '[\"<command>\"]'"
+      }
+    }
+  ]
+}

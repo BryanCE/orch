@@ -16,7 +16,7 @@ func TestClearSessionParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/commands/lifecycle/reset.ts") {
 		t.Run(call.Fn+"/"+parity.Arg[string](t, call, 2), func(t *testing.T) {
 			scenario := parity.Arg[string](t, call, 2)
-			dir := t.TempDir()
+			dir := clienttest.Dir(t)
 			fake := clienttest.ServeAnswers(t, dir, func(method string) clienttest.Reply {
 				switch method {
 				case "daemon-status":

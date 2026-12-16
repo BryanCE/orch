@@ -319,10 +319,10 @@ func StartDaemon(ctx context.Context, reg *settings.Registry, asMain bool, exit 
 	}
 	claimed, err := claimAndServe(ctx, state, rt.hostFacts)
 	if err != nil {
-		return nil, err
+		return nil, errors.Join(err, state.Store.Close())
 	}
 	if !claimed {
-		return state, nil
+		return state, state.Store.Close()
 	}
 	if err := startDaemonLoops(ctx, state, rt.clientServices.Logger, asMain, exit); err != nil {
 		return nil, err

@@ -14,6 +14,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 // providerIdIssue describes a rejected provider id: the value and the closed set.
@@ -191,7 +192,7 @@ func ReapUnreadableSettings(reg *Registry, orchDir types.OrchDir, suffix string)
 	if err := os.RemoveAll(backup); err != nil {
 		return orchd.Optional[string]{}, err
 	}
-	if err := os.Rename(file, backup); err != nil {
+	if err := util.ReplaceFile(file, backup); err != nil {
 		return orchd.Optional[string]{}, err
 	}
 	return orchd.Some(backup), nil

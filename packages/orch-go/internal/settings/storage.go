@@ -51,14 +51,7 @@ func projectSettingsStorage(file types.SettingsFilePath) SettingsStorage {
 func (s fileStorage) File() types.SettingsFilePath { return s.file }
 
 func (s fileStorage) Read() (orchd.Optional[string], error) {
-	data, err := os.ReadFile(string(s.file))
-	if os.IsNotExist(err) {
-		return orchd.Optional[string]{}, nil
-	}
-	if err != nil {
-		return orchd.Optional[string]{}, err
-	}
-	return orchd.Some(string(data)), nil
+	return ReadProjectFile(string(s.file))
 }
 
 func (s fileStorage) WithLock(policy settingsLockPolicy, fn func(orchd.Optional[string]) (string, error)) (err error) {
@@ -143,7 +136,7 @@ func (s fileStorage) rewrite(fn func(orchd.Optional[string]) (string, error)) er
 	if err := os.WriteFile(temporary, []byte(next), 0o600); err != nil {
 		return err
 	}
-	if err := os.Rename(temporary, string(s.file)); err != nil {
+	if err := util.ReplaceFile(temporary, string(s.file)); err != nil {
 		return errors.Join(err, os.Remove(temporary))
 	}
 	return nil

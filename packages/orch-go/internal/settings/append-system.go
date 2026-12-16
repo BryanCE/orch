@@ -44,15 +44,7 @@ type promptPath string
 
 // promptPathFrom resolves text as an absolute path: `~` expanded, a relative path resolved against base.
 func promptPathFrom(base, text string, getenv func(string) string) promptPath {
-	clean := filepath.Clean(shared.ExpandHome(getenv, js.Trim(text)))
-	if !filepath.IsAbs(clean) {
-		clean = filepath.Join(base, clean)
-	}
-	absolute, err := filepath.Abs(clean)
-	if err != nil {
-		return promptPath(clean)
-	}
-	return promptPath(absolute)
+	return promptPath(js.ResolvePath(base, shared.ExpandHome(getenv, js.Trim(text))))
 }
 
 // promptFile is one level's default or named prompt file.

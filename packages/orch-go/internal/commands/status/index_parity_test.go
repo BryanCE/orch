@@ -16,7 +16,7 @@ import (
 func TestCmdStatusParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/commands/status/index-command.ts") {
 		t.Run(fmt.Sprint(parity.Arg[int](t, call, 0)), func(t *testing.T) {
-			dir := t.TempDir()
+			dir := clienttest.Dir(t)
 			fake := clienttest.ServeAnswers(t, dir, func(string) clienttest.Reply {
 				return clienttest.Reply{Refused: true}
 			})

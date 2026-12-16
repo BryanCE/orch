@@ -35,7 +35,7 @@ func (w *serveOutput) Write(p []byte) (int, error) {
 func TestServeHostLinkParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/daemon/client/serve.ts") {
 		t.Run(call.Fn, func(t *testing.T) {
-			dir := t.TempDir()
+			dir := clienttest.Dir(t)
 			orchDir := types.OrchDir(dir)
 			paths := client.DaemonRuntimeFiles(orchDir)
 			if err := os.WriteFile(paths.Token, []byte("peer-token\n"), 0o600); err != nil {

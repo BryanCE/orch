@@ -14,7 +14,7 @@ func TestScopeFromFlagsParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/commands/queue.ts") {
 		t.Run(call.Fn, func(t *testing.T) {
 			flags := parity.Arg[types.QueueScopeFlags](t, call, 0)
-			dir := t.TempDir()
+			dir := clienttest.Dir(t)
 			fake := clienttest.ServeAnswers(t, dir, func(method string) clienttest.Reply {
 				if method != "resolve-target" {
 					return clienttest.Reply{Refused: true}

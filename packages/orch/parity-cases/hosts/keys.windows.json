@@ -1,0 +1,30 @@
+{
+  "calls": [
+    {
+      "fn": "orchSshFiles",
+      "args": [
+        "/tmp/orch"
+      ],
+      "result": {
+        "dir": "\\tmp\\orch\\ssh",
+        "key": "\\tmp\\orch\\ssh\\id_ed25519",
+        "publicKey": "\\tmp\\orch\\ssh\\id_ed25519.pub",
+        "knownHosts": "\\tmp\\orch\\ssh\\known_hosts"
+      }
+    },
+    {
+      "fn": "destinationHost",
+      "args": [
+        "agent@example.test"
+      ],
+      "result": "example.test"
+    },
+    {
+      "fn": "destinationHost",
+      "args": [
+        "2001:db8::1"
+      ],
+      "result": "2001:db8::1"
+    }
+  ]
+}

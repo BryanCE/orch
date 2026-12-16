@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -52,11 +53,15 @@ func ReadPromptFile(source string) (string, error) {
 func nodeError(err error) string {
 	var pathError *os.PathError
 	if errors.As(err, &pathError) {
+		op := pathError.Op
+		if strings.HasPrefix(op, "GetFileAttributesEx") {
+			op = "stat"
+		}
 		if errors.Is(err, os.ErrNotExist) {
-			return fmt.Sprintf("ENOENT: no such file or directory, %s '%s'", pathError.Op, pathError.Path)
+			return fmt.Sprintf("ENOENT: no such file or directory, %s '%s'", op, pathError.Path)
 		}
 		if errors.Is(err, os.ErrPermission) {
-			return fmt.Sprintf("EACCES: permission denied, %s '%s'", pathError.Op, pathError.Path)
+			return fmt.Sprintf("EACCES: permission denied, %s '%s'", op, pathError.Path)
 		}
 	}
 	return err.Error()

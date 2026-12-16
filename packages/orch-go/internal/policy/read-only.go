@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -110,11 +111,8 @@ func ReadOnlyRefusal(gate ReadOnlyGateData, toolName string, input json.RawMessa
 		return &message
 	}
 	// path.resolve: an absolute target stands on its own, a relative one is under the cwd.
-	file := filepath.Clean(*target)
-	if !filepath.IsAbs(file) {
-		file = filepath.Join(gate.Cwd, *target)
-	}
-	if inside(gate.Out.Value, file) {
+	file := js.ResolvePath(gate.Cwd, *target)
+	if inside(js.ResolvePath(gate.Out.Value), file) {
 		return nil
 	}
 	message := "orch refused this write: " + file + " is outside " + gate.Out.Value + ", the only directory this agent may write in."

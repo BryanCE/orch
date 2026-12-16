@@ -3,11 +3,12 @@ package launch
 import (
 	"context"
 	"fmt"
-	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
-	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"os"
 	"path/filepath"
 	"strings"
+
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
+	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
@@ -85,23 +86,6 @@ func runInstall(facts HostFacts, ctx context.Context, logger types.Logger, bin, 
 	}
 }
 
-// copyBin copies src to dest, and reports the copy as the way the bin was wired.
-func copyBin(src, dest string) (string, error) {
-	if err := util.CopyTree(src, dest); err != nil {
-		return "", err
-	}
-	return "copy", nil
-}
-
-// symlinkOrCopyBin links dest to src. Windows refuses a symlink to an account without Developer Mode, so a copy is the
-// only link it will make, and setup finishes there rather than aborting on EPERM.
-func symlinkOrCopyBin(src, dest string) (string, error) {
-	if err := os.Symlink(src, dest); err == nil {
-		return "link", nil
-	}
-	return copyBin(src, dest)
-}
-
 // linkBin points dest at src, replacing any existing entry (symlink, or a full copy under --copy).
 func linkBin(src, dest string, copyBins bool, say say) error {
 	if err := os.MkdirAll(filepath.Dir(dest), 0o777); err != nil {
@@ -110,17 +94,17 @@ func linkBin(src, dest string, copyBins bool, say say) error {
 	if err := os.RemoveAll(dest); err != nil {
 		return err
 	}
-	var wired string
+	copied := copyBins
 	var err error
 	if copyBins {
-		wired, err = copyBin(src, dest)
+		err = util.CopyTree(src, dest)
 	} else {
-		wired, err = symlinkOrCopyBin(src, dest)
+		copied, err = util.LinkOrCopy(src, dest)
 	}
 	if err != nil {
 		return err
 	}
-	if wired == "copy" {
+	if copied {
 		say(fmt.Sprintf("  %s (copy)", dest))
 	} else {
 		say(fmt.Sprintf("  %s %s %s", dest, util.ARROW, src))

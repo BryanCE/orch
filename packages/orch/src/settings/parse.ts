@@ -1,4 +1,5 @@
 import type { SettingKind, SettingSpec } from "../types/settings.ts";
+import { commaList } from "../util.ts";
 
 export interface ParsedSettingValue { readonly ok: true; readonly value: unknown }
 export interface RejectedSettingValue { readonly ok: false; readonly reason: string }
@@ -38,7 +39,7 @@ function parseTextSetting(input: string): SettingValueResult {
 }
 
 function parseMultiSetting(kind: Extract<SettingKind, { readonly kind: "multi" }>, input: string): SettingValueResult {
-  const values = input.split(",").map((value) => value.trim()).filter(Boolean);
+  const values = commaList(input);
   const invalid = values.filter((value) => !kind.choices.includes(value));
   if (!values.length || invalid.length) return { ok: false, reason: `expected comma-separated values from: ${kind.choices.join(", ")}` };
   return { ok: true, value: values };

@@ -38,23 +38,19 @@ func TestSettingsEditorMode(t *testing.T) {
 	}
 }
 
-// TestBareSettingsWithoutTerminalTakesPrintPath sets stdin to a character device that is not a terminal,
-// as /dev/null is: the decision must answer no, so the bare call prints and makes no terminal ioctl.
+// TestBareSettingsWithoutTerminalTakesPrintPath gives stdin a pipe, which is not a terminal on any OS.
 func TestBareSettingsWithoutTerminalTakesPrintPath(t *testing.T) {
-	devNull, err := os.Open(os.DevNull)
+	reader, writer, err := os.Pipe()
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() {
-		if err := devNull.Close(); err != nil {
-			t.Errorf("close dev null: %v", err)
-		}
-	})
+	defer reader.Close()
+	defer writer.Close()
 	saved := os.Stdin
-	os.Stdin = devNull
+	os.Stdin = reader
 	defer func() { os.Stdin = saved }()
 	if util.IsTerminal(os.Stdin) {
-		t.Fatal("stdin is a terminal for /dev/null")
+		t.Fatal("stdin pipe was reported as a terminal")
 	}
 	if mode, ok := settingsEditorMode(nil, util.IsTerminal(os.Stdin)); ok {
 		t.Fatalf("a bare call without a terminal opens the editor in mode %q", mode)

@@ -154,7 +154,7 @@ func (r *replyRouter) forget(id int64) {
 // TestSocketParity runs each case the TypeScript socket script recorded against the same fake, and compares what the Go
 // client returned and sent with the recording.
 func TestSocketParity(t *testing.T) {
-	base := t.TempDir()
+	base := clienttest.Dir(t)
 	for _, call := range parity.Calls(t, "scripts/parity/daemon/client/socket.ts") {
 		checkSocketCall(t, call, base)
 	}
@@ -230,7 +230,7 @@ func checkReportUntilAccepted(t *testing.T, call parity.Call, base string) {
 func TestLinkFiftyConcurrentCalls(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), replyWait)
 	defer cancel()
-	dir := t.TempDir()
+	dir := clienttest.Dir(t)
 	clienttest.Serve(t, dir, clienttest.ModeAccept, "unix")
 	router := newReplyRouter()
 	link, err := client.OpenJsonLineLink(ctx, client.SocketPath(filepath.Join(dir, orchd.DaemonFilesSocket)), client.LineHandlers{OnLine: router.deliver, OnClose: router.release})
@@ -271,7 +271,7 @@ func TestLinkFiftyConcurrentCalls(t *testing.T) {
 func TestLinkServerClosesMidCall(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), replyWait)
 	defer cancel()
-	dir := t.TempDir()
+	dir := clienttest.Dir(t)
 	clienttest.Serve(t, dir, clienttest.ModeClose, "unix")
 	router := newReplyRouter()
 	link, err := client.OpenJsonLineLink(ctx, client.SocketPath(filepath.Join(dir, orchd.DaemonFilesSocket)), client.LineHandlers{OnLine: router.deliver, OnClose: router.release})
@@ -310,7 +310,7 @@ func TestLinkServerClosesMidCall(t *testing.T) {
 
 // TestRelayOnceServerClosesMidCall has the server close the connection on the request: RelayOnce returns ErrNoAnswer.
 func TestRelayOnceServerClosesMidCall(t *testing.T) {
-	dir := t.TempDir()
+	dir := clienttest.Dir(t)
 	clienttest.Serve(t, dir, clienttest.ModeClose, "unix")
 	_, err := client.RelayOnce(t.Context(), types.OrchDir(dir), "daemon-status", nil, replyWait.Milliseconds())
 	if !errors.Is(err, client.ErrNoAnswer) {
@@ -333,7 +333,7 @@ func answerValue(answer client.RequestAnswer, err error) any {
 
 // TestRequestOutcomeAnswered has the daemon accept the request: the outcome carries the result it answered with.
 func TestRequestOutcomeAnswered(t *testing.T) {
-	dir := t.TempDir()
+	dir := clienttest.Dir(t)
 	clienttest.Serve(t, dir, clienttest.ModeAccept, "unix")
 	answer, err := client.RequestOutcome(t.Context(), types.OrchDir(dir), wire.ReportStatusCall(wire.ReportStatusParams{}), replyWait.Milliseconds())
 	if err != nil {
@@ -354,7 +354,7 @@ func TestRequestOutcomeAnswered(t *testing.T) {
 // TestRequestOutcomeRefused has the daemon refuse the request with an error line: the outcome is a refusal, not an
 // unreachable daemon.
 func TestRequestOutcomeRefused(t *testing.T) {
-	dir := t.TempDir()
+	dir := clienttest.Dir(t)
 	clienttest.Serve(t, dir, clienttest.ModeRefuse, "unix")
 	answer, err := client.RequestOutcome(t.Context(), types.OrchDir(dir), wire.ReportStatusCall(wire.ReportStatusParams{}), replyWait.Milliseconds())
 	if err != nil {
@@ -369,7 +369,7 @@ func TestRequestOutcomeRefused(t *testing.T) {
 
 // TestRequestOutcomeUnreachable has no endpoint in the orch dir: the outcome is unreachable, not an error.
 func TestRequestOutcomeUnreachable(t *testing.T) {
-	dir := t.TempDir()
+	dir := clienttest.Dir(t)
 	answer, err := client.RequestOutcome(t.Context(), types.OrchDir(dir), wire.ReportStatusCall(wire.ReportStatusParams{}), replyWait.Milliseconds())
 	if err != nil {
 		t.Fatal(err)

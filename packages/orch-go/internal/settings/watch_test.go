@@ -1,13 +1,15 @@
 package settings_test
 
 import (
-	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"os"
 	"path/filepath"
 	"strconv"
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
+	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -22,13 +24,13 @@ func writeSettings(t *testing.T, file string, body string) {
 	if err := os.WriteFile(tmp, []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Rename(tmp, file); err != nil {
+	if err := util.ReplaceFile(tmp, file); err != nil {
 		t.Fatal(err)
 	}
 }
 
 func readNumber(file string) (int, error) {
-	data, err := os.ReadFile(file)
+	data, err := util.ReadShared(file)
 	if err != nil {
 		return 0, err
 	}

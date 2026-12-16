@@ -453,17 +453,6 @@ type skillsFlags struct {
 	link      []string
 }
 
-// commaValues are the non-empty, trimmed values of a comma-separated flag.
-func commaValues(text string) []string {
-	values := []string{}
-	for _, value := range strings.Split(text, ",") {
-		if value = js.Trim(value); value != "" {
-			values = append(values, value)
-		}
-	}
-	return values
-}
-
 func readSkillsFlags(invocation cli.Invocation) (skillsFlags, error) {
 	flags := invocation.Flags
 	storeFlag := orchd.Maybe(flags.Value("--store"))
@@ -476,7 +465,7 @@ func readSkillsFlags(invocation cli.Invocation) (skillsFlags, error) {
 	}
 	var link []string
 	if linkGiven {
-		link = commaValues(linkText)
+		link = util.CommaList(linkText)
 	}
 	if !install.Set && !storeFlag.Set && link == nil {
 		return skillsFlags{}, cli.UsageErrorFor(invocation.Command, invocation.Path, "")
@@ -604,7 +593,7 @@ func readNotifyStates(flag string, given bool) ([]orchd.AgentState, error) {
 	if !given {
 		return nil, nil
 	}
-	states := commaValues(flag)
+	states := util.CommaList(flag)
 	valid := []orchd.AgentState{}
 	unsupported := false
 	for _, state := range states {

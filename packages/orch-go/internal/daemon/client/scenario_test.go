@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client/clienttest"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 )
 
@@ -77,12 +78,18 @@ func inBase(value string, base string) string {
 }
 
 // sameScrubbed checks got against the recorded result after the temporary directory's path is replaced with <dir>,
-// the placeholder the TypeScript script wrote in its place.
+// the placeholder the TypeScript script wrote in its place. The path is replaced in its JSON form, where a Windows
+// path's backslashes are doubled.
 func sameScrubbed(t *testing.T, call parity.Call, base string, got any) {
 	t.Helper()
 	raw, err := json.Marshal(got)
 	if err != nil {
 		t.Fatalf("%s: marshal the Go result: %v", call.Fn, err)
 	}
-	parity.Same(t, call, json.RawMessage(strings.ReplaceAll(string(raw), base, "<dir>")))
+	quoted, err := orchjson.Stringify(base, false)
+	if err != nil {
+		t.Fatalf("%s: encode the temporary directory: %v", call.Fn, err)
+	}
+	escaped := strings.TrimSuffix(strings.TrimPrefix(quoted, `"`), `"`)
+	parity.Same(t, call, json.RawMessage(strings.ReplaceAll(string(raw), escaped, "<dir>")))
 }

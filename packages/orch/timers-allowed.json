@@ -207,6 +207,16 @@
       "reason": "deadline: The unit's end is the event a waiting call needs, but a unit that never ends must not hold a store call past the busy timeout."
     }
   },
+  "packages/orch-go/internal/util/rename-posix_windows.go": {
+    "time.Sleep": {
+      "count": 1,
+      "reason": "backoff: Another process, such as an antivirus scan, holds the file for a moment, and no event says when it lets go."
+    },
+    "sleep": {
+      "count": 1,
+      "reason": "backoff: Another process, such as an antivirus scan, holds the file for a moment, and no event says when it lets go."
+    }
+  },
   "packages/orch-go/internal/util/start-token_unix.go": {
     "context.WithTimeout": {
       "count": 1,

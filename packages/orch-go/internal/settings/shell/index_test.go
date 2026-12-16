@@ -3,9 +3,10 @@ package shell_test
 import (
 	"context"
 	"errors"
-	"github.com/BryanCE/orch/packages/orch-go/internal/settings/shell"
 	"reflect"
 	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings/shell"
 )
 
 func TestRunSettingsEditorLoop(t *testing.T) {

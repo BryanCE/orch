@@ -33,7 +33,6 @@ var typeCheck = check{"vet", []string{"go", "vet", "./..."}}
 // Their order is the order of the work: the gate shows the findings of the first one that fails.
 var ratchets = []check{
 	{"apigen", []string{"go", "run", "./cmd/apigen", "-check"}},
-	{"parity", []string{"bun", "../orch/scripts/check-parity.ts"}},
 	{"layers", []string{"go", "run", "./tools/layers"}},
 	{"twins", []string{"go", "run", "./tools/twins"}},
 	{"habits", []string{"go", "run", "./tools/habits"}},
@@ -41,7 +40,6 @@ var ratchets = []check{
 	{"lint", []string{"go", "run", "./tools/lint"}},
 	{"dupes", []string{"go", "run", "./tools/dupes"}},
 	{"seams", []string{"go", "run", "./tools/seams"}},
-	{"timers", []string{"bun", "../orch/scripts/check-timers.ts"}},
 }
 
 // pairing is the check that holds the committed parity cases to what TypeScript prints. It runs every

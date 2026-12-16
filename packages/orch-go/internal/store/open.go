@@ -31,6 +31,8 @@ type Store struct {
 	unitMu        sync.Mutex
 	unitEnd       chan struct{}
 	runListeners  []func(*Store, orchd.RunRecord)
+	closeOnce     sync.Once
+	closeErr      error
 }
 
 // openReadOnly opens the store file at path for reading. It never creates or changes the file.
@@ -45,10 +47,17 @@ func openReadOnly(ctx context.Context, path string) (*Store, error) {
 	return s, nil
 }
 
-// Close lands the queued writes and releases the store's connections. A store opened for writing
-// leaves WAL mode first: a WAL file can stay locked past close on Windows, and leaving WAL lets
-// the store file be removed the moment Close returns.
+// Close lands the queued writes and releases the store's connections. Every call after the first
+// returns the first call's result. A store opened for writing leaves WAL mode first: a WAL file can
+// stay locked past close on Windows, and leaving WAL lets the store file be removed the moment Close
+// returns.
 func (s *Store) Close() error {
+	s.closeOnce.Do(func() { s.closeErr = s.release() })
+	return s.closeErr
+}
+
+// release lands the queued writes and closes the connections, once.
+func (s *Store) release() error {
 	s.stopDrainLoop()
 	s.DrainWrites(context.Background())
 	if s.writable {

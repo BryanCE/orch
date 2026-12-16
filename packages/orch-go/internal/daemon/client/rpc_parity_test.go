@@ -12,7 +12,7 @@ import (
 )
 
 func TestRpcParity(t *testing.T) {
-	base := t.TempDir()
+	base := clienttest.Dir(t)
 	for _, call := range parity.Calls(t, "scripts/parity/daemon/client/rpc.ts") {
 		t.Run(call.Fn+parity.Arg[string](t, call, 0), func(t *testing.T) {
 			name := parity.Arg[string](t, call, 0)

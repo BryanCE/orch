@@ -72,8 +72,19 @@ func TestWriteShebangRuntime(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if info.Mode().Perm() != 0o755 {
-		t.Fatalf("unexpected mode: %o", info.Mode().Perm())
+	reference := filepath.Join(t.TempDir(), "reference")
+	if err := os.WriteFile(reference, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(reference, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	want, err := os.Stat(reference)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm() != want.Mode().Perm() {
+		t.Fatalf("mode %o, want %o: the mode chmod 0755 gives on this host", info.Mode().Perm(), want.Mode().Perm())
 	}
 }
 

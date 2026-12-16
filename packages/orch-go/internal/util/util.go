@@ -26,6 +26,17 @@ import (
 // ARROW is the right arrow used in display text.
 const ARROW = "→"
 
+// CommaList is the trimmed, non-empty parts of a comma-separated list.
+func CommaList(text string) []string {
+	parts := []string{}
+	for part := range strings.SplitSeq(text, ",") {
+		if part = js.Trim(part); part != "" {
+			parts = append(parts, part)
+		}
+	}
+	return parts
+}
+
 // RemoveObjectField removes a key from a JSON object value and its ordered keys.
 func RemoveObjectField(value *schema.Value, key string) {
 	if value == nil || value.Kind != schema.Object {

@@ -45,19 +45,18 @@ export function watchFile<T>(file: string, opts: FileWatchOptions<T>): SettingsW
   // reaches onChange, so the caller still holds the last value that loaded cleanly.
   const reload = (): void => {
     if (stopped) return;
-    const currentStat = statSignature(target);
-    try {
-      const loaded = opts.load();
-      loadedStat = currentStat;
+    const { stat, outcome } = stableLoad(target, opts.load);
+    if (outcome.ok) {
+      loadedStat = stat;
       badState = undefined;
-      opts.onChange(loaded);
-    } catch (error: unknown) {
-      const message = errorMessage(error);
-      const state = `${currentStat}:${message}`;
-      if (state !== badState) {
-        badState = state;
-        opts.onWarn?.(message);
-      }
+      opts.onChange(outcome.value);
+      return;
+    }
+    const message = errorMessage(outcome.error);
+    const state = `${stat}:${message}`;
+    if (state !== badState) {
+      badState = state;
+      opts.onWarn?.(message);
     }
   };
 
@@ -141,6 +140,33 @@ export function deepestDirectory(start: string, floor: string): string | null {
     if (directory === floor) return null;
     directory = path.dirname(directory);
   }
+}
+
+/** The loads of a file that writes keep replacing. */
+const STABLE_LOAD_ATTEMPTS = 3;
+
+type LoadOutcome<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: unknown };
+
+function loadOnce<T>(load: () => T): LoadOutcome<T> {
+  try {
+    return { ok: true, value: load() };
+  } catch (error: unknown) {
+    return { ok: false, error };
+  }
+}
+
+/** The file loaded with the signature of what it loaded: a write that lands between the signature and the
+ *  load makes the load run again, so one broken write warns once. */
+function stableLoad<T>(target: string, load: () => T): { stat: string; outcome: LoadOutcome<T> } {
+  let stat = statSignature(target);
+  let outcome = loadOnce(load);
+  for (let attempt = 1; attempt < STABLE_LOAD_ATTEMPTS; attempt++) {
+    const after = statSignature(target);
+    if (after === stat) break;
+    stat = after;
+    outcome = loadOnce(load);
+  }
+  return { stat, outcome };
 }
 
 function statSignature(file: string): string {

@@ -10,7 +10,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"syscall"
 
@@ -234,23 +233,17 @@ func UnprovenLockRefusal(orchDir types.OrchDir, pid int64) string {
 }
 
 // daemonEnv removes package-runner node_modules/.bin directories from PATH.
-func daemonEnv(env map[string]*string, pathListSeparator string) map[string]*string {
+func daemonEnv(env map[string]*string) map[string]*string {
 	out := make(map[string]*string, len(env))
 	for k, v := range env {
 		out[k] = v
 	}
-	if pathListSeparator == "" {
-		if runtime.GOOS == "windows" {
-			pathListSeparator = ";"
-		} else {
-			pathListSeparator = ":"
-		}
-	}
+	separator := string(os.PathListSeparator)
 	for name, value := range env {
 		if strings.ToUpper(name) != "PATH" || value == nil {
 			continue
 		}
-		parts := strings.Split(*value, pathListSeparator)
+		parts := strings.Split(*value, separator)
 		kept := parts[:0]
 		for _, dir := range parts {
 			normalized := strings.TrimSuffix(strings.ReplaceAll(dir, "\\", "/"), "/")
@@ -259,7 +252,7 @@ func daemonEnv(env map[string]*string, pathListSeparator string) map[string]*str
 			}
 			kept = append(kept, dir)
 		}
-		joined := strings.Join(kept, pathListSeparator)
+		joined := strings.Join(kept, separator)
 		out[name] = &joined
 	}
 	return out

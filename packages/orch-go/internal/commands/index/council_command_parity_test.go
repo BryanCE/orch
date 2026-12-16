@@ -18,7 +18,7 @@ func TestCmdCouncilParity(t *testing.T) {
 		t.Run(fmt.Sprint(parity.Arg[int](t, call, 1)), func(t *testing.T) {
 			args := parity.Arg[[]string](t, call, 0)
 			caseIndex := parity.Arg[int](t, call, 1)
-			dir := t.TempDir()
+			dir := clienttest.Dir(t)
 			method := ""
 			result := ""
 			switch caseIndex {

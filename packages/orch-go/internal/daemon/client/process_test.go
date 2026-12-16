@@ -101,7 +101,7 @@ func TestProcessParity(t *testing.T) {
 		case "unprovenLockRefusal":
 			parity.Same(t, call, client.UnprovenLockRefusal(types.OrchDir(parity.Arg[string](t, call, 0)), parity.Arg[int64](t, call, 1)))
 		case "daemonEnv":
-			parity.Same(t, call, client.DaemonEnv(parity.Arg[map[string]*string](t, call, 0), ":"))
+			parity.Same(t, call, client.DaemonEnv(parity.Arg[map[string]*string](t, call, 0)))
 		default:
 			t.Fatalf("unknown parity function %q", call.Fn)
 		}

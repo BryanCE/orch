@@ -17,7 +17,7 @@ func TestCmdSpawnParity(t *testing.T) {
 		t.Run(fmt.Sprint(parity.Arg[int](t, call, 1)), func(t *testing.T) {
 			args := parity.Arg[[]string](t, call, 0)
 			caseIndex := parity.Arg[int](t, call, 1)
-			dir := t.TempDir()
+			dir := clienttest.Dir(t)
 			fake := clienttest.ServeAnswers(t, dir, func(method string) clienttest.Reply {
 				if method != "spawn" || caseIndex == 2 || caseIndex == 3 {
 					return clienttest.Reply{Refused: true}

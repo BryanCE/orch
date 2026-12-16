@@ -1,4 +1,4 @@
-import { accessSync, chmodSync, constants, existsSync, linkSync, mkdirSync, readFileSync, realpathSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { accessSync, chmodSync, constants, cpSync, existsSync, linkSync, mkdirSync, readFileSync, realpathSync, statSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { delimiter, dirname, join, posix, win32 } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -11,6 +11,23 @@ import { PRIVATE_FILE_MODE, PRIVATE_DIR_MODE } from "./units.ts";
 const MODE_BITS_MASK = 0o777;
 
 export const ARROW = "→";
+
+/** The trimmed, non-empty parts of a comma-separated list. */
+export function commaList(text: string): string[] {
+  return text.split(",").map((part) => part.trim()).filter(Boolean);
+}
+
+/** Link dest to src, or copy src there when the OS refuses the link: Windows refuses a symlink to an
+ *  account without Developer Mode. */
+export function linkOrCopy(src: string, dest: string): "link" | "copy" {
+  try {
+    symlinkSync(src, dest);
+    return "link";
+  } catch {
+    cpSync(src, dest, { recursive: true });
+    return "copy";
+  }
+}
 
 /** A tool's config folder: the tool's own env override, else its default under the home folder. */
 export function toolDir(envVar: string, ...underHome: string[]): string {

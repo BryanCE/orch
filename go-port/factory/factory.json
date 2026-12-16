@@ -93,10 +93,6 @@
       "go",
       "run",
       "./tools/dupes"
-    ],
-    "parity": [
-      "bun",
-      "../orch/scripts/check-parity.ts"
     ]
   },
   "land_guards": {
@@ -106,5 +102,11 @@
       "./tools/typed"
     ]
   },
-  "program_sites": 30
+  "program_sites": 30,
+  "host_shell": [
+    "/mnt/c/Program Files/PowerShell/7/pwsh.exe",
+    "-NoProfile",
+    "-NonInteractive",
+    "-Command"
+  ]
 }

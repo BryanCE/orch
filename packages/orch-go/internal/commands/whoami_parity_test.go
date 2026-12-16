@@ -37,7 +37,7 @@ func TestCmdWhoamiParity(t *testing.T) {
 				}
 				result = string(encoded)
 			}
-			dir := t.TempDir()
+			dir := clienttest.Dir(t)
 			fake := clienttest.ServeAnswers(t, dir, func(method string) clienttest.Reply {
 				if method != "self" || result == "refuse" {
 					return clienttest.Reply{Refused: true}

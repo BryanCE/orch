@@ -137,8 +137,12 @@ func TestPiExtensionLinkLifecycle(t *testing.T) {
 	}
 
 	mustInstallLink(t, root, extensionDir, nil)
-	if target, err := os.Readlink(destination); err != nil || target != bundle {
-		t.Fatalf("symlink target = %q, err %v", target, err)
+	if target, err := os.Readlink(destination); err == nil {
+		if target != bundle {
+			t.Fatalf("symlink target = %q, want %q", target, bundle)
+		}
+	} else if data, readErr := os.ReadFile(destination); readErr != nil || string(data) != "bundle v2" {
+		t.Fatalf("extension is neither linked nor copied: read %q, err %v", data, readErr)
 	}
 	wantLink(t, "fresh symlink", diagnoseTestLink(t, root, extensionDir), types.CheckStatusOk)
 
@@ -216,7 +220,8 @@ func TestPiTrustFileKeepsKeyOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "{\n  \"/b\": true,\n  \"/a\": true,\n  \"" + resolved + "\": true\n}\n"
+	encodedPath, _ := json.Marshal(resolved)
+	want := "{\n  \"/b\": true,\n  \"/a\": true,\n  " + string(encodedPath) + ": true\n}\n"
 	if string(data) != want {
 		t.Fatalf("trust file = %q, want %q", data, want)
 	}

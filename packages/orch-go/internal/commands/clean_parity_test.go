@@ -16,7 +16,7 @@ func TestCmdCleanParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/commands/clean.ts") {
 		t.Run(call.Fn, func(t *testing.T) {
 			malformed := parity.Arg[[]string](t, call, 0)
-			dir := t.TempDir()
+			dir := clienttest.Dir(t)
 			fake := clienttest.ServeAnswers(t, dir, func(method string) clienttest.Reply {
 				switch method {
 				case "self":

@@ -3,9 +3,10 @@ package shell_test
 import (
 	"context"
 	"encoding/json"
+	"testing"
+
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings/shell"
-	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"

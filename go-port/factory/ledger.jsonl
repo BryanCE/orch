@@ -343,3 +343,4 @@
 {"at": "2026-12-16 10:05:28", "event": "progress", "cause": null, "percent": 88, "counts": {"named-ids": 3, "errors": 25, "globals": 53, "lint-small": 5, "assert": 0, "cyclop": 0, "ireturn": 39, "testpackage": 48, "exported": 693, "oneimpl": 0, "twins": 5}}
 {"at": "2026-12-16 10:05:31", "event": "committed", "cause": null, "commit": "", "title": "Go port: named-ids lands; 3 left, goal 0", "failed": "fatal: Unable to create '/mnt/c/dev/personal/orch/.git/index.lock': File exists.\n\nAnother git process seems to be running in this repository, or the lock file may be stale"}
 {"at": "2026-12-16 10:06:58", "event": "committed", "cause": null, "commit": "739c7f20", "title": "Go port: named-ids lands; 3 left, goal 0", "failed": ""}
+{"at": "2026-12-16 10:14:44", "event": "measured", "cause": null, "findings": 51}

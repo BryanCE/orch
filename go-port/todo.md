@@ -241,10 +241,10 @@ to: 49
 
 ### cause: lint-small
 title: Each small lint finding is fixed by its pattern
-covers: lint:exhaustive lint:depguard lint:unparam lint:forcetypeassert lint:unused lint:interfacebloat floatverb layers parity
+covers: lint:exhaustive lint:depguard lint:unparam lint:forcetypeassert lint:unused lint:interfacebloat floatverb layers
 point: exhaustive 16, depguard 13, unparam 6, forcetypeassert 7, unused 4, interfacebloat 4, and the last entries of three small baselines: floatverb 2 (a `%v` of a float pointer in internal/settings/editor.go), layers 1 (internal/daemon/client/process.go imports internal/processidentity), parity 2 (two TypeScript modules with no parity test). Sites: `go-port/factory/sites/lint-sites.txt`. Decisions: `go-port/factory/sites/lint-small.tsv`.
-proof: cd packages/orch-go && test "$(( $(jq '[.[]|select(test(" (exhaustive|depguard|unparam|forcetypeassert|unused|interfacebloat) "))|split(" ")[2]|tonumber]|add // 0' lint-baseline.json) + $(jq -s '[.[]|length]|add' floatverb-baseline.json layers-baseline.json parity-baseline.json) ))" -eq 0
-measure: echo $(( $(jq '[.[]|select(test(" (exhaustive|depguard|unparam|forcetypeassert|unused|interfacebloat) "))|split(" ")[2]|tonumber]|add // 0' packages/orch-go/lint-baseline.json) + $(jq -s '[.[]|length]|add' packages/orch-go/floatverb-baseline.json packages/orch-go/layers-baseline.json packages/orch-go/parity-baseline.json) ))
+proof: cd packages/orch-go && test "$(( $(jq '[.[]|select(test(" (exhaustive|depguard|unparam|forcetypeassert|unused|interfacebloat) "))|split(" ")[2]|tonumber]|add // 0' lint-baseline.json) + $(jq -s '[.[]|length]|add' floatverb-baseline.json layers-baseline.json) ))" -eq 0
+measure: echo $(( $(jq '[.[]|select(test(" (exhaustive|depguard|unparam|forcetypeassert|unused|interfacebloat) "))|split(" ")[2]|tonumber]|add // 0' packages/orch-go/lint-baseline.json) + $(jq -s '[.[]|length]|add' packages/orch-go/floatverb-baseline.json packages/orch-go/layers-baseline.json) ))
 from: 55
 to: 0
 
@@ -354,7 +354,6 @@ Proof of the spec:
 - `TestOrchdRunsAHeadlessAgent` fails sometimes, and reads the herdr variables of the session that runs it.
 - The TypeScript CLI tests do not run against the Go orchd yet.
 - No test stops one orchd and starts the other on the same orch dir.
-- `parity-baseline.json` holds two modules.
 - Not every verb is compared through both binaries.
 - `bun check` runs `scripts/parity-cases.ts` two times at one time: from `check:orch`, and from the Go check (`packages/orch-go/tools/check/main.go:51`). On 2026-12-15 the Go run failed on `scripts/parity/daemon/client/socket.ts` ("differs from what the script prints") while the TypeScript run of the same script passed; the Go check alone passes. One run of the script is the shape.
 

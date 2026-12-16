@@ -2,6 +2,8 @@ package pty_test
 
 import (
 	"io"
+	"os"
+	"strings"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
@@ -23,7 +25,13 @@ func TestNodePipesParity(t *testing.T) {
 }
 
 func TestNodePipesProcess(t *testing.T) {
-	process, err := pty.NodePipes(types.PipesSpawn{Argv: []string{"/bin/sh", "-c", "printf pipe-ok"}, Cwd: t.TempDir(), Env: map[string]string{}}, logtest.NewRecorder())
+	if os.Getenv("ORCH_NODE_PIPES_HELPER") == "1" {
+		if _, err := os.Stdout.WriteString("pipe-ok"); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	process, err := pty.NodePipes(types.PipesSpawn{Argv: []string{os.Args[0], "-test.run=^TestNodePipesProcess$"}, Cwd: t.TempDir(), Env: map[string]string{"ORCH_NODE_PIPES_HELPER": "1"}}, logtest.NewRecorder())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -32,7 +40,7 @@ func TestNodePipesProcess(t *testing.T) {
 		t.Fatal(err)
 	}
 	<-process.Exited
-	if string(output) != "pipe-ok" {
+	if !strings.HasPrefix(string(output), "pipe-ok") {
 		t.Fatalf("output = %q", output)
 	}
 }

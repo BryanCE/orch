@@ -10,6 +10,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 // settingValueResult is one typed-in value read against a setting's kind: Ok with its Value, or
@@ -120,12 +121,7 @@ func parseTextSetting(kind types.SettingKind, input string) settingValueResult {
 
 // parseMultiSetting reads comma-separated values, each trimmed, and every one must be a choice.
 func parseMultiSetting(kind types.SettingKind, input string) settingValueResult {
-	values := []string{}
-	for _, part := range strings.Split(input, ",") {
-		if value := js.Trim(part); value != "" {
-			values = append(values, value)
-		}
-	}
+	values := util.CommaList(input)
 	invalid := 0
 	for _, value := range values {
 		if !slices.Contains(kind.Choices, value) {

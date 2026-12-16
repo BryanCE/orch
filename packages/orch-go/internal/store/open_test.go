@@ -1,9 +1,9 @@
 package store_test
 
 import (
-	"database/sql"
 	"fmt"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -14,19 +14,7 @@ import (
 func writeStore(t *testing.T, statements ...string) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "orch.db")
-	db, err := sql.Open("sqlite", path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, statement := range statements {
-		if _, err := db.ExecContext(t.Context(), statement); err != nil {
-			_ = db.Close()
-			t.Fatal(err)
-		}
-	}
-	if err := db.Close(); err != nil {
-		t.Fatal(err)
-	}
+	storetest.WriteFile(t, path, statements)
 	return path
 }
 

@@ -316,18 +316,7 @@ func splitMessageArgs(positional []string, all bool) ([]string, string) {
 	if len(positional) == 0 {
 		return []string{}, ""
 	}
-	return splitMessageNames(positional[0]), strings.Join(positional[1:], " ")
-}
-
-// splitMessageNames splits a comma-separated list of target names, dropping empty entries.
-func splitMessageNames(list string) []string {
-	names := []string{}
-	for _, name := range strings.Split(list, ",") {
-		if len(name) > 0 {
-			names = append(names, name)
-		}
-	}
-	return names
+	return util.CommaList(positional[0]), strings.Join(positional[1:], " ")
 }
 
 // reportMessageOutcomes reports each target's outcome and fails the command when every target refused.

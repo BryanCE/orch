@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 // setAsideSuffix is the suffix of the sibling name a session log is set aside under.
@@ -45,7 +46,7 @@ func SetAsideSessionLog(path string) (*SetAsideLog, error) {
 	}
 	aside := path + setAsideSuffix
 	if held {
-		if err := os.Rename(path, aside); err != nil {
+		if err := util.ReplaceFile(path, aside); err != nil {
 			return nil, err
 		}
 	}
@@ -63,7 +64,7 @@ func (log *SetAsideLog) Restore() error {
 	if !log.Held {
 		return nil
 	}
-	return os.Rename(log.Path+setAsideSuffix, log.Path)
+	return util.ReplaceFile(log.Path+setAsideSuffix, log.Path)
 }
 
 // AppendSessionEntries appends normalized session entries as JSONL, creating their parent directory.

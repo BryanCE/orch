@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/commandstest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/spawn/index"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -103,9 +104,13 @@ func TestReportShortfallPlacedEnough(t *testing.T) {
 // servePinAnswers starts a fake orchd that answers agent-wait as reached says and set-model with an applied model.
 func servePinAnswers(t *testing.T, reached bool) (types.DaemonClient, *clienttest.Fake) {
 	t.Helper()
-	restore := util.RunAs(filepath.Join(t.TempDir(), "orch-go"))
+	restore := util.RunAs(filepath.Join(clienttest.Dir(t), "orch-go"))
 	t.Cleanup(restore)
-	dir := t.TempDir()
+	dir, err := os.MkdirTemp("", "orch-pin-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
 	fake := clienttest.ServeRequests(t, dir, func(request string) clienttest.Reply {
 		var req waitRequest
 		if err := json.Unmarshal([]byte(request), &req); err != nil {
@@ -269,7 +274,7 @@ func agentWaitTargets(t *testing.T, sent []string) []string {
 // TestTwoAgentsOneReachedAndOneNotCountsTheOne has orchd reach one agent and not the other: the report counts the one
 // reached, and holds one agent-wait for each agent until it comes up.
 func TestTwoAgentsOneReachedAndOneNotCountsTheOne(t *testing.T) {
-	dir := t.TempDir()
+	dir := clienttest.Dir(t)
 	fake := clienttest.ServeRequests(t, dir, replyReachingAgentUp)
 	var settings types.OrchSettings
 	settings.Timeouts.SpawnAttachMS = 5000

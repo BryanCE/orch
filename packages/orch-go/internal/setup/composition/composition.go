@@ -7,7 +7,6 @@ import (
 	"os"
 	"strings"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/placement"
@@ -56,16 +55,11 @@ func resolveProviderSet[Id ~string](kind string, flagName string, flag orchd.Opt
 	if flag.Set {
 		list := []string{}
 		seen := map[string]struct{}{}
-		for _, part := range strings.Split(flag.Value, ",") {
-			id := js.Trim(part)
-			if id == "" {
-				continue
+		for _, id := range util.CommaList(flag.Value) {
+			if _, held := seen[id]; !held {
+				seen[id] = struct{}{}
+				list = append(list, id)
 			}
-			if _, held := seen[id]; held {
-				continue
-			}
-			seen[id] = struct{}{}
-			list = append(list, id)
 		}
 		if len(list) == 0 {
 			return nil, refusal.Die(fmt.Sprintf("%s needs at least one %s id.", flagName, kind))

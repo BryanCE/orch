@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { declaredTableNames } from "../../../../../src/db/tables.ts";
 import { orchDirAt } from "../../../../../src/orch-dir.ts";
 import { checkStore } from "../../../../../src/daemon/server/doctor/store.ts";
+import { closeAllStores } from "../../../../../src/store/connection.ts";
 import { call, printCalls } from "../../../calls.ts";
 
 function makeStore(dir: string, includeMigrations: boolean, omitTable?: string): void {
@@ -40,5 +41,8 @@ try {
     call("CheckStore", (dir: string) => checkStore(orchDirAt(dir)), healthy),
   ]);
 } finally {
+  closeAllStores();
+  // node:sqlite has no statement finalize, so the store file stays locked on Windows until the statements are collected.
+  Bun.gc(true);
   rmSync(base, { recursive: true, force: true });
 }

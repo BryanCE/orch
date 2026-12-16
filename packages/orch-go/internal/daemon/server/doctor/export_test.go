@@ -8,8 +8,6 @@ func WithSettingsRegistry(c DoctorContext, reg *orchsettings.Registry) DoctorCon
 	return c
 }
 
-var BinaryPaths = binaryPaths
-
 type BindingDefinition = bindingDefinition
 type BindingIdentity = bindingIdentity
 

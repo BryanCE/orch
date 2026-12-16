@@ -13,7 +13,7 @@ func TestLeaseK2Parity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/commands/lease-k2.ts") {
 		t.Run(call.Fn, func(t *testing.T) {
 			args := parity.Arg[[]string](t, call, 0)
-			dir := t.TempDir()
+			dir := clienttest.Dir(t)
 			fake := clienttest.ServeAnswers(t, dir, func(string) clienttest.Reply { return clienttest.Reply{Refused: true} })
 			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)}
 			output := captureStdout(t)

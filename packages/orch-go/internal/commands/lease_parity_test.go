@@ -25,7 +25,7 @@ func TestCmdAdoptParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/commands/lease.ts") {
 		t.Run(call.Fn+parity.Arg[string](t, call, 0), func(t *testing.T) {
 			scenario := parity.Arg[string](t, call, 0)
-			dir := t.TempDir()
+			dir := clienttest.Dir(t)
 			fake := clienttest.ServeAnswers(t, dir, func(method string) clienttest.Reply {
 				if method != "orphans" {
 					return clienttest.Reply{Refused: true}

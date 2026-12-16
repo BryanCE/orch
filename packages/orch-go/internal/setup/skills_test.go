@@ -1,12 +1,13 @@
 package setup_test
 
 import (
-	"github.com/BryanCE/orch/packages/orch-go/internal/setup"
 	"os"
 	"path/filepath"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/setup"
+	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 func TestSkillsParity(t *testing.T) {
@@ -44,7 +45,7 @@ func checkSkillLinkTarget(t *testing.T, c parity.Call) {
 		t.Fatal(err)
 	}
 	target := filepath.Join(filepath.Dir(filepath.Dir(entry)), "store", "alpha")
-	if err := os.Symlink(target, entry); err != nil {
+	if err := util.LinkDir(target, entry); err != nil {
 		t.Fatal(err)
 	}
 	parity.Same(t, c, setup.SkillLinkTarget(entry))

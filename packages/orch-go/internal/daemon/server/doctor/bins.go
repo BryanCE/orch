@@ -3,7 +3,6 @@ package doctor
 import (
 	"context"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -260,19 +259,6 @@ func orchInstalls(paths []string) []string {
 		if !seen[dir] {
 			seen[dir] = true
 			result = append(result, dir)
-		}
-	}
-	return result
-}
-
-// binaryPaths returns executable candidates in PATH order.
-func binaryPaths(name, pathValue string) []string {
-	var result []string
-	for _, dir := range filepath.SplitList(pathValue) {
-		candidate := filepath.Join(dir, name)
-		info, err := os.Stat(candidate)
-		if err == nil && !info.IsDir() && (info.Mode().Perm()&0o111 != 0) {
-			result = append(result, candidate)
 		}
 	}
 	return result

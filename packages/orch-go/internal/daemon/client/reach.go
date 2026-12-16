@@ -334,7 +334,7 @@ func reachDaemonEnvironment() []string {
 		}
 	}
 	env := []string{}
-	for name, value := range daemonEnv(source, string(os.PathListSeparator)) {
+	for name, value := range daemonEnv(source) {
 		if value != nil {
 			env = append(env, name+"="+*value)
 		}

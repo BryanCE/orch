@@ -1,0 +1,25 @@
+{
+  "calls": [
+    {
+      "fn": "executableName",
+      "args": [
+        "garm"
+      ],
+      "result": "garm.exe"
+    },
+    {
+      "fn": "executableName",
+      "args": [
+        "agent-tool"
+      ],
+      "result": "agent-tool.exe"
+    },
+    {
+      "fn": "garmDir",
+      "args": [
+        "/tmp/orch"
+      ],
+      "result": "\\tmp\\orch\\garm"
+    }
+  ]
+}

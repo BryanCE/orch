@@ -9,9 +9,11 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/host"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 func TestBinsParity(t *testing.T) {
@@ -93,14 +95,21 @@ func TestServerAnswers(t *testing.T) {
 
 func TestBinaryAndInstallPathHelpers(t *testing.T) {
 	dir := t.TempDir()
-	executable := filepath.Join(dir, "tool")
-	if err := os.WriteFile(executable, []byte("x"), 0o700); err != nil {
-		t.Fatal(err)
+	for _, name := range []string{"tool", "tool.EXE"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("x"), 0o700); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if got := doctor.BinaryPaths("tool", dir); !reflect.DeepEqual(got, []string{executable}) {
-		t.Fatalf("paths %v", got)
+	onPath := func(key string) string {
+		if key == "PATH" {
+			return dir
+		}
+		return ""
 	}
-	if got := doctor.OrchInstalls([]string{"/one/bin/orch", "/one/bin/shim", "/two/orch"}); !reflect.DeepEqual(got, []string{"/one/bin", "/two"}) {
+	if got := util.BinaryPaths(onPath, "tool", string(host.HostOsCurrent())); len(got) != 1 || filepath.Dir(got[0]) != dir {
+		t.Fatalf("paths %v, want one tool in %s", got, dir)
+	}
+	if got := doctor.OrchInstalls([]string{"/one/bin/orch", "/one/bin/shim", "/two/orch"}); !reflect.DeepEqual(got, []string{filepath.Join("/one", "bin"), filepath.Join("/two")}) {
 		t.Fatalf("installs %v", got)
 	}
 }

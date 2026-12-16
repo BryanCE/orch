@@ -21,7 +21,7 @@ func TestCurrentSigningParity(t *testing.T) {
 				signing = json.RawMessage(`{"kind":"garm","keyName":"key-a"}`)
 			}
 			answer := `{"signing":` + string(signing) + `}`
-			dir := t.TempDir()
+			dir := clienttest.Dir(t)
 			fake := clienttest.ServeAnswers(t, dir, signingReplyFor(scenario, answer))
 			services := types.DaemonClient{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)}
 			var resultValue json.RawMessage

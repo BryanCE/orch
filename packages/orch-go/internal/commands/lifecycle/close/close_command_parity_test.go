@@ -17,7 +17,7 @@ func TestCmdCloseCommandParity(t *testing.T) {
 		t.Run(call.Fn+fmt.Sprint(parity.Arg[int](t, call, 1)), func(t *testing.T) {
 			args := parity.Arg[[]string](t, call, 0)
 			caseIndex := parity.Arg[int](t, call, 1)
-			dir := t.TempDir()
+			dir := clienttest.Dir(t)
 			fake := clienttest.ServeAnswers(t, dir, func(method string) clienttest.Reply {
 				if caseIndex == 2 {
 					return clienttest.Reply{Refused: true}

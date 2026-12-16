@@ -9,6 +9,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 // rawSettings is what a settings file's text holds: nothing when there is no file, the parsed
@@ -34,7 +35,7 @@ func rawSettingsOf(text orchd.Optional[string]) rawSettings {
 
 // ReadProjectFile reads a settings file's text, or returns an absent text when there is no such file.
 func ReadProjectFile(file string) (orchd.Optional[string], error) {
-	data, err := os.ReadFile(file)
+	data, err := util.ReadShared(file)
 	if errors.Is(err, os.ErrNotExist) {
 		return orchd.Optional[string]{}, nil
 	}

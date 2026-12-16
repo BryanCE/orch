@@ -4,10 +4,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
 	"os"
-	"path/filepath"
 	"strings"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
+	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
@@ -381,22 +382,14 @@ func resolveSpawnAdapters(flags SpawnFlags, settings types.OrchSettings, n int) 
 
 // readOnlyFor returns what `--read-only` and `--out` ask of one agent: nil for an ordinary agent, else its output
 // directory as an absolute path taken from the directory the agents start in, or none.
-func readOnlyFor(flags SpawnFlags, out orchd.Optional[string]) (*orchd.ReadOnlySpawn, error) {
+func readOnlyFor(flags SpawnFlags, out orchd.Optional[string]) *orchd.ReadOnlySpawn {
 	if !flags.ReadOnly {
-		return nil, nil
+		return nil
 	}
 	if !out.Set {
-		return &orchd.ReadOnlySpawn{}, nil
+		return &orchd.ReadOnlySpawn{}
 	}
-	resolved := filepath.Clean(out.Value)
-	if !filepath.IsAbs(resolved) {
-		absolute, err := filepath.Abs(filepath.Join(flags.Cwd, out.Value))
-		if err != nil {
-			return nil, err
-		}
-		resolved = absolute
-	}
-	return &orchd.ReadOnlySpawn{Out: orchd.Some(resolved)}, nil
+	return &orchd.ReadOnlySpawn{Out: orchd.Some(js.ResolvePath(flags.Cwd, out.Value))}
 }
 
 type agentPlanInput struct {
@@ -469,11 +462,8 @@ func planSpawnAgents(flags SpawnFlags, settings types.OrchSettings, names []stri
 		if index >= len(adapters) || index >= len(prompts) {
 			return nil, refusal.Die("could not resolve spawn agent plan")
 		}
-		readOnly, err := readOnlyFor(flags, outs[index])
-		if err != nil {
-			return nil, err
-		}
-		agents[index], err = planAgent(flags, settings, agentPlanInput{name: name, adapter: adapters[index], model: models[index], prompt: prompts[index], readOnly: readOnly})
+		var err error
+		agents[index], err = planAgent(flags, settings, agentPlanInput{name: name, adapter: adapters[index], model: models[index], prompt: prompts[index], readOnly: readOnlyFor(flags, outs[index])})
 		if err != nil {
 			return nil, err
 		}

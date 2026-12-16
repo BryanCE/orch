@@ -54,6 +54,7 @@ type unexporting struct {
 	sites   map[string][]site
 	planned map[string]bool
 	inField map[string]bool
+	reach   reach
 	named   map[string]bool
 	edits   map[string][]edit
 	bridges map[string][]string
@@ -82,6 +83,7 @@ func Unexport(module loader.Module, out io.Writer) int {
 		sites:   sitesOf(module.All, wanted),
 		planned: map[string]bool{},
 		inField: embeddedTypes(module.All),
+		reach:   reachOf(module.All),
 		named:   interfaceMethodNames(module.All),
 		edits:   map[string][]edit{},
 		bridges: map[string][]string{},
@@ -214,8 +216,8 @@ func distinct(found []site) int {
 func (u *unexporting) memberRefusal(declaration declared) string {
 	switch typed := declaration.object.(type) {
 	case *types.Var:
-		if typed.IsField() {
-			return "it is a struct field"
+		if typed.IsField() && u.reach.fieldReflected(u.fset, typed) {
+			return "reflection reads its struct"
 		}
 	case *types.Func:
 		if receiverOf(typed) == nil {

@@ -2,8 +2,9 @@ package shell_test
 
 import (
 	"context"
-	"github.com/BryanCE/orch/packages/orch-go/internal/settings/shell"
 	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings/shell"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/setup/composition"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"

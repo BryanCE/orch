@@ -16,7 +16,7 @@ func TestOwnedAgentKeysParity(t *testing.T) {
 		t.Run(call.Fn, func(t *testing.T) {
 			keys := parity.Arg[[]string](t, call, 0)
 			refused := parity.Arg[bool](t, call, 1)
-			dir := t.TempDir()
+			dir := clienttest.Dir(t)
 			fake := clienttest.ServeAnswers(t, dir, func(method string) clienttest.Reply {
 				if method != "owned-agents" || refused {
 					return clienttest.Reply{Refused: true}

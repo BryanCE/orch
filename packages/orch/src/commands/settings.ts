@@ -5,7 +5,7 @@ import { displaySetting, displayValue, layerLabel, SOURCE_LABELS } from "../sett
 import { AGENT_STATES, isAgentState, type AgentState } from "../agent-state.ts";
 import { buildSelectedNotifyEntries } from "../setup/notifiers.ts";
 
-import { errorMessage, isRecord, valueAtPath } from "../util.ts";
+import { commaList, errorMessage, isRecord, valueAtPath } from "../util.ts";
 import { validateSetupFlag } from "../setup/flags.ts";
 import { parseCommand } from "./registry.ts";
 import type { Invocation } from "../cli/spec.ts";
@@ -250,7 +250,7 @@ function readSkillsFlags(invocation: Invocation): { readonly storeFlag: string |
   const storeFlag = flags.value("--store");
   const linkFlag = flags.value("--link");
   const install = flags.has("--skills") ? true : flags.has("--no-skills") ? false : undefined;
-  const link = linkFlag?.split(",").map((root) => root.trim()).filter(Boolean);
+  const link = linkFlag === undefined ? undefined : commaList(linkFlag);
   if (install === undefined && storeFlag === undefined && link === undefined) throw usageError(invocation);
   if (storeFlag !== undefined && !storeFlag.trim()) die("--store needs a directory.");
   if (linkFlag !== undefined && !link?.length) die("--link needs at least one directory.");
@@ -318,7 +318,7 @@ function sinkFieldValue(given: ReadonlyMap<string, string | true>, name: string)
 /** Read `--only=<state,...>` as the states this sink fires on, or exit naming the supported set. */
 function readNotifyStates(flag: string | undefined): AgentState[] | undefined {
   if (flag === undefined) return undefined;
-  const states = flag.split(",").map((state) => state.trim()).filter(Boolean);
+  const states = commaList(flag);
   const unsupported = states.filter((state) => !isAgentState(state));
   if (!states.length || unsupported.length) die(`--only takes a comma-separated list of: ${AGENT_STATES.join(", ")}.`);
   return states.filter(isAgentState);

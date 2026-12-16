@@ -8,6 +8,7 @@ import type { StatusRow } from "../../protocol/shapes/fleet.ts";
 import type { CallerKind } from "../../types/policy.ts";
 import { term } from "../../policy/vocabulary.ts";
 import { displayStatusState } from "../../agent-state.ts";
+import { commaList } from "../../util.ts";
 
 export const isTTY = process.stdout.isTTY;
 
@@ -128,7 +129,7 @@ export function formatNoRowsMessage(info: { otherLive: number; roots: RootTally 
  *  A list that names nothing selects nothing, so it is a typo and refused. */
 export function readNameList(invocation: CommandAt, flag: string, list: string | undefined): readonly string[] | null {
   if (list === undefined) return null;
-  const names = list.split(",").map((name) => name.trim().toLowerCase()).filter((name) => name.length > 0);
+  const names = commaList(list.toLowerCase());
   if (names.length === 0) throw usageError(invocation, `${flag} names nothing`);
   return names;
 }

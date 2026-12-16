@@ -5,6 +5,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -56,23 +57,23 @@ func claudePluginAnswers() map[string]func(*testing.T, parity.Call) any {
 }
 
 func TestClaudePluginPathsAndText(t *testing.T) {
-	root := types.OrchDir("/tmp/orch")
-	if got := adapters.XclaudeSettingsPath(root); got != filepath.Join("/tmp/orch", "claude", "settings.json") {
+	root := types.OrchDir(filepath.Join(string(filepath.Separator)+"tmp", "orch"))
+	if got := adapters.XclaudeSettingsPath(root); got != filepath.Join(string(root), "claude", "settings.json") {
 		t.Fatal(got)
 	}
-	if got := adapters.XclaudeWorkerSettingsPath("/a/settings.json", "abc"); got != "/a/settings.abc.json" {
+	if got := adapters.XclaudeWorkerSettingsPath(filepath.Join(string(filepath.Separator), "a", "settings.json"), "abc"); got != filepath.Join(string(filepath.Separator), "a", "settings.abc.json") {
 		t.Fatal(got)
 	}
-	if got := adapters.XclaudePluginDir(root); got != "/tmp/orch/claude/plugin" {
+	if got := adapters.XclaudePluginDir(root); got != filepath.Join(string(root), "claude", "plugin") {
 		t.Fatal(got)
 	}
-	if got := adapters.XclaudeMarketplaceDir(root); got != "/tmp/orch/claude" {
+	if got := adapters.XclaudeMarketplaceDir(root); got != filepath.Join(string(root), "claude") {
 		t.Fatal(got)
 	}
-	if got := adapters.XclaudeMarketplaceFile(root); got != "/tmp/orch/claude/.claude-plugin/marketplace.json" {
+	if got := adapters.XclaudeMarketplaceFile(root); got != filepath.Join(string(root), "claude", ".claude-plugin", "marketplace.json") {
 		t.Fatal(got)
 	}
-	if got := adapters.XclaudeModBundlePath("/pkg"); got != "/pkg/dist/extensions/claude-mod.js" {
+	if got := adapters.XclaudeModBundlePath(filepath.Join(string(filepath.Separator), "pkg")); got != filepath.Join(string(filepath.Separator), "pkg", "dist", "extensions", "claude-mod.js") {
 		t.Fatal(got)
 	}
 	if got := adapters.XclaudeMarketplaceText; got == "" {
@@ -82,7 +83,7 @@ func TestClaudePluginPathsAndText(t *testing.T) {
 
 func TestWithLeadPluginAndPluginFiles(t *testing.T) {
 	settings := adapters.UserSettings{"enabledPlugins": json.RawMessage(`{"other":true}`)}
-	result := adapters.XwithLeadPlugin(settings, types.OrchDir("/orch"))
+	result := adapters.XwithLeadPlugin(settings, types.OrchDir(filepath.Join(string(filepath.Separator), "orch")))
 	var plugins map[string]bool
 	if err := json.Unmarshal(result["enabledPlugins"], &plugins); err != nil {
 		t.Fatal(err)
@@ -92,10 +93,10 @@ func TestWithLeadPluginAndPluginFiles(t *testing.T) {
 	}
 	if adapters.XclaudeUserSettingsPath(func(key string) string {
 		if key == "HOME" {
-			return "/home/test"
+			return filepath.Join(string(filepath.Separator), "home", "test")
 		}
 		return ""
-	}) != "/home/test/.claude/settings.json" {
+	}) != filepath.Join(string(filepath.Separator), "home", "test", ".claude", "settings.json") {
 		t.Fatal("user settings path")
 	}
 	files := adapters.XclaudePluginFiles(types.OrchDir("/orch"), types.OrchSettings{}, "1.0.0", "mod")
@@ -129,9 +130,11 @@ func TestClaudeVersionParity(t *testing.T) {
 
 func TestClaudeVersionWithFakeRunner(t *testing.T) {
 	dir := t.TempDir()
-	binary := filepath.Join(dir, "claude")
-	if err := os.WriteFile(binary, []byte("fake"), 0o755); err != nil {
-		t.Fatal(err)
+	bin, hostOS := "claude", runtime.GOOS
+	for _, name := range []string{"claude", "claude.exe"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("fake"), 0o755); err != nil {
+			t.Fatal(err)
+		}
 	}
 	getenv := func(key string) string {
 		if key == "PATH" {
@@ -139,8 +142,8 @@ func TestClaudeVersionWithFakeRunner(t *testing.T) {
 		}
 		return ""
 	}
-	got := adapters.XinstalledBinaryVersion(getenv, "claude", "linux", 50, func(file string, _ int64) (string, error) {
-		if file != binary {
+	got := adapters.XinstalledBinaryVersion(getenv, bin, hostOS, 50, func(file string, _ int64) (string, error) {
+		if filepath.Dir(file) != dir || (filepath.Base(file) != "claude" && filepath.Base(file) != "claude.exe") {
 			t.Fatalf("file %s", file)
 		}
 		return "Claude Code 2.3.4", nil

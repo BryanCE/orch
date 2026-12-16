@@ -1,8 +1,10 @@
 package shell_test
 
-import "github.com/BryanCE/orch/packages/orch-go/internal/settings/shell"
+import (
+	"testing"
 
-import "testing"
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings/shell"
+)
 
 func TestIsPrintable(t *testing.T) {
 	space := " "

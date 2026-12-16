@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
@@ -30,14 +31,7 @@ func projectFilePath(directory string, global types.SettingsManager) (orchd.Opti
 	if err != nil {
 		return orchd.Optional[string]{}, err
 	}
-	projectPath := filepath.FromSlash(settings.Project.File)
-	if !filepath.IsAbs(projectPath) {
-		projectPath = filepath.Join(directory, projectPath)
-	}
-	file, err := filepath.Abs(projectPath)
-	if err != nil {
-		return orchd.Optional[string]{}, err
-	}
+	file := js.ResolvePath(directory, filepath.FromSlash(settings.Project.File))
 	globalFile, err := filepath.Abs(string(global.File()))
 	if err != nil {
 		return orchd.Optional[string]{}, err

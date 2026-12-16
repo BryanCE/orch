@@ -1,10 +1,11 @@
 package council
 
 import (
-	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"

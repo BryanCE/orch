@@ -2,9 +2,9 @@ package shell_test
 
 import (
 	"context"
-	"fmt"
-	"github.com/BryanCE/orch/packages/orch-go/internal/settings/shell"
 	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings/shell"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
@@ -38,15 +38,13 @@ func errorText(err error) *string {
 
 func TestRunSettingsEditorParity(t *testing.T) {
 	offers := func(context.Context, []types.AdapterId) ([]composition.HarnessOffer, error) { return nil, nil }
-	for _, call := range parity.Calls(t, "scripts/parity/settings/shell/index.ts") {
-		t.Run(fmt.Sprint(call.Args), func(t *testing.T) {
-			layers, terminal := scriptedRun(t, call)
-			err := shell.RunSettingsEditor(t.Context(), layers, shell.GlobalSaveMode{}, offers, terminal)
-			text, textErr := layers.Global.Text()
-			if textErr != nil {
-				t.Fatal(textErr)
-			}
-			parity.Same(t, call, map[string]any{"error": errorText(err), "text": text, "keysLeft": len(terminal.keys)})
-		})
-	}
+	parity.EachCall(t, parity.Calls(t, "scripts/parity/settings/shell/index.ts"), func(t *testing.T, call parity.Call) {
+		layers, terminal := scriptedRun(t, call)
+		err := shell.RunSettingsEditor(t.Context(), layers, shell.GlobalSaveMode{}, offers, terminal)
+		text, textErr := layers.Global.Text()
+		if textErr != nil {
+			t.Fatal(textErr)
+		}
+		parity.Same(t, call, map[string]any{"error": errorText(err), "text": text, "keysLeft": len(terminal.keys)})
+	})
 }

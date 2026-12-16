@@ -2,6 +2,7 @@ package adapters_test
 
 import (
 	"bytes"
+	"encoding/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
 	"os"
 	"path/filepath"
@@ -55,7 +56,8 @@ func TestInstallCodexNotifyShimWritesTheNotifyKeyOnce(t *testing.T) {
 		t.Fatalf("first install printed %q with warnings %v, want %q", out, warnings, want)
 	}
 	written, err := os.ReadFile(configPath)
-	if want := `notify = ["` + shim + `"]` + "\n"; err != nil || string(written) != want {
+	argv, _ := json.Marshal([]string{shim})
+	if want := "notify = " + string(argv) + "\n"; err != nil || string(written) != want {
 		t.Fatalf("config = %q, %v, want %q", written, err, want)
 	}
 	out, _ = installedCodexNotify(t, getenv)
@@ -73,7 +75,8 @@ func TestInstallCodexNotifyShimReplacesAnOlderOrchValueAndKeepsOtherKeys(t *test
 		t.Fatalf("install printed %q, want %q", out, want)
 	}
 	written, _ := os.ReadFile(configPath)
-	if want := "model = \"o3\"\nnotify = [\"" + shim + "\"]\n\n[profiles.a]\nnotify = 1\n"; string(written) != want {
+	argv, _ := json.Marshal([]string{shim})
+	if want := "model = \"o3\"\nnotify = " + string(argv) + "\n\n[profiles.a]\nnotify = 1\n"; string(written) != want {
 		t.Fatalf("config = %q, want %q", written, want)
 	}
 }
@@ -164,7 +167,8 @@ func TestCodexAdapterShimRoleInstallsAndDiagnosesInCodexHome(t *testing.T) {
 		t.Fatal(err)
 	}
 	written, err := os.ReadFile(filepath.Join(home, "codex", "config.toml"))
-	if want := `notify = ["` + shim + `"]` + "\n"; err != nil || string(written) != want {
+	argv, _ := json.Marshal([]string{shim})
+	if want := "notify = " + string(argv) + "\n"; err != nil || string(written) != want {
 		t.Fatalf("config = %q, %v, want %q", written, err, want)
 	}
 	after, err := adapter.DiagnoseShim("", types.OrchSettings{}, &warningLog{})

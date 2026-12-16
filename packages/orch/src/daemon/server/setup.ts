@@ -12,7 +12,7 @@ import { homeDir } from "../../shared/home.ts";
 import { binaryStatus, checkBindingPrerequisites } from "./doctor/bins.ts";
 import { shebangRuntime, writeShebangRuntime } from "./doctor/runtime.ts";
 import { ORCH_DING_BIN } from "../../notify/ding.ts";
-import { ARROW, binaryOnPath, binaryPath, errorMessage, orchRootAbove, packageRoot } from "../../util.ts";
+import { ARROW, binaryOnPath, binaryPath, errorMessage, linkOrCopy, orchRootAbove, packageRoot } from "../../util.ts";
 import type { Logger } from "../../types/core.ts";
 import type { OrchRuntime } from "../../runtime.ts";
 import type { AdapterId, AgentAdapter, Prerequisite } from "../../types/adapter.ts";
@@ -56,22 +56,11 @@ function copyBin(src: string, dest: string): "copy" {
   return "copy";
 }
 
-/** Windows refuses a symlink to an account without Developer Mode, so a copy is the
- *  only link it will make. Setup has to finish there, not abort on EPERM. */
-function symlinkOrCopyBin(src: string, dest: string): "link" | "copy" {
-  try {
-    files.symlinkSync(src, dest);
-    return "link";
-  } catch {
-    return copyBin(src, dest);
-  }
-}
-
 /** Point `dest` at `src`, replacing any existing entry (symlink, or a full copy under --copy). */
 function linkBin(src: string, dest: string, copy: boolean, say: Say): void {
   files.mkdirSync(path.dirname(dest), { recursive: true });
   files.rmSync(dest, { recursive: true, force: true });
-  const wired = copy ? copyBin(src, dest) : symlinkOrCopyBin(src, dest);
+  const wired = copy ? copyBin(src, dest) : linkOrCopy(src, dest);
   say(`  ${dest} ${wired === "copy" ? "(copy)" : ARROW + " " + src}`);
 }
 

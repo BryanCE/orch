@@ -29,6 +29,10 @@ func TestHandleReopenFollowsTheReplacedFile(t *testing.T) {
 	}
 
 	// A reset replaces the store: the old file and its sidecars go, and a new one is made in its place.
+	// Windows cannot remove an open file, so the handle closes its store first, as a daemon stop does.
+	if err := handle.Close(); err != nil {
+		t.Fatal(err)
+	}
 	path := filepath.Join(orchDir, orchd.StoreFilesDatabase)
 	for _, suffix := range []string{"", "-wal", "-shm"} {
 		if err := os.Remove(path + suffix); err != nil && !os.IsNotExist(err) {

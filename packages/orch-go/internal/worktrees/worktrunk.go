@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"regexp"
 	"runtime"
 	"strings"
@@ -38,7 +37,7 @@ func runnable(getenv func(string) string, argv []string) bool {
 		return false
 	}
 	binary := argv[0]
-	if filepath.IsAbs(binary) {
+	if js.IsAbsolute(binary) {
 		_, err := os.Stat(binary)
 		return err == nil
 	}

@@ -343,7 +343,7 @@ def later_findings(printed, tree):
 
     def shown(check_and_command):
         check, command = check_and_command
-        done = subprocess.run(shlex.split(command), cwd=tree / CONFIG["gate_dir"], capture_output=True, text=True)
+        done = subprocess.run(on_host(shlex.split(command)), cwd=tree / CONFIG["gate_dir"], capture_output=True, text=True)
         lines = (done.stdout + done.stderr).splitlines()
         return check, {f"{check} {tidy(line)}" for line in lines if is_finding(line)}
 
@@ -382,10 +382,10 @@ def checks_that_ran(printed):
 def check(tree, log):
     """Run the one check in tree. Returns its findings and the checks that ran; the full text goes to log."""
     if not (tree / "node_modules").exists():
-        subprocess.run(CONFIG["install"], cwd=tree, check=True, capture_output=True)
+        subprocess.run(on_host(CONFIG["install"]), cwd=tree, check=True, capture_output=True)
     LOGS.mkdir(parents=True, exist_ok=True)
     try:
-        done = subprocess.run(CONFIG["check"], cwd=tree, capture_output=True, text=True, timeout=CONFIG["check_timeout_s"])
+        done = subprocess.run(on_host(CONFIG["check"]), cwd=tree, capture_output=True, text=True, timeout=CONFIG["check_timeout_s"])
         printed, exit_code = done.stdout + done.stderr, done.returncode
     except subprocess.TimeoutExpired as late:
         printed, exit_code = f"{late.stdout or ''}\ncheck | timed out: Exited with code 1", 1
@@ -553,7 +553,7 @@ def make_cell(cause):
         made = git(REPO, "worktree", "add", str(tree), branch) if known else git(REPO, "worktree", "add", "-b", branch, str(tree), "HEAD")
         if made.returncode:
             sys.exit(f"factory: git made no worktree for '{name}':\n{(made.stdout + made.stderr).strip()}")
-        subprocess.run(CONFIG["install"], cwd=tree, capture_output=True)
+        subprocess.run(on_host(CONFIG["install"]), cwd=tree, capture_output=True)
     where = "checkout" if tree == REPO else "worktree"
     if not any(entry["event"] == "cell" and entry["cause"] == name and entry.get("place") == where for entry in events()):
         record("cell", name, place=where)
@@ -593,10 +593,29 @@ def take_cores(width):
 
 
 def owner_env():
-    """The environment of an owner command: the Go tool and the programs it builds use at most `run_width` cores."""
+    """The environment of an owner command: the Go tool and the programs it builds use at most `run_width` cores.
+    WSLENV carries both to a tool that runs on Windows."""
     width = str(CONFIG["run_width"])
     flags = " ".join(part for part in (os.environ.get("GOFLAGS", ""), f"-p={width}") if part)
-    return {**os.environ, "GOFLAGS": flags, "GOMAXPROCS": width}
+    carried = ":".join(part for part in (os.environ.get("WSLENV", ""), "GOFLAGS", "GOMAXPROCS") if part)
+    return {**os.environ, "GOFLAGS": flags, "GOMAXPROCS": width, "WSLENV": carried}
+
+
+def on_host(argv):
+    """A tool's command as it runs on the side that owns the disk: through the host shell of factory.json when
+    the checkout is on the Windows disk, else as it is."""
+    shell = CONFIG.get("host_shell")
+    if not shell:
+        return [str(part) for part in argv]
+    quoted = " ".join("'" + str(part).replace("'", "''") + "'" for part in argv)
+    return [*shell, f"& {quoted}; exit $LASTEXITCODE"]
+
+
+def host_path(path):
+    """A path as a tool on the host side reads it."""
+    if not CONFIG.get("host_shell"):
+        return str(path)
+    return subprocess.run(["wslpath", "-w", str(path)], capture_output=True, text=True).stdout.strip()
 
 
 def run_in_place(cause, folder, command):
@@ -617,12 +636,14 @@ def run_in_place(cause, folder, command):
 def guard_binary(tool):
     """The built program of the guard `./tools/<name>` of the checkout: built one time, and again when a source of the tools is newer. The tools are frozen, so each place has the same ones."""
     module = REPO / CONFIG["gate_dir"]
-    built = STATE / "guards" / Path(tool).name
+    suffix = ".exe" if CONFIG.get("host_shell") else ""
+    built = STATE / "guards" / f"{Path(tool).name}{suffix}"
     newest = max(path.stat().st_mtime for path in (module / "tools").rglob("*.go"))
     if not built.exists() or built.stat().st_mtime < newest:
         built.parent.mkdir(parents=True, exist_ok=True)
-        fresh = built.with_name(f"{built.name}.{os.getpid()}")
-        subprocess.run(["go", "build", "-o", fresh, tool], cwd=module, capture_output=True, env=owner_env())
+        fresh = built.with_name(f"{Path(tool).name}.{os.getpid()}{suffix}")
+        fresh.touch()
+        subprocess.run(on_host(["go", "build", "-o", host_path(fresh), tool]), cwd=module, capture_output=True, env=owner_env())
         if fresh.exists():
             fresh.replace(built)
     return built
@@ -631,13 +652,13 @@ def guard_binary(tool):
 def guard_command(command):
     """A guard's command as it runs here: `go run ./tools/<name>` is its built program."""
     if command[:2] == ["go", "run"] and command[2].startswith("./tools/"):
-        return [str(guard_binary(command[2])), *command[3:]]
+        return [host_path(guard_binary(command[2])), *command[3:]]
     return command
 
 
 def run_low(command, module):
     """The exit code and the text of an owner command in the module, at low priority and narrow. It writes nothing in the module."""
-    done = subprocess.run([*CONFIG["low_priority"], *command], cwd=module, capture_output=True, text=True, env=owner_env())
+    done = subprocess.run([*CONFIG["low_priority"], *on_host(command)], cwd=module, capture_output=True, text=True, env=owner_env())
     return done.returncode, done.stdout + done.stderr
 
 
@@ -769,7 +790,7 @@ def refuse(cause, reason, details):
 def run_prunes(tree):
     """Run each guard's prune in the place: a count that fell is then the baseline, before the check reads it."""
     for command in CONFIG["prunes"]:
-        subprocess.run(command, cwd=tree / CONFIG["gate_dir"], capture_output=True)
+        subprocess.run(on_host(command), cwd=tree / CONFIG["gate_dir"], capture_output=True)
 
 
 def prune():

@@ -16,7 +16,7 @@ func TestCmdRenameParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/commands/rename-command.ts") {
 		t.Run(fmt.Sprint(parity.Arg[int](t, call, 1)), func(t *testing.T) {
 			caseIndex := parity.Arg[int](t, call, 1)
-			dir := t.TempDir()
+			dir := clienttest.Dir(t)
 			fake := clienttest.ServeAnswers(t, dir, func(method string) clienttest.Reply {
 				if caseIndex == 2 {
 					return clienttest.Reply{Refused: true}

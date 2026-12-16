@@ -4,11 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
-	"github.com/BryanCE/orch/packages/orch-go/internal/grants/garm"
 	"os/exec"
 	"strings"
 	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/grants/garm"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -17,22 +17,20 @@ import (
 )
 
 func TestGarmIndexParity(t *testing.T) {
-	for _, call := range parity.Calls(t, "scripts/parity/grants/garm/index.ts") {
-		t.Run(call.Fn+fmt.Sprint(call.Args), func(t *testing.T) {
-			test := parity.Arg[struct {
-				Method string `json:"method"`
-				Mode   string `json:"mode"`
-			}](t, call, 0)
-			commands := make([]map[string]any, 0)
-			runner := garmParityRunner(test.Mode, &commands)
-			settings := types.GrantSettings{KeyName: "primary", ChallengeTTLMS: 1000, CallTimeoutMS: 1000, ApprovalTTLMS: 500}
-			guard := garm.GarmOf(types.OrchDir("/orch"), settings, "/bin/garm", []string{"PATH=/bin"}, runner)
-			action := types.GrantAction{Kind: types.GrantKindCommandRun, Params: map[string]string{"cmd": "ls"}}
-			result, err := callGarmMethod(t, guard, test.Method, action)
-			got := garmParityOutcome(test.Method, test.Mode, result, err, commands)
-			parity.Same(t, call, got)
-		})
-	}
+	parity.EachCall(t, parity.Calls(t, "scripts/parity/grants/garm/index.ts"), func(t *testing.T, call parity.Call) {
+		test := parity.Arg[struct {
+			Method string `json:"method"`
+			Mode   string `json:"mode"`
+		}](t, call, 0)
+		commands := make([]map[string]any, 0)
+		runner := garmParityRunner(test.Mode, &commands)
+		settings := types.GrantSettings{KeyName: "primary", ChallengeTTLMS: 1000, CallTimeoutMS: 1000, ApprovalTTLMS: 500}
+		guard := garm.GarmOf(types.OrchDir("/orch"), settings, "/bin/garm", []string{"PATH=/bin"}, runner)
+		action := types.GrantAction{Kind: types.GrantKindCommandRun, Params: map[string]string{"cmd": "ls"}}
+		result, err := callGarmMethod(t, guard, test.Method, action)
+		got := garmParityOutcome(test.Method, test.Mode, result, err, commands)
+		parity.Same(t, call, got)
+	})
 }
 
 // garmParityRunner stands in for the garm binary. It records each command it is given and answers as the mode says.

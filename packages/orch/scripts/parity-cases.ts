@@ -4,6 +4,8 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { cpus } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { promisify } from "node:util";
+import { hostOs } from "../src/host.ts";
+import { HOST_OS_VALUES } from "../src/types/host.ts";
 import { machineValues, machineValuesIn } from "./parity-machine.ts";
 
 const execFileAsync = promisify(execFile);
@@ -52,8 +54,31 @@ export function casedScripts(): string[] {
     .sort();
 }
 
+/** The base record: what a script prints on Linux. */
 function casePath(script: string): string {
   return join(casesRoot, script.slice("scripts/parity/".length).replace(/\.ts$/, ".json"));
+}
+
+/** The record of this OS, beside the base record, kept only where this OS prints something else. */
+function osCasePath(script: string): string | null {
+  const os = hostOs();
+  return os === "linux" ? null : casePath(script).replace(/\.json$/, `.${os}.json`);
+}
+
+/** The record a script is held to on this OS: its own record where one exists, else the base record. */
+function recordPath(script: string): string {
+  const own = osCasePath(script);
+  return own !== null && existsSync(own) ? own : casePath(script);
+}
+
+/** Write what a script printed: the base record on Linux, else this OS's record where it differs from the base. */
+function writeRecord(script: string, output: string): void {
+  const own = osCasePath(script);
+  const base = casePath(script);
+  mkdirSync(dirname(base), { recursive: true });
+  if (own === null) writeFileSync(base, output);
+  else if (existsSync(base) && readFileSync(base, "utf8") === output) rmSync(own, { force: true });
+  else writeFileSync(own, output);
 }
 
 function errorStderr(error: unknown): string {
@@ -112,7 +137,7 @@ async function main(): Promise<void> {
   const { outputs, failures } = await runPool(casedScripts());
   const scripts = [...outputs.keys()].sort();
   // A script that failed keeps the case file it had: its owner fixes the script, then this runs again.
-  const owned = new Set([...scripts, ...failures.keys()].map(casePath));
+  const owned = new Set([...scripts, ...failures.keys()].flatMap((script) => [casePath(script), ...HOST_OS_VALUES.map((os) => casePath(script).replace(/\.json$/, `.${os}.json`))]));
   for (const [script, reason] of [...failures].sort(([a], [b]) => a.localeCompare(b))) {
     console.error(`parity-cases FAIL ${script}: the script failed:\n${reason}`);
   }
@@ -120,11 +145,9 @@ async function main(): Promise<void> {
 
   if (process.argv.includes("--write")) {
     for (const script of scripts) {
-      const path = casePath(script);
       const output = outputs.get(script);
       if (output === undefined) throw new Error(`missing output for ${script}`);
-      mkdirSync(dirname(path), { recursive: true });
-      writeFileSync(path, output);
+      writeRecord(script, output);
     }
     for (const path of filesUnder(casesRoot, ".json")) {
       if (!owned.has(path)) rmSync(path);
@@ -135,7 +158,7 @@ async function main(): Promise<void> {
 
   let failed = false;
   for (const script of scripts) {
-    const path = casePath(script);
+    const path = recordPath(script);
     if (!existsSync(path)) {
       console.error(`parity-cases FAIL ${script}: its case file is missing`);
       failed = true;

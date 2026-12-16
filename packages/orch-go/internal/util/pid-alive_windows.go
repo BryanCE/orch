@@ -17,7 +17,10 @@ func PIDAlive(pid int) bool {
 	if err != nil {
 		return false
 	}
-	defer syscall.CloseHandle(handle)
 	var code uint32
-	return syscall.GetExitCodeProcess(handle, &code) == nil && code == stillActive
+	alive := syscall.GetExitCodeProcess(handle, &code) == nil && code == stillActive
+	if err := syscall.CloseHandle(handle); err != nil {
+		return false
+	}
+	return alive
 }

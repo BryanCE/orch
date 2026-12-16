@@ -100,12 +100,11 @@ func (w *fileWatch[T]) reload(force bool) {
 		w.mu.Unlock()
 		return
 	}
-	currentStat := statSignature(w.target)
-	if !force && currentStat == w.loadedStat {
+	if !force && statSignature(w.target) == w.loadedStat {
 		w.mu.Unlock()
 		return
 	}
-	loaded, loadErr := w.opts.Load()
+	currentStat, loaded, loadErr := w.stableLoad()
 	if loadErr == nil {
 		w.loadedStat = currentStat
 		w.badState = ""
@@ -120,6 +119,25 @@ func (w *fileWatch[T]) reload(force bool) {
 	if !repeat {
 		w.warn(loadErr.Error())
 	}
+}
+
+// stableLoadAttempts bounds the loads of a file that writes keep replacing.
+const stableLoadAttempts = 3
+
+// stableLoad loads the file and the signature of what it loaded: a write that lands between the signature
+// and the load makes the load run again, so one broken write warns once.
+func (w *fileWatch[T]) stableLoad() (string, T, error) {
+	before := statSignature(w.target)
+	loaded, err := w.opts.Load()
+	for attempt := 1; attempt < stableLoadAttempts; attempt++ {
+		after := statSignature(w.target)
+		if after == before {
+			break
+		}
+		before = after
+		loaded, err = w.opts.Load()
+	}
+	return before, loaded, err
 }
 
 // stop ends the watch once.
@@ -301,12 +319,16 @@ func deepestDirectory(start string, floor string) orchd.Optional[string] {
 	}
 }
 
-// statSignature is what a save changes: a tmp+rename write gives the file a new modification time, and
-// an in-place write a new time or size.
+// statSignature is what a save changes: a tmp+rename write gives the file a new index, and an in-place
+// write a new time or size. A file time on Windows can stay the same across two quick writes.
 func statSignature(file string) string {
 	info, err := os.Stat(file)
 	if err != nil {
 		return "missing"
 	}
-	return fmt.Sprintf("%d:%d", info.ModTime().UnixNano(), info.Size())
+	index, err := util.FileIndex(file)
+	if err != nil {
+		return "missing"
+	}
+	return fmt.Sprintf("%d:%d:%d", info.ModTime().UnixNano(), info.Size(), index)
 }

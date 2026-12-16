@@ -66,6 +66,20 @@ func Serve(t *testing.T, dir string, mode Mode, transport string) *Fake {
 	return serveFake(t, dir, &Fake{mode: mode}, transport)
 }
 
+// Dir is a short temp folder for a fake orchd: a Unix socket path on Windows holds at most 108 bytes, and t.TempDir() grows with the test name.
+func Dir(t *testing.T) string {
+	dir, err := os.MkdirTemp("", "orch")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.RemoveAll(dir); err != nil {
+			t.Error(err)
+		}
+	})
+	return dir
+}
+
 // ServeAnswers starts a Fake on orchd.sock in dir that answers each request by its method. The Fake stops when the test
 // ends.
 func ServeAnswers(t *testing.T, dir string, answer func(method string) Reply) *Fake {

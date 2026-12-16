@@ -62,14 +62,6 @@ func git(runner run.Runner, directory string, args ...string) (string, error) {
 	return RunWorktreeCommand(runner)("git", concatArgs([]string{"-C", directory}, args...), nil)
 }
 
-// resolvePath returns target as an absolute path: target itself when it is absolute, else target under base.
-func resolvePath(base, target string) string {
-	if filepath.IsAbs(target) {
-		return filepath.Clean(target)
-	}
-	return filepath.Join(base, target)
-}
-
 // linkedRoot returns the main repository behind one .git file. A submodule's has no commondir and
 // stands for itself, which is what its directory is.
 func linkedRoot(directory, marker string) (string, error) {
@@ -81,7 +73,7 @@ func linkedRoot(directory, marker string) (string, error) {
 	if match == nil {
 		return directory, nil
 	}
-	privateDir := resolvePath(directory, js.Trim(match[1]))
+	privateDir := js.ResolvePath(directory, js.Trim(match[1]))
 	commondir := filepath.Join(privateDir, "commondir")
 	if _, err := os.Stat(commondir); err != nil {
 		return directory, nil
@@ -90,7 +82,7 @@ func linkedRoot(directory, marker string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return filepath.Dir(resolvePath(privateDir, js.Trim(string(content)))), nil
+	return filepath.Dir(js.ResolvePath(privateDir, js.Trim(string(content)))), nil
 }
 
 // RepositoryRootOf returns the main root of the repository directory sits in, or nil outside one. Every

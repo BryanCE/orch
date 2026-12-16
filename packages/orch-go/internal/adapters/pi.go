@@ -531,7 +531,11 @@ func placeBundle(bundle, destination string, mode os.FileMode, copied bool) (str
 	if copied {
 		return "(copy)", util.CopyFile(bundle, destination, mode)
 	}
-	return util.ARROW + " " + bundle, os.Symlink(bundle, destination)
+	linkCopied, err := util.LinkOrCopy(bundle, destination)
+	if linkCopied {
+		return "(copy)", err
+	}
+	return util.ARROW + " " + bundle, err
 }
 
 // writeTrustEntry pre-approves a workspace in a harness's trust store so its first launch does not block.

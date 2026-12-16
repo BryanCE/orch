@@ -53,6 +53,7 @@ func bootOrchd(t *testing.T) (context.Context, types.OrchDir) {
   "runtime": "node",
   "enabled": { "adapters": ["pi"], "backends": ["headless"] },
   "defaults": { "adapter": "pi", "backend": "headless" },
+  "fleet": { "min_free_memory_mb": 1 },
   "daemon": { "tcp_port": %d }
 }
 `, settings.SETTINGS_SCHEMA, freePort(t))
@@ -166,13 +167,15 @@ func (m fakeModel) answer(t *testing.T, reply string) {
 }
 
 // fakeHarness puts a program named name first on PATH. It is this test binary, which answers as the harness does.
+// The program is a hard link to the binary under the harness's name, keeping the binary's extension: Windows finds
+// a program on PATH only by its extension, and a shell script is no program there.
 func fakeHarness(t *testing.T, name string) fakeModel {
 	t.Helper()
 	bin := t.TempDir()
-	script := "#!/bin/sh\n" + fakeHarnessEnv + "=" + name + " exec '" + os.Args[0] + "' \"$@\"\n"
-	if err := os.WriteFile(filepath.Join(bin, name), []byte(script), 0o755); err != nil {
+	if err := os.Link(os.Args[0], filepath.Join(bin, name+filepath.Ext(os.Args[0]))); err != nil {
 		t.Fatal(err)
 	}
+	t.Setenv(fakeHarnessEnv, name)
 	model := fakeModel{file: filepath.Join(t.TempDir(), "answer")}
 	t.Setenv(fakeModelEnv, model.file)
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))

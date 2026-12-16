@@ -1,7 +1,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { presenceEntry } from "../presence/store.ts";
-import { ARROW, errnoCode, isRecord, readJsonFile, toolDir } from "../util.ts";
+import { ARROW, errnoCode, isRecord, linkOrCopy, readJsonFile, toolDir } from "../util.ts";
 import { blockText, isToolCallContentBlock, parseSession } from "../session.ts";
 import { extensionBundlePath } from "../bridge-bundles/metadata.ts";
 import { computeCodeHash } from "../daemon/client/process.ts";
@@ -244,9 +244,8 @@ export function installExtensionLink(
   const destination = path.join(extensionDir, `${extension}.js`);
   fs.mkdirSync(extensionDir, { recursive: true });
   fs.rmSync(destination, { recursive: true, force: true });
-  if (opts?.copy) fs.cpSync(bundle, destination, { recursive: true });
-  else fs.symlinkSync(bundle, destination);
-  process.stdout.write(`  ${destination} ${opts?.copy ? "(copy)" : ARROW + " " + bundle}\n`);
+  const placed = opts?.copy ? (fs.cpSync(bundle, destination, { recursive: true }), "copy") : linkOrCopy(bundle, destination);
+  process.stdout.write(`  ${destination} ${placed === "copy" ? "(copy)" : ARROW + " " + bundle}\n`);
 }
 
 /** results.jsonl first, then the last assistant entry of the session file. */

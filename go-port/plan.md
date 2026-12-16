@@ -47,7 +47,7 @@ Every parity test has two halves. A TypeScript script under `packages/orch/scrip
 - **Policy.** `cmd/lawfacts` writes the facts a Go policy function produces into its own facts file. The law proved over the TypeScript facts is proved over the Go facts too.
 - **orchd.** The TypeScript CLI tests run against the Go orchd. A route the Go orchd does not have answers the error code `NOT_PORTED`. The count of passing tests is the progress measure.
 
-`check:parity` (`packages/orch/scripts/check-parity.ts`, in both `check:orch` and `check:go`) holds the pairing. `packages/orch-go/parity.tsv` pairs every TypeScript module with the Go packages that port it. A module or a Go package with no row fails. A pair is matched by behaviour: a parity script calls the module and its output is a committed case file, `check:parity-cases` holds that file to what TypeScript prints, and a Go test runs the same cases against Go. A pair with no parity test and a parity script no Go test runs both fail, except the ones listed in `packages/orch-go/parity-baseline.json`. That list only shrinks. The check reads no Go declaration: a Go package names its functions and types as Go does. `bun run build:orch:dev` builds `cmd/orch` into the package as `orch-go`.
+A feature is matched by behaviour: a parity script calls the TypeScript and its output is a committed case file, `check:parity-cases` holds that file to what TypeScript prints, and a Go test runs the same cases against Go. Go lays out its packages as Go does: nothing pairs a TypeScript module with a Go package. `bun run build:orch:dev` builds `cmd/orch` into the package as `orch-go`.
 
 ## Go rules
 
@@ -64,7 +64,7 @@ Parity is at the contracts. Inside a package the code is Go, and each rule below
 - **The store is one package.** `database/sql` and the SQLite driver are imported in `internal/store` only. A unit of work is `Store.Atomically(ctx, run)`: the transaction rides in the context. Checks: `tools/layers`, `tools/unitctx`.
 - **Client and server.** `cmd/orch` and the client packages never import server packages. Check: `tools/layers`.
 - **No duplicate code.** Two functions that share a run of 50 tokens fail. Check: `tools/dupes`.
-- **A package lays out its files as Go does.** `packages/orch-go/parity.tsv` pairs each TypeScript module with the Go packages that port it. Inside a package, files merge, split and rename freely.
+- **A package lays out its files as Go does.** Packages and files merge, split and rename freely. Parity is held by behaviour, never by structure.
 - **Standard library first.** The allowed libraries are `modernc.org/sqlite`, `oapi-codegen` with its runtime, and `golang.org/x/tools` for the check tools. `golangci-lint` runs the ready-made linters. Any other library needs Bryan's yes first.
 - **Strings count as TypeScript counts them** where a contract shows the count: a TypeScript `.length`, `slice` or `padEnd` counts UTF-16 code units, and the Go port counts the same units.
 - **Numbers hold what JavaScript holds.** A protocol number is `float64` and a protocol integer is `int64`.

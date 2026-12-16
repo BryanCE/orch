@@ -2,9 +2,10 @@ package shell_test
 
 import (
 	"context"
-	"github.com/BryanCE/orch/packages/orch-go/internal/settings/shell"
 	"reflect"
 	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings/shell"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"

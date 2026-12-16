@@ -1,4 +1,4 @@
-import { ARROW, collapse, errorMessage } from "../util.ts";
+import { ARROW, collapse, commaList, errorMessage } from "../util.ts";
 import { EXIT_CODES } from "../protocol/cli.ts";
 import { truncate } from "../text.ts";
 import { writeDelivery, type Delivery } from "../shared/delivery.ts";
@@ -180,7 +180,7 @@ export async function cmdMessage(services: Services, args: string[]): Promise<vo
   const json = flags.has("--json");
   const all = flags.has("--all");
   const [first = "", ...rest] = positional;
-  const names = all ? [] : first.split(",").filter((name) => name.length > 0);
+  const names = all ? [] : commaList(first);
   const text = (all ? positional : rest).join(" ");
   if (text.length === 0 || (!all && names.length === 0)) throw usageError(invocation);
   const gov = governanceFlags(flags);

@@ -263,7 +263,7 @@ func sameJSON(a, b *schema.Value) bool {
 
 // writeWorkerSettings atomically replaces the derived settings file.
 func writeWorkerSettings(file string, contents *schema.Value) error {
-	return throughTemporary(file, settingsText(contents), func(temporary string) error { return os.Rename(temporary, file) })
+	return throughTemporary(file, settingsText(contents), func(temporary string) error { return util.ReplaceFile(temporary, file) })
 }
 
 // publishSnapshot writes a content-addressed worker snapshot without replacing an existing file.
@@ -500,7 +500,7 @@ func syncPluginFiles(orchDir types.OrchDir, files map[string]string) (bool, erro
 		if err == nil && string(old) == contents {
 			continue
 		}
-		if err := throughTemporary(file, contents, func(tmp string) error { return os.Rename(tmp, file) }); err != nil {
+		if err := throughTemporary(file, contents, func(tmp string) error { return util.ReplaceFile(tmp, file) }); err != nil {
 			return wrote, err
 		}
 		wrote = true
@@ -600,7 +600,7 @@ func writeMarketplace(orchDir types.OrchDir) error {
 	if old := shared.FileText(orchd.Some(marketplace)); old.Set && old.Value == claudeMarketplaceText {
 		return nil
 	}
-	return throughTemporary(marketplace, claudeMarketplaceText, func(temporary string) error { return os.Rename(temporary, marketplace) })
+	return throughTemporary(marketplace, claudeMarketplaceText, func(temporary string) error { return util.ReplaceFile(temporary, marketplace) })
 }
 
 // installClaudeExtensions installs both extensions: the worker settings, the hooks settings with the hook shim, and the built plugin.

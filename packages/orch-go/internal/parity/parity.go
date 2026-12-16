@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -36,8 +37,7 @@ func Calls(t *testing.T, script string, args ...string) []Call {
 	if err != nil {
 		t.Fatalf("find the Go module root: %v", err)
 	}
-	casePath := strings.TrimSuffix(strings.TrimPrefix(script, "scripts/parity/"), ".ts") + ".json"
-	data, err := os.ReadFile(filepath.Join(root, "..", "orch", "parity-cases", filepath.FromSlash(casePath)))
+	data, err := readRecord(filepath.Join(root, "..", "orch", "parity-cases", filepath.FromSlash(strings.TrimSuffix(strings.TrimPrefix(script, "scripts/parity/"), ".ts"))))
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			t.Fatalf("no case file for %s: run bun run parity:cases", script)
@@ -45,6 +45,17 @@ func Calls(t *testing.T, script string, args ...string) []Call {
 		t.Fatalf("read case file for %s: %v", script, err)
 	}
 	return decodeCalls(t, script, "case file", data)
+}
+
+// readRecord reads the record of this OS beside the base record, where one exists, else the base record:
+// what the script prints on Linux.
+func readRecord(stem string) ([]byte, error) {
+	if runtime.GOOS != "linux" {
+		if data, err := os.ReadFile(stem + "." + runtime.GOOS + ".json"); err == nil {
+			return data, nil
+		}
+	}
+	return os.ReadFile(stem + ".json")
 }
 
 // LiveCalls runs the TypeScript parity script with `bun` from packages/orch and returns the calls it
@@ -249,4 +260,13 @@ func ArgText(t *testing.T, call Call, index int) string {
 		return ""
 	}
 	return text
+}
+
+// EachCall runs check on each call as a subtest named by its function and its place in the list. A name
+// that held the arguments would make a temp folder path too long for a socket on Windows.
+func EachCall(t *testing.T, calls []Call, check func(t *testing.T, call Call)) {
+	t.Helper()
+	for index, call := range calls {
+		t.Run(fmt.Sprintf("%s/%d", call.Fn, index), func(t *testing.T) { check(t, call) })
+	}
 }

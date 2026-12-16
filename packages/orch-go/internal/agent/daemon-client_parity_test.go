@@ -13,7 +13,7 @@ import (
 )
 
 func TestDaemonClientParity(t *testing.T) {
-	base := t.TempDir()
+	base := clienttest.Dir(t)
 	for _, call := range parity.Calls(t, "scripts/parity/agent/daemon-client.ts") {
 		t.Run(call.Fn+parity.Arg[string](t, call, 0), func(t *testing.T) {
 			name := parity.Arg[string](t, call, 0)

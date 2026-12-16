@@ -1,8 +1,9 @@
 package shell_test
 
 import (
-	"github.com/BryanCE/orch/packages/orch-go/internal/settings/shell"
 	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings/shell"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 )

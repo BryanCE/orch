@@ -7,6 +7,7 @@ import (
 	testprobe "github.com/BryanCE/orch/packages/orch-go/internal/processidentity/processtest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
+	"path/filepath"
 	"reflect"
 	"testing"
 
@@ -35,7 +36,7 @@ func TestCheckExtensionStalenessParity(t *testing.T) {
 	want := []types.CheckResult{
 		noLive,
 		{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusWarn, Detail: "extension bundles are missing from the install; fix: npm install -g @bryance/orch"}},
-		{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusFail, Detail: badRoot + "/agents is a file where the agents directory belongs; remove it so orch can create the agents directory"}},
+		{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusFail, Detail: filepath.Join(badRoot, "agents") + " is a file where the agents directory belongs; remove it so orch can create the agents directory"}},
 		noLive,
 	}
 	for index, call := range calls {

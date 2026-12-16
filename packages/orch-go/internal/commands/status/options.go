@@ -13,6 +13,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 // formatSpace shows a space as its name and id, or whichever it has, or a dash.
@@ -216,13 +217,7 @@ func ReadNameList(invocation cli.CommandAt, flag string, list orchd.Optional[str
 	if !list.Set {
 		return nil, nil
 	}
-	names := []string{}
-	for _, name := range strings.Split(list.Value, ",") {
-		name = strings.ToLower(js.Trim(name))
-		if len(name) > 0 {
-			names = append(names, name)
-		}
-	}
+	names := util.CommaList(strings.ToLower(list.Value))
 	if len(names) == 0 {
 		reason := flag + " names nothing"
 		return nil, cli.UsageErrorFor(invocation.Command, invocation.Path, reason)

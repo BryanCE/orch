@@ -58,6 +58,14 @@ func TestPresenceLine(t *testing.T) {
 	}
 }
 
+// wiredLabel is how LinkBin wired a bin, from the line it printed: "copy" for a copy, else "link".
+func wiredLabel(line string) string {
+	if strings.HasSuffix(line, "(copy)") {
+		return "copy"
+	}
+	return "link"
+}
+
 func TestLinkBinLinksThenCopies(t *testing.T) {
 	dir := t.TempDir()
 	src := filepath.Join(dir, "orch.js")
@@ -71,20 +79,31 @@ func TestLinkBinLinksThenCopies(t *testing.T) {
 	if err := launch.LinkBin(src, dest, false, say); err != nil {
 		t.Fatal(err)
 	}
-	if target, err := os.Readlink(dest); err != nil || target != src {
-		t.Fatalf("link target %q, %v", target, err)
+	info, err := os.Lstat(dest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantLabel := "copy"
+	if info.Mode()&os.ModeSymlink != 0 {
+		wantLabel = "link"
+	}
+	if got := wiredLabel(lines[0]); got != wantLabel {
+		t.Fatalf("LinkBin printed %q for a %s", lines[0], wantLabel)
+	}
+	if contents, err := os.ReadFile(dest); err != nil || string(contents) != "bin" {
+		t.Fatalf("first contents %q, %v", contents, err)
 	}
 	if err := launch.LinkBin(src, dest, true, say); err != nil {
 		t.Fatal(err)
 	}
-	info, err := os.Lstat(dest)
+	info, err = os.Lstat(dest)
 	if err != nil || info.Mode()&os.ModeSymlink != 0 {
 		t.Fatalf("copy mode left a link: %v %v", info, err)
 	}
-	if data, err := os.ReadFile(dest); err != nil || string(data) != "bin" {
-		t.Fatalf("copy contents %q, %v", data, err)
+	if contents, err := os.ReadFile(dest); err != nil || string(contents) != "bin" {
+		t.Fatalf("copy contents %q, %v", contents, err)
 	}
-	if len(lines) != 2 || !strings.HasSuffix(lines[1], "(copy)") {
+	if len(lines) != 2 || wiredLabel(lines[1]) != "copy" {
 		t.Fatalf("lines %q", lines)
 	}
 }

@@ -1,10 +1,10 @@
 package control_test
 
 import (
-	"fmt"
+	"testing"
+
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/commandstest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/control"
-	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client/clienttest"
@@ -13,30 +13,28 @@ import (
 )
 
 func TestCmdDispatchParity(t *testing.T) {
-	for _, call := range parity.Calls(t, "scripts/parity/commands/dispatch-command.ts") {
-		t.Run(call.Fn+fmt.Sprint(call.Args), func(t *testing.T) {
-			args := parity.Arg[[]string](t, call, 0)
-			caseIndex := parity.Arg[int](t, call, 1)
-			dir := t.TempDir()
-			fake := clienttest.ServeAnswers(t, dir, func(method string) clienttest.Reply {
-				return dispatchReply(caseIndex, method)
-			})
-			services := types.DaemonClient{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)}
-			var err error
-			output := commandstest.Capture(commands.Stdout, func() { err = control.CmdDispatch(t.Context(), services, args) })
-			var message *string
-			if err != nil {
-				text := err.Error()
-				message = &text
-			}
-			result := struct {
-				Error  *string  `json:"error,omitempty"`
-				Output string   `json:"output"`
-				Sent   []string `json:"sent"`
-			}{Error: message, Output: output, Sent: fake.Sent()}
-			parity.Same(t, call, result)
+	parity.EachCall(t, parity.Calls(t, "scripts/parity/commands/dispatch-command.ts"), func(t *testing.T, call parity.Call) {
+		args := parity.Arg[[]string](t, call, 0)
+		caseIndex := parity.Arg[int](t, call, 1)
+		dir := clienttest.Dir(t)
+		fake := clienttest.ServeAnswers(t, dir, func(method string) clienttest.Reply {
+			return dispatchReply(caseIndex, method)
 		})
-	}
+		services := types.DaemonClient{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)}
+		var err error
+		output := commandstest.Capture(commands.Stdout, func() { err = control.CmdDispatch(t.Context(), services, args) })
+		var message *string
+		if err != nil {
+			text := err.Error()
+			message = &text
+		}
+		result := struct {
+			Error  *string  `json:"error,omitempty"`
+			Output string   `json:"output"`
+			Sent   []string `json:"sent"`
+		}{Error: message, Output: output, Sent: fake.Sent()}
+		parity.Same(t, call, result)
+	})
 }
 
 // dispatchReply answers the fake daemon's calls for one dispatch case. Case 2 refuses every call.

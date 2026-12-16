@@ -9,6 +9,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/setup"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 // writeAlphaSkill packages one skill, alpha, under root.
@@ -68,6 +69,9 @@ func TestCheckSkillLinksNamesWhyAHarnessEntryIsNotALinkIntoTheStore(t *testing.T
 	stored := filepath.Join(setup.ResolveSkillRoot(home, "store"), "alpha")
 	entry := filepath.Join(setup.ResolveSkillRoot(home, "harness"), "alpha")
 	elsewhere := filepath.Join(root, "elsewhere")
+	if err := os.Mkdir(elsewhere, 0o755); err != nil {
+		t.Fatal(err)
+	}
 	defects := []struct {
 		name    string
 		replace func() error
@@ -75,7 +79,7 @@ func TestCheckSkillLinksNamesWhyAHarnessEntryIsNotALinkIntoTheStore(t *testing.T
 	}{
 		{"missing", func() error { return nil }, entry + " is missing"},
 		{"real directory", func() error { return os.Mkdir(entry, 0o755) }, entry + " is a real directory, not a link into the store"},
-		{"other target", func() error { return os.Symlink(elsewhere, entry) }, entry + " points at " + elsewhere + ", not " + stored},
+		{"other target", func() error { return util.LinkDir(elsewhere, entry) }, entry + " points at " + elsewhere + ", not " + stored},
 	}
 	for _, defect := range defects {
 		t.Run(defect.name, func(t *testing.T) {

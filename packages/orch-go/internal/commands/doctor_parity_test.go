@@ -17,7 +17,7 @@ func TestAskDoctorParity(t *testing.T) {
 		t.Run(call.Fn, func(t *testing.T) {
 			params := parity.Arg[wire.DoctorParams](t, call, 0)
 			scenario := parity.Arg[string](t, call, 1)
-			dir := t.TempDir()
+			dir := clienttest.Dir(t)
 			fake := clienttest.ServeAnswers(t, dir, func(method string) clienttest.Reply {
 				switch method {
 				case "daemon-status":

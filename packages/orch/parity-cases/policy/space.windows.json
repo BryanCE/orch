@@ -1,0 +1,32 @@
+{
+  "calls": [
+    {
+      "fn": "repoRootOf",
+      "args": [
+        null
+      ],
+      "result": null
+    },
+    {
+      "fn": "repoRootOf",
+      "args": [
+        ""
+      ],
+      "result": null
+    },
+    {
+      "fn": "repoRootOf",
+      "args": [
+        "/"
+      ],
+      "result": "C:\\"
+    },
+    {
+      "fn": "repoRootOf",
+      "args": [
+        "/tmp/é"
+      ],
+      "result": "C:\\tmp\\é"
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "calls": [
+    {
+      "fn": "soundTierBinaries",
+      "args": [],
+      "result": [
+        "powershell.exe"
+      ]
+    },
+    {
+      "fn": "soundAvailable",
+      "args": [],
+      "result": false
+    }
+  ]
+}

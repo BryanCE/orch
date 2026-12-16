@@ -2,7 +2,7 @@ package cli
 
 import (
 	"io/fs"
-	"path"
+	"path/filepath"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 )
@@ -14,12 +14,12 @@ type helpDoc struct {
 }
 
 // helpDocPath returns the path of a top-level command's doctrine.
-func helpDocPath(name string) string { return path.Join("help", name+".md") }
+func helpDocPath(name string) string { return filepath.Join("help", name+".md") }
 
 // ReadHelpDoc returns doctrine text or the missing path; it never returns a read error.
 func ReadHelpDoc(files fs.FS, name string) helpDoc {
 	file := helpDocPath(name)
-	data, err := fs.ReadFile(files, file)
+	data, err := fs.ReadFile(files, filepath.ToSlash(file))
 	if err != nil {
 		return helpDoc{Missing: file}
 	}

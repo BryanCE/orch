@@ -6,7 +6,7 @@ import { modelSpec, resolveThinking, splitThinkingSuffix } from "../policy/think
 import { allowlistWithDefault } from "../settings/read.ts";
 import { consolePrompter, type Prompter } from "./io.ts";
 import { selectAdapters, selectDefaultAdapter, selectBackends, selectDefaultBackend, selectDefaultModel, selectAllowedModels, selectCouncilModels, selectMemberThinking, selectRuntime } from "./wizard.ts";
-import { errorMessage } from "../util.ts";
+import { commaList, errorMessage } from "../util.ts";
 import { die } from "../commands/target.ts";
 import { SetupFlagError, validateSetupFlag } from "./flags.ts";
 import type { SetupOptions } from "./flags.ts";
@@ -29,7 +29,7 @@ export async function resolveProviderSet<Id extends string>(
   pick: (options: readonly Id[]) => Promise<Id[] | null>,
 ): Promise<Id[] | null> {
   if (flag !== undefined) {
-    const list = [...new Set(flag.split(",").map((id) => id.trim()).filter(Boolean))];
+    const list = [...new Set(commaList(flag))];
     if (!list.length) die(`${flagName} needs at least one ${kind} id.`);
     return list.map((id) => validateSetupFlag(kind, id, ids));
   }

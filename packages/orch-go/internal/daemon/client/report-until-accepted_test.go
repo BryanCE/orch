@@ -80,7 +80,7 @@ func reporterOf() client.Reporter {
 // TestReportUntilAcceptedRegisteredThenAccepted has the agent registered and the report accepted: the result is true,
 // and the report follows the wait with no sleep between them.
 func TestReportUntilAcceptedRegisteredThenAccepted(t *testing.T) {
-	dir := t.TempDir()
+	dir := clienttest.Dir(t)
 	fake := &scriptedOrchd{answerBy: registeredAnd(clienttest.Reply{Result: `{"ok":true}`})}
 	clienttest.ServeAnswers(t, dir, fake.answer)
 	accepted, err := client.ReportUntilAccepted(t.Context(), types.OrchDir(dir), reporterOf(), wire.ReportStatusCall(reportStatusParams()), reportWaitTiming(longPollMs))
@@ -98,7 +98,7 @@ func TestReportUntilAcceptedRegisteredThenAccepted(t *testing.T) {
 // TestReportUntilAcceptedNotRegisteredInTime has the agent not registered before the wait ends: the result is false,
 // and the report is never sent.
 func TestReportUntilAcceptedNotRegisteredInTime(t *testing.T) {
-	dir := t.TempDir()
+	dir := clienttest.Dir(t)
 	fake := &scriptedOrchd{answerBy: notRegistered}
 	clienttest.ServeAnswers(t, dir, fake.answer)
 	timing := client.ReportTiming{TimeoutMs: 1000, WaitMs: 50, PollMs: longPollMs}
@@ -117,7 +117,7 @@ func TestReportUntilAcceptedNotRegisteredInTime(t *testing.T) {
 // TestReportUntilAcceptedRefusedReportIsFalseAtOnce has the agent registered and the report refused: the result is
 // false, and nothing is sent again.
 func TestReportUntilAcceptedRefusedReportIsFalseAtOnce(t *testing.T) {
-	dir := t.TempDir()
+	dir := clienttest.Dir(t)
 	fake := &scriptedOrchd{answerBy: registeredAnd(clienttest.Reply{Refused: true})}
 	clienttest.ServeAnswers(t, dir, fake.answer)
 	accepted, err := client.ReportUntilAccepted(t.Context(), types.OrchDir(dir), reporterOf(), wire.ReportStatusCall(reportStatusParams()), reportWaitTiming(longPollMs))
@@ -135,7 +135,7 @@ func TestReportUntilAcceptedRefusedReportIsFalseAtOnce(t *testing.T) {
 // TestReportUntilAcceptedUnreachableIsTriedAgain has orchd unreachable for its first request: the wait is tried again
 // after one poll, and the report is then accepted.
 func TestReportUntilAcceptedUnreachableIsTriedAgain(t *testing.T) {
-	dir := t.TempDir()
+	dir := clienttest.Dir(t)
 	fake := &scriptedOrchd{hangups: 1, answerBy: registeredAnd(clienttest.Reply{Result: `{"ok":true}`})}
 	clienttest.ServeAnswers(t, dir, fake.answer)
 	accepted, err := client.ReportUntilAccepted(t.Context(), types.OrchDir(dir), reporterOf(), wire.ReportStatusCall(reportStatusParams()), reportWaitTiming(30))

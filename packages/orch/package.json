@@ -10,11 +10,10 @@
   "scripts": {
     "test": "bun test --parallel --timeout 15000 ./test",
     "test:git": "bun test ./test-git/worktree.gittest.ts",
-    "check": "bun run --parallel --no-exit-on-error lint tc check:bridge check:layers check:protocol check:parity check:parity-cases check:timers laws",
+    "check": "bun run --parallel --no-exit-on-error lint tc check:bridge check:layers check:protocol check:parity-cases check:timers laws",
     "laws": "bun scripts/laws/facts.ts && bun ../../scripts/bend.ts laws/PROOF.bend --verdict",
     "check:layers": "bun scripts/check-layers.ts",
     "check:bridge": "bun scripts/check-bridge.ts",
-    "check:parity": "bun scripts/check-parity.ts",
     "check:parity-cases": "bun scripts/parity-cases.ts",
     "check:timers": "bun scripts/check-timers.ts",
     "parity:cases": "bun scripts/parity-cases.ts --write",

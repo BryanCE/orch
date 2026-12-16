@@ -1513,10 +1513,10 @@ func reclaimableSocket(orchDir types.OrchDir, options types.RpcServerOptions) fu
 	}
 }
 
-// bindUnix claims the unix endpoint: bind it, mark the path so a client can find it, and drop the port file a
-// previous TCP fallback left behind. A nil listener with no error means the path is not ours to take and the caller
-// falls back to loopback TCP. An error is a bound socket that could not be marked or cleared, and it is closed.
-// The whole claim lives here because it is made twice, once outright and once after clearing a stale path.
+// bindUnix claims the unix endpoint: bind it, and drop the port file a previous TCP fallback left behind. A nil
+// listener with no error means the path is not ours to take and the caller falls back to loopback TCP. An error is a
+// bound socket whose port file could not be cleared, and it is closed. The whole claim lives here because it is made
+// twice, once outright and once after clearing a stale path.
 func bindUnix(paths types.EndpointPaths, reclaimable func(error) bool) (net.Listener, error) {
 	listener, err := net.Listen("unix", paths.Socket)
 	if err != nil && reclaimable(err) {
@@ -1529,22 +1529,10 @@ func bindUnix(paths types.EndpointPaths, reclaimable func(error) bool) (net.List
 	if err != nil {
 		return nil, nil
 	}
-	if err := errors.Join(markSocketBound(paths.Socket), removeEndpointFile(paths.Port)); err != nil {
+	if err := removeEndpointFile(paths.Port); err != nil {
 		return nil, errors.Join(err, listener.Close())
 	}
 	return listener, nil
-}
-
-// markSocketBound marks the socket path on disk after binding. A POSIX bind creates that entry itself; a Windows
-// named pipe never does, so a client probing the path would call a live daemon absent.
-func markSocketBound(socketPath string) error {
-	if host.HostOsCurrent() != types.HostOsWindows {
-		return nil
-	}
-	if err := os.WriteFile(socketPath, nil, units.PrivateFileMode); err != nil {
-		return fmt.Errorf("mark socket bound: %w", err)
-	}
-	return nil
 }
 
 // companionTcpPort is the loopback port bound beside the unix socket: the configured one, else an ephemeral one on

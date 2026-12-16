@@ -44,7 +44,7 @@ func TestAgentCameUpParity(t *testing.T) {
 			if err := json.Unmarshal(call.Result, &reached); err != nil {
 				t.Fatal(err)
 			}
-			dir := t.TempDir()
+			dir := clienttest.Dir(t)
 			fake := clienttest.ServeAnswers(t, dir, func(method string) clienttest.Reply {
 				if method != "agent-wait" {
 					return clienttest.Reply{Refused: true}

@@ -11,22 +11,22 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// storeRecords keeps the agent records in orchd's store.
-type storeRecords struct {
+// StoreRecords keeps the agent records in orchd's store.
+type StoreRecords struct {
 	db func() *store.Store
 }
 
 // Records is the agent records a backend reads and writes, kept in the Book's store.
-func (book *Book) Records() types.AgentRecords {
-	return storeRecords{db: book.db}
+func (book *Book) Records() StoreRecords {
+	return StoreRecords{db: book.db}
 }
 
-func (r storeRecords) RegisterSpawned(ctx context.Context, input types.SpawnRegistration) error {
+func (r StoreRecords) RegisterSpawned(ctx context.Context, input types.SpawnRegistration) error {
 	_, err := registration.RegisterSpawnedAgent(ctx, r.db(), input)
 	return err
 }
 
-func (r storeRecords) RecordRelaunch(ctx context.Context, key string, process types.ProcessInstance, handle string, at time.Time) error {
+func (r StoreRecords) RecordRelaunch(ctx context.Context, key string, process types.ProcessInstance, handle string, at time.Time) error {
 	db := r.db()
 	agent, err := processplace.PlaceHere(ctx, db, key)
 	if err != nil {
@@ -39,7 +39,7 @@ func (r storeRecords) RecordRelaunch(ctx context.Context, key string, process ty
 	return db.SetHandle(ctx, agent, now, handle)
 }
 
-func (r storeRecords) RecordedHandle(ctx context.Context, agent types.HereAgent) (orchd.Optional[string], error) {
+func (r StoreRecords) RecordedHandle(ctx context.Context, agent types.HereAgent) (orchd.Optional[string], error) {
 	pane, err := r.db().PaneOf(ctx, agent)
 	if err != nil {
 		return orchd.Optional[string]{}, err
@@ -47,7 +47,7 @@ func (r storeRecords) RecordedHandle(ctx context.Context, agent types.HereAgent)
 	return pane.Handle, nil
 }
 
-func (r storeRecords) PaneHandle(ctx context.Context, id string, backend types.BackendId) orchd.Optional[string] {
+func (r StoreRecords) PaneHandle(ctx context.Context, id string, backend types.BackendId) orchd.Optional[string] {
 	pane, err := processplace.HerePane(ctx, r.db(), id, nil)
 	if err != nil || pane == nil || !pane.Plexer.Set || pane.Plexer.Value != string(backend) {
 		return orchd.Optional[string]{}

@@ -218,7 +218,7 @@ func RegisterSession(ctx context.Context, state *DaemonState, params orchd.Sessi
 		}
 	}
 	return orchd.RegisteredSession{
-		Id: identityResult.ID, Label: identityResult.Label, Kind: orchd.RegisteredSessionKind(identityResult.Kind),
+		Id: identityResult.ID, Label: identityResult.Label, Kind: orchd.RegisteredSessionKindSession,
 		RegistrationWarning: warning, Unleased: unleased,
 	}, nil
 }

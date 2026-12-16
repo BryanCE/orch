@@ -156,7 +156,7 @@ type Counts struct {
 
 // RunCounts fails when a key counts more than its baseline line, and writes the pattern of each guard
 // that rose. It fails too when a count fell while the baseline holds the old count. With prune it writes
-// the current counts when none rose, or when no baseline exists.
+// the current counts; a count that rose keeps its held line and still fails.
 func RunCounts(out io.Writer, report Counts, prune bool) int {
 	if lacksPattern(out, report.Tool, guardsOf(report.Found)) {
 		return 1
@@ -177,7 +177,35 @@ func RunCounts(out io.Writer, report Counts, prune bool) int {
 		Say(out, "check:%s baseline written: %d lines, %d lower\n", report.Tool, len(report.Found), len(fell))
 		return 0
 	}
+	if prune {
+		if err := baseline.Write(report.Path, loweredLines(report.Found, rose, held)); err != nil {
+			return Fail(out, report.Tool, err)
+		}
+		Say(out, "check:%s baseline written: %d lower, %d still above\n", report.Tool, len(fell), len(rose))
+		return countVerdict(out, report, rose, nil)
+	}
 	return countVerdict(out, report, rose, fell)
+}
+
+// loweredLines is the baseline to write while some counts rose: each count the code holds now, except
+// that a count that rose keeps its held line, so it still fails until the code is fixed.
+func loweredLines(found, rose []Counted, held []Tally) []string {
+	heldCounts := countByKey(held)
+	risen := make(map[string]bool, len(rose))
+	for _, counted := range rose {
+		risen[counted.Key] = true
+	}
+	lines := make([]string, 0, len(found))
+	for _, counted := range found {
+		switch {
+		case !risen[counted.Key]:
+			lines = append(lines, counted.line())
+		case heldCounts[counted.Key] > 0:
+			lines = append(lines, Tally{Key: counted.Key, Count: heldCounts[counted.Key]}.line())
+		}
+	}
+	slices.Sort(lines)
+	return lines
 }
 
 // countVerdict writes each count that rose, the pattern of each guard that rose, and each count that

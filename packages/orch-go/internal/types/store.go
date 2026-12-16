@@ -20,11 +20,6 @@ type AgentEnding struct {
 	EndedAt  float64                `json:"endedAt"`
 	ClosedBy orchd.Optional[string] `json:"closedBy"`
 }
-type SessionAgentIdentity struct {
-	ID    string `json:"id"`
-	Label string `json:"label"`
-	Kind  string `json:"kind"`
-}
 type SessionAgentInput struct {
 	Pid           int64                  `json:"pid"`
 	StartToken    string                 `json:"startToken"`

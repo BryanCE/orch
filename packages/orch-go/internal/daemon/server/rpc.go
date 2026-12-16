@@ -52,7 +52,6 @@ const readChunkBytes = 64 * 1024
 // the watch it runs, the host it speaks for, its screens and the HTTP exchange it carries.
 type connectionState struct {
 	mu       sync.Mutex
-	identity *types.SessionAgentIdentity
 	bridge   *bridgeAttachment
 	watch    *watchState
 	peer     orchd.Optional[orchd.HostId]
@@ -464,7 +463,7 @@ func (s *RpcServer) invoke(ctx context.Context, handlers types.RpcHandlers, requ
 func (s *RpcServer) dispatchRequest(w *socketWriter, state *connectionState, request wire.Request, handlers types.RpcHandlers, emit types.RpcEventEmitter, transport string, afterReply func()) {
 	startedAt := time.Now()
 	state.mu.Lock()
-	requestContext := types.RpcRequestContext{Transport: transport, Identity: state.identity, Peer: state.peer, Screens: state.screens, Once: request.Once}
+	requestContext := types.RpcRequestContext{Transport: transport, Peer: state.peer, Screens: state.screens, Once: request.Once}
 	state.mu.Unlock()
 	record := &afterReplyRecord{}
 	go func() {
@@ -1016,7 +1015,6 @@ func (s *RpcServer) answerIdentity(w *socketWriter, state *connectionState, requ
 			return err
 		}
 		state.mu.Lock()
-		state.identity = &types.SessionAgentIdentity{ID: registered.Id, Label: registered.Label, Kind: string(registered.Kind)}
 		state.mu.Unlock()
 		return answerResult(w, state, request.ID, registered, ignoreWritten)
 	}

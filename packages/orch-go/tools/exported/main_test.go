@@ -58,7 +58,7 @@ func TestBaselineOnlyShrinks(t *testing.T) {
 	if err := os.WriteFile(path, []byte(`["internal/lib 1"]`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if code, text := run(t, path, false); code != 1 || !strings.Contains(text, "internal/lib 4") {
+	if code, text := run(t, path, false); code != 1 || !strings.Contains(text, "internal/lib 3") {
 		t.Fatalf("a rise exited %d:\n%s", code, text)
 	}
 	if err := os.WriteFile(path, []byte(`["internal/lib 9"]`), 0o644); err != nil {

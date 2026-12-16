@@ -57,6 +57,10 @@ linters:
         - store\.sqlRunner$
         # A function that binds the logging port returns the port, as the port's own ForAgent does.
         - types\.Logger$
+        # A function that returns a port returns the port: several adapters sit behind it, and the port's struct of funcs fixes its type.
+        - types\.ScreenSource$
+        - types\.HeldSessionDriver$
+        - types\.SettingsManager$
     cyclop:
       max-complexity: 12
     testpackage:

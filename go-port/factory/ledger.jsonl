@@ -486,3 +486,7 @@
 {"at": "2026-12-16 12:35:39", "event": "committed", "cause": null, "commit": "94858b41", "title": "Go port: the work so far, baselines at their real counts", "failed": ""}
 {"at": "2026-12-16 12:35:43", "event": "progress", "cause": null, "percent": 95.4}
 {"at": "2026-12-16 12:36:03", "event": "checked", "cause": "sum-types", "tier": "quick", "packages": ["internal/adapters", "internal/backends/headless", "internal/backends/herdr", "internal/backends/orca", "internal/backends/tmux", "internal/commands/lifecycle/close", "internal/commands/verbs", "internal/control/links", "internal/council", "internal/extensions/claude", "internal/notify/sinks", "internal/schema"], "findings": [], "count": 0}
+{"at": "2026-12-16 12:36:12", "event": "committed", "cause": null, "commit": "e9835f2e", "title": "Go port: the work so far, baselines at their real counts", "failed": ""}
+{"at": "2026-12-16 12:36:17", "event": "progress", "cause": null, "percent": 95.4}
+{"at": "2026-12-16 12:36:54", "event": "progress", "cause": null, "percent": 95.4}
+{"at": "2026-12-16 12:38:36", "event": "checked", "cause": "ireturn", "tier": "quick", "packages": ["internal/daemon/server", "internal/settings"], "findings": [], "count": 0}

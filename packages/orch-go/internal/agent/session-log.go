@@ -18,7 +18,7 @@ const setAsideSuffix = ".aside"
 
 // SetAsideLog is a session log set aside while a new one is written.
 type SetAsideLog struct {
-	Path string
+	path string
 	held bool
 }
 
@@ -53,18 +53,18 @@ func SetAsideSessionLog(path string) (*SetAsideLog, error) {
 	if err := os.WriteFile(path, []byte{}, 0o666); err != nil {
 		return nil, err
 	}
-	return &SetAsideLog{Path: path, held: held}, nil
+	return &SetAsideLog{path: path, held: held}, nil
 }
 
 // Keep deletes the log that was set aside.
-func (log *SetAsideLog) Keep() error { return os.Remove(log.Path + setAsideSuffix) }
+func (log *SetAsideLog) Keep() error { return os.Remove(log.path + setAsideSuffix) }
 
 // Restore puts the log that was set aside back over the new one.
 func (log *SetAsideLog) Restore() error {
 	if !log.held {
 		return nil
 	}
-	return util.ReplaceFile(log.Path+setAsideSuffix, log.Path)
+	return util.ReplaceFile(log.path+setAsideSuffix, log.path)
 }
 
 // AppendSessionEntries appends normalized session entries as JSONL, creating their parent directory.

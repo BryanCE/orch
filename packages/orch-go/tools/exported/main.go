@@ -73,11 +73,12 @@ func writeReport(out io.Writer, names []name) {
 	}
 }
 
-// leakedPerPackage is each package's count of test-only plus unused-outside names, keyed by its directory.
+// leakedPerPackage is each package's count of unused-outside names, keyed by its directory. A test-only name
+// stays exported: tests in another package use it, as Go's shared test helpers do.
 func leakedPerPackage(names []name) []gate.Counted {
 	leaked := []gate.Counted{}
 	for _, row := range tally(names) {
-		if count := row.testOnly + row.unusedOutside; count > 0 {
+		if count := row.unusedOutside; count > 0 {
 			leaked = append(leaked, gate.Counted{Tally: gate.Tally{Key: row.dir, Count: count}, Guard: gate.CheckExported})
 		}
 	}

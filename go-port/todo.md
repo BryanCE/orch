@@ -8,7 +8,7 @@ This is the one work doc. `python3 go-port/factory/f.py` reads the causes from t
 
 `go-port/SYSTEM.md` is three steps: the list, the work, the mark. This file is the list.
 
-subject: sum-types
+subject: exported
 
 ## Causes
 

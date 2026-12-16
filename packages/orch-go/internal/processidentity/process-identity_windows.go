@@ -1,28 +1,6 @@
 package processidentity
 
-import (
-	"strconv"
-
-	"github.com/BryanCE/orch/packages/orch-go/internal/util"
-)
-
-// A start token on Windows is the process's start time in the ticks of a .NET local DateTime: 100
-// nanoseconds each, counted from year 1, in local time. The TypeScript orch reads the same number.
-const (
-	ticksPerSecond = 10_000_000
-	ticksToUnixEra = 621_355_968_000_000_000
-)
-
-// probeStartToken reads the start token of a process from the kernel.
-func probeStartToken(pid int) (string, bool) {
-	created, ok := util.ProcessCreated(pid)
-	if !ok {
-		return "", false
-	}
-	_, offset := created.Local().Zone()
-	ticks := created.UnixNano()/100 + ticksToUnixEra + int64(offset)*ticksPerSecond
-	return strconv.FormatInt(ticks, 10), true
-}
+import "github.com/BryanCE/orch/packages/orch-go/internal/util"
 
 // AncestorPids returns pids above a process, nearest first, from one snapshot of the process table.
 func AncestorPids(pid int) []int {

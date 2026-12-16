@@ -140,4 +140,4 @@ type OSProbe struct{}
 func (OSProbe) IsAlive(pid int) bool { return util.PIDAlive(pid) }
 
 // StartToken reads the start token of a pid here.
-func (OSProbe) StartToken(pid int) (string, bool) { return probeStartToken(pid) }
+func (OSProbe) StartToken(pid int) (string, bool) { return util.StartToken(pid) }

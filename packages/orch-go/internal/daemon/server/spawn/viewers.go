@@ -85,11 +85,11 @@ func callerViewerRoles(ctx context.Context, backends *registry.Registry, environ
 	if err != nil {
 		return nil, err
 	}
-	role, groupHome, groupLayout := backend.CommandPlacement(), backend.GroupHome(), backend.GroupLayout()
+	role, groupHome, groupLayout := backend.Roles().CommandPlacement, backend.Roles().GroupHome, backend.Roles().GroupLayout
 	if role == nil || groupHome == nil || groupLayout == nil {
 		return nil, nil
 	}
-	return &viewerRoles{backend: backend, role: *role, groupHome: *groupHome, groupLayout: *groupLayout, labeling: backend.Labeling()}, nil
+	return &viewerRoles{backend: backend, role: *role, groupHome: *groupHome, groupLayout: *groupLayout, labeling: backend.Roles().Labeling}, nil
 }
 
 // ViewerHost returns the host a spawn's agents run on: the linked host it names, else this one.
@@ -127,7 +127,7 @@ func PlanViewers(ctx context.Context, request ViewerPlanRequest) (*viewerPlan, e
 				offersOutput = true
 			}
 		}
-		if agent.Backend.Placement() != nil || !offersOutput {
+		if agent.Backend.Roles().Placement != nil || !offersOutput {
 			return nil, nil
 		}
 	}
@@ -307,7 +307,7 @@ func openViewer(ctx context.Context, plan viewerPlan, group *orchd.Optional[stri
 
 // InventoryTargets returns the plexer targets, or none when the backend has no inventory.
 func InventoryTargets(ctx context.Context, backend types.Backend[types.BackendHandle]) ([]types.BackendTarget[types.BackendHandle], error) {
-	inventory := backend.PlacementInventory()
+	inventory := backend.Roles().PlacementInventory
 	if inventory == nil {
 		return nil, nil
 	}

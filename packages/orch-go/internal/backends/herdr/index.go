@@ -1029,3 +1029,26 @@ func (b *herdrBackend) openWorkspace(cwd string, label string, env map[string]st
 	}
 	return types.CreatedHome[herdrHandle]{Coordinate: coordinate, RootGroup: rootGroup, RootHandle: herdrHandle(rootHandle)}, nil
 }
+
+// Roles is each capability this backend has beyond spawning.
+func (b *herdrBackend) Roles() types.BackendRoles[herdrHandle] {
+	return types.BackendRoles[herdrHandle]{
+		HandleLookup:       b.HandleLookup(),
+		LogPruning:         b.LogPruning(),
+		VersionInfo:        b.VersionInfo(),
+		ServerInfo:         b.ServerInfo(),
+		Placement:          b.Placement(),
+		CommandPlacement:   b.CommandPlacement(),
+		PlacementInventory: b.PlacementInventory(),
+		AgentInput:         b.AgentInput(),
+		Foreground:         b.Foreground(),
+		Relaunching:        b.Relaunching(),
+		Screen:             b.Screen(),
+		Zooming:            b.Zooming(),
+		Labeling:           b.Labeling(),
+		AgentNaming:        b.AgentNaming(),
+		GroupHome:          b.GroupHome(),
+		GroupLayout:        b.GroupLayout(),
+		SpaceHome:          b.SpaceHome(),
+	}
+}

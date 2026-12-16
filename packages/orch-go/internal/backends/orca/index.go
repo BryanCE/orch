@@ -789,3 +789,26 @@ func (r orcaGroupLayout) Read(ctx context.Context, group string) (types.BackendG
 		return orcaHandle(row.Handle), types.BackendRect{Width: 1, Height: 1, X: 0, Y: float64(index)}
 	})
 }
+
+// Roles is each capability this backend has beyond spawning.
+func (b *orcaBackend) Roles() types.BackendRoles[orcaHandle] {
+	return types.BackendRoles[orcaHandle]{
+		HandleLookup:       b.HandleLookup(),
+		LogPruning:         b.LogPruning(),
+		VersionInfo:        b.VersionInfo(),
+		ServerInfo:         b.ServerInfo(),
+		Placement:          b.Placement(),
+		CommandPlacement:   b.CommandPlacement(),
+		PlacementInventory: b.PlacementInventory(),
+		AgentInput:         b.AgentInput(),
+		Foreground:         b.Foreground(),
+		Relaunching:        b.Relaunching(),
+		Screen:             b.Screen(),
+		Zooming:            b.Zooming(),
+		Labeling:           b.Labeling(),
+		AgentNaming:        b.AgentNaming(),
+		GroupHome:          b.GroupHome(),
+		GroupLayout:        b.GroupLayout(),
+		SpaceHome:          b.SpaceHome(),
+	}
+}

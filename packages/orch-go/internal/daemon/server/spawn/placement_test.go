@@ -110,3 +110,10 @@ func TestPrepareWorkspaceWithoutWorktree(t *testing.T) {
 		t.Fatalf("workspace = %+v, err = %v", workspace, err)
 	}
 }
+
+// Roles is each capability this backend has beyond spawning.
+func (f fakeBackend) Roles() types.BackendRoles[types.BackendHandle] {
+	return types.BackendRoles[types.BackendHandle]{
+		GroupHome: f.GroupHome(),
+	}
+}

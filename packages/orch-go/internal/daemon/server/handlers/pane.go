@@ -29,28 +29,28 @@ func presentRole[R any](role *R) (R, bool) {
 }
 
 func paneInputRole(backend types.Backend[types.PlacedHandle]) (types.AgentInputRole[types.PlacedHandle], bool) {
-	return presentRole(backend.AgentInput())
+	return presentRole(backend.Roles().AgentInput)
 }
 
 func paneZoomRole(backend types.Backend[types.PlacedHandle]) (types.ZoomRole[types.PlacedHandle], bool) {
-	return presentRole(backend.Zooming())
+	return presentRole(backend.Roles().Zooming)
 }
 
 func paneLabelRole(backend types.Backend[types.PlacedHandle]) (types.LabelRole[types.PlacedHandle], bool) {
-	return presentRole(backend.Labeling())
+	return presentRole(backend.Roles().Labeling)
 }
 
 func paneHomeRole(backend types.Backend[types.PlacedHandle]) (types.GroupHomeRole[types.PlacedHandle], bool) {
-	return presentRole(backend.GroupHome())
+	return presentRole(backend.Roles().GroupHome)
 }
 
 func paneInventoryRole(backend types.Backend[types.PlacedHandle]) (types.PlacementInventoryRole[types.PlacedHandle], bool) {
-	return presentRole(backend.PlacementInventory())
+	return presentRole(backend.Roles().PlacementInventory)
 }
 
 // groupOf is the group a pane is in, as its plexer lists it.
 func groupOf(ctx context.Context, backend types.Backend[types.PlacedHandle], handle types.PlacedHandle) (orchd.Optional[string], error) {
-	inventory := backend.PlacementInventory()
+	inventory := backend.Roles().PlacementInventory
 	if inventory == nil {
 		return orchd.Optional[string]{}, nil
 	}
@@ -111,7 +111,7 @@ func onPane[T any](ctx context.Context, state *server.DaemonState, agent types.H
 	if route != nil && hasRole {
 		pane = &paneTarget[T]{Role: role, Handle: route.Handle, Backend: route.Backend}
 	}
-	placed := route != nil && (need == PaneNeedInput || route.Backend.PlacementInventory() != nil)
+	placed := route != nil && (need == PaneNeedInput || route.Backend.Roles().PlacementInventory != nil)
 	view, err := db.AgentView(ctx, string(agent.ID))
 	if err != nil {
 		return orchd.PaneOutcome{}, err
@@ -190,7 +190,7 @@ func placementBesides(ctx context.Context, state *server.DaemonState, backend ty
 		return types.TilePlacement{}, err
 	}
 	firstSplit := string(settings.Tiling.FirstSplit)
-	role := backend.GroupLayout()
+	role := backend.Roles().GroupLayout
 	if role == nil {
 		return backends.TilePlacementFor(types.BackendGroupLayout[types.PlacedHandle]{Group: group}, types.TileFirstSplit(firstSplit), ""), nil
 	}

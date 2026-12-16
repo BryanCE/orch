@@ -42,32 +42,32 @@ func TestTmuxBackendParity(t *testing.T) {
 				subject := parity.Arg[types.HomeSubject](t, call, 2)
 				request := parity.Arg[types.CreateHomeRequest](t, call, 3)
 				var argv [][]string
-				home, err := (*homeReplying(reply, failure, &argv).SpaceHome()).Create(ctx, subject, request)
+				home, err := (*homeReplying(reply, failure, &argv).Roles().SpaceHome).Create(ctx, subject, request)
 				parity.SameResult(t, call, map[string]any{"home": home, "argv": argv}, err)
 			case "listHomes":
 				reply := parity.Arg[string](t, call, 0)
 				failure := parity.Arg[*string](t, call, 1)
 				var argv [][]string
-				homes, err := (*homeReplying(reply, failure, &argv).SpaceHome()).List(ctx)
+				homes, err := (*homeReplying(reply, failure, &argv).Roles().SpaceHome).List(ctx)
 				parity.SameResult(t, call, map[string]any{"homes": homes, "argv": argv}, err)
 			case "renameHome":
 				failure := parity.Arg[*string](t, call, 0)
 				coordinate := parity.Arg[string](t, call, 1)
 				label := parity.Arg[string](t, call, 2)
 				var argv [][]string
-				err := (*homeReplying("", failure, &argv).SpaceHome()).Rename(ctx, coordinate, label)
+				err := (*homeReplying("", failure, &argv).Roles().SpaceHome).Rename(ctx, coordinate, label)
 				parity.SameResult(t, call, map[string]any{"argv": argv}, err)
 			case "closeHome":
 				failure := parity.Arg[*string](t, call, 0)
 				coordinate := parity.Arg[string](t, call, 1)
 				var argv [][]string
-				err := (*homeReplying("", failure, &argv).SpaceHome()).Close(ctx, coordinate)
+				err := (*homeReplying("", failure, &argv).Roles().SpaceHome).Close(ctx, coordinate)
 				parity.SameResult(t, call, map[string]any{"argv": argv}, err)
 			case "focusHome":
 				failure := parity.Arg[*string](t, call, 0)
 				coordinate := parity.Arg[string](t, call, 1)
 				var argv [][]string
-				err := (*homeReplying("", failure, &argv).SpaceHome()).Focus(ctx, coordinate)
+				err := (*homeReplying("", failure, &argv).Roles().SpaceHome).Focus(ctx, coordinate)
 				parity.SameResult(t, call, map[string]any{"argv": argv}, err)
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)

@@ -523,12 +523,12 @@ func showName(ctx context.Context, state *server.DaemonState, here types.HereAge
 	if route == nil {
 		return chromeOutcome{Chrome: orchd.ChromeStateNone}, nil
 	}
-	if naming := route.Backend.AgentNaming(); naming != nil && *naming != nil {
+	if naming := route.Backend.Roles().AgentNaming; naming != nil && *naming != nil {
 		if err := (*naming).RenameAgent(ctx, route.Handle, name); err != nil {
 			return chromeFailed(state, here, route, err), nil
 		}
 	}
-	labeling := route.Backend.Labeling()
+	labeling := route.Backend.Roles().Labeling
 	if labeling == nil || *labeling == nil {
 		return chromeOutcome{Chrome: orchd.ChromeStateNone}, nil
 	}

@@ -137,7 +137,7 @@ func targetPaneFocused(ctx context.Context, backends *registry.Registry, db *sto
 	if route == nil {
 		return false, nil
 	}
-	inventory := route.Backend.PlacementInventory()
+	inventory := route.Backend.Roles().PlacementInventory
 	if inventory == nil || *inventory == nil {
 		return false, nil
 	}

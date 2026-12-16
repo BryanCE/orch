@@ -108,7 +108,7 @@ func plexerRegistrationWarning(backends *registry.Registry, plexerID, plexerVers
 	if !found {
 		return ""
 	}
-	role := backend.VersionInfo()
+	role := backend.Roles().VersionInfo
 	if role == nil || *role == nil {
 		return ""
 	}

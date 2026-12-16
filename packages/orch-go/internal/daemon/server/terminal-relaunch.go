@@ -31,7 +31,7 @@ func InputPaneOf(ctx context.Context, state *DaemonState, agent types.HereAgent)
 	if err != nil || route == nil {
 		return nil, err
 	}
-	input := route.Backend.AgentInput()
+	input := route.Backend.Roles().AgentInput
 	if input == nil || *input == nil {
 		return nil, nil
 	}
@@ -109,7 +109,7 @@ func (foreground placedForeground) Read(ctx context.Context, handle types.Backen
 
 // Foreground is the backend's foreground role, or nil when it has none.
 func (source foregroundSource) Foreground() types.ForegroundRole[types.BackendHandle] {
-	role := source.backend.Foreground()
+	role := source.backend.Roles().Foreground
 	if role == nil || *role == nil {
 		return nil
 	}
@@ -153,7 +153,7 @@ func RelaunchTerminal(ctx context.Context, state *DaemonState, agent types.HereA
 		return err
 	}
 	if route != nil {
-		if relaunching := route.Backend.Relaunching(); relaunching != nil && *relaunching != nil {
+		if relaunching := route.Backend.Roles().Relaunching; relaunching != nil && *relaunching != nil {
 			return RelaunchPlace(ctx, state, agent, RelaunchTarget{Role: *relaunching, Handle: route.Handle}, argv, opts)
 		}
 	}

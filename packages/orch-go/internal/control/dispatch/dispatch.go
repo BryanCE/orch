@@ -58,7 +58,7 @@ func ResolveTargetAdapter(ctx context.Context, db *store.Store, book *presence.B
 
 // agentInputOf is the backend's agent input role, or nil when it has none.
 func agentInputOf(backend types.Backend[types.PlacedHandle]) types.AgentInputRole[types.PlacedHandle] {
-	role := backend.AgentInput()
+	role := backend.Roles().AgentInput
 	if role == nil {
 		return nil
 	}
@@ -67,7 +67,7 @@ func agentInputOf(backend types.Backend[types.PlacedHandle]) types.AgentInputRol
 
 // hasPlacementInventory reports whether the backend has a placement inventory role.
 func hasPlacementInventory(backend types.Backend[types.PlacedHandle]) bool {
-	role := backend.PlacementInventory()
+	role := backend.Roles().PlacementInventory
 	return role != nil && *role != nil
 }
 
@@ -400,7 +400,7 @@ func resolveBackendHandle(ctx context.Context, backends *registry.Registry, orch
 	if !typed {
 		return nil, nil
 	}
-	lookup := backend.HandleLookup()
+	lookup := backend.Roles().HandleLookup
 	if lookup == nil || *lookup == nil {
 		return nil, nil
 	}

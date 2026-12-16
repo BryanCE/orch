@@ -103,17 +103,17 @@ func TestBackendOffersAndRefusesToSpawn(t *testing.T) {
 	if err == nil || !strings.HasPrefix(err.Error(), "cannot spawn a held claude agent here: only orchd holds a PTY") {
 		t.Fatalf("Spawn error = %v", err)
 	}
-	if backend.Identity() != nil || backend.Placement() != nil || backend.LogPruning() != nil || backend.Screen() != nil {
+	if backend.Identity() != nil || backend.Roles().Placement != nil || backend.Roles().LogPruning != nil || backend.Roles().Screen != nil {
 		t.Fatal("a held agent has no pane roles")
 	}
-	if backend.AgentInput() == nil || backend.Relaunching() == nil {
+	if backend.Roles().AgentInput == nil || backend.Roles().Relaunching == nil {
 		t.Fatal("a held agent takes input and relaunches")
 	}
 }
 
 func TestInputTypesIntoTheBoundPty(t *testing.T) {
 	ptys := &recordingPtys{known: 99}
-	input := *NewHeldBackend(ptys).AgentInput()
+	input := *NewHeldBackend(ptys).Roles().AgentInput
 	ctx := context.Background()
 	if err := input.Submit(ctx, "99", "hello"); err != nil {
 		t.Fatal(err)
@@ -137,14 +137,14 @@ func TestInputTypesIntoTheBoundPty(t *testing.T) {
 }
 
 func TestInputWithoutBoundPtysSaysOnlyOrchdHoldsThem(t *testing.T) {
-	err := (*NewHeldBackend(nil).AgentInput()).Submit(context.Background(), "5", "x")
+	err := (*NewHeldBackend(nil).Roles().AgentInput).Submit(context.Background(), "5", "x")
 	if err == nil || err.Error() != "only orchd holds PTYs, so only orchd can reach one" {
 		t.Fatalf("error = %v", err)
 	}
 }
 
 func TestRelaunchOfAnUnheldPidFails(t *testing.T) {
-	_, err := (*NewHeldBackend(&recordingPtys{known: 1}).Relaunching()).Relaunch(context.Background(), "2", []string{"claude"}, types.BackendSpawnOpts{})
+	_, err := (*NewHeldBackend(&recordingPtys{known: 1}).Roles().Relaunching).Relaunch(context.Background(), "2", []string{"claude"}, types.BackendSpawnOpts{})
 	if err == nil || err.Error() != "no PTY held here runs pid 2" {
 		t.Fatalf("error = %v", err)
 	}

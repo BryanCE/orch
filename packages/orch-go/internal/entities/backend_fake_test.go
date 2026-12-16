@@ -168,3 +168,26 @@ func (u unexpectedBackend) SpaceHome() *types.SpaceHomeRole[types.BackendHandle]
 	u.unexpected("SpaceHome")
 	return nil
 }
+
+// Roles is each capability this backend has beyond spawning.
+func (u unexpectedBackend) Roles() types.BackendRoles[types.BackendHandle] {
+	return types.BackendRoles[types.BackendHandle]{
+		HandleLookup:       u.HandleLookup(),
+		LogPruning:         u.LogPruning(),
+		VersionInfo:        u.VersionInfo(),
+		ServerInfo:         u.ServerInfo(),
+		Placement:          u.Placement(),
+		CommandPlacement:   u.CommandPlacement(),
+		PlacementInventory: u.PlacementInventory(),
+		AgentInput:         u.AgentInput(),
+		Foreground:         u.Foreground(),
+		Relaunching:        u.Relaunching(),
+		Screen:             u.Screen(),
+		Zooming:            u.Zooming(),
+		Labeling:           u.Labeling(),
+		AgentNaming:        u.AgentNaming(),
+		GroupHome:          u.GroupHome(),
+		GroupLayout:        u.GroupLayout(),
+		SpaceHome:          u.SpaceHome(),
+	}
+}

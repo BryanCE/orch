@@ -8,7 +8,6 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
-	"sync"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -85,51 +84,20 @@ func LinuxTtyOf(pid int) orchd.Optional[string] {
 	return orchd.Some(path)
 }
 
-var knownTokens = struct {
-	sync.Mutex
-	values map[int]string
-}{values: make(map[int]string)}
-
-// ProcessStartToken reads the identity token of a process, if the OS allows it.
-func ProcessStartToken(pid int) (string, bool) { return knownStartToken(pid, OSProbe{}) }
-
-// FreshStartToken reads the token for a process just started by this orch.
-func FreshStartToken(pid int) (string, bool) {
-	knownTokens.Lock()
-	delete(knownTokens.values, pid)
-	knownTokens.Unlock()
-	return knownStartToken(pid, OSProbe{})
-}
-
-func knownStartToken(pid int, probe InstanceProbe) (string, bool) {
-	knownTokens.Lock()
-	token, ok := knownTokens.values[pid]
-	knownTokens.Unlock()
-	if ok {
-		return token, true
-	}
-	token, ok = probe.StartToken(pid)
-	if ok {
-		knownTokens.Lock()
-		knownTokens.values[pid] = token
-		knownTokens.Unlock()
-	}
-	return token, ok
-}
+// ProcessStartToken reads the identity token of a process, if the OS allows it. It is read each time:
+// a pid can be reused, and a remembered token would then name the process that held the pid before.
+func ProcessStartToken(pid int) (string, bool) { return OSProbe{}.StartToken(pid) }
 
 // RecordedInstanceIsLive tests liveness and, when available, the recorded start token.
 func RecordedInstanceIsLive(process types.LocalProcess, probe InstanceProbe) bool {
 	pid := int(process.Pid)
 	if !probe.IsAlive(pid) {
-		knownTokens.Lock()
-		delete(knownTokens.values, pid)
-		knownTokens.Unlock()
 		return false
 	}
 	if !process.StartToken.Set {
 		return true
 	}
-	token, ok := knownStartToken(pid, probe)
+	token, ok := probe.StartToken(pid)
 	return ok && token == process.StartToken.Value
 }
 

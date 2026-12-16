@@ -143,7 +143,7 @@ func mergedEnvironment(extra map[string]string) []string {
 
 // StartToken is the process's start token, or absent when it has none.
 func (SystemOS) StartToken(pid int64) orchd.Optional[string] {
-	return orchd.Maybe(processidentity.FreshStartToken(int(pid)))
+	return orchd.Maybe(processidentity.ProcessStartToken(int(pid)))
 }
 func processInstance(pid int64, token orchd.Optional[string]) types.ProcessInstance {
 	return types.ProcessInstance{Pid: pid, StartToken: token}

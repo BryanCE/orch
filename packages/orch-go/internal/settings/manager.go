@@ -338,13 +338,13 @@ func GlobalSettingsOf(value types.OrchSettings) types.GlobalSettings {
 	}
 }
 
-// globalSettingsView is a process's settings manager as orchd reads it: the global keys of what the
+// GlobalView is a process's settings manager as orchd reads it: the global keys of what the
 // manager holds.
-type globalSettingsView struct {
+type GlobalView struct {
 	types.SettingsManager
 }
 
-func (m globalSettingsView) Current() (types.GlobalSettings, error) {
+func (m GlobalView) Current() (types.GlobalSettings, error) {
 	value, err := m.SettingsManager.Current()
 	if err != nil {
 		return types.GlobalSettings{}, err
@@ -352,7 +352,7 @@ func (m globalSettingsView) Current() (types.GlobalSettings, error) {
 	return GlobalSettingsOf(value), nil
 }
 
-func (m globalSettingsView) CurrentOrNull() (*types.GlobalSettings, error) {
+func (m GlobalView) CurrentOrNull() (*types.GlobalSettings, error) {
 	value, err := m.SettingsManager.CurrentOrNull()
 	if err != nil || value == nil {
 		return nil, err
@@ -361,7 +361,7 @@ func (m globalSettingsView) CurrentOrNull() (*types.GlobalSettings, error) {
 	return &global, nil
 }
 
-func (m globalSettingsView) Reload() (*types.GlobalSettings, error) {
+func (m GlobalView) Reload() (*types.GlobalSettings, error) {
 	value, err := m.SettingsManager.Reload()
 	if err != nil || value == nil {
 		return nil, err
@@ -371,6 +371,6 @@ func (m globalSettingsView) Reload() (*types.GlobalSettings, error) {
 }
 
 // GlobalSettingsView is a process's settings manager as orchd reads it: the global keys alone.
-func GlobalSettingsView(manager types.SettingsManager) types.GlobalSettingsManager {
-	return globalSettingsView{manager}
+func GlobalSettingsView(manager types.SettingsManager) GlobalView {
+	return GlobalView{manager}
 }

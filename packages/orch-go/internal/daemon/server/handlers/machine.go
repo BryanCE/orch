@@ -22,7 +22,7 @@ import (
 type notifyTestOutcome = orchd.NotifySinkOutcome
 
 // playSound plays the notification sound on this machine.
-func playSound(ctx context.Context) bool {
+func playSound(ctx context.Context) (bool, error) {
 	return sinks.PlayDing(ctx, os.Getenv, sinks.ExistingSoundFile, sinks.ExecSoundRunner, server.RingBell)
 }
 

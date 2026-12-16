@@ -20,7 +20,7 @@ func NotifierOptions(logger types.Logger) sinks.NotifierRegistryOptions {
 		Exists:        sinks.ExistingSoundFile,
 		Runner:        run.Exec,
 		DingAvailable: func() bool { return sinks.SoundAvailable(os.Getenv) },
-		PlayDing: func(ctx context.Context) bool {
+		PlayDing: func(ctx context.Context) (bool, error) {
 			return sinks.PlayDing(ctx, os.Getenv, sinks.ExistingSoundFile, sinks.ExecSoundRunner, RingBell)
 		},
 		Fetch: notify.PostWebhook,

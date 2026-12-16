@@ -6,6 +6,7 @@ import (
 	"net"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 )
 
@@ -59,7 +60,7 @@ func TestAfterReplyWithoutRequestRunsNothing(t *testing.T) {
 func TestWriteThenRunsWrittenAfterBytesLeave(t *testing.T) {
 	client, server := net.Pipe()
 	defer client.Close()
-	w := newSocketWriter(server)
+	w := newSocketWriter(server, logtest.Discard{})
 	defer w.Destroy()
 	written := make(chan struct{})
 	const reply = "reply\n"

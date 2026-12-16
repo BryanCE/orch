@@ -198,7 +198,7 @@ func (n sinkNotifier) Deliver(ctx context.Context, event types.NotifyEvent, conf
 }
 
 // CreateBuiltinNotifiers returns backend notifiers and orch's builtin sink notifiers.
-func (n *Notifiers) CreateBuiltinNotifiers(getenv func(string) string, exists func(string) bool, runner run.Runner, dingAvailable func() bool, playDing func(context.Context) bool, fetch func(context.Context, string, string, string, time.Duration) (bool, error)) []types.Notifier {
+func (n *Notifiers) CreateBuiltinNotifiers(getenv func(string) string, exists func(string) bool, runner run.Runner, dingAvailable func() bool, playDing func(context.Context) (bool, error), fetch func(context.Context, string, string, string, time.Duration) (bool, error)) []types.Notifier {
 	result := make([]types.Notifier, 0, len(n.registered)+4)
 	result = append(result, n.registered...)
 	tiers := desktopTiers(getenv, exists, runner)
@@ -225,7 +225,7 @@ func (n *Notifiers) CreateBuiltinNotifiers(getenv func(string) string, exists fu
 		sinkNotifier{id: "sound", label: "Sound", metadata: types.NotifierMetadata{Description: orchd.Some("Play a notification sound on this machine")},
 			available: func(*types.GlobalSettings) (bool, error) { return dingAvailable(), nil },
 			deliver: func(ctx context.Context, _ types.NotifyEvent, _ types.SinkConfig, _ types.GlobalSettings) (bool, error) {
-				return playDing(ctx), nil
+				return playDing(ctx)
 			}},
 		sinkNotifier{id: "command", label: "Command", metadata: types.NotifierMetadata{Description: orchd.Some("Run a command with canonical JSON on stdin"), RequiredConfig: []orchd.NotifierField{{Name: "command", Label: "Command"}}},
 			available: func(*types.GlobalSettings) (bool, error) {

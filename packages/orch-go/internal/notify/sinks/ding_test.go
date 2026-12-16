@@ -56,15 +56,15 @@ func TestPlayDingRunsPlayersInSourceOrder(t *testing.T) {
 	}
 	var tried []string
 	var bell string
-	played := PlayDing(context.Background(), getenv, func(path string) bool { return path == "/recorded/sound" }, func(_ context.Context, name string, args ...string) ([]byte, error) {
+	played, err := PlayDing(context.Background(), getenv, func(path string) bool { return path == "/recorded/sound" }, func(_ context.Context, name string, args ...string) ([]byte, error) {
 		tried = append(tried, name+" "+strings.Join(args, " "))
 		if len(tried) < len(current.tiers) {
 			return nil, os.ErrNotExist
 		}
 		return nil, nil
-	}, func(device string) { bell = device })
-	if !played || bell != "" || len(tried) != len(current.tiers) {
-		t.Fatalf("played=%t bell=%q tried=%q", played, bell, tried)
+	}, func(device string) error { bell = device; return nil })
+	if err != nil || !played || bell != "" || len(tried) != len(current.tiers) {
+		t.Fatalf("played=%t err=%v bell=%q tried=%q", played, err, bell, tried)
 	}
 	for index, tier := range current.tiers {
 		want := tier.bin + " " + strings.Join(tier.args("/recorded/sound"), " ")
@@ -77,8 +77,8 @@ func TestPlayDingRunsPlayersInSourceOrder(t *testing.T) {
 func TestPlayDingFallsBackToBell(t *testing.T) {
 	var rung string
 	started := false
-	played := PlayDing(context.Background(), func(string) string { return "" }, func(string) bool { return false }, func(context.Context, string, ...string) ([]byte, error) { started = true; return nil, nil }, func(device string) { rung = device })
-	if played || started || rung == "" {
-		t.Fatalf("played=%t started=%t rung=%q", played, started, rung)
+	played, err := PlayDing(context.Background(), func(string) string { return "" }, func(string) bool { return false }, func(context.Context, string, ...string) ([]byte, error) { started = true; return nil, nil }, func(device string) error { rung = device; return nil })
+	if err != nil || played || started || rung == "" {
+		t.Fatalf("played=%t err=%v started=%t rung=%q", played, err, started, rung)
 	}
 }

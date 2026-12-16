@@ -61,7 +61,8 @@ func SoundAvailable(getenv func(string) string) bool {
 }
 
 // PlayDing makes one notification sound, using the first available tier and falling back to the terminal bell.
-func PlayDing(ctx context.Context, getenv func(string) string, exists func(string) bool, run func(context.Context, string, ...string) ([]byte, error), bell func(string)) bool {
+// The error is the bell's, when no tier played and the bell could not ring.
+func PlayDing(ctx context.Context, getenv func(string) string, exists func(string) bool, run func(context.Context, string, ...string) ([]byte, error), bell func(string) error) (bool, error) {
 	current := tiersFor(host.HostOsCurrent())
 	sound := getenv("ORCH_DING_SOUND")
 	if sound == "" {
@@ -78,11 +79,10 @@ func PlayDing(ctx context.Context, getenv func(string) string, exists func(strin
 			continue
 		}
 		if _, err := run(ctx, tier.bin, tier.args(sound)...); err == nil {
-			return true
+			return true, nil
 		}
 	}
-	bell(current.ttyDevice)
-	return false
+	return false, bell(current.ttyDevice)
 }
 
 // ExecSoundRunner runs a sound player without forwarding its output.

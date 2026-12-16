@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"errors"
 
 	"fmt"
 	"os"
@@ -199,13 +200,16 @@ func deliverEvent(state *DaemonState, emit func(types.NotifyEvent), entries []ty
 }
 
 // RingBell writes the terminal bell to a terminal device, as the sound notifier's last resort.
-func RingBell(device string) {
+func RingBell(device string) (err error) {
 	file, err := os.OpenFile(device, os.O_WRONLY, 0)
 	if err != nil {
-		return
+		return fmt.Errorf("open bell device: %w", err)
 	}
-	_, _ = file.WriteString("\a")
-	_ = file.Close()
+	defer func() { err = errors.Join(err, file.Close()) }()
+	if _, err := file.WriteString("\a"); err != nil {
+		return fmt.Errorf("ring bell: %w", err)
+	}
+	return nil
 }
 
 // EmitAndNotify publishes one event to the RPC stream and every configured sink.

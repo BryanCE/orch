@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net"
 	"os"
 	"runtime"
@@ -156,6 +157,7 @@ type queuedWrite struct {
 // socketWriter queues what one connection writes, so a subscriber's backlog can be measured and a slow reader dropped.
 type socketWriter struct {
 	conn      net.Conn
+	logger    types.Logger
 	mu        sync.Mutex
 	cond      *sync.Cond
 	queue     []queuedWrite
@@ -174,8 +176,8 @@ type serverLink struct {
 }
 
 // newSocketWriter starts the writer of one connection.
-func newSocketWriter(conn net.Conn) *socketWriter {
-	w := &socketWriter{conn: conn}
+func newSocketWriter(conn net.Conn, logger types.Logger) *socketWriter {
+	w := &socketWriter{conn: conn, logger: logger}
 	w.cond = sync.NewCond(&w.mu)
 	go w.run()
 	return w
@@ -195,7 +197,7 @@ func (w *socketWriter) run() {
 		if len(w.queue) == 0 {
 			w.destroyed = true
 			w.mu.Unlock()
-			_ = w.conn.Close()
+			w.closeConn()
 			return
 		}
 		item := w.queue[0]
@@ -218,7 +220,8 @@ func (w *socketWriter) run() {
 		}
 		w.mu.Unlock()
 		if err != nil {
-			_ = w.conn.Close()
+			w.logger.Debug("rpc.write-failed", orchlog.Err(err))
+			w.closeConn()
 			return
 		}
 		item.written()
@@ -277,7 +280,14 @@ func (w *socketWriter) Destroy() {
 	w.queued = 0
 	w.cond.Broadcast()
 	w.mu.Unlock()
-	_ = w.conn.Close()
+	w.closeConn()
+}
+
+// closeConn closes the connection. The writer has no caller to return to, so a failed close goes to its logger.
+func (w *socketWriter) closeConn() {
+	if err := w.conn.Close(); err != nil && !errors.Is(err, net.ErrClosed) {
+		w.logger.Debug("rpc.close-failed", orchlog.Err(err))
+	}
 }
 
 // Destroyed reports whether the connection is destroyed.
@@ -1123,7 +1133,7 @@ func (s *rpcServer) attachConnection(w *socketWriter, conn net.Conn, handlers ty
 
 // accept takes one new connection: it is registered before it starts reading, so its detach cannot run first.
 func (s *rpcServer) accept(conn net.Conn, transport string, handlers types.RpcHandlers, daemonToken string, onBridgeAttached func(string)) {
-	w := newSocketWriter(conn)
+	w := newSocketWriter(conn, s.logger)
 	detach, begin := s.attachConnection(w, conn, handlers, transport, daemonToken, onBridgeAttached)
 	s.shared.mu.Lock()
 	s.shared.connections[w] = detach
@@ -1258,7 +1268,11 @@ func StartRpcServer(ctx context.Context, state *DaemonState, handlers types.RpcH
 			s.accept(conn, transport, handlers, daemonToken, options.OnBridgeAttached)
 		}
 	}
-	if unixListener := bindUnix(paths, reclaimableSocket(orchDir, options)); unixListener != nil {
+	unixListener, err := bindUnix(paths, reclaimableSocket(orchDir, options))
+	if err != nil {
+		return nil, err
+	}
+	if unixListener != nil {
 		serve(unixListener, acceptFor("unix"))
 		s.listeners = append(s.listeners, unixListener)
 		s.transport = "unix"
@@ -1298,12 +1312,15 @@ func (s *rpcServer) Close() error {
 	for _, w := range sockets {
 		w.Destroy()
 	}
+	var closeErr error
 	for _, listener := range s.listeners {
-		_ = listener.Close()
+		if err := listener.Close(); err != nil && !errors.Is(err, net.ErrClosed) {
+			closeErr = errors.Join(closeErr, fmt.Errorf("close rpc listener: %w", err))
+		}
 	}
-	_ = os.Remove(s.paths.Socket)
-	_ = os.Remove(s.paths.Port)
-	_ = os.Remove(s.paths.Token)
+	for _, path := range []string{s.paths.Socket, s.paths.Port, s.paths.Token} {
+		closeErr = errors.Join(closeErr, removeEndpointFile(path))
+	}
 	s.unsubscribe()
 	s.cancel()
 	s.shared.mu.Lock()
@@ -1312,6 +1329,14 @@ func (s *rpcServer) Close() error {
 	clear(s.shared.streams)
 	clear(s.shared.watches)
 	s.shared.mu.Unlock()
+	return closeErr
+}
+
+// removeEndpointFile removes one endpoint file. A file that is already gone is the state removal wants.
+func removeEndpointFile(path string) error {
+	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("remove endpoint file: %w", err)
+	}
 	return nil
 }
 
@@ -1433,32 +1458,37 @@ func reclaimableSocket(orchDir types.OrchDir, options types.RpcServerOptions) fu
 }
 
 // bindUnix claims the unix endpoint: bind it, mark the path so a client can find it, and drop the port file a
-// previous TCP fallback left behind. nil means the path is not ours to take and the caller falls back to loopback TCP.
+// previous TCP fallback left behind. A nil listener with no error means the path is not ours to take and the caller
+// falls back to loopback TCP. An error is a bound socket that could not be marked or cleared, and it is closed.
 // The whole claim lives here because it is made twice, once outright and once after clearing a stale path.
-func bindUnix(paths types.EndpointPaths, reclaimable func(error) bool) net.Listener {
+func bindUnix(paths types.EndpointPaths, reclaimable func(error) bool) (net.Listener, error) {
 	listener, err := net.Listen("unix", paths.Socket)
 	if err != nil && reclaimable(err) {
 		// Our own corpse: clear the path and take the address back. A live endpoint or an unremovable path still requires the TCP fallback.
 		if removeErr := os.Remove(paths.Socket); removeErr != nil {
-			return nil
+			return nil, nil
 		}
 		listener, err = net.Listen("unix", paths.Socket)
 	}
 	if err != nil {
-		return nil
+		return nil, nil
 	}
-	markSocketBound(paths.Socket)
-	_ = os.Remove(paths.Port)
-	return listener
+	if err := errors.Join(markSocketBound(paths.Socket), removeEndpointFile(paths.Port)); err != nil {
+		return nil, errors.Join(err, listener.Close())
+	}
+	return listener, nil
 }
 
 // markSocketBound marks the socket path on disk after binding. A POSIX bind creates that entry itself; a Windows
 // named pipe never does, so a client probing the path would call a live daemon absent.
-func markSocketBound(socketPath string) {
+func markSocketBound(socketPath string) error {
 	if host.HostOsCurrent() != types.HostOsWindows {
-		return
+		return nil
 	}
-	_ = os.WriteFile(socketPath, nil, units.PrivateFileMode)
+	if err := os.WriteFile(socketPath, nil, units.PrivateFileMode); err != nil {
+		return fmt.Errorf("mark socket bound: %w", err)
+	}
+	return nil
 }
 
 // companionTcpPort is the loopback port bound beside the unix socket: the configured one, else an ephemeral one on
@@ -1501,8 +1531,7 @@ func bindTcp(port int64, paths types.EndpointPaths) (net.Listener, error) {
 		err = writePortFile(paths.Port, boundPort)
 	}
 	if err != nil {
-		_ = listener.Close()
-		return nil, err
+		return nil, errors.Join(err, listener.Close())
 	}
 	return listener, nil
 }

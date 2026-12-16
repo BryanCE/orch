@@ -13,7 +13,7 @@ import (
 // heldProject is one project held: its settings as last loaded, and the watch that keeps them current.
 type heldProject struct {
 	value types.ProjectSettings
-	watch types.SettingsWatch
+	watch *settingsWatch
 }
 
 type settingsHandler struct {
@@ -24,7 +24,7 @@ type settingsHandler struct {
 	listeners    map[int]func(types.SettingsChange)
 	nextListener int
 	projects     map[string]*heldProject
-	globalWatch  types.SettingsWatch
+	globalWatch  *settingsWatch
 	stopped      bool
 }
 

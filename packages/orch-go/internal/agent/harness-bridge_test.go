@@ -81,7 +81,7 @@ func TestCompactionHarnessRegistersTurnEndAndCompacts(t *testing.T) {
 	harness := &bridgeHarness{handlers: map[string]types.HarnessEventHandler{}}
 	var tuned orchd.TunedSettings
 	tuned.Workers.CompactAtTokens = map[string]map[string]int64{"pi": {"p/m": 100}}
-	RegisterCompaction(compactionHarness{harness: harness}, "pi", compactionSettings{settings: bridgeSettings{tuned: tuned}})
+	RegisterCompaction(compactionHarness{harness: harness}, "pi", compactionSettings{settings: bridgeSettings{tuned: tuned}}.CompactAtTokens)
 	handler := harness.handlers["turn_end"]
 	if handler == nil {
 		t.Fatal("no turn_end handler")

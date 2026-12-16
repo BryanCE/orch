@@ -20,7 +20,7 @@ type reference struct {
 }
 
 // referencesOf is, for each declaration key, the reach of the references to it across every package variant.
-func referencesOf(loaded []*packages.Package, root string) map[string]reference {
+func referencesOf(loaded []*packages.Package) map[string]reference {
 	references := map[string]reference{}
 	for _, pkg := range loaded {
 		if strings.HasSuffix(pkg.PkgPath, ".test") {
@@ -141,7 +141,10 @@ func interfacesOf(whole []*packages.Package, root string, references map[string]
 			})
 		}
 	})
-	return append(shapes, candidateOf(token.NewFileSet(), types.Universe.Lookup("error").Type().Underlying().(*types.Interface), root, references))
+	if shape, ok := types.Universe.Lookup("error").Type().Underlying().(*types.Interface); ok {
+		shapes = append(shapes, candidateOf(token.NewFileSet(), shape, root, references))
+	}
+	return shapes
 }
 
 // candidateOf is shape with how far each of its methods is called.

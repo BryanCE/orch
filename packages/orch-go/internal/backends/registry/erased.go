@@ -3,7 +3,6 @@ package registry
 import (
 	"context"
 	"fmt"
-	"reflect"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -13,38 +12,43 @@ import (
 // backend with the handle erased to types.BackendHandle: each role below wraps one typed role and turns
 // the handle a caller passes back into the backend's own type before it calls the role.
 
-// handleOf turns an erased handle back into the backend's own handle type.
-func handleOf[Handle types.BackendHandle](handle types.BackendHandle) (Handle, error) {
-	if typed, ok := handle.(Handle); ok {
-		return typed, nil
+// convert turns the erased handle a caller passes back into a backend's own handle type.
+type convert[Handle types.BackendHandle] func(types.BackendHandle) (Handle, error)
+
+// placedOf is the handle as a placed handle, the one handle type of every plexer backend.
+func placedOf(handle types.BackendHandle) (types.PlacedHandle, error) {
+	switch held := handle.(type) {
+	case types.PlacedHandle:
+		return held, nil
+	case types.HeadlessHandle:
 	}
-	var zero Handle
-	target := reflect.ValueOf(&zero).Elem()
-	source := reflect.ValueOf(handle)
-	if source.IsValid() && source.Kind() == reflect.String && target.Kind() == reflect.String {
-		target.SetString(source.String())
-		return zero, nil
-	}
-	return zero, fmt.Errorf("handle %v is not a handle of this backend", handle)
+	return "", fmt.Errorf("handle %v is not a handle of this backend", handle)
 }
 
-// handleOfText turns the text of a placed handle into the backend's own handle type.
-func handleOfText[Handle types.BackendHandle](text string) (Handle, error) {
-	var zero Handle
-	target := reflect.ValueOf(&zero).Elem()
-	if target.Kind() != reflect.String {
-		return zero, fmt.Errorf("this backend has no placed handle to name with %q", text)
+// headlessOf is the handle as a headless handle, the handle type of the headless backend.
+func headlessOf(handle types.BackendHandle) (types.HeadlessHandle, error) {
+	switch held := handle.(type) {
+	case types.HeadlessHandle:
+		return held, nil
+	case types.PlacedHandle:
 	}
-	target.SetString(text)
-	return zero, nil
+	return types.HeadlessHandle{}, fmt.Errorf("handle %v is not a handle of this backend", handle)
+}
+
+// placedNamed is the placed handle the text of a pane names.
+func placedNamed(text string) (types.PlacedHandle, error) { return types.PlacedHandle(text), nil }
+
+// headlessNamed refuses a pane's text: a headless agent has no pane to name.
+func headlessNamed(text string) (types.HeadlessHandle, error) {
+	return types.HeadlessHandle{}, fmt.Errorf("this backend has no placed handle to name with %q", text)
 }
 
 // handlePtrOf turns an optional erased handle into the backend's own handle type.
-func handlePtrOf[Handle types.BackendHandle](handle *types.BackendHandle) (*Handle, error) {
+func handlePtrOf[Handle types.BackendHandle](of convert[Handle], handle *types.BackendHandle) (*Handle, error) {
 	if handle == nil {
 		return nil, nil
 	}
-	typed, err := handleOf[Handle](*handle)
+	typed, err := of(*handle)
 	if err != nil {
 		return nil, err
 	}
@@ -74,7 +78,7 @@ func (r registered[Handle]) Spawn(ctx context.Context, adapter types.AgentAdapte
 
 // RunningProcess is the running process of the pane a handle names.
 func (r registered[Handle]) RunningProcess(ctx context.Context, handle string) (types.LocalProcess, error) {
-	typed, err := handleOfText[Handle](handle)
+	typed, err := r.named(handle)
 	if err != nil {
 		return types.LocalProcess{}, err
 	}
@@ -82,7 +86,7 @@ func (r registered[Handle]) RunningProcess(ctx context.Context, handle string) (
 }
 
 func (r registered[Handle]) Process() types.ProcessRole[types.BackendHandle] {
-	return processRole[Handle]{role: r.backend.Process()}
+	return processRole[Handle]{role: r.backend.Process(), of: r.of}
 }
 
 func (r registered[Handle]) Identity() *types.EnvironmentIdentityRole { return r.backend.Identity() }
@@ -92,7 +96,7 @@ func (r registered[Handle]) HandleLookup() *types.HandleLookupRole[types.Backend
 	if role == nil || *role == nil {
 		return nil
 	}
-	var erased types.HandleLookupRole[types.BackendHandle] = handleLookupRole[Handle]{role: *role}
+	var erased types.HandleLookupRole[types.BackendHandle] = handleLookupRole[Handle]{role: *role, of: r.of}
 	return &erased
 }
 
@@ -107,7 +111,7 @@ func (r registered[Handle]) Placement() *types.PlacementRole[types.BackendHandle
 	if role == nil || *role == nil {
 		return nil
 	}
-	var erased types.PlacementRole[types.BackendHandle] = placementRole[Handle]{role: *role}
+	var erased types.PlacementRole[types.BackendHandle] = placementRole[Handle]{role: *role, of: r.of}
 	return &erased
 }
 
@@ -116,7 +120,7 @@ func (r registered[Handle]) CommandPlacement() *types.CommandPlacementRole[types
 	if role == nil || *role == nil {
 		return nil
 	}
-	var erased types.CommandPlacementRole[types.BackendHandle] = commandPlacementRole[Handle]{role: *role}
+	var erased types.CommandPlacementRole[types.BackendHandle] = commandPlacementRole[Handle]{role: *role, of: r.of}
 	return &erased
 }
 
@@ -125,7 +129,7 @@ func (r registered[Handle]) PlacementInventory() *types.PlacementInventoryRole[t
 	if role == nil || *role == nil {
 		return nil
 	}
-	var erased types.PlacementInventoryRole[types.BackendHandle] = placementInventoryRole[Handle]{role: *role}
+	var erased types.PlacementInventoryRole[types.BackendHandle] = placementInventoryRole[Handle]{role: *role, of: r.of}
 	return &erased
 }
 
@@ -134,7 +138,7 @@ func (r registered[Handle]) AgentInput() *types.AgentInputRole[types.BackendHand
 	if role == nil || *role == nil {
 		return nil
 	}
-	var erased types.AgentInputRole[types.BackendHandle] = agentInputRole[Handle]{role: *role}
+	var erased types.AgentInputRole[types.BackendHandle] = agentInputRole[Handle]{role: *role, of: r.of}
 	return &erased
 }
 
@@ -143,7 +147,7 @@ func (r registered[Handle]) Foreground() *types.ForegroundRole[types.BackendHand
 	if role == nil || *role == nil {
 		return nil
 	}
-	var erased types.ForegroundRole[types.BackendHandle] = foregroundRole[Handle]{role: *role}
+	var erased types.ForegroundRole[types.BackendHandle] = foregroundRole[Handle]{role: *role, of: r.of}
 	return &erased
 }
 
@@ -152,7 +156,7 @@ func (r registered[Handle]) Relaunching() *types.RelaunchRole[types.BackendHandl
 	if role == nil || *role == nil {
 		return nil
 	}
-	var erased types.RelaunchRole[types.BackendHandle] = relaunchRole[Handle]{role: *role}
+	var erased types.RelaunchRole[types.BackendHandle] = relaunchRole[Handle]{role: *role, of: r.of}
 	return &erased
 }
 
@@ -161,7 +165,7 @@ func (r registered[Handle]) Screen() *types.ScreenRole[types.BackendHandle] {
 	if role == nil || *role == nil {
 		return nil
 	}
-	var erased types.ScreenRole[types.BackendHandle] = screenRole[Handle]{role: *role}
+	var erased types.ScreenRole[types.BackendHandle] = screenRole[Handle]{role: *role, of: r.of}
 	return &erased
 }
 
@@ -170,7 +174,7 @@ func (r registered[Handle]) Zooming() *types.ZoomRole[types.BackendHandle] {
 	if role == nil || *role == nil {
 		return nil
 	}
-	var erased types.ZoomRole[types.BackendHandle] = zoomRole[Handle]{role: *role}
+	var erased types.ZoomRole[types.BackendHandle] = zoomRole[Handle]{role: *role, of: r.of}
 	return &erased
 }
 
@@ -179,7 +183,7 @@ func (r registered[Handle]) Labeling() *types.LabelRole[types.BackendHandle] {
 	if role == nil || *role == nil {
 		return nil
 	}
-	var erased types.LabelRole[types.BackendHandle] = labelRole[Handle]{role: *role}
+	var erased types.LabelRole[types.BackendHandle] = labelRole[Handle]{role: *role, of: r.of}
 	return &erased
 }
 
@@ -188,7 +192,7 @@ func (r registered[Handle]) AgentNaming() *types.AgentNamingRole[types.BackendHa
 	if role == nil || *role == nil {
 		return nil
 	}
-	var erased types.AgentNamingRole[types.BackendHandle] = agentNamingRole[Handle]{role: *role}
+	var erased types.AgentNamingRole[types.BackendHandle] = agentNamingRole[Handle]{role: *role, of: r.of}
 	return &erased
 }
 
@@ -197,7 +201,7 @@ func (r registered[Handle]) GroupHome() *types.GroupHomeRole[types.BackendHandle
 	if role == nil || *role == nil {
 		return nil
 	}
-	var erased types.GroupHomeRole[types.BackendHandle] = groupHomeRole[Handle]{role: *role}
+	var erased types.GroupHomeRole[types.BackendHandle] = groupHomeRole[Handle]{role: *role, of: r.of}
 	return &erased
 }
 
@@ -206,7 +210,7 @@ func (r registered[Handle]) GroupLayout() *types.GroupLayoutRole[types.BackendHa
 	if role == nil || *role == nil {
 		return nil
 	}
-	var erased types.GroupLayoutRole[types.BackendHandle] = groupLayoutRole[Handle]{role: *role}
+	var erased types.GroupLayoutRole[types.BackendHandle] = groupLayoutRole[Handle]{role: *role, of: r.of}
 	return &erased
 }
 
@@ -215,18 +219,21 @@ func (r registered[Handle]) SpaceHome() *types.SpaceHomeRole[types.BackendHandle
 	if role == nil || *role == nil {
 		return nil
 	}
-	var erased types.SpaceHomeRole[types.BackendHandle] = spaceHomeRole[Handle]{role: *role}
+	var erased types.SpaceHomeRole[types.BackendHandle] = spaceHomeRole[Handle]{role: *role, of: r.of}
 	return &erased
 }
 
-type processRole[Handle types.BackendHandle] struct{ role types.ProcessRole[Handle] }
+type processRole[Handle types.BackendHandle] struct {
+	role types.ProcessRole[Handle]
+	of   convert[Handle]
+}
 
 func (r processRole[Handle]) Start(ctx context.Context, request types.StartRequest) (types.StartedProcess, error) {
 	return r.role.Start(ctx, request)
 }
 
 func (r processRole[Handle]) Running(ctx context.Context, handle types.BackendHandle) (types.LocalProcess, error) {
-	typed, err := handleOf[Handle](handle)
+	typed, err := r.of(handle)
 	if err != nil {
 		return types.LocalProcess{}, err
 	}
@@ -243,6 +250,7 @@ func (r processRole[Handle]) Kill(ctx context.Context, process types.LocalProces
 
 type handleLookupRole[Handle types.BackendHandle] struct {
 	role types.HandleLookupRole[Handle]
+	of   convert[Handle]
 }
 
 func (r handleLookupRole[Handle]) HandleFor(ctx context.Context, agent types.HereAgent, orchDir types.OrchDir) (*types.BackendHandle, error) {
@@ -253,10 +261,13 @@ func (r handleLookupRole[Handle]) HandleFor(ctx context.Context, agent types.Her
 	return erasedPtr(handle), nil
 }
 
-type placementRole[Handle types.BackendHandle] struct{ role types.PlacementRole[Handle] }
+type placementRole[Handle types.BackendHandle] struct {
+	role types.PlacementRole[Handle]
+	of   convert[Handle]
+}
 
 func (r placementRole[Handle]) Open(ctx context.Context, request types.PlacementRequest[types.BackendHandle]) (types.Placement[types.BackendHandle], error) {
-	typedRequest, err := placementRequestOf[Handle](request)
+	typedRequest, err := placementRequestOf(r.of, request)
 	if err != nil {
 		return types.Placement[types.BackendHandle]{}, err
 	}
@@ -268,15 +279,15 @@ func (r placementRole[Handle]) Open(ctx context.Context, request types.Placement
 }
 
 func (r placementRole[Handle]) Close(ctx context.Context, handle types.BackendHandle) error {
-	typed, err := handleOf[Handle](handle)
+	typed, err := r.of(handle)
 	if err != nil {
 		return err
 	}
 	return r.role.Close(ctx, typed)
 }
 
-func placementRequestOf[Handle types.BackendHandle](request types.PlacementRequest[types.BackendHandle]) (types.PlacementRequest[Handle], error) {
-	target, err := handlePtrOf[Handle](request.TargetHandle)
+func placementRequestOf[Handle types.BackendHandle](of convert[Handle], request types.PlacementRequest[types.BackendHandle]) (types.PlacementRequest[Handle], error) {
+	target, err := handlePtrOf(of, request.TargetHandle)
 	if err != nil {
 		return types.PlacementRequest[Handle]{}, err
 	}
@@ -285,14 +296,15 @@ func placementRequestOf[Handle types.BackendHandle](request types.PlacementReque
 
 type commandPlacementRole[Handle types.BackendHandle] struct {
 	role types.CommandPlacementRole[Handle]
+	of   convert[Handle]
 }
 
 func (r commandPlacementRole[Handle]) Open(ctx context.Context, request types.CommandPlacementRequest[types.BackendHandle]) (types.Placement[types.BackendHandle], error) {
-	base, err := placementRequestOf[Handle](request.PlacementRequest)
+	base, err := placementRequestOf(r.of, request.PlacementRequest)
 	if err != nil {
 		return types.Placement[types.BackendHandle]{}, err
 	}
-	into, err := handlePtrOf[Handle](request.IntoHandle)
+	into, err := handlePtrOf(r.of, request.IntoHandle)
 	if err != nil {
 		return types.Placement[types.BackendHandle]{}, err
 	}
@@ -305,6 +317,7 @@ func (r commandPlacementRole[Handle]) Open(ctx context.Context, request types.Co
 
 type placementInventoryRole[Handle types.BackendHandle] struct {
 	role types.PlacementInventoryRole[Handle]
+	of   convert[Handle]
 }
 
 func (r placementInventoryRole[Handle]) Current(ctx context.Context) (*types.PlacementCoordinate, error) {
@@ -331,19 +344,22 @@ func (r placementInventoryRole[Handle]) List(ctx context.Context) ([]types.Backe
 }
 
 func (r placementInventoryRole[Handle]) CoordinateOf(ctx context.Context, handle types.BackendHandle) (orchd.Optional[string], error) {
-	typed, err := handleOf[Handle](handle)
+	typed, err := r.of(handle)
 	if err != nil {
 		return orchd.Optional[string]{}, err
 	}
 	return r.role.CoordinateOf(ctx, typed)
 }
 
-type agentInputRole[Handle types.BackendHandle] struct{ role types.AgentInputRole[Handle] }
+type agentInputRole[Handle types.BackendHandle] struct {
+	role types.AgentInputRole[Handle]
+	of   convert[Handle]
+}
 
 func (r agentInputRole[Handle]) Shell() types.ShellDialect { return r.role.Shell() }
 
 func (r agentInputRole[Handle]) Submit(ctx context.Context, handle types.BackendHandle, text string) error {
-	typed, err := handleOf[Handle](handle)
+	typed, err := r.of(handle)
 	if err != nil {
 		return err
 	}
@@ -351,7 +367,7 @@ func (r agentInputRole[Handle]) Submit(ctx context.Context, handle types.Backend
 }
 
 func (r agentInputRole[Handle]) SendKeys(ctx context.Context, handle types.BackendHandle, keys []string) error {
-	typed, err := handleOf[Handle](handle)
+	typed, err := r.of(handle)
 	if err != nil {
 		return err
 	}
@@ -359,27 +375,33 @@ func (r agentInputRole[Handle]) SendKeys(ctx context.Context, handle types.Backe
 }
 
 func (r agentInputRole[Handle]) Focus(ctx context.Context, handle types.BackendHandle) error {
-	typed, err := handleOf[Handle](handle)
+	typed, err := r.of(handle)
 	if err != nil {
 		return err
 	}
 	return r.role.Focus(ctx, typed)
 }
 
-type foregroundRole[Handle types.BackendHandle] struct{ role types.ForegroundRole[Handle] }
+type foregroundRole[Handle types.BackendHandle] struct {
+	role types.ForegroundRole[Handle]
+	of   convert[Handle]
+}
 
 func (r foregroundRole[Handle]) Read(ctx context.Context, handle types.BackendHandle) (types.ForegroundProcesses, error) {
-	typed, err := handleOf[Handle](handle)
+	typed, err := r.of(handle)
 	if err != nil {
 		return types.ForegroundProcesses{}, err
 	}
 	return r.role.Read(ctx, typed)
 }
 
-type relaunchRole[Handle types.BackendHandle] struct{ role types.RelaunchRole[Handle] }
+type relaunchRole[Handle types.BackendHandle] struct {
+	role types.RelaunchRole[Handle]
+	of   convert[Handle]
+}
 
 func (r relaunchRole[Handle]) Relaunch(ctx context.Context, handle types.BackendHandle, argv []string, opts types.BackendSpawnOpts) (types.RelaunchedProcess[types.BackendHandle], error) {
-	typed, err := handleOf[Handle](handle)
+	typed, err := r.of(handle)
 	if err != nil {
 		return types.RelaunchedProcess[types.BackendHandle]{}, err
 	}
@@ -390,30 +412,39 @@ func (r relaunchRole[Handle]) Relaunch(ctx context.Context, handle types.Backend
 	return types.RelaunchedProcess[types.BackendHandle]{Handle: relaunched.Handle, Process: relaunched.Process}, nil
 }
 
-type screenRole[Handle types.BackendHandle] struct{ role types.ScreenRole[Handle] }
+type screenRole[Handle types.BackendHandle] struct {
+	role types.ScreenRole[Handle]
+	of   convert[Handle]
+}
 
 func (r screenRole[Handle]) Read(ctx context.Context, handle types.BackendHandle, lines int) (string, error) {
-	typed, err := handleOf[Handle](handle)
+	typed, err := r.of(handle)
 	if err != nil {
 		return "", err
 	}
 	return r.role.Read(ctx, typed, lines)
 }
 
-type zoomRole[Handle types.BackendHandle] struct{ role types.ZoomRole[Handle] }
+type zoomRole[Handle types.BackendHandle] struct {
+	role types.ZoomRole[Handle]
+	of   convert[Handle]
+}
 
 func (r zoomRole[Handle]) SetZoom(ctx context.Context, handle types.BackendHandle, mode types.BackendZoomMode) error {
-	typed, err := handleOf[Handle](handle)
+	typed, err := r.of(handle)
 	if err != nil {
 		return err
 	}
 	return r.role.SetZoom(ctx, typed, mode)
 }
 
-type labelRole[Handle types.BackendHandle] struct{ role types.LabelRole[Handle] }
+type labelRole[Handle types.BackendHandle] struct {
+	role types.LabelRole[Handle]
+	of   convert[Handle]
+}
 
 func (r labelRole[Handle]) SetLabel(ctx context.Context, handle types.BackendHandle, name string) error {
-	typed, err := handleOf[Handle](handle)
+	typed, err := r.of(handle)
 	if err != nil {
 		return err
 	}
@@ -422,17 +453,21 @@ func (r labelRole[Handle]) SetLabel(ctx context.Context, handle types.BackendHan
 
 type agentNamingRole[Handle types.BackendHandle] struct {
 	role types.AgentNamingRole[Handle]
+	of   convert[Handle]
 }
 
 func (r agentNamingRole[Handle]) RenameAgent(ctx context.Context, handle types.BackendHandle, name string) error {
-	typed, err := handleOf[Handle](handle)
+	typed, err := r.of(handle)
 	if err != nil {
 		return err
 	}
 	return r.role.RenameAgent(ctx, typed, name)
 }
 
-type groupHomeRole[Handle types.BackendHandle] struct{ role types.GroupHomeRole[Handle] }
+type groupHomeRole[Handle types.BackendHandle] struct {
+	role types.GroupHomeRole[Handle]
+	of   convert[Handle]
+}
 
 func (r groupHomeRole[Handle]) List(ctx context.Context) ([]orchd.BackendGroup, error) {
 	return r.role.List(ctx)
@@ -459,15 +494,15 @@ func (r groupHomeRole[Handle]) Focus(ctx context.Context, coordinate string) err
 }
 
 func (r groupHomeRole[Handle]) Move(ctx context.Context, request types.MoveRequest[types.BackendHandle]) error {
-	handle, err := handleOf[Handle](request.Handle)
+	handle, err := r.of(request.Handle)
 	if err != nil {
 		return err
 	}
-	against, err := handlePtrOf[Handle](request.Against)
+	against, err := handlePtrOf(r.of, request.Against)
 	if err != nil {
 		return err
 	}
-	target, err := handlePtrOf[Handle](request.TargetHandle)
+	target, err := handlePtrOf(r.of, request.TargetHandle)
 	if err != nil {
 		return err
 	}
@@ -476,6 +511,7 @@ func (r groupHomeRole[Handle]) Move(ctx context.Context, request types.MoveReque
 
 type groupLayoutRole[Handle types.BackendHandle] struct {
 	role types.GroupLayoutRole[Handle]
+	of   convert[Handle]
 }
 
 func (r groupLayoutRole[Handle]) Read(ctx context.Context, coordinate string) (types.BackendGroupLayout[types.BackendHandle], error) {
@@ -489,7 +525,10 @@ func (r groupLayoutRole[Handle]) Read(ctx context.Context, coordinate string) (t
 	return erased, nil
 }
 
-type spaceHomeRole[Handle types.BackendHandle] struct{ role types.SpaceHomeRole[Handle] }
+type spaceHomeRole[Handle types.BackendHandle] struct {
+	role types.SpaceHomeRole[Handle]
+	of   convert[Handle]
+}
 
 func (r spaceHomeRole[Handle]) List(ctx context.Context) ([]types.PlexerHome, error) {
 	return r.role.List(ctx)

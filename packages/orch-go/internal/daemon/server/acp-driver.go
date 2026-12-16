@@ -28,7 +28,7 @@ func AcpDriver(role types.AcpRole) acpDriver {
 func (d acpDriver) SharesSessions() bool { return d.role.SharesSessions() }
 
 // Terminal is nil: an ACP binding has no terminal program to attach.
-func (d acpDriver) Terminal() types.TerminalAttachRole { return nil }
+func (d acpDriver) Terminal() *types.TerminalAttachRole { return nil }
 
 // Connect starts the agent process and returns the connection its session opens on.
 func (d acpDriver) Connect(_ context.Context, opts types.BackendSpawnOpts, env map[string]string, context types.SessionOpenContext) (types.SessionConnection, error) {

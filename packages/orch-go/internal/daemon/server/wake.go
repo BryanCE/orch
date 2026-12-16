@@ -25,6 +25,8 @@ type WakeSignal struct {
 	mu      sync.Mutex
 	pending chan struct{}
 	wakes   atomic.Uint64
+	// outbox holds the outbox loop's wait on outboxKey. Changed by WakeOutbox.
+	outbox Waiters
 }
 
 // CreateWakeSignal constructs a broadcast wake signal.

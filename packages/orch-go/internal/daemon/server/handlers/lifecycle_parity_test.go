@@ -21,7 +21,7 @@ func TestLifecycleParity(t *testing.T) {
 				parity.SameResult(t, call, got, err)
 			case "recordAgentQuestion":
 				params := parity.Arg[wire.QuestionParams](t, call, 0)
-				got, err := RecordAgentQuestion(ctx, state.Store.Get(), params)
+				got, err := RecordAgentQuestion(ctx, state, params)
 				parity.SameResult(t, call, got, err)
 			case "listPendingQuestions":
 				params := parity.Arg[wire.QuestionsParams](t, call, 0)

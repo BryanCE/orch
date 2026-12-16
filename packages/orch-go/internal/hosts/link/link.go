@@ -64,26 +64,6 @@ type hostEventSink func(host types.LinkedHost, event types.NotifyEvent)
 // its link came up. askedAt is when they were asked for: an agent made here since is not in them.
 type hostAgentsSink func(host types.LinkedHost, rows []orchd.StatusRow, askedAt int64)
 
-// HostLinkDeps is what every link of this orchd is given.
-type HostLinkDeps struct {
-	// OrchDir is this orchd's orch dir, which the ssh command is built for.
-	OrchDir types.OrchDir
-	// Store holds the host rows and the agents' rows.
-	Store *store.Store
-	// Settings reads the settings as they are now.
-	Settings func() types.GlobalSettings
-	Logger   types.Logger
-	Events   hostEventSink
-	Agents   hostAgentsSink
-	// Changed is called after the store records that a host's link opened or closed, so what orchd
-	// holds of its agents is re-read.
-	Changed func(host string)
-	// Spawn starts the far process. Nil starts ssh.
-	Spawn linkSpawner
-	// Now is the clock of this orchd.
-	Now func() time.Time
-}
-
 // linkState is where a link stands. Greeting is set while synchronizing and up, Since once up,
 // Reason while backing off, down or blocked, At when that state began, RetryAt while backing off,
 // and Attempt while connecting, synchronizing or backing off.
@@ -116,9 +96,9 @@ var orchNotFound = regexp.MustCompile(`orch: (?:command )?not found|'orch' is no
 
 // HostLink is the link to one configured host.
 type HostLink struct {
-	name string
-	deps *HostLinkDeps
-	ctx  context.Context
+	name  string
+	links *HostLinks
+	ctx   context.Context
 
 	mu         sync.Mutex
 	host       types.HostSettings
@@ -177,10 +157,10 @@ type linkedScreen struct {
 }
 
 // newHostLink makes the link to one configured host.
-func newHostLink(ctx context.Context, name string, host types.HostSettings, deps *HostLinkDeps) *HostLink {
+func newHostLink(ctx context.Context, name string, host types.HostSettings, links *HostLinks) *HostLink {
 	return &HostLink{
 		name:    name,
-		deps:    deps,
+		links:   links,
 		ctx:     ctx,
 		host:    host,
 		state:   linkState{Kind: orchd.HostLinkStateIdle},
@@ -193,7 +173,7 @@ func newHostLink(ctx context.Context, name string, host types.HostSettings, deps
 func ms(value int64) time.Duration { return time.Duration(value) * time.Millisecond }
 
 func (l *HostLink) now() int64 {
-	return l.deps.Now().UnixMilli()
+	return l.links.now().UnixMilli()
 }
 
 // Current returns where the link stands.
@@ -259,7 +239,7 @@ func (l *HostLink) joinOrStart() (*dial, *orchd.HostGreeting) {
 	l.state = linkState{Kind: orchd.HostLinkStateConnecting, Attempt: l.failures + 1}
 	host := l.host
 	l.mu.Unlock()
-	l.startProcess(d, host, l.deps.Settings().Links)
+	l.startProcess(d, host, l.links.settings().Links)
 	return d, nil
 }
 
@@ -364,7 +344,7 @@ func (l *HostLink) View(ctx context.Context) (orchd.HostLinkView, error) {
 }
 
 func (l *HostLink) hostID(ctx context.Context) (orchd.Optional[orchd.HostId], error) {
-	return l.deps.Store.HostIDOfName(ctx, l.name)
+	return l.links.store.HostIDOfName(ctx, l.name)
 }
 
 func (l *HostLink) lastSeen(ctx context.Context) (*int64, error) {
@@ -372,7 +352,7 @@ func (l *HostLink) lastSeen(ctx context.Context) (*int64, error) {
 	if err != nil || !hostID.Set {
 		return nil, err
 	}
-	link, err := l.deps.Store.LatestHostLink(ctx, hostID.Value)
+	link, err := l.links.store.LatestHostLink(ctx, hostID.Value)
 	if err != nil || link == nil {
 		return nil, err
 	}
@@ -424,7 +404,7 @@ func Deliver[R any](ctx context.Context, l *HostLink, call wire.Call[R], waitMs 
 	if err != nil {
 		return zero, err
 	}
-	links := l.deps.Settings().Links
+	links := l.links.settings().Links
 	// Nil until the first send: nothing sent yet means nothing to wait for.
 	var deadline *int64
 	for {
@@ -492,7 +472,7 @@ func (l *HostLink) request(ctx context.Context, method string, params json.RawMe
 	l.nextID++
 	reply := make(chan pendingOutcome, 1)
 	l.pending[id] = reply
-	timeoutMs := l.deps.Settings().Links.RequestTimeoutMS + waitMs
+	timeoutMs := l.links.settings().Links.RequestTimeoutMS + waitMs
 	l.mu.Unlock()
 
 	l.writeMu.Lock()
@@ -619,7 +599,7 @@ func (l *HostLink) restreamScreen(ctx context.Context, key string) {
 	l.mu.Unlock()
 	go func() {
 		if _, err := Call(ctx, l, wire.PeerAttachScreenCall(wire.PeerAttachScreenParams{Key: key, Cols: cols, Rows: rows}), 0); err != nil {
-			l.deps.Logger.Warn("host.screen-refresh-failed", orchlog.Text("host", l.name), orchlog.Text("key", key), orchlog.Text("error", err.Error()))
+			l.links.logger.Warn("host.screen-refresh-failed", orchlog.Text("host", l.name), orchlog.Text("key", key), orchlog.Text("error", err.Error()))
 		}
 	}()
 }
@@ -640,7 +620,7 @@ func (l *HostLink) releaseScreen(ctx context.Context, key string, viewerID int64
 	}
 	go func() {
 		if _, err := Call(ctx, l, wire.ScreenDetachCall(wire.ScreenDetachParams{Key: key}), 0); err != nil {
-			l.deps.Logger.Debug("host.screen-detach-failed", orchlog.Text("host", l.name), orchlog.Text("key", key), orchlog.Text("error", err.Error()))
+			l.links.logger.Debug("host.screen-detach-failed", orchlog.Text("host", l.name), orchlog.Text("key", key), orchlog.Text("error", err.Error()))
 		}
 	}()
 }
@@ -795,13 +775,9 @@ func failureReason(name string, code *int64, stderr []string) string {
 
 // startProcess starts the far process of one dial and the goroutines that read it.
 func (l *HostLink) startProcess(d *dial, host types.HostSettings, links types.OrchSettingsLinks) {
-	spawn := l.deps.Spawn
-	if spawn == nil {
-		spawn = sshSpawner
-	}
 	// The far verb a link runs. The host's forced command decides the words that actually run, pinning
 	// which host this link speaks for.
-	proc, err := spawn(l.deps.OrchDir, host, links, []string{"host", "serve"})
+	proc, err := l.links.spawn(l.links.orchDir, host, links, []string{"host", "serve"})
 	if err != nil {
 		l.settle(d, nil, err)
 		return
@@ -1004,7 +980,7 @@ type greetOutcome struct {
 func (l *HostLink) greeted(greeting orchd.HostGreeting, drop func(reason string)) (greetOutcome, error) {
 	ctx := l.ctx
 	now := l.now()
-	binding, err := l.deps.Store.BindHostName(ctx, l.name, greeting.Host, now)
+	binding, err := l.links.store.BindHostName(ctx, l.name, greeting.Host, now)
 	if err != nil {
 		return greetOutcome{}, err
 	}
@@ -1015,7 +991,7 @@ func (l *HostLink) greeted(greeting orchd.HostGreeting, drop func(reason string)
 		return greetOutcome{refused: true, reason: fmt.Sprintf("%s answered as host %s, id %s, but %s is bound to host id %s. A different machine answered; run 'orch host forget %s' if it replaced the old one", dest, greeting.Host.Name, greeting.Host.Id, l.name, binding.BoundID, l.name)}, nil
 	}
 	// When this host last answered, read before this link's own row says "now".
-	last, err := l.deps.Store.LatestHostLink(ctx, greeting.Host.Id)
+	last, err := l.links.store.LatestHostLink(ctx, greeting.Host.Id)
 	if err != nil {
 		return greetOutcome{}, err
 	}
@@ -1024,14 +1000,14 @@ func (l *HostLink) greeted(greeting orchd.HostGreeting, drop func(reason string)
 		seen := last.LastSeen
 		lastSeen = &seen
 	}
-	if err := l.deps.Store.OpenHostLink(ctx, greeting.Host.Id, now); err != nil {
+	if err := l.links.store.OpenHostLink(ctx, greeting.Host.Id, now); err != nil {
 		return greetOutcome{}, err
 	}
 	l.mu.Lock()
 	l.far = &greeting
 	l.state = linkState{Kind: orchd.HostLinkStateSynchronizing, Greeting: &greeting, Attempt: l.failures + 1}
 	l.mu.Unlock()
-	l.deps.Changed(l.name)
+	l.links.changed(l.name)
 	l.startPinging(greeting.Host.Id, drop)
 	synced := make(chan error, 1)
 	go func() { synced <- l.subscribe(ctx, greeting.Host.Id, lastSeen) }()
@@ -1061,7 +1037,7 @@ func (l *HostLink) linkUp(greeting orchd.HostGreeting) {
 	l.state = linkState{Kind: orchd.HostLinkStateUp, Greeting: &greeting, Since: l.now()}
 	l.mu.Unlock()
 	l.reattachScreens()
-	l.deps.Logger.Info("host.link-up", orchlog.Text("host", l.name), orchlog.Text("hostId", string(greeting.Host.Id)), orchlog.Text("version", greeting.Version), orchlog.TextOrNull("commit", greeting.Commit))
+	l.links.logger.Info("host.link-up", orchlog.Text("host", l.name), orchlog.Text("hostId", string(greeting.Host.Id)), orchlog.Text("version", greeting.Version), orchlog.TextOrNull("commit", greeting.Commit))
 }
 
 // subscribe follows the far orchd's events about the agents this host asked it to run. A place held in
@@ -1070,12 +1046,12 @@ func (l *HostLink) linkUp(greeting orchd.HostGreeting) {
 // Otherwise the place is dropped: this orchd reloads what the far orchd holds of those agents now, and
 // follows from the place that state was read at. The link is up only once this settles.
 func (l *HostLink) subscribe(ctx context.Context, hostID orchd.HostId, lastSeen *int64) error {
-	store := l.deps.Store
+	store := l.links.store
 	held, err := store.HostEventCursor(ctx, hostID)
 	if err != nil {
 		return err
 	}
-	fresh := lastSeen != nil && l.now()-*lastSeen <= l.deps.Settings().Links.ResumeMaxAgeMS
+	fresh := lastSeen != nil && l.now()-*lastSeen <= l.links.settings().Links.ResumeMaxAgeMS
 	var place *orchd.EventLogPlace
 	if fresh {
 		place = held
@@ -1116,14 +1092,14 @@ func (l *HostLink) reload(ctx context.Context, hostID orchd.HostId, askedAt int6
 	if !still {
 		return nil
 	}
-	l.deps.Agents(types.LinkedHost{ID: orchd.HostId(hostID), Name: l.name}, status.Rows, askedAt)
+	l.links.agents(types.LinkedHost{ID: orchd.HostId(hostID), Name: l.name}, status.Rows, askedAt)
 	place := status.Place
 	l.mu.Lock()
 	l.place = &place
 	held := l.heldEvents
 	l.heldEvents = nil
 	l.mu.Unlock()
-	if err := l.deps.Store.SetHostEventCursor(ctx, hostID, place); err != nil {
+	if err := l.links.store.SetHostEventCursor(ctx, hostID, place); err != nil {
 		return err
 	}
 	for _, item := range held {
@@ -1143,8 +1119,8 @@ func (l *HostLink) dropPlace() {
 	}
 	l.place = nil
 	l.mu.Unlock()
-	if err := l.deps.Store.ForgetHostEventCursor(l.ctx, far.Host.Id); err != nil {
-		l.deps.Logger.Warn("host.cursor-forget-failed", orchlog.Text("host", l.name), orchlog.Text("error", err.Error()))
+	if err := l.links.store.ForgetHostEventCursor(l.ctx, far.Host.Id); err != nil {
+		l.links.logger.Warn("host.cursor-forget-failed", orchlog.Text("host", l.name), orchlog.Text("error", err.Error()))
 	}
 }
 
@@ -1168,7 +1144,7 @@ func (l *HostLink) take(event types.NotifyEvent, seq orchd.Optional[int64]) {
 		return
 	}
 	l.mu.Unlock()
-	l.deps.Events(types.LinkedHost{ID: orchd.HostId(far.Host.Id), Name: l.name}, event)
+	l.links.events(types.LinkedHost{ID: orchd.HostId(far.Host.Id), Name: l.name}, event)
 	if !seq.Set {
 		return
 	}
@@ -1180,8 +1156,8 @@ func (l *HostLink) take(event types.NotifyEvent, seq orchd.Optional[int64]) {
 	place := orchd.EventLogPlace{Log: l.place.Log, Seq: seq.Value}
 	l.place = &place
 	l.mu.Unlock()
-	if err := l.deps.Store.SetHostEventCursor(l.ctx, far.Host.Id, place); err != nil {
-		l.deps.Logger.Warn("host.cursor-set-failed", orchlog.Text("host", l.name), orchlog.Text("error", err.Error()))
+	if err := l.links.store.SetHostEventCursor(l.ctx, far.Host.Id, place); err != nil {
+		l.links.logger.Warn("host.cursor-set-failed", orchlog.Text("host", l.name), orchlog.Text("error", err.Error()))
 	}
 }
 
@@ -1207,14 +1183,14 @@ func (l *HostLink) receive(line wire.Line) {
 	case wire.ScreenLine:
 		l.takeScreen(typed.Key, typed.Chunk)
 	default:
-		l.deps.Logger.Warn("host.unknown-line", orchlog.Text("host", l.name), orchlog.Text("line", fmt.Sprintf("%T", line)))
+		l.links.logger.Warn("host.unknown-line", orchlog.Text("host", l.name), orchlog.Text("line", fmt.Sprintf("%T", line)))
 	}
 }
 
 // startPinging proves the link carries traffic. Each tick: a far side that sent nothing for
 // links.silence_timeout_ms is dropped, and otherwise it is asked to answer.
 func (l *HostLink) startPinging(hostID orchd.HostId, drop func(reason string)) {
-	links := l.deps.Settings().Links
+	links := l.links.settings().Links
 	stop := make(chan struct{})
 	l.mu.Lock()
 	l.pingStop = stop
@@ -1228,11 +1204,11 @@ func (l *HostLink) startPinging(hostID orchd.HostId, drop func(reason string)) {
 			return
 		}
 		if _, err := l.Ping(l.ctx); err != nil {
-			l.deps.Logger.Warn("host.ping-failed", orchlog.Text("host", l.name), orchlog.Text("error", err.Error()))
+			l.links.logger.Warn("host.ping-failed", orchlog.Text("host", l.name), orchlog.Text("error", err.Error()))
 			return
 		}
-		if err := l.deps.Store.TouchHostLink(l.ctx, hostID, l.now()); err != nil {
-			l.deps.Logger.Warn("host.touch-failed", orchlog.Text("host", l.name), orchlog.Text("error", err.Error()))
+		if err := l.links.store.TouchHostLink(l.ctx, hostID, l.now()); err != nil {
+			l.links.logger.Warn("host.touch-failed", orchlog.Text("host", l.name), orchlog.Text("error", err.Error()))
 		}
 	}
 	go func() {
@@ -1269,7 +1245,7 @@ func (l *HostLink) linkDown(proc linkProcess, reason string) {
 	l.far = nil
 	l.place = nil
 	l.heldEvents = nil
-	if was.Kind == orchd.HostLinkStateUp && now-was.Since >= l.deps.Settings().Links.RetryResetAfterMS {
+	if was.Kind == orchd.HostLinkStateUp && now-was.Since >= l.links.settings().Links.RetryResetAfterMS {
 		l.failures = 0
 	}
 	pending := l.pending
@@ -1290,11 +1266,11 @@ func (l *HostLink) linkDown(proc linkProcess, reason string) {
 	l.mu.Unlock()
 
 	if was.Greeting != nil && (was.Kind == orchd.HostLinkStateUp || was.Kind == orchd.HostLinkStateSynchronizing) {
-		if err := l.deps.Store.CloseHostLink(l.ctx, was.Greeting.Host.Id, now); err != nil {
-			l.deps.Logger.Warn("host.link-close-failed", orchlog.Text("host", l.name), orchlog.Text("error", err.Error()))
+		if err := l.links.store.CloseHostLink(l.ctx, was.Greeting.Host.Id, now); err != nil {
+			l.links.logger.Warn("host.link-close-failed", orchlog.Text("host", l.name), orchlog.Text("error", err.Error()))
 		}
-		l.deps.Changed(l.name)
-		l.deps.Logger.Warn("host.link-down", orchlog.Text("host", l.name), orchlog.Text("reason", reason))
+		l.links.changed(l.name)
+		l.links.logger.Warn("host.link-down", orchlog.Text("host", l.name), orchlog.Text("reason", reason))
 	}
 	for _, reply := range pending {
 		reply <- pendingOutcome{err: &linkUnanswered{Message: fmt.Sprintf("%s went offline: %s", l.name, reason)}}
@@ -1317,7 +1293,7 @@ func (l *HostLink) linkDown(proc linkProcess, reason string) {
 // together. A working link that just dropped redials after the short links.retry_after_loss_ms first.
 // The caller holds l.mu.
 func (l *HostLink) scheduleRetryLocked(reason string, now int64, established bool) {
-	links := l.deps.Settings().Links
+	links := l.links.settings().Links
 	var ceiling float64
 	if established && l.failures == 0 {
 		ceiling = float64(links.RetryAfterLossMS)
@@ -1344,26 +1320,43 @@ func (l *HostLink) redialAfter(redial int64, wait time.Duration) {
 	l.mu.Unlock()
 	// A failed redial lands in linkDown, which schedules the next one.
 	if _, err := l.Connect(l.ctx); err != nil {
-		l.deps.Logger.Debug("host.redial-failed", orchlog.Text("host", l.name), orchlog.Text("error", err.Error()))
+		l.links.logger.Debug("host.redial-failed", orchlog.Text("host", l.name), orchlog.Text("error", err.Error()))
 	}
 }
 
 // HostLinks keeps every configured host's link in step with settings.hosts.
 type HostLinks struct {
-	ctx   context.Context
-	deps  *HostLinkDeps
+	ctx context.Context
+	// orchDir is this orchd's orch dir, which the ssh command is built for.
+	orchDir types.OrchDir
+	// store holds the host rows and the agents' rows.
+	store *store.Store
+	// settings reads the settings as they are now.
+	settings func() types.GlobalSettings
+	logger   types.Logger
+	now      func() time.Time
+	events   hostEventSink
+	agents   hostAgentsSink
+	// changed is called after the store records that a host's link opened or closed, so what orchd
+	// holds of its agents is re-read.
+	changed func(host string)
+	// spawn starts the far process.
+	spawn linkSpawner
 	mu    sync.Mutex
 	links map[string]*HostLink
 }
 
 // NewHostLinks makes the links of this orchd. ctx ends the background work of every link.
-func NewHostLinks(ctx context.Context, deps HostLinkDeps) *HostLinks {
-	return &HostLinks{ctx: ctx, deps: &deps, links: map[string]*HostLink{}}
+// The links read the hosts from settings as they are now, keep their rows in store, stamp them by now,
+// and hand each host's events to events, its agents' rows to agents, and the name of a host whose link
+// opened or closed to changed. The far process is started over ssh.
+func NewHostLinks(ctx context.Context, orchDir types.OrchDir, store *store.Store, settings func() types.GlobalSettings, logger types.Logger, now func() time.Time, events hostEventSink, agents hostAgentsSink, changed func(host string)) *HostLinks {
+	return &HostLinks{ctx: ctx, orchDir: orchDir, store: store, settings: settings, logger: logger, now: now, events: events, agents: agents, changed: changed, spawn: sshSpawner, links: map[string]*HostLink{}}
 }
 
 // Link returns the link for a configured host. It refuses a name settings does not give a host.
 func (h *HostLinks) Link(name string) (*HostLink, error) {
-	configured := h.deps.Settings().Hosts
+	configured := h.settings().Hosts
 	host, ok := configured[name]
 	if !ok {
 		names := slices.Sorted(maps.Keys(configured))
@@ -1376,7 +1369,7 @@ func (h *HostLinks) Link(name string) (*HostLink, error) {
 	defer h.mu.Unlock()
 	link := h.links[name]
 	if link == nil {
-		link = newHostLink(h.ctx, name, host, h.deps)
+		link = newHostLink(h.ctx, name, host, h)
 		h.links[name] = link
 	} else {
 		link.Retarget(host)
@@ -1391,7 +1384,7 @@ func (h *HostLinks) Follow(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	running, err := h.deps.Store.HostsRunningLiveAgents(ctx, self.Id)
+	running, err := h.store.HostsRunningLiveAgents(ctx, self.Id)
 	if err != nil {
 		return err
 	}
@@ -1399,8 +1392,8 @@ func (h *HostLinks) Follow(ctx context.Context) error {
 	for _, id := range running {
 		runningSet[id] = true
 	}
-	for _, name := range slices.Sorted(maps.Keys(h.deps.Settings().Hosts)) {
-		hostID, err := h.deps.Store.HostIDOfName(ctx, name)
+	for _, name := range slices.Sorted(maps.Keys(h.settings().Hosts)) {
+		hostID, err := h.store.HostIDOfName(ctx, name)
 		if err != nil {
 			return err
 		}
@@ -1413,7 +1406,7 @@ func (h *HostLinks) Follow(ctx context.Context) error {
 		}
 		go func(name string, link *HostLink) {
 			if _, err := link.Connect(h.ctx); err != nil {
-				h.deps.Logger.Warn("host.follow-failed", orchlog.Text("host", name), orchlog.Text("error", err.Error()))
+				h.logger.Warn("host.follow-failed", orchlog.Text("host", name), orchlog.Text("error", err.Error()))
 			}
 		}(name, link)
 	}
@@ -1435,7 +1428,7 @@ func (h *HostLinks) EndScreen(key string, reason string) {
 
 // Views is every configured host's link, linked or not, in name order.
 func (h *HostLinks) Views(ctx context.Context) ([]orchd.HostLinkView, error) {
-	names := slices.Sorted(maps.Keys(h.deps.Settings().Hosts))
+	names := slices.Sorted(maps.Keys(h.settings().Hosts))
 	views := make([]orchd.HostLinkView, 0, len(names))
 	for _, name := range names {
 		link, err := h.Link(name)

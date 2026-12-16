@@ -84,10 +84,6 @@ const busyWaitMs = 2500
 // transientReason is the one refusal waiting fixes: another toast holds the screen right now.
 const transientReason = "busy"
 
-// busyPolicy is the tries a busy herdr gets, one toast window apart, through the one retry module.
-// A send that fails is not retried: herdr could not be run at all, which waiting does not fix.
-var busyPolicy = types.RetryPolicy{Attempts: busyRetries + 1, DelayMs: busyWaitMs, Backoff: 1, Retryable: func(error) bool { return false }}
-
 // DeliverHerdrNotification delivers one toast, waiting out a busy screen instead of dropping it.
 func DeliverHerdrNotification(text notify.Text, position types.NotificationPosition, io types.NotificationIo) (bool, error) {
 	args := []string{"notification", "show", text.Title, "--body", text.Body, "--position", string(position)}
@@ -101,13 +97,16 @@ func DeliverHerdrNotification(text notify.Text, position types.NotificationPosit
 	if io.Wait != nil {
 		options.Sleep = func(ms float64) { io.Wait(int64(ms)) }
 	}
+	// busy is the tries a busy herdr gets, one toast window apart, through the one retry module. A send that
+	// fails is not retried: herdr could not be run at all, which waiting does not fix.
+	busy := types.RetryPolicy{Attempts: busyRetries + 1, DelayMs: busyWaitMs, Backoff: 1, Retryable: func(error) bool { return false }}
 	answer, err := retry.RetryingSync("herdr notification", func() (*notificationAnswer, error) {
 		output, err := io.Send(args)
 		if err != nil {
 			return nil, err
 		}
 		return ReadNotificationAnswer(output), nil
-	}, busyPolicy, options)
+	}, busy, options)
 	if err != nil {
 		return false, err
 	}

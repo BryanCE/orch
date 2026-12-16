@@ -150,11 +150,6 @@ type SettingsWatchOptions[T any] struct {
 	// manager agree on one value.
 	Load func() (T, error)
 }
-type SettingsWatch interface {
-	Stop()
-	Reload()
-}
-
 type RowSource struct {
 	Kind      string       `json:"kind"`
 	Overrides SettingValue `json:"overrides,omitempty"`

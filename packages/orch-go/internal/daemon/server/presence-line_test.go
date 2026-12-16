@@ -74,10 +74,15 @@ func TestLoggedFieldsNameEveryRowFieldButTheTwoTheLineSays(t *testing.T) {
 
 func TestControlOutcomeRecordIsTheReportAndItsTime(t *testing.T) {
 	failure, thinking := "no <model>", types.ThinkingLevel("high")
-	reports := []types.ControlOutcomeReport{
-		{ControlOutcome: types.ControlOutcome{ID: "c1", Command: "model", Requested: types.ControlRequested{Model: "p/m"}}, Key: "a1"},
-		{ControlOutcome: types.ControlOutcome{ID: "c2", Command: "model", Requested: types.ControlRequested{Model: "p/m"}, Applied: &types.ControlApplied{Model: "p/m", Thinking: orchd.Some(thinking)}, Error: failure}, Key: "a1"},
-	}
+	pending := types.ControlOutcomeReport{ControlOutcomeBody: orchd.ControlOutcomeBody{Id: "c1", Command: "model"}, Key: "a1"}
+	pending.Requested.Model = "p/m"
+	failed := types.ControlOutcomeReport{ControlOutcomeBody: orchd.ControlOutcomeBody{Id: "c2", Command: "model", Error: failure}, Key: "a1"}
+	failed.Requested.Model = "p/m"
+	failed.Applied = &struct {
+		Model    string              `json:"model"`
+		Thinking orchd.ThinkingLevel `json:"thinking,omitempty"`
+	}{Model: "p/m", Thinking: thinking}
+	reports := []types.ControlOutcomeReport{pending, failed}
 	for _, report := range reports {
 		want := encodedFields(t)(json.Marshal(report))
 		want["ts"] = json.RawMessage("100")

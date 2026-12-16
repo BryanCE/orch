@@ -72,8 +72,8 @@ func TestAcpDriverParity(t *testing.T) {
 			case "driverShape":
 				driver := AcpDriver(role)
 				parity.Same(t, call, struct {
-					SharesSessions bool                     `json:"sharesSessions"`
-					Terminal       types.TerminalAttachRole `json:"terminal"`
+					SharesSessions bool                      `json:"sharesSessions"`
+					Terminal       *types.TerminalAttachRole `json:"terminal"`
 				}{SharesSessions: driver.SharesSessions(), Terminal: driver.Terminal()})
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)

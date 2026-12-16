@@ -77,7 +77,9 @@ func (d opencodeDriver) Connect(ctx context.Context, opts types.BackendSpawnOpts
 }
 
 // Terminal attaches opencode's terminal program to a session on the shared server.
-func (d opencodeDriver) Terminal() types.TerminalAttachRole { return opencodeTerminal{owner: d.owner} }
+func (d opencodeDriver) Terminal() *types.TerminalAttachRole {
+	return &types.TerminalAttachRole{ClientEnv: d.owner.ClientEnv, Attach: opencodeTerminal{owner: d.owner}.Attach}
+}
 
 // opencodeConnection is the shared server lent to one agent's session.
 type opencodeConnection struct {
@@ -114,12 +116,9 @@ func (c opencodeConnection) Open(ctx context.Context, open types.SessionOpen, ev
 // opencodeTerminal attaches opencode's terminal program to the shared server.
 type opencodeTerminal struct{ owner *opencodeServerOwner }
 
-// ClientEnv is the variables a client of the shared server needs.
-func (t opencodeTerminal) ClientEnv() map[string]string { return t.owner.ClientEnv() }
-
 // Attach opens the session and returns the terminal program that attaches to it. A session that
 // fails to open gives the borrowed server back.
-func (t opencodeTerminal) Attach(ctx context.Context, opts types.BackendSpawnOpts, env map[string]string, open types.SessionOpen, openContext types.SessionOpenContext) (types.TerminalSession, error) {
+func (t opencodeTerminal) Attach(ctx context.Context, opts types.BackendSpawnOpts, env map[string]string, open types.SessionOpen, openContext types.SessionOpenContext) (*types.TerminalSession, error) {
 	server, release, err := t.owner.Borrow(ctx, openContext)
 	if err != nil {
 		return nil, err
@@ -135,7 +134,8 @@ func (t opencodeTerminal) Attach(ctx context.Context, opts types.BackendSpawnOpt
 		release()
 		return nil, err
 	}
-	return opencodeTerminalSession{server: server, release: release, sessionID: sessionID, cwd: cwd, launch: launch, openContext: openContext}, nil
+	session := opencodeTerminalSession{server: server, release: release, sessionID: sessionID, cwd: cwd, launch: launch, openContext: openContext}
+	return &types.TerminalSession{Argv: session.Argv(), Env: session.Env(), SessionId: session.SessionId(), Open: session.Open, Release: session.Release}, nil
 }
 
 // opencodeTerminalSession is one agent's session on the shared server, with a terminal program to attach.
@@ -158,9 +158,9 @@ func (s opencodeTerminalSession) Env() map[string]string { return s.server.Clien
 func (s opencodeTerminalSession) SessionId() string { return s.sessionID }
 
 // Open drives the session; a session that restarts moves the terminal program to the fresh one.
-func (s opencodeTerminalSession) Open(ctx context.Context, events types.SessionLinkEvents, terminal types.TerminalControl) (types.HeldSession, error) {
+func (s opencodeTerminalSession) Open(ctx context.Context, events types.SessionLinkEvents, relaunch types.TerminalRelaunch) (types.HeldSession, error) {
 	follow := func(next string) error {
-		return terminal.Relaunch(ctx, terminalArgv(s.server, next, s.cwd))
+		return relaunch(ctx, terminalArgv(s.server, next, s.cwd))
 	}
 	return driveSession(s.server, s.sessionID, s.cwd, s.launch, follow, events, s.openContext), nil
 }

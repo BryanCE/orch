@@ -608,7 +608,7 @@ func installClaudeExtensions(getenv func(string) string, out io.Writer, logger t
 }
 
 func claudeDiagnostic(id, label string, status types.CheckStatus, detail string) types.CheckResult {
-	return types.CheckResult{ID: id, Label: label, Status: status, Detail: detail}
+	return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: status, Detail: detail}}
 }
 
 func claudeDiagnosticCheck(id, label string) func(types.CheckStatus, string) types.CheckResult {
@@ -622,10 +622,8 @@ func diagnoseClaudeShim(getenv func(string) string, root string, orchDir types.O
 	check := claudeDiagnosticCheck("claude-plugin", "Claude plugin")
 	rewrite := func(detail string) types.CheckResult {
 		result := check(types.CheckStatusWarn, detail)
-		result.Fix = &types.FixDescriptor{
-			Description: "rewrite orch's Claude settings and plugin",
-			Apply:       func() error { return installClaudeExtensions(getenv, os.Stdout, logger, orchDir, settingsValue, root) },
-		}
+		result.Fix = &orchd.CheckFix{Description: "rewrite orch's Claude settings and plugin"}
+		result.Apply = func() error { return installClaudeExtensions(getenv, os.Stdout, logger, orchDir, settingsValue, root) }
 		return result
 	}
 	settingsPath := claudeSettingsPath(orchDir)
@@ -689,10 +687,8 @@ func diagnoseClaudeHooks(getenv func(string) string, root string, orchDir types.
 		return check(types.CheckStatusOk, "all orch Claude hooks are current ("+shim+")")
 	}
 	result := check(types.CheckStatusWarn, "missing or stale orch Claude hooks in "+hooksPath)
-	result.Fix = &types.FixDescriptor{
-		Description: "rewrite orch's Claude settings, hooks and plugin",
-		Apply:       func() error { return installClaudeExtensions(getenv, os.Stdout, logger, orchDir, settingsValue, root) },
-	}
+	result.Fix = &orchd.CheckFix{Description: "rewrite orch's Claude settings, hooks and plugin"}
+	result.Apply = func() error { return installClaudeExtensions(getenv, os.Stdout, logger, orchDir, settingsValue, root) }
 	return result
 }
 
@@ -758,12 +754,12 @@ func diagnoseClaudePlugin(getenv func(string) string, root string, orchDir types
 	refused, err := refusal(claudePluginDir(orchDir))
 	// No rewrite fixes this: the mod and the installed Claude disagree on the mods API.
 	if err != nil {
-		return types.CheckResult{ID: files.ID, Label: files.Label, Status: types.CheckStatusFail, Detail: "the installed Claude does not load the mod of orch: " + err.Error()}
+		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: files.Id, Label: files.Label, Status: types.CheckStatusFail, Detail: "the installed Claude does not load the mod of orch: " + err.Error()}}
 	}
 	if refused == nil {
 		return files
 	}
-	return types.CheckResult{ID: files.ID, Label: files.Label, Status: types.CheckStatusFail, Detail: "the installed Claude does not load the mod of orch: " + *refused}
+	return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: files.Id, Label: files.Label, Status: types.CheckStatusFail, Detail: "the installed Claude does not load the mod of orch: " + *refused}}
 }
 
 // claudeAdapter is the Claude Code adapter. The mod or the hook shim reports presence: `idle` at session start and

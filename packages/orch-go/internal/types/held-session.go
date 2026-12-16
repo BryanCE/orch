@@ -19,17 +19,22 @@ type SessionAsk struct {
 	Options    []orchd.QuestionOption `json:"options"`
 }
 
+// DeliveryEvents receives what became of one control delivery: applied, its outcome, or an error.
+type DeliveryEvents interface {
+	OnApplied(deliveryId string)
+	OnOutcome(outcome orchd.ControlOutcomeBody)
+	OnError(error error)
+}
+
 // SessionLinkEvents receives transcript, turn, permission and delivery events from a held session.
 type SessionLinkEvents interface {
+	DeliveryEvents
 	OnTurnStarted(deliveryId string)
 	OnEntries(entries []orchd.SessionViewEntry)
 	OnTurnEnded(outcome TurnOutcome, text string)
 	OnAsk(ask SessionAsk) string
 	OnAsksSettled()
 	OnAskDropped(questionId string)
-	OnApplied(deliveryId string)
-	OnOutcome(outcome ControlOutcome)
-	OnError(error error)
 	OnLoad()
 	OnReset(sessionId string)
 }
@@ -98,37 +103,41 @@ type SessionConnection interface {
 	Open(ctx context.Context, open SessionOpen, events SessionLinkEvents) (HeldSession, error)
 }
 
-// TerminalControl controls the agent's terminal.
-type TerminalControl interface {
-	Relaunch(ctx context.Context, argv []string) error
+// TerminalRelaunch starts the agent's terminal program argv on a fresh session.
+type TerminalRelaunch func(ctx context.Context, argv []string) error
+
+// TerminalSession is one agent's session on a harness server: the terminal program that attaches to it
+// and the env it runs with, the session id, Open that drives the session (relaunch moves the terminal
+// program to a fresh one), and Release that gives the borrowed server back.
+type TerminalSession struct {
+	Argv      []string
+	Env       map[string]string
+	SessionId string
+	Open      func(ctx context.Context, events SessionLinkEvents, relaunch TerminalRelaunch) (HeldSession, error)
+	Release   func()
 }
 
-// TerminalSession is one agent's session on a harness server.
-type TerminalSession interface {
-	Argv() []string
-	Env() map[string]string
-	SessionId() string
-	Open(ctx context.Context, events SessionLinkEvents, terminal TerminalControl) (HeldSession, error)
-	Release()
+// TerminalAttachRole attaches a harness terminal program to a held session: ClientEnv is the variables a
+// client of the harness's server needs, Attach opens a session and gives the program that attaches to it.
+type TerminalAttachRole struct {
+	ClientEnv func() map[string]string
+	Attach    func(ctx context.Context, opts BackendSpawnOpts, env map[string]string, open SessionOpen, context SessionOpenContext) (*TerminalSession, error)
 }
 
-// TerminalAttachRole attaches a harness terminal program to a held session.
-type TerminalAttachRole interface {
-	ClientEnv() map[string]string
-	Attach(ctx context.Context, opts BackendSpawnOpts, env map[string]string, open SessionOpen, context SessionOpenContext) (TerminalSession, error)
+// PreparedTerminal describes a terminal agent's session, opened before its terminal program starts: the
+// program, the env it runs with, the launch options, and the two ends: Adopt drives the session once the agent
+// is recorded, Abandon hands the session back when the launch fails.
+type PreparedTerminal struct {
+	Program []string
+	Env     map[string]string
+	Opts    BackendSpawnOpts
+	Adopt   func(ctx context.Context) error
+	Abandon func()
 }
 
-// PreparedTerminal describes a terminal agent's session, opened before its terminal program starts.
-type PreparedTerminal interface {
-	Program() []string
-	Env() map[string]string
-	Opts() BackendSpawnOpts
-	Adopt(ctx context.Context) error
-	Abandon()
-}
-
-// TerminalPreparer opens a terminal agent's session when its harness terminal attaches to a server.
-type TerminalPreparer func(ctx context.Context, adapter AgentAdapter, opts BackendSpawnOpts) (PreparedTerminal, error)
+// TerminalPreparer opens a terminal agent's session when its harness terminal attaches to a server, or gives
+// nil when the agent has no such terminal.
+type TerminalPreparer func(ctx context.Context, adapter AgentAdapter, opts BackendSpawnOpts) (*PreparedTerminal, error)
 
 // DriverIdentity identifies a driver's probe response.
 type DriverIdentity struct {
@@ -142,5 +151,5 @@ type HeldSessionDriver interface {
 	SharesSessions() bool
 	Reopens(ctx context.Context, pipes PipesProvider, settings OrchSettings) (bool, error)
 	Probe(ctx context.Context, context SessionOpenContext) (DriverIdentity, error)
-	Terminal() TerminalAttachRole
+	Terminal() *TerminalAttachRole
 }

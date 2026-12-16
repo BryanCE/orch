@@ -23,7 +23,7 @@ func TestAgentToolsParity(t *testing.T) {
 		identity := types.HarnessIdentity{AgentID: "pi", SettleEvent: "agent_settled"}
 		presence := createAgentPresence(presenceOptions{Identity: identity})
 		options := types.AgentToolsOptions{Identity: identity, Worker: true}
-		if _, err := registerAgentTools(harness, presence, options, settingsManager); err != nil {
+		if err := registerAgentTools(harness, presence, options, settingsManager); err != nil {
 			t.Fatal(err)
 		}
 		type toolRecord struct {

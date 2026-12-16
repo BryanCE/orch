@@ -37,7 +37,9 @@ func (fakeRegistered) Inventory(context.Context) ([]types.BackendTarget[types.Ba
 	return nil, false, nil
 }
 
-func (fakeRegistered) Unwrap() any { return nil }
+func (fakeRegistered) Placed() (types.Backend[types.PlacedHandle], bool) { return nil, false }
+
+func (fakeRegistered) Headless() (types.Backend[types.HeadlessHandle], bool) { return nil, false }
 
 func TestNaturalPaneOrder(t *testing.T) {
 	cases := []struct {

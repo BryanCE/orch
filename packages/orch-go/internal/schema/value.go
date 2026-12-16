@@ -94,8 +94,11 @@ func decodeValue(decoder *json.Decoder) (*Value, error) {
 			if err != nil {
 				return nil, err
 			}
-			key, ok := keyToken.(string)
-			if !ok {
+			var key string
+			switch held := keyToken.(type) {
+			case string:
+				key = held
+			case json.Delim, bool, float64, json.Number, nil:
 				return nil, fmt.Errorf("schema: object key is not a string")
 			}
 			field, err := decodeValue(decoder)

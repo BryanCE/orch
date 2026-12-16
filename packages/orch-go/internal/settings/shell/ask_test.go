@@ -124,13 +124,13 @@ func TestAskChoiceIsNilOnCancel(t *testing.T) {
 }
 
 func TestAskPromptsNeedATerminal(t *testing.T) {
-	if _, err := askChoice(context.Background(), askSession(t, nil), []string{"one"}, nil, nil); !errors.Is(err, errNoTerminal) {
+	if _, err := askChoice(context.Background(), askSession(t, nil), []string{"one"}, nil, nil); !errors.Is(err, tui.ErrNoTerminal) {
 		t.Fatalf("AskChoice error = %v", err)
 	}
-	if _, err := askMulti(context.Background(), askSession(t, nil), []string{"one"}, nil); !errors.Is(err, errNoTerminal) {
+	if _, err := askMulti(context.Background(), askSession(t, nil), []string{"one"}, nil); !errors.Is(err, tui.ErrNoTerminal) {
 		t.Fatalf("AskMulti error = %v", err)
 	}
-	if _, err := askValue(context.Background(), askSession(t, nil), "label", "", orchd.Optional[string]{}, blankRefusal("label")); !errors.Is(err, errNoTerminal) {
+	if _, err := askValue(context.Background(), askSession(t, nil), "label", "", orchd.Optional[string]{}, blankRefusal("label")); !errors.Is(err, tui.ErrNoTerminal) {
 		t.Fatalf("AskValue error = %v", err)
 	}
 }

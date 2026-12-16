@@ -18,12 +18,12 @@ import (
 )
 
 func TestIsolatedTurnsAnErrorIntoItsOwnFailure(t *testing.T) {
-	ok := types.CheckResult{ID: "x", Label: "X", Status: types.CheckStatusOk, Detail: "fine"}
+	ok := types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "x", Label: "X", Status: types.CheckStatusOk, Detail: "fine"}}
 	if got := isolated("x", "X", func() (types.CheckResult, error) { return ok, nil }); !reflect.DeepEqual(got, ok) {
 		t.Fatalf("a passing check changed: %+v", got)
 	}
 	got := isolated("x", "X", func() (types.CheckResult, error) { return types.CheckResult{}, errors.New("boom") })
-	if got.Status != types.CheckStatusFail || got.Detail != "boom" || got.ID != "x" || got.Label != "X" {
+	if got.Status != types.CheckStatusFail || got.Detail != "boom" || got.Id != "x" || got.Label != "X" {
 		t.Fatalf("an error became %+v", got)
 	}
 	plainResult := isolated("x", "X", runnerPlain(func() types.CheckResult { return ok }))
@@ -41,7 +41,7 @@ func TestSettingsDependentRunsTheCheckWhenNoKeyIsUnreadable(t *testing.T) {
 	current := &types.OrchSettings{}
 	got := settingsDependent(reg, types.OrchDir(t.TempDir()), current, "x", "X", func(settings *types.OrchSettings) (types.CheckResult, error) {
 		seen = settings
-		return types.CheckResult{ID: "x", Label: "X", Status: types.CheckStatusOk}, nil
+		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "x", Label: "X", Status: types.CheckStatusOk}}, nil
 	})
 	if seen != current || got.Status != types.CheckStatusOk {
 		t.Fatalf("check was not run with the settings: %+v", got)
@@ -81,12 +81,21 @@ func TestDoctorAdaptersOfAnAdapterWithNoRoles(t *testing.T) {
 	}
 }
 
+// fixable is a check result whose fix applies apply.
+func fixable(id, description string, destructive bool, apply func() error) types.CheckResult {
+	fix := &orchd.CheckFix{Description: description}
+	if destructive {
+		fix.Destructive = orchd.Some(true)
+	}
+	return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Fix: fix}, Apply: apply}
+}
+
 func TestApplyFixesAppliesEachFixInOrder(t *testing.T) {
 	var order []string
-	fix := func(name string) *types.FixDescriptor {
-		return &types.FixDescriptor{Description: name, Apply: func() error { order = append(order, name); return nil }}
+	fix := func(id, name string) types.CheckResult {
+		return fixable(id, name, false, func() error { order = append(order, name); return nil })
 	}
-	applied, err := ApplyFixes([]types.CheckResult{{ID: "a", Fix: fix("first")}, {ID: "b"}, {ID: "c", Fix: fix("second")}})
+	applied, err := ApplyFixes([]types.CheckResult{fix("a", "first"), {CheckFinding: orchd.CheckFinding{Id: "b"}}, fix("c", "second")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,27 +106,27 @@ func TestApplyFixesAppliesEachFixInOrder(t *testing.T) {
 	if err != nil || len(empty.Applied) != 0 {
 		t.Fatalf("nothing to fix: %+v %v", empty, err)
 	}
-	failing := &types.FixDescriptor{Description: "bad", Apply: func() error { return errors.New("no") }}
-	partial, err := ApplyFixes([]types.CheckResult{{ID: "a", Fix: fix("first")}, {ID: "b", Fix: failing}})
+	failing := fixable("b", "bad", false, func() error { return errors.New("no") })
+	partial, err := ApplyFixes([]types.CheckResult{fix("a", "first"), failing})
 	if err == nil || len(partial.Applied) != 1 {
 		t.Fatalf("a failing fix: %+v %v", partial, err)
 	}
 }
 
 func TestApplyFixesUntilSettledStopsWhenNothingNewIsFixable(t *testing.T) {
-	destructive := true
 	count := 0
-	fixes := map[string]*types.FixDescriptor{
-		"a": {Description: "fix a", Apply: func() error { count++; return nil }},
-		"b": {Description: "fix b", Apply: func() error { count++; return nil }},
-		"d": {Description: "fix d", Apply: func() error { count++; return nil }, Destructive: orchd.Some(destructive)},
+	counted := func() error { count++; return nil }
+	fixes := map[string]types.CheckResult{
+		"a": fixable("a", "fix a", false, counted),
+		"b": fixable("b", "fix b", false, counted),
+		"d": fixable("d", "fix d", true, counted),
 	}
 	rounds := 0
 	rerun := func() ([]types.CheckResult, error) {
 		rounds++
-		return []types.CheckResult{{ID: "a", Fix: fixes["a"]}, {ID: "b", Fix: fixes["b"]}, {ID: "d", Fix: fixes["d"]}}, nil
+		return []types.CheckResult{fixes["a"], fixes["b"], fixes["d"]}, nil
 	}
-	settled, err := ApplyFixesUntilSettled([]types.CheckResult{{ID: "a", Fix: fixes["a"]}, {ID: "d", Fix: fixes["d"]}}, rerun)
+	settled, err := ApplyFixesUntilSettled([]types.CheckResult{fixes["a"], fixes["d"]}, rerun)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +134,7 @@ func TestApplyFixesUntilSettledStopsWhenNothingNewIsFixable(t *testing.T) {
 		t.Fatalf("count = %d, rounds = %d, settled = %+v", count, rounds, settled)
 	}
 	rerunFails := func() ([]types.CheckResult, error) { return nil, errors.New("rerun failed") }
-	if _, err := ApplyFixesUntilSettled([]types.CheckResult{{ID: "a", Fix: fixes["a"]}}, rerunFails); err == nil {
+	if _, err := ApplyFixesUntilSettled([]types.CheckResult{fixes["a"]}, rerunFails); err == nil {
 		t.Fatal("a failing rerun was swallowed")
 	}
 	untouched, err := ApplyFixesUntilSettled(nil, rerun)
@@ -164,11 +173,11 @@ func TestRunDoctorWithNoSettingsReportsEveryCheckItCanRun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(results) < 2 || results[0].ID != "bins" || results[1].ID != "orch-install" {
+	if len(results) < 2 || results[0].Id != "bins" || results[1].Id != "orch-install" {
 		t.Fatalf("results = %+v", results)
 	}
 	for _, result := range results {
-		if result.ID == "runtime" && (result.Status != types.CheckStatusSkip || result.Detail != "settings unavailable") {
+		if result.Id == "runtime" && (result.Status != types.CheckStatusSkip || result.Detail != "settings unavailable") {
 			t.Fatalf("runtime = %+v", result)
 		}
 	}

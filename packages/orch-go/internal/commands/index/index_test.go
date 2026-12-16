@@ -3,6 +3,7 @@ package index
 import (
 	"context"
 	"errors"
+	"os"
 	"testing"
 	"testing/fstest"
 
@@ -66,7 +67,7 @@ func TestCommandHandlersNames(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	handlers := commandHandlers(reg, "9.9.9", setup.DefaultPrompter, false)
+	handlers := commandHandlers(reg, "9.9.9", setup.TerminalPrompter(os.Stdout), false)
 	for _, name := range []string{"status", "events", "kill", "new", "--version", "help"} {
 		if handlers[name] == nil {
 			t.Fatalf("no handler for %s", name)

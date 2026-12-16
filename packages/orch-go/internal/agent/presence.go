@@ -202,8 +202,8 @@ func createAgentPresence(options presenceOptions) *agentPresence {
 			return nil
 		}
 		return options.SetModel(types.HarnessResolvedModel(model))
-	}, options.GetThinkingLevel, options.SetThinkingLevel, func(outcome types.ControlOutcome) error {
-		_, err := options.Daemon.PostControlOutcome(context.Background(), types.ControlOutcomeReport{ControlOutcome: outcome, Key: presence.State.Key})
+	}, options.GetThinkingLevel, options.SetThinkingLevel, func(outcome orchd.ControlOutcomeBody) error {
+		_, err := options.Daemon.PostControlOutcome(context.Background(), types.ControlOutcomeReport{ControlOutcomeBody: outcome, Key: presence.State.Key})
 		return err
 	}, func() {
 		presence.mu.Lock()

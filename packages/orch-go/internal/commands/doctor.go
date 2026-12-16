@@ -45,7 +45,7 @@ func currentProjectRoot() (string, error) {
 	return util.ProjectRoot(os.Getenv, cwd), nil
 }
 
-func runInteractiveDoctor(ctx context.Context, initial []orchd.CheckFinding, services types.DaemonClient) error {
+func runInteractiveDoctor(ctx context.Context, initial []orchd.CheckFinding, services types.DaemonClient, prompter setup.Prompter) error {
 	results := initial
 	setup.RenderDoctorResults(results)
 	fixable := []setup.FixableFinding{}
@@ -54,7 +54,7 @@ func runInteractiveDoctor(ctx context.Context, initial []orchd.CheckFinding, ser
 			fixable = append(fixable, setup.FixableFinding{ID: r.Id, Label: r.Label, Description: r.Fix.Description, Destructive: r.Fix.Destructive.Set && r.Fix.Destructive.Value})
 		}
 	}
-	selected, err := setup.PickFixes(setup.DefaultPrompter, fixable)
+	selected, err := setup.PickFixes(prompter, fixable)
 	if err != nil {
 		return err
 	}
@@ -101,7 +101,7 @@ type doctorReport struct {
 }
 
 // CmdDoctor checks the install and, on request, fixes it.
-func CmdDoctor(ctx context.Context, services types.DaemonClient, args []string) error {
+func CmdDoctor(ctx context.Context, services types.DaemonClient, args []string, prompter setup.Prompter) error {
 	invocation, err := parseNoPositionals("doctor", args)
 	if err != nil {
 		return err
@@ -123,7 +123,7 @@ func CmdDoctor(ctx context.Context, services types.DaemonClient, args []string) 
 		answer = wire.DoctorResult{Results: []orchd.CheckFinding{unreachedOrchd(err)}, Changes: []string{}}
 	}
 	if interactive {
-		return runInteractiveDoctor(ctx, answer.Results, services)
+		return runInteractiveDoctor(ctx, answer.Results, services, prompter)
 	}
 	results, changes := answer.Results, answer.Changes
 	if json {

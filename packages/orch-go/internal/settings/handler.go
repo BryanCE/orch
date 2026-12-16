@@ -13,7 +13,7 @@ import (
 // heldProject is one project held: its settings as last loaded, and the watch that keeps them current.
 type heldProject struct {
 	value types.ProjectSettings
-	watch types.SettingsWatch
+	watch *settingsWatch
 }
 
 // Handler serves the settings of the global file and of each project over it, and tells subscribers of a change.
@@ -25,19 +25,29 @@ type Handler struct {
 	listeners    map[int]func(types.SettingsChange)
 	nextListener int
 	projects     map[string]*heldProject
-	globalWatch  types.SettingsWatch
+	globalWatch  *settingsWatch
 	stopped      bool
 }
 
 // CreateSettingsHandler is the settings handler over global: see types.SettingsHandler. onWarn hears a
 // settings file that failed to load (the last good value stays) and a subscriber that failed.
-func CreateSettingsHandler(reg *Registry, global types.SettingsManager, onWarn func(string)) *Handler {
-	return &Handler{
+func CreateSettingsHandler(reg *Registry, global types.SettingsManager, onWarn func(string)) *types.SettingsHandler {
+	h := &Handler{
 		registry:  reg,
 		global:    global,
 		onWarn:    onWarn,
 		listeners: map[int]func(types.SettingsChange){},
 		projects:  map[string]*heldProject{},
+	}
+	return &types.SettingsHandler{
+		ForProject:   h.ForProject,
+		EditGlobal:   h.EditGlobal,
+		EditProject:  h.EditProject,
+		Subscribe:    h.Subscribe,
+		FollowGlobal: h.FollowGlobal,
+		Following:    h.Following,
+		Reload:       h.Reload,
+		Stop:         h.Stop,
 	}
 }
 

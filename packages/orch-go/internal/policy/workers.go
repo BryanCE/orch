@@ -113,7 +113,7 @@ func PolicyEnv(adapter types.AgentAdapter, model orchd.Optional[string], policy 
 func PolicyEnvNames(adapter types.AgentAdapter) []string {
 	names := []string{ReadOnlyEnvName, OutDirEnv, WorkerEnv}
 	if adapter.Compaction != nil {
-		names = append(adapter.Compaction.EnvNames(), names...)
+		names = append(adapter.Compaction.EnvNames, names...)
 	}
 	return names
 }

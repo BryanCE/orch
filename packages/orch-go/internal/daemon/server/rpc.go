@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/netip"
 	"os"
 	"runtime"
 	"slices"
@@ -123,6 +124,8 @@ type RpcServer struct {
 	unsubscribe         func()
 	subscriberQueueSize func() int64
 	shared              *serverShared
+	// routing is the route table every connection's REST calls are matched against.
+	routing envelopeRouting
 }
 
 // database is the store orchd holds now: a reset or rebuild replaces the connection under the handle.
@@ -712,12 +715,12 @@ func withAfterReply(parent context.Context, record *afterReplyRecord) context.Co
 // AfterReply runs work once the reply to the request ctx belongs to has been written to its socket.
 // A ctx that belongs to no request runs nothing and reports false; otherwise it reports true.
 func AfterReply(ctx context.Context, work func()) bool {
-	record, ok := ctx.Value(afterReplyKey{}).(*afterReplyRecord)
-	if !ok {
-		return false
+	switch record := ctx.Value(afterReplyKey{}).(type) {
+	case *afterReplyRecord:
+		record.add(work)
+		return true
 	}
-	record.add(work)
-	return true
+	return false
 }
 
 // add queues work behind the reply.
@@ -1099,7 +1102,8 @@ func (s *RpcServer) attachConnection(w *socketWriter, conn net.Conn, handlers ty
 		token = orchd.Some(daemonToken)
 	}
 	reader := EnvelopeReader(w, envelopeOptions{
-		Token: token,
+		Token:   token,
+		Routing: s.routing,
 		OnExchange: func(exchange httpExchange) {
 			state.mu.Lock()
 			state.exchange = &exchange
@@ -1218,8 +1222,13 @@ func StartRpcServer(ctx context.Context, state *DaemonState, handlers types.RpcH
 		return nil, err
 	}
 	paths := client.EndpointPaths(os.Getenv, runtime.GOOS, os.TempDir(), os.Getenv("HOME"), orchDir)
+	routing, err := envelopeRoutingOf(orchd.Routes)
+	if err != nil {
+		return nil, err
+	}
 	serverCtx, cancel := context.WithCancel(ctx)
 	s := &RpcServer{
+		routing:             routing,
 		ctx:                 serverCtx,
 		cancel:              cancel,
 		state:               state,
@@ -1539,11 +1548,11 @@ func writeDaemonToken(path string) (string, error) {
 
 // boundTcpPort returns the port a TCP listener was assigned, failing instead of guessing.
 func boundTcpPort(listener net.Listener) (int64, error) {
-	addr, ok := listener.Addr().(*net.TCPAddr)
-	if !ok {
-		return 0, errors.New("TCP listener did not report an address")
+	addr, err := netip.ParseAddrPort(listener.Addr().String())
+	if err != nil {
+		return 0, fmt.Errorf("TCP listener did not report an address: %w", err)
 	}
-	return int64(addr.Port), nil
+	return int64(addr.Port()), nil
 }
 
 // tcpEndpoint is the TCP endpoint orchd reports for a bound loopback port.
@@ -1556,11 +1565,11 @@ func tcpEndpointOf(listener net.Listener) string {
 	if listener == nil {
 		return ""
 	}
-	addr, ok := listener.Addr().(*net.TCPAddr)
-	if !ok {
+	port, err := boundTcpPort(listener)
+	if err != nil {
 		return ""
 	}
-	return tcpEndpoint(int64(addr.Port))
+	return tcpEndpoint(port)
 }
 
 // writePortFile writes the port file clients read to dial the loopback port.

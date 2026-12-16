@@ -87,12 +87,15 @@ func (p *process) run() {
 	exit := types.PtyExit{}
 	var failed *exec.ExitError
 	if err := p.cmd.Wait(); errors.As(err, &failed) {
-		status, _ := failed.Sys().(syscall.WaitStatus)
-		if status.Signaled() {
-			signal := int64(status.Signal())
-			exit.Signal = orchd.Some(signal)
-		} else {
-			exit.ExitCode = int64(status.ExitStatus())
+		switch status := failed.Sys().(type) {
+		case syscall.WaitStatus:
+			if status.Signaled() {
+				exit.Signal = orchd.Some(int64(status.Signal()))
+			} else {
+				exit.ExitCode = int64(status.ExitStatus())
+			}
+		default:
+			exit.ExitCode = int64(failed.ExitCode())
 		}
 	}
 	if err := p.master.Close(); err != nil {

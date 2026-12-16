@@ -46,15 +46,16 @@ func DisplayTree(tree *schema.Value) string {
 
 // DisplaySetting shows a settings value as its declared kind shows it.
 func DisplaySetting(value types.SettingValue, kind types.SettingKind) string {
-	if sinks, isSinks := value.(types.SinksValue); isSinks && sinks.Tree.Kind == schema.Array {
-		return displaySinks(sinks.Tree, kind)
-	}
 	switch held := value.(type) {
+	case types.SinksValue:
+		if held.Tree.Kind == schema.Array {
+			return displaySinks(held.Tree, kind)
+		}
 	case types.BooleanValue:
 		return fmt.Sprint(bool(held))
 	case types.NumberValue:
 		return fmt.Sprint(float64(held))
-	case types.ChoiceValue, types.CompactionValue, types.LineupValue, types.ListValue, types.ModelsValue, types.MultiValue, types.PromptValue, types.SignerValue, types.SinksValue, types.TextValue, types.UnsetValue:
+	case types.ChoiceValue, types.CompactionValue, types.LineupValue, types.ListValue, types.ModelsValue, types.MultiValue, types.PromptValue, types.SignerValue, types.TextValue, types.UnsetValue:
 	}
 	tree, err := types.SettingValueTree(value)
 	if err != nil {

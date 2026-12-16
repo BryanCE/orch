@@ -42,7 +42,7 @@ func humanAge(ms float64) string {
 func checkMalformedPresenceRecords(orchDir types.OrchDir) (types.CheckResult, error) {
 	dir := presence.PresenceRoot(orchDir)
 	if _, err := os.Stat(dir); os.IsNotExist(err) {
-		return types.CheckResult{ID: "malformed-presence", Label: "Malformed presence records", Status: types.CheckStatusOk, Detail: "no presence records", IgnoredRecords: []types.IgnoredPresenceRecord{}}, nil
+		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "malformed-presence", Label: "Malformed presence records", Status: types.CheckStatusOk, Detail: "no presence records", IgnoredRecords: []orchd.IgnoredRecord{}}}, nil
 	} else if err != nil {
 		return types.CheckResult{}, err
 	}
@@ -50,12 +50,12 @@ func checkMalformedPresenceRecords(orchDir types.OrchDir) (types.CheckResult, er
 	if err != nil {
 		return types.CheckResult{}, err
 	}
-	ignored := make([]types.IgnoredPresenceRecord, 0, len(malformed))
+	ignored := make([]orchd.IgnoredRecord, 0, len(malformed))
 	for _, record := range malformed {
-		ignored = append(ignored, types.IgnoredPresenceRecord{Path: record.Dir, Reason: "malformed identity key"})
+		ignored = append(ignored, orchd.IgnoredRecord{Path: record.Dir, Reason: "malformed identity key"})
 	}
 	if len(ignored) == 0 {
-		return types.CheckResult{ID: "malformed-presence", Label: "Malformed presence records", Status: types.CheckStatusOk, Detail: "no malformed presence records", IgnoredRecords: ignored}, nil
+		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "malformed-presence", Label: "Malformed presence records", Status: types.CheckStatusOk, Detail: "no malformed presence records", IgnoredRecords: ignored}}, nil
 	}
 	count := util.CountOf(float64(len(ignored)), "malformed presence record")
 	lines := make([]string, 0, len(ignored))
@@ -63,25 +63,17 @@ func checkMalformedPresenceRecords(orchDir types.OrchDir) (types.CheckResult, er
 		lines = append(lines, record.Path+": "+record.Reason)
 	}
 	fixCount := util.CountOf(float64(len(ignored)), "malformed presence record")
-	fix := &types.FixDescriptor{
-		Description: "Reap " + fixCount,
-		Destructive: orchd.Some(true),
-		Apply: func() error {
-			for _, record := range ignored {
-				if err := os.RemoveAll(record.Path); err != nil {
-					return err
-				}
+	reap := func() error {
+		for _, record := range ignored {
+			if err := os.RemoveAll(record.Path); err != nil {
+				return err
 			}
-			return nil
-		},
+		}
+		return nil
 	}
 	return types.CheckResult{
-		ID:             "malformed-presence",
-		Label:          "Malformed presence records",
-		Status:         types.CheckStatusFail,
-		Detail:         count + "; orch clean can reap them\n    " + strings.Join(lines, "\n    "),
-		IgnoredRecords: ignored,
-		Fix:            fix,
+		CheckFinding: orchd.CheckFinding{Id: "malformed-presence", Label: "Malformed presence records", Status: types.CheckStatusFail, Detail: count + "; orch clean can reap them\n    " + strings.Join(lines, "\n    "), IgnoredRecords: ignored, Fix: &orchd.CheckFix{Description: "Reap " + fixCount, Destructive: orchd.Some(true)}},
+		Apply:        reap,
 	}, nil
 }
 

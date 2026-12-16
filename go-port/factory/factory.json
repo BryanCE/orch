@@ -35,8 +35,7 @@
   "agent_models": [
     "haiku",
     "sonnet",
-    "opus",
-    "fable"
+    "opus"
   ],
   "spawn_models_banned": "fable|mythos|opus",
   "prunes": [

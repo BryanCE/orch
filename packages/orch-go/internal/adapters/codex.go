@@ -96,9 +96,13 @@ func installCodexNotifyShim(getenv func(string) string, out io.Writer, logger ty
 var codexNotifyKeyLine = regexp.MustCompile(`^[` + js.SpaceClass + `]*notify[` + js.SpaceClass + `]*=`)
 
 // diagnoseCodexNotifyShim verifies the top-level notify key installCodexNotifyShim writes. reinstall repairs it.
-func diagnoseCodexNotifyShim(getenv func(string) string, reinstall types.FixDescriptor) (types.CheckResult, error) {
-	warn := func(detail string, fix *types.FixDescriptor) types.CheckResult {
-		return types.CheckResult{ID: "codex-notify", Label: "Codex notify shim", Status: types.CheckStatusWarn, Detail: detail, Fix: fix}
+func diagnoseCodexNotifyShim(getenv func(string) string, reinstall func() error) (types.CheckResult, error) {
+	warn := func(detail string, repair func() error) types.CheckResult {
+		result := types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "codex-notify", Label: "Codex notify shim", Status: types.CheckStatusWarn, Detail: detail}, Apply: repair}
+		if repair != nil {
+			result.Fix = &orchd.CheckFix{Description: "register orch's codex notify shim"}
+		}
+		return result
 	}
 	configPath := codexConfigPath(getenv)
 	shim, err := util.Sibling(util.BinaryCodexNotify)
@@ -114,7 +118,7 @@ func diagnoseCodexNotifyShim(getenv func(string) string, reinstall types.FixDesc
 	}
 	raw, err := os.ReadFile(configPath)
 	if errors.Is(err, os.ErrNotExist) {
-		return warn("missing "+configPath, &reinstall), nil
+		return warn("missing "+configPath, reinstall), nil
 	}
 	if err != nil {
 		return warn("could not read "+configPath, nil), nil
@@ -127,12 +131,12 @@ func diagnoseCodexNotifyShim(getenv func(string) string, reinstall types.FixDesc
 		}
 	}
 	if line == "" {
-		return warn("missing notify in "+configPath, &reinstall), nil
+		return warn("missing notify in "+configPath, reinstall), nil
 	}
 	if !strings.Contains(line, "codex-notify") {
 		return warn("foreign notify in "+configPath+"; orch notify is disabled", nil), nil
 	}
-	return types.CheckResult{ID: "codex-notify", Label: "Codex notify shim", Status: types.CheckStatusOk, Detail: "Codex notify shim is current (" + shim + ")"}, nil
+	return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "codex-notify", Label: "Codex notify shim", Status: types.CheckStatusOk, Detail: "Codex notify shim is current (" + shim + ")"}}, nil
 }
 
 // codexAdapter implements the capabilities provided by the Codex CLI.
@@ -260,8 +264,5 @@ func (a *codexAdapter) InstallShim(_ types.OrchDir, _ types.OrchSettings, logger
 
 // DiagnoseShim verifies the top-level notify key InstallShim writes. Repairing it is reinstalling it: InstallShim is idempotent.
 func (a *codexAdapter) DiagnoseShim(orchDir types.OrchDir, settingsValue types.OrchSettings, logger types.Logger) (types.CheckResult, error) {
-	return diagnoseCodexNotifyShim(os.Getenv, types.FixDescriptor{
-		Description: "register orch's codex notify shim",
-		Apply:       func() error { return a.InstallShim(orchDir, settingsValue, logger, nil) },
-	})
+	return diagnoseCodexNotifyShim(os.Getenv, func() error { return a.InstallShim(orchDir, settingsValue, logger, nil) })
 }

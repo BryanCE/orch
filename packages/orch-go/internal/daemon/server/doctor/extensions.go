@@ -36,14 +36,14 @@ func shippedBundleHashes(packageRoot, bundlePath string) (map[string]struct{}, [
 func CheckExtensionStaleness(ctx context.Context, orchDir types.OrchDir, book *presence.Book, packageRoot, bundlePath string) (types.CheckResult, error) {
 	id, label := "extension-staleness", "Extension staleness"
 	if fault := presence.PresenceRootFault(orchDir); fault != nil {
-		return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusFail, Detail: *fault + "; remove it so orch can create the agents directory"}, nil
+		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusFail, Detail: *fault + "; remove it so orch can create the agents directory"}}, nil
 	}
 	entries, err := book.LoadPresence(ctx)
 	if err != nil {
 		return types.CheckResult{}, err
 	}
 	if len(entries) == 0 {
-		return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusOk, Detail: "no live agents with extension hashes"}, nil
+		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusOk, Detail: "no live agents with extension hashes"}}, nil
 	}
 
 	diskHashes, orderedHashes := shippedBundleHashes(packageRoot, bundlePath)
@@ -52,7 +52,7 @@ func CheckExtensionStaleness(ctx context.Context, orchDir types.OrchDir, book *p
 		if err != nil {
 			return types.CheckResult{}, err
 		}
-		return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusWarn, Detail: "extension bundles are missing from the install; fix: " + util.ReinstallCommand(manifest.Name)}, nil
+		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusWarn, Detail: "extension bundles are missing from the install; fix: " + util.ReinstallCommand(manifest.Name)}}, nil
 	}
 	stale := make([]string, 0)
 	liveWithHash := 0
@@ -80,10 +80,10 @@ func CheckExtensionStaleness(ctx context.Context, orchDir types.OrchDir, book *p
 			}
 			detail += "orch reload " + name
 		}
-		return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusWarn, Detail: detail}, nil
+		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusWarn, Detail: detail}}, nil
 	}
 	if liveWithHash == 0 {
-		return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusOk, Detail: "no live agents with extension hashes"}, nil
+		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusOk, Detail: "no live agents with extension hashes"}}, nil
 	}
-	return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusOk, Detail: "all live extension hashes match a shipped bundle (" + strings.Join(orderedHashes, ", ") + ")"}, nil
+	return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusOk, Detail: "all live extension hashes match a shipped bundle (" + strings.Join(orderedHashes, ", ") + ")"}}, nil
 }

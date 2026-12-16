@@ -46,6 +46,8 @@ type Document struct {
 	methods map[string]methodSchemas
 	checks  map[string]string
 	custom  map[string][]Check
+	// patterns is each `pattern` of the document compiled once, by its source.
+	patterns patternCache
 }
 
 // Check is one refinement a JSON Schema cannot state: the test a string must pass and the message
@@ -537,7 +539,7 @@ func (d *Document) text(schema *Value, input *Value) ([]Issue, *Value) {
 		issues = append(issues, invalidType("string", input))
 	}
 	issues = lengths(schema, "minLength", "maxLength", input, issues)
-	if pattern := schema.Text("pattern"); pattern != "" && !aborted(issues) && !matches(pattern, input.Str) {
+	if pattern := schema.Text("pattern"); pattern != "" && !aborted(issues) && !d.patterns.matches(pattern, input.Str) {
 		message := schema.Text("x-orch-pattern-message")
 		if message == "" {
 			message = "Invalid string: must match pattern /" + pattern + "/"
@@ -809,16 +811,15 @@ func (d *Document) record(schema *Value, input *Value) ([]Issue, *Value) {
 	return issues, output
 }
 
+// patternCache is compiled patterns by their source. The zero value holds none.
 type patternCache struct {
 	mu     sync.Mutex
 	values map[string]*regexp.Regexp
 }
 
-var patterns = patternCache{values: map[string]*regexp.Regexp{}}
-
 // matches runs a JavaScript regular expression from the document over text. Go's syntax differs in
 // what `\s`, `\S` and `.` cover, so those three are rewritten to JavaScript's meaning first.
-func matches(pattern, text string) bool {
+func (patterns *patternCache) matches(pattern, text string) bool {
 	patterns.mu.Lock()
 	defer patterns.mu.Unlock()
 	expression := patterns.values[pattern]
@@ -828,6 +829,9 @@ func matches(pattern, text string) bool {
 			return false
 		}
 		expression = compiled
+		if patterns.values == nil {
+			patterns.values = make(map[string]*regexp.Regexp)
+		}
 		patterns.values[pattern] = expression
 	}
 	return expression.MatchString(text)

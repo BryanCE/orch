@@ -215,7 +215,7 @@ func launchSpawnBackend(ctx context.Context, spec types.TabSpawnSpec, opts types
 	return handle, nil
 }
 
-func registerSpawnedTabAgent(ctx context.Context, db *store.Store, now time.Time, spec types.TabSpawnSpec, key string, handle types.BackendHandle, thinking types.ThinkingLevel) (orchd.SpawnCreatedAgent, error) {
+func registerSpawnedTabAgent(ctx context.Context, db *store.Store, agents *server.Waiters, now time.Time, spec types.TabSpawnSpec, key string, handle types.BackendHandle, thinking types.ThinkingLevel) (orchd.SpawnCreatedAgent, error) {
 	// ONE writer for one record (2.1). This states every axis the agent has: harness, plexer, handle,
 	// space, model, worktree, holder, process, because a second writer filling in the rest is how the
 	// two came to disagree about which record was authoritative.
@@ -251,7 +251,7 @@ func registerSpawnedTabAgent(ctx context.Context, db *store.Store, now time.Time
 	if err != nil {
 		return orchd.SpawnCreatedAgent{}, err
 	}
-	server.AgentWaiters.Changed(key)
+	agents.Changed(key)
 	var branch orchd.Optional[string]
 	if spec.Worktree != nil {
 		branch = orchd.Some(spec.Worktree.Branch)
@@ -259,8 +259,8 @@ func registerSpawnedTabAgent(ctx context.Context, db *store.Store, now time.Time
 	return orchd.SpawnCreatedAgent{Key: key, Handle: fmt.Sprint(handle), Name: spec.Name, Cwd: spec.Cwd, Branch: branch}, nil
 }
 
-// SpawnOneIntoTab launches one agent into a tab and registers it.
-func SpawnOneIntoTab(ctx context.Context, db *store.Store, book *presence.Book, services types.DaemonContext, spec types.TabSpawnSpec) (orchd.SpawnCreatedAgent, error) {
+// SpawnOneIntoTab launches one agent into a tab and registers it, waking the requests on agents that wait for it.
+func SpawnOneIntoTab(ctx context.Context, db *store.Store, book *presence.Book, agents *server.Waiters, services types.DaemonContext, spec types.TabSpawnSpec) (orchd.SpawnCreatedAgent, error) {
 	orchDir := services.OrchDir
 	fleet, err := admission.LiveFleetOf(ctx, db, book)
 	if err != nil {
@@ -297,7 +297,7 @@ func SpawnOneIntoTab(ctx context.Context, db *store.Store, book *presence.Book, 
 			for name, value := range env {
 				launchEnv[name] = value
 			}
-			for name, value := range terminal.Env() {
+			for name, value := range terminal.Env {
 				launchEnv[name] = value
 			}
 		}
@@ -307,7 +307,7 @@ func SpawnOneIntoTab(ctx context.Context, db *store.Store, book *presence.Book, 
 		}
 		opts := spawnOptsOf(orchDir, spec, key, launchEnv, thinking)
 		if terminal != nil {
-			opts.Program = terminal.Program()
+			opts.Program = terminal.Program
 		}
 		return launchSpawnBackend(ctx, spec, opts, place)
 	}()
@@ -317,7 +317,7 @@ func SpawnOneIntoTab(ctx context.Context, db *store.Store, book *presence.Book, 
 		}
 		return orchd.SpawnCreatedAgent{}, err
 	}
-	created, err := registerSpawnedTabAgent(ctx, db, services.Now(), spec, key, launched, thinking)
+	created, err := registerSpawnedTabAgent(ctx, db, agents, services.Now(), spec, key, launched, thinking)
 	if err != nil {
 		return orchd.SpawnCreatedAgent{}, err
 	}
@@ -332,13 +332,13 @@ func SpawnOneIntoTab(ctx context.Context, db *store.Store, book *presence.Book, 
 // tileAgentIntoGroup adds one agent to a group at the spot the planner picks for it against the
 // group's live geometry. This is the whole of `orch tile`, and growing a fleet is tiling one agent
 // at a time: the balance only holds while every agent is placed by the same planner reading the same layout.
-func tileAgentIntoGroup(ctx context.Context, db *store.Store, book *presence.Book, services types.DaemonContext, spec types.TabSpawnSpec, firstSplit types.TileFirstSplit, role types.GroupLayoutRole[types.BackendHandle]) (orchd.SpawnCreatedAgent, error) {
+func tileAgentIntoGroup(ctx context.Context, db *store.Store, book *presence.Book, agents *server.Waiters, services types.DaemonContext, spec types.TabSpawnSpec, firstSplit types.TileFirstSplit, role types.GroupLayoutRole[types.BackendHandle]) (orchd.SpawnCreatedAgent, error) {
 	placement, err := backends.NextTilePlacement(ctx, role, spec.Group, firstSplit)
 	if err != nil {
 		return orchd.SpawnCreatedAgent{}, err
 	}
 	spec.Placement = &placement
-	return SpawnOneIntoTab(ctx, db, book, services, spec)
+	return SpawnOneIntoTab(ctx, db, book, agents, services, spec)
 }
 
 // agentWorkspace is where one agent works: its own worktree when the launch asked for one.
@@ -386,7 +386,7 @@ type PlacementOf struct {
 
 // placeAgent tiles one of this launch's named agents, in its own worktree when asked, on the policy
 // its launch was prepared with.
-func placeAgent(ctx context.Context, proc Process, packageRoot string, db *store.Store, book *presence.Book, services types.DaemonContext, settings SpawnSettings, plan LocalSpawnAgentPlan, launch types.LaunchPolicy, place PlacementOf, backend types.Backend[types.BackendHandle], self admission.CallerSelf, role types.GroupLayoutRole[types.BackendHandle], prepareTerminal types.TerminalPreparer) (orchd.SpawnCreatedAgent, error) {
+func placeAgent(ctx context.Context, proc Process, packageRoot string, db *store.Store, book *presence.Book, agents *server.Waiters, services types.DaemonContext, settings SpawnSettings, plan LocalSpawnAgentPlan, launch types.LaunchPolicy, place PlacementOf, backend types.Backend[types.BackendHandle], self admission.CallerSelf, role types.GroupLayoutRole[types.BackendHandle], prepareTerminal types.TerminalPreparer) (orchd.SpawnCreatedAgent, error) {
 	name := plan.Name
 	adapter, err := admission.ResolveAdapterOrDie(string(plan.Adapter), packageRoot, book)
 	if err != nil {
@@ -404,7 +404,7 @@ func placeAgent(ctx context.Context, proc Process, packageRoot string, db *store
 	thinking := plan.Thinking
 	group := place.Group
 	form := plan.Form
-	created, err := tileAgentIntoGroup(ctx, db, book, services, types.TabSpawnSpec{
+	created, err := tileAgentIntoGroup(ctx, db, book, agents, services, types.TabSpawnSpec{
 		PrepareTerminal: prepareTerminal,
 		Backend:         backend,
 		Adapter:         adapter,
@@ -434,7 +434,7 @@ func placeAgent(ctx context.Context, proc Process, packageRoot string, db *store
 // GrowFleetIntoGroup fills a group with named agents, each on the policy its launch was prepared
 // with. An agent that fails to come up is named and the rest still launch: a fleet short one worker
 // beats no fleet.
-func GrowFleetIntoGroup(ctx context.Context, proc Process, packageRoot string, db *store.Store, book *presence.Book, services types.DaemonContext, settings SpawnSettings, place PlacementOf, launches map[string]types.LaunchPolicy, backend types.Backend[types.BackendHandle], names []string, self admission.CallerSelf, role types.GroupLayoutRole[types.BackendHandle], notes *SpawnNotes, prepareTerminal types.TerminalPreparer) []orchd.SpawnCreatedAgent {
+func GrowFleetIntoGroup(ctx context.Context, proc Process, packageRoot string, db *store.Store, book *presence.Book, agents *server.Waiters, services types.DaemonContext, settings SpawnSettings, place PlacementOf, launches map[string]types.LaunchPolicy, backend types.Backend[types.BackendHandle], names []string, self admission.CallerSelf, role types.GroupLayoutRole[types.BackendHandle], notes *SpawnNotes, prepareTerminal types.TerminalPreparer) []orchd.SpawnCreatedAgent {
 	logger := services.Logger
 	created := []orchd.SpawnCreatedAgent{}
 	for _, name := range names {
@@ -453,7 +453,7 @@ func GrowFleetIntoGroup(ctx context.Context, proc Process, packageRoot string, d
 		local, err := LocalAgentPlan(*plan)
 		var agent orchd.SpawnCreatedAgent
 		if err == nil {
-			agent, err = placeAgent(ctx, proc, packageRoot, db, book, services, settings, local, launch, place, backend, self, role, prepareTerminal)
+			agent, err = placeAgent(ctx, proc, packageRoot, db, book, agents, services, settings, local, launch, place, backend, self, role, prepareTerminal)
 		}
 		if err != nil {
 			message := err.Error()

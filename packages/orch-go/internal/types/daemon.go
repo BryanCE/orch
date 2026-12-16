@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"time"
 )
 
 // Compile-time utilities expanded here: ResultOf, ParamsOf, Exclude, Readonly, Omit and Pick.
@@ -77,12 +76,6 @@ type RpcServer interface {
 	TcpEndpoint() string
 }
 
-// EventSubscription is an event subscription.
-type EventSubscription interface {
-	Close()
-	LastSeq() int64
-}
-
 // DaemonRegistration is the machine-wide daemon registration.
 type DaemonRegistration = orchd.DaemonRegistration
 
@@ -143,14 +136,6 @@ const (
 // Valid reports whether the outbox delivery is valid.
 func (v OutboxDelivery) Valid() bool {
 	return v == OutboxDeliveryAcked || v == OutboxDeliveryQueued || v == OutboxDeliveryFailed || v == OutboxDeliveryGone
-}
-
-// OutboxDeps configures outbox delivery.
-type OutboxDeps struct {
-	Logger      *Logger                                                                         `json:"-"`
-	Deliver     func(target string, payload json.RawMessage, id string) (OutboxDelivery, error) `json:"-"`
-	Now         func() time.Time                                                                `json:"-"`
-	MaxAttempts int64                                                                           `json:"maxAttempts"`
 }
 
 // DaemonDiscoveryFiles lists daemon discovery files.

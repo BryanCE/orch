@@ -24,7 +24,7 @@ var renameTableName = regexp.MustCompile("(?i)^\\s*ALTER\\s+TABLE\\s+[`\\\"]?([^
 func checkStore(orchDir string) types.CheckResult {
 	file := filepath.Join(orchDir, orchd.StoreFilesDatabase)
 	if _, err := os.Stat(file); err != nil {
-		return types.CheckResult{ID: storeCheckID, Label: storeCheckLabel, Status: types.CheckStatusWarn, Detail: orchd.StoreFilesDatabase + " is absent"}
+		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: storeCheckID, Label: storeCheckLabel, Status: types.CheckStatusWarn, Detail: orchd.StoreFilesDatabase + " is absent"}}
 	}
 
 	inspection, err := store.InspectStoreFile(file)
@@ -49,7 +49,7 @@ func checkStore(orchDir string) types.CheckResult {
 	if applied == 1 {
 		noun = "applied migration"
 	}
-	return types.CheckResult{ID: storeCheckID, Label: storeCheckLabel, Status: types.CheckStatusOk, Detail: fmt.Sprintf("store healthy at %d %s", applied, noun)}
+	return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: storeCheckID, Label: storeCheckLabel, Status: types.CheckStatusOk, Detail: fmt.Sprintf("store healthy at %d %s", applied, noun)}}
 }
 
 func declaredStoreTables() []string {
@@ -81,5 +81,5 @@ func declaredStoreTables() []string {
 }
 
 func storeFailure(detail string) types.CheckResult {
-	return types.CheckResult{ID: storeCheckID, Label: storeCheckLabel, Status: types.CheckStatusFail, Detail: detail}
+	return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: storeCheckID, Label: storeCheckLabel, Status: types.CheckStatusFail, Detail: detail}}
 }

@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/setup"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -16,15 +17,15 @@ const installSkillsHint = "fix: orch settings skills --skills"
 func CheckSkillLinks(settings *types.OrchSettings, files fs.FS, getenv func(string) string) types.CheckResult {
 	id, label := "skill-links", "Skill links"
 	if settings == nil {
-		return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusSkip, Detail: "no settings.json; orch has installed no skills"}
+		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusSkip, Detail: "no settings.json; orch has installed no skills"}}
 	}
 	skills := settings.Skills
 	if !skills.Install {
-		return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusSkip, Detail: "orch does not install skills; skills.install is off"}
+		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusSkip, Detail: "orch does not install skills; skills.install is off"}}
 	}
 	names := setup.PackagedSkillNames(files)
 	if len(names) == 0 {
-		return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusSkip, Detail: "this build packaged no skills"}
+		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusSkip, Detail: "this build packaged no skills"}}
 	}
 	storeRoot := setup.ResolveSkillRoot(getenv, skills.Store)
 	defects := make([]string, 0)
@@ -52,18 +53,19 @@ func CheckSkillLinks(settings *types.OrchSettings, files fs.FS, getenv func(stri
 			links = "no harness dirs"
 		}
 		store := skills.Store
-		fix := &types.FixDescriptor{Description: "Reinstall " + skillCount(len(names)) + " into " + store + " and relink " + links}
-		fix.Apply = func() error {
-			_, err := setup.InstallSkills(getenv, setup.SkillRoots{Store: skills.Store, Link: skills.Link}, files)
-			return err
+		return types.CheckResult{
+			CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusWarn, Detail: strings.Join(defects, "; ") + "; " + installSkillsHint, Fix: &orchd.CheckFix{Description: "Reinstall " + skillCount(len(names)) + " into " + store + " and relink " + links}},
+			Apply: func() error {
+				_, err := setup.InstallSkills(getenv, setup.SkillRoots{Store: skills.Store, Link: skills.Link}, files)
+				return err
+			},
 		}
-		return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusWarn, Detail: strings.Join(defects, "; ") + "; " + installSkillsHint, Fix: fix}
 	}
 	links := strings.Join(skills.Link, ", ")
 	if links == "" {
 		links = "no harness dirs"
 	}
-	return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusOk, Detail: skillCount(len(names)) + " in " + skills.Store + ", linked into " + links}
+	return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusOk, Detail: skillCount(len(names)) + " in " + skills.Store + ", linked into " + links}}
 }
 
 func skillCount(count int) string {

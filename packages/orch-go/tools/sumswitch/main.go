@@ -191,19 +191,21 @@ func (s *scan) inspectTypeSwitch(info *types.Info, statement *ast.TypeSwitchStmt
 		return "", nil, false
 	}
 	named, ok := types.Unalias(info.TypeOf(assertion.X)).(*types.Named)
-	if !ok || !s.isClosedInterface(named) {
+	if !ok {
+		return "", nil, false
+	}
+	iface, closed := s.closedInterface(named)
+	if !closed {
 		return "", nil, false
 	}
 	var cases []types.Type
-	for _, clause := range statement.Body.List {
-		for _, expression := range clause.(*ast.CaseClause).List {
-			if caseType := info.TypeOf(expression); caseType != nil && !isNilType(caseType) {
-				cases = append(cases, caseType)
-			}
+	for _, expression := range caseExpressions(statement.Body) {
+		if caseType := info.TypeOf(expression); caseType != nil && !isNilType(caseType) {
+			cases = append(cases, caseType)
 		}
 	}
 	var missing []string
-	for _, variant := range s.variantsOf(named) {
+	for _, variant := range s.variantsOf(iface) {
 		if !covered(variant, cases) {
 			missing = append(missing, variant.Obj().Name())
 		}
@@ -230,31 +232,42 @@ func isNilType(t types.Type) bool {
 	return ok && basic.Kind() == types.UntypedNil
 }
 
-// isClosedInterface says whether named is an interface of the module with an unexported method.
-func (s *scan) isClosedInterface(named *types.Named) bool {
-	if named.Obj().Pkg() == nil || !s.module[named.Obj().Pkg().Path()] || named.TypeParams().Len() > 0 {
-		return false
+// caseExpressions is every expression the case clauses of a switch body name.
+func caseExpressions(body *ast.BlockStmt) []ast.Expr {
+	var expressions []ast.Expr
+	for _, statement := range body.List {
+		if clause, ok := statement.(*ast.CaseClause); ok {
+			expressions = append(expressions, clause.List...)
+		}
 	}
-	return hasUnexportedMethod(named.Underlying())
+	return expressions
 }
 
-func hasUnexportedMethod(underlying types.Type) bool {
+// closedInterface is named's interface when named is an interface of the module with an unexported method.
+func (s *scan) closedInterface(named *types.Named) (*types.Interface, bool) {
+	if named.Obj().Pkg() == nil || !s.module[named.Obj().Pkg().Path()] || named.TypeParams().Len() > 0 {
+		return nil, false
+	}
+	return sealedInterface(named.Underlying())
+}
+
+// sealedInterface is the interface underlying a type when it has an unexported method.
+func sealedInterface(underlying types.Type) (*types.Interface, bool) {
 	iface, ok := underlying.(*types.Interface)
 	if !ok {
-		return false
+		return nil, false
 	}
 	for i := 0; i < iface.NumMethods(); i++ {
 		if !iface.Method(i).Exported() {
-			return true
+			return iface, true
 		}
 	}
-	return false
+	return nil, false
 }
 
 // variantsOf is the named types of the module that implement the closed interface. A struct that embeds a
 // value of the interface carries the methods along but is a wrapper, not a variant.
-func (s *scan) variantsOf(closed *types.Named) []*types.Named {
-	iface := closed.Underlying().(*types.Interface)
+func (s *scan) variantsOf(iface *types.Interface) []*types.Named {
 	var variants []*types.Named
 	for _, candidate := range s.variants {
 		if implements(candidate, iface) && !embedsImplementation(candidate, iface) {
@@ -295,8 +308,10 @@ func covered(variant *types.Named, cases []types.Type) bool {
 		if types.Identical(caseType, variant) {
 			return true
 		}
-		if named, ok := caseType.(*types.Named); ok && hasUnexportedMethod(named.Underlying()) && implements(variant, named.Underlying().(*types.Interface)) {
-			return true
+		if named, ok := caseType.(*types.Named); ok {
+			if iface, sealed := sealedInterface(named.Underlying()); sealed && implements(variant, iface) {
+				return true
+			}
 		}
 	}
 	return false
@@ -312,11 +327,9 @@ func (s *scan) inspectValueSwitch(info *types.Info, statement *ast.SwitchStmt) (
 		return "", nil, false
 	}
 	coveredValues := map[string]bool{}
-	for _, clause := range statement.Body.List {
-		for _, expression := range clause.(*ast.CaseClause).List {
-			if value := info.Types[expression].Value; value != nil {
-				coveredValues[value.ExactString()] = true
-			}
+	for _, expression := range caseExpressions(statement.Body) {
+		if value := info.Types[expression].Value; value != nil {
+			coveredValues[value.ExactString()] = true
 		}
 	}
 	var missing []string

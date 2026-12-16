@@ -18,7 +18,7 @@ type AcpLink struct {
 	// Link is the control link orchd pushes deliveries down.
 	Link types.AgentLink
 	// Session is the session the link drives.
-	Session AcpSession
+	Session *AcpSession
 }
 
 // queuedPrompt is a prompt waiting for its turn.
@@ -37,7 +37,7 @@ type pendingAsk struct {
 // makes on the session.
 type acpLink struct {
 	ctx     context.Context
-	session AcpSession
+	session *AcpSession
 	events  types.SessionLinkEvents
 	builder *entryBuilder
 

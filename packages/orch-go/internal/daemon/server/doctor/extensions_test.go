@@ -2,6 +2,7 @@ package doctor
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	testprobe "github.com/BryanCE/orch/packages/orch-go/internal/processidentity/processtest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
@@ -28,12 +29,12 @@ func TestCheckExtensionStalenessParity(t *testing.T) {
 		t.Fatalf("the script recorded %d calls, want 4", len(calls))
 	}
 	const id, label = "extension-staleness", "Extension staleness"
-	noLive := types.CheckResult{ID: id, Label: label, Status: types.CheckStatusOk, Detail: "no live agents with extension hashes"}
+	noLive := types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusOk, Detail: "no live agents with extension hashes"}}
 	badRoot := parity.Arg[string](t, calls[2], 0)
 	want := []types.CheckResult{
 		noLive,
-		{ID: id, Label: label, Status: types.CheckStatusWarn, Detail: "extension bundles are missing from the install; fix: npm install -g @bryance/orch"},
-		{ID: id, Label: label, Status: types.CheckStatusFail, Detail: badRoot + "/agents is a file where the agents directory belongs; remove it so orch can create the agents directory"},
+		{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusWarn, Detail: "extension bundles are missing from the install; fix: npm install -g @bryance/orch"}},
+		{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusFail, Detail: badRoot + "/agents is a file where the agents directory belongs; remove it so orch can create the agents directory"}},
 		noLive,
 	}
 	for index, call := range calls {

@@ -17,6 +17,5 @@
   "tools/check gochecknoglobals 3",
   "tools/habits gochecknoglobals 3",
   "tools/layers gochecknoglobals 7",
-  "tools/seams gochecknoglobals 2",
-  "tools/sumswitch testpackage 1"
+  "tools/seams gochecknoglobals 2"
 ]

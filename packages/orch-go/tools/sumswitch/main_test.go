@@ -10,8 +10,8 @@ import (
 	"golang.org/x/tools/go/packages"
 
 	"github.com/BryanCE/orch/packages/orch-go/tools/baseline"
-	"github.com/BryanCE/orch/packages/orch-go/tools/sumswitch"
 	"github.com/BryanCE/orch/packages/orch-go/tools/loader"
+	"github.com/BryanCE/orch/packages/orch-go/tools/sumswitch"
 )
 
 const fixture = "testdata/fixture"

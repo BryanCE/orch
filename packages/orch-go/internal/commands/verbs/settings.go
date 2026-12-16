@@ -1231,11 +1231,10 @@ func printInstallSummary(current types.OrchSettings) {
 	commands.Print(fmt.Sprintf("  notify              %d\n", len(current.Notify)))
 }
 
-// settingsRoot prints each resolvable setting with its winning source, sets one, or switches the active default via --harness/--plexer.
-func settingsRoot(ctx context.Context, services types.DaemonClient, session *commands.SettingsSession, invocation cli.Invocation) error {
-	flags, positional := invocation.Flags, invocation.Positional
-	local := flags.Has("--local")
-	if flags.Has("--clear") {
+// settingsKeyVerb clears one key with --clear, or sets one key to a value.
+func settingsKeyVerb(ctx context.Context, services types.DaemonClient, session *commands.SettingsSession, invocation cli.Invocation, local bool) error {
+	positional := invocation.Positional
+	if invocation.Flags.Has("--clear") {
 		if len(positional) != 1 {
 			return cli.UsageErrorFor(invocation.Command, invocation.Path, "")
 		}
@@ -1244,8 +1243,15 @@ func settingsRoot(ctx context.Context, services types.DaemonClient, session *com
 	if len(positional) == 2 {
 		return setSingleSetting(ctx, services, session, positional[0], positional[1], local)
 	}
-	if len(positional) > 0 {
-		return cli.UsageErrorFor(invocation.Command, invocation.Path, "")
+	return cli.UsageErrorFor(invocation.Command, invocation.Path, "")
+}
+
+// settingsRoot prints each resolvable setting with its winning source, sets one, or switches the active default via --harness/--plexer.
+func settingsRoot(ctx context.Context, services types.DaemonClient, session *commands.SettingsSession, invocation cli.Invocation) error {
+	flags, positional := invocation.Flags, invocation.Positional
+	local := flags.Has("--local")
+	if flags.Has("--clear") || len(positional) > 0 {
+		return settingsKeyVerb(ctx, services, session, invocation, local)
 	}
 	project, err := projectFileOf(session)
 	if err != nil {
@@ -1258,11 +1264,11 @@ func settingsRoot(ctx context.Context, services types.DaemonClient, session *com
 	if err != nil || switched {
 		return err
 	}
-	provenance := []provenanceRow{}
 	collected, err := collectSettingsProvenance(session, current, project)
 	if err != nil {
 		return err
 	}
+	provenance := []provenanceRow{}
 	for _, row := range collected {
 		if !local || row.Source == types.SettingSourceProject {
 			provenance = append(provenance, row)
@@ -1279,6 +1285,11 @@ func settingsRoot(ctx context.Context, services types.DaemonClient, session *com
 	return nil
 }
 
+// wantsLocal reports whether the invocation acts on this directory's project file.
+func wantsLocal(invocation cli.Invocation, editing bool, mode shell.SaveModeKind) bool {
+	return invocation.Flags.Has("--local") || (editing && mode == shell.SaveModeKindLocal)
+}
+
 // CmdSettings is `orch settings` and every subcommand under it, then each harness file the settings build is brought in step.
 func CmdSettings(ctx context.Context, reg *settings.Registry, services types.Services, args []string, runner run.Runner, prompter setup.Prompter) error {
 	mode, editing := SettingsEditorMode(args, util.IsTerminal(os.Stdin))
@@ -1287,7 +1298,7 @@ func CmdSettings(ctx context.Context, reg *settings.Registry, services types.Ser
 		return err
 	}
 	host := orchd.Maybe(invocation.Flags.Value("--host"))
-	if host.Set && (invocation.Flags.Has("--local") || (editing && mode == shell.SaveModeKindLocal)) {
+	if host.Set && wantsLocal(invocation, editing, mode) {
 		return refusal.Die("--local acts on this directory's project file, on this machine. Drop --local: orch settings --host reads and writes that host's global file.")
 	}
 	var directory *string
@@ -1303,6 +1314,11 @@ func CmdSettings(ctx context.Context, reg *settings.Registry, services types.Ser
 	if editing {
 		return launchSettingsEditor(ctx, services, session, mode, runner)
 	}
+	return runSettingsVerb(ctx, services, client, prompter, session, invocation)
+}
+
+// runSettingsVerb runs the settings subcommand the invocation names, or the root verb.
+func runSettingsVerb(ctx context.Context, services types.Services, client types.DaemonClient, prompter setup.Prompter, session *commands.SettingsSession, invocation cli.Invocation) error {
 	subcommand := ""
 	if len(invocation.Path) > 1 {
 		subcommand = invocation.Path[1]

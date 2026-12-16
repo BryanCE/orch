@@ -246,15 +246,17 @@ func readBranchReview(ctx context.Context, state *server.DaemonState, id string,
 		state.Services.Logger.Debug("review.unreadable", orchlog.Text("key", id), orchlog.Text("error", err.Error()))
 		return read, orchd.WorktreeReview{}, false, nil
 	}
-	kind, err := read.Acted.Kind()
-	if err != nil || kind != orchd.WorktreeActedKindReview {
-		return read, orchd.WorktreeReview{}, false, err
-	}
-	reviewed, err := read.Acted.AsReview()
+	variant, err := read.Acted.Variant()
 	if err != nil {
 		return read, orchd.WorktreeReview{}, false, err
 	}
-	return read, reviewed.Review, true, nil
+	switch v := variant.(type) {
+	case orchd.WorktreeActedReview:
+		return read, v.Review, true, nil
+	case orchd.WorktreeActedLand:
+	case orchd.WorktreeActedRemove:
+	}
+	return read, orchd.WorktreeReview{}, false, nil
 }
 
 // reviewTaskAndSummary is an agent's task and the summary of its review: its collapsed result when it

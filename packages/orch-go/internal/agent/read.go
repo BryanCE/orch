@@ -384,24 +384,23 @@ func readAgentScreen(ctx context.Context, reader AgentReader, agent types.HereAg
 
 // ReadAgent answers one read of an agent this orchd runs.
 func ReadAgent(ctx context.Context, reader AgentReader, agent types.HereAgent, read orchd.AgentRead) (orchd.AgentReading, error) {
-	kind, err := read.Kind()
+	variant, err := read.Variant()
 	if err != nil {
 		return orchd.AgentReading{}, err
 	}
-	switch kind {
-	case orchd.AgentReadKindResult:
+	switch value := variant.(type) {
+	case orchd.AgentReadResultVariant:
 		return readResultReading(ctx, reader, agent)
-	case orchd.AgentReadKindTail:
-		return readTailReading(ctx, reader, agent, read)
-	case orchd.AgentReadKindSession:
+	case orchd.AgentReadTail:
+		return readTailReading(ctx, reader, agent, value)
+	case orchd.AgentReadSession:
 		return readSessionReading(ctx, reader, agent)
-	case orchd.AgentReadKindScreen:
-		return readScreenReading(ctx, reader, agent, read)
-	case orchd.AgentReadKindLog:
-		return readLogReading(reader, agent, read)
-	default:
-		return orchd.AgentReading{}, fmt.Errorf("unknown agent read %s", kind)
+	case orchd.AgentReadScreen:
+		return readScreenReading(ctx, reader, agent, value)
+	case orchd.AgentReadLog:
+		return readLogReading(reader, agent, value)
 	}
+	return orchd.AgentReading{}, fmt.Errorf("unknown agent read")
 }
 
 // readResultReading answers a result read of the agent.
@@ -410,11 +409,7 @@ func readResultReading(ctx context.Context, reader AgentReader, agent types.Here
 }
 
 // readTailReading answers a tail read of the agent.
-func readTailReading(ctx context.Context, reader AgentReader, agent types.HereAgent, read orchd.AgentRead) (orchd.AgentReading, error) {
-	tail, err := read.AsTail()
-	if err != nil {
-		return orchd.AgentReading{}, err
-	}
+func readTailReading(ctx context.Context, reader AgentReader, agent types.HereAgent, tail orchd.AgentReadTail) (orchd.AgentReading, error) {
 	lookup, err := readAgentTail(ctx, reader.OrchDir, reader.PackageRoot, reader.Store, reader.Presence, agent, tail.Lines, reader.Logger)
 	if err != nil {
 		return orchd.AgentReading{}, err
@@ -436,11 +431,7 @@ func readLookupReading[L any](ctx context.Context, reader AgentReader, agent typ
 }
 
 // readScreenReading answers a screen read of the agent.
-func readScreenReading(ctx context.Context, reader AgentReader, agent types.HereAgent, read orchd.AgentRead) (orchd.AgentReading, error) {
-	screen, err := read.AsScreen()
-	if err != nil {
-		return orchd.AgentReading{}, err
-	}
+func readScreenReading(ctx context.Context, reader AgentReader, agent types.HereAgent, screen orchd.AgentReadScreen) (orchd.AgentReading, error) {
 	lookup, err := readAgentScreen(ctx, reader, agent, screen.Lines)
 	if err != nil {
 		return orchd.AgentReading{}, err
@@ -449,11 +440,7 @@ func readScreenReading(ctx context.Context, reader AgentReader, agent types.Here
 }
 
 // readLogReading answers a log read of the agent.
-func readLogReading(reader AgentReader, agent types.HereAgent, read orchd.AgentRead) (orchd.AgentReading, error) {
-	filter, err := read.AsLog()
-	if err != nil {
-		return orchd.AgentReading{}, err
-	}
+func readLogReading(reader AgentReader, agent types.HereAgent, filter orchd.AgentReadLog) (orchd.AgentReading, error) {
 	agentID := string(agent.ID)
 	records := log.ReadLogRecords(reader.OrchDir, log.RecordFilter{Since: filter.Since, Level: filter.Level, Agent: agentID, Dispatch: filter.Dispatch})
 	return orchd.NewAgentReadingLog(orchd.AgentReadingLog{Kind: orchd.AgentReadingLogKindLog, Records: records})

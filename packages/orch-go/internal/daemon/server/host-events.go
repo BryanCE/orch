@@ -14,46 +14,36 @@ import (
 
 // endsAgent reports whether an event says the agent is gone on its host: closed there, or its process exited.
 func endsAgent(event orchd.NotifyEvent) (bool, error) {
-	kind, err := event.Kind()
+	variant, err := event.Variant()
 	if err != nil {
 		return false, err
 	}
-	if kind == orchd.NotifyEventKindClosed {
+	switch v := variant.(type) {
+	case orchd.NotifyEventClosed:
 		return true, nil
-	}
-	if kind != orchd.NotifyEventKindTransition {
+	case orchd.NotifyEventTransition:
+		return v.NewState == orchd.TransitionStateExited, nil
+	case orchd.NotifyEventAsking, orchd.NotifyEventMessage, orchd.NotifyEventHarness, orchd.NotifyEventTask:
 		return false, nil
 	}
-	transition, err := event.AsTransition()
-	if err != nil {
-		return false, err
-	}
-	return transition.NewState == orchd.TransitionStateExited, nil
+	return false, fmt.Errorf("server: unhandled notify event")
 }
 
 // activityPatch is a transition's run activity as the status this host keeps for the agent: what
 // this host reads while it cannot ask the agent's host.
 func activityPatch(event orchd.NotifyEvent) (types.PlaceFreeStatusPatch, error) {
-	kind, err := event.Kind()
+	variant, err := event.Variant()
 	if err != nil {
 		return types.PlaceFreeStatusPatch{}, err
 	}
-	switch kind {
-	case orchd.NotifyEventKindTransition:
-		value, err := event.AsTransition()
-		if err != nil {
-			return types.PlaceFreeStatusPatch{}, err
-		}
-		return reportedRun{state: orchd.AgentState(value.NewState), dispatchID: types.DispatchId(value.DispatchId), task: value.Task, lastText: value.LastText, lastError: value.LastError, cost: value.Cost, tokens: value.Tokens}.patch(), nil
-	case orchd.NotifyEventKindAsking:
-		value, err := event.AsAsking()
-		if err != nil {
-			return types.PlaceFreeStatusPatch{}, err
-		}
-		return reportedRun{state: orchd.AgentState(value.NewState), dispatchID: types.DispatchId(value.DispatchId), task: value.Task, lastText: value.LastText, lastError: value.LastError, cost: value.Cost, tokens: value.Tokens}.patch(), nil
-	case orchd.NotifyEventKindMessage, orchd.NotifyEventKindClosed, orchd.NotifyEventKindHarness, orchd.NotifyEventKindTask:
+	switch v := variant.(type) {
+	case orchd.NotifyEventTransition:
+		return reportedRun{state: orchd.AgentState(v.NewState), dispatchID: types.DispatchId(v.DispatchId), task: v.Task, lastText: v.LastText, lastError: v.LastError, cost: v.Cost, tokens: v.Tokens}.patch(), nil
+	case orchd.NotifyEventAsking:
+		return reportedRun{state: orchd.AgentState(v.NewState), dispatchID: types.DispatchId(v.DispatchId), task: v.Task, lastText: v.LastText, lastError: v.LastError, cost: v.Cost, tokens: v.Tokens}.patch(), nil
+	case orchd.NotifyEventMessage, orchd.NotifyEventClosed, orchd.NotifyEventHarness, orchd.NotifyEventTask:
 	}
-	return types.PlaceFreeStatusPatch{}, fmt.Errorf("event type %q has no activity", kind)
+	return types.PlaceFreeStatusPatch{}, fmt.Errorf("event has no activity")
 }
 
 // reportedRun is what a transition or an asking event says of the agent's run; an empty text says nothing.
@@ -397,117 +387,54 @@ func eventFromRow(view orchd.AgentView, host types.LinkedHost, row *orchd.Status
 	return event, nil
 }
 
-// eventKeyReader reads the agent key out of a kind of event.
-func eventKeyReader(kind orchd.NotifyEventKind) (func(orchd.NotifyEvent) (string, error), bool) {
-	switch kind {
-	case orchd.NotifyEventKindTransition:
-		return func(event orchd.NotifyEvent) (string, error) {
-			value, err := event.AsTransition()
-			return value.Key, err
-		}, true
-	case orchd.NotifyEventKindAsking:
-		return func(event orchd.NotifyEvent) (string, error) {
-			value, err := event.AsAsking()
-			return value.Key, err
-		}, true
-	case orchd.NotifyEventKindMessage:
-		return func(event orchd.NotifyEvent) (string, error) {
-			value, err := event.AsMessage()
-			return value.Key, err
-		}, true
-	case orchd.NotifyEventKindClosed:
-		return func(event orchd.NotifyEvent) (string, error) {
-			value, err := event.AsClosed()
-			return value.Key, err
-		}, true
-	case orchd.NotifyEventKindHarness:
-		return func(event orchd.NotifyEvent) (string, error) {
-			value, err := event.AsHarness()
-			return value.Key, err
-		}, true
-	case orchd.NotifyEventKindTask:
-		return func(event orchd.NotifyEvent) (string, error) {
-			value, err := event.AsTask()
-			return value.Key, err
-		}, true
+// eventRef is the part of a notify event the host reads to place its agent.
+type eventRef struct {
+	key      string
+	agent    orchd.Optional[string]
+	newState string
+}
+
+// readEventRef reads the agent key, the agent label and the new state of an event, by the variant it holds.
+func readEventRef(event orchd.NotifyEvent) (eventRef, error) {
+	variant, err := event.Variant()
+	if err != nil {
+		return eventRef{}, err
 	}
-	return nil, false
+	switch v := variant.(type) {
+	case orchd.NotifyEventTransition:
+		return eventRef{key: v.Key, agent: v.Agent, newState: string(v.NewState)}, nil
+	case orchd.NotifyEventAsking:
+		return eventRef{key: v.Key, agent: v.Agent, newState: string(v.NewState)}, nil
+	case orchd.NotifyEventMessage:
+		return eventRef{key: v.Key, agent: v.Agent, newState: string(v.NewState)}, nil
+	case orchd.NotifyEventClosed:
+		return eventRef{key: v.Key, agent: v.Agent, newState: string(v.NewState)}, nil
+	case orchd.NotifyEventHarness:
+		return eventRef{key: v.Key, agent: v.Agent, newState: string(v.NewState)}, nil
+	case orchd.NotifyEventTask:
+		return eventRef{key: v.Key, agent: v.Agent, newState: string(v.NewState)}, nil
+	}
+	return eventRef{}, fmt.Errorf("event is not a known variant")
 }
 
 func eventKey(event orchd.NotifyEvent) string {
-	kind, err := event.Kind()
+	ref, err := readEventRef(event)
 	if err != nil {
 		return ""
 	}
-	read, ok := eventKeyReader(kind)
-	if !ok {
-		return ""
-	}
-	key, err := read(event)
-	if err != nil {
-		return ""
-	}
-	return key
+	return ref.key
 }
 
 // eventAgent is the id of the agent the event is about, or nil when its session has none.
 func eventAgent(event orchd.NotifyEvent) (orchd.Optional[string], error) {
-	kind, err := event.Kind()
-	if err != nil {
-		return orchd.Optional[string]{}, err
-	}
-	switch kind {
-	case orchd.NotifyEventKindTransition:
-		value, err := event.AsTransition()
-		return value.Agent, err
-	case orchd.NotifyEventKindAsking:
-		value, err := event.AsAsking()
-		return value.Agent, err
-	case orchd.NotifyEventKindMessage:
-		value, err := event.AsMessage()
-		return value.Agent, err
-	case orchd.NotifyEventKindClosed:
-		value, err := event.AsClosed()
-		return value.Agent, err
-	case orchd.NotifyEventKindHarness:
-		value, err := event.AsHarness()
-		return value.Agent, err
-	case orchd.NotifyEventKindTask:
-		value, err := event.AsTask()
-		return value.Agent, err
-	default:
-		return orchd.Optional[string]{}, fmt.Errorf("event kind %s names no agent", kind)
-	}
+	ref, err := readEventRef(event)
+	return ref.agent, err
 }
 
 // eventNewState is the state the event moves the agent into.
 func eventNewState(event orchd.NotifyEvent) (string, error) {
-	kind, err := event.Kind()
-	if err != nil {
-		return "", err
-	}
-	switch kind {
-	case orchd.NotifyEventKindTransition:
-		value, err := event.AsTransition()
-		return string(value.NewState), err
-	case orchd.NotifyEventKindAsking:
-		value, err := event.AsAsking()
-		return string(value.NewState), err
-	case orchd.NotifyEventKindMessage:
-		value, err := event.AsMessage()
-		return string(value.NewState), err
-	case orchd.NotifyEventKindClosed:
-		value, err := event.AsClosed()
-		return string(value.NewState), err
-	case orchd.NotifyEventKindHarness:
-		value, err := event.AsHarness()
-		return string(value.NewState), err
-	case orchd.NotifyEventKindTask:
-		value, err := event.AsTask()
-		return string(value.NewState), err
-	default:
-		return "", fmt.Errorf("event kind %s has no new state", kind)
-	}
+	ref, err := readEventRef(event)
+	return ref.newState, err
 }
 
 func logHostAgentReconciled(logger types.Logger, host, agent string, from, to orchd.AgentState) {

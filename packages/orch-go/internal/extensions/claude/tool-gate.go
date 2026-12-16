@@ -81,36 +81,27 @@ func (callRefused) callRuling()   {}
 // ruledCall is what orchd's ruling on a call means in Claude's terms. A run keeps the same call; a lock runs the
 // call with its command replaced by the locked command and its timeout extended for the lock wait.
 func ruledCall(call toolCall, ruling orchd.ToolGateResult) (callRuling, error) {
-	kind, err := ruling.Kind()
+	variant, err := ruling.Variant()
 	if err != nil {
 		return nil, err
 	}
-	switch kind {
-	case orchd.ToolGateResultKindRefuse:
-		refuse, err := ruling.AsRefuse()
-		if err != nil {
-			return nil, err
-		}
-		return callRefused{Reason: refuse.Reason}, nil
-	case orchd.ToolGateResultKindRun:
+	switch result := variant.(type) {
+	case orchd.ToolGateResultRefuse:
+		return callRefused{Reason: result.Reason}, nil
+	case orchd.ToolGateResultRun:
 		return callRuns{}, nil
-	case orchd.ToolGateResultKindLock:
-		lock, err := ruling.AsLock()
-		if err != nil {
-			return nil, err
-		}
+	case orchd.ToolGateResultLock:
 		locked := call.Input.clone()
-		locked.Set("command", textValue(lock.Command))
+		locked.Set("command", textValue(result.Command))
 		var own *float64
 		if number, ok := call.Input.number("timeout"); ok {
 			own = &number
 		}
-		locked.Set("timeout", numberValue(shellTimeoutWithWait(own, lock.LockWaitMs)))
+		locked.Set("timeout", numberValue(shellTimeoutWithWait(own, result.LockWaitMs)))
 		return callRewritten{Call: toolCall{Tool: call.Tool, Input: locked}}, nil
-	default:
-		// The TypeScript message names the ruling object, which String renders as [object Object].
-		return nil, errors.New("unknown ruling [object Object]")
 	}
+	// The TypeScript message names the ruling object, which String renders as [object Object].
+	return nil, errors.New("unknown ruling [object Object]")
 }
 
 // hookOutput is what the PreToolUse hook prints: a refusal or a rewrite.

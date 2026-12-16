@@ -252,22 +252,17 @@ func PeerGrants(ctx context.Context, db *store.Store, request types.RpcRequestCo
 // peerDecisionOf reads the human's decision on a request: approve for a time to live, or deny, whose
 // time to live is zero.
 func peerDecisionOf(decided orchd.OriginDecision) (decision string, ttlMs float64, err error) {
-	kind, err := decided.Kind()
+	variant, err := decided.Variant()
 	if err != nil {
 		return "", 0, err
 	}
-	switch kind {
-	case orchd.OriginDecisionKindApprove:
-		approved, err := decided.AsApprove()
-		if err != nil {
-			return "", 0, err
-		}
-		return string(kind), float64(approved.TtlMs), nil
-	case orchd.OriginDecisionKindDeny:
-		return string(kind), 0, nil
-	default:
-		return "", 0, fmt.Errorf("unknown decision %q", kind)
+	switch v := variant.(type) {
+	case orchd.OriginDecisionApprove:
+		return string(orchd.OriginDecisionKindApprove), float64(v.TtlMs), nil
+	case orchd.OriginDecisionDeny:
+		return string(orchd.OriginDecisionKindDeny), 0, nil
 	}
+	return "", 0, fmt.Errorf("unknown decision %v", decided)
 }
 
 // PeerGrant records the asking host's human's decision on one of those requests. Only that host decides it.

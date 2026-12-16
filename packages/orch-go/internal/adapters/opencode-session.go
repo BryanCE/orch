@@ -773,35 +773,21 @@ func (l *opencodeAgentLink) Push(d orchd.BridgeDelivery) {
 		s.events.OnError(controlLinks.ClosedLinkError("opencode", d))
 		return
 	}
-	kind, err := d.Message.Kind()
+	variant, err := d.Message.Variant()
 	if err != nil {
 		s.events.OnError(err)
 		return
 	}
-	switch kind {
-	case orchd.BridgeMessageKindAbort:
-	case orchd.BridgeMessageKindDispatch:
-		message, err := d.Message.AsDispatch()
-		s.promptFrom(d, message.Text, "queue", err)
-	case orchd.BridgeMessageKindMessage:
-		message, err := d.Message.AsMessage()
-		s.promptFrom(d, message.Text, "steer", err)
-	case orchd.BridgeMessageKindAnswer:
-		message, err := d.Message.AsAnswer()
-		if err != nil {
-			s.events.OnError(err)
-			return
-		}
+	switch message := variant.(type) {
+	case orchd.BridgeMessageAbort:
+	case orchd.BridgeMessageDispatch:
+		s.promptFrom(d, message.Text, "queue", nil)
+	case orchd.BridgeMessageMessage:
+		s.promptFrom(d, message.Text, "steer", nil)
+	case orchd.BridgeMessageAnswer:
 		s.answer(d, message)
-	case orchd.BridgeMessageKindModel:
-		message, err := d.Message.AsModel()
-		if err != nil {
-			s.events.OnError(err)
-			return
-		}
+	case orchd.BridgeMessageModel:
 		s.switchModel(d, message.Model)
-	default:
-		s.events.OnError(fmt.Errorf("unknown bridge action %q", kind))
 	}
 }
 

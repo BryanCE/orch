@@ -564,22 +564,17 @@ func restartInPane(ctx context.Context, state *server.DaemonState, agent types.H
 
 // lifecycleHere reloads or restarts an agent this orchd runs, ruled on already.
 func lifecycleHere(ctx context.Context, state *server.DaemonState, agent types.HereAgent, request orchd.LifecycleRequest) (*orchd.LifecycleOutcome, error) {
-	head, err := request.AsReload()
+	variant, err := request.Variant()
 	if err != nil {
 		return nil, err
 	}
-	switch string(head.Verb) {
-	case string(orchd.Reload):
+	switch v := variant.(type) {
+	case orchd.LifecycleRequestReload:
 		return reloadHere(ctx, state, agent)
-	case string(orchd.Restart):
-		restart, err := request.AsRestart()
-		if err != nil {
-			return nil, err
-		}
-		return restartHere(ctx, state, agent, restart)
-	default:
-		return nil, fmt.Errorf("unknown lifecycle request %v", request)
+	case orchd.LifecycleRequestRestart:
+		return restartHere(ctx, state, agent, v)
 	}
+	return nil, fmt.Errorf("unknown lifecycle request %v", request)
 }
 
 // ApplyLifecycle reloads or restarts an agent where it runs. One on a linked host is relaunched by

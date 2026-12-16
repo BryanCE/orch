@@ -77,31 +77,26 @@ func atAgentHost[T any](ctx context.Context, state *server.DaemonState, key stri
 // driveWaitMs is how long the far orchd may take over one drive verb, beyond the link's own request
 // time: as long as that verb waits on its agent there.
 func driveWaitMs(timeouts types.OrchSettingsTimeouts, request orchd.PeerDrive) (int64, error) {
-	kind, err := request.Kind()
+	variant, err := request.Variant()
 	if err != nil {
 		return 0, err
 	}
-	switch kind {
-	case orchd.PeerDriveKindModel:
+	switch v := variant.(type) {
+	case orchd.PeerDriveModel:
 		return timeouts.AdapterCommandMS, nil
-	case orchd.PeerDriveKindClear:
+	case orchd.PeerDriveClear:
 		return timeouts.ResetReadyMS, nil
-	case orchd.PeerDriveKindAbort:
+	case orchd.PeerDriveAbort:
 		return timeouts.AbortGapMS, nil
-	case orchd.PeerDriveKindLifecycle:
+	case orchd.PeerDriveLifecycle:
 		// A restart waits on the old harness to quit, then on the new one to come up.
 		return 2 * timeouts.ResetReadyMS, nil
-	case orchd.PeerDriveKindDispatch, orchd.PeerDriveKindMessage, orchd.PeerDriveKindRename, orchd.PeerDriveKindClose, orchd.PeerDriveKindReap, orchd.PeerDriveKindPane:
+	case orchd.PeerDriveDispatch, orchd.PeerDriveMessage, orchd.PeerDriveRename, orchd.PeerDriveClose, orchd.PeerDriveReap, orchd.PeerDrivePane:
 		return 0, nil
-	case orchd.PeerDriveKindWait:
-		wait, err := request.AsWait()
-		if err != nil {
-			return 0, err
-		}
-		return wait.TimeoutMs, nil
-	default:
-		return 0, fmt.Errorf("unknown peer drive %s", kind)
+	case orchd.PeerDriveWait:
+		return v.TimeoutMs, nil
 	}
+	return 0, fmt.Errorf("unknown peer drive %v", request)
 }
 
 // driveOnHost asks a linked host's orchd to do a drive or kill verb on its agent, and reads its answer

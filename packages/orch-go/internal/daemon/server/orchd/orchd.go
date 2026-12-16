@@ -223,84 +223,25 @@ type presenceEvent struct {
 
 // presenceEventOf reads the presence fields of one notify event, by the variant it holds.
 func presenceEventOf(event proto.NotifyEvent) (presenceEvent, error) {
-	kind, err := event.Kind()
+	variant, err := event.Variant()
 	if err != nil {
 		return presenceEvent{}, err
 	}
-	switch kind {
-	case proto.NotifyEventKindTransition:
-		return readTransitionPresence(event)
-	case proto.NotifyEventKindAsking:
-		return readAskingPresence(event)
-	case proto.NotifyEventKindMessage:
-		return readMessagePresence(event)
-	case proto.NotifyEventKindClosed:
-		return readClosedPresence(event)
-	case proto.NotifyEventKindHarness:
-		return readHarnessPresence(event)
-	case proto.NotifyEventKindTask:
-		return readTaskPresence(event)
-	default:
-		return presenceEvent{}, fmt.Errorf("notify event kind %q has no presence fields", kind)
+	switch v := variant.(type) {
+	case proto.NotifyEventTransition:
+		return presenceEvent{Key: v.Key, Type: string(v.Type), NewState: string(v.NewState), Cost: v.Cost, Task: v.Task}, nil
+	case proto.NotifyEventAsking:
+		return presenceEvent{Key: v.Key, Type: string(v.Type), NewState: string(v.NewState), Cost: v.Cost, Task: v.Task}, nil
+	case proto.NotifyEventMessage:
+		return presenceEvent{Key: v.Key, Type: string(v.Type), NewState: string(v.NewState)}, nil
+	case proto.NotifyEventClosed:
+		return presenceEvent{Key: v.Key, Type: string(v.Type), NewState: string(v.NewState)}, nil
+	case proto.NotifyEventHarness:
+		return presenceEvent{Key: v.Key, Type: string(v.Type), NewState: string(v.NewState)}, nil
+	case proto.NotifyEventTask:
+		return presenceEvent{Key: v.Key, Type: string(v.Type), NewState: string(v.NewState), Task: v.Task}, nil
 	}
-}
-
-func readPresence[T any](event proto.NotifyEvent, decode func(proto.NotifyEvent) (T, error), fields func(T) presenceEvent) (presenceEvent, error) {
-	variant, err := decode(event)
-	if err != nil {
-		return presenceEvent{}, err
-	}
-	return fields(variant), nil
-}
-
-// readTransitionPresence reads the presence fields of a transition event.
-func readTransitionPresence(event proto.NotifyEvent) (presenceEvent, error) {
-	return readPresence(event, proto.NotifyEvent.AsTransition, func(variant proto.NotifyEventTransition) presenceEvent {
-		return presenceEvent{Key: variant.Key, Type: string(variant.Type), NewState: string(variant.NewState), Cost: variant.Cost, Task: variant.Task}
-	})
-}
-
-// readAskingPresence reads the presence fields of an asking event.
-func readAskingPresence(event proto.NotifyEvent) (presenceEvent, error) {
-	return readPresence(event, proto.NotifyEvent.AsAsking, func(variant proto.NotifyEventAsking) presenceEvent {
-		return presenceEvent{Key: variant.Key, Type: string(variant.Type), NewState: string(variant.NewState), Cost: variant.Cost, Task: variant.Task}
-	})
-}
-
-// readMessagePresence reads the presence fields of a message event.
-func readMessagePresence(event proto.NotifyEvent) (presenceEvent, error) {
-	variant, err := event.AsMessage()
-	if err != nil {
-		return presenceEvent{}, err
-	}
-	return presenceEvent{Key: variant.Key, Type: string(variant.Type), NewState: string(variant.NewState)}, nil
-}
-
-// readClosedPresence reads the presence fields of a closed event.
-func readClosedPresence(event proto.NotifyEvent) (presenceEvent, error) {
-	variant, err := event.AsClosed()
-	if err != nil {
-		return presenceEvent{}, err
-	}
-	return presenceEvent{Key: variant.Key, Type: string(variant.Type), NewState: string(variant.NewState)}, nil
-}
-
-// readHarnessPresence reads the presence fields of a harness event.
-func readHarnessPresence(event proto.NotifyEvent) (presenceEvent, error) {
-	variant, err := event.AsHarness()
-	if err != nil {
-		return presenceEvent{}, err
-	}
-	return presenceEvent{Key: variant.Key, Type: string(variant.Type), NewState: string(variant.NewState)}, nil
-}
-
-// readTaskPresence reads the presence fields of a task event.
-func readTaskPresence(event proto.NotifyEvent) (presenceEvent, error) {
-	variant, err := event.AsTask()
-	if err != nil {
-		return presenceEvent{}, err
-	}
-	return presenceEvent{Key: variant.Key, Type: string(variant.Type), NewState: string(variant.NewState), Task: variant.Task}, nil
+	return presenceEvent{}, fmt.Errorf("notify event has no presence fields")
 }
 
 // StartDaemon boots orchd and returns its state. A daemon that another holds, or that is refused its

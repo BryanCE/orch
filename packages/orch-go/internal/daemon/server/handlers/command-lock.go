@@ -218,11 +218,17 @@ func LockCommand(state *server.DaemonState, ctx context.Context, db *store.Store
 
 // waitOn is the pattern a ruling waits on, and whether the ruling is a wait at all.
 func waitOn(ruling wire.CommandLockResult) (string, bool, error) {
-	waiting, err := ruling.AsWait()
+	variant, err := ruling.Variant()
 	if err != nil {
 		return "", false, err
 	}
-	return waiting.Pattern, waiting.Verdict == orchd.CommandLockResultWaitVerdictWait, nil
+	switch v := variant.(type) {
+	case orchd.CommandLockResultWait:
+		return v.Pattern, v.Verdict == orchd.CommandLockResultWaitVerdictWait, nil
+	case orchd.CommandLockResultRun:
+	case orchd.CommandLockResultGaveUp:
+	}
+	return "", false, nil
 }
 
 // ruleLock is the ruling on the lock as it stands now: run and take it, or wait or give up. A live

@@ -81,21 +81,33 @@ func readSmokeResult(ctx context.Context, getenv func(string) string, services t
 // foundPresenceResult is the result an agent read found in presence, or nil when the reading is not a
 // result, found none, or found one with no payload from another source.
 func foundPresenceResult(reading orchd.AgentReading) (*orchd.AgentResultLookupFound, error) {
-	kind, err := reading.Kind()
-	if err != nil || kind != orchd.AgentReadingKindResult {
-		return nil, err
-	}
-	result, err := reading.AsResult()
+	variant, err := reading.Variant()
 	if err != nil {
 		return nil, err
 	}
-	lookup, err := result.Lookup.Kind()
-	if err != nil || lookup != orchd.AgentResultLookupKindFound {
-		return nil, err
+	var result orchd.AgentReadingResult
+	switch value := variant.(type) {
+	case orchd.AgentReadingLog:
+		return nil, nil
+	case orchd.AgentReadingResult:
+		result = value
+	case orchd.AgentReadingScreen:
+		return nil, nil
+	case orchd.AgentReadingSession:
+		return nil, nil
+	case orchd.AgentReadingTail:
+		return nil, nil
 	}
-	found, err := result.Lookup.AsFound()
+	lookupVariant, err := result.Lookup.Variant()
 	if err != nil {
 		return nil, err
+	}
+	var found orchd.AgentResultLookupFound
+	switch value := lookupVariant.(type) {
+	case orchd.AgentResultLookupFound:
+		found = value
+	case orchd.ReadMissing:
+		return nil, nil
 	}
 	if found.Source != orchd.ResultSourcePresence || found.Payload == nil {
 		return nil, nil

@@ -59,38 +59,29 @@ func resultStored(ctx context.Context, state *server.DaemonState, key string) (b
 
 // holdsNow reports whether until holds for the agent now.
 func holdsNow(ctx context.Context, state *server.DaemonState, key string, until orchd.WaitUntil) (bool, error) {
-	kind, err := until.Kind()
+	variant, err := until.Variant()
 	if err != nil {
 		return false, err
 	}
-	switch kind {
-	case orchd.WaitUntilKindState:
-		want, err := until.AsState()
-		if err != nil {
-			return false, err
-		}
+	switch v := variant.(type) {
+	case orchd.WaitUntilState:
 		reported, err := reportedState(ctx, state, key)
 		if err != nil {
 			return false, err
 		}
-		return reported.Set && reported.Value == want.Status, nil
-	case orchd.WaitUntilKindUp:
-		want, err := until.AsUp()
-		if err != nil {
-			return false, err
-		}
-		return upHolds(ctx, state, key, want.Startup)
-	case orchd.WaitUntilKindResult:
+		return reported.Set && reported.Value == v.Status, nil
+	case orchd.WaitUntilUp:
+		return upHolds(ctx, state, key, v.Startup)
+	case orchd.WaitUntilResult:
 		return resultStored(ctx, state, key)
-	case orchd.WaitUntilKindRegistered:
+	case orchd.WaitUntilRegistered:
 		view, err := state.Store.Get().AgentView(ctx, types.AgentId(key))
 		if err != nil {
 			return false, err
 		}
 		return view != nil, nil
-	default:
-		return false, fmt.Errorf("unknown wait %s", kind)
 	}
+	return false, fmt.Errorf("unknown wait %v", until)
 }
 
 // waitHere holds until `until` holds for an agent this orchd runs, or until `timeoutMs` passes. A

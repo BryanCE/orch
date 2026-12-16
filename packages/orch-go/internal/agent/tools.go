@@ -704,28 +704,19 @@ func askToolGate(options types.AgentToolsOptions, key, toolName string, rawInput
 
 // gateRulingReply is the hook result for one tool gate ruling: nothing to run, a refusal, or a rewritten call.
 func gateRulingReply(ruling orchd.ToolGateResult, inputFields map[string]json.RawMessage) json.RawMessage {
-	kind, err := ruling.Kind()
+	variant, err := ruling.Variant()
 	if err != nil {
 		return blockedCall(policy.NoRuling)
 	}
-	switch kind {
-	case orchd.ToolGateResultKindRun:
+	switch result := variant.(type) {
+	case orchd.ToolGateResultRun:
 		return nil
-	case orchd.ToolGateResultKindRefuse:
-		refusal, err := ruling.AsRefuse()
-		if err != nil {
-			return blockedCall(policy.NoRuling)
-		}
-		return blockedCall(refusal.Reason)
-	case orchd.ToolGateResultKindLock:
-		lock, err := ruling.AsLock()
-		if err != nil {
-			return blockedCall(policy.NoRuling)
-		}
-		return rewrittenCall(inputFields, lock.Command, lock.LockWaitMs)
-	default:
-		return blockedCall(policy.NoRuling)
+	case orchd.ToolGateResultRefuse:
+		return blockedCall(result.Reason)
+	case orchd.ToolGateResultLock:
+		return rewrittenCall(inputFields, result.Command, result.LockWaitMs)
 	}
+	return blockedCall(policy.NoRuling)
 }
 
 // toolEvent reads a tool event's tool name and its raw argsKey field.

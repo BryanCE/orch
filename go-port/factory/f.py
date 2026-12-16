@@ -1010,10 +1010,10 @@ def checkout_line():
     return f"checkout at its last full check ({base['at']}, commit {base['commit']}): {len(base['findings'])} findings" + (f" ({parts})" if parts else " (bun check passes)")
 
 
-def asking_agents():
-    """The orch agents that wait for an answer."""
+def agents_in(state):
+    """The orch agents in state: asking, working."""
     listed = subprocess.run(["orch", "status"], capture_output=True, text=True).stdout.splitlines()
-    return [line.split()[2] for line in listed if " asking " in line and len(line.split()) > 2]
+    return [line.split()[2] for line in listed if f" {state} " in line and len(line.split()) > 2]
 
 
 def open_refusals(history):
@@ -1029,10 +1029,12 @@ def open_refusals(history):
 def next_actions():
     """The next actions, in the fixed order: an agent that asks, a refused landing, the open cause with the lowest bar."""
     history = events()
-    actions = [f"answer agent {name}: orch questions" for name in asking_agents()]
+    actions = [f"answer agent {name}: orch questions" for name in agents_in("asking")]
     actions += [f"fix the refused landing of {entry['cause']}: {entry.get('reason', '')}" for entry in open_refusals(history)]
     bars = sorted((row["landed"], row["id"]) for row in progress(history, {}) if row["landed"] < 100)
-    actions += [f"design the next exact tasks of {name} ({percent}%), the lowest bar" for percent, name in bars[:1]]
+    subject = re.search(r"^subject: (\S+)", (REPO / "go-port/todo.md").read_text(), re.M)
+    covered = {subject.group(1)} if subject and agents_in("working") else set()
+    actions += [f"design the next exact tasks of {name} ({percent}%), the lowest bar no agent works on" for percent, name in bars if name not in covered][:1]
     return actions
 
 
@@ -1478,7 +1480,7 @@ def run_verb(verb, rest):
     if verb == "status":
         print(status())
     elif verb == "next":
-        print("\n".join(next_actions()) or "nothing: every cause is done")
+        print("\n".join(next_actions()) or "nothing for the lead now: agents work, and the landing loop lands")
     elif verb == "prove":
         cause = cause_named(rest[0])
         passed = subprocess.run(["bash", "-c", cause["proof"]], cwd=REPO, capture_output=True).returncode == 0

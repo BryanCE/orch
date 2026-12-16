@@ -52,16 +52,21 @@ func initialPick(kind sinksKind, draft types.SettingValue) sinkPick {
 			pick.Values[id] = settingsroot.DisplayTree(carried)
 		}
 		if on := row.Get("on"); on != nil && on.Kind == schema.Array {
-			states := make([]string, 0, len(on.Items))
-			for _, state := range on.Items {
-				if state.Kind == schema.String {
-					states = append(states, state.Str)
-				}
-			}
-			pick.States[id] = states
+			pick.States[id] = stringItems(on)
 		}
 	}
 	return pick
+}
+
+// stringItems are the text items of an array, skipping any other kind.
+func stringItems(array *schema.Value) []string {
+	texts := make([]string, 0, len(array.Items))
+	for _, item := range array.Items {
+		if item.Kind == schema.String {
+			texts = append(texts, item.Str)
+		}
+	}
+	return texts
 }
 
 func firesOn(kind sinksKind, pick sinkPick, id string) []string {

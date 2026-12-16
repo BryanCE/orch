@@ -168,6 +168,30 @@ func pickModel(ctx context.Context, session *Session, models concreteModelSet, r
 	return askChoice(ctx, session, choices, nil, notes)
 }
 
+// compactingHarnesses are the offered harnesses that take a compaction point.
+func compactingHarnesses(listed []composition.HarnessOffer) []types.AdapterId {
+	harnesses := []types.AdapterId{}
+	for _, offer := range listed {
+		if offer.Compaction {
+			harnesses = append(harnesses, offer.Id)
+		}
+	}
+	return harnesses
+}
+
+// parseTokens reads a typed token count; empty text is no count.
+func parseTokens(typed string) (*float64, error) {
+	trimmed := js.Trim(typed)
+	if trimmed == "" {
+		return nil, nil
+	}
+	number, err := strconv.ParseFloat(trimmed, 64)
+	if err != nil {
+		return nil, err
+	}
+	return &number, nil
+}
+
 // editCompaction picks a harness that takes a compaction point, one of its models, then the token
 // count. An empty count drops the pair, so that model launches on the harness's own default.
 func editCompaction(ctx context.Context, session *Session, offers composition.HarnessOffers, editing types.EditingState) error {
@@ -181,12 +205,7 @@ func editCompaction(ctx context.Context, session *Session, offers composition.Ha
 	if err != nil {
 		return err
 	}
-	harnesses := []types.AdapterId{}
-	for _, offer := range listed {
-		if offer.Compaction {
-			harnesses = append(harnesses, offer.Id)
-		}
-	}
+	harnesses := compactingHarnesses(listed)
 	if len(harnesses) == 0 {
 		cancelWith(session, editing, "no enabled harness takes a compaction point")
 		return nil
@@ -228,13 +247,9 @@ func editCompaction(ctx context.Context, session *Session, offers composition.Ha
 		CancelEdit(session, editing, orchd.Optional[string]{})
 		return nil
 	}
-	var tokens *float64
-	if trimmed := js.Trim(typed.Value); trimmed != "" {
-		number, err := strconv.ParseFloat(trimmed, 64)
-		if err != nil {
-			return err
-		}
-		tokens = &number
+	tokens, err := parseTokens(typed.Value)
+	if err != nil {
+		return err
 	}
 	return commitAndFlush(ctx, session, editing, types.CompactionValueOf(withPair(table, *id, *model, tokens)))
 }

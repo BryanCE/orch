@@ -14,6 +14,16 @@ type recordedSocket struct {
 func (s *recordedSocket) Write(text string) bool { s.written.WriteString(text); return true }
 func (s *recordedSocket) End()                   { s.ended = true }
 
+// testRouting is the routing orchd serves, built as StartRpcServer builds it.
+func testRouting(t *testing.T) envelopeRouting {
+	t.Helper()
+	routing, err := envelopeRoutingOf(orchd.Routes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return routing
+}
+
 func readEnvelope(t *testing.T, read func([]byte) error, chunk []byte) {
 	t.Helper()
 	if err := read(chunk); err != nil {
@@ -23,7 +33,7 @@ func readEnvelope(t *testing.T, read func([]byte) error, chunk []byte) {
 
 func TestEnvelopeReaderPassesBareLinesThrough(t *testing.T) {
 	var lines []string
-	read := EnvelopeReader(&recordedSocket{}, envelopeOptions{OnLine: func(line string) { lines = append(lines, line) }})
+	read := EnvelopeReader(&recordedSocket{}, envelopeOptions{Routing: testRouting(t), OnLine: func(line string) { lines = append(lines, line) }})
 	readEnvelope(t, read, []byte(`{"id":1,"method":"daemon-status"}`+"\n"+`{"id":2,`))
 	readEnvelope(t, read, []byte(`"method":"status"}`+"\n"))
 	if len(lines) != 2 || lines[1] != `{"id":2,"method":"status"}` {
@@ -35,6 +45,7 @@ func TestEnvelopeReaderTurnsARestCallIntoARequestLine(t *testing.T) {
 	var lines []string
 	var exchanges int
 	read := EnvelopeReader(&recordedSocket{}, envelopeOptions{
+		Routing:    testRouting(t),
 		OnExchange: func(httpExchange) { exchanges++ },
 		OnLine:     func(line string) { lines = append(lines, line) },
 	})
@@ -46,7 +57,7 @@ func TestEnvelopeReaderTurnsARestCallIntoARequestLine(t *testing.T) {
 
 func TestEnvelopeReaderRefusesWhatItCannotRoute(t *testing.T) {
 	socket := &recordedSocket{}
-	read := EnvelopeReader(socket, envelopeOptions{OnLine: func(string) { t.Fatal("a refused call was dispatched") }})
+	read := EnvelopeReader(socket, envelopeOptions{Routing: testRouting(t), OnLine: func(string) { t.Fatal("a refused call was dispatched") }})
 	readEnvelope(t, read, []byte("GET /nowhere HTTP/1.1\r\n"))
 	if !strings.HasPrefix(socket.written.String(), "HTTP/1.1 404 Not Found") || !socket.ended {
 		t.Fatalf("written %q ended %v", socket.written.String(), socket.ended)
@@ -56,7 +67,7 @@ func TestEnvelopeReaderRefusesWhatItCannotRoute(t *testing.T) {
 func TestEnvelopeReaderRefusesAMissingBearer(t *testing.T) {
 	socket := &recordedSocket{}
 	token := "secret"
-	read := EnvelopeReader(socket, envelopeOptions{Token: orchd.Some(token), OnLine: func(string) { t.Fatal("an unauthorized call was dispatched") }})
+	read := EnvelopeReader(socket, envelopeOptions{Routing: testRouting(t), Token: orchd.Some(token), OnLine: func(string) { t.Fatal("an unauthorized call was dispatched") }})
 	readEnvelope(t, read, []byte("GET /agents HTTP/1.1\r\n\r\n"))
 	if !strings.HasPrefix(socket.written.String(), "HTTP/1.1 401 Unauthorized") {
 		t.Fatalf("written %q", socket.written.String())

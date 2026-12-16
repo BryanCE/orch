@@ -101,19 +101,22 @@ type SessionConnection interface {
 // TerminalRelaunch starts the agent's terminal program argv on a fresh session.
 type TerminalRelaunch func(ctx context.Context, argv []string) error
 
-// TerminalSession is one agent's session on a harness server.
-type TerminalSession interface {
-	Argv() []string
-	Env() map[string]string
-	SessionId() string
-	Open(ctx context.Context, events SessionLinkEvents, relaunch TerminalRelaunch) (HeldSession, error)
-	Release()
+// TerminalSession is one agent's session on a harness server: the terminal program that attaches to it
+// and the env it runs with, the session id, Open that drives the session (relaunch moves the terminal
+// program to a fresh one), and Release that gives the borrowed server back.
+type TerminalSession struct {
+	Argv      []string
+	Env       map[string]string
+	SessionId string
+	Open      func(ctx context.Context, events SessionLinkEvents, relaunch TerminalRelaunch) (HeldSession, error)
+	Release   func()
 }
 
-// TerminalAttachRole attaches a harness terminal program to a held session.
-type TerminalAttachRole interface {
-	ClientEnv() map[string]string
-	Attach(ctx context.Context, opts BackendSpawnOpts, env map[string]string, open SessionOpen, context SessionOpenContext) (TerminalSession, error)
+// TerminalAttachRole attaches a harness terminal program to a held session: ClientEnv is the variables a
+// client of the harness's server needs, Attach opens a session and gives the program that attaches to it.
+type TerminalAttachRole struct {
+	ClientEnv func() map[string]string
+	Attach    func(ctx context.Context, opts BackendSpawnOpts, env map[string]string, open SessionOpen, context SessionOpenContext) (*TerminalSession, error)
 }
 
 // PreparedTerminal describes a terminal agent's session, opened before its terminal program starts: the
@@ -143,5 +146,5 @@ type HeldSessionDriver interface {
 	SharesSessions() bool
 	Reopens(ctx context.Context, pipes PipesProvider, settings OrchSettings) (bool, error)
 	Probe(ctx context.Context, context SessionOpenContext) (DriverIdentity, error)
-	Terminal() TerminalAttachRole
+	Terminal() *TerminalAttachRole
 }

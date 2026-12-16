@@ -53,7 +53,7 @@ func (f *farSide) Stdin() io.Writer      { return f.stdinW }
 func (f *farSide) Stdout() io.Reader     { return f.stdoutR }
 func (f *farSide) Stderr() io.Reader     { return f.stderrR }
 func (f *farSide) Exited() <-chan *int64 { return f.exit }
-func (f *farSide) Kill()                 { f.stop(nil) }
+func (f *farSide) Kill() error           { f.stop(nil); return nil }
 
 // stop ends the process once, with its exit code, or nil for a signal.
 func (f *farSide) stop(code *int64) {

@@ -26,7 +26,7 @@ func (p *linkParityProcess) Stdin() io.Writer      { return &p.stdin }
 func (p *linkParityProcess) Stdout() io.Reader     { return p.stdout }
 func (p *linkParityProcess) Stderr() io.Reader     { return p.stderr }
 func (p *linkParityProcess) Exited() <-chan *int64 { return p.exited }
-func (p *linkParityProcess) Kill()                 {}
+func (p *linkParityProcess) Kill() error           { return nil }
 
 func TestHostLinkGreetingRefusalParity(t *testing.T) {
 	calls := parity.Calls(t, "scripts/parity/hosts/link.ts")

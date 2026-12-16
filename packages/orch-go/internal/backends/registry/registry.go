@@ -13,6 +13,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/herdr"
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/orca"
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/tmux"
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -128,18 +129,23 @@ func NewRegistryOf(backends ...Backend) *Registry {
 // NewRegistry composes herdr, headless, tmux, orca and held, in that order. getenv reads the environment,
 // now is the clock and random supplies random values. records is what orchd keeps about its agents: headless records its agents through
 // it. ptys is the PTYs orchd holds, headlessExit runs when a headless child exits, and observeToolExec is
-// told of every attempt to run a plexer CLI. Every function is required.
-func NewRegistry(ctx context.Context, getenv func(string) string, now func() time.Time, random func() float64, records *types.AgentRecords, ptys types.HeldPtysByPid, headlessExit func(), observeToolExec func(types.ToolExecRecord)) *Registry {
+// told of every attempt to run a plexer CLI. logger takes what a headless child's exit and the HUD report. Every function is required.
+func NewRegistry(ctx context.Context, getenv func(string) string, now func() time.Time, random func() float64, records *types.AgentRecords, ptys types.HeldPtysByPid, headlessExit func(), observeToolExec func(types.ToolExecRecord), logger types.Logger) *Registry {
 	herdrBackend := herdr.NewHerdrBackend(ctx, getenv, now, observeToolExec)
 	orcaBackend := orca.NewOrcaBackend(getenv, now, observeToolExec)
 	r := NewRegistryOf(
 		WrapPlaced(herdrBackend),
-		WrapHeadless(headless.NewHeadlessBackend(records, headlessExit)),
+		WrapHeadless(headless.NewHeadlessBackend(records, func(exitErr error) {
+			if exitErr != nil {
+				logger.Debug("headless.child-exited", orchlog.Err(exitErr))
+			}
+			headlessExit()
+		})),
 		WrapPlaced(tmux.NewTmuxBackend(getenv, now, observeToolExec)),
 		WrapPlaced(orcaBackend),
 		WrapPlaced(held.NewHeldBackend(ptys)),
 	)
-	r.huds = paneHudProviders(herdr.NewHerdrHud(now, random, observeToolExec), orca.NewOrcaHud(orcaBackend))
+	r.huds = paneHudProviders(herdr.NewHerdrHud(now, random, observeToolExec, logger), orca.NewOrcaHud(orcaBackend))
 	r.observe = observeToolExec
 	r.notifier = herdrBackend.Notifier()
 	return r

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/headless"
+	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -50,7 +51,7 @@ func ids(all []Backend) []string {
 }
 
 func TestNewRegistryOwnsTheHerdrNotifier(t *testing.T) {
-	r := NewRegistry(context.Background(), func(string) string { return "" }, time.Now, func() float64 { return 0.5 }, nil, nil, func() {}, func(types.ToolExecRecord) {})
+	r := NewRegistry(context.Background(), func(string) string { return "" }, time.Now, func() float64 { return 0.5 }, nil, nil, func() {}, func(types.ToolExecRecord) {}, logtest.Discard{})
 	for _, notifier := range r.Notifiers() {
 		if notifier.Id() == "herdr" {
 			return
@@ -122,7 +123,7 @@ func TestResolveBackend(t *testing.T) {
 func TestResolveBackendFallsBackToHeadless(t *testing.T) {
 	r := NewRegistryOf(
 		WrapPlaced(fakeBackend{id: "alpha", available: false, group: true}),
-		WrapHeadless(headless.NewHeadlessBackend(nil, func() {})),
+		WrapHeadless(headless.NewHeadlessBackend(nil, func(error) {})),
 	)
 	chosen, err := r.ResolveBackend(context.Background(), ResolveBackendOptions{})
 	if err != nil || chosen.ID() != types.BackendIdHeadless {

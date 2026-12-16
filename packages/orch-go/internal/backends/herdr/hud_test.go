@@ -5,12 +5,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 func TestNewHerdrHud(t *testing.T) {
 	t.Setenv("HERDR_ENV", "1")
-	hud := NewHerdrHud(time.Now, func() float64 { return 0.5 }, func(types.ToolExecRecord) {})
+	hud := NewHerdrHud(time.Now, func() float64 { return 0.5 }, func(types.ToolExecRecord) {}, logtest.Discard{})
 	if hud == nil || hud.cli.executor == nil || hud.state == nil {
 		t.Fatalf("NewHerdrHud = %#v", hud)
 	}

@@ -13,6 +13,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
 	client "github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/notify"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
@@ -59,11 +60,12 @@ type HerdrHud struct {
 	request     socketRequest
 	state       *hudState
 	random      func() float64
+	logger      types.Logger
 }
 
 // createHerdrHud builds the Herdr pane HUD provider over a herdr CLI, the process environment, a clock,
 // the request that reaches herdr's socket, and a random source.
-func createHerdrHud(cli HerdrCLI, environment shared.PlexerEnv, now func() time.Time, request socketRequest, random func() float64) *HerdrHud {
+func createHerdrHud(cli HerdrCLI, environment shared.PlexerEnv, now func() time.Time, request socketRequest, random func() float64, logger types.Logger) *HerdrHud {
 	return &HerdrHud{
 		HudPaneRoleSet: backends.HudPaneRoles(types.BackendIdHerdr),
 		cli:            cli,
@@ -72,12 +74,13 @@ func createHerdrHud(cli HerdrCLI, environment shared.PlexerEnv, now func() time.
 		request:        request,
 		state:          &hudState{metadataSeq: now().UnixMilli() * 1000},
 		random:         random,
+		logger:         logger,
 	}
 }
 
 // NewHerdrHud builds the HUD over the real herdr binary and this process's environment, timed by now,
 // with observe told of every attempt to run herdr.
-func NewHerdrHud(now func() time.Time, random func() float64, observe func(types.ToolExecRecord)) *HerdrHud {
+func NewHerdrHud(now func() time.Time, random func() float64, observe func(types.ToolExecRecord), logger types.Logger) *HerdrHud {
 	environment := shared.PlexerEnv{}
 	for _, entry := range os.Environ() {
 		if name, value, ok := strings.Cut(entry, "="); ok {
@@ -87,7 +90,7 @@ func NewHerdrHud(now func() time.Time, random func() float64, observe func(types
 	request := func(ctx context.Context, socket string, payload json.RawMessage, timeoutMs int64) (string, error) {
 		return client.RequestJsonLine(ctx, client.SocketPath(socket), payload, timeoutMs)
 	}
-	return createHerdrHud(CreateHerdrCli(context.Background(), run.Exec, now, observe), environment, now, request, random)
+	return createHerdrHud(CreateHerdrCli(context.Background(), run.Exec, now, observe), environment, now, request, random, logger)
 }
 
 // CreatePaneStatusReporter builds a reporter that sends changed status metadata to the current Herdr pane.
@@ -190,10 +193,13 @@ func (h *HerdrHud) sendMetadata(ctx context.Context, socket, paneID, status stri
 	}
 	encoded, err := orchjson.Stringify(payload, false)
 	if err != nil {
+		h.logger.Warn("hud.metadata-encode-failed", orchlog.Err(err))
 		return
 	}
 	go func() {
-		_, _ = h.request(ctx, socket, json.RawMessage(encoded), int64(backends.PlexerHudSocketMs))
+		if _, err := h.request(ctx, socket, json.RawMessage(encoded), int64(backends.PlexerHudSocketMs)); err != nil {
+			h.logger.Debug("hud.metadata-send-failed", orchlog.Err(err))
+		}
 	}()
 }
 

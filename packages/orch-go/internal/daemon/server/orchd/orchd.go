@@ -354,7 +354,7 @@ func StartDaemon(ctx context.Context, reg *settings.Registry, asMain bool, exit 
 	book := presence.NewBook(db, directory, liveness, func(err error) {
 		daemonServices.Logger.Error("history.append-failed", orchlog.Text("error", err.Error()))
 	})
-	backends := registry.NewRegistry(ctx, os.Getenv, clock, mathrand.Float64, book.Records(), held, processEnded, observeToolExec)
+	backends := registry.NewRegistry(ctx, os.Getenv, clock, mathrand.Float64, book.Records(), held, processEnded, observeToolExec, daemonServices.Logger)
 
 	wake := server.CreateWakeSignal()
 	state = &server.DaemonState{

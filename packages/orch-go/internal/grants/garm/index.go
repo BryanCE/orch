@@ -27,7 +27,7 @@ import (
 const garmOff types.SignerKind = "off"
 
 // Garm is garm as orch reaches it: its calls, and garm's own off-or-signer state. It is every grant
-// layer method but Signer, which Layer adds once the held signer is known.
+// layer method but Signer, which layer adds once the held signer is known.
 type Garm interface {
 	Signing(ctx context.Context) (*types.GrantSigning, error)
 	Pending(ctx context.Context) ([]orchd.GrantRequest, error)
@@ -471,28 +471,28 @@ func HeldSigner(ctx context.Context, garm Garm, chosenGarm bool, binary string) 
 	return &types.GrantSigner{Kind: signing.Kind, KeyName: signing.KeyName, Key: *signing.Key}, nil
 }
 
-// Layer is garm's grants while it holds signer: garm answers every call, and the signer is the
+// layer is garm's grants while it holds signer: garm answers every call, and the signer is the
 // one that approves grants.
-type Layer struct {
+type layer struct {
 	Garm
 	signer types.GrantSigner
 }
 
-var _ types.GrantLayerGuard = Layer{}
+var _ types.GrantLayerGuard = layer{}
 
 // GarmLayer returns garm's grants while it holds signer.
-func GarmLayer(garm Garm, signer types.GrantSigner) Layer {
-	return Layer{Garm: garm, signer: signer}
+func GarmLayer(garm Garm, signer types.GrantSigner) layer {
+	return layer{Garm: garm, signer: signer}
 }
 
 // Signing is the held signer, which approves grants.
-func (l Layer) Signing(context.Context) (*types.GrantSigning, error) {
+func (l layer) Signing(context.Context) (*types.GrantSigning, error) {
 	key := l.signer.Key
 	return &types.GrantSigning{Kind: l.signer.Kind, KeyName: l.signer.KeyName, Key: &key}, nil
 }
 
 // Signer is the held signer.
-func (l Layer) Signer(context.Context) (*types.GrantSigner, error) {
+func (l layer) Signer(context.Context) (*types.GrantSigner, error) {
 	signer := l.signer
 	return &signer, nil
 }

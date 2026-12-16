@@ -781,26 +781,27 @@ func (s *Store) refreshHub(ctx context.Context, facts *fleetFacts, agentID strin
 
 // refreshSatellites re-reads every fact one agent has in a satellite table, and the location.
 func (s *Store) refreshSatellites(ctx context.Context, facts *fleetFacts, agentID string) error {
-	if err := s.refreshLeaseFact(ctx, facts, agentID); err != nil {
+	if err := s.refreshLeaseFact(ctx, facts, types.AgentId(agentID)); err != nil {
 		return err
 	}
-	if err := s.refreshLocationFact(ctx, facts, agentID); err != nil {
+	if err := s.refreshLocationFact(ctx, facts, types.AgentId(agentID)); err != nil {
 		return err
 	}
-	if err := s.refreshAxisFacts(ctx, facts, agentID); err != nil {
+	if err := s.refreshAxisFacts(ctx, facts, types.AgentId(agentID)); err != nil {
 		return err
 	}
-	if err := s.refreshTuningFact(ctx, facts, agentID); err != nil {
+	if err := s.refreshTuningFact(ctx, facts, types.AgentId(agentID)); err != nil {
 		return err
 	}
-	if err := s.refreshFormFact(ctx, facts, agentID); err != nil {
+	if err := s.refreshFormFact(ctx, facts, types.AgentId(agentID)); err != nil {
 		return err
 	}
-	return s.refreshEndingFact(ctx, facts, agentID)
+	return s.refreshEndingFact(ctx, facts, types.AgentId(agentID))
 }
 
 // refreshLeaseFact re-reads the open lease holder of one agent.
-func (s *Store) refreshLeaseFact(ctx context.Context, facts *fleetFacts, agentID string) error {
+func (s *Store) refreshLeaseFact(ctx context.Context, facts *fleetFacts, agent types.AgentId) error {
+	agentID := string(agent)
 	holder, found, err := queryRow(ctx, s.db, stmt("SELECT "+AgentLeasesColumns+" FROM "+AgentLeasesTable+" WHERE agent_id = ? AND until IS NULL", agentID), ScanAgentLeases)
 	if err != nil {
 		return err
@@ -814,7 +815,8 @@ func (s *Store) refreshLeaseFact(ctx context.Context, facts *fleetFacts, agentID
 }
 
 // refreshLocationFact re-reads the location of one agent.
-func (s *Store) refreshLocationFact(ctx context.Context, facts *fleetFacts, agentID string) error {
+func (s *Store) refreshLocationFact(ctx context.Context, facts *fleetFacts, agent types.AgentId) error {
+	agentID := string(agent)
 	locations, err := s.readLocations(ctx, &agentID)
 	if err != nil {
 		return err
@@ -828,7 +830,8 @@ func (s *Store) refreshLocationFact(ctx context.Context, facts *fleetFacts, agen
 }
 
 // refreshAxisFacts re-reads every environment axis value of one agent.
-func (s *Store) refreshAxisFacts(ctx context.Context, facts *fleetFacts, agentID string) error {
+func (s *Store) refreshAxisFacts(ctx context.Context, facts *fleetFacts, agent types.AgentId) error {
+	agentID := string(agent)
 	for _, axis := range environmentAxes {
 		value, found, err := axis.one(ctx, s, agentID)
 		if err != nil {
@@ -844,7 +847,8 @@ func (s *Store) refreshAxisFacts(ctx context.Context, facts *fleetFacts, agentID
 }
 
 // refreshTuningFact re-reads the open tuning of one agent.
-func (s *Store) refreshTuningFact(ctx context.Context, facts *fleetFacts, agentID string) error {
+func (s *Store) refreshTuningFact(ctx context.Context, facts *fleetFacts, agent types.AgentId) error {
+	agentID := string(agent)
 	tuning, found, err := queryRow(ctx, s.db, stmt("SELECT "+AgentTuningsColumns+" FROM "+AgentTuningsTable+" WHERE agent_id = ? AND until IS NULL", agentID), ScanAgentTunings)
 	if err != nil {
 		return err
@@ -858,7 +862,8 @@ func (s *Store) refreshTuningFact(ctx context.Context, facts *fleetFacts, agentI
 }
 
 // refreshFormFact re-reads the open form of one agent.
-func (s *Store) refreshFormFact(ctx context.Context, facts *fleetFacts, agentID string) error {
+func (s *Store) refreshFormFact(ctx context.Context, facts *fleetFacts, agent types.AgentId) error {
+	agentID := string(agent)
 	form, found, err := queryRow(ctx, s.db, stmt("SELECT "+AgentFormsColumns+" FROM "+AgentFormsTable+" WHERE agent_id = ? AND until IS NULL", agentID), ScanAgentForms)
 	if err != nil {
 		return err
@@ -872,7 +877,8 @@ func (s *Store) refreshFormFact(ctx context.Context, facts *fleetFacts, agentID 
 }
 
 // refreshEndingFact re-reads the ending of one agent.
-func (s *Store) refreshEndingFact(ctx context.Context, facts *fleetFacts, agentID string) error {
+func (s *Store) refreshEndingFact(ctx context.Context, facts *fleetFacts, agent types.AgentId) error {
+	agentID := string(agent)
 	ending, found, err := queryRow(ctx, s.db, stmt("SELECT "+AgentEndingsColumns+" FROM "+AgentEndingsTable+" WHERE agent_id = ?", agentID), ScanAgentEndings)
 	if err != nil {
 		return err

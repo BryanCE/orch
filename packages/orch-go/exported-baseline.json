@@ -22,7 +22,6 @@
   "internal/commands/status 44",
   "internal/commands/verbs 33",
   "internal/control 2",
-  "internal/control/links 9",
   "internal/daemon/client 15",
   "internal/daemon/client/clienttest 13",
   "internal/daemon/server 83",

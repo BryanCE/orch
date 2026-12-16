@@ -178,6 +178,8 @@ func fileProblem(layers SettingsLayers) (orchd.Optional[string], error) {
 		scope = held
 	case *types.ProjectSettingsScope:
 		scope = *held
+	case types.GlobalSettingsScope, *types.GlobalSettingsScope, types.ViewSettingsScope, *types.ViewSettingsScope:
+		return orchd.Optional[string]{}, nil
 	default:
 		return orchd.Optional[string]{}, nil
 	}

@@ -15,12 +15,12 @@ import (
 )
 
 // deliverTaskResult sends a settled task's result to its enqueuer, not its runner.
-func deliverTaskResult(ctx context.Context, wake *wakeSignal, db *store.Store, install *types.GlobalSettings, taskID string, at time.Time, logger types.Logger) error {
-	task, err := db.TaskByID(ctx, taskID)
+func deliverTaskResult(ctx context.Context, wake *wakeSignal, db *store.Store, install *types.GlobalSettings, taskID types.TaskId, at time.Time, logger types.Logger) error {
+	task, err := db.TaskByID(ctx, string(taskID))
 	if err != nil || task == nil {
 		return err
 	}
-	attempts, err := db.AttemptsOf(ctx, taskID)
+	attempts, err := db.AttemptsOf(ctx, string(taskID))
 	if err != nil {
 		return err
 	}

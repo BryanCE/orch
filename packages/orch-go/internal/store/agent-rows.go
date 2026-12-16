@@ -572,17 +572,20 @@ type sessionRegistration struct {
 // MarshalJSON writes the registration as the wire carries it: the identity's own keys, whether it was
 // repointed, and the same identity again under agent.
 func (r sessionRegistration) MarshalJSON() ([]byte, error) {
-	type identity struct {
-		ID    types.AgentId `json:"id"`
-		Label string        `json:"label"`
-		Kind  string        `json:"kind"`
+	id, err := json.Marshal(r.ID)
+	if err != nil {
+		return nil, err
 	}
-	agent := identity{ID: r.ID, Label: r.Label, Kind: sessionAgentKind}
-	return json.Marshal(struct {
-		identity
-		Repointed bool     `json:"repointed"`
-		Agent     identity `json:"agent"`
-	}{identity: agent, Repointed: r.Repointed, Agent: agent})
+	label, err := json.Marshal(r.Label)
+	if err != nil {
+		return nil, err
+	}
+	kind, err := json.Marshal(sessionAgentKind)
+	if err != nil {
+		return nil, err
+	}
+	identity := fmt.Sprintf(`"id":%s,"label":%s,"kind":%s`, id, label, kind)
+	return fmt.Appendf(nil, `{%s,"repointed":%t,"agent":{%s}}`, identity, r.Repointed, identity), nil
 }
 
 // recordPlexer records the plexer a registering session observed, and the version of it on this host. The

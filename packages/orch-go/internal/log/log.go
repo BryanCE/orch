@@ -80,17 +80,17 @@ type boundIDs struct {
 	agentID       string
 }
 
-// Logger writes leveled records to the log file, stamped with the ids it is bound to.
-type Logger struct {
+// logger writes leveled records to the log file, stamped with the ids it is bound to.
+type logger struct {
 	options   types.LoggerOptions
 	bound     boundIDs
 	threshold int
 	pid       int
 }
 
-// CreateLogger creates a Logger that appends records without interrupting the operation on a write failure.
-func CreateLogger(options types.LoggerOptions) *Logger {
-	return &Logger{options: options, threshold: severity(options.Level), pid: os.Getpid()}
+// CreateLogger creates a logger that appends records without interrupting the operation on a write failure.
+func CreateLogger(options types.LoggerOptions) *logger {
+	return &logger{options: options, threshold: severity(options.Level), pid: os.Getpid()}
 }
 
 func severity(level types.LogLevel) int {
@@ -101,28 +101,28 @@ func severity(level types.LogLevel) int {
 	}
 	return -1
 }
-func (l *Logger) SetLevel(level types.LogLevel) { l.threshold = severity(level) }
-func (l *Logger) Error(event string, fields ...types.LogField) {
+func (l *logger) SetLevel(level types.LogLevel) { l.threshold = severity(level) }
+func (l *logger) Error(event string, fields ...types.LogField) {
 	l.write(types.LogLevelError, event, fields)
 }
-func (l *Logger) Warn(event string, fields ...types.LogField) {
+func (l *logger) Warn(event string, fields ...types.LogField) {
 	l.write(types.LogLevelWarn, event, fields)
 }
-func (l *Logger) Info(event string, fields ...types.LogField) {
+func (l *logger) Info(event string, fields ...types.LogField) {
 	l.write(types.LogLevelInfo, event, fields)
 }
-func (l *Logger) Debug(event string, fields ...types.LogField) {
+func (l *logger) Debug(event string, fields ...types.LogField) {
 	l.write(types.LogLevelDebug, event, fields)
 }
-func (l *Logger) Trace(event string, fields ...types.LogField) {
+func (l *logger) Trace(event string, fields ...types.LogField) {
 	l.write(types.LogLevelTrace, event, fields)
 }
-func (l *Logger) ForCorrelation(id string) types.Logger {
+func (l *logger) ForCorrelation(id string) types.Logger {
 	next := *l
 	next.bound.correlationID = id
 	return &next
 }
-func (l *Logger) ForAgent(id string) types.Logger { next := *l; next.bound.agentID = id; return &next }
+func (l *logger) ForAgent(id string) types.Logger { next := *l; next.bound.agentID = id; return &next }
 
 // logRecord names the generated record, so the record embeds it and its fields are written flat.
 type logRecord = orchd.LogRecord
@@ -132,7 +132,7 @@ type logRecordJSON struct {
 	Fields map[string]json.RawMessage `json:"fields,omitempty"`
 }
 
-func (l *Logger) write(level types.LogLevel, event string, fields []types.LogField) {
+func (l *logger) write(level types.LogLevel, event string, fields []types.LogField) {
 	if severity(level) > l.threshold {
 		return
 	}

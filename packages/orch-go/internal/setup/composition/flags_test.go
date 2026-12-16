@@ -35,7 +35,7 @@ func setupFlagsOf(values []string) cli.ParsedFlags {
 	flags := cli.ParsedFlags{Switches: map[string]bool{}, Singles: map[string]string{}, Lists: map[string][]string{}}
 	for index := 0; index < len(values); index++ {
 		name := values[index]
-		if !setupValuedFlags[name] {
+		if !setupValuedFlag(name) {
 			flags.Switches[name] = true
 			continue
 		}
@@ -53,5 +53,11 @@ func setupFlagsOf(values []string) cli.ParsedFlags {
 	return flags
 }
 
-// setupValuedFlags names the flags that take the word after them as their value.
-var setupValuedFlags = map[string]bool{"--model": true, "--runtime": true, "--harness": true, "--plexer": true}
+// setupValuedFlag reports whether the flag takes the word after it as its value.
+func setupValuedFlag(name string) bool {
+	switch name {
+	case "--model", "--runtime", "--harness", "--plexer":
+		return true
+	}
+	return false
+}

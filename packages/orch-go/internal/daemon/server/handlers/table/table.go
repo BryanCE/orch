@@ -434,7 +434,7 @@ func fillPeerHandlers(typed *wire.Handlers, state *server.DaemonState) {
 	typed.EnvironmentLabels = func(ctx context.Context, params wire.EnvironmentLabelsParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.EnvironmentLabelsResult, error) {
 		var none wire.EnvironmentLabelsResult
 		var labels *orchd.PaneLabels
-		read := readActivePaneHud(ctx, state, params.Id).ReadLabels(func(applied orchd.PaneLabels) { labels = &applied })
+		read := state.Backends.ActivePaneHud(ctx, state.Records(), &params.Id).ReadLabels(func(applied orchd.PaneLabels) { labels = &applied })
 		select {
 		case <-read:
 		case <-ctx.Done():
@@ -544,7 +544,7 @@ func fillNotifyHandlers(typed *wire.Handlers, state *server.DaemonState) {
 		if err != nil {
 			return wire.NotifyResult{}, err
 		}
-		hud := readActivePaneHud(ctx, state, params.Key)
+		hud := state.Backends.ActivePaneHud(ctx, state.Records(), &params.Key)
 		if params.NewState == orchd.AgentStateAsking {
 			composed, err := notifyEvent(params, host, true)
 			if err != nil {
@@ -665,11 +665,6 @@ func fillGrantSettingsHandlers(typed *wire.Handlers, state *server.DaemonState) 
 		}
 		return wire.SettingsReloadResult{Ok: true}, nil
 	}
-}
-
-// readActivePaneHud reads the HUD of the pane the agent with the given key is active in.
-func readActivePaneHud(ctx context.Context, state *server.DaemonState, id string) types.PaneHud {
-	return state.Backends.ActivePaneHud(ctx, state.Records(), &id)
 }
 
 // makeOrchdPublisher returns the function that publishes an orchd event to the daemon's subscribers.

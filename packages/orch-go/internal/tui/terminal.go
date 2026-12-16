@@ -234,16 +234,6 @@ func csiName(params string, final byte) (Key, bool) {
 	return Key{}, false
 }
 
-// tildeKeys names the keys a CSI sequence ending in ~ stands for, by its first parameter.
-var tildeKeys = map[int]string{
-	1: "home", 7: "home",
-	2: "insert",
-	3: "delete",
-	4: "end", 8: "end",
-	5: "pageup",
-	6: "pagedown",
-}
-
 // tildeName is the key a CSI sequence ending in ~ with these parameters stands for.
 func tildeName(params string) (Key, bool) {
 	first, _, _ := strings.Cut(params, ";")
@@ -251,11 +241,30 @@ func tildeName(params string) (Key, bool) {
 	if err != nil {
 		return Key{}, false
 	}
-	name, ok := tildeKeys[number]
-	if !ok {
+	name := tildeKey(number)
+	if name == "" {
 		return Key{}, false
 	}
 	return Key{Name: name}, true
+}
+
+// tildeKey names the key a CSI sequence ending in ~ stands for, by its first parameter.
+func tildeKey(number int) string {
+	switch number {
+	case 1, 7:
+		return "home"
+	case 2:
+		return "insert"
+	case 3:
+		return "delete"
+	case 4, 8:
+		return "end"
+	case 5:
+		return "pageup"
+	case 6:
+		return "pagedown"
+	}
+	return ""
 }
 
 // ss3Key names the key a single-shift sequence stands for, as terminals in application mode send them.

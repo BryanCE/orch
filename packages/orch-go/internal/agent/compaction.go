@@ -1,7 +1,10 @@
 // Package agent contains agent-session helpers.
 package agent
 
-import "github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+)
 
 // Model identifies the current model.
 type Model struct {
@@ -11,7 +14,7 @@ type Model struct {
 
 // registerCompaction compacts once a turn ends at or past the configured point, which compactAt reads for
 // a harness and model.
-func registerCompaction(harness compactionHarness, agentID string, compactAt func(agentID, model string) orchd.Optional[float64]) {
+func registerCompaction(harness compactionHarness, agentID types.AgentId, compactAt func(agentID, model string) orchd.Optional[float64]) {
 	compacting := false
 	harness.onTurnEnd(func(ctx compactionContext) {
 		if compacting || !ctx.Compact() {
@@ -21,7 +24,7 @@ func registerCompaction(harness compactionHarness, agentID string, compactAt fun
 		if model == nil {
 			return
 		}
-		point := compactAt(agentID, model.Provider+"/"+model.ID)
+		point := compactAt(string(agentID), model.Provider+"/"+model.ID)
 		tokens := ctx.Tokens()
 		if !point.Set || !tokens.Set || tokens.Value < point.Value {
 			return

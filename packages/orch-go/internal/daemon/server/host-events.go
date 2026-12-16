@@ -192,7 +192,7 @@ func relayedEvent(ctx context.Context, db *store.Store, event orchd.NotifyEvent)
 	if err != nil {
 		return orchd.NotifyEvent{}, err
 	}
-	relay, ok := eventRelayers[kind]
+	relay, ok := eventRelayer(kind)
 	if !ok {
 		return orchd.NotifyEvent{}, fmt.Errorf("event kind %s is not relayed", kind)
 	}
@@ -204,14 +204,23 @@ type agentOwners struct {
 	spawnedBy, spawnedByLabel, holder string
 }
 
-// eventRelayers maps each kind of event to the function that relays it with the agent's owners.
-var eventRelayers = map[orchd.NotifyEventKind]func(orchd.NotifyEvent, agentOwners) (orchd.NotifyEvent, error){
-	orchd.NotifyEventKindTransition: relayTransitionEvent,
-	orchd.NotifyEventKindAsking:     relayAskingEvent,
-	orchd.NotifyEventKindMessage:    relayMessageEvent,
-	orchd.NotifyEventKindClosed:     relayClosedEvent,
-	orchd.NotifyEventKindHarness:    relayHarnessEvent,
-	orchd.NotifyEventKindTask:       relayTaskEvent,
+// eventRelayer is the function that relays a kind of event with the agent's owners.
+func eventRelayer(kind orchd.NotifyEventKind) (func(orchd.NotifyEvent, agentOwners) (orchd.NotifyEvent, error), bool) {
+	switch kind {
+	case orchd.NotifyEventKindTransition:
+		return relayTransitionEvent, true
+	case orchd.NotifyEventKindAsking:
+		return relayAskingEvent, true
+	case orchd.NotifyEventKindMessage:
+		return relayMessageEvent, true
+	case orchd.NotifyEventKindClosed:
+		return relayClosedEvent, true
+	case orchd.NotifyEventKindHarness:
+		return relayHarnessEvent, true
+	case orchd.NotifyEventKindTask:
+		return relayTaskEvent, true
+	}
+	return nil, false
 }
 
 func relayTransitionEvent(event orchd.NotifyEvent, owners agentOwners) (orchd.NotifyEvent, error) {
@@ -410,32 +419,41 @@ func eventFromRow(view orchd.AgentView, host types.LinkedHost, row *orchd.Status
 	return event, nil
 }
 
-// eventKeyReaders reads the agent key out of each kind of event.
-var eventKeyReaders = map[orchd.NotifyEventKind]func(orchd.NotifyEvent) (string, error){
-	orchd.NotifyEventKindTransition: func(event orchd.NotifyEvent) (string, error) {
-		value, err := event.AsTransition()
-		return value.Key, err
-	},
-	orchd.NotifyEventKindAsking: func(event orchd.NotifyEvent) (string, error) {
-		value, err := event.AsAsking()
-		return value.Key, err
-	},
-	orchd.NotifyEventKindMessage: func(event orchd.NotifyEvent) (string, error) {
-		value, err := event.AsMessage()
-		return value.Key, err
-	},
-	orchd.NotifyEventKindClosed: func(event orchd.NotifyEvent) (string, error) {
-		value, err := event.AsClosed()
-		return value.Key, err
-	},
-	orchd.NotifyEventKindHarness: func(event orchd.NotifyEvent) (string, error) {
-		value, err := event.AsHarness()
-		return value.Key, err
-	},
-	orchd.NotifyEventKindTask: func(event orchd.NotifyEvent) (string, error) {
-		value, err := event.AsTask()
-		return value.Key, err
-	},
+// eventKeyReader reads the agent key out of a kind of event.
+func eventKeyReader(kind orchd.NotifyEventKind) (func(orchd.NotifyEvent) (string, error), bool) {
+	switch kind {
+	case orchd.NotifyEventKindTransition:
+		return func(event orchd.NotifyEvent) (string, error) {
+			value, err := event.AsTransition()
+			return value.Key, err
+		}, true
+	case orchd.NotifyEventKindAsking:
+		return func(event orchd.NotifyEvent) (string, error) {
+			value, err := event.AsAsking()
+			return value.Key, err
+		}, true
+	case orchd.NotifyEventKindMessage:
+		return func(event orchd.NotifyEvent) (string, error) {
+			value, err := event.AsMessage()
+			return value.Key, err
+		}, true
+	case orchd.NotifyEventKindClosed:
+		return func(event orchd.NotifyEvent) (string, error) {
+			value, err := event.AsClosed()
+			return value.Key, err
+		}, true
+	case orchd.NotifyEventKindHarness:
+		return func(event orchd.NotifyEvent) (string, error) {
+			value, err := event.AsHarness()
+			return value.Key, err
+		}, true
+	case orchd.NotifyEventKindTask:
+		return func(event orchd.NotifyEvent) (string, error) {
+			value, err := event.AsTask()
+			return value.Key, err
+		}, true
+	}
+	return nil, false
 }
 
 func eventKey(event orchd.NotifyEvent) string {
@@ -443,7 +461,7 @@ func eventKey(event orchd.NotifyEvent) string {
 	if err != nil {
 		return ""
 	}
-	read, ok := eventKeyReaders[kind]
+	read, ok := eventKeyReader(kind)
 	if !ok {
 		return ""
 	}

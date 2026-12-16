@@ -324,8 +324,8 @@ func answerValue(answer client.RequestAnswer, err error) any {
 	if err != nil {
 		return map[string]string{"error": err.Error()}
 	}
-	value := map[string]any{"kind": string(answer.Kind())}
-	if result, ok := client.AnsweredResult(answer); ok {
+	value := map[string]any{"kind": string(answer.Held.Kind())}
+	if result, ok := client.AnsweredResult(answer.Held); ok {
 		value["result"] = result
 	}
 	return value
@@ -340,7 +340,7 @@ func TestRequestOutcomeAnswered(t *testing.T) {
 		t.Fatal(err)
 	}
 	var answered client.RequestAnswered
-	switch held := answer.(type) {
+	switch held := answer.Held.(type) {
 	case client.RequestAnswered:
 		answered = held
 	default:
@@ -360,7 +360,7 @@ func TestRequestOutcomeRefused(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	switch answer.(type) {
+	switch answer.Held.(type) {
 	case client.RequestRefused:
 	default:
 		t.Fatalf("requestOutcome returned %T, want RequestRefused", answer)
@@ -374,7 +374,7 @@ func TestRequestOutcomeUnreachable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	switch answer.(type) {
+	switch answer.Held.(type) {
 	case client.RequestUnreachable:
 	default:
 		t.Fatalf("requestOutcome returned %T, want RequestUnreachable", answer)

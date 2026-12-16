@@ -32,7 +32,7 @@ func credentialOf(caller *orchd.Caller) (orchd.Caller, error) {
 	return *caller, nil
 }
 
-func selfSpace(ctx context.Context, db *store.Store, caller orchd.Caller) (string, types.CallerKind, orchd.Optional[string], error) {
+func selfSpace(ctx context.Context, db *store.Store, caller orchd.Caller) (types.AgentId, types.CallerKind, orchd.Optional[string], error) {
 	self, err := selfid.SelfIdentityOf(ctx, db, caller)
 	if err != nil {
 		return "", "", orchd.Optional[string]{}, err
@@ -45,7 +45,7 @@ func selfSpace(ctx context.Context, db *store.Store, caller orchd.Caller) (strin
 		return "", kind, orchd.Optional[string]{}, nil
 	}
 	space, err := selfid.SpaceOfAgent(ctx, db, self.ID)
-	return self.ID, kind, space, err
+	return types.AgentId(self.ID), kind, space, err
 }
 
 // CallerCoordinate returns the plexer coordinate holding the caller's recorded place, or null for a caller in no place this plexer still lists.
@@ -54,7 +54,7 @@ func callerCoordinate(ctx context.Context, state *server.DaemonState, backend ty
 	if err != nil || id == "" {
 		return orchd.Optional[string]{}, err
 	}
-	view, err := state.Store.Get().AgentView(ctx, id)
+	view, err := state.Store.Get().AgentView(ctx, string(id))
 	if err != nil || view == nil || !view.Environment.Plexer.Set || string(backend.ID()) != view.Environment.Plexer.Value || !view.Environment.Handle.Set {
 		return orchd.Optional[string]{}, err
 	}
@@ -205,8 +205,8 @@ func paneHandlesInGroup(ctx context.Context, backend types.Backend[types.Backend
 }
 
 // ownsAgentView reports whether the caller holds an agent, or is an operator in the agent's space.
-func ownsAgentView(view orchd.AgentView, selfID string, selfKind types.CallerKind, selfSpace orchd.Optional[string]) bool {
-	return view.HeldBy.OrchId == selfID || (selfKind == orchd.CallerKindOperator && shared.SameSpace(view.Environment.Space, selfSpace))
+func ownsAgentView(view orchd.AgentView, selfID types.AgentId, selfKind types.CallerKind, selfSpace orchd.Optional[string]) bool {
+	return types.AgentId(view.HeldBy.OrchId) == selfID || (selfKind == orchd.CallerKindOperator && shared.SameSpace(view.Environment.Space, selfSpace))
 }
 
 func listTabs(ctx context.Context, state *server.DaemonState, backend types.Backend[types.BackendHandle], home types.GroupHomeRole[types.BackendHandle], caller orchd.Caller, all bool) (tabResult, error) {

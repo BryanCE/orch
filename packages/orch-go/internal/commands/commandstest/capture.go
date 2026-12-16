@@ -3,22 +3,17 @@
 package commandstest
 
 import (
-	"io"
 	"strings"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/output"
 )
 
 // Capture runs write with stdout redirected and returns what write sent to it. It is how a test reads
 // a command's output; pass the package's Stdout.
-func Capture(stdout redirectable, write func()) string {
+func Capture(stdout *output.Output, write func()) string {
 	var out strings.Builder
 	saved := stdout.Redirect(&out)
 	defer stdout.Redirect(saved)
 	write()
 	return out.String()
-}
-
-// redirectable is an output whose target a test can swap: Redirect sends later writes to to and
-// returns the target it had.
-type redirectable interface {
-	Redirect(to io.Writer) io.Writer
 }

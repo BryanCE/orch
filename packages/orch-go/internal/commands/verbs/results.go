@@ -165,6 +165,7 @@ func printResults(entries []resultEntry, asJSON bool) error {
 		switch lookup := entries[0].Lookup.(type) {
 		case types.MissingResultLookup:
 			return refusal.CommandRefusal{Message: lookup.Reason}
+		case types.FoundResultLookup:
 		}
 	}
 	if asJSON {

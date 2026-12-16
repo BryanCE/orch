@@ -15,7 +15,9 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-var pairHint = "The human pairs two " + policy.Term("orch") + "s from their own terminal with: orch orchs pair <orch> <orch>"
+func pairHint() string {
+	return "The human pairs two " + policy.Term("orch") + "s from their own terminal with: orch orchs pair <orch> <orch>"
+}
 
 // IsLeadingOrch is whether an agent is a harness session a human started: no spawner, or a raw terminal as its spawner.
 func IsLeadingOrch(ctx context.Context, s *store.Store, row types.AgentRow) (bool, error) {
@@ -68,7 +70,7 @@ func requirePaired(ctx context.Context, s *store.Store, from, target string) err
 	if view != nil {
 		name = view.Name
 	}
-	return fmt.Errorf("%s is not paired with you. %s", name, pairHint)
+	return fmt.Errorf("%s is not paired with you. %s", name, pairHint())
 }
 
 func leadingCallerID(ctx context.Context, s *store.Store, credential orchd.Caller) (string, error) {

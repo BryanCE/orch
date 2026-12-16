@@ -94,7 +94,7 @@ func writeSpawnedAgent(ctx context.Context, s *store.Store, input types.SpawnReg
 	if err != nil {
 		return "", err
 	}
-	if err := writeSpawnOrigin(ctx, s, agentID, spawnerID, input.Origin); err != nil {
+	if err := writeSpawnOrigin(ctx, s, types.AgentId(agentID), types.AgentId(spawnerID), input.Origin); err != nil {
 		return "", err
 	}
 	if err := s.SetForm(ctx, agentID, now, input.Form); err != nil {
@@ -159,10 +159,10 @@ func ensureSpawnPlexer(ctx context.Context, s *store.Store, input types.SpawnReg
 
 // writeSpawnOrigin records where the agent came from. Provenance is stated by a spawn another host asked for, and
 // inherited from a spawner that carries one, so the asking host's whole tree stays its own.
-func writeSpawnOrigin(ctx context.Context, s *store.Store, agentID string, spawnerID string, stated *types.AgentOrigin) error {
+func writeSpawnOrigin(ctx context.Context, s *store.Store, agentID types.AgentId, spawnerID types.AgentId, stated *types.AgentOrigin) error {
 	origin := stated
 	if origin == nil && spawnerID != "" {
-		inherited, err := s.OriginOf(ctx, spawnerID)
+		inherited, err := s.OriginOf(ctx, string(spawnerID))
 		if err != nil {
 			return err
 		}
@@ -171,7 +171,7 @@ func writeSpawnOrigin(ctx context.Context, s *store.Store, agentID string, spawn
 	if origin == nil {
 		return nil
 	}
-	return s.SetOrigin(ctx, agentID, *origin)
+	return s.SetOrigin(ctx, string(agentID), *origin)
 }
 
 // insertSpawnedAgentRow builds the common spawn row from the registration fields and writes it.
@@ -236,10 +236,10 @@ func writeEnvironment(ctx context.Context, s *store.Store, agent types.HereAgent
 	if err := writeRunPlace(ctx, s, agent, now, input); err != nil {
 		return err
 	}
-	if err := writeAgentSettings(ctx, s, agentID, now, input); err != nil {
+	if err := writeAgentSettings(ctx, s, types.AgentId(agentID), now, input); err != nil {
 		return err
 	}
-	if err := writeLaneAndExtension(ctx, s, agentID, now, input); err != nil {
+	if err := writeLaneAndExtension(ctx, s, types.AgentId(agentID), now, input); err != nil {
 		return err
 	}
 	if input.Worktree != nil {
@@ -266,35 +266,35 @@ func writeRunPlace(ctx context.Context, s *store.Store, agent types.HereAgent, n
 }
 
 // writeAgentSettings writes the space the agent is in, its tuning, its read-only policy and whether it is a worker.
-func writeAgentSettings(ctx context.Context, s *store.Store, agentID string, now int64, input types.SpawnRegistration) error {
+func writeAgentSettings(ctx context.Context, s *store.Store, agentID types.AgentId, now int64, input types.SpawnRegistration) error {
 	if input.Space != "" {
-		if err := s.SetSpace(ctx, agentID, now, input.Space); err != nil {
+		if err := s.SetSpace(ctx, string(agentID), now, input.Space); err != nil {
 			return err
 		}
 	}
-	if err := s.SetTuning(ctx, agentID, now, types.TuningValues{Model: input.Model, Thinking: thinkingOf(input.Thinking)}); err != nil {
+	if err := s.SetTuning(ctx, string(agentID), now, types.TuningValues{Model: input.Model, Thinking: thinkingOf(input.Thinking)}); err != nil {
 		return err
 	}
 	if input.ReadOnly != nil {
-		if err := s.SetReadOnly(ctx, agentID, now, policy.ReadOnly(*input.ReadOnly)); err != nil {
+		if err := s.SetReadOnly(ctx, string(agentID), now, policy.ReadOnly(*input.ReadOnly)); err != nil {
 			return err
 		}
 	}
 	if input.Worker {
-		return s.SetWorker(ctx, agentID, now)
+		return s.SetWorker(ctx, string(agentID), now)
 	}
 	return nil
 }
 
 // writeLaneAndExtension writes the lane and the extension the agent was launched with, where a spawn states them.
-func writeLaneAndExtension(ctx context.Context, s *store.Store, agentID string, now int64, input types.SpawnRegistration) error {
+func writeLaneAndExtension(ctx context.Context, s *store.Store, agentID types.AgentId, now int64, input types.SpawnRegistration) error {
 	if input.Lane.Set {
-		if err := s.SetLane(ctx, agentID, now, string(input.Lane.Value)); err != nil {
+		if err := s.SetLane(ctx, string(agentID), now, string(input.Lane.Value)); err != nil {
 			return err
 		}
 	}
 	if input.Extension.Set {
-		return s.SetExtension(ctx, agentID, now, input.Extension.Value)
+		return s.SetExtension(ctx, string(agentID), now, input.Extension.Value)
 	}
 	return nil
 }

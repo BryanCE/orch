@@ -148,7 +148,7 @@ func ClaimTask(ctx context.Context, s *store.Store, now time.Time, id, agentID, 
 	if err != nil || !fits {
 		return false, err
 	}
-	eligible, err := checkClaimScope(ctx, s, task, agent, id)
+	eligible, err := checkClaimScope(ctx, s, task, agent, types.TaskId(id))
 	if err != nil || !eligible {
 		return false, err
 	}
@@ -163,8 +163,8 @@ func ClaimTask(ctx context.Context, s *store.Store, now time.Time, id, agentID, 
 }
 
 // checkClaimScope reports whether the agent may claim task id, where a failed task also counts its scope.
-func checkClaimScope(ctx context.Context, s *store.Store, task orchd.Task, agent types.AgentId, id string) (bool, error) {
-	eligible, err := inOpenScope(ctx, s, agent, id)
+func checkClaimScope(ctx context.Context, s *store.Store, task orchd.Task, agent types.AgentId, id types.TaskId) (bool, error) {
+	eligible, err := inOpenScope(ctx, s, agent, string(id))
 	if err != nil || eligible {
 		return eligible, err
 	}

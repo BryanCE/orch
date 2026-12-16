@@ -42,7 +42,7 @@ func TestRegistryParity(t *testing.T) {
 				t.Fatal(err)
 			}
 			var guard types.Guard = composed
-			if agentGuardCalls[call.Fn] {
+			if isAgentGuardCall(call.Fn) {
 				guard, err = registry.GuardFor(ctx, orchDir, db, settings, "agent-without-origin", func() time.Time { return time.UnixMilli(100) }, getenv, nil, "", "linux", "amd64", runner)
 				if err != nil {
 					t.Fatal(err)
@@ -53,12 +53,13 @@ func TestRegistryParity(t *testing.T) {
 	}
 }
 
-// agentGuardCalls are the parity calls that run against a guard for an agent with no origin.
-var agentGuardCalls = map[string]bool{
-	"guardFor.signing": true,
-	"guardFor.signer":  true,
-	"guardFor.pending": true,
-	"guardFor.approve": true,
+// isAgentGuardCall reports whether a parity call runs against a guard for an agent with no origin.
+func isAgentGuardCall(fn string) bool {
+	switch fn {
+	case "guardFor.signing", "guardFor.signer", "guardFor.pending", "guardFor.approve":
+		return true
+	}
+	return false
 }
 
 // checkRegistryCall runs one parity call's guard method and compares its result with the TypeScript one.

@@ -197,7 +197,8 @@ func (d *daemonLink) dial(ctx context.Context, closeCh <-chan struct{}) {
 		endpoints = endpointSource()
 	}
 	for _, endpoint := range endpoints {
-		link, err := d.openEndpointLink(ctx, endpoint, closeCh, openLink)
+		var link client.JsonLineLink
+		err := openEndpointLink(ctx, endpoint, d.endpointHandlers(closeCh, &link), openLink, &link)
 		if err != nil || link == nil {
 			continue
 		}
@@ -227,10 +228,9 @@ func (d *daemonLink) dial(ctx context.Context, closeCh <-chan struct{}) {
 	d.scheduleReconnect(ctx, closeCh)
 }
 
-// openEndpointLink opens a line link to one endpoint. Its close handler reports a disconnect only while the link is still current.
-func (d *daemonLink) openEndpointLink(ctx context.Context, endpoint client.Endpoint, closeCh <-chan struct{}, openLink func(context.Context, client.Endpoint, client.LineHandlers) (client.JsonLineLink, error)) (client.JsonLineLink, error) {
-	var link client.JsonLineLink
-	handlers := client.LineHandlers{
+// endpointHandlers builds the line handlers for one link. Its close handler reports a disconnect only while the link is still current.
+func (d *daemonLink) endpointHandlers(closeCh <-chan struct{}, link *client.JsonLineLink) client.LineHandlers {
+	return client.LineHandlers{
 		OnLine: func(line wire.Line) {
 			select {
 			case d.lines <- line:
@@ -242,23 +242,27 @@ func (d *daemonLink) openEndpointLink(ctx context.Context, endpoint client.Endpo
 				d.logger.Debug("daemon-link.close-failed", orchlog.Err(closeErr))
 			}
 			d.mu.Lock()
-			current := d.link == link
+			current := d.link == *link
 			d.mu.Unlock()
 			if current {
 				d.disconnected()
 			}
 		},
 	}
+}
+
+// openEndpointLink opens a line link to one endpoint and stores it in link.
+func openEndpointLink(ctx context.Context, endpoint client.Endpoint, handlers client.LineHandlers, openLink func(context.Context, client.Endpoint, client.LineHandlers) (client.JsonLineLink, error), link *client.JsonLineLink) error {
 	if openLink != nil {
 		var err error
-		link, err = openLink(ctx, endpoint, handlers)
-		return link, err
+		*link, err = openLink(ctx, endpoint, handlers)
+		return err
 	}
 	opened, err := client.OpenJsonLineLink(ctx, endpoint, handlers)
 	if err == nil {
-		link = opened
+		*link = opened
 	}
-	return link, err
+	return err
 }
 
 func (d *daemonLink) scheduleReconnect(ctx context.Context, closeCh <-chan struct{}) {

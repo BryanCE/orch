@@ -128,7 +128,7 @@ func statusSpeaksForTask(status *statusStamp, task orchd.Task) bool {
 	return attempt != nil && status.DispatchId.Value == attempt.DispatchId
 }
 
-func buildTaskHeader(ctx context.Context, state *DaemonState, view *orchd.AgentView, options types.WorkOptions, runnerID *string) (string, error) {
+func buildTaskHeader(ctx context.Context, state *DaemonState, view *orchd.AgentView, options types.WorkOptions, runnerID *types.AgentId) (string, error) {
 	db := storeOf(state)
 	spawnerRepliable, err := spawnerCanReply(ctx, state, view)
 	if err != nil {
@@ -163,10 +163,10 @@ func spawnerCanReply(ctx context.Context, state *DaemonState, view *orchd.AgentV
 }
 
 // applyWorkerRules sets the worker rules from the settings of the project the runner works in.
-func applyWorkerRules(ctx context.Context, state *DaemonState, options types.WorkOptions, runnerID *string, headerContext *types.WorkerHeaderContext) error {
+func applyWorkerRules(ctx context.Context, state *DaemonState, options types.WorkOptions, runnerID *types.AgentId, headerContext *types.WorkerHeaderContext) error {
 	var directory orchd.Optional[string]
 	if runnerID != nil {
-		found, err := AgentProjectDirectory(ctx, state, *runnerID)
+		found, err := AgentProjectDirectory(ctx, state, string(*runnerID))
 		if err != nil {
 			return err
 		}
@@ -212,8 +212,8 @@ func applyViewEnvironment(view *orchd.AgentView, headerContext *types.WorkerHead
 }
 
 // applyStoredReadOnly copies the stored read-only flag of the runner into the header.
-func applyStoredReadOnly(ctx context.Context, db *store.Store, runnerID string, headerContext *types.WorkerHeaderContext) error {
-	stored, err := storedHeaderContext(ctx, runnerID, db)
+func applyStoredReadOnly(ctx context.Context, db *store.Store, runnerID types.AgentId, headerContext *types.WorkerHeaderContext) error {
+	stored, err := storedHeaderContext(ctx, string(runnerID), db)
 	if err != nil {
 		return err
 	}
@@ -231,15 +231,17 @@ type taskDispatch struct {
 func prepareTaskDispatch(ctx context.Context, state *DaemonState, options types.WorkOptions, entry orchd.PresenceEntry, task orchd.Task) (taskDispatch, error) {
 	// The key is the identity; everything else about the agent is COMPOSED from
 	// the tables that own each fact, never decoded out of the address.
-	var runnerID *string
+	var runnerID *types.AgentId
 	if attempt := currentAttempt(task); attempt != nil {
-		runnerID = &attempt.AgentId
+		id := types.AgentId(attempt.AgentId)
+		runnerID = &id
 	} else if shared.IsAgentId(entry.Key) {
-		runnerID = &entry.Key
+		id := types.AgentId(entry.Key)
+		runnerID = &id
 	}
 	var view *orchd.AgentView
 	if runnerID != nil {
-		found, err := storeOf(state).AgentView(ctx, *runnerID)
+		found, err := storeOf(state).AgentView(ctx, string(*runnerID))
 		if err != nil {
 			return taskDispatch{}, err
 		}
@@ -262,7 +264,7 @@ func prepareTaskDispatch(ctx context.Context, state *DaemonState, options types.
 	correlated := options.Logger.ForCorrelation(dispatchID)
 	log := correlated
 	if runnerID != nil {
-		log = correlated.ForAgent(*runnerID)
+		log = correlated.ForAgent(string(*runnerID))
 	}
 	return taskDispatch{prompt: prompt, dispatchID: dispatchID, log: log}, nil
 }
@@ -438,6 +440,9 @@ func settleReportedStatus(ctx context.Context, state *DaemonState, install types
 			failure = status.LastError.Value
 		}
 		return settleError(ctx, state, install, task, failure, agent, emit, logger)
+	case orchd.AgentStateIdle, orchd.AgentStateWorking, orchd.AgentStateWaiting, orchd.AgentStateBlocked,
+		orchd.AgentStateAsking, orchd.AgentStateAborted, orchd.AgentStateExited, orchd.AgentStateUnknown:
+		return nil
 	}
 	return nil
 }
@@ -453,7 +458,7 @@ func settleDoneTask(ctx context.Context, state *DaemonState, install types.Globa
 		}
 		result = encoded
 	}
-	settled, err := settleAndReport(ctx, state.Wake, db, install, task.Id, logger, state.Clock, func() (orchd.Task, error) {
+	settled, err := settleAndReport(ctx, state.Wake, db, install, types.TaskId(task.Id), logger, state.Clock, func() (orchd.Task, error) {
 		return queue.RecordTaskDone(ctx, db, state.Clock(), task.Id, result)
 	})
 	if err != nil {
@@ -532,7 +537,7 @@ func reaskEvent(ctx context.Context, db *store.Store, question store.PendingQues
 	return &asked, nil
 }
 
-func settleAndReport(ctx context.Context, wake *wakeSignal, db *store.Store, install types.GlobalSettings, taskID string, logger types.Logger, clock func() time.Time, record func() (orchd.Task, error)) (orchd.Task, error) {
+func settleAndReport(ctx context.Context, wake *wakeSignal, db *store.Store, install types.GlobalSettings, taskID types.TaskId, logger types.Logger, clock func() time.Time, record func() (orchd.Task, error)) (orchd.Task, error) {
 	settled, err := record()
 	if err != nil {
 		return orchd.Task{}, err
@@ -545,7 +550,7 @@ func settleAndReport(ctx context.Context, wake *wakeSignal, db *store.Store, ins
 
 func settleError(ctx context.Context, state *DaemonState, install types.GlobalSettings, task orchd.Task, failure string, entry orchd.PresenceEntry, emit emitter, logger types.Logger) error {
 	db := storeOf(state)
-	settled, err := settleAndReport(ctx, state.Wake, db, install, task.Id, logger, state.Clock, func() (orchd.Task, error) {
+	settled, err := settleAndReport(ctx, state.Wake, db, install, types.TaskId(task.Id), logger, state.Clock, func() (orchd.Task, error) {
 		return queue.RecordTaskFailure(ctx, db, state.Clock(), task.Id, failure)
 	})
 	if err != nil {

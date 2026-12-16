@@ -87,23 +87,32 @@ func targetPlaceFor(ctx context.Context, db *store.Store, key string, listed tar
 	}
 }
 
-// findRegisteredBackend returns the backend registered under id; nil when id is unset or unknown.
-func findRegisteredBackend(backends *registry.Registry, id orchd.Optional[string]) registry.Backend {
+// registeredBackend holds the backend registered under an id; it is empty when the id is unset or unknown.
+type registeredBackend struct {
+	backend registry.Backend
+}
+
+func (held registeredBackend) found() bool {
+	return held.backend != nil
+}
+
+// findRegisteredBackend looks up the backend registered under id.
+func findRegisteredBackend(backends *registry.Registry, id orchd.Optional[string]) registeredBackend {
 	if !id.Set {
-		return nil
+		return registeredBackend{}
 	}
 	if registered, known := backends.GetBackend(types.BackendId(id.Value)); known {
-		return registered
+		return registeredBackend{backend: registered}
 	}
-	return nil
+	return registeredBackend{}
 }
 
 // readListedPaneState reports whether the backend's inventory lists the pane; nil when the backend cannot say.
-func readListedPaneState(ctx context.Context, backend registry.Backend, handle orchd.Optional[string]) *bool {
-	if !handle.Set || backend == nil {
+func readListedPaneState(ctx context.Context, backend registeredBackend, handle orchd.Optional[string]) *bool {
+	if !handle.Set || !backend.found() {
 		return nil
 	}
-	targets, has, listErr := backend.Inventory(ctx)
+	targets, has, listErr := backend.backend.Inventory(ctx)
 	if !has || listErr != nil {
 		return nil
 	}
@@ -125,7 +134,7 @@ func closeTargetAt(ctx context.Context, backends *registry.Registry, address, na
 	}
 	here := place.Host.Id == local.Id
 	backend := findRegisteredBackend(backends, place.BackendID)
-	if here && backend == nil {
+	if here && !backend.found() {
 		warn(address, place.BackendID)
 	}
 	paneState := readListedPaneState(ctx, backend, place.Handle)
@@ -226,11 +235,11 @@ func namedCloseTargets(ctx context.Context, backends *registry.Registry, db *sto
 }
 
 // checkPlaceOnBackend reports whether a named target's place is known: a backend with an inventory must list the pane, or the entity must carry one.
-func checkPlaceOnBackend(ctx context.Context, backend registry.Backend, handleSet, paneSet bool) bool {
-	if backend == nil || !handleSet {
+func checkPlaceOnBackend(ctx context.Context, backend registeredBackend, handleSet, paneSet bool) bool {
+	if !backend.found() || !handleSet {
 		return false
 	}
-	_, hasInventory, _ := backend.Inventory(ctx)
+	_, hasInventory, _ := backend.backend.Inventory(ctx)
 	return !hasInventory || paneSet
 }
 

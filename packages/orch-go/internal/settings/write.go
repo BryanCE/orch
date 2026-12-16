@@ -180,6 +180,8 @@ func writeProjectScopeOf(scope types.SettingsScope) (types.ProjectSettingsScope,
 		if value != nil {
 			return *value, true
 		}
+	case types.GlobalSettingsScope, types.ViewSettingsScope:
+		return types.ProjectSettingsScope{}, false
 	}
 	return types.ProjectSettingsScope{}, false
 }

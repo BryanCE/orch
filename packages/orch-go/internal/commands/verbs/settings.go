@@ -176,6 +176,7 @@ func projectScopeOf(manager types.SettingsManager) (types.ProjectSettingsScope, 
 		return scope, true
 	case *types.ProjectSettingsScope:
 		return *scope, true
+	case types.GlobalSettingsScope, types.ViewSettingsScope:
 	}
 	return types.ProjectSettingsScope{}, false
 }

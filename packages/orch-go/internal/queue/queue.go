@@ -121,13 +121,13 @@ func selectedScope(ctx context.Context, s *store.Store, enqueuedBy types.AgentId
 		return types.TaskScope{}, err
 	}
 	if selection.AgentId != "" {
-		return agentScopeFor(ctx, s, enqueuedBy, selection.AgentId)
+		return agentScopeFor(ctx, s, enqueuedBy, types.AgentId(selection.AgentId))
 	}
 	if selection.PackId != "" {
-		return packScopeFor(ctx, s, *enqueuer, selection.PackId)
+		return packScopeFor(ctx, s, *enqueuer, types.AgentId(selection.PackId))
 	}
 	if selection.SpaceId != "" {
-		return spaceScopeFor(ctx, s, enqueuedBy, selection.SpaceId)
+		return spaceScopeFor(ctx, s, enqueuedBy, spaceID(selection.SpaceId))
 	}
 	return types.TaskScope{ScopePackId: orchd.Some(enqueuer.RootAgentID)}, nil
 }
@@ -146,40 +146,43 @@ func requireSingleScope(selection types.TaskScopeSelection) error {
 	return nil
 }
 
+// spaceID names a space a task is scoped to.
+type spaceID string
+
 // agentScopeFor returns an agent scope when the enqueuer is that agent or holds its lease.
-func agentScopeFor(ctx context.Context, s *store.Store, enqueuedBy types.AgentId, agentID string) (types.TaskScope, error) {
-	lease, err := s.CurrentLease(ctx, agentID)
+func agentScopeFor(ctx context.Context, s *store.Store, enqueuedBy types.AgentId, agentID types.AgentId) (types.TaskScope, error) {
+	lease, err := s.CurrentLease(ctx, string(agentID))
 	if err != nil {
 		return types.TaskScope{}, err
 	}
-	if agentID != string(enqueuedBy) && (lease == nil || lease.OrchID != string(enqueuedBy)) {
+	if agentID != enqueuedBy && (lease == nil || lease.OrchID != string(enqueuedBy)) {
 		return types.TaskScope{}, fmt.Errorf("Agent-scoped enqueue requires the lease for %s", agentID)
 	}
-	return types.TaskScope{ScopeAgentId: orchd.Some(agentID)}, nil
+	return types.TaskScope{ScopeAgentId: orchd.Some(string(agentID))}, nil
 }
 
 // packScopeFor returns a pack scope when the enqueuer holds a live agent in that pack.
-func packScopeFor(ctx context.Context, s *store.Store, enqueuer types.AgentRow, packID string) (types.TaskScope, error) {
+func packScopeFor(ctx context.Context, s *store.Store, enqueuer types.AgentRow, packID types.AgentId) (types.TaskScope, error) {
 	packs, err := packsOpenTo(ctx, s, enqueuer)
 	if err != nil {
 		return types.TaskScope{}, err
 	}
-	if _, ok := packs[packID]; !ok {
+	if _, ok := packs[string(packID)]; !ok {
 		return types.TaskScope{}, fmt.Errorf("Pack-scoped enqueue requires holding a live agent in pack %s", packID)
 	}
-	return types.TaskScope{ScopePackId: orchd.Some(packID)}, nil
+	return types.TaskScope{ScopePackId: orchd.Some(string(packID))}, nil
 }
 
 // spaceScopeFor returns a space scope when the enqueuer is in that space.
-func spaceScopeFor(ctx context.Context, s *store.Store, enqueuedBy types.AgentId, spaceID string) (types.TaskScope, error) {
-	space, err := spaceOf(ctx, s, enqueuedBy)
+func spaceScopeFor(ctx context.Context, s *store.Store, enqueuedBy types.AgentId, space spaceID) (types.TaskScope, error) {
+	current, err := spaceOf(ctx, s, enqueuedBy)
 	if err != nil {
 		return types.TaskScope{}, err
 	}
-	if space == nil || *space != spaceID {
-		return types.TaskScope{}, fmt.Errorf("Space-scoped enqueue requires the enqueuer to be in space %s", spaceID)
+	if current == nil || *current != string(space) {
+		return types.TaskScope{}, fmt.Errorf("Space-scoped enqueue requires the enqueuer to be in space %s", space)
 	}
-	return types.TaskScope{ScopeSpaceId: orchd.Some(spaceID)}, nil
+	return types.TaskScope{ScopeSpaceId: orchd.Some(string(space))}, nil
 }
 
 func requirePackRight(ctx context.Context, s *store.Store, packID, byAgentID types.AgentId) error {

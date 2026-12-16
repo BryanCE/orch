@@ -160,7 +160,7 @@ func detachAgent(ctx context.Context, liveness *processplace.Liveness, db *store
 		return wire.DetachResult{Id: row.ID, Name: displayName(row), Released: false}, nil
 	}
 	if lease.OrchID != orchID {
-		if err := assertNotHeldByLiveForeignOrch(ctx, liveness, db, row, lease.OrchID, orchID, opts); err != nil {
+		if err := assertNotHeldByLiveForeignOrch(ctx, liveness, db, row, lease.OrchID, string(orchID), opts); err != nil {
 			return wire.DetachResult{}, err
 		}
 		// Closed as "expired", not "released": no caller held it to release.
@@ -178,7 +178,7 @@ func detachAgent(ctx context.Context, liveness *processplace.Liveness, db *store
 // adoptAgent adopts an unleased agent, one whose holder is no longer alive, or - with --steal - one a
 // live orch still holds. C5: this writes lease rows and nothing else, so the agent is not reset, not
 // re-attached, and loses no context.
-func adoptAgent(ctx context.Context, liveness *processplace.Liveness, db *store.Store, target, orchID string, opts types.LeaseOptions) (adoptedAgent, error) {
+func adoptAgent(ctx context.Context, liveness *processplace.Liveness, db *store.Store, target string, orchID types.AgentId, opts types.LeaseOptions) (adoptedAgent, error) {
 	now := opts.Now
 	row, err := resolveTarget(ctx, db, target)
 	if err != nil {
@@ -187,7 +187,7 @@ func adoptAgent(ctx context.Context, liveness *processplace.Liveness, db *store.
 	if row.Ending != nil {
 		return adoptedAgent{}, fmt.Errorf("%s has ended and cannot be adopted.", displayName(row))
 	}
-	if row.ID == orchID {
+	if row.ID == string(orchID) {
 		return adoptedAgent{}, fmt.Errorf("Cannot adopt the calling orch agent %s.", displayName(row))
 	}
 	if !row.SpawnedBy.Set {
@@ -197,15 +197,15 @@ func adoptAgent(ctx context.Context, liveness *processplace.Liveness, db *store.
 	if err != nil {
 		return adoptedAgent{}, err
 	}
-	if lease != nil && lease.OrchID == orchID {
+	if lease != nil && lease.OrchID == string(orchID) {
 		return adoptedAgent{Id: row.ID, Name: displayName(row), Adopted: false}, nil
 	}
 	if lease != nil {
-		if err := assertNotHeldByLiveForeignOrch(ctx, liveness, db, row, lease.OrchID, orchID, opts); err != nil {
+		if err := assertNotHeldByLiveForeignOrch(ctx, liveness, db, row, lease.OrchID, string(orchID), opts); err != nil {
 			return adoptedAgent{}, err
 		}
 	}
-	if _, err := db.AdoptLease(ctx, row.ID, orchID, now); err != nil {
+	if _, err := db.AdoptLease(ctx, row.ID, string(orchID), now); err != nil {
 		return adoptedAgent{}, err
 	}
 	return adoptedAgent{Id: row.ID, Name: displayName(row), Adopted: true}, nil
@@ -220,11 +220,11 @@ func renameTarget(ctx context.Context, liveness *processplace.Liveness, db *stor
 		return orchd.LeaseResult{}, err
 	}
 	if callerID == "" || row.ID != callerID {
-		if err := assertRenameAllowed(ctx, liveness, db, row, callerID); err != nil {
+		if err := assertRenameAllowed(ctx, liveness, db, row, types.AgentId(callerID)); err != nil {
 			return orchd.LeaseResult{}, err
 		}
 	}
-	if err := assertNameFreeFor(ctx, db, book, row.ID, name); err != nil {
+	if err := assertNameFreeFor(ctx, db, book, types.AgentId(row.ID), name); err != nil {
 		return orchd.LeaseResult{}, err
 	}
 	renamed, err := db.RenameAgent(ctx, row.ID, name)
@@ -238,16 +238,16 @@ func renameTarget(ctx context.Context, liveness *processplace.Liveness, db *stor
 }
 
 // assertRenameAllowed refuses renaming another agent whose lease a live foreign orch holds.
-func assertRenameAllowed(ctx context.Context, liveness *processplace.Liveness, db *store.Store, row types.AgentRow, callerID string) error {
+func assertRenameAllowed(ctx context.Context, liveness *processplace.Liveness, db *store.Store, row types.AgentRow, callerID types.AgentId) error {
 	lease, err := db.CurrentLease(ctx, row.ID)
 	if err != nil || lease == nil {
 		return err
 	}
-	return assertNotHeldByLiveForeignOrch(ctx, liveness, db, row, lease.OrchID, callerID, types.LeaseOptions{})
+	return assertNotHeldByLiveForeignOrch(ctx, liveness, db, row, lease.OrchID, string(callerID), types.LeaseOptions{})
 }
 
 // assertNameFreeFor refuses a name a live agent in the same space as agentID holds.
-func assertNameFreeFor(ctx context.Context, db *store.Store, book *presence.Book, agentID string, name string) error {
+func assertNameFreeFor(ctx context.Context, db *store.Store, book *presence.Book, agentID types.AgentId, name string) error {
 	views, err := db.AgentViews(ctx)
 	if err != nil {
 		return err
@@ -267,7 +267,7 @@ func assertNameFreeFor(ctx context.Context, db *store.Store, book *presence.Book
 		entry := entry
 		held[key] = &entry
 	}
-	view, err := db.AgentView(ctx, agentID)
+	view, err := db.AgentView(ctx, string(agentID))
 	if err != nil {
 		return err
 	}
@@ -430,9 +430,9 @@ func Adopt(ctx context.Context, state *server.DaemonState, params wire.AdoptPara
 	}
 	var results []adoptedAgent
 	if params.All.Set && params.All.Value {
-		results, err = adoptAllOrphans(ctx, state, orchID)
+		results, err = adoptAllOrphans(ctx, state, types.AgentId(orchID))
 	} else {
-		results, err = adoptNamedTargets(ctx, state, params, orchID)
+		results, err = adoptNamedTargets(ctx, state, params, types.AgentId(orchID))
 	}
 	if err != nil {
 		return wire.AdoptResult{}, err
@@ -441,7 +441,7 @@ func Adopt(ctx context.Context, state *server.DaemonState, params wire.AdoptPara
 }
 
 // adoptNamedTargets adopts each agent the request names.
-func adoptNamedTargets(ctx context.Context, state *server.DaemonState, params wire.AdoptParams, orchID string) ([]adoptedAgent, error) {
+func adoptNamedTargets(ctx context.Context, state *server.DaemonState, params wire.AdoptParams, orchID types.AgentId) ([]adoptedAgent, error) {
 	if len(params.Targets) == 0 {
 		return nil, errors.New("adopt names its targets or asks for --all")
 	}
@@ -457,7 +457,7 @@ func adoptNamedTargets(ctx context.Context, state *server.DaemonState, params wi
 }
 
 // adoptAllOrphans adopts every live orphan other than the adopting orch itself.
-func adoptAllOrphans(ctx context.Context, state *server.DaemonState, orchID string) ([]adoptedAgent, error) {
+func adoptAllOrphans(ctx context.Context, state *server.DaemonState, orchID types.AgentId) ([]adoptedAgent, error) {
 	db := state.Store.Get()
 	live, err := db.LiveAgents(ctx)
 	if err != nil {
@@ -465,7 +465,7 @@ func adoptAllOrphans(ctx context.Context, state *server.DaemonState, orchID stri
 	}
 	results := []adoptedAgent{}
 	for _, row := range live {
-		if row.ID == orchID {
+		if row.ID == string(orchID) {
 			continue
 		}
 		orphan, err := authority.IsOrphan(ctx, state.Liveness, db, row)

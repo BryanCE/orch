@@ -36,6 +36,8 @@ func ProjectDirectoryOf(manager types.SettingsManager) *string {
 		return &scope.Directory
 	case types.ViewSettingsScope:
 		return &scope.Directory
+	case types.GlobalSettingsScope:
+		return nil
 	default:
 		return nil
 	}

@@ -46,10 +46,16 @@ var controlCharacter = regexp.MustCompile(`[\x00-\x1f\x7f]`)
 
 var leadingNonLetters = regexp.MustCompile(`^[^a-z]+`)
 
-var zoomFlags = map[types.BackendZoomMode]string{
-	orchd.ZoomModeOn:     "--on",
-	orchd.ZoomModeOff:    "--off",
-	orchd.ZoomModeToggle: "--toggle",
+func zoomFlag(mode types.BackendZoomMode) string {
+	switch mode {
+	case orchd.ZoomModeOn:
+		return "--on"
+	case orchd.ZoomModeOff:
+		return "--off"
+	case orchd.ZoomModeToggle:
+		return "--toggle"
+	}
+	return ""
 }
 
 // environmentStamp is what a pane in this plexer composes, as the agent inside it reads it: it has labels and names the blocked event.
@@ -60,7 +66,7 @@ func environmentStamp() map[string]*string {
 
 // reportGoneHandle marks a handle gone when herdr reports one of its gone codes.
 func reportGoneHandle(handle herdrHandle, deliver func() error) error {
-	return backends.GoneHandle[*herdrCommandError](deliver, string(handle), "herdr", goneHandleCodes, func(err *herdrCommandError) orchd.Optional[string] { return err.Code })
+	return backends.GoneHandle[*herdrCommandError](deliver, string(handle), "herdr", goneHandleCodes(), func(err *herdrCommandError) orchd.Optional[string] { return err.Code })
 }
 
 // paneWorkspace is the workspace holding one pane, or absent when herdr no longer lists it.
@@ -250,7 +256,7 @@ func (r herdrAgentInput) Shell() types.ShellDialect { return types.ShellDialectP
 // Submit runs the text in the pane. A gone pane is reported as gone.
 func (r herdrAgentInput) Submit(ctx context.Context, handle herdrHandle, text string) error {
 	return reportGoneHandle(handle, func() error {
-		return r.herdr.cli.ack([]string{"pane", "run", string(handle), text}, nil, inputRetry())
+		return r.herdr.cli.ack([]string{"pane", "run", string(handle), text}, inputRetry())
 	})
 }
 
@@ -258,13 +264,13 @@ func (r herdrAgentInput) Submit(ctx context.Context, handle herdrHandle, text st
 func (r herdrAgentInput) SendKeys(ctx context.Context, handle herdrHandle, keys []string) error {
 	args := append([]string{"pane", "send-keys", string(handle)}, keys...)
 	return reportGoneHandle(handle, func() error {
-		return r.herdr.cli.ack(args, nil, inputRetry())
+		return r.herdr.cli.ack(args, inputRetry())
 	})
 }
 
 // Focus focuses the pane's agent.
 func (r herdrAgentInput) Focus(ctx context.Context, handle herdrHandle) error {
-	return r.herdr.cli.ack([]string{"agent", "focus", string(handle)}, nil, nil)
+	return r.herdr.cli.ack([]string{"agent", "focus", string(handle)}, nil)
 }
 
 // herdrForeground reads the processes a pane runs.
@@ -341,7 +347,7 @@ func (r herdrPlacement) Open(ctx context.Context, request types.PlacementRequest
 
 // Close closes the pane.
 func (r herdrPlacement) Close(ctx context.Context, handle herdrHandle) error {
-	return r.herdr.cli.ack([]string{"pane", "close", string(handle)}, nil, nil)
+	return r.herdr.cli.ack([]string{"pane", "close", string(handle)}, nil)
 }
 
 // herdrCommandPlacement opens a pane that runs a command. herdr opens no pane with a command of its own,
@@ -363,7 +369,7 @@ func (r herdrCommandPlacement) Open(ctx context.Context, request types.CommandPl
 		}
 		handle = placed.Handle
 	}
-	err := r.herdr.cli.ack([]string{"pane", "run", string(handle), "exec " + util.ShellLine(request.Command)}, nil, inputRetry())
+	err := r.herdr.cli.ack([]string{"pane", "run", string(handle), "exec " + util.ShellLine(request.Command)}, inputRetry())
 	if err != nil {
 		if !adopted {
 			if closeErr := r.herdr.placement().Close(ctx, handle); closeErr != nil {
@@ -414,7 +420,7 @@ type herdrZoom struct{ herdr *herdrBackend }
 
 // SetZoom applies the zoom mode to the pane.
 func (r herdrZoom) SetZoom(ctx context.Context, handle herdrHandle, mode types.BackendZoomMode) error {
-	return r.herdr.cli.ack([]string{"pane", "zoom", string(handle), zoomFlags[mode]}, nil, nil)
+	return r.herdr.cli.ack([]string{"pane", "zoom", string(handle), zoomFlag(mode)}, nil)
 }
 
 // herdrLabel sets a pane's label.
@@ -422,7 +428,7 @@ type herdrLabel struct{ herdr *herdrBackend }
 
 // SetLabel renames the pane.
 func (r herdrLabel) SetLabel(ctx context.Context, handle herdrHandle, name string) error {
-	return r.herdr.cli.ack([]string{"pane", "rename", string(handle), name}, nil, nil)
+	return r.herdr.cli.ack([]string{"pane", "rename", string(handle), name}, nil)
 }
 
 // herdrAgentNaming renames the agent in a pane.
@@ -430,7 +436,7 @@ type herdrAgentNaming struct{ herdr *herdrBackend }
 
 // RenameAgent renames the agent herdr shows for the pane.
 func (r herdrAgentNaming) RenameAgent(ctx context.Context, handle herdrHandle, name string) error {
-	return r.herdr.cli.ack([]string{"agent", "rename", string(handle), name}, nil, nil)
+	return r.herdr.cli.ack([]string{"agent", "rename", string(handle), name}, nil)
 }
 
 // herdrGroupHome inventories and changes herdr tabs, which are the groups here.
@@ -463,17 +469,17 @@ func (r herdrGroupHome) Create(ctx context.Context, request types.CreateGroupReq
 
 // Rename renames the tab.
 func (r herdrGroupHome) Rename(ctx context.Context, coordinate string, label string) error {
-	return r.herdr.cli.ack([]string{"tab", "rename", coordinate, label}, nil, nil)
+	return r.herdr.cli.ack([]string{"tab", "rename", coordinate, label}, nil)
 }
 
 // Close closes the tab.
 func (r herdrGroupHome) Close(ctx context.Context, coordinate string) error {
-	return r.herdr.cli.ack([]string{"tab", "close", coordinate}, nil, nil)
+	return r.herdr.cli.ack([]string{"tab", "close", coordinate}, nil)
 }
 
 // Focus focuses the tab.
 func (r herdrGroupHome) Focus(ctx context.Context, coordinate string) error {
-	return r.herdr.cli.ack([]string{"tab", "focus", coordinate}, nil, nil)
+	return r.herdr.cli.ack([]string{"tab", "focus", coordinate}, nil)
 }
 
 // Move moves a pane into a tab. A pane without a group goes to a new tab. herdr refuses a move within the
@@ -590,18 +596,18 @@ func (r herdrSpaceHome) Create(ctx context.Context, subject types.HomeSubject, r
 
 // Rename renames the workspace.
 func (r herdrSpaceHome) Rename(ctx context.Context, coordinate string, label string) error {
-	return r.herdr.cli.ack([]string{"workspace", "rename", coordinate, label}, nil, nil)
+	return r.herdr.cli.ack([]string{"workspace", "rename", coordinate, label}, nil)
 }
 
 // Close closes the workspace with the worktree homes opened under it. Close is never gated: a close that
 // refuses is a home the human cannot kill through orch.
 func (r herdrSpaceHome) Close(ctx context.Context, coordinate string) error {
-	return r.herdr.cli.ack([]string{"workspace", "close", coordinate, "--group"}, nil, nil)
+	return r.herdr.cli.ack([]string{"workspace", "close", coordinate, "--group"}, nil)
 }
 
 // Focus focuses the workspace.
 func (r herdrSpaceHome) Focus(ctx context.Context, coordinate string) error {
-	return r.herdr.cli.ack([]string{"workspace", "focus", coordinate}, nil, nil)
+	return r.herdr.cli.ack([]string{"workspace", "focus", coordinate}, nil)
 }
 
 // herdrBackend is the herdr pane backend: it adapts the herdr CLI to the plexer Backend port.
@@ -709,7 +715,7 @@ func (b *herdrBackend) Spawn(ctx context.Context, adapter types.AgentAdapter, op
 		return "", err
 	}
 	if err := b.startAgentInPane(adapter, placed.Handle, opts); err != nil {
-		if closeErr := b.cli.ack([]string{"pane", "close", string(placed.Handle)}, nil, nil); closeErr != nil {
+		if closeErr := b.cli.ack([]string{"pane", "close", string(placed.Handle)}, nil); closeErr != nil {
 			return "", fmt.Errorf("%s; cleanup failed: %s", err.Error(), closeErr.Error())
 		}
 		return "", err
@@ -819,7 +825,7 @@ func (b *herdrBackend) env() shared.PlexerEnv { return herdrEnv(b.getenv) }
 // it knows whether the pane is one it just opened.
 func (b *herdrBackend) startAgentInPane(adapter types.AgentAdapter, handle herdrHandle, opts types.BackendSpawnOpts) error {
 	name := paneName(adapter, opts)
-	if err := b.cli.ack([]string{"pane", "rename", string(handle), name}, nil, nil); err != nil {
+	if err := b.cli.ack([]string{"pane", "rename", string(handle), name}, nil); err != nil {
 		return err
 	}
 	if !agentNamePattern.MatchString(name) {

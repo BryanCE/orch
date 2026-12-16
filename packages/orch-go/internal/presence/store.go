@@ -559,7 +559,7 @@ func (book *Book) heldPresenceOf(ctx context.Context, db *store.Store) (*heldPre
 		liveness:  map[string]orchd.Liveness{},
 	}
 	for agentID, location := range locations {
-		if err := book.placeHeldAgent(ctx, db, current, agentID, location, linked, recorded); err != nil {
+		if err := book.placeHeldAgent(ctx, db, current, types.AgentId(agentID), location, linked, recorded); err != nil {
 			return nil, err
 		}
 	}
@@ -594,26 +594,26 @@ func statusesByAgent(rows []orchd.AgentStatusRow) map[string]orchd.AgentStatusRo
 
 // placeHeldAgent records where one agent is, the process it runs as when that process is here, and whether it
 // is alive, into the held presence.
-func (book *Book) placeHeldAgent(ctx context.Context, db *store.Store, current *heldPresence, agentID string, location types.AgentLocation, linked map[orchd.HostId]store.LinkedHost, recorded map[string]store.StoredProcess) error {
-	place, err := processplace.PlaceLocation(agentID, location, linked)
+func (book *Book) placeHeldAgent(ctx context.Context, db *store.Store, current *heldPresence, agentID types.AgentId, location types.AgentLocation, linked map[orchd.HostId]store.LinkedHost, recorded map[string]store.StoredProcess) error {
+	place, err := processplace.PlaceLocation(string(agentID), location, linked)
 	if err != nil {
 		return err
 	}
 	var process *store.StoredProcess
 	switch place.(type) {
 	case types.HereAgentPlace:
-		if found, ok := recorded[agentID]; ok {
+		if found, ok := recorded[string(agentID)]; ok {
 			process = &found
-			current.processes[agentID] = found
+			current.processes[string(agentID)] = found
 		}
 	case types.LinkedAgentPlace, types.UnreachableAgentPlace:
 	}
-	liveness, err := book.livenessOf(ctx, db, agentID, place, process, linked)
+	liveness, err := book.livenessOf(ctx, db, string(agentID), place, process, linked)
 	if err != nil {
 		return err
 	}
-	current.places[agentID] = place
-	current.liveness[agentID] = liveness
+	current.places[string(agentID)] = place
+	current.liveness[string(agentID)] = liveness
 	return nil
 }
 

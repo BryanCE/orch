@@ -329,7 +329,7 @@ func queueIntake(ctx context.Context, services types.DaemonClient, invocation cl
 	}
 	agent, _ := flags.Value("--agent")
 	return withQueueCaller(ctx, services, func(callerID string) error {
-		params, err := buildIntakeParams(ctx, services, callerID, closing, agent, positional)
+		params, err := buildIntakeParams(ctx, services, types.AgentId(callerID), closing, agent, positional)
 		if err != nil {
 			return err
 		}
@@ -343,8 +343,8 @@ func queueIntake(ctx context.Context, services types.DaemonClient, invocation cl
 }
 
 // buildIntakeParams fills the queue intake request: the caller, whether it closes, the agent resolved to its id, and the space when one is named.
-func buildIntakeParams(ctx context.Context, services types.DaemonClient, callerID string, closing bool, agent string, positional []string) (wire.QueueIntakeParams, error) {
-	params := wire.QueueIntakeParams{By: callerID, Close: closing}
+func buildIntakeParams(ctx context.Context, services types.DaemonClient, caller types.AgentId, closing bool, agent string, positional []string) (wire.QueueIntakeParams, error) {
+	params := wire.QueueIntakeParams{By: string(caller), Close: closing}
 	if agent != "" {
 		view, err := orchAgent(ctx, services, agent)
 		if err != nil {

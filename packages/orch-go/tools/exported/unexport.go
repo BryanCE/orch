@@ -35,10 +35,14 @@ type edit struct {
 	to     string
 }
 
-// duckTyped is each method name the standard library reaches through an interface it declares inline,
-// which the load does not see. A method of one of these names keeps its name.
-var duckTyped = map[string]bool{
-	"Unwrap": true, "Is": true, "As": true, "Timeout": true, "Temporary": true, "Error": true, "String": true,
+// duckTyped reports whether name is a method name the standard library reaches through an interface it
+// declares inline, which the load does not see. A method of one of these names keeps its name.
+func duckTyped(name string) bool {
+	switch name {
+	case "Unwrap", "Is", "As", "Timeout", "Temporary", "Error", "String":
+		return true
+	}
+	return false
 }
 
 // unexporting is one run of Unexport: what the module holds, and what the run decided.
@@ -147,7 +151,12 @@ func (u *unexporting) refusal(declaration declared, to string, directory string)
 	case u.inField[declaration.key]:
 		return "a struct embeds it"
 	}
-	switch typed := object.(type) {
+	return memberRefusal(declaration)
+}
+
+// memberRefusal is why a struct field or a method keeps its name, or "" for any other declaration.
+func memberRefusal(declaration declared) string {
+	switch typed := declaration.object.(type) {
 	case *types.Var:
 		if typed.IsField() {
 			return "it is a struct field"
@@ -160,7 +169,7 @@ func (u *unexporting) refusal(declaration declared, to string, directory string)
 		if declaration.parent != nil {
 			return "it is an interface method"
 		}
-		if declaration.implements || duckTyped[typed.Name()] {
+		if declaration.implements || duckTyped(typed.Name()) {
 			return "it satisfies an interface"
 		}
 	}

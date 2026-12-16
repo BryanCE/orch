@@ -18,13 +18,15 @@ import (
 )
 
 // goneHandleCodes are herdr's own codes for handles that no longer exist.
-var goneHandleCodes = map[string]struct{}{"pane_not_found": {}, "agent_not_found": {}}
+func goneHandleCodes() map[string]struct{} {
+	return map[string]struct{}{"pane_not_found": {}, "agent_not_found": {}}
+}
 
 // inputRetry is the retry policy for herdr input commands: every failure but a gone handle is retried.
 func inputRetry() *types.RetryPolicy {
 	policy := backends.RetryPolicyFor(func(err error) bool {
 		code := herdrErrorCode(err)
-		_, gone := goneHandleCodes[code.Value]
+		_, gone := goneHandleCodes()[code.Value]
 		return !code.Set || !gone
 	})
 	return &policy
@@ -117,12 +119,12 @@ func (c *herdrCLI) JSON(args []string) (json.RawMessage, error) {
 	return unwrapResult(value), nil
 }
 
-func (c *herdrCLI) ack(args []string, timeoutMs *int, policy *types.RetryPolicy) error {
+func (c *herdrCLI) ack(args []string, policy *types.RetryPolicy) error {
 	selected := types.RetryPolicy{Retryable: retry.EachError}
 	if policy != nil {
 		selected = *policy
 	}
-	_, err := c.herdrOutput(args, timeoutMs, selected)
+	_, err := c.herdrOutput(args, nil, selected)
 	return err
 }
 func (c *herdrCLI) Answer(args []string, timeoutMs *int) (string, error) {

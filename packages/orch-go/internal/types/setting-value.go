@@ -117,9 +117,10 @@ func buildScalarValueTree(value SettingValue) (*schema.Value, bool) {
 		return &schema.Value{Kind: schema.String, Str: string(held)}, true
 	case MultiValue:
 		return TextTree(held), true
-	default:
+	case SinksValue, ModelsValue, CompactionValue, LineupValue, ListValue:
 		return nil, false
 	}
+	return nil, false
 }
 
 // buildHeldValueTree is the JSON tree a value holds for the kinds that carry an open JSON shape, false for any
@@ -136,9 +137,10 @@ func buildHeldValueTree(value SettingValue) (*schema.Value, bool) {
 		return held.Tree, true
 	case ListValue:
 		return held.Tree, true
-	default:
+	case UnsetValue, BooleanValue, NumberValue, ChoiceValue, MultiValue, TextValue, PromptValue, SignerValue:
 		return nil, false
 	}
+	return nil, false
 }
 
 // marshalSettingValue writes a setting value as JSON.
@@ -155,7 +157,7 @@ func SettingValueOf(kind SettingKindName, tree *schema.Value) (SettingValue, err
 	if tree == nil || tree.Kind == schema.Null {
 		return UnsetValue{}, nil
 	}
-	if reader, ok := scalarReaders[kind]; ok {
+	if reader, ok := scalarReaderOf(kind); ok {
 		if tree.Kind == reader.kind {
 			return reader.read(tree), nil
 		}
@@ -170,14 +172,25 @@ type scalarReader struct {
 	read func(tree *schema.Value) SettingValue
 }
 
-// scalarReaders read the scalar setting kinds, keyed by the setting kind.
-var scalarReaders = map[SettingKindName]scalarReader{
-	SettingKindBoolean: {schema.Bool, func(tree *schema.Value) SettingValue { return BooleanValue(tree.Bool) }},
-	SettingKindNumber:  {schema.Number, func(tree *schema.Value) SettingValue { return NumberValue(tree.Num) }},
-	SettingKindChoice:  {schema.String, func(tree *schema.Value) SettingValue { return ChoiceValue(tree.Str) }},
-	SettingKindText:    {schema.String, func(tree *schema.Value) SettingValue { return TextValue(tree.Str) }},
-	SettingKindPrompt:  {schema.String, func(tree *schema.Value) SettingValue { return PromptValue(tree.Str) }},
-	SettingKindSigner:  {schema.String, func(tree *schema.Value) SettingValue { return SignerValue(tree.Str) }},
+// scalarReaderOf is the reader of a scalar setting kind, false for any other kind.
+func scalarReaderOf(kind SettingKindName) (scalarReader, bool) {
+	switch kind {
+	case SettingKindBoolean:
+		return scalarReader{schema.Bool, func(tree *schema.Value) SettingValue { return BooleanValue(tree.Bool) }}, true
+	case SettingKindNumber:
+		return scalarReader{schema.Number, func(tree *schema.Value) SettingValue { return NumberValue(tree.Num) }}, true
+	case SettingKindChoice:
+		return scalarReader{schema.String, func(tree *schema.Value) SettingValue { return ChoiceValue(tree.Str) }}, true
+	case SettingKindText:
+		return scalarReader{schema.String, func(tree *schema.Value) SettingValue { return TextValue(tree.Str) }}, true
+	case SettingKindPrompt:
+		return scalarReader{schema.String, func(tree *schema.Value) SettingValue { return PromptValue(tree.Str) }}, true
+	case SettingKindSigner:
+		return scalarReader{schema.String, func(tree *schema.Value) SettingValue { return SignerValue(tree.Str) }}, true
+	case SettingKindMulti, SettingKindSinks, SettingKindModels, SettingKindCompaction, SettingKindLineup, SettingKindList:
+		return scalarReader{}, false
+	}
+	return scalarReader{}, false
 }
 
 // readStructuredValue reads a non-null JSON tree as the value of a setting of a kind that is not scalar.
@@ -187,6 +200,7 @@ func readStructuredValue(kind SettingKindName, tree *schema.Value) (SettingValue
 		if texts, ok := TreeTexts(tree); ok {
 			return MultiValue(texts), nil
 		}
+		return nil, fmt.Errorf("a %s setting cannot hold %s", kind, schema.Encode(tree))
 	case SettingKindSinks:
 		return SinksValue{Tree: tree}, nil
 	case SettingKindModels:
@@ -197,10 +211,10 @@ func readStructuredValue(kind SettingKindName, tree *schema.Value) (SettingValue
 		return LineupValue{Tree: tree}, nil
 	case SettingKindList:
 		return ListValue{Tree: tree}, nil
-	default:
+	case SettingKindBoolean, SettingKindNumber, SettingKindChoice, SettingKindPrompt, SettingKindSigner, SettingKindText:
 		return nil, fmt.Errorf("unknown setting kind %q", kind)
 	}
-	return nil, fmt.Errorf("a %s setting cannot hold %s", kind, schema.Encode(tree))
+	return nil, fmt.Errorf("unknown setting kind %q", kind)
 }
 
 // TreeTexts reads a JSON array of strings, false for any other shape.

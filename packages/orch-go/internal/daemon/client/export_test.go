@@ -18,11 +18,13 @@ var NewDaemonUnreachableError = newDaemonUnreachableError
 var ReadPortPath = readPortPath
 var ReceiveResponse = receiveResponse
 
-type RequestAnswer = requestAnswer
+// RequestAnswer holds the answer requestOutcome returned.
+type RequestAnswer struct{ Held requestAnswer }
 
 // RequestOutcome exposes requestOutcome, which is generic and so cannot be a var.
 func RequestOutcome[R any](ctx context.Context, orchDir types.OrchDir, call wire.Call[R], timeoutMs int64) (RequestAnswer, error) {
-	return requestOutcome(ctx, orchDir, call, timeoutMs)
+	held, err := requestOutcome(ctx, orchDir, call, timeoutMs)
+	return RequestAnswer{Held: held}, err
 }
 
 var AnsweredResult = answeredResult

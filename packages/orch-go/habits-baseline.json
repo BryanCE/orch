@@ -12,7 +12,7 @@
   "internal/commands/control string-id 1",
   "internal/commands/verbs string-id 1",
   "internal/control string-id 1",
-  "internal/daemon/server string-id 40",
+  "internal/daemon/server string-id 37",
   "internal/daemon/server/council string-id 2",
   "internal/daemon/server/doctor string-id 10",
   "internal/daemon/server/handlers string-id 24",

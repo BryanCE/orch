@@ -239,18 +239,34 @@ func peerDriveHeadOf(params wire.PeerDriveParams) (peerDriveHead, orchd.PeerDriv
 // peerDriveAct drives an agent placed here for one kind of peer drive.
 type peerDriveAct func(ctx context.Context, state *server.DaemonState, params wire.PeerDriveParams, agent types.HereAgent, actor string) (wire.PeerDriveResult, error)
 
-// peerDriveActs holds the act for every peer drive kind that drives an agent placed here.
-var peerDriveActs = map[orchd.PeerDriveKind]peerDriveAct{
-	orchd.PeerDriveKindDispatch:  driveDispatchHere,
-	orchd.PeerDriveKindMessage:   driveMessageHere,
-	orchd.PeerDriveKindModel:     driveModelHere,
-	orchd.PeerDriveKindLifecycle: driveLifecycleHere,
-	orchd.PeerDriveKindClear:     driveClearHere,
-	orchd.PeerDriveKindRename:    driveRenameHere,
-	orchd.PeerDriveKindAbort:     driveAbortHere,
-	orchd.PeerDriveKindClose:     driveCloseHere,
-	orchd.PeerDriveKindPane:      drivePaneHere,
-	orchd.PeerDriveKindWait:      driveWaitHere,
+// peerDriveActOf is the act for a peer drive kind that drives an agent placed here. Reap places no
+// agent, so PeerDrive answers it before asking for an act.
+func peerDriveActOf(kind orchd.PeerDriveKind) (peerDriveAct, bool) {
+	switch kind {
+	case orchd.PeerDriveKindDispatch:
+		return driveDispatchHere, true
+	case orchd.PeerDriveKindMessage:
+		return driveMessageHere, true
+	case orchd.PeerDriveKindModel:
+		return driveModelHere, true
+	case orchd.PeerDriveKindLifecycle:
+		return driveLifecycleHere, true
+	case orchd.PeerDriveKindClear:
+		return driveClearHere, true
+	case orchd.PeerDriveKindRename:
+		return driveRenameHere, true
+	case orchd.PeerDriveKindAbort:
+		return driveAbortHere, true
+	case orchd.PeerDriveKindClose:
+		return driveCloseHere, true
+	case orchd.PeerDriveKindPane:
+		return drivePaneHere, true
+	case orchd.PeerDriveKindWait:
+		return driveWaitHere, true
+	case orchd.PeerDriveKindReap:
+		return nil, false
+	}
+	return nil, false
 }
 
 // PeerDrive answers `peer-drive`: a linked host's orchd drives an agent it asked this host to run,
@@ -277,7 +293,7 @@ func PeerDrive(ctx context.Context, state *server.DaemonState, params wire.PeerD
 	if err != nil {
 		return wire.PeerDriveResult{}, err
 	}
-	act, ok := peerDriveActs[kind]
+	act, ok := peerDriveActOf(kind)
 	if !ok {
 		return wire.PeerDriveResult{}, fmt.Errorf("unknown peer drive %s", kind)
 	}

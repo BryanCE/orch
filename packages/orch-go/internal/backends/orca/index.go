@@ -474,7 +474,7 @@ func (r orcaAgentInput) Submit(ctx context.Context, handle orcaHandle, text stri
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	err := r.orca.cli.ack([]string{"terminal", "send", "--terminal", string(handle), "--text", text, "--enter"}, nil, inputRetry())
+	err := r.orca.cli.ack([]string{"terminal", "send", "--terminal", string(handle), "--text", text, "--enter"}, inputRetry())
 	return reportGoneHandle(handle, err)
 }
 
@@ -484,14 +484,14 @@ func (r orcaAgentInput) SendKeys(ctx context.Context, handle orcaHandle, keys []
 		return err
 	}
 	if len(keys) == 1 && keys[0] == "C-c" {
-		err := r.orca.cli.ack([]string{"terminal", "send", "--terminal", string(handle), "--interrupt"}, nil, inputRetry())
+		err := r.orca.cli.ack([]string{"terminal", "send", "--terminal", string(handle), "--interrupt"}, inputRetry())
 		return reportGoneHandle(handle, err)
 	}
 	var text strings.Builder
 	for _, key := range keys {
 		text.WriteString(keyBytesOf(key))
 	}
-	err := r.orca.cli.ack([]string{"terminal", "send", "--terminal", string(handle), "--text", text.String()}, nil, inputRetry())
+	err := r.orca.cli.ack([]string{"terminal", "send", "--terminal", string(handle), "--text", text.String()}, inputRetry())
 	return reportGoneHandle(handle, err)
 }
 
@@ -500,7 +500,7 @@ func (r orcaAgentInput) Focus(ctx context.Context, handle orcaHandle) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	err := r.orca.cli.ack([]string{"terminal", "switch", "--terminal", string(handle)}, nil, nil)
+	err := r.orca.cli.ack([]string{"terminal", "switch", "--terminal", string(handle)}, nil)
 	return reportGoneHandle(handle, err)
 }
 
@@ -559,7 +559,7 @@ func (r orcaPlacement) Open(ctx context.Context, request types.PlacementRequest[
 
 // Close closes the terminal, as a best effort.
 func (r orcaPlacement) Close(ctx context.Context, handle orcaHandle) error {
-	return r.orca.cli.ack([]string{"terminal", "close", "--terminal", string(handle)}, nil, nil)
+	return r.orca.cli.ack([]string{"terminal", "close", "--terminal", string(handle)}, nil)
 }
 
 // orcaCommandPlacement opens terminals that run a command. Orca opens no terminal with a command, so
@@ -682,7 +682,7 @@ func (r orcaLabel) SetLabel(ctx context.Context, handle orcaHandle, name string)
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	return r.orca.cli.ack([]string{"terminal", "rename", "--terminal", string(handle), "--title", name}, nil, nil)
+	return r.orca.cli.ack([]string{"terminal", "rename", "--terminal", string(handle), "--title", name}, nil)
 }
 
 // orcaGroupHome inventories and changes Orca tabs, which are the groups here.
@@ -749,7 +749,7 @@ func (r orcaGroupHome) Close(ctx context.Context, coordinate string) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	return r.orca.cli.ack([]string{"terminal", "close", "--tab", coordinate}, nil, nil)
+	return r.orca.cli.ack([]string{"terminal", "close", "--tab", coordinate}, nil)
 }
 
 // Focus switches to the first terminal of the tab.
@@ -767,7 +767,7 @@ func (r orcaGroupHome) tabTerminalAction(ctx context.Context, coordinate string,
 	if err != nil {
 		return err
 	}
-	return r.orca.cli.ack(args(row.Handle), nil, nil)
+	return r.orca.cli.ack(args(row.Handle), nil)
 }
 
 // Move always fails: Orca cannot move a terminal between tabs.

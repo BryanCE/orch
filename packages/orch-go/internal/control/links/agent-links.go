@@ -17,7 +17,7 @@ import (
 // Held is the link each attached bridge holds, by canonical agent key, in the order each attached. It is
 // one orchd's own; the zero value holds none.
 type Held struct {
-	sync.Mutex
+	mu    sync.Mutex
 	links map[string]types.AgentLink
 	order []string
 }
@@ -30,11 +30,11 @@ func ClosedLinkError(link string, delivery orchd.BridgeDelivery) error {
 
 // linkDetachedError means no link is held for the key: the row stays open and the drain retries.
 type linkDetachedError struct {
-	Key string
+	key string
 }
 
 // Error returns the message for a missing link.
-func (e *linkDetachedError) Error() string { return "no link for " + e.Key }
+func (e *linkDetachedError) Error() string { return "no link for " + e.key }
 
 // IsLinkDetached reports whether error is a linkDetachedError.
 func IsLinkDetached(err error) bool {
@@ -49,7 +49,7 @@ func (agentLinks *Held) AttachLink(ctx context.Context, db *store.Store, book *p
 	if err != nil {
 		return "", err
 	}
-	agentLinks.Lock()
+	agentLinks.mu.Lock()
 	if agentLinks.links == nil {
 		agentLinks.links = make(map[string]types.AgentLink)
 	}
@@ -58,7 +58,7 @@ func (agentLinks *Held) AttachLink(ctx context.Context, db *store.Store, book *p
 		agentLinks.order = append(agentLinks.order, canonical)
 	}
 	agentLinks.links[canonical] = link
-	agentLinks.Unlock()
+	agentLinks.mu.Unlock()
 	if exists && !sameLink(prior, link) {
 		prior.Close()
 	}
@@ -69,8 +69,8 @@ func (agentLinks *Held) AttachLink(ctx context.Context, db *store.Store, book *p
 // It returns the key the link was held under, or nil when no key held it.
 func (agentLinks *Held) DetachLink(ctx context.Context, db *store.Store, book *presence.Book, key string, link types.AgentLink) *string {
 	canonical, err := NormalizeControlTarget(ctx, db, book, key)
-	agentLinks.Lock()
-	defer agentLinks.Unlock()
+	agentLinks.mu.Lock()
+	defer agentLinks.mu.Unlock()
 	if err == nil && sameLink(agentLinks.links[canonical], link) {
 		delete(agentLinks.links, canonical)
 		agentLinks.removeLinkKey(canonical)
@@ -89,25 +89,25 @@ func (agentLinks *Held) DetachLink(ctx context.Context, db *store.Store, book *p
 
 // LinkAttached reports whether a bridge holds a link for this canonical key.
 func (agentLinks *Held) LinkAttached(key string) bool {
-	agentLinks.Lock()
-	defer agentLinks.Unlock()
+	agentLinks.mu.Lock()
+	defer agentLinks.mu.Unlock()
 	return agentLinks.links[key] != nil
 }
 
 // AttachedLink reads the attached link for an agent this orchd runs, or nil when detached.
 func (agentLinks *Held) AttachedLink(agent types.HereAgent) types.AgentLink {
-	agentLinks.Lock()
-	defer agentLinks.Unlock()
+	agentLinks.mu.Lock()
+	defer agentLinks.mu.Unlock()
 	return agentLinks.links[string(agent.ID)]
 }
 
 // PushToLink pushes down the link the bridge of an agent this orchd runs holds. It returns linkDetachedError when no link is held.
 func (agentLinks *Held) PushToLink(agent types.HereAgent, delivery orchd.BridgeDelivery) error {
-	agentLinks.Lock()
+	agentLinks.mu.Lock()
 	link := agentLinks.links[string(agent.ID)]
-	agentLinks.Unlock()
+	agentLinks.mu.Unlock()
 	if link == nil {
-		return &linkDetachedError{Key: string(agent.ID)}
+		return &linkDetachedError{key: string(agent.ID)}
 	}
 	link.Push(delivery)
 	return nil
@@ -115,14 +115,14 @@ func (agentLinks *Held) PushToLink(agent types.HereAgent, delivery orchd.BridgeD
 
 // DropLinks closes every link, so each bridge attaches again to what orchd holds now. It returns how many closed.
 func (agentLinks *Held) DropLinks() int {
-	agentLinks.Lock()
+	agentLinks.mu.Lock()
 	held := make([]types.AgentLink, 0, len(agentLinks.links))
 	for _, key := range agentLinks.order {
 		held = append(held, agentLinks.links[key])
 	}
 	clear(agentLinks.links)
 	agentLinks.order = nil
-	agentLinks.Unlock()
+	agentLinks.mu.Unlock()
 	for _, link := range held {
 		link.Close()
 	}
@@ -135,9 +135,9 @@ func (agentLinks *Held) LinkTakes(ctx context.Context, db *store.Store, book *pr
 	if err != nil {
 		return false, err
 	}
-	agentLinks.Lock()
+	agentLinks.mu.Lock()
 	link := agentLinks.links[key]
-	agentLinks.Unlock()
+	agentLinks.mu.Unlock()
 	if link == nil {
 		return false, nil
 	}
@@ -169,8 +169,8 @@ func (agentLinks *Held) removeLinkKey(key string) {
 
 // AttachedBridgeKeys returns the canonical keys of attached links.
 func (agentLinks *Held) AttachedBridgeKeys() []string {
-	agentLinks.Lock()
-	defer agentLinks.Unlock()
+	agentLinks.mu.Lock()
+	defer agentLinks.mu.Unlock()
 	keys := make([]string, 0, len(agentLinks.links))
 	keys = append(keys, agentLinks.order...)
 	return keys

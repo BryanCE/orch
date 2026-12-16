@@ -6,6 +6,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/servertest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 func TestDeliverTaskResultParity(t *testing.T) {
@@ -16,7 +17,7 @@ func TestDeliverTaskResultParity(t *testing.T) {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {
 			case "deliverTaskResult":
-				taskID := parity.Arg[string](t, call, 2)
+				taskID := types.TaskId(parity.Arg[string](t, call, 2))
 				err := server.DeliverTaskResult(ctx, state.Wake, state.Store.Get(), nil, taskID, state.Clock(), nil)
 				parity.SameError(t, call, err)
 			default:

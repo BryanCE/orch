@@ -23,7 +23,7 @@ func PlaceSession(ctx context.Context, s *store.Store, agentID string, input typ
 			return err
 		}
 	}
-	return writeSessionSpace(ctx, s, agentID, input)
+	return writeSessionSpace(ctx, s, types.AgentId(agentID), input)
 }
 
 // writePlacedPane states the plexer and handle a session carries for the pane the agent runs in, where the pane
@@ -47,16 +47,16 @@ func writePlacedPane(ctx context.Context, s *store.Store, here types.HereAgent, 
 }
 
 // writeSessionSpace moves the agent to the space a session names, when that differs from the one it is in.
-func writeSessionSpace(ctx context.Context, s *store.Store, agentID string, input types.SessionAgentInput) error {
+func writeSessionSpace(ctx context.Context, s *store.Store, agentID types.AgentId, input types.SessionAgentInput) error {
 	if !input.Space.Set {
 		return nil
 	}
-	environment, err := s.EnvironmentOf(ctx, agentID)
+	environment, err := s.EnvironmentOf(ctx, string(agentID))
 	if err != nil {
 		return err
 	}
 	if environment.Space != input.Space {
-		return s.SetSpace(ctx, agentID, int64(input.Now), input.Space.Value)
+		return s.SetSpace(ctx, string(agentID), int64(input.Now), input.Space.Value)
 	}
 	return nil
 }

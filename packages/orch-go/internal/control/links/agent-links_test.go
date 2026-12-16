@@ -31,11 +31,11 @@ func TestAgentLinksParity(t *testing.T) {
 		case "isLinkDetached":
 			var err error
 			if index == 1 {
-				err = &linkDetachedError{Key: "agent"}
+				err = &linkDetachedError{key: "agent"}
 			}
 			parity.Same(t, call, IsLinkDetached(err))
 		case "detachedMessage":
-			parity.Same(t, call, (&linkDetachedError{Key: "agent"}).Error())
+			parity.Same(t, call, (&linkDetachedError{key: "agent"}).Error())
 		default:
 			t.Fatalf("unknown parity function %q", call.Fn)
 		}
@@ -46,11 +46,11 @@ func TestAgentLinkRegistryOperations(t *testing.T) {
 	agentLinks := &Held{links: map[string]types.AgentLink{}}
 	first := &testAgentLink{takes: []types.BridgeAction{"abort"}}
 	second := &testAgentLink{takes: []types.BridgeAction{"dispatch"}}
-	agentLinks.Lock()
+	agentLinks.mu.Lock()
 	agentLinks.links["first"] = first
 	agentLinks.links["second"] = second
 	agentLinks.order = []string{"first", "second"}
-	agentLinks.Unlock()
+	agentLinks.mu.Unlock()
 	if !agentLinks.LinkAttached("first") || len(agentLinks.AttachedBridgeKeys()) != 2 {
 		t.Fatal("attached link registry did not preserve entries")
 	}
@@ -69,12 +69,12 @@ func TestDetachLinkReturnsLastHeldKeyInInsertionOrder(t *testing.T) {
 	agentLinks := &Held{links: map[string]types.AgentLink{}}
 	held := &testAgentLink{}
 	keys := []string{"a", "b", "c", "d", "e"}
-	agentLinks.Lock()
+	agentLinks.mu.Lock()
 	for _, key := range keys {
 		agentLinks.links[key] = held
 	}
 	agentLinks.order = append([]string(nil), keys...)
-	agentLinks.Unlock()
+	agentLinks.mu.Unlock()
 	// An empty key fails to normalize without reading the store, so the fallback walks every held key.
 	released := agentLinks.DetachLink(context.Background(), nil, nil, "", held)
 	if released == nil || *released != "e" {

@@ -105,11 +105,13 @@ var codexNotifyKeyLine = regexp.MustCompile(`^[` + js.SpaceClass + `]*notify[` +
 
 // diagnoseCodexNotifyShim verifies the top-level notify key installCodexNotifyShim writes. reinstall repairs it.
 func diagnoseCodexNotifyShim(getenv func(string) string, reinstall func() error) (types.CheckResult, error) {
-	warn := func(detail string, repair func() error) types.CheckResult {
-		result := types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "codex-notify", Label: "Codex notify shim", Status: types.CheckStatusWarn, Detail: detail}, Apply: repair}
-		if repair != nil {
-			result.Fix = &orchd.CheckFix{Description: "register orch's codex notify shim"}
-		}
+	warn := func(detail string) types.CheckResult {
+		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "codex-notify", Label: "Codex notify shim", Status: types.CheckStatusWarn, Detail: detail}}
+	}
+	warnRepairable := func(detail string) types.CheckResult {
+		result := warn(detail)
+		result.Apply = reinstall
+		result.Fix = &orchd.CheckFix{Description: "register orch's codex notify shim"}
 		return result
 	}
 	configPath := codexConfigPath(getenv)
@@ -122,14 +124,14 @@ func diagnoseCodexNotifyShim(getenv func(string) string, reinstall func() error)
 		if err != nil {
 			return types.CheckResult{}, err
 		}
-		return warn(shim+" is missing from the install; fix: "+command, nil), nil
+		return warn(shim + " is missing from the install; fix: " + command), nil
 	}
 	raw, err := os.ReadFile(configPath)
 	if errors.Is(err, os.ErrNotExist) {
-		return warn("missing "+configPath, reinstall), nil
+		return warnRepairable("missing " + configPath), nil
 	}
 	if err != nil {
-		return warn("could not read "+configPath, nil), nil
+		return warn("could not read " + configPath), nil
 	}
 	line := ""
 	for _, entry := range codexConfigLineBreak.Split(string(raw), -1) {
@@ -139,10 +141,10 @@ func diagnoseCodexNotifyShim(getenv func(string) string, reinstall func() error)
 		}
 	}
 	if line == "" {
-		return warn("missing notify in "+configPath, reinstall), nil
+		return warnRepairable("missing notify in " + configPath), nil
 	}
 	if !strings.Contains(line, "codex-notify") {
-		return warn("foreign notify in "+configPath+"; orch notify is disabled", nil), nil
+		return warn("foreign notify in " + configPath + "; orch notify is disabled"), nil
 	}
 	return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "codex-notify", Label: "Codex notify shim", Status: types.CheckStatusOk, Detail: "Codex notify shim is current (" + shim + ")"}}, nil
 }

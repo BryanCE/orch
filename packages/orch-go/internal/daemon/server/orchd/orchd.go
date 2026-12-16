@@ -616,7 +616,10 @@ func startDaemonLoops(ctx context.Context, state *server.DaemonState, logger typ
 		return err
 	}
 
-	paintPane := server.CreatePanePainter(ctx, state.Backends, state.Store.Get(), state.Presence)
+	paintByString := server.CreatePanePainter(ctx, state.Backends, state.Store.Get(), state.Presence)
+	paintPane := func(agent types.AgentId, snapshot types.PaneStatusSnapshot) error {
+		return paintByString(string(agent), snapshot)
+	}
 	publishPresenceEvent := makePresencePublisher(ctx, state, paintPane)
 	// A settings file that does not read stops the start here, before any loop reads it.
 	if _, err := state.Services.Settings.Current(); err != nil {
@@ -733,7 +736,7 @@ func refreshModelCatalogues(state *server.DaemonState) {
 
 // makePresencePublisher returns the function that paints an agent's pane for each presence event,
 // releases the session of an exited agent, and publishes the event.
-func makePresencePublisher(ctx context.Context, state *server.DaemonState, paintPane func(agentID string, snapshot types.PaneStatusSnapshot) error) func(proto.NotifyEvent) {
+func makePresencePublisher(ctx context.Context, state *server.DaemonState, paintPane func(agent types.AgentId, snapshot types.PaneStatusSnapshot) error) func(proto.NotifyEvent) {
 	return func(event proto.NotifyEvent) {
 		fields, err := presenceEventOf(event)
 		if err != nil {
@@ -759,7 +762,7 @@ func makePresencePublisher(ctx context.Context, state *server.DaemonState, paint
 
 // paintAgentPresence paints the pane of an agent presence event. The agent no longer paints its own
 // pane: its bundle carries no plexer.
-func paintAgentPresence(state *server.DaemonState, paintPane func(agentID string, snapshot types.PaneStatusSnapshot) error, fields presenceEvent) {
+func paintAgentPresence(state *server.DaemonState, paintPane func(agent types.AgentId, snapshot types.PaneStatusSnapshot) error, fields presenceEvent) {
 	if !shared.IsAgentId(fields.Key) {
 		return
 	}
@@ -775,7 +778,7 @@ func paintAgentPresence(state *server.DaemonState, paintPane func(agentID string
 		paint = &types.PaneStatusSnapshot{State: "closed", Cost: 0}
 	}
 	if paint != nil {
-		if err := paintPane(fields.Key, *paint); err != nil {
+		if err := paintPane(types.AgentId(fields.Key), *paint); err != nil {
 			warnOf(state.Services.Logger, "pane.paint-failed", err)
 		}
 	}

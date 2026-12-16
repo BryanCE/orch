@@ -181,6 +181,8 @@ func GlobalManagerOf(settings types.SettingsManager) types.SettingsManager {
 		return scope.Global
 	case *types.ViewSettingsScope:
 		return scope.Global
+	case types.GlobalSettingsScope:
+		return settings
 	default:
 		return settings
 	}

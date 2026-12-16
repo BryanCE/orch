@@ -159,8 +159,8 @@ func (c *cli) mutation(args []string, timeout *int, policy *types.RetryPolicy) (
 func (c *cli) JSON(args []string) (json.RawMessage, error) {
 	return c.read(args, types.RetryPolicy{Retryable: retry.EachError})
 }
-func (c *cli) ack(args []string, timeout *int, policy *types.RetryPolicy) error {
-	_, err := c.mutation(args, timeout, policy)
+func (c *cli) ack(args []string, policy *types.RetryPolicy) error {
+	_, err := c.mutation(args, nil, policy)
 	return err
 }
 func (c *cli) Version() orchd.Optional[string] {

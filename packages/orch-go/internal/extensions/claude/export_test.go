@@ -1,9 +1,5 @@
 package claude
 
-var RecordOf = recordOf
-var RecordFromJSON = recordFromJSON
-var PayloadFrom = payloadFrom
-
 type HookPayload = hookPayload
 type ToolCall = toolCall
 type CallRefused = callRefused

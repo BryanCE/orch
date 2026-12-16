@@ -20,7 +20,7 @@ func TestStopWakesLater(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := claude.StopWakesLater(claude.PayloadFrom(t, tt.payload)); got != tt.want {
+			if got := claude.StopWakesLater(payloadFrom(t, tt.payload)); got != tt.want {
 				t.Fatalf("StopWakesLater(%s) = %v, want %v", tt.payload, got, tt.want)
 			}
 		})

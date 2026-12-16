@@ -23,7 +23,7 @@ func rulingOf(t *testing.T, data string) orchd.ToolGateResult {
 // callOf reads a call as the mod sees it, a record with its tool's name under "tool".
 func callOf(t *testing.T, data string) claude.ToolCall {
 	t.Helper()
-	return callFromRecord(claude.RecordOf(t, data))
+	return callFromRecord(recordOf(t, data))
 }
 
 func callFromRecord(input *claude.Record) claude.ToolCall {
@@ -82,17 +82,17 @@ func TestGateRequest(t *testing.T) {
 }
 
 func TestHookToolCall(t *testing.T) {
-	call, ok := claude.HookToolCall(claude.PayloadFrom(t, `{"tool_name":"Bash","tool_input":{"command":"ls"}}`))
+	call, ok := claude.HookToolCall(payloadFrom(t, `{"tool_name":"Bash","tool_input":{"command":"ls"}}`))
 	if !ok {
 		t.Fatal("HookToolCall named no call")
 	}
 	if text := string(call.Input.JSON()); text != `{"command":"ls","tool":"Bash"}` || call.Tool != "Bash" {
 		t.Fatalf("HookToolCall = %s for %s", text, call.Tool)
 	}
-	if _, ok := claude.HookToolCall(claude.PayloadFrom(t, `{"tool_name":"Bash"}`)); ok {
+	if _, ok := claude.HookToolCall(payloadFrom(t, `{"tool_name":"Bash"}`)); ok {
 		t.Error("a payload with no arguments named a call")
 	}
-	if _, ok := claude.HookToolCall(claude.PayloadFrom(t, `{"tool_input":{"command":"ls"}}`)); ok {
+	if _, ok := claude.HookToolCall(payloadFrom(t, `{"tool_input":{"command":"ls"}}`)); ok {
 		t.Error("a payload with no tool name named a call")
 	}
 }

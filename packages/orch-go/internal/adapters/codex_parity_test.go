@@ -35,13 +35,3 @@ func TestCodexAdapterParity(t *testing.T) {
 }
 
 // sameArgv compares a launch's argv, or its error, with the recorded TypeScript call.
-func sameArgv(t *testing.T, call parity.Call) func([]string, error) {
-	return func(argv []string, err error) {
-		t.Helper()
-		if err != nil {
-			parity.SameError(t, call, err)
-			return
-		}
-		parity.Same(t, call, argv)
-	}
-}

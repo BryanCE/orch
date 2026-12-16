@@ -17,19 +17,19 @@ func TestEventSummary(t *testing.T) {
 	}{
 		{
 			name:     "names each text, number and boolean field, then the fields one level beneath",
-			event:    claude.RecordOf(t, `{"tool_name":"Bash","tool_input":{"command":"bun check","timeout":5,"env":{"A":"1"}},"blocked":false,"tags":["a"]}`),
+			event:    recordOf(t, `{"tool_name":"Bash","tool_input":{"command":"bun check","timeout":5,"env":{"A":"1"}},"blocked":false,"tags":["a"]}`),
 			maxChars: 200,
 			want:     "tool_name=Bash blocked=false tool_input.command=bun check tool_input.timeout=5",
 		},
 		{
 			name:     "leaves out what every hook payload of the session repeats",
-			event:    claude.RecordOf(t, `{"session_id":"s","transcript_path":"/t","cwd":"/w","hook_event_name":"Stop","permission_mode":"default","stop_hook_active":true}`),
+			event:    recordOf(t, `{"session_id":"s","transcript_path":"/t","cwd":"/w","hook_event_name":"Stop","permission_mode":"default","stop_hook_active":true}`),
 			maxChars: 200,
 			want:     "stop_hook_active=true",
 		},
 		{
 			name:     "is cut at the length asked for",
-			event:    claude.RecordOf(t, `{"text":"abcdefghij"}`),
+			event:    recordOf(t, `{"text":"abcdefghij"}`),
 			maxChars: 8,
 			want:     "text=...",
 		},
@@ -53,7 +53,7 @@ func TestEventSummaryParity(t *testing.T) {
 			if len(c.Args) == 1 {
 				maxCharsIndex = 0
 			} else {
-				event, _ = claude.RecordFromJSON(parity.Arg[json.RawMessage](t, c, 0))
+				event, _ = recordFromJSON(parity.Arg[json.RawMessage](t, c, 0))
 			}
 			parity.Same(t, c, claude.EventSummary(event, int(parity.Arg[float64](t, c, maxCharsIndex))))
 		default:

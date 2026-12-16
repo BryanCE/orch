@@ -4,8 +4,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"testing"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 

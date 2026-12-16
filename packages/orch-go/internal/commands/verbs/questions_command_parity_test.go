@@ -8,6 +8,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client/clienttest"
+	outputpkg "github.com/BryanCE/orch/packages/orch-go/internal/output"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -40,7 +41,7 @@ func TestCmdQuestionsParity(t *testing.T) {
 			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir), Now: func() time.Time { return time.UnixMilli(0) }}
 			previous := commands.Stdout
 			var output strings.Builder
-			commands.Stdout = commands.NewOutput(&output)
+			commands.Stdout = outputpkg.New(&output)
 			err := CmdQuestions(t.Context(), services, args)
 			commands.Stdout = previous
 			var message *string

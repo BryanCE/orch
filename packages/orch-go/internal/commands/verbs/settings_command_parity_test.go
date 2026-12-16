@@ -8,6 +8,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client/clienttest"
+	outputpkg "github.com/BryanCE/orch/packages/orch-go/internal/output"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
@@ -33,7 +34,7 @@ func TestCmdSettingsCommandParity(t *testing.T) {
 			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)}
 			previous := commands.Stdout
 			var output strings.Builder
-			commands.Stdout = commands.NewOutput(&output)
+			commands.Stdout = outputpkg.New(&output)
 			reg, err := settings.LoadRegistry()
 			if err != nil {
 				t.Fatal(err)

@@ -10,6 +10,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	outputpkg "github.com/BryanCE/orch/packages/orch-go/internal/output"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -32,7 +33,7 @@ func runSmokeParityCase(t *testing.T, name string) smokeParityResult {
 	t.Helper()
 	var output bytes.Buffer
 	previous := commands.Stdout
-	commands.Stdout = commands.NewOutput(&output)
+	commands.Stdout = outputpkg.New(&output)
 	t.Cleanup(func() { commands.Stdout = previous })
 	logger := &recordingLogger{}
 	services := types.Services{Logger: logger, Settings: setupSmokeSettings(1_000)}

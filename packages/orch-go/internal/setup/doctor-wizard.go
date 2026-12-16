@@ -5,15 +5,16 @@ import (
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/output"
 )
 
 // RenderDoctorResults prints one colored line per check: green ok, yellow warn, red fail, dim skip.
-func RenderDoctorResults(results []orchd.CheckFinding) {
+func RenderDoctorResults(out *output.Output, results []orchd.CheckFinding) {
 	colors := map[string]string{"ok": "\x1b[32m", "warn": "\x1b[33m", "fail": "\x1b[31m", "skip": "\x1b[2m"}
 	for _, result := range results {
 		status := strings.ToUpper(string(result.Status))
 		line := fmt.Sprintf("%s%-5s\x1b[0m  %-24s  %s\n", colors[string(result.Status)], status, result.Label, result.Detail)
-		fmt.Print(line)
+		out.Print(line)
 	}
 }
 

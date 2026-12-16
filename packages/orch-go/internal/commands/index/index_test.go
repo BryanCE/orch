@@ -4,11 +4,11 @@ import (
 	"context"
 	"errors"
 	"io/fs"
-	"os"
 	"testing"
 	"testing/fstest"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
+	outputpkg "github.com/BryanCE/orch/packages/orch-go/internal/output"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/setup"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -68,7 +68,7 @@ func TestCommandHandlersNames(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	handlers := commandHandlers(reg, "9.9.9", setup.TerminalPrompter(os.Stdout), false)
+	handlers := commandHandlers(reg, "9.9.9", setup.TerminalPrompter(commands.Stdout), false)
 	for _, name := range []string{"status", "events", "kill", "new", "--version", "help"} {
 		if handlers[name] == nil {
 			t.Fatalf("no handler for %s", name)
@@ -76,7 +76,7 @@ func TestCommandHandlersNames(t *testing.T) {
 	}
 	var buffer = new(captured)
 	previous := commands.Stdout
-	commands.Stdout = commands.NewOutput(buffer)
+	commands.Stdout = outputpkg.New(buffer)
 	defer func() { commands.Stdout = previous }()
 	if err := handlers["version"](context.Background(), types.Services{}, nil); err != nil || buffer.text != "orch 9.9.9\n" {
 		t.Fatalf("version: %q %v", buffer.text, err)

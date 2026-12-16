@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log"
 	"os"
 	"strings"
 	"sync"
@@ -14,6 +13,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/output"
 	"github.com/BryanCE/orch/packages/orch-go/internal/tui"
 )
 
@@ -272,14 +272,10 @@ type terminalPrompter struct {
 
 // TerminalPrompter is the Prompter that asks on the terminal, each prompt drawn below what the
 // terminal already shows and left there once answered. out is where its plain lines go.
-func TerminalPrompter(out io.Writer) terminalPrompter {
+func TerminalPrompter(out *output.Output) terminalPrompter {
 	return terminalPrompter{
 		open: tui.OpenTerminal,
-		line: func(text string) {
-			if _, err := io.WriteString(out, text); err != nil {
-				log.Printf("write setup prompt: %v", err)
-			}
-		},
+		line: out.Print,
 	}
 }
 

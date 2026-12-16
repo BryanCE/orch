@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
+	outputpkg "github.com/BryanCE/orch/packages/orch-go/internal/output"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -50,7 +51,7 @@ func TestJSONTextAndReportDaemonDown(t *testing.T) {
 	}
 	var out strings.Builder
 	saved := Stdout
-	Stdout = NewOutput(&out)
+	Stdout = outputpkg.New(&out)
 	defer func() { Stdout = saved; ExitCode = 0 }()
 	reportDaemonDown(true, "not running")
 	if out.String() != `{"running":false,"reason":"not running"}`+"\n" || ExitCode != 1 {

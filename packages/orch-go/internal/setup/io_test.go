@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/output"
 	"github.com/BryanCE/orch/packages/orch-go/internal/tui"
 )
 
@@ -38,10 +39,10 @@ func TestTerminalPrompterNeedsATerminal(t *testing.T) {
 	previous := os.Stdin
 	os.Stdin = file
 	defer func() { os.Stdin = previous }()
-	if _, err := TerminalPrompter(os.Stdout).PromptText("name", nil); err == nil {
+	if _, err := TerminalPrompter(output.New(os.Stdout)).PromptText("name", nil); err == nil {
 		t.Fatal("PromptText ran without a terminal")
 	}
-	if _, err := TerminalPrompter(os.Stdout).PromptMultiselect("pick", idOptions([]string{"a"})); err == nil {
+	if _, err := TerminalPrompter(output.New(os.Stdout)).PromptMultiselect("pick", idOptions([]string{"a"})); err == nil {
 		t.Fatal("PromptMultiselect ran without a terminal")
 	}
 }

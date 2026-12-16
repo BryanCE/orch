@@ -8,6 +8,7 @@ import (
 	"math"
 	"testing"
 
+	outputpkg "github.com/BryanCE/orch/packages/orch-go/internal/output"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -37,7 +38,7 @@ func TestJsNumber(t *testing.T) {
 func TestPrint(t *testing.T) {
 	var buffer bytes.Buffer
 	previous := Stdout
-	Stdout = NewOutput(&buffer)
+	Stdout = outputpkg.New(&buffer)
 	defer func() { Stdout = previous }()
 	Print("hi")
 	if buffer.String() != "hi" {

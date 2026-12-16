@@ -10,7 +10,7 @@ import (
 
 const generatedSource = "package orchd\n\ntype HostOs string\n\nconst (\n\tHostOsLinux HostOs = \"linux\"\n\tHostOsWindows HostOs = \"windows\"\n)\n\ntype Host struct {\n\tDest string `json:\"dest\"`\n\tName string `json:\"name\"`\n\tPort *int64 `json:\"port,omitempty\"`\n\tUser string `json:\"user\"`\n\tSeen int64 `json:\"seen\"`\n}\n"
 
-const handSource = "package types\n\ntype HostOs string\n\nconst (\n\tHostOsLinux HostOs = \"linux\"\n\tHostOsWindows HostOs = \"windows\"\n)\n\ntype Host = orchd.Host\n\ntype LinkedHost struct {\n\tDest string `json:\"dest\"`\n\tName string `json:\"name\"`\n\tPort int64 `json:\"port\"`\n\tUser string `json:\"user\"`\n\tSeen int64 `json:\"seen\"`\n}\n\ntype Lane struct {\n\tName string `json:\"name\"`\n\tDest string `json:\"dest\"`\n\tDepth int `json:\"depth\"`\n\tOwner string `json:\"owner\"`\n}\n\ntype Pair struct {\n\tDest string `json:\"dest\"`\n\tName string `json:\"name\"`\n}\n"
+const handSource = "package types\n\ntype HostOs string\n\nconst (\n\tHostOsLinux HostOs = \"linux\"\n\tHostOsWindows HostOs = \"windows\"\n)\n\ntype Host = orchd.Host\n\ntype LinkedHost struct {\n\tDest string `json:\"dest\"`\n\tName string `json:\"name\"`\n\tPort int64 `json:\"port,omitempty\"`\n\tUser string `json:\"user\"`\n\tSeen int64 `json:\"seen\"`\n}\n\ntype Lane struct {\n\tName string `json:\"name\"`\n\tDest string `json:\"dest\"`\n\tDepth int `json:\"depth\"`\n\tOwner string `json:\"owner\"`\n}\n\ntype Pair struct {\n\tDest string `json:\"dest\"`\n\tName string `json:\"name\"`\n}\n"
 
 func writeModule(t *testing.T) string {
 	t.Helper()
@@ -57,6 +57,14 @@ func TestSameKeysWithDifferentKindsAreNoTwin(t *testing.T) {
 	hand := "package types\n\ntype In struct {\n\tA string `json:\"a\"`\n\tB []string `json:\"b\"`\n\tC int `json:\"c\"`\n\tD bool `json:\"d\"`\n}\n"
 	if printed := twinReport(t, generated, hand); strings.Contains(printed, "types.In") {
 		t.Errorf("a slice and a number are two types: %s", printed)
+	}
+}
+
+func TestARequiredKeyAndAnOptionalKeyAreNoTwin(t *testing.T) {
+	generated := "package orchd\n\ntype Out struct {\n\tA string `json:\"a,omitzero\"`\n\tB string `json:\"b,omitzero\"`\n\tC int `json:\"c,omitzero\"`\n}\n"
+	hand := "package types\n\ntype In struct {\n\tA string `json:\"a\"`\n\tB string `json:\"b\"`\n\tC int `json:\"c\"`\n}\n"
+	if printed := twinReport(t, generated, hand); strings.Contains(printed, "types.In") {
+		t.Errorf("a resolved value and its optional file layer are two schemas: %s", printed)
 	}
 }
 

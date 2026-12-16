@@ -164,6 +164,17 @@ func (u *unexporting) refusal(declaration declared, to string, directory string)
 	return u.memberRefusal(declaration)
 }
 
+// requiredExports reports whether Go needs a declaration exported: an interface method, a method that
+// satisfies an interface, a field that reflection reads, or a type a struct embeds. The guard counts none of them.
+func requiredExports(module loader.Module) func(declared) bool {
+	probe := unexporting{fset: module.All[0].Fset, inField: embeddedTypes(module.All), reach: reachOf(module.All), named: interfaceMethodNames(module.All)}
+	return func(declaration declared) bool {
+		directory := filepath.Dir(probe.fset.Position(declaration.object.Pos()).Filename)
+		embedded := probe.inField[declaration.key] || probe.inField[directory+" "+declaration.object.Name()]
+		return embedded || probe.memberRefusal(declaration) != ""
+	}
+}
+
 // taken reports whether the name to already means something where declaration is declared or used: in a
 // scope around one of its identifiers, or among the fields and methods of its receiver.
 func (u *unexporting) taken(declaration declared, to string) bool {

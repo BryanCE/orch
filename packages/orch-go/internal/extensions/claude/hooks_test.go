@@ -1,6 +1,7 @@
-package claude
+package claude_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/extensions/claude"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"

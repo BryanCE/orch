@@ -1,6 +1,7 @@
-package headless
+package headless_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/backends/headless"
 	"context"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"os"

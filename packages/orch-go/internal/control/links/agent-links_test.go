@@ -1,6 +1,7 @@
-package links
+package links_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/control/links"
 	"context"
 	"testing"
 

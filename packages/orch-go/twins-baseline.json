@@ -1,7 +1,1 @@
-[
-  "internal/grants/garm.challengeReply ~ internal/orchd.GrantChallengeResult",
-  "internal/protocol/wire.Request ~ internal/orchd.RequestLine",
-  "internal/shared.Delivery ~ internal/orchd.DispatchOutput",
-  "internal/types.SpawnRegistration ~ internal/orchd.AdoptAgentBody",
-  "internal/types.WorktreeConfig ~ internal/types.SettingsFileWorktrees"
-]
+[]

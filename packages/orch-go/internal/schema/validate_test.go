@@ -1,6 +1,7 @@
-package schema
+package schema_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 	"math"
 	"testing"
 )

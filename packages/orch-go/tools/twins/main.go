@@ -49,6 +49,8 @@ const (
 type key struct {
 	name string
 	kind kind
+	// optional: the key may be absent (omitempty or omitzero). A required key and an optional one are two schemas.
+	optional bool
 }
 
 // typeTable is the underlying type expression of each named type, keyed by "<dir>.<name>".
@@ -253,9 +255,10 @@ func jsonKeys(structure *ast.StructType, dir string, declared typeTable) []key {
 		if err != nil {
 			continue
 		}
-		name, _, _ := strings.Cut(reflect.StructTag(tag).Get("json"), ",")
+		name, options, _ := strings.Cut(reflect.StructTag(tag).Get("json"), ",")
 		if name != "" && name != "-" {
-			keys = append(keys, key{name: name, kind: kindOf(field.Type, dir, declared, 0)})
+			optional := strings.Contains(options, "omitempty") || strings.Contains(options, "omitzero")
+			keys = append(keys, key{name: name, kind: kindOf(field.Type, dir, declared, 0), optional: optional})
 		}
 	}
 	sortKeys(keys)
@@ -316,7 +319,7 @@ func sharedKeys(a, b []key) int {
 	shared := 0
 	for _, held := range a {
 		at, found := slices.BinarySearchFunc(b, held.name, func(other key, name string) int { return strings.Compare(other.name, name) })
-		if found && sameKind(held.kind, b[at].kind) {
+		if found && sameKind(held.kind, b[at].kind) && held.optional == b[at].optional {
 			shared++
 		}
 	}

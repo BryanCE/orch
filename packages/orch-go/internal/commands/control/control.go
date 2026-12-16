@@ -100,7 +100,7 @@ func reportDelivery(identity deliveryIdentity, id string, ack types.DeliveryAck,
 			return fmt.Errorf("unsupported delivery action %s", identity.Action)
 		}
 	}
-	return shared.WriteDelivery(commands.Stdout, shared.Delivery{Target: identity.target, Name: identity.name, Action: identity.Action, ID: types.DeliveryId(id), Ack: ack}, shared.DeliveryOptions{JSON: false, Suffix: orchd.Some(suffix)})
+	return shared.WriteDelivery(commands.Stdout, orchd.DispatchOutput{Target: identity.target, Name: identity.name, Action: orchd.DispatchOutputAction(identity.Action), Id: id, Ack: ack}, shared.DeliveryOptions{JSON: false, Suffix: orchd.Some(suffix)})
 }
 
 // CmdPipe hands the first agent's result to the second.

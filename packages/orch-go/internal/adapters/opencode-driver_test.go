@@ -1,6 +1,7 @@
-package adapters
+package adapters_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
 	"context"
 	"encoding/json"
 	"slices"

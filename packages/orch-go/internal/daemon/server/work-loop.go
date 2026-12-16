@@ -280,11 +280,11 @@ func reportTaskDelivery(ctx context.Context, state *DaemonState, options types.W
 	if view != nil {
 		name = orchd.Some(view.Name)
 	}
-	return shared.WriteDelivery(os.Stdout, shared.Delivery{
+	return shared.WriteDelivery(os.Stdout, orchd.DispatchOutput{
 		Target: entry.Key,
 		Name:   shared.DisplayName(name, entry.Key),
-		Action: shared.DeliveryAction("task"),
-		ID:     types.DeliveryId(task.Id),
+		Action: orchd.DispatchOutputActionTask,
+		Id:     task.Id,
 		Ack:    ack,
 	}, shared.DeliveryOptions{JSON: options.JSON.Set && options.JSON.Value})
 }

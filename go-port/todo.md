@@ -294,6 +294,7 @@ to: 0
 
 ### cause: exported
 title: A package exports only what another package uses
+opens: packages/orch-go/tools/exported/*
 covers: exported
 method: program bash go-port/factory/programs/exported/run.sh <module dir> (to write first: a name that no other package uses is renamed to its unexported form, with each reference)
 point: 1475 exported names with no user outside their package, in 77 packages.

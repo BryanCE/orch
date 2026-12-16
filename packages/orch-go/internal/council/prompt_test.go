@@ -1,6 +1,7 @@
-package council
+package council_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/council"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"

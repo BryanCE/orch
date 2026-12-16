@@ -1,6 +1,7 @@
-package sinks
+package sinks_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/notify/sinks"
 	"context"
 	"fmt"
 	"os"

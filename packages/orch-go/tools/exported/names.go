@@ -64,8 +64,12 @@ func measure(module loader.Module) ([]name, error) {
 	if err != nil {
 		return nil, err
 	}
+	required := requiredExports(module)
 	names := make([]name, 0, len(declarations))
 	for _, declaration := range declarations {
+		if declaration.name.class != used && required(declaration) {
+			continue
+		}
 		names = append(names, declaration.name)
 	}
 	slices.SortFunc(names, func(a, b name) int {

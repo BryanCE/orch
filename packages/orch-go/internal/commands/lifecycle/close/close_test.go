@@ -1,6 +1,7 @@
-package close
+package close_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/lifecycle/close"
 	"context"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/commandstest"

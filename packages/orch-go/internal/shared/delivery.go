@@ -9,15 +9,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// Delivery is one write and the acknowledgement it received.
-type Delivery struct {
-	Target string            `json:"target"`
-	Name   string            `json:"name"`
-	Action DeliveryAction    `json:"action"`
-	ID     types.DeliveryId  `json:"id"`
-	Ack    types.DeliveryAck `json:"ack"`
-}
-
 // DeliveryAction is the action sent to an agent.
 type DeliveryAction string
 
@@ -36,7 +27,7 @@ type DeliveryOptions struct {
 }
 
 // deliveryLine formats the human-readable acknowledgement for one delivery.
-func deliveryLine(delivery Delivery, suffix string) string {
+func deliveryLine(delivery orchd.DispatchOutput, suffix string) string {
 	write := fmt.Sprintf("(%s %s)", delivery.Action, delivery.ID)
 	switch delivery.Ack {
 	case types.DeliveryAckSent:
@@ -49,7 +40,7 @@ func deliveryLine(delivery Delivery, suffix string) string {
 }
 
 // WriteDelivery writes a delivery to out as JSON or as a human-readable line.
-func WriteDelivery(out io.Writer, delivery Delivery, options DeliveryOptions) error {
+func WriteDelivery(out io.Writer, delivery orchd.DispatchOutput, options DeliveryOptions) error {
 	var line string
 	if options.JSON {
 		encoded, err := json.Marshal(delivery)

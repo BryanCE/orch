@@ -142,14 +142,6 @@ type deniedReply struct {
 	ID requestID `json:"id"`
 }
 
-type challengeReply struct {
-	ID      requestID     `json:"id"`
-	Nonce   string        `json:"nonce"`
-	Action  wireAction    `json:"action"`
-	Expires float64       `json:"expires"`
-	Signer  wireSignerRef `json:"signer"`
-}
-
 func stringPointer(value types.Null[string]) orchd.Optional[string] {
 	if !value.Set {
 		return orchd.Optional[string]{}
@@ -402,15 +394,15 @@ func (g client) Deny(ctx context.Context, id string) error {
 // Challenge returns the challenge the signer signs to approve request id: the nonce, the exact
 // action it signs, when it expires, and the signer that signs it.
 func (g client) Challenge(ctx context.Context, id string) (types.GuardChallenge, error) {
-	challenge, err := ask[challengeReply](ctx, g, challengeRequest{ID: requestID(id), Op: "challenge", TTLMS: g.settings.ChallengeTTLMS})
+	challenge, err := ask[orchd.GrantChallengeResult](ctx, g, challengeRequest{ID: requestID(id), Op: "challenge", TTLMS: g.settings.ChallengeTTLMS})
 	if err != nil {
 		return types.GuardChallenge{}, err
 	}
 	issued := types.GuardChallenge{
 		Id:        id,
 		Nonce:     challenge.Nonce,
-		ExpiresAt: challenge.Expires,
-		Signer:    orchd.SignerView{Kind: challenge.Signer.Signer, KeyName: challenge.Signer.KeyName},
+		ExpiresAt: challenge.ExpiresAt,
+		Signer:    challenge.Signer,
 	}
 	issued.Action.Kind = challenge.Action.Kind
 	issued.Action.Params = challenge.Action.Params

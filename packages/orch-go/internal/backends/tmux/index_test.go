@@ -1,6 +1,7 @@
-package tmux
+package tmux_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/backends/tmux"
 	"context"
 	"slices"
 	"strings"

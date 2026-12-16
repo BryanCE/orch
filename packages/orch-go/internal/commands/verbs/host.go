@@ -193,6 +193,15 @@ func forgetHost(ctx context.Context, services types.DaemonClient, name string, j
 	return nil
 }
 
+// unknownShellRefusal names the shells a host may run.
+func unknownShellRefusal(shell string) error {
+	names := make([]string, len(orchd.HostShellValues))
+	for i, known := range orchd.HostShellValues {
+		names[i] = string(known)
+	}
+	return refusal.Die(fmt.Sprintf("--shell %s is not one of %s", shell, strings.Join(names, ", ")))
+}
+
 // hostFromFlags is the host as the flags state it, over what settings already hold for it: adding a
 // host again keeps its destination, port, shell and orch_dir unless a flag changes them.
 func hostFromFlags(invocation cli.Invocation, saved *types.HostSettings) (types.HostSettings, error) {
@@ -209,11 +218,7 @@ func hostFromFlags(invocation cli.Invocation, saved *types.HostSettings) (types.
 		return types.HostSettings{}, refusal.Die(fmt.Sprintf("--port %s is not a port number", port))
 	}
 	if shellGiven && !types.HostShell(shell).Valid() {
-		names := make([]string, len(orchd.HostShellValues))
-		for i, known := range orchd.HostShellValues {
-			names[i] = string(known)
-		}
-		return types.HostSettings{}, refusal.Die(fmt.Sprintf("--shell %s is not one of %s", shell, strings.Join(names, ", ")))
+		return types.HostSettings{}, unknownShellRefusal(shell)
 	}
 	host := types.HostSettings{}
 	if saved != nil {
@@ -515,6 +520,19 @@ func pinnedOrigin(invocation cli.Invocation) (orchd.HostId, error) {
 	return orchd.HostId(origin), nil
 }
 
+// serveHost serves the link for the origin the forced command pins, over standard input and output.
+func serveHost(ctx context.Context, services types.Services, invocation cli.Invocation) error {
+	origin, err := pinnedOrigin(invocation)
+	if err != nil {
+		return err
+	}
+	current, err := services.Settings.Current()
+	if err != nil {
+		return err
+	}
+	return client.ServeHostLink(ctx, os.Stdin, os.Stdout, client.ServeOptions{Timeouts: services.Settings, OrchDir: services.OrchDir, Origin: origin, Logger: services.Logger, ConnectTimeoutMs: current.Links.RequestTimeoutMS})
+}
+
 // CmdHost is `orch host`.
 func CmdHost(ctx context.Context, reg *settings.Registry, services types.Services, args []string) error {
 	invocation, json, err := commands.ParseCommandJson("host", args)
@@ -544,15 +562,7 @@ func CmdHost(ctx context.Context, reg *settings.Registry, services types.Service
 		}
 		return forgetHost(ctx, daemon, name, json)
 	case "serve":
-		origin, err := pinnedOrigin(invocation)
-		if err != nil {
-			return err
-		}
-		current, err := services.Settings.Current()
-		if err != nil {
-			return err
-		}
-		return client.ServeHostLink(ctx, os.Stdin, os.Stdout, client.ServeOptions{Timeouts: services.Settings, OrchDir: services.OrchDir, Origin: origin, Logger: services.Logger, ConnectTimeoutMs: current.Links.RequestTimeoutMS})
+		return serveHost(ctx, services, invocation)
 	default:
 		if len(invocation.Positional) > 0 {
 			return cli.UsageErrorFor(invocation.Command, invocation.Path, "")

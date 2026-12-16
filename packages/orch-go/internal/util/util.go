@@ -21,6 +21,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
+	"github.com/google/uuid"
 )
 
 // ARROW is the right arrow used in display text.
@@ -321,11 +322,7 @@ func ProjectRoot(getenv func(string) string, cwd string) string {
 // RandomUUID is a random version 4 UUID, as node's crypto.randomUUID gives: every id orch makes for a
 // dispatch, a run, a mail, a host or a task.
 func RandomUUID() string {
-	var b [16]byte
-	_, _ = rand.Read(b[:]) // crypto/rand.Read never fails: it panics when the system has no randomness
-	b[6] = b[6]&0x0f | 0x40
-	b[8] = b[8]&0x3f | 0x80
-	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:16])
+	return uuid.NewString()
 }
 
 // CreateFileExclusively creates path with its content already in it, or reports that it is taken.

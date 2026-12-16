@@ -41,12 +41,14 @@ func setUp(t *testing.T, base string, call parity.Call) (string, *clienttest.Fak
 }
 
 // sentOf returns the request lines a fake was sent, then closes it. A case with no fake was sent none.
-func sentOf(fake *clienttest.Fake) []string {
+func sentOf(t *testing.T, fake *clienttest.Fake) []string {
 	if fake == nil {
 		return []string{}
 	}
 	sent := fake.Sent()
-	fake.Close()
+	if err := fake.Close(); err != nil {
+		t.Fatal(err)
+	}
 	return sent
 }
 

@@ -107,7 +107,11 @@ func serveFake(t *testing.T, dir string, fake *Fake, transport string) *Fake {
 		}
 	}
 	go fake.accept(t)
-	t.Cleanup(fake.Close)
+	t.Cleanup(func() {
+		if err := fake.Close(); err != nil {
+			t.Error(err)
+		}
+	})
 	return fake
 }
 
@@ -244,13 +248,22 @@ func sortKeys(value *schema.Value) {
 }
 
 // Close stops listening and closes every connection the Fake accepted.
-func (f *Fake) Close() {
-	_ = f.listener.Close()
+func (f *Fake) Close() error {
+	err := ignoreClosed(f.listener.Close())
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for _, conn := range f.conns {
-		_ = conn.Close()
+		err = errors.Join(err, ignoreClosed(conn.Close()))
 	}
+	return err
+}
+
+// ignoreClosed is err, unless it says the connection or listener was already closed.
+func ignoreClosed(err error) error {
+	if errors.Is(err, net.ErrClosed) {
+		return nil
+	}
+	return err
 }
 
 // requestMethod is the method of a request line, or the empty string when the line names none.

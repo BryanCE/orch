@@ -55,11 +55,13 @@ type cli struct {
 	cache    map[string]backends.CliCacheEntry
 }
 
-// goneHandleCodes are Orca's terminal-handle errors that require refreshing inventory.
-var goneHandleCodes = map[string]struct{}{
-	"terminal_handle_stale": {},
-	"terminal_gone":         {},
-	"terminal_not_found":    {},
+// isGoneHandleCode reports whether code is one of Orca's terminal-handle errors that require refreshing inventory.
+func isGoneHandleCode(code string) bool {
+	switch code {
+	case "terminal_handle_stale", "terminal_gone", "terminal_not_found":
+		return true
+	}
+	return false
 }
 
 // inputRetry is the retry policy for Orca input commands: every failure but a gone terminal is retried.
@@ -67,8 +69,7 @@ func inputRetry() *types.RetryPolicy {
 	policy := backends.RetryPolicyFor(func(err error) bool {
 		var commandError *orcaCommandError
 		if errors.As(err, &commandError) && commandError.Code.Set {
-			_, gone := goneHandleCodes[commandError.Code.Value]
-			return !gone
+			return !isGoneHandleCode(commandError.Code.Value)
 		}
 		return true
 	})

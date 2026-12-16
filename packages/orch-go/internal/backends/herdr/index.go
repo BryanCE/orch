@@ -66,7 +66,7 @@ func environmentStamp() map[string]*string {
 
 // reportGoneHandle marks a handle gone when herdr reports one of its gone codes.
 func reportGoneHandle(handle herdrHandle, deliver func() error) error {
-	return backends.GoneHandle[*herdrCommandError](deliver, string(handle), "herdr", goneHandleCodes(), func(err *herdrCommandError) orchd.Optional[string] { return err.Code })
+	return backends.GoneHandle[*herdrCommandError](deliver, string(handle), "herdr", isGoneHandleCode, func(err *herdrCommandError) orchd.Optional[string] { return err.Code })
 }
 
 // paneWorkspace is the workspace holding one pane, or absent when herdr no longer lists it.

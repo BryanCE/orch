@@ -17,17 +17,16 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// goneHandleCodes are herdr's own codes for handles that no longer exist.
-func goneHandleCodes() map[string]struct{} {
-	return map[string]struct{}{"pane_not_found": {}, "agent_not_found": {}}
+// isGoneHandleCode reports whether code is one of herdr's own codes for a handle that no longer exists.
+func isGoneHandleCode(code string) bool {
+	return code == "pane_not_found" || code == "agent_not_found"
 }
 
 // inputRetry is the retry policy for herdr input commands: every failure but a gone handle is retried.
 func inputRetry() *types.RetryPolicy {
 	policy := backends.RetryPolicyFor(func(err error) bool {
 		code := herdrErrorCode(err)
-		_, gone := goneHandleCodes()[code.Value]
-		return !code.Set || !gone
+		return !code.Set || !isGoneHandleCode(code.Value)
 	})
 	return &policy
 }

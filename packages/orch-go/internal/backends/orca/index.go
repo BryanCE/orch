@@ -353,7 +353,7 @@ func worktreeSelector(workspace orchd.Optional[string], cwd string) string {
 
 // reportGoneHandle marks a handle gone when Orca reports one of its gone codes.
 func reportGoneHandle(handle orcaHandle, err error) error {
-	return backends.GoneHandle[*orcaCommandError](func() error { return err }, string(handle), "orca", goneHandleCodes, func(err *orcaCommandError) orchd.Optional[string] { return err.Code })
+	return backends.GoneHandle[*orcaCommandError](func() error { return err }, string(handle), "orca", isGoneHandleCode, func(err *orcaCommandError) orchd.Optional[string] { return err.Code })
 }
 
 // launchLine is the line typed into a terminal's shell. A terminal opens where Orca says, and a split

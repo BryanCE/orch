@@ -11,7 +11,7 @@
   "internal/backends/held ireturn 1",
   "internal/backends/herdr ireturn 1",
   "internal/backends/herdr testpackage 2",
-  "internal/backends/orca gochecknoglobals 3",
+  "internal/backends/orca gochecknoglobals 2",
   "internal/backends/orca testpackage 2",
   "internal/backends/registry ireturn 8",
   "internal/backends/registry testpackage 3",

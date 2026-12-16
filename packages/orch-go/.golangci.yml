@@ -40,7 +40,7 @@ linters:
         - types\.ResultLookup$
         - types\.TailLookup$
         - types\.SessionLookup$
-        - client\.PresenceSession$
+        - client\.presenceSession$
         - client\.requestAnswer$
         - wire\.Line$
         - claude\.HookOutput$
@@ -51,7 +51,7 @@ linters:
         - adapters\.sessionEvent$
         - acp\.AcpOpen$
         - settings\.promptFile$
-        - links\.RecordedHere$
+        - links\.recordedWhere$
     cyclop:
       max-complexity: 12
     depguard:

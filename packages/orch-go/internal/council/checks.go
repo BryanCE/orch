@@ -27,9 +27,9 @@ const lastCheck = checkCost
 // checkText is the id and the test a member applies for one check.
 type checkText struct{ id, test string }
 
-// checkTexts returns the id and the test of every check, by check.
-func checkTexts() map[councilCheck]checkText {
-	return map[councilCheck]checkText{
+// text returns the check's id and the test a member applies.
+func (check councilCheck) text() (id, test string) {
+	entry := map[councilCheck]checkText{
 		checkOwner:       {"OWNER", "Each rule, format, constant and decision the subject adds lives in one place. Grep for a second copy. FAIL names both places."},
 		checkDirection:   {"DIRECTION", "Each touched file imports only the public interface of what it uses, and dependencies point one way, with no cycle. FAIL names the import that reaches into another module's internals or closes a cycle."},
 		checkRoot:        {"ROOT", "Each fix sits in the part that owns the problem. For each branch, flag, fallback, retry or adapter the subject adds, name what it routes around. FAIL names one that routes around a defect the subject could fix where it lives."},
@@ -45,11 +45,6 @@ func checkTexts() map[councilCheck]checkText {
 		checkTests:       {"TESTS", "Each behaviour the goal names has a test that fails without the change and drives the public interface, faking only the outside world: I/O, clock, processes. FAIL names a missing test, or one that mocks the subject's own internals or asserts only that a mock was called."},
 		checkFailure:     {"FAILURE", "Each failure that can reach a touched path now, bad input, I/O error, timeout or race, reaches the caller as a defined outcome. FAIL names the failure, the line where it enters, and the outcome that is silent or undefined."},
 		checkCost:        {"COST", "No path the goal runs often repeats work: a query or read inside a loop, a quadratic scan, a recompute of a stored value. FAIL names the loop."},
-	}
-}
-
-// text returns the check's id and the test a member applies.
-func (check councilCheck) text() (id, test string) {
-	entry := checkTexts()[check]
+	}[check]
 	return entry.id, entry.test
 }

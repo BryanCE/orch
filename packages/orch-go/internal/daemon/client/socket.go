@@ -321,12 +321,12 @@ type LineHandlers struct {
 // OpenJsonLineLink opens a newline-framed connection that remains open until either side closes it. The reader of its
 // lines is one goroutine per connection; each line reaches OnLine from that goroutine. It returns ErrNoAnswer when
 // nothing accepted the dial.
-func OpenJsonLineLink(ctx context.Context, endpoint Endpoint, handlers LineHandlers) (JsonLineLink, error) {
+func OpenJsonLineLink(ctx context.Context, endpoint Endpoint, handlers LineHandlers) (*LineLink, error) {
 	conn, err := openConnection(ctx, endpoint)
 	if err != nil {
 		return nil, ErrNoAnswer
 	}
-	link := &jsonLineLink{conn: conn, handlers: handlers}
+	link := &LineLink{conn: conn, handlers: handlers}
 	go decodeScan(conn, handlers.OnLine, link.closeOnce)
 	return link, nil
 }
@@ -371,8 +371,8 @@ func encodeRequestLine(id int64, method string, params json.RawMessage) (string,
 	return wire.EncodeRequest(id, method, compact.Bytes(), orchd.Optional[string]{}), nil
 }
 
-// jsonLineLink is the connection behind a JsonLineLink. Writes from any goroutine are safe: each request is one write.
-type jsonLineLink struct {
+// LineLink is the connection behind a JsonLineLink. Writes from any goroutine are safe: each request is one write.
+type LineLink struct {
 	conn     net.Conn
 	handlers LineHandlers
 	mu       sync.Mutex
@@ -380,7 +380,7 @@ type jsonLineLink struct {
 }
 
 // Request writes one typed daemon request. It returns false when the link is closed, ctx has ended, or the write fails.
-func (l *jsonLineLink) Request(ctx context.Context, id int64, method string, params json.RawMessage) bool {
+func (l *LineLink) Request(ctx context.Context, id int64, method string, params json.RawMessage) bool {
 	if ctx.Err() != nil || l.isClosed() {
 		return false
 	}
@@ -396,18 +396,18 @@ func (l *jsonLineLink) Request(ctx context.Context, id int64, method string, par
 }
 
 // Close closes the connection.
-func (l *jsonLineLink) Close() {
+func (l *LineLink) Close() {
 	l.closeOnce()
 }
 
-func (l *jsonLineLink) isClosed() bool {
+func (l *LineLink) isClosed() bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return l.closed
 }
 
 // closeOnce closes the connection and calls the close handler, the first time only.
-func (l *jsonLineLink) closeOnce() {
+func (l *LineLink) closeOnce() {
 	l.mu.Lock()
 	if l.closed {
 		l.mu.Unlock()

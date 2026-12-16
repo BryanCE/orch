@@ -105,8 +105,8 @@ func checkSettingsFile(_ context.Context, reg *settings.Registry, orchDir types.
 				problem = "expected " + settings.DisplayTree(expected)
 			}
 			suggestion := ""
-			if defect.Suggestion != nil {
-				suggestion = "; did you mean " + *defect.Suggestion + "?"
+			if defect.Suggestion.Set {
+				suggestion = "; did you mean " + defect.Suggestion.Value + "?"
 			}
 			details = append(details, fmt.Sprintf("%s = %s  %s%s", key, settings.DisplayTree(defect.Value), problem, suggestion))
 		}
@@ -196,18 +196,18 @@ func CheckProjectSettings(_ context.Context, project *types.ProjectSettings) typ
 	if project == nil {
 		return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusSkip, Detail: "settings unavailable"}
 	}
-	if project.File == nil {
+	if !project.File.Set {
 		return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusOk, Detail: "this directory holds the global file, so it has no project file"}
 	}
 	if project.State.Kind == "none" {
-		return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusOk, Detail: "no " + *project.File}
+		return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusOk, Detail: "no " + project.File.Value}
 	}
 	if project.State.Kind == "invalid" {
 		message := ""
-		if project.State.Message != nil {
-			message = *project.State.Message
+		if project.State.Message.Set {
+			message = project.State.Message.Value
 		}
 		return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusFail, Detail: message + "\nThe global settings apply until it is fixed."}
 	}
-	return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusOk, Detail: *project.File}
+	return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusOk, Detail: project.File.Value}
 }

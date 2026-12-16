@@ -80,7 +80,7 @@ func untilBridgeUp(t *testing.T) orchd.WaitUntil {
 
 func TestWaitHereResultResolvesOnceAResultIsStored(t *testing.T) {
 	ctx, state := servertest.IdleState(t, t.TempDir())
-	leaseTestAgent(t, ctx, state.Store.Get(), "agent-result", nil)
+	leaseTestAgent(t, ctx, state.Store.Get(), "agent-result", orchd.Optional[string]{})
 	waited := waitAsync(ctx, state, "agent-result", untilResult(t), 2000)
 	dispatchID := "dispatch-1"
 	if _, err := server.AcceptResultReport(state, ctx, state.Directory, state.Store.Get(), "agent-result", types.ResultReport{Text: "done", FinishedAt: 1, DispatchId: orchd.PatchSet(dispatchID)}, 1); err != nil {
@@ -93,7 +93,7 @@ func TestWaitHereResultResolvesOnceAResultIsStored(t *testing.T) {
 
 func TestWaitHereRegisteredResolvesForAnAgentThatExistsOnly(t *testing.T) {
 	ctx, state := servertest.IdleState(t, t.TempDir())
-	leaseTestAgent(t, ctx, state.Store.Get(), "agent-registered", nil)
+	leaseTestAgent(t, ctx, state.Store.Get(), "agent-registered", orchd.Optional[string]{})
 	got, err := waitHere(ctx, state, "agent-registered", untilRegistered(t), 2000)
 	if err != nil || !got.Reached {
 		t.Fatalf("WaitHere(registered) for an agent that exists = %+v, %v; want reached", got, err)
@@ -106,7 +106,7 @@ func TestWaitHereRegisteredResolvesForAnAgentThatExistsOnly(t *testing.T) {
 
 func TestWaitAnywhereRegisteredAnswersWithoutACallerCheck(t *testing.T) {
 	ctx, state := servertest.IdleState(t, t.TempDir())
-	leaseTestAgent(t, ctx, state.Store.Get(), "agent-anywhere", nil)
+	leaseTestAgent(t, ctx, state.Store.Get(), "agent-anywhere", orchd.Optional[string]{})
 	got, err := WaitAnywhere(ctx, state, wire.AgentWaitParams{Caller: orchd.Caller{Pid: 1}, Target: "agent-anywhere", Until: untilRegistered(t), TimeoutMs: 2000})
 	if err != nil || !got.Reached {
 		t.Fatalf("WaitAnywhere(registered) = %+v, %v; want reached", got, err)
@@ -127,13 +127,13 @@ func TestWaitHereBridgeUpResolvesOnceALinkAttaches(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := string(textBytes)
-	manager := settings.InMemorySettingsManager(reg, &text, settings.SettingsPath(dir))
+	manager := settings.InMemorySettingsManager(reg, orchd.Some(text), settings.SettingsPath(dir))
 	state.Services.Settings = settings.GlobalSettingsView(manager)
 	state.Services.SettingsHandler = settings.CreateSettingsHandler(reg, manager, func(string) {})
 	state.Services.SettingsFor = state.Services.SettingsHandler.ForProject
 	state.Services.Logger = logtest.Discard{}
 	db := state.Store.Get()
-	leaseTestAgent(t, ctx, db, "agent-bridge", nil)
+	leaseTestAgent(t, ctx, db, "agent-bridge", orchd.Optional[string]{})
 	link := &waitTestLink{}
 	t.Cleanup(func() { links.DetachLink(ctx, db, state.Presence, "agent-bridge", link) })
 	waited := waitAsync(ctx, state, "agent-bridge", untilBridgeUp(t), 2000)

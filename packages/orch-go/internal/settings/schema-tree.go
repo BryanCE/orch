@@ -4,20 +4,21 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 )
 
 // JsonSchemaNode is one node of the settings JSON Schema tree.
 type JsonSchemaNode struct {
-	Type             *string         `json:"type,omitempty"`
-	Enum             []*schema.Value `json:"enum,omitempty"`
-	Constant         *schema.Value   `json:"constant,omitempty"`
-	Properties       *schema.Value   `json:"properties,omitempty"`
-	Items            *schema.Value   `json:"items,omitempty"`
-	Minimum          *float64        `json:"minimum,omitempty"`
-	ExclusiveMinimum *float64        `json:"exclusiveMinimum,omitempty"`
-	Maximum          *float64        `json:"maximum,omitempty"`
-	Nullable         bool            `json:"nullable"`
+	Type             orchd.Optional[string]  `json:"type,omitzero"`
+	Enum             []*schema.Value         `json:"enum,omitempty"`
+	Constant         *schema.Value           `json:"constant,omitempty"`
+	Properties       *schema.Value           `json:"properties,omitempty"`
+	Items            *schema.Value           `json:"items,omitempty"`
+	Minimum          orchd.Optional[float64] `json:"minimum,omitzero"`
+	ExclusiveMinimum orchd.Optional[float64] `json:"exclusiveMinimum,omitzero"`
+	Maximum          orchd.Optional[float64] `json:"maximum,omitzero"`
+	Nullable         bool                    `json:"nullable"`
 }
 
 func (r *Registry) dereferenced(value *schema.Value) *schema.Value {
@@ -71,7 +72,7 @@ func (r *Registry) jsonSchemaNode(candidate *schema.Value) *JsonSchemaNode {
 	}
 	result := &JsonSchemaNode{Nullable: nullable}
 	if field := value.Get("type"); field != nil && field.Kind == schema.String {
-		result.Type = &field.Str
+		result.Type = orchd.Some(field.Str)
 	}
 	if field := value.Get("enum"); field != nil && field.Kind == schema.Array {
 		result.Enum = field.Items
@@ -87,12 +88,12 @@ func (r *Registry) jsonSchemaNode(candidate *schema.Value) *JsonSchemaNode {
 	return result
 }
 
-func numberField(value *schema.Value, key string) *float64 {
+func numberField(value *schema.Value, key string) orchd.Optional[float64] {
 	field := value.Get(key)
 	if field == nil || field.Kind != schema.Number {
-		return nil
+		return orchd.Optional[float64]{}
 	}
-	return &field.Num
+	return orchd.Some(field.Num)
 }
 
 func (r *Registry) findSchemaNode(key string) *JsonSchemaNode {

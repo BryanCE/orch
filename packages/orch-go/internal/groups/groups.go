@@ -12,7 +12,7 @@ import (
 func GroupsNamed(groups []orchd.BackendGroup, target string) []orchd.BackendGroup {
 	exact := make([]orchd.BackendGroup, 0)
 	for _, group := range groups {
-		if group.Id == target || group.Label != nil && *group.Label == target {
+		if group.Id == target || group.Label.Set && group.Label.Value == target {
 			exact = append(exact, group)
 		}
 	}
@@ -21,11 +21,7 @@ func GroupsNamed(groups []orchd.BackendGroup, target string) []orchd.BackendGrou
 	}
 	folded := make([]orchd.BackendGroup, 0)
 	for _, group := range groups {
-		label := ""
-		if group.Label != nil {
-			label = *group.Label
-		}
-		if strings.ToLower(label) == strings.ToLower(target) {
+		if strings.EqualFold(group.Label.Value, target) {
 			folded = append(folded, group)
 		}
 	}
@@ -36,11 +32,8 @@ func GroupsNamed(groups []orchd.BackendGroup, target string) []orchd.BackendGrou
 func AmbiguousGroups(candidates []orchd.BackendGroup) []types.AmbiguousCandidate {
 	ambiguous := make([]types.AmbiguousCandidate, 0, len(candidates))
 	for _, group := range candidates {
-		name := group.Id
-		if group.Label != nil {
-			name = *group.Label
-		}
-		ambiguous = append(ambiguous, types.AmbiguousCandidate{Key: group.Id, Name: &name})
+		name := group.Label.Else(group.Id).Value
+		ambiguous = append(ambiguous, types.AmbiguousCandidate{Key: group.Id, Name: orchd.Some(name)})
 	}
 	return ambiguous
 }

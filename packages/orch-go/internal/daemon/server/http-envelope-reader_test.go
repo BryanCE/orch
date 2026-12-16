@@ -1,6 +1,7 @@
 package server
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"strings"
 	"testing"
 )
@@ -55,7 +56,7 @@ func TestEnvelopeReaderRefusesWhatItCannotRoute(t *testing.T) {
 func TestEnvelopeReaderRefusesAMissingBearer(t *testing.T) {
 	socket := &recordedSocket{}
 	token := "secret"
-	read := EnvelopeReader(socket, envelopeOptions{Token: &token, OnLine: func(string) { t.Fatal("an unauthorized call was dispatched") }})
+	read := EnvelopeReader(socket, envelopeOptions{Token: orchd.Some(token), OnLine: func(string) { t.Fatal("an unauthorized call was dispatched") }})
 	readEnvelope(t, read, []byte("GET /agents HTTP/1.1\r\n\r\n"))
 	if !strings.HasPrefix(socket.written.String(), "HTTP/1.1 401 Unauthorized") {
 		t.Fatalf("written %q", socket.written.String())

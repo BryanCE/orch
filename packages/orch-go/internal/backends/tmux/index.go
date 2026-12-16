@@ -66,7 +66,7 @@ func (b *TmuxBackend) Offers() []types.StdioKind {
 // Install is where to get tmux.
 func (b *TmuxBackend) Install() types.Prerequisite {
 	url := installDocsURL
-	return types.Prerequisite{DocsUrl: &url}
+	return types.Prerequisite{DocsUrl: orchd.Some(url)}
 }
 
 // IsAvailable reports whether a tmux binary is on PATH.
@@ -94,14 +94,14 @@ func (b *TmuxBackend) Spawn(ctx context.Context, adapter types.AgentAdapter, opt
 	}
 	// The environment stamp every tmux agent is launched with. tmux has panes but orch composes no HUD role
 	// for them yet: nothing to read, nothing to relay.
-	stamp := pointerMap(session.EnvironmentStamp(session.EnvironmentRoles{Labels: false, BlockedEvent: nil}))
+	stamp := pointerMap(session.EnvironmentStamp(session.EnvironmentRoles{Labels: false}))
 	envArgs := tmuxEnvArgs(placement.AgentLaunchEnv(opts, stamp))
 
 	// A planned target pane wins over the group: `-t <window>` splits whatever pane happens to be
 	// active there, which makes placement depend on focus.
 	splitTarget := ""
-	if opts.Group != nil {
-		splitTarget = *opts.Group
+	if opts.Group.Set {
+		splitTarget = opts.Group.Value
 	}
 	if target, ok := placedHandleOf(opts.TargetHandle); ok {
 		splitTarget = string(target)
@@ -119,7 +119,7 @@ func (b *TmuxBackend) Spawn(ctx context.Context, adapter types.AgentAdapter, opt
 		return "", err
 	}
 
-	b.best(ctx, []string{"set-option", "-p", "-t", string(handle), "@orch_agent_key", valueOf(opts.Key)})
+	b.best(ctx, []string{"set-option", "-p", "-t", string(handle), "@orch_agent_key", opts.Key.Value})
 	b.best(ctx, []string{"set-option", "-p", "-t", string(handle), "@orch_agent", string(adapter.Id)})
 	return handle, nil
 }
@@ -229,7 +229,7 @@ func (b *TmuxBackend) exec(ctx context.Context, args []string) (string, error) {
 }
 
 // best runs tmux and returns nil on any failure.
-func (b *TmuxBackend) best(ctx context.Context, args []string) *string {
+func (b *TmuxBackend) best(ctx context.Context, args []string) orchd.Optional[string] {
 	return bestEffortTmux(ctx, b.runner, b.observe, b.now, args)
 }
 
@@ -248,19 +248,19 @@ func (b *TmuxBackend) readForeground(ctx context.Context, handle tmuxHandle) (ty
 	if err != nil {
 		return types.ForegroundProcesses{}, err
 	}
-	var shellPID *int64
+	var shellPID orchd.Optional[int64]
 	if pid, parseErr := strconv.ParseInt(strings.TrimSpace(pidText), 10, 64); parseErr == nil && pid > 0 && pid <= js.MaxSafeInteger {
-		shellPID = &pid
+		shellPID = orchd.Some(pid)
 	}
 	processes := make([]string, 0)
 	if name := strings.TrimSpace(current); name != "" {
 		processes = append(processes, name)
 	}
-	return types.ForegroundProcesses{ShellPID: shellPID, ForegroundPID: nil, Processes: processes}, nil
+	return types.ForegroundProcesses{ShellPID: shellPID, Processes: processes}, nil
 }
 
 // placeInGroup splits the target pane to place a new pane running the command.
-func (b *TmuxBackend) placeInGroup(ctx context.Context, target string, split *types.BackendSplit, cwd string, envArgs []string, command string) (tmuxHandle, error) {
+func (b *TmuxBackend) placeInGroup(ctx context.Context, target string, split orchd.Optional[types.BackendSplit], cwd string, envArgs []string, command string) (tmuxHandle, error) {
 	args := []string{"split-window", "-t", target, splitFlag(isRight(split)), "-P", "-F", "#{pane_id}", "-c", cwd}
 	return b.placeCommand(ctx, "split-window", args, envArgs, command)
 }
@@ -284,7 +284,7 @@ func (b *TmuxBackend) runInPane(ctx context.Context, handle tmuxHandle, cwd stri
 	args := []string{"respawn-pane", "-k", "-t", target, "-c", cwd}
 	args = append(args, envArgs...)
 	args = append(args, "--", "bash", "-lc", command)
-	if b.best(ctx, args) == nil {
+	if !b.best(ctx, args).Set {
 		return "", fmt.Errorf("tmux could not start the agent in pane %s", target)
 	}
 	return handle, nil
@@ -314,7 +314,7 @@ type tmuxIdentity struct{ tmux *TmuxBackend }
 // Current returns the id orch minted for the caller, or nil when the caller is not in a tmux pane or
 // the id is not one orch minted.
 func (r tmuxIdentity) Current(id *string) *types.AgentId {
-	if CallerTmuxPane(r.tmux.env()) == nil || id == nil || !shared.IsAgentId(*id) {
+	if !CallerTmuxPane(r.tmux.env()).Set || id == nil || !shared.IsAgentId(*id) {
 		return nil
 	}
 	agent := types.AgentId(*id)
@@ -329,8 +329,8 @@ func (r tmuxAgentInput) Shell() types.ShellDialect { return types.ShellDialectPo
 
 // Submit types the text into the pane and presses Enter.
 func (r tmuxAgentInput) Submit(ctx context.Context, handle tmuxHandle, text string) error {
-	if r.tmux.best(ctx, []string{"send-keys", "-t", string(handle), "--", text}) == nil ||
-		r.tmux.best(ctx, []string{"send-keys", "-t", string(handle), "--", "Enter"}) == nil {
+	if !r.tmux.best(ctx, []string{"send-keys", "-t", string(handle), "--", text}).Set ||
+		!r.tmux.best(ctx, []string{"send-keys", "-t", string(handle), "--", "Enter"}).Set {
 		return fmt.Errorf("tmux failed to submit text to %s", handle)
 	}
 	return nil
@@ -340,7 +340,7 @@ func (r tmuxAgentInput) Submit(ctx context.Context, handle tmuxHandle, text stri
 func (r tmuxAgentInput) SendKeys(ctx context.Context, handle tmuxHandle, keys []string) error {
 	args := []string{"send-keys", "-t", string(handle), "--"}
 	args = append(args, keys...)
-	if r.tmux.best(ctx, args) == nil {
+	if !r.tmux.best(ctx, args).Set {
 		return fmt.Errorf("tmux failed to send keys to %s", handle)
 	}
 	return nil
@@ -348,8 +348,8 @@ func (r tmuxAgentInput) SendKeys(ctx context.Context, handle tmuxHandle, keys []
 
 // Focus selects the pane's window and then the pane.
 func (r tmuxAgentInput) Focus(ctx context.Context, handle tmuxHandle) error {
-	if r.tmux.best(ctx, []string{"select-window", "-t", string(handle)}) == nil ||
-		r.tmux.best(ctx, []string{"select-pane", "-t", string(handle)}) == nil {
+	if !r.tmux.best(ctx, []string{"select-window", "-t", string(handle)}).Set ||
+		!r.tmux.best(ctx, []string{"select-pane", "-t", string(handle)}).Set {
 		return fmt.Errorf("tmux failed to focus %s", handle)
 	}
 	return nil
@@ -425,11 +425,11 @@ type tmuxPlacementInventory struct{ tmux *TmuxBackend }
 // Current is the caller's own pane, or nil when the caller is not in one.
 func (r tmuxPlacementInventory) Current(ctx context.Context) (*types.PlacementCoordinate, error) {
 	handle := CallerTmuxPane(r.tmux.env())
-	if handle == nil {
+	if !handle.Set {
 		return nil, nil
 	}
-	workspace := r.tmux.sessionOf(ctx, *handle)
-	return &types.PlacementCoordinate{Handle: tmuxHandle(*handle), Workspace: &workspace, Group: nil}, nil
+	workspace := r.tmux.sessionOf(ctx, handle.Value)
+	return &types.PlacementCoordinate{Handle: tmuxHandle(handle.Value), Workspace: orchd.Some(workspace)}, nil
 }
 
 // List is every orch pane with its workspace, group and name.
@@ -443,20 +443,20 @@ func (r tmuxPlacementInventory) List(ctx context.Context) ([]types.BackendTarget
 		}
 		targets = append(targets, types.BackendTarget[tmuxHandle]{
 			Handle:     tmuxHandle(pane.PaneID),
-			Workspace:  nonEmpty(pane.Session),
-			Group:      nonEmpty(pane.WindowID),
-			GroupLabel: nonEmpty(pane.WindowName),
-			Name:       nonEmpty(name),
-			Agent:      nonEmpty(pane.Agent),
+			Workspace:  orchd.NonEmpty(pane.Session),
+			Group:      orchd.NonEmpty(pane.WindowID),
+			GroupLabel: orchd.NonEmpty(pane.WindowName),
+			Name:       orchd.NonEmpty(name),
+			Agent:      orchd.NonEmpty(pane.Agent),
 			Focused:    pane.PaneActive && pane.WindowActive && pane.SessionAttached,
 		})
 	}
 	return targets, nil
 }
 
-// CoordinateOf is the session owning the pane, or nil when there is none.
-func (r tmuxPlacementInventory) CoordinateOf(ctx context.Context, handle tmuxHandle) (*string, error) {
-	return nonEmpty(r.tmux.sessionOf(ctx, string(handle))), nil
+// CoordinateOf is the session owning the pane, absent when there is none.
+func (r tmuxPlacementInventory) CoordinateOf(ctx context.Context, handle tmuxHandle) (orchd.Optional[string], error) {
+	return orchd.NonEmpty(r.tmux.sessionOf(ctx, string(handle))), nil
 }
 
 // tmuxScreen reads a pane's last visible lines.
@@ -472,7 +472,7 @@ type tmuxLabel struct{ tmux *TmuxBackend }
 
 // SetLabel sets the pane's title.
 func (r tmuxLabel) SetLabel(ctx context.Context, handle tmuxHandle, name string) error {
-	if r.tmux.best(ctx, []string{"select-pane", "-t", string(handle), "-T", name}) == nil {
+	if !r.tmux.best(ctx, []string{"select-pane", "-t", string(handle), "-T", name}).Set {
 		return fmt.Errorf("tmux failed to rename pane %s", handle)
 	}
 	return nil
@@ -483,7 +483,7 @@ type tmuxAgentNaming struct{ tmux *TmuxBackend }
 
 // RenameAgent sets the pane's agent name.
 func (r tmuxAgentNaming) RenameAgent(ctx context.Context, handle tmuxHandle, name string) error {
-	if r.tmux.best(ctx, []string{"set-option", "-p", "-t", string(handle), "@orch_agent_name", name}) == nil {
+	if !r.tmux.best(ctx, []string{"set-option", "-p", "-t", string(handle), "@orch_agent_name", name}).Set {
 		return fmt.Errorf("tmux failed to rename agent %s", handle)
 	}
 	return nil
@@ -506,8 +506,8 @@ func (r tmuxGroupHome) List(ctx context.Context) ([]orchd.BackendGroup, error) {
 func (r tmuxGroupHome) Create(ctx context.Context, request types.CreateGroupRequest) (types.CreatedGroup[tmuxHandle], error) {
 	args := []string{"new-window", "-P", "-F", "#{window_id}\t#{window_index}\t#{pane_id}"}
 	// No workspace given means tmux picks its own current session; orch never invents one to pass (E10).
-	if request.Workspace != nil {
-		args = append(args, "-t", *request.Workspace)
+	if request.Workspace.Set {
+		args = append(args, "-t", request.Workspace.Value)
 	}
 	args = append(args, "-c", request.Cwd)
 	args = append(args, backends.LabelArgs("-n", request.Label)...)
@@ -521,11 +521,11 @@ func (r tmuxGroupHome) Create(ctx context.Context, request types.CreateGroupRequ
 	if windowID == "" || paneID == "" {
 		return types.CreatedGroup[tmuxHandle]{}, errors.New("tmux new-window returned no window/pane id")
 	}
-	var number *float64
+	var number orchd.Optional[float64]
 	if len(parts) > 1 {
 		number = numberOf(parts[1])
 	}
-	group := orchd.BackendGroup{Id: windowID, Label: request.Label, Workspace: request.Workspace, Focused: false, Number: number, PlacementCount: floatPointer(1), Status: nil}
+	group := orchd.BackendGroup{Id: windowID, Label: request.Label, Workspace: request.Workspace.Pointer(), Focused: false, Number: number.Pointer(), PlacementCount: orchd.Some(1.0).Pointer()}
 	return types.CreatedGroup[tmuxHandle]{Group: group, RootHandle: tmuxHandle(paneID)}, nil
 }
 
@@ -549,15 +549,15 @@ func (r tmuxGroupHome) Focus(ctx context.Context, coordinate string) error {
 
 // Move breaks the pane out into its own window when it has no group, else joins it to the group's pane.
 func (r tmuxGroupHome) Move(ctx context.Context, request types.MoveRequest[tmuxHandle]) error {
-	if request.Group == nil {
+	if !request.Group.Set {
 		args := []string{"break-pane", "-d", "-s", string(request.Handle)}
-		if request.Label != nil && *request.Label != "" {
-			args = append(args, "-n", *request.Label)
+		if request.Label.Set && request.Label.Value != "" {
+			args = append(args, "-n", request.Label.Value)
 		}
 		_, err := r.tmux.exec(ctx, args)
 		return err
 	}
-	target := *request.Group
+	target := request.Group.Value
 	if request.TargetHandle != nil {
 		target = string(*request.TargetHandle)
 	}
@@ -594,7 +594,7 @@ func (r tmuxSpaceHome) List(ctx context.Context) ([]types.PlexerHome, error) {
 	homes := make([]types.PlexerHome, 0, len(names))
 	for _, name := range names {
 		coordinate := name
-		homes = append(homes, types.PlexerHome{Coordinate: coordinate, Label: &coordinate})
+		homes = append(homes, types.PlexerHome{Coordinate: coordinate, Label: orchd.Some(coordinate)})
 	}
 	return homes, nil
 }
@@ -647,12 +647,11 @@ func groupFromWindowPanes(windowID string, panes []tmuxPane) orchd.BackendGroup 
 	}
 	return orchd.BackendGroup{
 		Id:             windowID,
-		Label:          nonEmpty(first.WindowName),
-		Workspace:      nonEmpty(first.Session),
+		Label:          orchd.NonEmpty(first.WindowName),
+		Workspace:      orchd.NonEmpty(first.Session).Pointer(),
 		Focused:        focused,
-		Number:         numberOf(first.WindowIndex),
-		PlacementCount: floatPointer(float64(len(panes))),
-		Status:         nil,
+		Number:         numberOf(first.WindowIndex).Pointer(),
+		PlacementCount: orchd.Some(float64(len(panes))).Pointer(),
 	}
 }
 
@@ -676,16 +675,16 @@ func groupPanesBy(panes []tmuxPane, key func(tmuxPane) string) ([]string, map[st
 
 // numberOf reads a window index the way JavaScript's Number reads it: blank is 0, and a value that
 // is not a finite number is nil.
-func numberOf(text string) *float64 {
+func numberOf(text string) orchd.Optional[float64] {
 	trimmed := strings.TrimSpace(text)
 	if trimmed == "" {
-		return floatPointer(0)
+		return orchd.Some(0.0)
 	}
 	value, err := strconv.ParseFloat(trimmed, 64)
 	if err != nil || math.IsInf(value, 0) || math.IsNaN(value) {
-		return nil
+		return orchd.Optional[float64]{}
 	}
-	return &value
+	return orchd.Some(value)
 }
 
 // tmuxEnvArgs turns an environment into tmux's `-e NAME=value` flags, in name order.
@@ -694,7 +693,7 @@ func tmuxEnvArgs(env map[string]string) []string {
 }
 
 // requirePaneHandle returns the pane id tmux printed, or an error when it printed none.
-func requirePaneHandle(output *string, command string) (tmuxHandle, error) {
+func requirePaneHandle(output orchd.Optional[string], command string) (tmuxHandle, error) {
 	handle := trimmedOrEmpty(output)
 	if handle == "" {
 		return "", fmt.Errorf("tmux %s returned no pane id", command)
@@ -703,14 +702,11 @@ func requirePaneHandle(output *string, command string) (tmuxHandle, error) {
 }
 
 // placementTarget is the pane a placement splits: the target pane when one is given, else the group.
-func placementTarget(handle *tmuxHandle, group *string) string {
+func placementTarget(handle *tmuxHandle, group orchd.Optional[string]) string {
 	if handle != nil {
 		return string(*handle)
 	}
-	if group != nil {
-		return *group
-	}
-	return ""
+	return group.Value
 }
 
 // placedHandleOf returns the handle as a tmux pane when it is one.
@@ -728,8 +724,8 @@ func placedHandleOf(handle *types.BackendHandle) (tmuxHandle, bool) {
 }
 
 // isRight reports whether a split runs to the right.
-func isRight(split *types.BackendSplit) bool {
-	return split != nil && *split == orchd.PaneActionMoveSplitRight
+func isRight(split orchd.Optional[types.BackendSplit]) bool {
+	return split == orchd.Some(orchd.PaneActionMoveSplitRight)
 }
 
 // splitFlag is tmux's flag for a split: -h to the right, -v below.
@@ -750,28 +746,9 @@ func pointerMap(values map[string]string) map[string]*string {
 	return result
 }
 
-// valueOf is the string a pointer holds, or "" when it holds none.
-func valueOf(value *string) string {
-	if value == nil {
-		return ""
-	}
-	return *value
-}
-
 // trimmedOrEmpty is the output with its surrounding whitespace removed, or "" when there is none.
-func trimmedOrEmpty(output *string) string {
-	if output == nil {
-		return ""
-	}
-	return strings.TrimSpace(*output)
-}
-
-// nonEmpty is the text as a pointer, or nil when it is empty.
-func nonEmpty(text string) *string {
-	if text == "" {
-		return nil
-	}
-	return &text
+func trimmedOrEmpty(output orchd.Optional[string]) string {
+	return strings.TrimSpace(output.Value)
 }
 
 // field is the part at index, or "" when the row has no such part.
@@ -780,9 +757,4 @@ func field(parts []string, index int) string {
 		return parts[index]
 	}
 	return ""
-}
-
-// floatPointer is a pointer to the number.
-func floatPointer(value float64) *float64 {
-	return &value
 }

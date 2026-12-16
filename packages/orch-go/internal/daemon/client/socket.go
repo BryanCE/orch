@@ -353,7 +353,7 @@ func encodeRequestLine(id int64, method string, params json.RawMessage) (string,
 			return "", err
 		}
 	}
-	return wire.EncodeRequest(id, method, compact.Bytes(), nil), nil
+	return wire.EncodeRequest(id, method, compact.Bytes(), orchd.Optional[string]{}), nil
 }
 
 // jsonLineLink is the connection behind a JsonLineLink. Writes from any goroutine are safe: each request is one write.

@@ -147,10 +147,10 @@ func seedAgentRows(t *testing.T, s *Store, local orchd.HostIdentity) {
 
 	must(s.EnsureHarness(ctx, "pi", "pi", int64Ptr(1)))
 	must(s.EnsurePlexer(ctx, "tmux", "tmux", int64Ptr(1)))
-	insert(types.AgentInput{ID: "lead", HarnessID: "pi", Host: local, Cwd: "/work/lead", Name: "lead", Label: stringPtr("Lead"), CreatedAt: 1})
-	insert(types.AgentInput{ID: "worker-a", SpawnedBy: stringPtr("lead"), HarnessID: "pi", Host: local, Cwd: "/work/worker-a", Name: "worker-a", CreatedAt: 2})
-	insert(types.AgentInput{ID: "worker-b", SpawnedBy: stringPtr("lead"), HarnessID: "pi", Host: local, Cwd: "/work/worker-b", Name: "worker-b", CreatedAt: 3})
-	insert(types.AgentInput{ID: "worker-c", SpawnedBy: stringPtr("lead"), HarnessID: "pi", Host: agentRowsFar, Cwd: "/srv/worker-c", Name: "worker-c", CreatedAt: 4})
+	insert(types.AgentInput{ID: "lead", HarnessID: "pi", Host: local, Cwd: "/work/lead", Name: "lead", Label: orchd.Some("Lead"), CreatedAt: 1})
+	insert(types.AgentInput{ID: "worker-a", SpawnedBy: orchd.Some("lead"), HarnessID: "pi", Host: local, Cwd: "/work/worker-a", Name: "worker-a", CreatedAt: 2})
+	insert(types.AgentInput{ID: "worker-b", SpawnedBy: orchd.Some("lead"), HarnessID: "pi", Host: local, Cwd: "/work/worker-b", Name: "worker-b", CreatedAt: 3})
+	insert(types.AgentInput{ID: "worker-c", SpawnedBy: orchd.Some("lead"), HarnessID: "pi", Host: agentRowsFar, Cwd: "/srv/worker-c", Name: "worker-c", CreatedAt: 4})
 	_, err := s.ClaimAgent(ctx, "worker-a", "token-a", 5)
 	must(err)
 	_, err = s.ClaimAgent(ctx, "worker-b", "token-b", 6)
@@ -160,23 +160,23 @@ func seedAgentRows(t *testing.T, s *Store, local orchd.HostIdentity) {
 	must(s.SetWorktree(ctx, types.HereAgent{ID: "worker-a", Host: local.Id}, types.AgentWorktree{
 		Path: "/work/wt-a", Branch: "orch/worker-a", Base: "main", Provider: orchd.Git,
 	}))
-	must(s.SetOrigin(ctx, "worker-b", types.AgentOrigin{AskedBy: orchd.HostId(agentRowsFar.Id), Spawner: stringPtr("lead")}))
+	must(s.SetOrigin(ctx, "worker-b", types.AgentOrigin{AskedBy: orchd.HostId(agentRowsFar.Id), Spawner: orchd.Some("lead")}))
 	must(s.SetProject(ctx, "worker-a", "/work/project-1"))
 	must(s.SetProject(ctx, "worker-a", "/work/project-2"))
 	_, err = s.RenameAgent(ctx, "worker-b", "worker-bee")
 	must(err)
-	must(s.EndAgent(ctx, "worker-b", 20, stringPtr("lead")))
+	must(s.EndAgent(ctx, "worker-b", 20, "lead"))
 
 	first := register(types.SessionAgentInput{
-		Pid: 100, StartToken: "start-100", SessionToken: stringPtr("sess-1"), HarnessID: "pi", Cwd: "/work/session", Label: "Session",
-		Host: local, PlexerID: stringPtr("tmux"), PlexerVersion: stringPtr("3.4"), Now: 30,
+		Pid: 100, StartToken: "start-100", SessionToken: orchd.Some("sess-1"), HarnessID: "pi", Cwd: "/work/session", Label: "Session",
+		Host: local, PlexerID: orchd.Some("tmux"), PlexerVersion: orchd.Some("3.4"), Now: 30,
 	})
-	register(types.SessionAgentInput{Pid: 101, StartToken: "start-101", SessionToken: stringPtr("sess-1"), HarnessID: "pi", Cwd: "/work/session", Label: "Session 2", Host: local, Now: 31})
-	register(types.SessionAgentInput{Pid: 101, StartToken: "start-101", SessionToken: stringPtr("sess-2"), HarnessID: "pi", Cwd: "/work/session", Label: "Session 3", Host: local, Now: 32})
-	register(types.SessionAgentInput{Pid: 7, StartToken: "start-r", SessionToken: stringPtr("sess-2"), HarnessID: "pi", Cwd: "/srv/session", Label: "Session 3", Host: agentRowsFar, Now: 33})
+	register(types.SessionAgentInput{Pid: 101, StartToken: "start-101", SessionToken: orchd.Some("sess-1"), HarnessID: "pi", Cwd: "/work/session", Label: "Session 2", Host: local, Now: 31})
+	register(types.SessionAgentInput{Pid: 101, StartToken: "start-101", SessionToken: orchd.Some("sess-2"), HarnessID: "pi", Cwd: "/work/session", Label: "Session 3", Host: local, Now: 32})
+	register(types.SessionAgentInput{Pid: 7, StartToken: "start-r", SessionToken: orchd.Some("sess-2"), HarnessID: "pi", Cwd: "/srv/session", Label: "Session 3", Host: agentRowsFar, Now: 33})
 	bare := register(types.SessionAgentInput{Pid: 200, StartToken: "start-200", HarnessID: "pi", Cwd: "/work/bare", Label: "Bare", Host: local, Now: 34})
 	operator := register(types.SessionAgentInput{Pid: 300, StartToken: "start-300", HarnessID: "cli", Cwd: "/work/op", Label: "Operator", Host: local, Now: 35})
-	must(s.EndAgent(ctx, first, 40, nil))
-	must(s.EndAgent(ctx, bare, 41, nil))
-	must(s.EndAgent(ctx, operator, 42, nil))
+	must(s.EndAgent(ctx, first, 40, ""))
+	must(s.EndAgent(ctx, bare, 41, ""))
+	must(s.EndAgent(ctx, operator, 42, ""))
 }

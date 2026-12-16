@@ -41,23 +41,23 @@ func TestControlParity(t *testing.T) {
 					"keepContext": got.KeepContext,
 					"positional":  got.Positional,
 				}
-				if got.AdapterFlag != nil {
-					result["adapterFlag"] = *got.AdapterFlag
+				if got.AdapterFlag.Set {
+					result["adapterFlag"] = got.AdapterFlag.Value
 				}
-				if got.BackendFlag != nil {
-					result["backendFlag"] = *got.BackendFlag
+				if got.BackendFlag.Set {
+					result["backendFlag"] = got.BackendFlag.Value
 				}
-				if got.ModelFlag != nil {
-					result["modelFlag"] = *got.ModelFlag
+				if got.ModelFlag.Set {
+					result["modelFlag"] = got.ModelFlag.Value
 				}
-				if got.ThinkingFlag != nil {
-					result["thinkingFlag"] = *got.ThinkingFlag
+				if got.ThinkingFlag.Set {
+					result["thinkingFlag"] = got.ThinkingFlag.Value
 				}
-				if got.PromptFile != nil {
-					result["promptFile"] = *got.PromptFile
+				if got.PromptFile.Set {
+					result["promptFile"] = got.PromptFile.Value
 				}
-				if got.Rename != nil {
-					result["rename"] = *got.Rename
+				if got.Rename.Set {
+					result["rename"] = got.Rename.Value
 				}
 				parity.Same(t, call, result)
 			default:

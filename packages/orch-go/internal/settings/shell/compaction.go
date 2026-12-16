@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/setup/composition"
@@ -19,7 +20,7 @@ const harnessDefault = "harness default"
 
 // cancelWith closes the edit with the value unchanged and says why.
 func cancelWith(session *Session, editing types.EditingState, status string) {
-	CancelEdit(session, editing, &status)
+	CancelEdit(session, editing, orchd.Some(status))
 }
 
 // tokenText prints a token count the way JavaScript prints a number.
@@ -96,18 +97,17 @@ func modelNote(aliases []string, listed bool, tokens *float64) string {
 }
 
 // tokensRefusal is why input is not a count: empty clears the pair; anything else is a positive token count.
-func tokensRefusal(input string) *string {
+func tokensRefusal(input string) orchd.Optional[string] {
 	trimmed := js.Trim(input)
 	if trimmed == "" {
-		return nil
+		return orchd.Optional[string]{}
 	}
 	whole, minimum := true, 1.0
-	parsed := settings.ParseNumberSetting(types.SettingKind{Kind: types.SettingKindNumber, Whole: &whole, Min: &minimum}, trimmed)
+	parsed := settings.ParseNumberSetting(types.SettingKind{Kind: types.SettingKindNumber, Whole: orchd.Some(whole), Min: orchd.Some(minimum)}, trimmed)
 	if parsed.Ok {
-		return nil
+		return orchd.Optional[string]{}
 	}
-	reason := parsed.Reason
-	return &reason
+	return orchd.Some(parsed.Reason)
 }
 
 // pickHarness is the enabled harness to edit: asked only when more than one takes a compaction point.
@@ -196,7 +196,7 @@ func editCompaction(ctx context.Context, session *Session, offers composition.Ha
 		return err
 	}
 	if id == nil {
-		CancelEdit(session, editing, nil)
+		CancelEdit(session, editing, orchd.Optional[string]{})
 		return nil
 	}
 	recorded := table[string(*id)]
@@ -213,23 +213,23 @@ func editCompaction(ctx context.Context, session *Session, offers composition.Ha
 		return err
 	}
 	if model == nil {
-		CancelEdit(session, editing, nil)
+		CancelEdit(session, editing, orchd.Optional[string]{})
 		return nil
 	}
 	initial := ""
 	if value, held := recorded[*model]; held {
 		initial = tokenText(value)
 	}
-	typed, err := askValue(ctx, session, fmt.Sprintf("%s %s compacts at (tokens, empty for %s)", *id, *model, harnessDefault), initial, nil, tokensRefusal)
+	typed, err := askValue(ctx, session, fmt.Sprintf("%s %s compacts at (tokens, empty for %s)", *id, *model, harnessDefault), initial, orchd.Optional[string]{}, tokensRefusal)
 	if err != nil {
 		return err
 	}
-	if typed == nil {
-		CancelEdit(session, editing, nil)
+	if !typed.Set {
+		CancelEdit(session, editing, orchd.Optional[string]{})
 		return nil
 	}
 	var tokens *float64
-	if trimmed := js.Trim(*typed); trimmed != "" {
+	if trimmed := js.Trim(typed.Value); trimmed != "" {
 		number, err := strconv.ParseFloat(trimmed, 64)
 		if err != nil {
 			return err

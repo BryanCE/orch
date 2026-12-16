@@ -2,6 +2,7 @@ package shell
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -16,10 +17,10 @@ func commitAndFlush(ctx context.Context, session *Session, editing types.Editing
 	}
 	if committed.Mode == "editing" {
 		status := key + ": invalid value"
-		if committed.Reason != nil {
-			status = *committed.Reason
+		if committed.Reason.Set {
+			status = committed.Reason.Value
 		}
-		CancelEdit(session, editing, &status)
+		CancelEdit(session, editing, orchd.Some(status))
 		return nil
 	}
 	return writeCommitted(ctx, session, asBrowsing(committed), key)
@@ -28,7 +29,7 @@ func commitAndFlush(ctx context.Context, session *Session, editing types.Editing
 // commitPick saves a picked value, or closes the edit when the pick was cancelled: a pick of no value.
 func commitPick(ctx context.Context, session *Session, editing types.EditingState, picked types.SettingValue) error {
 	if _, cancelled := picked.(types.UnsetValue); cancelled {
-		CancelEdit(session, editing, nil)
+		CancelEdit(session, editing, orchd.Optional[string]{})
 		return nil
 	}
 	return commitAndFlush(ctx, session, editing, picked)

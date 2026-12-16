@@ -25,7 +25,7 @@ func eventsOptions(t *testing.T, call parity.Call, index int) EventsOptions {
 	t.Helper()
 	input := parity.Arg[struct {
 		JSON     bool                     `json:"json"`
-		SinceSeq *int64                   `json:"sinceSeq"`
+		SinceSeq orchd.Optional[int64]    `json:"sinceSeq"`
 		Once     bool                     `json:"once"`
 		Scope    policy.CallerScopeChoice `json:"scope"`
 		Only     []string                 `json:"only"`
@@ -50,7 +50,7 @@ func TestEventsParity(t *testing.T) {
 					items[item] = struct{}{}
 				}
 				scope := parity.Arg[policy.ResolvedCallerScope](t, call, 2)
-				space := parity.Arg[*string](t, call, 3)
+				space := parity.Arg[orchd.Optional[string]](t, call, 3)
 				event := parity.Arg[orchd.NotifyEvent](t, call, 4)
 				parity.Same(t, call, EventAcceptor(options, items, scope, space)(event))
 			case "passesStates":
@@ -75,7 +75,7 @@ func TestEventsParity(t *testing.T) {
 				sort.Strings(hide)
 				parity.Same(t, call, struct {
 					JSON     bool                     `json:"json"`
-					SinceSeq *int64                   `json:"sinceSeq"`
+					SinceSeq orchd.Optional[int64]    `json:"sinceSeq"`
 					Once     bool                     `json:"once"`
 					Scope    policy.CallerScopeChoice `json:"scope"`
 					Only     []string                 `json:"only"`
@@ -87,7 +87,7 @@ func TestEventsParity(t *testing.T) {
 				asJSON := parity.Arg[bool](t, call, 1)
 				seq := parity.Arg[int64](t, call, 2)
 				chars := parity.Arg[int64](t, call, 3)
-				space := parity.Arg[*string](t, call, 4)
+				space := parity.Arg[string](t, call, 4)
 				parity.Same(t, call, RenderEvent(event, asJSON, seq, chars, space))
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)

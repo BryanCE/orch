@@ -116,17 +116,17 @@ func hostName() string {
 
 // loginEnded says why the login's screen ended.
 func loginEnded(exit types.PtyExit) string {
-	if exit.Signal == nil {
+	if !exit.Signal.Set {
 		return fmt.Sprintf("the login exited with code %d", exit.ExitCode)
 	}
-	return fmt.Sprintf("the login was ended by signal %d", *exit.Signal)
+	return fmt.Sprintf("the login was ended by signal %d", exit.Signal.Value)
 }
 
 // AuthorizeHostHandler starts the login in a PTY held under the caller's key, and streams its
 // screen on this connection.
 func AuthorizeHostHandler(state *server.DaemonState) func(ctx context.Context, params wire.HostAuthorizeParams, emit types.RpcEventEmitter, request types.RpcRequestContext) (wire.HostAuthorizeResult, error) {
 	return func(ctx context.Context, params wire.HostAuthorizeParams, _ types.RpcEventEmitter, request types.RpcRequestContext) (wire.HostAuthorizeResult, error) {
-		if request.Peer != nil {
+		if request.Peer.Set {
 			return wire.HostAuthorizeResult{}, errors.New("a linked host's orchd never adds a host")
 		}
 		db := state.Store.Get()

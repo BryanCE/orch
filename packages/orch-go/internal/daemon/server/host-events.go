@@ -38,43 +38,46 @@ func activityPatch(event orchd.NotifyEvent) (types.PlaceFreeStatusPatch, error) 
 	if err != nil {
 		return types.PlaceFreeStatusPatch{}, err
 	}
-	var state orchd.AgentState
-	var dispatchID, task, lastText, lastError *string
-	var cost *float64
-	var tokens *orchd.ReportedTokens
 	switch kind {
 	case orchd.NotifyEventKindTransition:
 		value, err := event.AsTransition()
 		if err != nil {
 			return types.PlaceFreeStatusPatch{}, err
 		}
-		state = orchd.AgentState(value.NewState)
-		dispatchID, task, cost = value.DispatchId, value.Task, value.Cost
-		lastText, lastError = value.LastText, value.LastError
-		if value.Tokens != nil {
-			tokens = &orchd.ReportedTokens{
-				Input: floatOrZero(value.Tokens.Input), Output: floatOrZero(value.Tokens.Output),
-				CacheRead: floatOrZero(value.Tokens.CacheRead), CacheWrite: floatOrZero(value.Tokens.CacheWrite),
-			}
-		}
+		return reportedRun{state: orchd.AgentState(value.NewState), dispatchID: value.DispatchId, task: value.Task, lastText: value.LastText, lastError: value.LastError, cost: value.Cost, tokens: value.Tokens}.patch(), nil
 	case orchd.NotifyEventKindAsking:
 		value, err := event.AsAsking()
 		if err != nil {
 			return types.PlaceFreeStatusPatch{}, err
 		}
-		state = orchd.AgentState(value.NewState)
-		dispatchID, task, cost = value.DispatchId, value.Task, value.Cost
-		lastText, lastError = value.LastText, value.LastError
-		if value.Tokens != nil {
-			tokens = &orchd.ReportedTokens{
-				Input: floatOrZero(value.Tokens.Input), Output: floatOrZero(value.Tokens.Output),
-				CacheRead: floatOrZero(value.Tokens.CacheRead), CacheWrite: floatOrZero(value.Tokens.CacheWrite),
-			}
-		}
+		return reportedRun{state: orchd.AgentState(value.NewState), dispatchID: value.DispatchId, task: value.Task, lastText: value.LastText, lastError: value.LastError, cost: value.Cost, tokens: value.Tokens}.patch(), nil
 	case orchd.NotifyEventKindMessage, orchd.NotifyEventKindClosed, orchd.NotifyEventKindHarness, orchd.NotifyEventKindTask:
-		return types.PlaceFreeStatusPatch{}, fmt.Errorf("event type %q has no activity", kind)
 	}
-	return types.PlaceFreeStatusPatch{State: &state, DispatchId: orchd.PatchSetOrKeep(dispatchID), Task: orchd.PatchSetOrKeep(task), Cost: orchd.PatchSetOrKeep(cost), LastText: orchd.PatchSetOrKeep(lastText), LastError: orchd.PatchSetOrKeep(lastError), Tokens: orchd.PatchSetOrKeep(tokens)}, nil
+	return types.PlaceFreeStatusPatch{}, fmt.Errorf("event type %q has no activity", kind)
+}
+
+// reportedRun is what a transition or an asking event says of the agent's run; an empty text says nothing.
+type reportedRun struct {
+	state                                 orchd.AgentState
+	dispatchID, task, lastText, lastError string
+	cost                                  *float64
+	tokens                                *orchd.TokenTotals
+}
+
+// patch is the status change the report makes: each thing the event does not say is kept.
+func (run reportedRun) patch() types.PlaceFreeStatusPatch {
+	var tokens *orchd.ReportedTokens
+	if run.tokens != nil {
+		tokens = &orchd.ReportedTokens{
+			Input: floatOrZero(run.tokens.Input), Output: floatOrZero(run.tokens.Output),
+			CacheRead: floatOrZero(run.tokens.CacheRead), CacheWrite: floatOrZero(run.tokens.CacheWrite),
+		}
+	}
+	return types.PlaceFreeStatusPatch{
+		State: run.state, DispatchId: orchd.NonEmpty(run.dispatchID).PatchOrKeep(), Task: orchd.NonEmpty(run.task).PatchOrKeep(),
+		Cost: orchd.PatchSetOrKeep(run.cost), LastText: orchd.NonEmpty(run.lastText).PatchOrKeep(),
+		LastError: orchd.NonEmpty(run.lastError).PatchOrKeep(), Tokens: orchd.PatchSetOrKeep(tokens),
+	}
 }
 
 func floatOrZero(value *float64) float64 {
@@ -119,7 +122,7 @@ func ApplyHostEvent(ctx context.Context, state *DaemonState, host types.LinkedHo
 				return err
 			}
 			if view != nil && view.EndedAt == nil {
-				if err := db.EndAgent(ctx, eventKey(event), at, nil); err != nil {
+				if err := db.EndAgent(ctx, eventKey(event), at, ""); err != nil {
 					return err
 				}
 			}
@@ -153,12 +156,16 @@ func RelayedEvent(ctx context.Context, db *store.Store, event orchd.NotifyEvent)
 	if err != nil {
 		return orchd.NotifyEvent{}, err
 	}
-	var spawnedBy, spawnedByLabel, holder *string
+	var spawnedBy, spawnedByLabel, holder string
 	if view != nil {
-		spawnedBy = view.SpawnedBy
-		spawnedByLabel = view.SpawnedByName
+		if view.SpawnedBy != nil {
+			spawnedBy = *view.SpawnedBy
+		}
+		if view.SpawnedByName != nil {
+			spawnedByLabel = *view.SpawnedByName
+		}
 		if view.HeldBy != nil {
-			holder = stringPointer(view.HeldBy.OrchId)
+			holder = view.HeldBy.OrchId
 		}
 	}
 	kind, err := event.Kind()
@@ -292,32 +299,30 @@ func stateThere(row *orchd.StatusRow) (orchd.AgentState, bool) {
 // eventFromRow returns the event a linked host would have published when an agent reached the state its row shows
 // now, carrying what a monitor here prints for it: its task, its last text, its cost.
 func eventFromRow(view orchd.AgentView, host types.LinkedHost, row *orchd.StatusRow, oldState, newState orchd.AgentState, now time.Time) (orchd.NotifyEvent, error) {
-	var model, dispatchID, task, lastText, lastError *string
+	var model, dispatchID, task, lastText string
 	var cost *float64
+	lastError := fmt.Sprintf("%s no longer holds this agent", host.Name)
 	if row != nil {
-		model, dispatchID, task, lastText = stringPointer(row.Model), row.DispatchId, row.Task, row.LastText
-		cost = &row.Cost
-		if row.EndReason != nil {
-			lastError = row.EndReason
-		}
-	} else {
-		lastError = stringPointer(fmt.Sprintf("%s no longer holds this agent", host.Name))
+		model, cost = row.Model, &row.Cost
+		dispatchID, task, lastText = orchd.OfPointer(row.DispatchId).Value, orchd.OfPointer(row.Task).Value, orchd.OfPointer(row.LastText).Value
+		lastError = orchd.OfPointer(row.EndReason).Value
 	}
+	space := orchd.OfPointer(view.Environment.Space).Value
 	base := orchd.NotifyEventTransition{
 		Agent: stringPointer(view.Name), Cost: cost, DispatchId: dispatchID,
 		Host: view.Environment.Host, Key: view.Id, LastError: lastError, LastText: lastText,
-		Model: model, Name: orchd.PatchSet(view.Name), OldState: oldState, Space: view.Environment.Space,
+		Model: orchd.NonEmpty(model), Name: orchd.PatchSet(view.Name), OldState: oldState, Space: space,
 		Tab: nil, Task: task, Ts: now.UTC().Truncate(time.Millisecond).Format("2006-01-02T15:04:05.000Z"),
 		Type: orchd.Transition,
 	}
 	if view.SpawnedBy != nil {
-		base.SpawnedBy = view.SpawnedBy
+		base.SpawnedBy = *view.SpawnedBy
 	}
 	if view.SpawnedByName != nil {
-		base.SpawnedByLabel = view.SpawnedByName
+		base.SpawnedByLabel = *view.SpawnedByName
 	}
 	if view.HeldBy != nil {
-		base.Holder = stringPointer(view.HeldBy.OrchId)
+		base.Holder = view.HeldBy.OrchId
 	}
 	if newState == orchd.AgentStateAsking {
 		asking := orchd.NotifyEventAsking{

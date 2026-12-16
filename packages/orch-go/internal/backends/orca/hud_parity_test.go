@@ -14,17 +14,15 @@ func TestOrcaHudParity(t *testing.T) {
 		switch call.Fn {
 		case "inactiveWithoutId", "inactiveWithoutPane":
 			id := parity.Arg[*string](t, call, 0)
-			paneID := parity.Arg[*string](t, call, 1)
+			paneID := parity.Arg[orchd.Optional[string]](t, call, 1)
 			state := parity.Arg[string](t, call, 2)
 			asked := []string{}
-			hud := createOrcaHud(func(context.Context, string) (*int64, error) {
+			hud := createOrcaHud(func(context.Context, string) (orchd.Optional[int64], error) {
 				asked = append(asked, "shell")
-				pid := int64(42)
-				return &pid, nil
-			}, func(int) *string {
+				return orchd.Some(int64(42)), nil
+			}, func(int) orchd.Optional[string] {
 				asked = append(asked, "tty")
-				tty := "/dev/pts/7"
-				return &tty
+				return orchd.Some("/dev/pts/7")
 			}, func(tty, frame string) error {
 				asked = append(asked, "write:"+tty+":"+frame)
 				return nil

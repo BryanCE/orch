@@ -17,12 +17,12 @@ func assistantLine(id, usage string) string {
 func TestTranscriptUsage(t *testing.T) {
 	tests := []struct {
 		name string
-		raw  *string
+		raw  orchd.Optional[string]
 		want *transcriptUsageTotals
 	}{
 		{
 			name: "each assistant message counts once, from its last line",
-			raw: pointerTo(strings.Join([]string{
+			raw: orchd.Some(strings.Join([]string{
 				`{"type":"user","message":{"role":"user","content":"go"}}`,
 				assistantLine("msg-1", `{"input_tokens":3,"output_tokens":1,"cache_read_input_tokens":100,"cache_creation_input_tokens":50}`),
 				assistantLine("msg-1", `{"input_tokens":3,"output_tokens":40,"cache_read_input_tokens":100,"cache_creation_input_tokens":50}`),
@@ -33,14 +33,14 @@ func TestTranscriptUsage(t *testing.T) {
 		},
 		{
 			name: "a missing count reads as zero",
-			raw:  pointerTo(assistantLine("msg-1", `{"output_tokens":4}`)),
+			raw:  orchd.Some(assistantLine("msg-1", `{"output_tokens":4}`)),
 			want: &transcriptUsageTotals{Tokens: orchd.ReportedTokens{Output: 4}, Turns: 1},
 		},
-		{name: "no transcript gives none", raw: nil},
-		{name: "an empty transcript gives none", raw: pointerTo("")},
+		{name: "no transcript gives none"},
+		{name: "an empty transcript gives none", raw: orchd.Some("")},
 		{
 			name: "a transcript with no usage gives none",
-			raw:  pointerTo(`{"type":"user","message":{"role":"user","content":"go"}}`),
+			raw:  orchd.Some(`{"type":"user","message":{"role":"user","content":"go"}}`),
 		},
 	}
 	for _, tt := range tests {
@@ -63,9 +63,9 @@ func TestTranscriptUsageParity(t *testing.T) {
 	for _, c := range parity.Calls(t, "scripts/parity/extensions/claude/transcript-usage.ts") {
 		switch c.Fn {
 		case "transcriptUsage":
-			var raw *string
+			var raw orchd.Optional[string]
 			if len(c.Args) > 0 {
-				raw = parity.Arg[*string](t, c, 0)
+				raw = parity.Arg[orchd.Optional[string]](t, c, 0)
 			}
 			parity.Same(t, c, TranscriptUsage(raw))
 		default:

@@ -121,7 +121,7 @@ func removeEmptyWorktreeHere(ctx context.Context, db *store.Store, config types.
 // worktreeActedOn is an action taken on an agent's worktree on the host it is on. `Host` names a linked
 // host; nil is this one.
 type worktreeActedOn struct {
-	Host  *string
+	Host  orchd.Optional[string]
 	Acted orchd.WorktreeActed
 }
 
@@ -134,12 +134,12 @@ func actOnWorktree(ctx context.Context, state *server.DaemonState, key, action s
 	return AtAgentHost(ctx, state, key, agentHostActs[worktreeActedOn]{
 		Here: func(ctx context.Context, agent types.HereAgent) (worktreeActedOn, error) {
 			acted, err := actOnWorktreeHere(ctx, state.Store.Get(), config, agent, action, runner)
-			return worktreeActedOn{Host: nil, Acted: acted}, err
+			return worktreeActedOn{Acted: acted}, err
 		},
 		There: func(ctx context.Context, hostLink *link.HostLink, host types.LinkedHost) (worktreeActedOn, error) {
 			acted, err := link.Deliver(ctx, hostLink, wire.PeerWorktreeCall(orchd.PeerWorktreeRequest{Key: key, Action: orchd.PeerWorktreeRequestAction(action)}), config.TimeoutMs)
 			name := host.Name
-			return worktreeActedOn{Host: &name, Acted: acted}, err
+			return worktreeActedOn{Host: orchd.Some(name), Acted: acted}, err
 		},
 	})
 }
@@ -242,7 +242,7 @@ func ReviewsOf(ctx context.Context, state *server.DaemonState, runner run.Runner
 			Adapter:      adapter,
 			Provider:     worktree.Provider,
 			Ended:        ended,
-			Host:         read.Host,
+			Host:         read.Host.Pointer(),
 		})
 	}
 	return wire.ReviewsResult{Reviews: reviews}, nil

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	testprobe "github.com/BryanCE/orch/packages/orch-go/internal/processidentity/processtest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
@@ -58,7 +59,7 @@ func TestReadDoctorSettingsReadsNoneWhenThereIsNoFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if read.settings != nil || read.projectFile != nil || len(read.enabledAdapters) != 0 || len(read.enabledBackends) != 0 || read.configuredBackend != nil {
+	if read.settings != nil || read.projectFile != nil || len(read.enabledAdapters) != 0 || len(read.enabledBackends) != 0 || read.configuredBackend.Set {
 		t.Fatalf("read = %+v", read)
 	}
 }
@@ -109,7 +110,7 @@ func TestApplyFixesUntilSettledStopsWhenNothingNewIsFixable(t *testing.T) {
 	fixes := map[string]*types.FixDescriptor{
 		"a": {Description: "fix a", Apply: func() error { count++; return nil }},
 		"b": {Description: "fix b", Apply: func() error { count++; return nil }},
-		"d": {Description: "fix d", Apply: func() error { count++; return nil }, Destructive: &destructive},
+		"d": {Description: "fix d", Apply: func() error { count++; return nil }, Destructive: orchd.Some(destructive)},
 	}
 	rounds := 0
 	rerun := func() ([]types.CheckResult, error) {

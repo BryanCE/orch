@@ -53,11 +53,11 @@ func TestLaunchArgvFallsBackToInteractive(t *testing.T) {
 // has been queried.
 type emptyCatalogue struct{}
 
-func (emptyCatalogue) Read(string, []string, *string) string {
+func (emptyCatalogue) Read(string, []string, orchd.Optional[string]) string {
 	return ""
 }
 
-func (emptyCatalogue) Warm(context.Context, string, []string, *string) error {
+func (emptyCatalogue) Warm(context.Context, string, []string, orchd.Optional[string]) error {
 	return nil
 }
 

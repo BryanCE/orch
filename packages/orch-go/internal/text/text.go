@@ -10,26 +10,18 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 )
 
-// textValue returns a non-blank string field, trimmed; undefined when absent, blank, or not a string.
-func textValue(value orchd.JsonValue) *string {
+// textValue returns a non-blank string field, trimmed; absent when missing, blank, or not a string.
+func textValue(value orchd.JsonValue) orchd.Optional[string] {
 	text, ok := orchjson.JsonValueText(value)
 	if !ok {
-		return nil
+		return orchd.Optional[string]{}
 	}
-	text = js.Trim(text)
-	if text == "" {
-		return nil
-	}
-	return &text
+	return TextString(text)
 }
 
-// TextString returns a non-blank string, trimmed.
-func TextString(value string) *string {
-	text := js.Trim(value)
-	if text == "" {
-		return nil
-	}
-	return &text
+// TextString returns a non-blank string, trimmed; absent when it is blank.
+func TextString(value string) orchd.Optional[string] {
+	return orchd.NonEmpty(js.Trim(value))
 }
 
 // Truncate shortens text to at most max characters, ellipsis included.
@@ -44,24 +36,19 @@ func Truncate(value string, max int) string {
 	return fromUnits(slice(units, max-3)) + "..."
 }
 
-// truncateOptional applies Truncate over an optional field: undefined in, undefined out.
-func truncateOptional(value orchd.JsonValue, max int) *string {
-	text := textValue(value)
-	if text == nil {
-		return nil
-	}
-	result := Truncate(*text, max)
-	return &result
+// truncateOptional applies Truncate over an optional field: absent in, absent out.
+func truncateOptional(value orchd.JsonValue, max int) orchd.Optional[string] {
+	return truncated(textValue(value), max)
 }
 
-// TruncateStringOptional applies Truncate over an optional Go string: blank in, nil out.
-func TruncateStringOptional(value string, max int) *string {
-	text := TextString(value)
-	if text == nil {
-		return nil
-	}
-	result := Truncate(*text, max)
-	return &result
+// TruncateStringOptional applies Truncate over an optional Go string: blank in, absent out.
+func TruncateStringOptional(value string, max int) orchd.Optional[string] {
+	return truncated(TextString(value), max)
+}
+
+// truncated applies Truncate to a held text: absent in, absent out.
+func truncated(text orchd.Optional[string], max int) orchd.Optional[string] {
+	return orchd.Maybe(Truncate(text.Value, max), text.Set)
 }
 
 // IsNameUnderAny reports whether name is one of roots or nested under one using separator.
@@ -74,22 +61,14 @@ func IsNameUnderAny(name string, roots []string, separator string) bool {
 	return false
 }
 
-// FirstNonEmptyText returns the first non-nil, non-empty value, or an empty string.
-func FirstNonEmptyText(values ...*string) string {
+// FirstNonEmptyText returns the first held, non-empty value, or an empty string.
+func FirstNonEmptyText(values ...orchd.Optional[string]) string {
 	for _, value := range values {
-		if value != nil && *value != "" {
-			return *value
+		if value.Value != "" {
+			return value.Value
 		}
 	}
 	return ""
-}
-
-// NonEmpty returns the value, or nil when it is the empty string: an empty environment variable or field names nothing.
-func NonEmpty(value *string) *string {
-	if value == nil || *value == "" {
-		return nil
-	}
-	return value
 }
 
 func slice(units []uint16, end int) []uint16 {

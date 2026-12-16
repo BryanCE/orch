@@ -3,6 +3,7 @@ package project
 
 import (
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"math"
 	"strings"
 )
@@ -49,8 +50,8 @@ func LiveTabLabels(backend string, views []AgentView, presence map[string]string
 	}
 	labels := map[string]struct{}{}
 	for _, target := range targets {
-		if _, ok := handles[target.Handle]; ok && target.GroupLabel != nil {
-			labels[*target.GroupLabel] = struct{}{}
+		if _, ok := handles[target.Handle]; ok && target.GroupLabel.Set {
+			labels[target.GroupLabel.Value] = struct{}{}
 		}
 	}
 	return labels
@@ -66,5 +67,5 @@ type AgentView struct {
 // PlacementTarget contains one plexer target's tab label.
 type PlacementTarget struct {
 	Handle     string
-	GroupLabel *string
+	GroupLabel orchd.Optional[string]
 }

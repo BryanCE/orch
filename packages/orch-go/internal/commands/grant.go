@@ -242,7 +242,7 @@ func CmdGrant(ctx context.Context, services types.Services, args []string, termi
 	client := DaemonClientOf(services)
 	name := invocation.Command.Name
 	positional := invocation.Positional
-	usage := cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
+	usage := cli.UsageErrorFor(invocation.Command, invocation.Path, "")
 	if name == "test" {
 		if len(positional) > 0 {
 			return usage

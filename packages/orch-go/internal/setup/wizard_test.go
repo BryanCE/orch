@@ -23,7 +23,13 @@ func (p *scriptedPrompter) next() (*string, error) {
 	p.calls++
 	return &answer, nil
 }
-func (p *scriptedPrompter) PromptText(string, *string) (*string, error) { return p.next() }
+func (p *scriptedPrompter) PromptText(string, *string) (orchd.Optional[string], error) {
+	if p.calls >= len(p.answers) {
+		return orchd.Optional[string]{}, errors.New("no scripted answer")
+	}
+	p.calls++
+	return orchd.Some(p.answers[p.calls-1]), nil
+}
 func (p *scriptedPrompter) PromptSelect(string, []PromptOption, *string) (*string, error) {
 	return p.next()
 }
@@ -64,9 +70,9 @@ func TestWizardPrompting(t *testing.T) {
 		t.Fatalf("SelectDefaultBackend = %v, %v", selected, err)
 	}
 	model := orchd.HarnessModel{Spec: "model"}
-	selected, err = SelectDefaultModel(p, "claude", []orchd.HarnessModel{model}, stringPointer("model:high"))
-	if err != nil || selected == nil || *selected != "model:high" {
-		t.Fatalf("SelectDefaultModel = %v, %v", selected, err)
+	chosen, err := SelectDefaultModel(p, "claude", []orchd.HarnessModel{model}, orchd.Some("model:high"))
+	if err != nil || chosen != orchd.Some("model:high") {
+		t.Fatalf("SelectDefaultModel = %v, %v", chosen, err)
 	}
 	selected, err = SelectMemberThinking(p, "claude", "model", "high")
 	if err != nil || selected == nil || *selected != "high" {
@@ -121,11 +127,11 @@ func TestEveryPickerRefusesAnAnswerThatWasNotOffered(t *testing.T) {
 	small, large := catalogueOf(2), catalogueOf(modelPickerMaxItems+1)
 	pickers := map[string]func(p Prompter) error{
 		"default model, select": func(p Prompter) error {
-			_, err := SelectDefaultModel(p, "claude", small, nil)
+			_, err := SelectDefaultModel(p, "claude", small, orchd.Optional[string]{})
 			return err
 		},
 		"default model, autocomplete": func(p Prompter) error {
-			_, err := SelectDefaultModel(p, "claude", large, nil)
+			_, err := SelectDefaultModel(p, "claude", large, orchd.Optional[string]{})
 			return err
 		},
 		"allowed models, multiselect": func(p Prompter) error {
@@ -157,5 +163,3 @@ func TestPickFixesAsksNothingWhenNothingIsFixable(t *testing.T) {
 		t.Fatalf("PickFixes = %v, %v", picked, err)
 	}
 }
-
-func stringPointer(value string) *string { return &value }

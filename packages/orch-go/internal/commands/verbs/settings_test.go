@@ -114,33 +114,33 @@ func TestReadEntryNumber(t *testing.T) {
 }
 
 func TestReadNotifyStates(t *testing.T) {
-	if states, err := readNotifyStates(nil); states != nil || err != nil {
+	if states, err := readNotifyStates("", false); states != nil || err != nil {
 		t.Fatalf("an absent flag read %v, %v", states, err)
 	}
-	if _, err := readNotifyStates(&[]string{"nope"}[0]); err == nil {
+	if _, err := readNotifyStates("nope", true); err == nil {
 		t.Fatal("an unknown state was accepted")
 	}
-	if _, err := readNotifyStates(&[]string{" , "}[0]); err == nil {
+	if _, err := readNotifyStates(" , ", true); err == nil {
 		t.Fatal("an empty list was accepted")
 	}
 }
 
 func TestRejectUndeclaredFlags(t *testing.T) {
 	x := "x"
-	given := map[string]cli.UndeclaredFlag{"--url": {Text: &x}, "--zzz": {}, "--aaa": {}}
+	given := map[string]cli.UndeclaredFlag{"--url": {Text: orchd.Some(x)}, "--zzz": {}, "--aaa": {}}
 	err := rejectUndeclaredFlags(given, []string{"url"})
 	want := "Unknown flag --aaa, --zzz. This sink takes: --only --url."
 	if err == nil || err.Error() != want {
 		t.Fatalf("rejectUndeclaredFlags = %v, want %q", err, want)
 	}
-	if err := rejectUndeclaredFlags(map[string]cli.UndeclaredFlag{"--url": {Text: &x}}, []string{"url"}); err != nil {
+	if err := rejectUndeclaredFlags(map[string]cli.UndeclaredFlag{"--url": {Text: orchd.Some(x)}}, []string{"url"}); err != nil {
 		t.Fatal(err)
 	}
 }
 
 func TestSinkFieldsAreReadFromDeclaredFlags(t *testing.T) {
 	url := "https://x"
-	given := map[string]cli.UndeclaredFlag{"--url": {Text: &url}, "--bare": {}}
+	given := map[string]cli.UndeclaredFlag{"--url": {Text: orchd.Some(url)}, "--bare": {}}
 	if value, ok := sinkFieldValue(given, "url"); !ok || value != "https://x" {
 		t.Fatalf("sinkFieldValue = %v, %v", value, ok)
 	}

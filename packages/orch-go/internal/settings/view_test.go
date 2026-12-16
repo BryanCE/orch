@@ -1,6 +1,7 @@
 package settings
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -28,12 +29,12 @@ func TestViewParity(t *testing.T) {
 			parity.Same(t, call, InputCursor(parity.Arg[string](t, call, 0), parity.Arg[int](t, call, 1)))
 		case "inputOverlay":
 			// An undefined error is left out of the recorded arguments, so the example moves up one.
-			var failure, example *string
+			var failure, example orchd.Optional[string]
 			if len(call.Args) == 4 {
-				failure = parity.Arg[*string](t, call, 2)
-				example = parity.Arg[*string](t, call, 3)
+				failure = parity.Arg[orchd.Optional[string]](t, call, 2)
+				example = parity.Arg[orchd.Optional[string]](t, call, 3)
 			} else {
-				example = parity.Arg[*string](t, call, 2)
+				example = parity.Arg[orchd.Optional[string]](t, call, 2)
 			}
 			parity.Same(t, call, InputOverlay(parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1), failure, example))
 		case "repairActionLabel":

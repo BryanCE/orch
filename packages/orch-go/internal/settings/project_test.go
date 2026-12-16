@@ -2,6 +2,7 @@ package settings
 
 import (
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -15,14 +16,14 @@ type projectSettingsManager struct {
 	types.SettingsManager
 	file     types.SettingsFilePath
 	settings types.OrchSettings
-	text     *string
+	text     orchd.Optional[string]
 }
 
 func (m projectSettingsManager) File() types.SettingsFilePath { return m.file }
 func (m projectSettingsManager) Current() (types.OrchSettings, error) {
 	return m.settings, nil
 }
-func (m projectSettingsManager) Text() (*string, error) { return m.text, nil }
+func (m projectSettingsManager) Text() (orchd.Optional[string], error) { return m.text, nil }
 func (m projectSettingsManager) Timeouts() (types.OrchSettingsTimeouts, error) {
 	return types.OrchSettingsTimeouts{}, nil
 }
@@ -104,7 +105,7 @@ func TestProjectFileReadPaths(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := filepath.Join(directory, ".orch", "settings.json")
-	if file == nil || *file != want {
+	if !file.Set || file.Value != want {
 		t.Fatalf("ProjectFilePath() = %v, want %q", file, want)
 	}
 
@@ -112,7 +113,7 @@ func TestProjectFileReadPaths(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if project.State.Kind != "none" || project.File == nil || *project.File != want {
+	if project.State.Kind != "none" || !project.File.Set || project.File.Value != want {
 		t.Fatalf("ProjectSettings(testRegistry(t), ) = %#v, want absent project file at %q", project, want)
 	}
 
@@ -123,14 +124,14 @@ func TestProjectFileReadPaths(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if file != nil {
-		t.Fatalf("ProjectFilePath() = %q, want nil for global file", *file)
+	if file.Set {
+		t.Fatalf("ProjectFilePath() = %q, want absent for global file", file.Value)
 	}
 	globalOnly, err := GlobalOnlySettings(manager)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if globalOnly.State.Kind != "none" || globalOnly.File != nil {
+	if globalOnly.State.Kind != "none" || globalOnly.File.Set {
 		t.Fatalf("GlobalOnlySettings() = %#v, want no project file", globalOnly)
 	}
 	settings.Project.File = ".orch/settings.json"
@@ -142,11 +143,11 @@ func TestProjectFileReadPaths(t *testing.T) {
 	if managed.State.Kind != "none" {
 		t.Fatalf("ManagedProjectSettings(testRegistry(t), ) state = %q, want none", managed.State.Kind)
 	}
-	all, err := CreateSettingsHandler(testRegistry(t), manager, func(string) {}).ForProject(nil)
+	all, err := CreateSettingsHandler(testRegistry(t), manager, func(string) {}).ForProject(orchd.Optional[string]{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if all.State.Kind != "none" || all.File != nil {
+	if all.State.Kind != "none" || all.File.Set {
 		t.Fatalf("ForProject(nil) = %#v, want global-only settings", all)
 	}
 }

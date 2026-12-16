@@ -34,9 +34,9 @@ func TestResolveTabForParity(t *testing.T) {
 	first := "First"
 	shared := "Shared"
 	home := parityTabHome{groups: []orchd.BackendGroup{
-		{Id: "tab-id", Label: &first},
-		{Id: "first-shared", Label: &shared},
-		{Id: "second-shared", Label: &shared},
+		{Id: "tab-id", Label: orchd.Some(first)},
+		{Id: "first-shared", Label: orchd.Some(shared)},
+		{Id: "second-shared", Label: orchd.Some(shared)},
 	}}
 	backend := parityTabBackend{}
 	launch := "lead"

@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -38,14 +39,14 @@ func seedTaskRows(t *testing.T, s *Store) {
 	t.Helper()
 	ctx := context.Background()
 	seedParityAgents(ctx, t, s, "lead", "worker", "gone", "pack-a")
-	if err := s.InsertSpace(ctx, "space-a", "space-a", nil, 1); err != nil {
+	if err := s.InsertSpace(ctx, "space-a", "space-a", "", 1); err != nil {
 		t.Fatal(err)
 	}
 	ten, twenty, thirty := int64(10), int64(20), int64(30)
 	for _, task := range []types.NewTask{
-		{Id: "task-space", Text: "space task", Opts: json.RawMessage(`{"priority":1}`), EnqueuedBy: "lead", TaskScope: types.TaskScope{ScopeSpaceId: stringPtr("space-a")}, CreatedAt: ten},
-		{Id: "task-pack", Text: "pack task", Opts: json.RawMessage("null"), EnqueuedBy: "lead", TaskScope: types.TaskScope{ScopePackId: stringPtr("pack-a")}, CreatedAt: twenty},
-		{Id: "task-remove", Text: "remove", Opts: json.RawMessage("{}"), EnqueuedBy: "lead", TaskScope: types.TaskScope{ScopeSpaceId: stringPtr("space-a")}, CreatedAt: thirty},
+		{Id: "task-space", Text: "space task", Opts: json.RawMessage(`{"priority":1}`), EnqueuedBy: "lead", TaskScope: types.TaskScope{ScopeSpaceId: orchd.Some("space-a")}, CreatedAt: ten},
+		{Id: "task-pack", Text: "pack task", Opts: json.RawMessage("null"), EnqueuedBy: "lead", TaskScope: types.TaskScope{ScopePackId: orchd.Some("pack-a")}, CreatedAt: twenty},
+		{Id: "task-remove", Text: "remove", Opts: json.RawMessage("{}"), EnqueuedBy: "lead", TaskScope: types.TaskScope{ScopeSpaceId: orchd.Some("space-a")}, CreatedAt: thirty},
 	} {
 		if err := s.EnqueueTask(ctx, task); err != nil {
 			t.Fatal(err)
@@ -65,17 +66,17 @@ func seedTaskRows(t *testing.T, s *Store) {
 		t.Fatal(err)
 	}
 	text := "updated"
-	if err := s.UpdateTask(ctx, "task-remove", "lead", TaskChanges{Text: &text, Opts: json.RawMessage(`["x"]`)}); err != nil {
+	if err := s.UpdateTask(ctx, "task-remove", "lead", TaskChanges{Text: orchd.Some(text), Opts: json.RawMessage(`["x"]`)}); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.InsertAttempt(ctx, "task-remove", "gone", "dispatch-b", 70); err != nil {
 		t.Fatal(err)
 	}
 	errorText := "failed"
-	if err := s.SettleAttempt(ctx, "task-remove", 70, 80, types.TaskAttemptOutcomeFailed, AttemptSettlement{Error: &errorText}); err != nil {
+	if err := s.SettleAttempt(ctx, "task-remove", 70, 80, types.TaskAttemptOutcomeFailed, AttemptSettlement{Error: orchd.Some(errorText)}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.EndAgent(ctx, "pack-a", 75, nil); err != nil {
+	if err := s.EndAgent(ctx, "pack-a", 75, ""); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.RescopeTask(ctx, "task-remove", "pack-a"); err != nil {

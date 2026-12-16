@@ -145,13 +145,13 @@ func CodexAdapterValue() types.AgentAdapter {
 	return types.AgentAdapter{
 		Id:          orchd.Codex,
 		Harness:     adapter,
-		Install:     types.Prerequisite{DocsUrl: stringPtr("https://github.com/openai/codex"), SignIn: stringPtr("codex login")},
+		Install:     types.Prerequisite{DocsUrl: orchd.Some("https://github.com/openai/codex"), SignIn: orchd.Some("codex login")},
 		SessionView: adapter, Shim: adapter, Models: adapter,
 		Compaction: shared.LaunchCompaction(func(tokens float64) types.CompactionLaunch {
 			return types.CompactionLaunch{Env: map[string]string{}, Args: []string{"-c", codexCompactKey + "=" + strconv.FormatFloat(tokens, 'f', -1, 64)}}
 		}, []string{}),
 		Extensions: types.Extensions{{Id: "notify"}}, Acp: codexACP{adapter}, Resume: codexResume{adapter},
-		SessionEnvMarker: &marker, SessionPidEnv: &pid,
+		SessionEnvMarker: orchd.Some(marker), SessionPidEnv: orchd.Some(pid),
 	}
 }
 
@@ -176,7 +176,7 @@ func (a *codexAdapter) DetectState(ctx context.Context, input types.StateDetecti
 }
 
 // ExtractResult reads the final result from Codex's notify output, its last-message file, or its session transcript.
-func (a *codexAdapter) ExtractResult(ctx context.Context, input types.ResultExtractionInput) (*string, error) {
+func (a *codexAdapter) ExtractResult(ctx context.Context, input types.ResultExtractionInput) (orchd.Optional[string], error) {
 	return codex.ExtractCodexResult(codex.CodexResultExtractionInput{
 		Output: input.Output, SessionPath: input.SessionPath,
 		LastMessagePath: input.LastMessagePath, OutputLastMessagePath: input.OutputLastMessagePath,
@@ -221,7 +221,7 @@ func (a *codexAdapter) ListModels(_ types.ModelCatalogue) []orchd.HarnessModel {
 		}
 		entry := orchd.HarnessModel{Spec: model.Slug}
 		if model.DisplayName != "" {
-			entry.Label = &model.DisplayName
+			entry.Label = model.DisplayName
 		}
 		models = append(models, entry)
 	}
@@ -265,5 +265,3 @@ func (a *codexAdapter) DiagnoseShim(orchDir types.OrchDir, settingsValue types.O
 		Apply:       func() error { return a.InstallShim(orchDir, settingsValue, logger, nil) },
 	})
 }
-
-func stringPtr(value string) *string { return &value }

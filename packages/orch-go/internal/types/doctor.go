@@ -4,9 +4,9 @@ import "github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 
 // FixDescriptor is a repair a check offers. Apply makes the repair and returns the error the repair hit.
 type FixDescriptor struct {
-	Description string       `json:"description"`
-	Apply       func() error `json:"-"`
-	Destructive *bool        `json:"destructive,omitempty"`
+	Description string               `json:"description"`
+	Apply       func() error         `json:"-"`
+	Destructive orchd.Optional[bool] `json:"destructive,omitzero"`
 }
 type DoctorBackendReport = orchd.CheckBackend
 type IgnoredPresenceRecord struct {
@@ -34,11 +34,11 @@ type CheckResult struct {
 	IgnoredRecords []IgnoredPresenceRecord `json:"ignoredRecords,omitempty"`
 }
 type BackendVersionObservation struct {
-	PlexerID  string        `json:"plexerId"`
-	Range     string        `json:"range"`
-	Detected  bool          `json:"detected"`
-	Installed *string       `json:"installed"`
-	Server    *ServerReport `json:"server,omitempty"`
+	PlexerID  string                 `json:"plexerId"`
+	Range     string                 `json:"range"`
+	Detected  bool                   `json:"detected"`
+	Installed orchd.Optional[string] `json:"installed"`
+	Server    *ServerReport          `json:"server,omitempty"`
 }
 type BinaryStatus map[string]bool
 type PlexerInventoryEntry struct {
@@ -50,11 +50,11 @@ type DeclaredVsRealityDependencies struct {
 	AgentStatus     func(OrchDir, string) *orchd.AgentStatusRow `json:"-"`
 }
 type RuntimeObservations struct {
-	Running    *orchd.OrchRuntime            `json:"running,omitempty"`
-	Resolve    func(string) *string          `json:"-"`
-	Entrypoint func() *EntrypointObservation `json:"-"`
+	Running    orchd.Optional[orchd.OrchRuntime] `json:"running,omitzero"`
+	Resolve    func(string) *string              `json:"-"`
+	Entrypoint func() *EntrypointObservation     `json:"-"`
 }
 type EntrypointObservation struct {
-	Path    string             `json:"path"`
-	Runtime *orchd.OrchRuntime `json:"runtime"`
+	Path    string                            `json:"path"`
+	Runtime orchd.Optional[orchd.OrchRuntime] `json:"runtime"`
 }

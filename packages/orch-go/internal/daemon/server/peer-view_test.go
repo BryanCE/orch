@@ -1,9 +1,9 @@
 package server
 
 import (
+	testprobe "github.com/BryanCE/orch/packages/orch-go/internal/processidentity/processtest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
-	testprobe "github.com/BryanCE/orch/packages/orch-go/internal/processidentity/processtest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"testing"
 
@@ -20,7 +20,7 @@ func TestPeerViewParity(t *testing.T) {
 		ownKey := parity.Arg[string](t, call, 0)
 		keys := parity.Arg[[]string](t, call, 1)
 		allSpaces := parity.Arg[bool](t, call, 2)
-		project := parity.Arg[*string](t, call, 3)
+		project := parity.Arg[string](t, call, 3)
 		got, err := PeerView(t.Context(), processplace.NewLiveness(testprobe.Process{}, handle), db, presence.NewBook(handle, types.OrchDir(dir), processplace.NewLiveness(testprobe.Process{}, handle), func(error) {}), ownKey, keys, allSpaces, project)
 		if err != nil {
 			t.Fatalf("PeerView: %v", err)

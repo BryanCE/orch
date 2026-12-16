@@ -48,7 +48,7 @@ func ResolveLifecycle(ctx context.Context, services types.DaemonClient, target s
 // ResolveLifecycleArgument validates and resolves the first target in a lifecycle invocation.
 func ResolveLifecycleArgument(ctx context.Context, services types.DaemonClient, invocation cli.Invocation) (ResolvedLifecycle, error) {
 	if len(invocation.Positional) == 0 || invocation.Positional[0] == "" {
-		return ResolvedLifecycle{}, cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
+		return ResolvedLifecycle{}, cli.UsageErrorFor(invocation.Command, invocation.Path, "")
 	}
 	return ResolveLifecycle(ctx, services, invocation.Positional[0])
 }

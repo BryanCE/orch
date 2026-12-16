@@ -35,7 +35,7 @@ func reachMachineFacts(getenv func(string) string) (hostOS, tempDir, home string
 }
 
 // DaemonLockPid is the pid in the daemon lock, once the lifecycle layer has vetted the record.
-// A pid alone is never authority to signal — see ProvenDaemonPid. It is nil when there is none.
+// A pid alone is never authority to signal — see ProvenDaemonPid. It is absent when there is none.
 func DaemonLockPid(getenv func(string) string, directory types.OrchDir) *int64 {
 	if lock := ReadDaemonLock(directory); lock != nil {
 		pid := lock.Pid
@@ -168,7 +168,7 @@ const logTailBytes int64 = 4_096
 // describeRecord is one record as one line a human reads: its event, and the message a crash carries.
 func describeRecord(record orchd.LogRecord) string {
 	if record.Fields != nil {
-		if value := (*record.Fields)["message"]; value != nil {
+		if value := record.Fields["message"]; value != nil {
 			if message, ok := (*value).(string); ok {
 				return record.Event + ": " + util.Collapse(message)
 			}
@@ -189,22 +189,22 @@ func orchdRecord(line string) *orchd.LogRecord {
 	return &record
 }
 
-// lastDaemonEvent is what orchd logged last, read from the tail so a long log stays cheap. It is nil when there is none.
-func lastDaemonEvent(directory types.OrchDir) *string {
+// lastDaemonEvent is what orchd logged last, read from the tail so a long log stays cheap. It is absent when there is none.
+func lastDaemonEvent(directory types.OrchDir) orchd.Optional[string] {
 	file, err := os.Open(orchlog.LogFile(directory))
 	if err != nil {
-		return nil
+		return orchd.Optional[string]{}
 	}
 	defer func() { _ = file.Close() }()
 	info, err := file.Stat()
 	if err != nil {
-		return nil
+		return orchd.Optional[string]{}
 	}
 	size := info.Size()
 	from := max(0, size-logTailBytes)
 	tail := make([]byte, size-from)
 	if _, err := file.ReadAt(tail, from); err != nil && !errors.Is(err, io.EOF) {
-		return nil
+		return orchd.Optional[string]{}
 	}
 	// filter first: an all-blank tail must read as "orchd logged nothing", not as an empty line.
 	var lines []string
@@ -217,10 +217,10 @@ func lastDaemonEvent(directory types.OrchDir) *string {
 	for index := len(lines) - 1; index >= 0; index-- {
 		if record := orchdRecord(lines[index]); record != nil {
 			described := describeRecord(*record)
-			return &described
+			return orchd.Some(described)
 		}
 	}
-	return nil
+	return orchd.Optional[string]{}
 }
 
 // departedDaemonRefusal is what orch says when nothing answered and no process was alive to answer. The pid
@@ -232,8 +232,8 @@ func departedDaemonRefusal(directory types.OrchDir, lockPid *int64) string {
 		owner = fmt.Sprintf("orchd pid %d is not running", *lockPid)
 	}
 	seen := ""
-	if lastEvent := lastDaemonEvent(directory); lastEvent != nil && *lastEvent != "" {
-		seen = fmt.Sprintf("orchd last logged %s. ", *lastEvent)
+	if lastEvent := lastDaemonEvent(directory); lastEvent.Value != "" {
+		seen = fmt.Sprintf("orchd last logged %s. ", lastEvent.Value)
 	}
 	return fmt.Sprintf("%s; its endpoint is stale, not busy. %s", owner, seen) +
 		fmt.Sprintf("Start a fresh one with 'orch daemon start'; %s has the rest.", orchlog.LogFile(directory))
@@ -438,7 +438,7 @@ func TranslateDaemonError(source TimeoutsSource, getenv func(string) string, dir
 	var absent *DaemonAbsentError
 	if errors.As(err, &absent) {
 		hint := "orchd did not start"
-		if absent.LastEvent == nil {
+		if !absent.LastEvent.Set {
 			hint = "run 'orch daemon start'"
 		}
 		return fmt.Errorf("orch daemon unavailable; %s: %s", hint, err.Error())
@@ -451,7 +451,7 @@ func TranslateDaemonError(source TimeoutsSource, getenv func(string) string, dir
 }
 
 // RpcRegisterSession registers a driving session and returns the identity issued by the daemon.
-func RpcRegisterSession(ctx context.Context, source TimeoutsSource, getenv func(string) string, orchDir types.OrchDir, logger types.Logger, timeoutMs int64, label *string, stdout io.Writer) (orchd.RegisteredSession, error) {
+func RpcRegisterSession(ctx context.Context, source TimeoutsSource, getenv func(string) string, orchDir types.OrchDir, logger types.Logger, timeoutMs int64, label string, stdout io.Writer) (orchd.RegisteredSession, error) {
 	if err := EnsureDaemon(ctx, source, getenv, orchDir, logger, stdout); err != nil {
 		return orchd.RegisteredSession{}, TranslateDaemonError(source, getenv, orchDir, err)
 	}
@@ -463,9 +463,9 @@ func RpcRegisterSession(ctx context.Context, source TimeoutsSource, getenv func(
 	if err != nil {
 		return orchd.RegisteredSession{}, TranslateDaemonError(source, getenv, orchDir, err)
 	}
-	if identity.RegistrationWarning != nil && *identity.RegistrationWarning != "" {
-		logger.Warn("daemon.registration-warning", orchlog.Text("warning", *identity.RegistrationWarning))
-		_, _ = fmt.Fprintf(stdout, "warning: %s\n", *identity.RegistrationWarning)
+	if identity.RegistrationWarning != "" {
+		logger.Warn("daemon.registration-warning", orchlog.Text("warning", identity.RegistrationWarning))
+		_, _ = fmt.Fprintf(stdout, "warning: %s\n", identity.RegistrationWarning)
 	}
 	return identity, nil
 }

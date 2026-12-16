@@ -5,6 +5,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/servertest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn/project"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 )
 
@@ -20,7 +21,7 @@ func TestProjectParity(t *testing.T) {
 				got, err := project.RecordedProject(ctx, state.Store.Get(), agent)
 				parity.SameResult(t, call, got, err)
 			case "projectDirectory":
-				agent := parity.Arg[*string](t, call, 0)
+				agent := parity.Arg[orchd.Optional[string]](t, call, 0)
 				fallback := parity.Arg[string](t, call, 1)
 				got, err := project.ProjectDirectory(ctx, state.Store.Get(), agent, fallback)
 				parity.SameResult(t, call, got, err)

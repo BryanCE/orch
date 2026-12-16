@@ -21,15 +21,15 @@ const optionalDocument = `{"openapi":"3.1.0","info":{"title":"t","version":"1"},
   "note":{"type":["string","null"]}
  }}}}}`
 
-func TestOptionalStringsAndContainersAreValuesAndOtherOptionalsKeepTheirType(t *testing.T) {
+func TestEveryOptionalIsAValueAndNoneIsAPointer(t *testing.T) {
 	code := squash(apiFromDocument(t, optionalDocument))
 	for _, want := range []string{
 		"Label string `json:\"label,omitempty\"`",
 		"Color Color `json:\"color,omitempty\"`",
 		"Id string `json:\"id\"`",
-		"Space *string `json:\"space\"`",
-		"Enabled *bool `json:\"enabled,omitempty\"`",
-		"Count *int64 `json:\"count,omitempty\"`",
+		"Space Optional[string] `json:\"space\"`",
+		"Enabled Optional[bool] `json:\"enabled,omitzero\"`",
+		"Count Optional[int64] `json:\"count,omitzero\"`",
 		"Tags []string `json:\"tags,omitempty\"`",
 		"Extra map[string]string `json:\"extra,omitempty\"`",
 		"Note Patch[string] `json:\"note,omitzero\"`",

@@ -14,13 +14,13 @@ func TestMergeWorkerHeaderContextUsesSourceSpreadOrder(t *testing.T) {
 	gated := []string{"go test"}
 	entries := []types.PromptEntry{"project rule"}
 	got := mergeWorkerHeaderContext(
-		orchd.WorkerCallerContext{Cwd: &callerCwd, MaySpawn: true},
+		orchd.WorkerCallerContext{Cwd: callerCwd, MaySpawn: true},
 		types.WorkerHeaderContext{ReadOnly: &types.ReadOnly{Out: &storedOut}},
 		types.WorkerHeaderContext{ReadOnly: &types.ReadOnly{Out: &extraOut}},
 		types.WorkerRules{GatedCommands: gated},
 		entries,
 	)
-	if got.Cwd == nil || *got.Cwd != callerCwd || !got.MaySpawn {
+	if got.Cwd != callerCwd || !got.MaySpawn {
 		t.Fatalf("caller context not retained: %#v", got.WorkerCallerContext)
 	}
 	if got.ReadOnly == nil || got.ReadOnly.Out == nil || *got.ReadOnly.Out != extraOut {

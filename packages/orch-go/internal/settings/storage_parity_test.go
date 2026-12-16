@@ -2,6 +2,7 @@ package settings
 
 import (
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"os"
 	"path/filepath"
 	"strings"
@@ -27,8 +28,8 @@ func TestSettingsStorageParity(t *testing.T) {
 	stores := map[string]SettingsStorage{
 		"file":    file,
 		"project": projectSettingsStorage(types.SettingsFilePath(projectFile)),
-		"held":    InMemorySettingsStorage(&held, fixed),
-		"empty":   InMemorySettingsStorage(nil, fixed),
+		"held":    InMemorySettingsStorage(orchd.Some(held), fixed),
+		"empty":   InMemorySettingsStorage(orchd.Optional[string]{}, fixed),
 	}
 	holder := func(name string) HeldSettingsStorage {
 		store, ok := stores[name].(HeldSettingsStorage)
@@ -47,8 +48,8 @@ func TestSettingsStorageParity(t *testing.T) {
 				parity.SameResult(t, call, text, err)
 			case "FileSettingsStorage.WithLock", "ProjectSettingsStorage.WithLock", "InMemorySettingsStorage.WithLock":
 				next := parity.Arg[string](t, call, 1)
-				var seen *string
-				err := store.WithLock(policy, func(current *string) (string, error) {
+				var seen orchd.Optional[string]
+				err := store.WithLock(policy, func(current orchd.Optional[string]) (string, error) {
 					seen = current
 					return next, nil
 				})
@@ -64,7 +65,7 @@ func TestSettingsStorageParity(t *testing.T) {
 					t.Fatal(err)
 				}
 				defer func() { _ = os.Remove(lockFile) }()
-				err := store.WithLock(policy, func(*string) (string, error) { return "never\n", nil })
+				err := store.WithLock(policy, func(orchd.Optional[string]) (string, error) { return "never\n", nil })
 				if err == nil {
 					parity.Same(t, call, "wrote")
 					return
@@ -78,7 +79,7 @@ func TestSettingsStorageParity(t *testing.T) {
 				}
 				parity.Same(t, call, map[string]any{"base": change.Base, "next": change.Next})
 			case "InMemorySettingsStorage.Settle":
-				text := parity.Arg[*string](t, call, 1)
+				text := parity.Arg[orchd.Optional[string]](t, call, 1)
 				holder(name).Settle(text)
 				after, err := store.Read()
 				parity.SameResult(t, call, after, err)

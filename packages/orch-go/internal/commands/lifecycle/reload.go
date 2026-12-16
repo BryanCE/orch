@@ -2,7 +2,6 @@ package lifecycle
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
@@ -17,9 +16,9 @@ import (
 
 // reloadResult is the outcome of one reload or restart target.
 type reloadResult struct {
-	Handle string  `json:"handle"`
-	OK     bool    `json:"ok"`
-	Reason *string `json:"reason,omitempty"`
+	Handle string                 `json:"handle"`
+	OK     bool                   `json:"ok"`
+	Reason orchd.Optional[string] `json:"reason,omitzero"`
 }
 
 // lifecycleWaitMs is how long a reload or restart may take in orchd: a reload waits once on the agent's bridge;
@@ -68,29 +67,22 @@ func relaunch(ctx context.Context, services types.Services, self commands.Caller
 	return relaunched{name: commands.LifecycleTargetName(resolved), label: commands.PlaceLabel(resolved), outcome: outcome}, nil
 }
 
-func reasonOf(reason *string, fallback string) string {
-	if reason != nil {
-		return *reason
-	}
-	return fallback
-}
-
 func reloadOne(ctx context.Context, services types.Services, self commands.CallerSelf, target string, steal bool) reloadResult {
 	request, err := orchd.NewLifecycleRequestReload(orchd.LifecycleRequestReload{Verb: orchd.Reload})
 	if err != nil {
 		reason := err.Error()
-		return reloadResult{Handle: target, OK: false, Reason: &reason}
+		return reloadResult{Handle: target, OK: false, Reason: orchd.Some(reason)}
 	}
 	done, err := relaunch(ctx, services, self, target, steal, request)
 	if err != nil {
 		reason := err.Error()
-		return reloadResult{Handle: target, OK: false, Reason: &reason}
+		return reloadResult{Handle: target, OK: false, Reason: orchd.Some(reason)}
 	}
 	if done.outcome.Ok {
 		return reloadResult{Handle: done.label, OK: true}
 	}
-	reason := reasonOf(done.outcome.Reason, "reload failed")
-	return reloadResult{Handle: done.label, OK: false, Reason: &reason}
+	reason := orchd.OfPointer(done.outcome.Reason).Else("reload failed").Value
+	return reloadResult{Handle: done.label, OK: false, Reason: orchd.Some(reason)}
 }
 
 func reportReloads(results []reloadResult, asJSON bool) {
@@ -113,7 +105,7 @@ func reportReloads(results []reloadResult, asJSON bool) {
 			if result.OK {
 				commands.Print("RELOADED " + result.Handle + "\n")
 			} else {
-				commands.Print("FAILED " + result.Handle + ": " + errors.New(reasonOf(result.Reason, "reload failed")).Error() + "\n")
+				commands.Print("FAILED " + result.Handle + ": " + result.Reason.Else("reload failed").Value + "\n")
 			}
 		}
 		commands.Print("SIGNALED settings\n")
@@ -147,7 +139,7 @@ func CmdReload(ctx context.Context, services types.Services, args []string) erro
 }
 
 // restartRequest is the restart request every target gets: the harness and model the caller named.
-func restartRequest(selection types.AgentFlags, form *types.FormId) (orchd.LifecycleRequest, error) {
+func restartRequest(selection types.AgentFlags, form orchd.Optional[orchd.FormId]) (orchd.LifecycleRequest, error) {
 	return orchd.NewLifecycleRequestRestart(orchd.LifecycleRequestRestart{Verb: orchd.Restart, Harness: selection.AdapterFlag, Model: selection.ModelFlag, Thinking: selection.ThinkingFlag, Form: form})
 }
 
@@ -182,7 +174,7 @@ func CmdRestart(ctx context.Context, services types.Services, args []string) err
 		done, err := relaunch(ctx, services, required.Self, target, required.Steal, request)
 		if err != nil {
 			reason := err.Error()
-			results = append(results, reloadResult{Handle: target, OK: false, Reason: &reason})
+			results = append(results, reloadResult{Handle: target, OK: false, Reason: orchd.Some(reason)})
 			if !required.JSON {
 				commands.Print("FAILED " + target + ": " + reason + "\n")
 			}
@@ -199,10 +191,10 @@ func CmdRestart(ctx context.Context, services types.Services, args []string) err
 			}
 			continue
 		}
-		reason := reasonOf(done.outcome.Reason, "restart failed")
+		reason := orchd.OfPointer(done.outcome.Reason).Else("restart failed").Value
 		services.Logger.Error("lifecycle.restart-failed", orchlog.Text("target", target), orchlog.Text("error", reason))
 		failed := "restart failed"
-		results = append(results, reloadResult{Handle: target, OK: false, Reason: &failed})
+		results = append(results, reloadResult{Handle: target, OK: false, Reason: orchd.Some(failed)})
 		commands.Print(done.name + ": " + reason + "\n")
 	}
 	if required.JSON {

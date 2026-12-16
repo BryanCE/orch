@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
@@ -36,13 +37,13 @@ func linuxHasEnvironment(pid int, name, value string) bool {
 var pidPattern = regexp.MustCompile(`^\d+$`)
 
 // PidStampedWith returns the topmost live process whose environment carries name=value.
-func PidStampedWith(name, value string) *int {
+func PidStampedWith(name, value string) orchd.Optional[int] {
 	if runtime.GOOS != "linux" {
-		return nil
+		return orchd.Optional[int]{}
 	}
 	entries, err := os.ReadDir("/proc")
 	if err != nil {
-		return nil
+		return orchd.Optional[int]{}
 	}
 	stamped := map[int]bool{}
 	for _, entry := range entries {
@@ -55,7 +56,7 @@ func PidStampedWith(name, value string) *int {
 			stamped[pid] = true
 		}
 	}
-	var root *int
+	var root orchd.Optional[int]
 	for pid := range stamped {
 		fields, ok := util.LinuxStatFields(pid)
 		if !ok || len(fields) < 2 {
@@ -65,24 +66,23 @@ func PidStampedWith(name, value string) *int {
 		if err != nil || stamped[parent] {
 			continue
 		}
-		if root == nil || pid < *root {
-			value := pid
-			root = &value
+		if !root.Set || pid < root.Value {
+			root = orchd.Some(pid)
 		}
 	}
 	return root
 }
 
-// LinuxTtyOf returns the terminal device a process writes to, or nil when unavailable.
-func LinuxTtyOf(pid int) *string {
+// LinuxTtyOf returns the terminal device a process writes to, absent when unavailable.
+func LinuxTtyOf(pid int) orchd.Optional[string] {
 	if runtime.GOOS != "linux" {
-		return nil
+		return orchd.Optional[string]{}
 	}
 	path, err := os.Readlink(filepath.Join("/proc", strconv.Itoa(pid), "fd/1"))
 	if err != nil || !(strings.HasPrefix(path, "/dev/pts/") || strings.HasPrefix(path, "/dev/tty")) {
-		return nil
+		return orchd.Optional[string]{}
 	}
-	return &path
+	return orchd.Some(path)
 }
 
 var knownTokens = struct {

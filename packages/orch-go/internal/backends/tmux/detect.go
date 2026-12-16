@@ -1,17 +1,17 @@
 package tmux
 
-import "github.com/BryanCE/orch/packages/orch-go/internal/types"
+import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+)
 
 // InsideTmux reports whether env marks the caller as inside tmux.
 func InsideTmux(env map[string]string) bool { return env["TMUX"] != "" }
 
 // CallerTmuxPane returns the caller's tmux pane, if set.
-func CallerTmuxPane(env map[string]string) *string {
+func CallerTmuxPane(env map[string]string) orchd.Optional[string] {
 	pane, ok := env["TMUX_PANE"]
-	if !ok {
-		return nil
-	}
-	return &pane
+	return orchd.Maybe(pane, ok)
 }
 
 // DetectTmux reports the tmux containing the caller, if any.

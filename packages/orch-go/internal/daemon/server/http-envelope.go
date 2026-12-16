@@ -36,7 +36,7 @@ type restCall struct {
 	Match  wire.RouteMatch
 	Verb   string
 	Query  url.Values
-	Caller *string
+	Caller orchd.Optional[string]
 }
 
 // httpExchange is one REST call whose body is being read.
@@ -48,8 +48,8 @@ type httpExchange struct {
 
 // envelopeOptions is what the envelope reads a connection for.
 type envelopeOptions struct {
-	// Token is the bearer token an exchange must carry, or nil where the transport itself is private.
-	Token *string
+	// Token is the bearer token an exchange must carry, absent where the transport itself is private.
+	Token orchd.Optional[string]
 	// OnExchange is called when an exchange's head is accepted.
 	OnExchange func(httpExchange)
 	// OnLine is called with each request line, and with the request line a REST call becomes.
@@ -58,9 +58,9 @@ type envelopeOptions struct {
 
 type envelopeHead struct {
 	call   restCall
-	length *int
-	bearer *string
-	caller *string
+	length orchd.Optional[int]
+	bearer orchd.Optional[string]
+	caller orchd.Optional[string]
 }
 
 type envelopePhase int
@@ -209,38 +209,35 @@ func (r *envelopeReader) withHeader(line string) {
 	text := strings.TrimSpace(line[colon+1:])
 	switch name {
 	case "content-length":
-		r.head.length = nil
+		r.head.length = orchd.Optional[int]{}
 		if envelopeDigits.MatchString(text) {
 			if number, err := strconv.ParseUint(text, 10, 64); err == nil && number <= js.MaxSafeInteger {
 				length := int(number)
-				r.head.length = &length
+				r.head.length = orchd.Some(length)
 			}
 		}
 	case "authorization":
 		bearer := envelopeBearer.ReplaceAllString(text, "")
-		r.head.bearer = &bearer
+		r.head.bearer = orchd.Some(bearer)
 	case protocol.CallerHeader:
-		r.head.caller = &text
+		r.head.caller = orchd.Some(text)
 	}
 }
 
 func (r *envelopeReader) openExchange() envelopePhase {
 	length := r.head.length
-	if length == nil {
-		if wire.IsBodylessVerb(r.head.call.Verb) {
-			none := 0
-			length = &none
-		}
+	if !length.Set && wire.IsBodylessVerb(r.head.call.Verb) {
+		length = orchd.Some(0)
 	}
-	if length == nil {
+	if !length.Set {
 		return r.refuse("411 Length Required")
 	}
-	if r.options.Token != nil && (r.head.bearer == nil || *r.head.bearer != *r.options.Token) {
+	if r.options.Token.Set && (!r.head.bearer.Set || r.head.bearer.Value != r.options.Token.Value) {
 		return r.refuse("401 Unauthorized")
 	}
 	call := r.head.call
 	call.Caller = r.head.caller
-	exchange := &httpExchange{Unread: *length, Call: call}
+	exchange := &httpExchange{Unread: length.Value, Call: call}
 	r.exchange = exchange
 	if r.options.OnExchange != nil {
 		r.options.OnExchange(*exchange)
@@ -271,12 +268,12 @@ func (r *envelopeReader) readBody() envelopePhase {
 		}
 	}
 	var caller json.RawMessage
-	callerPresent := call.Caller != nil
+	callerPresent := call.Caller.Set
 	if callerPresent {
-		if !json.Valid([]byte(*call.Caller)) {
+		if !json.Valid([]byte(call.Caller.Value)) {
 			return r.refuse("400 Bad Request")
 		}
-		caller = json.RawMessage(*call.Caller)
+		caller = json.RawMessage(call.Caller.Value)
 	}
 	method := call.Match.Method
 	routing, err := envelopeRoutes()

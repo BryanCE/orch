@@ -2,6 +2,7 @@ package shell
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
@@ -112,30 +113,29 @@ func askMulti(ctx context.Context, session *Session, choices []string, initial [
 }
 
 // blankRefusal refuses a blank value. The message names label.
-func blankRefusal(label string) func(value string) *string {
-	return func(value string) *string {
+func blankRefusal(label string) func(value string) orchd.Optional[string] {
+	return func(value string) orchd.Optional[string] {
 		if js.Trim(value) != "" {
-			return nil
+			return orchd.Optional[string]{}
 		}
-		message := label + " needs a value"
-		return &message
+		return orchd.Some(label + " needs a value")
 	}
 }
 
 // askValue asks for one value a chosen sink carries. Nil on cancel. initial is only ever what is
 // already recorded: a seeded line commits a value nobody typed. refusal says why a value is not
 // accepted, or nil when it is.
-func askValue(ctx context.Context, session *Session, label string, initial string, example *string, refusal func(value string) *string) (*string, error) {
+func askValue(ctx context.Context, session *Session, label string, initial string, example orchd.Optional[string], refusal func(value string) orchd.Optional[string]) (orchd.Optional[string], error) {
 	clearScreen(session.Terminal)
 	drawer := &frameDrawer{session: session, keybar: settings.InputKeybar}
-	answer, err := tui.Input(ctx, screenOn(session.Terminal), initial, refusal, func(_ tui.Phase, line string, cursor int, problem *string) string {
+	answer, err := tui.Input(ctx, screenOn(session.Terminal), initial, refusal, func(_ tui.Phase, line string, cursor int, problem orchd.Optional[string]) string {
 		return drawer.frame(settings.InputOverlay(label, settings.InputCursor(line, cursor), problem, example))
 	})
 	if err != nil {
-		return nil, err
+		return orchd.Optional[string]{}, err
 	}
 	if drawer.err != nil {
-		return nil, drawer.err
+		return orchd.Optional[string]{}, drawer.err
 	}
 	return answer, nil
 }

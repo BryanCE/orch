@@ -28,7 +28,7 @@ func PickFixes(p Prompter, fixable []FixableFinding) ([]string, error) {
 			checked = false
 		}
 		hint := finding.Description
-		options[i] = PromptOption{Value: finding.ID, Label: label, Hint: &hint, Checked: &checked}
+		options[i] = PromptOption{Value: finding.ID, Label: label, Hint: orchd.Some(hint), Checked: orchd.Some(checked)}
 	}
 	return PromptMultiselect(p, "Select fixes to apply (destructive ones are unchecked - review before selecting)", options)
 }

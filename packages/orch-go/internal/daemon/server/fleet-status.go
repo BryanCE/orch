@@ -79,7 +79,7 @@ func processLookup(
 		process := &rowProcess{}
 		if stored, ok := processes[agentID]; ok {
 			pid := int64(stored.Pid)
-			process.Pid = &pid
+			process.Pid = orchd.Some(pid)
 		}
 		return process, nil
 	}

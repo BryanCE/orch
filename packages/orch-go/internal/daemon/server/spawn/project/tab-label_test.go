@@ -5,6 +5,7 @@ import (
 	"sort"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 )
 
@@ -80,8 +81,8 @@ func TestTabLabelParity(t *testing.T) {
 				presence[id] = entry.Liveness
 			}
 			var targetValues []struct {
-				Handle     string  `json:"handle"`
-				GroupLabel *string `json:"groupLabel"`
+				Handle     string                 `json:"handle"`
+				GroupLabel orchd.Optional[string] `json:"groupLabel"`
 			}
 			if err := json.Unmarshal(c.Args[2], &targetValues); err != nil {
 				t.Fatal(err)

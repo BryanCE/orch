@@ -97,8 +97,8 @@ func currentAttempt(task orchd.Task) *orchd.TaskAttempt {
 
 // StatusStamp is what an agent's reported status says about the dispatch it answers.
 type StatusStamp struct {
-	DispatchId *string
-	UpdatedAt  *float64
+	DispatchId orchd.Optional[string]
+	UpdatedAt  orchd.Optional[float64]
 }
 
 func stampOf(entry orchd.PresenceEntry) *StatusStamp {
@@ -106,7 +106,7 @@ func stampOf(entry orchd.PresenceEntry) *StatusStamp {
 		return nil
 	}
 	updatedAt := entry.Status.UpdatedAt
-	return &StatusStamp{DispatchId: entry.Status.DispatchId, UpdatedAt: &updatedAt}
+	return &StatusStamp{DispatchId: orchd.OfPointer(entry.Status.DispatchId), UpdatedAt: orchd.Some(updatedAt)}
 }
 
 // StatusSpeaksForTask is true when the agent's reported status speaks for THIS task's dispatch:
@@ -119,13 +119,13 @@ func StatusSpeaksForTask(status *StatusStamp, task orchd.Task) bool {
 	}
 	attempt := currentAttempt(task)
 	// A status reported before this attempt began is the agent's previous prompt's.
-	if attempt != nil && status.UpdatedAt != nil && *status.UpdatedAt < attempt.Since {
+	if attempt != nil && status.UpdatedAt.Set && status.UpdatedAt.Value < attempt.Since {
 		return false
 	}
-	if status.DispatchId == nil {
+	if !status.DispatchId.Set {
 		return true
 	}
-	return attempt != nil && *status.DispatchId == attempt.DispatchId
+	return attempt != nil && status.DispatchId.Value == attempt.DispatchId
 }
 
 func buildTaskHeader(ctx context.Context, state *DaemonState, view *orchd.AgentView, options types.WorkOptions, runnerID *string) (string, error) {
@@ -141,7 +141,7 @@ func buildTaskHeader(ctx context.Context, state *DaemonState, view *orchd.AgentV
 		}
 		spawnerRepliable = live
 	}
-	var directory *string
+	var directory orchd.Optional[string]
 	if runnerID != nil {
 		found, err := AgentProjectDirectory(ctx, state, *runnerID)
 		if err != nil {
@@ -174,8 +174,10 @@ func buildTaskHeader(ctx context.Context, state *DaemonState, view *orchd.AgentV
 	}
 	if view != nil {
 		cwd := view.Environment.Cwd
-		headerContext.Cwd = &cwd
-		headerContext.WorktreeBranch = view.Environment.Branch
+		headerContext.Cwd = cwd
+		if view.Environment.Branch != nil {
+			headerContext.WorktreeBranch = *view.Environment.Branch
+		}
 	}
 	if runnerID != nil {
 		stored, err := storedHeaderContext(ctx, *runnerID, db)
@@ -249,7 +251,7 @@ func reportTaskDelivery(ctx context.Context, state *DaemonState, options types.W
 		Action: shared.DeliveryAction("task"),
 		ID:     task.Id,
 		Ack:    ack,
-	}, shared.DeliveryOptions{JSON: options.JSON != nil && *options.JSON, Suffix: nil})
+	}, shared.DeliveryOptions{JSON: options.JSON.Set && options.JSON.Value})
 }
 
 // dispatchTask sends a task's prompt to its agent once, through its outbox. A delivery that fails
@@ -294,10 +296,19 @@ func taskEvent(ctx context.Context, db *store.Store, entry orchd.PresenceEntry, 
 	if err != nil {
 		return orchd.NotifyEvent{}, err
 	}
-	space := task.ScopeSpaceId
+	var space string
+	spaceLabel := "space"
+	if task.ScopeSpaceId != nil {
+		space = *task.ScopeSpaceId
+		spaceLabel = space
+	}
 	var name *string
 	if view != nil {
 		name = &view.Name
+	}
+	lastErrorText := ""
+	if lastError != nil {
+		lastErrorText = *lastError
 	}
 	// A task is held by this orchd: its event names the enqueuer's host while the store holds
 	// the enqueuer, and this orchd's own host once it does not.
@@ -312,10 +323,6 @@ func taskEvent(ctx context.Context, db *store.Store, entry orchd.PresenceEntry, 
 		}
 		host = &own
 	}
-	spaceLabel := "space"
-	if space != nil {
-		spaceLabel = *space
-	}
 	agent := notify.AbstractAgentLabel(spaceLabel, entry.Key)
 	if name != nil {
 		agent = *name
@@ -324,7 +331,7 @@ func taskEvent(ctx context.Context, db *store.Store, entry orchd.PresenceEntry, 
 	return orchd.NewNotifyEventTask(orchd.NotifyEventTask{
 		Key: task.EnqueuedBy, Host: *host, Space: space, Agent: &agent, Name: orchd.PatchSetOrReset(name),
 		Tab: nil, Model: nil, OldState: oldState, NewState: newState, Task: task.Text,
-		Ts: taskTimestamp(task.UpdatedAt), LastError: lastError,
+		Ts: taskTimestamp(task.UpdatedAt), LastError: lastErrorText,
 	})
 }
 
@@ -464,7 +471,7 @@ func reaskEvent(ctx context.Context, db *store.Store, question store.PendingQues
 		return nil, err
 	}
 	task := "Q: " + question.Question
-	asking.Task = &task
+	asking.Task = task
 	asked, err := orchd.NewNotifyEventAsking(asking)
 	if err != nil {
 		return nil, err
@@ -541,8 +548,8 @@ func waitForWork(ctx, signal context.Context, tickMs int64, next func(context.Co
 // deriving them here too is what published every agent transition twice.
 func RunWorkLoop(ctx context.Context, state *DaemonState, options types.WorkOptions, nextWake func(context.Context, int64) error) error {
 	orchDir := state.Directory
-	once := options.Once != nil && *options.Once
-	continuous := options.Continuous != nil && *options.Continuous
+	once := options.Once.Set && options.Once.Value
+	continuous := options.Continuous.Set && options.Continuous.Value
 	emit := emitter(func(event orchd.NotifyEvent) error {
 		if options.OnEvent != nil {
 			options.OnEvent(event)

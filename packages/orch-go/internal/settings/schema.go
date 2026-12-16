@@ -82,10 +82,10 @@ func SettingsTemporaryPath(file string, pid int) string {
 // namesFile reports whether filename names the settings file base or the temporary file its write
 // renames on. A directory watch must accept both: which of the two names the platform reports is not
 // guaranteed.
-func namesFile(base string, filename *string) bool {
-	if filename == nil {
+func namesFile(base string, filename orchd.Optional[string]) bool {
+	if !filename.Set {
 		return false
 	}
-	name := *filename
+	name := filename.Value
 	return name == base || (strings.HasPrefix(name, base+".") && strings.HasSuffix(name, ".tmp"))
 }

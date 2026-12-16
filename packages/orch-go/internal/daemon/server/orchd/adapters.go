@@ -4,6 +4,7 @@ import (
 	"io"
 	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/pty"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -24,7 +25,7 @@ func (provider nodePipesProvider) Spawn(request types.PipesSpawn) types.PipesPro
 	}
 	reason := err.Error()
 	exited := make(chan types.PipesExit, 1)
-	exited <- types.PipesExit{Signal: &reason}
+	exited <- types.PipesExit{Signal: orchd.Some(reason)}
 	close(exited)
 	return types.PipesProcess{
 		Input:    discardInput{io.Discard},

@@ -73,8 +73,8 @@ type modelFlags struct {
 // own picker cycles. Each harness names its two flags; the quicklist is one comma-separated argument. It is never a gate.
 func modelSelectionArgv(flags modelFlags, opts types.SpawnOpts) []string {
 	argv := []string{}
-	if opts.Model != nil && *opts.Model != "" {
-		argv = append(argv, flags.model, *opts.Model)
+	if opts.Model.Set && opts.Model.Value != "" {
+		argv = append(argv, flags.model, opts.Model.Value)
 	}
 	patterns := ""
 	if len(opts.PreferredModels) > 0 {
@@ -88,10 +88,10 @@ func modelSelectionArgv(flags modelFlags, opts types.SpawnOpts) []string {
 
 // toolPolicyArgv gives the tool-gating flags for one worker: unrestricted unless the policy names an allowlist.
 // dropBuiltinTools is the harness's own spelling of "built-ins off, extension tools on".
-func toolPolicyArgv(dropBuiltinTools string, workers *types.WorkerPolicy, tools *string) []string {
+func toolPolicyArgv(dropBuiltinTools string, workers *types.WorkerPolicy, tools orchd.Optional[string]) []string {
 	allow := ""
-	if tools != nil {
-		allow = *tools
+	if tools.Set {
+		allow = tools.Value
 	} else if workers != nil && len(workers.AllowTools) > 0 {
 		allow = strings.Join(workers.AllowTools, ",")
 	}
@@ -178,8 +178,8 @@ func piLaunchArgv(opts types.SpawnOpts, worker bool, prompt *string) []string {
 		argv = append(argv, policy.ContextArgv(types.ContextSwitches{MCP: []string{"--no-mcp"}, Skills: []string{"--no-skills"}, Lead: []string{}}, opts)...)
 	}
 	argv = append(argv, bridgeModelArgv(opts)...)
-	if opts.Thinking != nil {
-		argv = append(argv, piThinking{}.LaunchArgs(*opts.Thinking)...)
+	if opts.Thinking.Set {
+		argv = append(argv, piThinking{}.LaunchArgs(opts.Thinking.Value)...)
 	}
 	if prompt != nil {
 		argv = append(argv, *prompt)
@@ -225,11 +225,11 @@ func (PiBridgeAdapter) LifecycleCmd(verb types.LifecycleVerb) *types.LifecycleCo
 }
 
 // piPresenceEntry is the presence entry for a key, or nil when the input names no key, as the TypeScript reads none.
-func piPresenceEntry(ctx context.Context, book *presence.Book, key *string) (*types.PresenceEntry, error) {
-	if key == nil || *key == "" {
+func piPresenceEntry(ctx context.Context, book *presence.Book, key orchd.Optional[string]) (*types.PresenceEntry, error) {
+	if !key.Set || key.Value == "" {
 		return nil, nil
 	}
-	return book.PresenceEntry(ctx, *key)
+	return book.PresenceEntry(ctx, key.Value)
 }
 
 // DetectState gives the presence state the bridge last wrote for the input's presence key.
@@ -245,30 +245,26 @@ func (p PiBridgeAdapter) DetectState(ctx context.Context, input types.StateDetec
 }
 
 // ExtractResult reads results from presence first, then falls back to the last assistant entry of the session file.
-func (p PiBridgeAdapter) ExtractResult(ctx context.Context, input types.ResultExtractionInput) (*string, error) {
+func (p PiBridgeAdapter) ExtractResult(ctx context.Context, input types.ResultExtractionInput) (orchd.Optional[string], error) {
 	entry, err := piPresenceEntry(ctx, p.book, input.Key)
 	if err != nil {
-		return nil, err
+		return orchd.Optional[string]{}, err
 	}
 	if entry != nil && entry.Result != nil {
 		if text := js.Trim(*entry.Result); text != "" {
-			return &text, nil
+			return orchd.Some(text), nil
 		}
 	}
-	if input.SessionPath == nil || *input.SessionPath == "" {
-		return nil, nil
+	if !input.SessionPath.Set || input.SessionPath.Value == "" {
+		return orchd.Optional[string]{}, nil
 	}
 	data := ParseSession(input.SessionPath)
-	if data.LastAssistant == nil {
-		return nil, nil
-	}
-	text := js.Trim(*data.LastAssistant)
-	return &text, nil
+	return orchd.Maybe(js.Trim(data.LastAssistant.Value), data.LastAssistant.Set), nil
 }
 
 // ReadSessionView reads a pi-format session tail and maps it to orch's shared session-view shape.
 func (PiBridgeAdapter) ReadSessionView(input types.SessionViewInput) *orchd.SessionView {
-	if input.SessionPath == nil || *input.SessionPath == "" {
+	if !input.SessionPath.Set || input.SessionPath.Value == "" {
 		return nil
 	}
 	data := ParseSession(input.SessionPath)
@@ -278,12 +274,26 @@ func (PiBridgeAdapter) ReadSessionView(input types.SessionViewInput) *orchd.Sess
 	cost := data.Cost
 	tokensIn, tokensOut, cacheRead, cacheWrite := data.Tokens.Input, data.Tokens.Output, data.Tokens.CacheRead, data.Tokens.CacheWrite
 	turns := float64(data.Turns)
-	entries := piViewEntries(data.Entries)
-	return &orchd.SessionView{
-		Model: data.Model, Provider: data.Provider, Thinking: data.Thinking, Task: data.Task, LastText: data.LastAssistant,
+	view := orchd.SessionView{
 		Cost: &cost, Tokens: &orchd.TokenTotals{Input: &tokensIn, Output: &tokensOut, CacheRead: &cacheRead, CacheWrite: &cacheWrite},
-		Turns: &turns, Entries: &entries,
+		Turns: &turns, Entries: piViewEntries(data.Entries),
 	}
+	if data.Model.Set {
+		view.Model = data.Model.Value
+	}
+	if data.Provider.Set {
+		view.Provider = data.Provider.Value
+	}
+	if data.Thinking.Set {
+		view.Thinking = data.Thinking.Value
+	}
+	if data.Task.Set {
+		view.Task = data.Task.Value
+	}
+	if data.LastAssistant.Set {
+		view.LastText = data.LastAssistant.Value
+	}
+	return &view
 }
 
 // piViewEntries maps pi's parsed session entries to the shared per-turn view shape, keeping only
@@ -298,17 +308,17 @@ func piViewEntries(entries []*schema.Value) []orchd.SessionViewEntry {
 		if message == nil || message.Kind != schema.Object {
 			continue
 		}
-		timestamp := stringField(entry, "timestamp")
+		timestamp := stringOr(entry, "timestamp", "")
 		switch message.Text("role") {
 		case "user":
 			text := BlockText(message.Get("content"))
 			if js.Trim(text) != "" {
-				items = append(items, orchd.SessionViewEntry{Role: orchd.User, Text: &text, Timestamp: timestamp})
+				items = append(items, orchd.SessionViewEntry{Role: orchd.User, Text: text, Timestamp: timestamp})
 			}
 		case "assistant":
 			text := BlockText(message.Get("content"))
 			if js.Trim(text) != "" {
-				items = append(items, orchd.SessionViewEntry{Role: orchd.Assistant, Text: &text, Timestamp: timestamp})
+				items = append(items, orchd.SessionViewEntry{Role: orchd.Assistant, Text: text, Timestamp: timestamp})
 				continue
 			}
 			if blocks := toolCallBlocks(message.Get("content")); len(blocks) > 0 {
@@ -316,7 +326,7 @@ func piViewEntries(entries []*schema.Value) []orchd.SessionViewEntry {
 				for _, block := range blocks {
 					calls = append(calls, orchd.SessionToolCall{Arg: toolCallArg(block), Name: stringOr(block, "name", "tool")})
 				}
-				items = append(items, orchd.SessionViewEntry{Role: orchd.Assistant, Timestamp: timestamp, ToolCalls: &calls})
+				items = append(items, orchd.SessionViewEntry{Role: orchd.Assistant, Timestamp: timestamp, ToolCalls: calls})
 			}
 		case "toolResult":
 			text := BlockText(message.Get("content"))
@@ -326,7 +336,7 @@ func piViewEntries(entries []*schema.Value) []orchd.SessionViewEntry {
 				flag := value.Bool
 				isError = &flag
 			}
-			items = append(items, orchd.SessionViewEntry{Role: orchd.Tool, Tool: &tool, Text: &text, IsError: isError, Timestamp: timestamp})
+			items = append(items, orchd.SessionViewEntry{Role: orchd.Tool, Tool: tool, Text: text, IsError: isError, Timestamp: timestamp})
 		}
 	}
 	return items
@@ -368,16 +378,6 @@ func toolCallArg(block *schema.Value) string {
 		return ""
 	}
 	return args.Keys[0] + "=" + schema.StringOf(args.Get(args.Keys[0]))
-}
-
-// stringField is the string an object's field holds, or nil when the field is absent or not a string.
-func stringField(source *schema.Value, key string) *string {
-	field := source.Get(key)
-	if field == nil || field.Kind != schema.String {
-		return nil
-	}
-	text := field.Str
-	return &text
 }
 
 // stringOr is the string an object's field holds, or fallback when the field is absent or not a string.
@@ -483,7 +483,7 @@ func diagnoseExtensionLink(packageRoot, harness, extensionDir string, extension 
 			description = "Create missing extension dir and redeploy: " + file
 		}
 		result.Fix = &types.FixDescriptor{Description: description, Apply: func() error {
-			return installExtensionLink(packageRoot, harness, extensionDir, extension, &types.ShimInstallOpts{Copy: boolPtr(deployedAsCopy(destination))})
+			return installExtensionLink(packageRoot, harness, extensionDir, extension, &types.ShimInstallOpts{Copy: orchd.Some(deployedAsCopy(destination))})
 		}}
 	}
 	return result, nil
@@ -511,7 +511,7 @@ func installExtensionLink(packageRoot, harness, extensionDir string, extension t
 	if err := os.RemoveAll(destination); err != nil {
 		return err
 	}
-	copied := opts != nil && opts.Copy != nil && *opts.Copy
+	copied := opts != nil && opts.Copy.Set && opts.Copy.Value
 	if copied {
 		if err := util.CopyFile(bundle, destination, info.Mode().Perm()); err != nil {
 			return err
@@ -526,8 +526,6 @@ func installExtensionLink(packageRoot, harness, extensionDir string, extension t
 	_, err = fmt.Fprintf(os.Stdout, "  %s %s\n", destination, detail)
 	return err
 }
-
-func boolPtr(value bool) *bool { return &value }
 
 // writeTrustEntry pre-approves a workspace in a harness's trust store so its first launch does not block.
 func writeTrustEntry(trustFile, cwd string) error {
@@ -573,13 +571,13 @@ func (piThinking) LaunchArgs(level types.ThinkingLevel) []string {
 func (piThinking) Set(types.ThinkingLevel) {}
 
 // piSessionEnv gives the marker and session-id variables pi exports into every subprocess of an interactive session.
-func piSessionEnv() (*string, *string) {
+func piSessionEnv() (marker, sessionID orchd.Optional[string]) {
 	for _, env := range sessionenv.HarnessSessionEnvs() {
 		if env.ID == string(orchd.Pi) {
 			return env.Marker, env.SessionID
 		}
 	}
-	return nil, nil
+	return orchd.Optional[string]{}, orchd.Optional[string]{}
 }
 
 // piAdapter is the pi agent CLI (@earendil-works/pi-coding-agent), driven through orch's pi-bridge extension.
@@ -608,7 +606,7 @@ func (a *piAdapter) Declared() types.AgentAdapter {
 	return types.AgentAdapter{
 		Id:       orchd.Pi,
 		Harness:  a,
-		Install:  types.Prerequisite{Install: &installCommands, Needs: []string{"bun"}, SignIn: stringPtr("pi auth")},
+		Install:  types.Prerequisite{Install: &installCommands, Needs: []string{"bun"}, SignIn: orchd.Some("pi auth")},
 		Thinking: piThinking{}, WorkerLaunch: a, ModelControl: a, LifecycleControl: a, SessionView: a,
 		WorkspaceTrust: a, Shim: a, DefaultModel: a, Models: a, ModelWarm: a,
 		// No compaction at launch: orch's bridge reads the table each turn and compacts the session itself.
@@ -665,10 +663,10 @@ func (a *piAdapter) InstallShim(_ types.OrchDir, _ types.OrchSettings, _ types.L
 
 // ListModels reads pi's model table through the catalogue.
 func (a *piAdapter) ListModels(catalogue types.ModelCatalogue) []orchd.HarnessModel {
-	return parsePiModelsOutput(catalogue.Read(string(orchd.Pi), a.modelsArgv(), nil))
+	return parsePiModelsOutput(catalogue.Read(string(orchd.Pi), a.modelsArgv(), orchd.Optional[string]{}))
 }
 
 // WarmModels starts a background query of pi's model table.
 func (a *piAdapter) WarmModels(ctx context.Context, catalogue types.ModelCatalogue) error {
-	return catalogue.Warm(ctx, string(orchd.Pi), a.modelsArgv(), nil)
+	return catalogue.Warm(ctx, string(orchd.Pi), a.modelsArgv(), orchd.Optional[string]{})
 }

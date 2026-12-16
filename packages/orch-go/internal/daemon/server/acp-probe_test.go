@@ -1,10 +1,10 @@
 package server
 
 import (
-	"errors"
 	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"strings"
@@ -171,7 +171,7 @@ func TestProbeBindingAnswersAndKillsTheChild(t *testing.T) {
 	if err != nil {
 		t.Fatalf("probeBinding: %v", err)
 	}
-	if probe.Name == nil || *probe.Name != "fake" || !probe.Load || probe.Resume {
+	if !probe.Name.Set || probe.Name.Value != "fake" || !probe.Load || probe.Resume {
 		t.Errorf("probe = %+v, want fake with load only", probe)
 	}
 	if agent.killed() != 1 {

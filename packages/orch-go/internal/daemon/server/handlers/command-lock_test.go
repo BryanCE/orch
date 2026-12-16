@@ -201,7 +201,7 @@ func TestHolderThatDiedWakesHeldRequest(t *testing.T) {
 	reply := holdLock(ctx, db, book, liveness, settings, testCaller(t))
 	// The holder dies with its row still held: the row now names a process that is gone.
 	gone := "gone"
-	if err := db.TakeCommandLocks(ctx, []store.CommandLockRow{{Pattern: "bun test", HostID: string(holder.Process.Host), Pid: 999_999, StartToken: &gone, Command: "bun test", AcquiredAt: 1}}, []string{"bun test"}); err != nil {
+	if err := db.TakeCommandLocks(ctx, []store.CommandLockRow{{Pattern: "bun test", HostID: string(holder.Process.Host), Pid: 999_999, StartToken: orchd.Some(gone), Command: "bun test", AcquiredAt: 1}}, []string{"bun test"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := server.ReleaseDeadHolders(ctx, liveness, db); err != nil {

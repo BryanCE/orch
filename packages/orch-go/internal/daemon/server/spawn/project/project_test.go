@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 )
 
@@ -16,14 +17,14 @@ func TestProjectDirectoryFallback(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = db.Close() })
 
-	if got, err := ProjectDirectory(ctx, db, nil, "/fallback"); err != nil || got != "/fallback" {
+	if got, err := ProjectDirectory(ctx, db, orchd.Optional[string]{}, "/fallback"); err != nil || got != "/fallback" {
 		t.Fatalf("ProjectDirectory(nil) = %q, %v", got, err)
 	}
 	missing := "missing"
-	if got, err := ProjectDirectory(ctx, db, &missing, "/fallback"); err != nil || got != "/fallback" {
+	if got, err := ProjectDirectory(ctx, db, orchd.Some(missing), "/fallback"); err != nil || got != "/fallback" {
 		t.Fatalf("ProjectDirectory(missing) = %q, %v", got, err)
 	}
-	if got, err := RecordedProject(ctx, db, missing); err != nil || got != nil {
+	if got, err := RecordedProject(ctx, db, missing); err != nil || got.Set {
 		t.Fatalf("RecordedProject(missing) = %v, %v", got, err)
 	}
 }

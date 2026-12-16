@@ -13,8 +13,8 @@ import (
 
 func TestSettingsShellCompactionParity(t *testing.T) {
 	models := map[types.AdapterId][]orchd.HarnessModel{
-		"claude":  {{Spec: "opus-latest", Resolved: stringPointer("opus")}, {Spec: "sonnet"}},
-		"codex":   {{Spec: "gpt-latest", Resolved: stringPointer("gpt")}},
+		"claude":  {{Spec: "opus-latest", Resolved: "opus"}, {Spec: "sonnet"}},
+		"codex":   {{Spec: "gpt-latest", Resolved: "gpt"}},
 		orchd.Omp: nil, orchd.Opencode: nil, orchd.Pi: nil,
 	}
 	offers := offersOf(models)

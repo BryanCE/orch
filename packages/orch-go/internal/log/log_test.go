@@ -45,7 +45,7 @@ func TestLoggerWritesEachFieldKindAsItsJSONKind(t *testing.T) {
 	dir := t.TempDir()
 	logger := CreateLogger(types.LoggerOptions{File: LogFile(types.OrchDir(dir)), Level: types.LogLevelInfo, Proc: orchd.Cli, Now: time.Now}).ForAgent("a1")
 	name := "n"
-	logger.Info("kinds", Text("text", "x"), TextOrNull("absent", nil), TextOrNull("named", &name), Int("int", 42), Number("number", 1.5),
+	logger.Info("kinds", Text("text", "x"), TextOrNull("absent", orchd.Optional[string]{}), TextOrNull("named", orchd.Some(name)), Int("int", 42), Number("number", 1.5),
 		Bool("flag", true), Texts("list", []string{"a", "b"}), Err(errors.New("boom")), Null("nothing"), rawJSON("raw", json.RawMessage(`{"k":1}`)))
 	raw, err := os.ReadFile(LogFile(types.OrchDir(dir)))
 	if err != nil {

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/tui"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -28,7 +29,7 @@ func repairChoiceOf(key string) (types.RepairChoice, bool) {
 // repairSession is what one repair pass carries between keys.
 type repairSession struct {
 	state  types.RepairState
-	status *string
+	status orchd.Optional[string]
 }
 
 // repairScreenOf is the repair screen the pass shows.
@@ -40,8 +41,7 @@ func repairScreenOf(session *repairSession, file string) settings.RepairScreen {
 	}
 	status := session.status
 	if session.state.Reason != "" {
-		reason := session.state.Reason
-		status = &reason
+		status = orchd.Some(session.state.Reason)
 	}
 	return settings.RepairScreen{
 		File:         file,
@@ -54,7 +54,7 @@ func repairScreenOf(session *repairSession, file string) settings.RepairScreen {
 
 // repairOnce is one repair pass: choose an action per defect until Enter saves or Escape leaves.
 // Nil when the person left.
-func repairOnce(ctx context.Context, terminal Terminal, state types.RepairState, file string, status *string) (*types.RepairState, error) {
+func repairOnce(ctx context.Context, terminal Terminal, state types.RepairState, file string, status orchd.Optional[string]) (*types.RepairState, error) {
 	session := &repairSession{state: state, status: status}
 	clearScreen(terminal)
 	cancelled, err := runObservedPrompt(ctx, terminal, func() string {
@@ -64,12 +64,12 @@ func repairOnce(ctx context.Context, terminal Terminal, state types.RepairState,
 		if key.Name == "return" {
 			return promptSubmit
 		}
-		session.status = nil
+		session.status = orchd.Optional[string]{}
 		if key.Name == "up" || key.Name == "down" {
 			next, err := settings.RepairReducer(session.state, types.RepairAction{Type: types.RepairActionMove, Direction: types.MoveDirection(key.Name)})
 			if err != nil {
 				message := err.Error()
-				session.status = &message
+				session.status = orchd.Some(message)
 				return promptContinue
 			}
 			session.state = next
@@ -79,7 +79,7 @@ func repairOnce(ctx context.Context, terminal Terminal, state types.RepairState,
 			next, err := settings.RepairReducer(session.state, types.RepairAction{Type: types.RepairActionChoose, Choice: choice})
 			if err != nil {
 				message := err.Error()
-				session.status = &message
+				session.status = orchd.Some(message)
 				return promptContinue
 			}
 			session.state = next
@@ -105,7 +105,7 @@ func repairOnce(ctx context.Context, terminal Terminal, state types.RepairState,
 func repairSettingsFile(ctx context.Context, layers SettingsLayers, terminal Terminal) (bool, error) {
 	manager := layers.Global
 	file := string(manager.File())
-	var status *string
+	var status orchd.Optional[string]
 	for {
 		text, err := manager.Text()
 		if err != nil {
@@ -131,12 +131,12 @@ func repairSettingsFile(ctx context.Context, layers SettingsLayers, terminal Ter
 		}
 		if len(repairs) == 0 {
 			message := "nothing chosen yet - r/s/d picks a fix for the focused key, esc leaves the file untouched"
-			status = &message
+			status = orchd.Some(message)
 			continue
 		}
 		if err := layers.Save(ctx, func() error { return settings.ApplySettingsRepairs(layers.Registry, ctx, manager, repairs) }); err != nil {
 			message := err.Error()
-			status = &message
+			status = orchd.Some(message)
 			continue
 		}
 		noun := "repairs"
@@ -144,6 +144,6 @@ func repairSettingsFile(ctx context.Context, layers SettingsLayers, terminal Ter
 			noun = "repair"
 		}
 		message := fmt.Sprintf("applied %d %s", len(repairs), noun)
-		status = &message
+		status = orchd.Some(message)
 	}
 }

@@ -16,13 +16,9 @@ var guardSections = []string{"gated_commands", "denied_commands", "agents", "gra
 // IsGuardSetting reports whether key, a dotted settings path, guards what an agent may do.
 func IsGuardSetting(key string) bool { return text.IsNameUnderAny(key, guardSections, ".") }
 
-// GuardSettingRefusal explains why key is never agent-writable, or returns nil when the human may allow it.
-func GuardSettingRefusal(key string) *string {
-	if !IsGuardSetting(key) {
-		return nil
-	}
-	message := key + " guards what agents may do: only you write it, and no agent is ever allowed to write it."
-	return &message
+// GuardSettingRefusal explains why key is never agent-writable, absent when the human may allow it.
+func GuardSettingRefusal(key string) orchd.Optional[string] {
+	return orchd.Maybe(key+" guards what agents may do: only you write it, and no agent is ever allowed to write it.", IsGuardSetting(key))
 }
 
 // AgentSettings is the part of settings that controls what an agent may write.

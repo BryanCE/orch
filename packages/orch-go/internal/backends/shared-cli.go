@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/control"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -66,13 +67,13 @@ func PlexerEnvArgs(flag string, env map[string]string) []string {
 }
 
 // GoneHandle runs deliver and reports its failure as the agent gone when the plexer's error, read by code, carries one of the gone codes; any other failure is returned as it is.
-func GoneHandle[E error](deliver func() error, handle, plexer string, gone map[string]struct{}, code func(E) *string) error {
+func GoneHandle[E error](deliver func() error, handle, plexer string, gone map[string]struct{}, code func(E) orchd.Optional[string]) error {
 	if err := deliver(); err != nil {
 		var target E
 		if errors.As(err, &target) {
-			if value := code(target); value != nil {
-				if _, ok := gone[*value]; ok {
-					return control.NewAgentGoneError(handle, plexer+" reports "+*value)
+			if value := code(target); value.Set {
+				if _, ok := gone[value.Value]; ok {
+					return control.NewAgentGoneError(handle, plexer+" reports "+value.Value)
 				}
 			}
 		}

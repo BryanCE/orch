@@ -29,7 +29,7 @@ func peerProjectRoot(getenv func(string) string) string {
 
 func peerViewFor(ctx context.Context, daemon types.DaemonLink, ownKey string, keys []string, allSpaces bool) (*orchd.PeerView, error) {
 	projectRoot := peerProjectRoot(os.Getenv)
-	params, err := json.Marshal(orchd.PeerViewRequest{OwnKey: ownKey, Keys: &keys, AllSpaces: &allSpaces, ProjectRoot: &projectRoot})
+	params, err := json.Marshal(orchd.PeerViewRequest{OwnKey: ownKey, Keys: keys, AllSpaces: &allSpaces, ProjectRoot: projectRoot})
 	if err != nil {
 		return nil, err
 	}
@@ -54,7 +54,7 @@ func livePeers(ctx context.Context, daemon types.DaemonLink, ownKey string, allS
 	}
 	peers := make([]types.Peer, 0)
 	if view.Peers != nil {
-		for _, peer := range *view.Peers {
+		for _, peer := range view.Peers {
 			if peer.Key == ownKey {
 				continue
 			}
@@ -85,21 +85,21 @@ func ownSpawner(ctx context.Context, daemon types.DaemonLink, getenv func(string
 	}
 	var response struct {
 		View *struct {
-			SpawnedBy     *string `json:"spawnedBy"`
-			SpawnedByName *string `json:"spawnedByName"`
+			SpawnedBy     orchd.Optional[string] `json:"spawnedBy"`
+			SpawnedByName orchd.Optional[string] `json:"spawnedByName"`
 		} `json:"view"`
 	}
 	if err := json.Unmarshal(data, &response); err != nil {
 		return nil, err
 	}
-	if response.View == nil || response.View.SpawnedBy == nil || *response.View.SpawnedBy == "" {
+	if response.View == nil || !response.View.SpawnedBy.Set || response.View.SpawnedBy.Value == "" {
 		return nil, nil
 	}
 	name := types.Null[string]{}
-	if response.View.SpawnedByName != nil {
-		name = types.Null[string]{Set: true, Value: *response.View.SpawnedByName}
+	if response.View.SpawnedByName.Set {
+		name = types.Null[string]{Set: true, Value: response.View.SpawnedByName.Value}
 	}
-	return &peerSpawner{key: *response.View.SpawnedBy, name: name}, nil
+	return &peerSpawner{key: response.View.SpawnedBy.Value, name: name}, nil
 }
 
 func liveSpawnerPeer(ctx context.Context, daemon types.DaemonLink, ownKey, key string) (*types.Peer, error) {
@@ -107,7 +107,7 @@ func liveSpawnerPeer(ctx context.Context, daemon types.DaemonLink, ownKey, key s
 	if err != nil || view == nil || view.Peers == nil {
 		return nil, err
 	}
-	for _, peer := range *view.Peers {
+	for _, peer := range view.Peers {
 		if peer.Key == key {
 			return &peer, nil
 		}
@@ -203,27 +203,22 @@ func resolvePeer(ctx context.Context, daemon types.DaemonLink, target, ownKey st
 	return types.PeerResolutionError{Error: "error: target not found. Candidates: " + strings.Join(peerCandidateLabels(peers), ", ")}, nil
 }
 
-func summarizePeer(peer types.Peer, view *orchd.PeerView, spawnerKey *string) types.PeerSummary {
+func summarizePeer(peer types.Peer, view *orchd.PeerView, spawnerKey orchd.Optional[string]) types.PeerSummary {
 	space := view.Spaces[peer.Key]
 	drive, ok := view.Drive[peer.Key]
 	if !ok {
 		drive = unleasedBy("unleased")
 	}
-	var isSpawner *bool
-	if spawnerKey != nil && peer.Key == *spawnerKey {
-		yes := true
-		isSpawner = &yes
-	}
-	state, task, last := "unknown", (*string)(nil), ""
+	isSpawner := orchd.Maybe(true, spawnerKey == orchd.Some(peer.Key))
+	state, task, last := "unknown", orchd.Optional[string]{}, ""
 	if peer.Status != nil {
-		state, task = peer.Status.State, peer.Status.Task
+		state, task = peer.Status.State, orchd.OfPointer(peer.Status.Task)
 		if peer.Status.LastText != nil {
 			last = text.Truncate(*peer.Status.LastText, 120)
 		}
 	}
-	return types.PeerSummary{Key: peer.Key, Name: nullableString(peer.Name), Harness: nullableString(peer.Harness), Space: space, State: state, Drive: drive, IsSpawner: isSpawner, SpawnedBy: peer.SpawnedBy, SpawnedByLabel: peer.SpawnedByName, Worktree: peer.Worktree, Branch: peer.Branch, Task: task, LastText: last}
+	return types.PeerSummary{Key: peer.Key, Name: orchd.Some(peer.Name), Harness: orchd.Some(peer.Harness), Space: orchd.OfPointer(space), State: state, Drive: drive, IsSpawner: isSpawner, SpawnedBy: orchd.OfPointer(peer.SpawnedBy), SpawnedByLabel: orchd.OfPointer(peer.SpawnedByName), Worktree: orchd.OfPointer(peer.Worktree), Branch: orchd.OfPointer(peer.Branch), Task: task, LastText: last}
 }
-func nullableString(s string) *string { return &s }
 
 // resolveLivePeer returns the resolved peer, or the resolution failure text.
 func resolveLivePeer(ctx context.Context, daemon types.DaemonLink, target, ownKey string, allSpaces bool, getenv func(string) string) (*types.Peer, string, error) {
@@ -254,9 +249,9 @@ func peerSummaries(ctx context.Context, daemon types.DaemonLink, ownKey string, 
 	if err != nil {
 		return nil, err
 	}
-	var spawnerKey *string
+	var spawnerKey orchd.Optional[string]
 	if spawner != nil {
-		spawnerKey = &spawner.key
+		spawnerKey = orchd.Some(spawner.key)
 	}
 	rows := make([]types.PeerSummary, len(peers))
 	for i, peer := range peers {
@@ -276,7 +271,7 @@ func peerSummaries(ctx context.Context, daemon types.DaemonLink, ownKey string, 
 				return nil, err
 			}
 			if peer != nil {
-				rows = append([]types.PeerSummary{summarizePeer(*peer, view, &spawner.key)}, rows...)
+				rows = append([]types.PeerSummary{summarizePeer(*peer, view, orchd.Some(spawner.key))}, rows...)
 			}
 		}
 	}
@@ -313,7 +308,7 @@ func sendPeerMessage(ctx context.Context, daemon types.DaemonLink, target, messa
 	if err := json.Unmarshal(data, &response); err != nil {
 		return "", err
 	}
-	label := RecipientLabel(types.Recipient{Name: peer.Name, Harness: nullableString(peer.Harness), TransportID: peer.Key})
+	label := RecipientLabel(types.Recipient{Name: peer.Name, Harness: orchd.Some(peer.Harness), TransportID: peer.Key})
 	if response.Ack == "sent" {
 		return "sent to " + label, nil
 	}
@@ -322,20 +317,20 @@ func sendPeerMessage(ctx context.Context, daemon types.DaemonLink, target, messa
 
 func peerLine(peer types.PeerSummary) string {
 	name := peer.Key
-	if peer.Name != nil {
-		name = *peer.Name
+	if peer.Name.Set {
+		name = peer.Name.Value
 	}
 	branch := ""
-	if peer.Branch != nil && *peer.Branch != "" {
-		branch = " [" + *peer.Branch + "]"
+	if peer.Branch.Set && peer.Branch.Value != "" {
+		branch = " [" + peer.Branch.Value + "]"
 	}
 	model := "-"
-	if peer.Model != nil {
-		model = *peer.Model
+	if peer.Model.Set {
+		model = peer.Model.Value
 	}
 	task := ""
-	if peer.Task != nil {
-		task = *peer.Task
+	if peer.Task.Set {
+		task = peer.Task.Value
 	}
 	return name + branch + " " + peer.State + " " + model + " " + text.Truncate(task, 40)
 }

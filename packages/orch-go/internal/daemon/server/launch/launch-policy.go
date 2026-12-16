@@ -49,7 +49,7 @@ func launchPolicy(services types.DaemonServices, request types.LaunchRequest, re
 	if err := RequireReadOnlyAble(adapter, request.Name, readOnly, refusal, packageRoot, book); err != nil {
 		return types.LaunchPolicy{}, err
 	}
-	projectSettings, err := services.SettingsFor(&request.Project)
+	projectSettings, err := services.SettingsFor(orchd.Some(request.Project))
 	if err != nil {
 		return types.LaunchPolicy{}, err
 	}
@@ -75,9 +75,9 @@ func launchPolicy(services types.DaemonServices, request types.LaunchRequest, re
 		env[key] = value
 	}
 	preferredModels := settings.Models.Preferred[adapter.Id]
-	var chosen *string
+	var chosen orchd.Optional[string]
 	if value, ok := settings.Defaults.Extensions[adapter.Id]; ok {
-		chosen = &value
+		chosen = orchd.Some(value)
 	}
 	extension, err := shared.SpawnExtension(adapter, chosen, settings.Timeouts.AdapterCommandMS, refusal)
 	if err != nil {
@@ -108,18 +108,12 @@ func PrepareLaunch(ctx context.Context, state *server.DaemonState, request types
 
 func relaunchProject(ctx context.Context, state *server.DaemonState, view orchd.AgentView) (string, error) {
 	project, err := server.AgentProjectDirectory(ctx, state, view.Id)
-	if err != nil {
-		return "", err
-	}
-	if project != nil {
-		return *project, nil
-	}
-	return view.Environment.Cwd, nil
+	return project.Else(view.Environment.Cwd).Value, err
 }
 
 // PrepareRelaunch prepares an existing agent's launch from its recorded project, read-only request, role and extension.
 // On its recorded harness it keeps its recorded extension; on another it takes the one a spawn there would.
-func PrepareRelaunch(ctx context.Context, state *server.DaemonState, view orchd.AgentView, adapter types.AgentAdapter, model *string) (types.LaunchPolicy, error) {
+func PrepareRelaunch(ctx context.Context, state *server.DaemonState, view orchd.AgentView, adapter types.AgentAdapter, model orchd.Optional[string]) (types.LaunchPolicy, error) {
 	project, err := relaunchProject(ctx, state, view)
 	if err != nil {
 		return types.LaunchPolicy{}, err
@@ -159,15 +153,14 @@ func RestartOpts(ctx context.Context, state *server.DaemonState, agent types.Her
 		return types.BackendSpawnOpts{}, err
 	}
 	model := tuning.Model
-	var selectedThinking *types.ThinkingLevel
-	if tuning.Thinking != nil && policy.IsThinkingLevel(*tuning.Thinking) {
-		thinking := types.ThinkingLevel(*tuning.Thinking)
-		selectedThinking = &thinking
+	var selectedThinking orchd.Optional[types.ThinkingLevel]
+	if tuning.Thinking.Set && policy.IsThinkingLevel(tuning.Thinking.Value) {
+		selectedThinking = orchd.Some(types.ThinkingLevel(tuning.Thinking.Value))
 	}
 	return types.BackendSpawnOpts{
-		Worktree: worktree, Form: types.FormId(form), Key: &view.Id, Name: &view.Name,
-		OrchDir: state.Directory, Project: project, Cwd: &view.Environment.Cwd,
+		Worktree: worktree, Form: types.FormId(form), Key: orchd.Some(view.Id), Name: orchd.Some(view.Name),
+		OrchDir: state.Directory, Project: project, Cwd: view.Environment.Cwd,
 		Model: model, Thinking: selectedThinking, PreferredModels: launch.PreferredModels,
-		Workers: &launch.Workers, Tools: launch.Tools, Env: launch.Env, Extension: &launch.Extension, Worker: &launch.Worker,
+		Workers: &launch.Workers, Tools: launch.Tools, Env: launch.Env, Extension: orchd.Some(launch.Extension), Worker: orchd.Some(launch.Worker),
 	}, nil
 }

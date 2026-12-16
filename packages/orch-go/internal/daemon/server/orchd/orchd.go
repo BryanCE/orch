@@ -215,11 +215,11 @@ func daemonPackageRoot() (string, error) {
 
 // presenceEvent is the part of a notification event the pane painting reads.
 type presenceEvent struct {
-	Key      string   `json:"key"`
-	Type     string   `json:"type"`
-	NewState string   `json:"newState"`
-	Cost     *float64 `json:"cost"`
-	Task     *string  `json:"task"`
+	Key      string                  `json:"key"`
+	Type     string                  `json:"type"`
+	NewState string                  `json:"newState"`
+	Cost     proto.Optional[float64] `json:"cost"`
+	Task     string                  `json:"task"`
 }
 
 // presenceEventOf reads the presence fields of one notify event, by the variant it holds.
@@ -234,13 +234,13 @@ func presenceEventOf(event proto.NotifyEvent) (presenceEvent, error) {
 		if err != nil {
 			return presenceEvent{}, err
 		}
-		return presenceEvent{Key: variant.Key, Type: string(variant.Type), NewState: string(variant.NewState), Cost: variant.Cost, Task: variant.Task}, nil
+		return presenceEvent{Key: variant.Key, Type: string(variant.Type), NewState: string(variant.NewState), Cost: proto.OfPointer(variant.Cost), Task: variant.Task}, nil
 	case proto.NotifyEventKindAsking:
 		variant, err := event.AsAsking()
 		if err != nil {
 			return presenceEvent{}, err
 		}
-		return presenceEvent{Key: variant.Key, Type: string(variant.Type), NewState: string(variant.NewState), Cost: variant.Cost, Task: variant.Task}, nil
+		return presenceEvent{Key: variant.Key, Type: string(variant.Type), NewState: string(variant.NewState), Cost: proto.OfPointer(variant.Cost), Task: variant.Task}, nil
 	case proto.NotifyEventKindMessage:
 		variant, err := event.AsMessage()
 		if err != nil {
@@ -264,8 +264,7 @@ func presenceEventOf(event proto.NotifyEvent) (presenceEvent, error) {
 		if err != nil {
 			return presenceEvent{}, err
 		}
-		task := variant.Task
-		return presenceEvent{Key: variant.Key, Type: string(variant.Type), NewState: string(variant.NewState), Task: &task}, nil
+		return presenceEvent{Key: variant.Key, Type: string(variant.Type), NewState: string(variant.NewState), Task: variant.Task}, nil
 	default:
 		return presenceEvent{}, fmt.Errorf("notify event kind %q has no presence fields", kind)
 	}
@@ -277,7 +276,7 @@ func presenceEventOf(event proto.NotifyEvent) (presenceEvent, error) {
 func StartDaemon(ctx context.Context, reg *settings.Registry, asMain bool) (*server.DaemonState, error) {
 	clock := time.Now
 	proc := proto.Orchd
-	clientServices, err := services.CreateServices(reg, services.ServicesOptions{Proc: &proc, Now: clock})
+	clientServices, err := services.CreateServices(reg, services.ServicesOptions{Proc: proto.Some(proc), Now: clock})
 	if err != nil {
 		return nil, err
 	}
@@ -308,12 +307,8 @@ func StartDaemon(ctx context.Context, reg *settings.Registry, asMain bool) (*ser
 		Store:  db.Get(),
 		Logger: clientServices.Logger,
 		Runner: run.Exec,
-		BinaryStamp: func(bin string) *string {
-			stamp := util.BinaryStamp(os.Getenv, bin, hostOS)
-			if stamp == "" {
-				return nil
-			}
-			return &stamp
+		BinaryStamp: func(bin string) proto.Optional[string] {
+			return proto.NonEmpty(util.BinaryStamp(os.Getenv, bin, hostOS))
 		},
 	})
 	// Settings are the base layer: composed first, held as state, and every subsystem above is served
@@ -334,8 +329,8 @@ func StartDaemon(ctx context.Context, reg *settings.Registry, asMain bool) (*ser
 		return current.Pty
 	}, func(key string, ended types.PtyExit, screen string) {
 		signal := orchlog.Null("signal")
-		if ended.Signal != nil {
-			signal = orchlog.Int("signal", *ended.Signal)
+		if ended.Signal.Set {
+			signal = orchlog.Int("signal", ended.Signal.Value)
 		}
 		logger := daemonServices.Logger.ForAgent(key)
 		if ended.ExitCode == 0 {
@@ -476,7 +471,7 @@ func StartDaemon(ctx context.Context, reg *settings.Registry, asMain bool) (*ser
 			now, _ := daemonServices.Settings.Current()
 			return now.Monitor
 		},
-		TcpPort: &tcpPort,
+		TcpPort: proto.Some(tcpPort),
 		OnTcpError: func(err error, port int64) {
 			state.Services.Logger.Error("daemon.tcp-listener-failed", orchlog.Int("port", port), orchlog.Text("error", err.Error()))
 		},
@@ -605,8 +600,8 @@ func StartDaemon(ctx context.Context, reg *settings.Registry, asMain bool) (*ser
 			switch fields.Type {
 			case "transition", "asking":
 				cost := 0.0
-				if fields.Cost != nil {
-					cost = *fields.Cost
+				if fields.Cost.Set {
+					cost = fields.Cost.Value
 				}
 				paint = &types.PaneStatusSnapshot{State: fields.NewState, Task: fields.Task, Cost: cost}
 			case "closed":
@@ -659,7 +654,7 @@ func StartDaemon(ctx context.Context, reg *settings.Registry, asMain bool) (*ser
 				return current.Daemon.WorkTickMS
 			},
 			Signal:      state.Work,
-			Continuous:  &continuous,
+			Continuous:  proto.Some(continuous),
 			Settings:    daemonServices.Settings,
 			SettingsFor: daemonServices.SettingsFor,
 			Deliver: func(key, text, id string) (types.DeliveryAck, error) {
@@ -699,8 +694,8 @@ func StartDaemon(ctx context.Context, reg *settings.Registry, asMain bool) (*ser
 	tcp := orchlog.Null("tcp")
 	if state.Server != nil {
 		transport = state.Server.Transport()
-		if endpoint := state.Server.TcpEndpoint(); endpoint != nil {
-			tcp = orchlog.Text("tcp", *endpoint)
+		if endpoint := state.Server.TcpEndpoint(); endpoint != "" {
+			tcp = orchlog.Text("tcp", endpoint)
 		}
 	}
 	state.Services.Logger.Info("daemon.started", orchlog.Int("pid", int64(os.Getpid())), orchlog.Text("hash", state.Boot.CodeHash), orchlog.Text("transport", transport), tcp)

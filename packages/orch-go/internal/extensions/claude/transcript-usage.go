@@ -47,12 +47,12 @@ type transcriptLine struct {
 
 // TranscriptUsage returns a session's totals from its raw Claude transcript, or nil when no line carries usage.
 // A message counts once, by id, with the figures of its last line.
-func TranscriptUsage(raw *string) *transcriptUsageTotals {
-	if raw == nil || js.Trim(*raw) == "" {
+func TranscriptUsage(raw orchd.Optional[string]) *transcriptUsageTotals {
+	if js.Trim(raw.Value) == "" {
 		return nil
 	}
 	messages := map[string]orchd.ReportedTokens{}
-	shared.VisitJsonlLines(*raw, func(line []byte) {
+	shared.VisitJsonlLines(raw.Value, func(line []byte) {
 		if id, tokens, ok := messageUsage(line); ok {
 			messages[id] = tokens
 		}

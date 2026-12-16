@@ -25,12 +25,12 @@ func AmbiguousTargetRefusal(target string, candidates []types.AmbiguousCandidate
 			listed += "\n"
 		}
 		name := c.Key
-		if c.Name != nil {
-			name = *c.Name
+		if c.Name.Set {
+			name = c.Name.Value
 		}
 		listed += fmt.Sprintf("  %s (%s)", name, c.Key)
-		if c.Detail != nil && *c.Detail != "" {
-			listed += fmt.Sprintf("  (%s)", *c.Detail)
+		if c.Detail.Set && c.Detail.Value != "" {
+			listed += fmt.Sprintf("  (%s)", c.Detail.Value)
 		}
 	}
 	return CommandRefusal{Message: fmt.Sprintf("Ambiguous target %s: it matches %d agents, so nothing was done.\n%s\nPick one and address it by its key - a key never matches two agents.", orchjson.Text(target, false), len(candidates), listed)}

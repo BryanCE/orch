@@ -2,6 +2,7 @@
 package shared
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"sort"
 )
 
@@ -27,8 +28,8 @@ type BackendGroupLayout struct {
 
 // tilePlacement is the planned target and split.
 type tilePlacement struct {
-	TargetHandle *string `json:"targetHandle,omitempty"`
-	Split        string  `json:"split"`
+	TargetHandle orchd.Optional[string] `json:"targetHandle,omitzero"`
+	Split        string                 `json:"split"`
 }
 
 func visualHeight(rect BackendRect) float64 { return rect.Height * 2 }
@@ -75,7 +76,7 @@ func PlanTilePlacement(layout BackendGroupLayout, policy string) tilePlacement {
 		}
 	}
 	handle := places[0].Handle
-	return tilePlacement{TargetHandle: &handle, Split: split}
+	return tilePlacement{TargetHandle: orchd.Some(handle), Split: split}
 }
 
 // OpeningPlacement selects the policy's opening split, or a column by default.

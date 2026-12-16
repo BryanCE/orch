@@ -4,15 +4,18 @@ import (
 	"context"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 type doctorModelCatalogue struct{ output string }
 
-func (c doctorModelCatalogue) Read(string, []string, *string) string               { return c.output }
-func (doctorModelCatalogue) Warm(context.Context, string, []string, *string) error { return nil }
-func (doctorModelCatalogue) Forget()                                               {}
+func (c doctorModelCatalogue) Read(string, []string, orchd.Optional[string]) string { return c.output }
+func (doctorModelCatalogue) Warm(context.Context, string, []string, orchd.Optional[string]) error {
+	return nil
+}
+func (doctorModelCatalogue) Forget() {}
 
 func TestCheckHarnessModelsParity(t *testing.T) {
 	const output = "provider model context maxTokens input cost\nopenai gpt-4 1 2 3 4"

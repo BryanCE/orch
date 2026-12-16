@@ -20,9 +20,9 @@ func TestEventsParity(t *testing.T) {
 			input := parity.Arg[CodexResultExtractionInput](t, recorded, 0)
 			parity.Same(t, recorded, ExtractCodexResult(input))
 		case "readCodexSessionView":
-			var path *string
+			var path orchd.Optional[string]
 			if len(recorded.Args) > 0 {
-				path = parity.Arg[*string](t, recorded, 0)
+				path = parity.Arg[orchd.Optional[string]](t, recorded, 0)
 			}
 			parity.Same(t, recorded, ReadCodexSessionView(path))
 		default:
@@ -36,8 +36,8 @@ func TestReadCodexSessionViewReadsTheProvidedFile(t *testing.T) {
 	if err := os.WriteFile(path, []byte(`{"role":"assistant","content":"session answer"}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	view := ReadCodexSessionView(&path)
-	if view == nil || view.State == nil || *view.State != orchd.AgentStateWorking || view.LastText == nil || *view.LastText != "session answer" {
+	view := ReadCodexSessionView(orchd.Some(path))
+	if view == nil || view.State == "" || view.State != orchd.AgentStateWorking || view.LastText == "" || view.LastText != "session answer" {
 		t.Fatalf("unexpected session view: %#v", view)
 	}
 }

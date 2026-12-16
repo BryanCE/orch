@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -36,7 +37,7 @@ func runSmokeParityCase(t *testing.T, name string) smokeParityResult {
 	logger := &recordingLogger{}
 	services := types.Services{Logger: logger, Settings: setupSmokeSettings(1_000)}
 	trace := []string{}
-	steps := types.SmokeSteps{TimeoutMs: new(int64(1_000))}
+	steps := types.SmokeSteps{TimeoutMs: orchd.Some(int64(1_000))}
 	steps.SpawnHeadless = func(_ string, prompt string) (string, error) {
 		trace = append(trace, "spawn:"+prompt)
 		if name == "spawn-failed" {

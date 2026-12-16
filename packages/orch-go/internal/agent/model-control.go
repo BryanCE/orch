@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/retry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -44,10 +45,10 @@ func resolveRegistryModel(requested string, find findRegistryModel, retry types.
 	}
 	for attempt := int64(0); attempt < attempts; attempt++ {
 		if model := find(provider, id); model != nil {
-			if split.Thinking == nil {
+			if !split.Thinking.Set {
 				return *model, nil, nil
 			}
-			level := types.ThinkingLevel(*split.Thinking)
+			level := types.ThinkingLevel(split.Thinking.Value)
 			return *model, &level, nil
 		}
 		if attempt+1 < attempts {
@@ -100,7 +101,7 @@ func createModelControl(find findRegistryModel, setModel func(resolvedModel) err
 		result := &types.ControlApplied{Model: model.Provider + "/" + model.ID}
 		if thinking := getThinkingLevel(); thinking != nil {
 			level := types.ThinkingLevel(*thinking)
-			result.Thinking = &level
+			result.Thinking = orchd.Some(level)
 		}
 		return result
 	}
@@ -108,9 +109,9 @@ func createModelControl(find findRegistryModel, setModel func(resolvedModel) err
 		resolved, thinking, err := resolveRegistryModel(model, find, types.RetryPolicy{Retryable: retry.EachError})
 		outcome := types.ControlOutcome{ID: id, Command: "model", Requested: types.ControlRequested{Model: fmt.Sprint(model)}}
 		if err != nil {
-			outcome.Error = ptr(err.Error())
+			outcome.Error = err.Error()
 		} else if err = apply(resolved, thinking); err != nil {
-			outcome.Error = ptr(err.Error())
+			outcome.Error = err.Error()
 		} else {
 			pin = &resolved
 			pinThinking = thinking
@@ -131,9 +132,9 @@ func createModelControl(find findRegistryModel, setModel func(resolvedModel) err
 			return err
 		}
 		id := hex.EncodeToString(idBytes)
-		outcome := types.ControlOutcome{ID: id, Command: "model", Requested: types.ControlRequested{Model: policy.ModelSpec(pin.Provider+"/"+pin.ID, stringPointer(pinThinking))}}
+		outcome := types.ControlOutcome{ID: id, Command: "model", Requested: types.ControlRequested{Model: policy.ModelSpec(pin.Provider+"/"+pin.ID, thinkingText(pinThinking))}}
 		if err := apply(*pin, pinThinking); err != nil {
-			outcome.Error = ptr(err.Error())
+			outcome.Error = err.Error()
 		} else {
 			outcome.Applied = applied(*pin)
 		}
@@ -152,11 +153,9 @@ func createModelControl(find findRegistryModel, setModel func(resolvedModel) err
 		return reassert()
 	}, Reassert: reassert}
 }
-func ptr(value string) *string { return &value }
-func stringPointer(value *thinkingLevel) *string {
+func thinkingText(value *thinkingLevel) orchd.Optional[string] {
 	if value == nil {
-		return nil
+		return orchd.Optional[string]{}
 	}
-	text := string(*value)
-	return &text
+	return orchd.Some(string(*value))
 }

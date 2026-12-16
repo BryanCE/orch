@@ -3,6 +3,7 @@ package doctor
 import (
 	"context"
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
@@ -11,11 +12,11 @@ import (
 )
 
 // activeBackend is the backend orch would actually pick, given the configured default.
-func activeBackend(reports []types.DoctorBackendReport, configured *string) *types.DoctorBackendReport {
-	if configured != nil && *configured != "" {
+func activeBackend(reports []types.DoctorBackendReport, configured orchd.Optional[string]) *types.DoctorBackendReport {
+	if configured.Set && configured.Value != "" {
 		for index := range reports {
 			report := &reports[index]
-			if report.Id != *configured {
+			if report.Id != configured.Value {
 				continue
 			}
 			if report.Enabled == nil || *report.Enabled {
@@ -67,7 +68,7 @@ func backendVerdict(id, label string, rows, failures, warnings []string, empty s
 }
 
 // BackendCapabilitiesVerdict checks that enabled backends are detected and the active backend is inside its session.
-func BackendCapabilitiesVerdict(backends []types.DoctorBackendReport, configured *string) types.CheckResult {
+func BackendCapabilitiesVerdict(backends []types.DoctorBackendReport, configured orchd.Optional[string]) types.CheckResult {
 	active := activeBackend(backends, configured)
 	unavailable := make([]string, 0)
 	for _, backend := range backends {
@@ -124,12 +125,12 @@ func serverRow(server *types.ServerReport) string {
 		return ""
 	}
 	version := "unknown"
-	if server.Version != nil {
-		version = *server.Version
+	if server.Version.Set {
+		version = server.Version.Value
 	}
 	compatibility := "compatibility unknown"
-	if server.Compatible != nil {
-		if *server.Compatible {
+	if server.Compatible.Set {
+		if server.Compatible.Value {
 			compatibility = "compatible"
 		} else {
 			compatibility = "INCOMPATIBLE"
@@ -140,12 +141,12 @@ func serverRow(server *types.ServerReport) string {
 
 // serverMismatch describes a server the installed client cannot fully drive.
 func serverMismatch(plexerID string, server *types.ServerReport) *string {
-	if server == nil || server.Compatible == nil || *server.Compatible {
+	if server == nil || !server.Compatible.Set || server.Compatible.Value {
 		return nil
 	}
 	version := "of unknown version"
-	if server.Version != nil {
-		version = *server.Version
+	if server.Version.Set {
+		version = server.Version.Value
 	}
 	message := fmt.Sprintf("%s: the running server %s is not compatible with the installed client; restart the %s server", plexerID, version, plexerID)
 	return &message
@@ -160,14 +161,14 @@ func BackendVersionsVerdict(observations []types.BackendVersionObservation) type
 		server := observation.Server
 		if !observation.Detected {
 			rows = append(rows, observation.PlexerID+": not installed")
-		} else if observation.Installed == nil {
+		} else if !observation.Installed.Set {
 			reason := fmt.Sprintf("%s: installed but '%s --version' reported no version orch could read (supported %s)", observation.PlexerID, observation.PlexerID, observation.Range)
 			unreadable = append(unreadable, reason)
 			rows = append(rows, reason)
-		} else if shared.VersionInRange(*observation.Installed, observation.Range) {
-			rows = append(rows, fmt.Sprintf("%s: installed %s, supported %s (in range)%s", observation.PlexerID, *observation.Installed, observation.Range, serverRow(server)))
+		} else if shared.VersionInRange(observation.Installed.Value, observation.Range) {
+			rows = append(rows, fmt.Sprintf("%s: installed %s, supported %s (in range)%s", observation.PlexerID, observation.Installed.Value, observation.Range, serverRow(server)))
 		} else {
-			reason := fmt.Sprintf("%s: installed %s is older than orch's supported %s; update %s", observation.PlexerID, *observation.Installed, observation.Range, observation.PlexerID)
+			reason := fmt.Sprintf("%s: installed %s is older than orch's supported %s; update %s", observation.PlexerID, observation.Installed.Value, observation.Range, observation.PlexerID)
 			failures = append(failures, reason)
 			rows = append(rows, reason)
 		}
@@ -189,7 +190,7 @@ func checkBackendVersions(ctx context.Context, backends *registry.Registry) type
 		}
 		role := *versionInfo
 		detected, _ := backend.IsAvailable(ctx)
-		var installed *string
+		var installed orchd.Optional[string]
 		if detected {
 			installed, _ = role.Installed(ctx)
 		}
@@ -206,7 +207,7 @@ func checkBackendVersions(ctx context.Context, backends *registry.Registry) type
 }
 
 // describeBackendEnvironments reports what each backend offers and which one orch would pick.
-func describeBackendEnvironments(ctx context.Context, backends *registry.Registry, enabledIDs []string, configured *string) types.CheckResult {
+func describeBackendEnvironments(ctx context.Context, backends *registry.Registry, enabledIDs []string, configured orchd.Optional[string]) types.CheckResult {
 	all := backends.AllBackends()
 	if enabledIDs == nil {
 		enabledIDs = make([]string, 0, len(all))
@@ -223,7 +224,7 @@ func describeBackendEnvironments(ctx context.Context, backends *registry.Registr
 		detected, _ := backend.IsAvailable(ctx)
 		insideSession := backend.IsInsideSession()
 		isEnabled := enabled[string(backend.ID())]
-		var space *string
+		var space orchd.Optional[string]
 		if inventory := backend.PlacementInventory(); offered(inventory) {
 			coordinate, _ := (*inventory).Current(ctx)
 			if coordinate != nil {
@@ -232,7 +233,7 @@ func describeBackendEnvironments(ctx context.Context, backends *registry.Registr
 		}
 		report := types.DoctorBackendReport{
 			Id: string(backend.ID()), Detected: boolPointer(detected), Enabled: boolPointer(isEnabled),
-			Active: boolPointer(false), InsideSession: insideSession, Space: space,
+			Active: boolPointer(false), InsideSession: insideSession, Space: space.Pointer(),
 			Roles: backendRoles(backend),
 		}
 		reports = append(reports, report)

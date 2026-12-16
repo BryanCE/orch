@@ -76,12 +76,12 @@ func (zeroSettings) Current() (types.OrchSettings, error) {
 }
 func (zeroSettings) CurrentOrNull() (*types.OrchSettings, error) { return nil, nil }
 func (zeroSettings) Effective() types.TunedSettings              { return types.TunedSettings{} }
-func (zeroSettings) Text() (*string, error)                      { return nil, nil }
+func (zeroSettings) Text() (orchd.Optional[string], error)       { return orchd.Optional[string]{}, nil }
 func (zeroSettings) Timeouts() (types.OrchSettingsTimeouts, error) {
 	return types.OrchSettingsTimeouts{}, nil
 }
 func (zeroSettings) Reload() (*types.OrchSettings, error) { return nil, nil }
-func (zeroSettings) Update(context.Context, func(current *string) (string, error)) error {
+func (zeroSettings) Update(context.Context, func(current orchd.Optional[string]) (string, error)) error {
 	return nil
 }
 

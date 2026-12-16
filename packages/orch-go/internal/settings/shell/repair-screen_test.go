@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -14,14 +15,14 @@ import (
 func repairDefects() []types.SettingsDefect {
 	suggestion := "fleet.max_depth"
 	return []types.SettingsDefect{
-		{Path: "fleet.max_depht", Value: &schema.Value{Kind: schema.Number, Num: 3}, Problem: "not a settings key", Suggestion: &suggestion},
+		{Path: "fleet.max_depht", Value: &schema.Value{Kind: schema.Number, Num: 3}, Problem: "not a settings key", Suggestion: orchd.Some(suggestion)},
 		{Path: "fleet.max_agents_per_tab", Value: &schema.Value{Kind: schema.String, Str: "many"}, Problem: "expected number", Expected: []byte("4")},
 	}
 }
 
 func TestRepairOnceReturnsTheChoicesMade(t *testing.T) {
 	terminal := scripted(typed("r"), named("down"), typed("S"), named("return"))
-	chosen, err := repairOnce(context.Background(), terminal, settings.CreateRepairState(repairDefects()), "/orch/settings.json", nil)
+	chosen, err := repairOnce(context.Background(), terminal, settings.CreateRepairState(repairDefects()), "/orch/settings.json", orchd.Optional[string]{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,7 +39,7 @@ func TestRepairOnceReturnsTheChoicesMade(t *testing.T) {
 
 func TestRepairOnceIgnoresOtherKeysAndLeavesOnEscape(t *testing.T) {
 	terminal := scripted(typed("q"), named("tab"), typed("l"), named("return"))
-	chosen, err := repairOnce(context.Background(), terminal, settings.CreateRepairState(repairDefects()), "/orch/settings.json", nil)
+	chosen, err := repairOnce(context.Background(), terminal, settings.CreateRepairState(repairDefects()), "/orch/settings.json", orchd.Optional[string]{})
 	if err != nil || chosen == nil {
 		t.Fatalf("chosen %v, err %v", chosen, err)
 	}
@@ -46,16 +47,16 @@ func TestRepairOnceIgnoresOtherKeysAndLeavesOnEscape(t *testing.T) {
 		t.Fatalf("choices = %v", chosen.Choices)
 	}
 	terminal = scripted(typed("r"), named("escape"))
-	left, err := repairOnce(context.Background(), terminal, settings.CreateRepairState(repairDefects()), "/orch/settings.json", nil)
+	left, err := repairOnce(context.Background(), terminal, settings.CreateRepairState(repairDefects()), "/orch/settings.json", orchd.Optional[string]{})
 	if err != nil || left != nil {
 		t.Fatalf("left = %v, err %v", left, err)
 	}
 }
 
 func TestRepairOnceShowsTheStatusUntilAKeyIsPressed(t *testing.T) {
-	status := "applied 1 repair"
+	status := orchd.Some("applied 1 repair")
 	terminal := scripted(typed("l"), named("return"))
-	if _, err := repairOnce(context.Background(), terminal, settings.CreateRepairState(repairDefects()), "/orch/settings.json", &status); err != nil {
+	if _, err := repairOnce(context.Background(), terminal, settings.CreateRepairState(repairDefects()), "/orch/settings.json", status); err != nil {
 		t.Fatal(err)
 	}
 	first := terminal.out.String()

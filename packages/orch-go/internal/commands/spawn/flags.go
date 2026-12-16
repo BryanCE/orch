@@ -21,21 +21,21 @@ import (
 
 // SpawnFlags are the launch flags an invocation carries.
 type SpawnFlags struct {
-	BackendFlag  *string
-	ThinkingFlag *string
+	BackendFlag  orchd.Optional[string]
+	ThinkingFlag orchd.Optional[string]
 	// At is where the invocation was parsed, so a refusal prints the spec's usage.
 	At   cli.CommandAt
 	JSON bool
-	Form *types.FormId
-	// Tab is the tab `--tab` named, or nil for a generated label.
-	Tab *string
+	Form orchd.Optional[orchd.FormId]
+	// Tab is the tab `--tab` named, or unset for a generated label.
+	Tab orchd.Optional[string]
 	// Cwd is the directory the agent starts in: the spawner's own unless `--dir` names another.
 	Cwd string
-	// Host is a host from settings.hosts to run the agents on, or nil for this machine.
-	Host *string
-	// DirFlag is what --dir said, or nil when it said nothing.
-	DirFlag  *string
-	Space    *string
+	// Host is a host from settings.hosts to run the agents on, or unset for this machine.
+	Host orchd.Optional[string]
+	// DirFlag is what --dir said, or unset when it said nothing.
+	DirFlag  orchd.Optional[string]
+	Space    orchd.Optional[string]
 	Worktree WorktreeFlags
 	// PromptFlags is the initial task each agent starts on.
 	PromptFlags []string
@@ -51,21 +51,21 @@ type SpawnFlags struct {
 	ReadOnly bool
 	// OutDirs is `--out`: where a read-only agent may write, one for all or one per agent.
 	OutDirs []string
-	// Lane is `--lane`: the queue lane every agent drains, or nil for no lane.
-	Lane       *types.Lane
-	TasksFile  *string
+	// Lane is `--lane`: the queue lane every agent drains, or unset for no lane.
+	Lane       orchd.Optional[string]
+	TasksFile  orchd.Optional[string]
 	Positional []string
 }
 
 // WorktreeFlags is what the worktree flags of `spawn` and `tile` said.
 type WorktreeFlags struct {
-	Wanted   bool    `json:"wanted"`
-	Provider *string `json:"provider"`
+	Wanted   bool                   `json:"wanted"`
+	Provider orchd.Optional[string] `json:"provider"`
 }
 
 // WorktreeFlagsOf reads what the worktree flags said from parsed flags.
 func WorktreeFlagsOf(flags cli.ParsedFlags) WorktreeFlags {
-	return WorktreeFlags{Wanted: flags.Has("--worktree"), Provider: flags.Value("--worktree-provider")}
+	return WorktreeFlags{Wanted: flags.Has("--worktree"), Provider: orchd.Maybe(flags.Value("--worktree-provider"))}
 }
 
 // worktreeIntent is the worktree an invocation asks orchd to make.
@@ -74,7 +74,7 @@ type worktreeIntent struct {
 }
 
 func usage(at cli.CommandAt, reason string) error {
-	return cli.UsageErrorFor(at.Command, at.Path, &reason)
+	return cli.UsageErrorFor(at.Command, at.Path, reason)
 }
 
 func commandAt(invocation cli.Invocation) cli.CommandAt {
@@ -84,47 +84,46 @@ func commandAt(invocation cli.Invocation) cli.CommandAt {
 // ResolveWorktreeIntent says whether a worktree is wanted. Naming a provider asks for a worktree; `defaults.worktree` asks for one on every launch.
 // orchd makes it, with its own worktree settings.
 func ResolveWorktreeIntent(at cli.CommandAt, flags WorktreeFlags, settings types.OrchSettings) (*worktreeIntent, error) {
-	if flags.Provider != nil && !types.WorktreeProviderId(*flags.Provider).Valid() {
+	if flags.Provider.Set && !types.WorktreeProviderId(flags.Provider.Value).Valid() {
 		providers := []string{string(orchd.Git), string(orchd.Worktrunk)}
 		return nil, usage(at, "--worktree-provider takes one of "+strings.Join(providers, ", "))
 	}
-	if !flags.Wanted && flags.Provider == nil && !settings.Defaults.Worktree {
+	if !flags.Wanted && !flags.Provider.Set && !settings.Defaults.Worktree {
 		return nil, nil
 	}
-	if flags.Provider != nil {
-		return &worktreeIntent{Provider: types.WorktreeProviderId(*flags.Provider)}, nil
+	if flags.Provider.Set {
+		return &worktreeIntent{Provider: types.WorktreeProviderId(flags.Provider.Value)}, nil
 	}
 	return &worktreeIntent{Provider: settings.Worktrees.Provider}, nil
 }
 
-// FormFlag returns the `--form` an invocation names, nil when it names none.
-func FormFlag(invocation cli.Invocation) (*types.FormId, error) {
-	form := invocation.Flags.Value("--form")
-	if form == nil {
-		return nil, nil
+// FormFlag returns the `--form` an invocation names, unset when it names none.
+func FormFlag(invocation cli.Invocation) (orchd.Optional[orchd.FormId], error) {
+	form, given := invocation.Flags.Value("--form")
+	if !given {
+		return orchd.Optional[orchd.FormId]{}, nil
 	}
-	if !types.IsFormId(*form) {
+	if !types.IsFormId(form) {
 		forms := make([]string, len(orchd.FormIdValues))
 		for i, id := range orchd.FormIdValues {
 			forms[i] = string(id)
 		}
-		return nil, usage(commandAt(invocation), "--form takes one of "+strings.Join(forms, ", "))
+		return orchd.Optional[orchd.FormId]{}, usage(commandAt(invocation), "--form takes one of "+strings.Join(forms, ", "))
 	}
-	id := types.FormId(*form)
-	return &id, nil
+	return orchd.Some(orchd.FormId(form)), nil
 }
 
-// laneFlag returns the `--lane` an invocation names, nil when it names none.
-func laneFlag(invocation cli.Invocation) (*types.Lane, error) {
-	lane := invocation.Flags.Value("--lane")
-	if lane == nil {
-		return nil, nil
+// laneFlag returns the `--lane` an invocation names, unset when it names none.
+func laneFlag(invocation cli.Invocation) (orchd.Optional[string], error) {
+	lane, given := invocation.Flags.Value("--lane")
+	if !given {
+		return orchd.Optional[string]{}, nil
 	}
-	parsed, ok := protocol.ParseLane(*lane)
+	parsed, ok := protocol.ParseLane(lane)
 	if !ok {
-		return nil, usage(commandAt(invocation), "--lane takes a name: non-blank, no space at either end")
+		return orchd.Optional[string]{}, usage(commandAt(invocation), "--lane takes a name: non-blank, no space at either end")
 	}
-	return &parsed, nil
+	return orchd.Some(string(parsed)), nil
 }
 
 // ParseSpawnFlags parses the argv of `orch spawn`.
@@ -150,8 +149,8 @@ func SpawnFlagsOf(invocation cli.Invocation) (SpawnFlags, error) {
 	}
 	agent := commands.AgentFlags(flags)
 	cwd := ""
-	if dir := flags.Value("--dir"); dir != nil {
-		cwd = *dir
+	if dir, given := flags.Value("--dir"); given {
+		cwd = dir
 	} else if cwd, err = os.Getwd(); err != nil {
 		return SpawnFlags{}, err
 	}
@@ -161,11 +160,11 @@ func SpawnFlagsOf(invocation cli.Invocation) (SpawnFlags, error) {
 		At:           commandAt(invocation),
 		JSON:         flags.Has("--json"),
 		Form:         form,
-		Tab:          flags.Value("--tab"),
+		Tab:          orchd.Maybe(flags.Value("--tab")),
 		Cwd:          cwd,
-		Host:         flags.Value("--host"),
-		DirFlag:      flags.Value("--dir"),
-		Space:        flags.Value("--space"),
+		Host:         orchd.Maybe(flags.Value("--host")),
+		DirFlag:      orchd.Maybe(flags.Value("--dir")),
+		Space:        orchd.Maybe(flags.Value("--space")),
 		Worktree:     WorktreeFlagsOf(flags),
 		PromptFlags:  append([]string{}, flags.Values("--prompt")...),
 		PromptFiles:  append([]string{}, flags.Values("--file")...),
@@ -175,7 +174,7 @@ func SpawnFlagsOf(invocation cli.Invocation) (SpawnFlags, error) {
 		ReadOnly:     flags.Has("--read-only"),
 		OutDirs:      append([]string{}, flags.Values("--out")...),
 		Lane:         lane,
-		TasksFile:    flags.Value("--tasks"),
+		TasksFile:    orchd.Maybe(flags.Value("--tasks")),
 		Positional:   append([]string{}, invocation.Positional...),
 	}, nil
 }
@@ -189,22 +188,20 @@ type SpawnRequest struct {
 	Params spawnParams
 }
 
-// perAgent is "one value for every agent, or exactly one per agent." Zero values yields a row of nil.
-func perAgent[T any](at cli.CommandAt, flag string, values []T, n int) ([]*T, error) {
-	out := make([]*T, n)
+// perAgent is "one value for every agent, or exactly one per agent." Zero values yields a row of absent values.
+func perAgent[T orchd.Scalar](at cli.CommandAt, flag string, values []T, n int) ([]orchd.Optional[T], error) {
+	out := make([]orchd.Optional[T], n)
 	switch {
 	case len(values) == 0:
 		return out, nil
 	case len(values) == 1:
 		for i := range out {
-			value := values[0]
-			out[i] = &value
+			out[i] = orchd.Some(values[0])
 		}
 		return out, nil
 	case len(values) == n:
 		for i := range out {
-			value := values[i]
-			out[i] = &value
+			out[i] = orchd.Some(values[i])
 		}
 		return out, nil
 	}
@@ -222,18 +219,18 @@ func count(flags []bool) int {
 }
 
 // resolveSpawnPrompts returns one task per agent, from `--tasks`, or one `--file`, or the `--prompt` values.
-func resolveSpawnPrompts(flags SpawnFlags, n int) ([]*string, error) {
-	if count([]bool{flags.TasksFile != nil, len(flags.PromptFiles) > 0, len(flags.PromptFlags) > 0}) > 1 {
+func resolveSpawnPrompts(flags SpawnFlags, n int) ([]orchd.Optional[string], error) {
+	if count([]bool{flags.TasksFile.Set, len(flags.PromptFiles) > 0, len(flags.PromptFlags) > 0}) > 1 {
 		return nil, usage(flags.At, "give the task as --prompt, --file or --tasks, not more than one")
 	}
-	if flags.TasksFile != nil {
-		tasks, err := readTasksFile(*flags.TasksFile, n)
+	if flags.TasksFile.Set {
+		tasks, err := readTasksFile(flags.TasksFile.Value, n)
 		if err != nil {
 			return nil, err
 		}
-		out := make([]*string, len(tasks))
+		out := make([]orchd.Optional[string], len(tasks))
 		for i := range tasks {
-			out[i] = &tasks[i]
+			out[i] = orchd.Some(tasks[i])
 		}
 		return out, nil
 	}
@@ -252,21 +249,21 @@ func resolveSpawnPrompts(flags SpawnFlags, n int) ([]*string, error) {
 			return nil, err
 		}
 		cache := map[string]string{}
-		out := make([]*string, len(files))
+		out := make([]orchd.Optional[string], len(files))
 		for i, file := range files {
-			if file == nil {
+			if !file.Set {
 				continue
 			}
-			text, cached := cache[*file]
+			text, cached := cache[file.Value]
 			if !cached {
-				read, err := commands.ReadPromptFile(*file)
+				read, err := commands.ReadPromptFile(file.Value)
 				if err != nil {
 					return nil, err
 				}
 				text = read
-				cache[*file] = text
+				cache[file.Value] = text
 			}
-			out[i] = &text
+			out[i] = orchd.Some(text)
 		}
 		return out, nil
 	}
@@ -374,16 +371,16 @@ func resolveSpawnAdapters(flags SpawnFlags, settings types.OrchSettings, n int) 
 
 // readOnlyFor returns what `--read-only` and `--out` ask of one agent: nil for an ordinary agent, else its output
 // directory as an absolute path taken from the directory the agents start in, or none.
-func readOnlyFor(flags SpawnFlags, out *string) (*orchd.ReadOnlySpawn, error) {
+func readOnlyFor(flags SpawnFlags, out orchd.Optional[string]) (*orchd.ReadOnlySpawn, error) {
 	if !flags.ReadOnly {
 		return nil, nil
 	}
-	if out == nil {
+	if !out.Set {
 		return &orchd.ReadOnlySpawn{Out: nil}, nil
 	}
-	resolved := filepath.Clean(*out)
+	resolved := filepath.Clean(out.Value)
 	if !filepath.IsAbs(resolved) {
-		absolute, err := filepath.Abs(filepath.Join(flags.Cwd, *out))
+		absolute, err := filepath.Abs(filepath.Join(flags.Cwd, out.Value))
 		if err != nil {
 			return nil, err
 		}
@@ -395,8 +392,8 @@ func readOnlyFor(flags SpawnFlags, out *string) (*orchd.ReadOnlySpawn, error) {
 type agentPlanInput struct {
 	name     string
 	adapter  types.AdapterId
-	model    *string
-	prompt   *string
+	model    orchd.Optional[string]
+	prompt   orchd.Optional[string]
 	readOnly *orchd.ReadOnlySpawn
 }
 
@@ -411,14 +408,14 @@ func planAgent(flags SpawnFlags, settings types.OrchSettings, agent agentPlanInp
 
 // ResolveSpawnSettings returns what `orch spawn` asks orchd for, from its flags and the settings.
 func ResolveSpawnSettings(flags SpawnFlags, settings types.OrchSettings) (SpawnRequest, error) {
-	if flags.Host != nil {
-		if flags.DirFlag == nil {
+	if flags.Host.Set {
+		if !flags.DirFlag.Set {
 			return SpawnRequest{}, usage(flags.At, "--host needs --dir <path on that host>: this machine's directory names nothing there")
 		}
-		if flags.BackendFlag != nil {
+		if flags.BackendFlag.Set {
 			return SpawnRequest{}, usage(flags.At, "--host runs the agents with no plexer on that host; drop --plexer")
 		}
-		if flags.Worktree.Wanted || flags.Worktree.Provider != nil {
+		if flags.Worktree.Wanted || flags.Worktree.Provider.Set {
 			return SpawnRequest{}, usage(flags.At, "--host cannot make a worktree on that host yet; drop --worktree")
 		}
 	}
@@ -426,7 +423,7 @@ func ResolveSpawnSettings(flags SpawnFlags, settings types.OrchSettings) (SpawnR
 		return SpawnRequest{}, usage(flags.At, "--out names where a read-only agent may write; add --read-only")
 	}
 	var worktree *worktreeIntent
-	if flags.Host == nil {
+	if !flags.Host.Set {
 		intent, err := ResolveWorktreeIntent(flags.At, flags.Worktree, settings)
 		if err != nil {
 			return SpawnRequest{}, err
@@ -446,13 +443,12 @@ func ResolveSpawnSettings(flags SpawnFlags, settings types.OrchSettings) (SpawnR
 	if err != nil {
 		return SpawnRequest{}, err
 	}
-	prompts := make([]*string, len(raw))
+	prompts := make([]orchd.Optional[string], len(raw))
 	for i, prompt := range raw {
-		if prompt == nil {
+		if !prompt.Set {
 			continue
 		}
-		task := workerprompt.TaskWithReferences(*prompt, references[i])
-		prompts[i] = &task
+		prompts[i] = orchd.Some(workerprompt.TaskWithReferences(prompt.Value, references[i]))
 	}
 	adapters, err := resolveSpawnAdapters(flags, settings, n)
 	if err != nil {
@@ -487,17 +483,11 @@ func ResolveSpawnSettings(flags SpawnFlags, settings types.OrchSettings) (SpawnR
 		Tab:    flags.Tab,
 		Space:  flags.Space,
 		Host:   flags.Host,
-	}
-	if flags.Form != nil {
-		form := orchd.FormId(*flags.Form)
-		params.Form = &form
+		Form:   flags.Form,
+		Lane:   flags.Lane,
 	}
 	if worktree != nil {
 		params.Worktree = &orchd.SpawnWorktree{Provider: worktree.Provider}
-	}
-	if flags.Lane != nil {
-		lane := string(*flags.Lane)
-		params.Lane = &lane
 	}
 	return SpawnRequest{JSON: flags.JSON, Params: params}, nil
 }

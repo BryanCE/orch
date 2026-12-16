@@ -77,7 +77,7 @@ func closeEachTarget(ctx context.Context, services closeServices, targets []clos
 		result := closeOne(ctx, services, target)
 		if result.Failure != nil {
 			failure := result.Failure.Error()
-			logger.Error("close.failed", orchlog.Text("target", target.Key), orchlog.TextOrNull("handle", handle), orchlog.Text("error", failure))
+			logger.Error("close.failed", orchlog.Text("target", target.Key), orchlog.TextOrNull("handle", orchd.OfPointer(handle)), orchlog.Text("error", failure))
 			sweep.results = append(sweep.results, closeOutcome{Target: target.Key, Handle: handle, Outcome: "error", Error: &failure})
 			if !asJSON {
 				commands.Print(fmt.Sprintf("Could not close %s: %s\n", name, failure))
@@ -170,7 +170,7 @@ func CmdClose(ctx context.Context, services types.Services, args []string) error
 	flags, positional := invocation.Flags, invocation.Positional
 	shape := closeFlags{all: flags.Has("--all"), stream: flags.Has("--stream"), json: flags.Has("--json")}
 	if !shape.all && len(positional) == 0 {
-		return cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
+		return cli.UsageErrorFor(invocation.Command, invocation.Path, "")
 	}
 	client := commands.DaemonClientOf(services)
 	answer, err := commands.ReadRpc(ctx, client, wire.CloseTargetsCall(wire.CloseTargetsParams{Caller: identity.CallerCredential(os.Getenv), Targets: append([]string{}, positional...), All: shape.all}), nil)

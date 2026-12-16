@@ -13,13 +13,12 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity/launch"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
-	"github.com/BryanCE/orch/packages/orch-go/internal/text"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 type bridgeAnswer struct {
 	result  json.RawMessage
-	refused *orchd.ErrorCode
+	refused orchd.Optional[orchd.ErrorCode]
 }
 
 type pendingBridgeRequest struct {
@@ -36,7 +35,7 @@ type daemonLink struct {
 	nextID       int64
 	link         client.JsonLineLink
 	attachWanted bool
-	attachedKey  *string
+	attachedKey  orchd.Optional[string]
 	unknownKey   func()
 	onDelivery   func(orchd.BridgeDelivery)
 	attached     bool
@@ -94,53 +93,53 @@ func (d *daemonLink) Ask(ctx context.Context, method types.RpcMethod, params jso
 }
 
 // Identify identifies the harness session to orchd.
-func (d *daemonLink) Identify(ctx context.Context, harness string, sessionToken *string) (*string, error) {
-	token := text.NonEmpty(sessionToken)
+func (d *daemonLink) Identify(ctx context.Context, harness string, sessionToken orchd.Optional[string]) (orchd.Optional[string], error) {
+	token := orchd.NonEmpty(sessionToken.Value)
 	credential, err := launch.LaunchCredentialValue(os.Getenv)
 	if err != nil {
-		return nil, err
+		return orchd.Optional[string]{}, err
 	}
 	session := &client.HarnessSession{Harness: harness, SessionToken: token, Pid: os.Getpid()}
-	if credential == nil {
-		claim, err := client.SessionClaim(os.Getenv, d.orchDir, nil, session)
+	if !credential.Set {
+		claim, err := client.SessionClaim(os.Getenv, d.orchDir, "", session)
 		if err != nil {
-			return nil, err
+			return orchd.Optional[string]{}, err
 		}
 		params, err := json.Marshal(claim)
 		if err != nil {
-			return nil, err
+			return orchd.Optional[string]{}, err
 		}
 		result, err := d.Ask(ctx, types.RpcMethod("register-session"), params)
 		if err != nil || len(result) == 0 {
-			return nil, err
+			return orchd.Optional[string]{}, err
 		}
 		var registered struct {
 			ID string `json:"id"`
 		}
 		if err := json.Unmarshal(result, &registered); err != nil {
-			return nil, err
+			return orchd.Optional[string]{}, err
 		}
-		return &registered.ID, nil
+		return orchd.Some(registered.ID), nil
 	}
-	if token != nil {
-		claim, err := client.SessionClaim(os.Getenv, d.orchDir, nil, session)
+	if token.Set {
+		claim, err := client.SessionClaim(os.Getenv, d.orchDir, "", session)
 		if err != nil {
-			return nil, err
+			return orchd.Optional[string]{}, err
 		}
 		data, err := json.Marshal(claim)
 		if err != nil {
-			return nil, err
+			return orchd.Optional[string]{}, err
 		}
 		d.mu.Lock()
 		var fields map[string]json.RawMessage
 		if err := json.Unmarshal(data, &fields); err != nil {
-			return nil, err
+			return orchd.Optional[string]{}, err
 		}
-		fields["id"], _ = json.Marshal(*credential)
+		fields["id"], _ = json.Marshal(credential.Value)
 		fields["sessionToken"], _ = json.Marshal(token)
 		data, err = json.Marshal(fields)
 		if err != nil {
-			return nil, err
+			return orchd.Optional[string]{}, err
 		}
 		raw := json.RawMessage(data)
 		d.launchClaim = &raw
@@ -155,7 +154,7 @@ func (d *daemonLink) Attach(key string, onDelivery func(orchd.BridgeDelivery), o
 	ctx, cancel := context.WithCancel(context.Background())
 	d.mu.Lock()
 	d.attachWanted = true
-	d.attachedKey = &key
+	d.attachedKey = orchd.Some(key)
 	d.onDelivery = onDelivery
 	d.unknownKey = onUnknownKey
 	d.closed = false
@@ -213,10 +212,10 @@ func (d *daemonLink) dial(ctx context.Context, closeCh <-chan struct{}) {
 		d.link = link
 		key := d.attachedKey
 		d.mu.Unlock()
-		if key != nil {
+		if key.Set {
 			params, _ := json.Marshal(struct {
 				Key string `json:"key"`
-			}{Key: *key})
+			}{Key: key.Value})
 			go d.sendAttach(ctx, link, params)
 		}
 		return
@@ -269,11 +268,11 @@ func (d *daemonLink) sendAttach(ctx context.Context, connected client.JsonLineLi
 		}
 		return
 	}
-	if answer.refused != nil {
+	if answer.refused.Set {
 		d.mu.Lock()
 		unknownKey := d.unknownKey
 		d.mu.Unlock()
-		if *answer.refused == orchd.ErrorCode("UNKNOWN_AGENT") && unknownKey != nil {
+		if answer.refused.Value == orchd.ErrorCode("UNKNOWN_AGENT") && unknownKey != nil {
 			unknownKey()
 			return
 		}
@@ -317,7 +316,7 @@ func (d *daemonLink) sendLaunchClaim(ctx context.Context, connected client.JsonL
 		}
 		return
 	}
-	if answer.refused != nil {
+	if answer.refused.Set {
 		d.Detach()
 		return
 	}
@@ -355,7 +354,7 @@ func (d *daemonLink) handleLine(value wire.Line) {
 			return
 		}
 		code := line.Error.Code
-		d.resolve(*line.Id, bridgeAnswer{refused: &code})
+		d.resolve(*line.Id, bridgeAnswer{refused: orchd.Some(code)})
 	case wire.DeliveryLine:
 		d.mu.Lock()
 		delivery := d.onDelivery
@@ -396,7 +395,7 @@ func (d *daemonLink) requestOnLink(ctx context.Context, method string, params js
 	}
 	select {
 	case answer := <-request.result:
-		if len(answer.result) == 0 && answer.refused == nil {
+		if len(answer.result) == 0 && !answer.refused.Set {
 			return bridgeAnswer{}, client.ErrNoAnswer
 		}
 		return answer, nil
@@ -430,7 +429,7 @@ func (d *daemonLink) disconnected() {
 func (d *daemonLink) Detach() {
 	d.mu.Lock()
 	d.attachWanted = false
-	d.attachedKey = nil
+	d.attachedKey = orchd.Optional[string]{}
 	d.unknownKey = nil
 	d.onDelivery = nil
 	d.attached = false

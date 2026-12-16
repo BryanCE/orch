@@ -15,7 +15,7 @@ import (
 func logLevel(at cli.CommandAt, value string) (types.LogLevel, error) {
 	if !log.IsLogLevel(value) {
 		reason := fmt.Sprintf("invalid --level value %q", value)
-		return "", cli.UsageErrorFor(at.Command, at.Path, &reason)
+		return "", cli.UsageErrorFor(at.Command, at.Path, reason)
 	}
 	return types.LogLevel(value), nil
 }
@@ -28,41 +28,41 @@ func parseLogOptions(args []string, now float64) (types.LogOptions, error) {
 	}
 	flags := invocation.Flags
 	if len(invocation.Positional) > 0 {
-		return types.LogOptions{}, cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
+		return types.LogOptions{}, cli.UsageErrorFor(invocation.Command, invocation.Path, "")
 	}
 	out := types.LogOptions{JSON: flags.Has("--json")}
-	if since := flags.Value("--since"); since != nil {
-		instant, err := cli.DurationInstant(*since, now)
+	if since, given := flags.Value("--since"); given {
+		instant, err := cli.DurationInstant(since, now)
 		if err != nil {
 			return types.LogOptions{}, err
 		}
 		milliseconds := int64(instant)
-		out.Since = &milliseconds
+		out.Since = orchd.Some(milliseconds)
 	}
-	if level := flags.Value("--level"); level != nil {
-		checked, err := logLevel(cli.CommandAt{Command: invocation.Command, Path: invocation.Path}, *level)
+	if level, given := flags.Value("--level"); given {
+		checked, err := logLevel(cli.CommandAt{Command: invocation.Command, Path: invocation.Path}, level)
 		if err != nil {
 			return types.LogOptions{}, err
 		}
-		out.Level = &checked
+		out.Level = checked
 	}
-	out.Agent = flags.Value("--agent")
-	out.Dispatch = flags.Value("--dispatch")
+	out.Agent = orchd.Maybe(flags.Value("--agent"))
+	out.Dispatch = orchd.Maybe(flags.Value("--dispatch"))
 	return out, nil
 }
 
 func renderLogRecord(record orchd.LogRecord) (string, error) {
 	correlation := ""
-	if record.CorrelationId != nil && *record.CorrelationId != "" {
-		correlation = " [" + *record.CorrelationId + "]"
+	if record.CorrelationId != "" {
+		correlation = " [" + record.CorrelationId + "]"
 	}
 	agent := ""
-	if record.AgentId != nil && *record.AgentId != "" {
-		agent = " [agent=" + *record.AgentId + "]"
+	if record.AgentId != "" {
+		agent = " [agent=" + record.AgentId + "]"
 	}
 	fields := ""
 	if record.Fields != nil {
-		encoded, err := orchjson.Stringify(*record.Fields, false)
+		encoded, err := orchjson.Stringify(record.Fields, false)
 		if err != nil {
 			return "", err
 		}
@@ -74,31 +74,27 @@ func renderLogRecord(record orchd.LogRecord) (string, error) {
 
 // selectedRecords returns the records asked for. About one agent, they are read by the orchd where that agent runs,
 // which names its host when that is not this one; else they are this machine's own.
-func selectedRecords(ctx context.Context, services types.Services, options types.LogOptions) (*string, []orchd.LogRecord, error) {
-	var since *float64
-	if options.Since != nil {
-		value := float64(*options.Since)
-		since = &value
-	}
-	if options.Agent == nil {
-		return nil, log.ReadLogRecords(services.OrchDir, log.RecordFilter{Since: since, Level: options.Level, Dispatch: options.Dispatch}), nil
+func selectedRecords(ctx context.Context, services types.Services, options types.LogOptions) (orchd.Optional[string], []orchd.LogRecord, error) {
+	since := orchd.Optional[float64]{Value: float64(options.Since.Value), Set: options.Since.Set}
+	if !options.Agent.Set {
+		return orchd.Optional[string]{}, log.ReadLogRecords(services.OrchDir, log.RecordFilter{Since: since, Level: options.Level, Dispatch: options.Dispatch.Value}), nil
 	}
 	client := DaemonClientOf(services)
-	resolved, err := ResolveEntity(ctx, client, *options.Agent, ResolveOptions{})
+	resolved, err := ResolveEntity(ctx, client, options.Agent.Value, ResolveOptions{})
 	if err != nil {
-		return nil, nil, err
+		return orchd.Optional[string]{}, nil, err
 	}
-	logRead, err := orchd.NewAgentReadLog(orchd.AgentReadLog{Kind: orchd.AgentReadLogKindLog, Since: since, Level: options.Level, Dispatch: options.Dispatch})
+	logRead, err := orchd.NewAgentReadLog(orchd.AgentReadLog{Kind: orchd.AgentReadLogKindLog, Since: since.Pointer(), Level: orchd.LogLevel(options.Level), Dispatch: options.Dispatch.Value})
 	if err != nil {
-		return nil, nil, err
+		return orchd.Optional[string]{}, nil, err
 	}
 	answer, err := ReadAgentThroughOrchd(ctx, client, resolved.Entity.Key, logRead)
 	if err != nil {
-		return nil, nil, err
+		return orchd.Optional[string]{}, nil, err
 	}
 	reading, err := answer.Reading.AsLog()
 	if err != nil {
-		return nil, nil, err
+		return orchd.Optional[string]{}, nil, err
 	}
 	return answer.Host, reading.Records, nil
 }

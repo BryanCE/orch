@@ -81,7 +81,7 @@ func TestWireParity(t *testing.T) {
 			if lastEventValue != nil {
 				lastEvent = types.Null[string]{Set: true, Value: *lastEventValue}
 			}
-			absent := newDaemonAbsentError(types.OrchDir(inBase(parity.Arg[string](t, call, 0), base)), lastEventValue)
+			absent := newDaemonAbsentError(types.OrchDir(inBase(parity.Arg[string](t, call, 0), base)), orchd.OfPointer(lastEventValue))
 			sameScrubbed(t, call, base, absentRecord{Name: "DaemonAbsentError", Code: absent.Code, Message: absent.Error(), LastEvent: lastEvent})
 		case "DaemonUnreachableError":
 			unreachable := newDaemonUnreachableError(parity.Arg[daemonSilence](t, call, 0))

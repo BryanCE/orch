@@ -44,7 +44,7 @@ type readSubject struct {
 	label       string
 	presence    *orchd.PresenceEntry
 	adapter     *types.AgentAdapter
-	sessionPath *string
+	sessionPath orchd.Optional[string]
 	transcript  string
 	logger      types.Logger
 	db          *store.Store
@@ -92,19 +92,19 @@ func subjectOf(ctx context.Context, orchDir types.OrchDir, packageRoot string, d
 			transcript = types.FormSessionOwner(types.FormId(*view.Form))
 		}
 	}
-	var sessionPath *string
+	var sessionPath orchd.Optional[string]
 	if presenceEntry != nil && presenceEntry.Status != nil {
-		sessionPath = presenceEntry.Status.SessionPath
+		sessionPath = orchd.OfPointer(presenceEntry.Status.SessionPath)
 	}
 	return readSubject{ctx: ctx, orchDir: orchDir, key: key, label: label, presence: presenceEntry, adapter: adapter, sessionPath: sessionPath, transcript: transcript, logger: agentLogger(logger, key), db: db}, nil
 }
 
 func readSession(subject readSubject) (*orchd.SessionView, error) {
 	if subject.transcript == "orchd" {
-		if subject.sessionPath == nil {
+		if !subject.sessionPath.Set {
 			return nil, nil
 		}
-		data, err := os.ReadFile(*subject.sessionPath)
+		data, err := os.ReadFile(subject.sessionPath.Value)
 		if err != nil {
 			return nil, err
 		}
@@ -112,9 +112,9 @@ func readSession(subject readSubject) (*orchd.SessionView, error) {
 		if err != nil {
 			return nil, err
 		}
-		view := &orchd.SessionView{Entries: &entries}
+		view := &orchd.SessionView{Entries: entries}
 		for _, entry := range entries {
-			if entry.Text == nil {
+			if entry.Text == "" {
 				continue
 			}
 			if string(entry.Role) == "user" {
@@ -132,33 +132,34 @@ func readSession(subject readSubject) (*orchd.SessionView, error) {
 	return subject.adapter.SessionView.ReadSessionView(types.SessionViewInput{SessionPath: subject.sessionPath}), nil
 }
 
-func sessionResult(subject readSubject) (types.ResultLookup, error) {
+// sessionResult is the result that the agent's session holds, when it holds one.
+func sessionResult(subject readSubject) (types.FoundResultLookup, bool, error) {
 	var view *orchd.SessionView
 	var err error
 	if subject.transcript == "orchd" {
 		view, err = readSession(subject)
 		if err != nil {
-			return nil, err
+			return types.FoundResultLookup{}, false, err
 		}
 	}
-	var resultText *string
+	var resultText orchd.Optional[string]
 	if subject.transcript == "orchd" {
 		if view != nil {
-			resultText = view.LastText
+			resultText = orchd.Some(view.LastText)
 		}
 	} else if subject.adapter != nil {
 		resultText, err = subject.adapter.Harness.ExtractResult(subject.ctx, types.ResultExtractionInput{SessionPath: subject.sessionPath})
 		if err != nil {
-			return nil, err
+			return types.FoundResultLookup{}, false, err
 		}
 	}
-	if resultText == nil || *resultText == "" {
-		return nil, nil
+	if resultText.Value == "" {
+		return types.FoundResultLookup{}, false, nil
 	}
 	if view == nil {
 		view, err = readSession(subject)
 		if err != nil {
-			return nil, err
+			return types.FoundResultLookup{}, false, err
 		}
 	}
 	subject.logger.Info("result.adapter-fallback")
@@ -167,25 +168,28 @@ func sessionResult(subject readSubject) (types.ResultLookup, error) {
 		held = *view
 	}
 	payload, err := jsonValue(struct {
-		Cost        *float64           `json:"cost"`
-		Model       *string            `json:"model"`
-		SessionPath *string            `json:"sessionPath"`
-		Task        *string            `json:"task"`
-		Text        string             `json:"text"`
-		Thinking    *string            `json:"thinking"`
-		Tokens      *orchd.TokenTotals `json:"tokens"`
-		Turns       *float64           `json:"turns"`
-	}{held.Cost, held.Model, subject.sessionPath, held.Task, *resultText, held.Thinking, held.Tokens, held.Turns})
+		Cost        orchd.Optional[float64] `json:"cost"`
+		Model       orchd.Optional[string]  `json:"model"`
+		SessionPath orchd.Optional[string]  `json:"sessionPath"`
+		Task        orchd.Optional[string]  `json:"task"`
+		Text        string                  `json:"text"`
+		Thinking    orchd.Optional[string]  `json:"thinking"`
+		Tokens      *orchd.TokenTotals      `json:"tokens"`
+		Turns       orchd.Optional[float64] `json:"turns"`
+	}{orchd.OfPointer(held.Cost), orchd.NonEmpty(held.Model), subject.sessionPath, orchd.NonEmpty(held.Task), resultText.Value, orchd.NonEmpty(held.Thinking), held.Tokens, orchd.OfPointer(held.Turns)})
 	if err != nil {
-		return nil, err
+		return types.FoundResultLookup{}, false, err
 	}
-	return types.FoundResultLookup{Source: types.ResultSourceSession, Payload: *payload}, nil
+	return types.FoundResultLookup{Source: types.ResultSourceSession, Payload: *payload}, true, nil
 }
 
 func endedRunResult(subject readSubject, dispatchID, state string) (types.ResultLookup, error) {
-	result, err := sessionResult(subject)
-	if err != nil || result != nil {
-		return result, err
+	found, held, err := sessionResult(subject)
+	if err != nil {
+		return nil, err
+	}
+	if held {
+		return found, nil
 	}
 	status := (*orchd.AgentStatusRow)(nil)
 	if subject.presence != nil {
@@ -194,10 +198,10 @@ func endedRunResult(subject readSubject, dispatchID, state string) (types.Result
 	if status != nil && status.LastText != nil && *status.LastText != "" {
 		subject.logger.Info("result.status-fallback", log.Text("dispatchId", dispatchID))
 		payload, err := jsonValue(struct {
-			DispatchID string  `json:"dispatchId"`
-			Task       *string `json:"task"`
-			Text       string  `json:"text"`
-		}{dispatchID, status.Task, *status.LastText})
+			DispatchID string                 `json:"dispatchId"`
+			Task       orchd.Optional[string] `json:"task"`
+			Text       string                 `json:"text"`
+		}{dispatchID, orchd.OfPointer(status.Task), *status.LastText})
 		if err != nil {
 			return nil, err
 		}
@@ -247,7 +251,7 @@ func ReadAgentResult(ctx context.Context, orchDir types.OrchDir, packageRoot str
 	}
 	key := subject.key
 	limit := 1
-	historical, err := db.SelectRuns(ctx, &key, &limit)
+	historical, err := db.SelectRuns(ctx, key, &limit)
 	if err != nil {
 		return nil, err
 	}
@@ -255,9 +259,12 @@ func ReadAgentResult(ctx context.Context, orchDir types.OrchDir, packageRoot str
 		subject.logger.Info("result.history-fallback")
 		return types.FoundResultLookup{Source: types.ResultSourceHistory, Payload: *historical[0].Result.Ptr()}, nil
 	}
-	result, err := sessionResult(subject)
-	if err != nil || result != nil {
-		return result, err
+	found, held, err := sessionResult(subject)
+	if err != nil {
+		return nil, err
+	}
+	if held {
+		return found, nil
 	}
 	return types.MissingResultLookup{Reason: fmt.Sprintf("No result available for %q (no settled dispatch, no reported result, and no adapter-extractable session text).", subject.label)}, nil
 }
@@ -278,13 +285,13 @@ func ReadAgentTail(ctx context.Context, orchDir types.OrchDir, packageRoot strin
 	}
 	if view == nil {
 		path := "unknown path"
-		if subject.sessionPath != nil {
-			path = *subject.sessionPath
+		if subject.sessionPath.Set {
+			path = subject.sessionPath.Value
 		}
 		return types.MissingTailLookup{Reason: fmt.Sprintf("No session data for %q (%s).", subject.label, path)}, nil
 	}
 	if view.Entries != nil {
-		entries := *view.Entries
+		entries := view.Entries
 		start := len(entries) - int(lines)
 		if lines < 0 {
 			start = int(-lines)
@@ -296,7 +303,7 @@ func ReadAgentTail(ctx context.Context, orchDir types.OrchDir, packageRoot strin
 			start = len(entries)
 		}
 		entries = append([]orchd.SessionViewEntry{}, entries[start:]...)
-		view.Entries = &entries
+		view.Entries = entries
 	}
 	return types.FoundTailLookup{SessionPath: subject.sessionPath, View: *view}, nil
 }
@@ -306,7 +313,7 @@ func readAgentSession(ctx context.Context, orchDir types.OrchDir, packageRoot st
 	if err != nil {
 		return nil, err
 	}
-	if subject.sessionPath == nil {
+	if !subject.sessionPath.Set {
 		return types.MissingSessionLookup{Reason: fmt.Sprintf("No session path known for %q.", subject.label)}, nil
 	}
 	adapterID, missing := subject.sessionAdapterMissing()
@@ -317,7 +324,7 @@ func readAgentSession(ctx context.Context, orchDir types.OrchDir, packageRoot st
 	if err != nil {
 		return nil, err
 	}
-	return types.FoundSessionLookup{SessionPath: *subject.sessionPath, View: view}, nil
+	return types.FoundSessionLookup{SessionPath: subject.sessionPath.Value, View: view}, nil
 }
 
 func readAgentScreen(ctx context.Context, reader AgentReader, agent types.HereAgent, lines int64) (types.ScreenLookup, error) {
@@ -403,7 +410,7 @@ func ReadAgent(ctx context.Context, reader AgentReader, agent types.HereAgent, r
 			return orchd.AgentReading{}, err
 		}
 		agentID := string(agent.ID)
-		records := log.ReadLogRecords(reader.OrchDir, log.RecordFilter{Since: filter.Since, Level: filter.Level, Agent: &agentID, Dispatch: filter.Dispatch})
+		records := log.ReadLogRecords(reader.OrchDir, log.RecordFilter{Since: orchd.OfPointer(filter.Since), Level: filter.Level, Agent: agentID, Dispatch: filter.Dispatch})
 		return orchd.NewAgentReadingLog(orchd.AgentReadingLog{Kind: orchd.AgentReadingLogKindLog, Records: records})
 	default:
 		return orchd.AgentReading{}, fmt.Errorf("unknown agent read %s", kind)
@@ -460,7 +467,7 @@ func resultLookupValue(lookup types.ResultLookup) (orchd.AgentResultLookup, erro
 func tailLookupValue(lookup types.TailLookup) (orchd.AgentTailLookup, error) {
 	switch found := lookup.(type) {
 	case types.FoundTailLookup:
-		return orchd.NewAgentTailLookupFound(orchd.AgentTailLookupFound{Kind: orchd.AgentTailLookupFoundKindFound, SessionPath: found.SessionPath, View: found.View})
+		return orchd.NewAgentTailLookupFound(orchd.AgentTailLookupFound{Kind: orchd.AgentTailLookupFoundKindFound, SessionPath: found.SessionPath.Pointer(), View: found.View})
 	case types.MissingTailLookup:
 		return orchd.NewAgentTailLookupMissing(orchd.ReadMissing{Kind: orchd.Missing, Reason: found.Reason})
 	default:

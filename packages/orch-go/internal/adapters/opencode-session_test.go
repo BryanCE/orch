@@ -21,7 +21,7 @@ func TestOpenSessionOnCreatesAndConfiguresSession(t *testing.T) {
 	level := types.ThinkingLevelHigh
 	model := "vendor/model"
 	got, err := openSessionOn(context.Background(), server, types.SessionOpenNew{Cwd: "/work"}, sessionLaunch{
-		Model: &model, Thinking: &level, Env: map[string]string{"TOKEN": "secret"},
+		Model: orchd.Some(model), Thinking: orchd.Some(level), Env: map[string]string{"TOKEN": "secret"},
 	}, types.SessionOpenContext{Settings: func() types.GlobalSettings { return types.GlobalSettings{} }})
 	if err != nil {
 		t.Fatal(err)
@@ -52,7 +52,7 @@ func TestOpenSessionOnExistingAppliesModelAndEnvironment(t *testing.T) {
 	}}
 	model := "vendor/model"
 	got, err := openSessionOn(context.Background(), server, types.SessionOpenExisting{SessionId: "abc/def"}, sessionLaunch{
-		Model: &model, Env: map[string]string{},
+		Model: orchd.Some(model), Env: map[string]string{},
 	}, types.SessionOpenContext{Settings: func() types.GlobalSettings { return types.GlobalSettings{} }})
 	if err != nil {
 		t.Fatal(err)

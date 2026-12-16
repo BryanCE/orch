@@ -14,17 +14,17 @@ import (
 )
 
 // InWatcherScope reports whether one streamed event belongs on this caller's default stream.
-func InWatcherScope(event View, scope types.ResolvedCallerScope, callerSpace *string) bool {
+func InWatcherScope(event View, scope types.ResolvedCallerScope, callerSpace orchd.Optional[string]) bool {
 	key := event.Key
 	// The key IS the minted id (A1), so there is one lookup and no second id space.
 	agentID := shared.IsAgentId(key)
 	// A message event is keyed by its RECIPIENT, so mail a worker sent this session
 	// carries this session's own key. That is the only event of its own a session
 	// watches: its own transitions are what it is doing, not what it owns.
-	if scope.Address != nil && key == *scope.Address {
+	if scope.Address.Set && key == scope.Address.Value {
 		return event.Type == "message"
 	}
-	if !agentID || !shared.WithinSpaceCeiling(event.Space, callerSpace) {
+	if !agentID || !shared.WithinSpaceCeiling(event.Space.Value, callerSpace) {
 		return false
 	}
 	return policy.AgentInScope(policy.AgentScopeInput{
@@ -47,7 +47,7 @@ func OnMonitor(on []orchd.AgentState) func(event View) bool {
 		if event.Type == "message" {
 			return true
 		}
-		if event.Type == "transition" && orEmpty(event.OldState) == string(waiting) && listed(waiting) {
+		if event.Type == "transition" && event.OldState.Value == string(waiting) && listed(waiting) {
 			return true
 		}
 		state := EventState(event)
@@ -57,7 +57,7 @@ func OnMonitor(on []orchd.AgentState) func(event View) bool {
 
 // RenderEventLine renders one readable line: what happened, and nothing about the fleet's books. Cost and pack
 // capacity are `orch status` columns; on a stream they buried the one thing the line says.
-func RenderEventLine(event View, coordinate *string, summaryChars int) string {
+func RenderEventLine(event View, coordinate string, summaryChars int) string {
 	// Mail is keyed by its recipient, so its line names the event, not that recipient.
 	if event.Type == "message" {
 		return mailLine(event.Mail, summaryChars)
@@ -65,10 +65,7 @@ func RenderEventLine(event View, coordinate *string, summaryChars int) string {
 	// The plexer coordinate is opaque: echo it verbatim and never resolve it to a
 	// configured label that could make the coordinate look like an orch-chosen name.
 	titled := event
-	titled.Space = new(string)
-	if coordinate != nil {
-		titled.Space = coordinate
-	}
+	titled.Space = orchd.Some(coordinate)
 	title := NotificationText(titled, true, summaryChars).Title
 	if event.Type == "harness" {
 		return title
@@ -94,7 +91,7 @@ func mailLine(mail *orchd.NotifyMail, summaryChars int) string {
 }
 
 func eventStateChange(event View) string {
-	oldState := orEmpty(event.OldState)
+	oldState := event.OldState.Value
 	switch event.Type {
 	case "asking":
 		gaveUp := ""

@@ -37,7 +37,7 @@ func EndHeldAgents(ctx context.Context, state *DaemonState, why string, now func
 			return err
 		}
 		written, err := writeAgentStatus(state, ctx, place, types.StatusPatch{
-			State: heldEndingStatePointer(orchd.AgentStateExited), LastError: orchd.PatchSet(reason),
+			State: orchd.AgentStateExited, LastError: orchd.PatchSet(reason),
 		}, at.UnixMilli())
 		if err != nil {
 			return err
@@ -51,7 +51,7 @@ func EndHeldAgents(ctx context.Context, state *DaemonState, why string, now func
 		if err := publishHeldEvent(state, event); err != nil {
 			return err
 		}
-		if err := db.EndAgent(ctx, id, at.UnixMilli(), nil); err != nil {
+		if err := db.EndAgent(ctx, id, at.UnixMilli(), ""); err != nil {
 			return err
 		}
 	}
@@ -100,5 +100,3 @@ func logHeldEndingError(state *DaemonState, err error) {
 	}
 	logger.Error("daemon.held-ending-failed", orchlog.Err(err))
 }
-
-func heldEndingStatePointer(state orchd.AgentState) *orchd.AgentState { return &state }

@@ -41,7 +41,7 @@ const installDocsURL = "https://github.com/stablyai/orca#install"
 
 // orcaEnvironmentStamp is the environment stamp every Orca agent is launched with. Orca has no
 // environment-specific blocked event to stamp.
-var orcaEnvironmentStamp = pointerMap(session.EnvironmentStamp(session.EnvironmentRoles{Labels: false, BlockedEvent: nil}))
+var orcaEnvironmentStamp = pointerMap(session.EnvironmentStamp(session.EnvironmentRoles{Labels: false}))
 
 // keyBytes are the tmux key names orch sends, as the bytes Orca's pty reads.
 var keyBytes = map[string]string{
@@ -87,7 +87,7 @@ func (b *orcaBackend) Offers() []types.StdioKind {
 // Install is where to get Orca.
 func (b *orcaBackend) Install() types.Prerequisite {
 	url := installDocsURL
-	return types.Prerequisite{DocsUrl: &url}
+	return types.Prerequisite{DocsUrl: orchd.Some(url)}
 }
 
 // IsAvailable reports whether an Orca binary is on PATH.
@@ -100,7 +100,7 @@ func (b *orcaBackend) IsAvailable(ctx context.Context) (bool, error) {
 
 // IsInsideSession reports whether the caller runs inside an Orca pane.
 func (b *orcaBackend) IsInsideSession() bool {
-	return CallerOrcaPaneKey(b.env()) != nil
+	return CallerOrcaPaneKey(b.env()).Set
 }
 
 // Spawn starts the adapter's launch argv in a terminal: a terminal the caller names, the target
@@ -239,9 +239,9 @@ func (b *orcaBackend) env() shared.PlexerEnv {
 }
 
 // split splits a terminal and returns the new one.
-func (b *orcaBackend) split(handle orcaHandle, split *types.BackendSplit) (orcaHandle, error) {
+func (b *orcaBackend) split(handle orcaHandle, split orchd.Optional[types.BackendSplit]) (orcaHandle, error) {
 	direction := "vertical"
-	if split != nil && *split == types.BackendSplitRight {
+	if split == orchd.Some(types.BackendSplitRight) {
 		direction = "horizontal"
 	}
 	created, err := backends.ReadCliJSON(b.cli.JSON, "orca", []string{"terminal", "split", "--terminal", string(handle), "--direction", direction}, terminalSplitSchema)
@@ -253,7 +253,7 @@ func (b *orcaBackend) split(handle orcaHandle, split *types.BackendSplit) (orcaH
 
 // terminal is the listed terminal with the handle. A terminal Orca does not list is gone.
 func (b *orcaBackend) terminal(handle orcaHandle) (orcaTerminal, error) {
-	rows, err := b.cli.Terminals(nil)
+	rows, err := b.cli.Terminals(orchd.Optional[string]{})
 	if err != nil {
 		return orcaTerminal{}, err
 	}
@@ -267,7 +267,7 @@ func (b *orcaBackend) terminal(handle orcaHandle) (orcaTerminal, error) {
 
 // tabTerminal is the first listed terminal on the tab. A tab Orca does not list is gone.
 func (b *orcaBackend) tabTerminal(tab string) (orcaTerminal, error) {
-	rows, err := b.cli.Terminals(nil)
+	rows, err := b.cli.Terminals(orchd.Optional[string]{})
 	if err != nil {
 		return orcaTerminal{}, err
 	}
@@ -281,7 +281,7 @@ func (b *orcaBackend) tabTerminal(tab string) (orcaTerminal, error) {
 
 // terminalsOnTab is every listed terminal on the tab.
 func (b *orcaBackend) terminalsOnTab(tab string) ([]orcaTerminal, error) {
-	rows, err := b.cli.Terminals(nil)
+	rows, err := b.cli.Terminals(orchd.Optional[string]{})
 	if err != nil {
 		return nil, err
 	}
@@ -344,16 +344,16 @@ func terminalReadSchema(raw json.RawMessage) (readTerminal, error) {
 }
 
 // worktreeSelector names the worktree a terminal opens in: by id when the workspace is known, else by path.
-func worktreeSelector(workspace *string, cwd string) string {
-	if workspace == nil {
+func worktreeSelector(workspace orchd.Optional[string], cwd string) string {
+	if !workspace.Set {
 		return "path:" + cwd
 	}
-	return "id:" + *workspace
+	return "id:" + workspace.Value
 }
 
 // reportGoneHandle marks a handle gone when Orca reports one of its gone codes.
 func reportGoneHandle(handle orcaHandle, err error) error {
-	return backends.GoneHandle[*orcaCommandError](func() error { return err }, string(handle), "orca", goneHandleCodes, func(err *orcaCommandError) *string { return err.Code })
+	return backends.GoneHandle[*orcaCommandError](func() error { return err }, string(handle), "orca", goneHandleCodes, func(err *orcaCommandError) orchd.Optional[string] { return err.Code })
 }
 
 // launchLine is the line typed into a terminal's shell. A terminal opens where Orca says, and a split
@@ -409,10 +409,10 @@ func groupFromRows(rows []orcaTerminal) (orchd.BackendGroup, error) {
 	return orchd.BackendGroup{
 		Id:             first.TabID,
 		Label:          first.Title,
-		Workspace:      &workspace,
+		Workspace:      orchd.Some(workspace).Pointer(),
 		Focused:        false,
 		Number:         nil,
-		PlacementCount: &count,
+		PlacementCount: orchd.Some(count).Pointer(),
 		Status:         nil,
 	}, nil
 }
@@ -423,7 +423,7 @@ type orcaIdentity struct{ orca *orcaBackend }
 // Current returns the id orch minted for the caller, or nil when the caller is not in an Orca pane or
 // the id is not one orch minted.
 func (r orcaIdentity) Current(id *string) *types.AgentId {
-	if CallerOrcaPaneKey(r.orca.env()) == nil || id == nil || !shared.IsAgentId(*id) {
+	if !CallerOrcaPaneKey(r.orca.env()).Set || id == nil || !shared.IsAgentId(*id) {
 		return nil
 	}
 	return js.Convert(id, func(value string) types.AgentId { return types.AgentId(value) })
@@ -432,10 +432,10 @@ func (r orcaIdentity) Current(id *string) *types.AgentId {
 // orcaVersion reports the installed Orca and the oldest one supported.
 type orcaVersion struct{ orca *orcaBackend }
 
-// Installed is the installed Orca's version, or nil when it reports none.
-func (r orcaVersion) Installed(ctx context.Context) (*string, error) {
+// Installed is the installed Orca's version, absent when it reports none.
+func (r orcaVersion) Installed(ctx context.Context) (orchd.Optional[string], error) {
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return orchd.Optional[string]{}, err
 	}
 	return r.orca.cli.Version(), nil
 }
@@ -458,7 +458,7 @@ func (r orcaServerInfo) Running(ctx context.Context) (*types.ServerReport, error
 	if !status.Running {
 		return nil, nil
 	}
-	return &types.ServerReport{Version: status.Version, Compatible: nil}, nil
+	return &types.ServerReport{Version: status.Version}, nil
 }
 
 // orcaAgentInput types text and keys into a terminal.
@@ -514,11 +514,11 @@ func (r orcaForeground) Read(ctx context.Context, handle orcaHandle) (types.Fore
 	if err != nil {
 		return types.ForegroundProcesses{}, err
 	}
-	var shellPID *int64
-	if pid := processidentity.PidStampedWith(orcaPaneKey, row.TabID+":"+row.LeafID); pid != nil && *pid > 0 && int64(*pid) <= js.MaxSafeInteger {
-		shellPID = js.Convert(pid, func(value int) int64 { return int64(value) })
+	var shellPID orchd.Optional[int64]
+	if pid := processidentity.PidStampedWith(orcaPaneKey, row.TabID+":"+row.LeafID); pid.Set && pid.Value > 0 && int64(pid.Value) <= js.MaxSafeInteger {
+		shellPID = orchd.Some(int64(pid.Value))
 	}
-	return types.ForegroundProcesses{ShellPID: shellPID, ForegroundPID: nil, Processes: []string{}}, nil
+	return types.ForegroundProcesses{ShellPID: shellPID, Processes: []string{}}, nil
 }
 
 // orcaPlacement opens and closes single terminals.
@@ -536,8 +536,8 @@ func (r orcaPlacement) Open(ctx context.Context, request types.PlacementRequest[
 		}
 		return types.Placement[orcaHandle]{Handle: handle}, nil
 	}
-	if request.Group != nil {
-		row, err := r.orca.tabTerminal(*request.Group)
+	if request.Group.Set {
+		row, err := r.orca.tabTerminal(request.Group.Value)
 		if err != nil {
 			return types.Placement[orcaHandle]{}, err
 		}
@@ -592,7 +592,7 @@ func (b *orcaBackend) readTerminals(ctx context.Context) ([]orcaTerminal, error)
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	return b.cli.Terminals(nil)
+	return b.cli.Terminals(orchd.Optional[string]{})
 }
 
 // orcaPlacementInventory lists the terminals and the caller's own terminal.
@@ -608,7 +608,7 @@ func (r orcaPlacementInventory) Current(ctx context.Context) (*types.PlacementCo
 		return nil, nil
 	}
 	workspace, group := row.WorktreeID, row.TabID
-	return &types.PlacementCoordinate{Handle: orcaHandle(row.Handle), Workspace: &workspace, Group: &group}, nil
+	return &types.PlacementCoordinate{Handle: orcaHandle(row.Handle), Workspace: orchd.Some(workspace), Group: orchd.Some(group)}, nil
 }
 
 // List is every terminal with its workspace, tab and title.
@@ -622,35 +622,32 @@ func (r orcaPlacementInventory) List(ctx context.Context) ([]types.BackendTarget
 	for _, terminal := range rows {
 		workspace, group := terminal.WorktreeID, terminal.TabID
 		targets = append(targets, types.BackendTarget[orcaHandle]{
-			Handle:      orcaHandle(terminal.Handle),
-			Workspace:   &workspace,
-			Group:       &group,
-			GroupLabel:  terminal.Title,
-			Name:        terminal.Title,
-			Agent:       nil,
-			Focused:     false,
-			SessionPath: nil,
+			Handle:     orcaHandle(terminal.Handle),
+			Workspace:  orchd.Some(workspace),
+			Group:      orchd.Some(group),
+			GroupLabel: terminal.Title,
+			Name:       terminal.Title,
+			Focused:    false,
 		})
 	}
 	return targets, nil
 }
 
-// CoordinateOf is the worktree owning the terminal, or nil when Orca does not list it.
-func (r orcaPlacementInventory) CoordinateOf(ctx context.Context, handle orcaHandle) (*string, error) {
+// CoordinateOf is the worktree owning the terminal, absent when Orca does not list it.
+func (r orcaPlacementInventory) CoordinateOf(ctx context.Context, handle orcaHandle) (orchd.Optional[string], error) {
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return orchd.Optional[string]{}, err
 	}
-	rows, err := r.orca.cli.Terminals(nil)
+	rows, err := r.orca.cli.Terminals(orchd.Optional[string]{})
 	if err != nil {
-		return nil, err
+		return orchd.Optional[string]{}, err
 	}
 	for _, terminal := range rows {
 		if terminal.Handle == string(handle) {
-			workspace := terminal.WorktreeID
-			return &workspace, nil
+			return orchd.Some(terminal.WorktreeID), nil
 		}
 	}
-	return nil, nil
+	return orchd.Optional[string]{}, nil
 }
 
 // orcaScreen reads a terminal's last visible lines.
@@ -720,8 +717,8 @@ func (r orcaGroupHome) Create(ctx context.Context, request types.CreateGroupRequ
 		return types.CreatedGroup[orcaHandle]{}, err
 	}
 	args := []string{"terminal", "create", "--worktree", worktreeSelector(request.Workspace, request.Cwd)}
-	if request.Label != nil && *request.Label != "" {
-		args = append(args, "--title", *request.Label)
+	if request.Label.Set && request.Label.Value != "" {
+		args = append(args, "--title", request.Label.Value)
 	}
 	created, err := backends.ReadCliJSON(r.orca.cli.JSON, "orca", args, terminalCreateSchema)
 	if err != nil {

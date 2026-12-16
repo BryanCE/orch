@@ -1,6 +1,7 @@
 package doctor
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"os"
 	"testing"
 
@@ -11,8 +12,8 @@ import (
 func TestContextOfCarriesThisOrchdsServices(t *testing.T) {
 	socket := "/run/orchd.sock"
 	state := &server.DaemonState{Services: types.DaemonServices{OrchDir: types.OrchDir(t.TempDir())}, Root: t.TempDir()}
-	services := ContextOf(state, "/work/project", &socket)
-	if services.OrchDir != state.Services.OrchDir || services.Project != "/work/project" || services.Socket != &socket || services.PackageRoot != state.Root {
+	services := ContextOf(state, "/work/project", orchd.Some(socket))
+	if services.OrchDir != state.Services.OrchDir || services.Project != "/work/project" || services.Socket != orchd.Some(socket) || services.PackageRoot != state.Root {
 		t.Fatalf("services = %+v", services)
 	}
 	if services.Binding == nil || services.Client == nil || services.Getenv == nil || services.Alive == nil || services.Lookup == nil || services.Runner == nil || services.Now == nil {

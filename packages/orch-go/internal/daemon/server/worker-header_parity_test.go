@@ -15,7 +15,7 @@ func TestWorkerTextParity(t *testing.T) {
 	dir := t.TempDir()
 	calls := parity.Calls(t, "scripts/parity/daemon/server/worker-header.ts", dir)
 	ctx, state := servertest.IdleState(t, dir)
-	project, err := state.Services.SettingsFor(nil)
+	project, err := state.Services.SettingsFor(orchd.Optional[string]{})
 	if err != nil {
 		t.Fatal(err)
 	}

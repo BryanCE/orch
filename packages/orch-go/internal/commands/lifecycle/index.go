@@ -32,8 +32,8 @@ func CmdWait(ctx context.Context, services types.Services, args []string) error 
 	}
 	flags := invocation.Flags
 	status := "done"
-	if value := flags.Value("--status"); value != nil {
-		status = *value
+	if named, given := flags.Value("--status"); given {
+		status = named
 	}
 	if !orchd.AgentState(status).Valid() {
 		agentStates := orchd.AgentStateValues
@@ -42,15 +42,15 @@ func CmdWait(ctx context.Context, services types.Services, args []string) error 
 			names[i] = string(state)
 		}
 		reason := fmt.Sprintf("--status takes one of %s, not \"%s\"", strings.Join(names, ", "), status)
-		return cli.UsageErrorFor(invocation.Command, invocation.Path, &reason)
+		return cli.UsageErrorFor(invocation.Command, invocation.Path, reason)
 	}
 	settings, err := services.Settings.Current()
 	if err != nil {
 		return err
 	}
 	timeout := float64(settings.Timeouts.WaitMS)
-	if text := flags.Value("--timeout"); text != nil {
-		timeout, err = cli.DurationSpan(*text, types.Millis(services.Now()))
+	if text, given := flags.Value("--timeout"); given {
+		timeout, err = cli.DurationSpan(text, types.Millis(services.Now()))
 		if err != nil {
 			return err
 		}
@@ -150,7 +150,7 @@ func lifecycleCall(ctx context.Context, services types.DaemonClient, verb string
 		return requiredTargets{}, err
 	}
 	if !all && len(targets) == 0 {
-		return requiredTargets{}, cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
+		return requiredTargets{}, cli.UsageErrorFor(invocation.Command, invocation.Path, "")
 	}
 	flags := invocation.Flags
 	return requiredTargets{

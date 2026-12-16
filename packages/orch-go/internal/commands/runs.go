@@ -82,12 +82,12 @@ func RenderRuns(runs []orchd.RunRecord) string {
 	rows := make([][]string, len(runs))
 	for i, run := range runs {
 		model := "-"
-		if run.Model != nil {
-			model = *run.Model
+		if run.Model != "" {
+			model = run.Model
 		}
 		task := ""
-		if run.Task != nil {
-			task = *run.Task
+		if run.Task != "" {
+			task = run.Task
 		}
 		rows[i] = []string{
 			format.FormatTimestamp(run.StartedAt, ""),
@@ -111,7 +111,7 @@ func CmdRuns(ctx context.Context, services types.DaemonClient, args []string) er
 	}
 	flags, positional := invocation.Flags, invocation.Positional
 	if len(positional) > 1 {
-		return cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
+		return cli.UsageErrorFor(invocation.Command, invocation.Path, "")
 	}
 	limit, err := cli.ReadCount(invocation)
 	if err != nil {
@@ -120,7 +120,7 @@ func CmdRuns(ctx context.Context, services types.DaemonClient, args []string) er
 	json := flags.Has("--json")
 	params := wire.RunsParams{Caller: identity.CallerCredential(os.Getenv)}
 	if len(positional) > 0 {
-		params.Target = &positional[0]
+		params.Target = positional[0]
 	}
 	if limit != nil {
 		count := int64(*limit)

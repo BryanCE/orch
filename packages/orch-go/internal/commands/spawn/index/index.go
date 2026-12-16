@@ -120,7 +120,7 @@ func CmdSpawn(ctx context.Context, services types.Services, args []string) error
 // names one too: an agent called `tile-3` says nothing about the slice it holds.
 func tileNames(invocation cli.Invocation) (target, name string, err error) {
 	if len(invocation.Positional) < 2 || invocation.Positional[0] == "" || invocation.Positional[1] == "" {
-		return "", "", cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
+		return "", "", cli.UsageErrorFor(invocation.Command, invocation.Path, "")
 	}
 	target, requested := invocation.Positional[0], invocation.Positional[1]
 	names, err := spawn.ResolveSpawnNames(cli.CommandAt{Command: invocation.Command, Path: invocation.Path}, []string{requested})
@@ -191,8 +191,8 @@ func CmdTile(ctx context.Context, services types.Services, args []string) error 
 		return err
 	}
 	var directory string
-	if dir := flags.Value("--dir"); dir != nil {
-		directory = *dir
+	if dir, given := flags.Value("--dir"); given {
+		directory = dir
 	} else if directory, err = os.Getwd(); err != nil {
 		return err
 	}
@@ -234,7 +234,7 @@ func CmdTile(ctx context.Context, services types.Services, args []string) error 
 	ReportTiled(asJSON, tiled)
 	// A harness that cannot change a running session's model launched on it already.
 	if tiled.Harness.TakesModel {
-		spawn.PinModels(ctx, daemonClientOf(services), services.Logger, pinTargets([]spawnedAgent{tiled.Agent}, tiled.Harness.Startup))
+		spawn.PinModels(ctx, daemonClientOf(services), services.Logger, pinTargets([]spawnedAgent{tiled.Agent}, orchd.OfPointer(tiled.Harness.Startup)))
 	}
 	return nil
 }

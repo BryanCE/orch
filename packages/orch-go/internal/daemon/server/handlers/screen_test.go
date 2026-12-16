@@ -1,8 +1,8 @@
 package handlers
 
 import (
-	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
@@ -36,7 +36,7 @@ func TestExitReason(t *testing.T) {
 	if got := exitReason(types.PtyExit{ExitCode: 3}); got != "the agent exited with code 3" {
 		t.Errorf("exit code reason = %q", got)
 	}
-	if got := exitReason(types.PtyExit{Signal: &signal}); got != "the agent was ended by signal 9" {
+	if got := exitReason(types.PtyExit{Signal: orchd.Some(signal)}); got != "the agent was ended by signal 9" {
 		t.Errorf("signal reason = %q", got)
 	}
 }
@@ -44,7 +44,7 @@ func TestExitReason(t *testing.T) {
 func TestScreenHandlersAttachRefusesPeer(t *testing.T) {
 	handlers := ScreenHandlers(&server.DaemonState{}, func() types.PtyHolder { return nil })
 	peer := orchd.HostId("far")
-	_, err := handlers.AttachScreen(context.Background(), wire.AttachScreenParams{Key: "a"}, nil, types.RpcRequestContext{Peer: &peer})
+	_, err := handlers.AttachScreen(context.Background(), wire.AttachScreenParams{Key: "a"}, nil, types.RpcRequestContext{Peer: orchd.Some(peer)})
 	if err == nil || err.Error() != "a linked host's orchd attaches with peer-attach-screen" {
 		t.Errorf("err = %v", err)
 	}

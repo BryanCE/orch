@@ -31,7 +31,7 @@ func SetupOutro(message string) { _ = message }
 
 // SelectAdapters multi-selects every harness to set up; nil when the user cancels.
 func SelectAdapters(p Prompter, adapters []string) ([]string, error) {
-	return PromptMultiselect(p, "Select the harnesses you use (space to toggle)", idOptionsWithHint(adapters, false, nil))
+	return PromptMultiselect(p, "Select the harnesses you use (space to toggle)", idOptionsWithHint(adapters, false, orchd.Optional[string]{}))
 }
 
 // SelectDefaultAdapter picks the default harness among the selected set; nil when the user cancels.
@@ -51,7 +51,7 @@ func SelectBackends(p Prompter, backends []string, detected, recommended map[str
 		_, isDetected := detected[id]
 		_, isRecommended := recommended[id]
 		checked = isDetected || isRecommended
-		options[i] = PromptOption{Value: id, Label: id, Hint: &hint, Checked: &checked}
+		options[i] = PromptOption{Value: id, Label: id, Hint: orchd.Some(hint), Checked: orchd.Some(checked)}
 	}
 	return PromptMultiselect(p, "Select the backends you use (space to toggle)", options)
 }
@@ -69,15 +69,15 @@ func SelectDefaultBackend(p Prompter, selected []string, recommended map[string]
 }
 
 // SelectDefaultModel picks the model one harness's spawns launch on, from the models that harness reports it can run. Callers must hold a non-empty catalogue; a harness enumerating nothing is warned about, never prompted for. Nil on cancel.
-func SelectDefaultModel(p Prompter, harnessID string, offered []orchd.HarnessModel, suggested *string) (*string, error) {
+func SelectDefaultModel(p Prompter, harnessID string, offered []orchd.HarnessModel, suggested orchd.Optional[string]) (orchd.Optional[string], error) {
 	if len(offered) == 0 {
-		return nil, fmt.Errorf("%s enumerated no models", harnessID)
+		return orchd.Optional[string]{}, fmt.Errorf("%s enumerated no models", harnessID)
 	}
 	specs, options := modelOptions(offered)
 	initial := specs[0]
-	var restored *string
-	if suggested != nil {
-		bare := policy.SplitThinkingSuffix(*suggested).Bare
+	var restored orchd.Optional[string]
+	if suggested.Set {
+		bare := policy.SplitThinkingSuffix(suggested.Value).Bare
 		for _, spec := range specs {
 			if spec == bare {
 				initial = bare
@@ -100,13 +100,13 @@ func SelectDefaultModel(p Prompter, harnessID string, offered []orchd.HarnessMod
 		answer, err = PromptSelect(p, message, options, &initial)
 	}
 	if err != nil || answer == nil {
-		return nil, err
+		return orchd.Optional[string]{}, err
 	}
 	selected := *answer
-	if restored != nil && *restored != "" && policy.SplitThinkingSuffix(*restored).Bare == selected {
+	if restored.Set && restored.Value != "" && policy.SplitThinkingSuffix(restored.Value).Bare == selected {
 		return restored, nil
 	}
-	return &selected, nil
+	return orchd.Some(selected), nil
 }
 
 // SelectAllowedModels multi-selects the models a harness may launch, which is also the quicklist its own picker cycles. Empty means every model that harness offers stays allowed. A harness that enumerates nothing has nothing to choose from, so it is skipped. Nil on cancel.
@@ -125,8 +125,8 @@ func modelOptions(offered []orchd.HarnessModel) ([]string, []PromptOption) {
 	for i, model := range offered {
 		specs[i] = model.Spec
 		label := model.Spec
-		if model.Label != nil && *model.Label != "" {
-			label = *model.Label + " · " + model.Spec
+		if model.Label != "" {
+			label = model.Label + " · " + model.Spec
 		}
 		options[i] = PromptOption{Value: model.Spec, Label: label}
 	}
@@ -170,7 +170,7 @@ func pickFromCatalogue(p Prompter, harnessID, message, none string, offered []or
 				isChecked = true
 			}
 		}
-		options[i].Checked = &isChecked
+		options[i].Checked = orchd.Some(isChecked)
 	}
 	if len(offered) > modelPickerMaxItems {
 		message += fmt.Sprintf(" (%d available; type to search or browse, %s)", len(offered), none)
@@ -194,7 +194,7 @@ func SelectMemberThinking(p Prompter, harnessID, model, current string) (*string
 func ChooseInstalls(p Prompter, missing []InstallChoice) ([]string, error) {
 	options := make([]PromptOption, len(missing))
 	for i, item := range missing {
-		options[i] = PromptOption{Value: item.Bin, Label: item.Bin, Hint: &item.Cmd}
+		options[i] = PromptOption{Value: item.Bin, Label: item.Bin, Hint: orchd.Some(item.Cmd)}
 	}
 	return PromptMultiselect(p, "Select installations", options)
 }
@@ -204,18 +204,17 @@ func notifierPromptOptions(choices []orchd.NotifierChoice) []PromptOption {
 	options := make([]PromptOption, len(choices))
 	for i, choice := range choices {
 		label := choice.Label
-		var disabled *bool
+		var disabled orchd.Optional[bool]
 		if !choice.Available {
 			label += " (unavailable)"
-			disabledValue := true
-			disabled = &disabledValue
+			disabled = orchd.Some(true)
 		}
 		hint := ""
 		if !choice.Available {
 			hint = choice.Remediation
 		}
 		checked := false
-		options[i] = PromptOption{Value: choice.Id, Label: label, Hint: &hint, Checked: &checked, Disabled: disabled}
+		options[i] = PromptOption{Value: choice.Id, Label: label, Hint: orchd.Some(hint), Checked: orchd.Some(checked), Disabled: disabled}
 	}
 	return options
 }
@@ -231,19 +230,19 @@ type InstallChoice struct {
 	Cmd string
 }
 
-func idOptionsWithHint(ids []string, checked bool, hint *string) []PromptOption {
+func idOptionsWithHint(ids []string, checked bool, hint orchd.Optional[string]) []PromptOption {
 	options := make([]PromptOption, len(ids))
 	for i, id := range ids {
 		selected := checked
-		options[i] = PromptOption{Value: id, Label: id, Hint: hint, Checked: &selected}
+		options[i] = PromptOption{Value: id, Label: id, Hint: hint, Checked: orchd.Some(selected)}
 	}
 	return options
 }
 
 func modelNames(model orchd.HarnessModel) []string {
 	values := []string{model.Spec}
-	if model.Resolved != nil {
-		values = append(values, *model.Resolved)
+	if model.Resolved != "" {
+		values = append(values, model.Resolved)
 	}
 	return values
 }

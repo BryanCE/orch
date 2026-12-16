@@ -3,6 +3,7 @@ package policy
 import (
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -33,7 +34,7 @@ func TestWorkersParity(t *testing.T) {
 			if len(testCall.Args) > 1 {
 				policy = parity.Arg[*workerPolicy](t, testCall, 1)
 			}
-			parity.Same(t, testCall, PolicyEnv(parity.Arg[types.AgentAdapter](t, testCall, 0), nil, policy))
+			parity.Same(t, testCall, PolicyEnv(parity.Arg[types.AgentAdapter](t, testCall, 0), orchd.Optional[string]{}, policy))
 		case "policyEnvNames":
 			parity.Same(t, testCall, PolicyEnvNames(parity.Arg[types.AgentAdapter](t, testCall, 0)))
 		case "compactionArgs":

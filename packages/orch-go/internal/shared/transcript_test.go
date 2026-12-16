@@ -3,6 +3,7 @@ package shared
 import (
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 )
 
@@ -14,7 +15,7 @@ func TestTranscriptParity(t *testing.T) {
 		case "AssistantText":
 			parity.Same(t, c, assistantText(c.Args[0]))
 		case "LastAssistantFromJsonl":
-			parity.Same(t, c, LastAssistantFromJsonl(parity.Arg[*string](t, c, 0)))
+			parity.Same(t, c, LastAssistantFromJsonl(parity.Arg[orchd.Optional[string]](t, c, 0)))
 		case "TrailingQuestion":
 			parity.Same(t, c, TrailingQuestion(parity.Arg[string](t, c, 0)))
 		default:

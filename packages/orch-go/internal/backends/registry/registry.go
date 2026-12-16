@@ -13,6 +13,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/herdr"
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/orca"
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/tmux"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -205,17 +206,17 @@ func (r *Registry) validateBackend(id string) (Backend, error) {
 
 // ResolveBackendOptions names the backends a caller selected: an explicit one, and a configured one.
 type ResolveBackendOptions struct {
-	Explicit   *string
-	Configured *string
+	Explicit   string
+	Configured orchd.Optional[string]
 }
 
 // ResolveBackend resolves an explicitly selected, configured, or capability-probed backend.
 func (r *Registry) ResolveBackend(ctx context.Context, opts ResolveBackendOptions) (Backend, error) {
-	if opts.Explicit != nil {
-		return r.validateBackend(*opts.Explicit)
+	if opts.Explicit != "" {
+		return r.validateBackend(opts.Explicit)
 	}
-	if opts.Configured != nil {
-		return r.validateBackend(*opts.Configured)
+	if opts.Configured.Set {
+		return r.validateBackend(opts.Configured.Value)
 	}
 	// WHERE THE CALLER SITS IS ENVIRONMENT (Rule 11) and never decides what orch
 	// can drive. Asking IsInsideSession here silently downgraded every spawn to

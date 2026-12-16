@@ -11,6 +11,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/acp"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -21,8 +22,8 @@ type bindingProbe interface {
 
 // bindingIdentity is the identity returned by an ACP binding.
 type bindingIdentity struct {
-	Name            *string
-	Version         *string
+	Name            orchd.Optional[string]
+	Version         orchd.Optional[string]
 	ProtocolVersion int64
 }
 
@@ -153,11 +154,11 @@ func checkBindingAnswers(ctx context.Context, adapters []doctorAdapter, probe bi
 				answer.text = "not answering: " + probeErr.Error()
 			} else {
 				name, version := "an unnamed agent", "with no version"
-				if identity.Name != nil {
-					name = *identity.Name
+				if identity.Name.Set {
+					name = identity.Name.Value
 				}
-				if identity.Version != nil {
-					version = *identity.Version
+				if identity.Version.Set {
+					version = identity.Version.Value
 				}
 				answer.text = "answers as " + name + " " + version + " on ACP protocol " + intString(identity.ProtocolVersion)
 			}
@@ -190,11 +191,11 @@ func checkServerAnswers(ctx context.Context, adapters []doctorAdapter, session t
 				return
 			}
 			name, version := "", ""
-			if identity.Name != nil {
-				name = *identity.Name
+			if identity.Name.Set {
+				name = identity.Name.Value
 			}
-			if identity.Version != nil {
-				version = *identity.Version
+			if identity.Version.Set {
+				version = identity.Version.Value
 			}
 			results[resultIndex] = types.CheckResult{ID: id, Label: label, Status: types.CheckStatusOk, Detail: name + " " + version + " serves its API to orchd"}
 		}()

@@ -32,29 +32,29 @@ func WriteShebangRuntime(file string, runtimeName orchd.OrchRuntime) error {
 	return os.Chmod(file, 0o755)
 }
 
-// ShebangRuntime returns the runtime named by an executable's shebang, or nil when the file is not a shebang script (a real binary, or unreadable). It recognizes both #!/usr/bin/env node and a direct interpreter path like #!/usr/local/bin/node.
-func ShebangRuntime(file string) *orchd.OrchRuntime {
+// ShebangRuntime returns the runtime named by an executable's shebang, or absent when the file is not a shebang script (a real binary, or unreadable). It recognizes both #!/usr/bin/env node and a direct interpreter path like #!/usr/local/bin/node.
+func ShebangRuntime(file string) orchd.Optional[orchd.OrchRuntime] {
 	f, err := os.Open(file)
 	if err != nil {
-		return nil
+		return orchd.Optional[orchd.OrchRuntime]{}
 	}
 	defer func() { _ = f.Close() }()
 	buffer := make([]byte, 256)
 	n, err := f.Read(buffer)
 	if err != nil && n == 0 {
-		return nil
+		return orchd.Optional[orchd.OrchRuntime]{}
 	}
 	head := strings.Split(strings.SplitN(string(buffer[:n]), "\n", 2)[0], "\r")[0]
 	if !strings.HasPrefix(head, "#!") {
-		return nil
+		return orchd.Optional[orchd.OrchRuntime]{}
 	}
 	for _, candidate := range orchd.OrchRuntimeValues {
 		pattern := regexp.MustCompile(`(?:^|[/` + js.SpaceClass + `])` + regexp.QuoteMeta(string(candidate)) + `(?:[` + js.SpaceClass + `]|$)`)
 		if pattern.MatchString(head) {
-			return &candidate
+			return orchd.Some(candidate)
 		}
 	}
-	return nil
+	return orchd.Optional[orchd.OrchRuntime]{}
 }
 
 // CheckRuntime verifies the DECLARED runtime against installed reality — the check the runtime key exists for.
@@ -74,8 +74,8 @@ func CheckRuntime(settings types.OrchSettings, observations types.RuntimeObserva
 	}
 	// A Go binary runs under no JavaScript runtime: it has no version table to read.
 	running := runtime.RunningRuntime(nil)
-	if observations.Running != nil {
-		running = *observations.Running
+	if observations.Running.Set {
+		running = observations.Running.Value
 	}
 	entrypointOf := observations.Entrypoint
 	if entrypointOf == nil {
@@ -99,11 +99,11 @@ func CheckRuntime(settings types.OrchSettings, observations types.RuntimeObserva
 	}
 	entrypoint := entrypointOf()
 	var stale *types.EntrypointObservation
-	if entrypoint != nil && entrypoint.Runtime != nil && *entrypoint.Runtime != declared {
+	if entrypoint != nil && entrypoint.Runtime.Set && entrypoint.Runtime.Value != declared {
 		stale = entrypoint
 	}
 	if stale != nil {
-		problems = append(problems, "the orch entrypoint ("+stale.Path+") has a "+string(*stale.Runtime)+" shebang but settings.json declares "+string(declared))
+		problems = append(problems, "the orch entrypoint ("+stale.Path+") has a "+string(stale.Runtime.Value)+" shebang but settings.json declares "+string(declared))
 	}
 	if len(problems) == 0 {
 		found := string(declared)

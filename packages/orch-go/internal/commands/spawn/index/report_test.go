@@ -74,15 +74,15 @@ func TestRegisteredCount(t *testing.T) {
 
 func TestCreatedAgents(t *testing.T) {
 	branch := "orch/x"
-	agents := []spawnedAgent{{Key: "k", Handle: "h", Name: "n", Cwd: "/c", Branch: &branch}}
+	agents := []spawnedAgent{{Key: "k", Handle: "h", Name: "n", Cwd: "/c", Branch: orchd.Some(branch)}}
 	views := createdAgents(agents)
-	if len(views) != 1 || views[0].Key != "k" || views[0].Handle != "h" || views[0].Name != "n" || views[0].Cwd != "/c" || views[0].Branch != &branch {
+	if len(views) != 1 || views[0].Key != "k" || views[0].Handle != "h" || views[0].Name != "n" || views[0].Cwd != "/c" || views[0].Branch == nil || *views[0].Branch != branch {
 		t.Errorf("createdAgents = %+v", views)
 	}
 	if len(createdAgents(nil)) != 0 {
 		t.Error("no agents is no views")
 	}
-	targets := pinTargets(agents, nil)
+	targets := pinTargets(agents, orchd.Optional[orchd.StartupSignal]{})
 	if len(targets) != 1 || targets[0].Key != "k" || targets[0].Name != "n" {
 		t.Errorf("pinTargets = %+v", targets)
 	}
@@ -158,7 +158,7 @@ func TestPinModelsWaitsForTheAgentThenSetsItOnce(t *testing.T) {
 	startup := orchd.Bridge
 	var warnings []string
 	out := commandstest.Capture(&commands.Stdout, func() {
-		warnings = spawn.PinModels(t.Context(), services, &taggedLogger{}, []spawn.ModelPin{{Key: "agent-up", Handle: "agent-up", Name: "agent-up", Model: "m", Thinking: "off", Startup: &startup}})
+		warnings = spawn.PinModels(t.Context(), services, &taggedLogger{}, []spawn.ModelPin{{Key: "agent-up", Handle: "agent-up", Name: "agent-up", Model: "m", Thinking: "off", Startup: orchd.Some(startup)}})
 	})
 	if out != "" || len(warnings) != 0 {
 		t.Fatalf("a pin that lands warns nothing: stdout %q, warnings %v", out, warnings)
@@ -173,7 +173,7 @@ func TestPinModelsAgentThatNeverComesUpReportsAndSetsNothing(t *testing.T) {
 	startup := orchd.Bridge
 	var warnings []string
 	commandstest.Capture(&commands.Stdout, func() {
-		warnings = spawn.PinModels(t.Context(), services, &taggedLogger{}, []spawn.ModelPin{{Key: "agent-stalled", Handle: "agent-stalled", Name: "agent-stalled", Model: "m", Thinking: "off", Startup: &startup}})
+		warnings = spawn.PinModels(t.Context(), services, &taggedLogger{}, []spawn.ModelPin{{Key: "agent-stalled", Handle: "agent-stalled", Name: "agent-stalled", Model: "m", Thinking: "off", Startup: orchd.Some(startup)}})
 	})
 	if len(warnings) != 1 || !strings.HasSuffix(warnings[0], "agent-stalled did not come up") {
 		t.Errorf("warnings = %v, want the agent that did not come up", warnings)

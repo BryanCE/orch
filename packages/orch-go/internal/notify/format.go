@@ -68,30 +68,23 @@ func spaceColorIndex(space string) int {
 	return 0
 }
 
-func orEmpty(value *string) string {
-	if value == nil {
-		return ""
+func trimmedText(value orchd.Optional[string]) orchd.Optional[string] {
+	if !value.Set {
+		return orchd.Optional[string]{}
 	}
-	return *value
-}
-
-func trimmedText(value *string) *string {
-	if value == nil {
-		return nil
-	}
-	return text.TextString(*value)
+	return orchd.NonEmpty(js.Trim(value.Value))
 }
 
 func eventSpace(event View) string {
-	if event.Space != nil {
-		return *event.Space
+	if event.Space.Set {
+		return event.Space.Value
 	}
 	return SpaceLabelForKey(event.Key)
 }
 
 func eventAgent(event View, space string) string {
-	for _, name := range []*string{event.Name, event.Agent} {
-		if trimmed := strings.TrimSpace(orEmpty(name)); trimmed != "" {
+	for _, name := range []orchd.Optional[string]{event.Name, event.Agent} {
+		if trimmed := strings.TrimSpace(name.Value); trimmed != "" {
 			return trimmed
 		}
 	}
@@ -99,29 +92,29 @@ func eventAgent(event View, space string) string {
 }
 
 func lockWaitSummary(event View) string {
-	if event.Reason != nil {
-		return *event.Reason
+	if event.Reason.Set {
+		return event.Reason.Value
 	}
-	if task := orEmpty(event.Task); task != "" {
+	if task := event.Task.Value; task != "" {
 		return task
 	}
 	return "lock wait"
 }
 
 func transitionSummary(event View) string {
-	task := orEmpty(event.Task)
+	task := event.Task.Value
 	switch event.NewState {
 	case "done":
-		if last := trimmedText(event.LastText); last != nil {
-			return *last
+		if last := trimmedText(event.LastText); last.Set {
+			return last.Value
 		}
-		if trimmed := text.TextString(task); trimmed != nil {
-			return *trimmed
+		if trimmed := text.TextString(task); trimmed.Set {
+			return trimmed.Value
 		}
 		return "state changed"
 	case "error":
-		if event.LastError != nil {
-			return *event.LastError
+		if event.LastError.Set {
+			return event.LastError.Value
 		}
 		if task != "" {
 			return task
@@ -135,7 +128,7 @@ func transitionSummary(event View) string {
 	case "waiting":
 		return lockWaitSummary(event)
 	default:
-		if orEmpty(event.OldState) == "waiting" {
+		if event.OldState.Value == "waiting" {
 			return lockWaitSummary(event)
 		}
 		if task != "" {
@@ -149,14 +142,14 @@ func mailSummary(mail *orchd.NotifyMail) string {
 	if mail == nil {
 		return ""
 	}
-	if from := orEmpty(mail.From); from != "" {
+	if from := orchd.OfPointer(mail.From).Value; from != "" {
 		return from + ": " + mail.Text
 	}
 	return mail.Text
 }
 
 func summary(event View) string {
-	task := orEmpty(event.Task)
+	task := event.Task.Value
 	switch event.Type {
 	case "transition":
 		return transitionSummary(event)
@@ -194,19 +187,19 @@ type Text struct {
 
 func notificationDetails(event View, space, title string) []string {
 	details := []string{title, fmt.Sprintf("Space: %s (%s)", space, SpaceColor(space))}
-	for _, field := range []struct{ label, value string }{{"Tab", orEmpty(event.Tab)}, {"Model", orEmpty(event.Model)}} {
+	for _, field := range []struct{ label, value string }{{"Tab", event.Tab.Value}, {"Model", event.Model.Value}} {
 		if field.value != "" {
 			details = append(details, field.label+": "+field.value)
 		}
 	}
-	if task := orEmpty(event.Task); task != "" && event.NewState != "blocked" {
+	if task := event.Task.Value; task != "" && event.NewState != "blocked" {
 		details = append(details, "Task: "+OneLine(task))
 	}
-	if lastError := orEmpty(event.LastError); lastError != "" && event.NewState != "error" {
+	if lastError := event.LastError.Value; lastError != "" && event.NewState != "error" {
 		details = append(details, "Error: "+OneLine(lastError))
 	}
-	if event.Cost != nil {
-		details = append(details, fmt.Sprintf("Cost: $%.2f", *event.Cost))
+	if event.Cost.Set {
+		details = append(details, fmt.Sprintf("Cost: $%.2f", event.Cost.Value))
 	}
 	return details
 }
@@ -248,11 +241,8 @@ type notificationPayload struct {
 	LastError  types.Null[string]  `json:"lastError"`
 }
 
-func payloadValue[T any](value *T) types.Null[T] {
-	if value == nil {
-		return types.Null[T]{}
-	}
-	return types.Null[T]{Set: true, Value: *value}
+func payloadValue[T orchd.Scalar](value orchd.Optional[T]) types.Null[T] {
+	return types.Null[T]{Set: value.Set, Value: value.Value}
 }
 
 // Payload builds the canonical structured payload consumed by non-text sinks, as JSON.
@@ -288,10 +278,10 @@ func Payload(event View, summaryChars int) string {
 func NotifySinkLabel(sink types.NotifyEntry) string {
 	switch sink.ID {
 	case "webhook":
-		if sink.URL == nil {
+		if !sink.URL.Set {
 			return "webhook "
 		}
-		return "webhook " + *sink.URL
+		return "webhook " + sink.URL.Value
 	case "command":
 		if sink.Command == nil {
 			return "command "

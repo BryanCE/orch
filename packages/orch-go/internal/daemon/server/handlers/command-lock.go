@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
-	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
@@ -21,7 +20,7 @@ import (
 type LockRequest struct {
 	Command      string
 	Cwd          string
-	Agent        *string
+	Agent        orchd.Optional[string]
 	Held         []string
 	WaitingSince float64
 	Process      orchd.HostedProcess
@@ -39,20 +38,20 @@ type lockPublish func(event orchd.NotifyEvent)
 func heldBy(params LockRequest) func(row store.CommandLockRow) bool {
 	process := params.Process
 	return func(row store.CommandLockRow) bool {
-		return orchd.HostId(row.HostID) == process.Host && row.Pid == process.Pid && js.SameOptional(row.StartToken, process.StartToken)
+		return orchd.HostId(row.HostID) == process.Host && row.Pid == process.Pid && row.StartToken == orchd.OfPointer(process.StartToken)
 	}
 }
 
 func holderName(ctx context.Context, db *store.Store, row store.CommandLockRow) (string, error) {
-	if row.AgentID == nil {
+	if !row.AgentID.Set {
 		return fmt.Sprintf("pid %d", row.Pid), nil
 	}
-	view, err := db.AgentView(ctx, *row.AgentID)
+	view, err := db.AgentView(ctx, row.AgentID.Value)
 	if err != nil {
 		return "", err
 	}
 	if view == nil {
-		return *row.AgentID, nil
+		return row.AgentID.Value, nil
 	}
 	return view.Name, nil
 }
@@ -76,7 +75,7 @@ func lockStateOf(ctx context.Context, book *presence.Book, agent string) (*orchd
 // moveAgent records the agent's lock state and publishes the move, with why in `reason`.
 func moveAgent(state *server.DaemonState, ctx context.Context, db *store.Store, agent string, from orchd.AgentState, to orchd.AgentState, reason string, publish lockPublish) error {
 	now := state.Clock()
-	write, err := server.WriteAgentState(state, ctx, db, agent, types.PlaceFreeStatusPatch{State: &to}, now.UnixMilli())
+	write, err := server.WriteAgentState(state, ctx, db, agent, types.PlaceFreeStatusPatch{State: to}, now.UnixMilli())
 	if err != nil {
 		return err
 	}
@@ -88,7 +87,7 @@ func moveAgent(state *server.DaemonState, ctx context.Context, db *store.Store, 
 	if err != nil {
 		return err
 	}
-	transition.Reason = &reason
+	transition.Reason = reason
 	event, err = orchd.NewNotifyEventTransition(transition)
 	if err != nil {
 		return err
@@ -114,28 +113,28 @@ func gaveUpVerdict(pattern string, holder string, waitedMs float64) (wire.Comman
 
 // blockedVerdict: a live holder blocks, so wait, or give up once `timeouts.lock_wait_ms` has
 // passed.
-func blockedVerdict(state *server.DaemonState, ctx context.Context, db *store.Store, book *presence.Book, limitMs int64, waitedMs int64, blocking store.CommandLockRow, agent *string, publish lockPublish) (wire.CommandLockResult, error) {
+func blockedVerdict(state *server.DaemonState, ctx context.Context, db *store.Store, book *presence.Book, limitMs int64, waitedMs int64, blocking store.CommandLockRow, agent orchd.Optional[string], publish lockPublish) (wire.CommandLockResult, error) {
 	holder, err := holderName(ctx, db, blocking)
 	if err != nil {
 		return wire.CommandLockResult{}, err
 	}
 	if waitedMs >= limitMs {
-		if agent != nil {
-			if err := moveAgent(state, ctx, db, *agent, orchd.AgentStateWaiting, orchd.AgentStateWorking, fmt.Sprintf(`gave up on "%s" after %s, held by %s`, blocking.Pattern, seconds(waitedMs), holder), publish); err != nil {
+		if agent.Set {
+			if err := moveAgent(state, ctx, db, agent.Value, orchd.AgentStateWaiting, orchd.AgentStateWorking, fmt.Sprintf(`gave up on "%s" after %s, held by %s`, blocking.Pattern, seconds(waitedMs), holder), publish); err != nil {
 				return wire.CommandLockResult{}, err
 			}
 		}
 		return gaveUpVerdict(blocking.Pattern, holder, float64(waitedMs))
 	}
 	var lockState *orchd.AgentState
-	if agent != nil {
-		lockState, err = lockStateOf(ctx, book, *agent)
+	if agent.Set {
+		lockState, err = lockStateOf(ctx, book, agent.Value)
 		if err != nil {
 			return wire.CommandLockResult{}, err
 		}
 	}
-	if agent != nil && lockState != nil && *lockState != orchd.AgentStateWaiting {
-		if err := moveAgent(state, ctx, db, *agent, *lockState, orchd.AgentStateWaiting, fmt.Sprintf(`waiting for "%s", held by %s`, blocking.Pattern, holder), publish); err != nil {
+	if agent.Set && lockState != nil && *lockState != orchd.AgentStateWaiting {
+		if err := moveAgent(state, ctx, db, agent.Value, *lockState, orchd.AgentStateWaiting, fmt.Sprintf(`waiting for "%s", held by %s`, blocking.Pattern, holder), publish); err != nil {
 			return wire.CommandLockResult{}, err
 		}
 	}
@@ -144,9 +143,9 @@ func blockedVerdict(state *server.DaemonState, ctx context.Context, db *store.St
 
 // wantedPatterns are the locked patterns this command must hold and does not yet. An agent outside
 // `locked_commands.applies_to` holds none; the human's own `orch lock` always waits.
-func wantedPatterns(ctx context.Context, db *store.Store, locked types.OrchSettingsCommandPolicy, params LockRequest, agent *string) ([]string, error) {
-	if agent != nil {
-		covered, err := CoversAgent(ctx, db, locked.AppliesTo, types.AgentId(*agent))
+func wantedPatterns(ctx context.Context, db *store.Store, locked types.OrchSettingsCommandPolicy, params LockRequest, agent orchd.Optional[string]) ([]string, error) {
+	if agent.Set {
+		covered, err := CoversAgent(ctx, db, locked.AppliesTo, types.AgentId(agent.Value))
 		if err != nil {
 			return nil, err
 		}
@@ -228,9 +227,9 @@ func waitOn(ruling wire.CommandLockResult) (string, bool, error) {
 // ruleLock is the ruling on the lock as it stands now: run and take it, or wait or give up. A live
 // holder is any holder the liveness test does not call dead.
 func ruleLock(state *server.DaemonState, ctx context.Context, db *store.Store, book *presence.Book, settings LockSettings, params LockRequest, publish lockPublish) (wire.CommandLockResult, error) {
-	var agent *string
-	if params.Agent != nil {
-		view, err := db.AgentView(ctx, *params.Agent)
+	var agent orchd.Optional[string]
+	if params.Agent.Set {
+		view, err := db.AgentView(ctx, params.Agent.Value)
 		if err != nil {
 			return wire.CommandLockResult{}, err
 		}
@@ -280,7 +279,7 @@ func ruleLock(state *server.DaemonState, ctx context.Context, db *store.Store, b
 			}
 		}
 		if !held {
-			taken = append(taken, store.CommandLockRow{Pattern: pattern, HostID: string(params.Process.Host), Pid: params.Process.Pid, StartToken: params.Process.StartToken, AgentID: agent, Command: params.Command, AcquiredAt: acquiredAt})
+			taken = append(taken, store.CommandLockRow{Pattern: pattern, HostID: string(params.Process.Host), Pid: params.Process.Pid, StartToken: orchd.OfPointer(params.Process.StartToken), AgentID: agent, Command: params.Command, AcquiredAt: acquiredAt})
 		}
 	}
 	stale := []string{}
@@ -292,8 +291,8 @@ func ruleLock(state *server.DaemonState, ctx context.Context, db *store.Store, b
 	if err := db.TakeCommandLocks(ctx, taken, stale); err != nil {
 		return wire.CommandLockResult{}, err
 	}
-	if agent != nil {
-		lockState, err := lockStateOf(ctx, book, *agent)
+	if agent.Set {
+		lockState, err := lockStateOf(ctx, book, agent.Value)
 		if err != nil {
 			return wire.CommandLockResult{}, err
 		}
@@ -305,7 +304,7 @@ func ruleLock(state *server.DaemonState, ctx context.Context, db *store.Store, b
 				}
 				joined += pattern
 			}
-			if err := moveAgent(state, ctx, db, *agent, orchd.AgentStateWaiting, orchd.AgentStateWorking, fmt.Sprintf(`got "%s" after %s`, joined, seconds(waitedMs)), publish); err != nil {
+			if err := moveAgent(state, ctx, db, agent.Value, orchd.AgentStateWaiting, orchd.AgentStateWorking, fmt.Sprintf(`got "%s" after %s`, joined, seconds(waitedMs)), publish); err != nil {
 				return wire.CommandLockResult{}, err
 			}
 		}

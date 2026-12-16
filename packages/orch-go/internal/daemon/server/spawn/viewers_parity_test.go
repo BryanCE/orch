@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
@@ -21,8 +22,8 @@ func TestViewersDirectParity(t *testing.T) {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {
 			case "needsViewer":
-				form := parity.Arg[*types.FormId](t, call, 0)
-				requestedForm := parity.Arg[*types.FormId](t, call, 1)
+				form := parity.Arg[orchd.Optional[types.FormId]](t, call, 0)
+				requestedForm := parity.Arg[orchd.Optional[types.FormId]](t, call, 1)
 				got := NeedsViewer(SpawnAgentPlan{Form: form, RequestedForm: requestedForm})
 				parity.Same(t, call, got)
 			case "viewerHost":

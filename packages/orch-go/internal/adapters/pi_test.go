@@ -19,7 +19,7 @@ func TestPiParity(t *testing.T) {
 	for _, recorded := range parity.Calls(t, "scripts/parity/adapters/pi.ts") {
 		switch recorded.Fn {
 		case "toolPolicyArgv":
-			parity.Same(t, recorded, toolPolicyArgv(parity.Arg[string](t, recorded, 0), parity.Arg[*types.WorkerPolicy](t, recorded, 1), parity.Arg[*string](t, recorded, 2)))
+			parity.Same(t, recorded, toolPolicyArgv(parity.Arg[string](t, recorded, 0), parity.Arg[*types.WorkerPolicy](t, recorded, 1), parity.Arg[orchd.Optional[string]](t, recorded, 2)))
 		case "parsePiModelsOutput":
 			parity.Same(t, recorded, parsePiModelsOutput(parity.Arg[string](t, recorded, 0)))
 		case "settingsDefaultModel":
@@ -53,7 +53,7 @@ func TestPiArgvBuilders(t *testing.T) {
 		t.Fatalf("resume argv = %q", got)
 	}
 	worker := types.SpawnOpts{
-		Model:   stringPtr("m"),
+		Model:   orchd.Some("m"),
 		Workers: &types.WorkerPolicy{InheritMcp: true, InheritSkills: true, BuiltinTools: true, AllowTools: []string{"read"}},
 	}
 	if got := mustArgv(t)(adapter.RestrictedInteractiveArgv(worker)); !reflect.DeepEqual(got, []string{"pi", "--tools", "read", "--model", "m"}) {
@@ -69,7 +69,7 @@ func TestPiDeclaredAdapter(t *testing.T) {
 	if declared.Id != orchd.Pi || !declared.CommandGate || declared.Resume == nil || declared.WorkerLaunch == nil {
 		t.Fatalf("declared adapter lost a role: %+v", declared)
 	}
-	if declared.SessionEnvMarker == nil || *declared.SessionEnvMarker != "PI_CODING_AGENT" {
+	if !declared.SessionEnvMarker.Set || declared.SessionEnvMarker.Value != "PI_CODING_AGENT" {
 		t.Fatalf("session marker = %v", declared.SessionEnvMarker)
 	}
 	if got := declared.Thinking.LaunchArgs(types.ThinkingLevelLow); !reflect.DeepEqual(got, []string{"--thinking", "low"}) {
@@ -123,7 +123,7 @@ func TestPiExtensionLinkLifecycle(t *testing.T) {
 	}
 
 	copied := true
-	if err := installExtensionLink(root, "pi", extensionDir, piExtension, &types.ShimInstallOpts{Copy: &copied}); err != nil {
+	if err := installExtensionLink(root, "pi", extensionDir, piExtension, &types.ShimInstallOpts{Copy: orchd.Some(copied)}); err != nil {
 		t.Fatal(err)
 	}
 	if info, err := os.Lstat(destination); err != nil || info.Mode()&fs.ModeSymlink != 0 {
@@ -190,11 +190,11 @@ func TestPiToolCallArgumentsKeepTheirOrder(t *testing.T) {
 	sessionFile := filepath.Join(t.TempDir(), "session.jsonl")
 	writeTestFile(t, sessionFile, `{"type":"message","message":{"role":"assistant","content":[{"type":"toolCall","name":"edit","arguments":{"zeta":"z","alpha":"a"}}]}}`+"\n")
 	path := sessionFile
-	view := NewPiAdapter(t.TempDir(), nil).ReadSessionView(types.SessionViewInput{SessionPath: &path})
-	if view == nil || view.Entries == nil || len(*view.Entries) != 1 || (*view.Entries)[0].ToolCalls == nil {
+	view := NewPiAdapter(t.TempDir(), nil).ReadSessionView(types.SessionViewInput{SessionPath: orchd.Some(path)})
+	if view == nil || len(view.Entries) == 0 || len(view.Entries) != 1 || len(view.Entries[0].ToolCalls) == 0 {
 		t.Fatalf("view = %+v", view)
 	}
-	calls := *(*view.Entries)[0].ToolCalls
+	calls := view.Entries[0].ToolCalls
 	if len(calls) != 1 || calls[0].Arg != "zeta=z" {
 		t.Fatalf("tool call argument = %+v, want the first key the call gives", calls)
 	}

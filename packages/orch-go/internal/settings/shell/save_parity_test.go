@@ -3,6 +3,7 @@ package shell
 import (
 	"context"
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -20,7 +21,7 @@ func TestSettingsShellSaveParity(t *testing.T) {
 			picked := parity.Arg[json.RawMessage](t, call, 0)
 			text := `{"schemaVersion":1,"runtime":"node","fleet":{"cross_space":false}}`
 			file := types.SettingsFilePath("/orch/settings.json")
-			manager := settings.SettingsManagerOver(reg, settings.InMemorySettingsStorage(&text, file))
+			manager := settings.SettingsManagerOver(reg, settings.InMemorySettingsStorage(orchd.Some(text), file))
 			rows, err := loadEntries(SettingsLayers{Registry: reg, Global: manager})
 			if err != nil {
 				t.Fatal(err)

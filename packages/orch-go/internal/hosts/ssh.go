@@ -42,30 +42,26 @@ func RemoteOrchCommand(host orchd.Host, args []string) (string, error) {
 		return "", err
 	}
 	shell := types.HostShellPosix
-	if host.Shell != nil {
-		shell = *host.Shell
+	if host.Shell != "" {
+		shell = host.Shell
 	}
 	if shell == types.HostShellWindows {
-		if host.OrchDir == nil {
+		if host.OrchDir == "" {
 			return "orch " + words, nil
 		}
-		if cmdSyntaxPattern.MatchString(*host.OrchDir) {
-			return "", fmt.Errorf("orch_dir for a windows host cannot hold any of \" %% & | < > ^: %s", *host.OrchDir)
+		if cmdSyntaxPattern.MatchString(host.OrchDir) {
+			return "", fmt.Errorf("orch_dir for a windows host cannot hold any of \" %% & | < > ^: %s", host.OrchDir)
 		}
-		return fmt.Sprintf("cmd /d /c \"set ORCH_DIR=%s&& orch %s\"", *host.OrchDir, words), nil
+		return fmt.Sprintf("cmd /d /c \"set ORCH_DIR=%s&& orch %s\"", host.OrchDir, words), nil
 	}
 	env := ""
-	if host.OrchDir != nil {
-		env = "env ORCH_DIR=" + util.ShellQuote(*host.OrchDir) + " "
+	if host.OrchDir != "" {
+		env = "env ORCH_DIR=" + util.ShellQuote(host.OrchDir) + " "
 	}
 	command := "exec " + env + "orch " + words
 	if shell == types.HostShellWsl {
 		if strings.Contains(command, `"`) {
-			value := ""
-			if host.OrchDir != nil {
-				value = *host.OrchDir
-			}
-			return "", fmt.Errorf("orch_dir for a wsl host cannot hold a double quote: %s", value)
+			return "", fmt.Errorf("orch_dir for a wsl host cannot hold a double quote: %s", host.OrchDir)
 		}
 		return "wsl.exe -e " + loginShellSlot + " -lic \"" + command + "\"", nil
 	}

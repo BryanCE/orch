@@ -13,10 +13,10 @@ import (
 
 // ModelNames returns every name a harness gives one model.
 func ModelNames(model orchd.HarnessModel) []string {
-	if model.Resolved == nil {
+	if model.Resolved == "" {
 		return []string{model.Spec}
 	}
-	return []string{model.Spec, *model.Resolved}
+	return []string{model.Spec, model.Resolved}
 }
 
 // IsAllowedModel reports whether the model passes its harness allowlist under any of its names.
@@ -35,20 +35,20 @@ func IsAllowedModel(config types.OrchSettings, harness types.AdapterId, model or
 
 // modelExpansion is the result of expanding a short model name against a harness catalogue.
 type modelExpansion struct {
-	Kind       string   `json:"kind"`
-	Spec       *string  `json:"spec,omitempty"`
-	From       *string  `json:"from,omitempty"`
-	Candidates []string `json:"candidates,omitempty"`
+	Kind       string                 `json:"kind"`
+	Spec       orchd.Optional[string] `json:"spec,omitzero"`
+	From       orchd.Optional[string] `json:"from,omitzero"`
+	Candidates []string               `json:"candidates,omitempty"`
 }
 
 // ExpandModelSpec expands a short model name to the one listed, allowed spec that contains it.
 func ExpandModelSpec(config types.OrchSettings, harness types.AdapterId, offered []orchd.HarnessModel, bare string) modelExpansion {
 	if len(offered) == 0 {
-		return modelExpansion{Kind: "listed", Spec: stringPointer(bare)}
+		return modelExpansion{Kind: "listed", Spec: orchd.Some(bare)}
 	}
 	for _, model := range offered {
 		if model.Spec == bare {
-			return modelExpansion{Kind: "listed", Spec: stringPointer(bare)}
+			return modelExpansion{Kind: "listed", Spec: orchd.Some(bare)}
 		}
 	}
 	allowed := make([]orchd.HarnessModel, 0, len(offered))
@@ -82,14 +82,14 @@ func ExpandModelSpec(config types.OrchSettings, harness types.AdapterId, offered
 	if len(candidates) > 1 {
 		sort.Strings(candidates)
 		from := bare
-		return modelExpansion{Kind: "ambiguous", From: &from, Candidates: candidates}
+		return modelExpansion{Kind: "ambiguous", From: orchd.Some(from), Candidates: candidates}
 	}
 	if len(candidates) == 1 {
 		from, spec := bare, candidates[0]
-		return modelExpansion{Kind: "expanded", Spec: &spec, From: &from}
+		return modelExpansion{Kind: "expanded", Spec: orchd.Some(spec), From: orchd.Some(from)}
 	}
 	from := bare
-	return modelExpansion{Kind: "unlisted", From: &from}
+	return modelExpansion{Kind: "unlisted", From: orchd.Some(from)}
 }
 
 func nearestOffered(offered []orchd.HarnessModel, bare string) []string {
@@ -169,8 +169,8 @@ func AdmitModel(config types.OrchSettings, adapter types.AgentAdapter, catalogue
 		}
 	}
 	spec := bare
-	if expansion.Kind != "unlisted" && expansion.Spec != nil {
-		spec = *expansion.Spec
+	if expansion.Kind != "unlisted" && expansion.Spec.Set {
+		spec = expansion.Spec.Value
 	}
 	if err := AssertModelListed(adapter.Id, offered, spec); err != nil {
 		return "", err
@@ -189,10 +189,9 @@ func AdmitModel(config types.OrchSettings, adapter types.AgentAdapter, catalogue
 			return "", allowlistRefusal(config, adapter.Id, offered, fmt.Sprintf("model %s is not in", spec))
 		}
 	}
-	var thinking *string
-	if split.Thinking != nil {
-		value := string(*split.Thinking)
-		thinking = &value
+	var thinking orchd.Optional[string]
+	if split.Thinking.Set {
+		thinking = orchd.Some(string(split.Thinking.Value))
 	}
 	return policy.ModelSpec(spec, thinking), nil
 }

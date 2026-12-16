@@ -81,10 +81,10 @@ func Enqueue(ctx context.Context, state *server.DaemonState, params wire.Enqueue
 }
 
 // SpawnHeadless starts an agent. `peer` is the host whose orchd asked for this spawn over its link:
-// the agent runs here and carries that host and its spawner as its origin. Nil: asked for on this host.
-func SpawnHeadless(ctx context.Context, state *server.DaemonState, params wire.SpawnHeadlessParams, peer *orchd.HostId) (wire.SpawnHeadlessResult, error) {
+// the agent runs here and carries that host and its spawner as its origin. Absent: asked for on this host.
+func SpawnHeadless(ctx context.Context, state *server.DaemonState, params wire.SpawnHeadlessParams, peer orchd.Optional[orchd.HostId]) (wire.SpawnHeadlessResult, error) {
 	directory := state.Directory
-	view, err := state.Services.SettingsFor(&params.Project)
+	view, err := state.Services.SettingsFor(orchd.Some(params.Project))
 	if err != nil {
 		return wire.SpawnHeadlessResult{}, err
 	}
@@ -102,18 +102,18 @@ func SpawnHeadless(ctx context.Context, state *server.DaemonState, params wire.S
 		return wire.SpawnHeadlessResult{}, err
 	}
 	thinking := types.ThinkingLevel(params.Thinking)
-	if params.Host != nil {
-		if peer != nil {
+	if params.Host != "" {
+		if peer.Set {
 			return wire.SpawnHeadlessResult{}, fmt.Errorf("cannot spawn %s: a host's orchd asks only for a spawn here, never on a third host", key)
 		}
 		params.Model = model
-		return spawnOnHost(ctx, state, *params.Host, params)
+		return spawnOnHost(ctx, state, params.Host, params)
 	}
 	// The host that starts the process builds the launch's policy from its own project; the asking host sends only the read-only request and the role.
 	prepared, err := launch.PrepareLaunch(ctx, state, types.LaunchRequest{
 		Adapter:  adapter,
 		Project:  params.Project,
-		Model:    &model,
+		Model:    orchd.Some(model),
 		Name:     params.Name,
 		ReadOnly: params.ReadOnly,
 		Worker:   params.Role == "worker",
@@ -125,7 +125,7 @@ func SpawnHeadless(ctx context.Context, state *server.DaemonState, params wire.S
 	if err != nil {
 		return wire.SpawnHeadlessResult{}, err
 	}
-	extension, err := shared.SpawnExtension(adapter, &prepared.Extension, settings.Timeouts.AdapterCommandMS, commandrefusal.Die)
+	extension, err := shared.SpawnExtension(adapter, orchd.Some(prepared.Extension), settings.Timeouts.AdapterCommandMS, commandrefusal.Die)
 	if err != nil {
 		return wire.SpawnHeadlessResult{}, err
 	}
@@ -135,67 +135,62 @@ func SpawnHeadless(ctx context.Context, state *server.DaemonState, params wire.S
 	}
 	opts := types.BackendSpawnOpts{
 		Form:     form,
-		Key:      &key,
-		Name:     &params.Name,
+		Key:      orchd.Some(key),
+		Name:     orchd.Some(params.Name),
 		Worktree: params.Worktree,
 		Env:      prepared.Env,
 		OrchDir:  directory,
 		Project:  params.Project,
 		Cwd:      params.Cwd,
 		Prompt:   prompt,
-		Model:    &model,
-		Thinking: &thinking,
+		Model:    orchd.Some(model),
+		Thinking: orchd.Some(thinking),
 		// The quicklist the harness's own picker gets. It is NOT a second gate: the launch model
 		// was ruled on above, and a model outside this list stays launchable.
 		PreferredModels: prepared.PreferredModels,
 		Tools:           prepared.Tools,
 		Workers:         &prepared.Workers,
-		Extension:       &prepared.Extension,
-		Worker:          &prepared.Worker,
-		Lane:            spawnLane(params.Lane),
+		Extension:       orchd.Some(prepared.Extension),
+		Worker:          orchd.Some(prepared.Worker),
+		Lane:            spawnLane(orchd.OfPointer(params.Lane)),
 	}
-	if peer != nil {
+	if peer.Set {
 		if err := admission.AssertHostAdmits(ctx, state.Store.Get(), state.Presence, settings, 1); err != nil {
 			return wire.SpawnHeadlessResult{}, err
 		}
 	}
 	// A form that needs a process orchd holds runs in a held launch; a headless form runs detached.
 	if types.FormStdio(form) != types.StdioKindNone {
-		if peer == nil {
-			opts.Spawner = params.Spawner
+		if !peer.Set {
+			opts.Spawner = orchd.OfPointer(params.Spawner)
 		} else {
-			opts.Origin = &types.AgentOrigin{AskedBy: *peer, Spawner: params.Spawner}
+			opts.Origin = &types.AgentOrigin{AskedBy: peer.Value, Spawner: orchd.OfPointer(params.Spawner)}
 		}
 		return spawnHeldLaunch(ctx, state, adapter, opts, prompt)
 	}
-	if prompt == nil {
+	if !prompt.Set {
 		return wire.SpawnHeadlessResult{}, fmt.Errorf("cannot spawn %s: a headless agent needs its prompt at launch", key)
 	}
-	opts.Spawner = params.Spawner
-	return spawnDetached(ctx, state, adapter, key, opts, *prompt)
+	opts.Spawner = orchd.OfPointer(params.Spawner)
+	return spawnDetached(ctx, state, adapter, key, opts, prompt.Value)
 }
 
-// spawnLane is the lane an agent launches on, or nil for none.
-func spawnLane(lane *string) *types.Lane {
-	if lane == nil {
-		return nil
-	}
-	converted := types.Lane(*lane)
-	return &converted
+// spawnLane is the lane an agent launches on, or absent for none.
+func spawnLane(lane orchd.Optional[string]) orchd.Optional[types.Lane] {
+	return orchd.Maybe(types.Lane(lane.Value), lane.Set)
 }
 
 // spawnForm is the form an agent launches in. A local spawn's plan resolved it already; only a
 // linked host's orchd resolves it here.
-func spawnForm(backends *registry.Registry, params wire.SpawnHeadlessParams, settings types.OrchSettings, adapter types.AgentAdapter, peer *orchd.HostId) (types.FormId, error) {
-	if peer != nil {
+func spawnForm(backends *registry.Registry, params wire.SpawnHeadlessParams, settings types.OrchSettings, adapter types.AgentAdapter, peer orchd.Optional[orchd.HostId]) (types.FormId, error) {
+	if peer.Set {
 		held, err := heldBackend(backends)
 		if err != nil {
 			return "", err
 		}
-		var requested *types.FormId
+		requested := orchd.Optional[types.FormId]{}
 		if params.Form != nil {
-			form := types.FormId(*params.Form)
-			requested = &form
+			requested = orchd.Some(types.FormId(*params.Form))
 		}
 		selected, err := spawn.SelectSpawnForm(requested, settings.Defaults.Forms, adapter, held, held)
 		if err != nil {
@@ -211,20 +206,20 @@ func spawnForm(backends *registry.Registry, params wire.SpawnHeadlessParams, set
 
 // firstPrompt is the first prompt, its header composed here, where the agent runs, with its
 // project's rules.
-func firstPrompt(ctx context.Context, state *server.DaemonState, params wire.SpawnHeadlessParams, extension types.ExtensionRole) (*string, error) {
+func firstPrompt(ctx context.Context, state *server.DaemonState, params wire.SpawnHeadlessParams, extension types.ExtensionRole) (orchd.Optional[string], error) {
 	if params.Prompt == nil || params.Worker == nil {
-		return params.Prompt, nil
+		return orchd.OfPointer(params.Prompt), nil
 	}
-	project, err := state.Services.SettingsFor(&params.Project)
+	project, err := state.Services.SettingsFor(orchd.Some(params.Project))
 	if err != nil {
-		return nil, err
+		return orchd.Optional[string]{}, err
 	}
 	header := types.WorkerHeaderContext{ReadOnly: params.ReadOnly}
 	text, err := server.WorkerText(os.Getenv, ctx, state, params.Key, project, *params.Prompt, *params.Worker, header, &extension)
 	if err != nil {
-		return nil, err
+		return orchd.Optional[string]{}, err
 	}
-	return &text, nil
+	return orchd.Some(text), nil
 }
 
 // spawnDetached launches a headless agent, detached. It takes its prompt at launch, not as a
@@ -259,12 +254,12 @@ func spawnDetached(ctx context.Context, state *server.DaemonState, adapter types
 // spawnHeldLaunch starts an agent in a form orchd holds: the form's session driver on pipes for
 // one whose session is orchd's; a PTY for a terminal form, its terminal program attached to a
 // session orchd holds when the harness's terminal program is a client of a server orchd drives.
-func spawnHeldLaunch(ctx context.Context, state *server.DaemonState, adapter types.AgentAdapter, opts types.BackendSpawnOpts, firstPrompt *string) (wire.SpawnHeadlessResult, error) {
+func spawnHeldLaunch(ctx context.Context, state *server.DaemonState, adapter types.AgentAdapter, opts types.BackendSpawnOpts, firstPrompt orchd.Optional[string]) (wire.SpawnHeadlessResult, error) {
 	form := opts.Form
-	if opts.Key == nil {
+	if !opts.Key.Set {
 		return wire.SpawnHeadlessResult{}, errors.New("cannot spawn: the launch names no key")
 	}
-	key := *opts.Key
+	key := opts.Key.Value
 	attach := server.TerminalAttach(adapter)
 	var launched backends.LaunchedAgent
 	var err error
@@ -281,9 +276,9 @@ func spawnHeldLaunch(ctx context.Context, state *server.DaemonState, adapter typ
 	}
 	result := wire.SpawnHeadlessResult{Handle: launched.Handle, Process: launched.Process}
 	// A spawn with no work idles until its first dispatch.
-	if firstPrompt != nil {
+	if firstPrompt.Set {
 		id := util.RandomUUID()
-		message := types.OutboxMessageInput{ID: id, Target: key, Payload: types.DispatchPayload{Text: *firstPrompt}, CreatedAt: types.Millis(state.Clock())}
+		message := types.OutboxMessageInput{ID: id, Target: key, Payload: types.DispatchPayload{Text: firstPrompt.Value}, CreatedAt: types.Millis(state.Clock())}
 		if err := state.Store.Get().InsertOutboxMessage(ctx, message); err != nil {
 			return wire.SpawnHeadlessResult{}, err
 		}
@@ -303,7 +298,7 @@ func spawnOnHost(ctx context.Context, state *server.DaemonState, hostName string
 	if params.Worktree != nil {
 		return wire.SpawnHeadlessResult{}, fmt.Errorf("a worktree on %s is not made yet; spawn there without --worktree", hostName)
 	}
-	if params.Cwd == nil {
+	if params.Cwd == "" {
 		return wire.SpawnHeadlessResult{}, fmt.Errorf("a spawn on %s must name the directory there to run in", hostName)
 	}
 	hostLink, err := state.Hosts.Link(hostName)
@@ -318,7 +313,7 @@ func spawnOnHost(ctx context.Context, state *server.DaemonState, hostName string
 	// The agent's project is on that host's disk: the directory there it runs in.
 	forwarded := wire.SpawnHeadlessParams{
 		Key: params.Key, Name: params.Name, Spawner: params.Spawner, Adapter: params.Adapter, Model: params.Model,
-		Thinking: params.Thinking, Prompt: params.Prompt, Worker: params.Worker, Cwd: params.Cwd, Project: *params.Cwd,
+		Thinking: params.Thinking, Prompt: params.Prompt, Worker: params.Worker, Cwd: params.Cwd, Project: params.Cwd,
 		ReadOnly: params.ReadOnly, Role: params.Role, Lane: params.Lane, Form: params.Form,
 	}
 	launched, err := link.Deliver(ctx, hostLink, wire.SpawnHeadlessCall(forwarded), 0)
@@ -327,9 +322,9 @@ func spawnOnHost(ctx context.Context, state *server.DaemonState, hostName string
 	}
 	thinking := types.ThinkingLevel(params.Thinking)
 	_, err = registration.RegisterHostedAgent(ctx, state.Store.Get(), types.HostedSpawnRegistration{
-		Form: types.FormId(launched.Form), Key: params.Key, HarnessID: params.Adapter, Cwd: *params.Cwd, Project: params.Cwd,
-		Name: params.Name, Model: params.Model, Thinking: &thinking, Spawner: params.Spawner, Host: greeting.Host,
-		Now: new(types.Millis(state.Clock())),
+		Form: types.FormId(launched.Form), Key: params.Key, HarnessID: params.Adapter, Cwd: params.Cwd, Project: params.Cwd,
+		Name: params.Name, Model: params.Model, Thinking: orchd.Some(thinking), Spawner: orchd.OfPointer(params.Spawner), Host: greeting.Host,
+		Now: orchd.Some(types.Millis(state.Clock())),
 	})
 	if err != nil {
 		return wire.SpawnHeadlessResult{}, err
@@ -338,7 +333,7 @@ func spawnOnHost(ctx context.Context, state *server.DaemonState, hostName string
 	return launched, nil
 }
 
-func governLifecycle(ctx context.Context, state *server.DaemonState, target string, caller *orchd.Caller, actor, actorSpace *string, operator, steal, crossSpace *bool) error {
+func governLifecycle(ctx context.Context, state *server.DaemonState, target string, caller *orchd.Caller, actor, actorSpace string, operator, steal, crossSpace *bool) error {
 	return GovernWrite(ctx, state, target, writeGovernance(caller, actor, actorSpace, operator, steal, crossSpace), state.Services.Logger)
 }
 
@@ -355,7 +350,7 @@ func SetModel(ctx context.Context, state *server.DaemonState, params wire.SetMod
 			return applyModel(ctx, state, agent, model)
 		},
 		There: func(ctx context.Context, hostLink *link.HostLink, _ types.LinkedHost) (wire.SetModelResult, error) {
-			drive, err := orchd.NewPeerDriveModel(orchd.PeerDriveModel{Action: orchd.PeerDriveModelActionModel, Actor: params.Actor, Key: target, Model: model})
+			drive, err := orchd.NewPeerDriveModel(orchd.PeerDriveModel{Action: orchd.PeerDriveModelActionModel, Actor: orchd.NonEmpty(params.Actor), Key: target, Model: model})
 			if err != nil {
 				return wire.SetModelResult{}, err
 			}
@@ -426,9 +421,9 @@ func closeAgent(ctx context.Context, state *server.DaemonState, params wire.Agen
 	if entry != nil && entry.Status != nil && orchd.AgentState(entry.Status.State).Valid() {
 		oldState = agentstate.ParseAgentState(entry.Status.State)
 	}
-	var closedBy *string
-	if params.Actor != nil {
-		actorView, err := db.AgentView(ctx, *params.Actor)
+	var closedBy string
+	if params.Actor != "" {
+		actorView, err := db.AgentView(ctx, params.Actor)
 		if err != nil {
 			return err
 		}
@@ -444,7 +439,7 @@ func closeAgent(ctx context.Context, state *server.DaemonState, params wire.Agen
 	notification, err := orchd.NewNotifyEventClosed(orchd.NotifyEventClosed{
 		Key:      key,
 		Host:     view.Environment.Host,
-		Space:    view.Environment.Space,
+		Space:    orchd.OfPointer(view.Environment.Space).Value,
 		Agent:    &agent,
 		Name:     orchd.PatchSet(view.Name),
 		Tab:      nil,
@@ -473,7 +468,7 @@ func ClearSession(ctx context.Context, state *server.DaemonState, params wire.Cl
 			return clearHere(ctx, state, agent)
 		},
 		There: func(ctx context.Context, hostLink *link.HostLink, _ types.LinkedHost) (wire.ClearSessionResult, error) {
-			drive, err := orchd.NewPeerDriveClear(orchd.PeerDriveClear{Action: orchd.PeerDriveClearActionClear, Actor: params.Actor, Key: target})
+			drive, err := orchd.NewPeerDriveClear(orchd.PeerDriveClear{Action: orchd.PeerDriveClearActionClear, Actor: orchd.NonEmpty(params.Actor), Key: target})
 			if err != nil {
 				return wire.ClearSessionResult{}, err
 			}
@@ -584,7 +579,7 @@ func Reclaim(ctx context.Context, db *store.Store, params wire.ReclaimParams, no
 			return wire.ReclaimResult{}, err
 		}
 		thinking := string(relaunch.Thinking)
-		if err := db.SetTuning(ctx, params.Target, at, types.TuningValues{Model: relaunch.Model, Thinking: &thinking}); err != nil {
+		if err := db.SetTuning(ctx, params.Target, at, types.TuningValues{Model: relaunch.Model, Thinking: orchd.Some(thinking)}); err != nil {
 			return wire.ReclaimResult{}, err
 		}
 	}
@@ -671,10 +666,10 @@ func AwaitAnswer(ctx context.Context, db *store.Store, params wire.AwaitAnswerPa
 		if row == nil || row.AgentID != params.AgentId {
 			return false, fmt.Errorf("question %s is not a question of %s", params.QuestionId, params.AgentId)
 		}
-		if row.AnsweredAt == nil {
+		if !row.AnsweredAt.Set {
 			return false, nil
 		}
-		if row.Answer == nil {
+		if !row.Answer.Set {
 			last, err = orchd.NewAwaitAnswerResultDropped(orchd.AwaitAnswerResultDropped{State: orchd.Dropped})
 			return true, err
 		}
@@ -684,13 +679,13 @@ func AwaitAnswer(ctx context.Context, db *store.Store, params wire.AwaitAnswerPa
 		}
 		var optionID *string
 		for _, option := range options {
-			if option.Label == *row.Answer {
+			if option.Label == row.Answer.Value {
 				id := option.Id
 				optionID = &id
 				break
 			}
 		}
-		last, err = orchd.NewAwaitAnswerResultAnswered(orchd.AwaitAnswerResultAnswered{State: orchd.Answered, Answer: *row.Answer, OptionId: optionID})
+		last, err = orchd.NewAwaitAnswerResultAnswered(orchd.AwaitAnswerResultAnswered{State: orchd.Answered, Answer: row.Answer.Value, OptionId: optionID})
 		return true, err
 	})
 	if err != nil {
@@ -747,7 +742,7 @@ func questionView(ctx context.Context, db *store.Store, row store.PendingQuestio
 		Key:        row.AgentID,
 		Name:       name,
 		Host:       host,
-		Space:      space,
+		Space:      orchd.OfPointer(space),
 		Question:   row.Question,
 		Options:    row.Options,
 		AskedAt:    float64(row.AskedAt),

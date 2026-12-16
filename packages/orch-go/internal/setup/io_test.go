@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/tui"
 )
 
@@ -15,8 +16,8 @@ func TestCheckedValuesDefaultsOmittedOptionsToChecked(t *testing.T) {
 	unchecked := false
 	options := []PromptOption{
 		{Value: "omitted"},
-		{Value: "false", Checked: &unchecked},
-		{Value: "true", Checked: &checked},
+		{Value: "false", Checked: orchd.Some(unchecked)},
+		{Value: "true", Checked: orchd.Some(checked)},
 	}
 	got := checkedValues(options)
 	if len(got) != 2 || got[0] != "omitted" || got[1] != "true" {

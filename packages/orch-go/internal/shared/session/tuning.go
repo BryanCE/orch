@@ -10,8 +10,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// RequestedModel returns the model this command named, or nil when the caller named none.
-func RequestedModel(flags types.AgentFlags) *string {
+// RequestedModel returns the model this command named, or "" when the caller named none.
+func RequestedModel(flags types.AgentFlags) orchd.Optional[string] {
 	return flags.ModelFlag
 }
 
@@ -21,7 +21,7 @@ func ResolveTuningOrDie(flags types.AgentFlags, settings types.OrchSettings, har
 	for id, model := range settings.Defaults.Models {
 		models[string(id)] = model
 	}
-	request := policy.TuningRequest{Model: flags.ModelFlag, Thinking: flags.ThinkingFlag, Pinned: pinned, Harness: harness, Settings: policy.TuningSettingsContainer{Defaults: policy.TuningDefaults{Models: models, Thinking: orchd.ThinkingLevel(settings.Defaults.Thinking), ThinkingByHarness: map[string]string{}}}}
+	request := policy.TuningRequest{Model: flags.ModelFlag.Value, Thinking: flags.ThinkingFlag.Value, Pinned: pinned, Harness: harness, Settings: policy.TuningSettingsContainer{Defaults: policy.TuningDefaults{Models: models, Thinking: orchd.ThinkingLevel(settings.Defaults.Thinking), ThinkingByHarness: map[string]string{}}}}
 	for id, level := range settings.Defaults.ThinkingByHarness {
 		request.Settings.Defaults.ThinkingByHarness[string(id)] = string(level)
 	}

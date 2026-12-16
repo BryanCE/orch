@@ -36,9 +36,9 @@ func Print(text string) { _, _ = io.WriteString(Stdout, text) }
 func usageError(invocation cli.Invocation, reason ...string) error {
 	if len(reason) > 0 {
 		text := reason[0]
-		return cli.UsageErrorFor(invocation.Command, invocation.Path, &text)
+		return cli.UsageErrorFor(invocation.Command, invocation.Path, text)
 	}
-	return cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
+	return cli.UsageErrorFor(invocation.Command, invocation.Path, "")
 }
 
 // FetchDaemonStatus asks orchd for its status, waiting at most timeoutMs.
@@ -72,7 +72,7 @@ func GovernanceFlags(flags cli.ParsedFlags) types.WriteGovernance {
 	if flags.Has("--steal") {
 		gov.Steal = true
 	}
-	if flags.Value("--space") != nil {
+	if space, _ := flags.Value("--space"); space != "" {
 		gov.CrossSpace = true
 	}
 	return gov
@@ -347,8 +347,8 @@ func statusDaemon(ctx context.Context, orchDir types.OrchDir, jsonOut bool, time
 		return nil
 	}
 	tcp := ""
-	if status.TcpEndpoint != nil && *status.TcpEndpoint != "" {
-		tcp = ", " + *status.TcpEndpoint
+	if status.TcpEndpoint != "" {
+		tcp = ", " + status.TcpEndpoint
 	}
 	Print(fmt.Sprintf("running (pid %v, uptime %vs, hash %v, %v%s, %v held)\n", status.Pid, status.UptimeSec, status.CodeHash, status.Socket, tcp, status.Held))
 	return nil

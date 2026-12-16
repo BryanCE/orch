@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -69,7 +70,7 @@ func TestBindingAndServerProbes(t *testing.T) {
 	if err != nil || results[0].Detail != "bind found at /usr/bin/bind; not answering: offline" {
 		t.Fatalf("result %#v, err %v", results, err)
 	}
-	server := &fakeServerProbe{identity: bindingIdentity{Name: stringPointer("agent"), Version: stringPointer("1")}}
+	server := &fakeServerProbe{identity: bindingIdentity{Name: orchd.Some("agent"), Version: orchd.Some("1")}}
 	open := types.SessionOpenContext{Settings: func() types.GlobalSettings { return types.GlobalSettings{} }}
 	got := checkServerAnswers(context.Background(), []doctorAdapter{{ID: "h", Server: server}}, open)
 	want := []types.CheckResult{{ID: "server-h", Label: "h server", Status: types.CheckStatusOk, Detail: "agent 1 serves its API to orchd"}}
@@ -82,8 +83,6 @@ func TestBindingAndServerProbes(t *testing.T) {
 		t.Fatalf("server failure %#v", got)
 	}
 }
-func stringPointer(value string) *string { return &value }
-
 func TestBinaryAndInstallPathHelpers(t *testing.T) {
 	dir := t.TempDir()
 	executable := filepath.Join(dir, "tool")

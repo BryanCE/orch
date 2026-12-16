@@ -191,7 +191,7 @@ func TestEntityFromBackendTargetJoinsThePaneToItsAgent(t *testing.T) {
 		presence:     map[string]orchd.PresenceEntry{"a1": entry},
 		presenceByID: map[string]orchd.PresenceEntry{"a1": entry},
 	}
-	target := types.BackendTarget[types.BackendHandle]{Handle: types.PlacedHandle("%5"), GroupLabel: inventoryText("tab"), Agent: inventoryText("claude"), Focused: true}
+	target := types.BackendTarget[types.BackendHandle]{Handle: types.PlacedHandle("%5"), GroupLabel: orchd.Some("tab"), Agent: orchd.Some("claude"), Focused: true}
 	used := map[string]struct{}{}
 	byHandle := handlesByKey(f, fakeRegistered{unexpectedBackend: unexpectedBackend{t: t}, id: "tmux"})
 	if byHandle["%5"] != shared.AddressOf(view, f.presenceByID) {

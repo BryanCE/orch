@@ -30,11 +30,10 @@ type LocalSpawnAgentPlan struct {
 }
 
 // SelectBackend returns the plexer a launch names, else the configured one, else the first that can take an agent.
-func SelectBackend(backends *registry.Registry, explicit *string, settings types.OrchSettings) (types.Backend[types.BackendHandle], error) {
-	var configured *string
+func SelectBackend(backends *registry.Registry, explicit string, settings types.OrchSettings) (types.Backend[types.BackendHandle], error) {
+	var configured orchd.Optional[string]
 	if settings.Defaults.Backend != nil {
-		value := string(*settings.Defaults.Backend)
-		configured = &value
+		configured = orchd.Some(string(*settings.Defaults.Backend))
 	}
 	backend, err := backends.ResolveBackend(context.Background(), registry.ResolveBackendOptions{Explicit: explicit, Configured: configured})
 	if err != nil {
@@ -50,19 +49,19 @@ type selectedForm struct {
 }
 
 // SelectSpawnForm matches an agent's selected form to the stdio a backend offers.
-func SelectSpawnForm(requested *types.FormId, defaults map[types.AdapterId]types.FormId, adapter types.AgentAdapter, backend, held types.Backend[types.BackendHandle]) (selectedForm, error) {
-	var selected *types.FormId
+func SelectSpawnForm(requested orchd.Optional[types.FormId], defaults map[types.AdapterId]types.FormId, adapter types.AgentAdapter, backend, held types.Backend[types.BackendHandle]) (selectedForm, error) {
+	var selected orchd.Optional[types.FormId]
 	switch {
-	case requested != nil:
+	case requested.Set:
 		selected = requested
 	default:
 		if form, ok := defaults[adapter.Id]; ok {
-			selected = &form
-		} else if adapter.PreferredForm != nil {
+			selected = orchd.Some(form)
+		} else if adapter.PreferredForm.Set {
 			selected = adapter.PreferredForm
 		}
 	}
-	if selected == nil {
+	if !selected.Set {
 		form := types.NativeForm(backend.Offers())
 		if form == nil {
 			return selectedForm{}, refusal.NewSpawnRefusalError("no backend here runs a native form")
@@ -75,16 +74,16 @@ func SelectSpawnForm(requested *types.FormId, defaults map[types.AdapterId]types
 		types.FormIdAcp:     adapter.Acp != nil,
 		types.FormIdServer:  adapter.Server != nil,
 	}
-	if !supported[*selected] {
-		return selectedForm{}, refusal.NewSpawnRefusalError("harness " + string(adapter.Id) + " has no " + string(*selected) + " form")
+	if !supported[selected.Value] {
+		return selectedForm{}, refusal.NewSpawnRefusalError("harness " + string(adapter.Id) + " has no " + string(selected.Value) + " form")
 	}
-	if types.OffersForm(backend.Offers(), *selected) {
-		return selectedForm{Form: *selected, Backend: backend}, nil
+	if types.OffersForm(backend.Offers(), selected.Value) {
+		return selectedForm{Form: selected.Value, Backend: backend}, nil
 	}
-	if types.OffersForm(held.Offers(), *selected) {
-		return selectedForm{Form: *selected, Backend: held}, nil
+	if types.OffersForm(held.Offers(), selected.Value) {
+		return selectedForm{Form: selected.Value, Backend: held}, nil
 	}
-	return selectedForm{}, refusal.NewSpawnRefusalError("no backend here runs the " + string(*selected) + " form")
+	return selectedForm{}, refusal.NewSpawnRefusalError("no backend here runs the " + string(selected.Value) + " form")
 }
 
 // plexerRequested is the plexer a spawn asks for, and whether the human chose it.
@@ -97,8 +96,8 @@ type plexerRequested struct {
 // reading both spawn paths share.
 func PlexerRequest(backends *registry.Registry, params wire.SpawnParams, settings types.OrchSettings) (plexerRequested, error) {
 	var backend types.Backend[types.BackendHandle]
-	if params.Host == nil {
-		selected, err := SelectBackend(backends, params.Plexer, settings)
+	if !params.Host.Set {
+		selected, err := SelectBackend(backends, params.Plexer.Value, settings)
 		if err != nil {
 			return plexerRequested{}, err
 		}
@@ -113,16 +112,16 @@ func PlexerRequest(backends *registry.Registry, params wire.SpawnParams, setting
 			return plexerRequested{}, err
 		}
 	}
-	return plexerRequested{Backend: backend, BackendChosen: params.Plexer != nil || settings.Defaults.Backend != nil}, nil
+	return plexerRequested{Backend: backend, BackendChosen: params.Plexer.Set || settings.Defaults.Backend != nil}, nil
 }
 
 // LocalAgentPlan returns the local plan of one agent. Its form was resolved here, so a far agent's
 // plan is refused.
 func LocalAgentPlan(plan SpawnAgentPlan) (LocalSpawnAgentPlan, error) {
-	if plan.Form == nil {
+	if !plan.Form.Set {
 		return LocalSpawnAgentPlan{}, refusal.NewSpawnRefusalError("agent " + plan.Name + " has no form resolved here")
 	}
-	return LocalSpawnAgentPlan{SpawnAgentPlan: plan, Form: *plan.Form}, nil
+	return LocalSpawnAgentPlan{SpawnAgentPlan: plan, Form: plan.Form.Value}, nil
 }
 
 // WorktreeIntentOf returns a worktree the launch asked for, with orchd's worktree settings.
@@ -146,18 +145,17 @@ func PlanSpawn(backends *registry.Registry, params wire.SpawnParams, settings ty
 	}
 	agents := make([]SpawnAgentPlan, 0, len(params.Agents))
 	for _, agent := range params.Agents {
-		var requestedForm *types.FormId
-		if params.Form != nil {
-			form := types.FormId(*params.Form)
-			requestedForm = &form
+		var requestedForm orchd.Optional[types.FormId]
+		if params.Form.Set {
+			requestedForm = orchd.Some(types.FormId(params.Form.Value))
 		}
 		plan := SpawnAgentPlan{
 			RequestedForm: requestedForm, Name: agent.Name, Adapter: types.AdapterId(agent.Harness), Model: agent.Model,
 			Thinking: types.ThinkingLevel(agent.Thinking), Prompt: agent.Prompt, Backend: backend, ReadOnly: agent.ReadOnly,
 		}
 		// A far agent's launch is built on its host, which refuses what it cannot run.
-		if params.Host != nil {
-			plan.Form = nil
+		if params.Host.Set {
+			plan.Form = orchd.Optional[orchd.FormId]{}
 			agents = append(agents, plan)
 			continue
 		}
@@ -182,7 +180,7 @@ func PlanSpawn(backends *registry.Registry, params wire.SpawnParams, settings ty
 			return SpawnSettings{}, err
 		}
 		form := selected.Form
-		plan.Form = &form
+		plan.Form = orchd.Some(form)
 		plan.Backend = selected.Backend
 		agents = append(agents, plan)
 	}
@@ -191,15 +189,14 @@ func PlanSpawn(backends *registry.Registry, params wire.SpawnParams, settings ty
 	}
 	var host *types.SpawnHost
 	var worktree *worktrees.WorktreeIntent
-	if params.Host != nil {
-		host = &types.SpawnHost{Name: *params.Host}
+	if params.Host.Set {
+		host = &types.SpawnHost{Name: params.Host.Value}
 	} else {
 		worktree = WorktreeIntentOf(params.Worktree, settings)
 	}
-	var lane *types.Lane
-	if params.Lane != nil {
-		value := types.Lane(*params.Lane)
-		lane = &value
+	var lane orchd.Optional[types.Lane]
+	if params.Lane.Set {
+		lane = orchd.Some(types.Lane(params.Lane.Value))
 	}
 	return SpawnSettings{
 		Backend:       string(backend.ID()),

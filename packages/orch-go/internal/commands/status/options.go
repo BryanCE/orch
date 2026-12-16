@@ -16,40 +16,40 @@ import (
 )
 
 // FormatSpace shows a space as its name and id, or whichever it has, or a dash.
-func FormatSpace(id *string, name *string) string {
-	if id == nil || *id == "" {
+func FormatSpace(id orchd.Optional[string], name orchd.Optional[string]) string {
+	if id.Value == "" {
 		return "-"
 	}
-	if name != nil && *name != "" && *name != *id {
-		return fmt.Sprintf("%s (%s)", *name, *id)
+	if name.Value != "" && name.Value != id.Value {
+		return fmt.Sprintf("%s (%s)", name.Value, id.Value)
 	}
-	if name != nil {
-		return *name
+	if name.Set {
+		return name.Value
 	}
-	return *id
+	return id.Value
 }
 
 // DisplaySpace shows a space by the name the settings give its id.
-func DisplaySpace(id *string, resolver map[string]string) string {
+func DisplaySpace(id orchd.Optional[string], resolver map[string]string) string {
 	return FormatSpace(id, shared.SpaceName(id, resolver))
 }
 
 // CallerScope is who is asking, and how far they may see.
 type CallerScope struct {
 	// ID is the caller's agent id, or nil for an operator without an agent row.
-	ID *string
+	ID orchd.Optional[string]
 	// Ceiling is the space a session or agent caller may never see past.
-	Ceiling *string
+	Ceiling orchd.Optional[string]
 	Kind    types.CallerKind
 }
 
 // callerScopeOf is the scope a caller's self gives it.
 func callerScopeOf(self commands.CallerSelf) CallerScope {
-	var ceiling *string
+	var ceiling orchd.Optional[string]
 	if string(self.Kind) != "operator" && self.Id != nil {
-		ceiling = self.Space
+		ceiling = orchd.OfPointer(self.Space)
 	}
-	return CallerScope{ID: self.Id, Ceiling: ceiling, Kind: self.Kind}
+	return CallerScope{ID: orchd.OfPointer(self.Id), Ceiling: ceiling, Kind: self.Kind}
 }
 
 // fleetScope is which rows of the fleet a caller asked for.
@@ -60,8 +60,8 @@ type fleetScope struct {
 	// Hide is `--hide`: the states whose rows are dropped.
 	Hide map[string]struct{}
 	// AgentKey is the row key `--agent` resolved to; nil means the fleet.
-	AgentKey *string
-	Space    *string
+	AgentKey orchd.Optional[string]
+	Space    orchd.Optional[string]
 	Caller   *CallerScope
 }
 
@@ -78,13 +78,14 @@ func keepsState(row orchd.StatusRow, only map[string]struct{}, hide map[string]s
 }
 
 func matchesRequestedRow(row orchd.StatusRow, opts fleetScope) bool {
-	spaceMatches := opts.Space == nil || (row.SpaceId.Ptr() != nil && *row.SpaceId.Ptr() == *opts.Space)
-	return spaceMatches && (opts.AgentKey == nil || row.Key == *opts.AgentKey)
+	spaceMatches := !opts.Space.Set || (row.SpaceId.Ptr() != nil && *row.SpaceId.Ptr() == opts.Space.Value)
+	return spaceMatches && (!opts.AgentKey.Set || row.Key == opts.AgentKey.Value)
 }
 
 func belongsToCallerFleet(row orchd.StatusRow, opts fleetScope, caller CallerScope) bool {
+	space, _ := row.SpaceId.Value()
 	return (opts.All || row.Managed) &&
-		shared.WithinSpaceCeiling(row.SpaceId.Ptr(), caller.Ceiling) &&
+		shared.WithinSpaceCeiling(space, caller.Ceiling) &&
 		(opts.All || row.Owned)
 }
 
@@ -93,11 +94,11 @@ func isCurrentFleetRow(row orchd.StatusRow, opts fleetScope, caller CallerScope)
 	// `orch result` and `orch tail` still read it, and keeping every dead one
 	// that ever recorded a line buried ten working agents under thirty corpses.
 	// Naming one agent in `--agent` is how you ask for it back.
-	return opts.AgentKey != nil || isCaller(row, caller.ID) || (row.Alive && !row.Exited)
+	return opts.AgentKey.Set || isCaller(row, caller.ID) || (row.Alive && !row.Exited)
 }
 
-func isCaller(row orchd.StatusRow, callerID *string) bool {
-	return callerID != nil && row.Key == *callerID
+func isCaller(row orchd.StatusRow, callerID orchd.Optional[string]) bool {
+	return callerID == orchd.Some(row.Key)
 }
 
 func keepsFleetRow(row orchd.StatusRow, opts fleetScope, caller CallerScope) bool {
@@ -126,7 +127,7 @@ func ScopeFleetRows(rows []orchd.StatusRow, opts fleetScope) []orchd.StatusRow {
 }
 
 // OwnsLiveWorker is whether the caller holds a live agent other than itself.
-func OwnsLiveWorker(rows []orchd.StatusRow, callerID *string) bool {
+func OwnsLiveWorker(rows []orchd.StatusRow, callerID orchd.Optional[string]) bool {
 	for _, row := range rows {
 		if row.Owned && !isCaller(row, callerID) && row.Alive && !row.Exited {
 			return true
@@ -136,7 +137,7 @@ func OwnsLiveWorker(rows []orchd.StatusRow, callerID *string) bool {
 }
 
 // CallerNameLabel marks the caller's own row.
-func CallerNameLabel(name string, row orchd.StatusRow, callerID *string, ownsOthers bool) string {
+func CallerNameLabel(name string, row orchd.StatusRow, callerID orchd.Optional[string], ownsOthers bool) string {
 	if !isCaller(row, callerID) {
 		return name
 	}
@@ -211,12 +212,12 @@ func FormatNoRowsMessage(info noRowsInfo) string {
 
 // ReadNameList is `--hide=a,b`: the trimmed names in the list, lower-cased; nil when the flag is absent.
 // A list that names nothing selects nothing, so it is a typo and refused.
-func ReadNameList(invocation cli.CommandAt, flag string, list *string) ([]string, error) {
-	if list == nil {
+func ReadNameList(invocation cli.CommandAt, flag string, list orchd.Optional[string]) ([]string, error) {
+	if !list.Set {
 		return nil, nil
 	}
 	names := []string{}
-	for _, name := range strings.Split(*list, ",") {
+	for _, name := range strings.Split(list.Value, ",") {
 		name = strings.ToLower(js.Trim(name))
 		if len(name) > 0 {
 			names = append(names, name)
@@ -224,7 +225,7 @@ func ReadNameList(invocation cli.CommandAt, flag string, list *string) ([]string
 	}
 	if len(names) == 0 {
 		reason := flag + " names nothing"
-		return nil, cli.UsageErrorFor(invocation.Command, invocation.Path, &reason)
+		return nil, cli.UsageErrorFor(invocation.Command, invocation.Path, reason)
 	}
 	return names, nil
 }
@@ -294,16 +295,16 @@ func statusHide(names []string) StatusHide {
 }
 
 // readAgentTarget is `--agent=<target>`: one agent to show, whatever its state. orchd resolves it.
-func readAgentTarget(invocation cli.CommandAt, given *string) (*string, error) {
-	if given == nil {
-		return nil, nil
+func readAgentTarget(invocation cli.CommandAt, given orchd.Optional[string]) (orchd.Optional[string], error) {
+	if !given.Set {
+		return orchd.Optional[string]{}, nil
 	}
-	target := js.Trim(*given)
+	target := js.Trim(given.Value)
 	if len(target) == 0 {
 		reason := "--agent needs a target, e.g. --agent=ctx-edges"
-		return nil, cli.UsageErrorFor(invocation.Command, invocation.Path, &reason)
+		return orchd.Optional[string]{}, cli.UsageErrorFor(invocation.Command, invocation.Path, reason)
 	}
-	return &target, nil
+	return orchd.Some(target), nil
 }
 
 // statusOptions are the flags of one `status` call.
@@ -316,11 +317,11 @@ type statusOptions struct {
 	Only map[string]struct{}
 	// Hide is the columns and states `--hide` removes; both empty by default.
 	Hide StatusHide
-	// Agent is the target named with `--agent`, still unresolved; nil means the fleet.
-	Agent    *string
+	// Agent is the target named with `--agent`, still unresolved; unset means the fleet.
+	Agent    orchd.Optional[string]
 	Live     bool
 	Capacity bool
-	Space    *string
+	Space    orchd.Optional[string]
 }
 
 // ParseStatusOptions reads the flags of one `status` call.
@@ -330,15 +331,15 @@ func ParseStatusOptions(args []string) (statusOptions, error) {
 		return statusOptions{}, err
 	}
 	at := cli.CommandAt{Command: invocation.Command, Path: invocation.Path}
-	agent, err := readAgentTarget(at, flags.Value("--agent"))
+	agent, err := readAgentTarget(at, orchd.Maybe(flags.Value("--agent")))
 	if err != nil {
 		return statusOptions{}, err
 	}
-	only, err := ReadNameList(at, "--only", flags.Value("--only"))
+	only, err := ReadNameList(at, "--only", orchd.Maybe(flags.Value("--only")))
 	if err != nil {
 		return statusOptions{}, err
 	}
-	hidden, err := ReadNameList(at, "--hide", flags.Value("--hide"))
+	hidden, err := ReadNameList(at, "--hide", orchd.Maybe(flags.Value("--hide")))
 	if err != nil {
 		return statusOptions{}, err
 	}
@@ -350,7 +351,7 @@ func ParseStatusOptions(args []string) (statusOptions, error) {
 		Agent:    agent,
 		Live:     flags.Has("--live"),
 		Capacity: flags.Has("--capacity"),
-		Space:    flags.Value("--space"),
+		Space:    orchd.Maybe(flags.Value("--space")),
 	}
 	if only != nil {
 		options.Only = map[string]struct{}{}

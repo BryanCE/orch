@@ -8,13 +8,13 @@ import (
 
 // CommandLockRow is one held command pattern.
 type CommandLockRow struct {
-	Pattern    string  `json:"pattern"`
-	HostID     string  `json:"hostId"`
-	Pid        int64   `json:"pid"`
-	StartToken *string `json:"startToken"`
-	AgentID    *string `json:"agentId"`
-	Command    string  `json:"command"`
-	AcquiredAt int64   `json:"acquiredAt"`
+	Pattern    string                 `json:"pattern"`
+	HostID     string                 `json:"hostId"`
+	Pid        int64                  `json:"pid"`
+	StartToken orchd.Optional[string] `json:"startToken"`
+	AgentID    orchd.Optional[string] `json:"agentId"`
+	Command    string                 `json:"command"`
+	AcquiredAt int64                  `json:"acquiredAt"`
 }
 
 // SelectCommandLocks returns held rows for these patterns, whoever holds them.
@@ -39,7 +39,7 @@ func (s *Store) selectCommandLockRows(ctx context.Context, query statement) ([]C
 	}
 	result := []CommandLockRow{}
 	for _, row := range rows {
-		result = append(result, CommandLockRow{Pattern: row.Pattern, HostID: row.HostID, Pid: row.Pid, StartToken: row.StartToken, AgentID: row.AgentID, Command: row.Command, AcquiredAt: row.AcquiredAt})
+		result = append(result, CommandLockRow{Pattern: row.Pattern, HostID: row.HostID, Pid: row.Pid, StartToken: orchd.OfPointer(row.StartToken), AgentID: orchd.OfPointer(row.AgentID), Command: row.Command, AcquiredAt: row.AcquiredAt})
 	}
 	return result, nil
 }
@@ -54,7 +54,7 @@ func (s *Store) TakeCommandLocks(ctx context.Context, held []CommandLockRow, sta
 			}
 		}
 		for _, row := range held {
-			if _, err := s.db.Exec(ctx, stmt("INSERT INTO command_locks (pattern, host_id, pid, start_token, agent_id, command, acquired_at) VALUES (?, ?, ?, ?, ?, ?, ?)", row.Pattern, row.HostID, row.Pid, row.StartToken, row.AgentID, row.Command, row.AcquiredAt)); err != nil {
+			if _, err := s.db.Exec(ctx, stmt("INSERT INTO command_locks (pattern, host_id, pid, start_token, agent_id, command, acquired_at) VALUES (?, ?, ?, ?, ?, ?, ?)", row.Pattern, row.HostID, row.Pid, nullable(row.StartToken), nullable(row.AgentID), row.Command, row.AcquiredAt)); err != nil {
 				return err
 			}
 		}
@@ -87,5 +87,5 @@ func (s *Store) ReleaseCommandLocks(ctx context.Context, process orchd.HostedPro
 
 // LockHolder returns the process instance holding a command-lock row.
 func LockHolder(row CommandLockRow) orchd.HostedProcess {
-	return orchd.HostedProcess{Host: orchd.HostId(row.HostID), Pid: row.Pid, StartToken: row.StartToken}
+	return orchd.HostedProcess{Host: orchd.HostId(row.HostID), Pid: row.Pid, StartToken: row.StartToken.Pointer()}
 }

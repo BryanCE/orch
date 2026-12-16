@@ -24,7 +24,7 @@ func TestSweepExpiredRowsParity(t *testing.T) {
 				t.Logf("Go deleted: %+v", got)
 				parity.Same(t, call, got)
 			case "selectRuns":
-				got, err := state.Store.Get().SelectRuns(ctx, nil, nil)
+				got, err := state.Store.Get().SelectRuns(ctx, "", nil)
 				parity.SameResult(t, call, got, err)
 			case "selectOpenOutboxForTarget":
 				target := parity.Arg[string](t, call, 0)

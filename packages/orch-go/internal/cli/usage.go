@@ -6,22 +6,15 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 )
 
-func ptr[T any](value *T) T {
-	if value == nil {
-		var zero T
-		return zero
-	}
-	return *value
-}
 func commandArgs(spec orchd.CommandSpec) string {
-	if spec.Args != nil {
-		return *spec.Args
+	if spec.Args != "" {
+		return spec.Args
 	}
-	if spec.Subcommands == nil {
+	if len(spec.Subcommands) == 0 {
 		return ""
 	}
-	names := make([]string, len(*spec.Subcommands))
-	for i, child := range *spec.Subcommands {
+	names := make([]string, len(spec.Subcommands))
+	for i, child := range spec.Subcommands {
 		names[i] = child.Name
 	}
 	return "<" + strings.Join(names, "|") + ">"
@@ -32,7 +25,7 @@ func FlagUsage(flag orchd.FlagSpec) string {
 	if flag.Arity == orchd.FlagArity("none") {
 		return "[" + flag.Name + "]"
 	}
-	shown := "[" + flag.Name + " " + ptr(flag.Placeholder) + "]"
+	shown := "[" + flag.Name + " " + flag.Placeholder + "]"
 	if flag.Arity == orchd.FlagArity("many") {
 		return shown + "..."
 	}
@@ -68,9 +61,6 @@ func namedInArgs(args string, flag orchd.FlagSpec) bool {
 
 // UnnamedFlags returns declared flags not already named in the positional grammar.
 func UnnamedFlags(spec orchd.CommandSpec) []orchd.FlagSpec {
-	if spec.Flags == nil {
-		return []orchd.FlagSpec{}
-	}
 	args := commandArgs(spec)
 	out := make([]orchd.FlagSpec, 0)
 	for _, flag := range spec.Flags {
@@ -91,10 +81,10 @@ func UsageLine(spec orchd.CommandSpec, path []string) string {
 }
 
 // UsageErrorFor formats the refusal for a malformed invocation.
-func UsageErrorFor(spec orchd.CommandSpec, path []string, reason *string) UsageError {
+func UsageErrorFor(spec orchd.CommandSpec, path []string, reason string) UsageError {
 	usage := "usage: " + UsageLine(spec, path)
-	if reason == nil {
+	if reason == "" {
 		return UsageError{Message: usage}
 	}
-	return UsageError{Message: *reason + "\n" + usage}
+	return UsageError{Message: reason + "\n" + usage}
 }

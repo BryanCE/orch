@@ -30,7 +30,7 @@ type queuedPrompt struct {
 // pendingAsk is a permission ask waiting for its answer.
 type pendingAsk struct {
 	id     string
-	answer chan *string
+	answer chan orchd.Optional[string]
 }
 
 // acpLink is the AgentLink over one ACP session. The ctx it was opened with bounds every call it
@@ -91,7 +91,7 @@ func (l *acpLink) dropAsks() {
 	l.asks = nil
 	l.mu.Unlock()
 	for _, ask := range dropped {
-		ask.answer <- nil
+		ask.answer <- orchd.Optional[string]{}
 		l.events.OnAskDropped(ask.id)
 	}
 }
@@ -134,10 +134,10 @@ func (h linkHandlers) OnUpdate(update acpgo.SessionUpdate) {
 }
 
 // OnPermission records the ask as an open question and waits for its answer.
-func (h linkHandlers) OnPermission(ctx context.Context, ask types.SessionAsk) (*string, error) {
+func (h linkHandlers) OnPermission(ctx context.Context, ask types.SessionAsk) (orchd.Optional[string], error) {
 	l := h.link
 	id := l.events.OnAsk(ask)
-	pending := &pendingAsk{id: id, answer: make(chan *string, 1)}
+	pending := &pendingAsk{id: id, answer: make(chan orchd.Optional[string], 1)}
 	l.mu.Lock()
 	l.asks = append(l.asks, pending)
 	l.mu.Unlock()
@@ -145,7 +145,7 @@ func (h linkHandlers) OnPermission(ctx context.Context, ask types.SessionAsk) (*
 	case answer := <-pending.answer:
 		return answer, nil
 	case <-ctx.Done():
-		return nil, nil
+		return orchd.Optional[string]{}, nil
 	}
 }
 
@@ -185,7 +185,7 @@ func (l *acpLink) runPrompt(prompt queuedPrompt) {
 	stop, err := l.session.Prompt(l.ctx, prompt.text)
 	if err != nil {
 		failure := l.reportError(err).Error()
-		outcome = types.TurnOutcome{State: orchd.AgentState("error"), Error: &failure}
+		outcome = types.TurnOutcome{State: orchd.AgentState("error"), Error: orchd.Some(failure)}
 	} else {
 		outcome = OutcomeOf(stop)
 	}
@@ -288,7 +288,7 @@ func (l *acpLink) answer(delivery orchd.BridgeDelivery, message orchd.BridgeMess
 	l.asks = append(l.asks[:index], l.asks[index+1:]...)
 	remaining := len(l.asks)
 	l.mu.Unlock()
-	ask.answer <- message.OptionId
+	ask.answer <- orchd.OfPointer(message.OptionId)
 	l.events.OnApplied(delivery.Id)
 	if remaining == 0 {
 		l.events.OnAsksSettled()
@@ -296,13 +296,13 @@ func (l *acpLink) answer(delivery orchd.BridgeDelivery, message orchd.BridgeMess
 }
 
 // applyModel selects the model on the session, and the thinking level when the agent offers it.
-func (l *acpLink) applyModel(ctx context.Context, bare string, thinking *types.ThinkingLevel) (control.AppliedModel, error) {
+func (l *acpLink) applyModel(ctx context.Context, bare string, thinking orchd.Optional[types.ThinkingLevel]) (control.AppliedModel, error) {
 	if err := l.session.SetModel(ctx, bare); err != nil {
 		return control.AppliedModel{}, err
 	}
 	// A level the binding does not offer is skipped; the outcome then reports no level.
-	if thinking != nil {
-		applied, err := l.session.SetThinking(ctx, string(*thinking))
+	if thinking.Set {
+		applied, err := l.session.SetThinking(ctx, string(thinking.Value))
 		if err != nil {
 			return control.AppliedModel{}, err
 		}

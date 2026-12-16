@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 	settingsroot "github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/tui"
@@ -147,7 +148,7 @@ func pickSinks(ctx context.Context, session *Session, kind sinksKind, pick *sink
 		if key.Name == "return" {
 			return promptSubmit
 		}
-		session.Status = nil
+		session.Status = orchd.Optional[string]{}
 		if key.Name == "up" || key.Name == "down" {
 			step := -1
 			if key.Name == "down" {
@@ -190,7 +191,7 @@ func pickSinks(ctx context.Context, session *Session, kind sinksKind, pick *sink
 func editSinkValue(ctx context.Context, session *Session, kind sinksKind, pick *sinkPick, id string) (bool, error) {
 	field, exists := kind.Fields[id]
 	if !exists {
-		session.Status = stringPointer(fmt.Sprintf("%s carries no value - space turns it on", id))
+		session.Status = orchd.Some(fmt.Sprintf("%s carries no value - space turns it on", id))
 		return true, nil
 	}
 	label := id
@@ -201,10 +202,10 @@ func editSinkValue(ctx context.Context, session *Session, kind sinksKind, pick *
 	if err != nil {
 		return false, err
 	}
-	if value == nil {
+	if !value.Set {
 		return false, nil
 	}
-	pick.Values[id] = *value
+	pick.Values[id] = value.Value
 	checkSink(pick, id)
 	return true, nil
 }
@@ -219,7 +220,7 @@ func editSinkStates(ctx context.Context, session *Session, kind sinksKind, pick 
 		return nil
 	}
 	if len(chosen) == 0 {
-		session.Status = stringPointer(fmt.Sprintf("%s must fire on at least one state", id))
+		session.Status = orchd.Some(fmt.Sprintf("%s must fire on at least one state", id))
 		return nil
 	}
 	pick.States[id] = chosen
@@ -246,7 +247,7 @@ func fillCheckedSinks(ctx context.Context, session *Session, kind sinksKind, pic
 		}
 		uncheckSink(pick, id)
 		field := kind.Fields[id]
-		session.Status = stringPointer(fmt.Sprintf("%s left off - it needs a %s", id, field.Name))
+		session.Status = orchd.Some(fmt.Sprintf("%s left off - it needs a %s", id, field.Name))
 		complete = false
 	}
 	return complete, nil
@@ -263,7 +264,7 @@ func editSinks(ctx context.Context, session *Session, editing types.EditingState
 		}
 		switch outcome.Done {
 		case "cancel":
-			CancelEdit(session, editing, nil)
+			CancelEdit(session, editing, orchd.Optional[string]{})
 			return nil
 		case "edit":
 			if _, err := editSinkValue(ctx, session, kind, &pick, outcome.ID); err != nil {

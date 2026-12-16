@@ -23,8 +23,8 @@ type harnessSessionManager interface {
 
 // HarnessContextUsage is how much of the model's context window the current session occupies.
 type HarnessContextUsage struct {
-	Tokens  *float64 `json:"tokens,omitempty"`
-	Percent *float64 `json:"percent,omitempty"`
+	Tokens  orchd.Optional[float64] `json:"tokens,omitzero"`
+	Percent orchd.Optional[float64] `json:"percent,omitzero"`
 }
 
 // harnessModelRegistry is the harness's own model registry.
@@ -78,9 +78,9 @@ type harnessCommandHandler func(args *string, ctx HarnessContext) error
 // HarnessTool is a tool the control plane registers into the agent's own toolset.
 type HarnessTool interface {
 	Name() string
-	Label() *string
+	Label() orchd.Optional[string]
 	Description() string
-	PromptSnippet() *string
+	PromptSnippet() orchd.Optional[string]
 	PromptGuidelines() []string
 	Parameters() json.RawMessage
 	Execute(toolCallID string, params json.RawMessage, signal json.RawMessage, onUpdate json.RawMessage, ctx HarnessContext) json.RawMessage
@@ -100,13 +100,13 @@ type HarnessApi interface {
 
 // HarnessCommandOptions configures a slash command.
 type HarnessCommandOptions struct {
-	Description *string               `json:"description,omitempty"`
-	Handler     harnessCommandHandler `json:"-"`
+	Description orchd.Optional[string] `json:"description,omitzero"`
+	Handler     harnessCommandHandler  `json:"-"`
 }
 
 // HarnessSendOptions configures delivery of a user message.
 type HarnessSendOptions struct {
-	DeliverAs *harnessDeliveryMode `json:"deliverAs,omitempty"`
+	DeliverAs orchd.Optional[harnessDeliveryMode] `json:"deliverAs,omitzero"`
 }
 
 // harnessDeliveryMode is the harness message delivery mode.
@@ -137,22 +137,22 @@ type HarnessBridge interface {
 
 // PeerSummary is a compact peer listing.
 type PeerSummary struct {
-	Key            string     `json:"key"`
-	Name           *string    `json:"name,omitempty"`
-	Harness        *string    `json:"harness,omitempty"`
-	Space          *string    `json:"space"`
-	State          string     `json:"state"`
-	Drive          driveState `json:"drive"`
-	IsSpawner      *bool      `json:"isSpawner,omitempty"`
-	SpawnedBy      *string    `json:"spawnedBy,omitempty"`
-	SpawnedByLabel *string    `json:"spawnedByLabel,omitempty"`
-	Worktree       *string    `json:"worktree,omitempty"`
-	Branch         *string    `json:"branch,omitempty"`
-	Model          *string    `json:"model,omitempty"`
-	Task           *string    `json:"task,omitempty"`
-	LastText       string     `json:"lastText"`
-	Cost           *float64   `json:"cost,omitempty"`
-	UpdatedAt      *string    `json:"updatedAt,omitempty"`
+	Key            string                  `json:"key"`
+	Name           orchd.Optional[string]  `json:"name,omitzero"`
+	Harness        orchd.Optional[string]  `json:"harness,omitzero"`
+	Space          orchd.Optional[string]  `json:"space"`
+	State          string                  `json:"state"`
+	Drive          driveState              `json:"drive"`
+	IsSpawner      orchd.Optional[bool]    `json:"isSpawner,omitzero"`
+	SpawnedBy      orchd.Optional[string]  `json:"spawnedBy,omitzero"`
+	SpawnedByLabel orchd.Optional[string]  `json:"spawnedByLabel,omitzero"`
+	Worktree       orchd.Optional[string]  `json:"worktree,omitzero"`
+	Branch         orchd.Optional[string]  `json:"branch,omitzero"`
+	Model          orchd.Optional[string]  `json:"model,omitzero"`
+	Task           orchd.Optional[string]  `json:"task,omitzero"`
+	LastText       string                  `json:"lastText"`
+	Cost           orchd.Optional[float64] `json:"cost,omitzero"`
+	UpdatedAt      orchd.Optional[string]  `json:"updatedAt,omitzero"`
 }
 
 // Peer is one sibling agent as orchd's peer view reports it.
@@ -196,11 +196,11 @@ type BridgeTextContent struct {
 
 // AssistantMessageLike is an assistant message accepted by bridge code.
 type AssistantMessageLike struct {
-	Role         string          `json:"role"`
-	Content      json.RawMessage `json:"content"`
-	Usage        *SessionUsage   `json:"usage,omitempty"`
-	StopReason   *string         `json:"stopReason,omitempty"`
-	ErrorMessage *string         `json:"errorMessage,omitempty"`
+	Role         string                 `json:"role"`
+	Content      json.RawMessage        `json:"content"`
+	Usage        *SessionUsage          `json:"usage,omitempty"`
+	StopReason   orchd.Optional[string] `json:"stopReason,omitzero"`
+	ErrorMessage orchd.Optional[string] `json:"errorMessage,omitzero"`
 }
 
 // BridgeNotifier sends bridge notifications.
@@ -208,8 +208,8 @@ type BridgeNotifier func(event orchd.NotifyRequest)
 
 // DriveStateOptions configures the drive state query.
 type DriveStateOptions struct {
-	Directory     *OrchDir `json:"directory,omitempty"`
-	CurrentOrchID *string  `json:"currentOrchId,omitempty"`
+	Directory     orchd.Optional[OrchDir] `json:"directory,omitzero"`
+	CurrentOrchID orchd.Optional[string]  `json:"currentOrchId,omitzero"`
 }
 
 // AgentToolsOptions configures the tools made available to an agent.
@@ -228,7 +228,7 @@ type ControlOutcome struct {
 	Command   string           `json:"command"`
 	Requested ControlRequested `json:"requested"`
 	Applied   *ControlApplied  `json:"applied,omitempty"`
-	Error     *string          `json:"error,omitempty"`
+	Error     string           `json:"error,omitempty"`
 }
 
 // ControlRequested is the requested control change.
@@ -238,8 +238,8 @@ type ControlRequested struct {
 
 // ControlApplied is the applied control change.
 type ControlApplied struct {
-	Model    string         `json:"model"`
-	Thinking *ThinkingLevel `json:"thinking,omitempty"`
+	Model    string                              `json:"model"`
+	Thinking orchd.Optional[orchd.ThinkingLevel] `json:"thinking,omitzero"`
 }
 
 // ControlOutcomeReport carries the key of the agent that produced the outcome.
@@ -252,7 +252,7 @@ type ControlOutcomeReport struct {
 type DaemonLink interface {
 	IsAcked(id string) bool
 	MarkAcked(id string)
-	Identify(ctx context.Context, harness string, sessionToken *string) (*string, error)
+	Identify(ctx context.Context, harness string, sessionToken orchd.Optional[string]) (orchd.Optional[string], error)
 	Ask(ctx context.Context, method RpcMethod, params json.RawMessage) (json.RawMessage, error)
 	Attach(key string, onDelivery func(BridgeDelivery), onUnknownKey func())
 	Detach()

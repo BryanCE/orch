@@ -160,7 +160,7 @@ func defaultSmokeSteps(ctx context.Context, getenv func(string) string, services
 		ReadResultText: func(key string) (*string, error) { return readSmokeResult(ctx, getenv, services, key) },
 		Cleanup:        func(key string) error { return closeSmokeAgent(ctx, services, key) },
 		Now:            time.Now,
-		TimeoutMs:      &timeoutMs,
+		TimeoutMs:      orchd.Some(timeoutMs),
 	}, nil
 }
 
@@ -186,7 +186,7 @@ func withOverrides(defaults, overrides types.SmokeSteps) types.SmokeSteps {
 	if overrides.AwaitResult != nil {
 		merged.AwaitResult = overrides.AwaitResult
 	}
-	if overrides.TimeoutMs != nil {
+	if overrides.TimeoutMs.Set {
 		merged.TimeoutMs = overrides.TimeoutMs
 	}
 	return merged
@@ -205,7 +205,7 @@ func RunSetupSmoke(ctx context.Context, getenv func(string) string, services typ
 	}
 	step := withOverrides(defaults, steps)
 	// The defaults always carry the settings timeout, so the merged timeout is never nil.
-	timeoutMs := *step.TimeoutMs
+	timeoutMs := step.TimeoutMs.Value
 	key, err := step.SpawnHeadless(cwd, step.Prompt)
 	if err != nil {
 		message := err.Error()

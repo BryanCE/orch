@@ -3,6 +3,7 @@ package settings
 import (
 	"errors"
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"os"
 	"path/filepath"
 	"strings"
@@ -128,7 +129,7 @@ func watchFile[T any](file string, opts fileWatchOptions[T]) (types.SettingsWatc
 			standing = ""
 		}
 		deepest := deepestDirectory(filepath.Dir(target), floor)
-		if deepest == nil {
+		if !deepest.Set {
 			mu.Unlock()
 			if removeErr != nil {
 				warn(fmt.Sprintf("remove settings watch: %v", removeErr))
@@ -139,7 +140,7 @@ func watchFile[T any](file string, opts fileWatchOptions[T]) (types.SettingsWatc
 			}
 			return false
 		}
-		if err := watcher.Add(*deepest); err != nil {
+		if err := watcher.Add(deepest.Value); err != nil {
 			mu.Unlock()
 			if removeErr != nil {
 				warn(fmt.Sprintf("remove settings watch: %v", removeErr))
@@ -147,7 +148,7 @@ func watchFile[T any](file string, opts fileWatchOptions[T]) (types.SettingsWatc
 			warn(err.Error())
 			return true
 		}
-		standing = *deepest
+		standing = deepest.Value
 		mu.Unlock()
 		if removeErr != nil {
 			warn(fmt.Sprintf("remove settings watch: %v", removeErr))
@@ -192,7 +193,7 @@ func watchFile[T any](file string, opts fileWatchOptions[T]) (types.SettingsWatc
 				wanted, atFile := next(directory)
 				base := filepath.Base(event.Name)
 				if atFile {
-					if namesFile(wanted, &base) {
+					if namesFile(wanted, orchd.Some(base)) {
 						reload(false)
 					}
 				} else if base == wanted && util.IsDirectory(filepath.Join(directory, wanted)) {
@@ -248,20 +249,20 @@ func watchSettings[T any](file types.SettingsFilePath, opts types.SettingsWatchO
 	return watch, nil
 }
 
-// deepestDirectory is the deepest existing directory from start up to floor, or nil when even floor is
+// deepestDirectory is the deepest existing directory from start up to floor, or absent when even floor is
 // gone or start is not under it.
-func deepestDirectory(start string, floor string) *string {
+func deepestDirectory(start string, floor string) orchd.Optional[string] {
 	relative, err := filepath.Rel(floor, start)
 	if err != nil || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) || filepath.IsAbs(relative) {
-		return nil
+		return orchd.Optional[string]{}
 	}
 	directory := start
 	for {
 		if util.IsDirectory(directory) {
-			return &directory
+			return orchd.Some(directory)
 		}
 		if directory == floor {
-			return nil
+			return orchd.Optional[string]{}
 		}
 		directory = filepath.Dir(directory)
 	}

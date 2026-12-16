@@ -22,6 +22,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
 	"github.com/BryanCE/orch/packages/orch-go/internal/host"
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/placement"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
@@ -36,14 +37,13 @@ const heldBackendID = types.BackendIdHeld
 // heldHandle is a held agent's handle: its PTY program's pid.
 type heldHandle = types.PlacedHandle
 
-// heldPid is the pid a held handle records, or nil when the handle is not a pid.
-func heldPid(handle heldHandle) *int64 {
+// heldPid is the pid a held handle records, absent when the handle is not a pid.
+func heldPid(handle heldHandle) orchd.Optional[int64] {
 	pid, err := strconv.ParseFloat(strings.TrimSpace(string(handle)), 64)
 	if err != nil || !js.IsSafeInteger(pid) || pid <= 0 {
-		return nil
+		return orchd.Optional[int64]{}
 	}
-	value := int64(pid)
-	return &value
+	return orchd.Some(int64(pid))
 }
 
 // heldPtys are orchd's PTYs, by the pid a held handle records. They live in orchd's memory alone, so only
@@ -78,10 +78,10 @@ func shellRun(argv []string) HeldProgram {
 
 func requirePid(handle heldHandle) (int64, error) {
 	pid := heldPid(handle)
-	if pid == nil {
+	if !pid.Set {
 		return 0, fmt.Errorf("held handle %s is not a pid", handle)
 	}
-	return *pid, nil
+	return pid.Value, nil
 }
 
 // keyBytes is the bytes a terminal reads for a key name a caller sends, and whether the name is a key.
@@ -268,10 +268,10 @@ func (*heldBackend) Spawn(_ context.Context, adapter types.AgentAdapter, _ types
 
 // HeldKeyOf is the key a held agent runs under: its minted id, checked before anything starts.
 func HeldKeyOf(adapter types.AgentAdapter, opts types.BackendSpawnOpts) (string, error) {
-	if opts.Key == nil || !shared.IsAgentId(*opts.Key) {
+	if !opts.Key.Set || !shared.IsAgentId(opts.Key.Value) {
 		quoted := "undefined"
-		if opts.Key != nil {
-			encoded, err := json.Marshal(*opts.Key)
+		if opts.Key.Set {
+			encoded, err := json.Marshal(opts.Key.Value)
 			if err != nil {
 				return "", err
 			}
@@ -279,13 +279,13 @@ func HeldKeyOf(adapter types.AgentAdapter, opts types.BackendSpawnOpts) (string,
 		}
 		return "", fmt.Errorf("cannot hold a %s agent under %s: a held agent runs under its minted id", adapter.Id, quoted)
 	}
-	return *opts.Key, nil
+	return opts.Key.Value, nil
 }
 
 // HeldCwd is the directory a held agent starts in.
 func HeldCwd(opts types.BackendSpawnOpts) (string, error) {
-	if opts.Cwd != nil {
-		return *opts.Cwd, nil
+	if opts.Cwd != "" {
+		return opts.Cwd, nil
 	}
 	return os.Getwd()
 }
@@ -331,7 +331,7 @@ func HeldLaunchEnv(opts types.BackendSpawnOpts, extra map[string]string) map[str
 // HeldAgentEnv is the agent's own launch variables in a process orchd holds: its credential, the
 // orch dir and the project, without orchd's own environment.
 func HeldAgentEnv(opts types.BackendSpawnOpts) map[string]string {
-	return placement.AgentLaunchEnv(opts, envPointers(session.EnvironmentStamp(session.EnvironmentRoles{Labels: false, BlockedEvent: nil})))
+	return placement.AgentLaunchEnv(opts, envPointers(session.EnvironmentStamp(session.EnvironmentRoles{Labels: false})))
 }
 
 func launchedHere(ctx context.Context, pid int64) (backends.LaunchedAgent, error) {

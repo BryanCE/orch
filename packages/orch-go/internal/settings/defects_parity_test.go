@@ -1,6 +1,7 @@
 package settings
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -11,7 +12,7 @@ func TestSettingsDefectsParity(t *testing.T) {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {
 			case "settingsDefectsIn":
-				text := parity.Arg[*string](t, call, 0)
+				text := parity.Arg[orchd.Optional[string]](t, call, 0)
 				defects, err := SettingsDefectsIn(testRegistry(t), text)
 				if err != nil {
 					t.Fatal(err)

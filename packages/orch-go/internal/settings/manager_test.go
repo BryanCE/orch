@@ -3,6 +3,7 @@ package settings
 import (
 	"context"
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"os"
 	"path/filepath"
 	"testing"
@@ -12,23 +13,19 @@ import (
 
 type managerTestStorage struct {
 	file types.SettingsFilePath
-	text *string
+	text orchd.Optional[string]
 }
 
 func (s *managerTestStorage) File() types.SettingsFilePath { return s.file }
-func (s *managerTestStorage) Read() (*string, error) {
-	if s.text == nil {
-		return nil, nil
-	}
-	copy := *s.text
-	return &copy, nil
+func (s *managerTestStorage) Read() (orchd.Optional[string], error) {
+	return s.text, nil
 }
-func (s *managerTestStorage) WithLock(_ settingsLockPolicy, fn func(*string) (string, error)) error {
+func (s *managerTestStorage) WithLock(_ settingsLockPolicy, fn func(orchd.Optional[string]) (string, error)) error {
 	text, err := fn(s.text)
 	if err != nil {
 		return err
 	}
-	s.text = &text
+	s.text = orchd.Some(text)
 	return nil
 }
 
@@ -44,16 +41,16 @@ func TestSettingsManagerOverMissingTextAndUpdate(t *testing.T) {
 	if _, err := manager.Current(); err == nil {
 		t.Fatal("Current() did not reject absent settings")
 	}
-	if err := manager.Update(context.Background(), func(current *string) (string, error) {
-		if current != nil {
-			t.Fatalf("mutate current = %q, want nil", *current)
+	if err := manager.Update(context.Background(), func(current orchd.Optional[string]) (string, error) {
+		if current.Set {
+			t.Fatalf("mutate current = %q, want absent", current.Value)
 		}
 		return "settings text", nil
 	}); err != nil {
 		t.Fatalf("Update() error = %v", err)
 	}
 	got, err := manager.Text()
-	if err != nil || got == nil || *got != "settings text" {
+	if err != nil || got != orchd.Some("settings text") {
 		t.Fatalf("Text() = %v, want settings text", got)
 	}
 }
@@ -74,13 +71,13 @@ func TestProjectViewScopeAndInstallManager(t *testing.T) {
 
 func TestSettingsManagerOverReloadOfAMalformedFileKeepsTheHeldValue(t *testing.T) {
 	text := fmt.Sprintf(`{"schemaVersion": %d, "runtime": "node", "fleet": {"max_depth": 3}}`, SETTINGS_SCHEMA)
-	storage := &managerTestStorage{file: "settings.json", text: &text}
+	storage := &managerTestStorage{file: "settings.json", text: orchd.Some(text)}
 	manager := SettingsManagerOver(testRegistry(t), storage)
 	if current, err := manager.Current(); err != nil || current.Fleet.MaxDepth != 3 {
 		t.Fatalf("Current() = %v, %v; want max_depth 3", current.Fleet.MaxDepth, err)
 	}
 	malformed := "{not json"
-	storage.text = &malformed
+	storage.text = orchd.Some(malformed)
 	if _, err := manager.Reload(); err == nil {
 		t.Fatal("Reload() of a malformed file was no error")
 	}
@@ -91,7 +88,7 @@ func TestSettingsManagerOverReloadOfAMalformedFileKeepsTheHeldValue(t *testing.T
 
 func TestProjectViewHoldsItsMergedSettingsUntilReload(t *testing.T) {
 	text := fmt.Sprintf(`{"schemaVersion": %d, "runtime": "node", "fleet": {"max_depth": 2}}`, SETTINGS_SCHEMA)
-	global := SettingsManagerOver(testRegistry(t), &managerTestStorage{file: types.SettingsFilePath(filepath.Join(t.TempDir(), "settings.json")), text: &text})
+	global := SettingsManagerOver(testRegistry(t), &managerTestStorage{file: types.SettingsFilePath(filepath.Join(t.TempDir(), "settings.json")), text: orchd.Some(text)})
 	project := t.TempDir()
 	writeProject := func(depth int) {
 		if err := os.MkdirAll(filepath.Join(project, ".orch"), 0o755); err != nil {
@@ -122,11 +119,11 @@ func depthText(depth int) string {
 
 func TestEffectiveSeesAnUpdateOnTheNextRead(t *testing.T) {
 	text := depthText(3)
-	manager := SettingsManagerOver(testRegistry(t), &managerTestStorage{file: "settings.json", text: &text})
+	manager := SettingsManagerOver(testRegistry(t), &managerTestStorage{file: "settings.json", text: orchd.Some(text)})
 	if got := manager.Effective().Fleet.MaxDepth; got != 3 {
 		t.Fatalf("Effective() max_depth = %d, want 3", got)
 	}
-	if err := manager.Update(context.Background(), func(*string) (string, error) { return depthText(5), nil }); err != nil {
+	if err := manager.Update(context.Background(), func(orchd.Optional[string]) (string, error) { return depthText(5), nil }); err != nil {
 		t.Fatalf("Update() error = %v", err)
 	}
 	if got := manager.Effective().Fleet.MaxDepth; got != 5 {
@@ -136,12 +133,12 @@ func TestEffectiveSeesAnUpdateOnTheNextRead(t *testing.T) {
 
 func TestEffectiveKeepsTheLastGoodValueWhenTheFileBecomesMalformed(t *testing.T) {
 	text := depthText(3)
-	storage := &managerTestStorage{file: "settings.json", text: &text}
+	storage := &managerTestStorage{file: "settings.json", text: orchd.Some(text)}
 	manager := SettingsManagerOver(testRegistry(t), storage)
 	if got := manager.Effective().Fleet.MaxDepth; got != 3 {
 		t.Fatalf("Effective() max_depth = %d, want 3", got)
 	}
-	if err := manager.Update(context.Background(), func(*string) (string, error) { return "{not json", nil }); err != nil {
+	if err := manager.Update(context.Background(), func(orchd.Optional[string]) (string, error) { return "{not json", nil }); err != nil {
 		t.Fatalf("Update() error = %v", err)
 	}
 	if got := manager.Effective().Fleet.MaxDepth; got != 3 {
@@ -154,7 +151,7 @@ func TestEffectiveKeepsTheLastGoodValueWhenTheFileBecomesMalformed(t *testing.T)
 
 func TestEffectiveOfAMalformedFirstReadIsTheDefaults(t *testing.T) {
 	malformed := "{not json"
-	manager := SettingsManagerOver(testRegistry(t), &managerTestStorage{file: "settings.json", text: &malformed})
+	manager := SettingsManagerOver(testRegistry(t), &managerTestStorage{file: "settings.json", text: orchd.Some(malformed)})
 	if got, want := manager.Effective().Fleet.MaxDepth, testRegistry(t).Defaults().Fleet.MaxDepth; got != want {
 		t.Fatalf("Effective() max_depth = %d, want the default %d", got, want)
 	}

@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/setup/composition"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -25,14 +26,16 @@ func (f fixedSettings) CurrentOrNull() (*types.OrchSettings, error) { return &f.
 
 func (fixedSettings) Effective() types.TunedSettings { return types.TunedSettings{} }
 
-func (fixedSettings) Text() (*string, error) { return nil, nil }
+func (fixedSettings) Text() (orchd.Optional[string], error) { return orchd.Optional[string]{}, nil }
 func (fixedSettings) Timeouts() (types.OrchSettingsTimeouts, error) {
 	return types.OrchSettingsTimeouts{}, nil
 }
 
 func (f fixedSettings) Reload() (*types.OrchSettings, error) { return &f.settings, nil }
 
-func (fixedSettings) Update(context.Context, func(current *string) (string, error)) error { return nil }
+func (fixedSettings) Update(context.Context, func(current orchd.Optional[string]) (string, error)) error {
+	return nil
+}
 
 func TestWithPairSetsAPair(t *testing.T) {
 	table := types.CompactionTable{"claude": {"opus": 100}}
@@ -78,12 +81,12 @@ func TestModelNoteShowsAliasesAndThePoint(t *testing.T) {
 
 func TestTokensRefusalAcceptsEmptyAndWholePositiveCounts(t *testing.T) {
 	for _, input := range []string{"", "   ", "1", " 120000 "} {
-		if got := tokensRefusal(input); got != nil {
-			t.Errorf("tokensRefusal(%q) = %q, want none", input, *got)
+		if got := tokensRefusal(input); got.Set {
+			t.Errorf("tokensRefusal(%q) = %q, want none", input, got.Value)
 		}
 	}
 	for _, input := range []string{"0", "-5", "1.5", "many"} {
-		if got := tokensRefusal(input); got == nil || *got == "" {
+		if got := tokensRefusal(input); !got.Set || got.Value == "" {
 			t.Errorf("tokensRefusal(%q) accepted it", input)
 		}
 	}
@@ -101,7 +104,7 @@ func TestEditCompactionCancelsWhenNoEnabledHarnessTakesAPoint(t *testing.T) {
 	if err := editCompaction(context.Background(), session, offers, types.EditingState{Mode: "editing"}); err != nil {
 		t.Fatal(err)
 	}
-	if session.Status == nil || *session.Status != "no enabled harness takes a compaction point" {
+	if !session.Status.Set || session.Status.Value != "no enabled harness takes a compaction point" {
 		t.Fatalf("status = %v", session.Status)
 	}
 }

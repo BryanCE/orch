@@ -64,14 +64,13 @@ type askTool struct {
 	notify   types.BridgeNotifier
 }
 
-func (tool askTool) Name() string   { return "orch_ask" }
-func (tool askTool) Label() *string { label := "Ask " + policy.Term("orch"); return &label }
+func (tool askTool) Name() string                  { return "orch_ask" }
+func (tool askTool) Label() orchd.Optional[string] { return orchd.Some("Ask " + policy.Term("orch")) }
 func (tool askTool) Description() string {
 	return "Ask the " + policy.Term("orch") + " a blocking question and wait for its answer."
 }
-func (tool askTool) PromptSnippet() *string {
-	snippet := "Ask the " + policy.Term("orch") + " a blocking decision question and wait for its answer"
-	return &snippet
+func (tool askTool) PromptSnippet() orchd.Optional[string] {
+	return orchd.Some("Ask the " + policy.Term("orch") + " a blocking decision question and wait for its answer")
 }
 func (tool askTool) PromptGuidelines() []string {
 	return []string{"Use orch_ask when blocked on a decision the " + policy.Term("orch") + " must make (ambiguous spec, missing file, risky choice) - it blocks until the " + policy.Term("orch") + " answers; do not use it for things you can verify yourself."}
@@ -134,7 +133,7 @@ func (tool askTool) Execute(_ string, raw json.RawMessage, _ json.RawMessage, _ 
 		previous = &prior
 		presence.State.Asking = &presenceQuestion{Question: question, ID: questionID, TS: ts}
 		presence.State.State = orchd.AgentStateAsking
-		notification = notificationFor(presence.State, prior, orchd.AgentStateAsking, &task, ts)
+		notification = notificationFor(presence.State, prior, orchd.AgentStateAsking, task, ts)
 	})
 	publishStatus(presence)
 	tool.notify(notification)
@@ -153,7 +152,7 @@ func (askTool) timedOut() json.RawMessage {
 // peer-facing surface to registerPeerTools. It returns the blocked-signal handler the composition root
 // relays the plexer's out-of-band blocked events into; the event channel itself is backend vocabulary
 // and is never named here.
-func registerAgentTools(harness types.HarnessApi, presence *agentPresence, options types.AgentToolsOptions, settings types.SettingsManager) (func(active bool, label *string), error) {
+func registerAgentTools(harness types.HarnessApi, presence *agentPresence, options types.AgentToolsOptions, settings types.SettingsManager) (func(active bool, label orchd.Optional[string]), error) {
 	if presence == nil {
 		return nil, fmt.Errorf("agent presence is required")
 	}
@@ -217,7 +216,7 @@ func registerAgentTools(harness types.HarnessApi, presence *agentPresence, optio
 		if fields, ok := eventHas(event, "level"); ok {
 			if level, isString := decodeAs[string](fields["level"]); isString && policy.IsThinkingLevel(level) {
 				withPresenceLock(presence, func() {
-					presence.State.Thinking = &level
+					presence.State.Thinking = orchd.Some(level)
 				})
 				_ = presence.ModelControl.OnThinkingLevelSelect(types.ThinkingLevel(level))
 			}
@@ -233,7 +232,7 @@ func registerAgentTools(harness types.HarnessApi, presence *agentPresence, optio
 				task := workerprompt.PrepareWorkerTask(prompt)
 				dispatchID := presence.DispatchIDFor(prompt)
 				withPresenceLock(presence, func() {
-					presence.State.Task = &task
+					presence.State.Task = orchd.Some(task)
 					presence.State.DispatchID = dispatchID
 				})
 			}
@@ -247,12 +246,12 @@ func registerAgentTools(harness types.HarnessApi, presence *agentPresence, optio
 		withPresenceLock(presence, func() {
 			started := float64(presence.options.Now().UnixMilli())
 			presence.State.State = orchd.AgentStateWorking
-			presence.State.StartedAt = &started
-			presence.State.FinishedAt = nil
-			presence.State.CurrentFile = nil
+			presence.State.StartedAt = orchd.Some(started)
+			presence.State.FinishedAt = orchd.Optional[float64]{}
+			presence.State.CurrentFile = orchd.Optional[string]{}
 			presence.State.FilesTouched = []string{}
-			presence.State.LastError = nil
-			presence.RunFull = nil
+			presence.State.LastError = orchd.Optional[string]{}
+			presence.RunFull = orchd.Optional[string]{}
 		})
 		presence.UpdateSessionRef(harnessCtx)
 		presence.UpdateModel(harnessCtx)
@@ -283,12 +282,7 @@ func registerAgentTools(harness types.HarnessApi, presence *agentPresence, optio
 		}
 		body := ExtractText(message.Content)
 		if js.Trim(body) != "" {
-			withPresenceLock(presence, func() {
-				presence.LastFull = &body
-				presence.RunFull = &body
-				clipped := text.Truncate(body, last_text_max)
-				presence.State.LastText = &clipped
-			})
+			recordFullText(presence, body)
 		}
 		if message.Usage != nil {
 			usage := *message.Usage
@@ -315,11 +309,11 @@ func registerAgentTools(harness types.HarnessApi, presence *agentPresence, optio
 			previousTool := presence.State.LastTool
 			if name != "" {
 				tool := name
-				presence.State.LastTool = &tool
+				presence.State.LastTool = orchd.Some(tool)
 			}
-			if file != "" && (presence.State.CurrentFile == nil || *presence.State.CurrentFile != file) {
+			if file != "" && (!presence.State.CurrentFile.Set || presence.State.CurrentFile.Value != file) {
 				current := file
-				presence.State.CurrentFile = &current
+				presence.State.CurrentFile = orchd.Some(current)
 			}
 			if file != "" && isWritingTool(name) && !slices.Contains(presence.State.FilesTouched, file) {
 				presence.State.FilesTouched = append(presence.State.FilesTouched, file)
@@ -364,16 +358,13 @@ func registerAgentTools(harness types.HarnessApi, presence *agentPresence, optio
 	})
 
 	blockedNotified := false
-	onBlockedChange := func(active bool, label *string) {
+	onBlockedChange := func(active bool, label orchd.Optional[string]) {
 		var notice *orchd.NotifyRequest
 		withPresenceLock(presence, func() {
 			if active {
 				if presence.BlockedCount == 0 && !blockedNotified {
-					summary := ""
-					if label != nil {
-						summary = *label
-					}
-					built := notificationFor(presence.State, presence.State.State, orchd.AgentStateBlocked, &summary, presence.options.Now().UTC().Format(isoMilliLayout))
+					summary := label.Value
+					built := notificationFor(presence.State, presence.State.State, orchd.AgentStateBlocked, summary, presence.options.Now().UTC().Format(isoMilliLayout))
 					notice = &built
 					blockedNotified = true
 				}
@@ -383,7 +374,7 @@ func registerAgentTools(harness types.HarnessApi, presence *agentPresence, optio
 			}
 			presence.BlockedCount = max(0, presence.BlockedCount-1)
 			if presence.BlockedCount == 0 {
-				presence.BlockedMessage = nil
+				presence.BlockedMessage = orchd.Optional[string]{}
 				blockedNotified = false
 			}
 		})
@@ -416,6 +407,15 @@ func withPresenceLock(presence *agentPresence, fn func()) {
 	presence.mu.Lock()
 	defer presence.mu.Unlock()
 	fn()
+}
+
+// recordFullText records full as the agent's last full text, and its clipped form as the last text.
+func recordFullText(presence *agentPresence, full string) {
+	withPresenceLock(presence, func() {
+		presence.LastFull = orchd.Some(full)
+		presence.RunFull = orchd.Some(full)
+		presence.State.LastText = orchd.Some(text.Truncate(full, last_text_max))
+	})
 }
 
 // decodeAs decodes raw as a T. A missing value, JSON null and a value of another shape all report false.
@@ -457,34 +457,28 @@ func orZero(value *float64) float64 {
 }
 
 // notificationModel names the model the way a notification shows it: "id:thinking", with no trailing colon.
-func notificationModel(model *orchd.ModelRef, thinking *string) *string {
+func notificationModel(model *orchd.ModelRef, thinking orchd.Optional[string]) orchd.Optional[string] {
 	if model == nil {
-		return nil
+		return orchd.Optional[string]{}
 	}
-	label := model.Id + ":"
-	if thinking != nil {
-		label += *thinking
-	}
-	label = strings.TrimSuffix(label, ":")
-	return &label
+	return orchd.Some(strings.TrimSuffix(model.Id+":"+thinking.Value, ":"))
 }
 
 // notificationAgent names the agent the way a notification shows it: its recorded label, or its id when it has none.
-func notificationAgent(state agentPresenceState) *string {
-	if state.Label != nil {
+func notificationAgent(state agentPresenceState) orchd.Optional[string] {
+	if state.Label.Set {
 		return state.Label
 	}
-	agent := state.Agent
-	return &agent
+	return orchd.Some(state.Agent)
 }
 
 // notificationFor builds the state-change notification for the agent whose presence state is state.
-func notificationFor(state agentPresenceState, oldState, newState orchd.AgentState, task *string, ts string) orchd.NotifyRequest {
+func notificationFor(state agentPresenceState, oldState, newState orchd.AgentState, task string, ts string) orchd.NotifyRequest {
 	return orchd.NotifyRequest{
 		Key:      state.Key,
-		Agent:    notificationAgent(state),
-		Tab:      state.TabLabel,
-		Model:    notificationModel(state.Model, state.Thinking),
+		Agent:    notificationAgent(state).Pointer(),
+		Tab:      state.TabLabel.Pointer(),
+		Model:    notificationModel(state.Model, state.Thinking).Pointer(),
 		OldState: oldState,
 		NewState: newState,
 		Task:     task,
@@ -513,16 +507,16 @@ func currentFileCandidate(args json.RawMessage) string {
 }
 
 // shouldWriteToolStatus reports whether a tool start changes what the status shows: the tool changed, or the call names a file.
-func shouldWriteToolStatus(previousTool, currentTool *string, file string) bool {
-	return !js.SameOptional(previousTool, currentTool) || file != ""
+func shouldWriteToolStatus(previousTool, currentTool orchd.Optional[string], file string) bool {
+	return previousTool != currentTool || file != ""
 }
 
 // messageStopReason is the stop reason of an assistant message, or "" when it has none.
 func messageStopReason(message types.AssistantMessageLike) string {
-	if message.StopReason == nil {
+	if !message.StopReason.Set {
 		return ""
 	}
-	return *message.StopReason
+	return message.StopReason.Value
 }
 
 // finalFailedAssistantMessage is the last assistant message of a run, when that message stopped on an error or an abort.
@@ -545,8 +539,8 @@ func finalFailedAssistantMessage(messages []json.RawMessage) (types.AssistantMes
 
 // failedAssistantError is the error a failed assistant message reports: its own error text, or the stop reason.
 func failedAssistantError(message types.AssistantMessageLike) string {
-	if message.ErrorMessage != nil && js.Trim(*message.ErrorMessage) != "" {
-		return *message.ErrorMessage
+	if message.ErrorMessage.Set && js.Trim(message.ErrorMessage.Value) != "" {
+		return message.ErrorMessage.Value
 	}
 	if messageStopReason(message) == "aborted" {
 		return "aborted"
@@ -565,20 +559,15 @@ func recordFailedAgentRun(presence *agentPresence, message types.AssistantMessag
 	finished := float64(presence.options.Now().UnixMilli())
 	withPresenceLock(presence, func() {
 		presence.State.State = stopReason
-		presence.State.LastError = &errorText
-		presence.State.FinishedAt = &finished
+		presence.State.LastError = orchd.Some(errorText)
+		presence.State.FinishedAt = orchd.Some(finished)
 	})
 	presence.UpdateContextUsage(harnessCtx)
 	finalText := "[" + string(stopReason) + "] " + errorText
 	if trimmed := js.Trim(partial); trimmed != "" {
 		finalText = trimmed + "\n\n" + finalText
 	}
-	withPresenceLock(presence, func() {
-		presence.LastFull = &finalText
-		presence.RunFull = &finalText
-		clipped := text.Truncate(finalText, last_text_max)
-		presence.State.LastText = &clipped
-	})
+	recordFullText(presence, finalText)
 	_ = presence.WriteResult(context.Background(), finalText)
 	publishStatus(presence)
 }
@@ -590,15 +579,15 @@ func completeSettledAgentRun(presence *agentPresence, harnessCtx types.HarnessCo
 	var finalText string
 	withPresenceLock(presence, func() {
 		state := orchd.AgentStateIdle
-		if presence.RunFull != nil {
-			finalText = *presence.RunFull
+		if presence.RunFull.Set {
+			finalText = presence.RunFull.Value
 		}
 		if finalText != "" {
 			state = orchd.AgentStateDone
 		}
 		presence.State.State = state
 		finished := float64(presence.options.Now().UnixMilli())
-		presence.State.FinishedAt = &finished
+		presence.State.FinishedAt = orchd.Some(finished)
 	})
 	if harnessCtx != nil {
 		presence.UpdateContextUsage(harnessCtx)
@@ -607,7 +596,7 @@ func completeSettledAgentRun(presence *agentPresence, harnessCtx types.HarnessCo
 		if err := presence.WriteResult(context.Background(), finalText); err != nil {
 			withPresenceLock(presence, func() {
 				message := err.Error()
-				presence.State.LastError = &message
+				presence.State.LastError = orchd.Some(message)
 				presence.State.State = orchd.AgentStateError
 			})
 		}
@@ -645,7 +634,7 @@ func toolCallGate(presence *agentPresence, options types.AgentToolsOptions, even
 		return nil
 	}
 	if options.ReadOnly != nil {
-		gate := policy.ReadOnlyGateData{Out: options.ReadOnly.Out, Cwd: options.ReadOnly.Cwd, Tools: options.ReadOnly.Tools}
+		gate := policy.ReadOnlyGateData{Out: orchd.OfPointer(options.ReadOnly.Out), Cwd: options.ReadOnly.Cwd, Tools: options.ReadOnly.Tools}
 		if refusal := policy.ReadOnlyRefusal(gate, toolName, rawInput); refusal != nil {
 			return blockedCall(*refusal)
 		}

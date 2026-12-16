@@ -56,8 +56,8 @@ func TestAcpDriverConnectSpawnsAndOpensASession(t *testing.T) {
 	role := acpFakeRole{argv: []string{"agent", "--acp"}, env: map[string]string{"FROM_ROLE": "r"}}
 	cwd, model := "/work", "deep"
 	var opts types.BackendSpawnOpts
-	opts.Cwd = &cwd
-	opts.Model = &model
+	opts.Cwd = cwd
+	opts.Model = orchd.Some(model)
 	connection, err := acpTestDriver(role).Connect(t.Context(), opts, map[string]string{"FROM_CALL": "c", "OVERRIDE": "call"}, acpOpenContext(pipes, 5000))
 	if err != nil {
 		t.Fatalf("Connect: %v", err)
@@ -109,7 +109,7 @@ func TestAcpDriverOpenFailsForAnUnofferedModelAndClosesTheLink(t *testing.T) {
 	agent.answer = agent.initializeAnswer(`{}`)
 	model := "bogus"
 	var opts types.BackendSpawnOpts
-	opts.Model = &model
+	opts.Model = orchd.Some(model)
 	connection, err := acpTestDriver(acpFakeRole{argv: []string{"agent"}}).Connect(t.Context(), opts, nil, acpOpenContext(pipes, 5000))
 	if err != nil {
 		t.Fatalf("Connect: %v", err)
@@ -125,7 +125,7 @@ func TestAcpDriverOpenSkipsAThinkingLevelTheAgentDoesNotOffer(t *testing.T) {
 	agent.answer = agent.initializeAnswer(`{}`)
 	level := types.ThinkingLevel("high")
 	var opts types.BackendSpawnOpts
-	opts.Thinking = &level
+	opts.Thinking = orchd.Some(level)
 	connection, err := acpTestDriver(acpFakeRole{argv: []string{"agent"}}).Connect(t.Context(), opts, nil, acpOpenContext(pipes, 5000))
 	if err != nil {
 		t.Fatalf("Connect: %v", err)

@@ -79,7 +79,7 @@ func TestCreateModelControlReportsAppliedModel(t *testing.T) {
 		func(value types.ControlOutcome) error { outcome = value; return nil },
 		func() {},
 	)
-	if err := control.ApplyControlCommand("provider/missing", "bad"); err != nil || outcome.Error == nil {
+	if err := control.ApplyControlCommand("provider/missing", "bad"); err != nil || outcome.Error == "" {
 		t.Fatalf("failure outcome: %#v %v", outcome, err)
 	}
 }

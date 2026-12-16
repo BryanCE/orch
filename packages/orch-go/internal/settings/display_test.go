@@ -3,6 +3,7 @@ package settings
 import (
 	"context"
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -17,12 +18,12 @@ func (m displayManager) Scope() types.SettingsScope                { return m.sc
 func (displayManager) Current() (types.OrchSettings, error)        { return types.OrchSettings{}, nil }
 func (displayManager) CurrentOrNull() (*types.OrchSettings, error) { return nil, nil }
 func (displayManager) Effective() types.TunedSettings              { return types.TunedSettings{} }
-func (displayManager) Text() (*string, error)                      { return nil, nil }
+func (displayManager) Text() (orchd.Optional[string], error)       { return orchd.Optional[string]{}, nil }
 func (displayManager) Timeouts() (types.OrchSettingsTimeouts, error) {
 	return types.OrchSettingsTimeouts{}, nil
 }
 func (displayManager) Reload() (*types.OrchSettings, error) { return nil, nil }
-func (displayManager) Update(context.Context, func(current *string) (string, error)) error {
+func (displayManager) Update(context.Context, func(current orchd.Optional[string]) (string, error)) error {
 	return nil
 }
 

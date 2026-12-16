@@ -22,8 +22,8 @@ func CallerOwns(ctx context.Context, db *store.Store, credential orchd.Caller, a
 		return false, err
 	}
 	actorSpace, err := selfid.SpaceOfAgent(ctx, db, token.ID)
-	if err != nil {
+	if err != nil || actorSpace == nil {
 		return false, err
 	}
-	return OperatorControls(ctx, db, &token.ID, &agentID, actorSpace, true)
+	return OperatorControls(ctx, db, token.ID, agentID, *actorSpace, true)
 }

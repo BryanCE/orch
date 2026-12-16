@@ -54,7 +54,7 @@ func mapLine(spec orchd.CommandSpec) string {
 func mapSection(section orchd.HelpSection, commands []orchd.CommandSpec) string {
 	var rows strings.Builder
 	for _, spec := range commands {
-		if spec.Section != nil && *spec.Section == section {
+		if spec.Section == section {
 			rows.WriteString(mapLine(spec))
 		}
 	}
@@ -70,12 +70,8 @@ func RenderMap(commands []orchd.CommandSpec) string {
 	return help_header + "\n" + helpPointer + "\n\n" + sections.String() + helpFooter + "\n"
 }
 func flagSpellings(flag orchd.FlagSpec) string {
-	aliases := []string{}
-	if flag.Aliases != nil {
-		aliases = *flag.Aliases
-	}
 	short, long := []string{}, []string{}
-	for _, alias := range aliases {
+	for _, alias := range flag.Aliases {
 		if strings.HasPrefix(alias, "--") {
 			long = append(long, alias)
 		} else {
@@ -92,7 +88,7 @@ func flagSpellings(flag orchd.FlagSpec) string {
 	if flag.Arity == orchd.FlagArity("many") {
 		repeat = "..."
 	}
-	return result + " " + ptr(flag.Placeholder) + repeat
+	return result + " " + flag.Placeholder + repeat
 }
 func flagRow(flag orchd.FlagSpec, indent string) string {
 	spellings := indent + flagSpellings(flag)
@@ -117,29 +113,23 @@ func flagTable(title string, flags []orchd.FlagSpec) string {
 func subcommandBlock(child orchd.CommandSpec, parentPath []string, indent string) string {
 	path := append(append([]string{}, parentPath...), child.Name)
 	nested := ""
-	if child.Subcommands != nil {
-		for _, grandchild := range *child.Subcommands {
-			nested += subcommandBlock(grandchild, path, indent+"  ")
-		}
+	for _, grandchild := range child.Subcommands {
+		nested += subcommandBlock(grandchild, path, indent+"  ")
 	}
-	flags := []orchd.FlagSpec{}
-	if child.Flags != nil {
-		flags = child.Flags
-	}
-	return indent + UsageLine(child, path) + "\n" + indent + "    " + child.Summary + "\n" + flagRows(flags, indent+"    ") + nested
+	return indent + UsageLine(child, path) + "\n" + indent + "    " + child.Summary + "\n" + flagRows(child.Flags, indent+"    ") + nested
 }
 func docBlock(doc helpDoc) string {
-	if doc.Text != nil {
-		return *doc.Text + "\n"
+	if doc.Missing != "" {
+		return "(no doctrine: " + doc.Missing + " is missing; 'orch doctor' reports it)\n"
 	}
-	return "(no doctrine: " + ptr(doc.Missing) + " is missing; 'orch doctor' reports it)\n"
+	return doc.Text + "\n"
 }
 func subcommandTable(spec orchd.CommandSpec) string {
-	if spec.Subcommands == nil || len(*spec.Subcommands) == 0 {
+	if len(spec.Subcommands) == 0 {
 		return ""
 	}
 	var rows strings.Builder
-	for _, child := range *spec.Subcommands {
+	for _, child := range spec.Subcommands {
 		rows.WriteString(subcommandBlock(child, []string{spec.Name}, "  "))
 		rows.WriteString("\n")
 	}
@@ -148,11 +138,7 @@ func subcommandTable(spec orchd.CommandSpec) string {
 
 // RenderTopic renders one command's help, doctrine, flags, subcommands, and globals.
 func RenderTopic(spec orchd.CommandSpec, doc helpDoc, globals []orchd.FlagSpec) string {
-	flags := []orchd.FlagSpec{}
-	if spec.Flags != nil {
-		flags = spec.Flags
-	}
-	sections := []string{docBlock(doc), flagTable("Flags:", flags)}
+	sections := []string{docBlock(doc), flagTable("Flags:", spec.Flags)}
 	sections = append(sections, subcommandTable(spec), flagTable("Global:", globals))
 	kept := sections[:0]
 	for _, section := range sections {

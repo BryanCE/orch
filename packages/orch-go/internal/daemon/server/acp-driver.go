@@ -32,10 +32,8 @@ func (d acpDriver) Terminal() types.TerminalAttachRole { return nil }
 
 // Connect starts the agent process and returns the connection its session opens on.
 func (d acpDriver) Connect(_ context.Context, opts types.BackendSpawnOpts, env map[string]string, context types.SessionOpenContext) (types.SessionConnection, error) {
-	cwd := ""
-	if opts.Cwd != nil {
-		cwd = *opts.Cwd
-	} else {
+	cwd := opts.Cwd
+	if cwd == "" {
 		dir, err := d.hooks.getwd()
 		if err != nil {
 			return nil, err
@@ -138,20 +136,20 @@ func (c *acpConnection) Open(ctx context.Context, open types.SessionOpen, events
 // selectSpawnChoices selects the model, then the thinking level, the spawn asked for. A level the
 // agent does not offer is logged and skipped.
 func (c *acpConnection) selectSpawnChoices(ctx context.Context, link acp.AcpLink) error {
-	if c.opts.Model != nil {
-		if err := link.Session.SetModel(ctx, *c.opts.Model); err != nil {
+	if c.opts.Model.Set {
+		if err := link.Session.SetModel(ctx, c.opts.Model.Value); err != nil {
 			return err
 		}
 	}
-	if c.opts.Thinking == nil {
+	if !c.opts.Thinking.Set {
 		return nil
 	}
-	applied, err := link.Session.SetThinking(ctx, string(*c.opts.Thinking))
+	applied, err := link.Session.SetThinking(ctx, string(c.opts.Thinking.Value))
 	if err != nil {
 		return err
 	}
 	if !applied && c.context.Logger != nil {
-		c.context.Logger.Warn("acp.thinking-not-offered", orchlog.Text("thinking", string(*c.opts.Thinking)))
+		c.context.Logger.Warn("acp.thinking-not-offered", orchlog.Text("thinking", string(c.opts.Thinking.Value)))
 	}
 	return nil
 }
@@ -173,12 +171,12 @@ func (d acpDriver) Probe(ctx context.Context, context types.SessionOpenContext) 
 		return types.DriverIdentity{}, err
 	}
 	name := strings.Join(d.role.Argv(types.SpawnOpts{}), " ")
-	if answer.Name != nil {
-		name = *answer.Name
+	if answer.Name.Set {
+		name = answer.Name.Value
 	}
 	version := fmt.Sprintf("ACP protocol %d", answer.ProtocolVersion)
-	if answer.Version != nil {
-		version = *answer.Version
+	if answer.Version.Set {
+		version = answer.Version.Value
 	}
 	return types.DriverIdentity{Name: name, Version: version}, nil
 }

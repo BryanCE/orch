@@ -97,16 +97,16 @@ func namedKind(key string) (types.SettingKind, bool) {
 }
 
 func numberKind(node JsonSchemaNode) types.SettingKind {
-	whole := node.Type != nil && *node.Type == "integer"
+	whole := node.Type.Set && node.Type.Value == "integer"
 	least := node.Minimum
-	if least == nil && whole && node.ExclusiveMinimum != nil {
-		next := *node.ExclusiveMinimum + 1
-		least = &next
+	if !least.Set && whole && node.ExclusiveMinimum.Set {
+		next := node.ExclusiveMinimum.Value + 1
+		least = orchd.Some(next)
 	}
-	kind := types.SettingKind{Kind: types.SettingKindNumber, Whole: &whole, Min: least, Max: node.Maximum}
+	kind := types.SettingKind{Kind: types.SettingKindNumber, Whole: orchd.Some(whole), Min: least, Max: node.Maximum}
 	if node.Nullable {
 		none := true
-		kind.None = &none
+		kind.None = orchd.Some(none)
 	}
 	return kind
 }
@@ -127,8 +127,8 @@ func (r *Registry) kindFor(key string) (types.SettingKind, error) {
 		return types.SettingKind{Kind: types.SettingKindChoice, Choices: choices}, nil
 	}
 	nodeType := ""
-	if node.Type != nil {
-		nodeType = *node.Type
+	if node.Type.Set {
+		nodeType = node.Type.Value
 	}
 	switch {
 	case nodeType == "boolean":
@@ -293,8 +293,8 @@ func (r *Registry) writeAgentWritableSettings(ctx context.Context, manager types
 		return fmt.Errorf("%s must be a list of setting keys", policy.WritableSettingsKey)
 	}
 	for _, key := range keys {
-		if refusal := policy.GuardSettingRefusal(key); refusal != nil {
-			return errors.New(*refusal)
+		if refusal := policy.GuardSettingRefusal(key); refusal.Set {
+			return errors.New(refusal.Value)
 		}
 		row, found := r.findSettingRow(key)
 		if !found {

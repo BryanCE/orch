@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 )
 
 type semver struct {
@@ -37,12 +38,12 @@ func parseSemver(value string) (semver, bool) {
 }
 
 // ExtractVersion parses the first semver token from a plexer --version response.
-func ExtractVersion(output string) *string {
+func ExtractVersion(output string) orchd.Optional[string] {
 	match := versionTokenPattern.FindStringSubmatch(js.Trim(output))
 	if match == nil {
-		return nil
+		return orchd.Optional[string]{}
 	}
-	return &match[1]
+	return orchd.Some(match[1])
 }
 
 // CompareVersions returns the difference between two numeric semver values, negative when left sorts

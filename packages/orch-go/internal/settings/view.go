@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -49,29 +50,29 @@ func (e *ViewEntry) UnmarshalJSON(data []byte) error {
 
 type SettingsScreen struct {
 	Files struct {
-		Local  *string `json:"local"`
-		Global string  `json:"global"`
+		Local  orchd.Optional[string] `json:"local"`
+		Global string                 `json:"global"`
 	} `json:"files"`
-	Editing      string      `json:"editing"`
-	Entries      []ViewEntry `json:"entries"`
-	FocusedIndex int         `json:"focusedIndex"`
-	Filter       string      `json:"filter"`
-	Searching    bool        `json:"searching"`
-	Status       *string     `json:"status"`
+	Editing      string                 `json:"editing"`
+	Entries      []ViewEntry            `json:"entries"`
+	FocusedIndex int                    `json:"focusedIndex"`
+	Filter       string                 `json:"filter"`
+	Searching    bool                   `json:"searching"`
+	Status       orchd.Optional[string] `json:"status"`
 }
 type ViewDefect struct {
-	Path       string        `json:"path"`
-	Value      *schema.Value `json:"value,omitempty"`
-	Problem    string        `json:"problem"`
-	Suggestion *string       `json:"suggestion,omitempty"`
-	Expected   *schema.Value `json:"expected,omitempty"`
+	Path       string                 `json:"path"`
+	Value      *schema.Value          `json:"value,omitempty"`
+	Problem    string                 `json:"problem"`
+	Suggestion orchd.Optional[string] `json:"suggestion,omitzero"`
+	Expected   *schema.Value          `json:"expected,omitempty"`
 }
 type RepairScreen struct {
-	File         string               `json:"file"`
-	Defects      []ViewDefect         `json:"defects"`
-	Choices      []types.RepairChoice `json:"choices"`
-	FocusedIndex int                  `json:"focusedIndex"`
-	Status       *string              `json:"status"`
+	File         string                 `json:"file"`
+	Defects      []ViewDefect           `json:"defects"`
+	Choices      []types.RepairChoice   `json:"choices"`
+	FocusedIndex int                    `json:"focusedIndex"`
+	Status       orchd.Optional[string] `json:"status"`
 }
 
 const esc = "\x1b"
@@ -201,13 +202,13 @@ func InputCursor(text string, cursor int) string {
 }
 
 // InputOverlay builds a text/integer/list edit line, example, and validation error.
-func InputOverlay(key, input string, err *string, example *string) []string {
+func InputOverlay(key, input string, err, example orchd.Optional[string]) []string {
 	lines := []string{" " + key + " = " + input}
-	if example != nil && *example != "" {
-		lines = append(lines, dim(" for example: "+*example))
+	if example.Set && example.Value != "" {
+		lines = append(lines, dim(" for example: "+example.Value))
 	}
-	if err != nil && *err != "" {
-		lines = append(lines, yellow(" "+*err))
+	if err.Set && err.Value != "" {
+		lines = append(lines, yellow(" "+err.Value))
 	}
 	return lines
 }
@@ -215,8 +216,8 @@ func RepairActionLabel(defect ViewDefect, choice types.RepairChoice) string {
 	switch choice {
 	case types.RepairChoiceRename:
 		s := ""
-		if defect.Suggestion != nil {
-			s = *defect.Suggestion
+		if defect.Suggestion.Set {
+			s = defect.Suggestion.Value
 		}
 		return "rename → " + s
 	case types.RepairChoiceSet:
@@ -359,14 +360,14 @@ func RepairFrame(screen RepairScreen, columns, rows int) string {
 	}
 	window := visibleWindow(lines, focus, max(3, rows-7))
 	status := ""
-	if screen.Status != nil {
-		status = yellow(fitView(" "+*screen.Status, columns-1))
+	if screen.Status.Set {
+		status = yellow(fitView(" "+screen.Status.Value, columns-1))
 	}
 	return strings.Join(append([]string{bold(" orch settings") + " " + red("repair") + "  " + dim(fitView(screen.File, max(0, columns-24))), dim(fitView(" "+headline, columns-1)), ""}, append(window, "", dim(fitView(" "+func() string {
 		if screen.FocusedIndex < len(screen.Defects) {
 			d := screen.Defects[screen.FocusedIndex]
 			keys := []string{}
-			if d.Suggestion != nil {
+			if d.Suggestion.Set {
 				keys = append(keys, "r")
 			}
 			if d.Expected != nil {
@@ -404,8 +405,8 @@ func SettingsFrame(screen SettingsScreen, columns, rows int, overlay []string, k
 	}
 	global := "global " + screen.Files.Global
 	files := "editing " + global
-	if screen.Files.Local != nil {
-		local := "local " + *screen.Files.Local
+	if screen.Files.Local.Set {
+		local := "local " + screen.Files.Local.Value
 		if screen.Editing == "local" {
 			files = "editing " + local + "  (keys not set here show " + global + ")"
 		} else {
@@ -427,8 +428,8 @@ func SettingsFrame(screen SettingsScreen, columns, rows int, overlay []string, k
 	frame = append(frame, "", help, project)
 	frame = append(frame, overlay...)
 	frame = append(frame, dim(" "+keybar))
-	if screen.Status != nil {
-		frame = append(frame, yellow(" "+*screen.Status))
+	if screen.Status.Set {
+		frame = append(frame, yellow(" "+screen.Status.Value))
 	} else {
 		frame = append(frame, "")
 	}

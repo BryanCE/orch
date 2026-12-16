@@ -34,9 +34,8 @@ type agentToolsDaemonFake struct {
 	presence *agentPresence
 }
 
-func (fake *agentToolsDaemonFake) Identify(context.Context, string, *string) (*string, error) {
-	key := "agent-key"
-	return &key, nil
+func (fake *agentToolsDaemonFake) Identify(context.Context, string, orchd.Optional[string]) (orchd.Optional[string], error) {
+	return orchd.Some("agent-key"), nil
 }
 
 func (fake *agentToolsDaemonFake) Attach(string, func(types.BridgeDelivery), func()) {}
@@ -119,10 +118,10 @@ func TestToolExecutionStartRecordsWrites(t *testing.T) {
 	if len(presence.State.FilesTouched) != 1 || presence.State.FilesTouched[0] != "a.go" {
 		t.Fatalf("files touched = %v, want only the written file", presence.State.FilesTouched)
 	}
-	if presence.State.LastTool == nil || *presence.State.LastTool != "read" {
+	if !presence.State.LastTool.Set || presence.State.LastTool.Value != "read" {
 		t.Fatalf("last tool = %v, want read", presence.State.LastTool)
 	}
-	if presence.State.CurrentFile == nil || *presence.State.CurrentFile != "b.go" {
+	if !presence.State.CurrentFile.Set || presence.State.CurrentFile.Value != "b.go" {
 		t.Fatalf("current file = %v, want b.go", presence.State.CurrentFile)
 	}
 }

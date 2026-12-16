@@ -6,6 +6,7 @@ import (
 	"maps"
 	"slices"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 )
 
@@ -284,13 +285,13 @@ func (s *EditorSetting) UnmarshalJSON(data []byte) error {
 
 // editorFields are the fields every editor state holds, as they are written.
 type editorFields struct {
-	Mode          string          `json:"mode"`
-	Settings      []EditorSetting `json:"settings"`
-	FocusedIndex  int64           `json:"focusedIndex"`
-	Focused       *EditorSetting  `json:"focused"`
-	Draft         json.RawMessage `json:"draft"`
-	PendingWrites []rawWrite      `json:"pendingWrites"`
-	Reason        *string         `json:"reason"`
+	Mode          string                 `json:"mode"`
+	Settings      []EditorSetting        `json:"settings"`
+	FocusedIndex  int64                  `json:"focusedIndex"`
+	Focused       *EditorSetting         `json:"focused"`
+	Draft         json.RawMessage        `json:"draft"`
+	PendingWrites []rawWrite             `json:"pendingWrites"`
+	Reason        orchd.Optional[string] `json:"reason"`
 }
 
 // decodeEditor reads the fields every editor state holds: its rows, the draft of the focused one, and the pending writes.

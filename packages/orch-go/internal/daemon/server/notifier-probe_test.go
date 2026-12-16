@@ -34,7 +34,7 @@ func TestProbeNotifiers(t *testing.T) {
 	description := "A URL"
 	secret := true
 	choices, err := ProbeNotifiers(context.Background(), nil, []types.Notifier{
-		probeNotifier{id: "ready", available: true, fields: []orchd.NotifierField{{Name: "url", Label: "Webhook URL", Description: &description, Secret: &secret}}},
+		probeNotifier{id: "ready", available: true, fields: []orchd.NotifierField{{Name: "url", Label: "Webhook URL", Description: description, Secret: &secret}}},
 		probeNotifier{id: "failed", available: true, failure: errors.New("probe failed")},
 	})
 	if err != nil {
@@ -50,7 +50,7 @@ func TestProbeNotifiers(t *testing.T) {
 		t.Fatalf("first choice did not carry its required field: %+v", choices[0].RequiredFields)
 	}
 	field := (choices[0].RequiredFields)[0]
-	if field.Name != "url" || field.Label != "Webhook URL" || field.Description == nil || *field.Description != description || field.Secret == nil || !*field.Secret {
+	if field.Name != "url" || field.Label != "Webhook URL" || field.Description != description || field.Secret == nil || !*field.Secret {
 		t.Fatalf("unexpected required field: %+v", field)
 	}
 	if choices[1].Available {

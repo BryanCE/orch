@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -52,7 +53,7 @@ func TestConnectDaemonWithNothingListeningIsAbsent(t *testing.T) {
 	if err == nil {
 		t.Fatal("no error for an absent daemon")
 	}
-	want := newDaemonAbsentError(types.OrchDir(dir), nil)
+	want := newDaemonAbsentError(types.OrchDir(dir), orchd.Optional[string]{})
 	if err.Error() != want.Error() {
 		t.Fatalf("error = %v, want %v", err, want)
 	}

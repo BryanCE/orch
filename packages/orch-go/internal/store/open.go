@@ -4,8 +4,8 @@
 package store
 
 import (
-	"fmt"
 	"context"
+	"fmt"
 	"net/url"
 	"sync"
 	"time"

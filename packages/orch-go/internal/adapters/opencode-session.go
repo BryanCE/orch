@@ -22,9 +22,9 @@ import (
 
 // sessionLaunch is what a launch asks of the session: its model and thinking level, and the variables its tools run with.
 type sessionLaunch struct {
-	Model    *string              `json:"model,omitempty"`
-	Thinking *types.ThinkingLevel `json:"thinking,omitempty"`
-	Env      map[string]string    `json:"env"`
+	Model    orchd.Optional[string]              `json:"model,omitzero"`
+	Thinking orchd.Optional[orchd.ThinkingLevel] `json:"thinking,omitzero"`
+	Env      map[string]string                   `json:"env"`
 }
 
 // ModelRef is a model as opencode's API takes it.
@@ -151,8 +151,8 @@ func toolArgument(input json.RawMessage) string {
 		return ""
 	}
 	for _, field := range []string{fields.Command, fields.Path, fields.FilePath, fields.Pattern, fields.URL, fields.Query} {
-		if value := text.TextString(field); value != nil {
-			return *value
+		if value := text.TextString(field); value.Set {
+			return value.Value
 		}
 	}
 	encoded, err := json.Marshal(input)
@@ -173,7 +173,7 @@ func contentText(parts []contentPart) string {
 	return strings.Join(texts, "\n")
 }
 
-func launchModel(ctx context.Context, server opencodeServer, spec string, thinking *types.ThinkingLevel, openContext types.SessionOpenContext) (modelRef, error) {
+func launchModel(ctx context.Context, server opencodeServer, spec string, thinking orchd.Optional[types.ThinkingLevel], openContext types.SessionOpenContext) (modelRef, error) {
 	ref, err := parseModel(spec)
 	if err != nil {
 		return modelRef{}, err
@@ -192,14 +192,14 @@ func launchModel(ctx context.Context, server opencodeServer, spec string, thinki
 			if model.ProviderID != ref.ProviderID || model.ID != ref.ID {
 				continue
 			}
-			if thinking == nil {
+			if !thinking.Set {
 				return ref, nil
 			}
 			var variants []string
 			for _, variant := range model.Variants {
 				variants = append(variants, variant.ID)
 			}
-			variant := variantName(*thinking)
+			variant := variantName(thinking.Value)
 			for _, offered := range variants {
 				if offered == variant {
 					ref.Variant = variant
@@ -207,7 +207,7 @@ func launchModel(ctx context.Context, server opencodeServer, spec string, thinki
 				}
 			}
 			if openContext.Logger != nil {
-				openContext.Logger.Warn("opencode.thinking-not-offered", orchlog.Text("model", spec), orchlog.Text("thinking", string(*thinking)), orchlog.Text("variants", strings.Join(variants, ", ")))
+				openContext.Logger.Warn("opencode.thinking-not-offered", orchlog.Text("model", spec), orchlog.Text("thinking", string(thinking.Value)), orchlog.Text("variants", strings.Join(variants, ", ")))
 			}
 			return ref, nil
 		}
@@ -235,8 +235,8 @@ func sessionPath(sessionID, suffix string) string {
 // openSessionOn creates a session or checks the recorded one exists, then applies its model and variables.
 func openSessionOn(ctx context.Context, server opencodeServer, open types.SessionOpen, launch sessionLaunch, openContext types.SessionOpenContext) (string, error) {
 	var model *modelRef
-	if launch.Model != nil {
-		resolved, err := launchModel(ctx, server, *launch.Model, launch.Thinking, openContext)
+	if launch.Model.Set {
+		resolved, err := launchModel(ctx, server, launch.Model.Value, launch.Thinking, openContext)
 		if err != nil {
 			return "", err
 		}
@@ -255,10 +255,10 @@ func openSessionOn(ctx context.Context, server opencodeServer, open types.Sessio
 			return "", err
 		}
 		id := text.TextString(data.ID)
-		if id == nil {
+		if !id.Set {
 			return "", fmt.Errorf("opencode created a session without an id")
 		}
-		sessionID = *id
+		sessionID = id.Value
 	case types.SessionOpenExisting:
 		if _, err := server.Call(ctx, "GET", sessionPath(request.SessionId, ""), nil); err != nil {
 			return "", err
@@ -354,7 +354,7 @@ func (s *sessionLink) readEvents() {
 				s.mu.Lock()
 				if !s.closed {
 					message := notice.lost.Error()
-					s.endTurn(orchd.AgentStateError, &message)
+					s.endTurn(orchd.AgentStateError, orchd.Some(message))
 					s.events.OnError(notice.lost)
 				}
 				s.mu.Unlock()
@@ -392,7 +392,7 @@ func (s *sessionLink) startTurn(id string) {
 	s.turnMessage = ""
 	s.events.OnTurnStarted(id)
 }
-func (s *sessionLink) endTurn(state orchd.AgentState, message *string) {
+func (s *sessionLink) endTurn(state orchd.AgentState, message orchd.Optional[string]) {
 	if !s.running {
 		return
 	}
@@ -516,26 +516,26 @@ func (s *sessionLink) onEvent(raw serverEvent) {
 			s.turnText = said
 		}
 		s.turnMessage = message
-		s.emit(orchd.SessionViewEntry{Role: orchd.SessionViewEntryRole("assistant"), Text: &said})
+		s.emit(orchd.SessionViewEntry{Role: orchd.SessionViewEntryRole("assistant"), Text: said})
 	case toolInputStarted:
 		id, name := text.TextString(event.ID), text.TextString(event.Name)
-		if id != nil && name != nil {
-			s.toolNames[*id] = *name
+		if id.Set && name.Set {
+			s.toolNames[id.Value] = name.Value
 		}
 	case toolCalled:
 		key := js.Trim(event.ID)
 		calls := []orchd.SessionToolCall{{Arg: toolArgument(event.Input), Name: s.toolName(key)}}
-		s.emit(orchd.SessionViewEntry{Role: orchd.SessionViewEntryRole("assistant"), ToolCalls: &calls})
+		s.emit(orchd.SessionViewEntry{Role: orchd.SessionViewEntryRole("assistant"), ToolCalls: calls})
 	case toolFinished:
 		key := js.Trim(event.ID)
 		tool := s.toolName(key)
 		delete(s.toolNames, key)
 		said := contentText(event.Content)
-		if failure := text.TextString(event.Error.Message); event.failed && failure != nil {
-			said = *failure
+		if failure := text.TextString(event.Error.Message); event.failed && failure.Set {
+			said = failure.Value
 		}
 		failed := event.failed
-		s.emit(orchd.SessionViewEntry{Role: orchd.SessionViewEntryRole("tool"), Tool: &tool, Text: &said, IsError: &failed})
+		s.emit(orchd.SessionViewEntry{Role: orchd.SessionViewEntryRole("tool"), Tool: tool, Text: said, IsError: &failed})
 	case permissionRequest:
 		s.ask(event)
 	case permissionReplied:
@@ -545,40 +545,30 @@ func (s *sessionLink) onEvent(raw serverEvent) {
 	}
 }
 
-func executionFailure(ended executionEnded) *string {
+func executionFailure(ended executionEnded) orchd.Optional[string] {
 	if ended.state != orchd.AgentStateError {
-		return nil
+		return orchd.Optional[string]{}
 	}
-	message := turnFailure(ended.Error)
-	return &message
+	return orchd.Some(turnFailure(ended.Error))
 }
 
 func (s *sessionLink) ask(request permissionRequest) {
 	id := text.TextString(request.ID)
-	if id == nil {
+	if !id.Set {
 		return
 	}
 	for _, v := range s.asks {
-		if v == *id {
+		if v == id.Value {
 			return
 		}
 	}
-	title := text.TextString(request.Message)
-	if title == nil {
-		action := text.TextString(request.Action)
-		prefix := "permission"
-		if action != nil {
-			prefix = *action
-		}
-		prefix += ": " + strings.Join(request.Resources, ", ")
-		title = &prefix
-	}
-	q := types.SessionAsk{ToolCallId: *id, Title: *title, Options: []orchd.QuestionOption{
+	title := text.TextString(request.Message).Else(text.TextString(request.Action).Else("permission").Value + ": " + strings.Join(request.Resources, ", ")).Value
+	q := types.SessionAsk{ToolCallId: id.Value, Title: title, Options: []orchd.QuestionOption{
 		{Id: "once", Label: "Allow once", Kind: orchd.AllowOnce},
 		{Id: "always", Label: "Always allow", Kind: orchd.AllowAlways},
 		{Id: "reject", Label: "Reject", Kind: orchd.RejectOnce},
 	}}
-	s.asks[s.events.OnAsk(q)] = *id
+	s.asks[s.events.OnAsk(q)] = id.Value
 }
 func (s *sessionLink) settleAsk(id string) {
 	for q, request := range s.asks {
@@ -689,8 +679,7 @@ func lastOfType(messages []sessionMessage, kind string) int {
 
 // turnFailure is why opencode says a turn failed.
 func turnFailure(failure errorRecord) string {
-	fallback := "opencode reported the turn failed"
-	return text.FirstNonEmptyText(text.TextString(failure.Message), &fallback)
+	return text.TextString(failure.Message).Else("opencode reported the turn failed").Value
 }
 
 // endIdleTurn ends the turn an idle message closed in the gap, with the last text the assistant said before it.
@@ -698,7 +687,7 @@ func (s *sessionLink) endIdleTurn(messages []sessionMessage, lastIdle int) {
 	if lastAssistant := lastOfType(messages[:lastIdle], "assistant"); lastAssistant >= 0 {
 		if said := contentText(messages[lastAssistant].Content); said != "" && said != s.turnText {
 			s.turnText = said
-			s.emit(orchd.SessionViewEntry{Role: orchd.SessionViewEntryRole("assistant"), Text: &said})
+			s.emit(orchd.SessionViewEntry{Role: orchd.SessionViewEntryRole("assistant"), Text: said})
 		}
 	}
 	idle := messages[lastIdle]
@@ -706,10 +695,9 @@ func (s *sessionLink) endIdleTurn(messages []sessionMessage, lastIdle int) {
 	if !known {
 		state = orchd.AgentStateDone
 	}
-	var failure *string
+	var failure orchd.Optional[string]
 	if state == orchd.AgentStateError {
-		message := turnFailure(idle.Error)
-		failure = &message
+		failure = orchd.Some(turnFailure(idle.Error))
 	}
 	s.endTurn(state, failure)
 }
@@ -799,19 +787,19 @@ func (s *sessionLink) answer(d orchd.BridgeDelivery, message orchd.BridgeMessage
 }
 
 func (s *sessionLink) switchModel(d orchd.BridgeDelivery, model string) {
-	control.ApplyLinkModel(s.ctx, d, model, func(ctx context.Context, bare string, thinking *types.ThinkingLevel) (control.AppliedModel, error) {
+	control.ApplyLinkModel(s.ctx, d, model, func(ctx context.Context, bare string, thinking orchd.Optional[types.ThinkingLevel]) (control.AppliedModel, error) {
 		next, err := parseModel(bare)
 		if err != nil {
 			return control.AppliedModel{}, err
 		}
-		if thinking != nil {
-			next.Variant = variantName(*thinking)
+		if thinking.Set {
+			next.Variant = variantName(thinking.Value)
 		}
 		if _, err = s.server.Call(ctx, "POST", sessionPath(s.sessionID, "/model"), modelBody{Model: &next}); err != nil {
 			return control.AppliedModel{}, err
 		}
 		s.mu.Lock()
-		s.current.Model = &bare
+		s.current.Model = orchd.Some(bare)
 		s.current.Thinking = thinking
 		s.mu.Unlock()
 		return control.AppliedModel{Model: bare, Thinking: thinking}, nil
@@ -833,16 +821,12 @@ func (s *sessionLink) prompt(d orchd.BridgeDelivery, value, mode string) {
 		return
 	}
 	data, _ := dataRecord[idRecord](response, "prompt")
-	inbox := text.TextString(data.ID)
-	inboxID := ""
-	if inbox != nil {
-		inboxID = *inbox
-	}
+	inboxID := text.TextString(data.ID).Value
 	s.mu.Lock()
 	s.pending = append(s.pending, sessionPending{deliveryID: d.Id, inboxID: inboxID})
 	s.mu.Unlock()
 	v := value
-	s.events.OnEntries([]orchd.SessionViewEntry{{Role: orchd.SessionViewEntryRole("user"), Text: &v}})
+	s.events.OnEntries([]orchd.SessionViewEntry{{Role: orchd.SessionViewEntryRole("user"), Text: v}})
 	s.events.OnApplied(d.Id)
 }
 func (l *opencodeAgentLink) Abort() func() {

@@ -12,7 +12,7 @@ import (
 
 // StoreGrants asks, gates and spends grants in the store.
 func StoreGrants(ctx context.Context, db *store.Store, now func() time.Time) types.GrantLayerGuard {
-	request := func(ctx context.Context, action types.GrantAction, by *string, reuse bool) (orchd.GrantRequest, error) {
+	request := func(ctx context.Context, action types.GrantAction, by orchd.Optional[string], reuse bool) (orchd.GrantRequest, error) {
 		if reuse {
 			pending, err := db.PendingGrantFor(ctx, action)
 			if err != nil {
@@ -34,7 +34,7 @@ func StoreGrants(ctx context.Context, db *store.Store, now func() time.Time) typ
 type storeGuard struct {
 	db      *store.Store
 	now     func() time.Time
-	request func(context.Context, types.GrantAction, *string, bool) (orchd.GrantRequest, error)
+	request func(context.Context, types.GrantAction, orchd.Optional[string], bool) (orchd.GrantRequest, error)
 }
 
 func (g storeGuard) Signing(context.Context) (*types.GrantSigning, error) { return nil, nil }
@@ -50,10 +50,10 @@ func (g storeGuard) Pending(ctx context.Context) ([]orchd.GrantRequest, error) {
 	}
 	return result, nil
 }
-func (g storeGuard) Request(ctx context.Context, action types.GrantAction, by *string, reuse bool) (orchd.GrantRequest, error) {
+func (g storeGuard) Request(ctx context.Context, action types.GrantAction, by orchd.Optional[string], reuse bool) (orchd.GrantRequest, error) {
 	return g.request(ctx, action, by, reuse)
 }
-func (g storeGuard) Gate(ctx context.Context, action types.GrantAction, by *string) (types.GateVerdict, error) {
+func (g storeGuard) Gate(ctx context.Context, action types.GrantAction, by orchd.Optional[string]) (types.GateVerdict, error) {
 	now := g.now().UnixMilli()
 	id, err := g.db.AdmissibleGrant(ctx, action, now)
 	if err != nil {
@@ -68,7 +68,7 @@ func (g storeGuard) Gate(ctx context.Context, action types.GrantAction, by *stri
 	}
 	return types.GateVerdict{Granted: false, RequestID: request.Id}, nil
 }
-func (g storeGuard) Spend(ctx context.Context, action types.GrantAction, by *string) (bool, error) {
+func (g storeGuard) Spend(ctx context.Context, action types.GrantAction, by orchd.Optional[string]) (bool, error) {
 	spent := false
 	now := g.now().UnixMilli()
 	err := g.db.Atomically(ctx, func(ctx context.Context) error {

@@ -1,6 +1,8 @@
 package verbs
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+
 	"fmt"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/commandstest"
 	"path/filepath"
@@ -34,7 +36,7 @@ func TestCmdNotifyParity(t *testing.T) {
 				OrchDir: types.OrchDir(dir),
 				Settings: settings.InMemorySettingsManager(
 					reg,
-					&settingsText,
+					orchd.Some(settingsText),
 					types.SettingsFilePath(filepath.Join(dir, "settings.json")),
 				),
 			}

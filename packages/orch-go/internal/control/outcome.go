@@ -38,8 +38,8 @@ func (prompts *Prompts) AwaitControlOutcome(ctx context.Context, id string, time
 	defer timer.Stop()
 	select {
 	case report := <-waiter:
-		if report.Error != nil {
-			return report, fmt.Errorf("%s", *report.Error)
+		if report.Error != "" {
+			return report, fmt.Errorf("%s", report.Error)
 		}
 		return report, nil
 	case <-timer.C:

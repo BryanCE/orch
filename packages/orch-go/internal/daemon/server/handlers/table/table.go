@@ -6,7 +6,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"os"
 	"time"
 
@@ -55,10 +54,10 @@ func harnessReportIgnored(ctx context.Context, db *store.Store, key string) (boo
 
 // receiptID is the id a peer's request is remembered under: one host's ids never meet another's.
 func receiptID(context types.RpcRequestContext) *string {
-	if context.Peer == nil || context.Once == nil {
+	if !context.Peer.Set || !context.Once.Set {
 		return nil
 	}
-	id := fmt.Sprintf("%s:%s", *context.Peer, *context.Once)
+	id := fmt.Sprintf("%s:%s", context.Peer.Value, context.Once.Value)
 	return &id
 }
 
@@ -149,7 +148,7 @@ func notifyEvent(params wire.NotifyParams, host orchd.HostIdentity, asking bool)
 	if asking {
 		return orchd.NewNotifyEventAsking(orchd.NotifyEventAsking{
 			Agent: params.Agent, AskCount: 1, Cost: params.Cost, GaveUp: false, Host: host,
-			Key: params.Key, LastError: params.LastError, Model: params.Model,
+			Key: params.Key, LastError: params.LastError, Model: orchd.OfPointer(params.Model),
 			NewState: orchd.NotifyEventAskingNewState(params.NewState), OldState: params.OldState,
 			Space: params.Space, Tab: params.Tab, Task: params.Task, Ts: params.Ts,
 			Type: orchd.NotifyEventAskingType("asking"),
@@ -157,7 +156,7 @@ func notifyEvent(params wire.NotifyParams, host orchd.HostIdentity, asking bool)
 	}
 	return orchd.NewNotifyEventTransition(orchd.NotifyEventTransition{
 		Agent: params.Agent, Cost: params.Cost, Host: host, Key: params.Key,
-		LastError: params.LastError, Model: params.Model,
+		LastError: params.LastError, Model: orchd.OfPointer(params.Model),
 		NewState: orchd.TransitionState(params.NewState), OldState: params.OldState,
 		Space: params.Space, Tab: params.Tab, Task: params.Task, Ts: params.Ts,
 		Type: orchd.NotifyEventTransitionType("transition"),
@@ -235,7 +234,7 @@ func RpcHandlers(state *server.DaemonState, facts launch.HostFacts) (types.RpcHa
 		},
 		PeerView: func(ctx context.Context, params wire.PeerViewParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.PeerViewResult, error) {
 			allSpaces := params.AllSpaces != nil && *params.AllSpaces
-			return server.PeerView(ctx, state.Liveness, state.Store.Get(), state.Presence, params.OwnKey, js.Elements(params.Keys), allSpaces, params.ProjectRoot)
+			return server.PeerView(ctx, state.Liveness, state.Store.Get(), state.Presence, params.OwnKey, params.Keys, allSpaces, params.ProjectRoot)
 		},
 		Notify: func(ctx context.Context, params wire.NotifyParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.NotifyResult, error) {
 			current, err := services.Settings.Current()
@@ -326,7 +325,7 @@ func RpcHandlers(state *server.DaemonState, facts launch.HostFacts) (types.RpcHa
 				return wire.CommandLockResult{}, err
 			}
 			settings := handlers.LockSettings{LockedCommands: ruling.LockedCommands, LockWaitMs: ruling.Timeouts.LockWaitMS}
-			request := handlers.LockRequest{Command: params.Command, Cwd: params.Cwd, Agent: params.Agent, Held: params.Held, WaitingSince: params.WaitingSince, Process: process}
+			request := handlers.LockRequest{Command: params.Command, Cwd: params.Cwd, Agent: orchd.OfPointer(params.Agent), Held: params.Held, WaitingSince: params.WaitingSince, Process: process}
 			return handlers.LockCommand(state, ctx, state.Store.Get(), state.Presence, settings, request, params.Hold, publish)
 		},
 		CommandUnlock: func(ctx context.Context, params wire.CommandUnlockParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.CommandUnlockResult, error) {
@@ -544,9 +543,9 @@ func RpcHandlers(state *server.DaemonState, facts launch.HostFacts) (types.RpcHa
 			var applied *types.ControlApplied
 			if params.Applied != nil {
 				applied = &types.ControlApplied{Model: params.Applied.Model}
-				if params.Applied.Thinking != nil {
-					thinking := types.ThinkingLevel(*params.Applied.Thinking)
-					applied.Thinking = &thinking
+				if params.Applied.Thinking != "" {
+					thinking := types.ThinkingLevel(params.Applied.Thinking)
+					applied.Thinking = orchd.Some(thinking)
 				}
 			}
 			report := types.ControlOutcomeReport{

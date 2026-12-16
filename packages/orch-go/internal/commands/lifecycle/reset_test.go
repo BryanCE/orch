@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 )
 
@@ -40,7 +41,7 @@ func TestResetResults(t *testing.T) {
 
 func TestPinnedLine(t *testing.T) {
 	got := pinnedLine(clearedFixture("p1", "alpha", "pi/x"))
-	if got != "Pinned alpha to "+policy.ModelSpec("pi/x", ptr("high"))+".\n" {
+	if got != "Pinned alpha to "+policy.ModelSpec("pi/x", orchd.Some("high"))+".\n" {
 		t.Errorf("pinnedLine = %q", got)
 	}
 }
@@ -51,5 +52,3 @@ func TestPinTarget(t *testing.T) {
 		t.Errorf("pinTarget = %+v", target)
 	}
 }
-
-func ptr(value string) *string { return &value }

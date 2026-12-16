@@ -149,8 +149,8 @@ func CheckNotifySinks(backends *registry.Registry, current *types.OrchSettings, 
 		switch sink.ID {
 		case "webhook":
 			target := "undefined"
-			if sink.URL != nil {
-				target = *sink.URL
+			if sink.URL.Set {
+				target = sink.URL.Value
 			}
 			parsed, err := url.Parse(target)
 			switch {

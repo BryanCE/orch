@@ -21,7 +21,7 @@ func parseNoPositionals(name string, args []string) (cli.Invocation, error) {
 		return cli.Invocation{}, err
 	}
 	if len(invocation.Positional) > 0 {
-		return cli.Invocation{}, cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
+		return cli.Invocation{}, cli.UsageErrorFor(invocation.Command, invocation.Path, "")
 	}
 	return invocation, nil
 }

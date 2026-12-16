@@ -25,7 +25,7 @@ func captureOut(t *testing.T) *bytes.Buffer {
 func TestReportReloadsText(t *testing.T) {
 	out := captureOut(t)
 	reason := "boom"
-	reportReloads([]reloadResult{{Handle: "a", OK: true}, {Handle: "b", OK: false, Reason: &reason}}, false)
+	reportReloads([]reloadResult{{Handle: "a", OK: true}, {Handle: "b", OK: false, Reason: orchd.Some(reason)}}, false)
 	want := "RELOADED a\nFAILED b: boom\nSIGNALED settings\n"
 	if out.String() != want || commands.ExitCode != 1 {
 		t.Fatalf("got %q code %d", out.String(), commands.ExitCode)
@@ -43,7 +43,7 @@ func TestReportReloadsJSON(t *testing.T) {
 
 func TestRestartRequest(t *testing.T) {
 	harness := "pi"
-	request, err := restartRequest(types.AgentFlags{AdapterFlag: &harness}, nil)
+	request, err := restartRequest(types.AgentFlags{AdapterFlag: orchd.Some(harness)}, orchd.Optional[orchd.FormId]{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +51,7 @@ func TestRestartRequest(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if restart.Verb != orchd.Restart || restart.Harness == nil || *restart.Harness != harness || restart.Form != nil {
+	if restart.Verb != orchd.Restart || !restart.Harness.Set || restart.Harness.Value != harness || restart.Form.Set {
 		t.Fatalf("got %+v", restart)
 	}
 }
@@ -69,7 +69,7 @@ func TestRestartLine(t *testing.T) {
 
 func TestReasonOf(t *testing.T) {
 	reason := "x"
-	if reasonOf(&reason, "y") != "x" || reasonOf(nil, "y") != "y" {
+	if orchd.Some(reason).Else("y").Value != "x" || (orchd.Optional[string]{}).Else("y").Value != "y" {
 		t.Fatal("reasonOf")
 	}
 }

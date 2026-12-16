@@ -2,6 +2,7 @@ package settings
 
 import (
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"testing"
 
@@ -73,7 +74,7 @@ func TestSchemaParity(t *testing.T) {
 		case "SettingsTemporaryPath":
 			parity.Same(t, call, SettingsTemporaryPath(parity.Arg[string](t, call, 0), processID))
 		case "NamesFile":
-			parity.Same(t, call, namesFile(parity.Arg[string](t, call, 0), parity.Arg[*string](t, call, 1)))
+			parity.Same(t, call, namesFile(parity.Arg[string](t, call, 0), parity.Arg[orchd.Optional[string]](t, call, 1)))
 		default:
 			t.Fatalf("unknown parity function %q", call.Fn)
 		}

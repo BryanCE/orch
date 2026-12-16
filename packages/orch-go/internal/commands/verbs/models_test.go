@@ -14,7 +14,7 @@ func fixtureSections() []orchd.ModelsHarnessOutput {
 		Id:        types.AdapterId("pi"),
 		Preferred: []string{"a/one"},
 		Models: []orchd.ModelsRowOutput{
-			{Index: 1, Spec: "a/one", Label: &label, Default: true, Preferred: true},
+			{Index: 1, Spec: "a/one", Label: label, Default: true, Preferred: true},
 			{Index: 2, Spec: "a/two"},
 		},
 	}}
@@ -23,7 +23,7 @@ func fixtureSections() []orchd.ModelsHarnessOutput {
 func TestBuildSections(t *testing.T) {
 	label := "Big One"
 	read := func(id types.AdapterId) []types.HarnessModel {
-		return []types.HarnessModel{{Spec: "a/one", Label: &label}, {Spec: "a/two"}}
+		return []types.HarnessModel{{Spec: "a/one", Label: label}, {Spec: "a/two"}}
 	}
 	settings := types.OrchSettings{}
 	settings.Models.Preferred = map[types.AdapterId][]string{orchd.Claude: nil, orchd.Codex: nil, orchd.Omp: nil, orchd.Opencode: nil, types.AdapterId("pi"): {"a/one"}}
@@ -36,7 +36,7 @@ func TestBuildSections(t *testing.T) {
 		t.Fatalf("quicklist: %+v", quick)
 	}
 	search := "BIG"
-	found := BuildSections([]types.AdapterId{types.AdapterId("pi")}, settings, types.ModelFilters{Search: &search}, read)
+	found := BuildSections([]types.AdapterId{types.AdapterId("pi")}, settings, types.ModelFilters{Search: orchd.Some(search)}, read)
 	if len(found[0].Models) != 1 || found[0].Models[0].Spec != "a/one" {
 		t.Fatalf("search: %+v", found)
 	}

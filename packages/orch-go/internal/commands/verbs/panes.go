@@ -23,9 +23,9 @@ import (
 
 // usageError is the usage line of the invocation's command, with the reason it was refused when there is one.
 func usageError(invocation cli.Invocation, reason ...string) error {
-	var text *string
+	var text string
 	if len(reason) > 0 {
-		text = &reason[0]
+		text = reason[0]
 	}
 	return cli.UsageErrorFor(invocation.Command, invocation.Path, text)
 }
@@ -39,8 +39,8 @@ type tabView struct {
 	Group      orchd.BackendGroup   `json:"group"`
 	RootHandle string               `json:"rootHandle"`
 	Tab        struct {
-		Id    string  `json:"id"`
-		Label *string `json:"label"`
+		Id    string                 `json:"id"`
+		Label orchd.Optional[string] `json:"label"`
 	} `json:"tab"`
 }
 
@@ -155,7 +155,7 @@ func listPanes(ctx context.Context, services types.Services, flags cli.ParsedFla
 			if state == nil {
 				state = presenceState(e)
 			}
-			rows[i] = orchd.PaneListRow{Key: e.Key, PaneId: e.PaneId, Name: e.Name, Tab: e.TabLabel, Agent: e.Agent, Focused: e.Focused, State: state, BackendStatus: e.BackendStatus, SessionPath: e.SessionPath, PresenceOnly: e.PresenceOnly, Space: e.Space, SpaceName: shared.SpaceName(e.Space, spaces)}
+			rows[i] = orchd.PaneListRow{Key: e.Key, PaneId: e.PaneId, Name: e.Name, Tab: e.TabLabel, Agent: e.Agent, Focused: e.Focused, State: state, BackendStatus: e.BackendStatus, SessionPath: e.SessionPath, PresenceOnly: e.PresenceOnly, Space: e.Space, SpaceName: shared.SpaceName(orchd.OfPointer(e.Space), spaces).Pointer()}
 		}
 		commands.Print(orchjson.Text(rows, true) + "\n")
 		return nil
@@ -168,7 +168,7 @@ func listPanes(ctx context.Context, services types.Services, flags cli.ParsedFla
 	for _, e := range entities {
 		name := paneText(e.Name, "-")
 		if showSpace {
-			name = status.DisplaySpace(e.Space, spaces) + " / " + name
+			name = status.DisplaySpace(orchd.OfPointer(e.Space), spaces) + " / " + name
 		}
 		parts := []string{
 			paneText(e.PaneId, e.Key),
@@ -328,7 +328,7 @@ func CmdPeek(ctx context.Context, services types.Services, args []string) error 
 	}
 	screen := lookup.Text
 	if options.json {
-		commands.Print(orchjson.Text(orchd.PeekOutput{Target: options.target, Host: read.Host, Pane: lookup.Handle, Screen: screen, Lines: n}, false) + "\n")
+		commands.Print(orchjson.Text(orchd.PeekOutput{Target: options.target, Host: read.Host.Pointer(), Pane: lookup.Handle, Screen: screen, Lines: n}, false) + "\n")
 		return nil
 	}
 	commands.Print(commands.HostLine(read.Host))
@@ -371,7 +371,10 @@ func tabViewOf(result wire.TabResult) (tabView, error) {
 		if err != nil {
 			return tabView{}, err
 		}
-		return tabView{Kind: string(kind), Tab: done.Tab}, nil
+		view := tabView{Kind: string(kind)}
+		view.Tab.Id = done.Tab.Id
+		view.Tab.Label = orchd.OfPointer(done.Tab.Label)
+		return view, nil
 	default:
 		return tabView{}, fmt.Errorf("tab result kind %q is not answer, list, created or done", kind)
 	}
@@ -441,7 +444,7 @@ func listTabs(ctx context.Context, services types.Services, flags cli.ParsedFlag
 			if t.Focused {
 				id += "*"
 			}
-			row := []string{id, paneText(t.Label, "-"), numberText(t.Number), numberText(t.PlacementCount), paneText(t.Status, "-")}
+			row := []string{id, t.Label.Else("-").Value, numberText(t.Number), numberText(t.PlacementCount), paneText(t.Status, "-")}
 			if showHome {
 				row = append(row, paneText(t.Workspace, "-"))
 			}
@@ -453,11 +456,11 @@ func listTabs(ctx context.Context, services types.Services, flags cli.ParsedFlag
 }
 
 func cmdTabNew(ctx context.Context, services types.Services, flags cli.ParsedFlags, jsonOut bool) error {
-	label := flags.Value("--label")
-	space := flags.Value("--space")
+	label := orchd.Maybe(flags.Value("--label"))
+	space := orchd.Maybe(flags.Value("--space"))
 	cwd := ""
-	if value := flags.Value("--dir"); value != nil {
-		cwd = *value
+	if value, given := flags.Value("--dir"); given {
+		cwd = value
 	} else if directory, err := os.Getwd(); err == nil {
 		cwd = directory
 	}
@@ -469,7 +472,7 @@ func cmdTabNew(ctx context.Context, services types.Services, flags cli.ParsedFla
 		if jsonOut {
 			commands.Print(orchjson.Text(orchd.TabNewOutput{Group: created.Group, RootHandle: created.RootHandle}, false) + "\n")
 		} else {
-			commands.Print(fmt.Sprintf("Created group %q.\n", paneText(created.Group.Label, "")))
+			commands.Print(fmt.Sprintf("Created group %q.\n", created.Group.Label.Value))
 		}
 		return nil
 	})
@@ -504,7 +507,7 @@ func cmdTabAct(ctx context.Context, services types.Services, action tabAction, s
 	}
 	return tabVerb(ctx, services, request, steal, jsonOut, "done", func(done tabView) error {
 		tab := done.Tab
-		label := paneText(tab.Label, "")
+		label := tab.Label.Value
 		switch action.kind {
 		case "rename":
 			if jsonOut {
@@ -628,13 +631,13 @@ func isBackendSplit(value string) bool {
 	return value == "down" || value == "right"
 }
 
-// readSplit reads --split <right|down>, or nil when the planner picks.
-func readSplit(invocation cli.Invocation) (*string, error) {
-	given := invocation.Flags.Value("--split")
-	if given == nil || isBackendSplit(*given) {
+// readSplit reads --split <right|down>, or "" when the planner picks.
+func readSplit(invocation cli.Invocation) (string, error) {
+	given, isGiven := invocation.Flags.Value("--split")
+	if !isGiven || isBackendSplit(given) {
 		return given, nil
 	}
-	return nil, usageError(invocation, fmt.Sprintf("--split takes right or down, not %q", *given))
+	return "", usageError(invocation, fmt.Sprintf("--split takes right or down, not %q", given))
 }
 
 // CmdMove moves an agent's pane to a group.
@@ -644,26 +647,22 @@ func CmdMove(ctx context.Context, services types.Services, args []string) error 
 		return err
 	}
 	flags := invocation.Flags
-	tab := flags.Value("--tab")
+	tab, _ := flags.Value("--tab")
 	newTab := flags.Has("--new-tab")
-	label := flags.Value("--label")
+	label := orchd.Maybe(flags.Value("--label"))
 	splitValue, err := readSplit(invocation)
 	if err != nil {
 		return err
 	}
 	var split *orchd.PaneActionMoveSplit
-	if splitValue != nil {
-		value := orchd.PaneActionMoveSplit(*splitValue)
+	if splitValue != "" {
+		value := orchd.PaneActionMoveSplit(splitValue)
 		split = &value
 	}
-	if tab == nil && !newTab {
+	if tab == "" && !newTab {
 		return usageError(invocation)
 	}
-	var moveTab *string
-	if !newTab {
-		moveTab = tab
-	}
-	action, err := orchd.NewPaneActionMove(orchd.PaneActionMove{Kind: orchd.Move, Tab: moveTab, Split: split, Label: label})
+	action, err := orchd.NewPaneActionMove(orchd.PaneActionMove{Kind: orchd.Move, Tab: orchd.Maybe(tab, !newTab), Split: split, Label: label})
 	if err != nil {
 		return err
 	}

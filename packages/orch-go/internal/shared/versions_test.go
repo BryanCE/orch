@@ -1,9 +1,13 @@
 package shared
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+)
 
 func TestVersions(t *testing.T) {
-	if got := ExtractVersion("tool v1.2.3"); got == nil || *got != "1.2.3" {
+	if got := ExtractVersion("tool v1.2.3"); got != orchd.Some("1.2.3") {
 		t.Fatalf("extract = %v", got)
 	}
 	if got, err := CompareVersions("1.2.3-alpha", "1.2.3"); err != nil || got >= 0 {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -19,7 +20,7 @@ func TestOpenSessionOnParity(t *testing.T) {
 			model := "vendor/model"
 			thinking := types.ThinkingLevelHigh
 			open = types.SessionOpenNew{Cwd: "/work"}
-			launch = sessionLaunch{Model: &model, Thinking: &thinking, Env: map[string]string{"TOKEN": "secret"}}
+			launch = sessionLaunch{Model: orchd.Some(model), Thinking: orchd.Some(thinking), Env: map[string]string{"TOKEN": "secret"}}
 			server = &fakeOpencodeSessionServer{responses: []any{
 				map[string]any{"data": []any{map[string]any{"providerID": "vendor", "id": "model", "variants": []any{map[string]any{"id": "high"}}}}},
 				map[string]any{"data": map[string]any{"id": "session 1"}}, nil,
@@ -31,7 +32,7 @@ func TestOpenSessionOnParity(t *testing.T) {
 		case 2:
 			model := "vendor/missing"
 			open = types.SessionOpenNew{Cwd: "/work"}
-			launch = sessionLaunch{Model: &model, Env: map[string]string{}}
+			launch = sessionLaunch{Model: orchd.Some(model), Env: map[string]string{}}
 			server = &fakeOpencodeSessionServer{responses: []any{map[string]any{"data": []any{}}}}
 		default:
 			t.Fatalf("unexpected parity call %d: %q", index, call.Fn)

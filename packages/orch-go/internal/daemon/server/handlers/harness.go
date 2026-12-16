@@ -56,14 +56,14 @@ func HarnessCatalogues(ctx context.Context, state *server.DaemonState, params wi
 			if warmed != nil {
 				message := warmed.Error()
 				logger.Error("models.catalogue-failed", orchlog.Text("adapter", string(id)), orchlog.Text("error", message))
-				catalogues[index] = harnessCatalogue{Id: id, Models: []orchd.HarnessModel{}, Suggested: suggested, Compaction: compaction, SignIn: signIn, Error: &message}
+				catalogues[index] = harnessCatalogue{Id: id, Models: []orchd.HarnessModel{}, Suggested: suggested, Compaction: compaction, SignIn: signIn.Pointer(), Error: &message}
 				return
 			}
 			listed := []orchd.HarnessModel{}
 			if adapter.Models != nil {
 				listed = append(listed, adapter.Models.ListModels(models)...)
 			}
-			catalogues[index] = harnessCatalogue{Id: id, Models: listed, Suggested: suggested, Compaction: compaction, SignIn: signIn, Error: nil}
+			catalogues[index] = harnessCatalogue{Id: id, Models: listed, Suggested: suggested, Compaction: compaction, SignIn: signIn.Pointer(), Error: nil}
 		}()
 	}
 	group.Wait()

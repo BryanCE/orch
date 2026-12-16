@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -34,7 +35,7 @@ func TestCatalogueRowsParity(t *testing.T) {
 	if err := written.WriteCatalogue(ctx, "tool", types.StoredCatalogue{At: 10, Stdout: "catalogue"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := written.WriteCatalogue(ctx, "empty", types.StoredCatalogue{Binary: stringPtr("x"), At: 11, Stdout: ""}); err != nil {
+	if err := written.WriteCatalogue(ctx, "empty", types.StoredCatalogue{Binary: orchd.Some("x"), At: 11, Stdout: ""}); err != nil {
 		t.Fatal(err)
 	}
 	if err := written.Close(); err != nil {

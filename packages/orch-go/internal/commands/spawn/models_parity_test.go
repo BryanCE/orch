@@ -3,6 +3,7 @@ package spawn
 import (
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -14,7 +15,7 @@ func TestRefuseModelChangeParity(t *testing.T) {
 			case "refuseModelChange":
 				harness := parity.Arg[types.AdapterId](t, call, 0)
 				admitted := parity.Arg[admittedModel](t, call, 1)
-				launched := parity.Arg[*string](t, call, 2)
+				launched := parity.Arg[orchd.Optional[string]](t, call, 2)
 				model := parity.Arg[string](t, call, 3)
 				parity.Same(t, call, RefuseModelChange(harness, admitted, launched, model))
 			default:

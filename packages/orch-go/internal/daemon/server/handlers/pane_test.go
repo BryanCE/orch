@@ -31,7 +31,7 @@ func TestPaneHereRefusesAnUnknownAction(t *testing.T) {
 
 func TestGroupOfWithoutInventory(t *testing.T) {
 	group, err := groupOf(context.Background(), noInventoryBackend{}, types.PlacedHandle("h"))
-	if err != nil || group != nil {
+	if err != nil || group.Set {
 		t.Fatalf("a backend with no inventory has no group, got %v %v", group, err)
 	}
 }

@@ -168,7 +168,7 @@ func winCallError(name string, err error) error {
 	}
 	return fmt.Errorf("%s: %w", name, err)
 }
-func (p *windowsPtyProcess) Pid() int64        { return p.pid }
+func (p *windowsPtyProcess) Pid() int64 { return p.pid }
 func (p *windowsPtyProcess) Write(data string) error {
 	_, err := p.input.Write([]byte(data))
 	return err

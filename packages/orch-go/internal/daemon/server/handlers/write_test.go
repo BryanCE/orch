@@ -71,5 +71,5 @@ func TestExportedWriteHandlersHaveTheirSignatures(t *testing.T) {
 	var _ func(context.Context, *server.DaemonState, types.HereAgent, types.OutboxPayload, writeGate) (Accepted, error) = confirmTextWrite
 	var _ func(context.Context, *server.DaemonState, wire.DispatchParams) (Accepted, error) = Dispatch
 	var _ func(context.Context, *server.DaemonState, wire.MessageParams) (messageSent, error) = Message
-	var _ func(context.Context, *server.DaemonState, types.HereAgent, messageBody, bool, *string) (messageSent, error) = messageHere
+	var _ func(context.Context, *server.DaemonState, types.HereAgent, messageBody, bool, string) (messageSent, error) = messageHere
 }

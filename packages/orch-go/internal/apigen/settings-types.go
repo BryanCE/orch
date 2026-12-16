@@ -38,6 +38,7 @@ func SettingsTypes(schemaPath string) (map[string][]byte, error) {
 	types := newShapes(shapeRules{
 		comment:   "is part of settings.json as it is written. A nil field is a key the file leaves out.",
 		optional:  func(*schema.Value, string) bool { return true },
+		absent:    absentInSections(schemaNames{}),
 		nullable:  func(inner string) string { return "Null[" + inner + "]" },
 		reference: referenceIn(global, func(name string) string { return settingsFileType + pascal(name) }),
 	})
@@ -47,7 +48,37 @@ func SettingsTypes(schemaPath string) (map[string][]byte, error) {
 	if types.err != nil {
 		return nil, fmt.Errorf("%s: %w", schemaPath, types.err)
 	}
-	return generatedSettingsFile(settingsTypesHeader, types.declarations, "format the settings file types", "settings-file.gen.go")
+	header := settingsTypesHeader
+	if strings.Contains(strings.Join(types.declarations, ""), "orchd.Optional[") {
+		header = strings.Replace(header, "import (\n", "import (\n\t\"github.com/BryanCE/orch/packages/orch-go/internal/orchd\"\n", 1)
+	}
+	return generatedSettingsFile(header, types.declarations, "format the settings file types", "settings-file.gen.go")
+}
+
+// absentInSections holds an optional number, boolean or string of a wired section as an Optional that
+// omitzero leaves out, and anything else as absentAsNil does. A key of the file's root is its own section.
+func absentInSections(sections schemaNames) func(structName, key, goType string) (string, string) {
+	return func(structName, key, goType string) (string, string) {
+		section := strings.TrimPrefix(structName, settingsFileType)
+		if section == "" {
+			section = pascal(key)
+		}
+		scalar := goType == "string" || goType == "float64" || goType == "int64" || goType == "bool"
+		if scalar && wiredSection(sections, section) {
+			return "orchd.Optional[" + goType + "]", "omitzero"
+		}
+		return absentAsNil(goType), "omitempty"
+	}
+}
+
+// wiredSection says whether a struct name past the SettingsFile prefix is a wired section or part of one.
+func wiredSection(sections schemaNames, section string) bool {
+	for key := range sections {
+		if strings.HasPrefix(section, pascal(key)) {
+			return true
+		}
+	}
+	return false
 }
 
 // referenceIn resolves a $ref against the $defs of root and names its Go type with typeName.

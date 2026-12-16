@@ -38,7 +38,7 @@ func NormalizeStatusRow(row statusRow) statusRow {
 }
 
 // rootCount counts the live roots of one kind, and whether the caller is one of them.
-func rootCount(rows []statusRow, kind string, callerId *string) RootCount {
+func rootCount(rows []statusRow, kind string, callerId orchd.Optional[string]) RootCount {
 	live := 0
 	yours := false
 	for _, row := range rows {
@@ -46,7 +46,7 @@ func rootCount(rows []statusRow, kind string, callerId *string) RootCount {
 			continue
 		}
 		live++
-		if callerId != nil && row.Key == *callerId {
+		if callerId == orchd.Some(row.Key) {
 			yours = true
 		}
 	}
@@ -66,7 +66,7 @@ type rowCountsResult struct {
 }
 
 // RowCounts returns the counts a status run reports about rows, as `callerId` sees them.
-func RowCounts(rows []statusRow, callerId *string) rowCountsResult {
+func RowCounts(rows []statusRow, callerId orchd.Optional[string]) rowCountsResult {
 	counts := rowCountsResult{
 		Roots: rootTally{Terminals: rootCount(rows, "operator", callerId), Sessions: rootCount(rows, "session", callerId)},
 	}
@@ -86,7 +86,7 @@ func RowCounts(rows []statusRow, callerId *string) rowCountsResult {
 	return counts
 }
 
-func snapshot(fleet FleetStatus, callerId *string) fleetSnapshot {
+func snapshot(fleet FleetStatus, callerId orchd.Optional[string]) fleetSnapshot {
 	normalized := make([]statusRow, len(fleet.Rows))
 	for i, row := range fleet.Rows {
 		normalized[i] = NormalizeStatusRow(row)
@@ -102,11 +102,11 @@ func snapshot(fleet FleetStatus, callerId *string) fleetSnapshot {
 	}
 }
 
-func readFleet(ctx context.Context, settings *types.OrchSettings, services types.DaemonClient, caller *string) (fleetSnapshot, error) {
+func readFleet(ctx context.Context, settings *types.OrchSettings, services types.DaemonClient, caller orchd.Optional[string]) (fleetSnapshot, error) {
 	if settings == nil {
 		return snapshot(FleetStatus{Names: emptyFleetNames, Rows: []statusRow{}}, caller), nil
 	}
-	fleet, err := commands.ReadRpc(ctx, services, wire.StatusCall(wire.StatusParams{Caller: caller}), nil)
+	fleet, err := commands.ReadRpc(ctx, services, wire.StatusCall(wire.StatusParams{Caller: caller.Pointer()}), nil)
 	if err != nil {
 		return fleetSnapshot{}, err
 	}
@@ -114,20 +114,19 @@ func readFleet(ctx context.Context, settings *types.OrchSettings, services types
 }
 
 // resolveStatusAgent returns the row key `--agent` names, resolved once by orchd; nil when no agent was named.
-func resolveStatusAgent(ctx context.Context, services types.DaemonClient, options statusOptions) (*string, error) {
-	if options.Agent == nil {
-		return nil, nil
+func resolveStatusAgent(ctx context.Context, services types.DaemonClient, options statusOptions) (orchd.Optional[string], error) {
+	if !options.Agent.Set {
+		return orchd.Optional[string]{}, nil
 	}
-	resolved, err := commands.ResolveEntity(ctx, services, *options.Agent, commands.ResolveOptions{All: options.All})
+	resolved, err := commands.ResolveEntity(ctx, services, options.Agent.Value, commands.ResolveOptions{All: options.All})
 	if err != nil {
-		return nil, err
+		return orchd.Optional[string]{}, err
 	}
-	key := resolved.Entity.Key
-	return &key, nil
+	return orchd.Some(resolved.Entity.Key), nil
 }
 
 func localStatus(ctx context.Context, settings *types.OrchSettings, services types.DaemonClient, scope fleetScope) (fleetSnapshot, error) {
-	var callerId *string
+	var callerId orchd.Optional[string]
 	if scope.Caller != nil {
 		callerId = scope.Caller.ID
 	}
@@ -140,7 +139,7 @@ func localStatus(ctx context.Context, settings *types.OrchSettings, services typ
 }
 
 // statusScope returns the rows `status` keeps, from its flags, its caller, and the key `--agent` resolved to.
-func statusScope(options statusOptions, caller CallerScope, agentKey *string) fleetScope {
+func statusScope(options statusOptions, caller CallerScope, agentKey orchd.Optional[string]) fleetScope {
 	return fleetScope{
 		All:      options.All,
 		Only:     options.Only,
@@ -152,7 +151,7 @@ func statusScope(options statusOptions, caller CallerScope, agentKey *string) fl
 }
 
 // readStatusResult reads the fleet from orchd and keeps the rows the options and the caller allow.
-func readStatusResult(ctx context.Context, services types.DaemonClient, options statusOptions, caller CallerScope, agentKey *string) (statusResult, error) {
+func readStatusResult(ctx context.Context, services types.DaemonClient, options statusOptions, caller CallerScope, agentKey orchd.Optional[string]) (statusResult, error) {
 	settings, err := services.Settings.CurrentOrNull()
 	if err != nil {
 		return statusResult{}, err

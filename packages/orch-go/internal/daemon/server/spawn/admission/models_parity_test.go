@@ -6,21 +6,24 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/servertest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn/admission"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 type parityModelCatalogue struct{}
 
-func (parityModelCatalogue) Read(bin string, _ []string, _ *string) string {
+func (parityModelCatalogue) Read(bin string, _ []string, _ orchd.Optional[string]) string {
 	if bin == "pi" {
 		return "provider model context max-out thinking images\nopenai gpt-5.6-luna 400K 128K yes yes\n"
 	}
 	return ""
 }
 
-func (parityModelCatalogue) Warm(context.Context, string, []string, *string) error { return nil }
-func (parityModelCatalogue) Forget()                                               {}
+func (parityModelCatalogue) Warm(context.Context, string, []string, orchd.Optional[string]) error {
+	return nil
+}
+func (parityModelCatalogue) Forget() {}
 
 func TestAdmitLaunchModelParity(t *testing.T) {
 	calls := parity.Calls(t, "scripts/parity/daemon/server/spawn/models.ts", t.TempDir())

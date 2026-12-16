@@ -24,7 +24,7 @@ func TestActivePaneHudIsInertWhenNoProviderClaimsTheAgent(t *testing.T) {
 		},
 	}})
 	hud := r.ActivePaneHud(context.Background(), nil, nil)
-	report := hud.StatusReporter(nil)
+	report := hud.StatusReporter(orchd.Optional[string]{})
 	report(types.PaneStatusSnapshot{State: "working"})
 	hud.Notify(types.BridgeNotifyEvent{}, types.NotificationSettings{})
 	if answered := <-hud.ReadLabels(func(orchd.PaneLabels) { t.Fatal("the inert hud read labels") }); answered {
@@ -39,9 +39,9 @@ func TestActivePaneHudUsesTheFirstActiveProvider(t *testing.T) {
 			isActive: func(context.Context, types.AgentRecords, *string) bool { return active },
 			hud: func(_ context.Context, _ types.AgentRecords, id *string) types.PaneHud {
 				return providerHud{
-					statusReporter: func(paneID *string) func(types.PaneStatusSnapshot) {
+					statusReporter: func(paneID orchd.Optional[string]) func(types.PaneStatusSnapshot) {
 						return func(snapshot types.PaneStatusSnapshot) {
-							calls = append(calls, name+":status:"+*paneID+":"+snapshot.State)
+							calls = append(calls, name+":status:"+paneID.Value+":"+snapshot.State)
 						}
 					},
 					notify: func(types.BridgeNotifyEvent, types.NotificationSettings) { calls = append(calls, name+":notify:"+*id) },
@@ -57,7 +57,7 @@ func TestActivePaneHudUsesTheFirstActiveProvider(t *testing.T) {
 	r := registryWith([]paneHudProvider{provider("first", false), provider("second", true), provider("third", true)})
 	id, pane := "agent", "pane"
 	hud := r.ActivePaneHud(context.Background(), nil, &id)
-	hud.StatusReporter(&pane)(types.PaneStatusSnapshot{State: "done"})
+	hud.StatusReporter(orchd.Some(pane))(types.PaneStatusSnapshot{State: "done"})
 	hud.Notify(types.BridgeNotifyEvent{}, types.NotificationSettings{})
 	if answered := <-hud.ReadLabels(func(orchd.PaneLabels) {}); !answered {
 		t.Fatal("the provider's label answer was lost")

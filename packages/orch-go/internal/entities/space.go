@@ -15,7 +15,7 @@ func EntitySpace(ctx context.Context, db *store.Store, entity orchd.Entity) (*st
 	if entity.Space != nil {
 		return entity.Space, nil
 	}
-	return authority.SpaceOf(ctx, db, &entity.Key)
+	return authority.SpaceOf(ctx, db, entity.Key)
 }
 
 // ScopeEntitiesToSpaceFor scopes entities to the caller's space unless explicitly unscoped.

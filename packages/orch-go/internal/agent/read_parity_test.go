@@ -51,9 +51,9 @@ func TestReadAgentParity(t *testing.T) {
 					}{lookup.Kind(), lookup.Reason})
 				case types.FoundTailLookup:
 					parity.Same(t, call, struct {
-						Kind        types.TailLookupKind `json:"kind"`
-						SessionPath *string              `json:"sessionPath"`
-						View        orchd.SessionView    `json:"view"`
+						Kind        types.TailLookupKind   `json:"kind"`
+						SessionPath orchd.Optional[string] `json:"sessionPath"`
+						View        orchd.SessionView      `json:"view"`
 					}{lookup.Kind(), lookup.SessionPath, lookup.View})
 				default:
 					t.Fatalf("unknown tail lookup %T", got)

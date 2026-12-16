@@ -16,10 +16,10 @@ import (
 
 // RequirePeer is the peer asking, refused unless the request came from a linked host's orchd.
 func RequirePeer(request types.RpcRequestContext) (orchd.HostId, error) {
-	if request.Peer == nil {
+	if !request.Peer.Set {
 		return "", client.NewRpcError(orchd.IDENTITYREQUIRED, "only a linked host's orchd may ask this")
 	}
-	return *request.Peer, nil
+	return request.Peer.Value, nil
 }
 
 // RequireOriginPeer is the peer asking, refused unless its host is the one that asked this host to

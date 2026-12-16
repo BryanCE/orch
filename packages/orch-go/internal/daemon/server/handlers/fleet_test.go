@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/servertest"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
@@ -23,7 +24,7 @@ func TestRunOfAndAgentStatusOfMissing(t *testing.T) {
 func TestProcessLiveWithoutAProcess(t *testing.T) {
 	ctx, state := servertest.IdleState(t, t.TempDir())
 	db := state.Store.Get()
-	leaseTestAgent(t, ctx, db, "agent-a", nil)
+	leaseTestAgent(t, ctx, db, "agent-a", orchd.Optional[string]{})
 	got, err := ProcessLive(ctx, state.Liveness, db, wire.ProcessLiveParams{Target: "agent-a"})
 	if err != nil || got.Live {
 		t.Fatalf("ProcessLive = %+v, %v", got, err)

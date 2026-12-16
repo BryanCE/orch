@@ -60,10 +60,10 @@ func TestRequiredWord(t *testing.T) {
 
 func TestReadSplitAndZoom(t *testing.T) {
 	split, err := readSplit(cli.Invocation{Flags: cli.ParsedFlags{Singles: map[string]string{"--split": "down"}}})
-	if err != nil || split == nil || *split != "down" {
+	if err != nil || split != "down" {
 		t.Fatalf("got %v, %v", split, err)
 	}
-	if split, err := readSplit(cli.Invocation{Flags: cli.ParsedFlags{}}); err != nil || split != nil {
+	if split, err := readSplit(cli.Invocation{Flags: cli.ParsedFlags{}}); err != nil || split != "" {
 		t.Fatalf("got %v, %v", split, err)
 	}
 	if _, err := readSplit(cli.Invocation{Flags: cli.ParsedFlags{Singles: map[string]string{"--split": "up"}}}); err == nil || !strings.HasPrefix(err.Error(), `--split takes right or down, not "up"`) {

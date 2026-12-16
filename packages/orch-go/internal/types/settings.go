@@ -31,11 +31,11 @@ const (
 // there is no key to rename to, and Expected is nil when the schema accepts no one value; a value
 // present as null is still present, so Expected holds the raw bytes null.
 type SettingsDefect struct {
-	Path       string          `json:"path"`
-	Value      *schema.Value   `json:"value"`
-	Problem    string          `json:"problem"`
-	Suggestion *string         `json:"suggestion,omitempty"`
-	Expected   json.RawMessage `json:"expected,omitempty"`
+	Path       string                 `json:"path"`
+	Value      *schema.Value          `json:"value"`
+	Problem    string                 `json:"problem"`
+	Suggestion orchd.Optional[string] `json:"suggestion,omitzero"`
+	Expected   json.RawMessage        `json:"expected,omitempty"`
 }
 
 // settingsRepairKind is the `kind` of one edit the repair screen makes to settings.json.
@@ -50,11 +50,11 @@ const (
 // SettingsRepair is one edit the repair screen makes to settings.json. A rename carries From and To,
 // a set carries Path and Value, and a drop carries Path.
 type SettingsRepair struct {
-	Kind  settingsRepairKind `json:"kind"`
-	From  *string            `json:"from,omitempty"`
-	To    *string            `json:"to,omitempty"`
-	Path  *string            `json:"path,omitempty"`
-	Value json.RawMessage    `json:"value,omitempty"`
+	Kind  settingsRepairKind     `json:"kind"`
+	From  orchd.Optional[string] `json:"from,omitzero"`
+	To    orchd.Optional[string] `json:"to,omitzero"`
+	Path  orchd.Optional[string] `json:"path,omitzero"`
+	Value json.RawMessage        `json:"value,omitempty"`
 }
 
 // RepairChoice is what the person chose for one defect.
@@ -163,18 +163,18 @@ type RowSource struct {
 // SettingKind is the declared type of a setting, including its kind-specific fields.
 type SettingKind struct {
 	Kind          SettingKindName         `json:"kind"`
-	Whole         *bool                   `json:"whole,omitempty"`
-	Min           *float64                `json:"min,omitempty"`
-	Max           *float64                `json:"max,omitempty"`
-	None          *bool                   `json:"none,omitempty"`
+	Whole         orchd.Optional[bool]    `json:"whole,omitzero"`
+	Min           orchd.Optional[float64] `json:"min,omitzero"`
+	Max           orchd.Optional[float64] `json:"max,omitzero"`
+	None          orchd.Optional[bool]    `json:"none,omitzero"`
 	Choices       []string                `json:"choices,omitempty"`
 	Fields        map[string]SettingField `json:"fields,omitempty"`
 	States        []string                `json:"states,omitempty"`
 	DefaultStates []string                `json:"defaultStates,omitempty"`
 }
 type SettingField struct {
-	Name       string  `json:"name"`
-	Suggestion *string `json:"suggestion,omitempty"`
+	Name       string                 `json:"name"`
+	Suggestion orchd.Optional[string] `json:"suggestion,omitzero"`
 }
 type EditorSetting struct {
 	Spec          SettingSpec  `json:"spec"`
@@ -187,29 +187,29 @@ type PendingWrite struct {
 	Value SettingValue `json:"value"`
 }
 type BrowsingState struct {
-	Mode          string          `json:"mode"`
-	Settings      []EditorSetting `json:"settings"`
-	FocusedIndex  int64           `json:"focusedIndex"`
-	PendingWrites []PendingWrite  `json:"pendingWrites"`
-	Reason        *string         `json:"reason,omitempty"`
+	Mode          string                 `json:"mode"`
+	Settings      []EditorSetting        `json:"settings"`
+	FocusedIndex  int64                  `json:"focusedIndex"`
+	PendingWrites []PendingWrite         `json:"pendingWrites"`
+	Reason        orchd.Optional[string] `json:"reason,omitzero"`
 }
 type EditingState struct {
-	Mode          string          `json:"mode"`
-	Settings      []EditorSetting `json:"settings"`
-	FocusedIndex  int64           `json:"focusedIndex"`
-	Focused       EditorSetting   `json:"focused"`
-	Draft         SettingValue    `json:"draft"`
-	PendingWrites []PendingWrite  `json:"pendingWrites"`
-	Reason        *string         `json:"reason,omitempty"`
+	Mode          string                 `json:"mode"`
+	Settings      []EditorSetting        `json:"settings"`
+	FocusedIndex  int64                  `json:"focusedIndex"`
+	Focused       EditorSetting          `json:"focused"`
+	Draft         SettingValue           `json:"draft"`
+	PendingWrites []PendingWrite         `json:"pendingWrites"`
+	Reason        orchd.Optional[string] `json:"reason,omitzero"`
 }
 type EditorState struct {
-	Mode          string          `json:"mode"`
-	Settings      []EditorSetting `json:"settings"`
-	FocusedIndex  int64           `json:"focusedIndex"`
-	Focused       *EditorSetting  `json:"focused,omitempty"`
-	Draft         SettingValue    `json:"draft,omitempty"`
-	PendingWrites []PendingWrite  `json:"pendingWrites"`
-	Reason        *string         `json:"reason,omitempty"`
+	Mode          string                 `json:"mode"`
+	Settings      []EditorSetting        `json:"settings"`
+	FocusedIndex  int64                  `json:"focusedIndex"`
+	Focused       *EditorSetting         `json:"focused,omitempty"`
+	Draft         SettingValue           `json:"draft,omitempty"`
+	PendingWrites []PendingWrite         `json:"pendingWrites"`
+	Reason        orchd.Optional[string] `json:"reason,omitzero"`
 }
 type EditorAction struct {
 	Type      string          `json:"type"`

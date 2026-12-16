@@ -68,7 +68,7 @@ func capacitySettings(settings types.OrchSettings) policy.CapacitySettings {
 	}
 	if settings.Fleet.MaxAgentsTotal != nil {
 		total := float64(*settings.Fleet.MaxAgentsTotal)
-		result.Fleet.MaxAgentsTotal = &total
+		result.Fleet.MaxAgentsTotal = orchd.Some(total)
 	}
 	result.Spaces = settings.Spaces
 	return result
@@ -77,8 +77,8 @@ func capacitySettings(settings types.OrchSettings) policy.CapacitySettings {
 // livePackMembers counts the live members of the spawner's pack, the spawner itself included. A
 // bare operator session has no pack: its scope is the space it spawns into, and with no space
 // named it fills nothing but the fleet it asks for.
-func livePackMembers(settings types.OrchSettings, space *string, views map[string]orchd.AgentView, presenceByID map[string]*orchd.PresenceEntry, packRoot *string) (float64, error) {
-	if packRoot == nil && space == nil {
+func livePackMembers(settings types.OrchSettings, space orchd.Optional[string], views map[string]orchd.AgentView, presenceByID map[string]*orchd.PresenceEntry, packRoot orchd.Optional[string]) (float64, error) {
+	if !packRoot.Set && !space.Set {
 		return 1, nil
 	}
 	host, err := hosts.HostIdentity()
@@ -86,7 +86,7 @@ func livePackMembers(settings types.OrchSettings, space *string, views map[strin
 		return 0, err
 	}
 	scope := policy.CapacityScope{}
-	if packRoot != nil {
+	if packRoot.Set {
 		scope.PackRootID = policy.OptionalString{Present: true, Value: packRoot}
 	} else {
 		scope.PackSpace = policy.OptionalString{Present: true, Value: space}
@@ -94,9 +94,9 @@ func livePackMembers(settings types.OrchSettings, space *string, views map[strin
 	capacity := policy.ComputeFleetCapacity(views, presenceByID, capacitySettings(settings), host, scope)
 	// The root itself counts as a live member when it holds no row of its own.
 	rootWithoutRow := 0.0
-	if packRoot == nil {
+	if !packRoot.Set {
 		rootWithoutRow = 1
-	} else if _, ok := views[*packRoot]; !ok {
+	} else if _, ok := views[packRoot.Value]; !ok {
 		rootWithoutRow = 1
 	}
 	var used float64
@@ -107,52 +107,49 @@ func livePackMembers(settings types.OrchSettings, space *string, views map[strin
 }
 
 // spawnPolicyError returns a spawn policy refusal without allocating a handle, worktree, or queue entry.
-// It is nil when the spawn fits.
-func spawnPolicyError(settings types.OrchSettings, space *string, requested int64, views map[string]orchd.AgentView, presenceByID map[string]*orchd.PresenceEntry, spawnerID *string) (*string, error) {
+// It is absent when the spawn fits.
+func spawnPolicyError(settings types.OrchSettings, space orchd.Optional[string], requested int64, views map[string]orchd.AgentView, presenceByID map[string]*orchd.PresenceEntry, spawnerID orchd.Optional[string]) (orchd.Optional[string], error) {
 	// Depth is read off the ONE provenance walk (`policy/provenance.go`); the pack root is the fact
 	// the store already holds (`agents.root_agent_id`), so nothing here re-derives what a row
 	// states. A spawner with no row of its own (a self-registered orch) is its own root at depth 0.
-	lookup := make(map[string]policy.ProvenanceNode, len(views))
-	for id, view := range views {
-		lookup[id] = policy.ProvenanceNode{SpawnedBy: view.SpawnedBy}
-	}
+	lookup := policy.ProvenanceOf(views)
 	depth := 0
-	if spawnerID != nil {
-		depth = policy.DepthOf(lookup, *spawnerID)
+	if spawnerID.Set {
+		depth = policy.DepthOf(lookup, spawnerID.Value)
 	}
 	maxDepth := settings.Fleet.MaxDepth
 	if int64(depth) >= maxDepth {
 		message := spawnPolicyOffers(fmt.Sprintf("maximum spawn depth is %d (this spawner is at depth %d; fleet.max_depth).", maxDepth, depth)) + " Raise it with `orch settings`."
-		return &message, nil
+		return orchd.Some(message), nil
 	}
-	var packRoot *string
-	if spawnerID != nil {
-		root := *spawnerID
-		if view, ok := views[*spawnerID]; ok && view.RootAgentId != "" {
+	var packRoot orchd.Optional[string]
+	if spawnerID.Set {
+		root := spawnerID.Value
+		if view, ok := views[spawnerID.Value]; ok && view.RootAgentId != "" {
 			root = view.RootAgentId
 		}
-		packRoot = &root
+		packRoot = orchd.Some(root)
 	}
 	live, err := livePackMembers(settings, space, views, presenceByID, packRoot)
 	if err != nil {
-		return nil, err
+		return orchd.Optional[string]{}, err
 	}
 	limit := settings.Fleet.MaxAgentsPerPack
 	if live+float64(requested) > float64(limit) {
 		message := spawnPolicyOffers(fmt.Sprintf("pack cap %d exceeded (%s + %d requested; fleet.max_agents_per_pack).", limit, util.CountOf(live, "live member"), requested))
-		return &message, nil
+		return orchd.Some(message), nil
 	}
-	return nil, nil
+	return orchd.Optional[string]{}, nil
 }
 
 // AssertSpawnPolicy refuses a spawn the policy refuses.
-func AssertSpawnPolicy(settings types.OrchSettings, space *string, requested int64, views map[string]orchd.AgentView, presenceByID map[string]*orchd.PresenceEntry, spawnerID *string) error {
+func AssertSpawnPolicy(settings types.OrchSettings, space orchd.Optional[string], requested int64, views map[string]orchd.AgentView, presenceByID map[string]*orchd.PresenceEntry, spawnerID orchd.Optional[string]) error {
 	refused, err := spawnPolicyError(settings, space, requested, views, presenceByID, spawnerID)
 	if err != nil {
 		return err
 	}
-	if refused != nil && *refused != "" {
-		return refusal.NewSpawnRefusalError("spawn refused: " + *refused)
+	if refused.Set && refused.Value != "" {
+		return refusal.NewSpawnRefusalError("spawn refused: " + refused.Value)
 	}
 	return nil
 }
@@ -170,14 +167,14 @@ func AssertTabCapacity(settings types.OrchSettings, tab string, occupied, reques
 
 // AssertSpaceCapacity refuses a spawn that would put its space past `fleet.max_agents_per_space`.
 // A space spans hosts, so the orchd that was asked rules on it wherever the agents will run.
-func AssertSpaceCapacity(settings types.OrchSettings, space *string, requested int64, views map[string]orchd.AgentView, presenceByID map[string]*orchd.PresenceEntry) error {
-	if space == nil {
+func AssertSpaceCapacity(settings types.OrchSettings, space orchd.Optional[string], requested int64, views map[string]orchd.AgentView, presenceByID map[string]*orchd.PresenceEntry) error {
+	if !space.Set {
 		return nil
 	}
-	spaceLive := policy.LiveSpawnCounts(views, presenceByID)[*space]
-	spaceCap, ok := settings.Fleet.MaxAgentsPerSpace[*space]
+	spaceLive := policy.LiveSpawnCounts(views, presenceByID)[space.Value]
+	spaceCap, ok := settings.Fleet.MaxAgentsPerSpace[space.Value]
 	if ok && spaceLive+float64(requested) > float64(spaceCap) {
-		return refusal.NewSpawnRefusalError(fmt.Sprintf("spawn refused: would put %s at %g/%d agents (%g live + %d requested; fleet.max_agents_per_space.%s)", *space, spaceLive+float64(requested), spaceCap, spaceLive, requested, *space))
+		return refusal.NewSpawnRefusalError(fmt.Sprintf("spawn refused: would put %s at %g/%d agents (%g live + %d requested; fleet.max_agents_per_space.%s)", space.Value, spaceLive+float64(requested), spaceCap, spaceLive, requested, space.Value))
 	}
 	return nil
 }
@@ -211,7 +208,7 @@ func assertHostMemory(settings types.OrchSettings) error {
 }
 
 // AssertSpawnCapacity rules on the space cap and this host's total, for agents that will run here.
-func AssertSpawnCapacity(settings types.OrchSettings, space *string, requested int64, views map[string]orchd.AgentView, presenceByID map[string]*orchd.PresenceEntry) error {
+func AssertSpawnCapacity(settings types.OrchSettings, space orchd.Optional[string], requested int64, views map[string]orchd.AgentView, presenceByID map[string]*orchd.PresenceEntry) error {
 	if err := AssertSpaceCapacity(settings, space, requested, views, presenceByID); err != nil {
 		return err
 	}
@@ -250,7 +247,7 @@ func newSpaceAction(settings types.SpawnSettings, backend types.Backend[types.Ba
 // AssertNewSpaceGranted refuses a caller with no space of its own that takes one unasked, because
 // opening a space puts a window on the human's screen. There is no flag to pass here: a flag is
 // typed by whoever runs the command, which is the agent.
-func AssertNewSpaceGranted(ctx context.Context, actor *string, settings types.SpawnSettings, backend types.Backend[types.BackendHandle], guard types.Guard) (types.GrantAction, error) {
+func AssertNewSpaceGranted(ctx context.Context, actor orchd.Optional[string], settings types.SpawnSettings, backend types.Backend[types.BackendHandle], guard types.Guard) (types.GrantAction, error) {
 	action := newSpaceAction(settings, backend)
 	admitted, err := guard.Gate(ctx, action, actor)
 	if err != nil {
@@ -270,7 +267,7 @@ func AssertNewSpaceGranted(ctx context.Context, actor *string, settings types.Sp
 // expanded, so the plan's preview and every launch run the spec the harness receives. A linked
 // host admits its own agents' models.
 func AdmitSpawnModels(params wire.SpawnParams, settingsFile types.OrchSettings, catalogue types.ModelCatalogue, packageRoot string, book *presence.Book) (wire.SpawnParams, error) {
-	if params.Host != nil {
+	if params.Host.Set {
 		return params, nil
 	}
 	admitted := params
@@ -305,9 +302,9 @@ func AdmitSpawn(settings types.SpawnSettings) error {
 
 // ClaimSpawnNames asserts every already-resolved name is free in this space, before anything is
 // created. Separate from resolution because freeness reads live state.
-func ClaimSpawnNames(views map[string]orchd.AgentView, presenceByID map[string]*orchd.PresenceEntry, names []string, space *string) ([]string, error) {
+func ClaimSpawnNames(views map[string]orchd.AgentView, presenceByID map[string]*orchd.PresenceEntry, names []string, space orchd.Optional[string]) ([]string, error) {
 	for _, name := range names {
-		if err := policy.AssertNameFree(views, presenceByID, name, space); err != nil {
+		if err := policy.AssertNameFree(views, presenceByID, name, space.Pointer()); err != nil {
 			return nil, refusal.NewSpawnRefusalError(err.Error())
 		}
 	}

@@ -32,11 +32,11 @@ func backendSet(items []orchd.BackendId) map[string]struct{} {
 }
 
 // SetupProbes are the wizard's questions, answered by orchd, which runs the adapters and the plexers.
-func SetupProbes(services types.DaemonClient, host *string) composition.SetupProbes {
+func SetupProbes(services types.DaemonClient, host orchd.Optional[string]) composition.SetupProbes {
 	return composition.SetupProbes{
 		Offers: func(ctx context.Context, harnesses []types.AdapterId) ([]composition.HarnessOffer, error) {
 			timeout := adapterCommandMs(services)
-			answer, err := AskDaemon(ctx, services, wire.HarnessCataloguesCall(wire.HarnessCataloguesParams{Harnesses: append([]types.AdapterId{}, harnesses...), Host: host}), &timeout)
+			answer, err := AskDaemon(ctx, services, wire.HarnessCataloguesCall(wire.HarnessCataloguesParams{Harnesses: append([]types.AdapterId{}, harnesses...), Host: host.Pointer()}), &timeout)
 			if err != nil {
 				return nil, err
 			}

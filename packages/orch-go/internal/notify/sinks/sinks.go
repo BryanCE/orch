@@ -203,31 +203,31 @@ func (n *Notifiers) CreateBuiltinNotifiers(getenv func(string) string, exists fu
 	result = append(result, n.registered...)
 	tiers := desktopTiers(getenv, exists, runner)
 	result = append(result,
-		sinkNotifier{id: "desktop", label: "Desktop", metadata: types.NotifierMetadata{Description: stringPtr("Desktop notifications on Linux, macOS and WSL")},
+		sinkNotifier{id: "desktop", label: "Desktop", metadata: types.NotifierMetadata{Description: orchd.Some("Desktop notifications on Linux, macOS and WSL")},
 			available: func(*types.GlobalSettings) (bool, error) {
 				return FirstDesktopTier(getenv, exists, runner) != nil, nil
 			},
 			deliver: func(ctx context.Context, event types.NotifyEvent, _ types.SinkConfig, settings types.GlobalSettings) (bool, error) {
 				return deliverDesktop(ctx, event, settings.Notification.TitleChars, tiers), nil
 			}},
-		sinkNotifier{id: "webhook", label: "Webhook", metadata: types.NotifierMetadata{Description: stringPtr("HTTP POST notification"), RequiredConfig: []orchd.NotifierField{{Name: "url", Label: "Webhook URL"}}},
+		sinkNotifier{id: "webhook", label: "Webhook", metadata: types.NotifierMetadata{Description: orchd.Some("HTTP POST notification"), RequiredConfig: []orchd.NotifierField{{Name: "url", Label: "Webhook URL"}}},
 			available: func(*types.GlobalSettings) (bool, error) { return fetch != nil, nil },
 			deliver: func(ctx context.Context, event types.NotifyEvent, config types.SinkConfig, settings types.GlobalSettings) (bool, error) {
-				if config.URL == nil || *config.URL == "" {
+				if !config.URL.Set || config.URL.Value == "" {
 					return false, nil
 				}
 				payload := ""
 				if view, err := notify.ViewOf(event); err == nil {
 					payload = notify.Payload(view, int(settings.Notification.TitleChars))
 				}
-				return fetch(ctx, *config.URL, "application/json", payload, time.Duration(settings.Timeouts.NotifyMS)*time.Millisecond)
+				return fetch(ctx, config.URL.Value, "application/json", payload, time.Duration(settings.Timeouts.NotifyMS)*time.Millisecond)
 			}},
-		sinkNotifier{id: "sound", label: "Sound", metadata: types.NotifierMetadata{Description: stringPtr("Play a notification sound on this machine")},
+		sinkNotifier{id: "sound", label: "Sound", metadata: types.NotifierMetadata{Description: orchd.Some("Play a notification sound on this machine")},
 			available: func(*types.GlobalSettings) (bool, error) { return dingAvailable(), nil },
 			deliver: func(ctx context.Context, _ types.NotifyEvent, _ types.SinkConfig, _ types.GlobalSettings) (bool, error) {
 				return playDing(ctx), nil
 			}},
-		sinkNotifier{id: "command", label: "Command", metadata: types.NotifierMetadata{Description: stringPtr("Run a command with canonical JSON on stdin"), RequiredConfig: []orchd.NotifierField{{Name: "command", Label: "Command"}}},
+		sinkNotifier{id: "command", label: "Command", metadata: types.NotifierMetadata{Description: orchd.Some("Run a command with canonical JSON on stdin"), RequiredConfig: []orchd.NotifierField{{Name: "command", Label: "Command"}}},
 			available: func(*types.GlobalSettings) (bool, error) {
 				shell := host.HostShellOf(host.HostOsCurrent())
 				return commandOnPath(getenv, shell[0]), nil
@@ -246,5 +246,3 @@ func (n *Notifiers) CreateBuiltinNotifiers(getenv func(string) string, exists fu
 	)
 	return result
 }
-
-func stringPtr(value string) *string { return &value }

@@ -13,6 +13,7 @@ import (
 	"os"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/oapi-codegen/oapi-codegen/v2/pkg/codegen"
@@ -32,8 +33,16 @@ func Files(specPath string) (map[string][]byte, error) {
 	}
 	files := map[string][]byte{"schemas.gen.go": []byte(schemasSource)}
 	// wired is the passes the generated files are written with. A pass is wired in by setting it here and
-	// regenerating, which changes the type of every field it reaches.
-	wired := passSet{namedIds: true}
+	// regenerating, which changes the type of every field it reaches. A pass that takes schemaNames
+	// reaches only the schemas it names, so it is wired in one group at a time.
+	// nullValues is the schemas whose required fields that admit null are an Optional; it grows one group
+	// at a time until it holds every schema. presentWhenEmpty is the optional properties whose empty value
+	// is a value of its own: the other side writes the key with an empty string or an empty list.
+	wired := passSet{
+		namedIds: true, optionalStrings: true, optionalContainers: true, optionalValues: schemaNames{},
+		nullValues:       namesOf("HostGreeting.commit", "PendingQuestion.space", "SpawnedAgent.branch", "BackendGroup.label", "CouncilConveneRequest", "CouncilReview", "NotifyEventTransition.model", "NotifyEventAsking.model", "LifecycleRequestRestart", "PaneActionMove", "PeerDriveAbort", "PeerDriveClear", "PeerDriveClose", "PeerDriveDispatch", "PeerDriveLifecycle", "PeerDriveMessage", "PeerDriveModel", "PeerDrivePane", "PeerDriveReap", "PeerDriveRename", "SpawnAgent", "SpawnRequest", "TabActionNew", "TileRequest"),
+		presentWhenEmpty: namesOf("StatusOutputRow.state", "StatusOutputRow.model", "PeerView.peers"),
+	}
 	sources := []struct {
 		file string
 		make func([]byte) ([]byte, error)
@@ -83,7 +92,31 @@ type passSet struct {
 	sealedUnions       bool
 	optionalStrings    bool
 	optionalContainers bool
+	optionalValues     schemaNames
+	presentWhenEmpty   schemaNames
+	nullValues         schemaNames
 	namedIds           bool
+}
+
+// schemaNames is the schemas a pass reaches, each by its component name or as `Schema.field`. An
+// empty set reaches nothing.
+type schemaNames map[string]bool
+
+// namesOf is the set that holds each name.
+func namesOf(names ...string) schemaNames {
+	set := make(schemaNames, len(names))
+	for _, name := range names {
+		set[name] = true
+	}
+	return set
+}
+
+// reaches says whether the set names the property at path, a component name then its property keys
+// joined by dots, or the component that holds it.
+func (names schemaNames) reaches(path string) bool {
+	schema, rest, _ := strings.Cut(path, ".")
+	field, _, _ := strings.Cut(rest, ".")
+	return names[schema] || names[schema+"."+field]
 }
 
 // prepareSpec rewrites the loaded document so oapi-codegen writes each type the way package orchd
@@ -111,10 +144,8 @@ func prepareSpec(spec *openapi3.T, specPath string, passes passSet) error {
 	if err := markPatchFields(spec); err != nil {
 		return fmt.Errorf("mark the patch fields of %s: %w", specPath, err)
 	}
-	if passes.optionalStrings {
-		if err := markOptionalStrings(spec); err != nil {
-			return fmt.Errorf("mark optional strings of %s: %w", specPath, err)
-		}
+	if err := markOptionals(spec, passes); err != nil {
+		return fmt.Errorf("mark the optional fields of %s: %w", specPath, err)
 	}
 	if err := markReplyResultRaw(spec); err != nil {
 		return fmt.Errorf("mark the reply result of %s: %w", specPath, err)
@@ -125,6 +156,22 @@ func prepareSpec(spec *openapi3.T, specPath string, passes passSet) error {
 	}
 	markFieldOrder(spec, document)
 	return nil
+}
+
+// markOptionals runs each wired pass that changes how an optional property is held.
+func markOptionals(spec *openapi3.T, passes passSet) error {
+	if passes.optionalStrings {
+		if err := markOptionalStrings(spec); err != nil {
+			return fmt.Errorf("optional strings: %w", err)
+		}
+	}
+	if err := markOptionalValues(spec, passes.optionalValues); err != nil {
+		return fmt.Errorf("optional values: %w", err)
+	}
+	if err := markNullValues(spec, passes.nullValues); err != nil {
+		return fmt.Errorf("null values: %w", err)
+	}
+	return markPresentWhenEmpty(spec, passes.presentWhenEmpty)
 }
 
 // modelsConfiguration is how oapi-codegen writes the types: models only, since nothing reads the protocol

@@ -91,7 +91,7 @@ func provides(c types.SinkConfig, field string) bool {
 	case "command":
 		return len(c.Command) > 0
 	case "url":
-		return c.URL != nil && js.Trim(*c.URL) != ""
+		return c.URL.Set && js.Trim(c.URL.Value) != ""
 	default:
 		return false
 	}

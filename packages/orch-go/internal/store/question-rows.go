@@ -9,12 +9,12 @@ import (
 
 // QuestionRow is one question record as stored.
 type QuestionRow struct {
-	ID         string  `json:"id"`
-	AgentID    string  `json:"agentId"`
-	Question   string  `json:"question"`
-	AskedAt    int64   `json:"askedAt"`
-	AnsweredAt *int64  `json:"answeredAt"`
-	Answer     *string `json:"answer"`
+	ID         string                 `json:"id"`
+	AgentID    string                 `json:"agentId"`
+	Question   string                 `json:"question"`
+	AskedAt    int64                  `json:"askedAt"`
+	AnsweredAt orchd.Optional[int64]  `json:"answeredAt"`
+	Answer     orchd.Optional[string] `json:"answer"`
 }
 
 // PendingQuestionRow is an open question and the choices it carries.
@@ -159,5 +159,5 @@ func (s *Store) QuestionOptionsOf(ctx context.Context, questionID string) ([]orc
 }
 
 func questionRow(row QuestionsRow) *QuestionRow {
-	return &QuestionRow{ID: row.ID, AgentID: row.AgentID, Question: row.Question, AskedAt: row.AskedAt, AnsweredAt: row.AnsweredAt, Answer: row.Answer}
+	return &QuestionRow{ID: row.ID, AgentID: row.AgentID, Question: row.Question, AskedAt: row.AskedAt, AnsweredAt: orchd.OfPointer(row.AnsweredAt), Answer: orchd.OfPointer(row.Answer)}
 }

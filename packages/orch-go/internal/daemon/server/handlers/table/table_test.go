@@ -47,10 +47,10 @@ func TestHarnessReportIgnoredForAnUnknownAgent(t *testing.T) {
 func TestReceiptID(t *testing.T) {
 	peer := orchd.HostId("peer-a")
 	once := "once-1"
-	if got := receiptID(types.RpcRequestContext{Peer: &peer, Once: &once}); got == nil || *got != "peer-a:once-1" {
+	if got := receiptID(types.RpcRequestContext{Peer: orchd.Some(peer), Once: orchd.Some(once)}); got == nil || *got != "peer-a:once-1" {
 		t.Fatalf("ReceiptID = %v", got)
 	}
-	if got := receiptID(types.RpcRequestContext{Peer: &peer}); got != nil {
+	if got := receiptID(types.RpcRequestContext{Peer: orchd.Some(peer)}); got != nil {
 		t.Fatalf("ReceiptID without once = %v", *got)
 	}
 	if got := receiptID(types.RpcRequestContext{}); got != nil {
@@ -130,12 +130,12 @@ func TestBindersPassTheStateAndTheParams(t *testing.T) {
 	}
 	peer := orchd.HostId("peer-a")
 	contextual := withContext(state, func(_ context.Context, _ *server.DaemonState, params int, request types.RpcRequestContext) (int, error) {
-		if request.Peer == nil || *request.Peer != peer {
+		if !request.Peer.Set || request.Peer.Value != peer {
 			t.Fatal("the handler got another request")
 		}
 		return params, nil
 	})
-	if result, err := contextual(ctx, 6, nil, types.RpcRequestContext{Peer: &peer}); err != nil || result != 6 {
+	if result, err := contextual(ctx, 6, nil, types.RpcRequestContext{Peer: orchd.Some(peer)}); err != nil || result != 6 {
 		t.Fatalf("withContext = %d, %v", result, err)
 	}
 	none := bare(func(context.Context) (int, error) { return 9, nil })

@@ -7,8 +7,8 @@ import (
 
 // ConcreteModel returns the resolved model a catalogue row runs, or its spec.
 func ConcreteModel(model orchd.HarnessModel) string {
-	if model.Resolved != nil {
-		return *model.Resolved
+	if model.Resolved != "" {
+		return model.Resolved
 	}
 	return model.Spec
 }

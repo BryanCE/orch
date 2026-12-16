@@ -17,10 +17,10 @@ import (
 
 // RecordFilter selects log records whose supplied fields all agree.
 type RecordFilter struct {
-	Since    *float64
-	Level    *types.LogLevel
-	Agent    *string
-	Dispatch *string
+	Since    orchd.Optional[float64]
+	Level    types.LogLevel
+	Agent    string
+	Dispatch string
 }
 
 // LogFile returns the log file in an orch directory.
@@ -59,16 +59,16 @@ func validRecord(r orchd.LogRecord) bool {
 }
 
 func matches(r orchd.LogRecord, f RecordFilter) bool {
-	if f.Since != nil && r.At < *f.Since {
+	if f.Since.Set && r.At < f.Since.Value {
 		return false
 	}
-	if f.Level != nil && r.Level != orchd.LogLevel(*f.Level) {
+	if f.Level != "" && r.Level != orchd.LogLevel(f.Level) {
 		return false
 	}
-	if f.Agent != nil && (r.AgentId == nil || *r.AgentId != *f.Agent) {
+	if f.Agent != "" && r.AgentId != f.Agent {
 		return false
 	}
-	if f.Dispatch != nil && (r.CorrelationId == nil || *r.CorrelationId != *f.Dispatch) {
+	if f.Dispatch != "" && r.CorrelationId != f.Dispatch {
 		return false
 	}
 	return true
@@ -76,8 +76,8 @@ func matches(r orchd.LogRecord, f RecordFilter) bool {
 
 // boundIDs are the ids a logger stamps on every record it writes.
 type boundIDs struct {
-	correlationID *string
-	agentID       *string
+	correlationID string
+	agentID       string
 }
 
 type logger struct {
@@ -118,10 +118,10 @@ func (l *logger) Trace(event string, fields ...types.LogField) {
 }
 func (l *logger) ForCorrelation(id string) types.Logger {
 	next := *l
-	next.bound.correlationID = &id
+	next.bound.correlationID = id
 	return &next
 }
-func (l *logger) ForAgent(id string) types.Logger { next := *l; next.bound.agentID = &id; return &next }
+func (l *logger) ForAgent(id string) types.Logger { next := *l; next.bound.agentID = id; return &next }
 
 // logRecord names the generated record, so the record embeds it and its fields are written flat.
 type logRecord = orchd.LogRecord
@@ -176,12 +176,12 @@ func Text(key, text string) types.LogField {
 	return types.LogField{Key: key, Value: types.LogText(text)}
 }
 
-// TextOrNull is a text field that logs null when text is nil.
-func TextOrNull(key string, text *string) types.LogField {
-	if text == nil {
+// TextOrNull is a text field that logs null when text is not set.
+func TextOrNull(key string, text orchd.Optional[string]) types.LogField {
+	if !text.Set {
 		return types.LogField{Key: key, Value: types.LogNull{}}
 	}
-	return Text(key, *text)
+	return Text(key, text.Value)
 }
 
 // Int is an integer field.

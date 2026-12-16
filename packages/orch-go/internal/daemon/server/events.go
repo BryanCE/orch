@@ -31,16 +31,16 @@ func NewEvents() *Events {
 
 // eventHead is the fields of a notify event that orchd reads; every variant carries the shared ones.
 type eventHead struct {
-	Type       string   `json:"type"`
-	Key        string   `json:"key"`
-	Agent      *string  `json:"agent"`
-	Space      *string  `json:"space"`
-	OldState   string   `json:"oldState"`
-	NewState   string   `json:"newState"`
-	DispatchID string   `json:"dispatchId"`
-	Task       string   `json:"task"`
-	AskCount   *float64 `json:"askCount"`
-	GaveUp     bool     `json:"gaveUp"`
+	Type       string                  `json:"type"`
+	Key        string                  `json:"key"`
+	Agent      orchd.Optional[string]  `json:"agent"`
+	Space      orchd.Optional[string]  `json:"space"`
+	OldState   string                  `json:"oldState"`
+	NewState   string                  `json:"newState"`
+	DispatchID string                  `json:"dispatchId"`
+	Task       string                  `json:"task"`
+	AskCount   orchd.Optional[float64] `json:"askCount"`
+	GaveUp     bool                    `json:"gaveUp"`
 }
 
 func headOf(event types.NotifyEvent) (eventHead, error) {
@@ -68,8 +68,8 @@ func (e *Events) IsRepeatTransition(event types.NotifyEvent) bool {
 		dispatchID = head.DispatchID
 		task = head.Task
 		if head.Type == "asking" {
-			if head.AskCount != nil {
-				askCount = strconv.FormatFloat(*head.AskCount, 'f', -1, 64)
+			if head.AskCount.Set {
+				askCount = strconv.FormatFloat(head.AskCount.Value, 'f', -1, 64)
 			}
 			if head.GaveUp {
 				gaveUp = "gave-up"
@@ -91,8 +91,8 @@ func (e *Events) IsRepeatTransition(event types.NotifyEvent) bool {
 
 // eventStamp is what orchd adds to an event before it publishes: the agent label, the space, and the sequence number.
 type eventStamp struct {
-	Agent *string
-	Space *string
+	Agent orchd.Optional[string]
+	Space string
 	Seq   float64
 }
 
@@ -157,11 +157,11 @@ func (s eventStamp) apply(event types.NotifyEvent) (types.NotifyEvent, error) {
 }
 
 // fill gives an unnamed agent the stamped label and space; a named agent keeps both as they are.
-func (s eventStamp) fill(agent, space **string) {
+func (s eventStamp) fill(agent **string, space *string) {
 	if *agent != nil && strings.TrimSpace(**agent) != "" {
 		return
 	}
-	*agent, *space = s.Agent, s.Space
+	*agent, *space = s.Agent.Pointer(), s.Space
 }
 
 func deliverEvent(state *DaemonState, emit func(types.NotifyEvent), entries []types.NotifyEntry, event types.NotifyEvent, orchDir *types.OrchDir, settings types.GlobalSettingsManager, logger types.Logger) {
@@ -170,15 +170,15 @@ func deliverEvent(state *DaemonState, emit func(types.NotifyEvent), entries []ty
 		return
 	}
 	space := notify.SpaceLabelForKey(head.Key)
-	if head.Space != nil {
-		space = *head.Space
+	if head.Space.Set {
+		space = head.Space.Value
 	}
 	state.Events.mu.Lock()
 	state.Events.published[head.Key]++
 	seq := state.Events.published[head.Key]
 	state.Events.mu.Unlock()
 	label := notify.AbstractAgentLabel(space, head.Key)
-	canonical, err := eventStamp{Agent: &label, Space: &space, Seq: float64(seq)}.apply(event)
+	canonical, err := eventStamp{Agent: orchd.Some(label), Space: space, Seq: float64(seq)}.apply(event)
 	if err != nil {
 		return
 	}

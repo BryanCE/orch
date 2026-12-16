@@ -27,8 +27,8 @@ func (fakeHarness) DetectState(context.Context, types.StateDetectionInput) (orch
 	return "", nil
 }
 func (fakeHarness) Message(types.MessageRequest) *types.AdapterCommand { return nil }
-func (fakeHarness) ExtractResult(context.Context, types.ResultExtractionInput) (*string, error) {
-	return nil, nil
+func (fakeHarness) ExtractResult(context.Context, types.ResultExtractionInput) (orchd.Optional[string], error) {
+	return orchd.Optional[string]{}, nil
 }
 
 // newTestBackend composes a backend inside a tmux pane whose tmux runs through a recorder.
@@ -79,7 +79,7 @@ func TestForegroundReadsShellPidAndCommand(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.ShellPID == nil || *got.ShellPID != 4242 || got.ForegroundPID != nil {
+	if !got.ShellPID.Set || got.ShellPID.Value != 4242 || got.ForegroundPID.Set {
 		t.Fatalf("pids = %#v", got)
 	}
 	if !slices.Equal(got.Processes, []string{"vim"}) {
@@ -93,7 +93,7 @@ func TestPlacementOpenSplitsTargetWithSortedEnv(t *testing.T) {
 	right := orchd.PaneActionMoveSplitRight
 	got, err := (*backend.Placement()).Open(context.Background(), types.PlacementRequest[tmuxHandle]{
 		Cwd:          "/work",
-		Split:        &right,
+		Split:        orchd.Some(right),
 		TargetHandle: &target,
 		Env:          map[string]string{"B": "2", "A": "1"},
 	})
@@ -143,7 +143,7 @@ func TestSpawnLaunchesAdapterArgvInNewWindow(t *testing.T) {
 	cwd := "/work"
 	key := "k1"
 	adapter := types.AgentAdapter{Id: orchd.Pi, Harness: fakeHarness{}}
-	opts := types.BackendSpawnOpts{OrchDir: "/orch", Project: "proj", Key: &key, Cwd: &cwd}
+	opts := types.BackendSpawnOpts{OrchDir: "/orch", Project: "proj", Key: orchd.Some(key), Cwd: cwd}
 	got, err := backend.Spawn(context.Background(), adapter, opts)
 	if err != nil {
 		t.Fatal(err)
@@ -181,7 +181,7 @@ func TestGroupHomeListGroupsPanesByWindow(t *testing.T) {
 		t.Fatalf("groups = %#v", groups)
 	}
 	group := groups[0]
-	if group.Id != "@1" || !group.Focused || group.Label == nil || *group.Label != "build" || group.Workspace == nil || *group.Workspace != "main" {
+	if group.Id != "@1" || !group.Focused || !group.Label.Set || group.Label.Value != "build" || group.Workspace == nil || *group.Workspace != "main" {
 		t.Fatalf("group = %#v", group)
 	}
 	if group.Number == nil || *group.Number != 2 || group.PlacementCount == nil || *group.PlacementCount != 2 {

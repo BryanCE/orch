@@ -82,7 +82,7 @@ func runInteractiveDoctor(ctx context.Context, initial []orchd.CheckFinding, ser
 			return err
 		}
 		answer, err := setup.WithSpinner(fmt.Sprintf("Applying %d fix%s...", len(toApply), plural), "fixes applied", func() (wire.DoctorResult, error) {
-			return AskDoctor(ctx, services, wire.DoctorParams{Fix: true, Only: &toApply, Project: root})
+			return AskDoctor(ctx, services, wire.DoctorParams{Fix: true, Only: toApply, Project: root})
 		})
 		if err != nil {
 			return err

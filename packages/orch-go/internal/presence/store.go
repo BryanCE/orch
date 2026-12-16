@@ -198,7 +198,7 @@ func (book *Book) EndDeadAgents(ctx context.Context, now int64) ([]string, error
 		if owned {
 			continue
 		}
-		if err := db.EndAgent(ctx, entry.Key, now, nil); err != nil {
+		if err := db.EndAgent(ctx, entry.Key, now, ""); err != nil {
 			return nil, err
 		}
 		ended = append(ended, entry.Key)

@@ -1,8 +1,8 @@
 package client
 
 import (
-	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"io"
 	"net"
 	"os"

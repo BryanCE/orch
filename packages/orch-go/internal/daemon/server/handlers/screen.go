@@ -21,10 +21,10 @@ import (
 
 // exitReason says why a held agent's screen ended.
 func exitReason(exit types.PtyExit) string {
-	if exit.Signal == nil {
+	if !exit.Signal.Set {
 		return fmt.Sprintf("the agent exited with code %d", exit.ExitCode)
 	}
-	return fmt.Sprintf("the agent was ended by signal %d", *exit.Signal)
+	return fmt.Sprintf("the agent was ended by signal %d", exit.Signal.Value)
 }
 
 // screenSnapshotChunk builds a snapshot screen chunk.
@@ -230,7 +230,7 @@ func ScreenHandlers(state *server.DaemonState, holder func() types.PtyHolder) sc
 	return screenHandlerSet{
 		HeldScreenHandlerSet: heldScreenHandlers(state, holder, queueBytes),
 		AttachScreen: func(ctx context.Context, params wire.AttachScreenParams, _ types.RpcEventEmitter, request types.RpcRequestContext) (wire.AttachScreenResult, error) {
-			if request.Peer != nil {
+			if request.Peer.Set {
 				return wire.AttachScreenResult{}, errors.New("a linked host's orchd attaches with peer-attach-screen")
 			}
 			db := state.Store.Get()

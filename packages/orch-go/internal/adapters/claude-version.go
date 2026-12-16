@@ -9,8 +9,8 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
-	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
@@ -20,7 +20,7 @@ type versionCommand func(file string, timeoutMs int64) (string, error)
 var versionCache struct {
 	sync.Mutex
 	stamp   string
-	version types.Null[string]
+	version orchd.Optional[string]
 }
 
 func runClaudeVersion(file string, timeoutMs int64) (string, error) {
@@ -35,41 +35,34 @@ func contextWithTimeout(timeoutMs int64) (context.Context, context.CancelFunc) {
 	return context.WithTimeout(context.Background(), time.Duration(timeoutMs)*time.Millisecond)
 }
 
-// installedBinaryVersion returns the version `bin --version` prints, or nil when the binary is absent or prints none.
-func installedBinaryVersion(getenv func(string) string, bin, hostOS string, timeoutMs int64, run versionCommand) *string {
+// installedBinaryVersion returns the version `bin --version` prints, absent when the binary is absent or prints none.
+func installedBinaryVersion(getenv func(string) string, bin, hostOS string, timeoutMs int64, run versionCommand) orchd.Optional[string] {
 	found, exists := util.BinaryPath(getenv, bin, hostOS)
 	if !exists {
-		return nil
+		return orchd.Optional[string]{}
 	}
 	resolved, err := filepath.EvalSymlinks(found)
 	if err != nil {
-		return nil
+		return orchd.Optional[string]{}
 	}
 	stamp := util.BinaryStamp(getenv, bin, hostOS)
 	if stamp == "" {
-		return nil
+		return orchd.Optional[string]{}
 	}
 	versionCache.Lock()
 	defer versionCache.Unlock()
 	if versionCache.stamp == stamp {
-		if versionCache.version.Set {
-			return &versionCache.version.Value
-		}
-		return nil
+		return versionCache.version
 	}
 	if run == nil {
 		run = runClaudeVersion
 	}
 	output, err := run(resolved, timeoutMs)
-	var version *string
+	var version orchd.Optional[string]
 	if err == nil {
 		version = shared.ExtractVersion(js.Trim(output))
 	}
 	versionCache.stamp = stamp
-	if version == nil {
-		versionCache.version = types.Null[string]{}
-	} else {
-		versionCache.version = types.Null[string]{Set: true, Value: *version}
-	}
+	versionCache.version = version
 	return version
 }

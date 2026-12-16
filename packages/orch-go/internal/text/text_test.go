@@ -1,7 +1,6 @@
 package text
 
 import (
-	"encoding/json"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -18,37 +17,17 @@ func TestTextParity(t *testing.T) {
 		case "truncateOptional":
 			parity.Same(t, call, truncateOptional(parity.Arg[orchd.JsonValue](t, call, 0), parity.Arg[int](t, call, 1)))
 		case "firstNonEmptyText":
-			values := make([]*string, len(call.Args))
+			values := make([]orchd.Optional[string], len(call.Args))
 			for i := range call.Args {
-				values[i] = parity.Arg[*string](t, call, i)
+				values[i] = parity.Arg[orchd.Optional[string]](t, call, i)
 			}
 			parity.Same(t, call, FirstNonEmptyText(values...))
 		case "nonEmpty":
-			value := parity.Arg[string](t, call, 0)
-			result := NonEmpty(&value)
-			if result == nil {
-				parity.Same(t, call, json.RawMessage("null"))
-			} else {
-				parity.Same(t, call, *result)
-			}
+			parity.Same(t, call, orchd.NonEmpty(parity.Arg[string](t, call, 0)))
 		case "isNameUnderAny":
 			parity.Same(t, call, IsNameUnderAny(parity.Arg[string](t, call, 0), parity.Arg[[]string](t, call, 1), parity.Arg[string](t, call, 2)))
 		default:
 			t.Errorf("unknown parity function %q", call.Fn)
 		}
-	}
-}
-
-func TestNonEmpty(t *testing.T) {
-	if NonEmpty(nil) != nil {
-		t.Fatal("nil should stay nil")
-	}
-	empty := ""
-	if NonEmpty(&empty) != nil {
-		t.Fatal("empty should be nil")
-	}
-	value := "value"
-	if got := NonEmpty(&value); got == nil || *got != value {
-		t.Fatalf("NonEmpty(%q) = %v", value, got)
 	}
 }

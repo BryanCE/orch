@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -22,11 +23,11 @@ func isRecordValue(value *schema.Value) bool {
 }
 
 // rootOf is the JSON root of a settings file's text, or an empty root for a file that is not there.
-func rootOf(file string, text *string) (*schema.Value, error) {
-	if text == nil {
+func rootOf(file string, text orchd.Optional[string]) (*schema.Value, error) {
+	if !text.Set {
 		return &schema.Value{Kind: schema.Object, Fields: map[string]*schema.Value{}}, nil
 	}
-	root, err := schema.Decode([]byte(*text))
+	root, err := schema.Decode([]byte(text.Value))
 	if err != nil {
 		return nil, fmt.Errorf("%s is not JSON, so orch cannot tell what changed in it: %s", file, err.Error())
 	}
@@ -44,13 +45,13 @@ func sameValue(left, right *schema.Value) bool {
 // setEdit is an edit that sets the leaf at path to value.
 func setEdit(path []string, value *schema.Value) settingsEdit {
 	joined := strings.Join(path, ".")
-	return settingsEdit{Kind: types.SettingsRepairSet, Path: &joined, Value: json.RawMessage(schema.Encode(value))}
+	return settingsEdit{Kind: types.SettingsRepairSet, Path: orchd.Some(joined), Value: json.RawMessage(schema.Encode(value))}
 }
 
 // dropEdit is an edit that drops the leaf at path.
 func dropEdit(path []string) settingsEdit {
 	joined := strings.Join(path, ".")
-	return settingsEdit{Kind: types.SettingsRepairDrop, Path: &joined}
+	return settingsEdit{Kind: types.SettingsRepairDrop, Path: orchd.Some(joined)}
 }
 
 // walkEdits adds the edits that turn base into next at path.
@@ -98,12 +99,12 @@ func walkEdits(path []string, base, next *schema.Value, edits *[]settingsEdit) {
 
 // SettingsEdits is the leaves `next` sets or drops against `base`: the text a writer read and the
 // text it made. The schema version is the file's own, so it is never an edit.
-func SettingsEdits(file string, base *string, next string) ([]settingsEdit, error) {
+func SettingsEdits(file string, base orchd.Optional[string], next string) ([]settingsEdit, error) {
 	before, err := rootOf(file, base)
 	if err != nil {
 		return nil, err
 	}
-	after, err := rootOf(file, &next)
+	after, err := rootOf(file, orchd.Some(next))
 	if err != nil {
 		return nil, err
 	}
@@ -111,7 +112,7 @@ func SettingsEdits(file string, base *string, next string) ([]settingsEdit, erro
 	walkEdits([]string{}, before, after, &all)
 	edits := []settingsEdit{}
 	for _, edit := range all {
-		if *edit.Path != schema_version_key {
+		if edit.Path.Value != schema_version_key {
 			edits = append(edits, edit)
 		}
 	}
@@ -141,7 +142,7 @@ func EditedKeys(reg *Registry, edits []settingsEdit) []string {
 	keys := []string{}
 	seen := map[string]bool{}
 	for _, edit := range edits {
-		key := EditedKey(reg, *edit.Path)
+		key := EditedKey(reg, edit.Path.Value)
 		if !seen[key] {
 			seen[key] = true
 			keys = append(keys, key)

@@ -55,7 +55,7 @@ func orchRow(orch orchd.PeerOrch) []string {
 // changePair is `orch orchs pair|unpair <orch> <orch>`: the human names two leading orchs, and orchd records or ends their pair.
 func changePair(ctx context.Context, services types.Services, verb string, invocation cli.Invocation) error {
 	if len(invocation.Positional) != 2 {
-		return cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
+		return cli.UsageErrorFor(invocation.Command, invocation.Path, "")
 	}
 	first, second := invocation.Positional[0], invocation.Positional[1]
 	orchs, err := ReadOrchs(ctx, services)
@@ -78,7 +78,7 @@ func changePair(ctx context.Context, services types.Services, verb string, invoc
 	case "unpair":
 		call = wire.OrchUnpairCall(wire.OrchUnpairParams{Caller: identity.CallerCredential(os.Getenv), Orchs: orchsPair})
 	default:
-		return cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
+		return cli.UsageErrorFor(invocation.Command, invocation.Path, "")
 	}
 	if _, err := ReadRpc(ctx, DaemonClientOf(services), call, nil); err != nil {
 		return err

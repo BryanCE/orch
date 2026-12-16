@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -70,11 +71,11 @@ func TestNotifyEntryNamesItsSinkAndField(t *testing.T) {
 func TestNumberKindTakesExclusiveMinimumAsWholeFloor(t *testing.T) {
 	zero := 0.0
 	integer := "integer"
-	kind := numberKind(JsonSchemaNode{Type: &integer, ExclusiveMinimum: &zero})
-	if kind.Min == nil || *kind.Min != 1 {
+	kind := numberKind(JsonSchemaNode{Type: orchd.Some(integer), ExclusiveMinimum: orchd.Some(zero)})
+	if !kind.Min.Set || kind.Min.Value != 1 {
 		t.Fatalf("min = %v, want 1", kind.Min)
 	}
-	if kind.Whole == nil || !*kind.Whole {
+	if !kind.Whole.Set || !kind.Whole.Value {
 		t.Fatal("integer must be whole")
 	}
 }

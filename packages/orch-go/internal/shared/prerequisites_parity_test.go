@@ -3,6 +3,7 @@ package shared
 import (
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -27,7 +28,7 @@ func TestPrerequisitesParity(t *testing.T) {
 				parity.Same(t, call, RepickCommand(harnessID))
 			case "signedOutFix":
 				harnessID := parity.Arg[string](t, call, 0)
-				signIn := parity.Arg[*string](t, call, 1)
+				signIn := parity.Arg[orchd.Optional[string]](t, call, 1)
 				parity.Same(t, call, SignedOutFix(harnessID, signIn))
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)

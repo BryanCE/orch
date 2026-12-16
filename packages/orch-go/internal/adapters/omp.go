@@ -53,7 +53,7 @@ func parseOmpModelsOutput(stdout string) []orchd.HarnessModel {
 		}
 		model := orchd.HarnessModel{Spec: provider + "/" + id}
 		if name, ok := jsonString(entry["name"]); ok && name != "" {
-			model.Label = &name
+			model.Label = name
 		}
 		models = append(models, model)
 	}
@@ -91,7 +91,7 @@ func NewOmpAdapter(packageRoot string, book *presence.Book) *ompAdapter {
 func (a *ompAdapter) Declared() types.AgentAdapter {
 	install := "bun add -g @oh-my-pi/pi-coding-agent"
 	installCommands := types.InstallCommands{types.HostOsLinux: install, types.HostOsDarwin: install, types.HostOsWindows: install}
-	var marker, sessionID *string
+	var marker, sessionID orchd.Optional[string]
 	for _, env := range sessionenv.HarnessSessionEnvs() {
 		if env.ID == string(orchd.Omp) {
 			marker, sessionID = env.Marker, env.SessionID
@@ -99,7 +99,7 @@ func (a *ompAdapter) Declared() types.AgentAdapter {
 		}
 	}
 	return types.AgentAdapter{
-		Id: orchd.Omp, Harness: a, Install: types.Prerequisite{Install: &installCommands, Needs: []string{"bun"}, SignIn: stringPtr("omp setup")},
+		Id: orchd.Omp, Harness: a, Install: types.Prerequisite{Install: &installCommands, Needs: []string{"bun"}, SignIn: orchd.Some("omp setup")},
 		WorkerLaunch: a, ModelControl: a, LifecycleControl: a, SessionView: a, Shim: a, DefaultModel: a, Models: a, ModelWarm: a, Resume: a,
 		ReadOnly: types.ReadOnlyRole{Tools: ompext.OmpTools}, SessionEnvMarker: marker, SessionIdEnv: sessionID,
 	}
@@ -150,10 +150,10 @@ func (a *ompAdapter) InstallShim(_ types.OrchDir, _ types.OrchSettings, _ types.
 
 // ListModels reads omp's model list through the catalogue.
 func (a *ompAdapter) ListModels(catalogue types.ModelCatalogue) []orchd.HarnessModel {
-	return parseOmpModelsOutput(catalogue.Read(string(orchd.Omp), a.modelsArgv(), nil))
+	return parseOmpModelsOutput(catalogue.Read(string(orchd.Omp), a.modelsArgv(), orchd.Optional[string]{}))
 }
 
 // WarmModels starts a background query of omp's model list.
 func (a *ompAdapter) WarmModels(ctx context.Context, catalogue types.ModelCatalogue) error {
-	return catalogue.Warm(ctx, string(orchd.Omp), a.modelsArgv(), nil)
+	return catalogue.Warm(ctx, string(orchd.Omp), a.modelsArgv(), orchd.Optional[string]{})
 }

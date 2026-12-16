@@ -50,7 +50,7 @@ func ResolvePresenceSession(reg *settings.Registry, getenv func(string) string) 
 	if err != nil {
 		return nil, err
 	}
-	if key == nil {
+	if !key.Set {
 		return presenceSessionNotOrch{}, nil
 	}
 	orchDir, err := orchdir.EnvOrchDir(getenv)
@@ -64,5 +64,5 @@ func ResolvePresenceSession(reg *settings.Registry, getenv func(string) string) 
 	if values == nil {
 		return presenceSessionNotOrch{}, nil
 	}
-	return PresenceSessionOK{Key: *key, OrchDir: orchDir, Settings: *values}, nil
+	return PresenceSessionOK{Key: key.Value, OrchDir: orchDir, Settings: *values}, nil
 }

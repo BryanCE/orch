@@ -31,14 +31,14 @@ func TestAssertTabCapacity(t *testing.T) {
 
 func TestAssertSpaceCapacity(t *testing.T) {
 	settings := settingsWithFleet()
-	if err := AssertSpaceCapacity(settings, nil, 9, nil, nil); err != nil {
+	if err := AssertSpaceCapacity(settings, orchd.Optional[string]{}, 9, nil, nil); err != nil {
 		t.Fatalf("no space: %v", err)
 	}
-	space := "s"
-	if err := AssertSpaceCapacity(settings, &space, 2, nil, nil); err != nil {
+	space := orchd.Some("s")
+	if err := AssertSpaceCapacity(settings, space, 2, nil, nil); err != nil {
 		t.Fatalf("fits: %v", err)
 	}
-	err := AssertSpaceCapacity(settings, &space, 3, nil, nil)
+	err := AssertSpaceCapacity(settings, space, 3, nil, nil)
 	if err == nil || !strings.Contains(err.Error(), "fleet.max_agents_per_space.s") {
 		t.Fatalf("refusal = %v", err)
 	}
@@ -52,27 +52,27 @@ func TestSpawnPolicyErrorDepth(t *testing.T) {
 		"child": {Id: "child", SpawnedBy: &parent},
 	}
 	spawner := "child"
-	refused, err := spawnPolicyError(settings, nil, 1, views, nil, &spawner)
+	refused, err := spawnPolicyError(settings, orchd.Optional[string]{}, 1, views, nil, orchd.Some(spawner))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if refused == nil || !strings.HasPrefix(*refused, "maximum spawn depth is 1 (this spawner is at depth 1; fleet.max_depth).") {
+	if !refused.Set || !strings.HasPrefix(refused.Value, "maximum spawn depth is 1 (this spawner is at depth 1; fleet.max_depth).") {
 		t.Fatalf("refused = %v", refused)
 	}
 }
 
 func TestAssertSpawnPolicyAllowsBareOperator(t *testing.T) {
-	if err := AssertSpawnPolicy(settingsWithFleet(), nil, 1, nil, nil, nil); err != nil {
+	if err := AssertSpawnPolicy(settingsWithFleet(), orchd.Optional[string]{}, 1, nil, nil, orchd.Optional[string]{}); err != nil {
 		t.Fatalf("operator spawn: %v", err)
 	}
 }
 
 func TestClaimSpawnNames(t *testing.T) {
-	names, err := ClaimSpawnNames(nil, nil, []string{"alpha", "beta"}, nil)
+	names, err := ClaimSpawnNames(nil, nil, []string{"alpha", "beta"}, orchd.Optional[string]{})
 	if err != nil || len(names) != 2 || names[0] != "alpha" {
 		t.Fatalf("names = %v, err = %v", names, err)
 	}
-	if _, err := ClaimSpawnNames(nil, nil, []string{"Bad Name"}, nil); err == nil {
+	if _, err := ClaimSpawnNames(nil, nil, []string{"Bad Name"}, orchd.Optional[string]{}); err == nil {
 		t.Fatal("want a refusal for an invalid name")
 	}
 }
@@ -89,8 +89,7 @@ func TestAdmitSpawnRefusesInvalidPrefix(t *testing.T) {
 }
 
 func TestAdmitSpawnModelsLeavesLinkedHostAlone(t *testing.T) {
-	host := "far"
-	params := wire.SpawnParams{Host: &host, Agents: []orchd.SpawnAgent{{Model: "m"}}}
+	params := wire.SpawnParams{Host: orchd.Some("far"), Agents: []orchd.SpawnAgent{{Model: "m"}}}
 	got, err := AdmitSpawnModels(params, settingsWithFleet(), nil, "", nil)
 	if err != nil || len(got.Agents) != 1 || got.Agents[0].Model != "m" {
 		t.Fatalf("got = %v, err = %v", got, err)

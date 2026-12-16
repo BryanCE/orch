@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/queue"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/text"
@@ -30,40 +31,40 @@ func missingScopes(ctx context.Context, s *store.Store) ([]missingScope, error) 
 	for _, item := range tasks {
 		row := item.TaskRow
 		for _, ref := range []struct {
-			id   *string
+			id   orchd.Optional[string]
 			kind string
 		}{
 			{row.ScopeAgentId, "agent"}, {row.ScopePackId, "pack"},
 		} {
-			if ref.id == nil {
+			if !ref.id.Set {
 				continue
 			}
-			agent, err := s.AgentByID(ctx, *ref.id)
+			agent, err := s.AgentByID(ctx, ref.id.Value)
 			if err != nil {
 				return nil, err
 			}
 			if agent == nil {
-				missing = append(missing, missingScope{taskID: row.Id, kind: ref.kind, scope: *ref.id})
+				missing = append(missing, missingScope{taskID: row.Id, kind: ref.kind, scope: ref.id.Value})
 				break
 			}
 		}
 		if len(missing) > 0 && missing[len(missing)-1].taskID == row.Id {
 			continue
 		}
-		if row.ScopeSpaceId != nil {
+		if row.ScopeSpaceId.Set {
 			spaces, err := s.ListSpaces(ctx)
 			if err != nil {
 				return nil, err
 			}
 			found := false
 			for _, space := range spaces {
-				if space.Id == *row.ScopeSpaceId {
+				if space.Id == row.ScopeSpaceId.Value {
 					found = true
 					break
 				}
 			}
 			if !found {
-				missing = append(missing, missingScope{taskID: row.Id, kind: "space", scope: *row.ScopeSpaceId})
+				missing = append(missing, missingScope{taskID: row.Id, kind: "space", scope: row.ScopeSpaceId.Value})
 			}
 		}
 	}

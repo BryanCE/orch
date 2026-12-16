@@ -8,7 +8,7 @@ import (
 // unionsOf is unionsSource over a document built from its components.schemas JSON.
 func unionsOf(t *testing.T, schemas string) (string, error) {
 	t.Helper()
-	source, err := unionsSource([]byte(`{"components":{"schemas":`+schemas+`}}`), passSet{sealedUnions: true, optionalStrings: true, optionalContainers: true, namedIds: true})
+	source, err := unionsSource([]byte(`{"components":{"schemas":`+schemas+`}}`), passSet{sealedUnions: true, optionalStrings: true, optionalContainers: true, optionalValues: schemaNames{"Row": true}, nullValues: schemaNames{"Row": true}, namedIds: true})
 	return string(source), err
 }
 

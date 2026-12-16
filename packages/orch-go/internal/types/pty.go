@@ -1,7 +1,10 @@
 // Package types holds the shapes that orch's TypeScript types declare, one Go file per TypeScript file: this one is packages/orch/src/types/pty.ts.
 package types
 
-import "context"
+import (
+	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+)
 
 // PtySpawnRequest is one program to run inside a pseudo-terminal.
 type PtySpawnRequest struct {
@@ -16,8 +19,8 @@ type PtySpawnRequest struct {
 
 // PtyExit is how a PTY's program ended.
 type PtyExit struct {
-	ExitCode int64  `json:"exitCode"`
-	Signal   *int64 `json:"signal"`
+	ExitCode int64                 `json:"exitCode"`
+	Signal   orchd.Optional[int64] `json:"signal"`
 }
 
 // PtyProcess is one running pseudo-terminal and the program inside it.

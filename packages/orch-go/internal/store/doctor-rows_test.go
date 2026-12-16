@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -52,7 +53,7 @@ func TestDoctorRows(t *testing.T) {
 	}
 	orphans, err := s.OpenOrphanRows(ctx)
 	spawner := "a1"
-	if err != nil || !reflect.DeepEqual(orphans, []orphanRow{{AgentID: "a3", SpawnerID: &spawner}}) {
+	if err != nil || !reflect.DeepEqual(orphans, []orphanRow{{AgentID: "a3", SpawnerID: orchd.Some(spawner)}}) {
 		t.Fatalf("OpenOrphanRows = %v, %v", orphans, err)
 	}
 	ids, err := s.AgentIDsByName(ctx, "twin")

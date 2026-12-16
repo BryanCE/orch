@@ -16,7 +16,7 @@ import (
 
 // skillPlacement reports where one packaged skill landed.
 type skillPlacement struct {
-	Path   string  `json:"path"`
+	Path   string `json:"path"`
 	Target string `json:"target,omitempty"`
 }
 

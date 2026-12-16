@@ -1,6 +1,8 @@
 package commands
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -13,7 +15,7 @@ func TestTimeoutMsParity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	services := types.DaemonClient{Settings: settings.InMemorySettingsManager(reg, nil, "settings.json")}
+	services := types.DaemonClient{Settings: settings.InMemorySettingsManager(reg, orchd.Optional[string]{}, "settings.json")}
 	for _, call := range parity.Calls(t, "scripts/parity/commands/machine.ts") {
 		t.Run(call.Fn, func(t *testing.T) {
 			if call.Fn != "timeoutMs" {

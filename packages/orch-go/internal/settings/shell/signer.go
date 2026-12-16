@@ -29,7 +29,7 @@ func editSigner(ctx context.Context, session *Session) error {
 	signer := session.Layers.Signer
 	if signer == nil {
 		message := "orchd did not answer, so the signer cannot be read or set"
-		session.Status = &message
+		session.Status = orchd.Some(message)
 		return ReloadRows(session, grantSignerKey)
 	}
 	choices := []string{Orch}
@@ -51,14 +51,14 @@ func editSigner(ctx context.Context, session *Session) error {
 	err = terminal.Plain(func() error {
 		status, setErr := signer.Set(types.SigningChoice(*picked))
 		if setErr == nil {
-			session.Status = &status
+			session.Status = orchd.Some(status)
 			setErr = shown(ctx, terminal, fmt.Sprintf("\n✓ %s\n", status))
 		}
 		if setErr == nil {
 			return nil
 		}
 		message := fmt.Sprintf("%s: %s", grantSignerKey, setErr.Error())
-		session.Status = &message
+		session.Status = orchd.Some(message)
 		return shown(ctx, terminal, fmt.Sprintf("\n✗ %s\n", message))
 	})
 	terminal.Write(tui.EnterAltScreen)

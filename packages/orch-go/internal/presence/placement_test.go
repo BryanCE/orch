@@ -1,9 +1,9 @@
 package presence_test
 
 import (
+	testprobe "github.com/BryanCE/orch/packages/orch-go/internal/processidentity/processtest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
-	testprobe "github.com/BryanCE/orch/packages/orch-go/internal/processidentity/processtest"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
@@ -38,7 +38,7 @@ func TestAReaderBetweenCommitAndPlacementGetsThePresence(t *testing.T) {
 	}
 	if _, err := registration.RegisterSpawnedAgent(ctx, db, types.SpawnRegistration{
 		Form: types.FormIdOneshot, Key: "agent-one", HarnessID: "pi", Placed: false, Cwd: "/work", Name: "one", Model: "fake/model",
-		Process: orchd.HostedProcess{Host: here.Id, Pid: 999999999}, Now: new(1.0),
+		Process: orchd.HostedProcess{Host: here.Id, Pid: 999999999}, Now: orchd.Some(1.0),
 	}); err != nil {
 		t.Fatal(err)
 	}

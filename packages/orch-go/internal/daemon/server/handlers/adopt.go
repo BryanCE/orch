@@ -8,6 +8,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store/registration"
@@ -39,32 +40,30 @@ func AdoptPaneAgent(ctx context.Context, state *server.DaemonState, params wire.
 		Form:      types.FormId(params.Form),
 		Key:       params.Key,
 		HarnessID: params.HarnessId,
-		BackendID: &backendID,
-		Handle:    &handle,
+		BackendID: orchd.Some(backendID),
+		Handle:    orchd.Some(handle),
 		Cwd:       params.Cwd,
 		Name:      params.Name,
 		Model:     params.Model,
-		Spawner:   params.Spawner,
+		Spawner:   orchd.OfPointer(params.Spawner),
 		// orch did not launch it, so it reports its own project.
-		Project: nil,
-		Space:   params.Space,
-		Owner:   params.Owner,
+		Space: params.Space,
+		Owner: params.Owner,
 		// orch did not place this agent, so it claims no place for it: the handle is the address the
 		// environment already had.
 		Placed: false,
 		// The pane is on this machine, so its process runs on this host.
 		Process: process,
 	}
-	if params.Thinking != nil {
-		thinking := types.ThinkingLevel(*params.Thinking)
-		input.Thinking = &thinking
+	if params.Thinking != "" {
+		thinking := types.ThinkingLevel(params.Thinking)
+		input.Thinking = orchd.Some(thinking)
 	}
 	input.Worktree = params.Worktree
-	input.Now = new(types.Millis(state.Clock()))
+	input.Now = orchd.Some(types.Millis(state.Clock()))
 	if _, err := registration.RegisterSpawnedAgent(ctx, state.Store.Get(), input); err != nil {
 		return wire.AdoptAgentResult{}, err
 	}
 	server.AgentWaiters.Changed(params.Key)
 	return wire.AdoptAgentResult{Ok: true}, nil
 }
-

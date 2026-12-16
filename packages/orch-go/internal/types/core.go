@@ -52,10 +52,10 @@ type SessionUsage struct {
 
 // Recipient identifies who a control message reached and what routed it.
 type Recipient struct {
-	Name        string  `json:"name"`
-	Harness     *string `json:"harness"`
-	Multiplexer *string `json:"multiplexer"`
-	TransportID string  `json:"transportId"`
+	Name        string                 `json:"name"`
+	Harness     orchd.Optional[string] `json:"harness"`
+	Multiplexer orchd.Optional[string] `json:"multiplexer"`
+	TransportID string                 `json:"transportId"`
 }
 
 // ShimScope is the filesystem scope a shim invocation is allowed.
@@ -66,10 +66,10 @@ type ShimScope struct {
 
 // WorkerRules is the half of a worker header that comes from settings.
 type WorkerRules struct {
-	GatedCommands   []string      `json:"gatedCommands,omitzero"`
-	VerifyCommands  []string      `json:"verifyCommands,omitzero"`
-	WorkerPeerTools *bool         `json:"workerPeerTools,omitempty"`
-	AppendedEntries []PromptEntry `json:"appendedEntries,omitempty"`
+	GatedCommands   []string             `json:"gatedCommands,omitzero"`
+	VerifyCommands  []string             `json:"verifyCommands,omitzero"`
+	WorkerPeerTools orchd.Optional[bool] `json:"workerPeerTools,omitzero"`
+	AppendedEntries []PromptEntry        `json:"appendedEntries,omitempty"`
 }
 
 // WorkerHeaderContext is everything a worker header says.
@@ -108,7 +108,7 @@ type SelfIdentity struct {
 
 // AmbiguousCandidate is one candidate an ambiguous target matched.
 type AmbiguousCandidate struct {
-	Key    string  `json:"key"`
-	Name   *string `json:"name"`
-	Detail *string `json:"detail"`
+	Key    string                 `json:"key"`
+	Name   orchd.Optional[string] `json:"name"`
+	Detail orchd.Optional[string] `json:"detail"`
 }

@@ -11,8 +11,8 @@ const (
 )
 
 type ResolvedCallerScope struct {
-	Mine    bool    `json:"mine"`
-	Address *string `json:"address"`
+	Mine    bool                   `json:"mine"`
+	Address orchd.Optional[string] `json:"address"`
 }
 
 // ThinkingLevel is how hard a model thinks, declared once in orchd.
@@ -58,18 +58,18 @@ type CloseAuthority struct {
 	AgentID string `json:"agentId,omitempty"`
 }
 type LaunchPolicy struct {
-	Workers         WorkerPolicy      `json:"workers"`
-	Tools           *string           `json:"tools"`
-	Env             map[string]string `json:"env"`
-	PreferredModels []string          `json:"preferredModels"`
-	Extension       string            `json:"extension"`
-	Worker          bool              `json:"worker"`
+	Workers         WorkerPolicy           `json:"workers"`
+	Tools           orchd.Optional[string] `json:"tools"`
+	Env             map[string]string      `json:"env"`
+	PreferredModels []string               `json:"preferredModels"`
+	Extension       string                 `json:"extension"`
+	Worker          bool                   `json:"worker"`
 }
 type LaunchRequest struct {
-	Adapter  AgentAdapter `json:"adapter"`
-	Project  string       `json:"project"`
-	Model    *string      `json:"model"`
-	Name     string       `json:"name"`
-	ReadOnly *ReadOnly    `json:"readOnly"`
-	Worker   bool         `json:"worker"`
+	Adapter  AgentAdapter           `json:"adapter"`
+	Project  string                 `json:"project"`
+	Model    orchd.Optional[string] `json:"model"`
+	Name     string                 `json:"name"`
+	ReadOnly *ReadOnly              `json:"readOnly"`
+	Worker   bool                   `json:"worker"`
 }

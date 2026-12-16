@@ -13,11 +13,11 @@ func TestParseLogOptions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Since == nil || *got.Since != 400_000 || got.Level == nil || *got.Level != types.LogLevelWarn || got.Agent == nil || *got.Agent != "elk" || got.Dispatch == nil || *got.Dispatch != "d1" || !got.JSON {
+	if !got.Since.Set || got.Since.Value != 400_000 || got.Level != types.LogLevelWarn || !got.Agent.Set || got.Agent.Value != "elk" || !got.Dispatch.Set || got.Dispatch.Value != "d1" || !got.JSON {
 		t.Fatalf("got = %+v", got)
 	}
 	empty, err := parseLogOptions(nil, 0)
-	if err != nil || empty.Since != nil || empty.Level != nil || empty.Agent != nil || empty.JSON {
+	if err != nil || empty.Since.Set || empty.Level != "" || empty.Agent.Set || empty.JSON {
 		t.Fatalf("empty = %+v, %v", empty, err)
 	}
 }
@@ -35,10 +35,8 @@ func TestParseLogOptionsRefusals(t *testing.T) {
 }
 
 func TestRenderLogRecord(t *testing.T) {
-	correlation := "c1"
-	agent := "a1"
 	fields := map[string]*any{}
-	record := orchd.LogRecord{At: 1_000, Level: "info", Event: "spawn.done", CorrelationId: &correlation, AgentId: &agent, Fields: &fields}
+	record := orchd.LogRecord{At: 1_000, Level: "info", Event: "spawn.done", CorrelationId: "c1", AgentId: "a1", Fields: fields}
 	got, err := renderLogRecord(record)
 	if err != nil || got != "1970-01-01T00:00:01.000Z info spawn.done [c1] [agent=a1] {}" {
 		t.Fatalf("got %q, %v", got, err)

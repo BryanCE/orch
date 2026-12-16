@@ -4,6 +4,7 @@ package workerprompt
 import (
 	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/placement"
 	"github.com/BryanCE/orch/packages/orch-go/internal/text"
@@ -27,8 +28,8 @@ func WorkerPlaceContext(place *placement.WorkerPlace) placeContext {
 		return placeContext{}
 	}
 	context := placeContext{Cwd: place.Environment.Cwd}
-	if place.Environment.Branch != nil {
-		context.WorktreeBranch = *place.Environment.Branch
+	if place.Environment.Branch.Set {
+		context.WorktreeBranch = place.Environment.Branch.Value
 	}
 	return context
 }
@@ -38,7 +39,7 @@ func WorkerRules(settings types.OrchSettings) types.WorkerRules {
 	peer := settings.Fleet.WorkerPeerTools
 	gated := append([]string{}, settings.GatedCommands...)
 	verify := append([]string{}, settings.Workers.VerifyCommands...)
-	return types.WorkerRules{GatedCommands: gated, VerifyCommands: verify, WorkerPeerTools: &peer}
+	return types.WorkerRules{GatedCommands: gated, VerifyCommands: verify, WorkerPeerTools: orchd.Some(peer)}
 }
 
 func readOnlyClause(readOnly types.ReadOnly) string {
@@ -49,33 +50,33 @@ func readOnlyClause(readOnly types.ReadOnly) string {
 	return clause + " You write files only inside " + *readOnly.Out + "."
 }
 
-func verifyCommandsClause(getenv func(string) string, commands []string, cwd *string) string {
+func verifyCommandsClause(getenv func(string) string, commands []string, cwd string) string {
 	if len(commands) == 0 {
 		return " Run the tests and typechecks this repository already has."
 	}
-	if cwd != nil {
+	if cwd != "" {
 		var distro *string
 		if value := getenv("WSL_DISTRO_NAME"); value != "" {
 			distro = &value
 		}
 		mapped := make([]string, len(commands))
 		for i, command := range commands {
-			mapped[i] = policy.CommandIn(command, *cwd, distro)
+			mapped[i] = policy.CommandIn(command, cwd, distro)
 		}
 		commands = mapped
 	}
 	clause := " Verify with, over only the files you edited: " + strings.Join(commands, ", ") + "."
-	if cwd != nil {
-		clause += " Work only inside " + *cwd + "."
+	if cwd != "" {
+		clause += " Work only inside " + cwd + "."
 	}
 	return clause
 }
 
-func worktreeClause(branch *string) string {
-	if branch == nil {
+func worktreeClause(branch string) string {
+	if branch == "" {
 		return ""
 	}
-	return " You run in your own git worktree on branch " + *branch + ". Commit your work to that branch before you report: review reads commits and nothing else."
+	return " You run in your own git worktree on branch " + branch + ". Commit your work to that branch before you report: review reads commits and nothing else."
 }
 
 func spawnClause(may bool) string {
@@ -133,7 +134,7 @@ func workerRulesHeader(getenv func(string) string, extension *types.ExtensionRol
 	spawner := ""
 	if extension != nil && extension.Bridge != nil && c.SpawnerRepliable != nil && *c.SpawnerRepliable {
 		spawner = " End your turn with your final report as your last reply; orch delivers it to the orch."
-		if extension.Bridge.Asks == types.BridgeAskModeTool && (c.MaySpawn || c.WorkerPeerTools != nil && *c.WorkerPeerTools) {
+		if extension.Bridge.Asks == types.BridgeAskModeTool && (c.MaySpawn || c.WorkerPeerTools.Set && c.WorkerPeerTools.Value) {
 			spawner += " Use orch_send target \"spawner\" (or its name) only for a question, blocker, or finding the orch needs before the task ends. Never relay through siblings."
 		}
 	} else if c.SpawnerRepliable == nil || !*c.SpawnerRepliable {

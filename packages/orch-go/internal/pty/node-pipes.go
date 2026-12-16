@@ -9,6 +9,7 @@ import (
 	"sync"
 
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -76,12 +77,12 @@ func NodePipes(request types.PipesSpawn, logger types.Logger) (types.PipesProces
 		if state := cmd.ProcessState; state != nil {
 			if code := state.ExitCode(); code >= 0 {
 				value := int64(code)
-				exit.Code = &value
+				exit.Code = orchd.Some(value)
 			}
 		}
-		if err != nil && exit.Code == nil {
+		if err != nil && !exit.Code.Set {
 			text := err.Error()
-			exit.Signal = &text
+			exit.Signal = orchd.Some(text)
 		}
 		exited <- exit
 		close(exited)

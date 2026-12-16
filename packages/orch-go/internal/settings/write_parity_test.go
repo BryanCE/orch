@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/runtime"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -21,7 +21,7 @@ func TestSettingsWriteParity(t *testing.T) {
 		t.Run(call.Fn, func(t *testing.T) {
 			base := parity.Arg[string](t, call, 0)
 			reg := testRegistry(t)
-			manager := InMemorySettingsManager(reg, &base, parityWriteFile)
+			manager := InMemorySettingsManager(reg, orchd.Some(base), parityWriteFile)
 			ctx := context.Background()
 			var err error
 			switch call.Fn {
@@ -63,12 +63,12 @@ func TestSettingsWriteParity(t *testing.T) {
 				parity.Same(t, call, err)
 				return
 			}
-			if text == nil {
+			if !text.Set {
 				parity.Same(t, call, json.RawMessage("null"))
 				return
 			}
 			var root any
-			if decodeErr := json.Unmarshal([]byte(*text), &root); decodeErr != nil {
+			if decodeErr := json.Unmarshal([]byte(text.Value), &root); decodeErr != nil {
 				t.Fatalf("written text is not JSON: %v", decodeErr)
 			}
 			parity.Same(t, call, root)

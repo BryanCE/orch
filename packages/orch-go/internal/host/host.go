@@ -15,7 +15,7 @@ import (
 
 type Host struct {
 	Os  orchd.HostOs `json:"os"`
-	Wsl bool   `json:"wsl"`
+	Wsl bool         `json:"wsl"`
 }
 
 // shellArgv is the argv prefix that runs a shell line on a host.

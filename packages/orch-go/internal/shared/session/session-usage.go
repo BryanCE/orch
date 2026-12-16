@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -18,13 +19,13 @@ func (c *usageCost) UnmarshalJSON(raw []byte) error {
 		return nil
 	}
 	var record struct {
-		Total *float64 `json:"total"`
+		Total orchd.Optional[float64] `json:"total"`
 	}
 	if bytes.TrimSpace(raw)[0] != '{' || json.Unmarshal(raw, &record) != nil {
 		return errors.New("a cost is a number or an object")
 	}
-	if record.Total != nil {
-		c.total = *record.Total
+	if record.Total.Set {
+		c.total = record.Total.Value
 	}
 	return nil
 }
@@ -32,11 +33,11 @@ func (c *usageCost) UnmarshalJSON(raw []byte) error {
 // IsSessionUsage reports whether raw is token usage and cost: an object whose counts and cost, when present, are numbers.
 func IsSessionUsage(raw []byte) bool {
 	var usage struct {
-		Input      *float64   `json:"input"`
-		Output     *float64   `json:"output"`
-		CacheRead  *float64   `json:"cacheRead"`
-		CacheWrite *float64   `json:"cacheWrite"`
-		Cost       *usageCost `json:"cost"`
+		Input      orchd.Optional[float64] `json:"input"`
+		Output     orchd.Optional[float64] `json:"output"`
+		CacheRead  orchd.Optional[float64] `json:"cacheRead"`
+		CacheWrite orchd.Optional[float64] `json:"cacheWrite"`
+		Cost       *usageCost              `json:"cost"`
 	}
 	return bytes.HasPrefix(bytes.TrimSpace(raw), []byte("{")) && json.Unmarshal(raw, &usage) == nil
 }

@@ -60,25 +60,25 @@ func TestFindGroupInSpace(t *testing.T) {
 	label := "tab-one"
 	other := "ws2"
 	home := types.GroupHomeRole[types.BackendHandle](fakeGroupHome{groups: []orchd.BackendGroup{
-		{Id: "g1", Label: &label},
-		{Id: "g2", Label: &label, Workspace: &other},
+		{Id: "g1", Label: orchd.Some(label)},
+		{Id: "g2", Label: orchd.Some(label), Workspace: &other},
 	}})
 	backend := fakeBackend{home: &home}
 	ctx := context.Background()
-	found, err := FindGroupInSpace(ctx, backend, nil, "tab-one")
+	found, err := FindGroupInSpace(ctx, backend, orchd.Optional[string]{}, "tab-one")
 	if err != nil || found == nil || found.Id != "g1" {
 		t.Fatalf("found = %+v, err = %v", found, err)
 	}
 	workspace := "ws2"
-	found, err = FindGroupInSpace(ctx, backend, &workspace, "g2")
+	found, err = FindGroupInSpace(ctx, backend, orchd.Some(workspace), "g2")
 	if err != nil || found == nil || found.Id != "g2" {
 		t.Fatalf("by id in workspace = %+v, err = %v", found, err)
 	}
 	other2 := "ws3"
-	if found, _ = FindGroupInSpace(ctx, backend, &other2, "g2"); found != nil {
+	if found, _ = FindGroupInSpace(ctx, backend, orchd.Some(other2), "g2"); found != nil {
 		t.Fatalf("a group in another workspace matched: %+v", found)
 	}
-	if found, _ = FindGroupInSpace(ctx, fakeBackend{}, nil, "g1"); found != nil {
+	if found, _ = FindGroupInSpace(ctx, fakeBackend{}, orchd.Optional[string]{}, "g1"); found != nil {
 		t.Fatalf("a backend without groups matched: %+v", found)
 	}
 }

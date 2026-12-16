@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared/session"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -17,9 +18,9 @@ type HomeSubject struct {
 }
 
 // HomeLabel is the label a home is opened with.
-func HomeLabel(subject HomeSubject, requested *string) string {
-	if requested != nil && *requested != "" {
-		return *requested
+func HomeLabel(subject HomeSubject, requested orchd.Optional[string]) string {
+	if requested.Value != "" {
+		return requested.Value
 	}
 	id := strings.ToLower(subject.ID)
 	id = regexp.MustCompile(`[^a-z0-9_-]+`).ReplaceAllString(id, "-")
@@ -62,9 +63,9 @@ func launchCommand(adapter types.AgentAdapter, opts types.BackendSpawnOpts) (str
 }
 
 // LabelArgs returns the requested plexer label flag and value, when present.
-func LabelArgs(flag string, label *string) []string {
-	if label == nil || *label == "" {
+func LabelArgs(flag string, label orchd.Optional[string]) []string {
+	if label.Value == "" {
 		return nil
 	}
-	return []string{flag, *label}
+	return []string{flag, label.Value}
 }

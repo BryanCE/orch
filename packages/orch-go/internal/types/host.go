@@ -47,8 +47,8 @@ func IsHostIdText(text string) bool {
 
 // AgentOrigin is immutable provenance for an agent asked to run by another host.
 type AgentOrigin struct {
-	AskedBy orchd.HostId `json:"askedBy"`
-	Spawner *string `json:"spawner"`
+	AskedBy orchd.HostId           `json:"askedBy"`
+	Spawner orchd.Optional[string] `json:"spawner"`
 }
 
 // SignalOutcome is what a signal sent over a link found.
@@ -61,5 +61,5 @@ const (
 
 // HostOffline is a host whose link is down, as a status row reports it.
 type HostOffline struct {
-	LastSeen *int64 `json:"lastSeen"`
+	LastSeen orchd.Optional[int64] `json:"lastSeen"`
 }

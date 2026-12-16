@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/grants"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -24,7 +25,7 @@ func openGrantStore(t *testing.T) (*store.Store, context.Context) {
 func TestOrchGrantsApproval(t *testing.T) {
 	db, ctx := openGrantStore(t)
 	guard := OrchGrants(ctx, db, types.GrantSettings{ApprovalTTLMS: 50}, true, func() time.Time { return time.UnixMilli(10) })
-	request, err := guard.Request(ctx, types.GrantAction{Kind: types.GrantKindCommandRun, Params: map[string]string{"command": "echo"}}, nil, false)
+	request, err := guard.Request(ctx, types.GrantAction{Kind: types.GrantKindCommandRun, Params: map[string]string{"command": "echo"}}, orchd.Optional[string]{}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,7 +76,7 @@ func TestOrchGrantsDenyAndUnknownRequest(t *testing.T) {
 	} else if refusalErr, ok := err.(grants.GuardRefusal); !ok || refusalErr.Code != "unknown" {
 		t.Fatalf("requirePending() error = %T %v, want unknown refusal", err, err)
 	}
-	request, err := guard.Request(ctx, types.GrantAction{Kind: types.GrantKindCommandRun, Params: map[string]string{"command": "false"}}, nil, false)
+	request, err := guard.Request(ctx, types.GrantAction{Kind: types.GrantKindCommandRun, Params: map[string]string{"command": "false"}}, orchd.Optional[string]{}, false)
 	if err != nil {
 		t.Fatal(err)
 	}

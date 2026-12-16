@@ -70,19 +70,19 @@ func editTarget(state *server.DaemonState, project *string) (types.SettingsManag
 
 // ReadSettings answers the text of the global file and of a project's file, here or on a linked host.
 func ReadSettings(ctx context.Context, state *server.DaemonState, params wire.SettingsReadParams, request types.RpcRequestContext) (wire.SettingsReadResult, error) {
-	if params.Host != nil {
-		if err := requireOperatorForHost(governanceOfSettingsRead(params), *params.Host); err != nil {
+	if params.Host != "" {
+		if err := requireOperatorForHost(governanceOfSettingsRead(params), params.Host); err != nil {
 			return wire.SettingsReadResult{}, err
 		}
 		forwarded := wire.SettingsReadParams{}
-		if params.Project != nil {
+		if params.Project != "" {
 			forwarded.Project = params.Project
 		}
-		answer, err := forwardTo(ctx, state, request, *params.Host, wire.SettingsReadCall(forwarded))
+		answer, err := forwardTo(ctx, state, request, params.Host, wire.SettingsReadCall(forwarded))
 		if err != nil {
 			return wire.SettingsReadResult{}, err
 		}
-		answer.Host = params.Host
+		answer.Host = &params.Host
 		return answer, nil
 	}
 	handler := state.Services.SettingsHandler
@@ -90,8 +90,8 @@ func ReadSettings(ctx context.Context, state *server.DaemonState, params wire.Se
 	// A malformed global file names no project file: the client meets that file's error itself,
 	// in the editor's repair screen or in the refusal a read gives.
 	var project types.SettingsManager
-	if params.Project != nil && readable(global) {
-		manager, err := handler.EditProject(*params.Project)
+	if params.Project != "" && readable(global) {
+		manager, err := handler.EditProject(params.Project)
 		if err != nil {
 			return wire.SettingsReadResult{}, err
 		}
@@ -103,8 +103,8 @@ func ReadSettings(ctx context.Context, state *server.DaemonState, params wire.Se
 	if err != nil {
 		return wire.SettingsReadResult{}, err
 	}
-	result.Global.Text = globalText
-	if project != nil && params.Project != nil {
+	result.Global.Text = globalText.Pointer()
+	if project != nil && params.Project != "" {
 		projectText, err := project.Text()
 		if err != nil {
 			return wire.SettingsReadResult{}, err
@@ -113,23 +113,23 @@ func ReadSettings(ctx context.Context, state *server.DaemonState, params wire.Se
 			Directory string  `json:"directory"`
 			File      string  `json:"file"`
 			Text      *string `json:"text"`
-		}{Directory: *params.Project, File: string(project.File()), Text: projectText}
+		}{Directory: params.Project, File: string(project.File()), Text: projectText.Pointer()}
 	}
 	return result, nil
 }
 
 // ruleOnAgent refuses an agent a key it may not write, or the global file while it works in a project.
 func ruleOnAgent(ctx context.Context, state *server.DaemonState, governance orchd.Governance, project *string, keys []string) error {
-	var directory *string
-	if governance.Actor != nil {
-		found, err := server.AgentProjectDirectory(ctx, state, *governance.Actor)
+	var directory orchd.Optional[string]
+	if governance.Actor != "" {
+		found, err := server.AgentProjectDirectory(ctx, state, governance.Actor)
 		if err != nil {
 			return err
 		}
 		directory = found
 	}
-	scope := project
-	if directory != nil {
+	scope := orchd.OfPointer(project)
+	if directory.Set {
 		scope = directory
 	}
 	view, err := state.Services.SettingsFor(scope)
@@ -142,7 +142,7 @@ func ruleOnAgent(ctx context.Context, state *server.DaemonState, governance orch
 			return errors.New(policy.AgentSettingRefusal(input, key))
 		}
 	}
-	inProject := directory != nil && view.File != nil
+	inProject := directory.Set && view.File.Set
 	if project == nil && inProject {
 		key := "<key>"
 		if len(keys) > 0 {
@@ -156,7 +156,7 @@ func ruleOnAgent(ctx context.Context, state *server.DaemonState, governance orch
 // ruleOnWrite rules on who may make this write: the human here, a linked host's orchd that ruled
 // on it there, or an agent within what `agents.writable_settings` allows.
 func ruleOnWrite(ctx context.Context, state *server.DaemonState, governance orchd.Governance, project *string, request types.RpcRequestContext, keys []string) error {
-	if request.Peer != nil {
+	if request.Peer.Set {
 		guarded := []string{}
 		for _, key := range keys {
 			if strings.HasPrefix(key, "grants.") || key == "grants" {
@@ -297,7 +297,7 @@ func WriteSettings(ctx context.Context, state *server.DaemonState, params wire.S
 	if err != nil {
 		return wire.SettingsWriteResult{}, err
 	}
-	edits, err := settings.SettingsEdits(string(target.File()), params.Base, params.Next)
+	edits, err := settings.SettingsEdits(string(target.File()), orchd.OfPointer(params.Base), params.Next)
 	if err != nil {
 		return wire.SettingsWriteResult{}, err
 	}
@@ -316,8 +316,8 @@ func WriteSettings(ctx context.Context, state *server.DaemonState, params wire.S
 		return wire.SettingsWriteResult{}, err
 	}
 	text := ""
-	if current != nil {
-		text = *current
+	if current.Set {
+		text = current.Value
 	}
 	return wire.SettingsWriteResult{Host: nil, File: string(target.File()), Text: text, Rewrote: written.Written}, nil
 }

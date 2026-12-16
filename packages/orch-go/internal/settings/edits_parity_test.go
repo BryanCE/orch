@@ -1,6 +1,7 @@
 package settings
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -12,7 +13,7 @@ func TestSettingsEditsParity(t *testing.T) {
 			switch call.Fn {
 			case "settingsEdits":
 				file := parity.Arg[string](t, call, 0)
-				base := parity.Arg[*string](t, call, 1)
+				base := parity.Arg[orchd.Optional[string]](t, call, 1)
 				next := parity.Arg[string](t, call, 2)
 				edits, err := SettingsEdits(file, base, next)
 				if err != nil {

@@ -20,9 +20,9 @@ type ReadOnly = types.ReadOnly
 
 // ReadOnlyGate is what one read-only process runs behind.
 type ReadOnlyGateData struct {
-	Out   *string              `json:"out"`
-	Cwd   string               `json:"cwd"`
-	Tools types.ToolVocabulary `json:"tools"`
+	Out   orchd.Optional[string] `json:"out"`
+	Cwd   string                 `json:"cwd"`
+	Tools types.ToolVocabulary   `json:"tools"`
 }
 
 // ReadOnlyEnvVars returns the env that tells an agent's process it is read-only, and where it may write.
@@ -40,11 +40,11 @@ func ReadOnlyGate(env map[string]string, cwd string, tools types.ToolVocabulary)
 	if !exists || flag == "" {
 		return nil
 	}
-	var out *string
+	var out orchd.Optional[string]
 	if value := env[OutDirEnv]; value != "" {
 		absolute, err := filepath.Abs(value)
 		if err == nil {
-			out = &absolute
+			out = orchd.Some(absolute)
 		}
 	}
 	absoluteCwd, err := filepath.Abs(cwd)
@@ -97,7 +97,7 @@ func ReadOnlyRefusal(gate ReadOnlyGateData, toolName string, input json.RawMessa
 	if contains(gate.Tools.Reads, toolName) {
 		return nil
 	}
-	if gate.Out == nil {
+	if !gate.Out.Set {
 		message := "orch refused this tool: this agent is read-only."
 		return &message
 	}
@@ -106,7 +106,7 @@ func ReadOnlyRefusal(gate ReadOnlyGateData, toolName string, input json.RawMessa
 		target = writeTarget(gate.Tools, input)
 	}
 	if target == nil {
-		message := "orch refused this tool: this agent is read-only, and writes only inside " + *gate.Out + "."
+		message := "orch refused this tool: this agent is read-only, and writes only inside " + gate.Out.Value + "."
 		return &message
 	}
 	// path.resolve: an absolute target stands on its own, a relative one is under the cwd.
@@ -114,9 +114,9 @@ func ReadOnlyRefusal(gate ReadOnlyGateData, toolName string, input json.RawMessa
 	if !filepath.IsAbs(file) {
 		file = filepath.Join(gate.Cwd, *target)
 	}
-	if inside(*gate.Out, file) {
+	if inside(gate.Out.Value, file) {
 		return nil
 	}
-	message := "orch refused this write: " + file + " is outside " + *gate.Out + ", the only directory this agent may write in."
+	message := "orch refused this write: " + file + " is outside " + gate.Out.Value + ", the only directory this agent may write in."
 	return &message
 }

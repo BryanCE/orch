@@ -36,8 +36,8 @@ type agentHolder = struct {
 
 // AgentPane is an agent's pane on this machine: its plexer and that plexer's native handle.
 type AgentPane struct {
-	Plexer *string `json:"plexer"`
-	Handle *string `json:"handle"`
+	Plexer orchd.Optional[string] `json:"plexer"`
+	Handle orchd.Optional[string] `json:"handle"`
 }
 
 // fleetCache is the fleet a Store holds once a read loads it, and the listeners refreshAgent calls.
@@ -449,7 +449,7 @@ func (s *Store) PaneOf(ctx context.Context, agent types.HereAgent) (AgentPane, e
 	if err != nil {
 		return AgentPane{}, err
 	}
-	return AgentPane{Plexer: environment.Plexer, Handle: environment.Handle}, nil
+	return AgentPane{Plexer: orchd.OfPointer(environment.Plexer), Handle: orchd.OfPointer(environment.Handle)}, nil
 }
 
 // HolderOf returns the orch that holds an agent, or nil when no orch holds it.
@@ -613,7 +613,7 @@ func (s *Store) readLocations(ctx context.Context, agentID *string) (map[string]
 
 func tuningOf(row AgentTuningsRow) policy.AgentTuning {
 	model := row.Model
-	return policy.AgentTuning{Model: &model, Thinking: row.Thinking}
+	return policy.AgentTuning{Model: orchd.Some(model), Thinking: orchd.OfPointer(row.Thinking)}
 }
 
 // currentTunings returns the open tuning of each tuned agent.
@@ -708,8 +708,8 @@ func (f *fleetFacts) composeView(hub AgentsRow) (orchd.AgentView, error) {
 	if !ok {
 		tuning = policy.NoTuning
 	}
-	view.Tuning.Model = tuning.Model
-	view.Tuning.Thinking = tuning.Thinking
+	view.Tuning.Model = tuning.Model.Pointer()
+	view.Tuning.Thinking = tuning.Thinking.Pointer()
 	if form, ok := f.forms[hub.ID]; ok {
 		view.Form = &form
 	}

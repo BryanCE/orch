@@ -1,12 +1,12 @@
 package spawn
 
 import (
-	"time"
 	"context"
 	"errors"
 	"fmt"
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"path/filepath"
+	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
@@ -68,8 +68,8 @@ func ResolveSpawnPlacement(ctx context.Context, db *store.Store, request types.S
 	// A space the user named is where the agents are FILED, whether or not this plexer holds a home
 	// for it. A home recorded in another plexer is not this one's to drive, so its absence here is
 	// simply no coordinate.
-	if space != nil {
-		listed, err := listedHome(ctx, db, types.HomeSubject{Kind: types.HomeSubjectSpace, ID: *space}, backend)
+	if space.Set {
+		listed, err := listedHome(ctx, db, types.HomeSubject{Kind: types.HomeSubjectSpace, ID: space.Value}, backend)
 		if err != nil {
 			return types.SpawnPlacement{}, err
 		}
@@ -79,7 +79,7 @@ func ResolveSpawnPlacement(ctx context.Context, db *store.Store, request types.S
 	// and nothing to ask the human for. WHERE the caller sits is an environment fact orch RECORDED at
 	// spawn or registration (Rule 11). It arrives as a fact; this function probes nothing. The plexer
 	// says which of its coordinates holds that place.
-	if callerPlexer != nil && *callerPlexer == string(backend.ID()) {
+	if callerPlexer == orchd.Some(string(backend.ID())) {
 		coordinate, err := callerCoordinate(ctx, backend, callerHandle)
 		if err != nil {
 			return types.SpawnPlacement{}, err
@@ -89,15 +89,15 @@ func ResolveSpawnPlacement(ctx context.Context, db *store.Store, request types.S
 	// Whether this environment can hold a home at all is read from the COMPOSED ROLE, never from
 	// whether a method happens to exist (E13). Its absence is the answer, not a failure (E14): the
 	// plexer places the fleet on its own default.
-	if backend.SpaceHome() == nil || packRootID == nil {
+	if backend.SpaceHome() == nil || !packRootID.Set {
 		return types.SpawnPlacement{}, nil
 	}
-	subject := types.HomeSubject{Kind: types.HomeSubjectPack, ID: *packRootID}
+	subject := types.HomeSubject{Kind: types.HomeSubjectPack, ID: packRootID.Value}
 	existing, err := listedHome(ctx, db, subject, backend)
 	if err != nil {
 		return types.SpawnPlacement{}, err
 	}
-	if existing != nil {
+	if existing.Set {
 		return types.SpawnPlacement{Workspace: existing}, nil
 	}
 	grant, err := grantNewHome()
@@ -109,7 +109,7 @@ func ResolveSpawnPlacement(ctx context.Context, db *store.Store, request types.S
 
 // listedHome is the recorded home coordinate this plexer still lists for a subject. A plexer with no
 // home role lists nothing, so the recorded coordinate stands.
-func listedHome(ctx context.Context, db *store.Store, subject types.HomeSubject, backend types.Backend[types.BackendHandle]) (*string, error) {
+func listedHome(ctx context.Context, db *store.Store, subject types.HomeSubject, backend types.Backend[types.BackendHandle]) (orchd.Optional[string], error) {
 	var role types.SpaceHomeRole[types.BackendHandle]
 	if held := backend.SpaceHome(); held != nil {
 		role = *held
@@ -120,12 +120,12 @@ func listedHome(ctx context.Context, db *store.Store, subject types.HomeSubject,
 // callerCoordinate is the plexer coordinate holding the caller's recorded place. A caller with no
 // recorded place, or one the plexer no longer lists, resolves no coordinate; the plexer then refuses
 // to place rather than pick a workspace of its own.
-func callerCoordinate(ctx context.Context, backend types.Backend[types.BackendHandle], callerHandle *string) (*string, error) {
+func callerCoordinate(ctx context.Context, backend types.Backend[types.BackendHandle], callerHandle orchd.Optional[string]) (orchd.Optional[string], error) {
 	inventory := backend.PlacementInventory()
-	if callerHandle == nil || inventory == nil {
-		return nil, nil
+	if !callerHandle.Set || inventory == nil {
+		return orchd.Optional[string]{}, nil
 	}
-	return (*inventory).CoordinateOf(ctx, types.PlacedHandle(*callerHandle))
+	return (*inventory).CoordinateOf(ctx, types.PlacedHandle(callerHandle.Value))
 }
 
 // OpenFleetHome opens the home ResolveSpawnPlacement said this fleet is owed. The home's root place
@@ -175,7 +175,7 @@ func resolveSpawnPlace(ctx context.Context, spec types.TabSpawnSpec, env map[str
 		return nil, errors.New("environment cannot place an agent")
 	}
 	opened, err := (*placement).Open(ctx, types.PlacementRequest[types.BackendHandle]{
-		Cwd: spec.Cwd, Workspace: spec.Workspace, Group: &spec.Group, Split: &spec.Placement.Split, TargetHandle: spec.Placement.TargetHandle, Env: env,
+		Cwd: spec.Cwd, Workspace: spec.Workspace, Group: orchd.Some(spec.Group), Split: orchd.Some(spec.Placement.Split), TargetHandle: spec.Placement.TargetHandle, Env: env,
 	})
 	if err != nil {
 		return nil, err
@@ -193,9 +193,9 @@ func spawnOptsOf(orchDir types.OrchDir, spec types.TabSpawnSpec, key string, env
 	cwd := spec.Cwd
 	group := spec.Group
 	return types.BackendSpawnOpts{
-		Form: spec.Form, Key: &key, Env: env, Cwd: &cwd, Name: &name, Workspace: spec.Workspace, Group: &group,
-		OrchDir: orchDir, Project: spec.Project, Model: &model, Thinking: &thinking, PreferredModels: spec.Launch.PreferredModels,
-		Tools: spec.Launch.Tools, Workers: &workers, Worker: &worker, Extension: &extension,
+		Form: spec.Form, Key: orchd.Some(key), Env: env, Cwd: cwd, Name: orchd.Some(name), Workspace: spec.Workspace, Group: orchd.Some(group),
+		OrchDir: orchDir, Project: spec.Project, Model: orchd.Some(model), Thinking: orchd.Some(thinking), PreferredModels: spec.Launch.PreferredModels,
+		Tools: spec.Launch.Tools, Workers: &workers, Worker: orchd.Some(worker), Extension: orchd.Some(extension),
 	}
 }
 
@@ -236,17 +236,17 @@ func registerSpawnedTabAgent(ctx context.Context, db *store.Store, now time.Time
 	thinkingValue := thinking
 	_, err = registration.RegisterSpawnedAgent(ctx, db, types.SpawnRegistration{
 		Form:      spec.Form,
-		Extension: &extension,
-		Key:       key, HarnessID: string(spec.AdapterId), BackendID: &backendID, Placed: spec.Backend.PlacementInventory() != nil,
-		Handle: &handleText, Cwd: spec.Cwd, Project: &project, Name: spec.Name, Model: spec.Model, Thinking: &thinkingValue, Space: spec.Space,
+		Extension: orchd.Some(extension),
+		Key:       key, HarnessID: string(spec.AdapterId), BackendID: orchd.Some(backendID), Placed: spec.Backend.PlacementInventory() != nil,
+		Handle: orchd.Some(handleText), Cwd: spec.Cwd, Project: orchd.Some(project), Name: spec.Name, Model: spec.Model, Thinking: orchd.Some(thinkingValue), Space: spec.Space.Value,
 		Spawner:  spec.Spawner,
-		Owner:    spec.Owner,
+		Owner:    spec.Owner.Value,
 		Worktree: spec.Worktree,
 		ReadOnly: readOnly,
 		Worker:   spec.Launch.Worker,
 		Lane:     spec.Lane,
 		Process:  orchd.HostedProcess{Host: host.Id, Pid: process.Pid, StartToken: process.StartToken},
-		Now:      new(types.Millis(now)),
+		Now:      orchd.Some(types.Millis(now)),
 	})
 	if err != nil {
 		return orchd.SpawnCreatedAgent{}, err
@@ -266,12 +266,12 @@ func SpawnOneIntoTab(ctx context.Context, db *store.Store, book *presence.Book, 
 	if err != nil {
 		return orchd.SpawnCreatedAgent{}, err
 	}
-	if err := policy.AssertNameFree(fleet.Views, fleet.Presence, spec.Name, spec.Space); err != nil {
+	if err := policy.AssertNameFree(fleet.Views, fleet.Presence, spec.Name, spec.Space.Pointer()); err != nil {
 		return orchd.SpawnCreatedAgent{}, err
 	}
 	var key string
-	if spec.Key != nil {
-		key = *spec.Key
+	if spec.Key.Set {
+		key = spec.Key.Value
 	} else {
 		key, err = shared.MintAgentId()
 		if err != nil {
@@ -282,10 +282,10 @@ func SpawnOneIntoTab(ctx context.Context, db *store.Store, book *presence.Book, 
 	if env == nil {
 		env = SpawnEnv(orchDir, key, spec.Adapter, &spec.Form, spec.Launch)
 	}
-	if spec.Thinking == nil {
+	if !spec.Thinking.Set {
 		return orchd.SpawnCreatedAgent{}, fmt.Errorf("spawn requires a resolved thinking level for %s", spec.Name)
 	}
-	thinking := *spec.Thinking
+	thinking := spec.Thinking.Value
 	terminal, err := spec.PrepareTerminal(ctx, spec.Adapter, spawnOptsOf(orchDir, spec, key, env, thinking))
 	if err != nil {
 		return orchd.SpawnCreatedAgent{}, err
@@ -379,8 +379,8 @@ func DiscardUnusedWorkspace(proc Process, logger types.Logger, intent *worktrees
 
 // PlacementOf is where a launch's agents land in a group.
 type PlacementOf struct {
-	Space     *string
-	Workspace *string
+	Space     orchd.Optional[string]
+	Workspace orchd.Optional[string]
 	Group     string
 }
 
@@ -396,7 +396,7 @@ func placeAgent(ctx context.Context, proc Process, packageRoot string, db *store
 	if err != nil {
 		return orchd.SpawnCreatedAgent{}, err
 	}
-	projectDir, err := project.ProjectDirectory(ctx, db, self.Id, settings.Cwd)
+	projectDir, err := project.ProjectDirectory(ctx, db, orchd.OfPointer(self.Id), settings.Cwd)
 	if err != nil {
 		DiscardUnusedWorkspace(proc, services.Logger, settings.Worktree, workspace.Worktree)
 		return orchd.SpawnCreatedAgent{}, err
@@ -417,12 +417,12 @@ func placeAgent(ctx context.Context, proc Process, packageRoot string, db *store
 		Workspace:       place.Workspace,
 		Group:           group,
 		Model:           plan.Model,
-		Thinking:        &thinking,
+		Thinking:        orchd.Some(thinking),
 		Launch:          launch,
 		Worktree:        workspace.Worktree,
 		Lane:            settings.Lane,
-		Spawner:         self.Id,
-		Owner:           self.Id,
+		Spawner:         orchd.OfPointer(self.Id),
+		Owner:           orchd.OfPointer(self.Id),
 	}, settings.Tiling.FirstSplit, role)
 	if err != nil {
 		DiscardUnusedWorkspace(proc, services.Logger, settings.Worktree, workspace.Worktree)
@@ -470,7 +470,7 @@ func GrowFleetIntoGroup(ctx context.Context, proc Process, packageRoot string, d
 // `group.workspace` is the PLEXER's coordinate, so the match is against the workspace this spawn
 // resolved, never against orch's space id (E10). With no coordinate resolved, any group carrying the
 // label is the one meant.
-func FindGroupInSpace(ctx context.Context, backend types.Backend[types.BackendHandle], workspace *string, target string) (*orchd.BackendGroup, error) {
+func FindGroupInSpace(ctx context.Context, backend types.Backend[types.BackendHandle], workspace orchd.Optional[string], target string) (*orchd.BackendGroup, error) {
 	home := backend.GroupHome()
 	if home == nil {
 		return nil, nil
@@ -480,8 +480,8 @@ func FindGroupInSpace(ctx context.Context, backend types.Backend[types.BackendHa
 		return nil, err
 	}
 	for _, group := range groups {
-		named := group.Id == target || (group.Label != nil && *group.Label == target)
-		inSpace := group.Workspace == nil || workspace == nil || *group.Workspace == *workspace
+		named := group.Id == target || (group.Label.Set && group.Label.Value == target)
+		inSpace := group.Workspace == nil || !workspace.Set || *group.Workspace == workspace.Value
 		if named && inSpace {
 			found := group
 			return &found, nil
@@ -493,7 +493,7 @@ func FindGroupInSpace(ctx context.Context, backend types.Backend[types.BackendHa
 // SpawnBackendSettings is the part of a spawn's settings that picks its backend.
 type SpawnBackendSettings struct {
 	Backend       string
-	Space         *string
+	Space         string
 	BackendChosen bool
 }
 
@@ -501,8 +501,8 @@ type SpawnBackendSettings struct {
 // plexer the fleet lands beside the caller. A plexer the human chose, `--plexer` or `settings.json`,
 // opens its own home, and that opening is what the human grants. Outside every plexer, with none
 // chosen, the default is headless: a plexer orch only probed is a window nobody asked for.
-func SpawnBackend(backends *registry.Registry, logger types.Logger, settings SpawnBackendSettings, callerPlexer *string, notes *SpawnNotes) (types.Backend[types.BackendHandle], error) {
-	backendValue, err := backends.ResolveBackend(context.Background(), registry.ResolveBackendOptions{Configured: &settings.Backend})
+func SpawnBackend(backends *registry.Registry, logger types.Logger, settings SpawnBackendSettings, callerPlexer orchd.Optional[string], notes *SpawnNotes) (types.Backend[types.BackendHandle], error) {
+	backendValue, err := backends.ResolveBackend(context.Background(), registry.ResolveBackendOptions{Configured: orchd.Some(settings.Backend)})
 	if err != nil {
 		return nil, err
 	}
@@ -510,10 +510,10 @@ func SpawnBackend(backends *registry.Registry, logger types.Logger, settings Spa
 	if err != nil {
 		return nil, err
 	}
-	if backend.GroupHome() == nil || settings.Space != nil {
+	if backend.GroupHome() == nil || settings.Space != "" {
 		return backend, nil
 	}
-	if callerPlexer != nil && *callerPlexer == string(backend.ID()) {
+	if callerPlexer == orchd.Some(string(backend.ID())) {
 		return backend, nil
 	}
 	if settings.BackendChosen && backend.SpaceHome() != nil {

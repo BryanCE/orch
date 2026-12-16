@@ -12,14 +12,14 @@ var wholeCount = regexp.MustCompile(`^\d+$`)
 
 // ReadCount returns the -n count, or nil when the flag is absent.
 func ReadCount(invocation Invocation) (*float64, error) {
-	value := invocation.Flags.Value("-n")
-	if value == nil {
+	value, given := invocation.Flags.Value("-n")
+	if !given {
 		return nil, nil
 	}
-	number, err := strconv.ParseFloat(*value, 64)
-	if !wholeCount.MatchString(*value) || err != nil || number > js.MaxSafeInteger {
-		reason := fmt.Sprintf("-n needs a whole number, got %q", *value)
-		usage := UsageErrorFor(invocation.Command, invocation.Path, &reason)
+	number, err := strconv.ParseFloat(value, 64)
+	if !wholeCount.MatchString(value) || err != nil || number > js.MaxSafeInteger {
+		reason := fmt.Sprintf("-n needs a whole number, got %q", value)
+		usage := UsageErrorFor(invocation.Command, invocation.Path, reason)
 		return nil, usage
 	}
 	return &number, nil

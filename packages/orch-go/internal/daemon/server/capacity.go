@@ -60,13 +60,13 @@ func (cache *capacityCache) HeldCapacity(ctx context.Context, settings *types.Or
 	}
 	capacity := policy.FleetCapacityOf(views, presenceByID, policy.CapacitySettings{
 		Fleet: struct {
-			MaxAgentsPerPack  float64            `json:"max_agents_per_pack"`
-			MaxAgentsPerSpace map[string]float64 `json:"max_agents_per_space"`
-			MaxAgentsTotal    *float64           `json:"max_agents_total"`
+			MaxAgentsPerPack  float64                 `json:"max_agents_per_pack"`
+			MaxAgentsPerSpace map[string]float64      `json:"max_agents_per_space"`
+			MaxAgentsTotal    orchd.Optional[float64] `json:"max_agents_total"`
 		}{
 			MaxAgentsPerPack:  float64(settings.Fleet.MaxAgentsPerPack),
 			MaxAgentsPerSpace: int64MapToFloat(settings.Fleet.MaxAgentsPerSpace),
-			MaxAgentsTotal:    int64PointerToFloat(settings.Fleet.MaxAgentsTotal),
+			MaxAgentsTotal:    floatOf(orchd.OfPointer(settings.Fleet.MaxAgentsTotal)),
 		},
 		Spaces: settings.Spaces,
 	}, host)
@@ -94,10 +94,6 @@ func int64MapToFloat(values map[string]int64) map[string]float64 {
 	return converted
 }
 
-func int64PointerToFloat(value *int64) *float64 {
-	if value == nil {
-		return nil
-	}
-	converted := float64(*value)
-	return &converted
+func floatOf(count orchd.Optional[int64]) orchd.Optional[float64] {
+	return orchd.Maybe(float64(count.Value), count.Set)
 }

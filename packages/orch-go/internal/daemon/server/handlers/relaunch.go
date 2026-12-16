@@ -203,8 +203,8 @@ func relaunchTarget(ctx context.Context, state *server.DaemonState, view orchd.A
 		return relaunchPlan{}, err
 	}
 	var switched *types.AgentAdapter
-	if request.Harness != nil {
-		named, err := admission.ResolveAdapterOrDie(*request.Harness, state.PackageRoot(), state.Presence)
+	if request.Harness.Set {
+		named, err := admission.ResolveAdapterOrDie(request.Harness.Value, state.PackageRoot(), state.Presence)
 		if err != nil {
 			return relaunchPlan{}, err
 		}
@@ -219,7 +219,8 @@ func relaunchTarget(ctx context.Context, state *server.DaemonState, view orchd.A
 	flags := types.AgentFlags{ModelFlag: request.Model, ThinkingFlag: request.Thinking}
 	var pinned *policy.AgentTuning
 	if switched == nil {
-		pinned = &policy.AgentTuning{Model: view.Tuning.Model, Thinking: view.Tuning.Thinking}
+		recorded := policy.PinnedTuning(view)
+		pinned = &recorded
 	}
 	tuning, err := session.ResolveTuningOrDie(flags, settings, adapter.Id, pinned)
 	if err != nil {
@@ -229,7 +230,7 @@ func relaunchTarget(ctx context.Context, state *server.DaemonState, view orchd.A
 	if err != nil {
 		return relaunchPlan{}, err
 	}
-	prepared, err := launch.PrepareRelaunch(ctx, state, view, adapter, &model)
+	prepared, err := launch.PrepareRelaunch(ctx, state, view, adapter, orchd.Some(model))
 	if err != nil {
 		return relaunchPlan{}, err
 	}
@@ -249,7 +250,7 @@ func relaunchTarget(ctx context.Context, state *server.DaemonState, view orchd.A
 func relaunchTuning(relaunch orchd.Relaunch) policy.AgentTuning {
 	model := relaunch.Model
 	thinking := string(relaunch.Thinking)
-	return policy.AgentTuning{Model: &model, Thinking: &thinking}
+	return policy.AgentTuning{Model: orchd.Some(model), Thinking: orchd.Some(thinking)}
 }
 
 // plannedRelaunch is the target launch and its command, prepared before ending the running agent.
@@ -274,7 +275,7 @@ func planRelaunch(ctx context.Context, state *server.DaemonState, agent types.He
 		return plannedRelaunch{}, err
 	}
 	thinking := types.ThinkingLevel(plan.relaunch.Thinking)
-	argv, err := admission.LaunchArgv(plan.adapter, plan.launch, admission.LaunchTuning{Model: &plan.relaunch.Model, Thinking: &thinking}, state.Directory)
+	argv, err := admission.LaunchArgv(plan.adapter, plan.launch, admission.LaunchTuning{Model: orchd.Some(plan.relaunch.Model), Thinking: orchd.Some(thinking)}, state.Directory)
 	if err != nil {
 		return plannedRelaunch{}, err
 	}
@@ -372,7 +373,7 @@ func restartAttached(ctx context.Context, state *server.DaemonState, agent types
 	if view != nil {
 		form = view.Form
 	}
-	if role == nil || view == nil || form == nil || types.FormStdio(types.FormId(*form)) != types.StdioKindTerminal || (request.Harness != nil && types.AdapterId(*request.Harness) != recorded.Id) {
+	if role == nil || view == nil || form == nil || types.FormStdio(types.FormId(*form)) != types.StdioKindTerminal || (request.Harness.Set && types.AdapterId(request.Harness.Value) != recorded.Id) {
 		return nil, nil
 	}
 	_, quitText, err := recordedHarness(ctx, state, key, types.LifecycleVerbRestart)
@@ -429,11 +430,11 @@ func restartInForm(ctx context.Context, state *server.DaemonState, agent types.H
 	if view != nil {
 		current = view.Form
 	}
-	switching := request.Form != nil && (current == nil || *request.Form != *current)
+	switching := request.Form.Set && (current == nil || request.Form.Value != *current)
 	if !switching && (current == nil || types.FormStdio(types.FormId(*current)) != types.StdioKindPipes) {
 		return nil, nil
 	}
-	if request.Harness != nil || request.Model != nil || request.Thinking != nil {
+	if request.Harness.Set || request.Model.Set || request.Thinking.Set {
 		return nil, fmt.Errorf("cannot restart %s in a form and on another harness or model at once", string(agent.ID))
 	}
 	wasUpdatedAt, err := statusUpdatedAt(ctx, db, agent.ID)
@@ -441,8 +442,8 @@ func restartInForm(ctx context.Context, state *server.DaemonState, agent types.H
 		return nil, err
 	}
 	var restart formRestart
-	if request.Form != nil && switching {
-		restart, err = switchForm(ctx, state, agent, recorded, types.FormId(*request.Form))
+	if request.Form.Set && switching {
+		restart, err = switchForm(ctx, state, agent, recorded, types.FormId(request.Form.Value))
 	} else {
 		restart, err = RestartPipes(ctx, state, agent, recorded)
 	}
@@ -491,7 +492,7 @@ func restartHere(ctx context.Context, state *server.DaemonState, agent types.Her
 		return nil, err
 	}
 	if pane == nil {
-		retuned := (request.Harness != nil && types.AdapterId(*request.Harness) != recorded.Id) || request.Model != nil
+		retuned := (request.Harness.Set && types.AdapterId(request.Harness.Value) != recorded.Id) || request.Model.Set
 		if retuned {
 			return nil, fmt.Errorf("cannot relaunch %s on another harness or model: its environment takes no input. Close it and spawn again.", key)
 		}
@@ -561,7 +562,7 @@ func ApplyLifecycle(ctx context.Context, state *server.DaemonState, params wire.
 			return *outcome, nil
 		},
 		There: func(ctx context.Context, hostLink *link.HostLink, host types.LinkedHost) (orchd.LifecycleOutcome, error) {
-			drive, err := orchd.NewPeerDriveLifecycle(orchd.PeerDriveLifecycle{Action: orchd.PeerDriveLifecycleActionLifecycle, Actor: params.Actor, Key: target, Request: request})
+			drive, err := orchd.NewPeerDriveLifecycle(orchd.PeerDriveLifecycle{Action: orchd.PeerDriveLifecycleActionLifecycle, Actor: orchd.NonEmpty(params.Actor), Key: target, Request: request})
 			if err != nil {
 				return orchd.LifecycleOutcome{}, err
 			}

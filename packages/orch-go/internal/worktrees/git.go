@@ -183,7 +183,7 @@ func (p *gitProvider) Land(request types.WorktreeLandRequest) (types.WorktreeLan
 		return "", err
 	}
 	for _, checkout := range linked {
-		if checkout.Branch != nil && *checkout.Branch == request.Base {
+		if checkout.Branch.Set && checkout.Branch.Value == request.Base {
 			return p.mergeIn(checkout.Path, request)
 		}
 	}

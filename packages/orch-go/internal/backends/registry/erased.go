@@ -330,10 +330,10 @@ func (r placementInventoryRole[Handle]) List(ctx context.Context) ([]types.Backe
 	return eraseTargets(listed), nil
 }
 
-func (r placementInventoryRole[Handle]) CoordinateOf(ctx context.Context, handle types.BackendHandle) (*string, error) {
+func (r placementInventoryRole[Handle]) CoordinateOf(ctx context.Context, handle types.BackendHandle) (orchd.Optional[string], error) {
 	typed, err := handleOf[Handle](handle)
 	if err != nil {
-		return nil, err
+		return orchd.Optional[string]{}, err
 	}
 	return r.role.CoordinateOf(ctx, typed)
 }

@@ -7,18 +7,18 @@ import (
 )
 
 type AgentInput struct {
-	ID        string             `json:"id"`
-	SpawnedBy *string            `json:"spawnedBy,omitempty"`
-	HarnessID string             `json:"harnessId"`
-	Host      orchd.HostIdentity `json:"host"`
-	Cwd       string             `json:"cwd"`
-	Name      string             `json:"name"`
-	Label     *string            `json:"label,omitempty"`
-	CreatedAt float64            `json:"createdAt"`
+	ID        string                 `json:"id"`
+	SpawnedBy orchd.Optional[string] `json:"spawnedBy,omitzero"`
+	HarnessID string                 `json:"harnessId"`
+	Host      orchd.HostIdentity     `json:"host"`
+	Cwd       string                 `json:"cwd"`
+	Name      string                 `json:"name"`
+	Label     orchd.Optional[string] `json:"label,omitzero"`
+	CreatedAt float64                `json:"createdAt"`
 }
 type AgentEnding struct {
-	EndedAt  float64 `json:"endedAt"`
-	ClosedBy *string `json:"closedBy"`
+	EndedAt  float64                `json:"endedAt"`
+	ClosedBy orchd.Optional[string] `json:"closedBy"`
 }
 type SessionAgentIdentity struct {
 	ID    string `json:"id"`
@@ -26,32 +26,32 @@ type SessionAgentIdentity struct {
 	Kind  string `json:"kind"`
 }
 type SessionAgentInput struct {
-	Pid           int64              `json:"pid"`
-	StartToken    string             `json:"startToken"`
-	SessionToken  *string            `json:"sessionToken,omitempty"`
-	HarnessID     string             `json:"harnessId"`
-	Cwd           string             `json:"cwd"`
-	Label         string             `json:"label"`
-	Host          orchd.HostIdentity `json:"host"`
-	PlexerID      *string            `json:"plexerId,omitempty"`
-	PlexerVersion *string            `json:"plexerVersion,omitempty"`
-	Handle        *string            `json:"handle,omitempty"`
-	Space         *string            `json:"space,omitempty"`
-	SpawnedBy     *string            `json:"spawnedBy,omitempty"`
-	Now           float64            `json:"now"`
+	Pid           int64                  `json:"pid"`
+	StartToken    string                 `json:"startToken"`
+	SessionToken  orchd.Optional[string] `json:"sessionToken,omitzero"`
+	HarnessID     string                 `json:"harnessId"`
+	Cwd           string                 `json:"cwd"`
+	Label         string                 `json:"label"`
+	Host          orchd.HostIdentity     `json:"host"`
+	PlexerID      orchd.Optional[string] `json:"plexerId,omitzero"`
+	PlexerVersion orchd.Optional[string] `json:"plexerVersion,omitzero"`
+	Handle        orchd.Optional[string] `json:"handle,omitzero"`
+	Space         orchd.Optional[string] `json:"space,omitzero"`
+	SpawnedBy     orchd.Optional[string] `json:"spawnedBy,omitzero"`
+	Now           float64                `json:"now"`
 }
 type AgentRow struct {
-	ID           string       `json:"id"`
-	SpawnedBy    *string      `json:"spawnedBy"`
-	RootAgentID  string       `json:"rootAgentId"`
-	HarnessID    string       `json:"harnessId"`
-	Name         string       `json:"name"`
-	Label        *string      `json:"label"`
-	Kind         CallerKind   `json:"kind"`
-	ClaimedAt    *float64     `json:"claimedAt"`
-	SessionToken *string      `json:"sessionToken"`
-	CreatedAt    float64      `json:"createdAt"`
-	Ending       *AgentEnding `json:"ending,omitempty"`
+	ID           string                  `json:"id"`
+	SpawnedBy    orchd.Optional[string]  `json:"spawnedBy"`
+	RootAgentID  string                  `json:"rootAgentId"`
+	HarnessID    string                  `json:"harnessId"`
+	Name         string                  `json:"name"`
+	Label        orchd.Optional[string]  `json:"label"`
+	Kind         CallerKind              `json:"kind"`
+	ClaimedAt    orchd.Optional[float64] `json:"claimedAt"`
+	SessionToken orchd.Optional[string]  `json:"sessionToken"`
+	CreatedAt    float64                 `json:"createdAt"`
+	Ending       *AgentEnding            `json:"ending,omitempty"`
 }
 type claimResultKind string
 
@@ -71,9 +71,9 @@ type AgentLocationAxes struct {
 	Cwd  string             `json:"cwd"`
 }
 type StoredCatalogue struct {
-	Binary *string `json:"binary"`
-	At     float64 `json:"at"`
-	Stdout string  `json:"stdout"`
+	Binary orchd.Optional[string] `json:"binary"`
+	At     float64                `json:"at"`
+	Stdout string                 `json:"stdout"`
 }
 type StoredEvent struct {
 	Seq   int64       `json:"seq"`
@@ -131,8 +131,8 @@ type GrantAction struct {
 	Params map[string]string `json:"params"`
 }
 type TuningValues struct {
-	Model    string  `json:"model"`
-	Thinking *string `json:"thinking,omitempty"`
+	Model    string                 `json:"model"`
+	Thinking orchd.Optional[string] `json:"thinking,omitzero"`
 }
 type OutboxMessageInput struct {
 	ID        string        `json:"id"`
@@ -164,24 +164,24 @@ type ControlOutcomeRecord struct {
 	Command   string          `json:"command"`
 	Requested json.RawMessage `json:"requested"`
 	SettledAt float64         `json:"settledAt"`
-	Error     *string         `json:"error,omitempty"`
+	Error     string          `json:"error,omitempty"`
 }
 
 // HostedSpawnRegistration is the reference a spawning orchd keeps for an agent a linked host runs: the agent row, its
 // spawner's lease, the tuning it was launched with, and the host it runs on. It carries exactly the fields the
 // TypeScript Pick names, plus Host, so it cannot hold a field TypeScript excludes.
 type HostedSpawnRegistration struct {
-	Form      FormId             `json:"form"`
-	Key       string             `json:"key"`
-	HarnessID string             `json:"harnessId"`
-	Cwd       string             `json:"cwd"`
-	Project   *string            `json:"project"`
-	Name      string             `json:"name"`
-	Model     string             `json:"model"`
-	Thinking  *ThinkingLevel     `json:"thinking,omitempty"`
-	Spawner   *string            `json:"spawner"`
-	Now       *float64           `json:"now,omitempty"`
-	Host      orchd.HostIdentity `json:"host"`
+	Form      FormId                              `json:"form"`
+	Key       string                              `json:"key"`
+	HarnessID string                              `json:"harnessId"`
+	Cwd       string                              `json:"cwd"`
+	Project   string                              `json:"project"`
+	Name      string                              `json:"name"`
+	Model     string                              `json:"model"`
+	Thinking  orchd.Optional[orchd.ThinkingLevel] `json:"thinking,omitzero"`
+	Spawner   orchd.Optional[string]              `json:"spawner"`
+	Now       orchd.Optional[float64]             `json:"now,omitzero"`
+	Host      orchd.HostIdentity                  `json:"host"`
 }
 type LeaseReleaseReason string
 
@@ -193,10 +193,10 @@ const (
 )
 
 type Lease struct {
-	ID            int64               `json:"id"`
-	AgentID       string              `json:"agentId"`
-	OrchID        string              `json:"orchId"`
-	Since         float64             `json:"since"`
-	Until         *float64            `json:"until"`
-	ReleaseReason *LeaseReleaseReason `json:"releaseReason"`
+	ID            int64                              `json:"id"`
+	AgentID       string                             `json:"agentId"`
+	OrchID        string                             `json:"orchId"`
+	Since         float64                            `json:"since"`
+	Until         orchd.Optional[float64]            `json:"until"`
+	ReleaseReason orchd.Optional[LeaseReleaseReason] `json:"releaseReason"`
 }

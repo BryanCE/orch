@@ -3,6 +3,7 @@ package composition
 
 import (
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
@@ -31,35 +32,31 @@ func ValidateSetupFlag[Id ~string](kind, value string, supported []Id) (Id, erro
 
 // SetupOptions contains the setup flags after parsing.
 type SetupOptions struct {
-	Copy        bool     `json:"copy"`
-	Install     *bool    `json:"install"`
-	Interactive bool     `json:"interactive"`
-	RuntimeFlag *string  `json:"runtimeFlag"`
-	AdapterFlag *string  `json:"adapterFlag"`
-	BackendFlag *string  `json:"backendFlag"`
-	ModelFlags  []string `json:"modelFlags"`
-	Refresh     bool     `json:"refresh"`
-	Skills      *bool    `json:"skills"`
-	Smoke       bool     `json:"smoke"`
+	Copy        bool                   `json:"copy"`
+	Install     orchd.Optional[bool]   `json:"install"`
+	Interactive bool                   `json:"interactive"`
+	RuntimeFlag orchd.Optional[string] `json:"runtimeFlag"`
+	AdapterFlag orchd.Optional[string] `json:"adapterFlag"`
+	BackendFlag orchd.Optional[string] `json:"backendFlag"`
+	ModelFlags  []string               `json:"modelFlags"`
+	Refresh     bool                   `json:"refresh"`
+	Skills      orchd.Optional[bool]   `json:"skills"`
+	Smoke       bool                   `json:"smoke"`
 }
 
 // ParseSetupOptions parses setup flags; stdinIsTTY supplies the terminal state.
 func ParseSetupOptions(flags cli.ParsedFlags, stdinIsTTY bool) SetupOptions {
-	var install *bool
+	var install orchd.Optional[bool]
 	if flags.Has("--install") {
-		value := true
-		install = &value
+		install = orchd.Some(true)
 	} else if flags.Has("--no-install") {
-		value := false
-		install = &value
+		install = orchd.Some(false)
 	}
-	var skills *bool
+	var skills orchd.Optional[bool]
 	if flags.Has("--skills") {
-		value := true
-		skills = &value
+		skills = orchd.Some(true)
 	} else if flags.Has("--no-skills") {
-		value := false
-		skills = &value
+		skills = orchd.Some(false)
 	}
-	return SetupOptions{Copy: flags.Has("--copy"), Install: install, Interactive: stdinIsTTY && !flags.Has("--yes"), RuntimeFlag: flags.Value("--runtime"), AdapterFlag: flags.Value("--harness"), BackendFlag: flags.Value("--plexer"), ModelFlags: flags.Values("--model"), Refresh: flags.Has("--refresh"), Skills: skills, Smoke: flags.Has("--smoke")}
+	return SetupOptions{Copy: flags.Has("--copy"), Install: install, Interactive: stdinIsTTY && !flags.Has("--yes"), RuntimeFlag: orchd.Maybe(flags.Value("--runtime")), AdapterFlag: orchd.Maybe(flags.Value("--harness")), BackendFlag: orchd.Maybe(flags.Value("--plexer")), ModelFlags: flags.Values("--model"), Refresh: flags.Has("--refresh"), Skills: skills, Smoke: flags.Has("--smoke")}
 }

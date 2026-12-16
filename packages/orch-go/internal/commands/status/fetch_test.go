@@ -23,14 +23,14 @@ func TestRowCounts(t *testing.T) {
 		{Key: "a3", Kind: kindOf("agent"), Alive: false, Managed: true},
 	}
 	caller := "t2"
-	got := RowCounts(rows, &caller)
+	got := RowCounts(rows, orchd.Some(caller))
 	if got.Alive != 5 || got.OtherLive != 1 || !got.BackendAnswered {
 		t.Fatalf("got = %+v", got)
 	}
 	if !got.Roots.Terminals.Yours || got.Roots.Terminals.Others != 1 || got.Roots.Sessions.Yours || got.Roots.Sessions.Others != 1 {
 		t.Fatalf("roots = %+v", got.Roots)
 	}
-	empty := RowCounts(nil, nil)
+	empty := RowCounts(nil, orchd.Optional[string]{})
 	if empty.Alive != 0 || empty.OtherLive != 0 || empty.BackendAnswered || empty.Roots.Terminals.Yours {
 		t.Fatalf("empty = %+v", empty)
 	}
@@ -38,7 +38,7 @@ func TestRowCounts(t *testing.T) {
 
 func TestSnapshotCountsNormalizedRows(t *testing.T) {
 	fleet := FleetStatus{Names: emptyFleetNames, Rows: []statusRow{{Key: "a", Kind: kindOf("agent"), Alive: true, Managed: true}}}
-	got := snapshot(fleet, nil)
+	got := snapshot(fleet, orchd.Optional[string]{})
 	if got.AgentsSeen != 1 || got.Alive != 1 || got.OtherLive != 1 || len(got.Names.Agents) != 0 {
 		t.Fatalf("got = %+v", got)
 	}

@@ -200,7 +200,7 @@ func CmdLock(ctx context.Context, services types.Services, args []string, runShe
 		return 0, err
 	}
 	if len(invocation.Positional) > 0 || js.Trim(command) == "" {
-		return 0, cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
+		return 0, cli.UsageErrorFor(invocation.Command, invocation.Path, "")
 	}
 	client := DaemonClientOf(services)
 	self, err := WhoAmI(ctx, client, nil)

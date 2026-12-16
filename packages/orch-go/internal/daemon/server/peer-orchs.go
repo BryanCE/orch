@@ -22,10 +22,10 @@ func IsLeadingOrch(ctx context.Context, s *store.Store, row types.AgentRow) (boo
 	if row.Kind != orchd.CallerKindSession {
 		return false, nil
 	}
-	if row.SpawnedBy == nil {
+	if !row.SpawnedBy.Set {
 		return true, nil
 	}
-	spawner, err := s.AgentByID(ctx, *row.SpawnedBy)
+	spawner, err := s.AgentByID(ctx, row.SpawnedBy.Value)
 	if err != nil {
 		return false, err
 	}

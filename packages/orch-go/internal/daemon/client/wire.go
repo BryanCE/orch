@@ -17,19 +17,19 @@ import (
 type DaemonAbsentError struct {
 	Code      string
 	OrchDir   types.OrchDir
-	LastEvent *string
+	LastEvent orchd.Optional[string]
 }
 
 // newDaemonAbsentError makes the error for an orch dir with no daemon, naming the last event orchd logged when one is known.
-func newDaemonAbsentError(orchDir types.OrchDir, lastEvent *string) *DaemonAbsentError {
+func newDaemonAbsentError(orchDir types.OrchDir, lastEvent orchd.Optional[string]) *DaemonAbsentError {
 	return &DaemonAbsentError{Code: "DAEMON_ABSENT", OrchDir: orchDir, LastEvent: lastEvent}
 }
 
 // Error returns the one wording every caller prints.
 func (e *DaemonAbsentError) Error() string {
 	message := fmt.Sprintf("orchd daemon is absent (%s)", e.OrchDir)
-	if e.LastEvent != nil {
-		message += "; orchd last logged " + *e.LastEvent
+	if e.LastEvent.Set {
+		message += "; orchd last logged " + e.LastEvent.Value
 	}
 	return message
 }

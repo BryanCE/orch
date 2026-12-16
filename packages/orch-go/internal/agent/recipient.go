@@ -4,20 +4,21 @@ import (
 	"encoding/json"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/notify"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 // RecipientLabel returns the one human-facing spelling of an agent.
 func RecipientLabel(recipient types.Recipient) string {
 	routing := ""
-	if recipient.Harness != nil && *recipient.Harness != "" {
-		routing = *recipient.Harness
+	if recipient.Harness.Set && recipient.Harness.Value != "" {
+		routing = recipient.Harness.Value
 	}
-	if recipient.Multiplexer != nil && *recipient.Multiplexer != "" {
+	if recipient.Multiplexer.Set && recipient.Multiplexer.Value != "" {
 		if routing != "" {
 			routing += "/"
 		}
-		routing += *recipient.Multiplexer
+		routing += recipient.Multiplexer.Value
 	}
 	if routing == "" {
 		return recipient.Name
@@ -38,11 +39,7 @@ func RecipientFromStatus(key, space string, status RecipientStatus) types.Recipi
 		name = notify.AbstractAgentLabel(space, key)
 	}
 	harness, hasHarness := statusString(status.Agent)
-	var harnessID *string
-	if hasHarness {
-		harnessID = &harness
-	}
-	return types.Recipient{Name: name, Harness: harnessID, Multiplexer: nil, TransportID: key}
+	return types.Recipient{Name: name, Harness: orchd.Maybe(harness, hasHarness), TransportID: key}
 }
 
 func statusString(raw json.RawMessage) (string, bool) {

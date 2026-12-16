@@ -3,50 +3,47 @@ package shared
 
 import (
 	"encoding/json"
+	"os"
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 )
 
 // ContentText flattens a transcript content value to text: a string, a list of contents, or an object that holds its text under a known key.
-func ContentText(content json.RawMessage) *string {
+func ContentText(content json.RawMessage) orchd.Optional[string] {
 	switch orchjson.Kind(content) {
 	case '"':
 		var text string
-		if json.Unmarshal(content, &text) != nil || js.Trim(text) == "" {
-			return nil
+		if json.Unmarshal(content, &text) != nil {
+			return orchd.Optional[string]{}
 		}
-		text = js.Trim(text)
-		return &text
+		return orchd.NonEmpty(js.Trim(text))
 	case '[':
 		var items []json.RawMessage
 		if json.Unmarshal(content, &items) != nil {
-			return nil
+			return orchd.Optional[string]{}
 		}
 		parts := make([]string, 0, len(items))
 		for _, item := range items {
-			if text := ContentText(item); text != nil {
-				parts = append(parts, *text)
+			if text := ContentText(item); text.Set {
+				parts = append(parts, text.Value)
 			}
 		}
-		if len(parts) == 0 {
-			return nil
-		}
-		text := strings.Join(parts, "\n")
-		return &text
+		return orchd.Maybe(strings.Join(parts, "\n"), len(parts) > 0)
 	case '{':
 		var fields map[string]json.RawMessage
 		if json.Unmarshal(content, &fields) != nil {
-			return nil
+			return orchd.Optional[string]{}
 		}
 		for _, key := range []string{"text", "output_text", "output-text", "content"} {
-			if text := ContentText(fields[key]); text != nil {
+			if text := ContentText(fields[key]); text.Set {
 				return text
 			}
 		}
 	}
-	return nil
+	return orchd.Optional[string]{}
 }
 
 // transcriptRecord is the part of a transcript line that carries assistant text; each field holds its JSON as written.
@@ -84,10 +81,10 @@ func isText(raw json.RawMessage, want string) bool {
 }
 
 // assistantText returns assistant text from a single transcript record.
-func assistantText(raw json.RawMessage) *string {
+func assistantText(raw json.RawMessage) orchd.Optional[string] {
 	record, ok := parseTranscriptRecord(raw)
 	if !ok {
-		return nil
+		return orchd.Optional[string]{}
 	}
 	message, _ := parseTranscriptRecord(record.Message)
 	role := firstPresent(record.Role, message.Role)
@@ -95,11 +92,20 @@ func assistantText(raw json.RawMessage) *string {
 		return ContentText(firstPresent(record.Content, message.Content, record.Text, message.Text))
 	}
 	for _, nested := range []json.RawMessage{record.Data, record.Payload, record.Item} {
-		if text := assistantText(nested); text != nil {
+		if text := assistantText(nested); text.Set {
 			return text
 		}
 	}
-	return nil
+	return orchd.Optional[string]{}
+}
+
+// FileText is the content of the file at path, absent when there is no path or the file cannot be read.
+func FileText(path orchd.Optional[string]) orchd.Optional[string] {
+	if path.Value == "" {
+		return orchd.Optional[string]{}
+	}
+	data, err := os.ReadFile(path.Value)
+	return orchd.Maybe(string(data), err == nil)
 }
 
 // VisitJsonlLines visits each line of a JSONL transcript that is valid JSON.
@@ -113,12 +119,12 @@ func VisitJsonlLines(raw string, visit func(line []byte)) {
 }
 
 // LastAssistantFromJsonl returns the last assistant text in a JSONL transcript.
-func LastAssistantFromJsonl(raw *string) *string {
-	if raw == nil || js.Trim(*raw) == "" {
-		return nil
+func LastAssistantFromJsonl(raw orchd.Optional[string]) orchd.Optional[string] {
+	if !raw.Set || js.Trim(raw.Value) == "" {
+		return orchd.Optional[string]{}
 	}
-	var last *string
-	VisitJsonlLines(*raw, func(line []byte) {
+	var last orchd.Optional[string]
+	VisitJsonlLines(raw.Value, func(line []byte) {
 		records := []json.RawMessage{line}
 		if orchjson.Kind(line) == '[' {
 			if err := json.Unmarshal(line, &records); err != nil {
@@ -126,7 +132,7 @@ func LastAssistantFromJsonl(raw *string) *string {
 			}
 		}
 		for _, record := range records {
-			if text := assistantText(record); text != nil {
+			if text := assistantText(record); text.Set {
 				last = text
 			}
 		}
@@ -135,13 +141,10 @@ func LastAssistantFromJsonl(raw *string) *string {
 }
 
 // TrailingQuestion returns the last line when it ends with a question mark.
-func TrailingQuestion(text string) *string {
+func TrailingQuestion(text string) orchd.Optional[string] {
 	trimmed := js.Trim(text)
 	lines := strings.Split(trimmed, "\n")
 	last := js.Trim(lines[len(lines)-1])
 	last = strings.TrimRight(last, "*_`\"')]")
-	if strings.HasSuffix(last, "?") {
-		return &last
-	}
-	return nil
+	return orchd.Maybe(last, strings.HasSuffix(last, "?"))
 }

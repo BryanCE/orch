@@ -104,7 +104,7 @@ func ListAgentWorktrees(root, branchPrefix string, runner run.Runner) ([]string,
 	}
 	paths := []string{}
 	for _, worktree := range linked {
-		if worktree.Branch != nil && strings.HasPrefix(*worktree.Branch, branchPrefix) {
+		if worktree.Branch.Set && strings.HasPrefix(worktree.Branch.Value, branchPrefix) {
 			paths = append(paths, worktree.Path)
 		}
 	}

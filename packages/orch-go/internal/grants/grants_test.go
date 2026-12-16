@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -23,7 +24,7 @@ func TestStoreGrantsSpend(t *testing.T) {
 	guard := StoreGrants(ctx, db, func() time.Time { return time.UnixMilli(10) })
 	action := types.GrantAction{Kind: types.GrantKindCommandRun, Params: map[string]string{"command": "echo"}}
 
-	spent, err := guard.Spend(ctx, action, nil)
+	spent, err := guard.Spend(ctx, action, orchd.Optional[string]{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -31,7 +32,7 @@ func TestStoreGrantsSpend(t *testing.T) {
 		t.Fatal("Spend without an admissible grant = true, want false")
 	}
 
-	request, err := db.RecordGrantRequest(ctx, action, nil, 10)
+	request, err := db.RecordGrantRequest(ctx, action, orchd.Optional[string]{}, 10)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -39,14 +40,14 @@ func TestStoreGrantsSpend(t *testing.T) {
 	if err := db.DecideGrantRequest(ctx, request.Id, "approve", 10, &expiresAt); err != nil {
 		t.Fatal(err)
 	}
-	spent, err = guard.Spend(ctx, action, nil)
+	spent, err = guard.Spend(ctx, action, orchd.Optional[string]{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !spent {
 		t.Fatal("Spend with an admissible grant = false, want true")
 	}
-	spent, err = guard.Spend(ctx, action, nil)
+	spent, err = guard.Spend(ctx, action, orchd.Optional[string]{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +69,7 @@ func TestStoreGrants(t *testing.T) {
 	})
 	guard := StoreGrants(ctx, db, func() time.Time { return time.UnixMilli(10) })
 	action := types.GrantAction{Kind: types.GrantKindCommandRun, Params: map[string]string{"command": "echo"}}
-	request, err := guard.Request(ctx, action, nil, false)
+	request, err := guard.Request(ctx, action, orchd.Optional[string]{}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +80,7 @@ func TestStoreGrants(t *testing.T) {
 	if len(pending) != 1 || pending[0].Id != request.Id {
 		t.Fatalf("pending = %#v", pending)
 	}
-	verdict, err := guard.Gate(ctx, action, nil)
+	verdict, err := guard.Gate(ctx, action, orchd.Optional[string]{})
 	if err != nil {
 		t.Fatal(err)
 	}

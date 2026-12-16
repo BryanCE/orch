@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -24,11 +25,11 @@ func TestStoreGrantRequestsAreReusedByExactAction(t *testing.T) {
 	guard := StoreGrants(ctx, db, func() time.Time { clockCalls++; return time.UnixMilli(12) })
 	action := types.GrantAction{Kind: types.GrantKindCommandRun, Params: map[string]string{"command": "echo hello"}}
 	by := "operator"
-	first, err := guard.Request(ctx, action, &by, false)
+	first, err := guard.Request(ctx, action, orchd.Some(by), false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := guard.Request(ctx, action, &by, true)
+	second, err := guard.Request(ctx, action, orchd.Some(by), true)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -45,8 +45,8 @@ func ResolveAdapterOrDie(id string, packageRoot string, book *presence.Book) (ty
 
 // LaunchTuning is the model and thinking level a restart runs on.
 type LaunchTuning struct {
-	Model    *string
-	Thinking *types.ThinkingLevel
+	Model    orchd.Optional[string]
+	Thinking orchd.Optional[orchd.ThinkingLevel]
 }
 
 // LaunchArgv returns the argv a restart under launch runs: the harness's worker launch when it has
@@ -57,7 +57,7 @@ func LaunchArgv(adapter types.AgentAdapter, launch types.LaunchPolicy, tuning La
 	workers := launch.Workers
 	opts := types.SpawnOpts{
 		Model: tuning.Model, Thinking: tuning.Thinking, PreferredModels: launch.PreferredModels,
-		Tools: launch.Tools, Workers: &workers, Worker: &worker, OrchDir: &dir,
+		Tools: launch.Tools, Workers: &workers, Worker: orchd.Some(worker), OrchDir: orchd.Some(dir),
 	}
 	if adapter.WorkerLaunch != nil {
 		argv, err := adapter.WorkerLaunch.RestrictedInteractiveArgv(opts)
@@ -181,11 +181,8 @@ func AdmitModelFor(ctx context.Context, state *server.DaemonState, packageRoot s
 // on these settings runs.
 func pinnedExtension(ctx context.Context, state *server.DaemonState, settings types.OrchSettings, adapter types.AgentAdapter, agent *string) (types.ExtensionRole, error) {
 	if agent == nil {
-		var chosen *string
-		if value, ok := settings.Defaults.Extensions[adapter.Id]; ok {
-			chosen = &value
-		}
-		return shared.SpawnExtension(adapter, chosen, settings.Timeouts.AdapterCommandMS, refusal.NewSpawnRefusalError)
+		value, ok := settings.Defaults.Extensions[adapter.Id]
+		return shared.SpawnExtension(adapter, orchd.Maybe(value, ok), settings.Timeouts.AdapterCommandMS, refusal.NewSpawnRefusalError)
 	}
 	db := state.Store.Get()
 	target, err := links.NormalizeControlTarget(ctx, db, state.Presence, *agent)

@@ -20,7 +20,7 @@ func TestCompactionParity(t *testing.T) {
 			settings := compactionSettings{settings: bridgeSettings{tuned: tuned}}
 			RegisterCompaction(compactionHarness{harness: harness}, "pi", settings)
 			handler := harness.handlers["turn_end"]
-			usage := types.HarnessContextUsage{Tokens: &tokens}
+			usage := types.HarnessContextUsage{Tokens: orchd.Some(tokens)}
 			ctx := &bridgeContext{model: &types.HarnessResolvedModel{Provider: "p", ID: "m"}, usage: &usage}
 			for range 2 {
 				handler(nil, ctx)

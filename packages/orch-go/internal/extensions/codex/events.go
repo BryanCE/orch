@@ -3,7 +3,6 @@ package codex
 
 import (
 	"encoding/json"
-	"os"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -14,10 +13,10 @@ import (
 
 // CodexResultExtractionInput is input to Codex's final-result extractor.
 type CodexResultExtractionInput struct {
-	Output                *string `json:"output,omitempty"`
-	SessionPath           *string `json:"sessionPath,omitempty"`
-	LastMessagePath       *string `json:"lastMessagePath,omitempty"`
-	OutputLastMessagePath *string `json:"outputLastMessagePath,omitempty"`
+	Output                orchd.Optional[string] `json:"output,omitzero"`
+	SessionPath           orchd.Optional[string] `json:"sessionPath,omitzero"`
+	LastMessagePath       orchd.Optional[string] `json:"lastMessagePath,omitzero"`
+	OutputLastMessagePath orchd.Optional[string] `json:"outputLastMessagePath,omitzero"`
 }
 
 // codex_turn_complete is Codex's notify event emitted after an agent turn settles.
@@ -45,12 +44,12 @@ func isCompletionEvent(name string) bool {
 // or carries text is a field; every other key is left out.
 type record struct {
 	name       string
-	typ        *string
-	itemType   *string
-	role       *string
+	typ        orchd.Optional[string]
+	itemType   orchd.Optional[string]
+	role       orchd.Optional[string]
 	content    json.RawMessage
 	text       json.RawMessage
-	notifyText *string
+	notifyText orchd.Optional[string]
 	payload    *record
 	event      *record
 	notify     *record
@@ -79,33 +78,30 @@ func decodeRecord(raw json.RawMessage) *record {
 		message:  decodeRecord(fields["message"]),
 	}
 	for _, key := range []string{"type", "event", "event_type", "hook_event_name", "name"} {
-		if name := stringField(fields[key]); name != nil {
-			found.name = *name
+		if name := stringField(fields[key]); name.Set {
+			found.name = name.Value
 			break
 		}
 	}
 	for _, key := range []string{"last-assistant-message", "lastAssistantMessage", "last_assistant_message"} {
-		if found.notifyText = text.TextString(stringValue(fields[key])); found.notifyText != nil {
+		if found.notifyText = text.TextString(stringValue(fields[key])); found.notifyText.Set {
 			break
 		}
 	}
 	return found
 }
 
-// stringField is the string a JSON value holds, or nil when it holds none.
-func stringField(raw json.RawMessage) *string {
+// stringField is the string a JSON value holds, or absent when it holds none.
+func stringField(raw json.RawMessage) orchd.Optional[string] {
 	var field *string
-	if json.Unmarshal(raw, &field) != nil {
-		return nil
+	if json.Unmarshal(raw, &field) != nil || field == nil {
+		return orchd.Optional[string]{}
 	}
-	return field
+	return orchd.Some(*field)
 }
 
 func stringValue(raw json.RawMessage) string {
-	if field := stringField(raw); field != nil {
-		return *field
-	}
-	return ""
+	return stringField(raw).Value
 }
 
 // presentField is a JSON value, or nil when the key is absent or null.
@@ -138,16 +134,16 @@ func (r *record) nested() []*record {
 }
 
 // parseRecords reads the whole output as one JSON value, then each JSONL line that is a record.
-func parseRecords(output *string) []*record {
-	if output == nil || js.Trim(*output) == "" {
+func parseRecords(output orchd.Optional[string]) []*record {
+	if js.Trim(output.Value) == "" {
 		return nil
 	}
 	var records []*record
 	var whole json.RawMessage
-	if json.Unmarshal([]byte(js.Trim(*output)), &whole) == nil {
+	if json.Unmarshal([]byte(js.Trim(output.Value)), &whole) == nil {
 		records = appendRecords(records, whole)
 	}
-	shared.VisitJsonlLines(*output, func(line []byte) {
+	shared.VisitJsonlLines(output.Value, func(line []byte) {
 		if parsed := decodeRecord(line); parsed != nil {
 			records = append(records, parsed)
 		}
@@ -186,21 +182,21 @@ func (r *record) hasEvent(matches func(string) bool) bool {
 }
 
 // notifyReply is the final assistant field of a notify payload, found directly or in a nested record.
-func (r *record) notifyReply() *string {
-	if r.notifyText != nil {
+func (r *record) notifyReply() orchd.Optional[string] {
+	if r.notifyText.Set {
 		return r.notifyText
 	}
 	for _, nested := range r.nested() {
-		if reply := nested.notifyReply(); reply != nil {
+		if reply := nested.notifyReply(); reply.Set {
 			return reply
 		}
 	}
-	return nil
+	return orchd.Optional[string]{}
 }
 
 func (r *record) hasAssistantRole() bool {
 	for _, holder := range []*record{r, r.message, r.payload} {
-		if holder != nil && holder.role != nil && *holder.role == "assistant" {
+		if holder != nil && holder.role.Set && holder.role.Value == "assistant" {
 			return true
 		}
 	}
@@ -208,27 +204,27 @@ func (r *record) hasAssistantRole() bool {
 }
 
 // roleAssistantText is the content of a record whose role, or its message's or payload's role, is assistant.
-func (r *record) roleAssistantText() *string {
+func (r *record) roleAssistantText() orchd.Optional[string] {
 	if !r.hasAssistantRole() {
-		return nil
+		return orchd.Optional[string]{}
 	}
 	return shared.ContentText(firstPresent(r.content, r.message.contentOrNil(), r.payload.contentOrNil(), r.text))
 }
 
 // itemAssistantText is the content of an item whose type is an assistant message type.
-func (r *record) itemAssistantText() *string {
+func (r *record) itemAssistantText() orchd.Optional[string] {
 	var itemType string
 	switch {
-	case r.item != nil && r.item.typ != nil:
-		itemType = *r.item.typ
-	case r.itemType != nil:
-		itemType = *r.itemType
+	case r.item != nil && r.item.typ.Set:
+		itemType = r.item.typ.Value
+	case r.itemType.Set:
+		itemType = r.itemType.Value
 	}
 	switch itemType {
 	case "agent_message", "assistant_message", "output_text", "message":
 		return shared.ContentText(firstPresent(r.item.contentOrNil(), r.item.textOrNil(), r.content, r.text))
 	}
-	return nil
+	return orchd.Optional[string]{}
 }
 
 func (r *record) contentOrNil() json.RawMessage {
@@ -246,49 +242,42 @@ func (r *record) textOrNil() json.RawMessage {
 }
 
 // assistantText extracts assistant text from Codex's public JSONL stream or native transcript.
-func (r *record) assistantText() *string {
-	if reply := r.roleAssistantText(); reply != nil {
+func (r *record) assistantText() orchd.Optional[string] {
+	if reply := r.roleAssistantText(); reply.Set {
 		return reply
 	}
-	if reply := r.itemAssistantText(); reply != nil {
+	if reply := r.itemAssistantText(); reply.Set {
 		return reply
 	}
 	for _, nested := range r.nested() {
-		if reply := nested.assistantText(); reply != nil {
+		if reply := nested.assistantText(); reply.Set {
 			return reply
 		}
 	}
-	return nil
+	return orchd.Optional[string]{}
 }
 
-// readTextFile is the non-blank trimmed content of a file, or nil when the path is unset or unreadable.
-func readTextFile(path *string) *string {
-	if path == nil || *path == "" {
-		return nil
-	}
-	data, err := os.ReadFile(*path)
-	if err != nil {
-		return nil
-	}
-	return text.TextString(string(data))
+// readTextFile is the non-blank trimmed content of a file, or absent when the path is unset or unreadable.
+func readTextFile(path orchd.Optional[string]) orchd.Optional[string] {
+	return text.TextString(shared.FileText(path).Value)
 }
 
 // transcriptResult is the last notify or assistant text in a native JSONL transcript file.
-func transcriptResult(path *string) *string {
+func transcriptResult(path orchd.Optional[string]) orchd.Optional[string] {
 	raw := readTextFile(path)
-	if raw == nil {
-		return nil
+	if !raw.Set {
+		return orchd.Optional[string]{}
 	}
-	var last *string
-	shared.VisitJsonlLines(*raw, func(line []byte) {
+	var last orchd.Optional[string]
+	shared.VisitJsonlLines(raw.Value, func(line []byte) {
 		parsed := decodeRecord(line)
 		if parsed == nil {
 			return
 		}
-		if notify := parsed.notifyReply(); notify != nil {
+		if notify := parsed.notifyReply(); notify.Set {
 			last = notify
 		}
-		if assistant := parsed.assistantText(); assistant != nil {
+		if assistant := parsed.assistantText(); assistant.Set {
 			last = assistant
 		}
 	})
@@ -303,40 +292,40 @@ func DetectCodexState(input types.StateDetectionInput) orchd.AgentState {
 			return orchd.AgentStateBlocked
 		}
 	}
-	if input.Signal != nil && *input.Signal != "" || input.ExitCode != nil && *input.ExitCode != 0 {
+	if input.Signal.Set && input.Signal.Value != "" || input.ExitCode.Set && input.ExitCode.Value != 0 {
 		return orchd.AgentStateError
 	}
 	for _, record := range records {
 		if record.hasEvent(isCompletionEvent) {
-			if input.ExitCode != nil && *input.ExitCode == 0 {
+			if input.ExitCode.Set && input.ExitCode.Value == 0 {
 				return orchd.AgentStateDone
 			}
 			return orchd.AgentStateIdle
 		}
 	}
-	if input.ExitCode != nil && *input.ExitCode == 0 {
+	if input.ExitCode.Set && input.ExitCode.Value == 0 {
 		return orchd.AgentStateDone
 	}
 	return orchd.AgentStateWorking
 }
 
 // ExtractCodexResult reads the final result from notify output, an output file, or a transcript.
-func ExtractCodexResult(input CodexResultExtractionInput) *string {
+func ExtractCodexResult(input CodexResultExtractionInput) orchd.Optional[string] {
 	records := parseRecords(input.Output)
 	for index := len(records) - 1; index >= 0; index-- {
-		if value := records[index].notifyReply(); value != nil {
+		if value := records[index].notifyReply(); value.Set {
 			return value
 		}
 	}
 	lastMessage := input.LastMessagePath
-	if lastMessage == nil {
+	if !lastMessage.Set {
 		lastMessage = input.OutputLastMessagePath
 	}
-	if value := readTextFile(lastMessage); value != nil {
+	if value := readTextFile(lastMessage); value.Set {
 		return value
 	}
 	for index := len(records) - 1; index >= 0; index-- {
-		if value := records[index].assistantText(); value != nil {
+		if value := records[index].assistantText(); value.Set {
 			return value
 		}
 	}
@@ -344,12 +333,14 @@ func ExtractCodexResult(input CodexResultExtractionInput) *string {
 }
 
 // ReadCodexSessionView reads and parses a headless Codex session log.
-func ReadCodexSessionView(sessionPath *string) *orchd.SessionView {
+func ReadCodexSessionView(sessionPath orchd.Optional[string]) *orchd.SessionView {
 	output := readTextFile(sessionPath)
-	if output == nil {
+	if !output.Set {
 		return nil
 	}
-	state := DetectCodexState(types.StateDetectionInput{Output: output})
-	lastText := ExtractCodexResult(CodexResultExtractionInput{Output: output})
-	return &orchd.SessionView{State: &state, LastText: lastText}
+	view := orchd.SessionView{State: DetectCodexState(types.StateDetectionInput{Output: output})}
+	if lastText := ExtractCodexResult(CodexResultExtractionInput{Output: output}); lastText.Set {
+		view.LastText = lastText.Value
+	}
+	return &view
 }

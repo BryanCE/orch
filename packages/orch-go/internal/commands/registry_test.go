@@ -28,7 +28,7 @@ func TestCommandsAreEverySection(t *testing.T) {
 		if spec == nil {
 			t.Fatalf("%s missing", name)
 		}
-		if spec.Section == nil || spec.Flags == nil {
+		if spec.Section == "" || spec.Flags == nil {
 			t.Fatalf("%s has no section or flags", name)
 		}
 	}
@@ -45,7 +45,7 @@ func TestParseCommand(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if value := invocation.Flags.Value("--level"); value == nil || *value != "info" || !invocation.Flags.Has("--json") {
+	if value, given := invocation.Flags.Value("--level"); !given || value != "info" || !invocation.Flags.Has("--json") {
 		t.Fatalf("flags = %v", invocation.Flags)
 	}
 	grant, err := ParseCommand("grant", []string{"test"})

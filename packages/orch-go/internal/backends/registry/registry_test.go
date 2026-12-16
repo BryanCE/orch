@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/headless"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -99,11 +100,11 @@ func TestResolveBackend(t *testing.T) {
 	ctx := context.Background()
 	explicit, configured := "beta", "alpha"
 
-	chosen, err := r.ResolveBackend(ctx, ResolveBackendOptions{Explicit: &explicit, Configured: &configured})
+	chosen, err := r.ResolveBackend(ctx, ResolveBackendOptions{Explicit: explicit, Configured: orchd.Some(configured)})
 	if err != nil || chosen.ID() != "beta" {
 		t.Fatalf("explicit: %v %v", chosen, err)
 	}
-	chosen, err = r.ResolveBackend(ctx, ResolveBackendOptions{Configured: &configured})
+	chosen, err = r.ResolveBackend(ctx, ResolveBackendOptions{Configured: orchd.Some(configured)})
 	if err != nil || chosen.ID() != "alpha" {
 		t.Fatalf("configured: %v %v", chosen, err)
 	}
@@ -112,7 +113,7 @@ func TestResolveBackend(t *testing.T) {
 		t.Fatalf("probed: %v %v", chosen, err)
 	}
 	missing := `no"such`
-	_, err = r.ResolveBackend(ctx, ResolveBackendOptions{Explicit: &missing})
+	_, err = r.ResolveBackend(ctx, ResolveBackendOptions{Explicit: missing})
 	if err == nil || err.Error() != `Unknown backend "no\"such". Supported backends: alpha, beta, gamma` {
 		t.Fatalf("unknown: %v", err)
 	}

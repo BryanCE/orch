@@ -11,6 +11,7 @@ import (
 	"unsafe"
 
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
@@ -89,7 +90,7 @@ func (p *process) run() {
 		status, _ := failed.Sys().(syscall.WaitStatus)
 		if status.Signaled() {
 			signal := int64(status.Signal())
-			exit.Signal = &signal
+			exit.Signal = orchd.Some(signal)
 		} else {
 			exit.ExitCode = int64(status.ExitStatus())
 		}

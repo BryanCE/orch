@@ -26,7 +26,7 @@ func (h herdrNotifier) Remediation() *string {
 }
 func (h herdrNotifier) Metadata() types.NotifierMetadata {
 	description := "Herdr native notifications"
-	return types.NotifierMetadata{Description: &description, RequiredConfig: []orchd.NotifierField{}}
+	return types.NotifierMetadata{Description: orchd.Some(description), RequiredConfig: []orchd.NotifierField{}}
 }
 func herdrRunsAgents(settings *types.GlobalSettings) bool {
 	if settings == nil {
@@ -51,7 +51,7 @@ func (h herdrNotifier) Dormant(settings *types.GlobalSettings) *string {
 	if err != nil {
 		return nil
 	}
-	if herdrRunsAgents(settings) && version != nil && !reachable {
+	if herdrRunsAgents(settings) && version.Set && !reachable {
 		value := "herdr is installed and enabled, and is not running now; its notifications resume when it starts"
 		return &value
 	}
@@ -95,7 +95,7 @@ func DeliverHerdrNotification(text notify.Text, position types.NotificationPosit
 		// An answer that could not be read, or a busy screen, is worth the next try. Any other refusal is a final
 		// answer, not a slot to retry into.
 		RetryOnResult: func(read *notificationAnswer) bool {
-			return read == nil || (!read.Shown && read.Reason != nil && *read.Reason == transientReason)
+			return read == nil || (!read.Shown && read.Reason.Set && read.Reason.Value == transientReason)
 		},
 	}
 	if io.Wait != nil {

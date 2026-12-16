@@ -3,36 +3,35 @@ package composition
 import (
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-func compositionText(value string) *string { return &value }
-
 func TestResolveProviderSetReadsTheFlag(t *testing.T) {
 	ids := []types.AdapterId{"pi", "claude", "codex"}
-	got, err := resolveProviderSet("adapter", "--harness", compositionText(" pi, claude ,pi"), ids, false, nil)
+	got, err := resolveProviderSet("adapter", "--harness", orchd.Some(" pi, claude ,pi"), ids, false, nil)
 	if err != nil || len(got) != 2 || got[0] != "pi" || got[1] != "claude" {
 		t.Fatalf("got %v, %v", got, err)
 	}
-	if _, err := resolveProviderSet("adapter", "--harness", compositionText(" , "), ids, false, nil); err == nil {
+	if _, err := resolveProviderSet("adapter", "--harness", orchd.Some(" , "), ids, false, nil); err == nil {
 		t.Fatal("an empty flag was accepted")
 	}
-	if _, err := resolveProviderSet("adapter", "--harness", nil, ids, false, nil); err == nil {
+	if _, err := resolveProviderSet("adapter", "--harness", orchd.Optional[string]{}, ids, false, nil); err == nil {
 		t.Fatal("a non-interactive run with no flag was accepted")
 	}
 }
 
 func TestResolveProviderSetPromptsWhenInteractive(t *testing.T) {
 	ids := []types.AdapterId{"pi", "claude"}
-	got, err := resolveProviderSet("adapter", "--harness", nil, ids, true, func([]types.AdapterId) ([]types.AdapterId, error) { return ids[:1], nil })
+	got, err := resolveProviderSet("adapter", "--harness", orchd.Optional[string]{}, ids, true, func([]types.AdapterId) ([]types.AdapterId, error) { return ids[:1], nil })
 	if err != nil || len(got) != 1 || got[0] != "pi" {
 		t.Fatalf("got %v, %v", got, err)
 	}
-	cancelled, err := resolveProviderSet("adapter", "--harness", nil, ids, true, func([]types.AdapterId) ([]types.AdapterId, error) { return nil, nil })
+	cancelled, err := resolveProviderSet("adapter", "--harness", orchd.Optional[string]{}, ids, true, func([]types.AdapterId) ([]types.AdapterId, error) { return nil, nil })
 	if err != nil || cancelled != nil {
 		t.Fatalf("cancel = %v, %v", cancelled, err)
 	}
-	if _, err := resolveProviderSet("adapter", "--harness", nil, ids, true, func([]types.AdapterId) ([]types.AdapterId, error) { return []types.AdapterId{}, nil }); err == nil {
+	if _, err := resolveProviderSet("adapter", "--harness", orchd.Optional[string]{}, ids, true, func([]types.AdapterId) ([]types.AdapterId, error) { return []types.AdapterId{}, nil }); err == nil {
 		t.Fatal("an empty pick was accepted")
 	}
 }
@@ -97,7 +96,7 @@ func TestModelListsNote(t *testing.T) {
 }
 
 func TestEmptyCatalogueHintNamesTheHarness(t *testing.T) {
-	hint := emptyCatalogueHint("pi", nil)
+	hint := emptyCatalogueHint("pi", orchd.Optional[string]{})
 	if len(hint) == 0 || hint[:len("Hey - pi is installed")] != "Hey - pi is installed" {
 		t.Fatalf("hint = %q", hint)
 	}

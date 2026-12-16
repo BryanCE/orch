@@ -3,6 +3,7 @@ package setup
 import (
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 )
 
@@ -10,7 +11,9 @@ type wizardParityPrompter struct {
 	options []PromptOption
 }
 
-func (p *wizardParityPrompter) PromptText(string, *string) (*string, error) { return nil, nil }
+func (p *wizardParityPrompter) PromptText(string, *string) (orchd.Optional[string], error) {
+	return orchd.Optional[string]{}, nil
+}
 func (p *wizardParityPrompter) PromptSelect(string, []PromptOption, *string) (*string, error) {
 	return nil, nil
 }
@@ -39,7 +42,7 @@ func TestDoctorWizardParity(t *testing.T) {
 				}
 				shaped := make([]map[string]any, 0, len(prompter.options))
 				for _, option := range prompter.options {
-					checked := option.Checked == nil || *option.Checked
+					checked := !option.Checked.Set || option.Checked.Value
 					shaped = append(shaped, map[string]any{
 						"value":   option.Value,
 						"label":   option.Label,

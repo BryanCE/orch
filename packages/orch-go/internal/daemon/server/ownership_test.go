@@ -84,7 +84,7 @@ func TestAcquireDaemonLock(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := orchd.LockRecord{Pid: deps.Pid, CodeHash: boot.CodeHash, Entrypoint: boot.Entrypoint, StartedAt: "2025-01-02T03:04:05Z", StartToken: record.StartToken}
-	if !reflect.DeepEqual(record, want) || record.StartToken == nil || *record.StartToken != "start" {
+	if !reflect.DeepEqual(record, want) || record.StartToken != "start" {
 		t.Fatalf("unexpected lock record: %+v", record)
 	}
 }

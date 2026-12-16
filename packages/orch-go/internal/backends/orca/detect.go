@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -13,26 +14,22 @@ import (
 const orcaPaneKey = "ORCA_PANE_KEY"
 
 // CallerOrcaPaneKey returns the caller's Orca pane key, if set and non-empty.
-func CallerOrcaPaneKey(env shared.PlexerEnv) *string {
-	key, ok := env[orcaPaneKey]
-	if !ok || key == "" {
-		return nil
-	}
-	return &key
+func CallerOrcaPaneKey(env shared.PlexerEnv) orchd.Optional[string] {
+	return orchd.NonEmpty(env[orcaPaneKey])
 }
 
 // currentOrcaTerminal finds the terminal identified by the caller's pane key.
 func currentOrcaTerminal(cli *cli, env shared.PlexerEnv) *orcaTerminal {
 	key := CallerOrcaPaneKey(env)
-	if key == nil {
+	if !key.Set {
 		return nil
 	}
-	terminals, err := cli.Terminals(nil)
+	terminals, err := cli.Terminals(orchd.Optional[string]{})
 	if err != nil {
 		return nil
 	}
 	for _, row := range terminals {
-		if row.TabID+":"+row.LeafID == *key {
+		if row.TabID+":"+row.LeafID == key.Value {
 			return &row
 		}
 	}
@@ -41,14 +38,14 @@ func currentOrcaTerminal(cli *cli, env shared.PlexerEnv) *orcaTerminal {
 
 // DetectOrca reports the Orca containing the caller, if any.
 func DetectOrca(ctx context.Context, env shared.PlexerEnv, now func() time.Time, runner run.Runner, observe func(types.ToolExecRecord)) *types.DetectedPlexer {
-	if CallerOrcaPaneKey(env) == nil {
+	if !CallerOrcaPaneKey(env).Set {
 		return nil
 	}
 	cli := createOrcaCli(ctx, runner, now, observe)
 	terminal := currentOrcaTerminal(cli, env)
-	var handle *string
+	var handle orchd.Optional[string]
 	if terminal != nil {
-		handle = &terminal.Handle
+		handle = orchd.Some(terminal.Handle)
 	}
 	return &types.DetectedPlexer{Plexer: "orca", Handle: handle, PlexerVersion: cli.Version()}
 }

@@ -23,7 +23,7 @@ type HerePanes map[string]store.AgentPane
 // handle is environment — it changes when the agent moves.
 func AgentTargetMatches(view orchd.AgentView, panes HerePanes, target string) bool {
 	pane, ok := panes[view.Id]
-	return view.Id == target || view.Name == target || ok && pane.Handle != nil && *pane.Handle == target
+	return view.Id == target || view.Name == target || ok && pane.Handle.Set && pane.Handle.Value == target
 }
 
 // ResolveAgentView resolves a target against composed agent views, preferring live matches and
@@ -38,7 +38,7 @@ func ResolveAgentView(views []orchd.AgentView, panes HerePanes, presence map[str
 			return !found || entry.Liveness != "dead"
 		},
 		func(view orchd.AgentView) types.AmbiguousCandidate {
-			return types.AmbiguousCandidate{Key: view.Id, Name: &view.Name}
+			return types.AmbiguousCandidate{Key: view.Id, Name: orchd.Some(view.Name)}
 		},
 	)
 }
@@ -97,7 +97,7 @@ func directEntity(entities []orchd.Entity, target string) (*orchd.Entity, error)
 			return entity.Presence == nil || entity.Presence.Liveness != "dead"
 		},
 		func(entity orchd.Entity) types.AmbiguousCandidate {
-			return types.AmbiguousCandidate{Key: entity.Key, Name: entity.Name, Detail: entity.TabLabel}
+			return types.AmbiguousCandidate{Key: entity.Key, Name: orchd.OfPointer(entity.Name), Detail: orchd.OfPointer(entity.TabLabel)}
 		},
 	)
 }
@@ -130,7 +130,7 @@ func resolveFromInventory(entities []orchd.Entity, views map[string]orchd.AgentV
 	if view == nil {
 		for _, row := range views {
 			pane, hasPane := panes[row.Id]
-			if hasPane && pane.Handle != nil && entity.PaneId != nil && *pane.Handle == *entity.PaneId || row.Name == target {
+			if hasPane && pane.Handle.Set && entity.PaneId != nil && pane.Handle.Value == *entity.PaneId || row.Name == target {
 				copy := row
 				view = &copy
 				break
@@ -153,7 +153,7 @@ func resolveFromViews(entities []orchd.Entity, views map[string]orchd.AgentView,
 	pane, hasPane := panes[found.Id]
 	var handle *string
 	if hasPane {
-		handle = pane.Handle
+		handle = pane.Handle.Pointer()
 	}
 	var linked *orchd.Entity
 	count := 0
@@ -174,8 +174,8 @@ func resolveFromViews(entities []orchd.Entity, views map[string]orchd.AgentView,
 func entityFromView(view orchd.AgentView, pane *store.AgentPane, presence map[string]orchd.PresenceEntry) orchd.Entity {
 	var paneID, backend *string
 	if pane != nil {
-		paneID = pane.Handle
-		backend = pane.Plexer
+		paneID = pane.Handle.Pointer()
+		backend = pane.Plexer.Pointer()
 	}
 	var pres *orchd.PresenceEntry
 	if entry, ok := presence[view.Id]; ok {
@@ -193,8 +193,8 @@ func entityFromView(view orchd.AgentView, pane *store.AgentPane, presence map[st
 // inventory listed, else its identity. Process signaling is owned by the environment's process
 // role, never a command-level pid handle.
 func lifecycleHandle(entity orchd.Entity, pane *store.AgentPane) string {
-	if pane != nil && pane.Handle != nil {
-		return *pane.Handle
+	if pane != nil && pane.Handle.Set {
+		return pane.Handle.Value
 	}
 	if entity.PaneId != nil {
 		return *entity.PaneId
@@ -205,11 +205,11 @@ func lifecycleHandle(entity orchd.Entity, pane *store.AgentPane) string {
 // LifecycleResolution is what orchd resolves a lifecycle target to, for its own use. Only
 // entity, key and view reach a caller; where the agent runs reaches it as a place, never as a backend.
 type LifecycleResolution struct {
-	Entity    orchd.Entity     `json:"entity"`
-	Key       string           `json:"key"`
-	View      *orchd.AgentView `json:"view"`
-	BackendID *string          `json:"backendId"`
-	Handle    string           `json:"handle"`
+	Entity    orchd.Entity           `json:"entity"`
+	Key       string                 `json:"key"`
+	View      *orchd.AgentView       `json:"view"`
+	BackendID orchd.Optional[string] `json:"backendId"`
+	Handle    string                 `json:"handle"`
 }
 
 // LifecycleResolutionFor resolves a lifecycle target from inventory, presence and caller authority.
@@ -294,7 +294,7 @@ func LifecycleResolutionFor(ctx context.Context, backends *registry.Registry, db
 		}
 	}
 	backendID := paneBackend(pane, entity.Backend)
-	return LifecycleResolution{Entity: *entity, Key: entity.Key, View: view, BackendID: backendID, Handle: lifecycleHandle(*entity, pane)}, nil
+	return LifecycleResolution{Entity: *entity, Key: entity.Key, View: view, BackendID: orchd.OfPointer(backendID), Handle: lifecycleHandle(*entity, pane)}, nil
 }
 
 func mapKeys(views map[string]orchd.AgentView) []string {
@@ -306,8 +306,8 @@ func mapKeys(views map[string]orchd.AgentView) []string {
 }
 
 func paneBackend(pane *store.AgentPane, fallback *string) *string {
-	if pane != nil && pane.Plexer != nil {
-		return pane.Plexer
+	if pane != nil && pane.Plexer.Set {
+		return pane.Plexer.Pointer()
 	}
 	return fallback
 }

@@ -18,10 +18,10 @@ func TestNeedsViewer(t *testing.T) {
 		plan SpawnAgentPlan
 		want bool
 	}{
-		{"terminal form", SpawnAgentPlan{Form: &tui}, true},
-		{"acp form has no screen", SpawnAgentPlan{Form: &acp}, false},
-		{"far agent asked for a terminal", SpawnAgentPlan{RequestedForm: &tui}, true},
-		{"far agent asked for acp", SpawnAgentPlan{RequestedForm: &acp}, false},
+		{"terminal form", SpawnAgentPlan{Form: orchd.Some(tui)}, true},
+		{"acp form has no screen", SpawnAgentPlan{Form: orchd.Some(acp)}, false},
+		{"far agent asked for a terminal", SpawnAgentPlan{RequestedForm: orchd.Some(tui)}, true},
+		{"far agent asked for acp", SpawnAgentPlan{RequestedForm: orchd.Some(acp)}, false},
 		{"far agent asked for nothing", SpawnAgentPlan{}, true},
 	}
 	for _, c := range cases {

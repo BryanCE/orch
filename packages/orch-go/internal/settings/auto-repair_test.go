@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -14,10 +15,10 @@ func TestViewDefectForRepair(t *testing.T) {
 		Path:       "defaults.model",
 		Value:      textValue("old"),
 		Problem:    "invalid value",
-		Suggestion: &suggestion,
+		Suggestion: orchd.Some(suggestion),
 		Expected:   expected,
 	})
-	if got.Path != "defaults.model" || got.Value.Str != "old" || got.Problem != "invalid value" || got.Suggestion == nil || *got.Suggestion != suggestion || got.Expected.Str != suggestion {
+	if got.Path != "defaults.model" || got.Value.Str != "old" || got.Problem != "invalid value" || !got.Suggestion.Set || got.Suggestion.Value != suggestion || got.Expected.Str != suggestion {
 		t.Fatalf("viewDefectForRepair = %#v", got)
 	}
 }

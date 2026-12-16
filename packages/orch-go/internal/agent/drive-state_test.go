@@ -27,21 +27,21 @@ func TestDriveStateFrom(t *testing.T) {
 		},
 		HolderAlive: func(string) (bool, error) { return true, nil },
 	}
-	state, err := driveStateFrom("agent", facts, &current)
+	state, err := driveStateFrom("agent", facts, orchd.Some(current))
 	if err != nil || state.Kind != orchd.DriveStateKindLeased || state.Owner != "operator" || !state.Mine {
 		t.Fatalf("leased state: %#v, %v", state, err)
 	}
 	facts.HolderAlive = func(string) (bool, error) { return false, nil }
-	state, err = driveStateFrom("agent", facts, nil)
+	state, err = driveStateFrom("agent", facts, orchd.Optional[string]{})
 	if err != nil || state.Owner != shared.DeadHolderDriver || state.Kind != orchd.DriveStateKindUnleased {
 		t.Fatalf("gone holder state: %#v, %v", state, err)
 	}
-	state, err = driveStateFrom("missing", facts, nil)
+	state, err = driveStateFrom("missing", facts, orchd.Optional[string]{})
 	if err != nil || state.Owner != shared.NoOrchDriver {
 		t.Fatalf("unleased state: %#v, %v", state, err)
 	}
 	facts.ViewOf = func(string) (*orchd.AgentView, error) { return nil, errors.New("store failed") }
-	if _, err := driveStateFrom("agent", facts, nil); err == nil || err.Error() != "store failed" {
+	if _, err := driveStateFrom("agent", facts, orchd.Optional[string]{}); err == nil || err.Error() != "store failed" {
 		t.Fatalf("view error: %v", err)
 	}
 }

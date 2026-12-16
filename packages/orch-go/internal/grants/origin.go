@@ -60,13 +60,13 @@ type originGuard struct {
 func (g originGuard) Pending(context.Context) ([]orchd.GrantRequest, error) {
 	return OriginRequests(g.ctx, g.db, g.origin)
 }
-func (g originGuard) Request(ctx context.Context, action types.GrantAction, by *string, reuse bool) (orchd.GrantRequest, error) {
+func (g originGuard) Request(ctx context.Context, action types.GrantAction, by orchd.Optional[string], reuse bool) (orchd.GrantRequest, error) {
 	return g.GrantLayerGuard.Request(ctx, OriginAction(action, g.origin), by, reuse)
 }
-func (g originGuard) Gate(ctx context.Context, action types.GrantAction, by *string) (types.GateVerdict, error) {
+func (g originGuard) Gate(ctx context.Context, action types.GrantAction, by orchd.Optional[string]) (types.GateVerdict, error) {
 	return g.GrantLayerGuard.Gate(ctx, OriginAction(action, g.origin), by)
 }
-func (g originGuard) Spend(ctx context.Context, action types.GrantAction, by *string) (bool, error) {
+func (g originGuard) Spend(ctx context.Context, action types.GrantAction, by orchd.Optional[string]) (bool, error) {
 	return g.GrantLayerGuard.Spend(ctx, OriginAction(action, g.origin), by)
 }
 func (g originGuard) Approve(context.Context, string) (float64, error) {

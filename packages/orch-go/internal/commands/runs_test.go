@@ -60,7 +60,7 @@ func TestRenderRuns(t *testing.T) {
 	}
 	task := "  fix\n   the thing  "
 	model := "pi/x"
-	runs := []orchd.RunRecord{{StartedAt: 0, FinishedAt: floatPtr(3000), AgentKey: "abc", Model: &model, State: "done", Cost: floatPtr(0.5), TokensIn: floatPtr(10), Task: &task}}
+	runs := []orchd.RunRecord{{StartedAt: 0, FinishedAt: floatPtr(3000), AgentKey: "abc", Model: model, State: "done", Cost: floatPtr(0.5), TokensIn: floatPtr(10), Task: task}}
 	got := RenderRuns(runs)
 	lines := strings.Split(got, "\n")
 	if len(lines) != 3 {

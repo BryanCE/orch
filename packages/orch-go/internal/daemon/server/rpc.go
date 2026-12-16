@@ -53,7 +53,7 @@ type connectionState struct {
 	identity *types.SessionAgentIdentity
 	bridge   *bridgeAttachment
 	watch    *watchState
-	peer     *orchd.HostId
+	peer     orchd.Optional[orchd.HostId]
 	screens  types.ScreenConnection
 	exchange *httpExchange
 	closers  []func()
@@ -65,8 +65,8 @@ type bridgeAttachment struct {
 	link types.AgentLink
 }
 
-// peerHost returns the host whose orchd holds the connection, or nil.
-func (state *connectionState) peerHost() *orchd.HostId {
+// peerHost returns the host whose orchd holds the connection, absent for no peer.
+func (state *connectionState) peerHost() orchd.Optional[orchd.HostId] {
 	state.mu.Lock()
 	defer state.mu.Unlock()
 	return state.peer
@@ -82,7 +82,7 @@ func (state *connectionState) onClose(fn func()) {
 // cliStream is a CLI stream: its process on this machine, and the agent watching through it, when known.
 type cliStream struct {
 	pid     int64
-	verb    *orchd.StreamVerb
+	verb    orchd.StreamVerb
 	watcher string
 }
 
@@ -117,7 +117,7 @@ type rpcServer struct {
 	logger              types.Logger
 	paths               types.EndpointPaths
 	transport           string
-	tcpEndpoint         *string
+	tcpEndpoint         string
 	listeners           []net.Listener
 	bus                 *eventBus
 	unsubscribe         func()
@@ -133,7 +133,7 @@ func (s *rpcServer) database() *store.Store {
 // subscriberTarget is one subscribed connection, with the host it speaks for when it is a peer.
 type subscriberTarget struct {
 	w    *socketWriter
-	peer *orchd.HostId
+	peer orchd.Optional[orchd.HostId]
 }
 
 // pendingPushes is one await-pushes request until it settles.
@@ -379,12 +379,12 @@ func callResponseOf(line wire.Line) (callResponse, error) {
 }
 
 // answerResult writes the reply that carries a handler's result, once its bytes have left the connection when written is set.
-func answerResult[R any](w *socketWriter, state *connectionState, id *int64, result R, written func()) error {
+func answerResult[R any](w *socketWriter, state *connectionState, id orchd.Optional[int64], result R, written func()) error {
 	encoded, err := json.Marshal(result)
 	if err != nil {
 		return err
 	}
-	answerWritten(w, state, wire.ReplyLine(orchd.ReplyLine{Kind: orchd.Reply, Id: id, Result: encoded}), written)
+	answerWritten(w, state, wire.ReplyLine(orchd.ReplyLine{Kind: orchd.Reply, Id: id.Pointer(), Result: encoded}), written)
 	return nil
 }
 
@@ -413,7 +413,7 @@ func answerWritten(w *socketWriter, state *connectionState, line wire.Line, writ
 }
 
 // logRpc logs one finished request through the same boundary as every other request.
-func (s *rpcServer) logRpc(method string, id *int64, transport string, startedAt time.Time, err error) {
+func (s *rpcServer) logRpc(method string, id orchd.Optional[int64], transport string, startedAt time.Time, err error) {
 	fields := []types.LogField{
 		orchlog.Text("method", method),
 		rpcIDField(id),
@@ -428,7 +428,7 @@ func (s *rpcServer) logRpc(method string, id *int64, transport string, startedAt
 }
 
 // failRequest answers and logs a failed request through the same boundary as a successful one.
-func (s *rpcServer) failRequest(w *socketWriter, state *connectionState, id *int64, method string, err error, transport string, startedAt time.Time, written func()) {
+func (s *rpcServer) failRequest(w *socketWriter, state *connectionState, id orchd.Optional[int64], method string, err error, transport string, startedAt time.Time, written func()) {
 	code := orchd.ErrorCode("HANDLER_ERROR")
 	var rpcErr *client.RpcError
 	if errors.As(err, &rpcErr) {
@@ -485,7 +485,7 @@ func (s *rpcServer) peerHello(w *socketWriter, state *connectionState, request w
 	}
 	origin := orchd.HostId(params.Origin)
 	state.mu.Lock()
-	state.peer = &origin
+	state.peer = orchd.Some(origin)
 	state.mu.Unlock()
 	s.shared.mu.Lock()
 	s.shared.peers[w] = origin
@@ -607,17 +607,13 @@ func (s *rpcServer) monitorEntry(caller orchd.Caller, buffered types.BufferedEve
 	}
 	monitorSettings := s.shared.monitor()
 	resolved := policy.ResolveCallerScopeOf(policy.CallerScopeMine, struct {
-		ID *string `json:"id"`
-	}{ID: callerSelf.Id})
+		ID orchd.Optional[string] `json:"id"`
+	}{ID: orchd.OfPointer(callerSelf.Id)})
 	scope := types.ResolvedCallerScope{Mine: resolved.Mine, Address: resolved.Address}
-	if !notify.InWatcherScope(event, scope, callerSelf.Space) || !notify.OnMonitor(monitorSettings.On)(event) {
+	if !notify.InWatcherScope(event, scope, orchd.OfPointer(callerSelf.Space)) || !notify.OnMonitor(monitorSettings.On)(event) {
 		return orchd.MonitorEntry{}, false
 	}
-	var coordinate *string
-	if event.Space != nil && *event.Space != "" {
-		coordinate = event.Space
-	}
-	return orchd.MonitorEntry{Seq: buffered.Seq, Line: notify.RenderEventLine(event, coordinate, int(monitorSettings.SummaryChars))}, true
+	return orchd.MonitorEntry{Seq: buffered.Seq, Line: notify.RenderEventLine(event, event.Space.Value, int(monitorSettings.SummaryChars))}, true
 }
 
 // pushMonitor writes the monitor line of one event to a watching connection.
@@ -642,10 +638,10 @@ func (s *rpcServer) startWatch(w *socketWriter, state *connectionState, watch *w
 	s.shared.mu.Unlock()
 }
 
-// missedSince is the buffered events after place, from origin's view (nil for this host's own). ok
+// missedSince is the buffered events after place, from origin's view (absent for this host's own). ok
 // is false when there is nothing to replay: the read failed and is logged, or place is older than
 // the buffer and the connection has been told to take a snapshot.
-func (s *rpcServer) missedSince(w *socketWriter, place orchd.EventLogPlace, origin *orchd.HostId) ([]types.BufferedEvent, bool) {
+func (s *rpcServer) missedSince(w *socketWriter, place orchd.EventLogPlace, origin orchd.Optional[orchd.HostId]) ([]types.BufferedEvent, bool) {
 	missed, ok, err := s.shared.replayBuffer.Resume(s.ctx, place, origin)
 	if err != nil {
 		s.logger.Warn("rpc.replay-failed", orchlog.Text("error", err.Error()))
@@ -690,7 +686,7 @@ func (s *rpcServer) watchRequest(w *socketWriter, state *connectionState, reques
 	if params.Place == nil || w.WritableEnded() {
 		return
 	}
-	replay, ok := s.missedSince(w, *params.Place, nil)
+	replay, ok := s.missedSince(w, *params.Place, orchd.Optional[orchd.HostId]{})
 	if !ok {
 		return
 	}
@@ -882,7 +878,7 @@ func (s *rpcServer) awaitPushesRequest(w *socketWriter, state *connectionState, 
 			state.mu.Unlock()
 		})
 		if watch.Place != nil {
-			if replay, ok, err := s.shared.replayBuffer.Resume(s.ctx, *watch.Place, nil); err != nil {
+			if replay, ok, err := s.shared.replayBuffer.Resume(s.ctx, *watch.Place, orchd.Optional[orchd.HostId]{}); err != nil {
 				s.logger.Warn("rpc.replay-failed", orchlog.Text("error", err.Error()))
 			} else if ok {
 				for _, buffered := range replay {
@@ -939,7 +935,7 @@ func (s *rpcServer) armedMonitor(watcher string) (cliStream, bool) {
 	s.shared.mu.Lock()
 	defer s.shared.mu.Unlock()
 	for _, stream := range s.shared.streams {
-		if stream.verb != nil && *stream.verb == "monitor" && stream.watcher == watcher && util.PIDAlive(int(stream.pid)) {
+		if stream.verb == "monitor" && stream.watcher == watcher && util.PIDAlive(int(stream.pid)) {
 			return stream, true
 		}
 	}
@@ -965,7 +961,7 @@ func (s *rpcServer) subscribeRequest(w *socketWriter, state *connectionState, re
 			watcher = selfIdentity.ID
 		}
 	}
-	if params.Verb != nil && *params.Verb == "monitor" && watcher != "" {
+	if params.Verb != "" && params.Verb == "monitor" && watcher != "" {
 		if armed, ok := s.armedMonitor(watcher); ok {
 			answer(w, state, wire.ErrorResponse(request.ID, "MONITOR_ARMED", fmt.Sprintf("orch monitor: already armed for you (pid %d); its events reach you there.", armed.pid)))
 			return false
@@ -1098,9 +1094,9 @@ func (s *rpcServer) attachConnection(w *socketWriter, conn net.Conn, handlers ty
 			state.screens.CloseAll()
 		})
 	}
-	var token *string
+	var token orchd.Optional[string]
 	if transport == "tcp" {
-		token = &daemonToken
+		token = orchd.Some(daemonToken)
 	}
 	reader := EnvelopeReader(w, envelopeOptions{
 		Token: token,
@@ -1155,7 +1151,7 @@ func (s *rpcServer) publish(raw json.RawMessage, subscriberQueueBytes func() int
 	for w := range s.shared.subscriptions {
 		target := subscriberTarget{w: w}
 		if peer, ok := s.shared.peers[w]; ok {
-			target.peer = &peer
+			target.peer = orchd.Some(peer)
 		}
 		targets = append(targets, target)
 	}
@@ -1173,12 +1169,12 @@ func (s *rpcServer) publish(raw json.RawMessage, subscriberQueueBytes func() int
 	var origin *orchd.HostId
 	originKnown := false
 	for _, target := range targets {
-		if target.peer != nil {
+		if target.peer.Set {
 			if !originKnown {
 				originKnown = true
 				origin = s.originHost(event)
 			}
-			if origin == nil || *origin != *target.peer {
+			if origin == nil || *origin != target.peer.Value {
 				continue
 			}
 		}
@@ -1272,8 +1268,8 @@ func StartRpcServer(ctx context.Context, state *DaemonState, handlers types.RpcH
 		}
 	} else {
 		port := int64(0)
-		if options.TcpPort != nil {
-			port = *options.TcpPort
+		if options.TcpPort.Set {
+			port = options.TcpPort.Value
 		}
 		tcpListener, err := bindTcp(port, paths)
 		if err != nil {
@@ -1395,8 +1391,8 @@ func (s *rpcServer) PortFile() string {
 	return s.paths.Port
 }
 
-// TcpEndpoint is the loopback TCP endpoint, or nil when the server has none.
-func (s *rpcServer) TcpEndpoint() *string {
+// TcpEndpoint is the loopback TCP endpoint, or "" when the server has none.
+func (s *rpcServer) TcpEndpoint() string {
 	return s.tcpEndpoint
 }
 
@@ -1468,8 +1464,8 @@ func markSocketBound(socketPath string) {
 // companionTcpPort is the loopback port bound beside the unix socket: the configured one, else an ephemeral one on
 // Windows, where a client cannot stat an AF_UNIX socket path and needs the port file as its fallback dial to a live daemon.
 func companionTcpPort(options types.RpcServerOptions) (int64, bool) {
-	if options.TcpPort != nil {
-		return *options.TcpPort, true
+	if options.TcpPort.Set {
+		return options.TcpPort.Value, true
 	}
 	if host.HostOsCurrent() == types.HostOsWindows {
 		return 0, true
@@ -1555,17 +1551,16 @@ func tcpEndpoint(port int64) string {
 	return "tcp://" + orchd.NetworkLoopbackHost + ":" + strconv.FormatInt(port, 10)
 }
 
-// tcpEndpointOf is the TCP endpoint of a bound listener, or nil when it has none.
-func tcpEndpointOf(listener net.Listener) *string {
+// tcpEndpointOf is the TCP endpoint of a bound listener, or "" when it has none.
+func tcpEndpointOf(listener net.Listener) string {
 	if listener == nil {
-		return nil
+		return ""
 	}
 	addr, ok := listener.Addr().(*net.TCPAddr)
 	if !ok {
-		return nil
+		return ""
 	}
-	endpoint := tcpEndpoint(int64(addr.Port))
-	return &endpoint
+	return tcpEndpoint(int64(addr.Port))
 }
 
 // writePortFile writes the port file clients read to dial the loopback port.
@@ -1574,17 +1569,17 @@ func writePortFile(file string, port int64) error {
 }
 
 // rpcIDField is the request id as a log field: null for a request that carries none.
-func rpcIDField(id *int64) types.LogField {
-	if id == nil {
+func rpcIDField(id orchd.Optional[int64]) types.LogField {
+	if !id.Set {
 		return orchlog.Null("id")
 	}
-	return orchlog.Int("id", *id)
+	return orchlog.Int("id", id.Value)
 }
 
 // peerField is the peer host as a log field: null for a connection that is not a peer.
-func peerField(peer *orchd.HostId) types.LogField {
-	if peer == nil {
+func peerField(peer orchd.Optional[orchd.HostId]) types.LogField {
+	if !peer.Set {
 		return orchlog.Null("peer")
 	}
-	return orchlog.Text("peer", string(*peer))
+	return orchlog.Text("peer", string(peer.Value))
 }

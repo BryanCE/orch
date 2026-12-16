@@ -3,6 +3,7 @@ package shell
 import (
 	"context"
 	"errors"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"io"
 	"strings"
 	"testing"
@@ -129,7 +130,7 @@ func TestAskPromptsNeedATerminal(t *testing.T) {
 	if _, err := askMulti(context.Background(), askSession(t, nil), []string{"one"}, nil); !errors.Is(err, errNoTerminal) {
 		t.Fatalf("AskMulti error = %v", err)
 	}
-	if _, err := askValue(context.Background(), askSession(t, nil), "label", "", nil, blankRefusal("label")); !errors.Is(err, errNoTerminal) {
+	if _, err := askValue(context.Background(), askSession(t, nil), "label", "", orchd.Optional[string]{}, blankRefusal("label")); !errors.Is(err, errNoTerminal) {
 		t.Fatalf("AskValue error = %v", err)
 	}
 }
@@ -205,29 +206,29 @@ func TestSubmittedText(t *testing.T) {
 
 func TestAskValueTakesTypedText(t *testing.T) {
 	terminal := scripted(typed("h"), typed("é"), typed("y"), named("return"))
-	answer, err := askValue(context.Background(), askSession(t, terminal), "url", "", nil, blankRefusal("url"))
-	if err != nil || answer == nil || *answer != "héy" {
+	answer, err := askValue(context.Background(), askSession(t, terminal), "url", "", orchd.Optional[string]{}, blankRefusal("url"))
+	if err != nil || !answer.Set || answer.Value != "héy" {
 		t.Fatalf("answer = %v, err %v", answer, err)
 	}
 }
 
 func TestAskValueEditsTheLine(t *testing.T) {
 	terminal := scripted(named("backspace"), named("left"), named("delete"), typed("X"), named("home"), typed("<"), named("end"), typed(">"), named("return"))
-	answer, err := askValue(context.Background(), askSession(t, terminal), "url", "abcd", nil, blankRefusal("url"))
-	if err != nil || answer == nil || *answer != "<abX>" {
+	answer, err := askValue(context.Background(), askSession(t, terminal), "url", "abcd", orchd.Optional[string]{}, blankRefusal("url"))
+	if err != nil || !answer.Set || answer.Value != "<abX>" {
 		t.Fatalf("answer = %v, err %v", answer, err)
 	}
 	terminal = scripted(named("ctrl+u"), typed("z"), named("return"))
-	answer, err = askValue(context.Background(), askSession(t, terminal), "url", "abcd", nil, blankRefusal("url"))
-	if err != nil || answer == nil || *answer != "z" {
+	answer, err = askValue(context.Background(), askSession(t, terminal), "url", "abcd", orchd.Optional[string]{}, blankRefusal("url"))
+	if err != nil || !answer.Set || answer.Value != "z" {
 		t.Fatalf("ctrl+u answer = %v, err %v", answer, err)
 	}
 }
 
 func TestAskValueRefusesABlankValueAndShowsWhy(t *testing.T) {
 	terminal := scripted(named("return"), typed("v"), named("return"))
-	answer, err := askValue(context.Background(), askSession(t, terminal), "url", "", nil, blankRefusal("url"))
-	if err != nil || answer == nil || *answer != "v" {
+	answer, err := askValue(context.Background(), askSession(t, terminal), "url", "", orchd.Optional[string]{}, blankRefusal("url"))
+	if err != nil || !answer.Set || answer.Value != "v" {
 		t.Fatalf("answer = %v, err %v", answer, err)
 	}
 	if !strings.Contains(terminal.out.String(), "url needs a value") {
@@ -237,8 +238,8 @@ func TestAskValueRefusesABlankValueAndShowsWhy(t *testing.T) {
 
 func TestAskValueRefusesAPrefilledLineNobodyTypedInto(t *testing.T) {
 	terminal := scripted(named("return"), named("escape"))
-	answer, err := askValue(context.Background(), askSession(t, terminal), "url", "https://example.test", nil, blankRefusal("url"))
-	if err != nil || answer != nil {
+	answer, err := askValue(context.Background(), askSession(t, terminal), "url", "https://example.test", orchd.Optional[string]{}, blankRefusal("url"))
+	if err != nil || answer.Set {
 		t.Fatalf("answer = %v, err %v", answer, err)
 	}
 	if !strings.Contains(terminal.out.String(), "url needs a value") {
@@ -247,17 +248,16 @@ func TestAskValueRefusesAPrefilledLineNobodyTypedInto(t *testing.T) {
 }
 
 func TestAskValueUsesTheRefusalItIsGiven(t *testing.T) {
-	refusal := func(value string) *string {
+	refusal := func(value string) orchd.Optional[string] {
 		if strings.HasPrefix(value, "https://") {
-			return nil
+			return orchd.Optional[string]{}
 		}
-		message := "needs https"
-		return &message
+		return orchd.Some("needs https")
 	}
-	example := "https://example.test"
+	example := orchd.Some("https://example.test")
 	terminal := scripted(typed("x"), named("return"), named("backspace"), typed("h"), typed("t"), typed("t"), typed("p"), typed("s"), typed(":"), typed("/"), typed("/"), named("return"))
-	answer, err := askValue(context.Background(), askSession(t, terminal), "url", "", &example, refusal)
-	if err != nil || answer == nil || *answer != "https://" {
+	answer, err := askValue(context.Background(), askSession(t, terminal), "url", "", example, refusal)
+	if err != nil || !answer.Set || answer.Value != "https://" {
 		t.Fatalf("answer = %v, err %v", answer, err)
 	}
 	if !strings.Contains(terminal.out.String(), "needs https") || !strings.Contains(terminal.out.String(), "for example: ") {
@@ -267,8 +267,8 @@ func TestAskValueUsesTheRefusalItIsGiven(t *testing.T) {
 
 func TestAskValueIsNilOnCancel(t *testing.T) {
 	terminal := scripted(typed("a"), named("escape"))
-	answer, err := askValue(context.Background(), askSession(t, terminal), "url", "", nil, blankRefusal("url"))
-	if err != nil || answer != nil {
+	answer, err := askValue(context.Background(), askSession(t, terminal), "url", "", orchd.Optional[string]{}, blankRefusal("url"))
+	if err != nil || answer.Set {
 		t.Fatalf("answer = %v, err %v", answer, err)
 	}
 }

@@ -140,7 +140,7 @@ func orphanFindings(ctx context.Context, orchDir types.OrchDir, db *store.Store,
 	}
 	findings := make([]string, 0)
 	for _, row := range rows {
-		if row.SpawnerID == nil {
+		if !row.SpawnerID.Set {
 			continue
 		}
 		agentAlive, err := recordedProcessAlive(ctx, orchDir, db, row.AgentID, dependencies)
@@ -150,12 +150,12 @@ func orphanFindings(ctx context.Context, orchDir types.OrchDir, db *store.Store,
 		if !agentAlive {
 			continue
 		}
-		spawnerAlive, err := recordedProcessAlive(ctx, orchDir, db, *row.SpawnerID, dependencies)
+		spawnerAlive, err := recordedProcessAlive(ctx, orchDir, db, row.SpawnerID.Value, dependencies)
 		if err != nil {
 			return nil, err
 		}
 		if !spawnerAlive {
-			findings = append(findings, "orphan row agent="+row.AgentID+" spawner="+*row.SpawnerID+": recorded agent is live with no lease, but the real spawner process is not alive. Fix: adopt the agent deliberately or close it; do not wait for an automatic reap")
+			findings = append(findings, "orphan row agent="+row.AgentID+" spawner="+row.SpawnerID.Value+": recorded agent is live with no lease, but the real spawner process is not alive. Fix: adopt the agent deliberately or close it; do not wait for an automatic reap")
 		}
 	}
 	return findings, nil
@@ -178,7 +178,7 @@ func tuningFindings(ctx context.Context, orchDir types.OrchDir, db *store.Store,
 		}
 		declared := policy.ModelSpec(tuning.Model, tuning.Thinking)
 		runningModel := nullableText(status.ModelProvider) + "/" + nullableText(status.ModelId)
-		running := policy.ModelSpec(runningModel, status.Thinking)
+		running := policy.ModelSpec(runningModel, orchd.OfPointer(status.Thinking))
 		if declared != running {
 			findings = append(findings, "agent "+agent.Name+": declared "+declared+", running "+running)
 		}

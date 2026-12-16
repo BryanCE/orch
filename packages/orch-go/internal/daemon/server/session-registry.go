@@ -67,69 +67,68 @@ func verifiedSessionProcess(ctx context.Context, db *store.Store, claim orchd.Se
 }
 
 type claimedEnvironment struct {
-	sessionToken  *string
+	sessionToken  orchd.Optional[string]
 	label         string
 	host          orchd.HostIdentity
-	plexerID      *string
-	plexerVersion *string
-	handle        *string
-	space         *string
+	plexerID      orchd.Optional[string]
+	plexerVersion orchd.Optional[string]
+	handle        orchd.Optional[string]
+	space         orchd.Optional[string]
 }
 
 func claimedEnvironmentFor(claim orchd.SessionClaim, host orchd.HostIdentity, plexer *types.DetectedPlexer) claimedEnvironment {
 	environment := claimedEnvironment{host: host}
-	if claim.SessionToken.Ptr() != nil && *claim.SessionToken.Ptr() != "" {
-		environment.sessionToken = claim.SessionToken.Ptr()
+	if token := claim.SessionToken.Ptr(); token != nil && *token != "" {
+		environment.sessionToken = orchd.Some(*token)
 	}
-	if claim.Label != nil {
-		environment.label = strings.TrimSpace(*claim.Label)
+	if claim.Label != "" {
+		environment.label = strings.TrimSpace(claim.Label)
 	}
 	if plexer != nil {
-		environment.plexerID = &plexer.Plexer
-		if plexer.PlexerVersion != nil {
-			version := strings.TrimSpace(*plexer.PlexerVersion)
+		environment.plexerID = orchd.Some(plexer.Plexer)
+		if plexer.PlexerVersion.Set {
+			version := strings.TrimSpace(plexer.PlexerVersion.Value)
 			if version != "" {
-				environment.plexerVersion = &version
+				environment.plexerVersion = orchd.Some(version)
 			}
 		}
-		if plexer.Handle != nil {
-			handle := strings.TrimSpace(*plexer.Handle)
+		if plexer.Handle.Set {
+			handle := strings.TrimSpace(plexer.Handle.Value)
 			if handle != "" {
-				environment.handle = &handle
+				environment.handle = orchd.Some(handle)
 			}
 		}
 	}
 	if claim.Space.Ptr() != nil {
 		space := strings.TrimSpace(*claim.Space.Ptr())
 		if space != "" {
-			environment.space = &space
+			environment.space = orchd.Some(space)
 		}
 	}
 	return environment
 }
 
-func plexerRegistrationWarning(backends *registry.Registry, plexerID, plexerVersion *string) *string {
-	if plexerID == nil || plexerVersion == nil {
-		return nil
+func plexerRegistrationWarning(backends *registry.Registry, plexerID, plexerVersion orchd.Optional[string]) string {
+	if !plexerID.Set || !plexerVersion.Set {
+		return ""
 	}
-	backend, found := backends.GetBackend(types.BackendId(*plexerID))
+	backend, found := backends.GetBackend(types.BackendId(plexerID.Value))
 	if !found {
-		return nil
+		return ""
 	}
 	versioned, ok := backend.Unwrap().(interface{ VersionInfo() *types.VersionRole })
 	if !ok {
-		return nil
+		return ""
 	}
 	role := versioned.VersionInfo()
 	if role == nil || *role == nil {
-		return nil
+		return ""
 	}
 	rangeValue := (*role).Supported()
-	if rangeValue == "" || shared.VersionInRange(*plexerVersion, rangeValue) {
-		return nil
+	if rangeValue == "" || shared.VersionInRange(plexerVersion.Value, rangeValue) {
+		return ""
 	}
-	warning := "plexer " + *plexerID + " " + *plexerVersion + " is older than orch's supported " + rangeValue + "; update " + *plexerID
-	return &warning
+	return "plexer " + plexerID.Value + " " + plexerVersion.Value + " is older than orch's supported " + rangeValue + "; update " + plexerID.Value
 }
 
 type callerFacts struct {
@@ -170,8 +169,8 @@ func enclosingIdentity(ctx context.Context, db *store.Store, id string) (orchd.R
 		return orchd.RegisteredSession{}, client.NewRpcError("IDENTITY_UNAVAILABLE", "agent "+id+" has no row")
 	}
 	label := row.Name
-	if row.Label != nil {
-		label = *row.Label
+	if row.Label.Set {
+		label = row.Label.Value
 	}
 	return orchd.RegisteredSession{Id: id, Label: label, Kind: orchd.RegisteredSessionKind("session"), Unleased: []orchd.Orphan{}}, nil
 }
@@ -188,15 +187,15 @@ func RegisterSession(ctx context.Context, state *DaemonState, params orchd.Sessi
 	if err != nil {
 		return orchd.RegisteredSession{}, err
 	}
-	var startedInside *string
+	var startedInside orchd.Optional[string]
 	if alreadyRegistered == nil {
 		startedInside, err = selfid.EnclosingAgent(ctx, db, process)
 		if err != nil {
 			return orchd.RegisteredSession{}, err
 		}
 	}
-	if startedInside != nil && facts.harness == launch.OperatorHarnessId {
-		return enclosingIdentity(ctx, db, *startedInside)
+	if startedInside.Set && facts.harness == launch.OperatorHarnessId {
+		return enclosingIdentity(ctx, db, startedInside.Value)
 	}
 	label := facts.environment.label
 	if label == "" {
@@ -253,10 +252,10 @@ func ClaimIdentity(ctx context.Context, state *DaemonState, params wire.ClaimIde
 		return orchd.ClaimIdentityResult{}, client.NewRpcError("IDENTITY_REQUIRED", "claim-identity requires an agent id")
 	}
 	token := facts.environment.sessionToken
-	if token == nil {
+	if !token.Set {
 		return orchd.ClaimIdentityResult{}, client.NewRpcError("IDENTITY_REQUIRED", "claim-identity requires a session token")
 	}
-	result, err := db.ClaimAgent(ctx, id, *token, state.Clock().UnixMilli())
+	result, err := db.ClaimAgent(ctx, id, token.Value, state.Clock().UnixMilli())
 	if err != nil {
 		return orchd.ClaimIdentityResult{}, err
 	}

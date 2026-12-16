@@ -258,10 +258,10 @@ func CheckSettingsKeys(reg *Registry, raw *schema.Value) (settingsKeyCheck, erro
 	ignored := []unknownKey{}
 	for _, key := range unknown {
 		meant := MisspelledKey(strings.Join(key.At, "."), reg.schemaKeyPaths(), maxEdits)
-		if meant == nil {
+		if !meant.Set {
 			ignored = append(ignored, key)
 		} else {
-			typos = append(typos, Typo{Key: key, Meant: *meant})
+			typos = append(typos, Typo{Key: key, Meant: meant.Value})
 		}
 	}
 	return settingsKeyCheck{Result: result, Typos: typos, Ignored: ignored}, nil

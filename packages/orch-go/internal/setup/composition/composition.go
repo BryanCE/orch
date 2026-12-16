@@ -52,11 +52,11 @@ func stringId[Id ~string](value *string, err error) (Id, bool, error) {
 
 // resolveProviderSet resolves the setup harness set from a comma-separated flag, the multi-select wizard, or an
 // error that ends setup. A nil result with no error is a cancel.
-func resolveProviderSet[Id ~string](kind string, flagName string, flag *string, ids []Id, interactive bool, pick func(options []Id) ([]Id, error)) ([]Id, error) {
-	if flag != nil {
+func resolveProviderSet[Id ~string](kind string, flagName string, flag orchd.Optional[string], ids []Id, interactive bool, pick func(options []Id) ([]Id, error)) ([]Id, error) {
+	if flag.Set {
 		list := []string{}
 		seen := map[string]struct{}{}
-		for _, part := range strings.Split(*flag, ",") {
+		for _, part := range strings.Split(flag.Value, ",") {
 			id := js.Trim(part)
 			if id == "" {
 				continue
@@ -183,17 +183,14 @@ func ResolveHarnessModels(ctx context.Context, p setup.Prompter, current *types.
 			return nil, err
 		}
 		readOffers[string(id)] = offer
-		var targeted *string
-		if flag, held := assignments[id]; held {
-			targeted = &flag
-		}
-		var recorded *string
+		flag, flagged := assignments[id]
+		targeted := orchd.Maybe(flag, flagged)
+		var recorded orchd.Optional[string]
 		if current != nil {
-			if value, held := current.Defaults.Models[id]; held {
-				recorded = &value
-			}
+			value, kept := current.Defaults.Models[id]
+			recorded = orchd.Maybe(value, kept)
 		}
-		chosen, ok, err := resolveDefaultModel(p, defaultModelRequest{flag: targeted, harnessID: id, suggested: offer.Suggested, offered: offer.Models, interactive: interactive, recorded: recorded})
+		chosen, ok, err := resolveDefaultModel(p, defaultModelRequest{flag: targeted, harnessID: id, suggested: orchd.OfPointer(offer.Suggested), offered: offer.Models, interactive: interactive, recorded: recorded})
 		if err != nil {
 			return nil, err
 		}
@@ -273,8 +270,8 @@ func ResolveCouncilModels(ctx context.Context, current types.OrchSettings, offer
 				keys = append(keys, split.Bare)
 			}
 			thinking := ""
-			if split.Thinking != nil {
-				thinking = string(*split.Thinking)
+			if split.Thinking.Set {
+				thinking = string(split.Thinking.Value)
 			}
 			recorded[split.Bare] = thinking
 		}
@@ -306,7 +303,7 @@ func ResolveCouncilModels(ctx context.Context, current types.OrchSettings, offer
 				thinkingByHarness[string(harness)] = string(setting)
 			}
 			resolved := policy.ResolveThinking(policy.ThinkingResolutionInput{
-				ModelSuffix: &suffix,
+				ModelSuffix: suffix,
 				Harness:     string(id),
 				Settings: policy.ThinkingSettings{Defaults: policy.ThinkingDefaults{
 					Thinking:          orchd.ThinkingLevel(current.Defaults.Thinking),
@@ -320,7 +317,7 @@ func ResolveCouncilModels(ctx context.Context, current types.OrchSettings, offer
 			if level == nil {
 				return nil, nil
 			}
-			members = append(members, policy.ModelSpec(spec, level))
+			members = append(members, policy.ModelSpec(spec, orchd.Some(*level)))
 		}
 		if len(members) > 0 {
 			lineup[id] = members
@@ -333,7 +330,7 @@ func ResolveCouncilModels(ctx context.Context, current types.OrchSettings, offer
 
 // emptyCatalogueHint tells the operator how to make an installed-but-signed-out harness usable, and what
 // to run afterwards. Skipping the model prompt is silent otherwise: an empty list looks like orch forgot to ask.
-func emptyCatalogueHint(harnessID string, signIn *string) string {
+func emptyCatalogueHint(harnessID string, signIn orchd.Optional[string]) string {
 	return strings.Join([]string{
 		fmt.Sprintf("Hey - %s is installed but lists no models, so it has nothing to spawn with.", harnessID),
 		"It is not signed in yet, not configured, or its login went stale. No model was recorded for it.",
@@ -355,7 +352,7 @@ func Announced(offers HarnessOffers, p setup.Prompter) HarnessOffers {
 			if len(offer.Models) > 0 {
 				p.LogStep(fmt.Sprintf("%s lists %d models", offer.Id, len(offer.Models)))
 			} else {
-				p.LogWarning(emptyCatalogueHint(string(offer.Id), offer.SignIn))
+				p.LogWarning(emptyCatalogueHint(string(offer.Id), orchd.OfPointer(offer.SignIn)))
 			}
 		}
 		return listed, nil
@@ -376,12 +373,12 @@ func ReadHarnessCatalogue(ctx context.Context, harnessID types.AdapterId, offers
 
 // defaultModelRequest is what the model spawns of ONE harness launch on is resolved from.
 type defaultModelRequest struct {
-	flag        *string
+	flag        orchd.Optional[string]
 	harnessID   types.AdapterId
-	suggested   *string
+	suggested   orchd.Optional[string]
 	offered     []orchd.HarnessModel
 	interactive bool
-	recorded    *string
+	recorded    orchd.Optional[string]
 }
 
 // resolveDefaultModel resolves the model: `--model=`, else a pick from what that harness reports it can
@@ -391,28 +388,28 @@ type defaultModelRequest struct {
 func resolveDefaultModel(p setup.Prompter, request defaultModelRequest) (string, bool, error) {
 	// A harness listing nothing is not signed in. ReadHarnessCatalogue already said so; asking for a model
 	// it cannot resolve would only record a broken one.
-	if request.flag == nil && len(request.offered) == 0 {
+	if !request.flag.Set && len(request.offered) == 0 {
 		return "", true, nil
 	}
 	var chosen string
 	switch {
-	case request.flag != nil:
-		chosen = *request.flag
+	case request.flag.Set:
+		chosen = request.flag.Value
 	case request.interactive:
 		opening := request.recorded
-		if opening == nil {
+		if !opening.Set {
 			opening = request.suggested
 		}
 		picked, err := setup.SelectDefaultModel(p, string(request.harnessID), request.offered, opening)
 		if err != nil {
 			return "", false, err
 		}
-		if picked == nil {
+		if !picked.Set {
 			return "", false, nil
 		}
-		chosen = *picked
-	case request.suggested != nil && *request.suggested != "":
-		chosen = *request.suggested
+		chosen = picked.Value
+	case request.suggested.Set && request.suggested.Value != "":
+		chosen = request.suggested.Value
 	case len(request.offered) > 0:
 		chosen = request.offered[0].Spec
 	}
@@ -447,9 +444,9 @@ func overlaid[V any](base, over map[types.AdapterId]V) map[types.AdapterId]V {
 
 // resolveRuntime resolves the declared JS runtime from `--runtime`, the wizard, or the no-preference value.
 // Never inferred from PATH or from the runtime orch itself is executing under. The bool is false on cancel.
-func resolveRuntime(flag *string, interactive bool, pick func() (runtime.OrchRuntime, bool, error)) (runtime.OrchRuntime, bool, error) {
-	if flag != nil {
-		runtime, err := ValidateSetupFlag("runtime", *flag, orchd.OrchRuntimeValues)
+func resolveRuntime(flag orchd.Optional[string], interactive bool, pick func() (runtime.OrchRuntime, bool, error)) (runtime.OrchRuntime, bool, error) {
+	if flag.Set {
+		runtime, err := ValidateSetupFlag("runtime", flag.Value, orchd.OrchRuntimeValues)
 		return runtime, err == nil, err
 	}
 	// Non-interactive expresses no preference, and the recorded value for no preference is node.
@@ -530,11 +527,7 @@ func RecordComposition(ctx context.Context, reg *settings.Registry, manager type
 		if !held {
 			model = "(none)"
 		}
-		var defaultModel *string
-		if held {
-			defaultModel = &model
-		}
-		note := modelListsNote(models.Preferred[id], settings.AllowlistWithDefault(models.Allowed[id], defaultModel))
+		note := modelListsNote(models.Preferred[id], settings.AllowlistWithDefault(models.Allowed[id], orchd.Maybe(model, held)))
 		text.WriteString("  model (" + string(id) + ")" + strings.Repeat(" ", pad) + " = " + model + note + "\n")
 	}
 	_, err := os.Stdout.WriteString(text.String())
@@ -578,7 +571,7 @@ func ResolveSetupComposition(ctx context.Context, p setup.Prompter, current *typ
 	if err != nil || adapters == nil {
 		return nil, err
 	}
-	defaultAdapter, ok, err := resolveActiveDefault(adapters, options.AdapterFlag != nil, options.Interactive, func(ids []types.AdapterId) (types.AdapterId, bool, error) {
+	defaultAdapter, ok, err := resolveActiveDefault(adapters, options.AdapterFlag.Set, options.Interactive, func(ids []types.AdapterId) (types.AdapterId, bool, error) {
 		return stringId[types.AdapterId](setup.SelectDefaultAdapter(p, idStrings(ids)))
 	})
 	if err != nil || !ok {
@@ -606,7 +599,7 @@ func ResolveSetupComposition(ctx context.Context, p setup.Prompter, current *typ
 	if err != nil || backends == nil {
 		return nil, err
 	}
-	defaultBackend, ok, err := resolveActiveDefault(backends, options.BackendFlag != nil, options.Interactive, func(ids []types.BackendId) (types.BackendId, bool, error) {
+	defaultBackend, ok, err := resolveActiveDefault(backends, options.BackendFlag.Set, options.Interactive, func(ids []types.BackendId) (types.BackendId, bool, error) {
 		probed, err := readPlexers()
 		if err != nil {
 			return "", false, err

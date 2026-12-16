@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -13,17 +14,14 @@ import (
 func HerdrEnvironmentPresent(env shared.PlexerEnv) bool { return env["HERDR_ENV"] == "1" }
 
 // CallerPaneHandle returns the caller's herdr pane handle, if set.
-func CallerPaneHandle(env shared.PlexerEnv) *string {
+func CallerPaneHandle(env shared.PlexerEnv) orchd.Optional[string] {
 	pane, ok := env["HERDR_PANE_ID"]
-	if !ok {
-		return nil
-	}
-	return &pane
+	return orchd.Maybe(pane, ok)
 }
 
 // InsideHerdr reports whether env marks the caller as inside herdr.
 func InsideHerdr(env shared.PlexerEnv) bool {
-	return HerdrEnvironmentPresent(env) || CallerPaneHandle(env) != nil
+	return HerdrEnvironmentPresent(env) || CallerPaneHandle(env).Set
 }
 
 // DetectHerdr reports the herdr containing the caller, if any.

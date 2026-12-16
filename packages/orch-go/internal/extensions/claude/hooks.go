@@ -93,20 +93,16 @@ func firstSet(raw *Record, keys ...string) Value {
 func firstText(raw *Record, keys ...string) types.Null[string] {
 	switch value := firstSet(raw, keys...).(type) {
 	case textValue:
-		if text := text.TextString(string(value)); text != nil {
-			return types.Null[string]{Set: true, Value: *text}
+		if text := text.TextString(string(value)); text.Set {
+			return types.Null[string]{Set: true, Value: text.Value}
 		}
 	case nullValue, boolValue, numberValue, listValue, *Record, nil:
 	}
 	return types.Null[string]{}
 }
 
-func textPointer(value types.Null[string]) *string {
-	if !value.Set {
-		return nil
-	}
-	text := value.Value
-	return &text
+func textOptional(value types.Null[string]) orchd.Optional[string] {
+	return orchd.Maybe(value.Value, value.Set)
 }
 
 // modelOf is the model a payload names, as provider and id, or nil when it names none. A model given as a
@@ -114,8 +110,8 @@ func textPointer(value types.Null[string]) *string {
 func modelOf(raw *Record) *orchd.ModelRef {
 	switch model := firstSet(raw, "model", "model_id", "modelId").(type) {
 	case textValue:
-		if id := text.TextString(string(model)); id != nil {
-			return &orchd.ModelRef{Provider: "anthropic", Id: *id}
+		if id := text.TextString(string(model)); id.Set {
+			return &orchd.ModelRef{Provider: "anthropic", Id: id.Value}
 		}
 	case *Record:
 		id, ok := model.Text("id")
@@ -194,19 +190,6 @@ func RunHook(ctx context.Context, reg *settings.Registry, args []string, stdin i
 	return h.ReportEvent(cliEvent)
 }
 
-// readTranscript reads a Claude transcript file to raw JSONL, or nil when there is no path or the file cannot be read.
-func readTranscript(transcriptPath *string) *string {
-	if transcriptPath == nil || *transcriptPath == "" {
-		return nil
-	}
-	data, err := os.ReadFile(*transcriptPath)
-	if err != nil {
-		return nil
-	}
-	transcript := string(data)
-	return &transcript
-}
-
 // readJsonStdin reads the hook payload Claude sends on stdin as a JSON object. Input that is no object, or no
 // readable JSON, gives an empty payload.
 func readJsonStdin(stdin io.Reader) hookPayload {
@@ -261,18 +244,18 @@ func readOnlyLaunchEnv() map[string]string {
 	return env
 }
 
-// reportText is a text field shortened to the report text cap, or nil when the field is absent or blank.
-func (h *hook) reportText(value *string) *string {
-	if value == nil {
-		return nil
+// reportText is a text field shortened to the report text cap, or absent when the field is absent or blank.
+func (h *hook) reportText(value orchd.Optional[string]) orchd.Optional[string] {
+	if !value.Set {
+		return orchd.Optional[string]{}
 	}
-	return text.TruncateStringOptional(*value, int(h.settings.Daemon.ReportTextChars))
+	return text.TruncateStringOptional(value.Value, int(h.settings.Daemon.ReportTextChars))
 }
 
 // lastTextPatch sets the last text to a field shortened to the report text cap, and resets it when the field is
 // absent or blank.
-func (h *hook) lastTextPatch(value *string) orchd.Patch[string] {
-	return orchd.PatchSetOrReset(h.reportText(value))
+func (h *hook) lastTextPatch(value orchd.Optional[string]) orchd.Patch[string] {
+	return h.reportText(value).PatchOrReset()
 }
 
 // usagePatches are a session's token totals and model calls as report fields, or fields that leave both as they are.
@@ -286,8 +269,8 @@ func usagePatches(usage *transcriptUsageTotals) (orchd.Patch[orchd.ReportedToken
 // sessionStatus is a status patch that carries the session's references.
 func (h *hook) sessionStatus() orchd.StatusPatch {
 	return orchd.StatusPatch{
-		SessionPath: orchd.PatchSetOrKeep(textPointer(h.input.transcriptPath)),
-		SessionId:   orchd.PatchSetOrKeep(textPointer(h.input.sessionID)),
+		SessionPath: textOptional(h.input.transcriptPath).PatchOrKeep(),
+		SessionId:   textOptional(h.input.sessionID).PatchOrKeep(),
 		Project:     orchd.PatchSet(h.project),
 	}
 }
@@ -342,7 +325,7 @@ func (h *hook) ReportStart() error {
 	status := h.sessionStatus()
 	if h.input.source != "compact" {
 		idle := orchd.AgentStateIdle
-		status.State = &idle
+		status.State = idle
 		status.FinishedAt = orchd.PatchReset[float64]()
 		status.BlockedMessage = orchd.PatchReset[string]()
 	}
@@ -375,7 +358,7 @@ func (h *hook) ReportNotification() error {
 	}
 	asking := orchd.AgentStateAsking
 	status := h.sessionStatus()
-	status.State = &asking
+	status.State = asking
 	status.BlockedMessage = orchd.PatchSet(blocked)
 	return h.reportStatus(status)
 }
@@ -383,23 +366,23 @@ func (h *hook) ReportNotification() error {
 // ReportStop reports how a turn ended. A turn that ends on a question waits for its answer, and work in flight
 // wakes the session later, so neither ends the run. Every other turn end settles the run.
 func (h *hook) ReportStop() error {
-	transcript := readTranscript(textPointer(h.input.transcriptPath))
+	transcript := shared.FileText(textOptional(h.input.transcriptPath))
 	usage := TranscriptUsage(transcript)
-	final := textPointer(h.input.lastAssistant)
-	if final == nil {
+	final := textOptional(h.input.lastAssistant)
+	if !final.Set {
 		final = shared.LastAssistantFromJsonl(transcript)
 	}
-	var question *string
-	if final != nil {
-		question = shared.TrailingQuestion(*final)
+	var question orchd.Optional[string]
+	if final.Set {
+		question = shared.TrailingQuestion(final.Value)
 	}
 	switch {
-	case final != nil && question != nil:
-		return h.ReportQuestion(*question, *final, usage)
+	case final.Set && question.Set:
+		return h.ReportQuestion(question.Value, final.Value, usage)
 	case StopWakesLater(h.input):
 		working := orchd.AgentStateWorking
 		status := h.sessionStatus()
-		status.State = &working
+		status.State = working
 		status.LastText = h.lastTextPatch(final)
 		status.Tokens, status.Turns = usagePatches(usage)
 		return h.reportStatus(status)
@@ -424,19 +407,19 @@ func (h *hook) ReportQuestion(question, reply string, usage *transcriptUsageTota
 	}
 	asking := orchd.AgentStateAsking
 	status := h.sessionStatus()
-	status.State = &asking
+	status.State = asking
 	status.BlockedMessage = orchd.PatchSet(asked)
-	status.LastText = orchd.PatchSetOrKeep(h.reportText(&reply))
+	status.LastText = h.reportText(orchd.Some(reply)).PatchOrKeep()
 	status.Tokens, status.Turns = usagePatches(usage)
 	return h.reportStatus(status)
 }
 
 // ReportDone settles the run as done, with its final text as the result when there is one.
-func (h *hook) ReportDone(reply *string, usage *transcriptUsageTotals) error {
+func (h *hook) ReportDone(reply orchd.Optional[string], usage *transcriptUsageTotals) error {
 	finishedAt := types.Millis(h.now())
 	done := orchd.AgentStateDone
 	status := h.sessionStatus()
-	status.State = &done
+	status.State = done
 	status.FinishedAt = orchd.PatchSet(finishedAt)
 	status.BlockedMessage = orchd.PatchReset[string]()
 	status.LastText = h.lastTextPatch(reply)
@@ -444,12 +427,12 @@ func (h *hook) ReportDone(reply *string, usage *transcriptUsageTotals) error {
 	if err := h.reportStatus(status); err != nil {
 		return err
 	}
-	if reply == nil {
+	if !reply.Set {
 		return nil
 	}
 	result := orchd.ResultReport{
-		Text:        *reply,
-		SessionPath: orchd.PatchSetOrReset(textPointer(h.input.transcriptPath)),
+		Text:        reply.Value,
+		SessionPath: textOptional(h.input.transcriptPath).PatchOrReset(),
 		FinishedAt:  finishedAt,
 	}
 	result.Tokens, result.Turns = usagePatches(usage)
@@ -471,9 +454,9 @@ func (h *hook) ReportStopFailure() error {
 	}
 	failed := orchd.AgentStateError
 	status := h.sessionStatus()
-	status.State = &failed
+	status.State = failed
 	status.LastError = orchd.PatchSet(reason)
-	status.LastText = h.lastTextPatch(textPointer(h.input.lastAssistant))
+	status.LastText = h.lastTextPatch(textOptional(h.input.lastAssistant))
 	status.FinishedAt = orchd.PatchSet(types.Millis(h.now()))
 	return h.reportStatus(status)
 }

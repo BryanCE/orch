@@ -12,6 +12,7 @@ import (
 	"time"
 
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -104,7 +105,7 @@ func TestStarvedDaemonRefusal(t *testing.T) {
 
 func TestLastDaemonEvent(t *testing.T) {
 	directory := types.OrchDir(t.TempDir())
-	if lastDaemonEvent(directory) != nil {
+	if lastDaemonEvent(directory).Set {
 		t.Fatal("a missing log named an event")
 	}
 	lines := []string{
@@ -119,13 +120,13 @@ func TestLastDaemonEvent(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := lastDaemonEvent(directory)
-	if got == nil || *got != "daemon.crashed: boom bang" {
+	if got != orchd.Some("daemon.crashed: boom bang") {
 		t.Fatalf("LastDaemonEvent = %v", got)
 	}
 	if err := os.WriteFile(orchlog.LogFile(directory), []byte("  \n\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if lastDaemonEvent(directory) != nil {
+	if lastDaemonEvent(directory).Set {
 		t.Fatal("an all-blank log named an event")
 	}
 }
@@ -215,14 +216,14 @@ func TestTranslateDaemonError(t *testing.T) {
 		t.Fatal(err)
 	}
 	source := settings.FileSettingsManager(reg, directory)
-	absent := newDaemonAbsentError(directory, nil)
+	absent := newDaemonAbsentError(directory, orchd.Optional[string]{})
 	got := TranslateDaemonError(source, getenv, directory, absent)
 	want := "orch daemon unavailable; run 'orch daemon start': " + absent.Error()
 	if got == nil || got.Error() != want {
 		t.Fatalf("absent = %v, want %q", got, want)
 	}
 	event := "daemon.crashed"
-	started := newDaemonAbsentError(directory, &event)
+	started := newDaemonAbsentError(directory, orchd.Some(event))
 	got = TranslateDaemonError(source, getenv, directory, started)
 	want = "orch daemon unavailable; orchd did not start: " + started.Error()
 	if got == nil || got.Error() != want {
@@ -247,7 +248,7 @@ func TestRpcRegisterSessionReportsAnEntrypointThatCannotStart(t *testing.T) {
 	}
 	source := settings.FileSettingsManager(reg, directory)
 	var out bytes.Buffer
-	_, err = RpcRegisterSession(context.Background(), source, getenv, directory, logtest.NewRecorder(), 100, nil, &out)
+	_, err = RpcRegisterSession(context.Background(), source, getenv, directory, logtest.NewRecorder(), 100, "", &out)
 	if err == nil {
 		t.Fatal("RpcRegisterSession registered with no daemon")
 	}

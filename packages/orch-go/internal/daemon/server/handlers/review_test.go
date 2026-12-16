@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/servertest"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
@@ -26,7 +27,7 @@ func TestReviewTarget(t *testing.T) {
 func TestActOnWorktreeHereWithoutAWorktree(t *testing.T) {
 	ctx, state := servertest.IdleState(t, t.TempDir())
 	db := state.Store.Get()
-	leaseTestAgent(t, ctx, db, "agent-a", nil)
+	leaseTestAgent(t, ctx, db, "agent-a", orchd.Optional[string]{})
 	here := types.HereAgent{ID: "agent-a", Host: "host-a"}
 	_, err := actOnWorktreeHere(ctx, db, types.WorktreeConfig{}, here, "review", run.Exec)
 	expectError(t, err, "agent-a has no worktree on this host")
@@ -35,7 +36,7 @@ func TestActOnWorktreeHereWithoutAWorktree(t *testing.T) {
 func TestRemoveEmptyWorktreeHereWithoutAWorktree(t *testing.T) {
 	ctx, state := servertest.IdleState(t, t.TempDir())
 	db := state.Store.Get()
-	leaseTestAgent(t, ctx, db, "agent-a", nil)
+	leaseTestAgent(t, ctx, db, "agent-a", orchd.Optional[string]{})
 	got, err := removeEmptyWorktreeHere(ctx, db, types.WorktreeConfig{}, types.HereAgent{ID: "agent-a", Host: "host-a"}, run.Exec)
 	if err != nil || got != "none" {
 		t.Fatalf("RemoveEmptyWorktreeHere = %q, %v", got, err)

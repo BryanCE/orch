@@ -3,6 +3,7 @@ package shared
 import (
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -23,7 +24,7 @@ func TestPrerequisites(t *testing.T) {
 	if got := RepickCommand("pi"); got != "orch settings models --harness=pi" {
 		t.Fatal(got)
 	}
-	if got := SignedOutFix("pi", nil); got != "finish setting up your pi install, then run: orch settings models --harness=pi" {
+	if got := SignedOutFix("pi", orchd.Optional[string]{}); got != "finish setting up your pi install, then run: orch settings models --harness=pi" {
 		t.Fatal(got)
 	}
 	bunPrerequisite, ok := Prerequisite("bun")

@@ -17,7 +17,7 @@ func TestMachineParity(t *testing.T) {
 	ctx, state := servertest.IdleState(t, dir)
 	handlers := MachineHandlers(state, launch.HostFacts{Os: orchd.HostOsLinux})
 	peer := orchd.HostId("host-a")
-	request := types.RpcRequestContext{Peer: &peer}
+	request := types.RpcRequestContext{Peer: orchd.Some(peer)}
 	for _, call := range calls {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {

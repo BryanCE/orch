@@ -18,12 +18,12 @@ const writeTestBase = `{"schemaVersion":1,"runtime":"node","enabled":{"adapters"
 type writeTestManager struct {
 	file  string
 	scope types.SettingsScope
-	text  *string
+	text  orchd.Optional[string]
 }
 
 func newWriteTestManager() *writeTestManager {
 	text := writeTestBase
-	return &writeTestManager{file: "/tmp/settings.json", scope: types.GlobalSettingsScope{}, text: &text}
+	return &writeTestManager{file: "/tmp/settings.json", scope: types.GlobalSettingsScope{}, text: orchd.Some(text)}
 }
 
 // objectOf reads a JSON value as an object, or fails the test.
@@ -43,28 +43,28 @@ func (m *writeTestManager) Current() (types.OrchSettings, error) {
 }
 func (m *writeTestManager) CurrentOrNull() (*types.OrchSettings, error) { return nil, nil }
 func (m *writeTestManager) Effective() types.TunedSettings              { return types.TunedSettings{} }
-func (m *writeTestManager) Text() (*string, error) { return m.text, nil }
+func (m *writeTestManager) Text() (orchd.Optional[string], error)       { return m.text, nil }
 func (m *writeTestManager) Timeouts() (types.OrchSettingsTimeouts, error) {
 	return types.OrchSettingsTimeouts{}, nil
 }
 func (m *writeTestManager) Reload() (*types.OrchSettings, error) { return nil, nil }
-func (m *writeTestManager) Update(_ context.Context, mutate func(current *string) (string, error)) error {
+func (m *writeTestManager) Update(_ context.Context, mutate func(current orchd.Optional[string]) (string, error)) error {
 	written, err := mutate(m.text)
 	if err != nil {
 		return err
 	}
-	m.text = &written
+	m.text = orchd.Some(written)
 	return nil
 }
 
 // written decodes the text the manager holds.
 func (m *writeTestManager) written(t *testing.T) map[string]any {
 	t.Helper()
-	if m.text == nil {
+	if !m.text.Set {
 		t.Fatal("nothing was written")
 	}
 	var root map[string]any
-	if err := json.Unmarshal([]byte(*m.text), &root); err != nil {
+	if err := json.Unmarshal([]byte(m.text.Value), &root); err != nil {
 		t.Fatalf("written text is not JSON: %v", err)
 	}
 	return root
@@ -147,7 +147,7 @@ func TestWriteSettingsDefaultOutsideEnabledIsRefused(t *testing.T) {
 	if err == nil {
 		t.Fatal("a default outside the enabled adapters was written")
 	}
-	if *manager.text != writeTestBase {
+	if manager.text.Value != writeTestBase {
 		t.Fatal("a refused write changed the text")
 	}
 }
@@ -171,7 +171,7 @@ func TestWriteSettingsThinking(t *testing.T) {
 	byHarness := make(map[types.AdapterId]*types.ThinkingLevel)
 	byHarness[orchd.Claude] = &level
 	byHarness[orchd.Pi] = &level
-	update := thinkingUpdate{Thinking: &level, ByHarness: byHarness}
+	update := thinkingUpdate{Thinking: orchd.Some(level), ByHarness: byHarness}
 	if err := writeSettingsThinking(testRegistry(t), context.Background(), manager, update); err != nil {
 		t.Fatal(err)
 	}
@@ -197,7 +197,7 @@ func TestWriteSettingsThinking(t *testing.T) {
 func TestWriteSettingsSkills(t *testing.T) {
 	manager := newWriteTestManager()
 	store := "/tmp/skills"
-	if err := WriteSettingsSkills(testRegistry(t), context.Background(), manager, SkillsUpdate{Install: true, Store: &store, Link: []string{"claude"}}); err != nil {
+	if err := WriteSettingsSkills(testRegistry(t), context.Background(), manager, SkillsUpdate{Install: true, Store: orchd.Some(store), Link: []string{"claude"}}); err != nil {
 		t.Fatal(err)
 	}
 	skills := objectOf(t, manager.written(t)["skills"])
@@ -273,7 +273,7 @@ func TestApplySettingsRepairs(t *testing.T) {
 	if err := ApplySettingsRepairs(testRegistry(t), context.Background(), manager, nil); err != nil {
 		t.Fatal(err)
 	}
-	if *manager.text != writeTestBase {
+	if manager.text.Value != writeTestBase {
 		t.Fatal("no repairs rewrote the file")
 	}
 	set := `7`
@@ -281,8 +281,8 @@ func TestApplySettingsRepairs(t *testing.T) {
 	from := "queue.max_retries"
 	to := "queue.dispatch_concurrency"
 	repairs := []types.SettingsRepair{
-		{Kind: types.SettingsRepairSet, Path: &path, Value: json.RawMessage(set)},
-		{Kind: types.SettingsRepairRename, From: &from, To: &to},
+		{Kind: types.SettingsRepairSet, Path: orchd.Some(path), Value: json.RawMessage(set)},
+		{Kind: types.SettingsRepairRename, From: orchd.Some(from), To: orchd.Some(to)},
 	}
 	if err := ApplySettingsRepairs(testRegistry(t), context.Background(), manager, repairs); err != nil {
 		t.Fatal(err)
@@ -294,7 +294,7 @@ func TestApplySettingsRepairs(t *testing.T) {
 	if _, present := queue["max_retries"]; present {
 		t.Fatal("a renamed key stayed at its old name")
 	}
-	drop := []types.SettingsRepair{{Kind: types.SettingsRepairDrop, Path: &to}}
+	drop := []types.SettingsRepair{{Kind: types.SettingsRepairDrop, Path: orchd.Some(to)}}
 	if err := ApplySettingsRepairs(testRegistry(t), context.Background(), manager, drop); err != nil {
 		t.Fatal(err)
 	}
@@ -307,7 +307,7 @@ func TestApplySettingsRepairsRenameOntoValue(t *testing.T) {
 	manager := newWriteTestManager()
 	from := "runtime"
 	to := "enabled"
-	err := ApplySettingsRepairs(testRegistry(t), context.Background(), manager, []types.SettingsRepair{{Kind: types.SettingsRepairRename, From: &from, To: &to}})
+	err := ApplySettingsRepairs(testRegistry(t), context.Background(), manager, []types.SettingsRepair{{Kind: types.SettingsRepairRename, From: orchd.Some(from), To: orchd.Some(to)}})
 	if err == nil || err.Error() != `cannot rename "runtime" to "enabled": destination already holds a value` {
 		t.Fatalf("error = %v", err)
 	}
@@ -386,13 +386,13 @@ func TestWriteEmptyListToLocalFileKeepsKey(t *testing.T) {
 
 func TestUpdateTextTurnsAbortIntoError(t *testing.T) {
 	manager := newWriteTestManager()
-	err := manager.Update(context.Background(), func(*string) (string, error) {
+	err := manager.Update(context.Background(), func(orchd.Optional[string]) (string, error) {
 		return "", context.Canceled
 	})
 	if err != context.Canceled {
 		t.Fatalf("error = %v", err)
 	}
-	if *manager.text != writeTestBase {
+	if manager.text.Value != writeTestBase {
 		t.Fatal("an aborted write changed the text")
 	}
 }

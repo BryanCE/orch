@@ -54,7 +54,7 @@ func ServeHostLink(ctx context.Context, input io.Reader, output io.Writer, optio
 	if err != nil {
 		return err
 	}
-	if _, err := io.WriteString(conn, wire.EncodeRequest(0, "peer-hello", params, nil)); err != nil {
+	if _, err := io.WriteString(conn, wire.EncodeRequest(0, "peer-hello", params, orchd.Optional[string]{})); err != nil {
 		return err
 	}
 

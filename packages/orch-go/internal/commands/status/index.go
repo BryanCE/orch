@@ -48,7 +48,7 @@ func fleetCapacityOf(capacity wire.CapacityResult) policy.FleetCapacity {
 }
 
 // capacityLine is the capacity line, from orchd's held capacity.
-func capacityLine(ctx context.Context, services types.Services, orchID *string, settings types.OrchSettings) (capacityOutput, error) {
+func capacityLine(ctx context.Context, services types.Services, orchID orchd.Optional[string], settings types.OrchSettings) (capacityOutput, error) {
 	capacity, err := commands.ReadRpc(ctx, commands.DaemonClientOf(services), wire.CapacityCall(wire.CapacityParams{}), nil)
 	if err != nil {
 		return capacityOutput{}, err
@@ -62,19 +62,19 @@ func capacityLine(ctx context.Context, services types.Services, orchID *string, 
 	}, nil
 }
 
-func resolveCaller(ctx context.Context, services types.Services) (CallerScope, commands.CallerSelf, *string, error) {
+func resolveCaller(ctx context.Context, services types.Services) (CallerScope, commands.CallerSelf, orchd.Optional[string], error) {
 	client.EnsureDaemonOrWarn(ctx, services.Settings, os.Getenv, services.OrchDir, services.Logger, commands.Stdout)
 	if err := commands.RegisterCaller(ctx, commands.DaemonClientOf(services)); err != nil {
-		return CallerScope{}, commands.CallerSelf{}, nil, err
+		return CallerScope{}, commands.CallerSelf{}, orchd.Optional[string]{}, err
 	}
 	self, err := commands.WhoAmI(ctx, commands.DaemonClientOf(services))
 	if err != nil {
-		return CallerScope{}, commands.CallerSelf{}, nil, err
+		return CallerScope{}, commands.CallerSelf{}, orchd.Optional[string]{}, err
 	}
-	return callerScopeOf(self), self, self.Id, nil
+	return callerScopeOf(self), self, orchd.OfPointer(self.Id), nil
 }
 
-func writeCapacityStatus(ctx context.Context, services types.Services, options statusOptions, orchID *string) error {
+func writeCapacityStatus(ctx context.Context, services types.Services, options statusOptions, orchID orchd.Optional[string]) error {
 	settings, err := services.Settings.CurrentOrNull()
 	if err != nil {
 		return err
@@ -98,7 +98,7 @@ func writeCapacityStatus(ctx context.Context, services types.Services, options s
 	return writeStdout(output.Line + "\n")
 }
 
-func writeStatusRows(ctx context.Context, services types.Services, options statusOptions, caller CallerScope, orchID *string) error {
+func writeStatusRows(ctx context.Context, services types.Services, options statusOptions, caller CallerScope, orchID orchd.Optional[string]) error {
 	agent, err := resolveStatusAgent(ctx, commands.DaemonClientOf(services), options)
 	if err != nil {
 		return err
@@ -157,8 +157,8 @@ func columnNames(columns map[string]struct{}) []string {
 	return result
 }
 
-func shouldShowNoRows(options statusOptions, rows []statusRow, callerID *string) bool {
-	return (options.Agent == nil && !options.All && !OwnsLiveWorker(rows, callerID)) || len(rows) == 0
+func shouldShowNoRows(options statusOptions, rows []statusRow, callerID orchd.Optional[string]) bool {
+	return (!options.Agent.Set && !options.All && !OwnsLiveWorker(rows, callerID)) || len(rows) == 0
 }
 
 // cmdStatus prints the fleet's status, or its capacity.

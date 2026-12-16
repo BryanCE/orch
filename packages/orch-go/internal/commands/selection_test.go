@@ -1,6 +1,8 @@
 package commands
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
@@ -47,7 +49,7 @@ func TestSelectionParity(t *testing.T) {
 		case "agentAdapter":
 			flags := parity.Arg[types.AgentFlags](t, call, 0)
 			settings := defaultAdapterSettings(parity.Arg[*string](t, call, 1))
-			recorded := parity.Arg[*string](t, call, 2)
+			recorded := parity.Arg[orchd.Optional[string]](t, call, 2)
 			adapter, err := AgentAdapter(flags, settings, recorded)
 			if err != nil {
 				parity.Same(t, call, err)

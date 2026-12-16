@@ -10,6 +10,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
 	"github.com/BryanCE/orch/packages/orch-go/internal/control/dispatch"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/retry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared/session"
@@ -116,12 +117,8 @@ func (source foregroundSource) Foreground() types.ForegroundRole[types.BackendHa
 
 // shellForeground is what runs in a pane now, as the shell-prompt ruling reads it.
 func shellForeground(foreground types.ForegroundProcesses) shared.ForegroundProcesses {
-	toInt := func(pid *int64) *int {
-		if pid == nil {
-			return nil
-		}
-		value := int(*pid)
-		return &value
+	toInt := func(pid orchd.Optional[int64]) orchd.Optional[int] {
+		return orchd.Maybe(int(pid.Value), pid.Set)
 	}
 	return shared.ForegroundProcesses{ShellPID: toInt(foreground.ShellPID), ForegroundPID: toInt(foreground.ForegroundPID), Processes: foreground.Processes}
 }

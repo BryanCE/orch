@@ -49,7 +49,7 @@ func parseBooleanSetting(input string) settingValueResult {
 
 // NumberNoun names what a number setting takes, as words: "an integer" or "a number".
 func NumberNoun(kind types.SettingKind) string {
-	if kind.Whole != nil && *kind.Whole {
+	if kind.Whole.Set && kind.Whole.Value {
 		return "an integer"
 	}
 	return "a number"
@@ -59,28 +59,28 @@ func NumberNoun(kind types.SettingKind) string {
 // a whole number when the kind is whole, and within the kind's minimum and maximum.
 func ParseNumberSetting(kind types.SettingKind, input string) settingValueResult {
 	noun := NumberNoun(kind)
-	if kind.None != nil && *kind.None && input == "none" {
+	if kind.None.Set && kind.None.Value && input == "none" {
 		return accepted(types.UnsetValue{})
 	}
 	pattern := decimalPattern
-	if kind.Whole != nil && *kind.Whole {
+	if kind.Whole.Set && kind.Whole.Value {
 		pattern = wholePattern
 	}
 	if !pattern.MatchString(input) {
-		if kind.None != nil && *kind.None {
+		if kind.None.Set && kind.None.Value {
 			return rejected("expected " + noun + " or none")
 		}
 		return rejected("expected " + noun)
 	}
 	value, _ := strconv.ParseFloat(input, 64)
-	if kind.Whole != nil && *kind.Whole && !js.IsSafeInteger(value) {
+	if kind.Whole.Set && kind.Whole.Value && !js.IsSafeInteger(value) {
 		return rejected("expected a safe integer")
 	}
-	if kind.Min != nil && value < *kind.Min {
-		return rejected("expected " + noun + " >= " + js.Number(*kind.Min))
+	if kind.Min.Set && value < kind.Min.Value {
+		return rejected("expected " + noun + " >= " + js.Number(kind.Min.Value))
 	}
-	if kind.Max != nil && value > *kind.Max {
-		return rejected("expected " + noun + " <= " + js.Number(*kind.Max))
+	if kind.Max.Set && value > kind.Max.Value {
+		return rejected("expected " + noun + " <= " + js.Number(kind.Max.Value))
 	}
 	return accepted(types.NumberValue(value))
 }

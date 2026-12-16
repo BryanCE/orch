@@ -1,7 +1,11 @@
 // Package buildstamp provides the packaged build's commit stamp.
 package buildstamp
 
-import "regexp"
+import (
+	"regexp"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+)
 
 // buildCommitSlot is the text the build replaces in the bundle.
 const buildCommitSlot = "@ORCH_BUILD_COMMIT@"
@@ -17,10 +21,9 @@ var PackageName string
 var PackageVersion string
 
 // BuildCommit returns the commit this build was made from; nil when orch runs from source or the build had none.
-func BuildCommit() *string {
+func BuildCommit() orchd.Optional[string] {
 	if !commitPattern.MatchString(buildCommitSlot) {
-		return nil
+		return orchd.Optional[string]{}
 	}
-	value := buildCommitSlot
-	return &value
+	return orchd.Some(buildCommitSlot)
 }

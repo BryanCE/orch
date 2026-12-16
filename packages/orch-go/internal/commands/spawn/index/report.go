@@ -197,20 +197,20 @@ func dispatchSpawnPrompts(ctx context.Context, services types.DaemonClient, self
 	dispatches := []dispatchRecord{}
 	maySpawn := placement.MaySpawnBelow(self.Depth, settingsFile.Fleet.MaxDepth)
 	for _, agent := range created {
-		var prompt *string
+		var prompt orchd.Optional[string]
 		for _, plan := range request.Params.Agents {
 			if plan.Name == agent.Name {
 				prompt = plan.Prompt
 				break
 			}
 		}
-		if prompt == nil {
+		if !prompt.Set {
 			continue
 		}
 		cwd := agent.Cwd
 		repliable := self.Id != nil
-		workerContext := orchd.WorkerCallerContext{MaySpawn: maySpawn, Cwd: &cwd, WorktreeBranch: agent.Branch, SpawnerRepliable: &repliable}
-		dispatched, err := control.DispatchToAgent(ctx, services, logger, agent.Key, *prompt, types.DispatchToAgentOptions{Harness: agent.Harness, Context: &workerContext})
+		workerContext := orchd.WorkerCallerContext{MaySpawn: maySpawn, Cwd: cwd, WorktreeBranch: agent.Branch.Value, SpawnerRepliable: &repliable}
+		dispatched, err := control.DispatchToAgent(ctx, services, logger, agent.Key, prompt.Value, types.DispatchToAgentOptions{Harness: agent.Harness, Context: &workerContext})
 		if err != nil {
 			message := err.Error()
 			spawnLogger(logger, agent.Key).Error("spawn.dispatch-failed", orchlog.Text("name", agent.Name), orchlog.Text("error", message))
@@ -228,7 +228,7 @@ func dispatchSpawnPrompts(ctx context.Context, services types.DaemonClient, self
 }
 
 func createdAgent(agent spawnedAgent) orchd.SpawnCreatedAgent {
-	return orchd.SpawnCreatedAgent{Key: agent.Key, Handle: agent.Handle, Name: agent.Name, Cwd: agent.Cwd, Branch: agent.Branch}
+	return orchd.SpawnCreatedAgent{Key: agent.Key, Handle: agent.Handle, Name: agent.Name, Cwd: agent.Cwd, Branch: agent.Branch.Pointer()}
 }
 
 func createdAgents(agents []spawnedAgent) []orchd.SpawnCreatedAgent {
@@ -240,7 +240,7 @@ func createdAgents(agents []spawnedAgent) []orchd.SpawnCreatedAgent {
 }
 
 // pinTargets are the agents orchd launched, as the model pin names them, each waiting on the harness's start-up signal.
-func pinTargets(agents []spawnedAgent, startup *orchd.StartupSignal) []spawn.ModelPin {
+func pinTargets(agents []spawnedAgent, startup orchd.Optional[orchd.StartupSignal]) []spawn.ModelPin {
 	targets := make([]spawn.ModelPin, len(agents))
 	for i, agent := range agents {
 		targets[i] = spawn.ModelPin{Key: agent.Key, Handle: agent.Handle, Name: agent.Name, Model: agent.Model, Thinking: types.ThinkingLevel(agent.Thinking), Startup: startup}
@@ -269,7 +269,7 @@ func reportSpawnResults(ctx context.Context, services types.DaemonClient, self c
 	pins := []spawn.ModelPin{}
 	for _, group := range pinnable {
 		warnUnregisteredAgents(logger, group.Agents, group.Up)
-		pins = append(pins, pinTargets(group.Up, group.Traits.Startup)...)
+		pins = append(pins, pinTargets(group.Up, orchd.OfPointer(group.Traits.Startup))...)
 	}
 	warnings := spawn.PinModels(ctx, services, logger, pins)
 	dispatches, err := dispatchSpawnPrompts(ctx, services, self, request, created)

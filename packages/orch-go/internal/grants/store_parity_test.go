@@ -40,7 +40,7 @@ func TestStoreGrantsParity(t *testing.T) {
 				action := parity.Arg[types.GrantAction](t, call, 0)
 				by := parity.Arg[string](t, call, 1)
 				reuse := parity.Arg[bool](t, call, 2)
-				request, err := guard.Request(ctx, action, &by, reuse)
+				request, err := guard.Request(ctx, action, orchd.Some(by), reuse)
 				if err != nil {
 					parity.SameResult(t, call, storeParityResult{}, err)
 					return
@@ -53,7 +53,7 @@ func TestStoreGrantsParity(t *testing.T) {
 			case "gate":
 				action := parity.Arg[types.GrantAction](t, call, 0)
 				by := parity.Arg[string](t, call, 1)
-				verdict, err := guard.Gate(ctx, action, &by)
+				verdict, err := guard.Gate(ctx, action, orchd.Some(by))
 				if err != nil {
 					parity.SameResult(t, call, storeParityResult{}, err)
 					return
@@ -66,7 +66,7 @@ func TestStoreGrantsParity(t *testing.T) {
 			case "spend":
 				action := parity.Arg[types.GrantAction](t, call, 0)
 				by := parity.Arg[string](t, call, 1)
-				spent, err := guard.Spend(ctx, action, &by)
+				spent, err := guard.Spend(ctx, action, orchd.Some(by))
 				if err != nil {
 					parity.SameResult(t, call, storeParityResult{}, err)
 					return

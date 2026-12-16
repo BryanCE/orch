@@ -22,7 +22,7 @@ func TestActivePaneHudParity(t *testing.T) {
 		case "activePaneHud":
 			hud := r.ActivePaneHud(context.Background(), nil, nil)
 			task := "fixture"
-			hud.StatusReporter(nil)(types.PaneStatusSnapshot{State: "working", Task: &task})
+			hud.StatusReporter(orchd.Optional[string]{})(types.PaneStatusSnapshot{State: "working", Task: task})
 			labels := <-hud.ReadLabels(func(orchd.PaneLabels) { t.Fatal("the inert hud read labels") })
 			parity.Same(t, call, struct {
 				Labels bool `json:"labels"`

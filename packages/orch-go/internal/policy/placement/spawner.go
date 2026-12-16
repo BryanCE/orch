@@ -12,7 +12,7 @@ func MaySpawnBelow(depth, maxDepth int64) bool { return depth+1 < maxDepth }
 type WorkerPlace struct {
 	Environment struct {
 		Cwd    string
-		Branch *string
+		Branch orchd.Optional[string]
 	}
 }
 
@@ -20,8 +20,10 @@ func WorkerHeaderContextOf(self orchd.SelfResult, settings types.OrchSettings, p
 	repliable := self.Id != nil
 	context := orchd.WorkerCallerContext{MaySpawn: MaySpawnBelow(self.Depth, settings.Fleet.MaxDepth), SpawnerRepliable: &repliable}
 	if place != nil {
-		context.Cwd = &place.Environment.Cwd
-		context.WorktreeBranch = place.Environment.Branch
+		context.Cwd = place.Environment.Cwd
+		if place.Environment.Branch.Set {
+			context.WorktreeBranch = place.Environment.Branch.Value
+		}
 	}
 	return context
 }
@@ -33,8 +35,8 @@ func AgentLaunchEnv(opts types.BackendSpawnOpts, extra map[string]*string) map[s
 	for _, name := range []string{orchd.LaunchEnv, "ORCH_ENVIRONMENT", "ORCH_DIR", "ORCH_PROJECT", "ORCH_SPACE", "ORCH_HARNESS"} {
 		candidates[name] = nil
 	}
-	if opts.Key != nil {
-		candidates[orchd.LaunchEnv] = opts.Key
+	if opts.Key.Set {
+		candidates[orchd.LaunchEnv] = stringPointer(opts.Key.Value)
 	}
 	candidates["ORCH_DIR"] = stringPointer(string(opts.OrchDir))
 	candidates["ORCH_PROJECT"] = stringPointer(opts.Project)

@@ -54,11 +54,11 @@ func promptCount(count int) string {
 func runPick(ctx context.Context, session *Session, picked string) error {
 	if picked == addChoice {
 		label := "entry text"
-		text, err := askValue(ctx, session, label, "", stringPointer("Never pass --model."), blankRefusal(label))
-		if err != nil || text == nil {
+		text, err := askValue(ctx, session, label, "", orchd.Some("Never pass --model."), blankRefusal(label))
+		if err != nil || !text.Set {
 			return err
 		}
-		entry := settings.PromptEntryFromText(*text)
+		entry := settings.PromptEntryFromText(text.Value)
 		if entry != nil {
 			change, err := promptAddChange(string(*entry))
 			if err != nil {
@@ -72,15 +72,15 @@ func runPick(ctx context.Context, session *Session, picked string) error {
 	}
 	if picked == nameFileChoice {
 		label := "file path (made if missing)"
-		file, err := askValue(ctx, session, label, "", stringPointer("~/notes/agent-rules.md"), blankRefusal(label))
-		if err != nil || file == nil {
+		file, err := askValue(ctx, session, label, "", orchd.Some("~/notes/agent-rules.md"), blankRefusal(label))
+		if err != nil || !file.Set {
 			return err
 		}
 		base, err := os.Getwd()
 		if err != nil {
 			return err
 		}
-		change, err := promptSetChange(*file, base)
+		change, err := promptSetChange(file.Value, base)
 		if err != nil {
 			return err
 		}

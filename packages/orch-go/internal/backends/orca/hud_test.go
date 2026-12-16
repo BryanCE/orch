@@ -16,7 +16,7 @@ func TestFrameFor(t *testing.T) {
 		snapshot types.PaneStatusSnapshot
 		want     string
 	}{
-		{name: "working task", snapshot: types.PaneStatusSnapshot{State: "working", Task: &task}, want: "\x1b]9999;{\"state\":\"working\",\"prompt\":\"look here\"}\x07"},
+		{name: "working task", snapshot: types.PaneStatusSnapshot{State: "working", Task: task}, want: "\x1b]9999;{\"state\":\"working\",\"prompt\":\"look here\"}\x07"},
 		{name: "asking maps to waiting", snapshot: types.PaneStatusSnapshot{State: "asking"}, want: "\x1b]9999;{\"state\":\"waiting\",\"prompt\":\"\"}\x07"},
 		{name: "idle maps to done", snapshot: types.PaneStatusSnapshot{State: "idle"}, want: "\x1b]9999;{\"state\":\"done\",\"prompt\":\"\"}\x07"},
 		{name: "unknown state", snapshot: types.PaneStatusSnapshot{State: "nope"}},
@@ -26,12 +26,12 @@ func TestFrameFor(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			got := frameFor(tc.snapshot)
 			if tc.want == "" {
-				if got != nil {
-					t.Fatalf("frameFor() = %q, want nil", *got)
+				if got.Set {
+					t.Fatalf("frameFor() = %q, want nil", got.Value)
 				}
 				return
 			}
-			if got == nil || *got != tc.want {
+			if got != orchd.Some(tc.want) {
 				t.Fatalf("frameFor() = %v, want %q", got, tc.want)
 			}
 		})
@@ -40,18 +40,18 @@ func TestFrameFor(t *testing.T) {
 
 func TestOrcaHudReporterNoMatchingPane(t *testing.T) {
 	writes := 0
-	hud := createOrcaHud(func(context.Context, string) (*int64, error) {
+	hud := createOrcaHud(func(context.Context, string) (orchd.Optional[int64], error) {
 		t.Fatal("ShellPIDOf called for a missing agent identity")
-		return nil, nil
-	}, func(int) *string {
+		return orchd.Optional[int64]{}, nil
+	}, func(int) orchd.Optional[string] {
 		t.Fatal("TTYOf called for a missing agent identity")
-		return nil
+		return orchd.Optional[string]{}
 	}, func(string, string) error {
 		writes++
 		return nil
 	})
 	pane := "pane-1"
-	reporter := hud.CreatePaneStatusReporter(context.Background(), nil, nil, &pane)
+	reporter := hud.CreatePaneStatusReporter(context.Background(), nil, nil, orchd.Some(pane))
 	reporter(types.PaneStatusSnapshot{State: "working"})
 	if writes != 0 {
 		t.Fatalf("reporter wrote %d frames, want zero", writes)
@@ -70,8 +70,8 @@ func TestOrcaHudNoNotificationAndNoLabels(t *testing.T) {
 
 func TestFrameUsesJSONEscaping(t *testing.T) {
 	task := "quote \" and \n line"
-	frame := frameFor(types.PaneStatusSnapshot{State: "working", Task: &task})
-	if frame == nil || !strings.Contains(*frame, `"prompt":"quote \" and \n line"`) {
+	frame := frameFor(types.PaneStatusSnapshot{State: "working", Task: task})
+	if !frame.Set || !strings.Contains(frame.Value, `"prompt":"quote \" and \n line"`) {
 		t.Fatalf("frameFor() did not JSON-escape prompt: %v", frame)
 	}
 }

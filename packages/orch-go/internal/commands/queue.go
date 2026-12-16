@@ -33,8 +33,8 @@ func RenderQueueTasks(tasks []types.TaskRec) {
 			state += " (stale)"
 		}
 		lane := "-"
-		if task.Opts.Lane != nil {
-			lane = string(*task.Opts.Lane)
+		if task.Opts.Lane != "" {
+			lane = string(task.Opts.Lane)
 		}
 		agent, failure := "-", ""
 		if len(task.Attempts) > 0 {
@@ -99,66 +99,63 @@ func orchAgent(ctx context.Context, services types.DaemonClient, target string) 
 // No flag returns no selection: the facade fills in the enqueuer's own pack, and saying so here would be a second place that decides the default.
 func scopeFromFlags(ctx context.Context, services types.DaemonClient, flags types.QueueScopeFlags) (types.TaskScopeSelection, error) {
 	chosen := 0
-	for _, value := range []*string{flags.Agent, flags.Pack, flags.Space} {
-		if value != nil {
+	for _, value := range []orchd.Optional[string]{flags.Agent, flags.Pack, flags.Space} {
+		if value.Set {
 			chosen++
 		}
 	}
 	if chosen > 1 {
 		return types.TaskScopeSelection{}, refusal.Die("Choose exactly one of --agent, --pack or --space")
 	}
-	if flags.Agent != nil {
-		agent, err := orchAgent(ctx, services, *flags.Agent)
+	if flags.Agent.Set {
+		agent, err := orchAgent(ctx, services, flags.Agent.Value)
 		if err != nil {
 			return types.TaskScopeSelection{}, err
 		}
-		return types.TaskScopeSelection{AgentId: &agent.Id}, nil
+		return types.TaskScopeSelection{AgentId: agent.Id}, nil
 	}
-	if flags.Pack != nil {
-		agent, err := orchAgent(ctx, services, *flags.Pack)
+	if flags.Pack.Set {
+		agent, err := orchAgent(ctx, services, flags.Pack.Value)
 		if err != nil {
 			return types.TaskScopeSelection{}, err
 		}
-		return types.TaskScopeSelection{PackId: &agent.RootAgentId}, nil
+		return types.TaskScopeSelection{PackId: agent.RootAgentId}, nil
 	}
-	if flags.Space != nil {
-		return types.TaskScopeSelection{SpaceId: flags.Space}, nil
+	if flags.Space.Set {
+		return types.TaskScopeSelection{SpaceId: flags.Space.Value}, nil
 	}
 	return types.TaskScopeSelection{}, nil
 }
 
 // scopeFlags are the scope flags orch queue add was given, present ones only.
 func scopeFlags(flags cli.ParsedFlags) types.QueueScopeFlags {
-	return types.QueueScopeFlags{Agent: flags.Value("--agent"), Pack: flags.Value("--pack"), Space: flags.Value("--space")}
+	return types.QueueScopeFlags{Agent: orchd.Maybe(flags.Value("--agent")), Pack: orchd.Maybe(flags.Value("--pack")), Space: orchd.Maybe(flags.Value("--space"))}
 }
 
 // takerOptions are the lane, harness and model an agent must have to take the task, present ones only.
 func takerOptions(flags cli.ParsedFlags) (types.TaskOptions, error) {
-	lane := flags.Value("--lane")
-	harness := flags.Value("--harness")
-	model := flags.Value("--model")
+	lane, laneGiven := flags.Value("--lane")
+	harness, harnessGiven := flags.Value("--harness")
+	model, _ := flags.Value("--model")
 	options := types.TaskOptions{}
-	if lane != nil {
-		parsed, ok := protocol.ParseLane(*lane)
+	if laneGiven {
+		parsed, ok := protocol.ParseLane(lane)
 		if !ok {
-			return options, refusal.Die(fmt.Sprintf("--lane %s is not a lane name; give non-blank text with no space at either end", orchjson.Text(*lane, false)))
+			return options, refusal.Die(fmt.Sprintf("--lane %s is not a lane name; give non-blank text with no space at either end", orchjson.Text(lane, false)))
 		}
-		value := string(parsed)
-		options.Lane = &value
+		options.Lane = string(parsed)
 	}
-	if harness != nil {
-		if !shared.IsAdapterId(*harness) {
+	if harnessGiven {
+		if !shared.IsAdapterId(harness) {
 			ids := make([]string, len(orchd.AdapterIdValues))
 			for i, id := range orchd.AdapterIdValues {
 				ids[i] = string(id)
 			}
-			return options, refusal.Die(fmt.Sprintf("--harness %s is not a harness; use one of %s", *harness, strings.Join(ids, ", ")))
+			return options, refusal.Die(fmt.Sprintf("--harness %s is not a harness; use one of %s", harness, strings.Join(ids, ", ")))
 		}
 		options.Harness = harness
 	}
-	if model != nil {
-		options.Model = model
-	}
+	options.Model = model
 	return options, nil
 }
 
@@ -282,11 +279,11 @@ func actOnTask(ctx context.Context, services types.DaemonClient, invocation cli.
 }
 
 func queueTakeOn(ctx context.Context, services types.DaemonClient, invocation cli.Invocation) error {
-	agent := invocation.Flags.Value("--agent")
+	agent, _ := invocation.Flags.Value("--agent")
 	return actOnTask(ctx, services, invocation, "Took on", func(id, callerID string) (types.TaskRec, error) {
 		taker := callerID
-		if agent != nil {
-			view, err := orchAgent(ctx, services, *agent)
+		if agent != "" {
+			view, err := orchAgent(ctx, services, agent)
 			if err != nil {
 				return types.TaskRec{}, err
 			}
@@ -330,18 +327,18 @@ func queueIntake(ctx context.Context, services types.DaemonClient, invocation cl
 	if space == "" && closing {
 		return usageError(invocation, "--close needs the <space> it closes")
 	}
-	agent := flags.Value("--agent")
+	agent, _ := flags.Value("--agent")
 	return withQueueCaller(ctx, services, func(callerID string) error {
 		params := wire.QueueIntakeParams{By: callerID, Close: closing}
-		if agent != nil {
-			view, err := orchAgent(ctx, services, *agent)
+		if agent != "" {
+			view, err := orchAgent(ctx, services, agent)
 			if err != nil {
 				return err
 			}
-			params.Agent = &view.Id
+			params.Agent = view.Id
 		}
 		if len(positional) == 1 {
-			params.Space = &space
+			params.Space = space
 		}
 		answer, err := CallDaemon(ctx, services, wire.QueueIntakeCall(params), types.WriteGovernance{}, nil)
 		if err != nil {

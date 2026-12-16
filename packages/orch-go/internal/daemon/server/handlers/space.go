@@ -42,7 +42,7 @@ func homePlexer(state *server.DaemonState) (string, spaceHomeRole, error) {
 	if err != nil {
 		return "", nil, err
 	}
-	backend, err := spawn.SelectBackend(state.Backends, nil, settings)
+	backend, err := spawn.SelectBackend(state.Backends, "", settings)
 	if err != nil {
 		return "", nil, err
 	}
@@ -119,7 +119,7 @@ func CreateSpace(ctx context.Context, state *server.DaemonState, params wire.Spa
 		Home:     home,
 		Cwd:      params.Cwd,
 		Label:    params.Name,
-		Actor:    params.Actor,
+		Actor:    orchd.NonEmpty(params.Actor),
 	})
 	if err != nil {
 		return wire.SpaceCreateResult{}, err

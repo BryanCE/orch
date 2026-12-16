@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -20,7 +21,7 @@ func TestModelCatalogueForgetParity(t *testing.T) {
 	}
 	defer func() { _ = database.Close() }()
 	binary := "fixture@1"
-	if err := database.WriteCatalogue(ctx, "fixture models", types.StoredCatalogue{Binary: &binary, At: 7, Stdout: "model-a\n"}); err != nil {
+	if err := database.WriteCatalogue(ctx, "fixture models", types.StoredCatalogue{Binary: orchd.Some(binary), At: 7, Stdout: "model-a\n"}); err != nil {
 		t.Fatal(err)
 	}
 	catalogue := CreateModelCatalogue(ctx, types.OrchDir(dir), CatalogueDependencies{Store: database})

@@ -21,27 +21,23 @@ func scoresFixture(t *testing.T, stop string) orchd.CouncilScoresResult {
 	return scores
 }
 
-func intPtr(value int64) *int64       { return &value }
-func floatPtr(value float64) *float64 { return &value }
-func textPtr(value string) *string    { return &value }
-
 func TestScoreCell(t *testing.T) {
 	if scoreCell(nil) != "-" {
 		t.Fatal("no review is a dash")
 	}
-	if scoreCell(&orchd.CouncilReview{Score: intPtr(8)}) != "8" {
+	if scoreCell(&orchd.CouncilReview{Score: orchd.Some(int64(8))}) != "8" {
 		t.Fatal("a score prints")
 	}
 	if scoreCell(&orchd.CouncilReview{}) != "running" {
 		t.Fatal("unscored and unfinished is running")
 	}
-	if scoreCell(&orchd.CouncilReview{ScoredAt: floatPtr(1)}) != "?" {
+	if scoreCell(&orchd.CouncilReview{ScoredAt: orchd.Some(float64(1))}) != "?" {
 		t.Fatal("scored with no score is a question mark")
 	}
 }
 
 func TestMeanCellAndTotalCost(t *testing.T) {
-	reviews := []orchd.CouncilReview{{Score: intPtr(7)}, {Score: intPtr(8)}, {}}
+	reviews := []orchd.CouncilReview{{Score: orchd.Some(int64(7))}, {Score: orchd.Some(int64(8))}, {}}
 	if meanCell(reviews) != "7.5" {
 		t.Fatalf("mean = %s", meanCell(reviews))
 	}
@@ -51,7 +47,7 @@ func TestMeanCellAndTotalCost(t *testing.T) {
 	if totalCost(nil) != totalCost([]orchd.CouncilReview{{}}) {
 		t.Fatal("no costs is one answer")
 	}
-	if totalCost([]orchd.CouncilReview{{Cost: floatPtr(1.5)}, {Cost: floatPtr(0.5)}}) == totalCost(nil) {
+	if totalCost([]orchd.CouncilReview{{Cost: orchd.Some(1.5)}, {Cost: orchd.Some(0.5)}}) == totalCost(nil) {
 		t.Fatal("costs add up")
 	}
 }
@@ -70,8 +66,8 @@ func TestRenderScoresNoRounds(t *testing.T) {
 func TestRenderScoresTable(t *testing.T) {
 	scores := scoresFixture(t, `{"stop":"rounds","rounds":3}`)
 	scores.Reviews = []orchd.CouncilReview{
-		{Member: "elk", Round: 1, Score: intPtr(8), Model: textPtr("opus")},
-		{Member: "fox", Round: 1, ScoredAt: floatPtr(1), Problem: textPtr("no score line")},
+		{Member: "elk", Round: 1, Score: orchd.Some(int64(8)), Model: orchd.Some("opus")},
+		{Member: "fox", Round: 1, ScoredAt: orchd.Some(float64(1)), Problem: orchd.Some("no score line")},
 		{Member: "elk", Round: 2},
 	}
 	closedAt := 5.0

@@ -68,7 +68,7 @@ func reportWaitTiming(pollMs int64) ReportTiming {
 // reportStatusParams is the report every case sends, as the TypeScript cases send it.
 func reportStatusParams() wire.ReportStatusParams {
 	idle := orchd.AgentStateIdle
-	return wire.ReportStatusParams{Key: caseKey, Status: orchd.StatusPatch{State: &idle}}
+	return wire.ReportStatusParams{Key: caseKey, Status: orchd.StatusPatch{State: idle}}
 }
 
 // reporterOf is the reporter the cases pass: the agent's key, and a caller with no launch or session.

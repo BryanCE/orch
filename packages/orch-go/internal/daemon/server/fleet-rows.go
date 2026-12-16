@@ -18,16 +18,10 @@ import (
 
 // provenance is where an agent came from: who spawned it, and the worktree, branch and directory it runs in.
 type provenance struct {
-	spawnedBy *string
-	worktree  *string
-	branch    *string
-	cwd       *string
-}
-
-// agentTuning is the model and thinking level an agent was launched on.
-type agentTuning = struct {
-	Model    *string `json:"model"`
-	Thinking *string `json:"thinking"`
+	spawnedBy orchd.Optional[string]
+	worktree  orchd.Optional[string]
+	branch    orchd.Optional[string]
+	cwd       orchd.Optional[string]
 }
 
 // leasePayloadFrom is the lease facts from the composed view, never from presence or ownership files.
@@ -53,12 +47,8 @@ func leasePayloadFrom(key string, facts shared.LeaseFacts) (types.LeaseStatusPay
 }
 
 // formatModel is the model as a `provider/model` spec carrying its thinking level.
-func formatModel(provider *string, model string, thinking *string) string {
-	prefix := ""
-	if provider != nil {
-		prefix = *provider
-	}
-	return policy.ModelSpec(prefix+"/"+model, thinking)
+func formatModel(provider string, model string, thinking string) string {
+	return policy.ModelSpec(provider+"/"+model, orchd.NonEmpty(thinking))
 }
 
 // presenceModelString is the model the agent reports it runs, or nil when it reports none.
@@ -66,30 +56,37 @@ func presenceModelString(pres *orchd.PresenceEntry) *string {
 	if pres == nil || pres.Status == nil || pres.Status.ModelId == nil || *pres.Status.ModelId == "" {
 		return nil
 	}
-	model := formatModel(pres.Status.ModelProvider, *pres.Status.ModelId, pres.Status.Thinking)
+	provider, thinking := "", ""
+	if pres.Status.ModelProvider != nil {
+		provider = *pres.Status.ModelProvider
+	}
+	if pres.Status.Thinking != nil {
+		thinking = *pres.Status.Thinking
+	}
+	model := formatModel(provider, *pres.Status.ModelId, thinking)
 	return &model
 }
 
 // sessionModelString is the model the agent's session shows, or nil when it shows none.
 func sessionModelString(sview *orchd.SessionView) *string {
-	if sview == nil || sview.Model == nil || *sview.Model == "" {
+	if sview == nil || sview.Model == "" {
 		return nil
 	}
-	model := formatModel(sview.Provider, *sview.Model, sview.Thinking)
+	model := formatModel(sview.Provider, sview.Model, sview.Thinking)
 	return &model
 }
 
 // deriveModelString is what the agent reports it runs, else what its session shows, else the model
 // orch launched it on.
-func deriveModelString(pres *orchd.PresenceEntry, sview *orchd.SessionView, adapter *types.AgentAdapter, launched *agentTuning) string {
+func deriveModelString(pres *orchd.PresenceEntry, sview *orchd.SessionView, adapter *types.AgentAdapter, launched *policy.AgentTuning) string {
 	if presenceModel := presenceModelString(pres); presenceModel != nil && *presenceModel != "" {
 		return *presenceModel
 	}
 	if sessionModel := sessionModelString(sview); sessionModel != nil && *sessionModel != "" {
 		return *sessionModel
 	}
-	if launched != nil && launched.Model != nil && *launched.Model != "" {
-		return policy.ModelSpec(*launched.Model, launched.Thinking)
+	if launched != nil && launched.Model.Set && launched.Model.Value != "" {
+		return policy.ModelSpec(launched.Model.Value, launched.Thinking)
 	}
 	if adapter != nil && adapter.DefaultModel != nil {
 		if adapterDefault := adapter.DefaultModel.DefaultModelString(); adapterDefault != nil && *adapterDefault != "" {
@@ -112,8 +109,8 @@ func deriveState(pres *orchd.PresenceEntry, ent orchd.Entity, sview *orchd.Sessi
 		switch {
 		case ent.BackendStatus != nil:
 			return derivedState{state: *ent.BackendStatus, stateFallback: true}
-		case sview != nil && sview.State != nil:
-			return derivedState{state: string(*sview.State), stateFallback: true}
+		case sview != nil && sview.State != "":
+			return derivedState{state: string(sview.State), stateFallback: true}
 		case sview != nil:
 			return derivedState{state: "idle", stateFallback: true}
 		default:
@@ -170,7 +167,7 @@ func sessionViewFor(ent orchd.Entity, adapter *types.AgentAdapter) *orchd.Sessio
 	if adapter == nil || adapter.SessionView == nil || ent.SessionPath == nil || *ent.SessionPath == "" {
 		return nil
 	}
-	return adapter.SessionView.ReadSessionView(types.SessionViewInput{SessionPath: ent.SessionPath})
+	return adapter.SessionView.ReadSessionView(types.SessionViewInput{SessionPath: orchd.OfPointer(ent.SessionPath)})
 }
 
 // deriveViewTask is the task a row shows: the question a waiting agent asks, else the task it reports, else its session's.
@@ -191,32 +188,30 @@ func deriveViewTask(pres *orchd.PresenceEntry, sview *orchd.SessionView, questio
 			question = status.BlockedMessage
 		}
 	}
-	var asking *string
+	var asking, task, sessionTask orchd.Optional[string]
 	if question != nil && *question != "" {
-		line := "Q: " + *question
-		asking = &line
+		asking = orchd.Some("Q: " + *question)
 	}
-	var task, sessionTask *string
 	if status != nil {
-		task = status.Task
+		task = orchd.OfPointer(status.Task)
 	}
 	if sview != nil {
-		sessionTask = sview.Task
+		sessionTask = orchd.NonEmpty(sview.Task)
 	}
 	return text.FirstNonEmptyText(asking, task, sessionTask), nil
 }
 
 // deriveViewLast is the last text a row shows: what the agent reports, else its result, else its session's.
 func deriveViewLast(pres *orchd.PresenceEntry, sview *orchd.SessionView) string {
-	var lastText, result, sessionText *string
+	var lastText, result, sessionText orchd.Optional[string]
 	if pres != nil {
-		result = pres.Result
+		result = orchd.OfPointer(pres.Result)
 		if pres.Status != nil {
-			lastText = pres.Status.LastText
+			lastText = orchd.OfPointer(pres.Status.LastText)
 		}
 	}
 	if sview != nil {
-		sessionText = sview.LastText
+		sessionText = orchd.NonEmpty(sview.LastText)
 	}
 	return text.FirstNonEmptyText(lastText, result, sessionText)
 }
@@ -227,7 +222,7 @@ func viewProvenance(view *orchd.AgentView) provenance {
 		return provenance{}
 	}
 	cwd := view.Environment.Cwd
-	return provenance{spawnedBy: view.SpawnedBy, worktree: view.Environment.Worktree, branch: view.Environment.Branch, cwd: &cwd}
+	return provenance{spawnedBy: orchd.OfPointer(view.SpawnedBy), worktree: orchd.OfPointer(view.Environment.Worktree), branch: orchd.OfPointer(view.Environment.Branch), cwd: orchd.Some(cwd)}
 }
 
 // FleetNames resolves every id a row points at to its display name once.
@@ -252,15 +247,15 @@ func FleetNames(rows []orchd.StatusRow, views map[string]orchd.AgentView, spaces
 			holder := row.Lease.HolderId
 			nameAgent(&holder)
 		}
-		space := row.SpaceId
-		if space.Ptr() == nil || *space.Ptr() == "" {
+		space := orchd.Maybe(row.SpaceId.Value())
+		if space.Value == "" {
 			continue
 		}
-		if _, named := spaceNames[*space.Ptr()]; named {
+		if _, named := spaceNames[space.Value]; named {
 			continue
 		}
-		if name := shared.SpaceName(space.Ptr(), spaces); name != nil && *name != "" {
-			spaceNames[*space.Ptr()] = *name
+		if name := shared.SpaceName(space, spaces); name.Value != "" {
+			spaceNames[space.Value] = name.Value
 		}
 	}
 	return types.FleetNames{Agents: agents, Spaces: spaceNames}
@@ -270,7 +265,7 @@ func FleetNames(rows []orchd.StatusRow, views map[string]orchd.AgentView, spaces
 // whose link is down.
 type rowProcess struct {
 	// Pid is nil for an agent another host runs: its pid is that host's.
-	Pid     *int64
+	Pid     orchd.Optional[int64]
 	Offline *types.HostOffline
 }
 
@@ -286,8 +281,8 @@ func storedFacts(row *orchd.StatusRow, agent *orchd.AgentView, process *rowProce
 	if process == nil {
 		return
 	}
-	if process.Pid != nil {
-		pid := float64(*process.Pid)
+	if process.Pid.Set {
+		pid := float64(process.Pid.Value)
 		row.Pid = &pid
 	}
 	if process.Offline != nil {
@@ -295,8 +290,8 @@ func storedFacts(row *orchd.StatusRow, agent *orchd.AgentView, process *rowProce
 			// LastSeen When the host was last seen, as a Unix time in milliseconds, or null when never.
 			LastSeen *float64 `json:"lastSeen"`
 		}{}
-		if process.Offline.LastSeen != nil {
-			lastSeen := float64(*process.Offline.LastSeen)
+		if process.Offline.LastSeen.Set {
+			lastSeen := float64(process.Offline.LastSeen.Value)
 			offline.LastSeen = &lastSeen
 		}
 		row.HostOffline = offline
@@ -370,10 +365,10 @@ func statusRowFromEntity(
 	}
 	storedFacts(&row, agentView, process)
 	origin := viewProvenance(agentView)
-	row.SpawnedBy = origin.spawnedBy
-	row.Worktree = origin.worktree
-	row.Branch = origin.branch
-	row.Cwd = origin.cwd
+	row.SpawnedBy = origin.spawnedBy.Pointer()
+	row.Worktree = origin.worktree.Pointer()
+	row.Branch = origin.branch.Pointer()
+	row.Cwd = origin.cwd.Pointer()
 	hostOffline := process != nil && process.Offline != nil
 	if err := liveFacts(&row, packageRoot, book, entity, agentView, questionOf, hostOffline); err != nil {
 		return orchd.StatusRow{}, err
@@ -397,9 +392,9 @@ func liveFacts(row *orchd.StatusRow, packageRoot string, book *presence.Book, en
 	}
 	derived := deriveState(pres, entity, sview, hostOffline)
 	alive := types.NotDead(pres)
-	var launched *agentTuning
+	var launched *policy.AgentTuning
 	if agentView != nil {
-		tuning := agentTuning(agentView.Tuning)
+		tuning := policy.PinnedTuning(*agentView)
 		launched = &tuning
 	}
 	task, err := deriveViewTask(pres, sview, questionOf, entity.Key)

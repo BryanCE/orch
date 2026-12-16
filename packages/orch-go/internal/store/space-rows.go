@@ -54,16 +54,16 @@ func (s *Store) SpaceNameTaken(ctx context.Context, name string, exceptID *strin
 	return taken, err
 }
 
-// InsertSpace inserts a space and records actorID only while that agent exists.
-func (s *Store) InsertSpace(ctx context.Context, id, name string, actorID *string, now int64) error {
+// InsertSpace inserts a space and records actorID only while that agent exists. An empty actorID is no actor.
+func (s *Store) InsertSpace(ctx context.Context, id, name string, actorID string, now int64) error {
 	var createdBy *string
-	if actorID != nil {
+	if actorID != "" {
 		var present int
-		if err := s.db.QueryRow(ctx, stmt("SELECT EXISTS (SELECT 1 FROM agents WHERE id = ?)", *actorID))(&present); err != nil {
+		if err := s.db.QueryRow(ctx, stmt("SELECT EXISTS (SELECT 1 FROM agents WHERE id = ?)", actorID))(&present); err != nil {
 			return err
 		}
 		if present != 0 {
-			createdBy = actorID
+			createdBy = &actorID
 		}
 	}
 	_, err := s.db.Exec(ctx, stmt("INSERT INTO spaces (id, name, created_by, created_at) VALUES (?, ?, ?, ?)", id, name, createdBy, now))

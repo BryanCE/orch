@@ -39,7 +39,7 @@ type viewerPlan struct {
 	GroupLayout types.GroupLayoutRole[types.BackendHandle]
 	Labeling    *types.LabelRole[types.BackendHandle]
 	// Workspace is the plexer coordinate the places open in, or nil when orch resolved none.
-	Workspace *string
+	Workspace orchd.Optional[string]
 	// Tab is the tab to fill: an open one, or the label of one to open.
 	Tab        viewerTab
 	FirstSplit types.TileFirstSplit
@@ -56,7 +56,7 @@ type ViewerPlanRequest struct {
 	// Environment is where the caller is, as orch recorded it.
 	Environment orchd.AgentEnvironment
 	// Actor is the agent the caller resolved to, which asks for a new home; nil for one with no row.
-	Actor *string
+	Actor orchd.Optional[string]
 	// Guard returns the grant system for the global file's grant settings. It is called only when the
 	// caller's plexer owes the fleet a new home.
 	Guard func(ctx context.Context, grants types.GrantSettings) (types.Guard, error)
@@ -109,10 +109,10 @@ func ViewerHost(settings SpawnSettings) (string, error) {
 // peek` show it on demand. An agent bound for a linked host that asked for no form runs that host's default.
 func NeedsViewer(plan SpawnAgentPlan) bool {
 	form := plan.Form
-	if form == nil {
+	if !form.Set {
 		form = plan.RequestedForm
 	}
-	return form == nil || types.FormStdio(*form) == types.StdioKindTerminal
+	return !form.Set || types.FormStdio(form.Value) == types.StdioKindTerminal
 }
 
 // PlanViewers plans the panes for this spawn, or returns nil when its agents sit in panes of their
@@ -151,8 +151,7 @@ func PlanViewers(ctx context.Context, request ViewerPlanRequest) (*viewerPlan, e
 	daemonContext := types.DaemonContext{OrchDir: services.OrchDir, Settings: services.Settings, Logger: services.Logger, Now: services.Now}
 	callerPlexer := string(backend.ID())
 	placement, err := ResolveSpawnPlacement(ctx, request.Store, types.SpawnPlacementRequest{
-		Services: daemonContext, Backend: backend, Space: settings.Space, PackRootId: nil,
-		CallerPlexer: &callerPlexer, CallerHandle: environment.Handle,
+		Services: daemonContext, Backend: backend, Space: settings.Space, CallerPlexer: orchd.Some(callerPlexer), CallerHandle: orchd.OfPointer(environment.Handle),
 		GrantNewHome: func() (types.GrantAction, error) {
 			current, err := services.Settings.Current()
 			if err != nil {
@@ -177,14 +176,10 @@ func PlanViewers(ctx context.Context, request ViewerPlanRequest) (*viewerPlan, e
 		return nil, err
 	}
 	first := shown[0].Name
-	base := settings.Tab
-	if base == nil {
-		base = &first
-	}
-	tabLabel := viewerLabel(*base, host)
+	tabLabel := viewerLabel(settings.Tab.Else(first).Value, host)
 	var named *orchd.BackendGroup
-	if settings.Tab != nil {
-		named, err = FindGroupInSpace(ctx, backend, placement.Workspace, *settings.Tab)
+	if settings.Tab.Set {
+		named, err = FindGroupInSpace(ctx, backend, placement.Workspace, settings.Tab.Value)
 		if err != nil {
 			return nil, err
 		}
@@ -210,10 +205,7 @@ func PlanViewers(ctx context.Context, request ViewerPlanRequest) (*viewerPlan, e
 		if err != nil {
 			return nil, err
 		}
-		name := existing.Id
-		if existing.Label != nil {
-			name = *existing.Label
-		}
+		name := existing.Label.Else(existing.Id).Value
 		if err := admission.AssertTabCapacity(fleetSettings, name, int64(len(layout.Placements)), requested); err != nil {
 			return nil, err
 		}
@@ -250,10 +242,9 @@ func OpenViewers(ctx context.Context, plan viewerPlan, where ViewerContext, host
 	panes := map[string]string{}
 	// The pane's own orch reaches this machine's orchd, wherever the plexer server was started.
 	env := map[string]string{"ORCH_DIR": string(where.OrchDir)}
-	var group *string
+	var group orchd.Optional[string]
 	if plan.Tab.Group != nil {
-		id := plan.Tab.Group.Id
-		group = &id
+		group = orchd.Some(plan.Tab.Group.Id)
 	}
 	for _, agent := range agents {
 		command, err := AttachCommand(agent.Key)
@@ -275,12 +266,12 @@ func OpenViewers(ctx context.Context, plan viewerPlan, where ViewerContext, host
 
 // openViewer opens one pane running command and returns its handle. It sets group once a new tab
 // is born.
-func openViewer(ctx context.Context, plan viewerPlan, group **string, cwd string, env map[string]string, command []string) (string, error) {
-	if *group == nil {
+func openViewer(ctx context.Context, plan viewerPlan, group *orchd.Optional[string], cwd string, env map[string]string, command []string) (string, error) {
+	if !group.Set {
 		// A new tab is born with a root place; the first pane is that place, never a split beside it.
-		var label *string
+		var label orchd.Optional[string]
 		if plan.Tab.Group == nil {
-			label = &plan.Tab.Label
+			label = orchd.Some(plan.Tab.Label)
 		}
 		created, err := plan.GroupHome.Create(ctx, types.CreateGroupRequest{Workspace: plan.Workspace, Cwd: cwd, Label: label, Env: env})
 		if err != nil {
@@ -288,7 +279,7 @@ func openViewer(ctx context.Context, plan viewerPlan, group **string, cwd string
 		}
 		root := created.RootHandle
 		opened, err := plan.Role.Open(ctx, types.CommandPlacementRequest[types.BackendHandle]{
-			PlacementRequest: types.PlacementRequest[types.BackendHandle]{Cwd: cwd, Workspace: plan.Workspace, Group: &created.Group.Id, Env: env},
+			PlacementRequest: types.PlacementRequest[types.BackendHandle]{Cwd: cwd, Workspace: plan.Workspace, Group: orchd.Some(created.Group.Id), Env: env},
 			Command:          command, IntoHandle: &root,
 		})
 		if err != nil {
@@ -297,16 +288,15 @@ func openViewer(ctx context.Context, plan viewerPlan, group **string, cwd string
 			}
 			return "", err
 		}
-		id := created.Group.Id
-		*group = &id
+		*group = orchd.Some(created.Group.Id)
 		return fmt.Sprint(opened.Handle), nil
 	}
-	tile, err := backends.NextTilePlacement(ctx, plan.GroupLayout, **group, plan.FirstSplit)
+	tile, err := backends.NextTilePlacement(ctx, plan.GroupLayout, group.Value, plan.FirstSplit)
 	if err != nil {
 		return "", err
 	}
 	opened, err := plan.Role.Open(ctx, types.CommandPlacementRequest[types.BackendHandle]{
-		PlacementRequest: types.PlacementRequest[types.BackendHandle]{Cwd: cwd, Workspace: plan.Workspace, Group: *group, Split: &tile.Split, TargetHandle: tile.TargetHandle, Env: env},
+		PlacementRequest: types.PlacementRequest[types.BackendHandle]{Cwd: cwd, Workspace: plan.Workspace, Group: *group, Split: orchd.Some(tile.Split), TargetHandle: tile.TargetHandle, Env: env},
 		Command:          command,
 	})
 	if err != nil {

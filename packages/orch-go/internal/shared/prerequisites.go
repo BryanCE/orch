@@ -4,6 +4,7 @@ package shared
 import (
 	"fmt"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -85,10 +86,10 @@ func InstallCommand(entry *types.Prerequisite, nixos bool, os types.HostOs) *str
 func RepickCommand(harnessID string) string { return "orch settings models --harness=" + harnessID }
 
 // SignedOutFix builds the fix orch offers a harness that enumerates nothing.
-func SignedOutFix(harnessID string, signIn *string) string {
+func SignedOutFix(harnessID string, signIn orchd.Optional[string]) string {
 	first := fmt.Sprintf("finish setting up your %s install", harnessID)
-	if signIn != nil && *signIn != "" {
-		first = fmt.Sprintf("sign %s in (%s)", harnessID, *signIn)
+	if signIn.Set && signIn.Value != "" {
+		first = fmt.Sprintf("sign %s in (%s)", harnessID, signIn.Value)
 	}
 	return first + ", then run: " + RepickCommand(harnessID)
 }

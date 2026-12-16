@@ -8,8 +8,8 @@ import (
 
 // TurnOutcome describes how a turn ended, in presence terms.
 type TurnOutcome struct {
-	State orchd.AgentState `json:"state"`
-	Error *string          `json:"error"`
+	State orchd.AgentState       `json:"state"`
+	Error orchd.Optional[string] `json:"error"`
 }
 
 // SessionAsk is a tool call waiting for permission.

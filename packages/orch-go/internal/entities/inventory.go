@@ -59,8 +59,8 @@ func handlesByKey(f fleet, backend registry.Backend) map[string]string {
 type registryFields struct {
 	managed bool
 	ended   bool
-	name    *string
-	space   *string
+	name    orchd.Optional[string]
+	space   orchd.Optional[string]
 	host    orchd.HostIdentity
 }
 
@@ -86,17 +86,17 @@ func registryFieldsOf(view *orchd.AgentView, target types.BackendTarget[types.Ba
 		host: host,
 	}
 	if view != nil {
-		fields.name = &view.Name
-		fields.space = view.Environment.Space
+		fields.name = orchd.Some(view.Name)
+		fields.space = orchd.OfPointer(view.Environment.Space)
 	}
 	return fields, nil
 }
 
 // presenceFields are the fields the agent's captured presence owns.
 type presenceFields struct {
-	backendStatus *string
+	backendStatus orchd.Optional[string]
 	presence      *orchd.PresenceEntry
-	sessionPath   *string
+	sessionPath   orchd.Optional[string]
 }
 
 func presenceFieldsOf(pres *orchd.PresenceEntry) presenceFields {
@@ -104,11 +104,11 @@ func presenceFieldsOf(pres *orchd.PresenceEntry) presenceFields {
 	if pres != nil && pres.Status != nil {
 		// Captured orch presence is authoritative; plexer-reported status is
 		// inventory metadata only and never becomes agent truth.
-		fields.backendStatus = &pres.Status.State
+		fields.backendStatus = orchd.Some(pres.Status.State)
 		// Bridge-first: the adapter's own presence status tracks the LIVE session
 		// and follows a `/new` reset; the backend's agent_session is launch-time
 		// and goes stale, which is what makes mid-run `tail` read an empty session.
-		fields.sessionPath = pres.Status.SessionPath
+		fields.sessionPath = orchd.OfPointer(pres.Status.SessionPath)
 	}
 	return fields
 }
@@ -138,15 +138,15 @@ func entityFromBackendTarget(backend registry.Backend, target types.BackendTarge
 		PaneId:        &paneID,
 		Managed:       owned.managed,
 		Ended:         owned.ended,
-		Name:          owned.name,
-		Space:         owned.space,
+		Name:          owned.name.Pointer(),
+		Space:         owned.space.Pointer(),
 		Host:          owned.host,
-		TabLabel:      target.GroupLabel,
-		Agent:         target.Agent,
+		TabLabel:      target.GroupLabel.Pointer(),
+		Agent:         target.Agent.Pointer(),
 		Focused:       target.Focused,
-		BackendStatus: fromPresence.backendStatus,
+		BackendStatus: fromPresence.backendStatus.Pointer(),
 		Presence:      fromPresence.presence,
-		SessionPath:   fromPresence.sessionPath,
+		SessionPath:   fromPresence.sessionPath.Pointer(),
 		Backend:       &backendID,
 		PresenceOnly:  false,
 	}, nil

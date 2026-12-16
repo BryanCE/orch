@@ -19,12 +19,9 @@ type compactionRole struct {
 }
 
 func (r compactionRole) EnvNames() []string { return r.envNames }
-func (r compactionRole) Launch(points map[string]float64, model *string) types.CompactionLaunch {
-	if model == nil {
-		return types.CompactionLaunch{Env: map[string]string{}, Args: []string{}}
-	}
-	tokens, ok := points[*model]
-	if !ok {
+func (r compactionRole) Launch(points map[string]float64, model orchd.Optional[string]) types.CompactionLaunch {
+	tokens, ok := points[model.Value]
+	if !model.Set || !ok {
 		return types.CompactionLaunch{Env: map[string]string{}, Args: []string{}}
 	}
 	return r.launchAt(tokens)
@@ -33,8 +30,8 @@ func (r compactionRole) Launch(points map[string]float64, model *string) types.C
 // BuildInteractiveArgv builds an interactive harness command.
 func BuildInteractiveArgv(command string, opts types.SpawnOpts) []string {
 	out := []string{command}
-	if opts.Model != nil && *opts.Model != "" {
-		out = append(out, "--model", *opts.Model)
+	if opts.Model.Set && opts.Model.Value != "" {
+		out = append(out, "--model", opts.Model.Value)
 	}
 	return out
 }
@@ -42,19 +39,19 @@ func BuildInteractiveArgv(command string, opts types.SpawnOpts) []string {
 // BuildHeadlessArgv builds a headless harness command.
 func BuildHeadlessArgv(command string, mode []string, opts types.SpawnOpts, prompt string) []string {
 	out := append([]string{command}, mode...)
-	if opts.Model != nil && *opts.Model != "" {
-		out = append(out, "--model", *opts.Model)
+	if opts.Model.Set && opts.Model.Value != "" {
+		out = append(out, "--model", opts.Model.Value)
 	}
 	return append(out, prompt)
 }
 
 // ExitedState is how a process's exit reads as a state: a signal or a failing code is error, code 0
 // is done. ok is false while the process has not exited.
-func ExitedState(exitCode *int, signal *string) (state orchd.AgentState, ok bool) {
-	if (signal != nil && *signal != "") || (exitCode != nil && *exitCode != 0) {
+func ExitedState(exitCode orchd.Optional[int], signal orchd.Optional[string]) (state orchd.AgentState, ok bool) {
+	if (signal.Set && signal.Value != "") || (exitCode.Set && exitCode.Value != 0) {
 		return orchd.AgentStateError, true
 	}
-	if exitCode != nil && *exitCode == 0 {
+	if exitCode.Set && exitCode.Value == 0 {
 		return orchd.AgentStateDone, true
 	}
 	return "", false
@@ -84,22 +81,15 @@ func offeredExtension(adapter types.AgentAdapter, id string) *types.ExtensionRol
 }
 
 // SpawnExtension selects the extension a launch runs, or returns its refusal.
-func SpawnExtension(adapter types.AgentAdapter, chosen *string, commandMs int64, refuse func(string) error) (types.ExtensionRole, error) {
-	var installed *string
+func SpawnExtension(adapter types.AgentAdapter, chosen orchd.Optional[string], commandMs int64, refuse func(string) error) (types.ExtensionRole, error) {
+	var installed orchd.Optional[string]
 	if adapter.Version != nil {
 		installed = adapter.Version.Installed(commandMs)
 	}
 	tooOld := func(extension types.ExtensionRole) error {
-		version, required := "", ""
-		if installed != nil {
-			version = *installed
-		}
-		if extension.Supported != nil {
-			required = *extension.Supported
-		}
-		return refuse(fmt.Sprintf("%s %s is too old for orch's %s extension, which needs %s; update %s", adapter.Id, version, extension.Id, required, adapter.Id))
+		return refuse(fmt.Sprintf("%s %s is too old for orch's %s extension, which needs %s; update %s", adapter.Id, installed.Value, extension.Id, extension.Supported.Value, adapter.Id))
 	}
-	if chosen == nil {
+	if !chosen.Set {
 		for _, extension := range adapter.Extensions {
 			if runsOnGo(extension, installed) {
 				return extension, nil
@@ -110,13 +100,13 @@ func SpawnExtension(adapter types.AgentAdapter, chosen *string, commandMs int64,
 		}
 		return types.ExtensionRole{}, tooOld(adapter.Extensions[len(adapter.Extensions)-1])
 	}
-	extension := offeredExtension(adapter, *chosen)
+	extension := offeredExtension(adapter, chosen.Value)
 	if extension == nil {
 		offered := make([]string, len(adapter.Extensions))
 		for i, item := range adapter.Extensions {
 			offered[i] = item.Id
 		}
-		return types.ExtensionRole{}, refuse(fmt.Sprintf("harness %s has no %s extension; it offers %s", adapter.Id, *chosen, strings.Join(offered, ", ")))
+		return types.ExtensionRole{}, refuse(fmt.Sprintf("harness %s has no %s extension; it offers %s", adapter.Id, chosen.Value, strings.Join(offered, ", ")))
 	}
 	if !runsOnGo(*extension, installed) {
 		return types.ExtensionRole{}, tooOld(*extension)
@@ -124,8 +114,8 @@ func SpawnExtension(adapter types.AgentAdapter, chosen *string, commandMs int64,
 	return *extension, nil
 }
 
-func runsOnGo(extension types.ExtensionRole, installed *string) bool {
-	return extension.Supported == nil || installed == nil || VersionInRange(*installed, *extension.Supported)
+func runsOnGo(extension types.ExtensionRole, installed orchd.Optional[string]) bool {
+	return !extension.Supported.Set || !installed.Set || VersionInRange(installed.Value, extension.Supported.Value)
 }
 
 // IsAdapterId reports whether value names a supported harness adapter.

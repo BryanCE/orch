@@ -1,6 +1,7 @@
 package policy
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"testing"
 )
@@ -15,7 +16,7 @@ func TestScopeParity(t *testing.T) {
 		case "resolveCallerScopeOf":
 			choice := parity.Arg[CallerScopeChoice](t, call, 0)
 			self := parity.Arg[struct {
-				ID *string `json:"id"`
+				ID orchd.Optional[string] `json:"id"`
 			}](t, call, 1)
 			parity.Same(t, call, ResolveCallerScopeOf(choice, self))
 		default:

@@ -6,6 +6,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -49,8 +50,8 @@ func TestTerminalArgvAttachesToTheSession(t *testing.T) {
 func TestLaunchOfCarriesModelThinkingAndEnv(t *testing.T) {
 	model := "p/m"
 	thinking := types.ThinkingLevelOff
-	launch := launchOf(types.BackendSpawnOpts{Model: &model, Thinking: &thinking}, map[string]string{"K": "v"})
-	if launch.Model != &model || launch.Thinking != &thinking || launch.Env["K"] != "v" {
+	launch := launchOf(types.BackendSpawnOpts{Model: orchd.Some(model), Thinking: orchd.Some(thinking)}, map[string]string{"K": "v"})
+	if launch.Model != orchd.Some(model) || launch.Thinking != orchd.Some(thinking) || launch.Env["K"] != "v" {
 		t.Fatalf("launch = %#v", launch)
 	}
 }

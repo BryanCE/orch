@@ -10,23 +10,23 @@ type BridgeNotifyEvent = NotifyEvent
 // PaneStatusSnapshot is the agent snapshot used to derive the custom-status line.
 type PaneStatusSnapshot struct {
 	State string  `json:"state"`
-	Task  *string `json:"task,omitempty"`
+	Task  string  `json:"task,omitempty"`
 	Cost  float64 `json:"cost"`
 }
 
 // PaneHud is everything the daemon may ask of an agent pane.
 type PaneHud interface {
-	StatusReporter(paneID *string) func(snapshot PaneStatusSnapshot)
+	StatusReporter(paneID orchd.Optional[string]) func(snapshot PaneStatusSnapshot)
 	Notify(event BridgeNotifyEvent, display NotificationSettings)
 	ReadLabels(apply func(labels orchd.PaneLabels)) <-chan bool
 }
 
 // HeadlessHandle is the handle owned by one detached headless process.
 type HeadlessHandle struct {
-	KindValue *string `json:"kind,omitempty"`
-	PID       int64   `json:"pid"`
-	Key       string  `json:"key"`
-	Alive     *bool   `json:"alive,omitempty"`
+	KindValue orchd.Optional[string] `json:"kind,omitzero"`
+	PID       int64                  `json:"pid"`
+	Key       string                 `json:"key"`
+	Alive     orchd.Optional[bool]   `json:"alive,omitzero"`
 }
 
 // Kind distinguishes a detached process handle from a native placed handle.

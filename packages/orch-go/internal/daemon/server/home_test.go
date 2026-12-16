@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -44,22 +45,22 @@ func TestListedHomeHandle(t *testing.T) {
 	}
 	defer db.Close()
 	subject := types.HomeSubject{Kind: types.HomeSubjectSpace, ID: "space-1"}
-	if err := db.InsertSpace(ctx, subject.ID, "work", nil, 1); err != nil {
+	if err := db.InsertSpace(ctx, subject.ID, "work", "", 1); err != nil {
 		t.Fatal(err)
 	}
-	if handle, err := ListedHomeHandle(ctx, db, subject, "tmux", nil); err != nil || handle != nil {
+	if handle, err := ListedHomeHandle(ctx, db, subject, "tmux", nil); err != nil || handle.Set {
 		t.Fatalf("with no home recorded: handle %v, err %v", handle, err)
 	}
 	if err := db.RecordHome(ctx, subject, "tmux", "home-1", 2); err != nil {
 		t.Fatal(err)
 	}
-	if handle, err := ListedHomeHandle(ctx, db, subject, "tmux", nil); err != nil || handle == nil || *handle != "home-1" {
+	if handle, err := ListedHomeHandle(ctx, db, subject, "tmux", nil); err != nil || handle != orchd.Some("home-1") {
 		t.Fatalf("with no role: handle %v, err %v", handle, err)
 	}
-	if handle, err := ListedHomeHandle(ctx, db, subject, "tmux", listingHomes{coordinates: []string{"home-1"}}); err != nil || handle == nil || *handle != "home-1" {
+	if handle, err := ListedHomeHandle(ctx, db, subject, "tmux", listingHomes{coordinates: []string{"home-1"}}); err != nil || handle != orchd.Some("home-1") {
 		t.Fatalf("with the home listed: handle %v, err %v", handle, err)
 	}
-	if handle, err := ListedHomeHandle(ctx, db, subject, "tmux", listingHomes{}); err != nil || handle != nil {
+	if handle, err := ListedHomeHandle(ctx, db, subject, "tmux", listingHomes{}); err != nil || handle.Set {
 		t.Fatalf("with the home closed: handle %v, err %v", handle, err)
 	}
 	if handle, err := db.HomeHandle(ctx, subject, "tmux"); err != nil || handle != nil {
@@ -70,7 +71,7 @@ func TestListedHomeHandle(t *testing.T) {
 // refusingGuard is a guard whose approvals are always spent already.
 type refusingGuard struct{ types.Guard }
 
-func (refusingGuard) Spend(context.Context, types.GrantAction, *string) (bool, error) {
+func (refusingGuard) Spend(context.Context, types.GrantAction, orchd.Optional[string]) (bool, error) {
 	return false, nil
 }
 
@@ -82,7 +83,7 @@ func TestRecordSubjectHomeRefusesASpentApproval(t *testing.T) {
 	}
 	defer db.Close()
 	subject := types.HomeSubject{Kind: types.HomeSubjectSpace, ID: "space-1"}
-	if err := db.InsertSpace(ctx, subject.ID, "work", nil, 1); err != nil {
+	if err := db.InsertSpace(ctx, subject.ID, "work", "", 1); err != nil {
 		t.Fatal(err)
 	}
 	grant := types.GrantAction{Kind: types.GrantKind("open-home"), Params: map[string]string{}}

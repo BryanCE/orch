@@ -90,15 +90,11 @@ func NewHerdrHud(now func() time.Time, random func() float64, observe func(types
 }
 
 // CreatePaneStatusReporter builds a reporter that sends changed status metadata to the current Herdr pane.
-func (h *HerdrHud) CreatePaneStatusReporter(ctx context.Context, records types.AgentRecords, id *string, paneID *string) func(types.PaneStatusSnapshot) {
+func (h *HerdrHud) CreatePaneStatusReporter(ctx context.Context, records types.AgentRecords, id *string, paneID orchd.Optional[string]) func(types.PaneStatusSnapshot) {
 	var last string
 	return func(snapshot types.PaneStatusSnapshot) {
 		socket := h.socketPath()
-		if socket == nil || paneID == nil {
-			return
-		}
-		current := h.PaneHandle(ctx, records, id)
-		if current == nil || *current != *paneID {
+		if socket == nil || !paneID.Set || h.PaneHandle(ctx, records, id) != paneID {
 			return
 		}
 		status := currentCustomStatus(snapshot)
@@ -106,7 +102,7 @@ func (h *HerdrHud) CreatePaneStatusReporter(ctx context.Context, records types.A
 			return
 		}
 		last = status
-		h.sendMetadata(ctx, *socket, *paneID, status)
+		h.sendMetadata(ctx, *socket, paneID.Value, status)
 	}
 }
 
@@ -116,7 +112,7 @@ func (h *HerdrHud) ReadPaneLabels(ctx context.Context, records types.AgentRecord
 	go func() {
 		defer close(result)
 		handle := h.PaneHandle(ctx, records, id)
-		if handle == nil {
+		if !handle.Set {
 			result <- false
 			return
 		}
@@ -130,12 +126,12 @@ func (h *HerdrHud) ReadPaneLabels(ctx context.Context, records types.AgentRecord
 		wg.Wait()
 		labels := orchd.PaneLabels{}
 		if paneErr == nil && tabErr == nil {
-			pane := findHerdrPane(panes, types.PlacedHandle(*handle))
+			pane := findHerdrPane(panes, types.PlacedHandle(handle.Value))
 			if pane != nil {
-				labels.Label = pane.Label
-				if pane.TabID != nil {
-					if tab, ok := tabs[*pane.TabID]; ok {
-						labels.TabLabel = tab.Label
+				labels.Label = pane.Label.Pointer()
+				if pane.TabID.Set {
+					if tab, ok := tabs[pane.TabID.Value]; ok {
+						labels.TabLabel = tab.Label.Pointer()
 					}
 				}
 			}
@@ -170,8 +166,8 @@ func (h *HerdrHud) socketPath() *string {
 	defer h.state.mu.Unlock()
 	if !h.state.resolved {
 		h.state.resolved = true
-		if status, err := h.cli.ServerStatus(); err == nil && status.Socket != nil {
-			h.state.reported = types.Null[string]{Set: true, Value: *status.Socket}
+		if status, err := h.cli.ServerStatus(); err == nil && status.Socket.Set {
+			h.state.reported = types.Null[string]{Set: true, Value: status.Socket.Value}
 		}
 	}
 	if !h.state.reported.Set {
@@ -205,8 +201,8 @@ func randomBase36(random func() float64) string {
 }
 
 func currentCustomStatus(snapshot types.PaneStatusSnapshot) string {
-	if snapshot.State == "working" && snapshot.Task != nil && *snapshot.Task != "" {
-		return text.Truncate(*snapshot.Task, customStatusMax)
+	if snapshot.State == "working" && snapshot.Task != "" {
+		return text.Truncate(snapshot.Task, customStatusMax)
 	}
 	if (snapshot.State == "done" || snapshot.State == "idle") && snapshot.Cost > 0 {
 		return fmt.Sprintf("$%.2f", snapshot.Cost)

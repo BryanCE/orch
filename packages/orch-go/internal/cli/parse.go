@@ -3,6 +3,7 @@ package cli
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
@@ -11,78 +12,62 @@ import (
 
 var flagToken = regexp.MustCompile(`^--?[a-zA-Z]`)
 
-func splitAssignment(token string) (string, *string) {
-	index := strings.IndexByte(token, '=')
-	if index < 0 {
-		return token, nil
-	}
-	assigned := token[index+1:]
-	return token[:index], &assigned
+// flagWord is a flag token split at its `=`: `--tab=api` assigns api, `--tab=` the empty text, `--tab` nothing.
+type flagWord struct {
+	name     string
+	assigned orchd.Optional[string]
 }
-func FindByNameOrAlias[T any](items []T, name string, itemName func(T) string, itemAliases func(T) *[]string) *T {
+
+func splitAssignment(token string) flagWord {
+	name, assigned, found := strings.Cut(token, "=")
+	return flagWord{name: name, assigned: orchd.Maybe(assigned, found)}
+}
+func FindByNameOrAlias[T any](items []T, name string, itemName func(T) string, itemAliases func(T) []string) *T {
 	for i := range items {
 		item := &items[i]
-		if itemName(*item) == name {
+		if itemName(*item) == name || slices.Contains(itemAliases(*item), name) {
 			return item
-		}
-		if aliases := itemAliases(*item); aliases != nil {
-			for _, alias := range *aliases {
-				if alias == name {
-					return item
-				}
-			}
 		}
 	}
 	return nil
 }
 
 func findFlag(flags []orchd.FlagSpec, name string) *orchd.FlagSpec {
-	return FindByNameOrAlias(flags, name, func(flag orchd.FlagSpec) string { return flag.Name }, func(flag orchd.FlagSpec) *[]string { return flag.Aliases })
+	return FindByNameOrAlias(flags, name, func(flag orchd.FlagSpec) string { return flag.Name }, func(flag orchd.FlagSpec) []string { return flag.Aliases })
 }
-func findSubcommand(spec orchd.CommandSpec, word *string) *orchd.CommandSpec {
-	if word == nil || spec.Subcommands == nil {
-		return nil
-	}
-	for i := range *spec.Subcommands {
-		child := &(*spec.Subcommands)[i]
-		if child.Name == *word {
+func findSubcommand(spec orchd.CommandSpec, word string) *orchd.CommandSpec {
+	for i := range spec.Subcommands {
+		child := &spec.Subcommands[i]
+		if child.Name == word || slices.Contains(child.Aliases, word) {
 			return child
-		}
-		if child.Aliases != nil {
-			for _, alias := range *child.Aliases {
-				if alias == *word {
-					return child
-				}
-			}
 		}
 	}
 	return nil
 }
-func takeValue(flag orchd.FlagSpec, assigned *string, argv []string, index int, spec orchd.CommandSpec, path []string) (string, int, error) {
-	if assigned != nil {
-		return *assigned, 0, nil
+func takeValue(flag orchd.FlagSpec, word flagWord, argv []string, index int, spec orchd.CommandSpec, path []string) (string, int, error) {
+	if word.assigned.Set {
+		return word.assigned.Value, 0, nil
 	}
 	if index+1 >= len(argv) {
-		return "", 0, UsageErrorFor(spec, path, ptrString(js.TrimEnd(fmt.Sprintf("%s needs a value %s", flag.Name, ptr(flag.Placeholder)))))
+		return "", 0, UsageErrorFor(spec, path, js.TrimEnd(fmt.Sprintf("%s needs a value %s", flag.Name, flag.Placeholder)))
 	}
 	return argv[index+1], 1, nil
 }
-func ptrString(value string) *string { return &value }
-func addFlag(flags *ParsedFlags, flag orchd.FlagSpec, assigned *string, argv []string, index int, spec orchd.CommandSpec, path []string) (int, error) {
+func addFlag(flags *ParsedFlags, flag orchd.FlagSpec, word flagWord, argv []string, index int, spec orchd.CommandSpec, path []string) (int, error) {
 	arity := string(flag.Arity)
 	if arity == "none" {
-		if assigned != nil {
-			return 0, UsageErrorFor(spec, path, ptrString(flag.Name+" takes no value"))
+		if word.assigned.Set {
+			return 0, UsageErrorFor(spec, path, flag.Name+" takes no value")
 		}
 		flags.Switches[flag.Name] = true
 		return 0, nil
 	}
 	if arity == "one" {
 		if _, exists := flags.Singles[flag.Name]; exists {
-			return 0, UsageErrorFor(spec, path, ptrString(flag.Name+" takes one value; given twice"))
+			return 0, UsageErrorFor(spec, path, flag.Name+" takes one value; given twice")
 		}
 	}
-	value, consumed, err := takeValue(flag, assigned, argv, index, spec, path)
+	value, consumed, err := takeValue(flag, word, argv, index, spec, path)
 	if err != nil {
 		return 0, err
 	}
@@ -93,16 +78,16 @@ func addFlag(flags *ParsedFlags, flag orchd.FlagSpec, assigned *string, argv []s
 	}
 	return consumed, nil
 }
-func addUndeclared(store map[string]UndeclaredFlag, name string, assigned *string, argv []string, index int) int {
-	if assigned != nil {
-		store[name] = UndeclaredFlag{Text: assigned}
+func addUndeclared(store map[string]UndeclaredFlag, word flagWord, argv []string, index int) int {
+	if word.assigned.Set {
+		store[word.name] = UndeclaredFlag{Text: word.assigned}
 		return 0
 	}
 	if index+1 < len(argv) && !flagToken.MatchString(argv[index+1]) {
-		store[name] = UndeclaredFlag{Text: &argv[index+1]}
+		store[word.name] = UndeclaredFlag{Text: orchd.Some(argv[index+1])}
 		return 1
 	}
-	store[name] = UndeclaredFlag{}
+	store[word.name] = UndeclaredFlag{}
 	return 0
 }
 func readFlags(spec orchd.CommandSpec, path []string, declared []orchd.FlagSpec, argv []string) (ParsedFlags, []string, map[string]UndeclaredFlag, error) {
@@ -115,35 +100,31 @@ func readFlags(spec orchd.CommandSpec, path []string, declared []orchd.FlagSpec,
 			positional = append(positional, token)
 			continue
 		}
-		name, assigned := splitAssignment(token)
-		flag := findFlag(declared, name)
+		word := splitAssignment(token)
+		flag := findFlag(declared, word.name)
 		if flag != nil {
-			consumed, err := addFlag(&parsed, *flag, assigned, argv, index, spec, path)
+			consumed, err := addFlag(&parsed, *flag, word, argv, index, spec, path)
 			if err != nil {
 				return ParsedFlags{}, nil, nil, err
 			}
 			index += consumed
 		} else if spec.OpenFlags != nil && bool(*spec.OpenFlags) {
-			index += addUndeclared(undeclared, name, assigned, argv, index)
+			index += addUndeclared(undeclared, word, argv, index)
 		} else {
-			return ParsedFlags{}, nil, nil, UsageErrorFor(spec, path, ptrString("unknown flag "+name))
+			return ParsedFlags{}, nil, nil, UsageErrorFor(spec, path, "unknown flag "+word.name)
 		}
 	}
 	return parsed, positional, undeclared, nil
 }
 func parseAt(spec orchd.CommandSpec, argv []string, globals []orchd.FlagSpec, path []string) (Invocation, error) {
-	var word *string
+	word := ""
 	if len(argv) > 0 {
-		word = &argv[0]
+		word = argv[0]
 	}
 	if child := findSubcommand(spec, word); child != nil {
 		return parseAt(*child, argv[1:], globals, append(path, child.Name))
 	}
-	flags := []orchd.FlagSpec{}
-	if spec.Flags != nil {
-		flags = append(flags, (spec.Flags)...)
-	}
-	declared := append(flags, globals...)
+	declared := append(append([]orchd.FlagSpec{}, spec.Flags...), globals...)
 	parsed, positional, undeclared, err := readFlags(spec, path, declared, argv)
 	if err != nil {
 		return Invocation{}, err

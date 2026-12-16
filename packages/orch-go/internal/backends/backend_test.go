@@ -3,6 +3,7 @@ package backends
 import (
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -12,9 +13,9 @@ func TestBackendParity(t *testing.T) {
 		switch call.Fn {
 		case "homeLabel":
 			// An undefined requested label is left out of the recorded arguments.
-			var requested *string
+			var requested orchd.Optional[string]
 			if len(call.Args) > 1 {
-				requested = parity.Arg[*string](t, call, 1)
+				requested = orchd.OfPointer(parity.Arg[*string](t, call, 1))
 			}
 			parity.Same(t, call, HomeLabel(parity.Arg[HomeSubject](t, call, 0), requested))
 		case "launchProgram":

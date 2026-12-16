@@ -20,5 +20,5 @@ func RunSubcommand(ctx context.Context, services types.Services, name string, ar
 	if run, ok := table[invocation.Command.Name]; ok {
 		return run(ctx, services, invocation)
 	}
-	return cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
+	return cli.UsageErrorFor(invocation.Command, invocation.Path, "")
 }

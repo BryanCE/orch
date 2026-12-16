@@ -96,14 +96,14 @@ func gatedRuling(ctx context.Context, state *server.DaemonState, settings types.
 		return nil, err
 	}
 	action := types.GrantAction{Kind: "command.run", Params: map[string]string{"command": call.command, "cwd": call.request.Cwd}}
-	spent, err := guard.Spend(ctx, action, &key)
+	spent, err := guard.Spend(ctx, action, orchd.Some(key))
 	if err != nil {
 		return nil, err
 	}
 	if spent {
 		return nil, nil
 	}
-	asked, err := guard.Request(ctx, action, &key, true)
+	asked, err := guard.Request(ctx, action, orchd.Some(key), true)
 	if err != nil {
 		return nil, err
 	}

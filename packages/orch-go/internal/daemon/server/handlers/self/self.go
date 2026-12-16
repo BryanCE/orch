@@ -46,7 +46,7 @@ func CallerSelf(ctx context.Context, db *store.Store, book *presence.Book, param
 		}
 		lookup := make(map[string]policy.ProvenanceNode, len(views))
 		for _, view := range views {
-			lookup[view.Id] = policy.ProvenanceNode{SpawnedBy: view.SpawnedBy}
+			lookup[view.Id] = policy.ProvenanceNode{SpawnedBy: orchd.OfPointer(view.SpawnedBy)}
 		}
 		result.Depth = int64(policy.DepthOf(lookup, self.ID))
 	}
@@ -61,9 +61,9 @@ func CallerSelf(ctx context.Context, db *store.Store, book *presence.Book, param
 	if err != nil {
 		return orchd.SelfResult{}, err
 	}
-	stored := &orchd.StoredIdentity{SessionToken: row.SessionToken}
-	if row.ClaimedAt != nil {
-		claimedAt := *row.ClaimedAt
+	stored := &orchd.StoredIdentity{SessionToken: row.SessionToken.Pointer()}
+	if row.ClaimedAt.Set {
+		claimedAt := row.ClaimedAt.Value
 		stored.ClaimedAt = &claimedAt
 	}
 	if storedProcess != nil {

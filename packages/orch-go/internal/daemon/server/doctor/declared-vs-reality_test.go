@@ -2,8 +2,8 @@ package doctor
 
 import (
 	"context"
-	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	testprobe "github.com/BryanCE/orch/packages/orch-go/internal/processidentity/processtest"
+	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"

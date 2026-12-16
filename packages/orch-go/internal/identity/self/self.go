@@ -41,10 +41,11 @@ func SelfIdentityOf(ctx context.Context, s *store.Store, credential orchd.Caller
 		return nil, err
 	}
 	if id == nil && credential.Session == nil {
-		id, err = EnclosingAgent(ctx, s, process)
-		if err != nil {
+		enclosing, err := EnclosingAgent(ctx, s, process)
+		if err != nil || !enclosing.Set {
 			return nil, err
 		}
+		return &types.SelfIdentity{ID: enclosing.Value}, nil
 	}
 	if id == nil {
 		return nil, nil

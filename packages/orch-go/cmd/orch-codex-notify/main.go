@@ -32,7 +32,7 @@ func run(now func() time.Time) error {
 	if err != nil {
 		return err
 	}
-	if key == nil {
+	if !key.Set {
 		return nil
 	}
 	orchDir, err := orchdir.EnvOrchDir(os.Getenv)
@@ -59,22 +59,21 @@ func run(now func() time.Time) error {
 	if err != nil {
 		return err
 	}
-	var output *string
+	var output orchd.Optional[string]
 	if len(os.Args) > 1 {
-		raw := os.Args[1]
-		output = &raw
+		output = orchd.Some(os.Args[1])
 	}
 	report := codex.NotifyReports(output, codex.NotifySessionPath(os.Getenv), util.ProjectRoot(os.Getenv, cwd), now().UnixMilli(), current.Daemon.ReportTextChars)
 	ctx := context.Background()
 	timeoutMs := current.Daemon.ReportTimeoutMS
 	status := orchd.StatusPatch{
-		State:       &report.Status.State,
-		LastText:    orchd.PatchSetOrKeep(report.Status.LastText),
-		SessionPath: orchd.PatchSetOrKeep(report.Status.SessionPath),
+		State:       report.Status.State,
+		LastText:    report.Status.LastText.PatchOrKeep(),
+		SessionPath: report.Status.SessionPath.PatchOrKeep(),
 		Project:     orchd.PatchSet(report.Status.Project),
 		FinishedAt:  orchd.PatchSet(float64(report.Status.FinishedAt)),
 	}
-	if _, err := client.ReportOnce(ctx, orchDir, wire.ReportStatusCall(wire.ReportStatusParams{Key: *key, Status: status}), timeoutMs); err != nil {
+	if _, err := client.ReportOnce(ctx, orchDir, wire.ReportStatusCall(wire.ReportStatusParams{Key: key.Value, Status: status}), timeoutMs); err != nil {
 		return err
 	}
 	if report.Result == nil {
@@ -82,9 +81,9 @@ func run(now func() time.Time) error {
 	}
 	result := orchd.ResultReport{
 		Text:        report.Result.Text,
-		SessionPath: orchd.PatchSetOrKeep(report.Result.SessionPath),
+		SessionPath: report.Result.SessionPath.PatchOrKeep(),
 		FinishedAt:  float64(report.Result.FinishedAt),
 	}
-	_, err = client.ReportOnce(ctx, orchDir, wire.ReportResultCall(wire.ReportResultParams{Key: *key, Result: result}), timeoutMs)
+	_, err = client.ReportOnce(ctx, orchDir, wire.ReportResultCall(wire.ReportResultParams{Key: key.Value, Result: result}), timeoutMs)
 	return err
 }

@@ -16,17 +16,17 @@ func statusJSONText(names orchd.FleetNames, rows []orchd.StatusRow, hide map[str
 
 func FilterRowKeys(row orchd.StatusRow, hidden map[string]struct{}) orchd.StatusOutputRow {
 	output := orchd.StatusOutputRow{
-		Key: &row.Key, PaneId: orchd.PatchSetOrReset(row.PaneId), Managed: &row.Managed,
+		Key: row.Key, PaneId: orchd.PatchSetOrReset(row.PaneId), Managed: &row.Managed,
 		Name: orchd.PatchSetOrReset(row.Name), Agent: orchd.PatchSetOrReset(row.Agent), Focused: &row.Focused,
 		BackendStatus: orchd.PatchSetOrReset(row.BackendStatus), Backend: orchd.PatchSetOrReset(row.Backend),
-		Host: &row.Host, State: &row.State, Task: orchd.PatchSetOrReset(row.Task),
+		Host: &row.Host, State: orchd.Some(row.State), Task: orchd.PatchSetOrReset(row.Task),
 		DispatchId: orchd.PatchSetOrReset(row.DispatchId), LastText: orchd.PatchSetOrReset(row.LastText),
 		AgentId: row.AgentId, Owned: &row.Owned, Kind: orchd.PatchSetOrReset(row.Kind),
 		CreatedAt: orchd.PatchSetOrReset(row.CreatedAt), Pid: orchd.PatchSetOrReset(row.Pid),
 		Tab: orchd.PatchSetOrReset(row.Tab), Form: orchd.PatchSetOrReset(row.Form),
 		SpawnedBy: orchd.PatchSetOrReset(row.SpawnedBy), Worktree: orchd.PatchSetOrReset(row.Worktree),
 		Branch: orchd.PatchSetOrReset(row.Branch), Cwd: orchd.PatchSetOrReset(row.Cwd),
-		Model: &row.Model, StateFallback: &row.StateFallback, Exited: &row.Exited, Alive: &row.Alive,
+		Model: orchd.Some(row.Model), StateFallback: &row.StateFallback, Exited: &row.Exited, Alive: &row.Alive,
 		Cost: &row.Cost, CtxPercent: orchd.PatchSetOrReset(row.CtxPercent),
 		BridgeAttached: orchd.PatchSetOrReset(row.BridgeAttached), Tokens: orchd.PatchSetOrReset(row.Tokens),
 		SpaceId: row.SpaceId, RootAgentId: row.RootAgentId,
@@ -43,7 +43,7 @@ func FilterRowKeys(row orchd.StatusRow, hidden map[string]struct{}) orchd.Status
 		for _, key := range keys {
 			switch key {
 			case "key":
-				output.Key = nil
+				output.Key = ""
 			case "paneId":
 				output.PaneId = orchd.Patch[string]{}
 			case "managed":
@@ -61,7 +61,7 @@ func FilterRowKeys(row orchd.StatusRow, hidden map[string]struct{}) orchd.Status
 			case "host":
 				output.Host = nil
 			case "state":
-				output.State = nil
+				output.State = orchd.Optional[string]{}
 			case "task":
 				output.Task = orchd.Patch[string]{}
 			case "dispatchId":
@@ -91,7 +91,7 @@ func FilterRowKeys(row orchd.StatusRow, hidden map[string]struct{}) orchd.Status
 			case "cwd":
 				output.Cwd = orchd.Patch[string]{}
 			case "model":
-				output.Model = nil
+				output.Model = orchd.Optional[string]{}
 			case "stateFallback":
 				output.StateFallback = nil
 			case "exited":
@@ -117,7 +117,7 @@ func FilterRowKeys(row orchd.StatusRow, hidden map[string]struct{}) orchd.Status
 			case "endReason":
 				output.EndReason = orchd.Patch[string]{}
 			case "warning":
-				output.Warning = nil
+				output.Warning = ""
 			case "lease":
 				output.Lease = orchd.Patch[orchd.StatusRowLease]{}
 			case "leaseKnown":

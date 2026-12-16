@@ -6,6 +6,7 @@ import (
 	"strings"
 	"unicode/utf16"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/setup/composition"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -102,7 +103,7 @@ func browseKey(session *Session, char *string, info keyInfo) {
 		return
 	case "d":
 		if info.Ctrl {
-			session.Queued = queuedWrite(QueuedWriteReset)
+			session.Queued = orchd.Some(QueuedWriteReset)
 		}
 		return
 	}
@@ -110,7 +111,7 @@ func browseKey(session *Session, char *string, info keyInfo) {
 		return
 	}
 	if *char == agentRune {
-		session.Queued = queuedWrite(QueuedWriteAgent)
+		session.Queued = orchd.Some(QueuedWriteAgent)
 		return
 	}
 	if *char == searchRune {
@@ -131,7 +132,7 @@ func browseOnce(ctx context.Context, session *Session) (string, error) {
 	}, func(key Key) {
 		char, info := keyOf(key)
 		if info.Name != "return" {
-			session.Status = nil
+			session.Status = orchd.Optional[string]{}
 		}
 		if key.Name == "ctrl+c" {
 			session.Quit = true
@@ -143,7 +144,7 @@ func browseOnce(ctx context.Context, session *Session) (string, error) {
 			browseKey(session, char, info)
 		}
 	}, func(key Key) promptAction {
-		if key.Name == "return" || session.Queued != nil {
+		if key.Name == "return" || session.Queued.Set {
 			return promptSubmit
 		}
 		return promptContinue
@@ -157,9 +158,9 @@ func browseOnce(ctx context.Context, session *Session) (string, error) {
 	if session.Quit {
 		return string(browseQuit), nil
 	}
-	if session.Queued != nil {
-		queued := *session.Queued
-		session.Queued = nil
+	if session.Queued.Set {
+		queued := session.Queued.Value
+		session.Queued = orchd.Optional[QueuedWrite]{}
 		if queued == QueuedWriteReset {
 			if err := resetFocused(ctx, session); err != nil {
 				return "", err
@@ -179,7 +180,7 @@ func browseOnce(ctx context.Context, session *Session) (string, error) {
 	if containsIndex(visibleSettingsIndices(session.State.Settings, session.Filter), session.State.FocusedIndex) {
 		return string(browseOpen), nil
 	}
-	session.Status = stringPointer(fmt.Sprintf("no settings match %q", session.Filter))
+	session.Status = orchd.Some(fmt.Sprintf("no settings match %q", session.Filter))
 	return string(browseAgain), nil
 }
 
@@ -200,10 +201,6 @@ func visibleSettingsIndices(entries []types.EditorSetting, filter string) []int6
 	}
 	return result
 }
-
-func stringPointer(value string) *string { return &value }
-
-func queuedWrite(write QueuedWrite) *QueuedWrite { return &write }
 
 // pickedChoice is the choice a pick made, or no value when it was cancelled.
 func pickedChoice(picked *string) types.SettingValue {
@@ -252,23 +249,23 @@ func editText(ctx context.Context, session *Session, editing types.EditingState)
 	if _, unset := editing.Draft.(types.UnsetValue); !unset {
 		initial = settings.DisplaySetting(editing.Draft, spec.Type)
 	}
-	answer, err := askValue(ctx, session, spec.Key, initial, nil, func(value string) *string {
+	answer, err := askValue(ctx, session, spec.Key, initial, orchd.Optional[string]{}, func(value string) orchd.Optional[string] {
 		parsed := settings.ParseSettingValue(spec, value)
 		if parsed.Ok {
-			return nil
+			return orchd.Optional[string]{}
 		}
-		return stringPointer(parsed.Reason)
+		return orchd.Some(parsed.Reason)
 	})
 	if err != nil {
 		return err
 	}
-	if answer == nil {
-		CancelEdit(session, editing, nil)
+	if !answer.Set {
+		CancelEdit(session, editing, orchd.Optional[string]{})
 		return nil
 	}
-	parsed := settings.ParseSettingValue(spec, *answer)
+	parsed := settings.ParseSettingValue(spec, answer.Value)
 	if !parsed.Ok {
-		CancelEdit(session, editing, stringPointer(spec.Key+": "+parsed.Reason))
+		CancelEdit(session, editing, orchd.Some(spec.Key+": "+parsed.Reason))
 		return nil
 	}
 	return commitAndFlush(ctx, session, editing, parsed.Value)
@@ -290,17 +287,17 @@ func openFocused(session *Session) *types.EditingState {
 		return nil
 	}
 	refusal := localRefusal(session, reduced.Focused.Spec)
-	if refusal == nil {
+	if !refusal.Set {
 		current, err := editTarget(session).Current()
 		if err != nil {
 			editing := editingState(reduced)
-			CancelEdit(session, editing, stringPointer(err.Error()))
+			CancelEdit(session, editing, orchd.Some(err.Error()))
 			return nil
 		}
 		focused := *reduced.Focused
 		draft, err := focused.Spec.Read(current)
 		if err != nil {
-			CancelEdit(session, editingState(reduced), stringPointer(err.Error()))
+			CancelEdit(session, editingState(reduced), orchd.Some(err.Error()))
 			return nil
 		}
 		return &types.EditingState{

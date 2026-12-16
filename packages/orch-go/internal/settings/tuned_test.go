@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -31,7 +32,7 @@ func TestEffectiveMapsEveryTunedSetting(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := string(stamped)
-	manager := settings.InMemorySettingsManager(reg, &text, types.SettingsFilePath("/tmp/orch/settings.json"))
+	manager := settings.InMemorySettingsManager(reg, orchd.Some(text), types.SettingsFilePath("/tmp/orch/settings.json"))
 	if _, err := manager.Current(); err != nil {
 		t.Fatal(err)
 	}

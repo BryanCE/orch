@@ -10,9 +10,8 @@ import (
 
 type fakePrompter struct{ selected []string }
 
-func (p fakePrompter) PromptText(string, *string) (*string, error) {
-	value := " answer "
-	return &value, nil
+func (p fakePrompter) PromptText(string, *string) (orchd.Optional[string], error) {
+	return orchd.Some(" answer "), nil
 }
 func (p fakePrompter) PromptSelect(string, []PromptOption, *string) (*string, error) {
 	value := "a"
@@ -109,7 +108,7 @@ func TestNotifierParity(t *testing.T) {
 func TestPrompterWrappers(t *testing.T) {
 	p := fakePrompter{selected: []string{"a"}}
 	text, err := PromptText(p, "text", nil)
-	if err != nil || text == nil || *text != "answer" {
+	if err != nil || text != orchd.Some("answer") {
 		t.Fatalf("PromptText: %v %v", text, err)
 	}
 	values, err := PromptMultiselect(p, "select", []PromptOption{{Value: "a"}})

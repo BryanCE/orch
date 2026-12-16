@@ -18,17 +18,17 @@ import (
 
 // targetPlace is where a close target runs, read through the agent placed there.
 type targetPlace struct {
-	BackendID *string
-	Handle    *string
+	BackendID orchd.Optional[string]
+	Handle    orchd.Optional[string]
 	Recorded  *orchd.ProcessInstance
 	Host      orchd.HostIdentity
 }
 
 // closeWarn reports an unknown backend for a close target.
-type closeWarn func(address string, backendID *string)
+type closeWarn func(address string, backendID orchd.Optional[string])
 
 // ignoreWarn is the warn of a close that reports no unknown backend.
-func ignoreWarn(string, *string) {}
+func ignoreWarn(string, orchd.Optional[string]) {}
 
 // hereTarget is the machine-specific half of an agent this orchd runs: its pane, and the launch identity from its process interval.
 func hereTarget(ctx context.Context, db *store.Store, agent types.HereAgent) (targetPlace, error) {
@@ -95,8 +95,8 @@ func closeTargetAt(ctx context.Context, backends *registry.Registry, address, na
 	}
 	here := place.Host.Id == local.Id
 	var backend registry.Backend
-	if place.BackendID != nil {
-		if registered, known := backends.GetBackend(types.BackendId(*place.BackendID)); known {
+	if place.BackendID.Set {
+		if registered, known := backends.GetBackend(types.BackendId(place.BackendID.Value)); known {
 			backend = registered
 		}
 	}
@@ -104,12 +104,12 @@ func closeTargetAt(ctx context.Context, backends *registry.Registry, address, na
 		warn(address, place.BackendID)
 	}
 	var paneState *bool
-	if place.Handle != nil && backend != nil {
+	if place.Handle.Set && backend != nil {
 		targets, has, listErr := backend.Inventory(ctx)
 		if has && listErr == nil {
 			found := false
 			for _, target := range targets {
-				if fmt.Sprint(target.Handle) == *place.Handle {
+				if fmt.Sprint(target.Handle) == place.Handle.Value {
 					found = true
 					break
 				}
@@ -118,8 +118,8 @@ func closeTargetAt(ctx context.Context, backends *registry.Registry, address, na
 		}
 	}
 	return orchd.CloseTarget{
-		BackendId: place.BackendID, Handle: place.Handle, Recorded: place.Recorded, Host: place.Host,
-		Key: address, Name: name, PlaceKnown: place.Handle != nil && (paneState == nil || *paneState),
+		BackendId: place.BackendID.Pointer(), Handle: place.Handle.Pointer(), Recorded: place.Recorded, Host: place.Host,
+		Key: address, Name: name, PlaceKnown: place.Handle.Set && (paneState == nil || *paneState),
 	}, nil
 }
 
@@ -192,7 +192,7 @@ func namedCloseTargets(ctx context.Context, backends *registry.Registry, db *sto
 		}
 		listed := targetPlace{BackendID: resolved.BackendID}
 		if resolved.Handle != "" {
-			listed.Handle = &resolved.Handle
+			listed.Handle = orchd.Some(resolved.Handle)
 		}
 		place, err := targetPlaceFor(ctx, db, resolved.Key, listed, linked)
 		if err != nil {
@@ -207,13 +207,13 @@ func namedCloseTargets(ctx context.Context, backends *registry.Registry, db *sto
 			return nil, err
 		}
 		var backend registry.Backend
-		if resolved.BackendID != nil {
-			if registered, known := backends.GetBackend(types.BackendId(*resolved.BackendID)); known {
+		if resolved.BackendID.Set {
+			if registered, known := backends.GetBackend(types.BackendId(resolved.BackendID.Value)); known {
 				backend = registered
 			}
 		}
 		placeKnown := false
-		if backend != nil && place.Handle != nil {
+		if backend != nil && place.Handle.Set {
 			_, hasInventory, _ := backend.Inventory(ctx)
 			placeKnown = !hasInventory || resolved.Entity.PaneId != nil
 		}

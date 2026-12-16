@@ -8,13 +8,13 @@ import (
 
 // NotifierMetadata is host-integration metadata kept separate from delivery behavior.
 type NotifierMetadata struct {
-	RequiredConfig []orchd.NotifierField `json:"requiredConfig"`
-	Description    *string               `json:"description,omitempty"`
+	RequiredConfig []orchd.NotifierField  `json:"requiredConfig"`
+	Description    orchd.Optional[string] `json:"description,omitzero"`
 }
 
 // SinkConfig is what a notify entry configures for its sink.
 type SinkConfig struct {
-	URL     *string
+	URL     orchd.Optional[string]
 	Command []string
 }
 

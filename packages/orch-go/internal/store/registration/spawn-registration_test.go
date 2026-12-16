@@ -97,7 +97,7 @@ func TestSpawnRegistrationParity(t *testing.T) {
 		t.Fatal(err)
 	}
 	hostB := orchd.HostIdentity{Id: "host-b", Name: "beta", Os: "linux"}
-	if err := goStore.InsertSpace(ctx, "space-a", "alpha", nil, 1); err != nil {
+	if err := goStore.InsertSpace(ctx, "space-a", "alpha", "", 1); err != nil {
 		t.Fatal(err)
 	}
 	if err := goStore.EnsureHost(ctx, hostB, 2); err != nil {
@@ -107,30 +107,30 @@ func TestSpawnRegistrationParity(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := RegisterSpawnedAgent(ctx, goStore, types.SpawnRegistration{
-		Form: types.FormIdTui, Key: "agent-one", HarnessID: "claude", BackendID: ptrTo("tmux"), Placed: true, Handle: ptrTo("%1"),
-		Cwd: "/work/one", Project: ptrTo("/work/one-proj"), Name: "one", Space: ptrTo("space-a"), Model: "opus", Thinking: ptrTo(types.ThinkingLevel("high")),
-		Extension: ptrTo("pi-ext"), Worktree: &types.AgentWorktree{Path: "/work/one-wt", Branch: "one-branch", Base: "main", Provider: orchd.Git},
-		ReadOnly: &types.ReadOnly{Out: ptrTo("/work/out-one")}, Worker: true, Lane: ptrTo(types.Lane("build")),
-		Origin: &types.AgentOrigin{AskedBy: orchd.HostId(hostB.Id), Spawner: nil}, Process: orchd.HostedProcess{Host: here.Id, Pid: 4242, StartToken: ptrTo("tok-1")}, Now: ptrTo(10.0),
+		Form: types.FormIdTui, Key: "agent-one", HarnessID: "claude", BackendID: orchd.Some("tmux"), Placed: true, Handle: orchd.Some("%1"),
+		Cwd: "/work/one", Project: orchd.Some("/work/one-proj"), Name: "one", Space: "space-a", Model: "opus", Thinking: orchd.Some(types.ThinkingLevel("high")),
+		Extension: orchd.Some("pi-ext"), Worktree: &types.AgentWorktree{Path: "/work/one-wt", Branch: "one-branch", Base: "main", Provider: orchd.Git},
+		ReadOnly: &types.ReadOnly{Out: ptrTo("/work/out-one")}, Worker: true, Lane: orchd.Some(types.Lane("build")),
+		Origin: &types.AgentOrigin{AskedBy: orchd.HostId(hostB.Id)}, Process: orchd.HostedProcess{Host: here.Id, Pid: 4242, StartToken: ptrTo("tok-1")}, Now: orchd.Some(10.0),
 	}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := RegisterSpawnedAgent(ctx, goStore, types.SpawnRegistration{
 		Form: types.FormIdOneshot, Key: "agent-two", HarnessID: "claude", Placed: false, Cwd: "/work/two", Name: "two", Model: "sonnet",
-		Spawner: ptrTo("agent-one"), Process: orchd.HostedProcess{Host: here.Id, Pid: 4243, StartToken: nil}, Now: ptrTo(11.0),
+		Spawner: orchd.Some("agent-one"), Process: orchd.HostedProcess{Host: here.Id, Pid: 4243, StartToken: nil}, Now: orchd.Some(11.0),
 	}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := RegisterSpawnedAgent(ctx, goStore, types.SpawnRegistration{
 		Form: types.FormIdServer, Key: "agent-three", HarnessID: "claude", Placed: false, Cwd: "/work/three", Name: "three", Model: "opus",
-		Owner: ptrTo("agent-one"), ReadOnly: &types.ReadOnly{Out: nil},
-		Process: orchd.HostedProcess{Host: here.Id, Pid: 4244, StartToken: nil}, Now: ptrTo(12.0),
+		Owner: "agent-one", ReadOnly: &types.ReadOnly{Out: nil},
+		Process: orchd.HostedProcess{Host: here.Id, Pid: 4244, StartToken: nil}, Now: orchd.Some(12.0),
 	}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := RegisterHostedAgent(ctx, goStore, types.HostedSpawnRegistration{
-		Form: types.FormIdAcp, Key: "agent-b", HarnessID: "claude", Cwd: "/work/b", Project: ptrTo("/work/b-proj"), Name: "b",
-		Model: "sonnet", Thinking: ptrTo(types.ThinkingLevel("low")), Spawner: ptrTo("agent-one"), Now: ptrTo(13.0),
+		Form: types.FormIdAcp, Key: "agent-b", HarnessID: "claude", Cwd: "/work/b", Project: "/work/b-proj", Name: "b",
+		Model: "sonnet", Thinking: orchd.Some(types.ThinkingLevel("low")), Spawner: orchd.Some("agent-one"), Now: orchd.Some(13.0),
 		Host: hostB,
 	}); err != nil {
 		t.Fatal(err)

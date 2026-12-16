@@ -12,13 +12,9 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-func stringPtr(value string) *string {
-	return &value
-}
-
 // sessionFor is the session input the TypeScript parity script builds: its process, harness, cwd and label are
 // fixed, and only the placement fields and the time change.
-func sessionFor(here orchd.HostIdentity, now float64, plexerID, handle, space *string) types.SessionAgentInput {
+func sessionFor(here orchd.HostIdentity, now float64, plexerID, handle, space orchd.Optional[string]) types.SessionAgentInput {
 	return types.SessionAgentInput{
 		Pid: 1, StartToken: "tok-1", HarnessID: "claude", Cwd: "/work", Label: "session", Host: here,
 		PlexerID: plexerID, Handle: handle, Space: space, Now: now,
@@ -77,10 +73,10 @@ func TestSessionPlacementParity(t *testing.T) {
 	if err := goStore.EnsurePlexer(ctx, "tmux", "tmux", nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := goStore.InsertSpace(ctx, "space-a", "alpha", nil, 1); err != nil {
+	if err := goStore.InsertSpace(ctx, "space-a", "alpha", "", 1); err != nil {
 		t.Fatal(err)
 	}
-	if err := goStore.InsertSpace(ctx, "space-b", "beta", nil, 2); err != nil {
+	if err := goStore.InsertSpace(ctx, "space-b", "beta", "", 2); err != nil {
 		t.Fatal(err)
 	}
 	for _, agent := range []struct {
@@ -102,12 +98,12 @@ func TestSessionPlacementParity(t *testing.T) {
 		id      string
 		session types.SessionAgentInput
 	}{
-		{"agent-one", sessionFor(here, 10, stringPtr("tmux"), stringPtr("%1"), stringPtr("space-a"))},
-		{"agent-one", sessionFor(here, 11, stringPtr("zellij"), stringPtr("%2"), stringPtr("space-b"))},
-		{"agent-two", sessionFor(here, 12, nil, nil, stringPtr("space-a"))},
-		{"agent-two", sessionFor(here, 13, nil, nil, stringPtr("space-a"))},
-		{"agent-b", sessionFor(here, 14, stringPtr("tmux"), stringPtr("%9"), stringPtr("space-b"))},
-		{"agent-two", sessionFor(here, 15, nil, nil, nil)},
+		{"agent-one", sessionFor(here, 10, orchd.Some("tmux"), orchd.Some("%1"), orchd.Some("space-a"))},
+		{"agent-one", sessionFor(here, 11, orchd.Some("zellij"), orchd.Some("%2"), orchd.Some("space-b"))},
+		{"agent-two", sessionFor(here, 12, orchd.Optional[string]{}, orchd.Optional[string]{}, orchd.Some("space-a"))},
+		{"agent-two", sessionFor(here, 13, orchd.Optional[string]{}, orchd.Optional[string]{}, orchd.Some("space-a"))},
+		{"agent-b", sessionFor(here, 14, orchd.Some("tmux"), orchd.Some("%9"), orchd.Some("space-b"))},
+		{"agent-two", sessionFor(here, 15, orchd.Optional[string]{}, orchd.Optional[string]{}, orchd.Optional[string]{})},
 	} {
 		if err := PlaceSession(ctx, goStore, step.id, step.session); err != nil {
 			t.Fatal(err)

@@ -12,7 +12,7 @@ import (
 
 // RefuseChained rejects a linked host asking this orchd to reach another host.
 func RefuseChained(context types.RpcRequestContext, host string) error {
-	if context.Peer != nil {
+	if context.Peer.Set {
 		return fmt.Errorf("a linked host's orchd cannot ask this one to reach %s", host)
 	}
 	return nil

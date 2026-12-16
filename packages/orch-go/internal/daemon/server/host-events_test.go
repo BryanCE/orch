@@ -33,13 +33,13 @@ func TestActivityPatch(t *testing.T) {
 	input, output := 12.0, 8.0
 	event := transitionEvent(t, orchd.NotifyEventTransition{
 		Type: orchd.Transition, NewState: orchd.TransitionStateWorking,
-		Task: stringPointer("task"), Tokens: &orchd.TokenTotals{Input: &input, Output: &output},
+		Task: "task", Tokens: &orchd.TokenTotals{Input: &input, Output: &output},
 	})
 	patch, err := activityPatch(event)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if patch.State == nil || *patch.State != orchd.AgentStateWorking {
+	if patch.State != orchd.AgentStateWorking {
 		t.Fatalf("state patch = %#v", patch.State)
 	}
 	if patch.Task.Ptr() == nil || *patch.Task.Ptr() != "task" {
@@ -102,10 +102,10 @@ func TestEventFromRow(t *testing.T) {
 	if transition.Key != view.Id || transition.Agent == nil || *transition.Agent != view.Name || transition.NewState != orchd.TransitionStateWorking || transition.OldState != orchd.AgentStateIdle {
 		t.Fatalf("transition identity/state = %#v", transition)
 	}
-	if transition.Ts != now.Format("2006-01-02T15:04:05.000Z") || transition.Model == nil || *transition.Model != model || transition.Task == nil || *transition.Task != task || transition.LastText == nil || *transition.LastText != text {
+	if transition.Ts != now.Format("2006-01-02T15:04:05.000Z") || !transition.Model.Set || transition.Model.Value != model || transition.Task != task || transition.LastText != text {
 		t.Fatalf("transition details = %#v", transition)
 	}
-	if transition.SpawnedBy == nil || *transition.SpawnedBy != spawnedBy || transition.SpawnedByLabel == nil || *transition.SpawnedByLabel != spawnedByName || transition.Holder == nil || *transition.Holder != "orch-holder" {
+	if transition.SpawnedBy != spawnedBy || transition.SpawnedByLabel != spawnedByName || transition.Holder != "orch-holder" {
 		t.Fatalf("transition owners = %#v", transition)
 	}
 }

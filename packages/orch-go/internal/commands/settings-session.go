@@ -5,6 +5,7 @@ package commands
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
@@ -16,7 +17,7 @@ type SettingsSession struct {
 	// Registry declares the settings these files hold.
 	Registry *settings.Registry
 	// Host is the linked host whose files these are, or nil for this machine's.
-	Host *string
+	Host orchd.Optional[string]
 	// Global is the global file every project inherits.
 	Global types.SettingsManager
 	// Local is the project file of the directory this runs in, or nil where there is none.
@@ -43,12 +44,12 @@ func ProjectDirectoryOf(manager types.SettingsManager) *string {
 type heldFile struct {
 	storage settings.HeldSettingsStorage
 	// project is the project directory this file belongs to, or nil for the global file.
-	project *string
+	project orchd.Optional[string]
 }
 
 // callTimeout is the timeout of a call that crosses to a linked host: the link's own, not a local one.
-func callTimeout(services types.DaemonClient, host *string) (*int64, error) {
-	if host == nil {
+func callTimeout(services types.DaemonClient, linked bool) (*int64, error) {
+	if !linked {
 		return nil, nil
 	}
 	current, err := services.Settings.Current()
@@ -60,27 +61,27 @@ func callTimeout(services types.DaemonClient, host *string) (*int64, error) {
 }
 
 // writeChanged has orchd write each file's change, the global file first.
-func writeChanged(ctx context.Context, services types.DaemonClient, host *string, files []heldFile) error {
+func writeChanged(ctx context.Context, services types.DaemonClient, host orchd.Optional[string], files []heldFile) error {
 	for _, held := range files {
 		change := held.storage.Change()
 		if change == nil {
 			continue
 		}
-		timeout, err := callTimeout(services, host)
+		timeout, err := callTimeout(services, host.Set)
 		if err != nil {
 			return err
 		}
-		answer, err := CallDaemon(ctx, services, wire.SettingsWriteCall(wire.SettingsWriteParams{Host: host, Project: held.project, Base: change.Base, Next: change.Next}), types.WriteGovernance{}, timeout)
+		answer, err := CallDaemon(ctx, services, wire.SettingsWriteCall(wire.SettingsWriteParams{Host: host.Pointer(), Project: held.project.Pointer(), Base: change.Base.Pointer(), Next: change.Next}), types.WriteGovernance{}, timeout)
 		if err != nil {
 			held.storage.Settle(change.Base)
 			return err
 		}
-		held.storage.Settle(&answer.Text)
+		held.storage.Settle(orchd.Some(answer.Text))
 		for _, path := range answer.Rewrote {
-			if host == nil {
+			if !host.Set {
 				Print("rewrote " + path + "\n")
 			} else {
-				Print("rewrote " + path + " on " + *host + "\n")
+				Print("rewrote " + path + " on " + host.Value + "\n")
 			}
 		}
 	}
@@ -88,31 +89,38 @@ func writeChanged(ctx context.Context, services types.DaemonClient, host *string
 }
 
 // OpenSettingsSession reads the files from orchd: this machine's, or host's. project is the directory whose project file to read too, or nil for the global file alone.
-func OpenSettingsSession(ctx context.Context, reg *settings.Registry, services types.DaemonClient, host *string, project *string) (SettingsSession, error) {
+func OpenSettingsSession(ctx context.Context, reg *settings.Registry, services types.DaemonClient, host orchd.Optional[string], project *string) (SettingsSession, error) {
 	// orchd rules on who writes; it knows a raw terminal as the human only once it has a row.
 	if err := RegisterCaller(ctx, services); err != nil {
 		return SettingsSession{}, err
 	}
-	timeout, err := callTimeout(services, host)
+	timeout, err := callTimeout(services, host.Set)
 	if err != nil {
 		return SettingsSession{}, err
 	}
-	read, err := CallDaemon(ctx, services, wire.SettingsReadCall(wire.SettingsReadParams{Host: host, Project: project}), types.WriteGovernance{}, timeout)
+	readParams := wire.SettingsReadParams{}
+	if host.Set {
+		readParams.Host = host.Value
+	}
+	if project != nil {
+		readParams.Project = *project
+	}
+	read, err := CallDaemon(ctx, services, wire.SettingsReadCall(readParams), types.WriteGovernance{}, timeout)
 	if err != nil {
 		return SettingsSession{}, err
 	}
-	globalStorage := settings.InMemorySettingsStorage(read.Global.Text, types.SettingsFilePath(read.Global.File))
+	globalStorage := settings.InMemorySettingsStorage(orchd.OfPointer(read.Global.Text), types.SettingsFilePath(read.Global.File))
 	global := settings.SettingsManagerOver(reg, globalStorage)
-	files := []heldFile{{storage: globalStorage, project: nil}}
+	files := []heldFile{{storage: globalStorage}}
 	var local types.SettingsManager
 	if read.Project != nil {
-		projectStorage := settings.InMemorySettingsStorage(read.Project.Text, types.SettingsFilePath(read.Project.File))
+		projectStorage := settings.InMemorySettingsStorage(orchd.OfPointer(read.Project.Text), types.SettingsFilePath(read.Project.File))
 		directory := read.Project.Directory
 		local, err = settings.ProjectSettingsManager(reg, directory, global, func(types.SettingsFilePath) settings.SettingsStorage { return projectStorage })
 		if err != nil {
 			return SettingsSession{}, err
 		}
-		files = append(files, heldFile{storage: projectStorage, project: &directory})
+		files = append(files, heldFile{storage: projectStorage, project: orchd.Some(directory)})
 	}
 	shown := global
 	if local != nil {
@@ -120,7 +128,7 @@ func OpenSettingsSession(ctx context.Context, reg *settings.Registry, services t
 	}
 	return SettingsSession{
 		Registry: reg,
-		Host:     read.Host,
+		Host:     orchd.OfPointer(read.Host),
 		Global:   global,
 		Local:    local,
 		Shown:    shown,
@@ -133,7 +141,7 @@ func OpenSettingsSession(ctx context.Context, reg *settings.Registry, services t
 				}
 				return err
 			}
-			return writeChanged(ctx, services, read.Host, files)
+			return writeChanged(ctx, services, orchd.OfPointer(read.Host), files)
 		},
 	}, nil
 }

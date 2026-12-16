@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -19,5 +20,5 @@ func DefaultSettings(t testing.TB, dir string) types.SettingsManager {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return settings.InMemorySettingsManager(reg, &text, types.SettingsFilePath(filepath.Join(dir, "settings.json")))
+	return settings.InMemorySettingsManager(reg, orchd.Some(text), types.SettingsFilePath(filepath.Join(dir, "settings.json")))
 }

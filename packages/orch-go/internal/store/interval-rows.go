@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -17,27 +18,27 @@ type StoredProcess struct {
 
 // handleRow is one agent_handles row: the place an agent occupies in its plexer over an interval.
 type handleRow struct {
-	AgentID string `json:"agentId"`
-	Since   int64  `json:"since"`
-	Until   *int64 `json:"until"`
-	Handle  string `json:"handle"`
+	AgentID string                `json:"agentId"`
+	Since   int64                 `json:"since"`
+	Until   orchd.Optional[int64] `json:"until"`
+	Handle  string                `json:"handle"`
 }
 
 // agentSpaceRow is one agent_spaces row: the space an agent is in over an interval.
 type agentSpaceRow struct {
-	AgentID string `json:"agentId"`
-	Since   int64  `json:"since"`
-	Until   *int64 `json:"until"`
-	SpaceID string `json:"spaceId"`
+	AgentID string                `json:"agentId"`
+	Since   int64                 `json:"since"`
+	Until   orchd.Optional[int64] `json:"until"`
+	SpaceID string                `json:"spaceId"`
 }
 
 // tuningRow is one agent_tunings row: the model and thinking level an agent runs with over an interval.
 type tuningRow struct {
-	AgentID  string  `json:"agentId"`
-	Since    int64   `json:"since"`
-	Until    *int64  `json:"until"`
-	Model    string  `json:"model"`
-	Thinking *string `json:"thinking"`
+	AgentID  string                 `json:"agentId"`
+	Since    int64                  `json:"since"`
+	Until    orchd.Optional[int64]  `json:"until"`
+	Model    string                 `json:"model"`
+	Thinking orchd.Optional[string] `json:"thinking"`
 }
 
 // processRow is one agent_processes row, with the host its agent's open agent_hosts row names.
@@ -45,7 +46,7 @@ type processRow struct {
 	agentID    string
 	host       orchd.HostId
 	pid        int64
-	startToken *string
+	startToken orchd.Optional[string]
 	since      int64
 }
 
@@ -56,7 +57,9 @@ const processesQuery = "SELECT p.agent_id, h.host_id, p.pid, p.start_token, p.si
 
 func scanProcessRow(scan scanRow) (processRow, error) {
 	var row processRow
-	err := scan(&row.agentID, &row.host, &row.pid, &row.startToken, &row.since)
+	var startToken sql.Null[string]
+	err := scan(&row.agentID, &row.host, &row.pid, &startToken, &row.since)
+	row.startToken = held(startToken)
 	return row, err
 }
 
@@ -223,7 +226,7 @@ func (s *Store) SetTuning(ctx context.Context, agentID string, now int64, values
 
 // setTuning sets the model and thinking level an agent runs with from now on.
 func setTuning(ctx context.Context, q queryer, agentID string, now int64, values types.TuningValues) error {
-	return openNext(ctx, q, AgentTuningsTable, AgentTuningsColumns, agentID, now, tuple(values.Model, values.Thinking))
+	return openNext(ctx, q, AgentTuningsTable, AgentTuningsColumns, agentID, now, tuple(values.Model, nullable(values.Thinking)))
 }
 
 // SetForm sets the form an agent's harness runs in from now on. A restart in another form closes one row
@@ -270,7 +273,7 @@ func (s *Store) openProcesses(ctx context.Context, agentID *string) (map[string]
 	}
 	return queryMap(ctx, s.db, query, scanProcessRow, func(row processRow) (string, StoredProcess) {
 		return row.agentID, StoredProcess{
-			HostedProcess: orchd.HostedProcess{Host: row.host, Pid: row.pid, StartToken: row.startToken},
+			HostedProcess: orchd.HostedProcess{Host: row.host, Pid: row.pid, StartToken: row.startToken.Pointer()},
 			Since:         row.since,
 		}
 	})
@@ -287,7 +290,7 @@ func openProcessIn(ctx context.Context, q queryer, agentID string) (*StoredProce
 		return nil, err
 	}
 	return &StoredProcess{
-		HostedProcess: orchd.HostedProcess{Host: row.host, Pid: row.pid, StartToken: row.startToken},
+		HostedProcess: orchd.HostedProcess{Host: row.host, Pid: row.pid, StartToken: row.startToken.Pointer()},
 		Since:         row.since,
 	}, nil
 }
@@ -312,23 +315,39 @@ func (s *Store) CurrentProcesses(ctx context.Context) (map[string]StoredProcess,
 	return s.openProcesses(ctx, nil)
 }
 
+// openInterval returns agentID's open row of table as mapped gives it, or nil when it has none.
+func openInterval[T, R any](ctx context.Context, s *Store, columns, table, agentID string, scan rowReader[T], mapped func(T) R) (*R, error) {
+	return queryRecord(ctx, s.db, stmt("SELECT "+columns+" FROM "+table+" WHERE agent_id = ? AND until IS NULL", agentID), scan, func(row T) (R, error) {
+		return mapped(row), nil
+	})
+}
+
+// handleRowOf is an agent_handles row as the store gives it out.
+func handleRowOf(row AgentHandlesRow) handleRow {
+	return handleRow{AgentID: row.AgentID, Since: row.Since, Until: orchd.OfPointer(row.Until), Handle: row.Handle}
+}
+
+// spaceRowOf is an agent_spaces row as the store gives it out.
+func spaceRowOf(row AgentSpacesRow) agentSpaceRow {
+	return agentSpaceRow{AgentID: row.AgentID, Since: row.Since, Until: orchd.OfPointer(row.Until), SpaceID: row.SpaceID}
+}
+
+// tuningRowOf is an agent_tunings row as the store gives it out.
+func tuningRowOf(row AgentTuningsRow) tuningRow {
+	return tuningRow{AgentID: row.AgentID, Since: row.Since, Until: orchd.OfPointer(row.Until), Model: row.Model, Thinking: orchd.OfPointer(row.Thinking)}
+}
+
 // CurrentHandle returns agentID's open handle, or nil when it has none.
 func (s *Store) CurrentHandle(ctx context.Context, agentID string) (*handleRow, error) {
-	return queryRecord(ctx, s.db, stmt("SELECT "+AgentHandlesColumns+" FROM "+AgentHandlesTable+" WHERE agent_id = ? AND until IS NULL", agentID), ScanAgentHandles, func(row AgentHandlesRow) (handleRow, error) {
-		return handleRow(row), nil
-	})
+	return openInterval(ctx, s, AgentHandlesColumns, AgentHandlesTable, agentID, ScanAgentHandles, handleRowOf)
 }
 
 // CurrentSpace returns agentID's open space, or nil when it has none.
 func (s *Store) CurrentSpace(ctx context.Context, agentID string) (*agentSpaceRow, error) {
-	return queryRecord(ctx, s.db, stmt("SELECT "+AgentSpacesColumns+" FROM "+AgentSpacesTable+" WHERE agent_id = ? AND until IS NULL", agentID), ScanAgentSpaces, func(row AgentSpacesRow) (agentSpaceRow, error) {
-		return agentSpaceRow(row), nil
-	})
+	return openInterval(ctx, s, AgentSpacesColumns, AgentSpacesTable, agentID, ScanAgentSpaces, spaceRowOf)
 }
 
 // CurrentTuning returns agentID's open tuning, or nil when it has none.
 func (s *Store) CurrentTuning(ctx context.Context, agentID string) (*tuningRow, error) {
-	return queryRecord(ctx, s.db, stmt("SELECT "+AgentTuningsColumns+" FROM "+AgentTuningsTable+" WHERE agent_id = ? AND until IS NULL", agentID), ScanAgentTunings, func(row AgentTuningsRow) (tuningRow, error) {
-		return tuningRow(row), nil
-	})
+	return openInterval(ctx, s, AgentTuningsColumns, AgentTuningsTable, agentID, ScanAgentTunings, tuningRowOf)
 }

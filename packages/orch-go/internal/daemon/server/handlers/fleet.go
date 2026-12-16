@@ -60,7 +60,7 @@ func reapedExactKey(ctx context.Context, db *store.Store, book *presence.Book, c
 		return false, err
 	}
 	one := 1
-	runs, err := db.SelectRuns(ctx, &target, &one)
+	runs, err := db.SelectRuns(ctx, target, &one)
 	return len(runs) > 0, err
 }
 
@@ -75,17 +75,17 @@ func CapacityOf(ctx context.Context, state *server.DaemonState, params wire.Capa
 		return wire.CapacityResult{}, err
 	}
 	return policy.ScopeCapacity(held, policy.CapacityScope{
-		PackRootID: policy.OptionalString{Present: params.PackRootId != nil, Value: params.PackRootId},
-		PackSpace:  policy.OptionalString{Present: params.PackSpace != nil, Value: params.PackSpace},
+		PackRootID: policy.OptionalString{Present: params.PackRootId != "", Value: orchd.Some(params.PackRootId)},
+		PackSpace:  policy.OptionalString{Present: params.PackSpace != "", Value: orchd.Some(params.PackSpace)},
 	}), nil
 }
 
 // RunsOf lists the dispatch runs of the agent the target names, or of every agent.
 func RunsOf(ctx context.Context, state *server.DaemonState, params wire.RunsParams) (wire.RunsResult, error) {
 	db := state.Store.Get()
-	var agentKey *string
-	if params.Target != nil {
-		reaped, err := reapedExactKey(ctx, db, state.Presence, params.Caller, *params.Target)
+	var agentKey string
+	if params.Target != "" {
+		reaped, err := reapedExactKey(ctx, db, state.Presence, params.Caller, params.Target)
 		if err != nil {
 			return wire.RunsResult{}, err
 		}
@@ -96,12 +96,12 @@ func RunsOf(ctx context.Context, state *server.DaemonState, params wire.RunsPara
 			if err != nil {
 				return wire.RunsResult{}, err
 			}
-			resolved, err := entities.ResolveTargetFor(ctx, db, state.Presence, settings, state.Census, params.Caller, *params.Target, nil)
+			resolved, err := entities.ResolveTargetFor(ctx, db, state.Presence, settings, state.Census, params.Caller, params.Target, nil)
 			if err != nil {
 				return wire.RunsResult{}, err
 			}
 			key := resolved.Key
-			agentKey = &key
+			agentKey = key
 		}
 	}
 	var limit *int

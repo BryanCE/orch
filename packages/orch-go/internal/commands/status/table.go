@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/format"
-	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
@@ -31,27 +30,24 @@ type tableFlags struct {
 
 // statusTableOptions configure the status table.
 type statusTableOptions struct {
-	All      bool     `json:"all"`
-	Host     bool     `json:"host"`
-	CallerId *string  `json:"callerId,omitempty"`
-	Human    bool     `json:"human,omitempty"`
-	Columns  []string `json:"columns"`
+	All      bool                   `json:"all"`
+	Host     bool                   `json:"host"`
+	CallerId orchd.Optional[string] `json:"callerId,omitzero"`
+	Human    bool                   `json:"human,omitempty"`
+	Columns  []string               `json:"columns"`
 	// Now is the instant, in milliseconds, every age in the table is counted from.
 	Now float64 `json:"now"`
 }
 
 // OwnerLabel returns the holder's name, or why there is none.
-func OwnerLabel(row statusRow, names fleetNames) *string {
+func OwnerLabel(row statusRow, names fleetNames) orchd.Optional[string] {
 	if row.Lease == nil {
-		value := shared.NoOrchDriver
-		return &value
+		return orchd.Some(shared.NoOrchDriver)
 	}
 	if !row.Lease.HolderAlive {
-		value := shared.DeadHolderDriver
-		return &value
+		return orchd.Some(shared.DeadHolderDriver)
 	}
-	value := agentName(names.Agents, row.Lease.HolderId)
-	return &value
+	return orchd.Some(agentName(names.Agents, row.Lease.HolderId))
 }
 
 func has(columns []string, name string) bool {
@@ -68,11 +64,11 @@ func value(pointer *string, fallback string) string {
 	}
 	return *pointer
 }
-func ownerCell(row statusRow, names fleetNames, caller *string) string {
-	if js.SameOptional(&row.Key, caller) {
+func ownerCell(row statusRow, names fleetNames, caller orchd.Optional[string]) string {
+	if caller == orchd.Some(row.Key) {
 		return "-"
 	}
-	owner := value(OwnerLabel(row, names), "-")
+	owner := OwnerLabel(row, names).Else("-").Value
 	if strings.HasPrefix(owner, shared.NoOrchDriver) && util.IsTerminal(os.Stdout) {
 		return tui.Dim(owner)
 	}
@@ -89,9 +85,9 @@ func formCap() int {
 }
 
 // stateCell is the STATE cell: the state, with a question mark when it is a fallback or its host is offline.
-func stateCell(row statusRow, caller *string) string {
+func stateCell(row statusRow, caller orchd.Optional[string]) string {
 	state := statusState(row)
-	if js.SameOptional(&row.Key, caller) && row.StateFallback && state == "unknown" {
+	if caller == orchd.Some(row.Key) && row.StateFallback && state == "unknown" {
 		return "-"
 	}
 	if row.StateFallback || row.HostOffline != nil {
@@ -139,13 +135,13 @@ func kindText(row statusRow) string {
 		return "spawned agent"
 	}
 }
-func whoMade(row statusRow, names fleetNames, caller *string) string {
+func whoMade(row statusRow, names fleetNames, caller orchd.Optional[string]) string {
 	asked := ""
 	if row.AskedBy != nil {
 		asked = "asked for by host " + *row.AskedBy + ", "
 	}
 	if row.Kind == nil || string(*row.Kind) != "agent" {
-		if js.SameOptional(&row.Key, caller) {
+		if caller == orchd.Some(row.Key) {
 			return "started here, this is you"
 		}
 		return "started here"
@@ -153,7 +149,7 @@ func whoMade(row statusRow, names fleetNames, caller *string) string {
 	if row.SpawnedBy == nil {
 		return asked + "no spawner recorded"
 	}
-	if js.SameOptional(row.SpawnedBy, caller) {
+	if caller == orchd.Some(*row.SpawnedBy) {
 		return asked + "spawned by you"
 	}
 	return asked + "spawned by " + agentName(names.Agents, *row.SpawnedBy)
@@ -170,7 +166,7 @@ func lastText(row statusRow, now float64) string {
 	}
 	return ""
 }
-func provenance(row statusRow, names fleetNames, caller *string, columns []string, now float64) string {
+func provenance(row statusRow, names fleetNames, caller orchd.Optional[string], columns []string, now float64) string {
 	where := row.Host.Name
 	if !has(columns, "cwd") {
 		where += ":" + value(row.Cwd, "-")
@@ -186,16 +182,12 @@ func provenance(row statusRow, names fleetNames, caller *string, columns []strin
 	}
 	return "  " + strings.Join(parts, " | ")
 }
-func localName(row statusRow, names fleetNames, flags tableFlags, caller *string, ownsOthers bool) string {
+func localName(row statusRow, names fleetNames, flags tableFlags, caller orchd.Optional[string], ownsOthers bool) string {
 	name := CallerNameLabel(value(row.Name, ""), row, caller, ownsOthers)
 	if flags.ShowSpace {
-		var spaceName *string
-		if row.SpaceId.Ptr() != nil {
-			if found, ok := names.Spaces[*row.SpaceId.Ptr()]; ok {
-				spaceName = &found
-			}
-		}
-		return FormatSpace(row.SpaceId.Ptr(), spaceName) + " / " + name
+		spaceId := orchd.Maybe(row.SpaceId.Value())
+		spaceName, found := names.Spaces[spaceId.Value]
+		return FormatSpace(spaceId, orchd.Maybe(spaceName, spaceId.Set && found)) + " / " + name
 	}
 	return name
 }
@@ -211,7 +203,7 @@ func ctx(row statusRow) string {
 	}
 	return ""
 }
-func cells(row statusRow, names fleetNames, flags tableFlags, host bool, caller *string, ownsOthers bool, now float64) []string {
+func cells(row statusRow, names fleetNames, flags tableFlags, host bool, caller orchd.Optional[string], ownsOthers bool, now float64) []string {
 	if flags.Human {
 		result := []string{}
 		if host {
@@ -246,7 +238,7 @@ func form(value *orchd.FormId) string {
 }
 
 // RenderStatusTable renders the fleet rows using the supplied columns and flags; now is the instant every age counts from.
-func RenderStatusTable(fleet FleetStatus, flags tableFlags, host bool, columns []string, caller *string, now float64) string {
+func RenderStatusTable(fleet FleetStatus, flags tableFlags, host bool, columns []string, caller orchd.Optional[string], now float64) string {
 	if len(fleet.Rows) == 0 {
 		return ""
 	}
@@ -319,22 +311,22 @@ func RenderStatusTable(fleet FleetStatus, flags tableFlags, host bool, columns [
 		}
 		output = append(output, line, under)
 	}
-	if owner := ownerFooter(fleet, flags, columns, caller); owner != nil {
-		output = append(output, "owner: "+*owner)
+	if owner := ownerFooter(fleet, flags, columns, caller); owner.Set {
+		output = append(output, "owner: "+owner.Value)
 	}
 	return strings.Join(output, "\n")
 }
 
 // sharedOwner is the one owner every row but the caller's has, or nil when there is none or the owners differ.
-func sharedOwner(fleet FleetStatus, caller *string) *string {
-	var shared *string
+func sharedOwner(fleet FleetStatus, caller orchd.Optional[string]) orchd.Optional[string] {
+	var shared orchd.Optional[string]
 	for _, row := range fleet.Rows {
-		if js.SameOptional(&row.Key, caller) {
+		if caller == orchd.Some(row.Key) {
 			continue
 		}
 		owner := OwnerLabel(row, fleet.Names)
-		if owner == nil || (shared != nil && *shared != *owner) {
-			return nil
+		if shared.Set && shared != owner {
+			return orchd.Optional[string]{}
 		}
 		shared = owner
 	}
@@ -342,17 +334,17 @@ func sharedOwner(fleet FleetStatus, caller *string) *string {
 }
 
 // ownerFooter is the owner the OWNER column leaves out, when it is hidden or shared and an agent is not owned.
-func ownerFooter(fleet FleetStatus, flags tableFlags, columns []string, caller *string) *string {
+func ownerFooter(fleet FleetStatus, flags tableFlags, columns []string, caller orchd.Optional[string]) orchd.Optional[string] {
 	shared := sharedOwner(fleet, caller)
-	if flags.ShowOwner || has(columns, "owner") || shared == nil {
-		return nil
+	if flags.ShowOwner || has(columns, "owner") || !shared.Set {
+		return orchd.Optional[string]{}
 	}
 	for _, row := range fleet.Rows {
-		if !js.SameOptional(&row.Key, caller) && !row.Owned {
+		if caller != orchd.Some(row.Key) && !row.Owned {
 			return shared
 		}
 	}
-	return nil
+	return orchd.Optional[string]{}
 }
 
 // FormatStatusTable formats a fleet using its display options.
@@ -360,8 +352,8 @@ func FormatStatusTable(fleet FleetStatus, options statusTableOptions) string {
 	owners := map[string]bool{}
 	branches := false
 	for _, row := range fleet.Rows {
-		if !js.SameOptional(&row.Key, options.CallerId) {
-			owners[value(OwnerLabel(row, fleet.Names), "-")] = true
+		if options.CallerId != orchd.Some(row.Key) {
+			owners[OwnerLabel(row, fleet.Names).Else("-").Value] = true
 		}
 		branches = branches || (row.Branch != nil && *row.Branch != "")
 	}

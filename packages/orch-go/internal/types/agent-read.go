@@ -115,8 +115,8 @@ type TailLookupKind = orchd.AgentTailLookupKind
 
 // FoundTailLookup is the agent's session tail.
 type FoundTailLookup struct {
-	SessionPath *string           `json:"sessionPath"`
-	View        orchd.SessionView `json:"view"`
+	SessionPath orchd.Optional[string] `json:"sessionPath"`
+	View        orchd.SessionView      `json:"view"`
 }
 
 // Kind identifies a found session tail.
@@ -131,7 +131,9 @@ type MissingTailLookup struct {
 func (MissingTailLookup) Kind() TailLookupKind { return orchd.AgentTailLookupKindMissing }
 
 // SessionLookup is the agent session or the reason it is missing.
-type SessionLookup interface{ Kind() orchd.AgentSessionLookupKind }
+type SessionLookup interface {
+	Kind() orchd.AgentSessionLookupKind
+}
 
 // FoundSessionLookup is the agent's session.
 type FoundSessionLookup struct {

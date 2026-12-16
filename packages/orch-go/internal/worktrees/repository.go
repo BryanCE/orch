@@ -190,8 +190,8 @@ func checkoutSubdirectory(directory string, runner run.Runner) (string, error) {
 
 // linkedWorktree is one checkout of a repository. Branch is nil on a detached HEAD.
 type linkedWorktree struct {
-	Path   string  `json:"path"`
-	Branch *string `json:"branch"`
+	Path   string                 `json:"path"`
+	Branch orchd.Optional[string] `json:"branch"`
 }
 
 // afterPrefix returns the rest of the first line that starts with prefix, and whether one does.
@@ -219,7 +219,7 @@ func LinkedWorktrees(root string, exec types.WorktreeExec) ([]linkedWorktree, er
 		}
 		entry := linkedWorktree{Path: path}
 		if branch, found := afterPrefix(lines, branchRef); found {
-			entry.Branch = &branch
+			entry.Branch = orchd.Some(branch)
 		}
 		result = append(result, entry)
 	}

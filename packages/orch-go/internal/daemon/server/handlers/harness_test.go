@@ -20,7 +20,7 @@ func TestCataloguesRefuseAChainedHost(t *testing.T) {
 	ctx, state := hostTestState(t)
 	peer := orchd.HostId("peer-a")
 	host := "far"
-	request := types.RpcRequestContext{Peer: &peer}
+	request := types.RpcRequestContext{Peer: orchd.Some(peer)}
 	_, err := HarnessCatalogues(ctx, state, wire.HarnessCataloguesParams{Host: &host}, request)
 	expectError(t, err, "a linked host's orchd cannot ask this one to reach far")
 	_, err = RefreshCatalogues(ctx, state, wire.CatalogueRefreshParams{Host: &host}, request)

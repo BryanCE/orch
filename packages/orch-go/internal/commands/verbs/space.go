@@ -154,7 +154,7 @@ func runSpace(ctx context.Context, services types.DaemonClient, args []string) e
 		}
 	default:
 		if len(invocation.Positional) > 0 {
-			return cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
+			return cli.UsageErrorFor(invocation.Command, invocation.Path, "")
 		}
 		return listSpaces(ctx, services, asJSON)
 	}

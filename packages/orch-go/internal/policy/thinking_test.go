@@ -21,7 +21,7 @@ func TestThinkingParity(t *testing.T) {
 				parity.Same(t, call, ModelShort(model))
 			case "modelSpec":
 				model := parity.Arg[string](t, call, 0)
-				thinking := optionalArg[*string](t, call, 1)
+				thinking := optionalArg[orchd.Optional[string]](t, call, 1)
 				parity.Same(t, call, ModelSpec(model, thinking))
 			case "resolveThinking":
 				input := parity.Arg[ThinkingResolutionInput](t, call, 0)

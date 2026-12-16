@@ -36,18 +36,17 @@ func ReadLaunchCredential(getenv func(string) string) LaunchCredential {
 	return LaunchCredential{Kind: LaunchMalformed, Value: value}
 }
 
-func LaunchCredentialValue(getenv func(string) string) (*string, error) {
+func LaunchCredentialValue(getenv func(string) string) (orchd.Optional[string], error) {
 	launch := ReadLaunchCredential(getenv)
 	switch launch.Kind {
 	case LaunchAbsent:
-		return nil, nil
+		return orchd.Optional[string]{}, nil
 	case LaunchOK:
-		id := string(launch.ID)
-		return &id, nil
+		return orchd.Some(string(launch.ID)), nil
 	case LaunchMalformed:
 		value, _ := json.Marshal(launch.Value)
-		return nil, fmt.Errorf("%s is set but is not an agent id: %s", orchd.LaunchEnv, value)
+		return orchd.Optional[string]{}, fmt.Errorf("%s is set but is not an agent id: %s", orchd.LaunchEnv, value)
 	default:
-		return nil, fmt.Errorf("Unhandled launch credential kind: %s", launch.Kind)
+		return orchd.Optional[string]{}, fmt.Errorf("Unhandled launch credential kind: %s", launch.Kind)
 	}
 }

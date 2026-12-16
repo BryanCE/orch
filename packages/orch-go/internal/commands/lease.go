@@ -42,7 +42,7 @@ func CmdDetach(ctx context.Context, services types.Services, args []string) erro
 	if err != nil {
 		return err
 	}
-	result, err := WriteRpc(ctx, DaemonClientOf(services), wire.DetachCall(wire.DetachParams{Target: target, Actor: &actor}), types.WriteGovernance{Steal: invocation.Flags.Has("--steal")}, nil)
+	result, err := WriteRpc(ctx, DaemonClientOf(services), wire.DetachCall(wire.DetachParams{Target: target, Actor: actor}), types.WriteGovernance{Steal: invocation.Flags.Has("--steal")}, nil)
 	if err != nil {
 		return err
 	}
@@ -105,12 +105,12 @@ func CmdAdopt(ctx context.Context, services types.Services, args []string) error
 	if err != nil {
 		return err
 	}
-	params := wire.AdoptParams{Actor: &actor}
+	params := wire.AdoptParams{Actor: actor}
 	if all {
 		params.All = &all
 	} else {
 		targets := append([]string{}, positional...)
-		params.Targets = &targets
+		params.Targets = targets
 	}
 	done, err := WriteRpc(ctx, client, wire.AdoptCall(params), types.WriteGovernance{Steal: steal}, nil)
 	if err != nil {
@@ -169,9 +169,9 @@ func printReaped(reaped []orchd.LeaseResult) {
 }
 
 func reapOne(ctx context.Context, client types.DaemonClient, target, actor string) ([]orchd.LeaseResult, error) {
-	params := wire.ReapParams{Target: &target}
+	params := wire.ReapParams{Target: target}
 	if actor != "" {
-		params.Actor = &actor
+		params.Actor = actor
 	}
 	result, err := WriteRpc(ctx, client, wire.ReapCall(params), types.WriteGovernance{}, nil)
 	if err != nil {
@@ -182,7 +182,7 @@ func reapOne(ctx context.Context, client types.DaemonClient, target, actor strin
 
 func reapInteractive(ctx context.Context, services types.Services, actor string, prompter setup.Prompter) error {
 	client := DaemonClientOf(services)
-	listed, err := WriteRpc(ctx, client, wire.ReapCandidatesCall(wire.ReapCandidatesParams{Actor: &actor}), types.WriteGovernance{}, nil)
+	listed, err := WriteRpc(ctx, client, wire.ReapCandidatesCall(wire.ReapCandidatesParams{Actor: actor}), types.WriteGovernance{}, nil)
 	if err != nil {
 		return err
 	}
@@ -190,7 +190,7 @@ func reapInteractive(ctx context.Context, services types.Services, actor string,
 	for i, candidate := range listed.Candidates {
 		hint := reapHint(candidate)
 		checked := string(candidate.Classification) == "dead"
-		options[i] = setup.PromptOption{Value: candidate.Id, Label: candidate.Name + " (" + candidate.HarnessId + ")", Hint: &hint, Checked: &checked}
+		options[i] = setup.PromptOption{Value: candidate.Id, Label: candidate.Name + " (" + candidate.HarnessId + ")", Hint: orchd.Some(hint), Checked: orchd.Some(checked)}
 	}
 	selected, err := setup.PromptMultiselect(prompter, "Select agents to reap", options)
 	if err != nil {
@@ -229,7 +229,7 @@ func CmdReap(ctx context.Context, services types.Services, args []string, prompt
 			return err
 		}
 		dead := true
-		done, err := WriteRpc(ctx, client, wire.ReapCall(wire.ReapParams{Dead: &dead, Actor: &actor}), types.WriteGovernance{}, nil)
+		done, err := WriteRpc(ctx, client, wire.ReapCall(wire.ReapParams{Dead: &dead, Actor: actor}), types.WriteGovernance{}, nil)
 		if err != nil {
 			return err
 		}

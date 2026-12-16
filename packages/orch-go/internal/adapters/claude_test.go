@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -129,7 +130,7 @@ func TestClaudeVersionWithFakeRunner(t *testing.T) {
 		}
 		return "Claude Code 2.3.4", nil
 	})
-	if got == nil || *got != "2.3.4" {
+	if got != orchd.Some("2.3.4") {
 		t.Fatalf("version %v", got)
 	}
 }

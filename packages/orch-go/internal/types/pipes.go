@@ -2,7 +2,10 @@
 // file: this one is packages/orch/src/types/pipes.ts.
 package types
 
-import "io"
+import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"io"
+)
 
 // PipesSpawn describes a program to run with piped standard streams.
 type PipesSpawn struct {
@@ -13,8 +16,8 @@ type PipesSpawn struct {
 
 // PipesExit describes how a piped program ended.
 type PipesExit struct {
-	Code   *int64  `json:"code"`
-	Signal *string `json:"signal"`
+	Code   orchd.Optional[int64]  `json:"code"`
+	Signal orchd.Optional[string] `json:"signal"`
 }
 
 // PipesProcess is a running program and its standard streams.

@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 )
 
 // ErrNoTerminal is what a prompt returns when it has no terminal to run on.
@@ -312,24 +314,20 @@ func withText(line []rune, cursor int, text string) []rune {
 }
 
 // AcceptAll is the refusal of an input that accepts every value.
-func AcceptAll(string) *string { return nil }
+func AcceptAll(string) orchd.Optional[string] { return orchd.Optional[string]{} }
 
 // Input asks for one line of text, starting from initial. refusal says why a value is not accepted,
-// or nil when it is. Until a key edits the line, Enter submits
+// or absent when it is. Until a key edits the line, Enter submits
 // the empty value, as @clack/core's TextPrompt does. render draws the line with the cursor in it
-// and the refusal shown, when the last Enter was refused. Nil on cancel.
-func Input(ctx context.Context, screen Screen, initial string, refusal func(value string) *string, render func(phase Phase, line string, cursor int, problem *string) string) (*string, error) {
+// and the refusal shown, when the last Enter was refused. Absent on cancel.
+func Input(ctx context.Context, screen Screen, initial string, refusal func(value string) orchd.Optional[string], render func(phase Phase, line string, cursor int, problem orchd.Optional[string]) string) (orchd.Optional[string], error) {
 	line := []rune(initial)
 	cursor := len(line)
 	typed := false
 	failed := false
 	problem := ""
 	cancelled, err := Run(ctx, screen, func(phase Phase) string {
-		var shown *string
-		if failed {
-			shown = &problem
-		}
-		return render(phase, string(line), cursor, shown)
+		return render(phase, string(line), cursor, orchd.Maybe(problem, failed))
 	}, IgnoreKey, func(key Key) Action {
 		failed = false
 		switch key.Name {
@@ -338,9 +336,9 @@ func Input(ctx context.Context, screen Screen, initial string, refusal func(valu
 			if typed {
 				value = string(line)
 			}
-			if message := refusal(value); message != nil {
+			if message := refusal(value); message.Set {
 				failed = true
-				problem = *message
+				problem = message.Value
 				return Continue
 			}
 			return Submit
@@ -376,14 +374,7 @@ func Input(ctx context.Context, screen Screen, initial string, refusal func(valu
 		}
 		return Continue
 	})
-	if err != nil {
-		return nil, err
-	}
-	if cancelled {
-		return nil, nil
-	}
-	text := string(line)
-	return &text, nil
+	return orchd.Maybe(string(line), err == nil && !cancelled), err
 }
 
 // Option is one value an autocomplete prompt offers, with the text it is found by.

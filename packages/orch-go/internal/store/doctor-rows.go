@@ -1,6 +1,10 @@
 package store
 
-import "context"
+import (
+	"context"
+	"database/sql"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+)
 
 // leaseRow is one open lease: the agent it is on and the orch that holds it.
 type leaseRow struct {
@@ -18,7 +22,7 @@ type environmentRow struct {
 // orphanRow is a live agent with no lease, and the agent that spawned it.
 type orphanRow struct {
 	AgentID   string
-	SpawnerID *string
+	SpawnerID orchd.Optional[string]
 }
 
 // OpenLeaseRows returns every open lease, ordered by lease id.
@@ -47,9 +51,13 @@ func (s *Store) OpenOrphanRows(ctx context.Context) ([]orphanRow, error) {
 		" INNER JOIN "+AgentProcessesTable+" p ON p.agent_id = a.id AND p.until IS NULL"+
 		" LEFT JOIN "+AgentEndingsTable+" e ON e.agent_id = a.id"+
 		" LEFT JOIN "+AgentLeasesTable+" l ON l.agent_id = a.id AND l.until IS NULL"+
-		" WHERE e.agent_id IS NULL AND l.agent_id IS NULL AND a.spawned_by IS NOT NULL ORDER BY a.id ASC"), scanInto(func(row *orphanRow) cells {
-		return cells{&row.AgentID, &row.SpawnerID}
-	}))
+		" WHERE e.agent_id IS NULL AND l.agent_id IS NULL AND a.spawned_by IS NOT NULL ORDER BY a.id ASC"), func(scan scanRow) (orphanRow, error) {
+		var row orphanRow
+		var spawner sql.Null[string]
+		err := scan(&row.AgentID, &spawner)
+		row.SpawnerID = held(spawner)
+		return row, err
+	})
 }
 
 // AgentIDsByName returns the ids of every agent with that name, ended ones included, ordered by id.

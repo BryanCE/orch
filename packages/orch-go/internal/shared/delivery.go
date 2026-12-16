@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -36,7 +37,7 @@ func (action DeliveryAction) Valid() bool {
 // DeliveryOptions selects the delivery output format.
 type DeliveryOptions struct {
 	JSON   bool
-	Suffix *string
+	Suffix orchd.Optional[string]
 }
 
 // DeliveryLine formats the human-readable acknowledgement for one delivery.
@@ -63,8 +64,8 @@ func WriteDelivery(out io.Writer, delivery Delivery, options DeliveryOptions) er
 		line = string(encoded)
 	} else {
 		suffix := ""
-		if options.Suffix != nil {
-			suffix = *options.Suffix
+		if options.Suffix.Set {
+			suffix = options.Suffix.Value
 		}
 		line = DeliveryLine(delivery, suffix)
 	}

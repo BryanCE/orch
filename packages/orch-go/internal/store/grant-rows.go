@@ -142,7 +142,7 @@ func (s *Store) PendingGrantFor(ctx context.Context, action types.GrantAction) (
 }
 
 // RecordGrantRequest records an action requested by a caller.
-func (s *Store) RecordGrantRequest(ctx context.Context, action types.GrantAction, requestedBy *string, now int64) (*orchd.GrantRequest, error) {
+func (s *Store) RecordGrantRequest(ctx context.Context, action types.GrantAction, requestedBy orchd.Optional[string], now int64) (*orchd.GrantRequest, error) {
 	id, err := mintGrantRequestID()
 	if err != nil {
 		return nil, err
@@ -152,7 +152,7 @@ func (s *Store) RecordGrantRequest(ctx context.Context, action types.GrantAction
 		return nil, err
 	}
 	err = s.Atomically(ctx, func(ctx context.Context) error {
-		if _, err := s.db.Exec(ctx, stmt("INSERT INTO grant_requests (id, digest, kind, requested_by, requested_at) VALUES (?, ?, ?, ?, ?)", id, digest, action.Kind, requestedBy, now)); err != nil {
+		if _, err := s.db.Exec(ctx, stmt("INSERT INTO grant_requests (id, digest, kind, requested_by, requested_at) VALUES (?, ?, ?, ?, ?)", id, digest, action.Kind, nullable(requestedBy), now)); err != nil {
 			return err
 		}
 		for _, key := range slices.Sorted(maps.Keys(action.Params)) {
@@ -165,7 +165,7 @@ func (s *Store) RecordGrantRequest(ctx context.Context, action types.GrantAction
 	if err != nil {
 		return nil, err
 	}
-	return &orchd.GrantRequest{Id: id, Kind: orchd.GrantKind(action.Kind), Params: action.Params, RequestedBy: requestedBy, RequestedAt: float64(now)}, nil
+	return &orchd.GrantRequest{Id: id, Kind: orchd.GrantKind(action.Kind), Params: action.Params, RequestedBy: requestedBy.Pointer(), RequestedAt: float64(now)}, nil
 }
 
 // GrantRequestState reports whether a request is unknown, pending, or decided.
@@ -208,12 +208,12 @@ func admissibleGrantIn(ctx context.Context, q queryer, action types.GrantAction,
 }
 
 // SpendGrant spends approval id once.
-func (s *Store) SpendGrant(ctx context.Context, id string, spentBy *string, now int64) error {
+func (s *Store) SpendGrant(ctx context.Context, id string, spentBy orchd.Optional[string], now int64) error {
 	return spendGrant(ctx, s.db, id, spentBy, now)
 }
 
 // spendGrant spends approval id once.
-func spendGrant(ctx context.Context, q queryer, id string, spentBy *string, now int64) error {
-	_, err := q.Exec(ctx, stmt("INSERT INTO grant_spends (request_id, spent_by, spent_at) VALUES (?, ?, ?)", id, spentBy, now))
+func spendGrant(ctx context.Context, q queryer, id string, spentBy orchd.Optional[string], now int64) error {
+	_, err := q.Exec(ctx, stmt("INSERT INTO grant_spends (request_id, spent_by, spent_at) VALUES (?, ?, ?)", id, nullable(spentBy), now))
 	return err
 }

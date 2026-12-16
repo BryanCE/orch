@@ -44,7 +44,7 @@ func TestContains(t *testing.T) {
 
 func TestPrintLinesAndGaps(t *testing.T) {
 	gaps := Integration{Gaps: []string{"one"}}
-	if len(gaps.Gaps) != 1 || gaps.SmokeBlocker != nil {
+	if len(gaps.Gaps) != 1 || gaps.SmokeBlocker.Set {
 		t.Fatalf("got %+v", gaps)
 	}
 }

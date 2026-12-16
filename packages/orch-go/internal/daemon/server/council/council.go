@@ -40,7 +40,7 @@ func closingBy(by orchd.Governance, key string) wire.AgentClosedParams {
 // own directory under the council's to write in.
 func memberAgent(member orchd.TileAgent, directory string) orchd.SpawnAgent {
 	out := filepath.Join(directory, member.Name)
-	return orchd.SpawnAgent{Name: member.Name, Harness: member.Harness, Model: member.Model, Thinking: member.Thinking, Prompt: nil, ReadOnly: &orchd.ReadOnlySpawn{Out: &out}}
+	return orchd.SpawnAgent{Name: member.Name, Harness: member.Harness, Model: member.Model, Thinking: member.Thinking, ReadOnly: &orchd.ReadOnlySpawn{Out: &out}}
 }
 
 // councilRef is what every council request names: the council, and the directory it was convened from.
@@ -95,7 +95,7 @@ func sendToEach(ctx context.Context, members []sittingMember, send func(ctx cont
 
 // directoryOf is where the council a request names keeps its files.
 func directoryOf(state *server.DaemonState, ref councilRef) (string, error) {
-	project, err := state.Services.SettingsFor(&ref.Cwd)
+	project, err := state.Services.SettingsFor(orchd.Some(ref.Cwd))
 	if err != nil {
 		return "", err
 	}
@@ -141,7 +141,7 @@ func sittingMembers(ctx context.Context, db *store.Store, council types.CouncilR
 func stillWriting(reviews []types.ReviewRecord, last int64) []string {
 	writing := []string{}
 	for _, review := range reviews {
-		if review.Round == last && review.ScoredAt == nil {
+		if review.Round == last && !review.ScoredAt.Set {
 			writing = append(writing, review.Member)
 		}
 	}
@@ -163,7 +163,7 @@ func openCouncil(ctx context.Context, state *server.DaemonState, ref councilRef)
 	if err != nil {
 		return openCouncilState{}, err
 	}
-	if council.ClosedAt != nil {
+	if council.ClosedAt.Set {
 		return openCouncilState{}, refusal.Die(fmt.Sprintf("council %s is closed", council.Name))
 	}
 	last, err := dbOf(state).LastRound(ctx, council.Id)
@@ -221,7 +221,7 @@ func unseat(ctx context.Context, state *server.DaemonState, by orchd.Governance,
 // no council.
 func ConveneCouncil(ctx context.Context, state *server.DaemonState, deps spawnindex.Deps, params wire.CouncilConveneParams) (wire.CouncilConveneResult, error) {
 	var none wire.CouncilConveneResult
-	project, err := state.Services.SettingsFor(&params.Cwd)
+	project, err := state.Services.SettingsFor(orchd.Some(params.Cwd))
 	if err != nil {
 		return none, err
 	}
@@ -240,14 +240,14 @@ func ConveneCouncil(ctx context.Context, state *server.DaemonState, deps spawnin
 		return none, refusal.Die(fmt.Sprintf("a council named %s already has %s. Pick another name", params.Name, directory))
 	}
 	by := orchd.Governance{Caller: params.Caller, Actor: params.Actor, ActorSpace: params.ActorSpace, ActorIsOperator: params.ActorIsOperator, Steal: params.Steal, CrossSpace: params.CrossSpace}
-	if params.Actor == nil {
+	if params.Actor == "" {
 		return none, refusal.Die("a council names its convener, and this request carried no caller")
 	}
-	convenedBy := *params.Actor
+	convenedBy := params.Actor
 	perTab := settings.Fleet.MaxAgentsPerTab
 	tab := params.Name
-	if params.Tab != nil {
-		tab = *params.Tab
+	if params.Tab.Set {
+		tab = params.Tab.Value
 	}
 	tabs := lib.MemberTabs(tab, params.Members, int(perTab))
 	seated := []spawnindex.SpawnedFleet{}
@@ -258,7 +258,7 @@ func ConveneCouncil(ctx context.Context, state *server.DaemonState, deps spawnin
 		}
 		spawnParams := wire.SpawnParams{
 			Caller: by.Caller, Actor: by.Actor, ActorSpace: by.ActorSpace, ActorIsOperator: by.ActorIsOperator, Steal: by.Steal, CrossSpace: by.CrossSpace,
-			Form: params.Form, Agents: agents, Plexer: params.Plexer, Cwd: params.Cwd, Tab: &seat.Tab, Space: params.Space,
+			Form: params.Form, Agents: agents, Plexer: params.Plexer, Cwd: params.Cwd, Tab: orchd.Some(seat.Tab), Space: params.Space,
 		}
 		fleet, err := spawnindex.SpawnAgents(ctx, state, deps, spawnParams)
 		if err != nil {
@@ -313,7 +313,7 @@ func ConveneCouncil(ctx context.Context, state *server.DaemonState, deps spawnin
 	for index, agent := range spawned.Agents {
 		members[index] = types.CouncilMember{AgentId: agent.Key, Name: agent.Name}
 	}
-	record := types.CouncilRecord{Id: id, Name: params.Name, Directory: directory, ConvenedBy: convenedBy, Scale: float64(scale), ConvenedAt: state.Clock().UnixMilli(), ClosedAt: nil}
+	record := types.CouncilRecord{Id: id, Name: params.Name, Directory: directory, ConvenedBy: convenedBy, Scale: float64(scale), ConvenedAt: state.Clock().UnixMilli()}
 	if err := db.InsertCouncil(ctx, record, members); err != nil {
 		return none, err
 	}
@@ -342,7 +342,7 @@ func CouncilRound(ctx context.Context, state *server.DaemonState, params wire.Co
 	if len(running) > 0 {
 		return none, refusal.Die(fmt.Sprintf("round %d of council %s is still running. Not finished: %s", last, council.Name, strings.Join(running, ", ")))
 	}
-	project, err := state.Services.SettingsFor(&params.Cwd)
+	project, err := state.Services.SettingsFor(orchd.Some(params.Cwd))
 	if err != nil {
 		return none, err
 	}
@@ -393,7 +393,7 @@ func CouncilRound(ctx context.Context, state *server.DaemonState, params wire.Co
 		})
 		place := placement.WorkerPlace{}
 		place.Environment.Cwd = view.Environment.Cwd
-		place.Environment.Branch = view.Environment.Branch
+		place.Environment.Branch = orchd.OfPointer(view.Environment.Branch)
 		worker := orchd.WorkerRequest{Context: placement.WorkerHeaderContextOf(self, settings, &place)}
 		if shared.IsAdapterId(view.HarnessId) {
 			harness := orchd.AdapterId(view.HarnessId)
@@ -467,20 +467,18 @@ func CouncilMessage(ctx context.Context, state *server.DaemonState, params wire.
 
 // mapCouncilReview builds the wire review from its stored row and run.
 func mapCouncilReview(review types.ReviewRecord, run *orchd.RunRecord) orchd.CouncilReview {
-	var score *int64
-	if review.Score != nil {
-		converted := int64(*review.Score)
-		score = &converted
+	var score orchd.Optional[int64]
+	if review.Score.Set {
+		score = orchd.Some(int64(review.Score.Value))
 	}
-	var scoredAt *float64
-	if review.ScoredAt != nil {
-		converted := float64(*review.ScoredAt)
-		scoredAt = &converted
+	var scoredAt orchd.Optional[float64]
+	if review.ScoredAt.Set {
+		scoredAt = orchd.Some(float64(review.ScoredAt.Value))
 	}
 	mapped := orchd.CouncilReview{Round: review.Round, Member: review.Member, Score: score, Problem: review.Problem, ScoredAt: scoredAt}
 	if run != nil {
-		mapped.Model = run.Model
-		mapped.Cost = run.Cost
+		mapped.Model = orchd.NonEmpty(run.Model)
+		mapped.Cost = orchd.OfPointer(run.Cost)
 	}
 	return mapped
 }
@@ -505,7 +503,7 @@ func CouncilScores(ctx context.Context, state *server.DaemonState, params wire.C
 		}
 		reviews[index] = mapCouncilReview(review, run)
 	}
-	project, err := state.Services.SettingsFor(&params.Cwd)
+	project, err := state.Services.SettingsFor(orchd.Some(params.Cwd))
 	if err != nil {
 		return none, err
 	}
@@ -528,8 +526,8 @@ func CouncilScores(ctx context.Context, state *server.DaemonState, params wire.C
 		return none, err
 	}
 	var closedAt *float64
-	if council.ClosedAt != nil {
-		converted := float64(*council.ClosedAt)
+	if council.ClosedAt.Set {
+		converted := float64(council.ClosedAt.Value)
 		closedAt = &converted
 	}
 	return orchd.CouncilScoresResult{Name: council.Name, Directory: council.Directory, Scale: int64(council.Scale), Stop: wireStop, Stopped: stopped, ClosedAt: closedAt, Members: names, Reviews: reviews}, nil

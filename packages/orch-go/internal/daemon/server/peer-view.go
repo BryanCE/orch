@@ -14,7 +14,7 @@ import (
 )
 
 // PeerView returns the fleet, read once per view: every agent composed, and its presence.
-func PeerView(ctx context.Context, liveness *processplace.Liveness, db *store.Store, book *presence.Book, ownKey string, keys []string, allSpaces bool, callerProject *string) (orchd.PeerView, error) {
+func PeerView(ctx context.Context, liveness *processplace.Liveness, db *store.Store, book *presence.Book, ownKey string, keys []string, allSpaces bool, callerProject string) (orchd.PeerView, error) {
 	viewList, err := db.AgentViews(ctx)
 	if err != nil {
 		return orchd.PeerView{}, err
@@ -25,7 +25,7 @@ func PeerView(ctx context.Context, liveness *processplace.Liveness, db *store.St
 		return orchd.PeerView{}, err
 	}
 	spaceOf := shared.SpaceOfIn(views)
-	provenance := provenanceMap(views)
+	provenance := policy.ProvenanceOf(views)
 	mayCrossFleets := policy.DepthOf(provenance, ownKey) == 0
 	candidates := make([]string, 0, len(views))
 	for _, view := range viewList {
@@ -48,11 +48,11 @@ func PeerView(ctx context.Context, liveness *processplace.Liveness, db *store.St
 	} else {
 		currentSpace := ownKey
 		visible = shared.ScopeToSpace(spaceOf, candidates, func(key string) *string { return &key }, spaceOf(&currentSpace), allSpaces)
-		if !allSpaces && callerProject != nil {
+		if !allSpaces && callerProject != "" {
 			filtered := make([]string, 0, len(visible))
 			for _, key := range visible {
 				entry, ok := presenceByID[key]
-				if !ok || entry.Status == nil || entry.Status.Project == nil || *entry.Status.Project == *callerProject {
+				if !ok || entry.Status == nil || entry.Status.Project == nil || *entry.Status.Project == callerProject {
 					filtered = append(filtered, key)
 				}
 			}
@@ -66,7 +66,7 @@ func PeerView(ctx context.Context, liveness *processplace.Liveness, db *store.St
 	if err != nil {
 		return orchd.PeerView{}, err
 	}
-	driveState := agent.FleetDriveStates(agent.FleetLeaseFacts(ctx, liveness, db, views, linked), stringPointer(ownKey))
+	driveState := agent.FleetDriveStates(agent.FleetLeaseFacts(ctx, liveness, db, views, linked), orchd.Some(ownKey))
 	for _, key := range visible {
 		view := views[key]
 		entry, hasPresence := presenceByID[key]
@@ -87,15 +87,7 @@ func PeerView(ctx context.Context, liveness *processplace.Liveness, db *store.St
 		}
 		drive[key] = state
 	}
-	return orchd.PeerView{Peers: &peerList, Visible: visible, Spaces: spaces, Drive: drive}, nil
-}
-
-func provenanceMap(views map[string]orchd.AgentView) map[string]policy.ProvenanceNode {
-	lookup := make(map[string]policy.ProvenanceNode, len(views))
-	for id, view := range views {
-		lookup[id] = policy.ProvenanceNode{SpawnedBy: view.SpawnedBy}
-	}
-	return lookup
+	return orchd.PeerView{Peers: peerList, Visible: visible, Spaces: spaces, Drive: drive}, nil
 }
 
 func containsKey(keys []string, key string) bool {

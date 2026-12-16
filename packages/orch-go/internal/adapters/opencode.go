@@ -33,10 +33,10 @@ func OpencodeAdapterValue() types.AgentAdapter {
 		Harness: &opencodeAdapter{StateFallback: true},
 		Install: types.Prerequisite{
 			Install: &types.InstallCommands{types.HostOsLinux: opencodeInstallCommand, types.HostOsDarwin: opencodeInstallCommand, types.HostOsWindows: "npm i -g @opencode/cli"},
-			DocsUrl: stringPtr("https://opencode.ai/docs/"),
-			SignIn:  stringPtr("opencode auth login"),
+			DocsUrl: orchd.Some("https://opencode.ai/docs/"),
+			SignIn:  orchd.Some("opencode auth login"),
 		},
-		PreferredForm:    &form,
+		PreferredForm:    orchd.Some(form),
 		Models:           &opencodeModels{adapter: &opencodeAdapter{StateFallback: true}},
 		ModelWarm:        &opencodeModels{adapter: &opencodeAdapter{StateFallback: true}},
 		LifecycleControl: opencodeLifecycle{},
@@ -49,13 +49,13 @@ func OpencodeAdapterValue() types.AgentAdapter {
 	}
 }
 
-func opencodeSessionVariables() (*string, *string) {
+func opencodeSessionVariables() (marker, sessionID orchd.Optional[string]) {
 	for _, env := range sessionenv.HarnessSessionEnvs() {
 		if env.ID == "opencode" {
 			return env.Marker, env.SessionID
 		}
 	}
-	return nil, nil
+	return orchd.Optional[string]{}, orchd.Optional[string]{}
 }
 
 // InteractiveArgv builds OpenCode's terminal program launch.
@@ -80,23 +80,23 @@ func (a *opencodeAdapter) DetectState(_ context.Context, input types.StateDetect
 func (a *opencodeAdapter) Message(_ types.MessageRequest) *types.AdapterCommand { return nil }
 
 // ExtractResult returns the text parts of the last assistant message printed by opencode run.
-func (a *opencodeAdapter) ExtractResult(_ context.Context, input types.ResultExtractionInput) (*string, error) {
+func (a *opencodeAdapter) ExtractResult(_ context.Context, input types.ResultExtractionInput) (orchd.Optional[string], error) {
 	parts := []opencodeTextPart{}
 	for _, record := range opencodeRunRecords(input.Output) {
 		if record.Type != "text" {
 			continue
 		}
 		body := text.TextString(record.Part.Text)
-		if body == nil {
+		if !body.Set {
 			continue
 		}
-		parts = append(parts, opencodeTextPart{message: js.Trim(record.Part.MessageID), text: *body})
+		parts = append(parts, opencodeTextPart{message: js.Trim(record.Part.MessageID), text: body.Value})
 	}
 	if len(parts) == 0 {
-		if input.Output == nil {
-			return nil, nil
+		if !input.Output.Set {
+			return orchd.Optional[string]{}, nil
 		}
-		return text.TextString(*input.Output), nil
+		return text.TextString(input.Output.Value), nil
 	}
 	lastMessage := parts[len(parts)-1].message
 	var builder strings.Builder
@@ -105,8 +105,7 @@ func (a *opencodeAdapter) ExtractResult(_ context.Context, input types.ResultExt
 			builder.WriteString(part.text)
 		}
 	}
-	value := builder.String()
-	return &value, nil
+	return orchd.Some(builder.String()), nil
 }
 
 type opencodeTextPart struct {
@@ -122,11 +121,11 @@ type opencodeRunRecord struct {
 	} `json:"part"`
 }
 
-func opencodeRunRecords(output *string) []opencodeRunRecord {
-	if output == nil {
+func opencodeRunRecords(output orchd.Optional[string]) []opencodeRunRecord {
+	if !output.Set {
 		return nil
 	}
-	lines := strings.Split(strings.ReplaceAll(*output, "\r\n", "\n"), "\n")
+	lines := strings.Split(strings.ReplaceAll(output.Value, "\r\n", "\n"), "\n")
 	records := make([]opencodeRunRecord, 0, len(lines))
 	for _, line := range lines {
 		if js.Trim(line) == "" {
@@ -141,7 +140,7 @@ func opencodeRunRecords(output *string) []opencodeRunRecord {
 
 // ListModels reads OpenCode's provider/model list from the catalogue.
 func (a *opencodeAdapter) ListModels(catalogue types.ModelCatalogue) []orchd.HarnessModel {
-	lines := strings.Split(strings.ReplaceAll(catalogue.Read("opencode", a.modelsArgv(), nil), "\r\n", "\n"), "\n")
+	lines := strings.Split(strings.ReplaceAll(catalogue.Read("opencode", a.modelsArgv(), orchd.Optional[string]{}), "\r\n", "\n"), "\n")
 	models := make([]orchd.HarnessModel, 0, len(lines))
 	for _, line := range lines {
 		spec := js.Trim(line)
@@ -154,7 +153,7 @@ func (a *opencodeAdapter) ListModels(catalogue types.ModelCatalogue) []orchd.Har
 
 // WarmModels warms OpenCode's model catalogue.
 func (a *opencodeAdapter) WarmModels(ctx context.Context, catalogue types.ModelCatalogue) error {
-	return catalogue.Warm(ctx, "opencode", a.modelsArgv(), nil)
+	return catalogue.Warm(ctx, "opencode", a.modelsArgv(), orchd.Optional[string]{})
 }
 
 // LifecycleCmd returns OpenCode's native restart command.

@@ -19,7 +19,7 @@ func TestCreateServicesUsesProvidedServices(t *testing.T) {
 	manager := settings.FileSettingsManager(reg, orchDir)
 	logger := log.CreateLogger(types.LoggerOptions{File: log.LogFile(orchDir), Level: types.LogLevelInfo, Proc: orchd.Cli, Now: time.Now})
 	host := types.Host{Os: types.HostOsLinux, Wsl: true}
-	services, err := CreateServices(reg, ServicesOptions{OrchDir: &orchDir, Settings: manager, Logger: logger, Host: &host})
+	services, err := CreateServices(reg, ServicesOptions{OrchDir: orchd.Some(orchDir), Settings: manager, Logger: logger, Host: &host})
 	if err != nil {
 		t.Fatal(err)
 	}

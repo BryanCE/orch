@@ -7,6 +7,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
 	"github.com/BryanCE/orch/packages/orch-go/internal/host"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -24,7 +25,7 @@ func checkDaemonRegistration(getenv func(string) string, hostOS string, tempDir,
 	path := client.DaemonDiscoveryFiles(getenv, hostOS, tempDir, home).Registration
 	return types.CheckResult{ID: "orchd-registration", Label: "orchd registration", Status: types.CheckStatusWarn,
 		Detail: "registered-but-dead daemon (pid " + itoa(registration.Pid) + ") at socket " + registration.Socket + "; token " + registration.Token,
-		Fix:    &types.FixDescriptor{Description: "Remove the dead orchd machine registration", Destructive: boolPointer(true), Apply: func() error { return os.Remove(path) }}}
+		Fix:    &types.FixDescriptor{Description: "Remove the dead orchd machine registration", Destructive: orchd.Some(true), Apply: func() error { return os.Remove(path) }}}
 }
 
 // checkOsExecutors reports which OS side orch can actually run something on.
@@ -101,11 +102,11 @@ func CheckDaemonLock(orchDir types.OrchDir, alive func(int64) bool) types.CheckR
 }
 
 // checkDaemonSocket reports whether orchd has a bound transport.
-func checkDaemonSocket(transport *string, pid int64) types.CheckResult {
-	if transport == nil {
+func checkDaemonSocket(transport orchd.Optional[string], pid int64) types.CheckResult {
+	if !transport.Set {
 		return types.CheckResult{ID: "orchd-socket", Label: "orchd socket", Status: types.CheckStatusFail, Detail: "orchd pid " + itoa(pid) + " has no socket bound; try orch daemon start"}
 	}
-	return types.CheckResult{ID: "orchd-socket", Label: "orchd socket", Status: types.CheckStatusOk, Detail: "orchd pid " + itoa(pid) + " answers on " + *transport}
+	return types.CheckResult{ID: "orchd-socket", Label: "orchd socket", Status: types.CheckStatusOk, Detail: "orchd pid " + itoa(pid) + " answers on " + transport.Value}
 }
 
 func itoa(value int64) string { return strconv.FormatInt(value, 10) }

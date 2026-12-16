@@ -101,7 +101,7 @@ func lifecyclePlace(ctx context.Context, db *store.Store, resolution entities.Li
 
 // hereLifecyclePlace is the pane coordinates of an agent on this machine.
 func hereLifecyclePlace(resolution entities.LifecycleResolution) (orchd.LifecyclePlace, error) {
-	return orchd.NewLifecyclePlaceHere(orchd.LifecyclePlaceHere{Kind: "here", Plexer: resolution.BackendID, Handle: resolution.Handle})
+	return orchd.NewLifecyclePlaceHere(orchd.LifecyclePlaceHere{Kind: "here", Plexer: resolution.BackendID.Pointer(), Handle: resolution.Handle})
 }
 
 // hostLifecyclePlace is the name of the linked host that runs an agent.

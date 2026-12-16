@@ -5,6 +5,7 @@ package server
 import (
 	"context"
 	"errors"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
@@ -29,7 +30,7 @@ func HomeLabel(name string) string {
 // never to display and never to use as an orch id.
 func OpenHome(ctx context.Context, state *DaemonState, request types.OpenHomeRequest) (types.CreatedHome[types.BackendHandle], error) {
 	label := HomeLabel(request.Label)
-	created, err := request.Home.Create(ctx, request.Subject, types.CreateHomeRequest{Cwd: request.Cwd, Label: &label, Env: request.Env})
+	created, err := request.Home.Create(ctx, request.Subject, types.CreateHomeRequest{Cwd: request.Cwd, Label: orchd.Some(label), Env: request.Env})
 	if err != nil {
 		return types.CreatedHome[types.BackendHandle]{}, err
 	}
@@ -54,27 +55,24 @@ func OpenHome(ctx context.Context, state *DaemonState, request types.OpenHomeReq
 // ListedHomeHandle is the recorded home coordinate the plexer still lists. A home the human closed
 // from the plexer side leaves its row open; that row is dropped here so the
 // subject is owed a fresh home instead of a spawn into a coordinate that is gone.
-func ListedHomeHandle(ctx context.Context, db *store.Store, subject types.HomeSubject, plexerID string, role types.SpaceHomeRole[types.BackendHandle]) (*string, error) {
+func ListedHomeHandle(ctx context.Context, db *store.Store, subject types.HomeSubject, plexerID string, role types.SpaceHomeRole[types.BackendHandle]) (orchd.Optional[string], error) {
 	handle, err := db.HomeHandle(ctx, subject, plexerID)
 	if err != nil || handle == nil {
-		return nil, err
+		return orchd.Optional[string]{}, err
 	}
 	if role == nil {
-		return handle, nil
+		return orchd.Some(*handle), nil
 	}
 	homes, err := role.List(ctx)
 	if err != nil {
-		return nil, err
+		return orchd.Optional[string]{}, err
 	}
 	for _, home := range homes {
 		if home.Coordinate == *handle {
-			return handle, nil
+			return orchd.Some(*handle), nil
 		}
 	}
-	if err := db.ClearHome(ctx, subject); err != nil {
-		return nil, err
-	}
-	return nil, nil
+	return orchd.Optional[string]{}, db.ClearHome(ctx, subject)
 }
 
 // subjectHomeRecord is a home the caller's plexer opened, and the approval it opened on.
@@ -83,7 +81,7 @@ type subjectHomeRecord struct {
 	plexerID string
 	handle   string
 	grant    *types.GrantAction
-	actor    *string
+	actor    orchd.Optional[string]
 	at       time.Time
 }
 

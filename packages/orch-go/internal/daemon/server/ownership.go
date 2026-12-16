@@ -72,16 +72,16 @@ func DefaultOwnershipDeps(probe processidentity.InstanceProbe) ownershipDeps {
 	}
 }
 
-func processStartToken(deps ownershipDeps, pid int) *string {
+func processStartToken(deps ownershipDeps, pid int) string {
 	read := deps.StartToken
 	if read == nil {
-		return nil
+		return ""
 	}
 	value, ok := read(pid)
 	if !ok || value == "" {
-		return nil
+		return ""
 	}
-	return &value
+	return value
 }
 
 func recordedLive(deps ownershipDeps, pid int64, token *string) bool {
@@ -112,7 +112,7 @@ func AcquireDaemonRegistration(orchDir types.OrchDir, deps ownershipDeps) (types
 		return types.DaemonRegistrationResult{}, errors.New("cannot register orchd without a process start token")
 	}
 	token := processStartToken(deps, int(deps.Pid))
-	if token == nil {
+	if token == "" {
 		return types.DaemonRegistrationResult{}, errors.New("cannot register orchd without a process start token")
 	}
 	runtime := client.DaemonRuntimeFiles(orchDir)
@@ -120,7 +120,7 @@ func AcquireDaemonRegistration(orchDir types.OrchDir, deps ownershipDeps) (types
 	if err != nil {
 		return types.DaemonRegistrationResult{}, err
 	}
-	registration := types.DaemonRegistration{OrchDir: absolute, Pid: deps.Pid, StartToken: *token, OsSide: orchd.HostOs(deps.HostOS), Socket: runtime.Socket, Token: runtime.Token, Port: runtime.Port}
+	registration := types.DaemonRegistration{OrchDir: absolute, Pid: deps.Pid, StartToken: token, OsSide: orchd.HostOs(deps.HostOS), Socket: runtime.Socket, Token: runtime.Token, Port: runtime.Port}
 	file := registrationPath(deps)
 	if err := os.MkdirAll(filepath.Dir(file), units.PrivateDirMode); err != nil {
 		return types.DaemonRegistrationResult{}, err

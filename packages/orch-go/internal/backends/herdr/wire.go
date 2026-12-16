@@ -4,6 +4,7 @@ package herdr
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -26,38 +27,38 @@ type AgentSession struct {
 	Value string `json:"value"`
 }
 type herdrPane struct {
-	Label        *string            `json:"label,omitempty"`
-	Focused      *bool              `json:"focused,omitempty"`
-	AgentStatus  *string            `json:"agent_status,omitempty"`
-	PaneID       types.PlacedHandle `json:"pane_id"`
-	TabID        *string            `json:"tab_id,omitempty"`
-	WorkspaceID  *string            `json:"workspace_id,omitempty"`
-	Name         *string            `json:"name,omitempty"`
-	Agent        *string            `json:"agent,omitempty"`
-	AgentSession *AgentSession      `json:"agent_session,omitempty"`
-	Rect         *Rect              `json:"rect,omitempty"`
+	Label        orchd.Optional[string] `json:"label,omitzero"`
+	Focused      orchd.Optional[bool]   `json:"focused,omitzero"`
+	AgentStatus  orchd.Optional[string] `json:"agent_status,omitzero"`
+	PaneID       types.PlacedHandle     `json:"pane_id"`
+	TabID        orchd.Optional[string] `json:"tab_id,omitzero"`
+	WorkspaceID  orchd.Optional[string] `json:"workspace_id,omitzero"`
+	Name         orchd.Optional[string] `json:"name,omitzero"`
+	Agent        orchd.Optional[string] `json:"agent,omitzero"`
+	AgentSession *AgentSession          `json:"agent_session,omitempty"`
+	Rect         *Rect                  `json:"rect,omitempty"`
 }
 type herdrTab struct {
-	Label       *string  `json:"label,omitempty"`
-	Focused     *bool    `json:"focused,omitempty"`
-	AgentStatus *string  `json:"agent_status,omitempty"`
-	Number      *float64 `json:"number,omitempty"`
-	PaneCount   *float64 `json:"pane_count,omitempty"`
-	TabID       string   `json:"tab_id"`
-	WorkspaceID *string  `json:"workspace_id,omitempty"`
+	Label       orchd.Optional[string]  `json:"label,omitzero"`
+	Focused     orchd.Optional[bool]    `json:"focused,omitzero"`
+	AgentStatus orchd.Optional[string]  `json:"agent_status,omitzero"`
+	Number      orchd.Optional[float64] `json:"number,omitzero"`
+	PaneCount   orchd.Optional[float64] `json:"pane_count,omitzero"`
+	TabID       string                  `json:"tab_id"`
+	WorkspaceID orchd.Optional[string]  `json:"workspace_id,omitzero"`
 }
 type herdrWorkspace struct {
-	Label       *string  `json:"label,omitempty"`
-	Focused     *bool    `json:"focused,omitempty"`
-	AgentStatus *string  `json:"agent_status,omitempty"`
-	Number      *float64 `json:"number,omitempty"`
-	PaneCount   *float64 `json:"pane_count,omitempty"`
-	WorkspaceID string   `json:"workspace_id"`
-	TabCount    *float64 `json:"tab_count,omitempty"`
+	Label       orchd.Optional[string]  `json:"label,omitzero"`
+	Focused     orchd.Optional[bool]    `json:"focused,omitzero"`
+	AgentStatus orchd.Optional[string]  `json:"agent_status,omitzero"`
+	Number      orchd.Optional[float64] `json:"number,omitzero"`
+	PaneCount   orchd.Optional[float64] `json:"pane_count,omitzero"`
+	WorkspaceID string                  `json:"workspace_id"`
+	TabCount    orchd.Optional[float64] `json:"tab_count,omitzero"`
 }
 type herdrAgent struct {
-	PaneID *types.PlacedHandle `json:"pane_id,omitempty"`
-	Name   *string             `json:"name,omitempty"`
+	PaneID orchd.Optional[types.PlacedHandle] `json:"pane_id,omitzero"`
+	Name   orchd.Optional[string]             `json:"name,omitzero"`
 }
 type paneListReply struct {
 	Panes []herdrPane `json:"panes"`
@@ -69,28 +70,28 @@ type agentListReply struct {
 	Agents []herdrAgent `json:"agents"`
 }
 type ProcessInfo struct {
-	ShellPID                 *float64 `json:"shell_pid,omitempty"`
-	ForegroundProcessGroupID *float64 `json:"foreground_process_group_id,omitempty"`
+	ShellPID                 orchd.Optional[float64] `json:"shell_pid,omitzero"`
+	ForegroundProcessGroupID orchd.Optional[float64] `json:"foreground_process_group_id,omitzero"`
 	ForegroundProcesses      []struct {
-		Name *string `json:"name,omitempty"`
+		Name orchd.Optional[string] `json:"name,omitzero"`
 	} `json:"foreground_processes,omitempty"`
 }
 type processInfoReply struct {
 	ProcessInfo *ProcessInfo `json:"process_info,omitempty"`
 }
 type notificationAnswer struct {
-	Shown  bool    `json:"shown"`
-	Reason *string `json:"reason,omitempty"`
+	Shown  bool                   `json:"shown"`
+	Reason orchd.Optional[string] `json:"reason,omitzero"`
 }
 type tabOpenReply struct {
 	Tab      herdrTab  `json:"tab"`
 	RootPane herdrPane `json:"root_pane"`
 }
 type MoveResult struct {
-	Changed *bool   `json:"changed,omitempty"`
-	Reason  *string `json:"reason,omitempty"`
+	Changed orchd.Optional[bool]   `json:"changed,omitzero"`
+	Reason  orchd.Optional[string] `json:"reason,omitzero"`
 	Pane    *struct {
-		PaneID *types.PlacedHandle `json:"pane_id,omitempty"`
+		PaneID orchd.Optional[types.PlacedHandle] `json:"pane_id,omitzero"`
 	} `json:"pane,omitempty"`
 }
 type moveReply struct {
@@ -120,12 +121,12 @@ type workspaceListReply struct {
 }
 type Snapshot struct {
 	Workspaces []struct {
-		WorkspaceID string  `json:"workspace_id"`
-		ActiveTabID *string `json:"active_tab_id,omitempty"`
+		WorkspaceID string                 `json:"workspace_id"`
+		ActiveTabID orchd.Optional[string] `json:"active_tab_id,omitzero"`
 	} `json:"workspaces"`
 	Layouts []struct {
-		TabID         string              `json:"tab_id"`
-		FocusedPaneID *types.PlacedHandle `json:"focused_pane_id,omitempty"`
+		TabID         string                             `json:"tab_id"`
+		FocusedPaneID orchd.Optional[types.PlacedHandle] `json:"focused_pane_id,omitzero"`
 	} `json:"layouts"`
 }
 type shownPanesReply struct {

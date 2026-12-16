@@ -5,6 +5,7 @@ import (
 	"sort"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 )
 
 // CouncilStop is the stop rule the council settings name.
@@ -17,13 +18,13 @@ type CouncilStopResult struct {
 
 // ReviewScore is a review's nullable score.
 type ReviewScore struct {
-	Score *float64 `json:"score"`
+	Score orchd.Optional[float64] `json:"score"`
 }
 
 // CouncilRoundScore is a round's nullable score.
 type CouncilRoundScore struct {
-	Round int      `json:"round"`
-	Score *float64 `json:"score"`
+	Round int                     `json:"round"`
+	Score orchd.Optional[float64] `json:"score"`
 }
 
 // roundMeanRecord is a round and its mean.
@@ -52,8 +53,8 @@ func CouncilStop(input CouncilSettings) CouncilStopResult {
 func RoundMean(reviews []ReviewScore) *float64 {
 	total, count := 0.0, 0
 	for _, review := range reviews {
-		if review.Score != nil {
-			total += *review.Score
+		if review.Score.Set {
+			total += review.Score.Value
 			count++
 		}
 	}

@@ -68,11 +68,11 @@ func TestSpawnedCarriesTuning(t *testing.T) {
 func TestAssertWorkUpFront(t *testing.T) {
 	none := types.FormIdOneshot
 	prompt := "do it"
-	idle := spawn.SpawnSettings{Backend: "headless", Agents: []spawn.SpawnAgentPlan{{Name: "a", Form: &none}}}
+	idle := spawn.SpawnSettings{Backend: "headless", Agents: []spawn.SpawnAgentPlan{{Name: "a", Form: orchd.Some(none)}}}
 	if err := assertWorkUpFront(idle); err == nil || !strings.Contains(err.Error(), "needs its work up front") {
 		t.Fatalf("err = %v", err)
 	}
-	withPrompt := spawn.SpawnSettings{Backend: "headless", Agents: []spawn.SpawnAgentPlan{{Name: "a", Form: &none, Prompt: &prompt}}}
+	withPrompt := spawn.SpawnSettings{Backend: "headless", Agents: []spawn.SpawnAgentPlan{{Name: "a", Form: orchd.Some(none), Prompt: orchd.Some(prompt)}}}
 	if err := assertWorkUpFront(withPrompt); err != nil {
 		t.Fatalf("with a prompt: %v", err)
 	}
@@ -84,12 +84,12 @@ func TestAssertWorkUpFront(t *testing.T) {
 
 func TestFirstWork(t *testing.T) {
 	blank := "  "
-	if prompt, worker := firstWork(spawn.SpawnAgentPlan{Prompt: &blank}, orchd.WorkerCallerContext{}); prompt != nil || worker != nil {
+	if prompt, worker := firstWork(spawn.SpawnAgentPlan{Prompt: orchd.Some(blank)}, orchd.WorkerCallerContext{}); prompt.Set || worker != nil {
 		t.Fatalf("blank prompt gave work: %v %v", prompt, worker)
 	}
 	text := "go"
-	prompt, worker := firstWork(spawn.SpawnAgentPlan{Prompt: &text, Adapter: orchd.AdapterIdValues[0]}, orchd.WorkerCallerContext{MaySpawn: true})
-	if prompt == nil || *prompt != "go" || worker == nil || !worker.Context.MaySpawn {
+	prompt, worker := firstWork(spawn.SpawnAgentPlan{Prompt: orchd.Some(text), Adapter: orchd.AdapterIdValues[0]}, orchd.WorkerCallerContext{MaySpawn: true})
+	if !prompt.Set || prompt.Value != "go" || worker == nil || !worker.Context.MaySpawn {
 		t.Fatalf("prompt = %v, worker = %+v", prompt, worker)
 	}
 }
@@ -105,11 +105,11 @@ func TestCallerEnvironmentRefusesNoRow(t *testing.T) {
 func TestHarnessTraitsStartupFromHooks(t *testing.T) {
 	adapter := types.AgentAdapter{Id: orchd.AdapterIdValues[0]}
 	extension := types.ExtensionRole{Id: "hooks", Hooks: &types.HookReportRole{Reports: []types.HookReport{types.HookReportStart}}}
-	traits := harnessTraits(adapter, nil, extension)
+	traits := harnessTraits(adapter, orchd.Optional[types.FormId]{}, extension)
 	if traits.Startup == nil || *traits.Startup != orchd.StartupSignal("start") || traits.Id != orchd.AdapterId(adapter.Id) {
 		t.Fatalf("traits = %+v", traits)
 	}
-	if none := harnessTraits(adapter, nil, types.ExtensionRole{Id: "none"}); none.Startup != nil {
+	if none := harnessTraits(adapter, orchd.Optional[types.FormId]{}, types.ExtensionRole{Id: "none"}); none.Startup != nil {
 		t.Fatalf("no extension has no startup: %+v", none)
 	}
 }

@@ -30,34 +30,34 @@ type ReadOnlyRole struct {
 
 // SpawnOpts are inputs shared by interactive and detached spawn commands.
 type SpawnOpts struct {
-	Key             *string           `json:"key,omitempty"`
-	Cwd             *string           `json:"cwd,omitempty"`
-	Model           *string           `json:"model,omitempty"`
-	Thinking        *ThinkingLevel    `json:"thinking,omitempty"`
-	PreferredModels []string          `json:"preferredModels,omitempty"`
-	OrchDir         *OrchDir          `json:"orchDir,omitempty"`
-	Env             map[string]string `json:"env,omitempty"`
-	Tools           *string           `json:"tools,omitempty"`
-	Workers         *WorkerPolicy     `json:"workers,omitempty"`
-	Worker          *bool             `json:"worker,omitempty"`
-	Extension       *string           `json:"extension,omitempty"`
+	Key             orchd.Optional[string]              `json:"key,omitzero"`
+	Cwd             string                              `json:"cwd,omitempty"`
+	Model           orchd.Optional[string]              `json:"model,omitzero"`
+	Thinking        orchd.Optional[orchd.ThinkingLevel] `json:"thinking,omitzero"`
+	PreferredModels []string                            `json:"preferredModels,omitempty"`
+	OrchDir         orchd.Optional[OrchDir]             `json:"orchDir,omitzero"`
+	Env             map[string]string                   `json:"env,omitempty"`
+	Tools           orchd.Optional[string]              `json:"tools,omitzero"`
+	Workers         *WorkerPolicy                       `json:"workers,omitempty"`
+	Worker          orchd.Optional[bool]                `json:"worker,omitzero"`
+	Extension       orchd.Optional[string]              `json:"extension,omitzero"`
 }
 
 // StateDetectionInput is native process/session information an adapter may use to classify state.
 type StateDetectionInput struct {
-	Output   *string `json:"output,omitempty"`
-	ExitCode *int    `json:"exitCode,omitempty"`
-	Signal   *string `json:"signal,omitempty"`
+	Output   orchd.Optional[string] `json:"output,omitzero"`
+	ExitCode orchd.Optional[int]    `json:"exitCode,omitzero"`
+	Signal   orchd.Optional[string] `json:"signal,omitzero"`
 	// Key is the presence key the adapter reads its state from, when it reads presence.
-	Key *string `json:"key,omitempty"`
+	Key orchd.Optional[string] `json:"key,omitzero"`
 }
 
 // MessageRequest is a request passed to an adapter's message mechanism.
 type MessageRequest struct {
-	Key  string     `json:"key"`
-	Text string     `json:"text"`
-	Id   *string    `json:"id,omitempty"`
-	Opts *SpawnOpts `json:"opts,omitempty"`
+	Key  string                 `json:"key"`
+	Text string                 `json:"text"`
+	Id   orchd.Optional[string] `json:"id,omitzero"`
+	Opts *SpawnOpts             `json:"opts,omitempty"`
 }
 
 // ModelRequest is a request passed to an adapter when switching a live session's model.
@@ -69,31 +69,31 @@ type ModelRequest struct {
 
 // AdapterCommand is a command a backend can execute on an adapter's behalf.
 type AdapterCommand struct {
-	Argv  []string `json:"argv"`
-	Stdin *string  `json:"stdin,omitempty"`
+	Argv  []string               `json:"argv"`
+	Stdin orchd.Optional[string] `json:"stdin,omitzero"`
 }
 
 // ShimInstallOpts configures adapter shim installation during setup.
 type ShimInstallOpts struct {
-	Copy *bool `json:"copy,omitempty"`
+	Copy orchd.Optional[bool] `json:"copy,omitzero"`
 }
 
 // ResultExtractionInput is native output supplied to an adapter for final-result extraction.
 type ResultExtractionInput struct {
-	Output      *string `json:"output,omitempty"`
-	SessionPath *string `json:"sessionPath,omitempty"`
+	Output      orchd.Optional[string] `json:"output,omitzero"`
+	SessionPath orchd.Optional[string] `json:"sessionPath,omitzero"`
 	// Key is the presence key the adapter reads its result from, when it reads presence.
-	Key *string `json:"key,omitempty"`
+	Key orchd.Optional[string] `json:"key,omitzero"`
 	// LastMessagePath is the file passed to `codex exec --output-last-message`, when available.
-	LastMessagePath *string `json:"lastMessagePath,omitempty"`
+	LastMessagePath orchd.Optional[string] `json:"lastMessagePath,omitzero"`
 	// OutputLastMessagePath is a descriptive alias accepted by callers that keep the CLI flag name.
-	OutputLastMessagePath *string `json:"outputLastMessagePath,omitempty"`
+	OutputLastMessagePath orchd.Optional[string] `json:"outputLastMessagePath,omitzero"`
 }
 
 // SessionViewInput is input to an adapter's session-tail read.
 type SessionViewInput struct {
-	SessionPath *string `json:"sessionPath,omitempty"`
-	Output      *string `json:"output,omitempty"`
+	SessionPath orchd.Optional[string] `json:"sessionPath,omitzero"`
+	Output      orchd.Optional[string] `json:"output,omitzero"`
 }
 
 // ThinkingStrategy translates and applies harness-specific thinking effort.
@@ -119,7 +119,7 @@ type HarnessRole interface {
 	// Message is nil for a harness whose bridge takes messages: there is nothing to run.
 	Message(request MessageRequest) *AdapterCommand
 	// ExtractResult is nil when the harness has no result yet.
-	ExtractResult(ctx context.Context, input ResultExtractionInput) (*string, error)
+	ExtractResult(ctx context.Context, input ResultExtractionInput) (orchd.Optional[string], error)
 }
 
 // modelControlRole provides running-session model control.
@@ -165,8 +165,8 @@ type defaultModelRole interface {
 
 // ModelCatalogue stores model-listing answers and refreshes stale entries.
 type ModelCatalogue interface {
-	Read(bin string, argv []string, stdin *string) string
-	Warm(ctx context.Context, bin string, argv []string, stdin *string) error
+	Read(bin string, argv []string, stdin orchd.Optional[string]) string
+	Warm(ctx context.Context, bin string, argv []string, stdin orchd.Optional[string]) error
 	Forget()
 }
 
@@ -228,10 +228,10 @@ type HookReportRole struct {
 
 // ExtensionRole describes one way a harness session reports to orch and takes deliveries.
 type ExtensionRole struct {
-	Id        string          `json:"id"`
-	Bridge    *BridgeRole     `json:"bridge"`
-	Hooks     *HookReportRole `json:"hooks"`
-	Supported *string         `json:"supported"`
+	Id        string                 `json:"id"`
+	Bridge    *BridgeRole            `json:"bridge"`
+	Hooks     *HookReportRole        `json:"hooks"`
+	Supported orchd.Optional[string] `json:"supported"`
 }
 
 // Extensions are the extensions a harness offers, newest first.
@@ -239,7 +239,7 @@ type Extensions []ExtensionRole
 
 // harnessVersionRole reports the installed version of a harness.
 type harnessVersionRole interface {
-	Installed(timeoutMs int64) *string
+	Installed(timeoutMs int64) orchd.Optional[string]
 }
 
 // CompactionLaunch describes what a launch adds to compact at a configured point.
@@ -251,7 +251,7 @@ type CompactionLaunch struct {
 // CompactionRole builds the launch-time compaction point.
 type CompactionRole interface {
 	EnvNames() []string
-	Launch(points map[string]float64, model *string) CompactionLaunch
+	Launch(points map[string]float64, model orchd.Optional[string]) CompactionLaunch
 }
 
 // InstallCommands maps host operating systems to install commands.
@@ -259,40 +259,40 @@ type InstallCommands map[HostOs]string
 
 // Prerequisite describes what a provider id needs to be usable.
 type Prerequisite struct {
-	Install     *InstallCommands `json:"install,omitempty"`
-	DocsUrl     *string          `json:"docsUrl,omitempty"`
-	Needs       []string         `json:"needs,omitempty"`
-	SignIn      *string          `json:"signIn,omitempty"`
-	Recommended *bool            `json:"recommended,omitempty"`
+	Install     *InstallCommands       `json:"install,omitempty"`
+	DocsUrl     orchd.Optional[string] `json:"docsUrl,omitzero"`
+	Needs       []string               `json:"needs,omitempty"`
+	SignIn      orchd.Optional[string] `json:"signIn,omitzero"`
+	Recommended orchd.Optional[bool]   `json:"recommended,omitzero"`
 }
 
 // AgentAdapter describes a supported harness and its capabilities.
 type AgentAdapter struct {
-	Id               AdapterId            `json:"id"`
-	Harness          HarnessRole          `json:"-"`
-	Install          Prerequisite         `json:"install"`
-	PreferredForm    *FormId              `json:"preferredForm"`
-	SkillsDir        *string              `json:"skillsDir"`
-	Thinking         ThinkingStrategy     `json:"-"`
-	WorkerLaunch     WorkerLaunchRole     `json:"-"`
-	ModelControl     modelControlRole     `json:"-"`
-	LifecycleControl lifecycleControlRole `json:"-"`
-	SessionView      SessionViewRole      `json:"-"`
-	WorkspaceTrust   workspaceTrustRole   `json:"-"`
-	Shim             ShimRole             `json:"-"`
-	SettingsFile     settingsFileRole     `json:"-"`
-	DefaultModel     defaultModelRole     `json:"-"`
-	Models           modelCatalogueRole   `json:"-"`
-	ModelWarm        ModelWarmRole        `json:"-"`
-	Compaction       CompactionRole       `json:"-"`
-	Extensions       Extensions           `json:"extensions"`
-	Version          harnessVersionRole   `json:"-"`
-	Acp              AcpRole              `json:"-"`
-	Server           HeldSessionDriver    `json:"-"`
-	Resume           ResumeRole           `json:"-"`
-	CommandGate      bool                 `json:"commandGate"`
-	ReadOnly         ReadOnlyRole         `json:"-"`
-	SessionEnvMarker *string              `json:"sessionEnvMarker,omitempty"`
-	SessionIdEnv     *string              `json:"sessionIdEnv,omitempty"`
-	SessionPidEnv    *string              `json:"sessionPidEnv,omitempty"`
+	Id               AdapterId                    `json:"id"`
+	Harness          HarnessRole                  `json:"-"`
+	Install          Prerequisite                 `json:"install"`
+	PreferredForm    orchd.Optional[orchd.FormId] `json:"preferredForm"`
+	SkillsDir        orchd.Optional[string]       `json:"skillsDir"`
+	Thinking         ThinkingStrategy             `json:"-"`
+	WorkerLaunch     WorkerLaunchRole             `json:"-"`
+	ModelControl     modelControlRole             `json:"-"`
+	LifecycleControl lifecycleControlRole         `json:"-"`
+	SessionView      SessionViewRole              `json:"-"`
+	WorkspaceTrust   workspaceTrustRole           `json:"-"`
+	Shim             ShimRole                     `json:"-"`
+	SettingsFile     settingsFileRole             `json:"-"`
+	DefaultModel     defaultModelRole             `json:"-"`
+	Models           modelCatalogueRole           `json:"-"`
+	ModelWarm        ModelWarmRole                `json:"-"`
+	Compaction       CompactionRole               `json:"-"`
+	Extensions       Extensions                   `json:"extensions"`
+	Version          harnessVersionRole           `json:"-"`
+	Acp              AcpRole                      `json:"-"`
+	Server           HeldSessionDriver            `json:"-"`
+	Resume           ResumeRole                   `json:"-"`
+	CommandGate      bool                         `json:"commandGate"`
+	ReadOnly         ReadOnlyRole                 `json:"-"`
+	SessionEnvMarker orchd.Optional[string]       `json:"sessionEnvMarker,omitzero"`
+	SessionIdEnv     orchd.Optional[string]       `json:"sessionIdEnv,omitzero"`
+	SessionPidEnv    orchd.Optional[string]       `json:"sessionPidEnv,omitzero"`
 }

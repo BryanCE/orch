@@ -1,6 +1,8 @@
 package commands
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
@@ -13,12 +15,12 @@ func TestProjectDirectoryOf(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := `{"schemaVersion":1,"runtime":"bun","enabled":{"adapters":[],"backends":[]}}`
-	install := settings.SettingsManagerOver(reg, settings.InMemorySettingsStorage(&text, types.SettingsFilePath("/tmp/orch/settings.json")))
+	install := settings.SettingsManagerOver(reg, settings.InMemorySettingsStorage(orchd.Some(text), types.SettingsFilePath("/tmp/orch/settings.json")))
 	if got := ProjectDirectoryOf(install); got != nil {
 		t.Fatalf("global scope has no project, got %q", *got)
 	}
 	project, err := settings.ProjectSettingsManager(reg, "/work/p", install, func(file types.SettingsFilePath) settings.SettingsStorage {
-		return settings.InMemorySettingsStorage(nil, file)
+		return settings.InMemorySettingsStorage(orchd.Optional[string]{}, file)
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -30,7 +32,7 @@ func TestProjectDirectoryOf(t *testing.T) {
 }
 
 func TestCallTimeoutWithoutHost(t *testing.T) {
-	timeout, err := callTimeout(types.DaemonClient{}, nil)
+	timeout, err := callTimeout(types.DaemonClient{}, false)
 	if err != nil || timeout != nil {
 		t.Fatalf("a local call has no link timeout, got %v, %v", timeout, err)
 	}

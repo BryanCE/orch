@@ -20,5 +20,5 @@ func SessionProcessPid(session *orchd.CallerSession) int {
 func CallerCredential(getenv func(string) string) orchd.Caller {
 	session := session.CallerSession(getenv)
 	launchCredential, _ := launch.LaunchCredentialValue(getenv)
-	return orchd.Caller{Launch: launchCredential, Session: session, Pid: int64(SessionProcessPid(session))}
+	return orchd.Caller{Launch: launchCredential.Pointer(), Session: session, Pid: int64(SessionProcessPid(session))}
 }

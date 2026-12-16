@@ -15,7 +15,7 @@ func TestMonitorParity(t *testing.T) {
 			case "inWatcherScope":
 				event := parity.Arg[View](t, call, 0)
 				scope := parity.Arg[types.ResolvedCallerScope](t, call, 1)
-				callerSpace := parity.Arg[*string](t, call, 2)
+				callerSpace := orchd.OfPointer(parity.Arg[*string](t, call, 2))
 				parity.Same(t, call, InWatcherScope(event, scope, callerSpace))
 			case "onMonitor":
 				on := parity.Arg[[]orchd.AgentState](t, call, 0)
@@ -23,7 +23,7 @@ func TestMonitorParity(t *testing.T) {
 				parity.Same(t, call, OnMonitor(on)(event))
 			case "renderEventLine":
 				event := parity.Arg[View](t, call, 0)
-				coordinate := parity.Arg[*string](t, call, 1)
+				coordinate := parity.Arg[string](t, call, 1)
 				summaryChars := parity.Arg[int](t, call, 2)
 				parity.Same(t, call, RenderEventLine(event, coordinate, summaryChars))
 			default:

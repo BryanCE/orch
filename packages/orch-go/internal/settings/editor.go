@@ -1,11 +1,12 @@
 package settings
 
 import (
-	"fmt"
 	"math"
 	"sort"
 	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -40,19 +41,19 @@ func EditorReducer(state types.EditorState, action types.EditorAction) types.Edi
 			next = int64(len(state.Settings) - 1)
 		}
 		state.FocusedIndex = next
-		state.Reason = nil
+		state.Reason = orchd.Optional[string]{}
 		return state
 	case "open":
 		if state.Mode != "browsing" {
 			return state
 		}
 		if state.FocusedIndex < 0 || state.FocusedIndex >= int64(len(state.Settings)) {
-			state.Reason = stringPointer("No settings available")
+			state.Reason = orchd.Some("No settings available")
 			return state
 		}
 		focused := state.Settings[state.FocusedIndex]
 		if focused.Spec.Write == nil {
-			state.Reason = stringPointer(focused.Spec.Key + " is read-only")
+			state.Reason = orchd.Some(focused.Spec.Key + " is read-only")
 			return state
 		}
 		return types.EditorState{Mode: "editing", Settings: state.Settings, FocusedIndex: state.FocusedIndex, Focused: &focused, Draft: focused.Value, PendingWrites: state.PendingWrites}
@@ -67,7 +68,7 @@ func EditorReducer(state types.EditorState, action types.EditorAction) types.Edi
 		}
 		committed, reason := committedValue(state.Focused.Spec.Type, action.Value)
 		if reason != "" {
-			state.Reason = stringPointer(reason)
+			state.Reason = orchd.Some(reason)
 			return state
 		}
 		updated := *state.Focused
@@ -94,8 +95,6 @@ func EditorReducer(state types.EditorState, action types.EditorAction) types.Edi
 		return state
 	}
 }
-
-func stringPointer(value string) *string { return &value }
 
 // committedValue reads the JSON an action commits as a value of the kind, or says why the kind refuses it.
 func committedValue(kind types.SettingKind, raw []byte) (types.SettingValue, string) {
@@ -132,10 +131,10 @@ func refusalOf(kind types.SettingKind) string {
 
 func numberRefusal(kind types.SettingKind) string {
 	noun := "a number"
-	if kind.Whole != nil && *kind.Whole {
+	if kind.Whole.Set && kind.Whole.Value {
 		noun = "an integer"
 	}
-	if kind.None != nil && *kind.None {
+	if kind.None.Set && kind.None.Value {
 		noun += " or none"
 	}
 	return "Value must be " + noun
@@ -164,21 +163,21 @@ func refusalOfValue(kind types.SettingKind, value types.SettingValue) string {
 }
 
 func refusalOfUnset(kind types.SettingKind) string {
-	if kind.Kind == types.SettingKindNumber && kind.None != nil && *kind.None {
+	if kind.Kind == types.SettingKindNumber && kind.None.Set && kind.None.Value {
 		return ""
 	}
 	return refusalOf(kind)
 }
 
 func refusalOfNumber(kind types.SettingKind, number float64) string {
-	if math.IsNaN(number) || math.IsInf(number, 0) || (kind.Whole != nil && *kind.Whole && math.Trunc(number) != number) {
+	if math.IsNaN(number) || math.IsInf(number, 0) || (kind.Whole.Set && kind.Whole.Value && math.Trunc(number) != number) {
 		return numberRefusal(kind)
 	}
-	if kind.Min != nil && number < *kind.Min {
-		return fmt.Sprintf("Value must be at least %v", *kind.Min)
+	if kind.Min.Set && number < kind.Min.Value {
+		return "Value must be at least " + js.Number(kind.Min.Value)
 	}
-	if kind.Max != nil && number > *kind.Max {
-		return fmt.Sprintf("Value must be at most %v", *kind.Max)
+	if kind.Max.Set && number > kind.Max.Value {
+		return "Value must be at most " + js.Number(kind.Max.Value)
 	}
 	return ""
 }

@@ -1,6 +1,7 @@
 package settings
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -41,7 +42,7 @@ func TestReadParity(t *testing.T) {
 			case "allowlistWithDefault":
 				patterns := parity.Arg[[]string](t, call, 0)
 				recorded := parity.Arg[string](t, call, 1)
-				parity.Same(t, call, AllowlistWithDefault(patterns, &recorded))
+				parity.Same(t, call, AllowlistWithDefault(patterns, orchd.Some(recorded)))
 			case "matchesModelPattern":
 				parity.Same(t, call, MatchesModelPattern(parity.Arg[[]string](t, call, 0), parity.Arg[string](t, call, 1)))
 			case "allowedModelPatterns":

@@ -4,25 +4,26 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	testprobe "github.com/BryanCE/orch/packages/orch-go/internal/processidentity/processtest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
-	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
-	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
+	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 func TestClosingByCarriesWhoGovernsAndTheAgent(t *testing.T) {
 	actor, steal := "agent-1", true
 	caller := orchd.Caller{}
-	got := closingBy(orchd.Governance{Caller: &caller, Actor: &actor, Steal: &steal}, "k")
-	want := wire.AgentClosedParams{Caller: &caller, Actor: &actor, Steal: &steal, Key: "k"}
+	got := closingBy(orchd.Governance{Caller: &caller, Actor: actor, Steal: &steal}, "k")
+	want := wire.AgentClosedParams{Caller: &caller, Actor: actor, Steal: &steal, Key: "k"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("closingBy = %+v, want %+v", got, want)
 	}
@@ -33,7 +34,7 @@ func TestStillWritingNamesTheLastRoundsUnscoredMembers(t *testing.T) {
 	reviews := []types.ReviewRecord{
 		{Round: 1, Member: "a"},
 		{Round: 2, Member: "b"},
-		{Round: 2, Member: "c", ScoredAt: &scored},
+		{Round: 2, Member: "c", ScoredAt: orchd.Some(scored)},
 		{Round: 2, Member: "d"},
 	}
 	if got := stillWriting(reviews, 2); !reflect.DeepEqual(got, []string{"b", "d"}) {

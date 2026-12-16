@@ -52,8 +52,8 @@ func queuedTask(run func() (orchd.Task, error)) (orchd.TaskEnvelope, error) {
 	if err != nil {
 		return orchd.TaskEnvelope{}, err
 	}
-	if task.Error != nil {
-		return orchd.TaskEnvelope{}, fmt.Errorf("%s", *task.Error)
+	if task.Error != "" {
+		return orchd.TaskEnvelope{}, fmt.Errorf("%s", task.Error)
 	}
 	return orchd.TaskEnvelope{Task: task}, nil
 }
@@ -66,7 +66,7 @@ func CancelQueued(ctx context.Context, s *store.Store, params CancelQueuedParams
 // EditQueued replaces a queued task's text.
 func EditQueued(ctx context.Context, s *store.Store, params EditQueuedParams, now time.Time) (orchd.TaskEnvelope, error) {
 	return queuedTask(func() (orchd.Task, error) {
-		return queue.EditTask(ctx, s, now, params.Target, params.By, store.TaskChanges{Text: &params.Text})
+		return queue.EditTask(ctx, s, now, params.Target, params.By, store.TaskChanges{Text: orchd.Some(params.Text)})
 	})
 }
 
@@ -91,8 +91,8 @@ func ReapQueued(ctx context.Context, s *store.Store, params ReapQueuedParams) (o
 // IntakeQueued lists or changes intake consent for the caller's pack.
 func IntakeQueued(ctx context.Context, s *store.Store, params orchd.QueueIntakeBody, now time.Time) (orchd.QueueIntakeResult, error) {
 	agentID := params.By
-	if params.Agent != nil {
-		agentID = *params.Agent
+	if params.Agent != "" {
+		agentID = params.Agent
 	}
 	agent, err := s.AgentByID(ctx, agentID)
 	if err != nil {
@@ -102,15 +102,15 @@ func IntakeQueued(ctx context.Context, s *store.Store, params orchd.QueueIntakeB
 		return orchd.QueueIntakeResult{}, fmt.Errorf("Unknown agent: %s", agentID)
 	}
 	pack := agent.RootAgentID
-	if params.Space == nil {
+	if params.Space == "" {
 		intakes, err := queue.PackIntakes(ctx, s, pack)
 		return orchd.QueueIntakeResult{Intakes: intakes}, err
 	}
 	var intakes []orchd.PackIntake
 	if params.Close {
-		intakes, err = queue.ClosePackIntake(ctx, s, now, pack, *params.Space, params.By)
+		intakes, err = queue.ClosePackIntake(ctx, s, now, pack, params.Space, params.By)
 	} else {
-		intakes, err = queue.OpenPackIntake(ctx, s, now, pack, *params.Space, params.By)
+		intakes, err = queue.OpenPackIntake(ctx, s, now, pack, params.Space, params.By)
 	}
 	return orchd.QueueIntakeResult{Intakes: intakes}, err
 }

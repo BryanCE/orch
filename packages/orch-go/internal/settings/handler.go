@@ -2,6 +2,7 @@ package settings
 
 import (
 	"errors"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"path/filepath"
 	"sync"
 
@@ -65,11 +66,11 @@ func (h *settingsHandler) dropProjects() {
 	}
 }
 
-func (h *settingsHandler) ForProject(directory *string) (types.ProjectSettings, error) {
-	if directory == nil {
+func (h *settingsHandler) ForProject(directory orchd.Optional[string]) (types.ProjectSettings, error) {
+	if !directory.Set {
 		return GlobalOnlySettings(h.global)
 	}
-	key, err := filepath.Abs(*directory)
+	key, err := filepath.Abs(directory.Value)
 	if err != nil {
 		return types.ProjectSettings{}, err
 	}
@@ -90,11 +91,11 @@ func (h *settingsHandler) ForProject(directory *string) (types.ProjectSettings, 
 		return types.ProjectSettings{}, err
 	}
 	// A project directory that is not there has nothing to follow: its value is served as read.
-	if file == nil || stopped || !util.IsDirectory(key) {
+	if !file.Set || stopped || !util.IsDirectory(key) {
 		return value, nil
 	}
 	entry := &heldProject{value: value}
-	watch, err := watchFile(*file, fileWatchOptions[types.ProjectSettings]{
+	watch, err := watchFile(file.Value, fileWatchOptions[types.ProjectSettings]{
 		// A file that will not parse, such as one caught mid-save, keeps the last good value.
 		Load: func() (types.ProjectSettings, error) {
 			next, err := ProjectSettings(h.registry, key, h.global, ReadProjectFile)
@@ -144,7 +145,7 @@ func (h *settingsHandler) EditGlobal() types.SettingsManager {
 
 func (h *settingsHandler) EditProject(directory string) (types.SettingsManager, error) {
 	file, err := projectFilePath(directory, h.global)
-	if err != nil || file == nil {
+	if err != nil || !file.Set {
 		return nil, err
 	}
 	return ProjectSettingsManager(h.registry, directory, h.global)

@@ -12,17 +12,17 @@ import (
 
 // sessionData is the parsed state of a harness session file.
 type sessionData struct {
-	Exists        bool                 `json:"exists"`
-	Path          string               `json:"path"`
-	Model         *string              `json:"model"`
-	Provider      *string              `json:"provider"`
-	Thinking      *string              `json:"thinking"`
-	Task          *string              `json:"task"`
-	LastAssistant *string              `json:"lastAssistant"`
-	Cost          float64              `json:"cost"`
-	Tokens        orchd.ReportedTokens `json:"tokens"`
-	Turns         int                  `json:"turns"`
-	Entries       []*schema.Value      `json:"entries"`
+	Exists        bool                   `json:"exists"`
+	Path          string                 `json:"path"`
+	Model         orchd.Optional[string] `json:"model"`
+	Provider      orchd.Optional[string] `json:"provider"`
+	Thinking      orchd.Optional[string] `json:"thinking"`
+	Task          orchd.Optional[string] `json:"task"`
+	LastAssistant orchd.Optional[string] `json:"lastAssistant"`
+	Cost          float64                `json:"cost"`
+	Tokens        orchd.ReportedTokens   `json:"tokens"`
+	Turns         int                    `json:"turns"`
+	Entries       []*schema.Value        `json:"entries"`
 }
 
 // IsToolCallContentBlock reports whether a value is a tool-call content block.
@@ -52,13 +52,10 @@ func BlockText(content *schema.Value) string {
 }
 
 // ParseSession parses a harness session file, returning an empty session when its path is absent or unreadable.
-func ParseSession(sessionPath *string) sessionData {
-	path := ""
-	if sessionPath != nil {
-		path = *sessionPath
-	}
+func ParseSession(sessionPath orchd.Optional[string]) sessionData {
+	path := sessionPath.Value
 	empty := sessionData{Path: path, Tokens: orchd.ReportedTokens{}, Entries: []*schema.Value{}}
-	if sessionPath == nil || path == "" {
+	if path == "" {
 		return empty
 	}
 	raw, err := os.ReadFile(path)
@@ -67,7 +64,7 @@ func ParseSession(sessionPath *string) sessionData {
 	}
 	data := empty
 	data.Exists = true
-	state := struct{ lastModelChange, lastThinkChange, lastAsstModel, lastAsstProvider *string }{}
+	state := struct{ lastModelChange, lastThinkChange, lastAsstModel, lastAsstProvider orchd.Optional[string] }{}
 	for _, line := range strings.Split(string(raw), "\n") {
 		if js.Trim(line) == "" {
 			continue
@@ -80,7 +77,7 @@ func ParseSession(sessionPath *string) sessionData {
 		switch entry.Text("type") {
 		case "model_change":
 			state.lastModelChange = nonempty(entry.Get("modelId"))
-			if v := nonempty(entry.Get("provider")); v != nil {
+			if v := nonempty(entry.Get("provider")); v.Set {
 				state.lastAsstProvider = v
 			}
 		case "thinking_level_change":
@@ -94,46 +91,40 @@ func ParseSession(sessionPath *string) sessionData {
 			if role == "user" {
 				text := BlockText(message.Get("content"))
 				if js.Trim(text) != "" {
-					data.Task = &text
+					data.Task = orchd.Some(text)
 				}
 			}
 			if role == "assistant" {
 				data.Turns++
-				if v := nonempty(message.Get("model")); v != nil {
+				if v := nonempty(message.Get("model")); v.Set {
 					state.lastAsstModel = v
 				}
-				if v := nonempty(message.Get("provider")); v != nil {
+				if v := nonempty(message.Get("provider")); v.Set {
 					state.lastAsstProvider = v
 				}
 				text := BlockText(message.Get("content"))
 				if js.Trim(text) != "" {
-					data.LastAssistant = &text
+					data.LastAssistant = orchd.Some(text)
 				}
 				addUsage(&data, message.Get("usage"))
 			}
 		}
 	}
-	model := first(state.lastModelChange, state.lastAsstModel)
-	data.Model = model
+	data.Model = state.lastModelChange
+	if !data.Model.Set {
+		data.Model = state.lastAsstModel
+	}
 	data.Provider = state.lastAsstProvider
 	data.Thinking = state.lastThinkChange
 	return data
 }
 
-func first(a, b *string) *string {
-	if a != nil {
-		return a
+// nonempty is the string a value holds, absent when the value is absent, not a string, or empty.
+func nonempty(v *schema.Value) orchd.Optional[string] {
+	if v == nil || v.Kind != schema.String {
+		return orchd.Optional[string]{}
 	}
-	return b
-}
-
-// nonempty is the string a value holds, or nil when the value is absent, not a string, or empty.
-func nonempty(v *schema.Value) *string {
-	if v == nil || v.Kind != schema.String || v.Str == "" {
-		return nil
-	}
-	s := v.Str
-	return &s
+	return orchd.NonEmpty(v.Str)
 }
 
 // isKind reports whether a value is present and of the given JSON type.

@@ -16,8 +16,8 @@ type runtimeObservationCase struct {
 	Running    orchd.OrchRuntime `json:"running"`
 	Resolved   *string           `json:"resolved"`
 	Entrypoint *struct {
-		Path    string             `json:"path"`
-		Runtime *orchd.OrchRuntime `json:"runtime"`
+		Path    string                            `json:"path"`
+		Runtime orchd.Optional[orchd.OrchRuntime] `json:"runtime"`
 	} `json:"entrypoint"`
 }
 
@@ -36,7 +36,7 @@ func TestRuntimeParity(t *testing.T) {
 			settings := parity.Arg[types.OrchSettings](t, c, 0)
 			observation := parity.Arg[runtimeObservationCase](t, c, 1)
 			observations := types.RuntimeObservations{
-				Running: &observation.Running,
+				Running: orchd.Some(observation.Running),
 				Resolve: func(string) *string { return observation.Resolved },
 				Entrypoint: func() *types.EntrypointObservation {
 					if observation.Entrypoint == nil {

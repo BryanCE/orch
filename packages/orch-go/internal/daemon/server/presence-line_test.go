@@ -76,7 +76,7 @@ func TestControlOutcomeRecordIsTheReportAndItsTime(t *testing.T) {
 	failure, thinking := "no <model>", types.ThinkingLevel("high")
 	reports := []types.ControlOutcomeReport{
 		{ControlOutcome: types.ControlOutcome{ID: "c1", Command: "model", Requested: types.ControlRequested{Model: "p/m"}}, Key: "a1"},
-		{ControlOutcome: types.ControlOutcome{ID: "c2", Command: "model", Requested: types.ControlRequested{Model: "p/m"}, Applied: &types.ControlApplied{Model: "p/m", Thinking: &thinking}, Error: &failure}, Key: "a1"},
+		{ControlOutcome: types.ControlOutcome{ID: "c2", Command: "model", Requested: types.ControlRequested{Model: "p/m"}, Applied: &types.ControlApplied{Model: "p/m", Thinking: orchd.Some(thinking)}, Error: failure}, Key: "a1"},
 	}
 	for _, report := range reports {
 		want := encodedFields(t)(json.Marshal(report))

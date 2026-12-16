@@ -2,7 +2,6 @@ package handlers
 
 import (
 	"context"
-	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"os"
 	"sync"
 
@@ -48,11 +47,11 @@ func checkFindings(results []types.CheckResult) []orchd.CheckFinding {
 }
 
 // checkBackendsOf is the backend reports one check looked at, nil when the check carries none.
-func checkBackendsOf(reports []types.DoctorBackendReport) *[]orchd.CheckBackend {
-	if reports == nil {
+func checkBackendsOf(reports []types.DoctorBackendReport) []orchd.CheckBackend {
+	if len(reports) == 0 {
 		return nil
 	}
-	return &reports
+	return reports
 }
 
 // checkFixOf is the fix one check offers, nil when it offers none.
@@ -60,11 +59,11 @@ func checkFixOf(fix *types.FixDescriptor) *orchd.CheckFix {
 	if fix == nil {
 		return nil
 	}
-	return &orchd.CheckFix{Description: fix.Description, Destructive: fix.Destructive}
+	return &orchd.CheckFix{Description: fix.Description, Destructive: fix.Destructive.Pointer()}
 }
 
 // checkIgnoredOf is the malformed records one check skipped, nil when it skipped none.
-func checkIgnoredOf(records []types.IgnoredPresenceRecord) *[]orchd.IgnoredRecord {
+func checkIgnoredOf(records []types.IgnoredPresenceRecord) []orchd.IgnoredRecord {
 	if len(records) == 0 {
 		return nil
 	}
@@ -73,7 +72,7 @@ func checkIgnoredOf(records []types.IgnoredPresenceRecord) *[]orchd.IgnoredRecor
 		ignored[index].Path = record.Path
 		ignored[index].Reason = record.Reason
 	}
-	return &ignored
+	return ignored
 }
 
 // doctorContextOf is what orchd runs doctor with on this machine, for the project the asking CLI sits
@@ -82,10 +81,9 @@ func doctorContextOf(state *server.DaemonState, project string) (doctor.DoctorCo
 	state.Mu.Lock()
 	rpc := state.Server
 	state.Mu.Unlock()
-	var socket *string
+	var socket orchd.Optional[string]
 	if rpc != nil {
-		transport := rpc.Transport()
-		socket = &transport
+		socket = orchd.Some(rpc.Transport())
 	}
 	services := doctor.ContextOf(state, project, socket)
 	installed, err := util.PackageManifestAt()
@@ -119,7 +117,7 @@ func doctorRun(ctx context.Context, state *server.DaemonState, params wire.Docto
 	if !params.Fix {
 		return wire.DoctorResult{Results: checkFindings(initial), Changes: []string{}}, nil
 	}
-	if params.Only == nil {
+	if len(params.Only) == 0 {
 		settled, err := doctor.ApplyFixesUntilSettled(initial, rerun)
 		if err != nil {
 			return wire.DoctorResult{}, err
@@ -127,7 +125,7 @@ func doctorRun(ctx context.Context, state *server.DaemonState, params wire.Docto
 		return wire.DoctorResult{Results: checkFindings(settled.Results), Changes: settled.Applied}, nil
 	}
 	named := map[string]bool{}
-	for _, id := range js.Elements(params.Only) {
+	for _, id := range params.Only {
 		named[id] = true
 	}
 	selected := []types.CheckResult{}
@@ -168,10 +166,10 @@ func notifyTest(ctx context.Context, state *server.DaemonState, params wire.Noti
 		Host:     identity,
 		Agent:    ptrOf("notify-test"),
 		Tab:      &tab,
-		Model:    &model,
+		Model:    orchd.Some(model),
 		OldState: orchd.AgentStateWorking,
 		NewState: params.State,
-		Task:     &task,
+		Task:     task,
 		Ts:       state.Clock().UTC().Format("2006-01-02T15:04:05.000Z"),
 	})
 	if err != nil {
@@ -258,7 +256,7 @@ func MachineHandlers(state *server.DaemonState, facts launch.HostFacts) machineH
 				if !declares {
 					continue
 				}
-				if wanted := installer.Install().Recommended; wanted != nil && *wanted {
+				if wanted := installer.Install().Recommended; wanted.Set && wanted.Value {
 					recommended = append(recommended, orchd.BackendId(backend.ID()))
 				}
 			}

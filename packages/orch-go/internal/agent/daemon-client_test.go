@@ -97,8 +97,10 @@ func TestDaemonLinkCallsReturnErrorWhenConnectionClosesMidCall(t *testing.T) {
 
 type stalledDaemonConnection struct{}
 
-func (stalledDaemonConnection) Request(context.Context, int64, string, json.RawMessage) bool { return true }
-func (stalledDaemonConnection) Close()                                           {}
+func (stalledDaemonConnection) Request(context.Context, int64, string, json.RawMessage) bool {
+	return true
+}
+func (stalledDaemonConnection) Close() {}
 
 type retryTestSettings struct{ types.SettingsManager }
 
@@ -197,7 +199,7 @@ func TestDaemonLinkAbandonsPendingCallsWhenConnectionCloses(t *testing.T) {
 	link.disconnected()
 	select {
 	case answer := <-pending.result:
-		if len(answer.result) != 0 || answer.refused != nil {
+		if len(answer.result) != 0 || answer.refused.Set {
 			t.Fatalf("unexpected answer: %#v", answer)
 		}
 	default:

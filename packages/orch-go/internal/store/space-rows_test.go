@@ -27,10 +27,10 @@ func TestSpaceRowsParity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := written.InsertSpace(ctx, "space-a", "alpha", nil, 11); err != nil {
+	if err := written.InsertSpace(ctx, "space-a", "alpha", "", 11); err != nil {
 		t.Fatal(err)
 	}
-	if err := written.InsertSpace(ctx, "space-b", "beta", stringPtr("missing-agent"), 12); err != nil {
+	if err := written.InsertSpace(ctx, "space-b", "beta", "missing-agent", 12); err != nil {
 		t.Fatal(err)
 	}
 	if err := written.RenameSpaceRow(ctx, "space-a", "renamed"); err != nil {

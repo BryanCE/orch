@@ -2,9 +2,10 @@ package authority
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	testprobe "github.com/BryanCE/orch/packages/orch-go/internal/processidentity/processtest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
-	testprobe "github.com/BryanCE/orch/packages/orch-go/internal/processidentity/processtest"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -20,8 +21,8 @@ func TestOrphanParity(t *testing.T) {
 		switch call.Fn {
 		case "isOrphan":
 			input := parity.Arg[struct {
-				ID        string  `json:"id"`
-				SpawnedBy *string `json:"spawnedBy"`
+				ID        string                 `json:"id"`
+				SpawnedBy orchd.Optional[string] `json:"spawnedBy"`
 			}](t, call, 0)
 			got, err := IsOrphan(ctx, processplace.NewLiveness(testprobe.Process{}, handle), db, types.AgentRow{ID: input.ID, SpawnedBy: input.SpawnedBy})
 			if err != nil {

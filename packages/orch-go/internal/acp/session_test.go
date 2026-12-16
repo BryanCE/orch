@@ -12,6 +12,7 @@ import (
 	"time"
 
 	acpgo "github.com/BryanCE/orch/packages/acp-go"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -252,7 +253,7 @@ type recordingHandlers struct {
 	mu         sync.Mutex
 	updates    []acpgo.SessionUpdate
 	loads      int
-	permission func(ctx context.Context, ask types.SessionAsk) (*string, error)
+	permission func(ctx context.Context, ask types.SessionAsk) (orchd.Optional[string], error)
 }
 
 func (h *recordingHandlers) OnUpdate(update acpgo.SessionUpdate) {
@@ -267,9 +268,9 @@ func (h *recordingHandlers) OnLoad() {
 	h.loads++
 }
 
-func (h *recordingHandlers) OnPermission(ctx context.Context, ask types.SessionAsk) (*string, error) {
+func (h *recordingHandlers) OnPermission(ctx context.Context, ask types.SessionAsk) (orchd.Optional[string], error) {
 	if h.permission == nil {
-		return nil, nil
+		return orchd.Optional[string]{}, nil
 	}
 	return h.permission(ctx, ask)
 }
@@ -314,7 +315,7 @@ func TestProbeAcpAgent(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ProbeAcpAgent: %v", err)
 	}
-	if probe.Name == nil || *probe.Name != "fake" || probe.Version == nil || *probe.Version != "0.1" {
+	if !probe.Name.Set || probe.Name.Value != "fake" || !probe.Version.Set || probe.Version.Value != "0.1" {
 		t.Errorf("probe names %v %v, want fake 0.1", probe.Name, probe.Version)
 	}
 	if probe.ProtocolVersion != 1 || !probe.Load || !probe.Resume {
@@ -330,7 +331,7 @@ func TestProbeAcpAgentWithoutAgentInfo(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ProbeAcpAgent: %v", err)
 	}
-	if probe.Name != nil || probe.Version != nil || probe.Load || probe.Resume {
+	if probe.Name.Set || probe.Version.Set || probe.Load || probe.Resume {
 		t.Errorf("probe = %+v, want no names and no offers", probe)
 	}
 }
@@ -664,10 +665,9 @@ func TestAcpSessionAnswersAPermissionRequest(t *testing.T) {
 		return json.RawMessage(`{"stopReason":"end_turn"}`)
 	}
 	asked := make(chan types.SessionAsk, 1)
-	handlers := &recordingHandlers{permission: func(ctx context.Context, ask types.SessionAsk) (*string, error) {
+	handlers := &recordingHandlers{permission: func(ctx context.Context, ask types.SessionAsk) (orchd.Optional[string], error) {
 		asked <- ask
-		choice := "allow"
-		return &choice, nil
+		return orchd.Some("allow"), nil
 	}}
 	_, session := openTestSession(t, config, handlers, AcpOpenNew{Cwd: "/work"})
 	if _, err := session.Prompt(t.Context(), "go"); err != nil {
@@ -710,10 +710,10 @@ func TestAcpSessionCancelAnswersOpenAsksAsCancelled(t *testing.T) {
 		return json.RawMessage(`{"stopReason":"cancelled"}`)
 	}
 	asked := make(chan struct{}, 1)
-	handlers := &recordingHandlers{permission: func(ctx context.Context, ask types.SessionAsk) (*string, error) {
+	handlers := &recordingHandlers{permission: func(ctx context.Context, ask types.SessionAsk) (orchd.Optional[string], error) {
 		asked <- struct{}{}
 		<-ctx.Done()
-		return nil, nil
+		return orchd.Optional[string]{}, nil
 	}}
 	_, session := openTestSession(t, config, handlers, AcpOpenNew{Cwd: "/work"})
 	done := make(chan acpgo.StopReason, 1)
@@ -750,9 +750,9 @@ func TestAcpSessionCancelsAPermissionRequestOfAnotherSession(t *testing.T) {
 		return json.RawMessage(`{"stopReason":"end_turn"}`)
 	}
 	asked := make(chan struct{}, 1)
-	handlers := &recordingHandlers{permission: func(ctx context.Context, ask types.SessionAsk) (*string, error) {
+	handlers := &recordingHandlers{permission: func(ctx context.Context, ask types.SessionAsk) (orchd.Optional[string], error) {
 		asked <- struct{}{}
-		return nil, nil
+		return orchd.Optional[string]{}, nil
 	}}
 	_, session := openTestSession(t, config, handlers, AcpOpenNew{Cwd: "/work"})
 	if _, err := session.Prompt(t.Context(), "go"); err != nil {

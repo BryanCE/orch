@@ -9,8 +9,8 @@ import (
 
 // helpDoc is either the doctrine text or the path that should hold it.
 type helpDoc struct {
-	Text    *string `json:"text,omitempty"`
-	Missing *string `json:"missing,omitempty"`
+	Text    string `json:"text,omitempty"`
+	Missing string `json:"missing,omitempty"`
 }
 
 // HelpDocPath returns the path of a top-level command's doctrine.
@@ -21,8 +21,7 @@ func ReadHelpDoc(files fs.FS, name string) helpDoc {
 	file := HelpDocPath(name)
 	data, err := fs.ReadFile(files, file)
 	if err != nil {
-		return helpDoc{Missing: &file}
+		return helpDoc{Missing: file}
 	}
-	text := js.TrimEnd(string(data))
-	return helpDoc{Text: &text}
+	return helpDoc{Text: js.TrimEnd(string(data))}
 }

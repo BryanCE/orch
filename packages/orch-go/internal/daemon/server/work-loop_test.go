@@ -10,10 +10,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-func workLoopFloat(value float64) *float64 { return &value }
-
-func workLoopText(value string) *string { return &value }
-
 func claimedTask(since float64, dispatchID string) orchd.Task {
 	return orchd.Task{Id: "task-1", State: orchd.TaskStateClaimed, Attempts: []orchd.TaskAttempt{{Since: since, AgentId: "agent-1", DispatchId: dispatchID}}}
 }
@@ -26,23 +22,23 @@ func TestStatusSpeaksForTaskNeedsAStatus(t *testing.T) {
 
 func TestStatusSpeaksForTaskWhenTheIdsMatchOrNoneIsReported(t *testing.T) {
 	task := claimedTask(10, "d1")
-	if !StatusSpeaksForTask(&StatusStamp{DispatchId: workLoopText("d1")}, task) {
+	if !StatusSpeaksForTask(&StatusStamp{DispatchId: orchd.Some("d1")}, task) {
 		t.Error("a status with this dispatch id speaks for the task")
 	}
 	if !StatusSpeaksForTask(&StatusStamp{}, task) {
 		t.Error("a status with no dispatch id speaks for the task")
 	}
-	if StatusSpeaksForTask(&StatusStamp{DispatchId: workLoopText("other")}, task) {
+	if StatusSpeaksForTask(&StatusStamp{DispatchId: orchd.Some("other")}, task) {
 		t.Error("a status with another dispatch id is another prompt's")
 	}
 }
 
 func TestStatusSpeaksForTaskRefusesAStatusFromBeforeTheAttempt(t *testing.T) {
 	task := claimedTask(10, "d1")
-	if StatusSpeaksForTask(&StatusStamp{UpdatedAt: workLoopFloat(9)}, task) {
+	if StatusSpeaksForTask(&StatusStamp{UpdatedAt: orchd.Some[float64](9)}, task) {
 		t.Error("a status reported before the attempt began is the previous prompt's")
 	}
-	if !StatusSpeaksForTask(&StatusStamp{UpdatedAt: workLoopFloat(10)}, task) {
+	if !StatusSpeaksForTask(&StatusStamp{UpdatedAt: orchd.Some[float64](10)}, task) {
 		t.Error("a status reported when the attempt began speaks for it")
 	}
 }
@@ -52,7 +48,7 @@ func TestStatusSpeaksForTaskOfATaskWithoutAnAttemptNeedsNoId(t *testing.T) {
 	if !StatusSpeaksForTask(&StatusStamp{}, task) {
 		t.Error("an unattributed status speaks for a task with no attempt")
 	}
-	if StatusSpeaksForTask(&StatusStamp{DispatchId: workLoopText("d1")}, task) {
+	if StatusSpeaksForTask(&StatusStamp{DispatchId: orchd.Some("d1")}, task) {
 		t.Error("an attributed status cannot match a task with no attempt")
 	}
 }

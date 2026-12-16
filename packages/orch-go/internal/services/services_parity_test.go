@@ -14,15 +14,17 @@ import (
 
 type parityCatalogue struct{}
 
-func (parityCatalogue) Read(bin string, argv []string, stdin *string) string {
+func (parityCatalogue) Read(bin string, argv []string, stdin orchd.Optional[string]) string {
 	value := "null"
-	if stdin != nil {
-		value = *stdin
+	if stdin.Set {
+		value = stdin.Value
 	}
 	return `{"bin":"` + bin + `","argv":["` + argv[0] + `"],"stdin":"` + value + `"}`
 }
-func (parityCatalogue) Warm(context.Context, string, []string, *string) error { return nil }
-func (parityCatalogue) Forget()                                               {}
+func (parityCatalogue) Warm(context.Context, string, []string, orchd.Optional[string]) error {
+	return nil
+}
+func (parityCatalogue) Forget() {}
 
 func TestDaemonServicesOfParity(t *testing.T) {
 	calls := parity.Calls(t, "scripts/parity/services.ts")
@@ -46,7 +48,7 @@ func TestDaemonServicesOfParity(t *testing.T) {
 				SettingsFile  string        `json:"settingsFile"`
 				SettingsScope string        `json:"settingsScope"`
 				Model         string        `json:"model"`
-			}{daemon.OrchDir, daemon.Host, string(daemon.Settings.File()), string(daemon.Settings.Scope().Kind()), daemon.Models.Read("agent", []string{"models"}, &modelInput)}
+			}{daemon.OrchDir, daemon.Host, string(daemon.Settings.File()), string(daemon.Settings.Scope().Kind()), daemon.Models.Read("agent", []string{"models"}, orchd.Some(modelInput))}
 			parity.Same(t, call, got)
 		default:
 			t.Fatalf("unknown parity function %q", call.Fn)

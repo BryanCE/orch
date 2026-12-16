@@ -1,9 +1,9 @@
 package store
 
 import (
-	"errors"
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"net/url"
 	"os"
@@ -47,7 +47,7 @@ func assertStoreRecreatable(orchDir types.OrchDir, probe processidentity.Instanc
 		return err
 	}
 	file := DatabasePath(orchDir)
-	if credential != nil {
+	if credential.Set {
 		return fmt.Errorf("orch: a spawned agent never rebuilds %s. Report the skew to the user or the pack's orch, who rebuilds it, and change nothing.", file)
 	}
 	live, err := LivePresenceHolders(orchDir, probe)

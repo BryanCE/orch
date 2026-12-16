@@ -24,7 +24,7 @@ func TestRequireOperatorForHost(t *testing.T) {
 
 func TestRuleOnWriteRefusesGrantsFromPeer(t *testing.T) {
 	peer := orchd.HostId("far")
-	request := types.RpcRequestContext{Peer: &peer}
+	request := types.RpcRequestContext{Peer: orchd.Some(peer)}
 	if err := ruleOnWrite(context.Background(), &server.DaemonState{}, orchd.Governance{}, nil, request, []string{"notify"}); err != nil {
 		t.Errorf("a non-grant key from a peer was refused: %v", err)
 	}
@@ -43,11 +43,11 @@ func TestRuleOnWriteAllowsOperator(t *testing.T) {
 
 func TestSettingsMethodsRefuseChainedHost(t *testing.T) {
 	peer := orchd.HostId("near")
-	request := types.RpcRequestContext{Peer: &peer}
+	request := types.RpcRequestContext{Peer: orchd.Some(peer)}
 	host := "far"
 	ctx := context.Background()
 	state := &server.DaemonState{}
-	if _, err := ReadSettings(ctx, state, wire.SettingsReadParams{Host: &host}, request); err == nil {
+	if _, err := ReadSettings(ctx, state, wire.SettingsReadParams{Host: host}, request); err == nil {
 		t.Error("ReadSettings accepted a chained host")
 	}
 	if _, err := InstallSkillsOn(ctx, state, wire.SkillsInstallParams{Host: &host}, request); err == nil {

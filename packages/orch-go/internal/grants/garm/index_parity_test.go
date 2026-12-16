@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -65,11 +66,11 @@ func TestGarmIndexParity(t *testing.T) {
 			case "Pending":
 				result, err = garm.Pending(context.Background())
 			case "Request":
-				result, err = garm.Request(context.Background(), action, nil, true)
+				result, err = garm.Request(context.Background(), action, orchd.Optional[string]{}, true)
 			case "Gate":
-				result, err = garm.Gate(context.Background(), action, nil)
+				result, err = garm.Gate(context.Background(), action, orchd.Optional[string]{})
 			case "Spend":
-				result, err = garm.Spend(context.Background(), action, nil)
+				result, err = garm.Spend(context.Background(), action, orchd.Optional[string]{})
 			case "Approve":
 				result, err = garm.Approve(context.Background(), "r1")
 			case "Deny":

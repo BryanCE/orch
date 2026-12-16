@@ -1,11 +1,11 @@
 package store
 
 import (
-	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"context"
 	"database/sql"
 	"encoding/json"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -55,10 +55,10 @@ func (s *Store) AppendEvent(ctx context.Context, ts float64, event types.NotifyE
 }
 
 // SelectEventsSince returns events after seq, oldest first, optionally limited to agents asked to run by origin.
-func (s *Store) SelectEventsSince(ctx context.Context, seq int64, limit int, origin *orchd.HostId) ([]types.StoredEvent, error) {
+func (s *Store) SelectEventsSince(ctx context.Context, seq int64, limit int, origin orchd.Optional[orchd.HostId]) ([]types.StoredEvent, error) {
 	query := stmt("SELECT "+EventsColumns+" FROM events WHERE seq > ?", seq)
-	if origin != nil {
-		query = query.and(" AND json_extract(payload, '$.key') IN (SELECT agent_id FROM agent_origins WHERE asked_by_host_id = ?)", string(*origin))
+	if origin.Set {
+		query = query.and(" AND json_extract(payload, '$.key') IN (SELECT agent_id FROM agent_origins WHERE asked_by_host_id = ?)", string(origin.Value))
 	}
 	query = query.and(" ORDER BY seq ASC LIMIT ?", limit)
 	rows, err := queryRows(ctx, s.db, query, ScanEvents)

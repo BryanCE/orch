@@ -14,7 +14,7 @@ func apiFromDocument(t *testing.T, document string) string {
 	if err := os.WriteFile(path, []byte(document), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	code, err := apiSource(path, passSet{sealedUnions: true, optionalStrings: true, optionalContainers: true, namedIds: true})
+	code, err := apiSource(path, passSet{sealedUnions: true, optionalStrings: true, optionalContainers: true, optionalValues: schemaNames{"Row": true}, nullValues: schemaNames{"Row": true}, namedIds: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -28,7 +28,7 @@ const pingDocument = `{"openapi":"3.1.0","info":{"title":"t","version":"1"},"pat
 "components":{"schemas":{"Pong":{"type":"object","required":["id"],"properties":{"id":{"type":"string"}}},"ReplyLine":{"type":"object","properties":{"result":{}}}}}}`
 
 func TestModelsConfigurationWritesModelsOnly(t *testing.T) {
-	generate := modelsConfiguration(passSet{sealedUnions: true, optionalStrings: true, optionalContainers: true, namedIds: true}).Generate
+	generate := modelsConfiguration(passSet{sealedUnions: true, optionalStrings: true, optionalContainers: true, optionalValues: schemaNames{"Row": true}, nullValues: schemaNames{"Row": true}, namedIds: true}).Generate
 	if !generate.Models || generate.Client || generate.EchoServer || generate.ChiServer || generate.GinServer || generate.StdHTTPServer || generate.Strict || generate.EmbeddedSpec {
 		t.Errorf("generate options: %+v", generate)
 	}

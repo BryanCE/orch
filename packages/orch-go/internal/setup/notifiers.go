@@ -108,7 +108,7 @@ func renderNotifyEntry(id string, config NotifierConfig) (types.NotifyEntry, err
 		if !ok || !validFieldAnswer("url", answer) {
 			return types.NotifyEntry{}, fmt.Errorf("webhook notifier requires an http/https URL")
 		}
-		entry.URL = &answer.Line
+		entry.URL = orchd.Some(answer.Line)
 	case "command":
 		answer, ok := config.Fields["command"]
 		if !ok || (answer.Argv != nil && len(answer.Argv) == 0) {

@@ -38,10 +38,9 @@ func TestUsageParity(t *testing.T) {
 			parity.Same(t, c, UsageLine(parity.Arg[orchd.CommandSpec](t, c, 0), parity.Arg[[]string](t, c, 1)))
 		case "usageError":
 			spec, path := parity.Arg[orchd.CommandSpec](t, c, 0), parity.Arg[[]string](t, c, 1)
-			var reason *string
+			var reason string
 			if len(c.Args) > 2 {
-				value := parity.Arg[string](t, c, 2)
-				reason = &value
+				reason = parity.Arg[string](t, c, 2)
 			}
 			parity.Same(t, c, UsageErrorFor(spec, path, reason).Message)
 		}
@@ -70,7 +69,7 @@ func TestCountParity(t *testing.T) {
 			flags.Singles["-n"] = *value
 		}
 		placeholder := "<count>"
-		flagSpecs := []orchd.FlagSpec{{Name: "-n", Arity: orchd.FlagArityOne, Placeholder: &placeholder, Help: "count"}}
+		flagSpecs := []orchd.FlagSpec{{Name: "-n", Arity: orchd.FlagArityOne, Placeholder: placeholder, Help: "count"}}
 		spec := orchd.CommandSpec{Name: "tail", Summary: "tail", Flags: flagSpecs}
 		got, err := ReadCount(Invocation{Command: spec, Path: []string{"tail"}, Flags: flags})
 		if err != nil {

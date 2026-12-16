@@ -16,10 +16,10 @@ type worktreeFlagsCall struct {
 }
 
 type resolveWorktreeCall struct {
-	Wanted           bool    `json:"wanted"`
-	Provider         *string `json:"provider"`
-	DefaultsWorktree bool    `json:"defaultsWorktree"`
-	Configured       string  `json:"configured"`
+	Wanted           bool                   `json:"wanted"`
+	Provider         orchd.Optional[string] `json:"provider"`
+	DefaultsWorktree bool                   `json:"defaultsWorktree"`
+	Configured       string                 `json:"configured"`
 }
 
 func TestSpawnFlagsParity(t *testing.T) {

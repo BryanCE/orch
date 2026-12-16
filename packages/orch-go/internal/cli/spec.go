@@ -18,13 +18,10 @@ type ParsedFlags struct {
 // Has reports whether a no-value flag was given.
 func (f ParsedFlags) Has(name string) bool { return f.Switches[name] }
 
-// Value returns a one-value flag, or nil when it was not given.
-func (f ParsedFlags) Value(name string) *string {
-	value, ok := f.Singles[name]
-	if !ok {
-		return nil
-	}
-	return &value
+// Value returns a one-value flag and whether it was given: `--x=` gives the empty text.
+func (f ParsedFlags) Value(name string) (string, bool) {
+	value, given := f.Singles[name]
+	return value, given
 }
 
 // Values returns every many-value flag in argv order.
@@ -67,22 +64,22 @@ type Invocation struct {
 	Undeclared map[string]UndeclaredFlag `json:"undeclared"`
 }
 
-// UndeclaredFlag is a flag an open command took without declaring it: given text, or bare when Text is nil.
-type UndeclaredFlag struct{ Text *string }
+// UndeclaredFlag is a flag an open command took without declaring it: given text, or bare when Text is absent.
+type UndeclaredFlag struct{ Text orchd.Optional[string] }
 
 // MarshalJSON writes the text, or true for a bare flag.
 func (f UndeclaredFlag) MarshalJSON() ([]byte, error) {
-	if f.Text == nil {
+	if !f.Text.Set {
 		return []byte("true"), nil
 	}
-	return json.Marshal(*f.Text)
+	return json.Marshal(f.Text.Value)
 }
 
 // UnmarshalJSON reads a string as text and true as a bare flag.
 func (f *UndeclaredFlag) UnmarshalJSON(body []byte) error {
 	var text string
 	if json.Unmarshal(body, &text) == nil {
-		*f = UndeclaredFlag{Text: &text}
+		*f = UndeclaredFlag{Text: orchd.Some(text)}
 		return nil
 	}
 	var bare bool
@@ -107,7 +104,7 @@ type CommandAt struct {
 // NoPositionals returns the parsed flags when an invocation has no positional arguments.
 func NoPositionals(invocation Invocation) (ParsedFlags, error) {
 	if len(invocation.Positional) > 0 {
-		return ParsedFlags{}, UsageErrorFor(invocation.Command, invocation.Path, nil)
+		return ParsedFlags{}, UsageErrorFor(invocation.Command, invocation.Path, "")
 	}
 	return invocation.Flags, nil
 }

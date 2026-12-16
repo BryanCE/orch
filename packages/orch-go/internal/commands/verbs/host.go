@@ -38,7 +38,7 @@ var portNumber = regexp.MustCompile(`^[1-9][0-9]*$`)
 // LocalBuild is the orch this machine runs: its version and, for a build from a checkout, its commit.
 type LocalBuild struct {
 	Version string
-	Commit  *string
+	Commit  orchd.Optional[string]
 }
 
 // HostCallTimeoutMs is how long a call that may bring a host's link up waits: ssh's own connect
@@ -59,11 +59,8 @@ func lastSeenCell(view orchd.HostLinkView, now float64) string {
 	return format.FormatAgeAt(*view.LastSeen, now) + " ago"
 }
 
-func commitCell(commit *string) string {
-	if commit == nil {
-		return "source"
-	}
-	return *commit
+func commitCell(commit orchd.Optional[string]) string {
+	return commit.Else("source").Value
 }
 
 // skewWarning says what to do when the far side's orch is not this one's. A release is its version:
@@ -75,11 +72,11 @@ func skewWarning(name string, greeting orchd.HostGreeting, local LocalBuild) *st
 		return &warning
 	}
 	remote := greeting.Commit
-	if remote == nil || local.Commit == nil {
+	if !remote.Set || !local.Commit.Set {
 		return nil
 	}
-	if *remote != *local.Commit {
-		warning := fmt.Sprintf("warning: %s runs orch built from %s; this machine runs %s.", name, *remote, *local.Commit)
+	if remote.Value != local.Commit.Value {
+		warning := fmt.Sprintf("warning: %s runs orch built from %s; this machine runs %s.", name, remote.Value, local.Commit.Value)
 		return &warning
 	}
 	return nil
@@ -199,41 +196,40 @@ func forgetHost(ctx context.Context, services types.DaemonClient, name string, j
 // hostFromFlags is the host as the flags state it, over what settings already hold for it: adding a
 // host again keeps its destination, port, shell and orch_dir unless a flag changes them.
 func hostFromFlags(invocation cli.Invocation, saved *types.HostSettings) (types.HostSettings, error) {
-	dest := invocation.Flags.Value("--dest")
-	if dest == nil && saved != nil {
-		dest = &saved.Dest
+	dest, destGiven := invocation.Flags.Value("--dest")
+	if !destGiven && saved != nil {
+		dest, destGiven = saved.Dest, true
 	}
-	if dest == nil {
-		return types.HostSettings{}, cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
+	if !destGiven {
+		return types.HostSettings{}, cli.UsageErrorFor(invocation.Command, invocation.Path, "")
 	}
-	port := invocation.Flags.Value("--port")
-	shell := invocation.Flags.Value("--shell")
-	if port != nil && !portNumber.MatchString(*port) {
-		return types.HostSettings{}, refusal.Die(fmt.Sprintf("--port %s is not a port number", *port))
+	port, portGiven := invocation.Flags.Value("--port")
+	shell, shellGiven := invocation.Flags.Value("--shell")
+	if portGiven && !portNumber.MatchString(port) {
+		return types.HostSettings{}, refusal.Die(fmt.Sprintf("--port %s is not a port number", port))
 	}
-	if shell != nil && !types.HostShell(*shell).Valid() {
+	if shellGiven && !types.HostShell(shell).Valid() {
 		names := make([]string, len(orchd.HostShellValues))
 		for i, known := range orchd.HostShellValues {
 			names[i] = string(known)
 		}
-		return types.HostSettings{}, refusal.Die(fmt.Sprintf("--shell %s is not one of %s", *shell, strings.Join(names, ", ")))
+		return types.HostSettings{}, refusal.Die(fmt.Sprintf("--shell %s is not one of %s", shell, strings.Join(names, ", ")))
 	}
 	host := types.HostSettings{}
 	if saved != nil {
 		host = *saved
 	}
-	host.Dest = *dest
-	if port != nil {
-		number, err := strconv.ParseFloat(*port, 64)
+	host.Dest = dest
+	if portGiven {
+		number, err := strconv.ParseFloat(port, 64)
 		if err != nil {
 			return types.HostSettings{}, err
 		}
 		value := int64(number)
 		host.Port = &value
 	}
-	if shell != nil {
-		value := orchd.HostShell(*shell)
-		host.Shell = &value
+	if shellGiven {
+		host.Shell = orchd.HostShell(shell)
 	}
 	return host, nil
 }
@@ -329,10 +325,10 @@ func askWindowsShell(name string) (types.HostShell, error) {
 
 // placeOn is where on a host the orch is that its shell found, for the person reading.
 func placeOn(name string, host types.HostSettings) string {
-	if host.Shell != nil && types.HostShell(*host.Shell) == types.HostShellWsl {
+	if types.HostShell(host.Shell) == types.HostShellWsl {
 		return "inside WSL on " + name
 	}
-	if host.Shell != nil && types.HostShell(*host.Shell) == types.HostShellWindows {
+	if types.HostShell(host.Shell) == types.HostShellWindows {
 		return "on Windows on " + name
 	}
 	return "on " + name
@@ -346,7 +342,7 @@ func unusableOrch(name string, host types.HostSettings, orch *string) *string {
 		return &problem
 	}
 	// WSL sees the Windows PATH under /mnt; an orch there is Windows' install, not WSL's.
-	if host.Shell != nil && types.HostShell(*host.Shell) == types.HostShellWsl && strings.HasPrefix(*orch, "/mnt/") {
+	if types.HostShell(host.Shell) == types.HostShellWsl && strings.HasPrefix(*orch, "/mnt/") {
 		problem := fmt.Sprintf("orch's key is in place, but the only orch %s is %s, which is Windows' install. Install orch inside WSL there, then run: orch host check %s", place, *orch, name)
 		return &problem
 	}
@@ -403,8 +399,8 @@ func addHost(ctx context.Context, reg *settings.Registry, services types.DaemonC
 		return refusal.Die(name + " was not added.")
 	}
 	var shell types.HostShell
-	if stated.Shell != nil {
-		shell = types.HostShell(*stated.Shell)
+	if stated.Shell != "" {
+		shell = types.HostShell(stated.Shell)
 	} else if scan.Windows {
 		shell, err = askWindowsShell(name)
 		if err != nil {
@@ -415,13 +411,12 @@ func addHost(ctx context.Context, reg *settings.Registry, services types.DaemonC
 	}
 	host := stated
 	if shell != types.HostShellPosix {
-		value := orchd.HostShell(shell)
-		host.Shell = &value
+		host.Shell = orchd.HostShell(shell)
 	}
 	if _, err := commands.ReadRpc(ctx, services, wire.HostTrustCall(wire.HostTrustParams{Caller: identity.CallerCredential(os.Getenv), Host: host, Keys: scan.Keys}), nil); err != nil {
 		return err
 	}
-	session, err := commands.OpenSettingsSession(ctx, reg, services, nil, nil)
+	session, err := commands.OpenSettingsSession(ctx, reg, services, orchd.Optional[string]{}, nil)
 	if err != nil {
 		return refusal.Die(err.Error())
 	}
@@ -473,11 +468,11 @@ func printHostKey(ctx context.Context, services types.DaemonClient, name string)
 
 // pinnedOrigin is the origin `orch host serve` speaks for, which only the forced command can name.
 func pinnedOrigin(invocation cli.Invocation) (orchd.HostId, error) {
-	origin := invocation.Flags.Value("--origin")
-	if origin == nil || !types.IsHostIdText(*origin) {
-		return "", cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
+	origin, given := invocation.Flags.Value("--origin")
+	if !given || !types.IsHostIdText(origin) {
+		return "", cli.UsageErrorFor(invocation.Command, invocation.Path, "")
 	}
-	return orchd.HostId(*origin), nil
+	return orchd.HostId(origin), nil
 }
 
 // CmdHost is `orch host`.
@@ -520,7 +515,7 @@ func CmdHost(ctx context.Context, reg *settings.Registry, services types.Service
 		return client.ServeHostLink(ctx, os.Stdin, os.Stdout, client.ServeOptions{Timeouts: services.Settings, OrchDir: services.OrchDir, Origin: origin, Logger: services.Logger, ConnectTimeoutMs: current.Links.RequestTimeoutMS})
 	default:
 		if len(invocation.Positional) > 0 {
-			return cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
+			return cli.UsageErrorFor(invocation.Command, invocation.Path, "")
 		}
 		return listHosts(ctx, daemon, json, services.Now)
 	}

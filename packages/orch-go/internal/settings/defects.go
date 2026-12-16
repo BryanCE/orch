@@ -6,6 +6,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -16,32 +17,31 @@ type rawSettings struct {
 	found bool
 	// parsed is the value with its keys in the order the file wrote them.
 	parsed *schema.Value
-	broken *string
+	broken orchd.Optional[string]
 }
 
-func rawSettingsOf(text *string) rawSettings {
-	if text == nil {
+func rawSettingsOf(text orchd.Optional[string]) rawSettings {
+	if !text.Set {
 		return rawSettings{}
 	}
-	parsed, err := schema.Decode([]byte(*text))
+	parsed, err := schema.Decode([]byte(text.Value))
 	if err != nil {
 		message := err.Error()
-		return rawSettings{found: true, broken: &message}
+		return rawSettings{found: true, broken: orchd.Some(message)}
 	}
 	return rawSettings{found: true, parsed: parsed}
 }
 
-// ReadProjectFile reads a settings file's text, or returns nil when there is no such file.
-func ReadProjectFile(file string) (*string, error) {
+// ReadProjectFile reads a settings file's text, or returns an absent text when there is no such file.
+func ReadProjectFile(file string) (orchd.Optional[string], error) {
 	data, err := os.ReadFile(file)
 	if errors.Is(err, os.ErrNotExist) {
-		return nil, nil
+		return orchd.Optional[string]{}, nil
 	}
 	if err != nil {
-		return nil, err
+		return orchd.Optional[string]{}, err
 	}
-	text := string(data)
-	return &text, nil
+	return orchd.Some(string(data)), nil
 }
 
 func readRawSettings(file string) (rawSettings, error) {
@@ -58,13 +58,13 @@ func issuePathKey(path []schema.PathStep) string {
 }
 
 // SettingsDefectsIn is what this build cannot read in a settings file's text, nil for no file.
-func SettingsDefectsIn(reg *Registry, text *string) ([]types.SettingsDefect, error) {
+func SettingsDefectsIn(reg *Registry, text orchd.Optional[string]) ([]types.SettingsDefect, error) {
 	raw := rawSettingsOf(text)
 	if !raw.found {
 		return []types.SettingsDefect{}, nil
 	}
-	if raw.broken != nil {
-		return []types.SettingsDefect{{Path: "", Problem: "not valid JSON: " + *raw.broken}}, nil
+	if raw.broken.Set {
+		return []types.SettingsDefect{{Path: "", Problem: "not valid JSON: " + raw.broken.Value}}, nil
 	}
 	check, err := CheckSettingsKeys(reg, raw.parsed)
 	if err != nil {
@@ -73,7 +73,7 @@ func SettingsDefectsIn(reg *Registry, text *string) ([]types.SettingsDefect, err
 	defects := make([]types.SettingsDefect, 0, len(check.Typos)+len(check.Result.Issues))
 	for _, typo := range check.Typos {
 		meant := typo.Meant
-		defects = append(defects, types.SettingsDefect{Path: strings.Join(typo.Key.At, "."), Value: typo.Key.Value, Problem: "not a settings key", Suggestion: &meant})
+		defects = append(defects, types.SettingsDefect{Path: strings.Join(typo.Key.At, "."), Value: typo.Key.Value, Problem: "not a settings key", Suggestion: orchd.Some(meant)})
 	}
 	if check.Result.Success {
 		return defects, nil
@@ -106,7 +106,7 @@ func IgnoredSettingsKeys(reg *Registry, file string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	if !raw.found || raw.broken != nil {
+	if !raw.found || raw.broken.Set {
 		return []string{}, nil
 	}
 	check, err := CheckSettingsKeys(reg, raw.parsed)

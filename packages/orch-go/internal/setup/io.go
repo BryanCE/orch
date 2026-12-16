@@ -13,13 +13,14 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/tui"
 )
 
 // Prompter supplies the interactive setup operations. DefaultPrompter runs them on the terminal;
 // the settings editor answers them on its own screen.
 type Prompter interface {
-	PromptText(message string, suggested *string) (*string, error)
+	PromptText(message string, suggested *string) (orchd.Optional[string], error)
 	PromptSelect(message string, options []PromptOption, initial *string) (*string, error)
 	PromptAutocomplete(message string, options []PromptOption, initial *string, maxItems int) (*string, error)
 	PromptMultiselect(message string, options []PromptOption) ([]string, error)
@@ -30,11 +31,11 @@ type Prompter interface {
 
 // PromptOption is one offered prompt value.
 type PromptOption struct {
-	Value    string  `json:"value"`
-	Label    string  `json:"label"`
-	Hint     *string `json:"hint,omitempty"`
-	Checked  *bool   `json:"checked,omitempty"`
-	Disabled *bool   `json:"disabled,omitempty"`
+	Value    string                 `json:"value"`
+	Label    string                 `json:"label"`
+	Hint     orchd.Optional[string] `json:"hint,omitzero"`
+	Checked  orchd.Optional[bool]   `json:"checked,omitzero"`
+	Disabled orchd.Optional[bool]   `json:"disabled,omitzero"`
 }
 
 // validatePromptSelection validates a single prompt answer against the offered options.
@@ -66,15 +67,11 @@ func idOptions(ids []string) []PromptOption {
 	return options
 }
 
-// PromptText prompts for one free-text value; the trimmed answer, or nil when the user cancels.
+// PromptText prompts for one free-text value; the trimmed answer, absent when the user cancels.
 // suggested both hints and answers: enter on an empty field accepts it.
-func PromptText(p Prompter, message string, suggested *string) (*string, error) {
+func PromptText(p Prompter, message string, suggested *string) (orchd.Optional[string], error) {
 	answer, err := p.PromptText(message, suggested)
-	if err != nil || answer == nil {
-		return answer, err
-	}
-	trimmed := js.Trim(*answer)
-	return &trimmed, nil
+	return orchd.Maybe(js.Trim(answer.Value), answer.Set), err
 }
 
 // PromptSelect runs a single-select prompt and validates its answer.
@@ -131,7 +128,7 @@ func optionValues(options []PromptOption) []string {
 func checkedValues(options []PromptOption) []string {
 	values := make([]string, 0, len(options))
 	for _, option := range options {
-		if option.Checked == nil || *option.Checked {
+		if !option.Checked.Set || option.Checked.Value {
 			values = append(values, option.Value)
 		}
 	}
@@ -238,10 +235,10 @@ func optionLabel(option PromptOption) string {
 }
 
 func optionHint(option PromptOption) string {
-	if option.Hint == nil || *option.Hint == "" {
+	if !option.Hint.Set || option.Hint.Value == "" {
 		return ""
 	}
-	return " " + tui.Dim("("+*option.Hint+")")
+	return " " + tui.Dim("("+option.Hint.Value+")")
 }
 
 // labelsOf joins the labels of the chosen values, or says none was chosen.
@@ -311,19 +308,22 @@ func onTerminal[T any](p terminalPrompter, ask func(screen tui.Screen) (T, error
 	return answer, nil
 }
 
-// textAnswered is whether a text or select prompt was answered.
-func textAnswered(answer *string) bool { return answer != nil }
+// choiceAnswered is whether a select prompt was answered.
+func choiceAnswered(answer *string) bool { return answer != nil }
+
+// textAnswered is whether a text prompt was answered.
+func textAnswered(answer orchd.Optional[string]) bool { return answer.Set }
 
 // listAnswered is whether a multiselect prompt was answered.
 func listAnswered(answer []string) bool { return answer != nil }
 
-func (p terminalPrompter) PromptText(message string, suggested *string) (*string, error) {
+func (p terminalPrompter) PromptText(message string, suggested *string) (orchd.Optional[string], error) {
 	placeholder := ""
 	if suggested != nil {
 		placeholder = *suggested
 	}
-	answer, err := onTerminal(p, func(screen tui.Screen) (*string, error) {
-		return tui.Input(context.Background(), screen, "", tui.AcceptAll, func(phase tui.Phase, line string, cursor int, _ *string) string {
+	answer, err := onTerminal(p, func(screen tui.Screen) (orchd.Optional[string], error) {
+		return tui.Input(context.Background(), screen, "", tui.AcceptAll, func(phase tui.Phase, line string, cursor int, _ orchd.Optional[string]) string {
 			if phase != tui.Active {
 				shown := line
 				if shown == "" && phase == tui.Submitted {
@@ -334,14 +334,10 @@ func (p terminalPrompter) PromptText(message string, suggested *string) (*string
 			return promptTitle(phase, message) + cyan(markBar) + "  " + lineWithCursor(line, cursor, placeholder) + "\n" + cyan(markBarEnd)
 		})
 	}, textAnswered)
-	if err != nil || answer == nil {
-		return nil, err
+	if answer.Set && answer.Value == "" && suggested != nil {
+		return orchd.Some(*suggested), err
 	}
-	if *answer == "" && suggested != nil {
-		value := *suggested
-		return &value, nil
-	}
-	return answer, nil
+	return answer, err
 }
 
 func (p terminalPrompter) PromptSelect(message string, options []PromptOption, initial *string) (*string, error) {
@@ -362,7 +358,7 @@ func (p terminalPrompter) PromptSelect(message string, options []PromptOption, i
 				return tui.Dim(markRadioOff) + " " + tui.Dim(optionLabel(option))
 			})
 		})
-	}, textAnswered)
+	}, choiceAnswered)
 }
 
 func (p terminalPrompter) PromptMultiselect(message string, options []PromptOption) ([]string, error) {
@@ -370,7 +366,7 @@ func (p terminalPrompter) PromptMultiselect(message string, options []PromptOpti
 	disabled := make([]bool, len(options))
 	initial := checkedValues(options)
 	for i, option := range options {
-		disabled[i] = option.Disabled != nil && *option.Disabled
+		disabled[i] = option.Disabled.Set && option.Disabled.Value
 	}
 	return onTerminal(p, func(screen tui.Screen) ([]string, error) {
 		return tui.MultiSelect(context.Background(), screen, values, disabled, initial, func(phase tui.Phase, cursor int, selected []string) string {
@@ -404,8 +400,8 @@ func searchOptions(options []PromptOption) []tui.Option {
 	found := make([]tui.Option, len(options))
 	for i, option := range options {
 		hint := ""
-		if option.Hint != nil {
-			hint = *option.Hint
+		if option.Hint.Set {
+			hint = option.Hint.Value
 		}
 		found[i] = tui.Option{Value: option.Value, Label: option.Label, Hint: hint}
 	}
@@ -470,7 +466,7 @@ func autocompleteRender(message string, options []PromptOption, maxItems int, mu
 func (p terminalPrompter) PromptAutocomplete(message string, options []PromptOption, initial *string, maxItems int) (*string, error) {
 	return onTerminal(p, func(screen tui.Screen) (*string, error) {
 		return tui.Autocomplete(context.Background(), screen, searchOptions(options), initial, autocompleteRender(message, options, maxItems, false))
-	}, textAnswered)
+	}, choiceAnswered)
 }
 
 func (p terminalPrompter) PromptAutocompleteMultiselect(message string, options []PromptOption, maxItems int) ([]string, error) {

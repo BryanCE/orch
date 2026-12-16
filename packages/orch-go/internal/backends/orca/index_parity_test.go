@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -47,14 +48,14 @@ func TestOrcaBackendParity(t *testing.T) {
 			f := &fakeOrca{answers: map[string]string{"terminal create": `{"handle":"h3","tabId":"t2"}`}}
 			backend := newBackend(f, nil)
 			workspace := "w1"
-			placed, err := (*backend.Placement()).Open(context.Background(), types.PlacementRequest[orcaHandle]{Cwd: "/work", Workspace: &workspace})
+			placed, err := (*backend.Placement()).Open(context.Background(), types.PlacementRequest[orcaHandle]{Cwd: "/work", Workspace: orchd.Some(workspace)})
 			parity.Same(t, call, result(t, placed, f.calls, err))
 		case "placementSplit":
 			f := &fakeOrca{answers: map[string]string{"terminal split": `{"handle":"h4"}`}}
 			backend := newBackend(f, nil)
 			target := orcaHandle("h1")
 			direction := types.BackendSplitRight
-			placed, err := (*backend.Placement()).Open(context.Background(), types.PlacementRequest[orcaHandle]{Cwd: "/work", TargetHandle: &target, Split: &direction})
+			placed, err := (*backend.Placement()).Open(context.Background(), types.PlacementRequest[orcaHandle]{Cwd: "/work", TargetHandle: &target, Split: orchd.Some(direction)})
 			parity.Same(t, call, result(t, placed, f.calls, err))
 		case "inventory":
 			f := &fakeOrca{answers: map[string]string{"terminal list": terminalList}}
@@ -74,7 +75,7 @@ func TestOrcaBackendParity(t *testing.T) {
 		case "move":
 			backend := newBackend(&fakeOrca{}, nil)
 			group := "t2"
-			err := (*backend.GroupHome()).Move(context.Background(), types.MoveRequest[orcaHandle]{Handle: "h1", Group: &group, Split: types.BackendSplitRight})
+			err := (*backend.GroupHome()).Move(context.Background(), types.MoveRequest[orcaHandle]{Handle: "h1", Group: orchd.Some(group), Split: types.BackendSplitRight})
 			parity.Same(t, call, result(t, json.RawMessage("null"), [][]string{}, err))
 		default:
 			t.Fatalf("unknown parity function %q", call.Fn)

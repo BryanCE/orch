@@ -1,9 +1,9 @@
 package store
 
 import (
-	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"context"
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"testing"
 	"time"
 
@@ -33,13 +33,13 @@ func TestEventRowsParity(t *testing.T) {
 		case "selectEventsSince":
 			seq := parity.Arg[int64](t, c, 0)
 			limit := parity.Arg[int](t, c, 1)
-			var origin *orchd.HostId
+			var origin orchd.Optional[orchd.HostId]
 			if len(c.Args) > 2 && string(c.Args[2]) != "null" {
 				var value orchd.HostId
 				if err := json.Unmarshal(c.Args[2], &value); err != nil {
 					t.Fatal(err)
 				}
-				origin = &value
+				origin = orchd.Some(value)
 			}
 			got, err := s.SelectEventsSince(context.Background(), seq, limit, origin)
 			if err != nil {

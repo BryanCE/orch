@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"os"
@@ -18,6 +17,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/format"
+	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
@@ -29,7 +29,7 @@ import (
 
 // HostedResult is a result lookup, and the linked host it came from: nil when the agent runs here.
 type HostedResult struct {
-	Host   *string
+	Host   orchd.Optional[string]
 	Lookup types.ResultLookup
 }
 
@@ -65,7 +65,7 @@ func resolveResultTarget(ctx context.Context, services types.DaemonClient, targe
 		return nil, nil, err
 	}
 	limit := int64(1)
-	runs, runsErr := commands.ReadRpc(ctx, services, wire.RunsCall(wire.RunsParams{Caller: identity.CallerCredential(os.Getenv), Target: &target, Limit: &limit}), nil)
+	runs, runsErr := commands.ReadRpc(ctx, services, wire.RunsCall(wire.RunsParams{Caller: identity.CallerCredential(os.Getenv), Target: target, Limit: &limit}), nil)
 	if runsErr == nil && len(runs.Runs) > 0 && runs.Runs[0].Result.Ptr() != nil {
 		services.Logger.Info("result.history-fallback", orchlog.Text("target", target))
 		return nil, &HostedResult{Lookup: types.FoundResultLookup{Source: types.ResultSourceHistory, Payload: *runs.Runs[0].Result.Ptr()}}, nil
@@ -107,8 +107,8 @@ func HumanResult(payload json.RawMessage) string {
 			return plain
 		}
 	}
-	if text := commands.ResultText(payload); text != nil {
-		return *text
+	if text := commands.ResultText(payload); text.Set {
+		return text.Value
 	}
 	return orchjson.Text(payload, false)
 }
@@ -144,16 +144,16 @@ func jsonEntry(entry resultEntry) (json.RawMessage, error) {
 	switch lookup := entry.Lookup.(type) {
 	case types.FoundResultLookup:
 		return json.Marshal(struct {
-			Target string             `json:"target"`
-			Host   *string            `json:"host"`
-			Source types.ResultSource `json:"source"`
-			Result orchd.JsonValue    `json:"result"`
+			Target string                 `json:"target"`
+			Host   orchd.Optional[string] `json:"host"`
+			Source types.ResultSource     `json:"source"`
+			Result orchd.JsonValue        `json:"result"`
 		}{entry.Target, entry.Host, lookup.Source, lookup.Payload})
 	case types.MissingResultLookup:
 		return json.Marshal(struct {
-			Target string  `json:"target"`
-			Host   *string `json:"host"`
-			Error  string  `json:"error"`
+			Target string                 `json:"target"`
+			Host   orchd.Optional[string] `json:"host"`
+			Error  string                 `json:"error"`
 		}{entry.Target, entry.Host, lookup.Reason})
 	default:
 		return nil, fmt.Errorf("unknown result lookup kind %q", entry.Lookup.Kind())
@@ -204,7 +204,7 @@ func CmdResult(ctx context.Context, services types.Services, args []string) erro
 	}
 	flags, positional := invocation.Flags, invocation.Positional
 	if len(positional) == 0 {
-		return cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
+		return cli.UsageErrorFor(invocation.Command, invocation.Path, "")
 	}
 	steal := flags.Has("--steal")
 	client := commands.DaemonClientOf(services)
@@ -275,7 +275,7 @@ func writeQuestions(ctx context.Context, services types.DaemonClient, options qu
 	for i, view := range pending {
 		rows[i] = orchd.QuestionsRowOutput{
 			Key: view.Key, Name: view.Name, Age: format.FormatAgeAt(float64(view.AskedAt), now), Id: view.QuestionId,
-			Question: view.Question, Options: view.Options, Ts: isoTime(float64(view.AskedAt)), Space: orDash(view.Space),
+			Question: view.Question, Options: view.Options, Ts: isoTime(float64(view.AskedAt)), Space: view.Space.Else("-").Value,
 		}
 	}
 	if len(pending) == 0 {
@@ -292,7 +292,7 @@ func writeQuestions(ctx context.Context, services types.DaemonClient, options qu
 	}
 	spaces := map[string]bool{}
 	for _, view := range pending {
-		spaces[orDash(view.Space)] = true
+		spaces[view.Space.Else("-").Value] = true
 	}
 	showSpace := options.all && len(spaces) > 1
 	blocks := make([]string, len(pending))
@@ -300,7 +300,7 @@ func writeQuestions(ctx context.Context, services types.DaemonClient, options qu
 		label := orDash(view.Name)
 		name := label
 		if showSpace {
-			name = orDash(view.Space) + " / " + label
+			name = view.Space.Else("-").Value + " / " + label
 		}
 		lines := []string{fmt.Sprintf("%s  %s\n%s", name, format.FormatAgeAt(float64(view.AskedAt), now), view.Question)}
 		for index, option := range view.Options {
@@ -314,16 +314,16 @@ func writeQuestions(ctx context.Context, services types.DaemonClient, options qu
 
 // formatViewModel is the model line for a session view: `provider/model:thinking`, or `fallback` when unknown.
 func formatViewModel(view orchd.SessionView, fallback string) string {
-	if view.Model == nil || *view.Model == "" {
+	if view.Model == "" {
 		return fallback
 	}
 	line := ""
-	if view.Provider != nil && *view.Provider != "" {
-		line += *view.Provider + "/"
+	if view.Provider != "" {
+		line += view.Provider + "/"
 	}
-	line += *view.Model
-	if view.Thinking != nil && *view.Thinking != "" {
-		line += ":" + *view.Thinking
+	line += view.Model
+	if view.Thinking != "" {
+		line += ":" + view.Thinking
 	}
 	return line
 }
@@ -364,10 +364,10 @@ var lineBreak = regexp.MustCompile(`\r?\n`)
 
 // tailLastText is the last assistant text of a session view, tailed to its final `lines` lines.
 func tailLastText(view orchd.SessionView, lines int64) string {
-	if view.LastText == nil || *view.LastText == "" {
+	if view.LastText == "" {
 		return "(no session text)"
 	}
-	return strings.Join(lastItems(lineBreak.Split(*view.LastText, -1), lines), "\n")
+	return strings.Join(lastItems(lineBreak.Split(view.LastText, -1), lines), "\n")
 }
 
 // tailEntries is the last-N rendered per-turn rows of a session view, or the "(no entries)" marker.
@@ -386,48 +386,48 @@ func tailEntries(entries []orchd.SessionViewEntry, count int64) string {
 }
 
 // readTail is the agent's session tail, read by the orchd whose store holds it. It refuses when there is none.
-func readTail(ctx context.Context, services types.DaemonClient, key string, lines int64) (*string, *string, orchd.SessionView, error) {
+func readTail(ctx context.Context, services types.DaemonClient, key string, lines int64) (orchd.Optional[string], orchd.Optional[string], orchd.SessionView, error) {
 	read, err := orchd.NewAgentReadTail(orchd.AgentReadTail{Kind: orchd.AgentReadTailKindTail, Lines: lines})
 	if err != nil {
-		return nil, nil, orchd.SessionView{}, err
+		return orchd.Optional[string]{}, orchd.Optional[string]{}, orchd.SessionView{}, err
 	}
 	reading, err := commands.ReadAgentThroughOrchd(ctx, services, key, read)
 	if err != nil {
-		return nil, nil, orchd.SessionView{}, err
+		return orchd.Optional[string]{}, orchd.Optional[string]{}, orchd.SessionView{}, err
 	}
 	lookup, err := types.ParseTailLookup(reading.Lookup)
 	if err != nil {
-		return nil, nil, orchd.SessionView{}, err
+		return orchd.Optional[string]{}, orchd.Optional[string]{}, orchd.SessionView{}, err
 	}
 	switch found := lookup.(type) {
 	case types.MissingTailLookup:
-		return nil, nil, orchd.SessionView{}, refusal.Die(found.Reason)
+		return orchd.Optional[string]{}, orchd.Optional[string]{}, orchd.SessionView{}, refusal.Die(found.Reason)
 	case types.FoundTailLookup:
 		return reading.Host, found.SessionPath, found.View, nil
 	}
-	return nil, nil, orchd.SessionView{}, fmt.Errorf("unknown tail lookup")
+	return orchd.Optional[string]{}, orchd.Optional[string]{}, orchd.SessionView{}, fmt.Errorf("unknown tail lookup")
 }
 
-func writeTailJSON(target string, host, sessionPath *string, view orchd.SessionView) {
+func writeTailJSON(target string, host, sessionPath orchd.Optional[string], view orchd.SessionView) {
 	commands.Print(orchjson.Text(struct {
-		Target      string                    `json:"target"`
-		Host        *string                   `json:"host"`
-		SessionPath *string                   `json:"sessionPath"`
-		Model       *string                   `json:"model"`
-		Provider    *string                   `json:"provider"`
-		Thinking    *string                   `json:"thinking"`
-		Cost        *float64                  `json:"cost"`
-		Tokens      *orchd.TokenTotals        `json:"tokens"`
-		Turns       *float64                  `json:"turns"`
-		Task        *string                   `json:"task"`
-		LastText    *string                   `json:"lastText"`
-		Entries     *[]orchd.SessionViewEntry `json:"entries"`
+		Target      string                   `json:"target"`
+		Host        orchd.Optional[string]   `json:"host"`
+		SessionPath orchd.Optional[string]   `json:"sessionPath"`
+		Model       orchd.Optional[string]   `json:"model"`
+		Provider    orchd.Optional[string]   `json:"provider"`
+		Thinking    orchd.Optional[string]   `json:"thinking"`
+		Cost        orchd.Optional[float64]  `json:"cost"`
+		Tokens      *orchd.TokenTotals       `json:"tokens"`
+		Turns       orchd.Optional[float64]  `json:"turns"`
+		Task        orchd.Optional[string]   `json:"task"`
+		LastText    orchd.Optional[string]   `json:"lastText"`
+		Entries     []orchd.SessionViewEntry `json:"entries"`
 	}{
 		target, host, sessionPath,
-		view.Model, view.Provider,
-		view.Thinking, view.Cost,
-		view.Tokens, view.Turns,
-		view.Task, view.LastText, view.Entries,
+		orchd.NonEmpty(view.Model), orchd.NonEmpty(view.Provider),
+		orchd.NonEmpty(view.Thinking), orchd.OfPointer(view.Cost),
+		view.Tokens, orchd.OfPointer(view.Turns),
+		orchd.NonEmpty(view.Task), orchd.NonEmpty(view.LastText), view.Entries,
 	}, true) + "\n")
 }
 
@@ -438,18 +438,15 @@ func costOf(cost *float64) float64 {
 	return *cost
 }
 
-func writeTailText(host, sessionPath *string, view orchd.SessionView, lines int64) {
-	path := "null"
-	if sessionPath != nil {
-		path = *sessionPath
-	}
+func writeTailText(host, sessionPath orchd.Optional[string], view orchd.SessionView, lines int64) {
+	path := sessionPath.Else("null").Value
 	turns := "0"
 	if view.Turns != nil {
 		turns = js.Number(float64(*view.Turns))
 	}
 	commands.Print(fmt.Sprintf("%ssession: %s\nmodel: %s   cost: $%.4f   turns: %s\n\n", commands.HostLine(host), path, formatViewModel(view, "-"), costOf(view.Cost), turns))
-	if view.Entries != nil {
-		commands.Print(tailEntries(*view.Entries, lines) + "\n")
+	if len(view.Entries) > 0 {
+		commands.Print(tailEntries(view.Entries, lines) + "\n")
 	} else {
 		commands.Print(tailLastText(view, lines) + "\n")
 	}
@@ -496,13 +493,13 @@ func sessionInvocation(verb string, args []string) (cli.Invocation, string, erro
 }
 
 func entryCount(view *orchd.SessionView) int {
-	if view == nil || view.Entries == nil {
+	if view == nil {
 		return 0
 	}
-	return len(*view.Entries)
+	return len(view.Entries)
 }
 
-func writeSessionJSON(host *string, sessionPath string, view *orchd.SessionView) {
+func writeSessionJSON(host orchd.Optional[string], sessionPath string, view *orchd.SessionView) {
 	turns, cost := 0.0, 0.0
 	var shown orchd.SessionView
 	if view != nil {
@@ -515,23 +512,23 @@ func writeSessionJSON(host *string, sessionPath string, view *orchd.SessionView)
 		cost = *shown.Cost
 	}
 	commands.Print(orchjson.Text(struct {
-		Host     *string            `json:"host"`
-		Path     string             `json:"path"`
-		Exists   bool               `json:"exists"`
-		Entries  int                `json:"entries"`
-		Turns    float64            `json:"turns"`
-		Cost     float64            `json:"cost"`
-		Tokens   *orchd.TokenTotals `json:"tokens"`
-		Model    *string            `json:"model"`
-		Provider *string            `json:"provider"`
-		Thinking *string            `json:"thinking"`
+		Host     orchd.Optional[string] `json:"host"`
+		Path     string                 `json:"path"`
+		Exists   bool                   `json:"exists"`
+		Entries  int                    `json:"entries"`
+		Turns    float64                `json:"turns"`
+		Cost     float64                `json:"cost"`
+		Tokens   *orchd.TokenTotals     `json:"tokens"`
+		Model    orchd.Optional[string] `json:"model"`
+		Provider orchd.Optional[string] `json:"provider"`
+		Thinking orchd.Optional[string] `json:"thinking"`
 	}{
 		host, sessionPath, view != nil, entryCount(view), turns, cost,
-		shown.Tokens, shown.Model, shown.Provider, shown.Thinking,
+		shown.Tokens, orchd.NonEmpty(shown.Model), orchd.NonEmpty(shown.Provider), orchd.NonEmpty(shown.Thinking),
 	}, true) + "\n")
 }
 
-func writeSessionText(host *string, sessionPath string, view *orchd.SessionView) {
+func writeSessionText(host orchd.Optional[string], sessionPath string, view *orchd.SessionView) {
 	turns, cost := "0", 0.0
 	var tokens *orchd.TokenTotals
 	model := "(none)"

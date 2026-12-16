@@ -13,7 +13,7 @@ import (
 func TestRunAdapterCommandRunsArgvAndStdin(t *testing.T) {
 	recorder := &run.Recorder{}
 	stdin := "hello"
-	err := runAdapterCommand(context.Background(), types.AdapterCommand{Argv: []string{"tool", "--flag", "x"}, Stdin: &stdin}, 1000, recorder.Run)
+	err := runAdapterCommand(context.Background(), types.AdapterCommand{Argv: []string{"tool", "--flag", "x"}, Stdin: orchd.Some(stdin)}, 1000, recorder.Run)
 	if err != nil {
 		t.Fatalf("runAdapterCommand: %v", err)
 	}

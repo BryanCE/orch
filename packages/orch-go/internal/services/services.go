@@ -15,10 +15,10 @@ import (
 
 // ServicesOptions are optional overrides for process services.
 type ServicesOptions struct {
-	OrchDir  *types.OrchDir
+	OrchDir  orchd.Optional[types.OrchDir]
 	Settings types.SettingsManager
 	Logger   types.Logger
-	Proc     *types.LogProc
+	Proc     orchd.Optional[types.LogProc]
 	Host     *types.Host
 	Now      func() time.Time
 }
@@ -30,8 +30,8 @@ func CreateServices(reg *settings.Registry, options ...ServicesOptions) (types.S
 		opts = options[0]
 	}
 	orchDir := types.OrchDir("")
-	if opts.OrchDir != nil {
-		orchDir = *opts.OrchDir
+	if opts.OrchDir.Set {
+		orchDir = opts.OrchDir.Value
 	} else {
 		fromEnv, err := orchdir.EnvOrchDir(os.Getenv)
 		if err != nil {
@@ -50,8 +50,8 @@ func CreateServices(reg *settings.Registry, options ...ServicesOptions) (types.S
 	logger := opts.Logger
 	if logger == nil {
 		proc := orchd.Cli
-		if opts.Proc != nil {
-			proc = *opts.Proc
+		if opts.Proc.Set {
+			proc = opts.Proc.Value
 		}
 		logLevel := settings.LogLevelFor(os.Getenv, settings.LogSettings{Logging: settings.LogLevelSettings{Level: types.LogLevel(manager.Effective().Logging.Level)}})
 		logger = log.CreateLogger(types.LoggerOptions{File: log.LogFile(orchDir), Level: logLevel, Proc: proc, Now: now})

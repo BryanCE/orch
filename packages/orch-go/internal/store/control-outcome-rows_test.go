@@ -57,7 +57,7 @@ func seedControlOutcomes(t *testing.T, dir string) *Store {
 		t.Fatal(err)
 	}
 	failure := "failed"
-	if err := written.InsertControlOutcome(ctx, types.ControlOutcomeRecord{ID: "outcome-b", AgentID: "agent-a", Command: "focus", Requested: json.RawMessage(`{"pane":"two"}`), SettledAt: 20, Error: &failure}); err != nil {
+	if err := written.InsertControlOutcome(ctx, types.ControlOutcomeRecord{ID: "outcome-b", AgentID: "agent-a", Command: "focus", Requested: json.RawMessage(`{"pane":"two"}`), SettledAt: 20, Error: failure}); err != nil {
 		t.Fatal(err)
 	}
 	return written

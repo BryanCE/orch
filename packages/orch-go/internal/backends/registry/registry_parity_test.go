@@ -6,13 +6,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 // optionsArg is the options object a recorded resolveBackend call carries.
 type optionsArg struct {
-	Explicit   *string `json:"explicit"`
+	Explicit   string  `json:"explicit"`
 	Configured *string `json:"configured"`
 }
 
@@ -37,7 +38,7 @@ func TestRegistryParity(t *testing.T) {
 			parity.Same(t, call, string(backend.ID()))
 		case "resolveBackend":
 			opts := parity.Arg[optionsArg](t, call, 0)
-			backend, err := r.ResolveBackend(ctx, ResolveBackendOptions{Explicit: opts.Explicit, Configured: opts.Configured})
+			backend, err := r.ResolveBackend(ctx, ResolveBackendOptions{Explicit: opts.Explicit, Configured: orchd.OfPointer(opts.Configured)})
 			if err != nil {
 				parity.Same(t, call, err)
 				continue

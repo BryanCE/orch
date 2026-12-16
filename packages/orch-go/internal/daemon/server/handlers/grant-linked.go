@@ -100,7 +100,7 @@ func waitingOn(ctx context.Context, state *server.DaemonState, settings types.Gr
 // askedHere is the request here the human answers for `linked`: its action, naming its host. Asked
 // once; asking again is the same request.
 func askedHere(ctx context.Context, guard types.Guard, linked linkedRequest) (orchd.GrantRequest, error) {
-	return guard.Request(ctx, grants.ForHostAction(linked.Request, linked.Host), nil, true)
+	return guard.Request(ctx, grants.ForHostAction(linked.Request, linked.Host), orchd.Optional[string]{}, true)
 }
 
 func decideOnHost(ctx context.Context, state *server.DaemonState, linked linkedRequest, decided orchd.OriginDecision) error {
@@ -123,7 +123,7 @@ func approveLinked(ctx context.Context, state *server.DaemonState, guard types.G
 	if err != nil {
 		return 0, err
 	}
-	spent, err := guard.Spend(ctx, grants.ForHostAction(linked.Request, linked.Host), nil)
+	spent, err := guard.Spend(ctx, grants.ForHostAction(linked.Request, linked.Host), orchd.Optional[string]{})
 	if err != nil {
 		return 0, err
 	}

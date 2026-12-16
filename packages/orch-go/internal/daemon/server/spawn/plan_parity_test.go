@@ -3,6 +3,7 @@ package spawn
 import (
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -14,7 +15,7 @@ func TestPlanDirectParity(t *testing.T) {
 			switch call.Fn {
 			case "localAgentPlan":
 				name := parity.Arg[string](t, call, 0)
-				form := parity.Arg[*types.FormId](t, call, 1)
+				form := parity.Arg[orchd.Optional[types.FormId]](t, call, 1)
 				_, err := LocalAgentPlan(SpawnAgentPlan{Name: name, Form: form})
 				parity.Same(t, call, err)
 			default:

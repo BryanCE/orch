@@ -2,14 +2,15 @@
 package shared
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"strings"
 )
 
 // ForegroundProcesses describes an agent's shell and foreground processes.
 type ForegroundProcesses struct {
-	ShellPID      *int     `json:"shellPid"`
-	ForegroundPID *int     `json:"foregroundPid"`
-	Processes     []string `json:"processes"`
+	ShellPID      orchd.Optional[int] `json:"shellPid"`
+	ForegroundPID orchd.Optional[int] `json:"foregroundPid"`
+	Processes     []string            `json:"processes"`
 }
 
 func isShellProcess(name string) bool {
@@ -33,8 +34,8 @@ func processName(name string) string {
 
 // AtShellPrompt is true while the agent's own shell owns the terminal.
 func AtShellPrompt(foreground ForegroundProcesses) bool {
-	if foreground.ShellPID != nil && foreground.ForegroundPID != nil {
-		return *foreground.ShellPID == *foreground.ForegroundPID
+	if foreground.ShellPID.Set && foreground.ForegroundPID.Set {
+		return foreground.ShellPID.Value == foreground.ForegroundPID.Value
 	}
 	if len(foreground.Processes) == 0 {
 		return false

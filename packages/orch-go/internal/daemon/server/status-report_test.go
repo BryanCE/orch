@@ -77,7 +77,7 @@ func TestRunFromRowOpensARunOnlyForADispatch(t *testing.T) {
 	if run.DispatchId != "d1" || run.AgentKey != "a1" || run.State != "done" || run.StartedAt != 5 {
 		t.Fatalf("run = %+v", run)
 	}
-	if run.FinishedAt == nil || *run.FinishedAt != 9 || run.Model == nil || *run.Model != "m" || run.Turns == nil || *run.Turns != 6 || run.LastError == nil {
+	if run.FinishedAt == nil || *run.FinishedAt != 9 || run.Model != "m" || run.Turns == nil || *run.Turns != 6 || run.LastError == "" {
 		t.Fatalf("run fields lost: %+v", run)
 	}
 	working := orchd.AgentStatusRow{AgentId: "a1", State: "working", DispatchId: statusReportText("d1"), FinishedAt: statusReportNumber(9), StartedAt: statusReportNumber(3)}
@@ -90,16 +90,16 @@ func TestRunFromRowOpensARunOnlyForADispatch(t *testing.T) {
 func TestLockWaitKeptLeavesAnyOtherPatchAlone(t *testing.T) {
 	ctx, _, db := statusReportStore(t)
 	working, done := orchd.AgentState("working"), orchd.AgentState("done")
-	patch, err := lockWaitKept(ctx, db, "a1", types.StatusPatch{State: &done})
-	if err != nil || patch.State == nil || *patch.State != "done" {
+	patch, err := lockWaitKept(ctx, db, "a1", types.StatusPatch{State: done})
+	if err != nil || patch.State != "done" {
 		t.Fatalf("a done patch changed: %+v %v", patch, err)
 	}
-	patch, err = lockWaitKept(ctx, db, "a1", types.StatusPatch{State: &working})
-	if err != nil || patch.State == nil || *patch.State != "working" {
+	patch, err = lockWaitKept(ctx, db, "a1", types.StatusPatch{State: working})
+	if err != nil || patch.State != "working" {
 		t.Fatalf("with no stored status a working patch changed: %+v %v", patch, err)
 	}
 	patch, err = lockWaitKept(ctx, db, "a1", types.StatusPatch{})
-	if err != nil || patch.State != nil {
+	if err != nil || patch.State != "" {
 		t.Fatalf("a patch with no state changed: %+v %v", patch, err)
 	}
 }
@@ -143,7 +143,7 @@ func TestPromptStatus(t *testing.T) {
 	ctx, _, db := statusReportStore(t)
 	message := &PromptDeliveryValue{Action: "message", Id: "m1"}
 	status, err := promptStatus(ctx, db, "a1", "hello", message, 7)
-	if err != nil || status.State == nil || *status.State != "working" || status.Task.Ptr() != nil || status.DispatchId.Ptr() != nil {
+	if err != nil || status.State != "working" || status.Task.Ptr() != nil || status.DispatchId.Ptr() != nil {
 		t.Fatalf("a message opened a run: %+v %v", status, err)
 	}
 	dispatch := &PromptDeliveryValue{Action: "dispatch", Id: "d1"}
@@ -152,7 +152,7 @@ func TestPromptStatus(t *testing.T) {
 		t.Fatalf("a dispatch did not bind its id: %+v %v", status, err)
 	}
 	status, err = promptStatus(ctx, db, "a1", "typed", nil, 7)
-	if err != nil || status.State == nil || status.Task.Ptr() == nil || status.DispatchId.Ptr() != nil {
+	if err != nil || status.State == "" || status.Task.Ptr() == nil || status.DispatchId.Ptr() != nil {
 		t.Fatalf("a prompt no delivery carried: %+v %v", status, err)
 	}
 }
@@ -201,18 +201,18 @@ func TestResultRecordAndRunFromResult(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if run.State != "done" || run.StartedAt != 50 || run.FinishedAt == nil || *run.FinishedAt != 20 || run.Model == nil || *run.Model != "m" {
+	if run.State != "done" || run.StartedAt != 50 || run.FinishedAt == nil || *run.FinishedAt != 20 || run.Model != "m" {
 		t.Fatalf("run = %+v", run)
 	}
 	if run.TokensIn == nil || *run.TokensIn != 1 || run.CacheWrite == nil || *run.CacheWrite != 4 || run.Cost == nil || run.Turns == nil || run.Result.Ptr() == nil {
 		t.Fatalf("run fields lost: %+v", run)
 	}
-	if err := db.UpsertRun(ctx, orchd.RunRecord{DispatchId: "d2", AgentKey: "a1", State: "working", StartedAt: 7, Task: statusReportText("kept")}); err != nil {
+	if err := db.UpsertRun(ctx, orchd.RunRecord{DispatchId: "d2", AgentKey: "a1", State: "working", StartedAt: 7, Task: "kept"}); err != nil {
 		t.Fatal(err)
 	}
 	bare := types.ResultReport{Text: "x", FinishedAt: 8}
 	run, err = runFromResult(ctx, db, "d2", "a1", bare, 50)
-	if err != nil || run.StartedAt != 7 || run.Task == nil || *run.Task != "kept" {
+	if err != nil || run.StartedAt != 7 || run.Task != "kept" {
 		t.Fatalf("a result with no task lost the run's: %+v %v", run, err)
 	}
 }

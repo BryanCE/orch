@@ -20,7 +20,7 @@ import (
 type settingsUpdater interface {
 	File() types.SettingsFilePath
 	Scope() types.SettingsScope
-	Update(ctx context.Context, mutate func(current *string) (string, error)) error
+	Update(ctx context.Context, mutate func(current orchd.Optional[string]) (string, error)) error
 }
 
 // writeJSONValue returns a value as the settings tree it encodes to.
@@ -124,10 +124,9 @@ func withDefaultsAllowed(root *schema.Value) *schema.Value {
 		for _, item := range held.Items {
 			patterns = append(patterns, item.Str)
 		}
-		var recorded *string
+		var recorded orchd.Optional[string]
 		if model := defaultModels.Get(name); model != nil && model.Kind == schema.String {
-			text := model.Str
-			recorded = &text
+			recorded = orchd.Some(model.Str)
 		}
 		effective := AllowlistWithDefault(patterns, recorded)
 		if len(effective) == len(patterns) {
@@ -214,15 +213,15 @@ func updateSettingsFile(reg *Registry, ctx context.Context, settings settingsUpd
 	file := string(settings.File())
 	if scope, isProject := writeProjectScopeOf(settings.Scope()); isProject {
 		globalFile := string(scope.Global.File())
-		return settings.Update(ctx, func(current *string) (string, error) {
+		return settings.Update(ctx, func(current orchd.Optional[string]) (string, error) {
 			root := newSettingsRoot()
-			if current != nil {
-				if _, err := ParseProjectSettingsText(reg, *current, file, globalFile); err != nil {
+			if current.Set {
+				if _, err := ParseProjectSettingsText(reg, current.Value, file, globalFile); err != nil {
 					return "", err
 				}
 				// The record is the file as written, so an empty list or object already in it survives the write.
 				var err error
-				if root, err = writeObjectRoot(file, *current); err != nil {
+				if root, err = writeObjectRoot(file, current.Value); err != nil {
 					return "", err
 				}
 			}
@@ -233,11 +232,11 @@ func updateSettingsFile(reg *Registry, ctx context.Context, settings settingsUpd
 			return serializeProjectRoot(reg, file, scope, withoutEmptySections(mutated))
 		})
 	}
-	return settings.Update(ctx, func(current *string) (string, error) {
+	return settings.Update(ctx, func(current orchd.Optional[string]) (string, error) {
 		root := newSettingsRoot()
 		var ignored []unknownKey
-		if current != nil {
-			parsed, err := parseSettingsText(reg, *current, file)
+		if current.Set {
+			parsed, err := parseSettingsText(reg, current.Value, file)
 			if err != nil {
 				return "", err
 			}
@@ -349,11 +348,11 @@ func objectPathValue(root *schema.Value, segments []string) *schema.Value {
 }
 
 // repairText returns the text a repair field holds, or an error naming what the repair lacks.
-func repairText(repair types.SettingsRepair, name string, field *string) (string, error) {
-	if field == nil {
+func repairText(repair types.SettingsRepair, name string, field orchd.Optional[string]) (string, error) {
+	if !field.Set {
 		return "", fmt.Errorf("settings repair %s has no %s", writeJSONQuote(string(repair.Kind)), name)
 	}
-	return *field, nil
+	return field.Value, nil
 }
 
 func writeJSONQuote(text string) string {
@@ -375,11 +374,11 @@ func ApplySettingsRepairs(reg *Registry, ctx context.Context, settings settingsU
 	}
 	file := string(settings.File())
 	scope, isProject := writeProjectScopeOf(settings.Scope())
-	return settings.Update(ctx, func(current *string) (string, error) {
+	return settings.Update(ctx, func(current orchd.Optional[string]) (string, error) {
 		candidate := newSettingsRoot()
-		if current != nil {
+		if current.Set {
 			var err error
-			if candidate, err = writeObjectRoot(file, *current); err != nil {
+			if candidate, err = writeObjectRoot(file, current.Value); err != nil {
 				return "", err
 			}
 		}
@@ -487,7 +486,7 @@ func WriteSettingsModels(reg *Registry, ctx context.Context, settings types.Sett
 // when nothing overrides it. ByHarness holds a per-harness override: a nil entry clears that override
 // and falls back to the global default, and a harness with no entry is left as it is.
 type thinkingUpdate struct {
-	Thinking  *types.ThinkingLevel
+	Thinking  orchd.Optional[orchd.ThinkingLevel]
 	ByHarness map[types.AdapterId]*types.ThinkingLevel
 }
 
@@ -512,8 +511,8 @@ func writeSettingsThinking(reg *Registry, ctx context.Context, settings types.Se
 				current.Set(string(harness), textValue(string(*level)))
 			}
 		}
-		if update.Thinking != nil {
-			defaults.Set("thinking", textValue(string(*update.Thinking)))
+		if update.Thinking.Set {
+			defaults.Set("thinking", textValue(string(update.Thinking.Value)))
 		}
 		defaults.Set("thinking_by_harness", current)
 		return writeWith(root, "defaults", defaults), nil
@@ -524,7 +523,7 @@ func writeSettingsThinking(reg *Registry, ctx context.Context, settings types.Se
 // which store holds the files and which harness directories link into it. A nil Store or Link is not named.
 type SkillsUpdate struct {
 	Install bool
-	Store   *string
+	Store   orchd.Optional[string]
 	Link    []string
 }
 
@@ -534,8 +533,8 @@ func WriteSettingsSkills(reg *Registry, ctx context.Context, settings types.Sett
 	return updateSettingsFile(reg, ctx, settings, func(root *schema.Value) (*schema.Value, error) {
 		recorded := root.Get("skills")
 		store := reg.Defaults().Skills.Store
-		if skills.Store != nil {
-			store = *skills.Store
+		if skills.Store.Set {
+			store = skills.Store.Value
 		} else if recordedStore := recorded.Get("store"); recordedStore != nil && recordedStore.Kind == schema.String {
 			store = recordedStore.Str
 		}

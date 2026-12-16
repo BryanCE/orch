@@ -46,7 +46,7 @@ func controlOutcomeRecord(report types.ControlOutcomeReport, recordedAt int64) (
 	if report.Applied != nil {
 		line.Field("applied")(json.Marshal(report.Applied))
 	}
-	if report.Error != nil {
+	if report.Error != "" {
 		line.Field("error")(json.Marshal(report.Error))
 	}
 	line.Field("key")(json.Marshal(report.Key))

@@ -175,7 +175,7 @@ func recordAdapter(ctx context.Context, db *store.Store, run *orchd.RunRecord) e
 	}
 	if view != nil {
 		harness := view.HarnessId
-		run.Adapter = &harness
+		run.Adapter = harness
 	}
 	return nil
 }
@@ -193,10 +193,10 @@ func runFromRow(ctx context.Context, db *store.Store, row orchd.AgentStatusRow, 
 		return nil, err
 	}
 	if row.ModelId != nil {
-		run.Model = row.ModelId
+		run.Model = *row.ModelId
 	}
 	if row.Task != nil {
-		run.Task = row.Task
+		run.Task = *row.Task
 	}
 	if agentstate.IsRunEndState(orchd.AgentState(row.State)) && row.FinishedAt != nil {
 		run.FinishedAt = row.FinishedAt
@@ -220,7 +220,7 @@ func runFromRow(ctx context.Context, db *store.Store, row orchd.AgentStatusRow, 
 		run.Turns = row.Turns
 	}
 	if row.LastError != nil {
-		run.LastError = row.LastError
+		run.LastError = *row.LastError
 	}
 	return &run, nil
 }
@@ -228,7 +228,7 @@ func runFromRow(ctx context.Context, db *store.Store, row orchd.AgentStatusRow, 
 // lockWaitKept keeps `waiting` while a harness still reports `working`: its command waits on a lock, and
 // only orchd's lock verdict ends `waiting`. Any other state (done, aborted, error) still lands.
 func lockWaitKept(ctx context.Context, db *store.Store, key string, patch types.StatusPatch) (types.StatusPatch, error) {
-	if patch.State == nil || string(*patch.State) != "working" {
+	if patch.State == "" || string(patch.State) != "working" {
 		return patch, nil
 	}
 	held, err := db.SelectAgentStatus(ctx, key)
@@ -239,7 +239,7 @@ func lockWaitKept(ctx context.Context, db *store.Store, key string, patch types.
 		return patch, nil
 	}
 	waiting := orchd.AgentState("waiting")
-	patch.State = &waiting
+	patch.State = waiting
 	return patch, nil
 }
 
@@ -400,10 +400,10 @@ func promptStatus(ctx context.Context, db *store.Store, key string, prompt strin
 			return types.StatusPatch{}, err
 		}
 		if open {
-			return types.StatusPatch{State: &working, BlockedMessage: orchd.PatchReset[string]()}, nil
+			return types.StatusPatch{State: working, BlockedMessage: orchd.PatchReset[string]()}, nil
 		}
 	} else if delivery.Action != "dispatch" {
-		return types.StatusPatch{State: &working, BlockedMessage: orchd.PatchReset[string]()}, nil
+		return types.StatusPatch{State: working, BlockedMessage: orchd.PatchReset[string]()}, nil
 	}
 	task := workerprompt.PrepareWorkerTask(prompt)
 	dispatchID := waitingRun(row)
@@ -413,7 +413,7 @@ func promptStatus(ctx context.Context, db *store.Store, key string, prompt strin
 	}
 	startedAt := float64(now)
 	return types.StatusPatch{
-		State:          &working,
+		State:          working,
 		Task:           orchd.PatchSet(task),
 		DispatchId:     orchd.PatchSetOrReset(dispatchID),
 		StartedAt:      orchd.PatchSet(startedAt),
@@ -595,10 +595,10 @@ func runFromResult(ctx context.Context, db *store.Store, dispatchID string, key 
 	run.FinishedAt = &finishedAt
 	// A field the report leaves out or states as null leaves the run's own value.
 	if task, set := result.Task.Value(); set {
-		run.Task = &task
+		run.Task = task
 	}
 	if model, set := result.Model.Value(); set {
-		run.Model = &model.Id
+		run.Model = model.Id
 	}
 	if tokens, set := result.Tokens.Value(); set {
 		run.TokensIn, run.TokensOut, run.CacheRead, run.CacheWrite = &tokens.Input, &tokens.Output, &tokens.CacheRead, &tokens.CacheWrite
@@ -670,7 +670,7 @@ func StartLivenessTick(state *DaemonState, ctx context.Context, orchDir types.Or
 			}
 			now := state.Clock().UnixMilli()
 			exitedState, finishedAt := orchd.AgentState("exited"), float64(now)
-			written, err := WriteAgentState(state, ctx, db, row.AgentId, types.PlaceFreeStatusPatch{State: &exitedState, FinishedAt: orchd.PatchSet(finishedAt)}, now)
+			written, err := WriteAgentState(state, ctx, db, row.AgentId, types.PlaceFreeStatusPatch{State: exitedState, FinishedAt: orchd.PatchSet(finishedAt)}, now)
 			if err != nil {
 				return err
 			}

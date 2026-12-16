@@ -134,11 +134,11 @@ func DaemonStartRefusal(live orchd.DaemonRegistration) string {
 func ProvenDaemonPid(orchDir types.OrchDir, getenv func(string) string, hostOS string, tempDir, home string) *int64 {
 	lock := readLock(DaemonRuntimeFiles(orchDir).Lock)
 	if lock != nil {
-		if lock.StartToken == nil || !util.PIDAlive(int(lock.Pid)) {
+		if lock.StartToken == "" || !util.PIDAlive(int(lock.Pid)) {
 			return nil
 		}
 		token, ok := processidentity.ProcessStartToken(int(lock.Pid))
-		if ok && token == *lock.StartToken {
+		if ok && token == lock.StartToken {
 			return &lock.Pid
 		}
 		return nil
@@ -169,9 +169,9 @@ func ReadDaemonLock(orchDir types.OrchDir) *orchd.LockRecord {
 	if record == nil {
 		return nil
 	}
-	if util.PIDAlive(int(record.Pid)) && record.StartToken != nil {
+	if util.PIDAlive(int(record.Pid)) && record.StartToken != "" {
 		token, ok := processidentity.ProcessStartToken(int(record.Pid))
-		if ok && token != *record.StartToken {
+		if ok && token != record.StartToken {
 			return nil
 		}
 	}
@@ -185,11 +185,11 @@ func LockHolderIsLive(orchDir types.OrchDir) bool {
 	if record == nil || !util.PIDAlive(int(record.Pid)) {
 		return false
 	}
-	if record.StartToken == nil {
+	if record.StartToken == "" {
 		return true
 	}
 	token, ok := processidentity.ProcessStartToken(int(record.Pid))
-	return !ok || token == *record.StartToken
+	return !ok || token == record.StartToken
 }
 
 // ClearDaemonRuntime removes the daemon ownership files and returns the paths removed.

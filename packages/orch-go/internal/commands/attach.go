@@ -267,7 +267,7 @@ func ViewScreen(ctx context.Context, services types.DaemonClient, conn net.Conn,
 		}
 		id := nextID
 		nextID++
-		_, _ = io.WriteString(conn, wire.EncodeRequest(id, request.method, request.params, nil))
+		_, _ = io.WriteString(conn, wire.EncodeRequest(id, request.method, request.params, orchd.Optional[string]{}))
 	}
 	finish := func(end screenEnd) {
 		mutex.Lock()

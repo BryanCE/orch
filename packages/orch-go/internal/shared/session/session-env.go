@@ -10,7 +10,7 @@ import (
 func HarnessSessionEnvs() []sessionEnvironment {
 	out := make([]sessionEnvironment, 0, len(orchd.SessionEnvs))
 	for _, env := range orchd.SessionEnvs {
-		out = append(out, sessionEnvironment{ID: env.Harness, Marker: nonempty(env.Marker), SessionID: nonempty(env.SessionID), SessionPID: nonempty(env.SessionPID)})
+		out = append(out, sessionEnvironment{ID: env.Harness, Marker: orchd.NonEmpty(env.Marker), SessionID: orchd.NonEmpty(env.SessionID), SessionPID: orchd.NonEmpty(env.SessionPID)})
 	}
 	return out
 }
@@ -23,7 +23,7 @@ func CallerSession(getenv func(string) string) *orchd.CallerSession {
 		}
 		var sessionID *string
 		if env.SessionID != "" {
-			sessionID = optionalString(getenv(env.SessionID))
+			sessionID = orchd.NonEmpty(getenv(env.SessionID)).Pointer()
 		}
 		var pid *int64
 		if env.SessionPID != "" {
@@ -64,24 +64,10 @@ func shimEnvVars() []string {
 }
 
 type sessionEnvironment struct {
-	ID         string  `json:"id"`
-	Marker     *string `json:"marker,omitempty"`
-	SessionID  *string `json:"sessionId,omitempty"`
-	SessionPID *string `json:"sessionPid,omitempty"`
-}
-
-func optionalString(value string) *string {
-	if value == "" {
-		return nil
-	}
-	return &value
-}
-
-func nonempty(value string) *string {
-	if value == "" {
-		return nil
-	}
-	return &value
+	ID         string                 `json:"id"`
+	Marker     orchd.Optional[string] `json:"marker,omitzero"`
+	SessionID  orchd.Optional[string] `json:"sessionId,omitzero"`
+	SessionPID orchd.Optional[string] `json:"sessionPid,omitzero"`
 }
 
 func decimal(value string) bool {

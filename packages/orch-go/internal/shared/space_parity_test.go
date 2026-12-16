@@ -20,8 +20,8 @@ func TestSpaceParity(t *testing.T) {
 				b := parity.Arg[*string](t, call, 1)
 				parity.Same(t, call, SameSpace(a, b))
 			case "withinSpaceCeiling":
-				agentSpace := parity.Arg[*string](t, call, 0)
-				ceiling := parity.Arg[*string](t, call, 1)
+				agentSpace := parity.Arg[string](t, call, 0)
+				ceiling := parity.Arg[orchd.Optional[string]](t, call, 1)
 				parity.Same(t, call, WithinSpaceCeiling(agentSpace, ceiling))
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)

@@ -73,8 +73,7 @@ func outcomeReport(id string, failed bool) types.ControlOutcomeReport {
 		Key: "agent",
 	}
 	if failed {
-		message := "rejected"
-		report.Error = &message
+		report.Error = "rejected"
 		return report
 	}
 	report.Applied = &types.ControlApplied{Model: model}

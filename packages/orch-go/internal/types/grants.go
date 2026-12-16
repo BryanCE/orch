@@ -29,9 +29,9 @@ type GrantLayerGuard interface {
 	Signing(ctx context.Context) (*GrantSigning, error)
 	Signer(ctx context.Context) (*GrantSigner, error)
 	Pending(ctx context.Context) ([]orchd.GrantRequest, error)
-	Request(ctx context.Context, action GrantAction, by *string, reuse bool) (orchd.GrantRequest, error)
-	Gate(ctx context.Context, action GrantAction, by *string) (GateVerdict, error)
-	Spend(ctx context.Context, action GrantAction, by *string) (bool, error)
+	Request(ctx context.Context, action GrantAction, by orchd.Optional[string], reuse bool) (orchd.GrantRequest, error)
+	Gate(ctx context.Context, action GrantAction, by orchd.Optional[string]) (GateVerdict, error)
+	Spend(ctx context.Context, action GrantAction, by orchd.Optional[string]) (bool, error)
 	Approve(ctx context.Context, id string) (float64, error)
 	Deny(ctx context.Context, id string) error
 	Challenge(ctx context.Context, id string) (GuardChallenge, error)

@@ -31,7 +31,6 @@ func RetryPolicyFor(retryable func(error) bool) types.RetryPolicy {
 	return types.RetryPolicy{Attempts: 4, DelayMs: 250, Backoff: 2, Retryable: retryable}
 }
 
-
 // ToolErrorRecord is the fixed set of details read from a tool failure.
 type ToolErrorRecord struct {
 	Message  types.Null[string] `json:"message"`

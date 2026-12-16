@@ -191,7 +191,7 @@ type sessionLinkEvents struct {
 	logger   types.Logger
 	logPath  string
 	// dispatchID is the delivery the running turn started from, or nil.
-	dispatchID *string
+	dispatchID orchd.Optional[string]
 }
 
 // newSessionLinkEvents makes the event sink of one agent's session. screen is nil when the agent has no
@@ -226,14 +226,14 @@ func (events *sessionLinkEvents) report(patch types.StatusPatch) {
 func (events *sessionLinkEvents) OnTurnStarted(deliveryID string) {
 	if deliveryID != "" {
 		id := deliveryID
-		events.dispatchID = &id
+		events.dispatchID = orchd.Some(id)
 	} else {
-		events.dispatchID = nil
+		events.dispatchID = orchd.Optional[string]{}
 	}
 	working := orchd.AgentStateWorking
-	patch := types.StatusPatch{State: &working}
-	if events.dispatchID != nil {
-		patch.DispatchId = orchd.PatchSetOrKeep(events.dispatchID)
+	patch := types.StatusPatch{State: working}
+	if events.dispatchID.Set {
+		patch.DispatchId = events.dispatchID.PatchOrKeep()
 	}
 	events.report(patch)
 }
@@ -258,10 +258,10 @@ func (events *sessionLinkEvents) OnEntries(entries []orchd.SessionViewEntry) {
 func (events *sessionLinkEvents) OnTurnEnded(outcome types.TurnOutcome, text string) {
 	finished := types.Millis(events.state.Clock())
 	state := outcome.State
-	events.report(types.StatusPatch{State: &state, LastError: orchd.PatchSetOrKeep(outcome.Error), LastText: orchd.PatchSet(text), FinishedAt: orchd.PatchSet(finished)})
+	events.report(types.StatusPatch{State: state, LastError: outcome.Error.PatchOrKeep(), LastText: orchd.PatchSet(text), FinishedAt: orchd.PatchSet(finished)})
 	if outcome.State == orchd.AgentStateDone {
 		events.guarded("result", func() error {
-			_, err := AcceptResultReport(events.state, context.Background(), events.state.Directory, events.state.Store.Get(), events.key, types.ResultReport{Text: text, DispatchId: orchd.PatchSetOrKeep(events.dispatchID), FinishedAt: finished}, events.state.Clock().UnixMilli())
+			_, err := AcceptResultReport(events.state, context.Background(), events.state.Directory, events.state.Store.Get(), events.key, types.ResultReport{Text: text, DispatchId: events.dispatchID.PatchOrKeep(), FinishedAt: finished}, events.state.Clock().UnixMilli())
 			return err
 		})
 	}
@@ -286,14 +286,14 @@ func (events *sessionLinkEvents) OnAsk(ask types.SessionAsk) string {
 	})
 	asking := orchd.AgentStateAsking
 	title := ask.Title
-	events.report(types.StatusPatch{State: &asking, BlockedMessage: orchd.PatchSet(title)})
+	events.report(types.StatusPatch{State: asking, BlockedMessage: orchd.PatchSet(title)})
 	return id
 }
 
 // OnAsksSettled reports the agent working again once no question waits.
 func (events *sessionLinkEvents) OnAsksSettled() {
 	working := orchd.AgentStateWorking
-	events.report(types.StatusPatch{State: &working, BlockedMessage: orchd.PatchReset[string]()})
+	events.report(types.StatusPatch{State: working, BlockedMessage: orchd.PatchReset[string]()})
 }
 
 // OnAskDropped drops a question the session no longer asks.
@@ -344,7 +344,7 @@ func (events *sessionLinkEvents) OnLoad() {
 func (events *sessionLinkEvents) OnReset(newSessionID string) {
 	idle := orchd.AgentStateIdle
 	id := newSessionID
-	events.report(types.StatusPatch{State: &idle, SessionId: orchd.PatchSet(id), LastText: orchd.PatchReset[string](), LastError: orchd.PatchReset[string](), FinishedAt: orchd.PatchReset[float64](), BlockedMessage: orchd.PatchReset[string]()})
+	events.report(types.StatusPatch{State: idle, SessionId: orchd.PatchSet(id), LastText: orchd.PatchReset[string](), LastError: orchd.PatchReset[string](), FinishedAt: orchd.PatchReset[float64](), BlockedMessage: orchd.PatchReset[string]()})
 }
 
 // reportAttached is the step after a link is attached and the session log open: the agent reports idle on its session.
@@ -360,7 +360,7 @@ func reportAttached(ctx context.Context, state *DaemonState, key string, link ty
 		return err
 	}
 	idle := orchd.AgentStateIdle
-	_, err = AcceptStatusReport(state, ctx, state.Directory, db, state.Control, key, types.StatusPatch{State: &idle, SessionId: orchd.PatchSet(sessionID), SessionPath: orchd.PatchSet(logPath)}, publishTo(state), state.Clock().UnixMilli())
+	_, err = AcceptStatusReport(state, ctx, state.Directory, db, state.Control, key, types.StatusPatch{State: idle, SessionId: orchd.PatchSet(sessionID), SessionPath: orchd.PatchSet(logPath)}, publishTo(state), state.Clock().UnixMilli())
 	return err
 }
 
@@ -520,21 +520,21 @@ type terminalControl struct {
 	state   *DaemonState
 	adapter types.AgentAdapter
 	key     string
-	// quit is the text the harness quits its terminal program on, or nil when it declares none.
-	quit *string
+	// quit is the text the harness quits its terminal program on, or absent when it declares none.
+	quit orchd.Optional[string]
 	opts types.BackendSpawnOpts
 }
 
 // Relaunch starts the terminal program argv through the text its harness quits on.
 func (terminal terminalControl) Relaunch(ctx context.Context, argv []string) error {
-	if terminal.quit == nil {
+	if !terminal.quit.Set {
 		return fmt.Errorf("harness %s declares no text that quits its terminal program", terminal.adapter.Id)
 	}
 	here, err := processplace.PlaceHere(ctx, terminal.state.Store.Get(), terminal.key)
 	if err != nil {
 		return err
 	}
-	return RelaunchTerminal(ctx, terminal.state, here, *terminal.quit, argv, terminal.opts)
+	return RelaunchTerminal(ctx, terminal.state, here, terminal.quit.Value, argv, terminal.opts)
 }
 
 // adoptTerminal drives a terminal agent's session once the agent is recorded: a reset relaunches its
@@ -544,11 +544,10 @@ func adoptTerminal(ctx context.Context, state *DaemonState, adapter types.AgentA
 		return fmt.Errorf("a session is already held for %s", key)
 	}
 	db := state.Store.Get()
-	var quit *string
+	var quit orchd.Optional[string]
 	if adapter.LifecycleControl != nil {
 		if command := adapter.LifecycleControl.LifecycleCmd(types.LifecycleVerbRestart); command != nil {
-			text := command.Text
-			quit = &text
+			quit = orchd.Some(command.Text)
 		}
 	}
 	terminal := terminalControl{state: state, adapter: adapter, key: key, quit: quit, opts: opts}

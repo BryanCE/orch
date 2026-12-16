@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
-	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 func TestCatalogueExecuteBuildsCommand(t *testing.T) {
@@ -19,7 +19,7 @@ func TestCatalogueExecuteBuildsCommand(t *testing.T) {
 	stdin := "request"
 	catalogue := &modelCatalogue{deps: CatalogueDependencies{Runner: recorder.Run}}
 	got, err := catalogue.execute(context.Background(), catalogueQuery{
-		bin: "harness", argv: []string{"models", "--json"}, stdin: types.Null[string]{Set: true, Value: stdin},
+		bin: "harness", argv: []string{"models", "--json"}, stdin: orchd.Some(stdin),
 	})
 	if err != nil {
 		t.Fatal(err)

@@ -13,7 +13,7 @@ import (
 // sent the request, or none when the request came from this machine. The screens are a live
 // connection and cannot be recorded, so the test builds the context from this part alone.
 type peerContext struct {
-	Peer *orchd.HostId `json:"peer"`
+	Peer orchd.Optional[orchd.HostId] `json:"peer"`
 }
 
 func (c peerContext) request() types.RpcRequestContext {

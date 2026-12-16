@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -23,17 +24,15 @@ func TestRenderQueueTasks(t *testing.T) {
 }
 
 func TestScopeFromFlags(t *testing.T) {
-	space := "s1"
-	scope, err := scopeFromFlags(t.Context(), types.DaemonClient{}, types.QueueScopeFlags{Space: &space})
-	if err != nil || scope.SpaceId == nil || *scope.SpaceId != "s1" {
+	scope, err := scopeFromFlags(t.Context(), types.DaemonClient{}, types.QueueScopeFlags{Space: orchd.Some("s1")})
+	if err != nil || scope.SpaceId != "s1" {
 		t.Fatalf("got %+v, %v", scope, err)
 	}
 	scope, err = scopeFromFlags(t.Context(), types.DaemonClient{}, types.QueueScopeFlags{})
-	if err != nil || scope.AgentId != nil || scope.PackId != nil || scope.SpaceId != nil {
+	if err != nil || scope.AgentId != "" || scope.PackId != "" || scope.SpaceId != "" {
 		t.Fatalf("no flag: %+v, %v", scope, err)
 	}
-	other := "a"
-	_, err = scopeFromFlags(t.Context(), types.DaemonClient{}, types.QueueScopeFlags{Agent: &other, Space: &space})
+	_, err = scopeFromFlags(t.Context(), types.DaemonClient{}, types.QueueScopeFlags{Agent: orchd.Some("a"), Space: orchd.Some("s1")})
 	if err == nil || err.Error() != "Choose exactly one of --agent, --pack or --space" {
 		t.Fatalf("got %v", err)
 	}
@@ -41,7 +40,7 @@ func TestScopeFromFlags(t *testing.T) {
 
 func TestTakerOptionsAndOnePositional(t *testing.T) {
 	options, err := takerOptions(cli.ParsedFlags{Singles: map[string]string{"--model": "m1"}})
-	if err != nil || options.Model == nil || *options.Model != "m1" || options.Lane != nil || options.Harness != nil {
+	if err != nil || options.Model != "m1" || options.Lane != "" || options.Harness != "" {
 		t.Fatalf("got %+v, %v", options, err)
 	}
 	if _, err := takerOptions(cli.ParsedFlags{Singles: map[string]string{"--harness": "nope"}}); err == nil || !strings.HasPrefix(err.Error(), "--harness nope is not a harness; use one of ") {

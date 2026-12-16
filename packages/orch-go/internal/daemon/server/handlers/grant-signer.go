@@ -131,13 +131,13 @@ func TestSigner(ctx context.Context, state *server.DaemonState, settings types.G
 			return wire.GrantTestResult{}, err
 		}
 		test := hex.EncodeToString(raw[:])
-		request, err := guard.Request(ctx, signerTestAction(test), nil, false)
+		request, err := guard.Request(ctx, signerTestAction(test), orchd.Optional[string]{}, false)
 		if err != nil {
 			return wire.GrantTestResult{}, err
 		}
 		return orchd.NewGrantTestResultAsked(orchd.GrantTestResultAsked{State: "asked", RequestId: request.Id, Test: test, Signer: signing.Kind})
 	}
-	accepted, err := guard.Spend(ctx, signerTestAction(*params.Test), nil)
+	accepted, err := guard.Spend(ctx, signerTestAction(*params.Test), orchd.Optional[string]{})
 	if err != nil {
 		return wire.GrantTestResult{}, err
 	}

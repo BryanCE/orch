@@ -21,12 +21,9 @@ func SpaceOfIn(views map[string]orchd.AgentView) spaceLookup {
 }
 
 // SpaceName returns the name the settings give a space id, or the id itself when it has none.
-func SpaceName(id *string, names map[string]string) *string {
-	if id == nil {
-		return nil
-	}
-	if name := names[*id]; name != "" {
-		return &name
+func SpaceName(id orchd.Optional[string], names map[string]string) orchd.Optional[string] {
+	if name := names[id.Value]; id.Set && name != "" {
+		return orchd.Some(name)
 	}
 	return id
 }
@@ -35,8 +32,8 @@ func SpaceName(id *string, names map[string]string) *string {
 func SameSpace(a, b *string) bool { return a != nil && b != nil && *a == *b }
 
 // WithinSpaceCeiling checks whether an agent fits within a listing's space ceiling.
-func WithinSpaceCeiling(agentSpace *string, ceiling *string) bool {
-	return ceiling == nil || SameSpace(agentSpace, ceiling)
+func WithinSpaceCeiling(agentSpace string, ceiling orchd.Optional[string]) bool {
+	return !ceiling.Set || ceiling.Value == agentSpace
 }
 
 // ScopeToSpace scopes items to the caller's space unless explicitly unscoped.

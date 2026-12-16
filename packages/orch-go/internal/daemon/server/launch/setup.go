@@ -227,8 +227,8 @@ func (q *installQueue) queue(id string, entry *types.Prerequisite) {
 		}
 		return
 	}
-	if entry != nil && entry.DocsUrl != nil {
-		q.manual = append(q.manual, manualPrerequisite{id: id, url: *entry.DocsUrl})
+	if entry != nil && entry.DocsUrl.Set {
+		q.manual = append(q.manual, manualPrerequisite{id: id, url: entry.DocsUrl.Value})
 		return
 	}
 	q.manual = append(q.manual, manualPrerequisite{id: id, url: "(no installer known - install manually)"})
@@ -348,9 +348,9 @@ func SetupPrerequisites(facts HostFacts, ctx context.Context, backends *registry
 		if err != nil {
 			return wire.SetupPrerequisitesResult{}, err
 		}
-		if adapter.SkillsDir != nil && !seen[*adapter.SkillsDir] {
-			seen[*adapter.SkillsDir] = true
-			skillDirs = append(skillDirs, *adapter.SkillsDir)
+		if adapter.SkillsDir.Set && !seen[adapter.SkillsDir.Value] {
+			seen[adapter.SkillsDir.Value] = true
+			skillDirs = append(skillDirs, adapter.SkillsDir.Value)
 		}
 	}
 	result := wire.SetupPrerequisitesResult{
@@ -437,7 +437,7 @@ func installAdapterShims(orchDir types.OrchDir, settings types.OrchSettings, log
 			gaps = append(gaps, answer.Text)
 			continue
 		}
-		if err := role.InstallShim(orchDir, settings, logger, &types.ShimInstallOpts{Copy: &copyBins}); err != nil {
+		if err := role.InstallShim(orchDir, settings, logger, &types.ShimInstallOpts{Copy: orchd.Some(copyBins)}); err != nil {
 			message := err.Error()
 			gap := fmt.Sprintf("%s: integration install failed - %s", id, message)
 			logger.Warn("setup.shim-install-failed", orchlog.Text("adapter", string(id)), orchlog.Text("error", message))
@@ -461,7 +461,7 @@ func alignEntrypointToRuntime(facts HostFacts, getenv func(string) string, runti
 		// A dangling link is doctor's to report; leave it alone rather than write through it.
 		return
 	}
-	if current := doctor.ShebangRuntime(target); current != nil && *current == runtimeValue {
+	if current := doctor.ShebangRuntime(target); current.Set && current.Value == runtimeValue {
 		return
 	}
 	if err := doctor.WriteShebangRuntime(target, runtimeValue); err != nil {

@@ -18,12 +18,12 @@ func (f fixedSettings) Scope() types.SettingsScope                  { return typ
 func (f fixedSettings) Current() (types.OrchSettings, error)        { return f.current, nil }
 func (f fixedSettings) CurrentOrNull() (*types.OrchSettings, error) { return &f.current, nil }
 func (f fixedSettings) Effective() types.TunedSettings              { return types.TunedSettings{} }
-func (f fixedSettings) Text() (*string, error)                      { return nil, nil }
+func (f fixedSettings) Text() (orchd.Optional[string], error)       { return orchd.Optional[string]{}, nil }
 func (f fixedSettings) Timeouts() (types.OrchSettingsTimeouts, error) {
 	return types.OrchSettingsTimeouts{}, nil
 }
 func (f fixedSettings) Reload() (*types.OrchSettings, error) { return &f.current, nil }
-func (f fixedSettings) Update(context.Context, func(current *string) (string, error)) error {
+func (f fixedSettings) Update(context.Context, func(current orchd.Optional[string]) (string, error)) error {
 	return nil
 }
 
@@ -43,10 +43,10 @@ func TestCells(t *testing.T) {
 	if got := lastSeenCell(orchd.HostLinkView{}, 0); got != "never" {
 		t.Errorf("lastSeenCell = %q", got)
 	}
-	if got := commitCell(nil); got != "source" {
+	if got := commitCell(orchd.Optional[string]{}); got != "source" {
 		t.Errorf("commitCell(nil) = %q", got)
 	}
-	if got := commitCell(textOf("abc")); got != "abc" {
+	if got := commitCell(orchd.Some("abc")); got != "abc" {
 		t.Errorf("commitCell = %q", got)
 	}
 	if got := linkCell(orchd.HostLinkView{State: "backoff"}); got != "reconnecting" {
@@ -58,20 +58,20 @@ func TestCells(t *testing.T) {
 }
 
 func TestSkewWarning(t *testing.T) {
-	local := LocalBuild{Version: "1.0.0", Commit: textOf("aaa")}
+	local := LocalBuild{Version: "1.0.0", Commit: orchd.Some("aaa")}
 	if got := skewWarning("box", orchd.HostGreeting{Version: "0.9.0"}, local); got == nil || *got != "warning: box runs orch 0.9.0; this machine runs 1.0.0." {
 		t.Errorf("version skew = %v", got)
 	}
-	if got := skewWarning("box", orchd.HostGreeting{Version: "1.0.0", Commit: textOf("bbb")}, local); got == nil || *got != "warning: box runs orch built from bbb; this machine runs aaa." {
+	if got := skewWarning("box", orchd.HostGreeting{Version: "1.0.0", Commit: orchd.Some("bbb")}, local); got == nil || *got != "warning: box runs orch built from bbb; this machine runs aaa." {
 		t.Errorf("commit skew = %v", got)
 	}
-	if got := skewWarning("box", orchd.HostGreeting{Version: "1.0.0", Commit: textOf("aaa")}, local); got != nil {
+	if got := skewWarning("box", orchd.HostGreeting{Version: "1.0.0", Commit: orchd.Some("aaa")}, local); got != nil {
 		t.Errorf("matching builds warn: %v", *got)
 	}
 	if got := skewWarning("box", orchd.HostGreeting{Version: "1.0.0"}, local); got != nil {
 		t.Errorf("a remote from source warns: %v", *got)
 	}
-	if got := skewWarning("box", orchd.HostGreeting{Version: "1.0.0", Commit: textOf("bbb")}, LocalBuild{Version: "1.0.0"}); got != nil {
+	if got := skewWarning("box", orchd.HostGreeting{Version: "1.0.0", Commit: orchd.Some("bbb")}, LocalBuild{Version: "1.0.0"}); got != nil {
 		t.Errorf("a local from source warns: %v", *got)
 	}
 }
@@ -114,10 +114,10 @@ func TestFormatHostsTable(t *testing.T) {
 
 func TestPlaceOnAndUnusableOrch(t *testing.T) {
 	wsl, windows := orchd.HostShell(types.HostShellWsl), orchd.HostShell(types.HostShellWindows)
-	if got := placeOn("box", types.HostSettings{Shell: &wsl}); got != "inside WSL on box" {
+	if got := placeOn("box", types.HostSettings{Shell: wsl}); got != "inside WSL on box" {
 		t.Errorf("wsl = %q", got)
 	}
-	if got := placeOn("box", types.HostSettings{Shell: &windows}); got != "on Windows on box" {
+	if got := placeOn("box", types.HostSettings{Shell: windows}); got != "on Windows on box" {
 		t.Errorf("windows = %q", got)
 	}
 	if got := placeOn("box", types.HostSettings{}); got != "on box" {
@@ -126,10 +126,10 @@ func TestPlaceOnAndUnusableOrch(t *testing.T) {
 	if got := unusableOrch("box", types.HostSettings{}, nil); got == nil || !strings.Contains(*got, "there is no orch on box") {
 		t.Errorf("no orch = %v", got)
 	}
-	if got := unusableOrch("box", types.HostSettings{Shell: &wsl}, textOf("/mnt/c/orch")); got == nil || !strings.Contains(*got, "Windows' install") {
+	if got := unusableOrch("box", types.HostSettings{Shell: wsl}, textOf("/mnt/c/orch")); got == nil || !strings.Contains(*got, "Windows' install") {
 		t.Errorf("windows orch under wsl = %v", got)
 	}
-	if got := unusableOrch("box", types.HostSettings{Shell: &wsl}, textOf("/usr/bin/orch")); got != nil {
+	if got := unusableOrch("box", types.HostSettings{Shell: wsl}, textOf("/usr/bin/orch")); got != nil {
 		t.Errorf("a wsl orch is usable: %v", *got)
 	}
 	if got := unusableOrch("box", types.HostSettings{}, textOf("/mnt/c/orch")); got != nil {
@@ -151,7 +151,7 @@ func invocationWith(singles map[string]string) cli.Invocation {
 
 func TestHostFromFlags(t *testing.T) {
 	host, err := hostFromFlags(invocationWith(map[string]string{"--dest": "me@box", "--port": "2222", "--shell": "wsl"}), nil)
-	if err != nil || host.Dest != "me@box" || host.Port == nil || *host.Port != 2222 || host.Shell == nil || types.HostShell(*host.Shell) != types.HostShellWsl {
+	if err != nil || host.Dest != "me@box" || host.Port == nil || *host.Port != 2222 || types.HostShell(host.Shell) != types.HostShellWsl {
 		t.Errorf("fresh host = %+v, %v", host, err)
 	}
 	port := int64(22)

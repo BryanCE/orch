@@ -9,14 +9,19 @@ var NoTuning = AgentTuning{}
 
 // AgentTuning is the tuning an agent already holds.
 type AgentTuning struct {
-	Model    *string `json:"model"`
-	Thinking *string `json:"thinking"`
+	Model    orchd.Optional[string] `json:"model"`
+	Thinking orchd.Optional[string] `json:"thinking"`
+}
+
+// PinnedTuning is the tuning an agent's view records.
+func PinnedTuning(view orchd.AgentView) AgentTuning {
+	return AgentTuning{Model: orchd.OfPointer(view.Tuning.Model), Thinking: orchd.OfPointer(view.Tuning.Thinking)}
 }
 
 // TuningRequest is what a caller may say about the tuning it wants.
 type TuningRequest struct {
-	Model    *string                 `json:"model"`
-	Thinking *string                 `json:"thinking"`
+	Model    string                  `json:"model"`
+	Thinking string                  `json:"thinking"`
 	Pinned   *AgentTuning            `json:"pinned"`
 	Harness  orchd.AdapterId         `json:"harness"`
 	Settings TuningSettingsContainer `json:"settings"`
@@ -39,17 +44,9 @@ type Tuning struct {
 
 // ResolveTuning resolves the tuning a verb applies.
 func ResolveTuning(request TuningRequest) *Tuning {
-	var pinned *string
-	if request.Pinned != nil && request.Pinned.Model != nil && *request.Pinned.Model != "" {
-		model := ModelSpec(*request.Pinned.Model, request.Pinned.Thinking)
-		pinned = &model
-	}
-	var requested string
-	if request.Model != nil {
-		requested = *request.Model
-	}
-	if requested == "" && pinned != nil {
-		requested = *pinned
+	requested := request.Model
+	if requested == "" && request.Pinned != nil && request.Pinned.Model.Value != "" {
+		requested = ModelSpec(request.Pinned.Model.Value, request.Pinned.Thinking)
 	}
 	if requested == "" {
 		requested = request.Settings.Defaults.Models[string(request.Harness)]
@@ -58,15 +55,11 @@ func ResolveTuning(request TuningRequest) *Tuning {
 		return nil
 	}
 	split := SplitThinkingSuffix(requested)
-	var suffix *string
-	if split.Thinking != nil {
-		level := string(*split.Thinking)
-		suffix = &level
+	var suffix string
+	if split.Thinking.Set {
+		suffix = string(split.Thinking.Value)
 	}
-	input := ThinkingResolutionInput{ModelSuffix: suffix, Harness: string(request.Harness), Settings: ThinkingSettings{Defaults: ThinkingDefaults{Thinking: request.Settings.Defaults.Thinking, ThinkingByHarness: request.Settings.Defaults.ThinkingByHarness}}}
-	if request.Thinking != nil {
-		input.Flag = request.Thinking
-	}
+	input := ThinkingResolutionInput{Flag: request.Thinking, ModelSuffix: suffix, Harness: string(request.Harness), Settings: ThinkingSettings{Defaults: ThinkingDefaults{Thinking: request.Settings.Defaults.Thinking, ThinkingByHarness: request.Settings.Defaults.ThinkingByHarness}}}
 	resolved := ResolveThinking(input)
 	return &Tuning{Model: split.Bare, Thinking: resolved}
 }

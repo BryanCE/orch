@@ -49,13 +49,13 @@ func TestHomeRowsParity(t *testing.T) {
 		t.Fatal(err)
 	}
 	host := orchd.HostIdentity{Id: "host-a", Name: "alpha", Os: "linux"}
-	if err := goStore.InsertSpace(ctx, "space-a", "alpha", nil, 1); err != nil {
+	if err := goStore.InsertSpace(ctx, "space-a", "alpha", "", 1); err != nil {
 		t.Fatal(err)
 	}
-	if err := goStore.InsertSpace(ctx, "space-b", "beta", nil, 2); err != nil {
+	if err := goStore.InsertSpace(ctx, "space-b", "beta", "", 2); err != nil {
 		t.Fatal(err)
 	}
-	if err := goStore.InsertSpace(ctx, "espace-é", "café", nil, 3); err != nil {
+	if err := goStore.InsertSpace(ctx, "espace-é", "café", "", 3); err != nil {
 		t.Fatal(err)
 	}
 	if err := goStore.EnsureHarness(ctx, "claude", "claude", nil); err != nil {

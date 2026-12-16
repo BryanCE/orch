@@ -320,7 +320,7 @@ func RunCommand(ctx context.Context, deps Deps, argv []string) {
 	}
 	installed := settings.FileSettingsManager(reg, orchDir)
 	created, err := services.CreateServices(reg, services.ServicesOptions{
-		OrchDir:  &orchDir,
+		OrchDir:  orchd.Some(orchDir),
 		Settings: settings.ProjectViewSettingsManager(reg, util.ProjectRoot(deps.Getenv, deps.Cwd), installed),
 	})
 	if err != nil {

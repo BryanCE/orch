@@ -28,7 +28,7 @@ func TestScopeFromFlagsParity(t *testing.T) {
 				parity.Same(t, call, got)
 			}
 			var wantMethods []string
-			if flags.Agent != nil && flags.Pack == nil && flags.Space == nil || flags.Pack != nil && flags.Agent == nil && flags.Space == nil {
+			if flags.Agent.Set && !flags.Pack.Set && !flags.Space.Set || flags.Pack.Set && !flags.Agent.Set && !flags.Space.Set {
 				wantMethods = []string{"daemon-status", "resolve-target"}
 			}
 			sent := fake.Sent()

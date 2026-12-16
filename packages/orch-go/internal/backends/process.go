@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
@@ -20,8 +21,8 @@ func LaunchIn(adapter types.AgentAdapter, opts types.BackendSpawnOpts) (command,
 	if err != nil {
 		return "", "", err
 	}
-	if opts.Cwd != nil {
-		return command, *opts.Cwd, nil
+	if opts.Cwd != "" {
+		return command, opts.Cwd, nil
 	}
 	cwd, err = os.Getwd()
 	return command, cwd, err
@@ -49,19 +50,19 @@ func SignalOtherProcess(target types.LocalProcess, signal string, signalProcess 
 // LocalOS is the operating system a local process role starts, probes and signals processes on.
 type LocalOS interface {
 	IsAlive(pid int64) bool
-	StartToken(pid int64) *string
+	StartToken(pid int64) orchd.Optional[string]
 	Spawn(request types.StartRequest) (types.StartedProcess, error)
 	Signal(process types.LocalProcess, signal string) error
 }
 
 // localProcessRole implements process operations for one backend's handles.
 type localProcessRole[Handle comparable] struct {
-	pidOf  func(Handle) *int64
+	pidOf  func(Handle) orchd.Optional[int64]
 	system LocalOS
 }
 
 // NewLocalProcessRole composes a process role for backend handles on an operating system.
-func NewLocalProcessRole[Handle comparable](pidOf func(Handle) *int64, system LocalOS) *localProcessRole[Handle] {
+func NewLocalProcessRole[Handle comparable](pidOf func(Handle) orchd.Optional[int64], system LocalOS) *localProcessRole[Handle] {
 	return &localProcessRole[Handle]{pidOf: pidOf, system: system}
 }
 
@@ -80,10 +81,10 @@ func (SystemOS) Signal(process types.LocalProcess, signal string) error {
 // shell pid its foreground read gives. A failed read reports no pid, so the role answers that the
 // environment reports no process for the handle.
 func ShellProcessRole[Handle comparable](readForeground func(context.Context, Handle) (types.ForegroundProcesses, error)) *localProcessRole[Handle] {
-	return NewLocalProcessRole(func(handle Handle) *int64 {
+	return NewLocalProcessRole(func(handle Handle) orchd.Optional[int64] {
 		foreground, err := readForeground(context.Background(), handle)
 		if err != nil {
-			return nil
+			return orchd.Optional[int64]{}
 		}
 		return foreground.ShellPID
 	}, SystemOS{})
@@ -95,12 +96,12 @@ func (system SystemOS) Spawn(request types.StartRequest) (types.StartedProcess, 
 		return types.StartedProcess{}, fmt.Errorf("process start requires a non-empty argv")
 	}
 	cmd := exec.Command(request.Argv[0], request.Argv[1:]...)
-	if request.Cwd != nil {
-		cmd.Dir = *request.Cwd
+	if request.Cwd.Set {
+		cmd.Dir = request.Cwd.Value
 	}
 	cmd.Env = mergedEnvironment(request.Env)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = nil, nil, nil
-	if request.Detached == nil || *request.Detached {
+	if !request.Detached.Set || request.Detached.Value {
 		run.Detach(cmd)
 	}
 	if err := cmd.Start(); err != nil {
@@ -108,7 +109,7 @@ func (system SystemOS) Spawn(request types.StartRequest) (types.StartedProcess, 
 	}
 	pid := int64(cmd.Process.Pid)
 	token := system.StartToken(pid)
-	if token == nil {
+	if !token.Set {
 		return types.StartedProcess{}, errors.Join(
 			fmt.Errorf("process %s did not provide a start token", request.Argv[0]),
 			cmd.Process.Kill(),
@@ -118,7 +119,7 @@ func (system SystemOS) Spawn(request types.StartRequest) (types.StartedProcess, 
 	if err := cmd.Process.Release(); err != nil {
 		return types.StartedProcess{}, err
 	}
-	return types.StartedProcess{LocalProcess: types.LocalProcess{ProcessInstance: processInstance(pid, token)}, StartToken: *token}, nil
+	return types.StartedProcess{LocalProcess: types.LocalProcess{ProcessInstance: processInstance(pid, token)}, StartToken: token.Value}, nil
 }
 
 func mergedEnvironment(extra map[string]string) []string {
@@ -140,16 +141,12 @@ func mergedEnvironment(extra map[string]string) []string {
 	return env
 }
 
-// StartToken is the process's start token, or nil when it has none.
-func (SystemOS) StartToken(pid int64) *string {
-	value, ok := processidentity.FreshStartToken(int(pid))
-	if !ok {
-		return nil
-	}
-	return &value
+// StartToken is the process's start token, or absent when it has none.
+func (SystemOS) StartToken(pid int64) orchd.Optional[string] {
+	return orchd.Maybe(processidentity.FreshStartToken(int(pid)))
 }
-func processInstance(pid int64, token *string) types.ProcessInstance {
-	return types.ProcessInstance{Pid: pid, StartToken: token}
+func processInstance(pid int64, token orchd.Optional[string]) types.ProcessInstance {
+	return types.ProcessInstance{Pid: pid, StartToken: token.Pointer()}
 }
 
 // Start starts one local process.
@@ -166,10 +163,10 @@ func (role *localProcessRole[Handle]) Running(ctx context.Context, handle Handle
 		return types.LocalProcess{}, err
 	}
 	pid := role.pidOf(handle)
-	if pid == nil {
+	if !pid.Set {
 		return types.LocalProcess{}, fmt.Errorf("this environment reports no process for %s", fmt.Sprint(handle))
 	}
-	return types.LocalProcess{ProcessInstance: processInstance(*pid, role.system.StartToken(*pid))}, nil
+	return types.LocalProcess{ProcessInstance: processInstance(pid.Value, role.system.StartToken(pid.Value))}, nil
 }
 
 // IsAlive reports whether a pid is alive, through the role's injected dependency.
@@ -178,10 +175,7 @@ func (role *localProcessRole[Handle]) IsAlive(pid int) bool { return role.system
 // StartToken reads a pid's start token, through the role's injected dependency.
 func (role *localProcessRole[Handle]) StartToken(pid int) (string, bool) {
 	value := role.system.StartToken(int64(pid))
-	if value == nil {
-		return "", false
-	}
-	return *value, true
+	return value.Value, value.Set
 }
 
 // State reports whether the recorded process instance is alive, dead, or replaced.
@@ -211,10 +205,10 @@ func (role *localProcessRole[Handle]) Kill(ctx context.Context, process types.Lo
 }
 
 // PlacedShellPid reads the shell process of a handle from its foreground role.
-func PlacedShellPid[Handle any](handle Handle, foreground func(Handle) (int64, error)) (*int64, error) {
+func PlacedShellPid[Handle any](handle Handle, foreground func(Handle) (int64, error)) (orchd.Optional[int64], error) {
 	pid, err := foreground(handle)
 	if err != nil {
-		return nil, err
+		return orchd.Optional[int64]{}, err
 	}
-	return &pid, nil
+	return orchd.Some(pid), nil
 }

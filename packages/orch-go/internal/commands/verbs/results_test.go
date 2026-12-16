@@ -45,7 +45,7 @@ func TestFormatViewModel(t *testing.T) {
 		t.Fatalf("fallback: %q", got)
 	}
 	model, provider, thinking := "m", "p", "high"
-	view := orchd.SessionView{Model: &model, Provider: &provider, Thinking: &thinking}
+	view := orchd.SessionView{Model: model, Provider: provider, Thinking: thinking}
 	if got := formatViewModel(view, "-"); got != "p/m:high" {
 		t.Fatalf("full: %q", got)
 	}
@@ -66,7 +66,7 @@ func TestTailLastText(t *testing.T) {
 		t.Fatalf("none: %q", got)
 	}
 	text := "a\r\nb\nc"
-	if got := tailLastText(orchd.SessionView{LastText: &text}, 2); got != "b\nc" {
+	if got := tailLastText(orchd.SessionView{LastText: text}, 2); got != "b\nc" {
 		t.Fatalf("tail: %q", got)
 	}
 }
@@ -120,7 +120,7 @@ func TestOrDashAndIsoTime(t *testing.T) {
 
 func TestHeadlessSessionText(t *testing.T) {
 	out := captureOut(t)
-	writeSessionText(nil, "/s", nil)
+	writeSessionText(orchd.Optional[string]{}, "/s", nil)
 	want := "path:    /s\nexists:  false\nentries: 0\nturns:   0\ncost:    $0.0000\ntokens:  in 0 / out 0 / cacheR 0 / cacheW 0\nmodel:   (none)\n"
 	if out.String() != want {
 		t.Fatalf("got %q", out.String())

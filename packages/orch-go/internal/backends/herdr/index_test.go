@@ -27,11 +27,9 @@ func (fakeHarness) DetectState(context.Context, types.StateDetectionInput) (orch
 	return "", nil
 }
 func (fakeHarness) Message(types.MessageRequest) *types.AdapterCommand { return nil }
-func (fakeHarness) ExtractResult(context.Context, types.ResultExtractionInput) (*string, error) {
-	return nil, nil
+func (fakeHarness) ExtractResult(context.Context, types.ResultExtractionInput) (orchd.Optional[string], error) {
+	return orchd.Optional[string]{}, nil
 }
-
-func testString(value string) *string { return &value }
 
 // newTestBackend composes a backend inside a herdr pane whose herdr runs through a recorder.
 func newTestBackend(reply func(run.Command) ([]byte, error)) (*herdrBackend, *run.Recorder) {
@@ -52,11 +50,11 @@ func TestPaneNameFromAdapterAndKey(t *testing.T) {
 		opts types.BackendSpawnOpts
 		want string
 	}{
-		{"key lowercased", types.BackendSpawnOpts{Key: testString("AB-12")}, "pi-ab-12"},
-		{"leading digits dropped", types.BackendSpawnOpts{Key: testString("1x")}, "pi-x"},
+		{"key lowercased", types.BackendSpawnOpts{Key: orchd.Some("AB-12")}, "pi-ab-12"},
+		{"leading digits dropped", types.BackendSpawnOpts{Key: orchd.Some("1x")}, "pi-x"},
 		{"no key", types.BackendSpawnOpts{}, "pi-agent"},
-		{"given name wins", types.BackendSpawnOpts{Name: testString("given"), Key: testString("ab")}, "given"},
-		{"truncated to 32", types.BackendSpawnOpts{Key: testString(strings.Repeat("a", 40))}, "pi-" + strings.Repeat("a", 29)},
+		{"given name wins", types.BackendSpawnOpts{Name: orchd.Some("given"), Key: orchd.Some("ab")}, "given"},
+		{"truncated to 32", types.BackendSpawnOpts{Key: orchd.Some(strings.Repeat("a", 40))}, "pi-" + strings.Repeat("a", 29)},
 	}
 	for _, c := range cases {
 		if got := paneName(adapter, c.opts); got != c.want {
@@ -71,7 +69,7 @@ func TestForegroundReadsProcessInfo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.ShellPID == nil || *got.ShellPID != 123 || got.ForegroundPID == nil || *got.ForegroundPID != 456 {
+	if !got.ShellPID.Set || got.ShellPID.Value != 123 || !got.ForegroundPID.Set || got.ForegroundPID.Value != 456 {
 		t.Fatalf("pids = %#v", got)
 	}
 	if !slices.Equal(got.Processes, []string{"vim", "undefined"}) {
@@ -85,8 +83,8 @@ func TestPlacementOpenSplitsTargetPane(t *testing.T) {
 	right := types.BackendSplitRight
 	got, err := (*backend.Placement()).Open(context.Background(), types.PlacementRequest[herdrHandle]{
 		Cwd:          "/w",
-		Workspace:    testString("ws"),
-		Split:        &right,
+		Workspace:    orchd.Some("ws"),
+		Split:        orchd.Some(right),
 		TargetHandle: &target,
 	})
 	if err != nil {
@@ -112,11 +110,11 @@ func TestPlacementOpenNeedsWorkspaceForNewTab(t *testing.T) {
 func TestGroupHomeCreateReadsTabAndRootPane(t *testing.T) {
 	backend, recorder := newTestBackend(replyWith(`{"tab":{"tab_id":"t1","label":"work"},"root_pane":{"pane_id":"p1"}}`))
 	label := "work"
-	got, err := (*backend.GroupHome()).Create(context.Background(), types.CreateGroupRequest{Workspace: testString("ws"), Cwd: "/w", Label: &label})
+	got, err := (*backend.GroupHome()).Create(context.Background(), types.CreateGroupRequest{Workspace: orchd.Some("ws"), Cwd: "/w", Label: orchd.Some(label)})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Group.Id != "t1" || got.Group.Label == nil || *got.Group.Label != "work" || got.RootHandle != "p1" {
+	if got.Group.Id != "t1" || !got.Group.Label.Set || got.Group.Label.Value != "work" || got.RootHandle != "p1" {
 		t.Fatalf("created = %#v", got)
 	}
 	want := []string{"tab", "create", "--workspace", "ws", "--cwd", "/w", "--no-focus", "--label", "work"}
@@ -142,7 +140,7 @@ func TestSpaceHomeCreateLabelsWorkspaceForSubject(t *testing.T) {
 
 func TestReportGoneHandleBecomesAgentGone(t *testing.T) {
 	code := "pane_not_found"
-	err := backends.GoneHandle[*herdrCommandError](func() error { return &herdrCommandError{Code: &code, Message: "gone"} }, "p1", "herdr", goneHandleCodes, func(command *herdrCommandError) *string { return command.Code })
+	err := backends.GoneHandle[*herdrCommandError](func() error { return &herdrCommandError{Code: orchd.Some(code), Message: "gone"} }, "p1", "herdr", goneHandleCodes, func(command *herdrCommandError) orchd.Optional[string] { return command.Code })
 	var gone *control.AgentGoneError
 	if !errors.As(err, &gone) {
 		t.Fatalf("err = %#v, want an AgentGoneError", err)
@@ -189,7 +187,7 @@ func TestSpawnOpensPaneNamesAgentAndStartsHarness(t *testing.T) {
 	adapter := types.AgentAdapter{Id: orchd.Pi, Harness: fakeHarness{argv: []string{"pi", "--x"}}}
 	cwd := "/w"
 	key := "k1"
-	opts := types.BackendSpawnOpts{OrchDir: "/orch", Project: "proj", Key: &key, Cwd: &cwd, Workspace: testString("ws")}
+	opts := types.BackendSpawnOpts{OrchDir: "/orch", Project: "proj", Key: orchd.Some(key), Cwd: cwd, Workspace: orchd.Some("ws")}
 	got, err := backend.Spawn(context.Background(), adapter, opts)
 	if err != nil {
 		t.Fatal(err)

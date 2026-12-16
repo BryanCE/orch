@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
@@ -35,10 +36,9 @@ func (p *parityACPProcess) Spawn(request types.PipesSpawn) types.PipesProcess {
 	exited := make(chan types.PipesExit, 1)
 	go func() {
 		err := command.Wait()
-		var code *int64
+		var code orchd.Optional[int64]
 		if err == nil {
-			zero := int64(0)
-			code = &zero
+			code = orchd.Some[int64](0)
 		}
 		exited <- types.PipesExit{Code: code}
 		close(exited)

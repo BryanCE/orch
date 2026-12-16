@@ -28,7 +28,7 @@ func TestDispatchFlags(t *testing.T) {
 	if !flags.Raw || !flags.JSON || !flags.KeepContext {
 		t.Errorf("booleans = %+v", flags)
 	}
-	if flags.PromptFile == nil || *flags.PromptFile != "prompt.md" || flags.Rename == nil || *flags.Rename != "beta" {
+	if !flags.PromptFile.Set || flags.PromptFile.Value != "prompt.md" || !flags.Rename.Set || flags.Rename.Value != "beta" {
 		t.Errorf("values = %+v", flags)
 	}
 	if len(flags.WithPaths) != 2 || flags.WithPaths[0] != "a" || flags.WithPaths[1] != "b" {
@@ -38,7 +38,7 @@ func TestDispatchFlags(t *testing.T) {
 		t.Errorf("Positional = %v", flags.Positional)
 	}
 	bare := DispatchFlags(cli.Invocation{Flags: cli.ParsedFlags{}})
-	if bare.Raw || bare.JSON || bare.KeepContext || bare.PromptFile != nil || bare.Rename != nil || len(bare.WithPaths) != 0 {
+	if bare.Raw || bare.JSON || bare.KeepContext || bare.PromptFile.Set || bare.Rename.Set || len(bare.WithPaths) != 0 {
 		t.Errorf("bare flags = %+v", bare)
 	}
 }
@@ -56,11 +56,11 @@ func TestPromptBody(t *testing.T) {
 	if err := os.WriteFile(file, []byte("from a file"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	fromFile, err := promptBody(dispatchFlagSet{Positional: []string{"target"}, PromptFile: &file})
+	fromFile, err := promptBody(dispatchFlagSet{Positional: []string{"target"}, PromptFile: orchd.Some(file)})
 	if err != nil || fromFile != "from a file" {
 		t.Errorf("fromFile = %q, %v", fromFile, err)
 	}
-	if _, err := promptBody(dispatchFlagSet{Positional: []string{"target", "typed"}, PromptFile: &file}); err == nil || err.Error() != "Give the prompt as arguments or as --file, not both." {
+	if _, err := promptBody(dispatchFlagSet{Positional: []string{"target", "typed"}, PromptFile: orchd.Some(file)}); err == nil || err.Error() != "Give the prompt as arguments or as --file, not both." {
 		t.Errorf("both = %v", err)
 	}
 }

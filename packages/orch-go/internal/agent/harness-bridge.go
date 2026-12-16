@@ -10,6 +10,7 @@ package agent
 import (
 	"encoding/json"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -69,11 +70,11 @@ func (c compactionContext) Model() *Model {
 // Compact is true: a harness context can always be asked to compact.
 func (c compactionContext) Compact() bool { return true }
 
-// Tokens is the size of the session's context now, or nil when unknown.
-func (c compactionContext) Tokens() *float64 {
+// Tokens is the size of the session's context now, or absent when unknown.
+func (c compactionContext) Tokens() orchd.Optional[float64] {
 	usage := c.ctx.GetContextUsage()
 	if usage == nil {
-		return nil
+		return orchd.Optional[float64]{}
 	}
 	return usage.Tokens
 }
@@ -86,16 +87,8 @@ func (c compactionContext) RequestCompact(onSettle func()) {
 // compactionSettings reads the compaction point of a harness and model from the effective settings.
 type compactionSettings struct{ settings types.SettingsManager }
 
-// CompactAtTokens is the point for the agent's harness and the concrete model, or nil to keep the harness default.
-func (s compactionSettings) CompactAtTokens(agentID, model string) *float64 {
-	points, ok := s.settings.Effective().Workers.CompactAtTokens[agentID]
-	if !ok {
-		return nil
-	}
-	point, ok := points[model]
-	if !ok {
-		return nil
-	}
-	value := float64(point)
-	return &value
+// CompactAtTokens is the point for the agent's harness and the concrete model, or absent to keep the harness default.
+func (s compactionSettings) CompactAtTokens(agentID, model string) orchd.Optional[float64] {
+	point, ok := s.settings.Effective().Workers.CompactAtTokens[agentID][model]
+	return orchd.Maybe(float64(point), ok)
 }

@@ -30,7 +30,7 @@ func taskRecord(row TasksRow) (types.TaskRow, error) {
 	if err != nil {
 		return types.TaskRow{}, err
 	}
-	return types.TaskRow{Id: row.ID, Text: row.Text, Opts: opts, EnqueuedBy: row.EnqueuedBy, ScopeAgentId: row.ScopeAgentID, ScopePackId: row.ScopePackID, ScopeSpaceId: row.ScopeSpaceID, CreatedAt: row.CreatedAt}, nil
+	return types.TaskRow{Id: row.ID, Text: row.Text, Opts: opts, EnqueuedBy: row.EnqueuedBy, ScopeAgentId: orchd.OfPointer(row.ScopeAgentID), ScopePackId: orchd.OfPointer(row.ScopePackID), ScopeSpaceId: orchd.OfPointer(row.ScopeSpaceID), CreatedAt: row.CreatedAt}, nil
 }
 
 type TaskAttemptRow struct {
@@ -94,21 +94,21 @@ func enqueueTask(ctx context.Context, q queryer, input types.NewTask) error {
 	if err != nil {
 		return err
 	}
-	_, err = q.Exec(ctx, stmt("INSERT INTO tasks (id, text, opts, enqueued_by, scope_agent_id, scope_pack_id, scope_space_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", input.Id, input.Text, opts, input.EnqueuedBy, input.ScopeAgentId, input.ScopePackId, input.ScopeSpaceId, input.CreatedAt))
+	_, err = q.Exec(ctx, stmt("INSERT INTO tasks (id, text, opts, enqueued_by, scope_agent_id, scope_pack_id, scope_space_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", input.Id, input.Text, opts, input.EnqueuedBy, nullable(input.ScopeAgentId), nullable(input.ScopePackId), nullable(input.ScopeSpaceId), input.CreatedAt))
 	return err
 }
 
 // TaskChanges contains fields that may be changed on a queued task.
 type TaskChanges struct {
-	Text *string
+	Text orchd.Optional[string]
 	Opts json.RawMessage
 }
 
 // UpdateTask changes a queued task owned by its enqueuer.
 func (s *Store) UpdateTask(ctx context.Context, taskID, byAgentID string, changes TaskChanges) error {
 	var sets []statement
-	if changes.Text != nil {
-		sets = append(sets, stmt("text = ?", *changes.Text))
+	if changes.Text.Set {
+		sets = append(sets, stmt("text = ?", changes.Text.Value))
 	}
 	if changes.Opts != nil {
 		opts, err := encodeTaskJSON(changes.Opts)
@@ -153,7 +153,7 @@ func (s *Store) InsertAttempt(ctx context.Context, taskID, agentID, dispatchID s
 // AttemptSettlement carries the optional result and error for a settled attempt.
 type AttemptSettlement struct {
 	Result json.RawMessage
-	Error  *string
+	Error  orchd.Optional[string]
 }
 
 // SettleAttempt closes an open task attempt.
@@ -166,11 +166,11 @@ func (s *Store) SettleAttempt(ctx context.Context, taskID string, since, until i
 		}
 		resultText = &encoded
 	}
-	var storedError *string
-	if outcome == types.TaskAttemptOutcomeFailed && values.Error != nil {
+	var storedError orchd.Optional[string]
+	if outcome == types.TaskAttemptOutcomeFailed {
 		storedError = values.Error
 	}
-	return execOne(ctx, s.db, stmt("UPDATE task_attempts SET until = ?, outcome = ?, result = ?, error = ? WHERE task_id = ? AND since = ? AND until IS NULL", until, outcome, resultText, storedError, taskID, since), errors.New("open task attempt not found"))
+	return execOne(ctx, s.db, stmt("UPDATE task_attempts SET until = ?, outcome = ?, result = ?, error = ? WHERE task_id = ? AND since = ? AND until IS NULL", until, outcome, resultText, nullable(storedError), taskID, since), errors.New("open task attempt not found"))
 }
 
 // InsertCancellation records task cancellation.
@@ -210,13 +210,13 @@ func (s *Store) AgentsInTaskScope(ctx context.Context, taskID string) ([]string,
 	}
 	var query statement
 	switch {
-	case task.ScopeAgentId != nil:
+	case task.ScopeAgentId.Set:
 		// A direct scope is returned even if no agent row exists.
-		return []string{*task.ScopeAgentId}, nil
-	case task.ScopePackId != nil:
-		query = stmt("SELECT id FROM agents WHERE root_agent_id = ?", *task.ScopePackId)
-	case task.ScopeSpaceId != nil:
-		query = stmt("SELECT DISTINCT agents.id FROM agents INNER JOIN pack_intakes ON pack_intakes.pack_id = agents.root_agent_id WHERE pack_intakes.space_id = ? AND pack_intakes.until IS NULL", *task.ScopeSpaceId)
+		return []string{task.ScopeAgentId.Value}, nil
+	case task.ScopePackId.Set:
+		query = stmt("SELECT id FROM agents WHERE root_agent_id = ?", task.ScopePackId.Value)
+	case task.ScopeSpaceId.Set:
+		query = stmt("SELECT DISTINCT agents.id FROM agents INNER JOIN pack_intakes ON pack_intakes.pack_id = agents.root_agent_id WHERE pack_intakes.space_id = ? AND pack_intakes.until IS NULL", task.ScopeSpaceId.Value)
 	default:
 		return []string{}, nil
 	}
@@ -309,12 +309,12 @@ func spaceScope(spaces []string) statement {
 func (s *Store) OpenTasksInScope(ctx context.Context, query types.ScopeQuery) ([]types.TaskRow, error) {
 	var scope statement
 	switch {
-	case query.AgentId != nil:
-		root, _, err := queryRow(ctx, s.db, stmt("SELECT root_agent_id FROM agents WHERE id = ?", *query.AgentId), scanValue[sql.NullString])
+	case query.AgentId.Set:
+		root, _, err := queryRow(ctx, s.db, stmt("SELECT root_agent_id FROM agents WHERE id = ?", query.AgentId.Value), scanValue[sql.NullString])
 		if err != nil {
 			return nil, err
 		}
-		scope = stmt("scope_agent_id = ?", *query.AgentId)
+		scope = stmt("scope_agent_id = ?", query.AgentId.Value)
 		if root.Valid {
 			spaces, err := s.intakeSpaces(ctx, root.String)
 			if err != nil {
@@ -322,14 +322,14 @@ func (s *Store) OpenTasksInScope(ctx context.Context, query types.ScopeQuery) ([
 			}
 			scope = anyOf(scope, stmt("scope_pack_id = ?", root.String), spaceScope(spaces))
 		}
-	case query.PackId != nil:
-		spaces, err := s.intakeSpaces(ctx, *query.PackId)
+	case query.PackId.Set:
+		spaces, err := s.intakeSpaces(ctx, query.PackId.Value)
 		if err != nil {
 			return nil, err
 		}
-		scope = anyOf(stmt("scope_pack_id = ?", *query.PackId), spaceScope(spaces))
-	case query.SpaceId != nil:
-		scope = stmt("scope_space_id = ?", *query.SpaceId)
+		scope = anyOf(stmt("scope_pack_id = ?", query.PackId.Value), spaceScope(spaces))
+	case query.SpaceId.Set:
+		scope = stmt("scope_space_id = ?", query.SpaceId.Value)
 	default:
 		return nil, errors.New("task scope names no agent, pack or space")
 	}

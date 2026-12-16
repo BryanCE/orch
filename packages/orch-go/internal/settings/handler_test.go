@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -52,7 +53,7 @@ func (s handlerScene) writeProject(settings map[string]any) {
 
 func (s handlerScene) forProject() types.ProjectSettings {
 	s.t.Helper()
-	value, err := s.handler.ForProject(&s.project)
+	value, err := s.handler.ForProject(orchd.Some(s.project))
 	if err != nil {
 		s.t.Fatal(err)
 	}
@@ -141,7 +142,7 @@ var handlerScenarios = map[string]func(*testing.T) []any{
 				t.Fatal(err)
 			}
 			held := func() []any {
-				global, err := s.handler.ForProject(nil)
+				global, err := s.handler.ForProject(orchd.Optional[string]{})
 				if err != nil {
 					t.Fatal(err)
 				}

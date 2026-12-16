@@ -50,13 +50,13 @@ func scanJoinedAgent(scan scanRow) (joinedAgent, error) {
 // agentRowOf is a joined agent as the store reads it back: its ending is set only for a closed agent.
 func agentRowOf(joined joinedAgent) types.AgentRow {
 	row := types.AgentRow{
-		ID: joined.agent.ID, SpawnedBy: joined.agent.SpawnedBy, RootAgentID: joined.agent.RootAgentID,
-		HarnessID: joined.agent.HarnessID, Name: joined.agent.Name, Label: joined.agent.Label,
-		Kind: orchd.CallerKind(joined.agent.Kind), ClaimedAt: floatPtr(joined.agent.ClaimedAt),
-		SessionToken: joined.agent.SessionToken, CreatedAt: float64(joined.agent.CreatedAt),
+		ID: joined.agent.ID, SpawnedBy: orchd.OfPointer(joined.agent.SpawnedBy), RootAgentID: joined.agent.RootAgentID,
+		HarnessID: joined.agent.HarnessID, Name: joined.agent.Name, Label: orchd.OfPointer(joined.agent.Label),
+		Kind: orchd.CallerKind(joined.agent.Kind), ClaimedAt: orchd.OfPointer(floatPtr(joined.agent.ClaimedAt)),
+		SessionToken: orchd.OfPointer(joined.agent.SessionToken), CreatedAt: float64(joined.agent.CreatedAt),
 	}
 	if joined.ending != nil {
-		row.Ending = &types.AgentEnding{EndedAt: float64(joined.ending.EndedAt), ClosedBy: joined.ending.ClosedBy}
+		row.Ending = &types.AgentEnding{EndedAt: float64(joined.ending.EndedAt), ClosedBy: orchd.OfPointer(joined.ending.ClosedBy)}
 	}
 	return row
 }
@@ -202,13 +202,13 @@ func (s *Store) InsertAgent(ctx context.Context, input types.AgentInput) (types.
 // exist, the harness must exist, and the id must be new; the agent takes its spawner's root.
 func insertAgent(ctx context.Context, q queryer, input types.AgentInput) (types.AgentRow, error) {
 	root := input.ID
-	if input.SpawnedBy != nil {
-		parentRoot, found, err := queryRow(ctx, q, stmt("SELECT root_agent_id FROM "+AgentsTable+" WHERE id = ?", *input.SpawnedBy), scanValue[string])
+	if input.SpawnedBy.Set {
+		parentRoot, found, err := queryRow(ctx, q, stmt("SELECT root_agent_id FROM "+AgentsTable+" WHERE id = ?", input.SpawnedBy.Value), scanValue[string])
 		if err != nil {
 			return types.AgentRow{}, err
 		}
 		if !found {
-			return types.AgentRow{}, fmt.Errorf("unknown spawner: %s", *input.SpawnedBy)
+			return types.AgentRow{}, fmt.Errorf("unknown spawner: %s", input.SpawnedBy.Value)
 		}
 		if err != nil {
 			return types.AgentRow{}, err
@@ -234,8 +234,8 @@ func insertAgent(ctx context.Context, q queryer, input types.AgentInput) (types.
 		return types.AgentRow{}, err
 	}
 	row := AgentsRow{
-		ID: input.ID, SpawnedBy: input.SpawnedBy, RootAgentID: root, HarnessID: input.HarnessID,
-		Name: input.Name, Label: input.Label, Kind: string(orchd.CallerKindAgent), CreatedAt: createdAt,
+		ID: input.ID, SpawnedBy: input.SpawnedBy.Pointer(), RootAgentID: root, HarnessID: input.HarnessID,
+		Name: input.Name, Label: input.Label.Pointer(), Kind: string(orchd.CallerKindAgent), CreatedAt: createdAt,
 	}
 	if err := insertAgentRow(ctx, q, row); err != nil {
 		return types.AgentRow{}, err
@@ -332,9 +332,9 @@ func ensurePlexer(ctx context.Context, q queryer, id, name string, enabledAt *in
 }
 
 // EndAgent records an agent's ending and closes the writes still queued for it. An ended agent reads nothing, so a
-// write left open only costs every other agent a turn in the retry loop.
-func (s *Store) EndAgent(ctx context.Context, agentID string, endedAt int64, closedBy *string) error {
-	if _, err := s.db.Exec(ctx, stmt("INSERT INTO "+AgentEndingsTable+" ("+AgentEndingsColumns+") VALUES (?, ?, ?)", agentID, endedAt, closedBy)); err != nil {
+// write left open only costs every other agent a turn in the retry loop. closedBy is "" when no agent closed it.
+func (s *Store) EndAgent(ctx context.Context, agentID string, endedAt int64, closedBy string) error {
+	if _, err := s.db.Exec(ctx, stmt("INSERT INTO "+AgentEndingsTable+" ("+AgentEndingsColumns+") VALUES (?, ?, ?)", agentID, endedAt, textColumn(closedBy))); err != nil {
 		return err
 	}
 	if _, err := s.CloseOutboxForTarget(ctx, agentID); err != nil {
@@ -394,7 +394,7 @@ func (s *Store) SetOrigin(ctx context.Context, agentID string, origin types.Agen
 
 // setOrigin stamps,, the host and agent that asked for this one.
 func setOrigin(ctx context.Context, q queryer, agentID string, origin types.AgentOrigin) error {
-	_, err := q.Exec(ctx, stmt("INSERT INTO "+AgentOriginsTable+" ("+AgentOriginsColumns+") VALUES (?, ?, ?)", agentID, origin.AskedBy, origin.Spawner))
+	_, err := q.Exec(ctx, stmt("INSERT INTO "+AgentOriginsTable+" ("+AgentOriginsColumns+") VALUES (?, ?, ?)", agentID, origin.AskedBy, nullable(origin.Spawner)))
 	return err
 }
 
@@ -406,7 +406,7 @@ func (s *Store) OriginOf(ctx context.Context, agentID string) (*types.AgentOrigi
 // originOf reads the origin row of agentID, or nil when it has none.
 func originOf(ctx context.Context, q queryer, agentID string) (*types.AgentOrigin, error) {
 	return queryRecord(ctx, q, stmt("SELECT "+AgentOriginsColumns+" FROM "+AgentOriginsTable+" WHERE agent_id = ?", agentID), ScanAgentOrigins, func(row AgentOriginsRow) (types.AgentOrigin, error) {
-		return types.AgentOrigin{AskedBy: orchd.HostId(row.AskedByHostID), Spawner: row.SpawnerID}, nil
+		return types.AgentOrigin{AskedBy: orchd.HostId(row.AskedByHostID), Spawner: orchd.OfPointer(row.SpawnerID)}, nil
 	})
 }
 
@@ -461,11 +461,12 @@ func setProject(ctx context.Context, q queryer, agentID, path string) error {
 	return err
 }
 
-// ProjectOf returns the project directory agentID was launched for. Nil for an agent orch did not launch.
-func (s *Store) ProjectOf(ctx context.Context, agentID string) (*string, error) {
-	return queryRecord(ctx, s.db, stmt("SELECT "+AgentProjectsColumns+" FROM "+AgentProjectsTable+" WHERE agent_id = ?", agentID), ScanAgentProjects, func(row AgentProjectsRow) (string, error) {
+// ProjectOf returns the project directory agentID was launched for. Absent for an agent orch did not launch.
+func (s *Store) ProjectOf(ctx context.Context, agentID string) (orchd.Optional[string], error) {
+	path, err := queryRecord(ctx, s.db, stmt("SELECT "+AgentProjectsColumns+" FROM "+AgentProjectsTable+" WHERE agent_id = ?", agentID), ScanAgentProjects, func(row AgentProjectsRow) (string, error) {
 		return row.Path, nil
 	})
+	return orchd.OfPointer(path), err
 }
 
 // RenameAgent relabels an agent by its immutable id; names are intentionally non-unique. It answers whether the
@@ -563,16 +564,16 @@ type sessionRegistration struct {
 // recordPlexer records the plexer a registering session observed, and the version of it on this host. The
 // plexer and handle name a pane on one machine, so they are written only for a session placed here.
 func (s *Store) recordPlexer(ctx context.Context, input types.SessionAgentInput, now int64) error {
-	if input.PlexerID == nil || *input.PlexerID == "" {
+	if !input.PlexerID.Set || input.PlexerID.Value == "" {
 		return nil
 	}
-	if err := s.EnsurePlexer(ctx, *input.PlexerID, *input.PlexerID, nil); err != nil {
+	if err := s.EnsurePlexer(ctx, input.PlexerID.Value, input.PlexerID.Value, nil); err != nil {
 		return err
 	}
-	if input.PlexerVersion == nil || *input.PlexerVersion == "" {
+	if !input.PlexerVersion.Set || input.PlexerVersion.Value == "" {
 		return nil
 	}
-	return s.EnsureHostPlexer(ctx, input.Host.Id, *input.PlexerID, *input.PlexerVersion, now)
+	return s.EnsureHostPlexer(ctx, input.Host.Id, input.PlexerID.Value, input.PlexerVersion.Value, now)
 }
 
 // GetOrCreateSessionAgent registers a caller as an agent. Continuity comes from the harness's own session token
@@ -596,15 +597,15 @@ func (s *Store) GetOrCreateSessionAgent(ctx context.Context, input types.Session
 		var err error
 		token := input.SessionToken
 		var existingByToken *string
-		if token != nil {
-			existingByToken, err = liveAgentID(ctx, s.db, stmt(AgentsTable+".session_token = ?", *token))
+		if token.Set {
+			existingByToken, err = liveAgentID(ctx, s.db, stmt(AgentsTable+".session_token = ?", token.Value))
 			if err != nil {
 				return err
 			}
 		}
 		existing := existingByToken
 		if existing == nil {
-			if token == nil {
+			if !token.Set {
 				existing, err = liveProcessAgentID(ctx, s.db, process, statement{})
 			} else {
 				existing, err = liveProcessAgentID(ctx, s.db, process, stmt(AgentsTable+".harness_id = ? AND "+AgentsTable+".session_token IS NOT NULL", input.HarnessID))
@@ -615,8 +616,8 @@ func (s *Store) GetOrCreateSessionAgent(ctx context.Context, input types.Session
 		}
 		if existing != nil {
 			id := *existing
-			if token != nil && existingByToken == nil {
-				if _, err := s.db.Exec(ctx, stmt("UPDATE "+AgentsTable+" SET label = ?, session_token = ? WHERE id = ?", input.Label, *token, id)); err != nil {
+			if token.Set && existingByToken == nil {
+				if _, err := s.db.Exec(ctx, stmt("UPDATE "+AgentsTable+" SET label = ?, session_token = ? WHERE id = ?", input.Label, token.Value, id)); err != nil {
 					return err
 				}
 				repointed = true
@@ -651,8 +652,8 @@ func (s *Store) GetOrCreateSessionAgent(ctx context.Context, input types.Session
 
 		// An ended agent keeps the token it ran under; the session registering again under it is a new agent, so
 		// the ended one gives the token up.
-		if token != nil {
-			if _, err := s.db.Exec(ctx, stmt("UPDATE "+AgentsTable+" SET session_token = NULL WHERE session_token = ?", *token)); err != nil {
+		if token.Set {
+			if _, err := s.db.Exec(ctx, stmt("UPDATE "+AgentsTable+" SET session_token = NULL WHERE session_token = ?", token.Value)); err != nil {
 				return err
 			}
 		}
@@ -661,8 +662,8 @@ func (s *Store) GetOrCreateSessionAgent(ctx context.Context, input types.Session
 			return err
 		}
 		var parent *types.AgentRow
-		if input.SpawnedBy != nil && *input.SpawnedBy != "" {
-			parent, err = agentByIDIn(ctx, s.db, *input.SpawnedBy)
+		if input.SpawnedBy.Set && input.SpawnedBy.Value != "" {
+			parent, err = agentByIDIn(ctx, s.db, input.SpawnedBy.Value)
 			if err != nil {
 				return err
 			}
@@ -679,7 +680,7 @@ func (s *Store) GetOrCreateSessionAgent(ctx context.Context, input types.Session
 		}
 		row := AgentsRow{
 			ID: id, SpawnedBy: parentID, RootAgentID: root, HarnessID: input.HarnessID,
-			Name: input.HarnessID + "-" + id[:8], Label: &input.Label, Kind: string(kind), SessionToken: token, CreatedAt: now,
+			Name: input.HarnessID + "-" + id[:8], Label: &input.Label, Kind: string(kind), SessionToken: token.Pointer(), CreatedAt: now,
 		}
 		if err := insertAgentRow(ctx, s.db, row); err != nil {
 			return err

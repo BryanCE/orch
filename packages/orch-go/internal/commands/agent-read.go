@@ -16,7 +16,7 @@ import (
 // hostedReading is an agent reading and the linked host it came from: nil when the agent runs here.
 // Lookup is the reading's lookup, as JSON, for the caller to parse as the kind it asked for.
 type hostedReading struct {
-	Host    *string
+	Host    orchd.Optional[string]
 	Reading orchd.AgentReading
 	Lookup  json.RawMessage
 }
@@ -50,13 +50,13 @@ func ReadAgentThroughOrchd(ctx context.Context, services types.DaemonClient, key
 		return hostedReading{}, err
 	}
 	lookup := shape.Lookup
-	return hostedReading{Host: answer.Host, Reading: answer.Reading, Lookup: lookup}, nil
+	return hostedReading{Host: orchd.OfPointer(answer.Host), Reading: answer.Reading, Lookup: lookup}, nil
 }
 
 // HostLine is the line that opens output read from an agent on another host.
-func HostLine(host *string) string {
-	if host == nil {
+func HostLine(host orchd.Optional[string]) string {
+	if !host.Set {
 		return ""
 	}
-	return "from " + *host + ":\n"
+	return "from " + host.Value + ":\n"
 }

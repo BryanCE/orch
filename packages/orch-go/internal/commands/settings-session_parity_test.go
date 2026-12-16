@@ -1,6 +1,8 @@
 package commands_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
@@ -22,13 +24,13 @@ func TestSettingsSessionParity(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				global := settings.InMemorySettingsManager(reg, &text, types.SettingsFilePath("/tmp/orch/settings.json"))
+				global := settings.InMemorySettingsManager(reg, orchd.Some(text), types.SettingsFilePath("/tmp/orch/settings.json"))
 				var manager types.SettingsManager = global
 				switch kind {
 				case "global":
 				case "project":
 					project, err := settings.ProjectSettingsManager(reg, directory, global, func(file types.SettingsFilePath) settings.SettingsStorage {
-						return settings.InMemorySettingsStorage(nil, file)
+						return settings.InMemorySettingsStorage(orchd.Optional[string]{}, file)
 					})
 					if err != nil {
 						t.Fatalf("create project settings manager: %v", err)

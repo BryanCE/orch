@@ -27,9 +27,9 @@ type closeTarget struct {
 // closeAttempt describes how one target was ended, or why it could not be.
 type closeAttempt struct {
 	Failure         string `json:"failure,omitempty"`
-	Signalled       bool    `json:"signalled"`
-	ClosedByBackend bool    `json:"closedByBackend"`
-	AlreadyAbsent   bool    `json:"alreadyAbsent"`
+	Signalled       bool   `json:"signalled"`
+	ClosedByBackend bool   `json:"closedByBackend"`
+	AlreadyAbsent   bool   `json:"alreadyAbsent"`
 }
 
 // RecordedHere describes whether a recorded process runs here, elsewhere, or is absent.

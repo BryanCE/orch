@@ -70,29 +70,29 @@ func missingReason(config types.WorktreeConfig) string {
 // switchReplyPath reads the path that worktrunk's switch reply names. The path must be non-empty.
 func switchReplyPath(output string) (string, error) {
 	var reply struct {
-		Path *string `json:"path"`
+		Path orchd.Optional[string] `json:"path"`
 	}
 	if err := json.Unmarshal([]byte(output), &reply); err != nil {
 		return "", err
 	}
-	if reply.Path == nil || *reply.Path == "" {
+	if !reply.Path.Set || reply.Path.Value == "" {
 		return "", errors.New("worktrunk switch reply names no path")
 	}
-	return *reply.Path, nil
+	return reply.Path.Value, nil
 }
 
 // mergeReplyRebased reads whether worktrunk's merge reply says the branch was rebased first.
 func mergeReplyRebased(output string) (bool, error) {
 	var reply struct {
-		Rebased *bool `json:"rebased"`
+		Rebased orchd.Optional[bool] `json:"rebased"`
 	}
 	if err := json.Unmarshal([]byte(output), &reply); err != nil {
 		return false, err
 	}
-	if reply.Rebased == nil {
+	if !reply.Rebased.Set {
 		return false, errors.New("worktrunk merge reply names no rebased flag")
 	}
-	return *reply.Rebased, nil
+	return reply.Rebased.Value, nil
 }
 
 // worktrunkProvider is worktrunk: its own worktree paths, and its project hooks on create, merge and remove.

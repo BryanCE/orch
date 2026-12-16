@@ -25,16 +25,14 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/workerprompt"
 )
 
-func usageError(invocation cli.Invocation, reason *string) error {
+func usageError(invocation cli.Invocation, reason string) error {
 	return cli.UsageErrorFor(invocation.Command, invocation.Path, reason)
 }
 
-func reasonText(text string) *string { return &text }
-
 // councilCwd returns the directory a council is named from: `--dir`, or this one.
 func councilCwd(invocation cli.Invocation) (string, error) {
-	if dir := invocation.Flags.Value("--dir"); dir != nil {
-		return *dir, nil
+	if dir, given := invocation.Flags.Value("--dir"); given {
+		return dir, nil
 	}
 	return os.Getwd()
 }
@@ -122,11 +120,11 @@ func membersOf(flags spawn.SpawnFlags, name string, named []string, current type
 		return members{positional: append([]string{}, named...), modelFlags: flags.ModelFlags, harnessFlags: flags.HarnessFlags}, nil
 	}
 	if len(flags.ModelFlags) > 0 || len(flags.HarnessFlags) > 0 {
-		return members{}, cli.UsageErrorFor(flags.At.Command, flags.At.Path, reasonText("--model and --harness go with named members; name them, or drop the flag to convene the council.models lineup"))
+		return members{}, cli.UsageErrorFor(flags.At.Command, flags.At.Path, "--model and --harness go with named members; name them, or drop the flag to convene the council.models lineup")
 	}
 	lineup := council.CouncilLineup(name, current.Council.Models)
 	if len(lineup) == 0 {
-		return members{}, cli.UsageErrorFor(flags.At.Command, flags.At.Path, reasonText("no member to convene: the council.models setting is empty. Set it with orch settings council.models, or name the members"))
+		return members{}, cli.UsageErrorFor(flags.At.Command, flags.At.Path, "no member to convene: the council.models setting is empty. Set it with orch settings council.models, or name the members")
 	}
 	out := members{positional: make([]string, len(lineup)), modelFlags: make([]string, len(lineup)), harnessFlags: make([]string, len(lineup))}
 	for i, member := range lineup {
@@ -140,12 +138,12 @@ func membersOf(flags spawn.SpawnFlags, name string, named []string, current type
 func convene(ctx context.Context, reg *settings.Registry, services types.Services, invocation cli.Invocation) error {
 	client := commands.DaemonClientOf(services)
 	if len(invocation.Positional) == 0 {
-		return usageError(invocation, nil)
+		return usageError(invocation, "")
 	}
 	name, named := invocation.Positional[0], invocation.Positional[1:]
-	prompt := invocation.Flags.Value("--prompt")
-	if prompt == nil {
-		return usageError(invocation, reasonText("a council reviews a subject; say what it is with --prompt"))
+	prompt, given := invocation.Flags.Value("--prompt")
+	if !given {
+		return usageError(invocation, "a council reviews a subject; say what it is with --prompt")
 	}
 	// The lineup, its allowlist and the launch read the council's directory's project settings.
 	cwd, err := councilCwd(invocation)
@@ -174,7 +172,7 @@ func convene(ctx context.Context, reg *settings.Registry, services types.Service
 	if err != nil {
 		return err
 	}
-	subject, err := subjectOf(invocation, *prompt)
+	subject, err := subjectOf(invocation, prompt)
 	if err != nil {
 		return err
 	}
@@ -218,7 +216,7 @@ func convene(ctx context.Context, reg *settings.Registry, services types.Service
 
 func councilTextRequest(invocation cli.Invocation) (name, cwd, text string, err error) {
 	if len(invocation.Positional) < 2 {
-		return "", "", "", usageError(invocation, nil)
+		return "", "", "", usageError(invocation, "")
 	}
 	name = invocation.Positional[0]
 	cwd, err = councilCwd(invocation)
@@ -271,10 +269,10 @@ func scoreCell(review *orchd.CouncilReview) string {
 	if review == nil {
 		return "-"
 	}
-	if review.Score != nil {
-		return fmt.Sprint(*review.Score)
+	if review.Score.Set {
+		return fmt.Sprint(review.Score.Value)
 	}
-	if review.ScoredAt == nil {
+	if !review.ScoredAt.Set {
 		return "running"
 	}
 	return "?"
@@ -283,9 +281,9 @@ func scoreCell(review *orchd.CouncilReview) string {
 func reviewScores(reviews []orchd.CouncilReview) []council.ReviewScore {
 	scores := make([]council.ReviewScore, len(reviews))
 	for i, review := range reviews {
-		if review.Score != nil {
-			score := float64(*review.Score)
-			scores[i].Score = &score
+		if review.Score.Set {
+			score := float64(review.Score.Value)
+			scores[i].Score = orchd.Some(score)
 		}
 	}
 	return scores
@@ -304,8 +302,8 @@ func totalCost(reviews []orchd.CouncilReview) string {
 	var sum float64
 	hasCost := false
 	for _, review := range reviews {
-		if review.Cost != nil {
-			sum += *review.Cost
+		if review.Cost.Set {
+			sum += review.Cost.Value
 			hasCost = true
 		}
 	}
@@ -363,8 +361,8 @@ func RenderScores(scores orchd.CouncilScoresResult) (string, error) {
 		}
 		model := "-"
 		for _, review := range own {
-			if review.Model != nil {
-				model = *review.Model
+			if review.Model.Set {
+				model = review.Model.Value
 			}
 		}
 		row := []string{member, model}
@@ -395,8 +393,8 @@ func RenderScores(scores orchd.CouncilScoresResult) (string, error) {
 	caps = append(caps, 10)
 	lines := []string{title, text.RenderTable(headers, rows, caps)}
 	for _, review := range scores.Reviews {
-		if review.Problem != nil {
-			lines = append(lines, fmt.Sprintf("Round %d, %s: %s.", review.Round, review.Member, *review.Problem))
+		if review.Problem.Set {
+			lines = append(lines, fmt.Sprintf("Round %d, %s: %s.", review.Round, review.Member, review.Problem.Value))
 		}
 	}
 	return strings.Join(append(lines, stopped...), "\n"), nil
@@ -404,7 +402,7 @@ func RenderScores(scores orchd.CouncilScoresResult) (string, error) {
 
 func scoresCommand(ctx context.Context, services types.Services, invocation cli.Invocation) error {
 	if len(invocation.Positional) != 1 {
-		return usageError(invocation, nil)
+		return usageError(invocation, "")
 	}
 	cwd, err := councilCwd(invocation)
 	if err != nil {
@@ -432,7 +430,7 @@ func scoresCommand(ctx context.Context, services types.Services, invocation cli.
 
 func closeCommand(ctx context.Context, services types.Services, invocation cli.Invocation) error {
 	if len(invocation.Positional) != 1 {
-		return usageError(invocation, nil)
+		return usageError(invocation, "")
 	}
 	name := invocation.Positional[0]
 	cwd, err := councilCwd(invocation)

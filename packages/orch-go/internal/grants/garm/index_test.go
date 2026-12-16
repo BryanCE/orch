@@ -130,7 +130,7 @@ func TestSetSigningRejectsASignerWithoutItsKey(t *testing.T) {
 func TestRequestBuildsItsCall(t *testing.T) {
 	recorder := answers(t, `{"ok":{"request":{"id":"r1","action":{"kind":"command.run","params":{"cmd":"ls"}},"by":"agent-1","at":5},"new":true}}`)
 	by := "agent-1"
-	got, err := guardFor(recorder.Run).Request(context.Background(), types.GrantAction{Kind: types.GrantKindCommandRun, Params: map[string]string{"cmd": "ls"}}, &by, true)
+	got, err := guardFor(recorder.Run).Request(context.Background(), types.GrantAction{Kind: types.GrantKindCommandRun, Params: map[string]string{"cmd": "ls"}}, orchd.Some(by), true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -145,7 +145,7 @@ func TestGateRequestsWhenNotAdmitted(t *testing.T) {
 		`{"ok":{"granted":false}}`,
 		`{"ok":{"request":{"id":"r2","action":{"kind":"command.run","params":{"cmd":"ls"}},"by":null,"at":6},"new":true}}`,
 	)
-	verdict, err := guardFor(recorder.Run).Gate(context.Background(), types.GrantAction{Kind: types.GrantKindCommandRun, Params: map[string]string{"cmd": "ls"}}, nil)
+	verdict, err := guardFor(recorder.Run).Gate(context.Background(), types.GrantAction{Kind: types.GrantKindCommandRun, Params: map[string]string{"cmd": "ls"}}, orchd.Optional[string]{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -160,7 +160,7 @@ func TestGateRequestsWhenNotAdmitted(t *testing.T) {
 
 func TestGateGrantsWhenAdmitted(t *testing.T) {
 	recorder := answers(t, `{"ok":{"granted":true}}`)
-	verdict, err := guardFor(recorder.Run).Gate(context.Background(), types.GrantAction{Kind: types.GrantKindCommandRun}, nil)
+	verdict, err := guardFor(recorder.Run).Gate(context.Background(), types.GrantAction{Kind: types.GrantKindCommandRun}, orchd.Optional[string]{})
 	if err != nil || !verdict.Granted {
 		t.Fatalf("verdict = %#v, %v", verdict, err)
 	}

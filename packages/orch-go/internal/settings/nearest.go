@@ -4,6 +4,7 @@ package settings
 
 import (
 	"cmp"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"sort"
 	"strings"
 	"unicode/utf16"
@@ -122,12 +123,11 @@ func NearestKeys(needle string, candidates []string, limit int) []string {
 	return keys
 }
 
-// MisspelledKey returns the key needle misspells within maxEdits edits, or nil when every key is further.
-func MisspelledKey(needle string, candidates []string, maxEdits int) *string {
+// MisspelledKey returns the key needle misspells within maxEdits edits, or absent when every key is further.
+func MisspelledKey(needle string, candidates []string, maxEdits int) orchd.Optional[string] {
 	nearest := NearestKeys(needle, candidates, 1)
 	if len(nearest) == 0 || editDistance(needle, nearest[0]) > maxEdits {
-		return nil
+		return orchd.Optional[string]{}
 	}
-	key := nearest[0]
-	return &key
+	return orchd.Some(nearest[0])
 }

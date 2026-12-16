@@ -26,8 +26,8 @@ func TestCurrentCustomStatus(t *testing.T) {
 		snapshot types.PaneStatusSnapshot
 		want     string
 	}{
-		{name: "working task", snapshot: types.PaneStatusSnapshot{State: "working", Task: &task}, want: task},
-		{name: "working task truncates", snapshot: types.PaneStatusSnapshot{State: "working", Task: stringPointer(strings.Repeat("x", customStatusMax+5))}, want: strings.Repeat("x", customStatusMax-3) + "..."},
+		{name: "working task", snapshot: types.PaneStatusSnapshot{State: "working", Task: task}, want: task},
+		{name: "working task truncates", snapshot: types.PaneStatusSnapshot{State: "working", Task: strings.Repeat("x", customStatusMax+5)}, want: strings.Repeat("x", customStatusMax-3) + "..."},
 		{name: "done cost", snapshot: types.PaneStatusSnapshot{State: "done", Cost: 1.5}, want: "$1.50"},
 		{name: "idle cost", snapshot: types.PaneStatusSnapshot{State: "idle", Cost: 2}, want: "$2.00"},
 		{name: "no status", snapshot: types.PaneStatusSnapshot{State: "blocked", Cost: 3}, want: ""},
@@ -51,5 +51,3 @@ func TestFindHerdrPane(t *testing.T) {
 		t.Fatalf("findHerdrPane() = %v, want nil", got)
 	}
 }
-
-func stringPointer(value string) *string { return &value }

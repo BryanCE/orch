@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -18,16 +19,16 @@ type projectSettingsFile = types.SettingsFile
 
 // ManagedProjectSettings reads the project file through its manager and merges it over its global file's settings.
 func ManagedProjectSettings(reg *Registry, manager types.SettingsManager, scope types.ProjectSettingsScope) (types.ProjectSettings, error) {
-	return ProjectSettings(reg, scope.Directory, scope.Global, func(string) (*string, error) {
+	return ProjectSettings(reg, scope.Directory, scope.Global, func(string) (orchd.Optional[string], error) {
 		return manager.Text()
 	})
 }
 
-// projectFilePath returns the project's settings file, or nil when that path is the global file itself.
-func projectFilePath(directory string, global types.SettingsManager) (*string, error) {
+// projectFilePath returns the project's settings file, or absent when that path is the global file itself.
+func projectFilePath(directory string, global types.SettingsManager) (orchd.Optional[string], error) {
 	settings, err := global.Current()
 	if err != nil {
-		return nil, err
+		return orchd.Optional[string]{}, err
 	}
 	projectPath := filepath.FromSlash(settings.Project.File)
 	if !filepath.IsAbs(projectPath) {
@@ -35,16 +36,16 @@ func projectFilePath(directory string, global types.SettingsManager) (*string, e
 	}
 	file, err := filepath.Abs(projectPath)
 	if err != nil {
-		return nil, err
+		return orchd.Optional[string]{}, err
 	}
 	globalFile, err := filepath.Abs(string(global.File()))
 	if err != nil {
-		return nil, err
+		return orchd.Optional[string]{}, err
 	}
 	if file == globalFile {
-		return nil, nil
+		return orchd.Optional[string]{}, nil
 	}
-	return &file, nil
+	return orchd.Some(file), nil
 }
 
 // globalOnlyKeysIn finds the global-only keys a raw project root holds, as dotted paths.
@@ -133,11 +134,11 @@ func GlobalOnlySettings(global types.SettingsManager) (types.ProjectSettings, er
 	if err != nil {
 		return types.ProjectSettings{}, err
 	}
-	return types.ProjectSettings{File: nil, State: types.ProjectSettingsState{Kind: "none"}, Settings: current}, nil
+	return types.ProjectSettings{State: types.ProjectSettingsState{Kind: "none"}, Settings: current}, nil
 }
 
 // ProjectSettingsFor reads a project's file now, without a cache, and merges it over the global file's settings.
-func ProjectSettings(reg *Registry, directory string, global types.SettingsManager, read func(file string) (*string, error)) (types.ProjectSettings, error) {
+func ProjectSettings(reg *Registry, directory string, global types.SettingsManager, read func(file string) (orchd.Optional[string], error)) (types.ProjectSettings, error) {
 	base, err := global.Current()
 	if err != nil {
 		return types.ProjectSettings{}, err
@@ -146,26 +147,26 @@ func ProjectSettings(reg *Registry, directory string, global types.SettingsManag
 	if err != nil {
 		return types.ProjectSettings{}, err
 	}
-	if file == nil {
+	if !file.Set {
 		return GlobalOnlySettings(global)
 	}
-	held, readErr := read(*file)
+	held, readErr := read(file.Value)
 	if readErr != nil {
-		message := *file + ": " + readErr.Error()
-		return types.ProjectSettings{File: file, State: types.ProjectSettingsState{Kind: "invalid", Message: &message}, Settings: base}, nil
+		message := file.Value + ": " + readErr.Error()
+		return types.ProjectSettings{File: file, State: types.ProjectSettingsState{Kind: "invalid", Message: orchd.Some(message)}, Settings: base}, nil
 	}
-	if held == nil {
+	if !held.Set {
 		return types.ProjectSettings{File: file, State: types.ProjectSettingsState{Kind: "none"}, Settings: base}, nil
 	}
-	values, parseErr := ParseProjectSettingsText(reg, *held, *file, string(global.File()))
+	values, parseErr := ParseProjectSettingsText(reg, held.Value, file.Value, string(global.File()))
 	if parseErr != nil {
 		message := parseErr.Error()
-		return types.ProjectSettings{File: file, State: types.ProjectSettingsState{Kind: "invalid", Message: &message}, Settings: base}, nil
+		return types.ProjectSettings{File: file, State: types.ProjectSettingsState{Kind: "invalid", Message: orchd.Some(message)}, Settings: base}, nil
 	}
-	merged, mergeErr := MergeProjectSettings(*file, base, values)
+	merged, mergeErr := MergeProjectSettings(file.Value, base, values)
 	if mergeErr != nil {
 		message := mergeErr.Error()
-		return types.ProjectSettings{File: file, State: types.ProjectSettingsState{Kind: "invalid", Message: &message}, Settings: base}, nil
+		return types.ProjectSettings{File: file, State: types.ProjectSettingsState{Kind: "invalid", Message: orchd.Some(message)}, Settings: base}, nil
 	}
 	valueMap := map[string]json.RawMessage{}
 	stored, err := storedValue(values)
@@ -181,10 +182,10 @@ func ProjectSettings(reg *Registry, directory string, global types.SettingsManag
 // ValidProjectSettings returns the merged settings, or the invalid file's message as an error.
 func ValidProjectSettings(project types.ProjectSettings) (types.OrchSettings, error) {
 	if project.State.Kind == "invalid" {
-		if project.State.Message == nil {
+		if !project.State.Message.Set {
 			return types.OrchSettings{}, errors.New("")
 		}
-		return types.OrchSettings{}, errors.New(*project.State.Message)
+		return types.OrchSettings{}, errors.New(project.State.Message.Value)
 	}
 	return project.Settings, nil
 }

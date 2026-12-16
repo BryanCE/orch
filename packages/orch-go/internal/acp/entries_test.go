@@ -159,9 +159,9 @@ func TestOutcomeOf(t *testing.T) {
 			t.Errorf("OutcomeOf(%q) state = %q, want %q", c.stop, outcome.State, c.state)
 		}
 		switch {
-		case c.err == "" && outcome.Error != nil:
-			t.Errorf("OutcomeOf(%q) error = %q, want none", c.stop, *outcome.Error)
-		case c.err != "" && (outcome.Error == nil || *outcome.Error != c.err):
+		case c.err == "" && outcome.Error.Set:
+			t.Errorf("OutcomeOf(%q) error = %q, want none", c.stop, outcome.Error.Value)
+		case c.err != "" && (!outcome.Error.Set || outcome.Error.Value != c.err):
 			t.Errorf("OutcomeOf(%q) error = %v, want %q", c.stop, outcome.Error, c.err)
 		}
 	}

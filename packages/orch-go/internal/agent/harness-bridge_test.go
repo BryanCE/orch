@@ -66,14 +66,14 @@ func TestCompactionSettingsReadsPointForHarnessAndModel(t *testing.T) {
 	var tuned orchd.TunedSettings
 	tuned.Workers.CompactAtTokens = map[string]map[string]int64{"pi": {"p/m": 1000}}
 	settings := compactionSettings{settings: bridgeSettings{tuned: tuned}}
-	if got := settings.CompactAtTokens("pi", "p/m"); got == nil || *got != 1000 {
+	if got := settings.CompactAtTokens("pi", "p/m"); !got.Set || got.Value != 1000 {
 		t.Fatalf("point = %v", got)
 	}
-	if got := settings.CompactAtTokens("pi", "p/other"); got != nil {
-		t.Fatalf("a model with no entry kept a point: %v", *got)
+	if got := settings.CompactAtTokens("pi", "p/other"); got.Set {
+		t.Fatalf("a model with no entry kept a point: %v", got.Value)
 	}
-	if got := settings.CompactAtTokens("omp", "p/m"); got != nil {
-		t.Fatalf("a harness with no entry kept a point: %v", *got)
+	if got := settings.CompactAtTokens("omp", "p/m"); got.Set {
+		t.Fatalf("a harness with no entry kept a point: %v", got.Value)
 	}
 }
 
@@ -87,7 +87,7 @@ func TestCompactionHarnessRegistersTurnEndAndCompacts(t *testing.T) {
 		t.Fatal("no turn_end handler")
 	}
 	tokens := 150.0
-	ctx := &bridgeContext{model: &types.HarnessResolvedModel{Provider: "p", ID: "m"}, usage: &types.HarnessContextUsage{Tokens: &tokens}}
+	ctx := &bridgeContext{model: &types.HarnessResolvedModel{Provider: "p", ID: "m"}, usage: &types.HarnessContextUsage{Tokens: orchd.Some(tokens)}}
 	handler(json.RawMessage("{}"), ctx)
 	if len(ctx.compacts) != 1 {
 		t.Fatalf("compacts = %d", len(ctx.compacts))
@@ -103,7 +103,7 @@ func TestCompactionHarnessRegistersTurnEndAndCompacts(t *testing.T) {
 	}
 	ctx.compacts[1].OnError(os.ErrClosed)
 	low := 10.0
-	ctx.usage = &types.HarnessContextUsage{Tokens: &low}
+	ctx.usage = &types.HarnessContextUsage{Tokens: orchd.Some(low)}
 	handler(json.RawMessage("{}"), ctx)
 	if len(ctx.compacts) != 2 {
 		t.Fatal("usage under the point compacted")
@@ -112,15 +112,15 @@ func TestCompactionHarnessRegistersTurnEndAndCompacts(t *testing.T) {
 
 func TestCompactionContextReportsModelAndTokens(t *testing.T) {
 	empty := compactionContext{ctx: &bridgeContext{}}
-	if empty.Model() != nil || empty.Tokens() != nil || !empty.Compact() {
+	if empty.Model() != nil || empty.Tokens().Set || !empty.Compact() {
 		t.Fatal("a context with no model or usage reported one")
 	}
 	tokens := 7.0
-	full := compactionContext{ctx: &bridgeContext{model: &types.HarnessResolvedModel{Provider: "p", ID: "m"}, usage: &types.HarnessContextUsage{Tokens: &tokens}}}
+	full := compactionContext{ctx: &bridgeContext{model: &types.HarnessResolvedModel{Provider: "p", ID: "m"}, usage: &types.HarnessContextUsage{Tokens: orchd.Some(tokens)}}}
 	if model := full.Model(); model == nil || model.Provider != "p" || model.ID != "m" {
 		t.Fatalf("model = %#v", model)
 	}
-	if got := full.Tokens(); got == nil || *got != 7 {
+	if got := full.Tokens(); !got.Set || got.Value != 7 {
 		t.Fatalf("tokens = %v", got)
 	}
 }

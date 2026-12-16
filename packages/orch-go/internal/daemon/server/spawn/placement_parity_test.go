@@ -6,6 +6,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/headless"
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 )
 
@@ -18,7 +19,7 @@ func TestPlacementDirectParity(t *testing.T) {
 			switch call.Fn {
 			case "findGroupInSpace":
 				target := parity.Arg[string](t, call, 0)
-				got, err := FindGroupInSpace(ctx, backend, nil, target)
+				got, err := FindGroupInSpace(ctx, backend, orchd.Optional[string]{}, target)
 				parity.SameResult(t, call, got, err)
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)

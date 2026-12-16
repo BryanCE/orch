@@ -51,8 +51,8 @@ func (s *Store) MergeAgentStatus(ctx context.Context, agentID string, previous *
 	if previous != nil {
 		state = previous.State
 	}
-	if patch.State != nil {
-		state = string(*patch.State)
+	if patch.State != "" {
+		state = string(patch.State)
 	}
 	var old *orchd.AgentStatusRow
 	if previous != nil {

@@ -10,7 +10,7 @@ import (
 
 // CommandSpec returns the top-level spec a command word names, by name or alias, or nil.
 func CommandSpec(word string) *orchd.CommandSpec {
-	return cli.FindByNameOrAlias(orchd.CLI().Commands, word, func(spec orchd.CommandSpec) string { return spec.Name }, func(spec orchd.CommandSpec) *[]string { return spec.Aliases })
+	return cli.FindByNameOrAlias(orchd.CLI().Commands, word, func(spec orchd.CommandSpec) string { return spec.Name }, func(spec orchd.CommandSpec) []string { return spec.Aliases })
 }
 
 // ParseCommand parses a command's own argv against its spec. The one parse every `cmd*` does first.
@@ -47,7 +47,7 @@ func ParseCommandJson(name string, args []string) (cli.Invocation, bool, error) 
 // FirstPositional is the first positional, else the invocation's usage error.
 func FirstPositional(invocation cli.Invocation) (string, error) {
 	if len(invocation.Positional) == 0 || invocation.Positional[0] == "" {
-		return "", cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
+		return "", cli.UsageErrorFor(invocation.Command, invocation.Path, "")
 	}
 	return invocation.Positional[0], nil
 }
@@ -56,7 +56,7 @@ func FirstPositional(invocation cli.Invocation) (string, error) {
 func TwoWords(invocation cli.Invocation) (string, string, error) {
 	positional := invocation.Positional
 	if len(positional) < 2 || positional[0] == "" || positional[1] == "" {
-		return "", "", cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
+		return "", "", cli.UsageErrorFor(invocation.Command, invocation.Path, "")
 	}
 	return positional[0], positional[1], nil
 }

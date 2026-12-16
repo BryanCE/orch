@@ -12,8 +12,8 @@ import (
 // recordedContext is the part of a request context the script records; its screens hold only functions, which
 // do not serialize.
 type recordedContext struct {
-	Transport string        `json:"transport"`
-	Peer      *orchd.HostId `json:"peer"`
+	Transport string                       `json:"transport"`
+	Peer      orchd.Optional[orchd.HostId] `json:"peer"`
 }
 
 func TestRefuseChainedParity(t *testing.T) {

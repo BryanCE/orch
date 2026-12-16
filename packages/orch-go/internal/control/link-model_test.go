@@ -33,7 +33,7 @@ func TestLinkModelParity(t *testing.T) {
 		model := parity.Arg[string](t, call, 1)
 		id := delivery.Id
 		events := linkModelEvents{applied: make(chan string, 1), outcome: make(chan types.ControlOutcome), err: make(chan error, 1)}
-		ApplyLinkModel(context.Background(), delivery, model, func(_ context.Context, bare string, thinking *types.ThinkingLevel) (AppliedModel, error) {
+		ApplyLinkModel(context.Background(), delivery, model, func(_ context.Context, bare string, thinking orchd.Optional[types.ThinkingLevel]) (AppliedModel, error) {
 			if model == "provider/model:bogus" {
 				return AppliedModel{}, errors.New("model rejected")
 			}
@@ -43,12 +43,12 @@ func TestLinkModelParity(t *testing.T) {
 		if outcome.ID != id || outcome.Command != "model" {
 			t.Errorf("unexpected outcome: %+v", outcome)
 		}
-		if outcome.Error == nil {
+		if outcome.Error == "" {
 			if applied := <-events.applied; applied != id {
 				t.Errorf("applied id %q, want %q", applied, id)
 			}
-		} else if got := <-events.err; got.Error() != *outcome.Error {
-			t.Errorf("error event %q differs from outcome %q", got, *outcome.Error)
+		} else if got := <-events.err; got.Error() != outcome.Error {
+			t.Errorf("error event %q differs from outcome %q", got, outcome.Error)
 		}
 		parity.Same(t, call, json.RawMessage("null"))
 	}

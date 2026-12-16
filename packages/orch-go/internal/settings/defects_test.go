@@ -1,6 +1,7 @@
 package settings
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"os"
 	"path/filepath"
 	"strings"
@@ -9,9 +10,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-func defectText(text string) *string { return &text }
-
-func mustDefects(t *testing.T, text *string) []types.SettingsDefect {
+func mustDefects(t *testing.T, text orchd.Optional[string]) []types.SettingsDefect {
 	t.Helper()
 	defects, err := SettingsDefectsIn(testRegistry(t), text)
 	if err != nil {
@@ -21,29 +20,29 @@ func mustDefects(t *testing.T, text *string) []types.SettingsDefect {
 }
 
 func TestSettingsDefectsInNoFileHasNoDefects(t *testing.T) {
-	if defects := mustDefects(t, nil); len(defects) != 0 {
+	if defects := mustDefects(t, orchd.Optional[string]{}); len(defects) != 0 {
 		t.Fatalf("defects = %+v", defects)
 	}
 }
 
 func TestSettingsDefectsInNamesBrokenJSON(t *testing.T) {
-	defects := mustDefects(t, defectText("{not json"))
+	defects := mustDefects(t, orchd.Some("{not json"))
 	if len(defects) != 1 {
 		t.Fatalf("defects = %+v", defects)
 	}
 	if defects[0].Path != "" || defects[0].Value != nil || !strings.HasPrefix(defects[0].Problem, "not valid JSON: ") {
 		t.Fatalf("defect = %+v", defects[0])
 	}
-	if empty := mustDefects(t, defectText("")); len(empty) != 1 {
+	if empty := mustDefects(t, orchd.Some("")); len(empty) != 1 {
 		t.Fatalf("an empty file is not JSON, defects = %+v", empty)
 	}
 }
 
 func TestSettingsDefectsInAcceptsAnEmptyObject(t *testing.T) {
-	if defects := mustDefects(t, defectText(`{"schemaVersion":1,"runtime":"node"}`)); len(defects) != 0 {
+	if defects := mustDefects(t, orchd.Some(`{"schemaVersion":1,"runtime":"node"}`)); len(defects) != 0 {
 		t.Fatalf("defects = %+v", defects)
 	}
-	if defects := mustDefects(t, defectText("{}")); len(defects) != 2 {
+	if defects := mustDefects(t, orchd.Some("{}")); len(defects) != 2 {
 		t.Fatalf("an empty object lacks the two required keys, defects = %+v", defects)
 	}
 }

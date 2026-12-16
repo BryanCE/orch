@@ -31,9 +31,9 @@ type HeldCapacity struct {
 // CapacitySettings contains fleet limits and optional display names for spaces.
 type CapacitySettings struct {
 	Fleet struct {
-		MaxAgentsPerPack  float64            `json:"max_agents_per_pack"`
-		MaxAgentsPerSpace map[string]float64 `json:"max_agents_per_space"`
-		MaxAgentsTotal    *float64           `json:"max_agents_total"`
+		MaxAgentsPerPack  float64                 `json:"max_agents_per_pack"`
+		MaxAgentsPerSpace map[string]float64      `json:"max_agents_per_space"`
+		MaxAgentsTotal    orchd.Optional[float64] `json:"max_agents_total"`
 	} `json:"fleet"`
 	Spaces map[string]string `json:"spaces"`
 }
@@ -47,21 +47,21 @@ type CapacityScope struct {
 // OptionalString preserves the difference between an absent field and an explicit null.
 type OptionalString struct {
 	Present bool
-	Value   *string
+	Value   orchd.Optional[string]
 }
 
 // UnmarshalJSON decodes a string field while retaining explicit null.
 func (value *OptionalString) UnmarshalJSON(data []byte) error {
 	value.Present = true
 	if string(data) == "null" {
-		value.Value = nil
+		value.Value = orchd.Optional[string]{}
 		return nil
 	}
 	var text string
 	if err := json.Unmarshal(data, &text); err != nil {
 		return err
 	}
-	value.Value = &text
+	value.Value = orchd.Some(text)
 	return nil
 }
 
@@ -148,13 +148,13 @@ func FleetCapacityOf(views map[string]orchd.AgentView, presence map[string]*orch
 	spaceIDs := slices.Sorted(maps.Keys(counts))
 	spaces := make([]CapacitySpace, 0, len(spaceIDs))
 	for _, id := range spaceIDs {
-		name := shared.SpaceName(&id, settings.Spaces)
+		name := shared.SpaceName(orchd.Some(id), settings.Spaces)
 		cap := settings.Fleet.MaxAgentsPerSpace[id]
 		capPtr := &cap
 		if _, ok := settings.Fleet.MaxAgentsPerSpace[id]; !ok {
 			capPtr = nil
 		}
-		spaces = append(spaces, CapacitySpace{Name: *name, Used: counts[id], Cap: capPtr})
+		spaces = append(spaces, CapacitySpace{Name: name.Value, Used: counts[id], Cap: capPtr})
 	}
 	var onHost float64
 	for _, view := range live {
@@ -162,16 +162,16 @@ func FleetCapacityOf(views map[string]orchd.AgentView, presence map[string]*orch
 			onHost++
 		}
 	}
-	return HeldCapacity{Packs: packs, Spaces: spaces, Total: CapacityTotal{Host: host.Name, Used: onHost, Cap: settings.Fleet.MaxAgentsTotal}, MembersBySpace: members}
+	return HeldCapacity{Packs: packs, Spaces: spaces, Total: CapacityTotal{Host: host.Name, Used: onHost, Cap: settings.Fleet.MaxAgentsTotal.Pointer()}, MembersBySpace: members}
 }
 
 // ScopeCapacity applies a root or space filter to packs, retaining fleet-wide spaces and total.
 func ScopeCapacity(held HeldCapacity, scope CapacityScope) FleetCapacity {
 	packs := held.Packs
-	if scope.PackRootID.Present && scope.PackRootID.Value != nil {
+	if scope.PackRootID.Present && scope.PackRootID.Value.Set {
 		packs = make([]CapacityPack, 0, 1)
 		for _, pack := range held.Packs {
-			if pack.Root.Id == *scope.PackRootID.Value {
+			if pack.Root.Id == scope.PackRootID.Value.Value {
 				packs = append(packs, pack)
 			}
 		}
@@ -179,8 +179,8 @@ func ScopeCapacity(held HeldCapacity, scope CapacityScope) FleetCapacity {
 		packs = make([]CapacityPack, 0, len(held.Packs))
 		for _, pack := range held.Packs {
 			key := "null"
-			if scope.PackSpace.Value != nil {
-				key = *scope.PackSpace.Value
+			if scope.PackSpace.Value.Set {
+				key = scope.PackSpace.Value.Value
 			}
 			if used := held.MembersBySpace[pack.Root.Id][key]; used != 0 {
 				pack.Used = used
@@ -197,16 +197,16 @@ func ComputeFleetCapacity(views map[string]orchd.AgentView, presence map[string]
 }
 
 // FormatCapacityLine renders the compact capacity summary used by command output.
-func FormatCapacityLine(capacity FleetCapacity, selfID *string) string {
+func FormatCapacityLine(capacity FleetCapacity, selfID orchd.Optional[string]) string {
 	packs := make([]CapacityPack, 0, len(capacity.Packs))
 	for _, pack := range capacity.Packs {
-		if (selfID != nil && pack.Root.Id == *selfID) || pack.Used > 1 {
+		if selfID == orchd.Some(pack.Root.Id) || pack.Used > 1 {
 			packs = append(packs, pack)
 		}
 	}
 	sort.Slice(packs, func(i, j int) bool {
-		aSelf := selfID != nil && packs[i].Root.Id == *selfID
-		bSelf := selfID != nil && packs[j].Root.Id == *selfID
+		aSelf := selfID == orchd.Some(packs[i].Root.Id)
+		bSelf := selfID == orchd.Some(packs[j].Root.Id)
 		if aSelf != bSelf {
 			return aSelf
 		}
@@ -215,7 +215,7 @@ func FormatCapacityLine(capacity FleetCapacity, selfID *string) string {
 	lines := make([]string, 0, len(packs)+len(capacity.Spaces)+1)
 	for _, pack := range packs {
 		name := pack.Root.Name
-		if selfID != nil && pack.Root.Id == *selfID {
+		if selfID == orchd.Some(pack.Root.Id) {
 			name = "you"
 		}
 		lines = append(lines, formatCapacityNumber("pack "+name, pack.Used, &pack.Cap))

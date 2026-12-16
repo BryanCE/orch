@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -33,14 +34,14 @@ func TestGrantRowsParity(t *testing.T) {
 	if err := written.ChooseGrantLayer(ctx, types.GrantLayerOrch, 10); err != nil {
 		t.Fatal(err)
 	}
-	request, err := written.RecordGrantRequest(ctx, action, nil, 11)
+	request, err := written.RecordGrantRequest(ctx, action, orchd.Optional[string]{}, 11)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := written.DecideGrantRequest(ctx, request.Id, "approve", 12, int64Ptr(50)); err != nil {
 		t.Fatal(err)
 	}
-	if err := written.SpendGrant(ctx, request.Id, nil, 21); err != nil {
+	if err := written.SpendGrant(ctx, request.Id, orchd.Optional[string]{}, 21); err != nil {
 		t.Fatal(err)
 	}
 	if err := written.Close(); err != nil {

@@ -2,6 +2,7 @@ package types
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"time"
 )
 
@@ -56,9 +57,9 @@ type SettingsManager interface {
 	CurrentOrNull() (*OrchSettings, error)
 	Effective() TunedSettings
 	Timeouts() (OrchSettingsTimeouts, error)
-	Text() (*string, error)
+	Text() (orchd.Optional[string], error)
 	Reload() (*OrchSettings, error)
-	Update(ctx context.Context, mutate func(current *string) (string, error)) error
+	Update(ctx context.Context, mutate func(current orchd.Optional[string]) (string, error)) error
 }
 
 // Services is everything a process is composed from.
@@ -75,7 +76,7 @@ type Services struct {
 type GlobalSettingsManager interface {
 	File() SettingsFilePath
 	Scope() SettingsScope
-	Update(ctx context.Context, mutate func(current *string) (string, error)) error
+	Update(ctx context.Context, mutate func(current orchd.Optional[string]) (string, error)) error
 	Current() (GlobalSettings, error)
 	CurrentOrNull() (*GlobalSettings, error)
 	Effective() TunedSettings
@@ -104,7 +105,7 @@ type SettingsChange struct {
 type SettingsHandler interface {
 	// ForProject is the held settings of directory's project file over the global file. Nil: the
 	// global file alone, every key, for a read that serves no one project.
-	ForProject(directory *string) (ProjectSettings, error)
+	ForProject(directory orchd.Optional[string]) (ProjectSettings, error)
 	// EditGlobal is the global file's manager, for an edit of the file itself: its text as it
 	// stands, and a write. A read of a setting goes through ForProject.
 	EditGlobal() SettingsManager
@@ -134,15 +135,15 @@ type DaemonServices struct {
 	SettingsHandler SettingsHandler       `json:"-"`
 	// SettingsFor is the handler's ForProject: the project file of directory over the global file,
 	// as held. Nil: the global file alone.
-	SettingsFor func(directory *string) (ProjectSettings, error) `json:"-"`
-	Models      ModelCatalogue                                   `json:"-"`
+	SettingsFor func(directory orchd.Optional[string]) (ProjectSettings, error) `json:"-"`
+	Models      ModelCatalogue                                                  `json:"-"`
 	// Now is the one clock of the process, as the root built it.
 	Now func() time.Time `json:"-"`
 }
 
 // GlobalSettings is every key of the global file alone: for an orchd read that serves no one project.
 func (services DaemonServices) GlobalSettings() (OrchSettings, error) {
-	project, err := services.SettingsFor(nil)
+	project, err := services.SettingsFor(orchd.Optional[string]{})
 	return project.Settings, err
 }
 

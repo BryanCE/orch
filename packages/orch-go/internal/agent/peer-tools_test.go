@@ -45,7 +45,7 @@ func (fake peerToolsDaemonFake) Ask(_ context.Context, method types.RpcMethod, _
 }
 
 func TestRegisterPeerTools(t *testing.T) {
-	view, err := json.Marshal(orchd.PeerView{Peers: &[]orchd.PeerViewPeer{}, Spaces: map[string]*string{}, Drive: map[string]orchd.DriveState{}, Visible: []string{}})
+	view, err := json.Marshal(orchd.PeerView{Peers: []orchd.PeerViewPeer{}, Spaces: map[string]*string{}, Drive: map[string]orchd.DriveState{}, Visible: []string{}})
 	if err != nil {
 		t.Fatal(err)
 	}

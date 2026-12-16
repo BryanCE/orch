@@ -5,6 +5,7 @@ import (
 	"sort"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -16,7 +17,7 @@ func TestAgentToolsParity(t *testing.T) {
 		t.Fatal(err)
 	}
 	settingsText := `{"schemaVersion":1,"runtime":"bun","enabled":{"adapters":["pi"],"backends":[]},"defaults":{"adapter":"pi"},"fleet":{"worker_peer_tools":false}}`
-	settingsManager := settings.InMemorySettingsManager(reg, &settingsText, types.SettingsFilePath("/work/project/settings.json"))
+	settingsManager := settings.InMemorySettingsManager(reg, orchd.Some(settingsText), types.SettingsFilePath("/work/project/settings.json"))
 	for _, call := range parity.Calls(t, "scripts/parity/agent/tools.ts") {
 		harness := newAgentToolsHarness()
 		identity := types.HarnessIdentity{AgentID: "pi", SettleEvent: "agent_settled"}

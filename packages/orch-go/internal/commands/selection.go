@@ -14,10 +14,10 @@ import (
 // AgentFlags returns the harness, plexer, model, and thinking named by parsed flags.
 func AgentFlags(flags cli.ParsedFlags) types.AgentFlags {
 	return types.AgentFlags{
-		AdapterFlag:  flags.Value("--harness"),
-		BackendFlag:  flags.Value("--plexer"),
-		ModelFlag:    flags.Value("--model"),
-		ThinkingFlag: flags.Value("--thinking"),
+		AdapterFlag:  orchd.Maybe(flags.Value("--harness")),
+		BackendFlag:  orchd.Maybe(flags.Value("--plexer")),
+		ModelFlag:    orchd.Maybe(flags.Value("--model")),
+		ThinkingFlag: orchd.Maybe(flags.Value("--thinking")),
 	}
 }
 
@@ -37,8 +37,8 @@ func AdapterIdOrDie(id string) (types.AdapterId, error) {
 // PickAdapter selects and validates the harness for a command.
 func PickAdapter(flags types.AgentFlags, settings types.OrchSettings) (types.AdapterId, error) {
 	selected := ""
-	if flags.AdapterFlag != nil {
-		selected = *flags.AdapterFlag
+	if flags.AdapterFlag.Set {
+		selected = flags.AdapterFlag.Value
 	} else if settings.Defaults.Adapter != nil {
 		selected = string(*settings.Defaults.Adapter)
 	}
@@ -49,16 +49,16 @@ func PickAdapter(flags types.AgentFlags, settings types.OrchSettings) (types.Ada
 }
 
 // AgentAdapter returns the recorded harness for a running agent, refusing a different selection.
-func AgentAdapter(flags types.AgentFlags, settings types.OrchSettings, recorded *string) (types.AdapterId, error) {
-	if recorded == nil || *recorded == "" {
+func AgentAdapter(flags types.AgentFlags, settings types.OrchSettings, recorded orchd.Optional[string]) (types.AdapterId, error) {
+	if recorded.Value == "" {
 		return PickAdapter(flags, settings)
 	}
-	adapter, err := AdapterIdOrDie(*recorded)
+	adapter, err := AdapterIdOrDie(recorded.Value)
 	if err != nil {
 		return "", err
 	}
-	if flags.AdapterFlag != nil && *flags.AdapterFlag != string(adapter) {
-		return "", refusal.Die(fmt.Sprintf("this agent runs %s; --harness %s cannot change it", adapter, *flags.AdapterFlag))
+	if flags.AdapterFlag.Set && flags.AdapterFlag.Value != string(adapter) {
+		return "", refusal.Die(fmt.Sprintf("this agent runs %s; --harness %s cannot change it", adapter, flags.AdapterFlag.Value))
 	}
 	return adapter, nil
 }

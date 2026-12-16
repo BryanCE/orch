@@ -57,7 +57,7 @@ func offerSkills(
 	ctx context.Context,
 	reg *settings.Registry,
 	services types.Services,
-	forced *bool,
+	forced orchd.Optional[bool],
 	interactive bool,
 	ask func(roots setup.SkillRoots, recorded bool) (bool, error),
 ) error {
@@ -73,8 +73,8 @@ func offerSkills(
 	roots := setup.SkillRoots{Store: current.Skills.Store, Link: current.Skills.Link}
 	var install bool
 	switch {
-	case forced != nil:
-		install = *forced
+	case forced.Set:
+		install = forced.Value
 	case interactive:
 		install, err = ask(roots, current.Skills.Install)
 		if err != nil {
@@ -116,10 +116,10 @@ func offerReapMalformedRecords(
 			break
 		}
 	}
-	if malformed == nil || malformed.IgnoredRecords == nil || len(*malformed.IgnoredRecords) == 0 {
+	if malformed == nil || len(malformed.IgnoredRecords) == 0 {
 		return nil, nil
 	}
-	records := *malformed.IgnoredRecords
+	records := malformed.IgnoredRecords
 	lines := make([]string, len(records))
 	for i, record := range records {
 		lines[i] = fmt.Sprintf("  - %s: %s", record.Path, record.Reason)
@@ -138,7 +138,7 @@ func offerReapMalformedRecords(
 		return nil, nil
 	}
 	project := util.ProjectRoot(os.Getenv, workingDirectory())
-	after, err := commands.AskDoctor(ctx, commands.DaemonClientOf(services), wire.DoctorParams{Fix: true, Only: &[]string{malformed.Id}, Project: project})
+	after, err := commands.AskDoctor(ctx, commands.DaemonClientOf(services), wire.DoctorParams{Fix: true, Only: []string{malformed.Id}, Project: project})
 	if err != nil {
 		return nil, err
 	}
@@ -197,8 +197,8 @@ func initializeSetup(ctx context.Context, reg *settings.Registry, options compos
 	if err != nil {
 		return err
 	}
-	if reaped != nil && *reaped != "" {
-		commands.Print("  previous settings.json was unreadable (older schema or invalid values) - moved aside to " + *reaped + ", re-recording from scratch\n")
+	if reaped.Value != "" {
+		commands.Print("  previous settings.json was unreadable (older schema or invalid values) - moved aside to " + reaped.Value + ", re-recording from scratch\n")
 	}
 	return nil
 }
@@ -225,11 +225,11 @@ func installPrerequisites(ctx context.Context, reg *settings.Registry, services 
 	}
 	var bins []string
 	switch {
-	case options.Install != nil && *options.Install:
+	case options.Install.Set && options.Install.Value:
 		for _, entry := range missing {
 			bins = append(bins, entry.Bin)
 		}
-	case len(missing) > 0 && options.Install == nil && options.Interactive:
+	case len(missing) > 0 && !options.Install.Set && options.Interactive:
 		choices := make([]setup.InstallChoice, len(missing))
 		for i, entry := range missing {
 			choices[i] = setup.InstallChoice{Bin: entry.Bin, Cmd: entry.Cmd}
@@ -276,7 +276,7 @@ func contains(values []string, want string) bool {
 // Integration is what integrating left undone: the gaps, and why a smoke cannot run here.
 type Integration struct {
 	Gaps         []string
-	SmokeBlocker *string
+	SmokeBlocker orchd.Optional[string]
 }
 
 func installSetupComposition(ctx context.Context, reg *settings.Registry, services types.Services, selected composition.SetupComposition, options composition.SetupOptions, prompter setup.Prompter) (*Integration, error) {
@@ -308,7 +308,7 @@ func installSetupComposition(ctx context.Context, reg *settings.Registry, servic
 			return nil, err
 		}
 	}
-	return &Integration{Gaps: integrated.Gaps, SmokeBlocker: integrated.SmokeBlocker}, nil
+	return &Integration{Gaps: integrated.Gaps, SmokeBlocker: orchd.OfPointer(integrated.SmokeBlocker)}, nil
 }
 
 func runDoctorPass(ctx context.Context, services types.Services, interactive bool, prompter setup.Prompter) error {
@@ -351,8 +351,8 @@ func finishSetup(ctx context.Context, services types.Services, options compositi
 	}
 	// The smoke spawns a real agent and spends real tokens, so it runs only when asked for.
 	if options.Smoke {
-		if integration.SmokeBlocker != nil && *integration.SmokeBlocker != "" {
-			commands.Print("Smoke test skipped - " + *integration.SmokeBlocker + ".\n")
+		if integration.SmokeBlocker.Set && integration.SmokeBlocker.Value != "" {
+			commands.Print("Smoke test skipped - " + integration.SmokeBlocker.Value + ".\n")
 		} else {
 			commands.Print("Smoke test - verifying orch can deliver work (headless spawn on a prompt + result)...")
 			if _, err := smoke.RunSetupSmoke(ctx, os.Getenv, services, workingDirectory(), types.SmokeSteps{}); err != nil {
@@ -376,7 +376,7 @@ func cmdSetup(ctx context.Context, reg *settings.Registry, services types.Servic
 		return err
 	}
 	if len(invocation.Positional) > 0 {
-		return usageError(invocation, reasonText("orch setup takes no arguments, got "+strings.Join(invocation.Positional, " ")))
+		return usageError(invocation, "orch setup takes no arguments, got "+strings.Join(invocation.Positional, " "))
 	}
 	options := composition.ParseSetupOptions(invocation.Flags, stdinIsTTY)
 	if err := initializeSetup(ctx, reg, options, services); err != nil {
@@ -389,7 +389,7 @@ func cmdSetup(ctx context.Context, reg *settings.Registry, services types.Servic
 	if err != nil {
 		return err
 	}
-	probes := commands.SetupProbes(commands.DaemonClientOf(services), nil)
+	probes := commands.SetupProbes(commands.DaemonClientOf(services), orchd.Optional[string]{})
 	selected, err := composition.ResolveSetupComposition(ctx, prompter, current, probes, options)
 	if err != nil {
 		return err
@@ -452,11 +452,11 @@ func configureNotifiers(ctx context.Context, reg *settings.Registry, services ty
 			if err != nil {
 				return err
 			}
-			if answer == nil {
+			if !answer.Set {
 				return nil // cancel skips the whole notifier step
 			}
 			// Keep command strings in settings; the notifier router normalizes them at delivery time.
-			config.Fields[field.Name] = setup.FieldAnswer{Line: *answer}
+			config.Fields[field.Name] = setup.FieldAnswer{Line: answer.Value}
 		}
 		selections = append(selections, setup.NotifierSelection{ID: id, RequiredFields: fields, Config: config})
 	}

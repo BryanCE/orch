@@ -30,7 +30,7 @@ func scriptKey(key string) Key {
 func layersOver(reg *settings.Registry, text string) SettingsLayers {
 	return SettingsLayers{
 		Registry: reg,
-		Global:   settings.SettingsManagerOver(reg, settings.InMemorySettingsStorage(&text, settingsFile)),
+		Global:   settings.SettingsManagerOver(reg, settings.InMemorySettingsStorage(orchd.Some(text), settingsFile)),
 		Save:     func(_ context.Context, write func() error) error { return write() },
 		Prompts: func(context.Context, orchd.PromptChange) (wire.PromptEntriesResult, error) {
 			return wire.PromptEntriesResult{}, nil

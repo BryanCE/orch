@@ -8,16 +8,16 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 )
 
-// EnclosingAgent returns the nearest ancestor of process with a live row, or nil. Only the OS here can walk a
+// EnclosingAgent returns the nearest ancestor of process with a live row, absent when there is none. Only the OS here can walk a
 // process's ancestors, so a process on another host has none.
-func EnclosingAgent(ctx context.Context, s *store.Store, process orchd.HostedProcess) (*string, error) {
+func EnclosingAgent(ctx context.Context, s *store.Store, process orchd.HostedProcess) (orchd.Optional[string], error) {
 	local, err := processidentity.LocalProcessOf(process)
 	if err != nil || local == nil {
-		return nil, err
+		return orchd.Optional[string]{}, err
 	}
 	rowed, err := s.LiveProcessPids(ctx, orchd.HostId(process.Host))
 	if err != nil {
-		return nil, err
+		return orchd.Optional[string]{}, err
 	}
 	set := make(map[int64]struct{}, len(rowed))
 	for _, pid := range rowed {
@@ -35,11 +35,11 @@ func EnclosingAgent(ctx context.Context, s *store.Store, process orchd.HostedPro
 		}
 		id, err := s.AgentIDByProcess(ctx, orchd.HostedProcess{Host: orchd.HostId(process.Host), Pid: int64(ancestor), StartToken: &token})
 		if err != nil {
-			return nil, err
+			return orchd.Optional[string]{}, err
 		}
 		if id != nil {
-			return id, nil
+			return orchd.Some(*id), nil
 		}
 	}
-	return nil, nil
+	return orchd.Optional[string]{}, nil
 }

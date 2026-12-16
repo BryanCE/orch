@@ -1,6 +1,8 @@
 package verbs
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+
 	"fmt"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/commandstest"
 	"path/filepath"
@@ -32,7 +34,7 @@ func TestCmdModelsParity(t *testing.T) {
 			}
 			services := types.Services{
 				OrchDir:  types.OrchDir(dir),
-				Settings: settings.InMemorySettingsManager(reg, &settingsText, types.SettingsFilePath(filepath.Join(dir, "settings.json"))),
+				Settings: settings.InMemorySettingsManager(reg, orchd.Some(settingsText), types.SettingsFilePath(filepath.Join(dir, "settings.json"))),
 			}
 			var message *string
 			output := commandstest.Capture(&commands.Stdout, func() {

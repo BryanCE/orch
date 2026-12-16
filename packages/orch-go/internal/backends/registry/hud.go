@@ -27,7 +27,7 @@ import (
 // noHud is the HUD of an agent no provider claims: no pane status line, no plexer notifier, no labels.
 type noHud struct{}
 
-func (noHud) StatusReporter(*string) func(types.PaneStatusSnapshot) {
+func (noHud) StatusReporter(orchd.Optional[string]) func(types.PaneStatusSnapshot) {
 	return func(types.PaneStatusSnapshot) {}
 }
 
@@ -41,12 +41,12 @@ func (noHud) ReadLabels(func(orchd.PaneLabels)) <-chan bool {
 
 // providerHud is the HUD one provider gives an agent: each call goes to the provider's own functions.
 type providerHud struct {
-	statusReporter func(paneID *string) func(types.PaneStatusSnapshot)
+	statusReporter func(paneID orchd.Optional[string]) func(types.PaneStatusSnapshot)
 	notify         func(event types.BridgeNotifyEvent, display types.NotificationSettings)
 	readLabels     func(apply func(orchd.PaneLabels)) <-chan bool
 }
 
-func (h providerHud) StatusReporter(paneID *string) func(types.PaneStatusSnapshot) {
+func (h providerHud) StatusReporter(paneID orchd.Optional[string]) func(types.PaneStatusSnapshot) {
 	return h.statusReporter(paneID)
 }
 
@@ -72,7 +72,7 @@ func paneHudProviders(herdrHud *herdr.HerdrHud, orcaHud *orca.OrcaHud) []paneHud
 			isActive: herdrHud.HudActive,
 			hud: func(ctx context.Context, records types.AgentRecords, id *string) types.PaneHud {
 				return providerHud{
-					statusReporter: func(paneID *string) func(types.PaneStatusSnapshot) {
+					statusReporter: func(paneID orchd.Optional[string]) func(types.PaneStatusSnapshot) {
 						return herdrHud.CreatePaneStatusReporter(ctx, records, id, paneID)
 					},
 					notify: func(event types.BridgeNotifyEvent, display types.NotificationSettings) {
@@ -88,7 +88,7 @@ func paneHudProviders(herdrHud *herdr.HerdrHud, orcaHud *orca.OrcaHud) []paneHud
 			isActive: orcaHud.HudActive,
 			hud: func(ctx context.Context, records types.AgentRecords, id *string) types.PaneHud {
 				return providerHud{
-					statusReporter: func(paneID *string) func(types.PaneStatusSnapshot) {
+					statusReporter: func(paneID orchd.Optional[string]) func(types.PaneStatusSnapshot) {
 						return orcaHud.CreatePaneStatusReporter(ctx, records, id, paneID)
 					},
 					notify: func(event types.BridgeNotifyEvent, display types.NotificationSettings) {

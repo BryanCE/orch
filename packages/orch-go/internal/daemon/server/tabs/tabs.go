@@ -49,18 +49,18 @@ func selfSpace(ctx context.Context, db *store.Store, caller orchd.Caller) (strin
 }
 
 // CallerCoordinate returns the plexer coordinate holding the caller's recorded place, or null for a caller in no place this plexer still lists.
-func callerCoordinate(ctx context.Context, state *server.DaemonState, backend types.Backend[types.BackendHandle], caller orchd.Caller) (*string, error) {
+func callerCoordinate(ctx context.Context, state *server.DaemonState, backend types.Backend[types.BackendHandle], caller orchd.Caller) (orchd.Optional[string], error) {
 	id, _, _, err := selfSpace(ctx, state.Store.Get(), caller)
 	if err != nil || id == "" {
-		return nil, err
+		return orchd.Optional[string]{}, err
 	}
 	view, err := state.Store.Get().AgentView(ctx, id)
 	if err != nil || view == nil || view.Environment.Plexer == nil || string(backend.ID()) != *view.Environment.Plexer || view.Environment.Handle == nil {
-		return nil, err
+		return orchd.Optional[string]{}, err
 	}
 	inventory := backend.PlacementInventory()
 	if inventory == nil {
-		return nil, nil
+		return orchd.Optional[string]{}, nil
 	}
 	return (*inventory).CoordinateOf(ctx, types.PlacedHandle(*view.Environment.Handle))
 }
@@ -152,7 +152,7 @@ func assertGroupAgentsOwned(ctx context.Context, state *server.DaemonState, back
 			return err
 		}
 		for _, pane := range panes {
-			if pane.Group != nil && *pane.Group == group {
+			if pane.Group.Set && pane.Group.Value == group {
 				handles[fmt.Sprint(pane.Handle)] = struct{}{}
 			}
 		}
@@ -182,17 +182,17 @@ func listTabs(ctx context.Context, state *server.DaemonState, backend types.Back
 	if err != nil {
 		return tabResult{}, err
 	}
-	var coordinate *string
+	var coordinate orchd.Optional[string]
 	if !all {
 		coordinate, err = callerCoordinate(ctx, state, backend, caller)
 		if err != nil {
 			return tabResult{}, err
 		}
 	}
-	if coordinate != nil {
+	if coordinate.Set {
 		filtered := make([]orchd.BackendGroup, 0, len(groupsInHome))
 		for _, group := range groupsInHome {
-			if group.Workspace != nil && *group.Workspace == *coordinate {
+			if group.Workspace != nil && *group.Workspace == coordinate.Value {
 				filtered = append(filtered, group)
 			}
 		}
@@ -202,25 +202,25 @@ func listTabs(ctx context.Context, state *server.DaemonState, backend types.Back
 }
 
 func newTab(ctx context.Context, state *server.DaemonState, backend types.Backend[types.BackendHandle], home types.GroupHomeRole[types.BackendHandle], caller orchd.Caller, action orchd.TabActionNew) (tabResult, error) {
-	var coordinate *string
-	if action.Space == nil {
+	var coordinate orchd.Optional[string]
+	if !action.Space.Set {
 		value, err := callerCoordinate(ctx, state, backend, caller)
 		if err != nil {
 			return tabResult{}, err
 		}
-		if value == nil {
+		if !value.Set {
 			return tabResult{}, fmt.Errorf("Not inside a plexer home, so the tab has nowhere to open. Pass --space <space>.")
 		}
 		coordinate = value
 	} else {
-		listed, err := handlers.SpaceListing(ctx, state.Store.Get(), *action.Space, string(backend.ID()))
+		listed, err := handlers.SpaceListing(ctx, state.Store.Get(), action.Space.Value, string(backend.ID()))
 		if err != nil {
 			return tabResult{}, err
 		}
 		if listed.Home == nil {
 			return orchd.NewTabResultAnswer(orchd.TabResultAnswer{Kind: orchd.TabResultAnswerKindAnswer, Reason: orchd.TabResultAnswerReasonNoEnvironmentRole, Text: listed.Name + " has no home in this environment; tab new does not apply."})
 		}
-		coordinate = listed.Home
+		coordinate = orchd.OfPointer(listed.Home)
 	}
 	created, err := home.Create(ctx, types.CreateGroupRequest{Workspace: coordinate, Cwd: action.Cwd, Label: action.Label})
 	if err != nil {
@@ -240,7 +240,7 @@ func TabVerb(ctx context.Context, state *server.DaemonState, params wire.TabPara
 	if err != nil {
 		return tabResult{}, err
 	}
-	backend, err := spawn.SelectBackend(state.Backends, nil, settings)
+	backend, err := spawn.SelectBackend(state.Backends, "", settings)
 	if err != nil {
 		return tabResult{}, err
 	}
@@ -322,7 +322,7 @@ func changeTab(ctx context.Context, state *server.DaemonState, backend types.Bac
 	}
 	done := orchd.TabResultDone{Kind: orchd.TabResultDoneKindDone}
 	done.Tab.Id = group.Id
-	done.Tab.Label = group.Label
+	done.Tab.Label = group.Label.Pointer()
 	return orchd.NewTabResultDone(done)
 }
 

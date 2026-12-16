@@ -36,7 +36,7 @@ func linkedOf(ctx context.Context, db *store.Store) (map[orchd.HostId]store.Link
 
 // sessionMail is the mail a message event carries, before it has an id.
 type sessionMail struct {
-	From *string
+	From orchd.Optional[string]
 	Text string
 }
 
@@ -87,15 +87,15 @@ func sessionMessageEvent(ctx context.Context, state *server.DaemonState, agent t
 		NewState:   orchd.NotifyEventMessageNewStateMessage,
 		DispatchId: id,
 		Ts:         state.Clock().UTC().Format("2006-01-02T15:04:05.000Z"),
-		Mail:       orchd.NotifyMail{Id: id, From: mail.From, Text: mail.Text},
+		Mail:       orchd.NotifyMail{Id: id, From: mail.From.Pointer(), Text: mail.Text},
 	}
 	if view != nil {
-		message.Space = view.Environment.Space
+		message.Space = orchd.OfPointer(view.Environment.Space).Value
 		message.Agent = &view.Name
 		message.Name = orchd.PatchSet(view.Name)
 	}
 	if lease != nil {
-		message.Holder = &lease.OrchID
+		message.Holder = lease.OrchID
 	}
 	event, err := orchd.NewNotifyEventMessage(message)
 	if err != nil {
@@ -324,10 +324,7 @@ func OutboxDeps(state *server.DaemonState) types.OutboxDeps {
 // dead), so a foreign live-or-unknown holder still excludes, exactly as a local live one does.
 func GovernWrite(ctx context.Context, state *server.DaemonState, target string, params orchd.Governance, logger types.Logger) error {
 	db := dbOf(state)
-	var actor *string
-	if params.Actor != nil && len(*params.Actor) > 0 {
-		actor = params.Actor
-	}
+	actor := params.Actor
 	cross := crossesSpaces(state, params)
 	if err := authority.SpaceWall(ctx, db, actor, target, cross); err != nil {
 		return err
@@ -344,7 +341,7 @@ func GovernWrite(ctx context.Context, state *server.DaemonState, target string, 
 		}
 	}
 	logger = logger.ForAgent(target)
-	if lease != nil && holderAlive && (actor == nil || lease.OrchID != *actor) {
+	if lease != nil && holderAlive && (actor == "" || lease.OrchID != actor) {
 		if err := refuseLiveHolder(ctx, state, target, params, actor, lease.OrchID, logger); err != nil {
 			return err
 		}
@@ -352,9 +349,9 @@ func GovernWrite(ctx context.Context, state *server.DaemonState, target string, 
 	// Every allowed lease is part of the decision trail, not just the interesting ones: a
 	// dispatch whose lease step left no record cannot be told apart from one that never reached the
 	// lease step at all.
-	var holderID *string
+	var holderID orchd.Optional[string]
 	if lease != nil {
-		holderID = &lease.OrchID
+		holderID = orchd.Some(lease.OrchID)
 	}
 	logger.Debug("lease.allowed", orchlog.Text("target", target), orchlog.TextOrNull("holderId", holderID), orchlog.Bool("holderAlive", holderAlive))
 	return nil
@@ -371,11 +368,11 @@ func crossesSpaces(state *server.DaemonState, params orchd.Governance) bool {
 
 // refuseLiveHolder refuses a write to an agent another live orch holds, unless the space's
 // operator makes it.
-func refuseLiveHolder(ctx context.Context, state *server.DaemonState, target string, params orchd.Governance, actor *string, holderID string, logger types.Logger) error {
+func refuseLiveHolder(ctx context.Context, state *server.DaemonState, target string, params orchd.Governance, actor string, holderID string, logger types.Logger) error {
 	// The space's human operator keeps control of every fleet keyed into their space, whichever
 	// orch holds it; a spawned agent's actor token is its own id, never `operator`, so this lane
 	// gives an agent no control.
-	controls, err := authority.OperatorControls(ctx, dbOf(state), actor, &target, params.ActorSpace, params.ActorIsOperator != nil && *params.ActorIsOperator)
+	controls, err := authority.OperatorControls(ctx, dbOf(state), actor, target, params.ActorSpace, params.ActorIsOperator != nil && *params.ActorIsOperator)
 	if err != nil {
 		return err
 	}
@@ -492,7 +489,7 @@ func placedKey(ctx context.Context, state *server.DaemonState, target string) st
 }
 
 // writeGovernance is the governance a write request carries.
-func writeGovernance(caller *orchd.Caller, actor, actorSpace *string, actorIsOperator, steal, crossSpace *bool) orchd.Governance {
+func writeGovernance(caller *orchd.Caller, actor, actorSpace string, actorIsOperator, steal, crossSpace *bool) orchd.Governance {
 	return orchd.Governance{Caller: caller, Actor: actor, ActorSpace: actorSpace, ActorIsOperator: actorIsOperator, Steal: steal, CrossSpace: crossSpace}
 }
 
@@ -533,7 +530,7 @@ func Dispatch(ctx context.Context, state *server.DaemonState, params wire.Dispat
 				return Accepted{}, err
 			}
 			return driveThere(state, func() (orchd.PeerDrive, error) {
-				return orchd.NewPeerDriveDispatch(orchd.PeerDriveDispatch{Action: orchd.PeerDriveDispatchActionDispatch, Actor: params.Actor, Key: key, Text: text, Worker: params.Worker})
+				return orchd.NewPeerDriveDispatch(orchd.PeerDriveDispatch{Action: orchd.PeerDriveDispatchActionDispatch, Actor: orchd.NonEmpty(params.Actor), Key: key, Text: text, Worker: params.Worker})
 			}, orchd.PeerDriveResult.AsPeerDriveResultDispatch, func(result orchd.PeerDriveResultDispatch) Accepted {
 				return Accepted{Accepted: orchd.AcceptedAccepted(result.Accepted), Id: result.Id, Ack: result.Ack}
 			})(ctx, hostLink, host)
@@ -556,14 +553,14 @@ func senderName(ctx context.Context, state *server.DaemonState, from string) (st
 // front.
 func writeForms(ctx context.Context, db *store.Store, payload textPayload, target string, watched bool, peerTools bool) (sessionMail, string, error) {
 	if payload.Action != "message" {
-		return sessionMail{From: nil, Text: payload.Text}, payload.Text, nil
+		return sessionMail{Text: payload.Text}, payload.Text, nil
 	}
 	header, err := messageHeader(ctx, db, payload, target, watched, peerTools)
 	if err != nil {
 		return sessionMail{}, "", err
 	}
 	sender := payload.Sender
-	return sessionMail{From: &sender, Text: payload.Text}, header + payload.Text, nil
+	return sessionMail{From: orchd.Some(sender), Text: payload.Text}, header + payload.Text, nil
 }
 
 // messageHeader is the header a message opens with: who sent it and how this recipient answers. A
@@ -637,10 +634,10 @@ func messageEdge(ctx context.Context, state *server.DaemonState, from string, ta
 // Message is text in front of an agent, from the caller, along an edge orchd rules on, and
 // delivered where the agent runs.
 func Message(ctx context.Context, state *server.DaemonState, params wire.MessageParams) (messageSent, error) {
-	if params.Actor == nil || len(*params.Actor) == 0 {
+	if params.Actor == "" {
 		return messageSent{}, errors.New("a message goes out as its caller, and orchd knows no caller for this one: register first")
 	}
-	from := *params.Actor
+	from := params.Actor
 	key := placedKey(ctx, state, params.Target)
 	edge, err := messageEdge(ctx, state, from, key, governanceOfMessage(params))
 	if err != nil {
@@ -657,7 +654,7 @@ func Message(ctx context.Context, state *server.DaemonState, params wire.Message
 			return messageHere(ctx, state, agent, messageBody{From: from, Sender: sender, Text: text}, down, params.QuestionId)
 		},
 		There: driveThere(state, func() (orchd.PeerDrive, error) {
-			return orchd.NewPeerDriveMessage(orchd.PeerDriveMessage{Action: orchd.PeerDriveMessageActionMessage, Actor: &from, Down: down, From: from, Key: key, QuestionId: params.QuestionId, Sender: sender, Text: text})
+			return orchd.NewPeerDriveMessage(orchd.PeerDriveMessage{Action: orchd.PeerDriveMessageActionMessage, Actor: orchd.Some(from), Down: down, From: from, Key: key, QuestionId: orchd.NonEmpty(params.QuestionId), Sender: sender, Text: text})
 		}, orchd.PeerDriveResult.AsPeerDriveResultMessage, func(result orchd.PeerDriveResultMessage) messageSent {
 			return messageSent{Accepted: orchd.MessageSentAccepted(result.Accepted), Id: result.Id, Ack: result.Ack, Answered: result.Answered}
 		}),
@@ -667,7 +664,7 @@ func Message(ctx context.Context, state *server.DaemonState, params wire.Message
 // messageHere is one message to an agent this orchd runs, its edge ruled on already. Down the tree
 // to an agent that is asking, it is the answer. Anything else goes to the agent's outbox and lands
 // as its route says. `questionID`, when given, must name the question pending.
-func messageHere(ctx context.Context, state *server.DaemonState, agent types.HereAgent, row messageBody, down bool, questionID *string) (messageSent, error) {
+func messageHere(ctx context.Context, state *server.DaemonState, agent types.HereAgent, row messageBody, down bool, questionID string) (messageSent, error) {
 	db := dbOf(state)
 	pending, err := db.PendingQuestion(ctx, string(agent.ID))
 	if err != nil {
@@ -680,8 +677,8 @@ func messageHere(ctx context.Context, state *server.DaemonState, agent types.Her
 		}
 		return messageSent{Accepted: orchd.MessageSentAccepted(answered.Accepted), Id: answered.Id, Ack: answered.Ack, Answered: true}, nil
 	}
-	if questionID != nil {
-		return messageSent{}, fmt.Errorf("%s is not asking question %s", agent.ID, *questionID)
+	if questionID != "" {
+		return messageSent{}, fmt.Errorf("%s is not asking question %s", agent.ID, questionID)
 	}
 	accepted, err := confirmTextWrite(ctx, state, agent, types.MessagePayload{From: row.From, Sender: row.Sender, Text: row.Text}, func(context.Context, string) error { return nil })
 	if err != nil {
@@ -694,23 +691,23 @@ var allDigits = regexp.MustCompile(`^\d+$`)
 
 // answerHere answers the question an agent this orchd runs is asking: deliver the answer, then
 // settle the question. `questionID`, when given, must name the pending one.
-func answerHere(ctx context.Context, state *server.DaemonState, agent types.HereAgent, text string, questionID *string) (Accepted, error) {
+func answerHere(ctx context.Context, state *server.DaemonState, agent types.HereAgent, text string, questionID string) (Accepted, error) {
 	db := dbOf(state)
 	current, err := db.PendingQuestion(ctx, string(agent.ID))
 	if err != nil {
 		return Accepted{}, err
 	}
-	if current == nil || (questionID != nil && current.ID != *questionID) {
-		if questionID == nil {
+	if current == nil || (questionID != "" && current.ID != questionID) {
+		if questionID == "" {
 			return Accepted{}, fmt.Errorf("%s is not asking a question", agent.ID)
 		}
-		return Accepted{}, fmt.Errorf("question %s is not pending for %s", *questionID, agent.ID)
+		return Accepted{}, fmt.Errorf("question %s is not pending for %s", questionID, agent.ID)
 	}
 	options, err := db.QuestionOptionsOf(ctx, current.ID)
 	if err != nil {
 		return Accepted{}, err
 	}
-	var optionID *string
+	var optionID orchd.Optional[string]
 	if len(options) > 0 {
 		position := -1
 		if allDigits.MatchString(text) {
@@ -723,7 +720,7 @@ func answerHere(ctx context.Context, state *server.DaemonState, agent types.Here
 		}
 		option := options[position-1]
 		id := option.Id
-		optionID = &id
+		optionID = orchd.Some(id)
 		text = option.Label
 	}
 	id := util.RandomUUID()

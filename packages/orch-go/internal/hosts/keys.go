@@ -25,8 +25,8 @@ type Links struct {
 
 // hostScan contains the keys a host presented and its SSH server banner.
 type hostScan struct {
-	Keys   []orchd.HostKey `json:"keys"`
-	Banner *string         `json:"banner"`
+	Keys   []orchd.HostKey        `json:"keys"`
+	Banner orchd.Optional[string] `json:"banner"`
 }
 
 // OrchSshFiles names orch's SSH key and known_hosts files.
@@ -85,13 +85,12 @@ func ScanHostKeys(ctx context.Context, host orchd.Host, links Links, runner run.
 			trimmed = append(trimmed, line)
 		}
 	}
-	var banner *string
+	var banner orchd.Optional[string]
 	for _, line := range trimmed {
 		if strings.HasPrefix(line, "#") {
 			fields := js.Fields(line)
 			if len(fields) >= 3 {
-				value := fields[2]
-				banner = &value
+				banner = orchd.Some(fields[2])
 				break
 			}
 		}

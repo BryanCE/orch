@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -21,14 +22,14 @@ func leaseOf(row AgentLeasesRow) (types.Lease, error) {
 	lease := types.Lease{ID: row.ID, AgentID: row.AgentID, OrchID: row.OrchID, Since: float64(row.Since)}
 	if row.Until != nil {
 		until := float64(*row.Until)
-		lease.Until = &until
+		lease.Until = orchd.Some(until)
 	}
 	if row.ReleaseReason != nil {
 		reason := types.LeaseReleaseReason(*row.ReleaseReason)
 		if !validLeaseReleaseReason(reason) {
 			return types.Lease{}, errors.New("invalid lease release reason")
 		}
-		lease.ReleaseReason = &reason
+		lease.ReleaseReason = orchd.Some(reason)
 	}
 	return lease, nil
 }

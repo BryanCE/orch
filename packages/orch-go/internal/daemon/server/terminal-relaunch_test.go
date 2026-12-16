@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -49,15 +50,15 @@ func TestPollReadyGivesUpAfterTheReadyWait(t *testing.T) {
 
 func TestShellForegroundKeepsEveryField(t *testing.T) {
 	shell, foreground := int64(10), int64(12)
-	got := shellForeground(types.ForegroundProcesses{ShellPID: &shell, ForegroundPID: &foreground, Processes: []string{"bash", "vim"}})
-	if got.ShellPID == nil || *got.ShellPID != 10 || got.ForegroundPID == nil || *got.ForegroundPID != 12 {
+	got := shellForeground(types.ForegroundProcesses{ShellPID: orchd.Some(shell), ForegroundPID: orchd.Some(foreground), Processes: []string{"bash", "vim"}})
+	if !got.ShellPID.Set || got.ShellPID.Value != 10 || !got.ForegroundPID.Set || got.ForegroundPID.Value != 12 {
 		t.Fatalf("pids = %v, %v", got.ShellPID, got.ForegroundPID)
 	}
 	if !reflect.DeepEqual(got.Processes, []string{"bash", "vim"}) {
 		t.Fatalf("processes = %v", got.Processes)
 	}
 	empty := shellForeground(types.ForegroundProcesses{})
-	if empty.ShellPID != nil || empty.ForegroundPID != nil {
+	if empty.ShellPID.Set || empty.ForegroundPID.Set {
 		t.Fatalf("empty pids = %v, %v; want nil", empty.ShellPID, empty.ForegroundPID)
 	}
 }

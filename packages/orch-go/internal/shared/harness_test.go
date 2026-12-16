@@ -4,17 +4,18 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 type installedVersionRoleFake struct {
-	calls    int
-	timeout  int64
-	version  *string
+	calls   int
+	timeout int64
+	version orchd.Optional[string]
 }
 
-func (f *installedVersionRoleFake) Installed(timeout int64) *string {
+func (f *installedVersionRoleFake) Installed(timeout int64) orchd.Optional[string] {
 	f.calls++
 	f.timeout = timeout
 	return f.version
@@ -23,14 +24,14 @@ func (f *installedVersionRoleFake) Installed(timeout int64) *string {
 func TestSpawnExtensionUsesVersionRole(t *testing.T) {
 	required := ">=1.0.0"
 	installed := "1.2.3"
-	fake := &installedVersionRoleFake{version: &installed}
+	fake := &installedVersionRoleFake{version: orchd.Some(installed)}
 	adapter := types.AgentAdapter{
-		Id: "fake",
-		Version: fake,
-		Extensions: []types.ExtensionRole{{Id: "plugin", Supported: &required}},
+		Id:         "fake",
+		Version:    fake,
+		Extensions: []types.ExtensionRole{{Id: "plugin", Supported: orchd.Some(required)}},
 	}
 	chosen := "plugin"
-	got, err := SpawnExtension(adapter, &chosen, 321, func(reason string) error { return fmt.Errorf("%s", reason) })
+	got, err := SpawnExtension(adapter, orchd.Some(chosen), 321, func(reason string) error { return fmt.Errorf("%s", reason) })
 	if err != nil || got.Id != chosen {
 		t.Fatalf("SpawnExtension = %+v, %v", got, err)
 	}
@@ -42,11 +43,11 @@ func TestSpawnExtensionUsesVersionRole(t *testing.T) {
 func TestSpawnExtensionWithoutVersionRole(t *testing.T) {
 	required := "<1.0.0"
 	adapter := types.AgentAdapter{
-		Id: "fake",
-		Extensions: []types.ExtensionRole{{Id: "plugin", Supported: &required}},
+		Id:         "fake",
+		Extensions: []types.ExtensionRole{{Id: "plugin", Supported: orchd.Some(required)}},
 	}
 	chosen := "plugin"
-	got, err := SpawnExtension(adapter, &chosen, 321, func(reason string) error { return fmt.Errorf("%s", reason) })
+	got, err := SpawnExtension(adapter, orchd.Some(chosen), 321, func(reason string) error { return fmt.Errorf("%s", reason) })
 	if err != nil || got.Id != chosen {
 		t.Fatalf("SpawnExtension without version role = %+v, %v", got, err)
 	}
@@ -63,8 +64,7 @@ func TestHarnessParity(t *testing.T) {
 			role := LaunchCompaction(func(tokens float64) types.CompactionLaunch {
 				return types.CompactionLaunch{Env: map[string]string{"LIMIT": fmt.Sprint(tokens)}, Args: []string{}}
 			}, []string{"LIMIT"})
-			model := "model"
-			parity.Same(t, call, role.Launch(map[string]float64{"model": 123}, &model))
+			parity.Same(t, call, role.Launch(map[string]float64{"model": 123}, orchd.Some("model")))
 		case "buildInteractiveArgv":
 			parity.Same(t, call, BuildInteractiveArgv(parity.Arg[string](t, call, 0), parity.Arg[types.SpawnOpts](t, call, 1)))
 		case "buildHeadlessArgv":

@@ -21,9 +21,9 @@ type spawnRow struct {
 	Key       string
 	HarnessID string
 	Cwd       string
-	Project   *string
+	Project   string
 	Name      string
-	Spawner   *string
+	Spawner   orchd.Optional[string]
 }
 
 // RegisterSpawnedAgent writes the normalized agent model for one successfully spawned process. Identity is the minted
@@ -83,7 +83,7 @@ func writeSpawnedAgent(ctx context.Context, s *store.Store, input types.SpawnReg
 	if err != nil {
 		return "", err
 	}
-	if input.Placed && input.Handle == nil {
+	if input.Placed && !input.Handle.Set {
 		return "", errors.New("a placed agent requires a handle")
 	}
 	// orchd records a process only for an agent on its own host; one another host runs is that host's orchd's to
@@ -97,31 +97,31 @@ func writeSpawnedAgent(ctx context.Context, s *store.Store, input types.SpawnReg
 	}
 	// A space is USER-CREATED: a spawn naming one that does not exist is a refusal, never a licence to conjure the
 	// place.
-	if input.Space != nil {
-		exists, err := s.SpaceExists(ctx, *input.Space)
+	if input.Space != "" {
+		exists, err := s.SpaceExists(ctx, input.Space)
 		if err != nil {
 			return "", err
 		}
 		if !exists {
-			return "", fmt.Errorf("orch: no space named %q. Create it first with 'orch space create %s'.", *input.Space, *input.Space)
+			return "", fmt.Errorf("orch: no space named %q. Create it first with 'orch space create %s'.", input.Space, input.Space)
 		}
 	}
 	// The plexer is STATED, never derived from whether a pane exists: a headless agent runs in the headless plexer
 	// just as truly as a pane agent runs in its plexer, and a capless agent states none.
-	if input.BackendID != nil {
-		if err := s.EnsurePlexer(ctx, *input.BackendID, *input.BackendID, &now); err != nil {
+	if input.BackendID.Set {
+		if err := s.EnsurePlexer(ctx, input.BackendID.Value, input.BackendID.Value, &now); err != nil {
 			return "", err
 		}
 	}
-	spawnerID, err := insertSpawnedAgentRow(ctx, s, input.Key, input.HarnessID, input.Cwd, input.Project, input.Name, input.Spawner, host, now)
+	spawnerID, err := insertSpawnedAgentRow(ctx, s, input.Key, input.HarnessID, input.Cwd, input.Project.Value, input.Name, input.Spawner, host, now)
 	if err != nil {
 		return "", err
 	}
 	// Provenance: stated by a spawn another host asked for, inherited from a spawner that carries one, so the asking
 	// host's whole tree stays its own.
 	origin := input.Origin
-	if origin == nil && spawnerID != nil {
-		inherited, err := s.OriginOf(ctx, *spawnerID)
+	if origin == nil && spawnerID != "" {
+		inherited, err := s.OriginOf(ctx, spawnerID)
 		if err != nil {
 			return "", err
 		}
@@ -143,7 +143,7 @@ func writeSpawnedAgent(ctx context.Context, s *store.Store, input types.SpawnReg
 		return "", err
 	}
 	owner := input.Owner
-	if owner == nil {
+	if owner == "" {
 		owner = spawnerID
 	}
 	if err := holdSpawned(ctx, s, agentID, owner, now); err != nil {
@@ -153,35 +153,37 @@ func writeSpawnedAgent(ctx context.Context, s *store.Store, input types.SpawnReg
 }
 
 // insertSpawnedAgentRow builds the common spawn row from the registration fields and writes it.
-func insertSpawnedAgentRow(ctx context.Context, s *store.Store, key, harnessID, cwd string, project *string, name string, spawner *string, host orchd.HostIdentity, now int64) (*string, error) {
+func insertSpawnedAgentRow(ctx context.Context, s *store.Store, key, harnessID, cwd, project, name string, spawner orchd.Optional[string], host orchd.HostIdentity, now int64) (string, error) {
 	row := spawnRow{Key: key, HarnessID: harnessID, Cwd: cwd, Project: project, Name: name, Spawner: spawner}
 	return insertSpawnedRow(ctx, s, row, host, now)
 }
 
 // insertSpawnedRow writes the agent row every spawn writes, wherever the agent runs, with its harness and the host it
-// runs on recorded. It answers the spawner, when it is an agent registered here.
-func insertSpawnedRow(ctx context.Context, s *store.Store, row spawnRow, host orchd.HostIdentity, now int64) (*string, error) {
-	var spawnerID *string
-	if row.Spawner != nil {
-		spawner, err := s.AgentByID(ctx, *row.Spawner)
+// runs on recorded. It answers the spawner's id, "" when the spawner is not an agent registered here.
+func insertSpawnedRow(ctx context.Context, s *store.Store, row spawnRow, host orchd.HostIdentity, now int64) (string, error) {
+	var spawnedBy orchd.Optional[string]
+	spawnerID := ""
+	if row.Spawner.Set {
+		spawner, err := s.AgentByID(ctx, row.Spawner.Value)
 		if err != nil {
-			return nil, err
+			return "", err
 		}
 		if spawner != nil {
-			spawnerID = row.Spawner
+			spawnedBy = row.Spawner
+			spawnerID = row.Spawner.Value
 		}
 	}
 	if err := s.EnsureHarness(ctx, row.HarnessID, row.HarnessID, &now); err != nil {
-		return nil, err
+		return "", err
 	}
 	if _, err := s.InsertAgent(ctx, types.AgentInput{
-		ID: row.Key, SpawnedBy: spawnerID, HarnessID: row.HarnessID, Host: host, Cwd: row.Cwd, Name: row.Name, CreatedAt: float64(now),
+		ID: row.Key, SpawnedBy: spawnedBy, HarnessID: row.HarnessID, Host: host, Cwd: row.Cwd, Name: row.Name, CreatedAt: float64(now),
 	}); err != nil {
-		return nil, err
+		return "", err
 	}
-	if row.Project != nil {
-		if err := s.SetProject(ctx, row.Key, *row.Project); err != nil {
-			return nil, err
+	if row.Project != "" {
+		if err := s.SetProject(ctx, row.Key, row.Project); err != nil {
+			return "", err
 		}
 	}
 	return spawnerID, nil
@@ -190,18 +192,18 @@ func insertSpawnedRow(ctx context.Context, s *store.Store, row spawnRow, host or
 // holdSpawned makes holder the agent's lease holder. Ownership is the last word: holder is who holds the agent now,
 // the spawner only the fallback for a launch that named nobody else. An agent never holds its own lease, and a holder
 // is an agent orch already registered; orch never conjures one.
-func holdSpawned(ctx context.Context, s *store.Store, agentID string, holder *string, now int64) error {
-	if holder == nil || *holder == agentID {
+func holdSpawned(ctx context.Context, s *store.Store, agentID string, holder string, now int64) error {
+	if holder == "" || holder == agentID {
 		return nil
 	}
-	holderRow, err := s.AgentByID(ctx, *holder)
+	holderRow, err := s.AgentByID(ctx, holder)
 	if err != nil {
 		return err
 	}
 	if holderRow == nil {
-		return fmt.Errorf("orch: holder %s is not a registered agent", *holder)
+		return fmt.Errorf("orch: holder %s is not a registered agent", holder)
 	}
-	_, err = s.AcquireLease(ctx, agentID, *holder, now)
+	_, err = s.AcquireLease(ctx, agentID, holder, now)
 	return err
 }
 
@@ -209,21 +211,21 @@ func holdSpawned(ctx context.Context, s *store.Store, agentID string, holder *st
 // process, space, tuning, read-only, role, worktree. The agent runs here, so it has all of them.
 func writeEnvironment(ctx context.Context, s *store.Store, agent types.HereAgent, now int64, input types.SpawnRegistration) error {
 	agentID := string(agent.ID)
-	if input.BackendID != nil {
-		if err := s.SetAgentPlexer(ctx, agent, *input.BackendID); err != nil {
+	if input.BackendID.Set {
+		if err := s.SetAgentPlexer(ctx, agent, input.BackendID.Value); err != nil {
 			return err
 		}
 	}
-	if input.Handle != nil {
-		if err := s.SetHandle(ctx, agent, now, *input.Handle); err != nil {
+	if input.Handle.Set {
+		if err := s.SetHandle(ctx, agent, now, input.Handle.Value); err != nil {
 			return err
 		}
 	}
 	if err := s.RecordProcess(ctx, agent, now, orchd.ProcessInstance{Pid: input.Process.Pid, StartToken: input.Process.StartToken}); err != nil {
 		return err
 	}
-	if input.Space != nil {
-		if err := s.SetSpace(ctx, agentID, now, *input.Space); err != nil {
+	if input.Space != "" {
+		if err := s.SetSpace(ctx, agentID, now, input.Space); err != nil {
 			return err
 		}
 	}
@@ -240,13 +242,13 @@ func writeEnvironment(ctx context.Context, s *store.Store, agent types.HereAgent
 			return err
 		}
 	}
-	if input.Lane != nil {
-		if err := s.SetLane(ctx, agentID, now, string(*input.Lane)); err != nil {
+	if input.Lane.Set {
+		if err := s.SetLane(ctx, agentID, now, string(input.Lane.Value)); err != nil {
 			return err
 		}
 	}
-	if input.Extension != nil {
-		if err := s.SetExtension(ctx, agentID, now, *input.Extension); err != nil {
+	if input.Extension.Set {
+		if err := s.SetExtension(ctx, agentID, now, input.Extension.Value); err != nil {
 			return err
 		}
 	}
@@ -259,18 +261,14 @@ func writeEnvironment(ctx context.Context, s *store.Store, agent types.HereAgent
 }
 
 // nowOf is the instant a registration is stamped with: the caller's, from its root's clock.
-func nowOf(now *float64) (int64, error) {
-	if now == nil {
+func nowOf(now orchd.Optional[float64]) (int64, error) {
+	if !now.Set {
 		return 0, errors.New("a registration requires the caller's time")
 	}
-	return int64(*now), nil
+	return int64(now.Value), nil
 }
 
-// thinkingOf is a thinking level as the tuning row stores it: its text, or nil for none.
-func thinkingOf(thinking *types.ThinkingLevel) *string {
-	if thinking == nil {
-		return nil
-	}
-	value := string(*thinking)
-	return &value
+// thinkingOf is a thinking level as the tuning row stores it: its text, or absent for none.
+func thinkingOf(thinking orchd.Optional[types.ThinkingLevel]) orchd.Optional[string] {
+	return orchd.Maybe(string(thinking.Value), thinking.Set)
 }

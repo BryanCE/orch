@@ -63,7 +63,7 @@ func TestScanHostKeysBuildsCommandsAndParsesOutput(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Banner == nil || *got.Banner != "SSH-2.0-OpenSSH" || len(got.Keys) != 1 || got.Keys[0].Fingerprint != "256 SHA256:digest host (ED25519)" {
+	if !got.Banner.Set || got.Banner.Value != "SSH-2.0-OpenSSH" || len(got.Keys) != 1 || got.Keys[0].Fingerprint != "256 SHA256:digest host (ED25519)" {
 		t.Fatalf("scan = %#v", got)
 	}
 	want := []run.Recorded{

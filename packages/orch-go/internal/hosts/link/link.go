@@ -160,7 +160,7 @@ type pendingOutcome struct {
 
 type heldEvent struct {
 	event types.NotifyEvent
-	seq   *int64
+	seq   orchd.Optional[int64]
 }
 
 type viewerEntry struct {
@@ -212,7 +212,7 @@ func (l *HostLink) IsUp() bool {
 func (l *HostLink) Retarget(host types.HostSettings) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if host.Dest == l.host.Dest && js.SameOptional(host.OrchDir, l.host.OrchDir) {
+	if host.Dest == l.host.Dest && host.OrchDir == l.host.OrchDir {
 		return
 	}
 	l.host = host
@@ -376,7 +376,7 @@ func (l *HostLink) lastSeen(ctx context.Context) (*int64, error) {
 	if err != nil || link == nil {
 		return nil, err
 	}
-	if link.Until == nil && l.IsUp() {
+	if !link.Until.Set && l.IsUp() {
 		now := l.now()
 		return &now, nil
 	}
@@ -402,7 +402,7 @@ func ask[R any](ctx context.Context, l *HostLink, call wire.Call[R], waitMs int6
 	if err != nil {
 		return zero, err
 	}
-	raw, err := l.request(ctx, call.Method(), params, waitMs, nil)
+	raw, err := l.request(ctx, call.Method(), params, waitMs, orchd.Optional[string]{})
 	if err != nil {
 		return zero, err
 	}
@@ -445,7 +445,7 @@ func Deliver[R any](ctx context.Context, l *HostLink, call wire.Call[R], waitMs 
 			limit := l.now() + links.DeliverTimeoutMS + waitMs
 			deadline = &limit
 		}
-		raw, err := l.request(ctx, method, params, waitMs, &once)
+		raw, err := l.request(ctx, method, params, waitMs, orchd.Some(once))
 		if err == nil {
 			return wire.DecodeResult[R](method, raw)
 		}
@@ -481,7 +481,7 @@ func newOnce() (string, error) {
 
 // request sends one request and waits for its reply, which the reader goroutine hands over on a
 // channel. A call that is not answered in time, or whose link ends under it, fails as unanswered.
-func (l *HostLink) request(ctx context.Context, method string, params json.RawMessage, waitMs int64, once *string) (json.RawMessage, error) {
+func (l *HostLink) request(ctx context.Context, method string, params json.RawMessage, waitMs int64, once orchd.Optional[string]) (json.RawMessage, error) {
 	l.mu.Lock()
 	process := l.process
 	if process == nil {
@@ -1151,7 +1151,7 @@ func (l *HostLink) dropPlace() {
 // take handles one event from the far orchd. With no place held it waits for the state being reloaded,
 // which gives one. An event at or below the place is already in the state this orchd holds, so it is
 // dropped. Any other is handed on, and the place moves to it.
-func (l *HostLink) take(event types.NotifyEvent, seq *int64) {
+func (l *HostLink) take(event types.NotifyEvent, seq orchd.Optional[int64]) {
 	l.mu.Lock()
 	far := l.far
 	if far == nil {
@@ -1163,13 +1163,13 @@ func (l *HostLink) take(event types.NotifyEvent, seq *int64) {
 		l.mu.Unlock()
 		return
 	}
-	if seq != nil && *seq <= l.place.Seq {
+	if seq.Set && seq.Value <= l.place.Seq {
 		l.mu.Unlock()
 		return
 	}
 	l.mu.Unlock()
 	l.deps.Events(types.LinkedHost{ID: orchd.HostId(far.Host.Id), Name: l.name}, event)
-	if seq == nil {
+	if !seq.Set {
 		return
 	}
 	l.mu.Lock()
@@ -1177,7 +1177,7 @@ func (l *HostLink) take(event types.NotifyEvent, seq *int64) {
 		l.mu.Unlock()
 		return
 	}
-	place := orchd.EventLogPlace{Log: l.place.Log, Seq: *seq}
+	place := orchd.EventLogPlace{Log: l.place.Log, Seq: seq.Value}
 	l.place = &place
 	l.mu.Unlock()
 	if err := l.deps.Store.SetHostEventCursor(l.ctx, far.Host.Id, place); err != nil {
@@ -1199,7 +1199,7 @@ func (l *HostLink) receive(line wire.Line) {
 		}
 		l.settlePending(*typed.Id, pendingOutcome{err: client.ResponseError(orchd.ServerLineError(typed))})
 	case wire.EventLine:
-		l.take(typed.Event, typed.Seq)
+		l.take(typed.Event, orchd.OfPointer(typed.Seq))
 	case wire.SnapshotRequiredLine:
 		l.dropPlace()
 	case wire.MonitorLine, wire.DeliveryLine:

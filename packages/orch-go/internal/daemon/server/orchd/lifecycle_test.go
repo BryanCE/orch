@@ -229,14 +229,14 @@ func fakePiRun(reg *settings.Registry, prompt string) error {
 	}
 	link := agent.CreateDaemonLink(composed.OrchDir, composed.Settings)
 	session := fmt.Sprintf("fake-session-%d", os.Getpid())
-	key, err := link.Identify(ctx, "pi", &session)
+	key, err := link.Identify(ctx, "pi", proto.Some(session))
 	if err != nil {
 		return err
 	}
-	if key == nil {
+	if !key.Set {
 		return fmt.Errorf("orchd gave the session no key")
 	}
-	link.Attach(*key, func(proto.BridgeDelivery) {}, nil)
+	link.Attach(key.Value, func(proto.BridgeDelivery) {}, nil)
 	defer link.Detach()
 	for deadline := time.Now().Add(20 * time.Second); !link.Attached(); time.Sleep(20 * time.Millisecond) {
 		if time.Now().After(deadline) {
@@ -248,8 +248,8 @@ func fakePiRun(reg *settings.Registry, prompt string) error {
 	sessionPath := filepath.Join(os.TempDir(), session+".jsonl")
 	started := float64(time.Now().UnixMilli())
 	working := proto.AgentStateWorking
-	if _, err := link.ReportStatus(ctx, *key, proto.StatusPatch{
-		State: &working, Model: proto.PatchSet(model), Task: proto.PatchSet(prompt), SessionId: proto.PatchSet(session),
+	if _, err := link.ReportStatus(ctx, key.Value, proto.StatusPatch{
+		State: working, Model: proto.PatchSet(model), Task: proto.PatchSet(prompt), SessionId: proto.PatchSet(session),
 		StartedAt: proto.PatchSet(started), FinishedAt: proto.PatchReset[float64](),
 		SessionPath: proto.PatchSet(sessionPath),
 	}); err != nil {
@@ -263,15 +263,15 @@ func fakePiRun(reg *settings.Registry, prompt string) error {
 		return err
 	}
 	finished := float64(time.Now().UnixMilli())
-	if _, err := link.ReportResult(ctx, *key, proto.ResultReport{
+	if _, err := link.ReportResult(ctx, key.Value, proto.ResultReport{
 		Text: reply, Task: proto.PatchSet(prompt), Model: proto.PatchSet(model), Tokens: proto.PatchSet(tokens),
 		Cost: proto.PatchSet(0.0), Turns: proto.PatchSet(1.0), FinishedAt: finished,
 	}); err != nil {
 		return err
 	}
 	done := proto.AgentStateDone
-	if _, err := link.ReportStatus(ctx, *key, proto.StatusPatch{
-		State: &done, LastText: proto.PatchSet(reply), Tokens: proto.PatchSet(tokens), Turns: proto.PatchSet(1.0),
+	if _, err := link.ReportStatus(ctx, key.Value, proto.StatusPatch{
+		State: done, LastText: proto.PatchSet(reply), Tokens: proto.PatchSet(tokens), Turns: proto.PatchSet(1.0),
 		FinishedAt: proto.PatchSet(finished),
 	}); err != nil {
 		return err

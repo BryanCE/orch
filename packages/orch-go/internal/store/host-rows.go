@@ -18,23 +18,23 @@ type hostBinding struct {
 
 // hostLinkRecord is one recorded stretch of time orch held a live link to a host.
 type hostLinkRecord struct {
-	Since    int64  `json:"since"`
-	Until    *int64 `json:"until"`
-	LastSeen int64  `json:"lastSeen"`
+	Since    int64                 `json:"since"`
+	Until    orchd.Optional[int64] `json:"until"`
+	LastSeen int64                 `json:"lastSeen"`
 }
 
 // HostOffline reports when a host was last seen, or null when its link is up.
 type HostOffline struct {
-	LastSeen *int64 `json:"lastSeen"`
+	LastSeen orchd.Optional[int64] `json:"lastSeen"`
 }
 
 // hostPlexerRecord is one host's installed plexer version over an interval.
 type hostPlexerRecord struct {
-	HostID   orchd.HostId `json:"hostId"`
-	PlexerID string       `json:"plexerId"`
-	Since    int64        `json:"since"`
-	Until    *int64       `json:"until"`
-	Version  string       `json:"version"`
+	HostID   orchd.HostId          `json:"hostId"`
+	PlexerID string                `json:"plexerId"`
+	Since    int64                 `json:"since"`
+	Until    orchd.Optional[int64] `json:"until"`
+	Version  string                `json:"version"`
 }
 
 // LinkedHost is a host orch reaches over a link: its id, and the name settings gives it.
@@ -248,7 +248,7 @@ func (s *Store) HostPlexers(ctx context.Context, hostID *orchd.HostId, plexerID 
 	}
 	query = query.and(" ORDER BY host_id, plexer_id, since")
 	return queryRecords(ctx, s.db, query, ScanHostPlexers, func(row HostPlexersRow) (hostPlexerRecord, error) {
-		return hostPlexerRecord{HostID: orchd.HostId(row.HostID), PlexerID: row.PlexerID, Since: row.Since, Until: row.Until, Version: row.Version}, nil
+		return hostPlexerRecord{HostID: orchd.HostId(row.HostID), PlexerID: row.PlexerID, Since: row.Since, Until: orchd.OfPointer(row.Until), Version: row.Version}, nil
 	})
 }
 
@@ -256,7 +256,9 @@ func (s *Store) HostPlexers(ctx context.Context, hostID *orchd.HostId, plexerID 
 func (s *Store) LatestHostLink(ctx context.Context, hostID orchd.HostId) (*hostLinkRecord, error) {
 	return queryRecord(ctx, s.db, stmt("SELECT since, until, last_seen FROM host_links WHERE host_id = ? ORDER BY since DESC LIMIT 1", hostID), func(scan scanRow) (hostLinkRecord, error) {
 		var link hostLinkRecord
-		err := scan(&link.Since, &link.Until, &link.LastSeen)
+		var until sql.Null[int64]
+		err := scan(&link.Since, &until, &link.LastSeen)
+		link.Until = held(until)
 		return link, err
 	}, func(link hostLinkRecord) (hostLinkRecord, error) { return link, nil })
 }
@@ -267,10 +269,10 @@ func (s *Store) HostOffline(ctx context.Context, hostID orchd.HostId) (*HostOffl
 	if err != nil || link == nil {
 		return &HostOffline{}, err
 	}
-	if link.Until == nil {
+	if !link.Until.Set {
 		return nil, nil
 	}
-	return &HostOffline{LastSeen: &link.LastSeen}, nil
+	return &HostOffline{LastSeen: orchd.Some(link.LastSeen)}, nil
 }
 
 // LinkedHosts returns every linked host by id, with the name it is bound to.

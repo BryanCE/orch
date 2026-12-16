@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -44,8 +45,8 @@ func TestCheckNotifySinks(t *testing.T) {
 	bad := "not a url"
 	insecure := "ftp://host/path"
 	current := &types.OrchSettings{Notify: []types.NotifyEntry{
-		{ID: "webhook", URL: &bad},
-		{ID: "webhook", URL: &insecure},
+		{ID: "webhook", URL: orchd.Some(bad)},
+		{ID: "webhook", URL: orchd.Some(insecure)},
 		{ID: "webhook"},
 		{ID: "command"},
 	}}
@@ -64,7 +65,7 @@ func TestCheckNotifySinks(t *testing.T) {
 		}
 	}
 	good := "https://example.com/hook"
-	ok := CheckNotifySinks(registry.NewRegistryOf(), &types.OrchSettings{Notify: []types.NotifyEntry{{ID: "webhook", URL: &good}}}, types.BinaryStatus{})
+	ok := CheckNotifySinks(registry.NewRegistryOf(), &types.OrchSettings{Notify: []types.NotifyEntry{{ID: "webhook", URL: orchd.Some(good)}}}, types.BinaryStatus{})
 	if ok.Status != types.CheckStatusOk || ok.Detail != "1 configured sink, all deliverable" {
 		t.Fatalf("one good sink = %+v", ok)
 	}

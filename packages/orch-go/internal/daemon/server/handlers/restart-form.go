@@ -12,6 +12,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/launch"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -153,11 +154,11 @@ func recordedSessionID(ctx context.Context, state *server.DaemonState, agentID t
 }
 
 func prepareFormRestart(ctx context.Context, state *server.DaemonState, agent types.HereAgent, view orchd.AgentView, adapter types.AgentAdapter, form types.FormId) (types.BackendSpawnOpts, error) {
-	relaunch, err := launch.PrepareRelaunch(ctx, state, view, adapter, view.Tuning.Model)
+	relaunch, err := launch.PrepareRelaunch(ctx, state, view, adapter, orchd.OfPointer(view.Tuning.Model))
 	if err != nil {
 		return types.BackendSpawnOpts{}, err
 	}
-	opts, err := launch.RestartOpts(ctx, state, agent, view, relaunch, view.Tuning, orchd.FormId(form))
+	opts, err := launch.RestartOpts(ctx, state, agent, view, relaunch, policy.PinnedTuning(view), orchd.FormId(form))
 	return opts, err
 }
 

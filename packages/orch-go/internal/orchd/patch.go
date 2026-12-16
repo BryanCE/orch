@@ -135,3 +135,21 @@ func (p Patch[T]) Ptr() *T {
 	}
 	return &value
 }
+
+// PatchOrKeep is a Patch that sets the field to the held value, and leaves the field as it was when
+// the optional is absent.
+func (o Optional[T]) PatchOrKeep() Patch[T] {
+	if !o.Set {
+		return PatchKeep[T]()
+	}
+	return PatchSet(o.Value)
+}
+
+// PatchOrReset is a Patch from a value that is always stated: an absent optional states null, and so
+// resets the field.
+func (o Optional[T]) PatchOrReset() Patch[T] {
+	if !o.Set {
+		return PatchReset[T]()
+	}
+	return PatchSet(o.Value)
+}

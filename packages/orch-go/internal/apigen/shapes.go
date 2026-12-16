@@ -14,6 +14,9 @@ type shapeRules struct {
 	comment string
 	// optional says whether the key of an object may be left out.
 	optional func(object *schema.Value, key string) bool
+	// absent is the Go type of the key of struct structName that may be left out, given the type of its
+	// value, and the json tag option that leaves it out. Nil holds the value by a pointer.
+	absent func(structName, key, goType string) (string, string)
 	// nullable is the Go type of a value of type inner that may be null.
 	nullable func(inner string) string
 	// patch is the Go type of an optional key whose value may be null, given the type of the non-null
@@ -99,7 +102,11 @@ func (t *shapes) structOf(name string, node *schema.Value) string {
 		}
 		goType := t.typeOf(name+pascal(key), property)
 		if t.rules.optional(node, key) {
-			fmt.Fprintf(&out, "\t%s %s `json:\"%s,omitempty\"`\n", pascal(key), absentAsNil(goType), key)
+			fieldType, omit := absentAsNil(goType), "omitempty"
+			if t.rules.absent != nil {
+				fieldType, omit = t.rules.absent(name, key, goType)
+			}
+			fmt.Fprintf(&out, "\t%s %s `json:\"%s,%s\"`\n", pascal(key), fieldType, key, omit)
 		} else {
 			fmt.Fprintf(&out, "\t%s %s `json:\"%s\"`\n", pascal(key), goType, key)
 		}

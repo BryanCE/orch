@@ -34,10 +34,10 @@ func readRoot(manager types.SettingsManager) (*schema.Value, error) {
 	if err != nil {
 		return nil, err
 	}
-	if text == nil {
+	if !text.Set {
 		return nil, errors.New("it is not there")
 	}
-	root, err := schema.Decode([]byte(*text))
+	root, err := schema.Decode([]byte(text.Value))
 	if err != nil {
 		return nil, err
 	}
@@ -163,10 +163,10 @@ func loadEntries(layers SettingsLayers) ([]types.EditorSetting, error) {
 
 // fileProblem is the project file's error when it is there but invalid, or nil. Its rows show the
 // global file's values, and a save to it is refused until it is fixed.
-func fileProblem(layers SettingsLayers) (*string, error) {
+func fileProblem(layers SettingsLayers) (orchd.Optional[string], error) {
 	project := layers.Project
 	if project == nil {
-		return nil, nil
+		return orchd.Optional[string]{}, nil
 	}
 	var scope types.ProjectSettingsScope
 	switch held := project.Scope().(type) {
@@ -175,21 +175,20 @@ func fileProblem(layers SettingsLayers) (*string, error) {
 	case *types.ProjectSettingsScope:
 		scope = *held
 	default:
-		return nil, nil
+		return orchd.Optional[string]{}, nil
 	}
 	managed, err := settings.ManagedProjectSettings(layers.Registry, project, scope)
 	if err != nil {
-		return nil, err
+		return orchd.Optional[string]{}, err
 	}
 	if managed.State.Kind != "invalid" {
-		return nil, nil
+		return orchd.Optional[string]{}, nil
 	}
 	message := ""
-	if managed.State.Message != nil {
-		message = *managed.State.Message
+	if managed.State.Message.Set {
+		message = managed.State.Message.Value
 	}
-	problem := notify.OneLine(message) + " - fix the file to save to it"
-	return &problem, nil
+	return orchd.Some(notify.OneLine(message) + " - fix the file to save to it"), nil
 }
 
 // QueuedWrite is a write a key asked for while browsing.
@@ -210,13 +209,13 @@ type Session struct {
 	// Searching is set when `/` opened search: typed characters narrow the list until Enter keeps it
 	// or Escape clears it.
 	Searching bool
-	Status    *string
+	Status    orchd.Optional[string]
 	Quit      bool
 	// FilterKeySpent is set when Enter or Escape was spent on the filter, so the submit or cancel it
 	// triggered opens nothing and quits nothing.
 	FilterKeySpent bool
 	// Queued is a write a key asked for while browsing: the browse prompt closes, and the loop runs it.
-	Queued *QueuedWrite
+	Queued orchd.Optional[QueuedWrite]
 	Layers SettingsLayers
 	Save   SaveMode
 	// Terminal is the keyboard and the screen the prompts run on.
@@ -244,12 +243,11 @@ func editTarget(session *Session) types.SettingsManager {
 
 // localRefusal is why the local editor refuses to write spec: a global-only key has no place in a
 // local file. Nil when it does not refuse.
-func localRefusal(session *Session, spec types.SettingSpec) *string {
+func localRefusal(session *Session, spec types.SettingSpec) orchd.Optional[string] {
 	if session.Save.Kind() != SaveModeKindLocal || spec.Scope != types.SettingScopeGlobal {
-		return nil
+		return orchd.Optional[string]{}
 	}
-	refusal := spec.Key + " is global only. Edit it with orch settings, without --local"
-	return &refusal
+	return orchd.Some(spec.Key + " is global only. Edit it with orch settings, without --local")
 }
 
 // toEditorState is a browsing state as the editor's reducer takes it.
@@ -345,9 +343,9 @@ func screenOf(session *Session) (settings.SettingsScreen, error) {
 	screen.Files.Global = string(session.Layers.Global.File())
 	if session.Layers.Project != nil {
 		local := string(session.Layers.Project.File())
-		screen.Files.Local = &local
+		screen.Files.Local = orchd.Some(local)
 	}
-	if screen.Status == nil {
+	if !screen.Status.Set {
 		problem, err := fileProblem(session.Layers)
 		if err != nil {
 			return settings.SettingsScreen{}, err
@@ -389,17 +387,16 @@ func writableFocus(session *Session, readOnly string) *types.EditorSetting {
 	entry := session.State.Settings[index]
 	if entry.Spec.Type.Kind == types.SettingKindSigner {
 		status := signerFixed
-		session.Status = &status
+		session.Status = orchd.Some(status)
 		return nil
 	}
-	var refusal *string
+	var refusal orchd.Optional[string]
 	if entry.Spec.Write == nil {
-		message := entry.Spec.Key + " " + readOnly
-		refusal = &message
+		refusal = orchd.Some(entry.Spec.Key + " " + readOnly)
 	} else {
 		refusal = localRefusal(session, entry.Spec)
 	}
-	if refusal == nil {
+	if !refusal.Set {
 		return &entry
 	}
 	session.Status = refusal
@@ -439,9 +436,9 @@ func shadowNote(session *Session) string {
 func applyWrite(ctx context.Context, session *Session, key string, write func() error, status string) error {
 	if err := session.Layers.Save(ctx, write); err != nil {
 		message := err.Error()
-		session.Status = &message
+		session.Status = orchd.Some(message)
 	} else {
-		session.Status = &status
+		session.Status = orchd.Some(status)
 	}
 	return ReloadRows(session, key)
 }
@@ -455,7 +452,7 @@ func applyPrompts(ctx context.Context, session *Session, change orchd.PromptChan
 	} else {
 		message = status(listed)
 	}
-	session.Status = &message
+	session.Status = orchd.Some(message)
 	return ReloadRows(session, settings.APPEND_SYSTEM_KEY)
 }
 
@@ -467,7 +464,7 @@ func toggleAgentWritable(ctx context.Context, session *Session) error {
 		return nil
 	}
 	key := entry.Spec.Key
-	if refusal := policy.GuardSettingRefusal(key); refusal != nil {
+	if refusal := policy.GuardSettingRefusal(key); refusal.Set {
 		session.Status = refusal
 		return nil
 	}
@@ -493,8 +490,8 @@ func toggleAgentWritable(ctx context.Context, session *Session) error {
 }
 
 // CancelEdit closes the edit with the value unchanged; status says why, when there is a reason to show.
-func CancelEdit(session *Session, editing types.EditingState, status *string) {
-	if status != nil {
+func CancelEdit(session *Session, editing types.EditingState, status orchd.Optional[string]) {
+	if status.Set {
 		session.Status = status
 	}
 	session.State = asBrowsing(reduceEditing(editing, types.EditorAction{Type: "cancel"}))

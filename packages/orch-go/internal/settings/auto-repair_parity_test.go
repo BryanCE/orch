@@ -60,8 +60,8 @@ func writtenJSON(t *testing.T, manager types.SettingsManager) any {
 		t.Fatal(err)
 	}
 	var after any
-	if written != nil {
-		if err := json.Unmarshal([]byte(*written), &after); err != nil {
+	if written.Set {
+		if err := json.Unmarshal([]byte(written.Value), &after); err != nil {
 			t.Fatalf("repaired text is not JSON: %v", err)
 		}
 	}

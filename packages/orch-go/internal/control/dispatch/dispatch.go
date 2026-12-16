@@ -14,7 +14,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/control"
 	"github.com/BryanCE/orch/packages/orch-go/internal/control/links"
-	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/placement"
@@ -81,10 +80,10 @@ func ResolveTargetRoute(ctx context.Context, backends *registry.Registry, db *st
 	if err != nil {
 		return nil, err
 	}
-	if pane.Plexer != nil && pane.Handle != nil {
-		if registered, found := backends.GetBackend(types.BackendId(*pane.Plexer)); found {
+	if pane.Plexer.Set && pane.Handle.Set {
+		if registered, found := backends.GetBackend(types.BackendId(pane.Plexer.Value)); found {
 			if backend, typed := registered.Unwrap().(types.Backend[types.PlacedHandle]); typed {
-				return &TargetRoute{Backend: backend, Handle: types.PlacedHandle(*pane.Handle)}, nil
+				return &TargetRoute{Backend: backend, Handle: types.PlacedHandle(pane.Handle.Value)}, nil
 			}
 		}
 	}
@@ -100,8 +99,8 @@ func runAdapterCommand(ctx context.Context, command types.AdapterCommand, timeou
 	}
 	bin := command.Argv[0]
 	input := ""
-	if command.Stdin != nil {
-		input = *command.Stdin
+	if command.Stdin.Set {
+		input = command.Stdin.Value
 	}
 	bounded, cancel := context.WithTimeout(ctx, time.Duration(timeoutMs)*time.Millisecond)
 	defer cancel()
@@ -227,7 +226,7 @@ func deliverPrompt(ctx context.Context, liveness *processplace.Liveness, backend
 		return invoke(types.ControlAckExpected), nil
 	}
 	id := action.id
-	command := adapter.Harness.Message(types.MessageRequest{Key: string(agent.ID), Text: action.text, Id: &id})
+	command := adapter.Harness.Message(types.MessageRequest{Key: string(agent.ID), Text: action.text, Id: orchd.Some(id)})
 	if command != nil {
 		if err := runAdapterCommand(ctx, *command, timeouts.AdapterCommandMS, runner); err != nil {
 			return nil, err
@@ -309,7 +308,7 @@ func deliverAnswer(ctx context.Context, liveness *processplace.Liveness, backend
 	if !bridged {
 		return typePrompt(ctx, backends, db, prompts, agent, extension, control.TypedPrompt{ID: action.Id, Kind: "answer", Text: action.Text})
 	}
-	delivery, err := bridgeDelivery(action.Id, orchd.BridgeMessageAnswer{Action: orchd.BridgeMessageAnswerActionAnswer, Text: action.Text, QuestionId: question.ID, OptionId: action.OptionId}, (*orchd.BridgeMessage).FromBridgeMessageAnswer)
+	delivery, err := bridgeDelivery(action.Id, orchd.BridgeMessageAnswer{Action: orchd.BridgeMessageAnswerActionAnswer, Text: action.Text, QuestionId: question.ID, OptionId: action.OptionId.Pointer()}, (*orchd.BridgeMessage).FromBridgeMessageAnswer)
 	if err != nil {
 		return nil, err
 	}
@@ -357,23 +356,22 @@ func deliverModel(ctx context.Context, liveness *processplace.Liveness, db *stor
 		return nil, err
 	}
 	split := policy.SplitThinkingSuffix(model)
-	var wanted *string
-	if split.Thinking != nil {
-		text := string(*split.Thinking)
-		wanted = &text
+	var wanted orchd.Optional[string]
+	if split.Thinking.Set {
+		wanted = orchd.Some(string(split.Thinking.Value))
 	}
 	applied := outcome.Applied
-	var reported *string
+	var reported orchd.Optional[string]
 	reportedText := "missing applied result"
 	if applied != nil {
 		reportedText = applied.Model
-		if applied.Thinking != nil {
-			text := string(*applied.Thinking)
-			reported = &text
+		if applied.Thinking.Set {
+			text := string(applied.Thinking.Value)
+			reported = orchd.Some(text)
 			reportedText += ":" + text
 		}
 	}
-	if applied == nil || applied.Model != split.Bare || !js.SameOptional(reported, wanted) {
+	if applied == nil || applied.Model != split.Bare || reported != wanted {
 		return nil, fmt.Errorf("pinned %s, agent reports %s", model, reportedText)
 	}
 	if err := db.SetTuning(ctx, string(agent.ID), now().UnixMilli(), types.TuningValues{Model: applied.Model, Thinking: reported}); err != nil {
@@ -391,10 +389,10 @@ func resolveBackendHandle(ctx context.Context, backends *registry.Registry, orch
 		return route, err
 	}
 	pane, err := db.PaneOf(ctx, agent)
-	if err != nil || pane.Plexer == nil || *pane.Plexer == "" {
+	if err != nil || !pane.Plexer.Set || pane.Plexer.Value == "" {
 		return nil, err
 	}
-	registered, found := backends.GetBackend(types.BackendId(*pane.Plexer))
+	registered, found := backends.GetBackend(types.BackendId(pane.Plexer.Value))
 	if !found {
 		return nil, nil
 	}

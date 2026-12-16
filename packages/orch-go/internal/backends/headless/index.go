@@ -74,7 +74,7 @@ func LogPathOf(directory string, key string) string {
 	return filepath.Join(logDirectory(directory), logFileName(key))
 }
 
-func makeHeadlessHandle(pid int64, key string, alive *bool) types.HeadlessHandle {
+func makeHeadlessHandle(pid int64, key string, alive orchd.Optional[bool]) types.HeadlessHandle {
 	return types.HeadlessHandle{PID: pid, Key: key, Alive: alive}
 }
 
@@ -97,22 +97,21 @@ func parseHeadlessHandle(value string) *types.HeadlessHandle {
 	if !js.IsInteger(pid) || !safeKey(key) {
 		return nil
 	}
-	handle := makeHeadlessHandle(int64(pid), key, nil)
+	handle := makeHeadlessHandle(int64(pid), key, orchd.Optional[bool]{})
 	return &handle
 }
 
 // headlessPid is a detached agent's process: the handle itself.
-func headlessPid(handle types.HeadlessHandle) *int64 {
-	pid := handle.PID
-	return &pid
+func headlessPid(handle types.HeadlessHandle) orchd.Optional[int64] {
+	return orchd.Some(handle.PID)
 }
 
 // headlessPidOfRecorded is the process of a handle in its recorded form, the serialized handle, so a
-// caller reading the store hands back the string. It is nil when the string is no handle.
-func headlessPidOfRecorded(recorded string) *int64 {
+// caller reading the store hands back the string. It is absent when the string is no handle.
+func headlessPidOfRecorded(recorded string) orchd.Optional[int64] {
 	parsed := parseHeadlessHandle(recorded)
 	if parsed == nil {
-		return nil
+		return orchd.Optional[int64]{}
 	}
 	return headlessPid(*parsed)
 }
@@ -296,27 +295,17 @@ func (b *headlessBackend) launch(ctx context.Context, adapter types.AgentAdapter
 	// and passes it via LAUNCH_ENV; the backend never mints a second one. The
 	// OS pid is recorded separately (below) for close-time ownership checks; it is
 	// not part of the identity handle.
-	if opts.Key == nil || !safeKey(*opts.Key) {
+	if !opts.Key.Set || !safeKey(opts.Key.Value) {
 		return launchedHeadless{}, fmt.Errorf("headless spawn requires a caller-minted presence key (%s); got %s", orchd.LaunchEnv, keyText(opts.Key))
 	}
-	key := *opts.Key
+	key := opts.Key.Value
 
-	adapterOpts := types.SpawnOpts{
-		Key:             &key,
-		Cwd:             opts.Cwd,
-		Model:           opts.Model,
-		Thinking:        opts.Thinking,
-		PreferredModels: opts.PreferredModels,
-		OrchDir:         &directory,
-		Env:             opts.Env,
-		Tools:           opts.Tools,
-		Workers:         opts.Workers,
-	}
+	adapterOpts := opts.HeadlessOpts()
 	// A headless agent runs its prompt and exits, so work sent after launch
 	// arrives at a dead process: the prompt is the only way in.
 	prompt := ""
-	if opts.Prompt != nil {
-		prompt = *opts.Prompt
+	if opts.Prompt.Set {
+		prompt = opts.Prompt.Value
 	}
 	if strings.TrimSpace(prompt) == "" {
 		return launchedHeadless{}, fmt.Errorf("cannot spawn a headless %s agent with no prompt: a headless agent runs its prompt and exits, so it has nothing to do", adapter.Id)
@@ -358,16 +347,16 @@ func (b *headlessBackend) launch(ctx context.Context, adapter types.AgentAdapter
 	// the same sessionPath as this backend's log.
 	extra := map[string]*string{"ORCH_AGENT_LOG": &logPath}
 	// A detached agent has no pane: no labels to read, no blocked signal to relay.
-	stamp := pointerMap(session.EnvironmentStamp(session.EnvironmentRoles{Labels: false, BlockedEvent: nil}))
+	stamp := pointerMap(session.EnvironmentStamp(session.EnvironmentRoles{Labels: false}))
 	for name, value := range stamp {
 		extra[name] = value
 	}
 	launchOpts := opts
-	launchOpts.Key = &key
+	launchOpts.Key = orchd.Some(key)
 	launchOpts.OrchDir = directory
 	cmd := exec.Command(argv[0], argv[1:]...)
-	if opts.Cwd != nil {
-		cmd.Dir = *opts.Cwd
+	if opts.Cwd != "" {
+		cmd.Dir = opts.Cwd
 	}
 	cmd.Env = environmentWith(placement.AgentLaunchEnv(launchOpts, extra))
 	// stdin MUST reach EOF: a harness reads its prompt from an open
@@ -390,7 +379,7 @@ func (b *headlessBackend) launch(ctx context.Context, adapter types.AgentAdapter
 	if pid == 0 {
 		return launchedHeadless{}, fmt.Errorf("adapter %s did not provide a process id", adapter.Id)
 	}
-	handle := makeHeadlessHandle(pid, key, nil)
+	handle := makeHeadlessHandle(pid, key, orchd.Optional[bool]{})
 	running, err := b.process.Running(ctx, handle)
 	if err != nil {
 		return launchedHeadless{}, err
@@ -407,15 +396,14 @@ func (b *headlessBackend) liveHandle(ctx context.Context, agent types.HereAgent)
 		return nil, errors.New("headless handle lookup requires the agent records of orchd")
 	}
 	handleText, err := b.records.RecordedHandle(ctx, agent)
-	if err != nil || handleText == nil {
+	if err != nil || !handleText.Set {
 		return nil, err
 	}
-	recorded := parseHeadlessHandle(*handleText)
+	recorded := parseHeadlessHandle(handleText.Value)
 	if recorded == nil || recorded.Key != string(agent.ID) || !util.PIDAlive(int(recorded.PID)) {
 		return nil, nil
 	}
-	alive := true
-	handle := makeHeadlessHandle(recorded.PID, recorded.Key, &alive)
+	handle := makeHeadlessHandle(recorded.PID, recorded.Key, orchd.Some(true))
 	return &handle, nil
 }
 
@@ -474,9 +462,9 @@ func (b *headlessBackend) pruneLogFiles(ctx context.Context, cutoff time.Time, l
 }
 
 // keyText is the key as JSON.stringify prints it in a message: its quoted form, or undefined when there is none.
-func keyText(key *string) string {
-	if key == nil {
+func keyText(key orchd.Optional[string]) string {
+	if !key.Set {
 		return "undefined"
 	}
-	return js.Quote(*key)
+	return js.Quote(key.Value)
 }

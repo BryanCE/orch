@@ -65,7 +65,7 @@ func checkMalformedPresenceRecords(orchDir types.OrchDir) (types.CheckResult, er
 	fixCount := util.CountOf(float64(len(ignored)), "malformed presence record")
 	fix := &types.FixDescriptor{
 		Description: "Reap " + fixCount,
-		Destructive: boolPointer(true),
+		Destructive: orchd.Some(true),
 		Apply: func() error {
 			for _, record := range ignored {
 				if err := os.RemoveAll(record.Path); err != nil {

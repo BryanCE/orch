@@ -33,7 +33,7 @@ func TestNotifierRegistryValidate(t *testing.T) {
 		t.Fatalf("Validate missing url = %#v", got)
 	}
 	url := "https://example.test"
-	if got := registry.Validate(types.NotifyEntry{ID: "webhook", URL: &url}); len(got) != 0 {
+	if got := registry.Validate(types.NotifyEntry{ID: "webhook", URL: orchd.Some(url)}); len(got) != 0 {
 		t.Fatalf("Validate configured webhook = %#v", got)
 	}
 }

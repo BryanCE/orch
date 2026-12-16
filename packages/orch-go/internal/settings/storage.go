@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
@@ -21,20 +22,20 @@ type settingsLockPolicy struct {
 // SettingsStorage reads settings text and serializes writes under a lock.
 type SettingsStorage interface {
 	File() types.SettingsFilePath
-	Read() (*string, error)
-	WithLock(policy settingsLockPolicy, fn func(*string) (string, error)) error
+	Read() (orchd.Optional[string], error)
+	WithLock(policy settingsLockPolicy, fn func(orchd.Optional[string]) (string, error)) error
 }
 
 // HeldSettingsStorage is settings text held in memory as a copy of a file another process owns.
 type HeldSettingsStorage interface {
 	SettingsStorage
 	Change() *settingsChange
-	Settle(text *string)
+	Settle(text orchd.Optional[string])
 }
 
 // settingsChange holds the original and edited settings text.
 type settingsChange struct {
-	Base *string
+	Base orchd.Optional[string]
 	Next string
 }
 
@@ -56,19 +57,18 @@ func projectSettingsStorage(file types.SettingsFilePath) SettingsStorage {
 
 func (s fileStorage) File() types.SettingsFilePath { return s.file }
 
-func (s fileStorage) Read() (*string, error) {
+func (s fileStorage) Read() (orchd.Optional[string], error) {
 	data, err := os.ReadFile(string(s.file))
 	if os.IsNotExist(err) {
-		return nil, nil
+		return orchd.Optional[string]{}, nil
 	}
 	if err != nil {
-		return nil, err
+		return orchd.Optional[string]{}, err
 	}
-	text := string(data)
-	return &text, nil
+	return orchd.Some(string(data)), nil
 }
 
-func (s fileStorage) WithLock(policy settingsLockPolicy, fn func(*string) (string, error)) (err error) {
+func (s fileStorage) WithLock(policy settingsLockPolicy, fn func(orchd.Optional[string]) (string, error)) (err error) {
 	if err := s.ensureDir(); err != nil {
 		return err
 	}
@@ -135,38 +135,28 @@ func (s fileStorage) WithLock(policy settingsLockPolicy, fn func(*string) (strin
 
 type memoryStorage struct {
 	file types.SettingsFilePath
-	base *string
-	held *string
+	base orchd.Optional[string]
+	held orchd.Optional[string]
 }
 
 // InMemorySettingsStorage holds settings text without reading or writing a file.
-func InMemorySettingsStorage(text *string, file types.SettingsFilePath) HeldSettingsStorage {
-	return &memoryStorage{file: file, base: cloneText(text), held: cloneText(text)}
+func InMemorySettingsStorage(text orchd.Optional[string], file types.SettingsFilePath) HeldSettingsStorage {
+	return &memoryStorage{file: file, base: text, held: text}
 }
 
-func (s *memoryStorage) File() types.SettingsFilePath { return s.file }
-func (s *memoryStorage) Read() (*string, error)       { return cloneText(s.held), nil }
-func (s *memoryStorage) WithLock(_ settingsLockPolicy, fn func(*string) (string, error)) error {
-	next, err := fn(cloneText(s.held))
+func (s *memoryStorage) File() types.SettingsFilePath          { return s.file }
+func (s *memoryStorage) Read() (orchd.Optional[string], error) { return s.held, nil }
+func (s *memoryStorage) WithLock(_ settingsLockPolicy, fn func(orchd.Optional[string]) (string, error)) error {
+	next, err := fn(s.held)
 	if err == nil {
-		s.held = &next
+		s.held = orchd.Some(next)
 	}
 	return err
 }
 func (s *memoryStorage) Change() *settingsChange {
-	if s.held == nil || equalText(s.held, s.base) {
+	if !s.held.Set || s.held == s.base {
 		return nil
 	}
-	return &settingsChange{Base: cloneText(s.base), Next: *s.held}
+	return &settingsChange{Base: s.base, Next: s.held.Value}
 }
-func (s *memoryStorage) Settle(text *string) { s.base, s.held = cloneText(text), cloneText(text) }
-func cloneText(text *string) *string {
-	if text == nil {
-		return nil
-	}
-	copy := *text
-	return &copy
-}
-func equalText(left, right *string) bool {
-	return left == nil && right == nil || left != nil && right != nil && *left == *right
-}
+func (s *memoryStorage) Settle(text orchd.Optional[string]) { s.base, s.held = text, text }

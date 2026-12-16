@@ -31,7 +31,7 @@ func cmdReview(ctx context.Context, services types.Services, args []string) erro
 		"reject":  reviewReject,
 		"review": func(ctx context.Context, services types.Services, invocation cli.Invocation) error {
 			if len(invocation.Positional) > 0 {
-				return cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
+				return cli.UsageErrorFor(invocation.Command, invocation.Path, "")
 			}
 			return reviewInteractive(ctx, services)
 		},
@@ -41,7 +41,7 @@ func cmdReview(ctx context.Context, services types.Services, args []string) erro
 func reviewList(ctx context.Context, services types.Services, invocation cli.Invocation) error {
 	flags, positional := invocation.Flags, invocation.Positional
 	if len(positional) > 0 {
-		return cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
+		return cli.UsageErrorFor(invocation.Command, invocation.Path, "")
 	}
 	items, err := reviewItems(ctx, services)
 	if err != nil {
@@ -66,7 +66,7 @@ func reviewList(ctx context.Context, services types.Services, invocation cli.Inv
 func reviewedItem(ctx context.Context, services types.Services, invocation cli.Invocation) (reviewItem, error) {
 	positional := invocation.Positional
 	if len(positional) != 1 || positional[0] == "" {
-		return reviewItem{}, cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
+		return reviewItem{}, cli.UsageErrorFor(invocation.Command, invocation.Path, "")
 	}
 	items, err := reviewItems(ctx, services)
 	if err != nil {
@@ -123,10 +123,10 @@ type rejectedReport struct {
 func reviewReject(ctx context.Context, services types.Services, invocation cli.Invocation) error {
 	flags := invocation.Flags
 	client := commands.DaemonClientOf(services)
-	feedback := flags.Value("-m")
-	if feedback == nil || *feedback == "" {
+	feedback, given := flags.Value("-m")
+	if !given || feedback == "" {
 		reason := "-m needs the feedback to send"
-		return cli.UsageErrorFor(invocation.Command, invocation.Path, &reason)
+		return cli.UsageErrorFor(invocation.Command, invocation.Path, reason)
 	}
 	fleet, err := commands.ReadFleet(ctx, client, false)
 	if err != nil {
@@ -142,7 +142,7 @@ func reviewReject(ctx context.Context, services types.Services, invocation cli.I
 	if _, present := shared.IndexPresenceByID(fleet.Presence)[item.Key]; !present {
 		return refusal.Die(fmt.Sprintf("Cannot reject %s: agent presence is missing.", item.Target))
 	}
-	if _, err := commands.WriteRpc(ctx, client, wire.MessageCall(wire.MessageParams{Target: item.Key, Text: *feedback}), types.WriteGovernance{}, nil); err != nil {
+	if _, err := commands.WriteRpc(ctx, client, wire.MessageCall(wire.MessageParams{Target: item.Key, Text: feedback}), types.WriteGovernance{}, nil); err != nil {
 		return err
 	}
 	if flags.Has("--json") {

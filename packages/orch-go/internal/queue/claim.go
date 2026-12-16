@@ -39,7 +39,7 @@ func CancelTask(ctx context.Context, s *store.Store, now time.Time, id, cancelle
 		}
 	}
 	if !permitted {
-		task.Error = stringPtr("Cancellation is not permitted for this caller")
+		task.Error = "Cancellation is not permitted for this caller"
 		return task, nil
 	}
 	if task.State == orchd.TaskStateCancelled {
@@ -58,7 +58,7 @@ func EditTask(ctx context.Context, s *store.Store, now time.Time, id, editedBy s
 		return orchd.Task{}, err
 	}
 	if err := s.UpdateTask(ctx, id, editedBy, changes); err != nil {
-		task.Error = stringPtr(err.Error())
+		task.Error = err.Error()
 		return task, nil
 	}
 	return RequireTask(ctx, s, now, id)
@@ -93,24 +93,24 @@ func fitsAgent(ctx context.Context, s *store.Store, task orchd.Task, agentID typ
 	if err != nil {
 		return false, err
 	}
-	if task.Opts.Lane != nil && *task.Opts.Lane != valueOrEmpty(lane) || task.Opts.Lane == nil && lane != nil {
+	if task.Opts.Lane != "" && task.Opts.Lane != valueOrEmpty(lane) || task.Opts.Lane == "" && lane != nil {
 		return false, nil
 	}
 	agent, err := s.AgentByID(ctx, string(agentID))
 	if err != nil {
 		return false, err
 	}
-	if task.Opts.Harness != nil && (agent == nil || agent.HarnessID != *task.Opts.Harness) {
+	if task.Opts.Harness != "" && (agent == nil || agent.HarnessID != task.Opts.Harness) {
 		return false, nil
 	}
-	if task.Opts.Model == nil {
+	if task.Opts.Model == "" {
 		return true, nil
 	}
 	tuning, err := s.CurrentTuning(ctx, string(agentID))
 	if err != nil {
 		return false, err
 	}
-	return tuning != nil && settings.MatchesModelPattern([]string{*task.Opts.Model}, tuning.Model), nil
+	return tuning != nil && settings.MatchesModelPattern([]string{task.Opts.Model}, tuning.Model), nil
 }
 
 func valueOrEmpty(value *string) string {
@@ -134,16 +134,9 @@ func ClaimTask(ctx context.Context, s *store.Store, now time.Time, id, agentID, 
 	if err != nil || !fits {
 		return false, err
 	}
-	eligible := false
-	open, err := s.OpenTasksInScope(ctx, types.ScopeQuery{AgentId: &agentID})
+	eligible, err := inOpenScope(ctx, s, agent, id)
 	if err != nil {
 		return false, err
-	}
-	for _, row := range open {
-		if row.Id == id {
-			eligible = true
-			break
-		}
 	}
 	if !eligible && task.State == orchd.TaskStateFailed {
 		eligible, err = scopeIncludesAgent(ctx, s, task, agent)
@@ -183,15 +176,20 @@ func scopeIncludesAgent(ctx context.Context, s *store.Store, task orchd.Task, ag
 		return *task.ScopePackId == agent.RootAgentID, nil
 	}
 	if task.ScopeSpaceId != nil {
-		agentString := string(agentID)
-		rows, err := s.OpenTasksInScope(ctx, types.ScopeQuery{AgentId: &agentString})
-		if err != nil {
-			return false, err
-		}
-		for _, row := range rows {
-			if row.Id == task.Id {
-				return true, nil
-			}
+		return inOpenScope(ctx, s, agentID, task.Id)
+	}
+	return false, nil
+}
+
+// inOpenScope reports whether task id is among the open tasks agentID's scope reaches.
+func inOpenScope(ctx context.Context, s *store.Store, agentID types.AgentId, id string) (bool, error) {
+	open, err := s.OpenTasksInScope(ctx, types.ScopeQuery{AgentId: orchd.Some(string(agentID))})
+	if err != nil {
+		return false, err
+	}
+	for _, row := range open {
+		if row.Id == id {
+			return true, nil
 		}
 	}
 	return false, nil
@@ -283,7 +281,5 @@ func RecordTaskDone(ctx context.Context, s *store.Store, now time.Time, id strin
 
 // RecordTaskFailure settles the open attempt as failed.
 func RecordTaskFailure(ctx context.Context, s *store.Store, now time.Time, id, message string) (orchd.Task, error) {
-	return settleTaskAttempt(ctx, s, now, id, types.TaskAttemptOutcomeFailed, store.AttemptSettlement{Error: &message})
+	return settleTaskAttempt(ctx, s, now, id, types.TaskAttemptOutcomeFailed, store.AttemptSettlement{Error: orchd.Some(message)})
 }
-
-func stringPtr(value string) *string { return &value }

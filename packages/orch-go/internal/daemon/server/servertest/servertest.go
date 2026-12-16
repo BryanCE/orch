@@ -7,6 +7,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client/clienttest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/entities"
 	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity/processtest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
@@ -43,7 +44,7 @@ func IdleState(t *testing.T, dir string) (context.Context, *server.DaemonState) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	client, err := services.CreateServices(reg, services.ServicesOptions{OrchDir: &orchDir, Settings: global, Logger: logtest.NewRecorder()})
+	client, err := services.CreateServices(reg, services.ServicesOptions{OrchDir: orchd.Some(orchDir), Settings: global, Logger: logtest.NewRecorder()})
 	if err != nil {
 		t.Fatal(err)
 	}

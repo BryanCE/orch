@@ -25,7 +25,7 @@ func TestCommitEditorValueReducesValidAndInvalidDrafts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if refused.Mode != "editing" || refused.Reason == nil {
+	if refused.Mode != "editing" || !refused.Reason.Set {
 		t.Fatalf("invalid commit = %+v, want editing state with reason", refused)
 	}
 }

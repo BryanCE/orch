@@ -17,7 +17,7 @@ func TestLocalAgentPlanRefusesFarAgent(t *testing.T) {
 
 func TestLocalAgentPlanKeepsForm(t *testing.T) {
 	form := types.FormIdTui
-	plan, err := LocalAgentPlan(SpawnAgentPlan{Name: "near", Form: &form})
+	plan, err := LocalAgentPlan(SpawnAgentPlan{Name: "near", Form: orchd.Some(form)})
 	if err != nil || plan.Form != types.FormIdTui || plan.Name != "near" {
 		t.Fatalf("plan = %+v, err = %v", plan, err)
 	}
@@ -38,7 +38,7 @@ func TestWorktreeIntentOf(t *testing.T) {
 func TestSelectSpawnFormRefusesUnsupportedForm(t *testing.T) {
 	adapter := types.AgentAdapter{Id: orchd.AdapterIdValues[0]}
 	form := types.FormIdAcp
-	_, err := SelectSpawnForm(&form, nil, adapter, nil, nil)
+	_, err := SelectSpawnForm(orchd.Some(form), nil, adapter, nil, nil)
 	if err == nil || !strings.Contains(err.Error(), "has no acp form") {
 		t.Fatalf("err = %v", err)
 	}

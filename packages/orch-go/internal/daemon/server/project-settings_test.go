@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
 	"path/filepath"
 	"testing"
@@ -13,11 +14,11 @@ func TestProjectSettingsWithoutAgentRow(t *testing.T) {
 	ctx := context.Background()
 	directory := t.TempDir()
 	handle := storetest.Handle(t, directory)
-	var requested []*string
+	var requested []orchd.Optional[string]
 	state := &DaemonState{
 		Directory: types.OrchDir(filepath.Clean(directory)),
 		Store:     handle,
-		Services: types.DaemonServices{SettingsFor: func(project *string) (types.ProjectSettings, error) {
+		Services: types.DaemonServices{SettingsFor: func(project orchd.Optional[string]) (types.ProjectSettings, error) {
 			requested = append(requested, project)
 			return types.ProjectSettings{}, nil
 		}},
@@ -27,8 +28,8 @@ func TestProjectSettingsWithoutAgentRow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if projectDirectory != nil {
-		t.Fatalf("project directory = %q, want nil", *projectDirectory)
+	if projectDirectory.Set {
+		t.Fatalf("project directory = %q, want none", projectDirectory.Value)
 	}
 	if _, err := AgentSettings(ctx, state, "missing-agent"); err != nil {
 		t.Fatal(err)
@@ -40,7 +41,7 @@ func TestProjectSettingsWithoutAgentRow(t *testing.T) {
 	if _, err := LockRulingSettings(ctx, state, nil, cwd); err != nil {
 		t.Fatal(err)
 	}
-	if len(requested) != 3 || requested[0] != nil || requested[1] != nil || requested[2] == nil || *requested[2] != cwd {
+	if len(requested) != 3 || requested[0].Set || requested[1].Set || requested[2] != orchd.Some(cwd) {
 		t.Fatalf("settings project arguments = %#v", requested)
 	}
 }

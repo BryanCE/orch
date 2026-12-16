@@ -32,21 +32,21 @@ type dispatchFlagSet struct {
 	types.AgentFlags
 	Raw  bool
 	JSON bool
-	// PromptFile is the path the prompt body is read from, or "-" for stdin. Nil means the positionals are the prompt.
-	PromptFile *string
+	// PromptFile is the path the prompt body is read from, or "-" for stdin. Unset means the positionals are the prompt.
+	PromptFile orchd.Optional[string]
 	// WithPaths is where the agent's context lives; each --with adds one. Orch checks each exists and never reads it.
 	WithPaths []string
 	// KeepContext sends the work onto the session the agent already has, instead of a clean one.
 	KeepContext bool
 	Positional  []string
-	Rename      *string
+	Rename      orchd.Optional[string]
 }
 
 // dispatchSettings is what one dispatch resolved before it sends.
 type dispatchSettings struct {
 	Adapter types.AdapterId
-	// Model is set only when this dispatch named a model; nil leaves the agent on the one it spawned with.
-	Model *string
+	// Model is set only when this dispatch named a model; "" leaves the agent on the one it spawned with.
+	Model string
 	Raw   bool
 	JSON  bool
 	Ent   orchd.Entity
@@ -95,7 +95,7 @@ func reportDelivery(identity deliveryIdentity, id string, ack types.DeliveryAck,
 			return fmt.Errorf("unsupported delivery action %s", identity.Action)
 		}
 	}
-	return shared.WriteDelivery(commands.Stdout, shared.Delivery{Target: identity.Target, Name: identity.Name, Action: identity.Action, ID: id, Ack: ack}, shared.DeliveryOptions{JSON: false, Suffix: &suffix})
+	return shared.WriteDelivery(commands.Stdout, shared.Delivery{Target: identity.Target, Name: identity.Name, Action: identity.Action, ID: id, Ack: ack}, shared.DeliveryOptions{JSON: false, Suffix: orchd.Some(suffix)})
 }
 
 // CmdPipe hands the first agent's result to the second.
@@ -154,7 +154,7 @@ func CmdPipe(ctx context.Context, services types.DaemonClient, args []string) er
 
 func readMessage(ctx context.Context, services types.DaemonClient, invocation cli.Invocation) error {
 	if len(invocation.Positional) != 1 {
-		return cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
+		return cli.UsageErrorFor(invocation.Command, invocation.Path, "")
 	}
 	code := invocation.Positional[0]
 	mail, err := commands.ReadRpc(ctx, services, wire.MailTextCall(wire.MailTextParams{Caller: identity.CallerCredential(os.Getenv), Code: code}), nil)
@@ -289,7 +289,7 @@ func CmdMessage(ctx context.Context, services types.DaemonClient, args []string)
 	}
 	body := strings.Join(words, " ")
 	if len(body) == 0 || (!all && len(names) == 0) {
-		return cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
+		return cli.UsageErrorFor(invocation.Command, invocation.Path, "")
 	}
 	gov := commands.GovernanceFlags(flags)
 	self, err := commands.WhoAmI(ctx, services)
@@ -376,7 +376,7 @@ func CmdModel(ctx context.Context, services types.DaemonClient, args []string) e
 	if err != nil {
 		return err
 	}
-	tuning, err := session.ResolveTuningOrDie(types.AgentFlags{ModelFlag: &modelArg}, settings, adapter, nil)
+	tuning, err := session.ResolveTuningOrDie(types.AgentFlags{ModelFlag: orchd.Some(modelArg)}, settings, adapter, nil)
 	if err != nil {
 		return err
 	}
@@ -388,21 +388,21 @@ func CmdModel(ctx context.Context, services types.DaemonClient, args []string) e
 		return err
 	}
 	thinking := string(tuning.Thinking)
-	spec := policy.ModelSpec(admitted.Model, &thinking)
+	spec := policy.ModelSpec(admitted.Model, orchd.Some(thinking))
 	result, err := setAgentModel(ctx, services, ent.Key, spec, gov)
 	if err != nil {
 		return err
 	}
 	if json {
-		return commands.PrintJSON(orchd.ModelOutput{Target: handle, Name: label, Requested: modelArg, Old: result.Old, Now: result.Now, Unchanged: result.Unchanged}, false)
+		return commands.PrintJSON(orchd.ModelOutput{Target: handle, Name: label, Requested: modelArg, Old: result.Old.Pointer(), Now: result.Now, Unchanged: result.Unchanged}, false)
 	}
 	if result.Unchanged {
 		commands.Print(fmt.Sprintf("Kept %s on %s; no change.\n", label, result.Now))
 		return nil
 	}
 	previous := "(unknown)"
-	if result.Old != nil {
-		previous = *result.Old
+	if result.Old.Set {
+		previous = result.Old.Value
 	}
 	commands.Print(fmt.Sprintf("Changed %s's model: %s %s %s.\n", label, previous, util.ARROW, result.Now))
 	return nil
@@ -411,7 +411,7 @@ func CmdModel(ctx context.Context, services types.DaemonClient, args []string) e
 // modelChange is what retargeting an agent's model found: the model it held, the one it holds now,
 // and whether the two are the same.
 type modelChange struct {
-	Old       *string
+	Old       orchd.Optional[string]
 	Now       string
 	Unchanged bool
 }
@@ -425,24 +425,23 @@ func setAgentModel(ctx context.Context, services types.DaemonClient, agentKey, m
 	}
 	// A presence record stores the model structurally; render it in the same provider/id:thinking form
 	// the caller passes, so the reported previous value and the no-op comparison both work.
-	var previous *string
+	var previous orchd.Optional[string]
 	if old := answer.Status; old != nil && old.ModelId != nil && *old.ModelId != "" {
 		provider := ""
 		if old.ModelProvider != nil {
 			provider = *old.ModelProvider
 		}
-		var thinking *string
+		var thinking orchd.Optional[string]
 		if old.Thinking != nil {
-			value := string(*old.Thinking)
-			thinking = &value
+			thinking = orchd.Some(string(*old.Thinking))
 		}
 		spec := policy.ModelSpec(provider+"/"+*old.ModelId, thinking)
-		previous = &spec
+		previous = orchd.Some(spec)
 	}
 	if _, err := commands.WriteRpc(ctx, services, wire.SetModelCall(wire.SetModelParams{Target: agentKey, Model: modelArg}), gov, nil); err != nil {
 		return modelChange{}, err
 	}
-	return modelChange{Old: previous, Now: modelArg, Unchanged: previous != nil && *previous == modelArg}, nil
+	return modelChange{Old: previous, Now: modelArg, Unchanged: previous == orchd.Some(modelArg)}, nil
 }
 
 // Dispatched is what orchd accepted for one dispatch.
@@ -458,8 +457,6 @@ func governanceValue(value *types.WriteGovernance) types.WriteGovernance {
 	}
 	return *value
 }
-
-func stringPointer(value string) *string { return &value }
 
 // DispatchToAgent delivers a prompt through orchd's canonical dispatch path.
 func DispatchToAgent(ctx context.Context, services types.DaemonClient, logger types.Logger, key, body string, options types.DispatchToAgentOptions) (Dispatched, error) {
@@ -504,12 +501,12 @@ func recordAdoptedAgent(ctx context.Context, services types.DaemonClient, self c
 	if ent.Name != nil {
 		name = *ent.Name
 	}
-	params := wire.AdoptAgentParams{Form: orchd.Tui, Key: key, HarnessId: string(settings.Adapter), BackendId: *ent.Backend, Handle: *ent.PaneId, Cwd: cwd, Name: name, Model: tuning.Model, Thinking: &tuning.Thinking, Spawner: self.Id}
+	params := wire.AdoptAgentParams{Form: orchd.Tui, Key: key, HarnessId: string(settings.Adapter), BackendId: *ent.Backend, Handle: *ent.PaneId, Cwd: cwd, Name: name, Model: tuning.Model, Thinking: tuning.Thinking, Spawner: self.Id}
 	if ent.Space != nil {
-		params.Space = ent.Space
+		params.Space = *ent.Space
 	}
 	if self.Id != nil {
-		params.Owner = self.Id
+		params.Owner = *self.Id
 	}
 	_, err = commands.CallDaemon(ctx, services, wire.AdoptAgentCall(params), types.WriteGovernance{}, nil)
 	return err
@@ -550,9 +547,9 @@ func admitDispatchTuning(ctx context.Context, services types.DaemonClient, setti
 	}
 	adapter := settings.Adapter
 	pinned := policy.NoTuning
-	var pinnedModel *string
+	var pinnedModel orchd.Optional[string]
 	if settings.View != nil {
-		pinned = policy.AgentTuning(settings.View.Tuning)
+		pinned = policy.PinnedTuning(*settings.View)
 		pinnedModel = pinned.Model
 	}
 	tuning, err := session.ResolveTuningOrDie(flags.AgentFlags, current, adapter, &pinned)
@@ -603,15 +600,15 @@ func CmdDispatch(ctx context.Context, services types.DaemonClient, args []string
 	}
 	currentName := commands.TargetName(commands.ResolvedTarget{View: resolved.View, Entity: resolved.Ent})
 	effectiveName := currentName
-	if flags.Rename != nil {
-		effectiveName = *flags.Rename
+	if flags.Rename.Set {
+		effectiveName = flags.Rename.Value
 	}
 	admitted, err := admitDispatchTuning(ctx, services, resolved, flags, currentName)
 	if err != nil {
 		return err
 	}
-	if flags.Rename != nil {
-		if err := renameBeforeDispatch(ctx, services, resolved, currentName, *flags.Rename, gov); err != nil {
+	if flags.Rename.Set {
+		if err := renameBeforeDispatch(ctx, services, resolved, currentName, flags.Rename.Value, gov); err != nil {
 			return err
 		}
 	}
@@ -631,7 +628,7 @@ func CmdDispatch(ctx context.Context, services types.DaemonClient, args []string
 	if resolved.View != nil {
 		workerPlace = &placement.WorkerPlace{}
 		workerPlace.Environment.Cwd = resolved.View.Environment.Cwd
-		workerPlace.Environment.Branch = resolved.View.Environment.Branch
+		workerPlace.Environment.Branch = orchd.OfPointer(resolved.View.Environment.Branch)
 	}
 	headerContext := placement.WorkerHeaderContextOf(self, current, workerPlace)
 	result, err := DispatchToAgent(ctx, services, services.Logger, key, resolved.Prompt, types.DispatchToAgentOptions{Raw: resolved.Raw, Harness: resolved.Adapter, Context: &headerContext, Gov: &gov})
@@ -655,11 +652,11 @@ func DispatchFlags(invocation cli.Invocation) dispatchFlagSet {
 		AgentFlags:  commands.AgentFlags(flags),
 		Raw:         flags.Has("--raw"),
 		JSON:        flags.Has("--json"),
-		PromptFile:  flags.Value("--file"),
+		PromptFile:  orchd.Maybe(flags.Value("--file")),
 		WithPaths:   flags.Values("--with"),
 		KeepContext: flags.Has("--keep-context"),
 		Positional:  invocation.Positional,
-		Rename:      flags.Value("--rename"),
+		Rename:      orchd.Maybe(flags.Value("--rename")),
 	}
 }
 
@@ -669,13 +666,13 @@ func promptBody(flags dispatchFlagSet) (string, error) {
 	if len(flags.Positional) > 1 {
 		typed = strings.Join(flags.Positional[1:], " ")
 	}
-	if flags.PromptFile == nil {
+	if !flags.PromptFile.Set {
 		return typed, nil
 	}
 	if typed != "" {
 		return "", refusal.Die("Give the prompt as arguments or as --file, not both.")
 	}
-	return commands.ReadPromptFile(*flags.PromptFile)
+	return commands.ReadPromptFile(flags.PromptFile.Value)
 }
 
 func resolveDispatchSettings(ctx context.Context, services types.DaemonClient, self commands.CallerSelf, invocation cli.Invocation, flags dispatchFlagSet, gov types.WriteGovernance) (dispatchSettings, error) {
@@ -684,7 +681,7 @@ func resolveDispatchSettings(ctx context.Context, services types.DaemonClient, s
 		return dispatchSettings{}, err
 	}
 	if len(flags.Positional) == 0 || flags.Positional[0] == "" {
-		return dispatchSettings{}, cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
+		return dispatchSettings{}, cli.UsageErrorFor(invocation.Command, invocation.Path, "")
 	}
 	target := flags.Positional[0]
 	prompt, err := promptBody(flags)
@@ -692,7 +689,7 @@ func resolveDispatchSettings(ctx context.Context, services types.DaemonClient, s
 		return dispatchSettings{}, err
 	}
 	if prompt == "" {
-		return dispatchSettings{}, cli.UsageErrorFor(invocation.Command, invocation.Path, nil)
+		return dispatchSettings{}, cli.UsageErrorFor(invocation.Command, invocation.Path, "")
 	}
 	resolved, err := resolveDriveTarget(ctx, services, self, target, gov)
 	if err != nil {
@@ -703,9 +700,9 @@ func resolveDispatchSettings(ctx context.Context, services types.DaemonClient, s
 	if ent.PaneId != nil {
 		handle = *ent.PaneId
 	}
-	recorded := ent.Agent
+	recorded := orchd.OfPointer(ent.Agent)
 	if resolved.View != nil && resolved.View.HarnessId != "" {
-		recorded = stringPointer(resolved.View.HarnessId)
+		recorded = orchd.Some(resolved.View.HarnessId)
 	}
 	adapter, err := commands.AgentAdapter(flags.AgentFlags, settings, recorded)
 	if err != nil {
@@ -718,5 +715,5 @@ func resolveDispatchSettings(ctx context.Context, services types.DaemonClient, s
 			return dispatchSettings{}, err
 		}
 	}
-	return dispatchSettings{Adapter: adapter, Model: session.RequestedModel(flags.AgentFlags), Raw: flags.Raw, JSON: flags.JSON, Ent: ent, View: resolved.View, Handle: handle, Prompt: workerprompt.TaskWithReferences(prompt, references), KeepContext: flags.KeepContext}, nil
+	return dispatchSettings{Adapter: adapter, Model: session.RequestedModel(flags.AgentFlags).Value, Raw: flags.Raw, JSON: flags.JSON, Ent: ent, View: resolved.View, Handle: handle, Prompt: workerprompt.TaskWithReferences(prompt, references), KeepContext: flags.KeepContext}, nil
 }

@@ -4,13 +4,14 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 // RepairChoicesFor returns the choices that are meaningful for one settings defect.
 func RepairChoicesFor(defect types.SettingsDefect) []types.RepairChoice {
 	choices := []types.RepairChoice{}
-	if defect.Suggestion != nil {
+	if defect.Suggestion.Set {
 		choices = append(choices, types.RepairChoiceRename)
 	}
 	if defect.Expected != nil {
@@ -112,15 +113,15 @@ func PlannedRepairs(state types.RepairState) ([]types.SettingsRepair, error) {
 		case types.RepairChoiceLeave:
 			continue
 		case types.RepairChoiceRename:
-			if defect.Suggestion != nil {
-				repairs = append(repairs, types.SettingsRepair{Kind: types.SettingsRepairRename, From: &path, To: defect.Suggestion})
+			if defect.Suggestion.Set {
+				repairs = append(repairs, types.SettingsRepair{Kind: types.SettingsRepairRename, From: orchd.Some(path), To: defect.Suggestion})
 			}
 		case types.RepairChoiceSet:
 			if defect.Expected != nil {
-				repairs = append(repairs, types.SettingsRepair{Kind: types.SettingsRepairSet, Path: &path, Value: defect.Expected})
+				repairs = append(repairs, types.SettingsRepair{Kind: types.SettingsRepairSet, Path: orchd.Some(path), Value: defect.Expected})
 			}
 		case types.RepairChoiceDrop:
-			repairs = append(repairs, types.SettingsRepair{Kind: types.SettingsRepairDrop, Path: &path})
+			repairs = append(repairs, types.SettingsRepair{Kind: types.SettingsRepairDrop, Path: orchd.Some(path)})
 		default:
 			return nil, fmt.Errorf("unknown repair choice %q", state.Choices[index])
 		}

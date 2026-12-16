@@ -45,7 +45,7 @@ func TestCommandLockRowsParity(t *testing.T) {
 		t.Fatal(err)
 	}
 	first := "token-a"
-	rows := []CommandLockRow{{Pattern: "*.ts", HostID: "host-a", Pid: 101, StartToken: &first, Command: "test", AcquiredAt: 10}, {Pattern: "*.go", HostID: "host-b", Pid: 202, Command: "vet", AcquiredAt: 20}}
+	rows := []CommandLockRow{{Pattern: "*.ts", HostID: "host-a", Pid: 101, StartToken: orchd.Some(first), Command: "test", AcquiredAt: 10}, {Pattern: "*.go", HostID: "host-b", Pid: 202, Command: "vet", AcquiredAt: 20}}
 	if err := gs.TakeCommandLocks(context.Background(), rows, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -68,8 +68,8 @@ func TestReleaseCommandLocksReturnsItsPatterns(t *testing.T) {
 	t.Cleanup(func() { _ = db.Close() })
 	token := "token-a"
 	if err := db.TakeCommandLocks(ctx, []CommandLockRow{
-		{Pattern: "*.ts", HostID: "host-a", Pid: 101, StartToken: &token, Command: "test", AcquiredAt: 10},
-		{Pattern: "*.go", HostID: "host-a", Pid: 101, StartToken: &token, Command: "vet", AcquiredAt: 10},
+		{Pattern: "*.ts", HostID: "host-a", Pid: 101, StartToken: orchd.Some(token), Command: "test", AcquiredAt: 10},
+		{Pattern: "*.go", HostID: "host-a", Pid: 101, StartToken: orchd.Some(token), Command: "vet", AcquiredAt: 10},
 		{Pattern: "*.md", HostID: "host-b", Pid: 202, Command: "lint", AcquiredAt: 20},
 	}, nil); err != nil {
 		t.Fatal(err)

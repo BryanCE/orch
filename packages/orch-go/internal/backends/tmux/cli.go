@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
@@ -61,12 +62,9 @@ func execTmux(ctx context.Context, runner run.Runner, observe func(types.ToolExe
 }
 
 // bestEffortTmux runs tmux and swallows any failure, returning nil instead of throwing.
-func bestEffortTmux(ctx context.Context, runner run.Runner, observe func(types.ToolExecRecord), now func() time.Time, args []string) *string {
+func bestEffortTmux(ctx context.Context, runner run.Runner, observe func(types.ToolExecRecord), now func() time.Time, args []string) orchd.Optional[string] {
 	stdout, err := execTmux(ctx, runner, observe, now, args)
-	if err != nil {
-		return nil
-	}
-	return &stdout
+	return orchd.Maybe(stdout, err == nil)
 }
 
 func parsePaneRow(line string) *tmuxPane {
@@ -87,11 +85,11 @@ func parsePaneRow(line string) *tmuxPane {
 func orchPanes(ctx context.Context, runner run.Runner, observe func(types.ToolExecRecord), now func() time.Time) []tmuxPane {
 	format := "#{pane_id}\t#{session_name}\t#{window_id}\t#{window_index}\t#{window_name}\t#{pane_title}\t#{pane_active}\t#{window_active}\t#{session_attached}\t#{@orch_agent_key}\t#{@orch_agent}\t#{@orch_agent_name}"
 	paneRows := bestEffortTmux(ctx, runner, observe, now, []string{"list-panes", "-a", "-F", format})
-	if paneRows == nil || *paneRows == "" {
+	if !paneRows.Set || paneRows.Value == "" {
 		return []tmuxPane{}
 	}
 	panes := make([]tmuxPane, 0)
-	for _, line := range strings.Split(strings.TrimSuffix(strings.ReplaceAll(*paneRows, "\r\n", "\n"), "\n"), "\n") {
+	for _, line := range strings.Split(strings.TrimSuffix(strings.ReplaceAll(paneRows.Value, "\r\n", "\n"), "\n"), "\n") {
 		pane := parsePaneRow(line)
 		if pane != nil && pane.AgentKey != "" {
 			panes = append(panes, *pane)

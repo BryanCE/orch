@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"runtime"
 	"time"
 
@@ -17,28 +18,28 @@ import (
 
 // orcaTerminal is one terminal row from terminal list.
 type orcaTerminal struct {
-	Handle       string   `json:"handle"`
-	PtyID        *string  `json:"ptyId"`
-	WorktreeID   string   `json:"worktreeId"`
-	WorktreePath string   `json:"worktreePath"`
-	Branch       string   `json:"branch"`
-	TabID        string   `json:"tabId"`
-	LeafID       string   `json:"leafId"`
-	Title        *string  `json:"title"`
-	Connected    bool     `json:"connected"`
-	Writable     bool     `json:"writable"`
-	LastOutputAt *float64 `json:"lastOutputAt"`
+	Handle       string                  `json:"handle"`
+	PtyID        orchd.Optional[string]  `json:"ptyId"`
+	WorktreeID   string                  `json:"worktreeId"`
+	WorktreePath string                  `json:"worktreePath"`
+	Branch       string                  `json:"branch"`
+	TabID        string                  `json:"tabId"`
+	LeafID       string                  `json:"leafId"`
+	Title        orchd.Optional[string]  `json:"title"`
+	Connected    bool                    `json:"connected"`
+	Writable     bool                    `json:"writable"`
+	LastOutputAt orchd.Optional[float64] `json:"lastOutputAt"`
 }
 
 // orcaServerStatus is the status returned by Orca's status command.
 type orcaServerStatus struct {
-	Running bool    `json:"running"`
-	Version *string `json:"version"`
+	Running bool                   `json:"running"`
+	Version orchd.Optional[string] `json:"version"`
 }
 
 // orcaCommandError is a failed Orca command with its stable wire error code.
 type orcaCommandError struct {
-	Code    *string
+	Code    orchd.Optional[string]
 	Message string
 }
 
@@ -64,8 +65,8 @@ var goneHandleCodes = map[string]struct{}{
 // orcaInputRetry is the retry policy for Orca input commands.
 var orcaInputRetry = backends.RetryPolicyFor(func(err error) bool {
 	var commandError *orcaCommandError
-	if errors.As(err, &commandError) && commandError.Code != nil {
-		_, gone := goneHandleCodes[*commandError.Code]
+	if errors.As(err, &commandError) && commandError.Code.Set {
+		_, gone := goneHandleCodes[commandError.Code.Value]
 		return !gone
 	}
 	return true
@@ -99,33 +100,33 @@ func withJSON(args []string) []string {
 	}
 	return append(result, "--json")
 }
-func envelope(output string) (json.RawMessage, *string, error) {
+func envelope(output string) (json.RawMessage, orchd.Optional[string], error) {
 	var record map[string]json.RawMessage
 	if err := json.Unmarshal([]byte(output), &record); err != nil {
-		return nil, nil, &orcaCommandError{Message: "orca returned an invalid JSON response"}
+		return nil, orchd.Optional[string]{}, &orcaCommandError{Message: "orca returned an invalid JSON response"}
 	}
 	var ok bool
 	if raw, exists := record["ok"]; !exists || json.Unmarshal(raw, &ok) != nil || record["id"] == nil {
-		return nil, nil, &orcaCommandError{Message: "orca returned a non-envelope response"}
+		return nil, orchd.Optional[string]{}, &orcaCommandError{Message: "orca returned a non-envelope response"}
 	}
 	if !ok {
 		var nested map[string]json.RawMessage
 		if err := json.Unmarshal(record["error"], &nested); err != nil {
-			return nil, nil, &orcaCommandError{Message: "orca returned an invalid error response"}
+			return nil, orchd.Optional[string]{}, &orcaCommandError{Message: "orca returned an invalid error response"}
 		}
 		code := rawString(nested["code"])
 		message := rawString(nested["message"])
 		text := "orca command failed"
-		if message != nil {
-			text = *message
+		if message.Set {
+			text = message.Value
 		}
 		return nil, code, &orcaCommandError{Code: code, Message: text}
 	}
 	result, exists := record["result"]
 	if !exists {
-		return nil, nil, &orcaCommandError{Message: "orca envelope has no result"}
+		return nil, orchd.Optional[string]{}, &orcaCommandError{Message: "orca envelope has no result"}
 	}
-	return result, nil, nil
+	return result, orchd.Optional[string]{}, nil
 }
 func (c *cli) run(args []string, ms int, policy types.RetryPolicy) (json.RawMessage, error) {
 	output, err := backends.RunPlexer(c.ctx, c.executor, OrcaBinary(), "orca", withJSON(args), ms, policy)
@@ -159,10 +160,10 @@ func (c *cli) Ack(args []string, timeout *int, policy *types.RetryPolicy) error 
 	_, err := c.mutation(args, timeout, policy)
 	return err
 }
-func (c *cli) Version() *string {
+func (c *cli) Version() orchd.Optional[string] {
 	out, err := c.Exec([]string{"--version"}, nil)
 	if err != nil {
-		return nil
+		return orchd.Optional[string]{}
 	}
 	return shared.ExtractVersion(out)
 }
@@ -170,7 +171,7 @@ func (c *cli) ServerStatus() (orcaServerStatus, error) {
 	raw, err := c.read([]string{"status"}, types.RetryPolicy{Attempts: 1, Backoff: 1, Retryable: retry.EachError})
 	if err != nil {
 		var commandError *orcaCommandError
-		if errors.As(err, &commandError) && commandError.Code == nil {
+		if errors.As(err, &commandError) && !commandError.Code.Set {
 			return orcaServerStatus{Running: false}, nil
 		}
 		return orcaServerStatus{}, err
@@ -182,10 +183,10 @@ func (c *cli) ServerStatus() (orcaServerStatus, error) {
 	return orcaServerStatus{Running: true, Version: rawString(row["appVersion"])}, nil
 }
 func (c *cli) Reachable() (bool, error) { status, err := c.ServerStatus(); return status.Running, err }
-func (c *cli) Terminals(worktree *string) ([]orcaTerminal, error) {
+func (c *cli) Terminals(worktree orchd.Optional[string]) ([]orcaTerminal, error) {
 	args := []string{"terminal", "list"}
-	if worktree != nil {
-		args = append(args, "--worktree", *worktree)
+	if worktree.Set {
+		args = append(args, "--worktree", worktree.Value)
 	}
 	raw, err := c.read(args, types.RetryPolicy{Retryable: retry.EachError})
 	if err != nil {
@@ -217,10 +218,10 @@ func (c *cli) Exec(args []string, options *types.ExecFileSyncOptionsWithStringEn
 	}
 	return out, nil
 }
-func rawString(raw json.RawMessage) *string {
+func rawString(raw json.RawMessage) orchd.Optional[string] {
 	var value string
 	if json.Unmarshal(raw, &value) != nil {
-		return nil
+		return orchd.Optional[string]{}
 	}
-	return &value
+	return orchd.Some(value)
 }

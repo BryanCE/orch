@@ -6,6 +6,7 @@ import (
 	"os"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -42,8 +43,10 @@ type fakeOS struct {
 	signaled *string
 }
 
-func (f fakeOS) IsAlive(int64) bool       { return *f.alive }
-func (f fakeOS) StartToken(int64) *string { return f.token }
+func (f fakeOS) IsAlive(int64) bool { return *f.alive }
+func (f fakeOS) StartToken(int64) orchd.Optional[string] {
+	return orchd.Some(*f.token)
+}
 func (f fakeOS) Spawn(types.StartRequest) (types.StartedProcess, error) {
 	return f.spawned, nil
 }
@@ -54,7 +57,7 @@ func TestLocalProcessRoleUsesInjectedDependencies(t *testing.T) {
 	token := "one"
 	spawned := types.StartedProcess{LocalProcess: types.LocalProcess{ProcessInstance: types.ProcessInstance{Pid: 3}}, StartToken: token}
 	var signaled string
-	role := NewLocalProcessRole(func(handle int) *int64 { pid := int64(handle); return &pid }, fakeOS{
+	role := NewLocalProcessRole(func(handle int) orchd.Optional[int64] { return orchd.Some(int64(handle)) }, fakeOS{
 		alive: &alive, token: &token, spawned: spawned, signaled: &signaled,
 	})
 	ctx := context.Background()

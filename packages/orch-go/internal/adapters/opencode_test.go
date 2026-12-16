@@ -45,7 +45,7 @@ func TestOpencodeAdapterParity(t *testing.T) {
 
 func TestOpencodeAdapterDeclaredCapabilities(t *testing.T) {
 	adapter := OpencodeAdapterValue()
-	if adapter.Id != orchd.Opencode || adapter.PreferredForm == nil || *adapter.PreferredForm != types.FormId("server") {
+	if adapter.Id != orchd.Opencode || !adapter.PreferredForm.Set || adapter.PreferredForm.Value != types.FormId("server") {
 		t.Fatalf("adapter identity/form: %#v", adapter)
 	}
 	if adapter.Server == nil {

@@ -17,9 +17,11 @@ type peerDaemonFake struct {
 	err    error
 }
 
-func (f *peerDaemonFake) IsAcked(string) bool                                        { return false }
-func (f *peerDaemonFake) MarkAcked(string)                                           {}
-func (f *peerDaemonFake) Identify(context.Context, string, *string) (*string, error) { return nil, nil }
+func (f *peerDaemonFake) IsAcked(string) bool { return false }
+func (f *peerDaemonFake) MarkAcked(string)    {}
+func (f *peerDaemonFake) Identify(context.Context, string, orchd.Optional[string]) (orchd.Optional[string], error) {
+	return orchd.Optional[string]{}, nil
+}
 func (f *peerDaemonFake) Ask(_ context.Context, method types.RpcMethod, params json.RawMessage) (json.RawMessage, error) {
 	f.method, f.params = method, params
 	return f.answer, f.err
@@ -56,7 +58,7 @@ func TestPeerParity(t *testing.T) {
 func TestResolvePeerUsesDaemonLink(t *testing.T) {
 	peer := orchd.PeerViewPeer{Key: "key", Name: "worker", Harness: "pi"}
 	peers := []orchd.PeerViewPeer{peer}
-	view, err := json.Marshal(orchd.PeerView{Peers: &peers, Spaces: map[string]*string{}, Drive: map[string]orchd.DriveState{}, Visible: []string{}})
+	view, err := json.Marshal(orchd.PeerView{Peers: peers, Spaces: map[string]*string{}, Drive: map[string]orchd.DriveState{}, Visible: []string{}})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"maps"
 	"net/http"
@@ -68,7 +69,7 @@ func (p driverProbe) Probe(ctx context.Context, open types.SessionOpenContext) (
 		return bindingIdentity{}, err
 	}
 	name, version := identity.Name, identity.Version
-	return bindingIdentity{Name: &name, Version: &version}, nil
+	return bindingIdentity{Name: orchd.Some(name), Version: orchd.Some(version)}, nil
 }
 
 // DoctorAdaptersOf is the adapter facts the binary checks consume.
@@ -169,10 +170,10 @@ type DoctorContext struct {
 	Models           types.ModelCatalogue
 	// SettingsFor is the settings orchd holds: the project file of directory over the global file.
 	// Nil: the global file alone.
-	SettingsFor func(directory *string) (types.ProjectSettings, error)
+	SettingsFor func(directory orchd.Optional[string]) (types.ProjectSettings, error)
 	// Project is the project directory doctor checks the project file of: the asking CLI's.
 	Project string
-	Socket  *string
+	Socket  orchd.Optional[string]
 	// Pipes starts each installed ACP binding to ask who it is, and Binding asks it.
 	Pipes   types.PipesProvider
 	Binding bindingProbe
@@ -217,19 +218,19 @@ type doctorSettings struct {
 	projectFile       *types.ProjectSettings
 	enabledAdapters   []types.AdapterId
 	enabledBackends   []string
-	configuredBackend *string
+	configuredBackend orchd.Optional[string]
 	// loadErr is why orchd's settings could not be read: the settings check reports it.
 	loadErr error
 }
 
 func readDoctorSettings(services DoctorContext) (doctorSettings, error) {
-	install, err := services.SettingsFor(nil)
+	install, err := services.SettingsFor(orchd.Optional[string]{})
 	if err != nil {
 		return doctorSettings{enabledAdapters: []types.AdapterId{}, enabledBackends: []string{}, loadErr: err}, nil
 	}
 	current := &install.Settings
 	project := services.Project
-	projectFile, err := services.SettingsFor(&project)
+	projectFile, err := services.SettingsFor(orchd.Some(project))
 	if err != nil {
 		return doctorSettings{}, err
 	}
@@ -237,10 +238,10 @@ func readDoctorSettings(services DoctorContext) (doctorSettings, error) {
 	for _, backend := range current.Enabled.Backends {
 		backends = append(backends, string(backend))
 	}
-	var configured *string
+	var configured orchd.Optional[string]
 	if current.Defaults.Backend != nil {
 		backend := string(*current.Defaults.Backend)
-		configured = &backend
+		configured = orchd.Some(backend)
 	}
 	return doctorSettings{settings: current, projectFile: &projectFile, enabledAdapters: current.Enabled.Adapters, enabledBackends: backends, configuredBackend: configured}, nil
 }
@@ -498,7 +499,7 @@ func ApplyFixesUntilSettled(initial []types.CheckResult, rerun func() ([]types.C
 		fresh := make([]types.CheckResult, 0)
 		for _, result := range results {
 			_, already := fixed[result.ID]
-			if result.Fix != nil && !(result.Fix.Destructive != nil && *result.Fix.Destructive) && !already {
+			if result.Fix != nil && !(result.Fix.Destructive.Set && result.Fix.Destructive.Value) && !already {
 				fresh = append(fresh, result)
 			}
 		}
@@ -571,7 +572,7 @@ func refreshShim(orchDir types.OrchDir, logger types.Logger, id string, current 
 		return nil
 	}
 	// An undeclared `destructive` means a safe fix; only a declared one is left for the operator.
-	if diagnosis.Fix.Destructive != nil && *diagnosis.Fix.Destructive {
+	if diagnosis.Fix.Destructive.Set && diagnosis.Fix.Destructive.Value {
 		return nil
 	}
 	if diagnosis.Fix.Apply != nil {

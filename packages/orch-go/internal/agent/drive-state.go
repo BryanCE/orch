@@ -16,7 +16,7 @@ func unleasedBy(reason string) orchd.DriveState {
 }
 
 // driveStateFrom answers who drives the agent this id addresses.
-func driveStateFrom(agentID string, facts shared.LeaseFacts, currentOrchID *string) (orchd.DriveState, error) {
+func driveStateFrom(agentID string, facts shared.LeaseFacts, currentOrchID orchd.Optional[string]) (orchd.DriveState, error) {
 	view, err := facts.ViewOf(agentID)
 	if err != nil {
 		return orchd.DriveState{}, err
@@ -37,7 +37,7 @@ func driveStateFrom(agentID string, facts shared.LeaseFacts, currentOrchID *stri
 	} else if holder != nil {
 		owner = holder.Name
 	}
-	mine := currentOrchID != nil && view.HeldBy.OrchId == *currentOrchID
+	mine := currentOrchID == orchd.Some(view.HeldBy.OrchId)
 	return orchd.DriveState{Kind: orchd.DriveStateKindLeased, Owner: owner, Mine: mine}, nil
 }
 
@@ -102,7 +102,7 @@ func FleetLeaseFacts(ctx context.Context, liveness *processplace.Liveness, s *st
 }
 
 // FleetDriveStates returns the whole fleet's drive states off lease facts already read.
-func FleetDriveStates(facts shared.LeaseFacts, currentOrchID *string) func(agentID string) (orchd.DriveState, error) {
+func FleetDriveStates(facts shared.LeaseFacts, currentOrchID orchd.Optional[string]) func(agentID string) (orchd.DriveState, error) {
 	return func(agentID string) (orchd.DriveState, error) {
 		return driveStateFrom(agentID, facts, currentOrchID)
 	}

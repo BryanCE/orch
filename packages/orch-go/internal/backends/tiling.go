@@ -39,8 +39,8 @@ func TilePlacementFor[H types.BackendHandle](layout types.BackendGroupLayout[H],
 	}
 	planned := shared.PlanTilePlacement(converted, string(policy))
 	result := types.TilePlacement{Split: types.BackendSplit(planned.Split)}
-	if planned.TargetHandle != nil {
-		if handle, ok := handles[*planned.TargetHandle]; ok {
+	if planned.TargetHandle.Set {
+		if handle, ok := handles[planned.TargetHandle.Value]; ok {
 			var backendHandle types.BackendHandle = handle
 			result.TargetHandle = &backendHandle
 		}

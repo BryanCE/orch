@@ -25,17 +25,17 @@ type WriteGovernance struct {
 
 // LogOptions selects log output.
 type LogOptions struct {
-	Since    *int64    `json:"since,omitempty"`
-	Level    *LogLevel `json:"level,omitempty"`
-	Agent    *string   `json:"agent,omitempty"`
-	Dispatch *string   `json:"dispatch,omitempty"`
-	JSON     bool      `json:"json"`
+	Since    orchd.Optional[int64]  `json:"since,omitzero"`
+	Level    LogLevel               `json:"level,omitempty"`
+	Agent    orchd.Optional[string] `json:"agent,omitzero"`
+	Dispatch orchd.Optional[string] `json:"dispatch,omitzero"`
+	JSON     bool                   `json:"json"`
 }
 
 // ModelFilters describes what the listing was narrowed to.
 type ModelFilters struct {
-	QuicklistOnly bool    `json:"quicklistOnly"`
-	Search        *string `json:"search,omitempty"`
+	QuicklistOnly bool                   `json:"quicklistOnly"`
+	Search        orchd.Optional[string] `json:"search,omitzero"`
 }
 
 // CatalogueReader asks one harness what it can run.
@@ -43,9 +43,9 @@ type CatalogueReader func(id AdapterId) []HarnessModel
 
 // QueueScopeFlags contains the scope flags of orch queue add before any are resolved.
 type QueueScopeFlags struct {
-	Agent *string `json:"agent,omitempty"`
-	Pack  *string `json:"pack,omitempty"`
-	Space *string `json:"space,omitempty"`
+	Agent orchd.Optional[string] `json:"agent,omitzero"`
+	Pack  orchd.Optional[string] `json:"pack,omitzero"`
+	Space orchd.Optional[string] `json:"space,omitzero"`
 }
 
 // HarnessModelChoices describes each installed harness's model choices.
@@ -73,7 +73,7 @@ type SmokeSteps struct {
 	Cleanup        func(key string) error
 	Now            func() time.Time
 	// TimeoutMs is the smoke deadline. Nil leaves the default in place; a pointer to zero is a zero deadline.
-	TimeoutMs *int64
+	TimeoutMs orchd.Optional[int64]
 }
 
 // OpenHomeRequest describes what opening one plexer home for a space or pack needs.
@@ -86,41 +86,41 @@ type OpenHomeRequest struct {
 	Label    string                       `json:"label"`
 	Env      map[string]string            `json:"env,omitempty"`
 	Grant    *GrantAction                 `json:"grant,omitempty"`
-	Actor    *string                      `json:"actor"`
+	Actor    orchd.Optional[string]       `json:"actor"`
 }
 
 // AgentFlags contains model selection flags.
 type AgentFlags struct {
-	AdapterFlag  *string `json:"adapterFlag,omitempty"`
-	BackendFlag  *string `json:"backendFlag,omitempty"`
-	ModelFlag    *string `json:"modelFlag,omitempty"`
-	ThinkingFlag *string `json:"thinkingFlag,omitempty"`
+	AdapterFlag  orchd.Optional[string] `json:"adapterFlag,omitzero"`
+	BackendFlag  orchd.Optional[string] `json:"backendFlag,omitzero"`
+	ModelFlag    orchd.Optional[string] `json:"modelFlag,omitzero"`
+	ThinkingFlag orchd.Optional[string] `json:"thinkingFlag,omitzero"`
 }
 
 // TabSpawnSpec describes an agent launch into a tab.
 type TabSpawnSpec struct {
-	PrepareTerminal TerminalPreparer       `json:"-"`
-	Form            FormId                 `json:"form"`
-	Backend         Backend[BackendHandle] `json:"-"`
-	Adapter         AgentAdapter           `json:"-"`
-	AdapterId       AdapterId              `json:"adapterId"`
-	Name            string                 `json:"name"`
-	Cwd             string                 `json:"cwd"`
-	Project         string                 `json:"project"`
-	Space           *string                `json:"space"`
-	Workspace       *string                `json:"workspace,omitempty"`
-	Group           string                 `json:"group"`
-	Model           string                 `json:"model"`
-	Thinking        *ThinkingLevel         `json:"thinking,omitempty"`
-	Launch          LaunchPolicy           `json:"launch"`
-	Placement       *TilePlacement         `json:"placement,omitempty"`
-	IntoHandle      *BackendHandle         `json:"intoHandle,omitempty"`
-	Key             *string                `json:"key,omitempty"`
-	Env             map[string]string      `json:"env,omitempty"`
-	Worktree        *AgentWorktree         `json:"worktree,omitempty"`
-	Lane            *Lane                  `json:"lane"`
-	Spawner         *string                `json:"spawner"`
-	Owner           *string                `json:"owner"`
+	PrepareTerminal TerminalPreparer                    `json:"-"`
+	Form            FormId                              `json:"form"`
+	Backend         Backend[BackendHandle]              `json:"-"`
+	Adapter         AgentAdapter                        `json:"-"`
+	AdapterId       AdapterId                           `json:"adapterId"`
+	Name            string                              `json:"name"`
+	Cwd             string                              `json:"cwd"`
+	Project         string                              `json:"project"`
+	Space           orchd.Optional[string]              `json:"space"`
+	Workspace       orchd.Optional[string]              `json:"workspace,omitzero"`
+	Group           string                              `json:"group"`
+	Model           string                              `json:"model"`
+	Thinking        orchd.Optional[orchd.ThinkingLevel] `json:"thinking,omitzero"`
+	Launch          LaunchPolicy                        `json:"launch"`
+	Placement       *TilePlacement                      `json:"placement,omitempty"`
+	IntoHandle      *BackendHandle                      `json:"intoHandle,omitempty"`
+	Key             orchd.Optional[string]              `json:"key,omitzero"`
+	Env             map[string]string                   `json:"env,omitempty"`
+	Worktree        *AgentWorktree                      `json:"worktree,omitempty"`
+	Lane            orchd.Optional[Lane]                `json:"lane"`
+	Spawner         orchd.Optional[string]              `json:"spawner"`
+	Owner           orchd.Optional[string]              `json:"owner"`
 }
 
 // LeasePayload is the lease held for one agent.
@@ -137,9 +137,9 @@ type LeaseStatusPayload struct {
 
 // SpawnPlacement describes where one spawn puts its fleet.
 type SpawnPlacement struct {
-	Space      *string     `json:"space"`
-	Workspace  *string     `json:"workspace"`
-	HomeToOpen *HomeToOpen `json:"homeToOpen"`
+	Space      orchd.Optional[string] `json:"space"`
+	Workspace  orchd.Optional[string] `json:"workspace"`
+	HomeToOpen *HomeToOpen            `json:"homeToOpen"`
 }
 
 // HomeToOpen describes a home a fleet is owed and its approval.
@@ -152,10 +152,10 @@ type HomeToOpen struct {
 type SpawnPlacementRequest struct {
 	Services     DaemonContext               `json:"-"`
 	Backend      Backend[BackendHandle]      `json:"-"`
-	Space        *string                     `json:"space"`
-	PackRootId   *string                     `json:"packRootId"`
-	CallerPlexer *string                     `json:"callerPlexer"`
-	CallerHandle *string                     `json:"callerHandle"`
+	Space        orchd.Optional[string]      `json:"space"`
+	PackRootId   orchd.Optional[string]      `json:"packRootId"`
+	CallerPlexer orchd.Optional[string]      `json:"callerPlexer"`
+	CallerHandle orchd.Optional[string]      `json:"callerHandle"`
 	GrantNewHome func() (GrantAction, error) `json:"-"`
 }
 
@@ -167,13 +167,13 @@ type OpenFleetHomeRequest struct {
 	Cwd            string                 `json:"cwd"`
 	LabelDirectory string                 `json:"labelDirectory"`
 	Env            map[string]string      `json:"env"`
-	Actor          *string                `json:"actor"`
+	Actor          orchd.Optional[string] `json:"actor"`
 }
 
 // LeaseOptions contains the time and deliberate-steal options for a lease operation.
 type LeaseOptions struct {
-	Now   int64 `json:"now"`
-	Steal *bool `json:"steal,omitempty"`
+	Now   int64                `json:"now"`
+	Steal orchd.Optional[bool] `json:"steal,omitzero"`
 }
 
 // PreparedAgent carries one agent between preparation phases.

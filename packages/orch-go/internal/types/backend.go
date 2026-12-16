@@ -13,26 +13,26 @@ import (
 
 // DetectedPlexer describes the plexer containing the current process.
 type DetectedPlexer struct {
-	Plexer        string  `json:"plexer"`
-	Handle        *string `json:"handle,omitempty"`
-	PlexerVersion *string `json:"plexerVersion,omitempty"`
+	Plexer        string                 `json:"plexer"`
+	Handle        orchd.Optional[string] `json:"handle,omitzero"`
+	PlexerVersion orchd.Optional[string] `json:"plexerVersion,omitzero"`
 }
 
 // PlacementCoordinate is where a placed agent sits, as the environment reports it.
 type PlacementCoordinate struct {
-	Handle    BackendHandle `json:"handle"`
-	Workspace *string       `json:"workspace"`
-	Group     *string       `json:"group"`
+	Handle    BackendHandle          `json:"handle"`
+	Workspace orchd.Optional[string] `json:"workspace"`
+	Group     orchd.Optional[string] `json:"group"`
 }
 
 // PlacementRequest asks an environment to place an agent.
 type PlacementRequest[Handle BackendHandle] struct {
-	Cwd          string            `json:"cwd"`
-	Workspace    *string           `json:"workspace,omitempty"`
-	Group        *string           `json:"group,omitempty"`
-	Split        *BackendSplit     `json:"split,omitempty"`
-	TargetHandle *Handle           `json:"targetHandle,omitempty"`
-	Env          map[string]string `json:"env,omitempty"`
+	Cwd          string                                    `json:"cwd"`
+	Workspace    orchd.Optional[string]                    `json:"workspace,omitzero"`
+	Group        orchd.Optional[string]                    `json:"group,omitzero"`
+	Split        orchd.Optional[orchd.PaneActionMoveSplit] `json:"split,omitzero"`
+	TargetHandle *Handle                                   `json:"targetHandle,omitempty"`
+	Env          map[string]string                         `json:"env,omitempty"`
 }
 
 // Placement is a newly opened place.
@@ -62,7 +62,7 @@ type CommandPlacementRole[Handle BackendHandle] interface {
 type PlacementInventoryRole[Handle BackendHandle] interface {
 	Current(ctx context.Context) (*PlacementCoordinate, error)
 	List(ctx context.Context) ([]BackendTarget[Handle], error)
-	CoordinateOf(ctx context.Context, handle Handle) (*string, error)
+	CoordinateOf(ctx context.Context, handle Handle) (orchd.Optional[string], error)
 }
 
 // AgentInputRole sends input to an agent's place.
@@ -111,10 +111,10 @@ type RelaunchedProcess[Handle BackendHandle] struct {
 
 // CreateGroupRequest asks a plexer to create one group.
 type CreateGroupRequest struct {
-	Workspace *string           `json:"workspace"`
-	Cwd       string            `json:"cwd"`
-	Label     *string           `json:"label,omitempty"`
-	Env       map[string]string `json:"env,omitempty"`
+	Workspace orchd.Optional[string] `json:"workspace"`
+	Cwd       string                 `json:"cwd"`
+	Label     orchd.Optional[string] `json:"label,omitzero"`
+	Env       map[string]string      `json:"env,omitempty"`
 }
 
 // CreatedGroup is the result of creating a group, including its root place.
@@ -125,12 +125,12 @@ type CreatedGroup[Handle BackendHandle] struct {
 
 // MoveRequest asks to move a place into a group.
 type MoveRequest[Handle BackendHandle] struct {
-	Handle       Handle       `json:"handle"`
-	Group        *string      `json:"group"`
-	Split        BackendSplit `json:"split"`
-	Against      *Handle      `json:"against,omitempty"`
-	TargetHandle *Handle      `json:"targetHandle,omitempty"`
-	Label        *string      `json:"label,omitempty"`
+	Handle       Handle                 `json:"handle"`
+	Group        orchd.Optional[string] `json:"group"`
+	Split        BackendSplit           `json:"split"`
+	Against      *Handle                `json:"against,omitempty"`
+	TargetHandle *Handle                `json:"targetHandle,omitempty"`
+	Label        orchd.Optional[string] `json:"label,omitzero"`
 }
 
 // GroupHomeRole inventories and mutates groups.
@@ -150,15 +150,15 @@ type GroupLayoutRole[Handle BackendHandle] interface {
 
 // PlexerHome is one plexer home coordinate belonging to a space or pack.
 type PlexerHome struct {
-	Coordinate string  `json:"coordinate"`
-	Label      *string `json:"label"`
+	Coordinate string                 `json:"coordinate"`
+	Label      orchd.Optional[string] `json:"label"`
 }
 
 // CreateHomeRequest asks to create a plexer home.
 type CreateHomeRequest struct {
-	Cwd   string            `json:"cwd"`
-	Label *string           `json:"label,omitempty"`
-	Env   map[string]string `json:"env,omitempty"`
+	Cwd   string                 `json:"cwd"`
+	Label orchd.Optional[string] `json:"label,omitzero"`
+	Env   map[string]string      `json:"env,omitempty"`
 }
 
 // CreatedHome is a home and its root group and place.
@@ -203,13 +203,13 @@ type HandleLookupRole[Handle BackendHandle] interface {
 
 // ServerReport describes an environment's running server.
 type ServerReport struct {
-	Version    *string `json:"version"`
-	Compatible *bool   `json:"compatible"`
+	Version    orchd.Optional[string] `json:"version"`
+	Compatible orchd.Optional[bool]   `json:"compatible"`
 }
 
 // VersionRole reports an environment's integration versions.
 type VersionRole interface {
-	Installed(ctx context.Context) (*string, error)
+	Installed(ctx context.Context) (orchd.Optional[string], error)
 	Supported() string
 }
 
@@ -225,10 +225,10 @@ type LogPruningRole interface {
 
 // StartRequest asks an environment to launch one process.
 type StartRequest struct {
-	Argv     []string          `json:"argv"`
-	Cwd      *string           `json:"cwd,omitempty"`
-	Env      map[string]string `json:"env,omitempty"`
-	Detached *bool             `json:"detached,omitempty"`
+	Argv     []string               `json:"argv"`
+	Cwd      orchd.Optional[string] `json:"cwd,omitzero"`
+	Env      map[string]string      `json:"env,omitempty"`
+	Detached orchd.Optional[bool]   `json:"detached,omitzero"`
 }
 
 // StartedProcess is a process identity returned at launch with its start token.
@@ -247,40 +247,46 @@ type ProcessRole[Handle BackendHandle] interface {
 
 // BackendSpawnOpts configures a backend launch.
 type BackendSpawnOpts struct {
-	Form            FormId            `json:"form"`
-	Extension       *string           `json:"extension,omitempty"`
-	Prompt          *string           `json:"prompt,omitempty"`
-	Key             *string           `json:"key,omitempty"`
-	Cwd             *string           `json:"cwd,omitempty"`
-	Model           *string           `json:"model,omitempty"`
-	Thinking        *ThinkingLevel    `json:"thinking,omitempty"`
-	PreferredModels []string          `json:"preferredModels,omitempty"`
-	OrchDir         OrchDir           `json:"orchDir"`
-	Project         string            `json:"project"`
-	Env             map[string]string `json:"env,omitempty"`
-	Spawner         *string           `json:"spawner,omitempty"`
-	Origin          *AgentOrigin      `json:"origin,omitempty"`
-	Worktree        *AgentWorktree    `json:"worktree,omitempty"`
-	Lane            *Lane             `json:"lane,omitempty"`
-	Worker          *bool             `json:"worker,omitempty"`
-	Tools           *string           `json:"tools,omitempty"`
-	Workers         *WorkerPolicy     `json:"workers,omitempty"`
-	Program         []string          `json:"program,omitempty"`
-	Name            *string           `json:"name,omitempty"`
-	Workspace       *string           `json:"workspace,omitempty"`
-	Group           *string           `json:"group,omitempty"`
-	Split           *BackendSplit     `json:"split,omitempty"`
-	TargetHandle    *BackendHandle    `json:"targetHandle,omitempty"`
-	IntoHandle      *BackendHandle    `json:"intoHandle,omitempty"`
+	Form            FormId                                    `json:"form"`
+	Extension       orchd.Optional[string]                    `json:"extension,omitzero"`
+	Prompt          orchd.Optional[string]                    `json:"prompt,omitzero"`
+	Key             orchd.Optional[string]                    `json:"key,omitzero"`
+	Cwd             string                                    `json:"cwd,omitempty"`
+	Model           orchd.Optional[string]                    `json:"model,omitzero"`
+	Thinking        orchd.Optional[orchd.ThinkingLevel]       `json:"thinking,omitzero"`
+	PreferredModels []string                                  `json:"preferredModels,omitempty"`
+	OrchDir         OrchDir                                   `json:"orchDir"`
+	Project         string                                    `json:"project"`
+	Env             map[string]string                         `json:"env,omitempty"`
+	Spawner         orchd.Optional[string]                    `json:"spawner,omitzero"`
+	Origin          *AgentOrigin                              `json:"origin,omitempty"`
+	Worktree        *AgentWorktree                            `json:"worktree,omitempty"`
+	Lane            orchd.Optional[Lane]                      `json:"lane,omitzero"`
+	Worker          orchd.Optional[bool]                      `json:"worker,omitzero"`
+	Tools           orchd.Optional[string]                    `json:"tools,omitzero"`
+	Workers         *WorkerPolicy                             `json:"workers,omitempty"`
+	Program         []string                                  `json:"program,omitempty"`
+	Name            orchd.Optional[string]                    `json:"name,omitzero"`
+	Workspace       orchd.Optional[string]                    `json:"workspace,omitzero"`
+	Group           orchd.Optional[string]                    `json:"group,omitzero"`
+	Split           orchd.Optional[orchd.PaneActionMoveSplit] `json:"split,omitzero"`
+	TargetHandle    *BackendHandle                            `json:"targetHandle,omitempty"`
+	IntoHandle      *BackendHandle                            `json:"intoHandle,omitempty"`
 }
 
 // SpawnOpts is the part of a backend's spawn options an adapter builds its launch command from:
 // TypeScript passes the backend's options where the adapter's are expected.
 func (o BackendSpawnOpts) SpawnOpts() SpawnOpts {
-	orchDir := o.OrchDir
+	opts := o.HeadlessOpts()
+	opts.Worker, opts.Extension = o.Worker, o.Extension
+	return opts
+}
+
+// HeadlessOpts is the part a headless launch passes its adapter: no worker role and no extension.
+func (o BackendSpawnOpts) HeadlessOpts() SpawnOpts {
 	return SpawnOpts{
 		Key: o.Key, Cwd: o.Cwd, Model: o.Model, Thinking: o.Thinking, PreferredModels: o.PreferredModels,
-		OrchDir: &orchDir, Env: o.Env, Tools: o.Tools, Workers: o.Workers, Worker: o.Worker, Extension: o.Extension,
+		OrchDir: orchd.Some(o.OrchDir), Env: o.Env, Tools: o.Tools, Workers: o.Workers,
 	}
 }
 
@@ -302,7 +308,7 @@ type BackendHandle interface {
 type PlacedHandle string
 
 func (PlacedHandle) Kind() BackendHandleKind { return BackendHandlePlaced }
-func (PlacedHandle) isBackendHandle()         {}
+func (PlacedHandle) isBackendHandle()        {}
 
 // BackendId names one supported backend.
 type BackendId = orchd.BackendId
@@ -350,14 +356,14 @@ type BackendRect struct {
 
 // BackendTarget is one live target visible to a backend.
 type BackendTarget[Handle BackendHandle] struct {
-	Handle      Handle  `json:"handle"`
-	Workspace   *string `json:"workspace"`
-	Group       *string `json:"group"`
-	GroupLabel  *string `json:"groupLabel"`
-	Name        *string `json:"name"`
-	Agent       *string `json:"agent"`
-	Focused     bool    `json:"focused"`
-	SessionPath *string `json:"sessionPath"`
+	Handle      Handle                 `json:"handle"`
+	Workspace   orchd.Optional[string] `json:"workspace"`
+	Group       orchd.Optional[string] `json:"group"`
+	GroupLabel  orchd.Optional[string] `json:"groupLabel"`
+	Name        orchd.Optional[string] `json:"name"`
+	Agent       orchd.Optional[string] `json:"agent"`
+	Focused     bool                   `json:"focused"`
+	SessionPath orchd.Optional[string] `json:"sessionPath"`
 }
 
 // BackendPlacement is one handle's cell in a group layout.
@@ -438,9 +444,9 @@ func (v ProcessState) Valid() bool {
 
 // ForegroundProcesses describes processes one agent is running now.
 type ForegroundProcesses struct {
-	ShellPID      *int64   `json:"shellPid"`
-	ForegroundPID *int64   `json:"foregroundPid"`
-	Processes     []string `json:"processes"`
+	ShellPID      orchd.Optional[int64] `json:"shellPid"`
+	ForegroundPID orchd.Optional[int64] `json:"foregroundPid"`
+	Processes     []string              `json:"processes"`
 }
 
 // TileFirstSplit is how a tab's first split runs.

@@ -24,10 +24,10 @@ func TestParseSpawnFlags(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Join(flags.Positional, ",") != "a,b" || flags.Cwd != "/work" || flags.DirFlag == nil || !flags.JSON || !flags.Worktree.Wanted {
+	if strings.Join(flags.Positional, ",") != "a,b" || flags.Cwd != "/work" || !flags.DirFlag.Set || !flags.JSON || !flags.Worktree.Wanted {
 		t.Fatalf("flags = %+v", flags)
 	}
-	if flags.Tab == nil || *flags.Tab != "t" || flags.Lane == nil || *flags.Lane != "fast" || flags.Form == nil || *flags.Form != types.FormIdAcp {
+	if !flags.Tab.Set || flags.Tab.Value != "t" || !flags.Lane.Set || flags.Lane.Value != "fast" || !flags.Form.Set || flags.Form.Value != types.FormIdAcp {
 		t.Fatalf("flags = %+v", flags)
 	}
 	if _, err := ParseSpawnFlags([]string{"--bogus"}); err == nil {
@@ -50,7 +50,7 @@ func TestWorktreeFlagsOf(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := WorktreeFlagsOf(invocation.Flags)
-	if got.Wanted || got.Provider == nil || *got.Provider != "git" {
+	if got.Wanted || !got.Provider.Set || got.Provider.Value != "git" {
 		t.Fatalf("got = %+v", got)
 	}
 }
@@ -69,11 +69,11 @@ func TestResolveWorktreeIntent(t *testing.T) {
 		t.Fatalf("intent = %v, %v", intent, err)
 	}
 	git := "git"
-	if intent, err := ResolveWorktreeIntent(flags.At, WorktreeFlags{Provider: &git}, settings); err != nil || intent == nil || intent.Provider != orchd.Git {
+	if intent, err := ResolveWorktreeIntent(flags.At, WorktreeFlags{Provider: orchd.Some(git)}, settings); err != nil || intent == nil || intent.Provider != orchd.Git {
 		t.Fatalf("intent = %v, %v", intent, err)
 	}
 	bad := "svn"
-	if _, err := ResolveWorktreeIntent(flags.At, WorktreeFlags{Provider: &bad}, settings); err == nil || !strings.HasPrefix(err.Error(), "--worktree-provider takes one of git, worktrunk\n") {
+	if _, err := ResolveWorktreeIntent(flags.At, WorktreeFlags{Provider: orchd.Some(bad)}, settings); err == nil || !strings.HasPrefix(err.Error(), "--worktree-provider takes one of git, worktrunk\n") {
 		t.Fatalf("err = %v", err)
 	}
 }
@@ -81,7 +81,7 @@ func TestResolveWorktreeIntent(t *testing.T) {
 func TestResolveLaunchAgent(t *testing.T) {
 	model := "sonnet"
 	thinking := "low"
-	got, err := ResolveLaunchAgent(types.AgentFlags{ModelFlag: &model, ThinkingFlag: &thinking}, testSettings())
+	got, err := ResolveLaunchAgent(types.AgentFlags{ModelFlag: orchd.Some(model), ThinkingFlag: orchd.Some(thinking)}, testSettings())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,10 +104,10 @@ func TestResolveSpawnSettings(t *testing.T) {
 		t.Fatalf("agents = %+v", request.Params.Agents)
 	}
 	agent := request.Params.Agents[0]
-	if agent.Prompt == nil || !strings.Contains(*agent.Prompt, "do it") || agent.ReadOnly == nil || agent.ReadOnly.Out == nil || *agent.ReadOnly.Out != filepath.Join(dir, "out") {
+	if !agent.Prompt.Set || !strings.Contains(agent.Prompt.Value, "do it") || agent.ReadOnly == nil || agent.ReadOnly.Out == nil || *agent.ReadOnly.Out != filepath.Join(dir, "out") {
 		t.Fatalf("agent = %+v", agent)
 	}
-	if request.Params.Cwd != dir || request.Params.Lane == nil || *request.Params.Lane != "fast" || request.Params.Worktree != nil {
+	if request.Params.Cwd != dir || !request.Params.Lane.Set || request.Params.Lane.Value != "fast" || request.Params.Worktree != nil {
 		t.Fatalf("params = %+v", request.Params)
 	}
 }
@@ -150,7 +150,7 @@ func TestResolveSpawnSettingsTasksFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p := request.Params.Agents[1].Prompt; p == nil || !strings.Contains(*p, "two") {
+	if p := request.Params.Agents[1].Prompt; !p.Set || !strings.Contains(p.Value, "two") {
 		t.Fatalf("prompt = %v", p)
 	}
 	flags, _ = ParseSpawnFlags([]string{"a", "--tasks", tasks})

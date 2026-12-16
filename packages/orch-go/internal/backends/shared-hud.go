@@ -3,14 +3,15 @@ package backends
 import (
 	"context"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 // PaneHudProvider provides the pane state a backend HUD reports.
 type PaneHudProvider interface {
-	PaneHandle(ctx context.Context, records types.AgentRecords, id *string) *string
+	PaneHandle(ctx context.Context, records types.AgentRecords, id *string) orchd.Optional[string]
 	HudActive(ctx context.Context, records types.AgentRecords, id *string) bool
-	CreatePaneStatusReporter(ctx context.Context, records types.AgentRecords, id *string, paneID *string) func(snapshot types.PaneStatusSnapshot)
+	CreatePaneStatusReporter(ctx context.Context, records types.AgentRecords, id *string, paneID orchd.Optional[string]) func(snapshot types.PaneStatusSnapshot)
 }
 
 // HudPaneRoleSet holds the pane handle and HUD-active roles for one plexer.
@@ -24,7 +25,7 @@ func HudPaneRoles(plexer types.BackendId) HudPaneRoleSet {
 }
 
 // PaneHandle returns the agent's pane handle under this role set's plexer.
-func (roles HudPaneRoleSet) PaneHandle(ctx context.Context, records types.AgentRecords, id *string) *string {
+func (roles HudPaneRoleSet) PaneHandle(ctx context.Context, records types.AgentRecords, id *string) orchd.Optional[string] {
 	return ResolvePaneHandle(ctx, records, id, roles.plexer)
 }
 

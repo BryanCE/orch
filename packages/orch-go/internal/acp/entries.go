@@ -74,7 +74,7 @@ func (b *entryBuilder) flush() []orchd.SessionViewEntry {
 	pending := b.pending
 	b.pending = nil
 	text := pending.text
-	return []orchd.SessionViewEntry{orchd.SessionViewEntry{Role: pending.role, Text: &text}}
+	return []orchd.SessionViewEntry{orchd.SessionViewEntry{Role: pending.role, Text: text}}
 }
 
 // Flush returns the message still being joined, if any.
@@ -154,7 +154,7 @@ func (b *entryBuilder) toolUpdate(entries []orchd.SessionViewEntry, update acpgo
 	}
 	name := tool.name
 	failed := status == acpgo.ToolCallStatusFailed
-	entries = append(entries, orchd.SessionViewEntry{Role: orchd.Tool, Tool: &name, Text: &text, IsError: &failed})
+	entries = append(entries, orchd.SessionViewEntry{Role: orchd.Tool, Tool: name, Text: text, IsError: &failed})
 	delete(b.tools, key)
 	return entries
 }
@@ -177,7 +177,7 @@ func (b *entryBuilder) Push(update acpgo.SessionUpdate) []orchd.SessionViewEntry
 			name = *u.Name
 		}
 		b.tools[string(u.ToolCallID)] = &toolState{name: name, content: u.Content, rawOutput: u.RawOutput}
-		entries = append(entries, orchd.SessionViewEntry{Role: orchd.Assistant, ToolCalls: &[]orchd.SessionToolCall{{Name: name, Arg: rawText(u.RawInput)}}})
+		entries = append(entries, orchd.SessionViewEntry{Role: orchd.Assistant, ToolCalls: []orchd.SessionToolCall{{Name: name, Arg: rawText(u.RawInput)}}})
 	case acpgo.ToolCallUpdated:
 		entries = b.toolUpdate(entries, u.ToolCallUpdate)
 	case acpgo.PlanUpdate:
@@ -186,7 +186,7 @@ func (b *entryBuilder) Push(update acpgo.SessionUpdate) []orchd.SessionViewEntry
 			lines[i] = string(item.Status) + " " + item.Content
 		}
 		text := strings.Join(lines, "\n")
-		entries = append(entries, orchd.SessionViewEntry{Role: orchd.Assistant, Text: &text})
+		entries = append(entries, orchd.SessionViewEntry{Role: orchd.Assistant, Text: text})
 	}
 	return entries
 }
@@ -200,5 +200,5 @@ func OutcomeOf(stop acpgo.StopReason) types.TurnOutcome {
 		return types.TurnOutcome{State: orchd.AgentState("aborted")}
 	}
 	reason := string(stop)
-	return types.TurnOutcome{State: orchd.AgentState("error"), Error: &reason}
+	return types.TurnOutcome{State: orchd.AgentState("error"), Error: orchd.Some(reason)}
 }

@@ -9,8 +9,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 )
 
-func statusText(value string) *string { return &value }
-
 func rowsOf(t *testing.T, source string) []orchd.StatusRow {
 	t.Helper()
 	var rows []orchd.StatusRow
@@ -22,14 +20,14 @@ func rowsOf(t *testing.T, source string) []orchd.StatusRow {
 
 func TestFormatSpace(t *testing.T) {
 	cases := []struct {
-		id, name *string
+		id, name orchd.Optional[string]
 		want     string
 	}{
-		{nil, nil, "-"},
-		{statusText(""), statusText("x"), "-"},
-		{statusText("s1"), statusText("main"), "main (s1)"},
-		{statusText("s1"), statusText("s1"), "s1"},
-		{statusText("s1"), nil, "s1"},
+		{orchd.Optional[string]{}, orchd.Optional[string]{}, "-"},
+		{orchd.Some(""), orchd.Some("x"), "-"},
+		{orchd.Some("s1"), orchd.Some("main"), "main (s1)"},
+		{orchd.Some("s1"), orchd.Some("s1"), "s1"},
+		{orchd.Some("s1"), orchd.Optional[string]{}, "s1"},
 	}
 	for _, c := range cases {
 		if got := FormatSpace(c.id, c.name); got != c.want {
@@ -39,7 +37,7 @@ func TestFormatSpace(t *testing.T) {
 }
 
 func TestDisplaySpace(t *testing.T) {
-	if got := DisplaySpace(statusText("s1"), map[string]string{"s1": "main"}); got != "main (s1)" {
+	if got := DisplaySpace(orchd.Some("s1"), map[string]string{"s1": "main"}); got != "main (s1)" {
 		t.Fatalf("DisplaySpace = %q", got)
 	}
 }
@@ -48,11 +46,11 @@ func TestCallerScopeOf(t *testing.T) {
 	space := "s1"
 	id := "a1"
 	agent := callerScopeOf(commands.CallerSelf{Id: &id, Kind: orchd.CallerKindAgent, Space: &space})
-	if agent.Ceiling == nil || *agent.Ceiling != "s1" {
+	if !agent.Ceiling.Set || agent.Ceiling.Value != "s1" {
 		t.Fatalf("an agent has no ceiling: %+v", agent)
 	}
 	operator := callerScopeOf(commands.CallerSelf{Id: &id, Kind: orchd.CallerKindOperator, Space: &space})
-	if operator.Ceiling != nil {
+	if operator.Ceiling.Set {
 		t.Fatalf("an operator has a ceiling: %+v", operator)
 	}
 }
@@ -65,7 +63,7 @@ func TestScopeFleetRowsKeepsTheCallersFirst(t *testing.T) {
 		{"key":"theirs","managed":true,"owned":false,"alive":true,"exited":false,"state":"working"}
 	]`)
 	me := "me"
-	kept := ScopeFleetRows(rows, fleetScope{Caller: &CallerScope{ID: &me, Kind: orchd.CallerKindAgent}})
+	kept := ScopeFleetRows(rows, fleetScope{Caller: &CallerScope{ID: orchd.Some(me), Kind: orchd.CallerKindAgent}})
 	if len(kept) != 2 || kept[0].Key != "me" || kept[1].Key != "a" {
 		t.Fatalf("ScopeFleetRows kept %+v", kept)
 	}
@@ -73,7 +71,7 @@ func TestScopeFleetRowsKeepsTheCallersFirst(t *testing.T) {
 	if len(hidden) != 0 {
 		t.Fatalf("--hide kept %+v", hidden)
 	}
-	only := ScopeFleetRows(rows, fleetScope{All: true, Only: map[string]struct{}{"exited": {}}, AgentKey: statusText("gone")})
+	only := ScopeFleetRows(rows, fleetScope{All: true, Only: map[string]struct{}{"exited": {}}, AgentKey: orchd.Some("gone")})
 	if len(only) != 1 || only[0].Key != "gone" {
 		t.Fatalf("--only kept %+v", only)
 	}
@@ -85,16 +83,16 @@ func TestOwnsLiveWorkerAndCallerNameLabel(t *testing.T) {
 		{"key":"w","owned":true,"alive":true,"exited":false}
 	]`)
 	me := "me"
-	if !OwnsLiveWorker(rows, &me) || OwnsLiveWorker(rows[:1], &me) {
+	if !OwnsLiveWorker(rows, orchd.Some(me)) || OwnsLiveWorker(rows[:1], orchd.Some(me)) {
 		t.Fatal("OwnsLiveWorker")
 	}
-	if got := CallerNameLabel("ctx", rows[0], &me, true); got != "ctx (you, orch)" {
+	if got := CallerNameLabel("ctx", rows[0], orchd.Some(me), true); got != "ctx (you, orch)" {
 		t.Fatalf("CallerNameLabel = %q", got)
 	}
-	if got := CallerNameLabel("ctx", rows[0], &me, false); got != "ctx (you)" {
+	if got := CallerNameLabel("ctx", rows[0], orchd.Some(me), false); got != "ctx (you)" {
 		t.Fatalf("CallerNameLabel = %q", got)
 	}
-	if got := CallerNameLabel("w", rows[1], &me, true); got != "w" {
+	if got := CallerNameLabel("w", rows[1], orchd.Some(me), true); got != "w" {
 		t.Fatalf("CallerNameLabel = %q", got)
 	}
 }
@@ -114,14 +112,14 @@ func TestFormatNoRowsMessage(t *testing.T) {
 
 func TestReadNameList(t *testing.T) {
 	at := cli.CommandAt{}
-	names, err := ReadNameList(at, "--hide", statusText(" Owner, ENV ,"))
+	names, err := ReadNameList(at, "--hide", orchd.Some(" Owner, ENV ,"))
 	if err != nil || len(names) != 2 || names[0] != "owner" || names[1] != "env" {
 		t.Fatalf("ReadNameList = %v, %v", names, err)
 	}
-	if names, err := ReadNameList(at, "--hide", nil); names != nil || err != nil {
+	if names, err := ReadNameList(at, "--hide", orchd.Optional[string]{}); names != nil || err != nil {
 		t.Fatalf("an absent flag read %v, %v", names, err)
 	}
-	if _, err := ReadNameList(at, "--hide", statusText(" , ")); err == nil {
+	if _, err := ReadNameList(at, "--hide", orchd.Some(" , ")); err == nil {
 		t.Fatal("an empty list was accepted")
 	}
 }
@@ -149,7 +147,7 @@ func TestParseStatusOptions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !options.JSON || options.Live || options.Agent == nil || *options.Agent != "ctx" || options.Space == nil || *options.Space != "s1" {
+	if !options.JSON || options.Live || !options.Agent.Set || options.Agent.Value != "ctx" || !options.Space.Set || options.Space.Value != "s1" {
 		t.Fatalf("options = %+v", options)
 	}
 	if _, kept := options.Only["done"]; !kept || len(options.Only) != 2 {

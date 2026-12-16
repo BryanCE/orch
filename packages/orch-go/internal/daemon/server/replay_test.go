@@ -111,14 +111,14 @@ func TestReplayBufferResume(t *testing.T) {
 		t.Fatal(err)
 	}
 	from := orchd.EventLogPlace{Seq: 0, Log: place.Log}
-	missed, ok, err := buffer.Resume(ctx, from, nil)
+	missed, ok, err := buffer.Resume(ctx, from, orchd.Optional[orchd.HostId]{})
 	if err != nil || !ok {
 		t.Fatalf("Resume from the start = ok %v err %v", ok, err)
 	}
 	if len(missed) != 2 || replayKey(t, missed[0].Event) != "a" || replayKey(t, missed[1].Event) != "b" {
 		t.Fatalf("Resume returned %+v", missed)
 	}
-	caughtUp, ok, err := buffer.Resume(ctx, place, nil)
+	caughtUp, ok, err := buffer.Resume(ctx, place, orchd.Optional[orchd.HostId]{})
 	if err != nil || !ok || len(caughtUp) != 0 {
 		t.Fatalf("Resume from the newest = %+v ok %v err %v", caughtUp, ok, err)
 	}
@@ -135,10 +135,10 @@ func TestReplayBufferResumeRefusesAPlaceThatDoesNotContinue(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok, err := buffer.Resume(ctx, orchd.EventLogPlace{Seq: place.Seq, Log: "another-log"}, nil); err != nil || ok {
+	if _, ok, err := buffer.Resume(ctx, orchd.EventLogPlace{Seq: place.Seq, Log: "another-log"}, orchd.Optional[orchd.HostId]{}); err != nil || ok {
 		t.Fatalf("a place from another log resumed: ok %v err %v", ok, err)
 	}
-	if _, ok, err := buffer.Resume(ctx, orchd.EventLogPlace{Seq: place.Seq + 1, Log: place.Log}, nil); err != nil || ok {
+	if _, ok, err := buffer.Resume(ctx, orchd.EventLogPlace{Seq: place.Seq + 1, Log: place.Log}, orchd.Optional[orchd.HostId]{}); err != nil || ok {
 		t.Fatalf("a place beyond the newest event resumed: ok %v err %v", ok, err)
 	}
 }
@@ -156,7 +156,7 @@ func TestReplayBufferResumeRefusesMoreThanOneWindow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok, err := buffer.Resume(ctx, orchd.EventLogPlace{Seq: 0, Log: place.Log}, nil); err != nil || ok {
+	if _, ok, err := buffer.Resume(ctx, orchd.EventLogPlace{Seq: 0, Log: place.Log}, orchd.Optional[orchd.HostId]{}); err != nil || ok {
 		t.Fatalf("a replay larger than the window resumed: ok %v err %v", ok, err)
 	}
 }

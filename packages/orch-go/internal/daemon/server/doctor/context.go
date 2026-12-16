@@ -1,6 +1,7 @@
 package doctor
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"net/http"
 	"os"
 	"time"
@@ -17,7 +18,7 @@ import (
 // transport its server answers on, for the project directory the asking CLI sits in. The manifest of
 // the installed orch, the runtime orch runs under and the bundle the extensions build from are the
 // caller's to set.
-func ContextOf(state *server.DaemonState, project string, socket *string) DoctorContext {
+func ContextOf(state *server.DaemonState, project string, socket orchd.Optional[string]) DoctorContext {
 	services := state.Services
 	var db *store.Store
 	if state.Store != nil {

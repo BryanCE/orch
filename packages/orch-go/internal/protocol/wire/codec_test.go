@@ -23,7 +23,7 @@ func checkCodecCall(t *testing.T, call parity.Call) {
 	case "encodeLine":
 		checkEncodeLine(t, call)
 	case "errorResponse":
-		id := parity.Arg[*int64](t, call, 0)
+		id := parity.Arg[orchd.Optional[int64]](t, call, 0)
 		parity.Same(t, call, ErrorResponse(id, orchd.ErrorCode(parity.Arg[string](t, call, 1)), parity.Arg[string](t, call, 2)))
 	case "encodeRequest":
 		checkEncodeRequest(t, call)
@@ -50,11 +50,11 @@ func checkEncodeRequest(t *testing.T, call parity.Call) {
 	id := parity.Arg[int64](t, call, 0)
 	method := parity.Arg[string](t, call, 1)
 	params := json.RawMessage(nil)
-	var once *string
+	var once orchd.Optional[string]
 	// The script records undefined params as null and places once in the fourth argument.
 	if len(call.Args) == 4 {
 		tag := parity.Arg[string](t, call, 3)
-		once = &tag
+		once = orchd.Some(tag)
 	}
 	parity.Same(t, call, EncodeRequest(id, method, params, once))
 }
@@ -129,7 +129,7 @@ func TestParseRequestIdRange(t *testing.T) {
 			t.Fatalf("ParseRequest(%s) accepted an unsafe id", line)
 		}
 		got := *refusal
-		want := ErrorResponse(nil, orchd.ErrorCode("INVALID_REQUEST"), "Request id must be a number or null")
+		want := ErrorResponse(orchd.Optional[int64]{}, orchd.ErrorCode("INVALID_REQUEST"), "Request id must be a number or null")
 		if got.Id != nil || got.Error != want.Error {
 			t.Fatalf("ParseRequest(%s) = %+v, want %+v", line, got, want)
 		}

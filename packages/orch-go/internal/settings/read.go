@@ -161,10 +161,10 @@ func ReadSettingsFile(reg *Registry, file string) (*types.SettingsFile, error) {
 	if err != nil {
 		return nil, err
 	}
-	if text == nil {
+	if !text.Set {
 		return nil, nil
 	}
-	parsed, err := parseSettingsText(reg, *text, file)
+	parsed, err := parseSettingsText(reg, text.Value, file)
 	if err != nil {
 		return nil, err
 	}
@@ -172,25 +172,25 @@ func ReadSettingsFile(reg *Registry, file string) (*types.SettingsFile, error) {
 }
 
 // ReapUnreadableSettings moves an unreadable settings.json aside so `orch setup` can re-record from
-// scratch, and returns the backup path; nil when the file is absent or already readable. A file from
+// scratch, and returns the backup path; absent when the file is absent or already readable. A file from
 // an older schema is malformed data rather than something to migrate: setup reaps it. This is the
 // one place that does so, and no ordinary command reaches it.
-func ReapUnreadableSettings(reg *Registry, orchDir types.OrchDir, suffix string) (*string, error) {
+func ReapUnreadableSettings(reg *Registry, orchDir types.OrchDir, suffix string) (orchd.Optional[string], error) {
 	file := string(SettingsPath(string(orchDir)))
 	if _, err := os.Stat(file); err != nil {
-		return nil, nil
+		return orchd.Optional[string]{}, nil
 	}
 	if _, err := ReadSettingsFile(reg, file); err == nil {
-		return nil, nil
+		return orchd.Optional[string]{}, nil
 	}
 	backup := file + "." + suffix
 	if err := os.RemoveAll(backup); err != nil {
-		return nil, err
+		return orchd.Optional[string]{}, err
 	}
 	if err := os.Rename(file, backup); err != nil {
-		return nil, err
+		return orchd.Optional[string]{}, err
 	}
-	return &backup, nil
+	return orchd.Some(backup), nil
 }
 
 // enabledIds are the ids of one enabled set, or none.
@@ -212,20 +212,20 @@ func requireEnabledComposition(file string, root types.SettingsFile) error {
 	}
 	for _, check := range []struct {
 		noun    string
-		chosen  *string
+		chosen  orchd.Optional[string]
 		enabled []string
 	}{
-		{"adapter", root.Defaults.Adapter, enabledIds(root, true)},
-		{"backend", root.Defaults.Backend, enabledIds(root, false)},
+		{"adapter", orchd.OfPointer(root.Defaults.Adapter), enabledIds(root, true)},
+		{"backend", orchd.OfPointer(root.Defaults.Backend), enabledIds(root, false)},
 	} {
-		if check.chosen == nil || slices.Contains(check.enabled, *check.chosen) {
+		if !check.chosen.Set || slices.Contains(check.enabled, check.chosen.Value) {
 			continue
 		}
 		listed := strings.Join(check.enabled, ", ")
 		if listed == "" {
 			listed = "(none)"
 		}
-		return fmt.Errorf("%s: defaults.%s: \"%s\" is not an enabled %s - enabled: %s; re-run orch setup", file, check.noun, *check.chosen, check.noun, listed)
+		return fmt.Errorf("%s: defaults.%s: \"%s\" is not an enabled %s - enabled: %s; re-run orch setup", file, check.noun, check.chosen.Value, check.noun, listed)
 	}
 	return nil
 }
@@ -338,15 +338,15 @@ func AllowedModelPatterns(settings types.OrchSettings, harness types.AdapterId) 
 	if !ok {
 		return append([]string{}, patterns...)
 	}
-	return AllowlistWithDefault(patterns, &recorded)
+	return AllowlistWithDefault(patterns, orchd.Some(recorded))
 }
 
 // AllowlistWithDefault adds the harness's default model to an allowlist that excludes it.
-func AllowlistWithDefault(patterns []string, recorded *string) []string {
-	if recorded == nil || len(patterns) == 0 {
+func AllowlistWithDefault(patterns []string, recorded orchd.Optional[string]) []string {
+	if !recorded.Set || len(patterns) == 0 {
 		return append([]string{}, patterns...)
 	}
-	bare := policy.SplitThinkingSuffix(*recorded).Bare
+	bare := policy.SplitThinkingSuffix(recorded.Value).Bare
 	if MatchesModelPattern(patterns, bare) {
 		return append([]string{}, patterns...)
 	}

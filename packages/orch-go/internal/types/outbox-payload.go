@@ -3,6 +3,8 @@ package types
 import (
 	"encoding/json"
 	"fmt"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 )
 
 // OutboxPayload is what one outbox write asks an agent to do. It is closed: only the payloads below
@@ -28,7 +30,7 @@ type MessagePayload struct {
 type answerPayload struct {
 	Text       string
 	QuestionID string
-	OptionID   *string
+	OptionID   orchd.Optional[string]
 }
 
 // ModelPayload changes an agent's model.
@@ -69,10 +71,10 @@ func (p MessagePayload) MarshalJSON() ([]byte, error) {
 
 func (p answerPayload) MarshalJSON() ([]byte, error) {
 	return json.Marshal(struct {
-		Action     string  `json:"action"`
-		Text       string  `json:"text"`
-		QuestionID string  `json:"questionId"`
-		OptionID   *string `json:"optionId"`
+		Action     string                 `json:"action"`
+		Text       string                 `json:"text"`
+		QuestionID string                 `json:"questionId"`
+		OptionID   orchd.Optional[string] `json:"optionId"`
 	}{p.OutboxAction(), p.Text, p.QuestionID, p.OptionID})
 }
 
@@ -150,5 +152,5 @@ func decodeAnswer(fields map[string]json.RawMessage, text func(string) (string, 
 	if raw, present := fields["optionId"]; !present || json.Unmarshal(raw, &option) != nil {
 		return nil, fmt.Errorf("outbox answer payload has no optionId")
 	}
-	return answerPayload{Text: body, QuestionID: question, OptionID: option}, nil
+	return answerPayload{Text: body, QuestionID: question, OptionID: orchd.OfPointer(option)}, nil
 }

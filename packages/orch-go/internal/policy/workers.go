@@ -33,12 +33,8 @@ func orchTools(settings types.OrchSettings) []string {
 }
 
 // PolicyTools returns the tool allowlist a policy launches under, or nil for no restriction.
-func PolicyTools(policy workerPolicy) *string {
-	if len(policy.AllowTools) == 0 {
-		return nil
-	}
-	value := strings.Join(policy.AllowTools, ",")
-	return &value
+func PolicyTools(policy workerPolicy) orchd.Optional[string] {
+	return orchd.NonEmpty(strings.Join(policy.AllowTools, ","))
 }
 
 // WorkerPolicyFrom resolves the worker policy from loaded settings.
@@ -79,13 +75,13 @@ func ContextArgv(switches types.ContextSwitches, opts types.SpawnOpts) []string 
 	if !opts.Workers.InheritSkills {
 		argv = append(argv, switches.Skills...)
 	}
-	if opts.Worker != nil && *opts.Worker {
+	if opts.Worker.Set && opts.Worker.Value {
 		argv = append(argv, switches.Lead...)
 	}
 	return argv
 }
 
-func compactionLaunch(adapter types.AgentAdapter, model *string, policy *types.WorkerPolicy) types.CompactionLaunch {
+func compactionLaunch(adapter types.AgentAdapter, model orchd.Optional[string], policy *types.WorkerPolicy) types.CompactionLaunch {
 	if policy == nil || adapter.Compaction == nil {
 		return types.CompactionLaunch{Env: map[string]string{}, Args: []string{}}
 	}
@@ -97,7 +93,7 @@ func compactionLaunch(adapter types.AgentAdapter, model *string, policy *types.W
 }
 
 // PolicyEnv returns the env a launch's policy sets.
-func PolicyEnv(adapter types.AgentAdapter, model *string, policy *workerPolicy) map[string]string {
+func PolicyEnv(adapter types.AgentAdapter, model orchd.Optional[string], policy *workerPolicy) map[string]string {
 	launch := compactionLaunch(adapter, model, policy)
 	result := map[string]string{}
 	for key, value := range launch.Env {

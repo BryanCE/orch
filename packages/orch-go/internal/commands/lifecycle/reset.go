@@ -66,7 +66,7 @@ type ownedTarget struct {
 	Target  string
 	Key     string
 	Tuning  policy.AgentTuning
-	Harness *string
+	Harness orchd.Optional[string]
 }
 
 // resetResults is the JSON a reset prints: the one result when one agent was reset, else the list.
@@ -84,7 +84,7 @@ func resetResults(cleared []clearedTuning) (orchd.ResetOutput, error) {
 
 func pinnedLine(agent clearedTuning) string {
 	thinking := string(agent.Tuning.Thinking)
-	return fmt.Sprintf("Pinned %s to %s.\n", agent.Name, policy.ModelSpec(agent.Tuning.Model, &thinking))
+	return fmt.Sprintf("Pinned %s to %s.\n", agent.Name, policy.ModelSpec(agent.Tuning.Model, orchd.Some(thinking)))
 }
 
 func pinTarget(agent clearedTuning) spawn.ModelPin {
@@ -110,10 +110,10 @@ func CmdNew(ctx context.Context, services types.DaemonClient, args []string) err
 			return ownedTarget{}, err
 		}
 		tuning := policy.NoTuning
-		var harness *string
+		var harness orchd.Optional[string]
 		if resolved.View != nil {
-			tuning = policy.AgentTuning(resolved.View.Tuning)
-			harness = &resolved.View.HarnessId
+			tuning = policy.PinnedTuning(*resolved.View)
+			harness = orchd.Some(resolved.View.HarnessId)
 		}
 		return ownedTarget{Target: target, Key: resolved.Key, Tuning: tuning, Harness: harness}, nil
 	})

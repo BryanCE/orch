@@ -88,24 +88,24 @@ func defaultPromptFile(reg *Registry, directory string) promptFile {
 	return DefaultPromptFile{Path: promptPathFrom(directory, reg.Defaults().Orchs.AppendSystemPrompt, func(string) string { return "" })}
 }
 
-func promptLevelFor(reg *Registry, settingsFile string, named *string) promptLevel {
+func promptLevelFor(reg *Registry, settingsFile string, named orchd.Optional[string]) promptLevel {
 	directory := filepath.Dir(settingsFile)
 	defaultName := reg.Defaults().Orchs.AppendSystemPrompt
-	if named == nil || *named == defaultName {
+	if !named.Set || named.Value == defaultName {
 		return promptLevel{directory: directory, file: defaultPromptFile(reg, directory)}
 	}
-	return promptLevel{directory: directory, file: namedPromptFile{Path: promptPathFrom(directory, *named, func(string) string { return "" })}}
+	return promptLevel{directory: directory, file: namedPromptFile{Path: promptPathFrom(directory, named.Value, func(string) string { return "" })}}
 }
 
 func projectPromptLevel(reg *Registry, project types.ProjectSettings) (*promptLevel, error) {
-	if project.File == nil {
+	if !project.File.Set {
 		return nil, nil
 	}
-	var named *string
+	var named orchd.Optional[string]
 	if project.Values != nil {
 		var values struct {
 			Orchs *struct {
-				AppendSystemPrompt *string `json:"append_system_prompt"`
+				AppendSystemPrompt orchd.Optional[string] `json:"append_system_prompt"`
 			} `json:"orchs"`
 		}
 		if raw := project.Values["orchs"]; len(raw) != 0 {
@@ -117,12 +117,12 @@ func projectPromptLevel(reg *Registry, project types.ProjectSettings) (*promptLe
 			named = values.Orchs.AppendSystemPrompt
 		}
 	}
-	level := promptLevelFor(reg, *project.File, named)
+	level := promptLevelFor(reg, project.File.Value, named)
 	return &level, nil
 }
 
 func globalPromptLevel(reg *Registry, project types.ProjectSettings, globalFile string) promptLevel {
-	return promptLevelFor(reg, globalFile, &project.Settings.Orchs.AppendSystemPrompt)
+	return promptLevelFor(reg, globalFile, orchd.Some(project.Settings.Orchs.AppendSystemPrompt))
 }
 
 var blankPromptLine = regexp.MustCompile(`\n[` + js.SpaceClass + `]*\n`)

@@ -5,6 +5,7 @@ import (
 	"sync"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
@@ -20,10 +21,10 @@ func CreatePanePainter(ctx context.Context, backends *registry.Registry, db *sto
 	sinks := make(map[string]paneSink)
 	return func(agentID string, snapshot types.PaneStatusSnapshot) error {
 		pane := paneHere(ctx, db, agentID)
-		if pane == nil {
+		if !pane.Set {
 			return nil
 		}
-		sinkKey := agentID + " " + *pane
+		sinkKey := agentID + " " + pane.Value
 		mu.Lock()
 		sink := sinks[sinkKey]
 		if sink == nil {
@@ -38,14 +39,14 @@ func CreatePanePainter(ctx context.Context, backends *registry.Registry, db *sto
 }
 
 // paneHere is the pane an agent sits in on this machine; an agent on another host has none here to paint.
-func paneHere(ctx context.Context, db *store.Store, agentID string) *string {
+func paneHere(ctx context.Context, db *store.Store, agentID string) orchd.Optional[string] {
 	agent, err := processplace.HereAgentIfAny(ctx, db, agentID)
 	if err != nil || agent == nil {
-		return nil
+		return orchd.Optional[string]{}
 	}
 	pane, err := db.PaneOf(ctx, *agent)
-	if err != nil || pane.Handle == nil {
-		return nil
+	if err != nil {
+		return orchd.Optional[string]{}
 	}
 	return pane.Handle
 }

@@ -33,16 +33,16 @@ func (log linkEventLog) OnTurnStarted(id string) { log.lines <- "started " + id 
 func (log linkEventLog) OnEntries(entries []orchd.SessionViewEntry) {
 	for _, entry := range entries {
 		said := ""
-		if entry.Text != nil {
-			said = *entry.Text
+		if entry.Text != "" {
+			said = entry.Text
 		}
 		log.lines <- "entry " + string(entry.Role) + " " + said
 	}
 }
 func (log linkEventLog) OnTurnEnded(outcome types.TurnOutcome, said string) {
 	failure := ""
-	if outcome.Error != nil {
-		failure = *outcome.Error
+	if outcome.Error.Set {
+		failure = outcome.Error.Value
 	}
 	log.lines <- "ended " + string(outcome.State) + " [" + failure + "] " + said
 }

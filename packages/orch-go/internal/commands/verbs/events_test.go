@@ -9,7 +9,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 )
 
-func eventAt(key string, state orchd.AgentState, space ...*string) (orchd.NotifyEvent, error) {
+func eventAt(key string, state orchd.AgentState, space ...string) (orchd.NotifyEvent, error) {
 	body := orchd.NotifyEventTransition{Key: key, NewState: orchd.TransitionState(state), Type: orchd.Transition}
 	if len(space) > 0 {
 		body.Space = space[0]
@@ -45,10 +45,10 @@ func TestPassesStates(t *testing.T) {
 
 func TestEventAcceptorTargets(t *testing.T) {
 	me := "me"
-	scope := policy.ResolvedCallerScope{Mine: false, Address: &me}
+	scope := policy.ResolvedCallerScope{Mine: false, Address: orchd.Some(me)}
 	options := EventsOptions{Targets: []string{"w"}}
 	items := map[string]struct{}{"w": {}}
-	accepts := EventAcceptor(options, items, scope, nil)
+	accepts := EventAcceptor(options, items, scope, orchd.Optional[string]{})
 	watched, err := eventAt("w", "done")
 	if err != nil {
 		t.Fatal(err)
@@ -73,19 +73,19 @@ func TestEventAcceptorTargets(t *testing.T) {
 }
 
 func TestEventsScopeNotice(t *testing.T) {
-	terminal, pipe := true, false
+	terminal, pipe := orchd.Some(true), orchd.Some(false)
 	mine := policy.ResolvedCallerScope{Mine: true}
-	if got := eventsScopeNotice(EventsOptions{}, mine, &terminal); got == nil || *got != "watching my agents from now on" {
+	if got := eventsScopeNotice(EventsOptions{}, mine, terminal); got == nil || *got != "watching my agents from now on" {
 		t.Fatalf("mine: %v", got)
 	}
-	if got := eventsScopeNotice(EventsOptions{}, policy.ResolvedCallerScope{}, &terminal); got == nil || *got != "watching all agents from now on" {
+	if got := eventsScopeNotice(EventsOptions{}, policy.ResolvedCallerScope{}, terminal); got == nil || *got != "watching all agents from now on" {
 		t.Fatalf("all: %v", got)
 	}
-	if eventsScopeNotice(EventsOptions{}, mine, &pipe) != nil || eventsScopeNotice(EventsOptions{JSON: true}, mine, &terminal) != nil {
+	if eventsScopeNotice(EventsOptions{}, mine, pipe) != nil || eventsScopeNotice(EventsOptions{JSON: true}, mine, terminal) != nil {
 		t.Fatal("a parser is told nothing")
 	}
 	seq := int64(3)
-	if eventsScopeNotice(EventsOptions{SinceSeq: &seq}, mine, &terminal) != nil || eventsScopeNotice(EventsOptions{Targets: []string{"a"}}, mine, &terminal) != nil {
+	if eventsScopeNotice(EventsOptions{SinceSeq: orchd.Some(seq)}, mine, terminal) != nil || eventsScopeNotice(EventsOptions{Targets: []string{"a"}}, mine, terminal) != nil {
 		t.Fatal("a replay or a narrowed stream is told nothing")
 	}
 }
@@ -102,7 +102,7 @@ func TestStartEventsLiveStream(t *testing.T) {
 	ports := eventsLiveStreamPorts{
 		WriteNotice:    func(line string) { notices = append(notices, line) },
 		StartTransport: func() EventsTransport { started = true; return fakeTransport{} },
-		ToTerminal:     &terminal,
+		ToTerminal:     orchd.Some(terminal),
 	}
 	StartEventsLiveStream(EventsOptions{}, policy.ResolvedCallerScope{Mine: true}, ports)
 	if !started || len(notices) != 1 || !strings.HasPrefix(notices[0], "orch events: you own no agents yet") {
@@ -118,15 +118,13 @@ func TestStartEventsLiveStream(t *testing.T) {
 
 func TestReadSinceSeq(t *testing.T) {
 	invocation := cli.Invocation{}
-	if got, err := readSinceSeq(invocation, nil); got != nil || err != nil {
+	if got, err := readSinceSeq(invocation, orchd.Optional[string]{}); got.Set || err != nil {
 		t.Fatalf("absent: %v %v", got, err)
 	}
-	seven := "7"
-	if got, err := readSinceSeq(invocation, &seven); err != nil || got == nil || *got != 7 {
+	if got, err := readSinceSeq(invocation, orchd.Some("7")); err != nil || got != orchd.Some(int64(7)) {
 		t.Fatalf("seven: %v %v", got, err)
 	}
-	bad := "1.5"
-	if _, err := readSinceSeq(invocation, &bad); err == nil || !strings.Contains(err.Error(), `--since-seq needs an integer, got "1.5"`) {
+	if _, err := readSinceSeq(invocation, orchd.Some("1.5")); err == nil || !strings.Contains(err.Error(), `--since-seq needs an integer, got "1.5"`) {
 		t.Fatalf("bad: %v", err)
 	}
 }
@@ -142,8 +140,7 @@ func TestNamedTarget(t *testing.T) {
 }
 
 func TestRenderEventJSON(t *testing.T) {
-	space := "main"
-	event, err := eventAt("k", "done", &space)
+	event, err := eventAt("k", "done", "main")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -151,7 +148,7 @@ func TestRenderEventJSON(t *testing.T) {
 	if !strings.HasSuffix(got, `,"space":"main","streamSeq":4}`) || strings.Count(got, `"space"`) != 1 {
 		t.Fatalf("with space: %s", got)
 	}
-	got = RenderEvent(event, true, 4, 400, nil)
+	got = RenderEvent(event, true, 4, 400, "")
 	if strings.Contains(got, `"space"`) || !strings.HasSuffix(got, `,"streamSeq":4}`) {
 		t.Fatalf("without space: %s", got)
 	}
@@ -162,7 +159,7 @@ func TestOwnedAgentCount(t *testing.T) {
 		t.Fatal("not mine owns nothing")
 	}
 	me := "me"
-	if ownedAgentCount(policy.ResolvedCallerScope{Mine: true, Address: &me}, nil) != 0 {
+	if ownedAgentCount(policy.ResolvedCallerScope{Mine: true, Address: orchd.Some(me)}, nil) != 0 {
 		t.Fatal("an empty fleet owns nothing")
 	}
 }

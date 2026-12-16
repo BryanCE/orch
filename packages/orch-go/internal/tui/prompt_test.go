@@ -6,6 +6,8 @@ import (
 	"io"
 	"strings"
 	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 )
 
 // scriptedTerminal is a terminal whose keys are written ahead, and whose output is kept.
@@ -145,29 +147,28 @@ func TestMultiSelectSkipsDisabledChoices(t *testing.T) {
 
 func TestInputEditsAndRefuses(t *testing.T) {
 	shown := []string{}
-	refusal := func(value string) *string {
+	refusal := func(value string) orchd.Optional[string] {
 		if value != "" {
-			return nil
+			return orchd.Optional[string]{}
 		}
-		message := "needs a value"
-		return &message
+		return orchd.Some("needs a value")
 	}
 	_, screen := scripted(named("return"), named("backspace"), named("home"), typed("<"), named("return"))
-	answer, err := Input(context.Background(), screen, "ab", refusal, func(_ Phase, line string, cursor int, problem *string) string {
-		if problem != nil {
-			shown = append(shown, *problem)
+	answer, err := Input(context.Background(), screen, "ab", refusal, func(_ Phase, line string, cursor int, problem orchd.Optional[string]) string {
+		if problem.Set {
+			shown = append(shown, problem.Value)
 		}
 		return line
 	})
-	if err != nil || answer == nil || *answer != "<a" {
+	if err != nil || answer != orchd.Some("<a") {
 		t.Fatalf("answer = %v, err %v", answer, err)
 	}
 	if len(shown) == 0 || shown[0] != "needs a value" {
 		t.Fatalf("refusals shown = %v", shown)
 	}
 	_, screen = scripted(named("return"))
-	answer, err = Input(context.Background(), screen, "", AcceptAll, func(Phase, string, int, *string) string { return "" })
-	if err != nil || answer == nil || *answer != "" {
+	answer, err = Input(context.Background(), screen, "", AcceptAll, func(Phase, string, int, orchd.Optional[string]) string { return "" })
+	if err != nil || answer != orchd.Some("") {
 		t.Fatalf("AcceptAll refusal = %v, err %v", answer, err)
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store/registration"
@@ -38,18 +39,18 @@ func (r storeRecords) RecordRelaunch(ctx context.Context, key string, process ty
 	return db.SetHandle(ctx, agent, now, handle)
 }
 
-func (r storeRecords) RecordedHandle(ctx context.Context, agent types.HereAgent) (*string, error) {
+func (r storeRecords) RecordedHandle(ctx context.Context, agent types.HereAgent) (orchd.Optional[string], error) {
 	pane, err := r.db().PaneOf(ctx, agent)
 	if err != nil {
-		return nil, err
+		return orchd.Optional[string]{}, err
 	}
 	return pane.Handle, nil
 }
 
-func (r storeRecords) PaneHandle(ctx context.Context, id string, backend types.BackendId) *string {
+func (r storeRecords) PaneHandle(ctx context.Context, id string, backend types.BackendId) orchd.Optional[string] {
 	pane, err := processplace.HerePane(ctx, r.db(), id, nil)
-	if err != nil || pane == nil || pane.Plexer == nil || *pane.Plexer != string(backend) {
-		return nil
+	if err != nil || pane == nil || !pane.Plexer.Set || pane.Plexer.Value != string(backend) {
+		return orchd.Optional[string]{}
 	}
 	return pane.Handle
 }

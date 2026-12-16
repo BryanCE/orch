@@ -3,6 +3,7 @@ package shell
 import (
 	"context"
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/setup"
@@ -24,7 +25,7 @@ func editModels(ctx context.Context, session *Session, offers composition.Harnes
 		return err
 	}
 	if chosen == nil {
-		CancelEdit(session, editing, nil)
+		CancelEdit(session, editing, orchd.Optional[string]{})
 		return nil
 	}
 	status := fmt.Sprintf("models saved to %s %s", settings.LayerLabel(target), target.File())

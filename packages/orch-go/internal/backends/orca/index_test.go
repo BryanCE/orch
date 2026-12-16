@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/control"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
@@ -68,7 +69,7 @@ func TestVersionAndServerInfo(t *testing.T) {
 		t.Fatalf("supported = %q", (*backend.VersionInfo()).Supported())
 	}
 	report, err := (*backend.ServerInfo()).Running(context.Background())
-	if err != nil || report == nil || report.Version == nil || *report.Version != "1.5.0" || report.Compatible != nil {
+	if err != nil || report == nil || !report.Version.Set || report.Version.Value != "1.5.0" || report.Compatible.Set {
 		t.Fatalf("report = %#v, err = %v", report, err)
 	}
 }
@@ -126,7 +127,7 @@ func TestForegroundOfUnlistedTerminalIsGone(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 	got, err := (*backend.Foreground()).Read(context.Background(), "h1")
-	if err != nil || got.ForegroundPID != nil || len(got.Processes) != 0 {
+	if err != nil || got.ForegroundPID.Set || len(got.Processes) != 0 {
 		t.Fatalf("foreground = %#v, err = %v", got, err)
 	}
 }
@@ -140,7 +141,7 @@ func TestPlacementOpenCreatesSplitsAndFindsTab(t *testing.T) {
 	backend := newBackend(f, nil)
 	ctx := context.Background()
 	workspace := "w1"
-	created, err := (*backend.Placement()).Open(ctx, types.PlacementRequest[orcaHandle]{Cwd: "/work", Workspace: &workspace})
+	created, err := (*backend.Placement()).Open(ctx, types.PlacementRequest[orcaHandle]{Cwd: "/work", Workspace: orchd.Some(workspace)})
 	if err != nil || created.Handle != "hNew" {
 		t.Fatalf("created = %#v, err = %v", created, err)
 	}
@@ -149,7 +150,7 @@ func TestPlacementOpenCreatesSplitsAndFindsTab(t *testing.T) {
 	}
 	target := orcaHandle("h1")
 	right := types.BackendSplitRight
-	split, err := (*backend.Placement()).Open(ctx, types.PlacementRequest[orcaHandle]{Cwd: "/work", TargetHandle: &target, Split: &right})
+	split, err := (*backend.Placement()).Open(ctx, types.PlacementRequest[orcaHandle]{Cwd: "/work", TargetHandle: &target, Split: orchd.Some(right)})
 	if err != nil || split.Handle != "hSplit" {
 		t.Fatalf("split = %#v, err = %v", split, err)
 	}
@@ -157,12 +158,12 @@ func TestPlacementOpenCreatesSplitsAndFindsTab(t *testing.T) {
 		t.Fatalf("split call = %#v", f.calls[1])
 	}
 	group := "t1"
-	below, err := (*backend.Placement()).Open(ctx, types.PlacementRequest[orcaHandle]{Cwd: "/work", Group: &group})
+	below, err := (*backend.Placement()).Open(ctx, types.PlacementRequest[orcaHandle]{Cwd: "/work", Group: orchd.Some(group)})
 	if err != nil || below.Handle != "hSplit" {
 		t.Fatalf("below = %#v, err = %v", below, err)
 	}
 	missing := "tX"
-	_, err = (*backend.Placement()).Open(ctx, types.PlacementRequest[orcaHandle]{Cwd: "/work", Group: &missing})
+	_, err = (*backend.Placement()).Open(ctx, types.PlacementRequest[orcaHandle]{Cwd: "/work", Group: orchd.Some(missing)})
 	if !control.IsAgentGone(err) || err.Error() != "cannot reach tX: orca tab is not listed" {
 		t.Fatalf("err = %v", err)
 	}
@@ -200,19 +201,19 @@ func TestInventoryListsCurrentAndCoordinates(t *testing.T) {
 	backend := newBackend(f, map[string]string{orcaPaneKey: "t1:l2"})
 	ctx := context.Background()
 	current, err := (*backend.PlacementInventory()).Current(ctx)
-	if err != nil || current == nil || current.Handle != orcaHandle("h2") || *current.Group != "t1" || *current.Workspace != "w1" {
+	if err != nil || current == nil || current.Handle != orcaHandle("h2") || current.Group.Value != "t1" || current.Workspace.Value != "w1" {
 		t.Fatalf("current = %#v, err = %v", current, err)
 	}
 	list, err := (*backend.PlacementInventory()).List(ctx)
-	if err != nil || len(list) != 2 || list[0].Name == nil || *list[0].Name != "one" || list[1].Name != nil {
+	if err != nil || len(list) != 2 || !list[0].Name.Set || list[0].Name.Value != "one" || list[1].Name.Set {
 		t.Fatalf("list = %#v, err = %v", list, err)
 	}
 	workspace, err := (*backend.PlacementInventory()).CoordinateOf(ctx, "h2")
-	if err != nil || workspace == nil || *workspace != "w1" {
+	if err != nil || workspace != orchd.Some("w1") {
 		t.Fatalf("workspace = %v, err = %v", workspace, err)
 	}
 	none, err := (*backend.PlacementInventory()).CoordinateOf(ctx, "zzz")
-	if err != nil || none != nil {
+	if err != nil || none.Set {
 		t.Fatalf("none = %v, err = %v", none, err)
 	}
 }
@@ -254,7 +255,7 @@ func TestGroupHome(t *testing.T) {
 		t.Fatalf("groups = %#v, err = %v", groups, err)
 	}
 	label := "lead"
-	created, err := (*backend.GroupHome()).Create(ctx, types.CreateGroupRequest{Cwd: "/work", Label: &label})
+	created, err := (*backend.GroupHome()).Create(ctx, types.CreateGroupRequest{Cwd: "/work", Label: orchd.Some(label)})
 	if err != nil || created.RootHandle != "h1" || created.Group.Id != "t1" {
 		t.Fatalf("created = %#v, err = %v", created, err)
 	}
@@ -301,7 +302,7 @@ func TestAbsentRolesAreNil(t *testing.T) {
 		backend.AgentNaming() != nil || backend.SpaceHome() != nil {
 		t.Fatal("a role Orca lacks is present")
 	}
-	if backend.ID() != types.BackendIdOrca || len(backend.Offers()) != 1 || backend.Install().DocsUrl == nil {
+	if backend.ID() != types.BackendIdOrca || len(backend.Offers()) != 1 || !backend.Install().DocsUrl.Set {
 		t.Fatal("backend identity is wrong")
 	}
 }

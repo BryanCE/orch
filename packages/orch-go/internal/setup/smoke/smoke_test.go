@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -60,7 +61,7 @@ func TestSmokePassesWhenTheResultIsStored(t *testing.T) {
 	reads := 0
 	cleaned := ""
 	var waits []int64
-	steps := types.SmokeSteps{TimeoutMs: new(int64(60_000)), Now: func() time.Time { return time.UnixMilli(0) }}
+	steps := types.SmokeSteps{TimeoutMs: orchd.Some(int64(60_000)), Now: func() time.Time { return time.UnixMilli(0) }}
 	steps.SpawnHeadless = func(cwd, prompt string) (string, error) {
 		if cwd != "/work" || prompt != "Reply with the single word: ready" {
 			t.Fatalf("spawn got %q %q", cwd, prompt)
@@ -120,7 +121,7 @@ func TestSmokeFailsOnTimeoutAndStillCleansUp(t *testing.T) {
 	var waits []int64
 	reads := 0
 	cleaned := ""
-	steps := types.SmokeSteps{TimeoutMs: new(int64(2_000)), Now: func() time.Time { return time.UnixMilli(0) }}
+	steps := types.SmokeSteps{TimeoutMs: orchd.Some(int64(2_000)), Now: func() time.Time { return time.UnixMilli(0) }}
 	steps.SpawnHeadless = func(string, string) (string, error) { return "key-2", nil }
 	steps.AwaitResult = func(_ string, waitMs int64) (bool, error) {
 		waits = append(waits, waitMs)
@@ -147,7 +148,7 @@ func TestSmokeFailsOnTimeoutAndStillCleansUp(t *testing.T) {
 }
 
 func TestSmokeFailsWhenTheStoredResultReadsEmpty(t *testing.T) {
-	steps := types.SmokeSteps{TimeoutMs: new(int64(2_000))}
+	steps := types.SmokeSteps{TimeoutMs: orchd.Some(int64(2_000))}
 	steps.SpawnHeadless = func(string, string) (string, error) { return "key-3", nil }
 	steps.AwaitResult = func(string, int64) (bool, error) { return true, nil }
 	steps.ReadResultText = func(string) (*string, error) { return nil, nil }
@@ -161,7 +162,7 @@ func TestSmokeFailsWhenTheStoredResultReadsEmpty(t *testing.T) {
 func TestSmokeWaitsForTheTimeLeftOnce(t *testing.T) {
 	calls := 0
 	var waits []int64
-	steps := types.SmokeSteps{TimeoutMs: new(int64(1_000))}
+	steps := types.SmokeSteps{TimeoutMs: orchd.Some(int64(1_000))}
 	// The deadline is read at 0; the wait starts at 400, so 600 of the 1000 ms are left.
 	steps.Now = func() time.Time {
 		calls++
@@ -192,7 +193,7 @@ func TestSmokeDoesNotWaitOrReadPastTheDeadline(t *testing.T) {
 	calls := 0
 	waited := 0
 	reads := 0
-	steps := types.SmokeSteps{TimeoutMs: new(int64(1_000))}
+	steps := types.SmokeSteps{TimeoutMs: orchd.Some(int64(1_000))}
 	// The deadline is read at 0; the wait would start at 1000, so no time is left.
 	steps.Now = func() time.Time {
 		calls++
@@ -242,11 +243,11 @@ func TestDefaultSmokeStepsReadTheTimeoutFromSettings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if *defaults.TimeoutMs != 7_000 || defaults.Prompt != "Reply with the single word: ready" {
+	if defaults.TimeoutMs.Value != 7_000 || defaults.Prompt != "Reply with the single word: ready" {
 		t.Fatalf("defaults = %#v", defaults)
 	}
-	merged := withOverrides(defaults, types.SmokeSteps{TimeoutMs: new(int64(5))})
-	if *merged.TimeoutMs != 5 || merged.SpawnHeadless == nil || merged.Now == nil || merged.AwaitResult == nil {
+	merged := withOverrides(defaults, types.SmokeSteps{TimeoutMs: orchd.Some(int64(5))})
+	if merged.TimeoutMs.Value != 5 || merged.SpawnHeadless == nil || merged.Now == nil || merged.AwaitResult == nil {
 		t.Fatalf("merged = %#v", merged)
 	}
 }
@@ -254,7 +255,7 @@ func TestDefaultSmokeStepsReadTheTimeoutFromSettings(t *testing.T) {
 func TestSmokeAppliesAnExplicitZeroTimeoutWithoutWaiting(t *testing.T) {
 	waited := false
 	cleaned := false
-	steps := types.SmokeSteps{TimeoutMs: new(int64(0)), Now: func() time.Time { return time.UnixMilli(0) }}
+	steps := types.SmokeSteps{TimeoutMs: orchd.Some(int64(0)), Now: func() time.Time { return time.UnixMilli(0) }}
 	steps.SpawnHeadless = func(string, string) (string, error) { return "key-5", nil }
 	steps.AwaitResult = func(string, int64) (bool, error) {
 		waited = true

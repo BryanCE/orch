@@ -19,12 +19,12 @@ type authorizationStep struct {
 }
 
 // AnnouncesWindows reports whether an SSH server banner names Windows OpenSSH.
-func AnnouncesWindows(banner *string) bool {
-	return banner != nil && strings.Contains(*banner, "OpenSSH_for_Windows")
+func AnnouncesWindows(banner orchd.Optional[string]) bool {
+	return banner.Set && strings.Contains(banner.Value, "OpenSSH_for_Windows")
 }
 
 func landsInWindows(host orchd.Host) bool {
-	return host.Shell != nil && (*host.Shell == types.HostShellWsl || *host.Shell == types.HostShellWindows)
+	return host.Shell == types.HostShellWsl || host.Shell == types.HostShellWindows
 }
 
 func keyBody(publicKey string) string {
@@ -38,7 +38,7 @@ func keyBody(publicKey string) string {
 func powershellQuote(value string) string { return "'" + strings.ReplaceAll(value, "'", "''") + "'" }
 
 func windowsLocateOrch(host orchd.Host) []string {
-	if host.Shell != nil && *host.Shell == types.HostShellWindows {
+	if host.Shell == types.HostShellWindows {
 		return []string{"$o=(Get-Command orch -ErrorAction SilentlyContinue).Source"}
 	}
 	return []string{"$s=((wsl.exe -e getent passwd (wsl.exe -e id -un)) -split ':')[6]", "$k=$k.Replace(" + powershellQuote(loginShellSlot) + ",$s)", "$o=wsl.exe -e $s -lic 'command -v orch' 2>$null | Select-Object -Last 1"}

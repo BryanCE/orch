@@ -60,7 +60,7 @@ func TestOmpAdapterArgvAndRoles(t *testing.T) {
 		t.Fatalf("headless argv does not end with the prompt: %q", got)
 	}
 	declared := adapter.Declared()
-	if declared.Id != orchd.Omp || declared.WorkerLaunch == nil || declared.SessionEnvMarker == nil || *declared.SessionEnvMarker != "OMP_SESSION_ID" {
+	if declared.Id != orchd.Omp || declared.WorkerLaunch == nil || !declared.SessionEnvMarker.Set || declared.SessionEnvMarker.Value != "OMP_SESSION_ID" {
 		t.Fatalf("declared adapter lost a role: %+v", declared)
 	}
 }

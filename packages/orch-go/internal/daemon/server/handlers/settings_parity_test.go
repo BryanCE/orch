@@ -27,7 +27,7 @@ func TestReadSettingsParity(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := string(textBytes) + "\n"
-	manager := settings.InMemorySettingsManager(reg, &text, settings.SettingsPath(dir))
+	manager := settings.InMemorySettingsManager(reg, orchd.Some(text), settings.SettingsPath(dir))
 	state.Services.Settings = settings.GlobalSettingsView(manager)
 	state.Services.SettingsHandler = settings.CreateSettingsHandler(reg, manager, func(string) {})
 	state.Services.SettingsFor = state.Services.SettingsHandler.ForProject

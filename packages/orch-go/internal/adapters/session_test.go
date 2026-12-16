@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 )
@@ -19,10 +20,9 @@ func TestSessionParity(t *testing.T) {
 	for _, call := range calls {
 		switch call.Fn {
 		case "parseSession":
-			var path *string
+			var path orchd.Optional[string]
 			if len(call.Args) > 0 && string(call.Args[0]) != "null" {
-				original := parity.Arg[string](t, call, 0)
-				path = &original
+				path = orchd.Some(parity.Arg[string](t, call, 0))
 			}
 			parity.Same(t, call, ParseSession(path))
 		case "blockText":
@@ -36,7 +36,7 @@ func TestSessionParity(t *testing.T) {
 }
 
 func TestSessionMissingPath(t *testing.T) {
-	data := ParseSession(nil)
+	data := ParseSession(orchd.Optional[string]{})
 	if data.Exists || data.Path != "" || data.Entries == nil {
 		t.Fatalf("unexpected empty session: %#v", data)
 	}
@@ -48,8 +48,8 @@ func TestSessionCountsAMessageStampedWithMilliseconds(t *testing.T) {
 	if err := os.WriteFile(path, []byte(line), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	data := ParseSession(&path)
-	if data.Turns != 1 || data.LastAssistant == nil || *data.LastAssistant != "ready" {
+	data := ParseSession(orchd.Some(path))
+	if data.Turns != 1 || !data.LastAssistant.Set || data.LastAssistant.Value != "ready" {
 		t.Fatalf("ParseSession = %#v, want one turn with the answer", data)
 	}
 }

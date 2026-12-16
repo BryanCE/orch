@@ -3,12 +3,12 @@ package spawn
 import (
 	"context"
 	"fmt"
-	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
 	"os"
 	"sync"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
+	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
@@ -37,30 +37,26 @@ func AdmitModel(ctx context.Context, services types.DaemonClient, harness types.
 // deliverModelPin pins one agent's model once it is up. A start-up signal holds the pin until the agent comes up, so a
 // fresh spawn does not race its bridge; a nil signal, for a harness with none or an agent already running, sets the
 // model at once. It returns the refusal reason, or nil on success.
-func deliverModelPin(ctx context.Context, services types.DaemonClient, key, model string, startup *orchd.StartupSignal) *string {
-	if startup != nil {
-		up, err := AgentCameUp(ctx, services, key, *startup)
+func deliverModelPin(ctx context.Context, services types.DaemonClient, key, model string, startup orchd.Optional[orchd.StartupSignal]) orchd.Optional[string] {
+	if startup.Set {
+		up, err := AgentCameUp(ctx, services, key, startup.Value)
 		if err != nil {
-			message := err.Error()
-			return &message
+			return orchd.Some(err.Error())
 		}
 		if !up {
-			message := key + " did not come up"
-			return &message
+			return orchd.Some(key + " did not come up")
 		}
 	}
 	settings, err := services.Settings.Current()
 	if err != nil {
-		message := err.Error()
-		return &message
+		return orchd.Some(err.Error())
 	}
 	caller := identity.CallerCredential(os.Getenv)
 	call := wire.SetModelCall(wire.SetModelParams{Caller: &caller, Target: key, Model: model})
 	if _, err := client.RpcCall(ctx, string(services.OrchDir), call, settings.Daemon.RequestTimeoutMS); err != nil {
-		message := err.Error()
-		return &message
+		return orchd.Some(err.Error())
 	}
-	return nil
+	return orchd.Optional[string]{}
 }
 
 // ModelPin is one created agent whose launch model is pinned. Startup is its harness's start-up signal, or nil when it
@@ -71,7 +67,7 @@ type ModelPin struct {
 	Name     string
 	Model    string
 	Thinking types.ThinkingLevel
-	Startup  *orchd.StartupSignal
+	Startup  orchd.Optional[orchd.StartupSignal]
 }
 
 // PinModels pins every agent to the launch model and returns the refusals as warning text.
@@ -87,7 +83,7 @@ func PinModels(ctx context.Context, services types.DaemonClient, logger types.Lo
 	// `model:level` is the control plane's wire spelling, never a stored shape.
 	type pinResult struct {
 		handle, name, spec string
-		failure            *string
+		failure            orchd.Optional[string]
 	}
 	results := make([]pinResult, len(created))
 	var group sync.WaitGroup
@@ -96,15 +92,15 @@ func PinModels(ctx context.Context, services types.DaemonClient, logger types.Lo
 		go func() {
 			defer group.Done()
 			thinking := string(pin.Thinking)
-			spec := policy.ModelSpec(pin.Model, &thinking)
+			spec := policy.ModelSpec(pin.Model, orchd.Some(thinking))
 			results[i] = pinResult{handle: pin.Handle, name: pin.Name, spec: spec, failure: deliverModelPin(ctx, services, pin.Key, spec, pin.Startup)}
 		}()
 	}
 	group.Wait()
 	warnings := []string{}
 	for _, result := range results {
-		if result.failure != nil && *result.failure != "" {
-			warnings = append(warnings, fmt.Sprintf("could not pin %s (%s) to %s: %s", result.name, result.handle, result.spec, *result.failure))
+		if result.failure.Set && result.failure.Value != "" {
+			warnings = append(warnings, fmt.Sprintf("could not pin %s (%s) to %s: %s", result.name, result.handle, result.spec, result.failure.Value))
 		}
 	}
 	for _, warning := range warnings {
@@ -115,9 +111,9 @@ func PinModels(ctx context.Context, services types.DaemonClient, logger types.Lo
 }
 
 // RefuseModelChange refuses a model change a running session cannot take: such a harness keeps the model it launched on.
-func RefuseModelChange(harness types.AdapterId, admitted admittedModel, launched *string, model string) error {
-	if admitted.TakesModel || launched == nil || *launched == "" || *launched == model {
+func RefuseModelChange(harness types.AdapterId, admitted admittedModel, launched orchd.Optional[string], model string) error {
+	if admitted.TakesModel || launched.Value == "" || launched.Value == model {
 		return nil
 	}
-	return refusal.NewSpawnRefusalError(fmt.Sprintf("%s cannot change a running session's model (%s); spawn a new agent on %s", harness, *launched, model))
+	return refusal.NewSpawnRefusalError(fmt.Sprintf("%s cannot change a running session's model (%s); spawn a new agent on %s", harness, launched.Value, model))
 }

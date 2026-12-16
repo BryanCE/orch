@@ -23,7 +23,7 @@ func CallerKindOf(ctx context.Context, db *store.Store, credential orchd.Caller)
 		if err != nil {
 			return "", err
 		}
-		if row != nil && row.ClaimedAt != nil && row.SessionToken != nil && session != nil && session.SessionId != nil && *row.SessionToken == *session.SessionId {
+		if row != nil && row.ClaimedAt.Set && row.SessionToken.Set && session != nil && session.SessionId != nil && row.SessionToken.Value == *session.SessionId {
 			return orchd.CallerKindAgent, nil
 		}
 	}

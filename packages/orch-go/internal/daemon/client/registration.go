@@ -26,7 +26,7 @@ func AnnounceUnleasedAgents(identity orchd.RegisteredSession, write func(string)
 
 // SessionClaim builds the caller facts only the caller can know for session registration: its process,
 // its raw environment markers, its cwd and the daemon token. orchd reads the process's start token and detects the plexer itself.
-func SessionClaim(getenv func(string) string, orchDir types.OrchDir, label *string, harnessSession *HarnessSession) (orchd.SessionClaim, error) {
+func SessionClaim(getenv func(string) string, orchDir types.OrchDir, label string, harnessSession *HarnessSession) (orchd.SessionClaim, error) {
 	paths := EndpointPaths(getenv, runtime.GOOS, os.TempDir(), getenv("HOME"), orchDir)
 	tokenData, err := os.ReadFile(paths.Token)
 	if err != nil {
@@ -40,11 +40,11 @@ func SessionClaim(getenv func(string) string, orchDir types.OrchDir, label *stri
 		}
 	}
 	harness := ""
-	var sessionToken *string
+	var sessionToken orchd.Optional[string]
 	pid := 0
 	if harnessSession != nil {
 		harness = harnessSession.Harness
-		sessionToken = nonempty(harnessSession.SessionToken)
+		sessionToken = orchd.NonEmpty(harnessSession.SessionToken.Value)
 		pid = harnessSession.Pid
 	} else {
 		if configured := js.Trim(getenv("ORCH_HARNESS")); configured != "" {
@@ -55,20 +55,16 @@ func SessionClaim(getenv func(string) string, orchDir types.OrchDir, label *stri
 			harness = launch.OperatorHarnessId
 		}
 		if callerSession != nil {
-			sessionToken = callerSession.SessionId
+			sessionToken = orchd.OfPointer(callerSession.SessionId)
 			pid = identity.SessionProcessPid(callerSession)
 		} else {
 			pid = os.Getppid()
 		}
 	}
 	space := js.Trim(getenv("ORCH_SPACE"))
-	var spaceValue *string
-	if space != "" {
-		spaceValue = &space
-	}
 	return orchd.SessionClaim{
-		Token: js.Trim(string(tokenData)), Pid: int64(pid), SessionToken: orchd.PatchSetOrKeep(sessionToken), Harness: harness,
-		Cwd: mustGetwd(), Label: label, Space: orchd.PatchSetOrKeep(spaceValue),
+		Token: js.Trim(string(tokenData)), Pid: int64(pid), SessionToken: sessionToken.PatchOrKeep(), Harness: harness,
+		Cwd: mustGetwd(), Label: label, Space: orchd.NonEmpty(space).PatchOrKeep(),
 		PlexerEnv: shared.PlexerEnvMarkers(currentEnvironment(getenv)),
 	}, nil
 }
@@ -76,15 +72,8 @@ func SessionClaim(getenv func(string) string, orchDir types.OrchDir, label *stri
 // HarnessSession identifies a session reported by a harness bridge.
 type HarnessSession struct {
 	Harness      string
-	SessionToken *string
+	SessionToken orchd.Optional[string]
 	Pid          int
-}
-
-func nonempty(value *string) *string {
-	if value != nil && *value != "" {
-		return value
-	}
-	return nil
 }
 
 func currentEnvironment(_ func(string) string) shared.PlexerEnv {

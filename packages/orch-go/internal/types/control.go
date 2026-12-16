@@ -35,9 +35,9 @@ func (ControlMessage) Kind() ControlActionKind { return ControlActionMessage }
 
 // ControlAnswer is an answer action.
 type ControlAnswer struct {
-	Text     string  `json:"text"`
-	OptionId *string `json:"optionId"`
-	Id       string  `json:"id"`
+	Text     string                 `json:"text"`
+	OptionId orchd.Optional[string] `json:"optionId"`
+	Id       string                 `json:"id"`
 }
 
 func (ControlAnswer) Kind() ControlActionKind { return ControlActionAnswer }

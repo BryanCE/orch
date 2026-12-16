@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"sync"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -27,9 +28,9 @@ type settingsManager struct {
 	scope    types.SettingsScope
 	storage  SettingsStorage
 	registry *Registry
-	read     func() (*string, error)
+	read     func() (orchd.Optional[string], error)
 	load     func() (*types.OrchSettings, error)
-	update   func(context.Context, func(*string) (string, error)) error
+	update   func(context.Context, func(orchd.Optional[string]) (string, error)) error
 
 	// reloadFirst reloads the global file under a project manager or a view; nil for the global manager.
 	reloadFirst func() error
@@ -50,10 +51,10 @@ func SettingsManagerOver(reg *Registry, storage SettingsStorage) types.SettingsM
 	manager.read = storage.Read
 	manager.load = func() (*types.OrchSettings, error) {
 		text, err := storage.Read()
-		if err != nil || text == nil {
+		if err != nil || !text.Set {
 			return nil, err
 		}
-		parsed, err := parseSettingsText(reg, *text, string(manager.file))
+		parsed, err := parseSettingsText(reg, text.Value, string(manager.file))
 		if err != nil {
 			return nil, err
 		}
@@ -63,15 +64,15 @@ func SettingsManagerOver(reg *Registry, storage SettingsStorage) types.SettingsM
 		}
 		return &value, nil
 	}
-	manager.update = func(_ context.Context, mutate func(*string) (string, error)) error {
+	manager.update = func(_ context.Context, mutate func(orchd.Optional[string]) (string, error)) error {
 		text, err := storage.Read()
 		if err != nil {
 			return err
 		}
 		defaults := manager.registry.Defaults().Lock
 		policy := settingsLockPolicy{Retries: int(defaults.Retries), IntervalMs: defaults.IntervalMs, StaleMs: defaults.StaleMs}
-		if text != nil {
-			if parsed, parseErr := parseSettingsText(reg, *text, string(manager.file)); parseErr == nil {
+		if text.Set {
+			if parsed, parseErr := parseSettingsText(reg, text.Value, string(manager.file)); parseErr == nil {
 				if value, valueErr := SettingsFromFile(string(manager.file), parsed.Settings); valueErr == nil {
 					policy = settingsLockPolicy{Retries: int(value.Lock.Retries), IntervalMs: value.Lock.IntervalMS, StaleMs: value.Lock.StaleMS}
 				}
@@ -93,7 +94,7 @@ func FileSettingsManager(reg *Registry, orchDir types.OrchDir) types.SettingsMan
 }
 
 // InMemorySettingsManager creates a manager that reads and writes settings without touching a file.
-func InMemorySettingsManager(reg *Registry, text *string, file types.SettingsFilePath) types.SettingsManager {
+func InMemorySettingsManager(reg *Registry, text orchd.Optional[string], file types.SettingsFilePath) types.SettingsManager {
 	return SettingsManagerOver(reg, InMemorySettingsStorage(text, file))
 }
 
@@ -103,19 +104,19 @@ func ProjectSettingsManager(reg *Registry, directory string, global types.Settin
 	if err != nil {
 		return nil, err
 	}
-	if resolved == nil {
+	if !resolved.Set {
 		return nil, fmt.Errorf("%s is the directory that holds %s, so it has no project file. Write the global file.", directory, global.File())
 	}
 	makeStorage := projectSettingsStorage
 	if len(storageOf) > 0 && storageOf[0] != nil {
 		makeStorage = storageOf[0]
 	}
-	storage := makeStorage(types.SettingsFilePath(*resolved))
+	storage := makeStorage(types.SettingsFilePath(resolved.Value))
 	manager := &settingsManager{file: storage.File(), scope: types.ProjectSettingsScope{Directory: directory, Global: global}, storage: storage, registry: reg}
 	manager.read = storage.Read
 	manager.reloadFirst = reloaderOf(global)
-	manager.load = mergedLoaderOf(reg, directory, global, func(string) (*string, error) { return storage.Read() })
-	manager.update = func(ctx context.Context, mutate func(*string) (string, error)) error {
+	manager.load = mergedLoaderOf(reg, directory, global, func(string) (orchd.Optional[string], error) { return storage.Read() })
+	manager.update = func(ctx context.Context, mutate func(orchd.Optional[string]) (string, error)) error {
 		current, err := global.Current()
 		if err != nil {
 			return err
@@ -134,7 +135,7 @@ func ProjectViewSettingsManager(reg *Registry, directory string, global types.Se
 	manager := &settingsManager{file: global.File(), scope: types.ViewSettingsScope{Directory: directory, Global: global}, registry: reg, holds: true}
 	manager.read = global.Text
 	manager.reloadFirst = reloaderOf(global)
-	manager.update = func(ctx context.Context, mutate func(*string) (string, error)) error {
+	manager.update = func(ctx context.Context, mutate func(orchd.Optional[string]) (string, error)) error {
 		if err := global.Update(ctx, mutate); err != nil {
 			return err
 		}
@@ -154,7 +155,7 @@ func reloaderOf(global types.SettingsManager) func() error {
 }
 
 // mergedLoaderOf loads the settings of directory over the global file's: absent while the global file is.
-func mergedLoaderOf(reg *Registry, directory string, global types.SettingsManager, read func(string) (*string, error)) func() (*types.OrchSettings, error) {
+func mergedLoaderOf(reg *Registry, directory string, global types.SettingsManager, read func(string) (orchd.Optional[string], error)) func() (*types.OrchSettings, error) {
 	return func() (*types.OrchSettings, error) {
 		base, err := global.CurrentOrNull()
 		if err != nil || base == nil {
@@ -262,7 +263,7 @@ func (m *settingsManager) Timeouts() (types.OrchSettingsTimeouts, error) {
 	return current.Timeouts, nil
 }
 
-func (m *settingsManager) Text() (*string, error) {
+func (m *settingsManager) Text() (orchd.Optional[string], error) {
 	return m.read()
 }
 
@@ -281,7 +282,7 @@ func (m *settingsManager) Reload() (*types.OrchSettings, error) {
 	return cloneSettings(loaded.settings), nil
 }
 
-func (m *settingsManager) Update(ctx context.Context, mutate func(current *string) (string, error)) error {
+func (m *settingsManager) Update(ctx context.Context, mutate func(current orchd.Optional[string]) (string, error)) error {
 	return m.update(ctx, mutate)
 }
 

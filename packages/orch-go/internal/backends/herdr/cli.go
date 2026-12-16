@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/retry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
@@ -22,12 +23,13 @@ var goneHandleCodes = map[string]struct{}{"pane_not_found": {}, "agent_not_found
 // herdrInputRetry is the retry policy for herdr input commands.
 var herdrInputRetry = backends.RetryPolicyFor(func(err error) bool {
 	code := herdrErrorCode(err)
-	return code == nil || func() bool { _, gone := goneHandleCodes[*code]; return !gone }()
+	_, gone := goneHandleCodes[code.Value]
+	return !code.Set || !gone
 })
 
 // herdrCommandError is a failed herdr command, carrying the code herdr answered with.
 type herdrCommandError struct {
-	Code    *string
+	Code    orchd.Optional[string]
 	Message string
 }
 
@@ -38,10 +40,10 @@ type herdrExecutor = backends.PlexerExecutor
 
 // herdrServerStatus is the status returned by herdr's server command.
 type herdrServerStatus struct {
-	Running            bool    `json:"running"`
-	Version            *string `json:"version"`
-	Socket             *string `json:"socket"`
-	EndpointCompatible *bool   `json:"endpointCompatible"`
+	Running            bool                   `json:"running"`
+	Version            orchd.Optional[string] `json:"version"`
+	Socket             orchd.Optional[string] `json:"socket"`
+	EndpointCompatible orchd.Optional[bool]   `json:"endpointCompatible"`
 }
 
 // HerdrCLI runs commands through the Herdr CLI.
@@ -131,9 +133,9 @@ func (c *HerdrCLI) StartAgent(args []string, agentArgs []string) error {
 		fullArgs = append(fullArgs, agentArgs...)
 	}
 	clear(c.cache)
-	policy := types.RetryPolicy{Attempts: 5, DelayMs: 500, Backoff: 2, Retryable: func(err error) bool { return herdrErrorCode(err) != nil && *herdrErrorCode(err) == "agent_pane_busy" }}
+	policy := types.RetryPolicy{Attempts: 5, DelayMs: 500, Backoff: 2, Retryable: func(err error) bool { return herdrErrorCode(err) == orchd.Some("agent_pane_busy") }}
 	_, err := c.executor(c.ctx, "herdr", fullArgs, backends.PlexerExecOptions(backends.PlexerAgentStartMs+backends.PlexerCommandMs), policy)
-	if err != nil && herdrErrorCode(err) != nil && *herdrErrorCode(err) == "agent_not_ready" {
+	if err != nil && herdrErrorCode(err) == orchd.Some("agent_not_ready") {
 		return nil
 	}
 	if err != nil {
@@ -141,10 +143,10 @@ func (c *HerdrCLI) StartAgent(args []string, agentArgs []string) error {
 	}
 	return nil
 }
-func (c *HerdrCLI) Version() *string {
+func (c *HerdrCLI) Version() orchd.Optional[string] {
 	output, err := c.Exec([]string{"--version"}, nil)
 	if err != nil {
-		return nil
+		return orchd.Optional[string]{}
 	}
 	return shared.ExtractVersion(output)
 }
@@ -160,7 +162,7 @@ func (c *HerdrCLI) ServerStatus() (herdrServerStatus, error) {
 	status := herdrServerStatus{Running: rawBool(record["running"])}
 	status.Version = rawString(record["version"])
 	status.Socket = rawString(record["socket"])
-	status.EndpointCompatible = rawBoolPtr(record["endpoint_compatible"])
+	status.EndpointCompatible = rawOptionalBool(record["endpoint_compatible"])
 	return status, nil
 }
 func (c *HerdrCLI) Reachable() (bool, error) { _, err := c.Panes(); return err == nil, err }
@@ -178,8 +180,8 @@ func (c *HerdrCLI) Names() (map[types.PlacedHandle]string, error) {
 	}
 	result := make(map[types.PlacedHandle]string)
 	for _, agent := range value.Agents {
-		if agent.PaneID != nil && *agent.PaneID != "" && agent.Name != nil && *agent.Name != "" {
-			result[*agent.PaneID] = *agent.Name
+		if agent.PaneID.Set && agent.PaneID.Value != "" && agent.Name.Set && agent.Name.Value != "" {
+			result[agent.PaneID.Value] = agent.Name.Value
 		}
 	}
 	return result, nil
@@ -202,14 +204,14 @@ func (c *HerdrCLI) ShownPanes() ([]types.PlacedHandle, error) {
 	}
 	active := make(map[string]bool)
 	for _, workspace := range value.Snapshot.Workspaces {
-		if workspace.ActiveTabID != nil {
-			active[*workspace.ActiveTabID] = true
+		if workspace.ActiveTabID.Set {
+			active[workspace.ActiveTabID.Value] = true
 		}
 	}
 	shown := make([]types.PlacedHandle, 0)
 	for _, layout := range value.Snapshot.Layouts {
-		if active[layout.TabID] && layout.FocusedPaneID != nil {
-			shown = append(shown, *layout.FocusedPaneID)
+		if active[layout.TabID] && layout.FocusedPaneID.Set {
+			shown = append(shown, layout.FocusedPaneID.Value)
 		}
 	}
 	return shown, nil
@@ -226,7 +228,7 @@ func (c *HerdrCLI) Exec(args []string, options *types.ExecFileSyncOptionsWithStr
 	return output, nil
 }
 
-func herdrErrorCode(err error) *string {
+func herdrErrorCode(err error) orchd.Optional[string] {
 	var structured interface{ Stderr() []byte }
 	if errors.As(err, &structured) {
 		var record map[string]json.RawMessage
@@ -235,7 +237,7 @@ func herdrErrorCode(err error) *string {
 			if json.Unmarshal(record["error"], &nested) == nil {
 				var code string
 				if json.Unmarshal(nested["code"], &code) == nil {
-					return &code
+					return orchd.Some(code)
 				}
 			}
 		}
@@ -248,12 +250,12 @@ func herdrErrorCode(err error) *string {
 			if json.Unmarshal(record["error"], &nested) == nil {
 				var code string
 				if json.Unmarshal(nested["code"], &code) == nil {
-					return &code
+					return orchd.Some(code)
 				}
 			}
 		}
 	}
-	return nil
+	return orchd.Optional[string]{}
 }
 func unwrapResult(raw json.RawMessage) json.RawMessage {
 	var record map[string]json.RawMessage
@@ -264,21 +266,17 @@ func unwrapResult(raw json.RawMessage) json.RawMessage {
 	}
 	return raw
 }
-func rawString(raw json.RawMessage) *string {
+func rawString(raw json.RawMessage) orchd.Optional[string] {
 	var value string
-	if json.Unmarshal(raw, &value) == nil {
-		return &value
-	}
-	return nil
+	ok := json.Unmarshal(raw, &value) == nil
+	return orchd.Maybe(value, ok)
 }
 func rawBool(raw json.RawMessage) bool {
 	var value bool
 	return json.Unmarshal(raw, &value) == nil && value
 }
-func rawBoolPtr(raw json.RawMessage) *bool {
+func rawOptionalBool(raw json.RawMessage) orchd.Optional[bool] {
 	var value bool
-	if json.Unmarshal(raw, &value) != nil {
-		return nil
-	}
-	return &value
+	ok := json.Unmarshal(raw, &value) == nil
+	return orchd.Maybe(value, ok)
 }

@@ -26,8 +26,8 @@ func TestRunRowsParity(t *testing.T) {
 		switch c.Fn {
 		case "selectRuns":
 			var filter struct {
-				AgentKey *string `json:"agentKey"`
-				Limit    *int    `json:"limit"`
+				AgentKey string `json:"agentKey"`
+				Limit    *int   `json:"limit"`
 			}
 			if len(c.Args) > 0 {
 				if err := json.Unmarshal(c.Args[0], &filter); err != nil {

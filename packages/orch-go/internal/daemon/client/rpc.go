@@ -45,7 +45,7 @@ func ConnectDaemon(ctx context.Context, orchDir string, timeoutMs int64) (net.Co
 		}
 	}
 	if notListening {
-		return nil, newDaemonAbsentError(types.OrchDir(orchDir), nil)
+		return nil, newDaemonAbsentError(types.OrchDir(orchDir), orchd.Optional[string]{})
 	}
 	return nil, newDaemonUnreachableError(daemonSilence{Stage: DaemonSilenceStageConnect, TimeoutMs: timeoutMs})
 }
@@ -155,8 +155,8 @@ func matchCallReply(reply wire.Line, id int64) (callOutcome, bool) {
 type SubscribeOptions struct {
 	Place           *orchd.EventLogPlace
 	Logger          types.Logger
-	Stream          *int64
-	Verb            *orchd.StreamVerb
+	Stream          orchd.Optional[int64]
+	Verb            orchd.StreamVerb
 	Caller          *orchd.Caller
 	TimeoutMs       int64
 	ReconnectBaseMs int64
@@ -341,7 +341,7 @@ func (f *follower) connect() {
 
 // sendSubscribe writes the subscribe-events request that resumes from place.
 func (f *follower) sendSubscribe(conn net.Conn, id int64, place *orchd.EventLogPlace) error {
-	params, err := json.Marshal(wire.SubscribeEventsParams{Place: place, Stream: f.options.Stream, Verb: f.options.Verb, Caller: f.options.Caller})
+	params, err := json.Marshal(wire.SubscribeEventsParams{Place: place, Stream: f.options.Stream.Pointer(), Verb: f.options.Verb, Caller: f.options.Caller})
 	if err != nil {
 		return err
 	}

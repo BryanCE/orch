@@ -124,9 +124,9 @@ func openSessionID(open AcpOpen) (string, bool) {
 type acpSessionHandlers interface {
 	// OnUpdate receives one update of the session.
 	OnUpdate(update acpgo.SessionUpdate)
-	// OnPermission answers a permission request with the id of the chosen option, or nil for none.
+	// OnPermission answers a permission request with the id of the chosen option, or absent for none.
 	// It blocks until there is an answer and returns when ctx ends.
-	OnPermission(ctx context.Context, ask types.SessionAsk) (*string, error)
+	OnPermission(ctx context.Context, ask types.SessionAsk) (orchd.Optional[string], error)
 	// OnLoad is called once, before a `session/load` request replays the whole conversation as updates.
 	OnLoad()
 }
@@ -236,9 +236,9 @@ func optionKind(kind acpgo.PermissionOptionKind) string {
 // AcpAgentProbe is what an agent says about itself at initialization.
 type AcpAgentProbe struct {
 	// Name is the agent's name, nil when it gave none.
-	Name *string `json:"name"`
+	Name orchd.Optional[string] `json:"name"`
 	// Version is the agent's version, nil when it gave none.
-	Version *string `json:"version"`
+	Version orchd.Optional[string] `json:"version"`
 	// ProtocolVersion is the protocol version the agent answered with.
 	ProtocolVersion int64 `json:"protocolVersion"`
 	// Load is whether the agent offers `session/load`.
@@ -285,7 +285,7 @@ func ProbeAcpAgent(ctx context.Context, streams AcpStreams, info AcpClientInfo) 
 	probe = AcpAgentProbe{ProtocolVersion: int64(initialized.ProtocolVersion), Load: offers.load, Resume: offers.resume}
 	if agent := initialized.AgentInfo; agent != nil {
 		name, version := agent.Name, agent.Version
-		probe.Name, probe.Version = &name, &version
+		probe.Name, probe.Version = orchd.Some(name), orchd.Some(version)
 	}
 	return probe, nil
 }
@@ -401,7 +401,7 @@ func questionOptions(options []acpgo.PermissionOption) []orchd.QuestionOption {
 
 // permissionAnswer is what the handlers answered a permission request.
 type permissionAnswer struct {
-	optionID *string
+	optionID orchd.Optional[string]
 	err      error
 }
 
@@ -443,10 +443,10 @@ func (s *acpSession) permission(ctx context.Context, request acpgo.RequestPermis
 		if answer.err != nil {
 			return acpgo.RequestPermissionResponse{}, answer.err
 		}
-		if answer.optionID == nil {
+		if !answer.optionID.Set {
 			return acpgo.RequestPermissionResponse{Outcome: acpgo.OutcomeCancelled{}}, nil
 		}
-		selected := acpgo.SelectedPermissionOutcome{OptionID: acpgo.PermissionOptionId(*answer.optionID)}
+		selected := acpgo.SelectedPermissionOutcome{OptionID: acpgo.PermissionOptionId(answer.optionID.Value)}
 		return acpgo.RequestPermissionResponse{Outcome: acpgo.OutcomeSelected{SelectedPermissionOutcome: selected}}, nil
 	}
 }

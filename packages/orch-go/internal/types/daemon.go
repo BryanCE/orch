@@ -13,11 +13,11 @@ type RpcEventEmitter func(event NotifyEvent)
 
 // RpcRequestContext describes one RPC request.
 type RpcRequestContext struct {
-	Transport string                `json:"transport"`
-	Identity  *SessionAgentIdentity `json:"identity,omitempty"`
-	Peer      *orchd.HostId         `json:"peer,omitempty"`
-	Once      *string               `json:"once,omitempty"`
-	Screens   ScreenConnection      `json:"screens"`
+	Transport string                       `json:"transport"`
+	Identity  *SessionAgentIdentity        `json:"identity,omitempty"`
+	Peer      orchd.Optional[orchd.HostId] `json:"peer,omitzero"`
+	Once      orchd.Optional[string]       `json:"once,omitzero"`
+	Screens   ScreenConnection             `json:"screens"`
 }
 
 // UnleasedAgent is an agent without a lease.
@@ -50,7 +50,7 @@ type RpcServerOptions struct {
 	SubscriberQueueBytes func() int64               `json:"-"`
 	Monitor              func() OrchSettingsMonitor `json:"-"`
 	HoldsDaemonLock      bool                       `json:"holdsDaemonLock,omitempty"`
-	TcpPort              *int64                     `json:"tcpPort,omitempty"`
+	TcpPort              orchd.Optional[int64]      `json:"tcpPort,omitzero"`
 	OnTcpError           func(error, int64)         `json:"-"`
 	Logger               Logger                     `json:"-"`
 	OnBridgeAttached     func(string)               `json:"-"`
@@ -74,7 +74,7 @@ type RpcServer interface {
 	Transport() string
 	SocketPath() string
 	PortFile() string
-	TcpEndpoint() *string
+	TcpEndpoint() string
 }
 
 // EventSubscription is an event subscription.
@@ -179,16 +179,16 @@ type SweepCounts struct {
 
 // WorkOptions configures one daemon work loop.
 type WorkOptions struct {
-	OrchDir     OrchDir                                          `json:"orchDir"`
-	TickMs      func() int64                                     `json:"-"`
-	Signal      context.Context                                  `json:"-"`
-	Once        *bool                                            `json:"once,omitempty"`
-	Continuous  *bool                                            `json:"continuous,omitempty"`
-	JSON        *bool                                            `json:"json,omitempty"`
-	Settings    GlobalSettingsManager                            `json:"-"`
-	SettingsFor func(directory *string) (ProjectSettings, error) `json:"-"`
-	Dispatch    func(PresenceEntry, TaskRec) error               `json:"-"`
-	Deliver     func(key, text, id string) (DeliveryAck, error)  `json:"-"`
-	OnEvent     func(NotifyEvent)                                `json:"-"`
-	Logger      Logger                                           `json:"-"`
+	OrchDir     OrchDir                                                         `json:"orchDir"`
+	TickMs      func() int64                                                    `json:"-"`
+	Signal      context.Context                                                 `json:"-"`
+	Once        orchd.Optional[bool]                                            `json:"once,omitzero"`
+	Continuous  orchd.Optional[bool]                                            `json:"continuous,omitzero"`
+	JSON        orchd.Optional[bool]                                            `json:"json,omitzero"`
+	Settings    GlobalSettingsManager                                           `json:"-"`
+	SettingsFor func(directory orchd.Optional[string]) (ProjectSettings, error) `json:"-"`
+	Dispatch    func(PresenceEntry, TaskRec) error                              `json:"-"`
+	Deliver     func(key, text, id string) (DeliveryAck, error)                 `json:"-"`
+	OnEvent     func(NotifyEvent)                                               `json:"-"`
+	Logger      Logger                                                          `json:"-"`
 }

@@ -38,11 +38,7 @@ func ambiguous(target string, entities []orchd.Entity) error {
 			parts = append(parts, *entity.Agent)
 		}
 		detail := strings.Join(parts, " ")
-		var detailValue *string
-		if detail != "" {
-			detailValue = &detail
-		}
-		candidates = append(candidates, types.AmbiguousCandidate{Key: entity.Key, Name: entity.Name, Detail: detailValue})
+		candidates = append(candidates, types.AmbiguousCandidate{Key: entity.Key, Name: orchd.OfPointer(entity.Name), Detail: orchd.NonEmpty(detail)})
 	}
 	return refusal.AmbiguousTargetRefusal(target, candidates)
 }
@@ -215,9 +211,9 @@ func refuseBehindWall(ctx context.Context, db *store.Store, credential orchd.Cal
 		if err != nil {
 			return err
 		}
-		var ownKey *string
+		var ownKey string
 		if self != nil {
-			ownKey = &self.ID
+			ownKey = self.ID
 		}
 		err = authority.SpaceWall(ctx, db, ownKey, foreign.Key, false)
 		if errors.Is(err, authority.ErrWalled) {

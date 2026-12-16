@@ -509,3 +509,31 @@
 {"at": "2026-12-16 12:47:01", "event": "proved", "cause": "exported", "proved": true}
 {"at": "2026-12-16 12:47:06", "event": "checked", "cause": "ireturn", "tier": "quick", "packages": ["internal/daemon/server", "tools/sumswitch"], "findings": [], "count": 0}
 {"at": "2026-12-16 12:48:47", "event": "progress", "cause": null, "percent": 100.0}
+{"at": "2026-12-16 12:50:10", "event": "committed", "cause": null, "commit": "219b249c", "title": "Go port: the work so far, baselines at their real counts", "failed": ""}
+{"at": "2026-12-16 12:50:14", "event": "progress", "cause": null, "percent": 100.0}
+{"at": "2026-12-16 12:51:44", "event": "progress", "cause": null, "percent": 100.0}
+{"at": "2026-12-16 12:53:50", "event": "progress", "cause": null, "percent": 100.0}
+{"at": "2026-12-16 12:55:28", "event": "progress", "cause": null, "percent": 100.0}
+{"at": "2026-12-16 12:57:01", "event": "progress", "cause": null, "percent": 100.0}
+{"at": "2026-12-16 12:57:36", "event": "proved", "cause": "handler-reply", "proved": true}
+{"at": "2026-12-16 12:57:36", "event": "proved", "cause": "store-statement", "proved": true}
+{"at": "2026-12-16 12:57:36", "event": "proved", "cause": "any", "proved": true}
+{"at": "2026-12-16 12:57:41", "event": "proved", "cause": "optionals", "proved": true}
+{"at": "2026-12-16 12:57:45", "event": "proved", "cause": "sum-types", "proved": true}
+{"at": "2026-12-16 12:57:45", "event": "proved", "cause": "named-ids", "proved": true}
+{"at": "2026-12-16 12:57:45", "event": "proved", "cause": "settings-registry", "proved": true}
+{"at": "2026-12-16 12:57:49", "event": "proved", "cause": "clock", "proved": true}
+{"at": "2026-12-16 12:57:53", "event": "proved", "cause": "clock-stamps", "proved": true}
+{"at": "2026-12-16 12:57:53", "event": "proved", "cause": "errors", "proved": true}
+{"at": "2026-12-16 12:57:53", "event": "proved", "cause": "middle-men", "proved": true}
+{"at": "2026-12-16 12:57:53", "event": "proved", "cause": "globals", "proved": true}
+{"at": "2026-12-16 12:57:54", "event": "proved", "cause": "lint-small", "proved": true}
+{"at": "2026-12-16 12:57:54", "event": "proved", "cause": "assert", "proved": true}
+{"at": "2026-12-16 12:57:54", "event": "proved", "cause": "cyclop", "proved": true}
+{"at": "2026-12-16 12:57:54", "event": "proved", "cause": "ireturn", "proved": true}
+{"at": "2026-12-16 12:57:54", "event": "proved", "cause": "testpackage", "proved": true}
+{"at": "2026-12-16 12:57:54", "event": "proved", "cause": "exported", "proved": true}
+{"at": "2026-12-16 12:57:55", "event": "proved", "cause": "oneimpl", "proved": true}
+{"at": "2026-12-16 12:57:55", "event": "proved", "cause": "twins", "proved": true}
+{"at": "2026-12-16 12:57:55", "event": "proved", "cause": "json-test", "proved": true}
+{"at": "2026-12-16 12:58:16", "event": "progress", "cause": null, "percent": 100.0}

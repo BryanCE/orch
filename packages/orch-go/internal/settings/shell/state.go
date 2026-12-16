@@ -118,7 +118,11 @@ func agentSettingsOf(current types.OrchSettings) policy.AgentSettingsInput {
 func loadEntries(layers SettingsLayers) ([]types.EditorSetting, error) {
 	project := &schema.Value{Kind: schema.Object}
 	if layers.Project != nil {
-		project, _ = rawRoot(layers.Project, true)
+		root, err := rawRoot(layers.Project, true)
+		if err != nil {
+			return nil, err
+		}
+		project = root
 	}
 	global, err := rawRoot(layers.Global, false)
 	if err != nil {

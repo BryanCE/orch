@@ -73,12 +73,7 @@ func walkEdits(path []string, base, next *schema.Value, edits *[]settingsEdit) {
 // walkRecordEdits adds the edits at path where base or next is an object: a whole set where the
 // object is replaced or arrives empty, else a walk of every key either side holds.
 func walkRecordEdits(path []string, base, next *schema.Value, edits *[]settingsEdit) {
-	if len(path) > 0 && !isRecordValue(next) && next != nil {
-		*edits = append(*edits, setEdit(path, next))
-		return
-	}
-	// An empty object has no leaves to walk, so it is set whole, or the write would drop it.
-	if len(path) > 0 && isRecordValue(next) && len(next.Keys) == 0 && !isRecordValue(base) {
+	if len(path) > 0 && setsWhole(base, next) {
 		*edits = append(*edits, setEdit(path, next))
 		return
 	}
@@ -86,14 +81,31 @@ func walkRecordEdits(path []string, base, next *schema.Value, edits *[]settingsE
 		*edits = append(*edits, dropEdit(path))
 	}
 	before, after := recordOrEmpty(base), recordOrEmpty(next)
-	seen := map[string]bool{}
-	for _, key := range append(append([]string{}, before.Keys...), after.Keys...) {
-		if seen[key] {
-			continue
-		}
-		seen[key] = true
+	for _, key := range unionKeys(before, after) {
 		walkEdits(append(append([]string{}, path...), key), before.Get(key), after.Get(key), edits)
 	}
+}
+
+// setsWhole reports whether next replaces an object with a value that is not one, or arrives as an
+// empty object, which has no leaves to walk and would be dropped unless set whole.
+func setsWhole(base, next *schema.Value) bool {
+	if !isRecordValue(next) {
+		return next != nil
+	}
+	return len(next.Keys) == 0 && !isRecordValue(base)
+}
+
+// unionKeys are the keys of before then after, each once.
+func unionKeys(before, after *schema.Value) []string {
+	seen := map[string]bool{}
+	keys := []string{}
+	for _, key := range append(append([]string{}, before.Keys...), after.Keys...) {
+		if !seen[key] {
+			seen[key] = true
+			keys = append(keys, key)
+		}
+	}
+	return keys
 }
 
 // recordOrEmpty is value when it is an object, else an empty object.

@@ -264,6 +264,20 @@ func tableHeaders(flags tableFlags, host bool) ([]string, []int) {
 	return headers, caps
 }
 
+// visibleColumns are the headers, caps and cell indexes of the columns not hidden.
+func visibleColumns(flags tableFlags, host bool, columns []string) ([]string, []int, []int) {
+	headers, caps := tableHeaders(flags, host)
+	visibleHeaders, visibleCaps, indexes := []string{}, []int{}, []int{}
+	for i, header := range headers {
+		if !has(columns, strings.ToLower(header)) {
+			visibleHeaders = append(visibleHeaders, header)
+			visibleCaps = append(visibleCaps, caps[i])
+			indexes = append(indexes, i)
+		}
+	}
+	return visibleHeaders, visibleCaps, indexes
+}
+
 // pickCells are the cells at indexes, skipping any index past the row's end.
 func pickCells(all []string, indexes []int) []string {
 	visible := make([]string, 0, len(indexes))
@@ -280,16 +294,7 @@ func RenderStatusTable(fleet FleetStatus, flags tableFlags, host bool, columns [
 	if len(fleet.Rows) == 0 {
 		return ""
 	}
-	headers, caps := tableHeaders(flags, host)
-	visibleHeaders, visibleCaps := []string{}, []int{}
-	indexes := []int{}
-	for i, header := range headers {
-		if !has(columns, strings.ToLower(header)) {
-			visibleHeaders = append(visibleHeaders, header)
-			visibleCaps = append(visibleCaps, caps[i])
-			indexes = append(indexes, i)
-		}
-	}
+	visibleHeaders, visibleCaps, indexes := visibleColumns(flags, host, columns)
 	ownsOthers := OwnsLiveWorker(fleet.Rows, caller)
 	rows := make([][]string, 0, len(fleet.Rows))
 	for _, row := range fleet.Rows {

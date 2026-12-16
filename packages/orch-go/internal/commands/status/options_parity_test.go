@@ -31,40 +31,54 @@ func stringSet(values []string) map[string]struct{} {
 }
 
 func TestOptionsParity(t *testing.T) {
+	checks := optionsChecks()
 	for _, call := range parity.Calls(t, "scripts/parity/commands/status/options.ts") {
 		t.Run(call.Fn, func(t *testing.T) {
-			switch call.Fn {
-			case "formatSpace":
-				id, name := parity.Arg[orchd.Optional[string]](t, call, 0), parity.Arg[orchd.Optional[string]](t, call, 1)
-				parity.Same(t, call, FormatSpace(id, name))
-			case "displaySpace":
-				id := parity.Arg[orchd.Optional[string]](t, call, 0)
-				parity.Same(t, call, DisplaySpace(id, parity.Arg[map[string]string](t, call, 1)))
-			case "callerScope":
-				scope := callerScopeOf(parity.Arg[commands.CallerSelf](t, call, 0))
-				parity.Same(t, call, map[string]any{"id": scope.ID, "ceiling": scope.Ceiling, "kind": scope.Kind})
-			case "scopeFleetRows":
-				scopeFleetRowsSame(t, call)
-			case "ownsLiveWorker":
-				parity.Same(t, call, OwnsLiveWorker(parity.Arg[[]orchd.StatusRow](t, call, 0), parity.Arg[orchd.Optional[string]](t, call, 1)))
-			case "callerNameLabel":
-				parity.Same(t, call, CallerNameLabel(parity.Arg[string](t, call, 0), parity.Arg[orchd.StatusRow](t, call, 1), parity.Arg[orchd.Optional[string]](t, call, 2), parity.Arg[bool](t, call, 3)))
-			case "formatNoRowsMessage":
-				parity.Same(t, call, FormatNoRowsMessage(parity.Arg[noRowsInfo](t, call, 0)))
-			case "readNameList":
-				at := parity.Arg[cli.CommandAt](t, call, 0)
-				flag := parity.Arg[string](t, call, 1)
-				names, err := ReadNameList(at, flag, parity.Arg[orchd.Optional[string]](t, call, 2))
-				parity.SameResult(t, call, names, err)
-			case "filterRowKeys":
-				columns := stringSet(parity.Arg[[]string](t, call, 1))
-				parity.Same(t, call, FilterRowKeys(parity.Arg[orchd.StatusRow](t, call, 0), columns))
-			case "parseStatusOptions":
-				parseStatusOptionsSame(t, call)
-			default:
+			check, known := checks[call.Fn]
+			if !known {
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}
+			check(t, call)
 		})
+	}
+}
+
+// optionsChecks maps each TypeScript function the parity script calls to the check of one call.
+func optionsChecks() map[string]func(*testing.T, parity.Call) {
+	return map[string]func(*testing.T, parity.Call){
+		"formatSpace": func(t *testing.T, call parity.Call) {
+			id, name := parity.Arg[orchd.Optional[string]](t, call, 0), parity.Arg[orchd.Optional[string]](t, call, 1)
+			parity.Same(t, call, FormatSpace(id, name))
+		},
+		"displaySpace": func(t *testing.T, call parity.Call) {
+			id := parity.Arg[orchd.Optional[string]](t, call, 0)
+			parity.Same(t, call, DisplaySpace(id, parity.Arg[map[string]string](t, call, 1)))
+		},
+		"callerScope": func(t *testing.T, call parity.Call) {
+			scope := callerScopeOf(parity.Arg[commands.CallerSelf](t, call, 0))
+			parity.Same(t, call, map[string]any{"id": scope.ID, "ceiling": scope.Ceiling, "kind": scope.Kind})
+		},
+		"scopeFleetRows": scopeFleetRowsSame,
+		"ownsLiveWorker": func(t *testing.T, call parity.Call) {
+			parity.Same(t, call, OwnsLiveWorker(parity.Arg[[]orchd.StatusRow](t, call, 0), parity.Arg[orchd.Optional[string]](t, call, 1)))
+		},
+		"callerNameLabel": func(t *testing.T, call parity.Call) {
+			parity.Same(t, call, CallerNameLabel(parity.Arg[string](t, call, 0), parity.Arg[orchd.StatusRow](t, call, 1), parity.Arg[orchd.Optional[string]](t, call, 2), parity.Arg[bool](t, call, 3)))
+		},
+		"formatNoRowsMessage": func(t *testing.T, call parity.Call) {
+			parity.Same(t, call, FormatNoRowsMessage(parity.Arg[noRowsInfo](t, call, 0)))
+		},
+		"readNameList": func(t *testing.T, call parity.Call) {
+			at := parity.Arg[cli.CommandAt](t, call, 0)
+			flag := parity.Arg[string](t, call, 1)
+			names, err := ReadNameList(at, flag, parity.Arg[orchd.Optional[string]](t, call, 2))
+			parity.SameResult(t, call, names, err)
+		},
+		"filterRowKeys": func(t *testing.T, call parity.Call) {
+			columns := stringSet(parity.Arg[[]string](t, call, 1))
+			parity.Same(t, call, FilterRowKeys(parity.Arg[orchd.StatusRow](t, call, 0), columns))
+		},
+		"parseStatusOptions": parseStatusOptionsSame,
 	}
 }
 

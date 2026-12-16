@@ -20,7 +20,6 @@
   "internal/daemon/server/spawn/project string-id 2",
   "internal/grants/garm string-id 9",
   "internal/log string-id 2",
-  "internal/orchd panic 1",
   "internal/parity any 5",
   "internal/policy string-id 3",
   "internal/policy/authority string-id 6",

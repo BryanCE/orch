@@ -63,9 +63,9 @@ func warnOf(logger types.Logger, event string, err error) {
 
 // releaseOwnership lets go of this store's daemon lock and the machine registration.
 func releaseOwnership(directory types.OrchDir, probe processidentity.InstanceProbe) error {
-	deps := server.DefaultOwnershipDeps(probe)
+	owner := server.NewDaemonOwner(probe)
 	lockErr := server.ReleaseDaemonLock(directory)
-	registrationErr := server.ReleaseDaemonRegistration(deps)
+	registrationErr := owner.ReleaseRegistration()
 	return errors.Join(lockErr, registrationErr)
 }
 
@@ -81,7 +81,7 @@ func runOutboxLoop(ctx context.Context, state *server.DaemonState) {
 	logger := state.Services.Logger
 	for {
 		seen := server.OutboxWakeCount(state.Wake)
-		if _, err := server.DrainOutbox(ctx, state, handlers.OutboxDeps(state)); err != nil {
+		if _, err := handlers.Outbox(state).Drain(ctx); err != nil {
 			logger.Error("outbox.drain-failed", orchlog.Text("error", err.Error()))
 		}
 		if ctx.Err() != nil {
@@ -163,8 +163,8 @@ func modelChoicesOf(current *types.OrchSettings) (string, error) {
 func claimDaemonOwnership(ctx context.Context, state *server.DaemonState) (bool, error) {
 	directory := state.Directory
 	answers := server.SocketAnswers(ctx, directory)
-	deps := server.DefaultOwnershipDeps(state.Probe)
-	registration, err := server.AcquireDaemonRegistration(directory, deps)
+	owner := server.NewDaemonOwner(state.Probe)
+	registration, err := owner.AcquireRegistration(directory)
 	if err != nil {
 		return false, err
 	}
@@ -178,15 +178,15 @@ func claimDaemonOwnership(ctx context.Context, state *server.DaemonState) (bool,
 		state.Services.Logger.Warn("daemon.refused", fields...)
 		return false, nil
 	}
-	deps.SocketProbe = func(string) bool { return answers }
-	locked, err := server.AcquireDaemonLock(directory, state.Boot, deps)
+	owner.SocketProbe = func(string) bool { return answers }
+	locked, err := owner.AcquireLock(directory, state.Boot)
 	if err != nil {
-		return false, errors.Join(err, server.ReleaseDaemonRegistration(deps))
+		return false, errors.Join(err, owner.ReleaseRegistration())
 	}
 	if locked {
 		return true, nil
 	}
-	if err := server.ReleaseDaemonRegistration(deps); err != nil {
+	if err := owner.ReleaseRegistration(); err != nil {
 		return false, err
 	}
 	state.Services.Logger.Warn("daemon.refused", orchlog.Text("reason", "backing store lock"))
@@ -388,36 +388,31 @@ func StartDaemon(ctx context.Context, reg *settings.Registry, asMain bool) (*ser
 	state.Capacity = capacity
 	state.Presence = book
 	state.Fleet = server.NewFleet(db, book, liveness, state.Census, daemonServices.GlobalSettings, root, daemonServices.Logger, clock)
-	state.Hosts = link.NewHostLinks(ctx, link.HostLinkDeps{
-		OrchDir: directory,
-		Store:   db.Get(),
-		Settings: func() types.GlobalSettings {
-			current, _ := daemonServices.Settings.Current()
-			return current
-		},
-		Logger: daemonServices.Logger,
-		Now:    clock,
-		Changed: func(string) {
-			probed, err := book.ProbeAllProcesses(ctx)
-			if err != nil {
-				warnOf(daemonServices.Logger, "presence.probe-failed", err)
-				return
-			}
-			if probed {
-				capacity.ForgetCapacity(directory)
-			}
-		},
-		Events: func(host types.LinkedHost, event types.NotifyEvent) {
-			if err := server.ApplyHostEvent(ctx, state, host, event, clock()); err != nil {
-				warnOf(daemonServices.Logger, "host.event-failed", err)
-			}
-		},
-		Agents: func(host types.LinkedHost, rows []proto.StatusRow, askedAt int64) {
-			if err := server.ReconcileHostAgents(ctx, state, host, rows, askedAt, clock()); err != nil {
-				warnOf(daemonServices.Logger, "host.agents-failed", err)
-			}
-		},
-	})
+	currentSettings := func() types.GlobalSettings {
+		current, _ := daemonServices.Settings.Current()
+		return current
+	}
+	hostEvents := func(host types.LinkedHost, event types.NotifyEvent) {
+		if err := server.ApplyHostEvent(ctx, state, host, event, clock()); err != nil {
+			warnOf(daemonServices.Logger, "host.event-failed", err)
+		}
+	}
+	hostAgents := func(host types.LinkedHost, rows []proto.StatusRow, askedAt int64) {
+		if err := server.ReconcileHostAgents(ctx, state, host, rows, askedAt, clock()); err != nil {
+			warnOf(daemonServices.Logger, "host.agents-failed", err)
+		}
+	}
+	hostChanged := func(string) {
+		probed, err := book.ProbeAllProcesses(ctx)
+		if err != nil {
+			warnOf(daemonServices.Logger, "presence.probe-failed", err)
+			return
+		}
+		if probed {
+			capacity.ForgetCapacity(directory)
+		}
+	}
+	state.Hosts = link.NewHostLinks(ctx, directory, db.Get(), currentSettings, daemonServices.Logger, clock, hostEvents, hostAgents, hostChanged)
 
 	if asMain {
 		crashes := make(chan os.Signal, 1)
@@ -477,7 +472,7 @@ func StartDaemon(ctx context.Context, reg *settings.Registry, asMain bool) (*ser
 		},
 		OnBridgeAttached: func(key string) {
 			go func() {
-				if err := server.RedeliverOpenRows(ctx, state, key, handlers.OutboxDeps(state)); err != nil {
+				if err := handlers.Outbox(state).Redeliver(ctx, key); err != nil {
 					state.Services.Logger.Error("outbox.redeliver-failed", orchlog.Text("target", key), orchlog.Text("error", err.Error()))
 				}
 			}()

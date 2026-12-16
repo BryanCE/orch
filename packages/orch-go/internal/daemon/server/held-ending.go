@@ -70,10 +70,10 @@ func publishHeldEvent(state *DaemonState, event orchd.NotifyEvent) error {
 	return nil
 }
 
-// RestartOrchd hands orchd over to the code installed now: a reload, or the end of orch update.
+// Restart hands orchd over to the code installed now: a reload, or the end of orch update.
 // The new process holds none of these PTYs, so each agent in one ends, saying why. The caller
 // runs it once the reply that asked for it has been written.
-func RestartOrchd(state *DaemonState, deps ownershipDeps) {
+func (o daemonOwner) Restart(state *DaemonState) {
 	if err := EndHeldAgents(context.Background(), state, "restarted", time.Now); err != nil {
 		logHeldEndingError(state, err)
 		return
@@ -88,7 +88,7 @@ func RestartOrchd(state *DaemonState, deps ownershipDeps) {
 		logHeldEndingError(state, err)
 		return
 	}
-	if err := reexecSelf(state.Directory, deps); err != nil {
+	if err := o.reexecSelf(state.Directory); err != nil {
 		logHeldEndingError(state, err)
 	}
 }

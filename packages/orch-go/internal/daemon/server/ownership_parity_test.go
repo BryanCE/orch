@@ -14,7 +14,7 @@ import (
 func TestOwnershipParity(t *testing.T) {
 	dir := t.TempDir()
 	calls := parity.Calls(t, "scripts/parity/daemon/server/ownership.ts", dir)
-	deps := server.DefaultOwnershipDeps(testprobe.Process{})
+	owner := server.NewDaemonOwner(testprobe.Process{})
 	boot, err := server.BootState(os.Args[0], time.Now())
 	if err != nil {
 		t.Fatal(err)
@@ -24,7 +24,7 @@ func TestOwnershipParity(t *testing.T) {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {
 			case "acquireDaemonLock":
-				acquired, err := server.AcquireDaemonLock(orchDir, boot, deps)
+				acquired, err := owner.AcquireLock(orchDir, boot)
 				parity.SameResult(t, call, acquired, err)
 			case "releaseDaemonLock":
 				err := server.ReleaseDaemonLock(orchDir)

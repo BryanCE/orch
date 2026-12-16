@@ -22,13 +22,13 @@ func main() {
 	if err != nil {
 		fail(err)
 	}
-	index.RunCommand(context.Background(), index.Deps{
+	index.CommandLine{
 		Getenv:     os.Getenv,
 		Cwd:        cwd,
 		Files:      assets.Files,
 		StdinIsTTY: util.IsTerminal(os.Stdin),
 		Prompter:   setup.DefaultPrompter,
-	}, os.Args[1:])
+	}.Run(context.Background(), os.Args[1:])
 	// The exit code is read after the command unwinds, so buffered output has been written.
 	os.Exit(commands.ExitCode)
 }

@@ -8,8 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"math/rand/v2"
-	"os"
-	"runtime"
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
@@ -21,14 +19,12 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn/admission"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn/project"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/tabs"
-	grantsregistry "github.com/BryanCE/orch/packages/orch-go/internal/grants/registry"
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/placement"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
-	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
@@ -43,15 +39,6 @@ type SpawnedFleet = orchd.SpawnResultSpawned
 
 // spawnedAgent is one agent a launch placed.
 type spawnedAgent = orchd.SpawnedAgent
-
-// Deps is what a spawn reads from the machine: the process it starts worktrees with, and the
-// installed package directory the viewer panes run orch from.
-type Deps struct {
-	Process spawn.Process
-	Runner  run.Runner
-	// OrchRoot is the installed package directory.
-	OrchRoot string
-}
 
 // callerProject is the directory the caller spawns into from cwd, and that project's settings.
 func callerProject(ctx context.Context, state *server.DaemonState, caller orchd.Optional[string], cwd string) (string, types.ProjectSettings, error) {
@@ -68,14 +55,10 @@ func daemonContext(state *server.DaemonState) types.DaemonContext {
 	return types.DaemonContext{OrchDir: state.Directory, Settings: state.Services.Settings, Logger: state.Services.Logger, Now: state.Clock}
 }
 
-// guardOf returns the grant system for the global file's grant settings, as this orchd runs it.
-func guardOf(state *server.DaemonState, deps Deps) func(ctx context.Context, grants types.GrantSettings) (types.Guard, error) {
+// guardOf returns this orchd's grant system for the global file's grant settings.
+func guardOf(state *server.DaemonState) func(ctx context.Context, grants types.GrantSettings) (types.Guard, error) {
 	return func(ctx context.Context, grants types.GrantSettings) (types.Guard, error) {
-		runner := deps.Runner
-		if runner == nil {
-			runner = run.Exec
-		}
-		return grantsregistry.GuardOf(ctx, state.Directory, state.Store.Get(), grants, state.Clock, os.Getenv, os.Environ(), deps.OrchRoot, runtime.GOOS, runtime.GOARCH, runner)
+		return server.GuardOf(ctx, state, grants)
 	}
 }
 
@@ -304,7 +287,7 @@ func claimNames(fleet admission.LiveFleet, agents []spawn.SpawnAgentPlan, space 
 
 // executeHeadlessSpawn launches headless agents. Headless agents run their prompt and exit. An agent
 // in a process orchd holds, on a linked host or here, is shown in a pane of the caller's own plexer.
-func executeHeadlessSpawn(ctx context.Context, state *server.DaemonState, deps Deps, params wire.SpawnParams, caller admission.CallerSelf, settings spawn.SpawnSettings, environment agentEnvironment, notes *spawn.SpawnNotes) (spawnResult, error) {
+func executeHeadlessSpawn(ctx context.Context, state *server.DaemonState, process spawn.Process, params wire.SpawnParams, caller admission.CallerSelf, settings spawn.SpawnSettings, environment agentEnvironment, notes *spawn.SpawnNotes) (spawnResult, error) {
 	db := state.Store.Get()
 	services := state.Services
 	directory, project0, err := callerProject(ctx, state, caller.Id, settings.Cwd)
@@ -326,7 +309,7 @@ func executeHeadlessSpawn(ctx context.Context, state *server.DaemonState, deps D
 		return spawnResult{}, err
 	}
 	maySpawn := placement.MaySpawnBelow(caller.Depth, settingsFile.Fleet.MaxDepth)
-	viewers, err := spawn.PlanViewers(ctx, spawn.ViewerPlanRequest{Services: services, Backends: state.Backends, Store: db, Settings: settings, Environment: environment, Actor: caller.Id, Guard: guardOf(state, deps)})
+	viewers, err := spawn.PlanViewers(ctx, spawn.ViewerPlanRequest{Services: services, Backends: state.Backends, Store: db, Settings: settings, Environment: environment, Actor: caller.Id, Guard: guardOf(state)})
 	if err != nil {
 		return spawnResult{}, err
 	}
@@ -347,7 +330,7 @@ func executeHeadlessSpawn(ctx context.Context, state *server.DaemonState, deps D
 			if err != nil {
 				return spawnResult{}, err
 			}
-			workspace, err := spawn.PrepareWorkspace(deps.Process, settings.Cwd, settings.Worktree, name, adapter)
+			workspace, err := spawn.PrepareWorkspace(process, settings.Cwd, settings.Worktree, name, adapter)
 			if err != nil {
 				return spawnResult{}, err
 			}
@@ -358,7 +341,7 @@ func executeHeadlessSpawn(ctx context.Context, state *server.DaemonState, deps D
 			// Stop asking for more, but report the agents already launched: a caller told only
 			// "failed" retries the whole spawn and ends up with a duplicate fleet.
 			message := err.Error()
-			spawn.DiscardUnusedWorkspace(deps.Process, services.Logger, settings.Worktree, worktree)
+			spawn.DiscardUnusedWorkspace(process, services.Logger, settings.Worktree, worktree)
 			services.Logger.Error("spawn.failed", orchlog.Text("backend", settings.Backend), orchlog.Text("name", name), orchlog.Text("error", message))
 			notes.Push(settings.Backend + " spawn failed for " + name + ": " + message)
 			break
@@ -457,12 +440,12 @@ func launchHeadless(ctx context.Context, state *server.DaemonState, params wire.
 }
 
 // prepareAgents prepares each agent's launch, identity, worktree and environment before any place opens.
-func prepareAgents(ctx context.Context, state *server.DaemonState, deps Deps, settings spawn.SpawnSettings, names []string, projectDir string) ([]types.PreparedAgent, error) {
+func prepareAgents(ctx context.Context, state *server.DaemonState, process spawn.Process, settings spawn.SpawnSettings, names []string, projectDir string) ([]types.PreparedAgent, error) {
 	prepared := []types.PreparedAgent{}
 	fail := func(err error) ([]types.PreparedAgent, error) {
 		// No tab exists yet, so a fleet that cannot get all its worktrees leaves none behind.
 		for _, item := range prepared {
-			spawn.DiscardUnusedWorkspace(deps.Process, state.Services.Logger, settings.Worktree, item.Worktree)
+			spawn.DiscardUnusedWorkspace(process, state.Services.Logger, settings.Worktree, item.Worktree)
 		}
 		return nil, err
 	}
@@ -483,13 +466,13 @@ func prepareAgents(ctx context.Context, state *server.DaemonState, deps Deps, se
 		if err != nil {
 			return fail(err)
 		}
-		workspace, err := spawn.PrepareWorkspace(deps.Process, settings.Cwd, settings.Worktree, name, adapter)
+		workspace, err := spawn.PrepareWorkspace(process, settings.Cwd, settings.Worktree, name, adapter)
 		if err != nil {
 			return fail(err)
 		}
 		key, err := shared.MintAgentId()
 		if err != nil {
-			spawn.DiscardUnusedWorkspace(deps.Process, state.Services.Logger, settings.Worktree, workspace.Worktree)
+			spawn.DiscardUnusedWorkspace(process, state.Services.Logger, settings.Worktree, workspace.Worktree)
 			return fail(err)
 		}
 		form := plan.Form
@@ -644,7 +627,7 @@ func launchOne(ctx context.Context, state *server.DaemonState, item types.Prepar
 // placeSpawn decides where this spawn lands, and whether it fits there. orch's own grouping and the
 // plexer's coordinate are never interchanged: capacity, names and the agent record are orch's; the
 // group and placement requests take the coordinate.
-func placeSpawn(ctx context.Context, state *server.DaemonState, settings spawn.SpawnSettings, backend types.Backend[types.BackendHandle], caller admission.CallerSelf, environment agentEnvironment, deps Deps) (types.SpawnPlacement, error) {
+func placeSpawn(ctx context.Context, state *server.DaemonState, settings spawn.SpawnSettings, backend types.Backend[types.BackendHandle], caller admission.CallerSelf, environment agentEnvironment) (types.SpawnPlacement, error) {
 	db := state.Store.Get()
 	_, projectSettings, err := callerProject(ctx, state, caller.Id, settings.Cwd)
 	if err != nil {
@@ -669,7 +652,7 @@ func placeSpawn(ctx context.Context, state *server.DaemonState, settings spawn.S
 			if err != nil {
 				return types.GrantAction{}, err
 			}
-			guard, err := guardOf(state, deps)(ctx, installed.Grants)
+			guard, err := server.GuardOf(ctx, state, installed.Grants)
 			if err != nil {
 				return types.GrantAction{}, err
 			}
@@ -737,7 +720,7 @@ func seatFleet(ctx context.Context, state *server.DaemonState, seat fleetSeat, s
 }
 
 // spawnIntoNewTab opens a tab under label, seats the fleet in it, and launches every agent that got a place.
-func spawnIntoNewTab(ctx context.Context, state *server.DaemonState, deps Deps, seat fleetSeat, settings spawn.SpawnSettings, label string, names []string, notes *spawn.SpawnNotes) (spawnResult, error) {
+func spawnIntoNewTab(ctx context.Context, state *server.DaemonState, process spawn.Process, seat fleetSeat, settings spawn.SpawnSettings, label string, names []string, notes *spawn.SpawnNotes) (spawnResult, error) {
 	if err := admission.AssertTabCapacity(fleetSettings(settings), label, 0, int64(len(names))); err != nil {
 		return spawnResult{}, err
 	}
@@ -745,7 +728,7 @@ func spawnIntoNewTab(ctx context.Context, state *server.DaemonState, deps Deps, 
 	if err != nil {
 		return spawnResult{}, err
 	}
-	prepared, err := prepareAgents(ctx, state, deps, settings, names, projectDir)
+	prepared, err := prepareAgents(ctx, state, process, settings, names, projectDir)
 	if err != nil {
 		return spawnResult{}, err
 	}
@@ -764,7 +747,7 @@ func spawnIntoNewTab(ctx context.Context, state *server.DaemonState, deps Deps, 
 	}
 	for _, item := range prepared {
 		if !launched[item.Key] {
-			spawn.DiscardUnusedWorkspace(deps.Process, state.Services.Logger, settings.Worktree, item.Worktree)
+			spawn.DiscardUnusedWorkspace(process, state.Services.Logger, settings.Worktree, item.Worktree)
 		}
 	}
 	if len(created) == 0 {
@@ -779,7 +762,7 @@ func spawnIntoNewTab(ctx context.Context, state *server.DaemonState, deps Deps, 
 }
 
 // SpawnAgents is `spawn`: admit, place and launch the caller's agents.
-func SpawnAgents(ctx context.Context, state *server.DaemonState, deps Deps, params wire.SpawnParams) (spawnResult, error) {
+func SpawnAgents(ctx context.Context, state *server.DaemonState, process spawn.Process, params wire.SpawnParams) (spawnResult, error) {
 	db := state.Store.Get()
 	services := state.Services
 	caller, err := spawner(ctx, state, params.Caller)
@@ -850,7 +833,7 @@ func SpawnAgents(ctx context.Context, state *server.DaemonState, deps Deps, para
 		partition := settings0
 		partition.Backend = id
 		partition.Agents = partitions[id]
-		result, err := spawnPartition(ctx, state, deps, params, caller, partition, environment, notes)
+		result, err := spawnPartition(ctx, state, process, params, caller, partition, environment, notes)
 		if err != nil {
 			return spawnResult{}, err
 		}
@@ -901,7 +884,7 @@ func JoinSpawned(results []SpawnedFleet, notes []string) (SpawnedFleet, error) {
 	return joined, nil
 }
 
-func spawnPartition(ctx context.Context, state *server.DaemonState, deps Deps, params wire.SpawnParams, caller admission.CallerSelf, settings spawn.SpawnSettings, environment agentEnvironment, notes *spawn.SpawnNotes) (spawnResult, error) {
+func spawnPartition(ctx context.Context, state *server.DaemonState, process spawn.Process, params wire.SpawnParams, caller admission.CallerSelf, settings spawn.SpawnSettings, environment agentEnvironment, notes *spawn.SpawnNotes) (spawnResult, error) {
 	db := state.Store.Get()
 	if len(settings.Agents) == 0 || settings.Agents[0].Backend == nil {
 		return spawnResult{}, refusal.NewSpawnRefusalError("spawn requires at least one agent")
@@ -910,13 +893,13 @@ func spawnPartition(ctx context.Context, state *server.DaemonState, deps Deps, p
 	// An environment that creates no group can place nothing: spawn headless.
 	groupHome := backend.GroupHome()
 	if groupHome == nil {
-		return executeHeadlessSpawn(ctx, state, deps, params, caller, settings, environment, notes)
+		return executeHeadlessSpawn(ctx, state, process, params, caller, settings, environment, notes)
 	}
 	groupLayout := backend.GroupLayout()
 	if groupLayout == nil {
 		return noEnvironmentRole("this environment does not provide group layout")
 	}
-	placement, err := placeSpawn(ctx, state, settings, backend, caller, environment, deps)
+	placement, err := placeSpawn(ctx, state, settings, backend, caller, environment)
 	if err != nil {
 		return spawnResult{}, err
 	}
@@ -939,7 +922,7 @@ func spawnPartition(ctx context.Context, state *server.DaemonState, deps Deps, p
 		}
 	}
 	if existing != nil {
-		return growExistingTab(ctx, state, deps, caller, settings, backend, *groupLayout, placement, *existing, names, notes)
+		return growExistingTab(ctx, state, process, caller, settings, backend, *groupLayout, placement, *existing, names, notes)
 	}
 	var label string
 	if settings.Tab.Set {
@@ -954,11 +937,11 @@ func spawnPartition(ctx context.Context, state *server.DaemonState, deps Deps, p
 			return spawnResult{}, err
 		}
 	}
-	return spawnIntoNewTab(ctx, state, deps, fleetSeat{backend: backend, groupHome: *groupHome, placement: placement, self: caller}, settings, label, names, notes)
+	return spawnIntoNewTab(ctx, state, process, fleetSeat{backend: backend, groupHome: *groupHome, placement: placement, self: caller}, settings, label, names, notes)
 }
 
 // growExistingTab fills an open tab with the fleet, balancing as it fills.
-func growExistingTab(ctx context.Context, state *server.DaemonState, deps Deps, caller admission.CallerSelf, settings spawn.SpawnSettings, backend types.Backend[types.BackendHandle], groupLayout types.GroupLayoutRole[types.BackendHandle], placement types.SpawnPlacement, existing orchd.BackendGroup, names []string, notes *spawn.SpawnNotes) (spawnResult, error) {
+func growExistingTab(ctx context.Context, state *server.DaemonState, process spawn.Process, caller admission.CallerSelf, settings spawn.SpawnSettings, backend types.Backend[types.BackendHandle], groupLayout types.GroupLayoutRole[types.BackendHandle], placement types.SpawnPlacement, existing orchd.BackendGroup, names []string, notes *spawn.SpawnNotes) (spawnResult, error) {
 	projectDir, err := project.ProjectDirectory(ctx, state.Store.Get(), caller.Id, settings.Cwd)
 	if err != nil {
 		return spawnResult{}, err
@@ -987,7 +970,7 @@ func growExistingTab(ctx context.Context, state *server.DaemonState, deps Deps, 
 	if err := admission.AssertTabCapacity(fleetSettings(settings), tabName, int64(len(layout.Placements)), int64(len(names))); err != nil {
 		return spawnResult{}, err
 	}
-	created := spawn.GrowFleetIntoGroup(ctx, deps.Process, state.PackageRoot(), state.Store.Get(), state.Presence, daemonContext(state), settings, spawn.PlacementOf{Space: placement.Space, Workspace: placement.Workspace, Group: existing.Id}, launches, backend, names, caller, groupLayout, notes, server.TerminalPreparer(state))
+	created := spawn.GrowFleetIntoGroup(ctx, process, state.PackageRoot(), state.Store.Get(), state.Presence, daemonContext(state), settings, spawn.PlacementOf{Space: placement.Space, Workspace: placement.Workspace, Group: existing.Id}, launches, backend, names, caller, groupLayout, notes, server.TerminalPreparer(state))
 	return spawnedResult(ctx, state, settings, created, resultFields{headless: false, tab: orchd.Some(tabName), panes: map[string]string{}, notes: *notes})
 }
 
@@ -1028,7 +1011,7 @@ func tabLayout(ctx context.Context, backend types.Backend[types.BackendHandle], 
 
 // TileAgent is `tile`: add one agent to an open tab, at the spot the planner picks against the
 // tab's live geometry. Growing a fleet is tiling one agent at a time, so `spawn` places by the same planner.
-func TileAgent(ctx context.Context, state *server.DaemonState, deps Deps, params wire.TileParams) (wire.TileResult, error) {
+func TileAgent(ctx context.Context, state *server.DaemonState, process spawn.Process, params wire.TileParams) (wire.TileResult, error) {
 	db := state.Store.Get()
 	services := state.Services
 	caller, err := spawner(ctx, state, params.Caller)
@@ -1094,7 +1077,7 @@ func TileAgent(ctx context.Context, state *server.DaemonState, deps Deps, params
 	if err != nil {
 		return wire.TileResult{}, err
 	}
-	workspace, err := spawn.PrepareWorkspace(deps.Process, params.Cwd, intent, agent.Name, adapter)
+	workspace, err := spawn.PrepareWorkspace(process, params.Cwd, intent, agent.Name, adapter)
 	if err != nil {
 		return wire.TileResult{}, err
 	}
@@ -1132,7 +1115,7 @@ func TileAgent(ctx context.Context, state *server.DaemonState, deps Deps, params
 	}
 	created, err := spawn.SpawnOneIntoTab(ctx, db, state.Presence, daemonContext(state), spec)
 	if err != nil {
-		spawn.DiscardUnusedWorkspace(deps.Process, services.Logger, intent, workspace.Worktree)
+		spawn.DiscardUnusedWorkspace(process, services.Logger, intent, workspace.Worktree)
 		return wire.TileResult{}, refusal.NewSpawnRefusalError("tile failed: " + err.Error())
 	}
 	extension, err := db.AgentExtension(ctx, created.Key, adapter)

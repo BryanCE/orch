@@ -47,29 +47,30 @@ type herdrMetadataParameters struct {
 	Seq          int64              `json:"seq"`
 }
 
-// herdrHudDeps supplies machine operations used by the Herdr pane HUD.
-type herdrHudDeps struct {
-	Environment shared.PlexerEnv
-	Now         func() time.Time
-	Request     func(context.Context, string, json.RawMessage, int64) (string, error)
-}
+// socketRequest sends one JSON line to the socket at a path and returns the reply line.
+type socketRequest func(ctx context.Context, socket string, payload json.RawMessage, timeoutMs int64) (string, error)
 
 // HerdrHud is the Herdr plexer-side pane HUD provider.
 type HerdrHud struct {
 	backends.HudPaneRoleSet
-	cli    HerdrCLI
-	deps   herdrHudDeps
-	state  *hudState
-	random func() float64
+	cli         HerdrCLI
+	environment shared.PlexerEnv
+	now         func() time.Time
+	request     socketRequest
+	state       *hudState
+	random      func() float64
 }
 
-// createHerdrHud builds the Herdr pane HUD provider. Every dependency in deps is required.
-func createHerdrHud(cli HerdrCLI, deps herdrHudDeps, random func() float64) *HerdrHud {
+// createHerdrHud builds the Herdr pane HUD provider over a herdr CLI, the process environment, a clock,
+// the request that reaches herdr's socket, and a random source.
+func createHerdrHud(cli HerdrCLI, environment shared.PlexerEnv, now func() time.Time, request socketRequest, random func() float64) *HerdrHud {
 	return &HerdrHud{
 		HudPaneRoleSet: backends.HudPaneRoles(types.BackendIdHerdr),
 		cli:            cli,
-		deps:           deps,
-		state:          &hudState{metadataSeq: deps.Now().UnixMilli() * 1000},
+		environment:    environment,
+		now:            now,
+		request:        request,
+		state:          &hudState{metadataSeq: now().UnixMilli() * 1000},
 		random:         random,
 	}
 }
@@ -86,7 +87,7 @@ func NewHerdrHud(now func() time.Time, random func() float64, observe func(types
 	request := func(ctx context.Context, socket string, payload json.RawMessage, timeoutMs int64) (string, error) {
 		return client.RequestJsonLine(ctx, client.SocketPath(socket), payload, timeoutMs)
 	}
-	return createHerdrHud(CreateHerdrCli(context.Background(), run.Exec, now, observe), herdrHudDeps{Environment: environment, Now: now, Request: request}, random)
+	return createHerdrHud(CreateHerdrCli(context.Background(), run.Exec, now, observe), environment, now, request, random)
 }
 
 // CreatePaneStatusReporter builds a reporter that sends changed status metadata to the current Herdr pane.
@@ -156,8 +157,8 @@ func (h *HerdrHud) Notify(ctx context.Context, event types.BridgeNotifyEvent, di
 }
 
 func (h *HerdrHud) socketPath() *string {
-	if HerdrEnvironmentPresent(h.deps.Environment) {
-		if socket, ok := h.deps.Environment["HERDR_SOCKET_PATH"]; ok && socket != "" {
+	if HerdrEnvironmentPresent(h.environment) {
+		if socket, ok := h.environment["HERDR_SOCKET_PATH"]; ok && socket != "" {
 			return &socket
 		}
 		return nil
@@ -183,7 +184,7 @@ func (h *HerdrHud) sendMetadata(ctx context.Context, socket, paneID, status stri
 	seq := h.state.metadataSeq
 	h.state.mu.Unlock()
 	payload := herdrMetadataRequest{
-		ID:     fmt.Sprintf("%s:%d:%s", herdrMetadataSource, h.deps.Now().UnixMilli(), randomBase36(h.random)),
+		ID:     fmt.Sprintf("%s:%d:%s", herdrMetadataSource, h.now().UnixMilli(), randomBase36(h.random)),
 		Method: "pane.report_metadata",
 		Params: herdrMetadataParameters{PaneID: types.PlacedHandle(paneID), Source: herdrMetadataSource, CustomStatus: status, Seq: seq},
 	}
@@ -192,7 +193,7 @@ func (h *HerdrHud) sendMetadata(ctx context.Context, socket, paneID, status stri
 		return
 	}
 	go func() {
-		_, _ = h.deps.Request(ctx, socket, json.RawMessage(encoded), int64(backends.PlexerHudSocketMs))
+		_, _ = h.request(ctx, socket, json.RawMessage(encoded), int64(backends.PlexerHudSocketMs))
 	}()
 }
 

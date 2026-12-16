@@ -78,12 +78,12 @@ func onceReply[R any](receipts *server.Receipts, id string, run func() (R, error
 	return result, err
 }
 
-// withDeps binds a handler that takes the daemon state, what a spawn reads from the machine and the
-// method's params to the signature the handler table takes.
-func withDeps[P, R any](state *server.DaemonState, handler func(ctx context.Context, state *server.DaemonState, deps spawnindex.Deps, params P) (R, error)) func(context.Context, P, types.RpcEventEmitter, types.RpcRequestContext) (R, error) {
+// withProcess binds a handler that takes the daemon state, the process a spawn starts worktrees and
+// commands with, and the method's params to the signature the handler table takes.
+func withProcess[P, R any](state *server.DaemonState, handler func(ctx context.Context, state *server.DaemonState, process spawn.Process, params P) (R, error)) func(context.Context, P, types.RpcEventEmitter, types.RpcRequestContext) (R, error) {
 	return func(ctx context.Context, params P, _ types.RpcEventEmitter, _ types.RpcRequestContext) (R, error) {
 		process := spawn.Process{Getenv: os.Getenv, Exec: worktrees.RunWorktreeCommand(run.Exec), Runner: run.Exec}
-		return handler(ctx, state, spawnindex.Deps{Process: process, Runner: run.Exec, OrchRoot: state.PackageRoot()}, params)
+		return handler(ctx, state, process, params)
 	}
 }
 
@@ -356,9 +356,9 @@ func RpcHandlers(state *server.DaemonState, facts launch.HostFacts) (types.RpcHa
 		SpawnHeadless: withContext(state, func(ctx context.Context, state *server.DaemonState, params wire.SpawnHeadlessParams, request types.RpcRequestContext) (wire.SpawnHeadlessResult, error) {
 			return handlers.SpawnHeadless(ctx, state, params, request.Peer)
 		}),
-		Spawn:          withDeps(state, spawnindex.SpawnAgents),
-		Tile:           withDeps(state, spawnindex.TileAgent),
-		CouncilConvene: withDeps(state, council.ConveneCouncil),
+		Spawn:          withProcess(state, spawnindex.SpawnAgents),
+		Tile:           withProcess(state, spawnindex.TileAgent),
+		CouncilConvene: withProcess(state, council.ConveneCouncil),
 		CouncilRound:   withState(state, council.CouncilRound),
 		CouncilMessage: withState(state, council.CouncilMessage),
 		CouncilClose:   withState(state, council.CloseCouncilNamed),
@@ -558,7 +558,7 @@ func RpcHandlers(state *server.DaemonState, facts launch.HostFacts) (types.RpcHa
 			return wire.ControlOutcomeResult{Ok: true}, nil
 		}),
 		Reload: func(ctx context.Context, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.ReloadResult, error) {
-			server.AfterReply(ctx, func() { server.RestartOrchd(state, server.DefaultOwnershipDeps(state.Probe)) })
+			server.AfterReply(ctx, func() { server.NewDaemonOwner(state.Probe).Restart(state) })
 			return wire.ReloadResult{Ok: true}, nil
 		},
 		UpdateCheck: func(ctx context.Context, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.UpdateCheckResult, error) {
@@ -583,7 +583,7 @@ func RpcHandlers(state *server.DaemonState, facts launch.HostFacts) (types.RpcHa
 			}
 			update := server.UpdateParams{Version: params.Version, ActorIsOperator: params.ActorIsOperator.Set && params.ActorIsOperator.Value}
 			return server.UpdateOrch(ctx, install.Update, manifest, nil, update, run.Exec, func() {
-				server.AfterReply(ctx, func() { server.RestartOrchd(state, server.DefaultOwnershipDeps(state.Probe)) })
+				server.AfterReply(ctx, func() { server.NewDaemonOwner(state.Probe).Restart(state) })
 			})
 		},
 	}

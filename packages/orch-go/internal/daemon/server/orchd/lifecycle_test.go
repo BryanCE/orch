@@ -121,7 +121,7 @@ func orch(ctx context.Context, args ...string) (string, int) {
 	commands.ExitCode = 0
 	cwd, _ := os.Getwd()
 	printed := commandstest.Capture(&commands.Stdout, func() {
-		index.RunCommand(ctx, index.Deps{Getenv: os.Getenv, Cwd: cwd, Files: assets.Files}, args)
+		index.CommandLine{Getenv: os.Getenv, Cwd: cwd, Files: assets.Files}.Run(ctx, args)
 	})
 	return printed, commands.ExitCode
 }

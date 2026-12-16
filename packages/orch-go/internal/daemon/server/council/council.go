@@ -18,6 +18,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers"
 	selfhandler "github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers/self"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn"
 	spawnindex "github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn/index"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/placement"
@@ -219,7 +220,7 @@ func unseat(ctx context.Context, state *server.DaemonState, by orchd.Governance,
 // members sit in the council's tab, and in numbered tabs after it when they outnumber
 // `fleet.max_agents_per_tab`. A launch that fails closes the members already seated and records
 // no council.
-func ConveneCouncil(ctx context.Context, state *server.DaemonState, deps spawnindex.Deps, params wire.CouncilConveneParams) (wire.CouncilConveneResult, error) {
+func ConveneCouncil(ctx context.Context, state *server.DaemonState, process spawn.Process, params wire.CouncilConveneParams) (wire.CouncilConveneResult, error) {
 	var none wire.CouncilConveneResult
 	project, err := state.Services.SettingsFor(orchd.Some(params.Cwd))
 	if err != nil {
@@ -260,7 +261,7 @@ func ConveneCouncil(ctx context.Context, state *server.DaemonState, deps spawnin
 			Caller: by.Caller, Actor: by.Actor, ActorSpace: by.ActorSpace, ActorIsOperator: by.ActorIsOperator, Steal: by.Steal, CrossSpace: by.CrossSpace,
 			Form: params.Form, Agents: agents, Plexer: params.Plexer, Cwd: params.Cwd, Tab: orchd.Some(seat.Tab), Space: params.Space,
 		}
-		fleet, err := spawnindex.SpawnAgents(ctx, state, deps, spawnParams)
+		fleet, err := spawnindex.SpawnAgents(ctx, state, process, spawnParams)
 		if err != nil {
 			if unseatErr := unseat(ctx, state, by, seated); unseatErr != nil {
 				return none, unseatErr

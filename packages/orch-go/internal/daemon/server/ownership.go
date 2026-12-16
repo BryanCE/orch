@@ -20,8 +20,9 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
-// ownershipDeps supplies the machine facts and effects used to own the daemon rendezvous.
-type ownershipDeps struct {
+// daemonOwner owns the daemon rendezvous for one process: the registration and the lock that say which
+// orchd serves an orch dir, over that process's machine facts and the effects that replace and end it.
+type daemonOwner struct {
 	Getenv           func(string) string
 	HostOS           string
 	TempDir          string
@@ -39,14 +40,14 @@ type ownershipDeps struct {
 	Exit             func(code int)
 }
 
-// DefaultOwnershipDeps is the machine's own values for daemon ownership: its environment, this process's
+// NewDaemonOwner is the owner for this process, over the machine's own values: its environment, this process's
 // id, start token and executable, and the effects that start a replacement and end this process.
-func DefaultOwnershipDeps(probe processidentity.InstanceProbe) ownershipDeps {
+func NewDaemonOwner(probe processidentity.InstanceProbe) daemonOwner {
 	executable, err := util.Executable()
 	if err != nil {
 		executable = os.Args[0]
 	}
-	return ownershipDeps{
+	return daemonOwner{
 		Getenv:      os.Getenv,
 		HostOS:      string(host.HostOsCurrent()),
 		TempDir:     os.TempDir(),
@@ -72,8 +73,8 @@ func DefaultOwnershipDeps(probe processidentity.InstanceProbe) ownershipDeps {
 	}
 }
 
-func processStartToken(deps ownershipDeps, pid int) string {
-	read := deps.StartToken
+func (o daemonOwner) processStartToken(pid int) string {
+	read := o.StartToken
 	if read == nil {
 		return ""
 	}
@@ -84,34 +85,34 @@ func processStartToken(deps ownershipDeps, pid int) string {
 	return value
 }
 
-func recordedLive(deps ownershipDeps, pid int64, token orchd.Optional[string]) bool {
+func (o daemonOwner) recordedLive(pid int64, token orchd.Optional[string]) bool {
 	if pid <= 0 {
 		return false
 	}
 	observed := types.LocalProcess{ProcessInstance: orchd.ProcessInstance{Pid: pid, StartToken: token}}
-	if deps.ProcessLive != nil {
-		return deps.ProcessLive(observed)
+	if o.ProcessLive != nil {
+		return o.ProcessLive(observed)
 	}
-	return deps.Probe != nil && processidentity.RecordedInstanceIsLive(observed, deps.Probe)
+	return o.Probe != nil && processidentity.RecordedInstanceIsLive(observed, o.Probe)
 }
 
-func getenv(deps ownershipDeps, name string) string {
-	if deps.Getenv == nil {
+func (o daemonOwner) getenv(name string) string {
+	if o.Getenv == nil {
 		return ""
 	}
-	return deps.Getenv(name)
+	return o.Getenv(name)
 }
 
-func registrationPath(deps ownershipDeps) string {
-	return client.DaemonDiscoveryFiles(func(name string) string { return getenv(deps, name) }, deps.HostOS, deps.TempDir, deps.Home).Registration
+func (o daemonOwner) registrationPath() string {
+	return client.DaemonDiscoveryFiles(func(name string) string { return o.getenv(name) }, o.HostOS, o.TempDir, o.Home).Registration
 }
 
-// AcquireDaemonRegistration atomically claims the machine rendezvous, evicting only a dead holder.
-func AcquireDaemonRegistration(orchDir types.OrchDir, deps ownershipDeps) (types.DaemonRegistrationResult, error) {
-	if deps.Pid <= 0 {
+// AcquireRegistration atomically claims the machine rendezvous, evicting only a dead holder.
+func (o daemonOwner) AcquireRegistration(orchDir types.OrchDir) (types.DaemonRegistrationResult, error) {
+	if o.Pid <= 0 {
 		return types.DaemonRegistrationResult{}, errors.New("cannot register orchd without a process start token")
 	}
-	token := processStartToken(deps, int(deps.Pid))
+	token := o.processStartToken(int(o.Pid))
 	if token == "" {
 		return types.DaemonRegistrationResult{}, errors.New("cannot register orchd without a process start token")
 	}
@@ -120,8 +121,8 @@ func AcquireDaemonRegistration(orchDir types.OrchDir, deps ownershipDeps) (types
 	if err != nil {
 		return types.DaemonRegistrationResult{}, err
 	}
-	registration := types.DaemonRegistration{OrchDir: absolute, Pid: deps.Pid, StartToken: token, OsSide: orchd.HostOs(deps.HostOS), Socket: runtime.Socket, Token: runtime.Token, Port: runtime.Port}
-	file := registrationPath(deps)
+	registration := types.DaemonRegistration{OrchDir: absolute, Pid: o.Pid, StartToken: token, OsSide: orchd.HostOs(o.HostOS), Socket: runtime.Socket, Token: runtime.Token, Port: runtime.Port}
+	file := o.registrationPath()
 	if err := os.MkdirAll(filepath.Dir(file), units.PrivateDirMode); err != nil {
 		return types.DaemonRegistrationResult{}, err
 	}
@@ -131,8 +132,8 @@ func AcquireDaemonRegistration(orchDir types.OrchDir, deps ownershipDeps) (types
 	}
 	var blockedRegistration *types.DaemonRegistration
 	acquired, blocked, err := acquireExclusiveFile(file, string(payload)+"\n", func() (bool, error) {
-		existing := client.ReadDaemonRegistration(func(name string) string { return getenv(deps, name) }, deps.HostOS, deps.TempDir, deps.Home)
-		if existing != nil && recordedLive(deps, existing.Pid, orchd.Some(existing.StartToken)) {
+		existing := client.ReadDaemonRegistration(func(name string) string { return o.getenv(name) }, o.HostOS, o.TempDir, o.Home)
+		if existing != nil && o.recordedLive(existing.Pid, orchd.Some(existing.StartToken)) {
 			blockedRegistration = existing
 			return false, nil
 		}
@@ -151,13 +152,13 @@ func AcquireDaemonRegistration(orchDir types.OrchDir, deps ownershipDeps) (types
 	return result, nil
 }
 
-// ReleaseDaemonRegistration removes this process's live machine-wide registration.
-func ReleaseDaemonRegistration(deps ownershipDeps) error {
-	existing := client.ReadDaemonRegistration(func(name string) string { return getenv(deps, name) }, deps.HostOS, deps.TempDir, deps.Home)
-	if existing == nil || existing.Pid != deps.Pid || !recordedLive(deps, existing.Pid, orchd.Some(existing.StartToken)) {
+// ReleaseRegistration removes this process's live machine-wide registration.
+func (o daemonOwner) ReleaseRegistration() error {
+	existing := client.ReadDaemonRegistration(func(name string) string { return o.getenv(name) }, o.HostOS, o.TempDir, o.Home)
+	if existing == nil || existing.Pid != o.Pid || !o.recordedLive(existing.Pid, orchd.Some(existing.StartToken)) {
 		return nil
 	}
-	if err := os.Remove(registrationPath(deps)); err != nil && !errors.Is(err, os.ErrNotExist) {
+	if err := os.Remove(o.registrationPath()); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
 	return nil
@@ -200,20 +201,20 @@ func acquireExclusiveFile(file, payload string, mayEvict func() (bool, error)) (
 	return false, false, fmt.Errorf("ownership file acquisition exhausted")
 }
 
-// AcquireDaemonLock acquires the one-per-host daemon lock for the orchd boot describes, returning false
+// AcquireLock acquires the one-per-host daemon lock for the orchd boot describes, returning false
 // when another instance owns it.
-func AcquireDaemonLock(orchDir types.OrchDir, boot Boot, deps ownershipDeps) (bool, error) {
+func (o daemonOwner) AcquireLock(orchDir types.OrchDir, boot Boot) (bool, error) {
 	if err := util.EnsurePrivateDir(string(orchDir), units.PrivateDirMode); err != nil {
 		return false, err
 	}
 	files := client.DaemonRuntimeFiles(orchDir)
-	record := orchd.LockRecord{Pid: deps.Pid, CodeHash: boot.CodeHash, Entrypoint: boot.Entrypoint, StartedAt: boot.StartedAt.UTC().Format(time.RFC3339Nano), StartToken: processStartToken(deps, int(deps.Pid))}
+	record := orchd.LockRecord{Pid: o.Pid, CodeHash: boot.CodeHash, Entrypoint: boot.Entrypoint, StartedAt: boot.StartedAt.UTC().Format(time.RFC3339Nano), StartToken: o.processStartToken(int(o.Pid))}
 	payload, err := json.Marshal(record)
 	if err != nil {
 		return false, err
 	}
-	probe := deps.SocketProbe
-	lockLive := deps.LockHolderIsLive
+	probe := o.SocketProbe
+	lockLive := o.LockHolderIsLive
 	if lockLive == nil {
 		lockLive = client.LockHolderIsLive
 	}
@@ -232,21 +233,21 @@ func ReleaseDaemonLock(orchDir types.OrchDir) error {
 }
 
 // reexecSelf releases ownership, starts the replacement, and exits successfully.
-func reexecSelf(orchDir types.OrchDir, deps ownershipDeps) error {
+func (o daemonOwner) reexecSelf(orchDir types.OrchDir) error {
 	if err := ReleaseDaemonLock(orchDir); err != nil {
 		return err
 	}
-	if err := ReleaseDaemonRegistration(deps); err != nil {
+	if err := o.ReleaseRegistration(); err != nil {
 		return err
 	}
-	if deps.Start == nil {
+	if o.Start == nil {
 		return errors.New("re-exec start function is required")
 	}
-	if err := deps.Start(deps.Executable, deps.Args, deps.Environment); err != nil {
+	if err := o.Start(o.Executable, o.Args, o.Environment); err != nil {
 		return err
 	}
-	if deps.Exit != nil {
-		deps.Exit(0)
+	if o.Exit != nil {
+		o.Exit(0)
 	}
 	return nil
 }

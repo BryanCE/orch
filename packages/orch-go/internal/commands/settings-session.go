@@ -122,7 +122,7 @@ func OpenSettingsSession(ctx context.Context, reg *settings.Registry, services t
 		}
 		files = append(files, heldFile{storage: projectStorage, project: orchd.Some(directory)})
 	}
-	shown := global
+	var shown types.SettingsManager = global
 	if local != nil {
 		shown = local
 	}

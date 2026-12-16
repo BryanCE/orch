@@ -45,7 +45,7 @@ type fileStorage struct {
 }
 
 // fileSettingsStorage reads and writes $orchDir/settings.json.
-func fileSettingsStorage(orchDir types.OrchDir) SettingsStorage {
+func fileSettingsStorage(orchDir types.OrchDir) fileStorage {
 	file := types.SettingsFilePath(filepath.Join(string(orchDir), "settings.json"))
 	return fileStorage{file: file, ensureDir: func() error { return util.EnsurePrivateDir(string(orchDir), 0o700) }}
 }

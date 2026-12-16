@@ -23,7 +23,11 @@ type NodePtyProvider struct {
 }
 
 func (provider NodePtyProvider) Spawn(ctx context.Context, request types.PtySpawnRequest) (types.PtyProcess, error) {
-	return spawn(ctx, request, provider.Logger)
+	child, err := spawn(ctx, request, provider.Logger)
+	if err != nil {
+		return nil, err
+	}
+	return child, nil
 }
 
 // process is one running pseudo-terminal: its controlling end and the program on the other end.
@@ -39,7 +43,7 @@ func setSize(file *os.File, cols, rows int64) error {
 	return util.Ioctl(file.Fd(), syscall.TIOCSWINSZ, uintptr(unsafe.Pointer(&size)))
 }
 
-func spawn(_ context.Context, request types.PtySpawnRequest, logger types.Logger) (types.PtyProcess, error) {
+func spawn(_ context.Context, request types.PtySpawnRequest, logger types.Logger) (*process, error) {
 	master, slaveName, err := openPty()
 	if err != nil {
 		return nil, err

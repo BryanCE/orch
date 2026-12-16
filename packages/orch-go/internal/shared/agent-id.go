@@ -9,6 +9,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 const agentIDAlphabet = "0123456789abcdefghijklmnopqrstuvwxyz"
@@ -52,4 +53,12 @@ func AgentIdFromRow(value string) (string, error) {
 		return "", fmt.Errorf("not an agent id: %s", encoded)
 	}
 	return value, nil
+}
+
+// AgentLogger is logger bound to the agent key names, or logger itself when key is no agent id.
+func AgentLogger(logger types.Logger, key string) types.Logger {
+	if IsAgentId(key) {
+		return logger.ForAgent(key)
+	}
+	return logger
 }

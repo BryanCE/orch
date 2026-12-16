@@ -669,7 +669,7 @@ func (transport *eventsTransport) Close() {
 // replays what the new instance still holds. One subscription covers the whole
 // session, so an orchestrator never has to poll `orch status` to notice a
 // worker went blocked.
-func startEventsTransport(ctx context.Context, eventsContext EventsContext, services types.DaemonClient, verb orchd.StreamVerb) EventsTransport {
+func startEventsTransport(ctx context.Context, eventsContext EventsContext, services types.DaemonClient, verb orchd.StreamVerb) *eventsTransport {
 	transport := &eventsTransport{done: make(chan struct{})}
 	// One event is accepted and written at a time, as it is on one thread.
 	var delivery sync.Mutex

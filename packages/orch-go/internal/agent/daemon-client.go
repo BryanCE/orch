@@ -208,7 +208,11 @@ func (d *daemonLink) dial(ctx context.Context, closeCh <-chan struct{}) {
 		if openLink != nil {
 			link, err = openLink(ctx, endpoint, handlers)
 		} else {
-			link, err = client.OpenJsonLineLink(ctx, endpoint, handlers)
+			opened, openErr := client.OpenJsonLineLink(ctx, endpoint, handlers)
+			if openErr == nil {
+				link = opened
+			}
+			err = openErr
 		}
 		if err != nil || link == nil {
 			continue

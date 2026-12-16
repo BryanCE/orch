@@ -84,7 +84,7 @@ func TestSessionAgentsParity(t *testing.T) {
 		case "sharesProcess":
 			parity.Same(t, call, sessions.SharesProcess(parity.Arg[string](t, call, 0)))
 		case "holdsSession":
-			parity.Same(t, call, sessions.holds(parity.Arg[string](t, call, 0)))
+			parity.Same(t, call, sessions.Holds(parity.Arg[string](t, call, 0)))
 		default:
 			t.Fatalf("unknown parity function %q", call.Fn)
 		}
@@ -98,19 +98,19 @@ func TestSessionAgentsRegistry(t *testing.T) {
 	ended := map[string]int{}
 	entries := map[string]*server.SessionEntry{}
 	for _, key := range []string{"agent-a", "agent-b"} {
-		entry := &server.SessionEntry{shared: key == "agent-a", end: func(context.Context) error {
+		entry := server.NewSessionEntry(key == "agent-a", func(context.Context) error {
 			mu.Lock()
 			defer mu.Unlock()
 			ended[key]++
 			return nil
-		}}
+		})
 		entries[key] = entry
-		sessions.set(key, entry)
+		sessions.Set(key, entry)
 	}
-	if !sessions.holds("agent-a") || !sessions.SharesProcess("agent-a") {
+	if !sessions.Holds("agent-a") || !sessions.SharesProcess("agent-a") {
 		t.Fatal("agent-a is held and shares its process")
 	}
-	if !sessions.holds("agent-b") || sessions.SharesProcess("agent-b") {
+	if !sessions.Holds("agent-b") || sessions.SharesProcess("agent-b") {
 		t.Fatal("agent-b is held and does not share its process")
 	}
 	if err := sessions.EndAll(context.Background()); err != nil {

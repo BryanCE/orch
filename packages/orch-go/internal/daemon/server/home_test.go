@@ -97,14 +97,14 @@ func TestRecordSubjectHomeRefusesASpentApproval(t *testing.T) {
 		t.Fatal(err)
 	}
 	grant := types.GrantAction{Kind: types.GrantKind("open-home"), Params: map[string]string{}}
-	err = server.RecordSubjectHome(ctx, db, refusingGuard{}, server.SubjectHomeRecord{subject: subject, plexerID: "tmux", handle: "home-1", grant: &grant, at: time.UnixMilli(0)})
+	err = server.RecordSubjectHome(ctx, db, refusingGuard{}, server.NewSubjectHomeRecord(subject, "tmux", "home-1", &grant, time.UnixMilli(0)))
 	if err == nil {
 		t.Fatal("a spent approval recorded a home")
 	}
 	if handle, err := db.HomeHandle(ctx, subject, "tmux"); err != nil || handle.Set {
 		t.Fatalf("a refused approval left a home: handle %v, err %v", handle, err)
 	}
-	if err := server.RecordSubjectHome(ctx, db, refusingGuard{}, server.SubjectHomeRecord{subject: subject, plexerID: "tmux", handle: "home-1", at: time.UnixMilli(0)}); err != nil {
+	if err := server.RecordSubjectHome(ctx, db, refusingGuard{}, server.NewSubjectHomeRecord(subject, "tmux", "home-1", nil, time.UnixMilli(0))); err != nil {
 		t.Fatalf("no grant should spend nothing: %v", err)
 	}
 	if handle, err := db.HomeHandle(ctx, subject, "tmux"); err != nil || !handle.Set || handle.Value != "home-1" {

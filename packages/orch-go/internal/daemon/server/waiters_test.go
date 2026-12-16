@@ -18,10 +18,7 @@ const yieldLimit = 1_000_000
 func awaitRegistered(t *testing.T, w *server.Waiters, key string, n int) {
 	t.Helper()
 	for range yieldLimit {
-		w.mu.Lock()
-		held := len(w.waiting[key])
-		w.mu.Unlock()
-		if held == n {
+		if w.HeldBy(key) == n {
 			return
 		}
 		runtime.Gosched()
@@ -32,10 +29,8 @@ func awaitRegistered(t *testing.T, w *server.Waiters, key string, n int) {
 // assertNoHolds fails the test when any waiter still holds a key.
 func assertNoHolds(t *testing.T, w *server.Waiters) {
 	t.Helper()
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	if len(w.waiting) != 0 {
-		t.Fatalf("%d keys still hold waiters after the wait ended", len(w.waiting))
+	if keys := w.KeyCount(); keys != 0 {
+		t.Fatalf("%d keys still hold waiters after the wait ended", keys)
 	}
 }
 

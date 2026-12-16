@@ -10,16 +10,13 @@ import (
 
 func TestForgetCapacity(t *testing.T) {
 	settings := &types.OrchSettings{}
-	cache := &server.CapacityCache{
-		orchDir: types.OrchDir("/orch"),
-		held:    &server.CapacityEntry{settings: settings, capacity: policy.HeldCapacity{Total: policy.CapacityTotal{Host: "local"}}},
-	}
+	cache := server.NewHeldCapacityCache(types.OrchDir("/orch"), settings, policy.HeldCapacity{Total: policy.CapacityTotal{Host: "local"}})
 	cache.ForgetCapacity(types.OrchDir("/elsewhere"))
-	if cache.held == nil {
+	if !cache.Held() {
 		t.Fatal("forgetting another orch directory cleared the cache")
 	}
 	cache.ForgetCapacity(types.OrchDir("/orch"))
-	if cache.held != nil {
+	if cache.Held() {
 		t.Fatal("forgetting the cached orch directory retained capacity")
 	}
 }

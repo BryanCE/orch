@@ -208,7 +208,7 @@ func (o daemonOwner) AcquireLock(orchDir types.OrchDir, boot Boot) (bool, error)
 		return false, err
 	}
 	files := client.DaemonRuntimeFiles(orchDir)
-	record := orchd.LockRecord{Pid: o.Pid, CodeHash: boot.CodeHash, Entrypoint: boot.Entrypoint, StartedAt: boot.StartedAt.UTC().Format(time.RFC3339Nano), StartToken: o.processStartToken(int(o.Pid))}
+	record := orchd.LockRecord{Pid: o.Pid, CodeHash: boot.CodeHash, Entrypoint: boot.entrypoint, StartedAt: boot.StartedAt.UTC().Format(time.RFC3339Nano), StartToken: o.processStartToken(int(o.Pid))}
 	payload, err := json.Marshal(record)
 	if err != nil {
 		return false, err

@@ -226,3 +226,37 @@ func seedAgentRows(t *testing.T, s *store.Store, local orchd.HostIdentity) {
 	must(s.EndAgent(ctx, types.AgentId(bare), 41, ""))
 	must(s.EndAgent(ctx, types.AgentId(operator), 42, ""))
 }
+
+func TestEndingAnAgentClosesItsOpenQuestion(t *testing.T) {
+	ctx := t.Context()
+	s, err := store.Open(ctx, t.TempDir(), time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = s.Close() })
+	version := int64(1)
+	host := orchd.HostIdentity{Id: "here", Name: "here", Os: orchd.HostOsLinux}
+	steps := []func() error{
+		func() error { return s.EnsureHarness(ctx, "pi", "pi", &version) },
+		func() error {
+			_, err := s.InsertAgent(ctx, types.AgentInput{ID: "asker", HarnessID: "pi", Host: host, Cwd: "/work", Name: "asker", CreatedAt: 1})
+			return err
+		},
+		func() error {
+			return s.RecordQuestion(ctx, store.QuestionInput{ID: "q-open", AgentID: "asker", Question: "Continue?", AskedAt: 2}, false)
+		},
+		func() error { return s.EndAgent(ctx, "asker", 3, "") },
+	}
+	for _, step := range steps {
+		if err := step(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pending, err := s.PendingQuestions(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(pending) != 0 {
+		t.Errorf("an ended agent still asks: %+v", pending)
+	}
+}

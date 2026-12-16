@@ -26,7 +26,7 @@ func (quietEvents) OnReset(types.SessionId)               {}
 
 // acpTestDriver builds a driver whose process facts are fixed.
 func acpTestDriver(role types.AcpRole) server.AcpDriver {
-	return server.AcpDriver{role: role, hooks: server.AcpProbeHooks{environ: func() []string { return []string{"KEEP=1", "OVERRIDE=process", "EMPTY=", "NOEQUALS"} }, getwd: func() (string, error) { return "/probe-cwd", nil }, manifest: func() (util.PackageManifest, error) { return util.PackageManifest{Name: "orch", Version: "9.9.9"}, nil }}}
+	return server.NewAcpDriverWithHooks(role, probeHooks(orchManifest))
 }
 
 func acpOpenContext(pipes types.PipesProvider, probeMs int64) types.SessionOpenContext {

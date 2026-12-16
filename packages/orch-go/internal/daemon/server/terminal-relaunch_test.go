@@ -72,7 +72,7 @@ type bareBackend struct {
 func (b bareBackend) Foreground() *types.ForegroundRole[types.PlacedHandle] { return nil }
 
 func TestForegroundSourceWithoutARole(t *testing.T) {
-	if role := (server.ForegroundSource{backend: bareBackend{}}).Foreground(); role != nil {
+	if role := server.NewForegroundSource(bareBackend{}).Foreground(); role != nil {
 		t.Fatalf("role = %v, want nil", role)
 	}
 }

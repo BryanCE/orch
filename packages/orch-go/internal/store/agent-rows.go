@@ -339,6 +339,9 @@ func (s *Store) EndAgent(ctx context.Context, agentID types.AgentId, endedAt int
 	if _, err := s.CloseOutboxForTarget(ctx, string(agentID)); err != nil {
 		return err
 	}
+	if err := closeQuestions(ctx, s.db, stmt("agent_id = ?", agentID), endedAt); err != nil {
+		return err
+	}
 	return s.RefreshAgent(ctx, agentID)
 }
 

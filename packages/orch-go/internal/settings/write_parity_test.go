@@ -15,6 +15,13 @@ import (
 // parityWriteFile is the settings file path the script's in-memory manager carries.
 const parityWriteFile types.SettingsFilePath = "/orch/settings.json"
 
+// skillsUpdateCall is the recorded WriteSettingsSkills argument: the fields the TypeScript call sends.
+type skillsUpdateCall struct {
+	Install bool
+	Store   orchd.Optional[string]
+	Link    []string
+}
+
 // TestSettingsWriteParity runs the TypeScript writers and the Go writers over one settings text each
 // and compares the settings the write leaves behind.
 func TestSettingsWriteParity(t *testing.T) {
@@ -86,7 +93,11 @@ func settingsWrites() map[string]func(*testing.T, parity.Call, *settings.Registr
 			return settings.WriteSettingsThinking(reg, ctx, manager, parity.Arg[settings.ThinkingUpdate](t, call, 1))
 		},
 		"WriteSettingsSkills": func(t *testing.T, call parity.Call, reg *settings.Registry, ctx context.Context, manager *settings.Manager) error {
-			return settings.WriteSettingsSkills(reg, ctx, manager, parity.Arg[settings.SkillsUpdate](t, call, 1))
+			recorded := parity.Arg[skillsUpdateCall](t, call, 1)
+			update := settings.SkillsUpdate{Install: recorded.Install}
+			settings.SetStore(&update, recorded.Store)
+			settings.SetLink(&update, recorded.Link)
+			return settings.WriteSettingsSkills(reg, ctx, manager, update)
 		},
 		"WriteSettingsEnabled": func(t *testing.T, call parity.Call, reg *settings.Registry, ctx context.Context, manager *settings.Manager) error {
 			return settings.WriteSettingsEnabled(reg, ctx, manager, parity.Arg[settings.SettingsEnabled](t, call, 1))

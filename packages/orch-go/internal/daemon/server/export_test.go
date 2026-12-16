@@ -2,9 +2,14 @@ package server
 
 import (
 	"context"
+	"encoding/json"
+	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
+	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 var EndsAgent = endsAgent
@@ -141,3 +146,79 @@ type HeldSessions = heldSessions
 var RequireSessionDriver = requireSessionDriver
 type SessionEntry = sessionEntry
 var ClaimedEnvironmentFor = claimedEnvironmentFor
+
+// The seams below build the values, and read the state, that the external tests reach through these names.
+
+func NewAcpProbeHooks(environ func() []string, getwd func() (string, error), manifest func() (util.PackageManifest, error)) AcpProbeHooks {
+	return acpProbeHooks{environ: environ, getwd: getwd, manifest: manifest}
+}
+
+func NewAcpDriverWithHooks(role types.AcpRole, hooks AcpProbeHooks) AcpDriver {
+	return acpDriver{role: role, hooks: hooks}
+}
+
+func (d acpDriver) Hooks() AcpProbeHooks { return d.hooks }
+
+func (h acpProbeHooks) Complete() bool { return h.environ != nil && h.getwd != nil && h.manifest != nil }
+
+func (h acpProbeHooks) WorkingDir() (string, error) { return h.getwd() }
+
+func NewHeldCapacityCache(orchDir types.OrchDir, settings *types.OrchSettings, capacity policy.HeldCapacity) *CapacityCache {
+	return &capacityCache{orchDir: orchDir, held: &capacityEntry{settings: settings, capacity: capacity}}
+}
+
+func (c *capacityCache) Held() bool { return c.held != nil }
+
+func NewSubjectHomeRecord(subject types.HomeSubject, plexerID types.BackendId, handle string, grant *types.GrantAction, at time.Time) SubjectHomeRecord {
+	return subjectHomeRecord{subject: subject, plexerID: plexerID, handle: handle, grant: grant, at: at}
+}
+
+func (o daemonOwner) ReexecSelf(orchDir types.OrchDir) error { return o.reexecSelf(orchDir) }
+
+func (w *socketWriter) WriteThen(data string, written func()) bool { return w.writeThen(data, written) }
+
+func (w *socketWriter) Destroy() { w.destroy() }
+
+func (s *rpcServer) Invoke(ctx context.Context, handlers types.RpcHandlers, request wire.Request, emit types.RpcEventEmitter, requestContext types.RpcRequestContext) (json.RawMessage, error) {
+	return s.invoke(ctx, handlers, request, emit, requestContext)
+}
+
+func (r *afterReplyRecord) Run() { r.run() }
+
+func NewSessionEntry(shared bool, end func(ctx context.Context) error) *SessionEntry {
+	return &sessionEntry{shared: shared, end: end}
+}
+
+func (h *heldSessions) Set(key string, entry *SessionEntry) { h.set(key, entry) }
+
+func (h *heldSessions) Holds(key string) bool { return h.holds(key) }
+
+func (c claimedEnvironment) Label() string { return c.label }
+
+func (c claimedEnvironment) SessionToken() orchd.Optional[string] { return c.sessionToken }
+
+func (c claimedEnvironment) Space() orchd.Optional[string] { return c.space }
+
+func (c claimedEnvironment) Handle() orchd.Optional[string] { return c.handle }
+
+func (c claimedEnvironment) PlexerVersion() orchd.Optional[string] { return c.plexerVersion }
+
+func NewForegroundSource(backend types.Backend[types.PlacedHandle]) ForegroundSource {
+	return foregroundSource{backend: backend}
+}
+
+func (w *Waiters) HeldBy(key string) int {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return len(w.waiting[key])
+}
+
+func (w *Waiters) KeyCount() int {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return len(w.waiting)
+}
+
+func SetEntrypoint(b *Boot, entrypoint string) { b.entrypoint = entrypoint }
+
+func EntrypointOf(b Boot) string { return b.entrypoint }

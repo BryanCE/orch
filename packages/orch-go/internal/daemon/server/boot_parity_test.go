@@ -24,7 +24,7 @@ func TestBootParity(t *testing.T) {
 			switch call.Fn {
 			case "boot":
 				boot, err := server.BootState(entrypoint, time.Now())
-				parity.SameResult(t, call, bootFacts{NamesItsFile: boot.Entrypoint == entrypoint, CodeHash: boot.CodeHash}, err)
+				parity.SameResult(t, call, bootFacts{NamesItsFile: server.EntrypointOf(boot) == entrypoint, CodeHash: boot.CodeHash}, err)
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}

@@ -9,6 +9,7 @@ import { refreshAgent } from "./agent-view.ts";
 import { openAgentProcessRows } from "./process-rows.ts";
 import { agentLocation, callerProcess, openLocationIn, recordCallerProcessIn, relocateIn } from "./interval-rows.ts";
 import { closeOutboxForTarget } from "./outbox-rows.ts";
+import { dropAgentQuestions } from "./question-rows.ts";
 import { acquireLease } from "./lease-rows.ts";
 import type { AgentWorktree } from "../types/worktree.ts";
 import type { AgentInput, AgentRow, ClaimResult, SessionAgentIdentity, SessionAgentInput } from "../types/store.ts";
@@ -110,6 +111,7 @@ export function setHarness(orchDir: OrchDir, id: string, harnessId: string, now:
 export function endAgent(orchDir: OrchDir, agentId: string, endedAt: number, closedBy: string | null): void {
   orm(orchDir).insert(agentEndings).values({ agentId, endedAt, closedBy }).run();
   closeOutboxForTarget(orchDir, agentId);
+  dropAgentQuestions(orchDir, agentId, endedAt);
   refreshAgent(orchDir, agentId);
 }
 

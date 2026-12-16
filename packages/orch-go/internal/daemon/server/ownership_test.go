@@ -84,7 +84,7 @@ func TestAcquireDaemonLock(t *testing.T) {
 	if err := json.Unmarshal(data, &record); err != nil {
 		t.Fatal(err)
 	}
-	want := orchd.LockRecord{Pid: owner.Pid, CodeHash: boot.CodeHash, Entrypoint: boot.Entrypoint, StartedAt: "2025-01-02T03:04:05Z", StartToken: record.StartToken}
+	want := orchd.LockRecord{Pid: owner.Pid, CodeHash: boot.CodeHash, Entrypoint: server.EntrypointOf(boot), StartedAt: "2025-01-02T03:04:05Z", StartToken: record.StartToken}
 	if !reflect.DeepEqual(record, want) || record.StartToken != "start" {
 		t.Fatalf("unexpected lock record: %+v", record)
 	}
@@ -186,7 +186,7 @@ func TestReexecSelfReleasesBeforeStartingAndExiting(t *testing.T) {
 			}
 		},
 	}
-	if err := owner.reexecSelf(dir); err != nil {
+	if err := owner.ReexecSelf(dir); err != nil {
 		t.Fatal(err)
 	}
 	if !reflect.DeepEqual(order, []string{"start", "exit"}) {

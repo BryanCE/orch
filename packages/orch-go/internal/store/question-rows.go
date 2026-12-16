@@ -76,8 +76,7 @@ func closeQuestions(ctx context.Context, tx queryer, where statement, at int64) 
 
 // DropQuestion closes one open question with no answer, so it can never be answered.
 func (s *Store) DropQuestion(ctx context.Context, id string, at int64) error {
-	_, err := s.db.Exec(ctx, stmt("UPDATE questions SET answered_at = ?, answer = NULL WHERE id = ? AND answered_at IS NULL", at, id))
-	return err
+	return closeQuestions(ctx, s.db, stmt("id = ?", id), at)
 }
 
 // SettleQuestion settles an open question, rejecting late and duplicate answers.

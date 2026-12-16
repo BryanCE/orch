@@ -45,6 +45,11 @@ function closeOpen(directory: OrchDir, where: SQL, at: number): void {
     .run();
 }
 
+/** Close every open question of an agent with no answer: an ended agent can never read one. */
+export function dropAgentQuestions(directory: OrchDir, agentId: string, at: number): void {
+  closeOpen(directory, eq(questions.agentId, agentId), at);
+}
+
 /** Close one open question with no answer, so it can never be answered. */
 export function dropQuestion(directory: OrchDir, id: string, at: number): void {
   closeOpen(directory, eq(questions.id, id), at);

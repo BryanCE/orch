@@ -16,6 +16,19 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
+// probeEnviron is the environment of a probe test: entries the probe keeps, overrides, drops or rejects.
+func probeEnviron() []string { return []string{"KEEP=1", "OVERRIDE=process", "EMPTY=", "NOEQUALS"} }
+
+// probeHooks builds the hooks of a probe test: a fixed environment and working directory, and the given manifest.
+func probeHooks(manifest func() (util.PackageManifest, error)) server.AcpProbeHooks {
+	return server.NewAcpProbeHooks(probeEnviron, func() (string, error) { return "/probe-cwd", nil }, manifest)
+}
+
+// orchManifest answers the orch package at version 9.9.9.
+func orchManifest() (util.PackageManifest, error) {
+	return util.PackageManifest{Name: "orch", Version: "9.9.9"}, nil
+}
+
 // acpFakeRole is an AcpRole that names a fixed command.
 type acpFakeRole struct {
 	argv   []string
@@ -168,7 +181,7 @@ func TestProbeBindingAnswersAndKillsTheChild(t *testing.T) {
 	pipes, agent := newAcpFakePipes("")
 	agent.answer = agent.initializeAnswer(`{"loadSession":true}`)
 	role := acpFakeRole{argv: []string{"agent", "--acp"}, env: map[string]string{"OVERRIDE": "role"}}
-	probe, err := server.ProbeBindingWithHooks(t.Context(), pipes, role, 5000, server.AcpProbeHooks{environ: func() []string { return []string{"KEEP=1", "OVERRIDE=process", "EMPTY=", "NOEQUALS"} }, getwd: func() (string, error) { return "/probe-cwd", nil }, manifest: func() (util.PackageManifest, error) { return util.PackageManifest{Name: "orch", Version: "9.9.9"}, nil }})
+	probe, err := server.ProbeBindingWithHooks(t.Context(), pipes, role, 5000, probeHooks(orchManifest))
 	if err != nil {
 		t.Fatalf("probeBinding: %v", err)
 	}
@@ -192,7 +205,7 @@ func TestProbeBindingAnswersAndKillsTheChild(t *testing.T) {
 
 func TestProbeBindingTimesOut(t *testing.T) {
 	pipes, agent := newAcpFakePipes("")
-	_, err := server.ProbeBindingWithHooks(t.Context(), pipes, acpFakeRole{argv: []string{"agent"}}, 50, server.AcpProbeHooks{environ: func() []string { return []string{"KEEP=1", "OVERRIDE=process", "EMPTY=", "NOEQUALS"} }, getwd: func() (string, error) { return "/probe-cwd", nil }, manifest: func() (util.PackageManifest, error) { return util.PackageManifest{Name: "orch", Version: "9.9.9"}, nil }})
+	_, err := server.ProbeBindingWithHooks(t.Context(), pipes, acpFakeRole{argv: []string{"agent"}}, 50, probeHooks(orchManifest))
 	if err == nil || err.Error() != "no ACP initialize reply within 50 ms" {
 		t.Fatalf("error = %v, want the timeout", err)
 	}
@@ -205,15 +218,14 @@ func TestProbeBindingStopsWhenTheCallerGivesUp(t *testing.T) {
 	pipes, _ := newAcpFakePipes("")
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, err := server.ProbeBindingWithHooks(ctx, pipes, acpFakeRole{argv: []string{"agent"}}, 5000, server.AcpProbeHooks{environ: func() []string { return []string{"KEEP=1", "OVERRIDE=process", "EMPTY=", "NOEQUALS"} }, getwd: func() (string, error) { return "/probe-cwd", nil }, manifest: func() (util.PackageManifest, error) { return util.PackageManifest{Name: "orch", Version: "9.9.9"}, nil }}); err == nil || strings.Contains(err.Error(), "no ACP initialize reply") {
+	if _, err := server.ProbeBindingWithHooks(ctx, pipes, acpFakeRole{argv: []string{"agent"}}, 5000, probeHooks(orchManifest)); err == nil || strings.Contains(err.Error(), "no ACP initialize reply") {
 		t.Fatalf("error = %v, want the caller's cancellation", err)
 	}
 }
 
 func TestProbeBindingReportsAFailedManifest(t *testing.T) {
 	pipes, agent := newAcpFakePipes("")
-	hooks := server.AcpProbeHooks{environ: func() []string { return []string{"KEEP=1", "OVERRIDE=process", "EMPTY=", "NOEQUALS"} }, getwd: func() (string, error) { return "/probe-cwd", nil }, manifest: func() (util.PackageManifest, error) { return util.PackageManifest{Name: "orch", Version: "9.9.9"}, nil }}
-	hooks.manifest = func() (util.PackageManifest, error) { return util.PackageManifest{}, fmt.Errorf("no manifest") }
+	hooks := probeHooks(func() (util.PackageManifest, error) { return util.PackageManifest{}, fmt.Errorf("no manifest") })
 	if _, err := server.ProbeBindingWithHooks(t.Context(), pipes, acpFakeRole{argv: []string{"agent"}}, 50, hooks); err == nil || err.Error() != "no manifest" {
 		t.Fatalf("error = %v, want the manifest failure", err)
 	}
@@ -223,11 +235,11 @@ func TestProbeBindingReportsAFailedManifest(t *testing.T) {
 }
 
 func TestProbeBindingUsesTheProcessHooks(t *testing.T) {
-	hooks := server.NewAcpDriver(acpFakeRole{argv: []string{"agent"}}).hooks
-	if hooks.environ == nil || hooks.getwd == nil || hooks.manifest == nil {
+	hooks := server.NewAcpDriver(acpFakeRole{argv: []string{"agent"}}).Hooks()
+	if !hooks.Complete() {
 		t.Fatalf("hooks = %+v, want every hook set", hooks)
 	}
-	if cwd, err := hooks.getwd(); err != nil || cwd == "" {
+	if cwd, err := hooks.WorkingDir(); err != nil || cwd == "" {
 		t.Errorf("getwd = %q, %v", cwd, err)
 	}
 	pipes, agent := newAcpFakePipes("")

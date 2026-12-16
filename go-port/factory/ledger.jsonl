@@ -499,3 +499,5 @@
 {"at": "2026-12-16 12:41:05", "event": "proved", "cause": "globals", "proved": true}
 {"at": "2026-12-16 12:41:06", "event": "proved", "cause": "twins", "proved": true}
 {"at": "2026-12-16 12:42:43", "event": "progress", "cause": null, "percent": 98.0}
+{"at": "2026-12-16 12:44:37", "event": "committed", "cause": null, "commit": "29816e24", "title": "Go port: the work so far, baselines at their real counts", "failed": ""}
+{"at": "2026-12-16 12:44:42", "event": "progress", "cause": null, "percent": 98.0}

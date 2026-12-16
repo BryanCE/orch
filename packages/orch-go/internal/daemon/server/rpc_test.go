@@ -38,11 +38,11 @@ func TestAfterReplyRunsWhenItsRecordRuns(t *testing.T) {
 	if runs != 0 {
 		t.Fatalf("work ran before the record was run: runs = %d", runs)
 	}
-	record.run()
+	record.Run()
 	if runs != 1 {
 		t.Fatalf("work runs = %d, want 1", runs)
 	}
-	record.run()
+	record.Run()
 	if runs != 1 {
 		t.Fatalf("a record that has run its work ran it again: runs = %d", runs)
 	}
@@ -59,17 +59,17 @@ func TestAfterReplyWithoutRequestRunsNothing(t *testing.T) {
 }
 
 func TestWriteThenRunsWrittenAfterBytesLeave(t *testing.T) {
-	client, server := net.Pipe()
+	client, serverEnd := net.Pipe()
 	defer func() {
 		if err := client.Close(); err != nil {
 			t.Error(err)
 		}
 	}()
-	w := server.NewSocketWriter(server, logtest.Discard{})
-	defer w.destroy()
+	w := server.NewSocketWriter(serverEnd, logtest.Discard{})
+	defer w.Destroy()
 	written := make(chan struct{})
 	const reply = "reply\n"
-	w.writeThen(reply, func() { close(written) })
+	w.WriteThen(reply, func() { close(written) })
 	buf := make([]byte, len(reply))
 	if _, err := io.ReadFull(client, buf); err != nil {
 		t.Fatalf("reading the reply: %v", err)

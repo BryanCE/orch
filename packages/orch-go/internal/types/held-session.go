@@ -116,17 +116,20 @@ type TerminalAttachRole interface {
 	Attach(ctx context.Context, opts BackendSpawnOpts, env map[string]string, open SessionOpen, context SessionOpenContext) (TerminalSession, error)
 }
 
-// PreparedTerminal describes a terminal agent's session, opened before its terminal program starts.
-type PreparedTerminal interface {
-	Program() []string
-	Env() map[string]string
-	Opts() BackendSpawnOpts
-	Adopt(ctx context.Context) error
-	Abandon()
+// PreparedTerminal describes a terminal agent's session, opened before its terminal program starts: the
+// program, the env it runs with, the launch options, and the two ends: Adopt drives the session once the agent
+// is recorded, Abandon hands the session back when the launch fails.
+type PreparedTerminal struct {
+	Program []string
+	Env     map[string]string
+	Opts    BackendSpawnOpts
+	Adopt   func(ctx context.Context) error
+	Abandon func()
 }
 
-// TerminalPreparer opens a terminal agent's session when its harness terminal attaches to a server.
-type TerminalPreparer func(ctx context.Context, adapter AgentAdapter, opts BackendSpawnOpts) (PreparedTerminal, error)
+// TerminalPreparer opens a terminal agent's session when its harness terminal attaches to a server, or gives
+// nil when the agent has no such terminal.
+type TerminalPreparer func(ctx context.Context, adapter AgentAdapter, opts BackendSpawnOpts) (*PreparedTerminal, error)
 
 // DriverIdentity identifies a driver's probe response.
 type DriverIdentity struct {

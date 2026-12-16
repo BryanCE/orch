@@ -402,11 +402,11 @@ func restartAttached(ctx context.Context, state *server.DaemonState, agent types
 	if err != nil {
 		return nil, err
 	}
-	command := session.ShellCommand(types.ShellDialectPosix, prepared.Program())
+	command := session.ShellCommand(types.ShellDialectPosix, prepared.Program)
 	if err := reclaimAgent(ctx, state, key, &plan.relaunch); err != nil {
 		return nil, err
 	}
-	if err := server.RelaunchTerminal(ctx, state, agent, quitText, prepared.Program(), prepared.Opts()); err != nil {
+	if err := server.RelaunchTerminal(ctx, state, agent, quitText, prepared.Program, prepared.Opts); err != nil {
 		prepared.Abandon()
 		reason := fmt.Sprintf("relaunch failed: %s", err)
 		return outcomeOf(ctx, state, agent, orchd.LifecycleOutcome{Ok: false, Reason: orchd.Some(reason), Command: orchd.Some(command), Relaunched: &plan.relaunch})

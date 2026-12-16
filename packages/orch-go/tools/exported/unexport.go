@@ -26,6 +26,9 @@ type site struct {
 	offset int
 	// external says the identifier sits in the package's external test package.
 	external bool
+	// scope is the innermost scope at the identifier, and pos its position there.
+	scope *types.Scope
+	pos   token.Pos
 }
 
 // edit replaces from with to at offset of one file.
@@ -49,8 +52,9 @@ func duckTyped(name string) bool {
 type unexporting struct {
 	fset    *token.FileSet
 	sites   map[string][]site
-	taken   map[string]map[string]bool
+	planned map[string]bool
 	inField map[string]bool
+	named   map[string]bool
 	edits   map[string][]edit
 	bridges map[string][]string
 	clause  map[string]string
@@ -76,8 +80,9 @@ func Unexport(module loader.Module, out io.Writer) int {
 	run := unexporting{
 		fset:    module.All[0].Fset,
 		sites:   sitesOf(module.All, wanted),
-		taken:   takenNames(module.All),
+		planned: map[string]bool{},
 		inField: embeddedTypes(module.All),
+		named:   interfaceMethodNames(module.All),
 		edits:   map[string][]edit{},
 		bridges: map[string][]string{},
 		clause:  map[string]string{},
@@ -117,7 +122,7 @@ func (u *unexporting) rename(declaration declared) string {
 		}
 		bridged = bridged || at.external
 	}
-	if len(found) < 2 {
+	if distinct(found) < 2 {
 		return "nothing refers to it: delete it"
 	}
 	if bridged {
@@ -128,9 +133,12 @@ func (u *unexporting) rename(declaration declared) string {
 		u.bridges[directory] = append(u.bridges[directory], line)
 		u.clause[directory] = object.Pkg().Name()
 	}
-	u.taken[directory][to] = true
+	u.planned[plannedKey(object, directory, to)] = true
+	seen := map[string]bool{}
 	for _, at := range found {
-		if !at.external {
+		position := fmt.Sprintf("%s:%d", at.file, at.offset)
+		if !at.external && !seen[position] {
+			seen[position] = true
 			u.edits[at.file] = append(u.edits[at.file], edit{offset: at.offset, from: from, to: to})
 		}
 	}
@@ -146,30 +154,77 @@ func (u *unexporting) refusal(declaration declared, to string, directory string)
 		return "it has no unexported form"
 	case token.Lookup(to).IsKeyword() || types.Universe.Lookup(to) != nil:
 		return "its unexported form is a keyword or a builtin"
-	case u.taken[directory][to]:
-		return "its unexported form is taken in the package"
-	case u.inField[declaration.key]:
+	case u.planned[plannedKey(object, directory, to)] || u.taken(declaration, to):
+		return "its unexported form is taken where it is used"
+	case u.inField[declaration.key] || u.inField[directory+" "+object.Name()]:
 		return "a struct embeds it"
 	}
-	return memberRefusal(declaration)
+	return u.memberRefusal(declaration)
+}
+
+// taken reports whether the name to already means something where declaration is declared or used: in a
+// scope around one of its identifiers, or among the fields and methods of its receiver.
+func (u *unexporting) taken(declaration declared, to string) bool {
+	if receiver := receiverOf(declaration.object); receiver != nil {
+		member, _, _ := types.LookupFieldOrMethod(receiver, true, declaration.object.Pkg(), to)
+		return member != nil
+	}
+	for _, at := range u.sites[declaration.key] {
+		if at.scope == nil {
+			return true
+		}
+		if _, held := at.scope.LookupParent(to, at.pos); held != nil {
+			return true
+		}
+	}
+	return false
+}
+
+// receiverOf is the receiver type of a method, or nil for any other object.
+func receiverOf(object types.Object) types.Type {
+	function, ok := object.(*types.Func)
+	if !ok {
+		return nil
+	}
+	signature, ok := function.Type().(*types.Signature)
+	if !ok || signature.Recv() == nil {
+		return nil
+	}
+	return signature.Recv().Type()
+}
+
+// plannedKey names the place a new name takes: the package for a package-level name, the receiver for a method.
+func plannedKey(object types.Object, directory string, to string) string {
+	if receiver := receiverOf(object); receiver != nil {
+		return directory + " " + types.TypeString(receiver, nil) + "." + to
+	}
+	return directory + " " + to
+}
+
+// distinct counts the identifiers in found, one per position.
+func distinct(found []site) int {
+	seen := map[string]bool{}
+	for _, at := range found {
+		seen[fmt.Sprintf("%s:%d", at.file, at.offset)] = true
+	}
+	return len(seen)
 }
 
 // memberRefusal is why a struct field or a method keeps its name, or "" for any other declaration.
-func memberRefusal(declaration declared) string {
+func (u *unexporting) memberRefusal(declaration declared) string {
 	switch typed := declaration.object.(type) {
 	case *types.Var:
 		if typed.IsField() {
 			return "it is a struct field"
 		}
 	case *types.Func:
-		signature, ok := typed.Type().(*types.Signature)
-		if !ok || signature.Recv() == nil {
+		if receiverOf(typed) == nil {
 			return ""
 		}
 		if declaration.parent != nil {
 			return "it is an interface method"
 		}
-		if declaration.implements || duckTyped(typed.Name()) {
+		if declaration.implements || duckTyped(typed.Name()) || u.named[typed.Name()] {
 			return "it satisfies an interface"
 		}
 	}
@@ -214,10 +269,10 @@ func unexportedForm(name string) string {
 	return string(runes)
 }
 
-// sitesOf is, for each wanted declaration key, every identifier that declares or refers to it.
+// sitesOf is, for each wanted declaration key, every identifier that declares or refers to it, once per
+// variant of its package.
 func sitesOf(loaded []*packages.Package, wanted map[string]bool) map[string][]site {
 	found := map[string][]site{}
-	seen := map[string]bool{}
 	for _, pkg := range loaded {
 		if strings.HasSuffix(pkg.PkgPath, ".test") {
 			continue
@@ -232,12 +287,10 @@ func sitesOf(loaded []*packages.Package, wanted map[string]bool) map[string][]si
 				return
 			}
 			position := pkg.Fset.Position(identifier.Pos())
-			at := fmt.Sprintf("%s:%d", position.Filename, position.Offset)
-			if seen[at] {
-				return
-			}
-			seen[at] = true
-			found[key] = append(found[key], site{file: position.Filename, offset: position.Offset, external: external})
+			found[key] = append(found[key], site{
+				file: position.Filename, offset: position.Offset, external: external,
+				scope: pkg.Types.Scope().Innermost(identifier.Pos()), pos: identifier.Pos(),
+			})
 		}
 		for identifier, object := range pkg.TypesInfo.Defs {
 			record(identifier, object)
@@ -249,38 +302,36 @@ func sitesOf(loaded []*packages.Package, wanted map[string]bool) map[string][]si
 	return found
 }
 
-// takenNames is, for each folder, every name something in it declares or imports under.
-func takenNames(loaded []*packages.Package) map[string]map[string]bool {
-	taken := map[string]map[string]bool{}
-	take := func(fset *token.FileSet, pos token.Pos, name string) {
-		directory := filepath.Dir(fset.Position(pos).Filename)
-		if taken[directory] == nil {
-			taken[directory] = map[string]bool{}
-		}
-		taken[directory][name] = true
-	}
+// interfaceMethodNames is the name of each method of each interface the module's own code declares. A
+// generic interface is satisfied by instances the load cannot enumerate, so a method of one of these names
+// keeps its name.
+func interfaceMethodNames(loaded []*packages.Package) map[string]bool {
+	names := map[string]bool{}
 	for _, pkg := range loaded {
-		for identifier := range pkg.TypesInfo.Defs {
-			take(pkg.Fset, identifier.Pos(), identifier.Name)
-		}
-		for node, object := range pkg.TypesInfo.Implicits {
-			if _, ok := object.(*types.PkgName); ok {
-				take(pkg.Fset, node.Pos(), object.Name())
+		for _, held := range pkg.TypesInfo.Types {
+			shape, ok := held.Type.(*types.Interface)
+			if !ok {
+				continue
+			}
+			for index := range shape.NumMethods() {
+				names[shape.Method(index).Name()] = true
 			}
 		}
 	}
-	return taken
+	return names
 }
 
-// embeddedTypes is the key of each type a struct embeds: its name is also a field name.
+// embeddedTypes is the key of each type a struct embeds, and "<folder> <name>" of each embedded field: an
+// embedded type's name is also a field name.
 func embeddedTypes(loaded []*packages.Package) map[string]bool {
 	embedded := map[string]bool{}
 	for _, pkg := range loaded {
-		for _, object := range pkg.TypesInfo.Defs {
+		for identifier, object := range pkg.TypesInfo.Defs {
 			field, ok := object.(*types.Var)
 			if !ok || !field.Embedded() {
 				continue
 			}
+			embedded[filepath.Dir(pkg.Fset.Position(identifier.Pos()).Filename)+" "+field.Name()] = true
 			held := field.Type()
 			if pointer, ok := held.(*types.Pointer); ok {
 				held = pointer.Elem()

@@ -237,37 +237,50 @@ func form(value orchd.Optional[orchd.FormId]) string {
 	return string(value.Value)
 }
 
-// RenderStatusTable renders the fleet rows using the supplied columns and flags; now is the instant every age counts from.
-func RenderStatusTable(fleet FleetStatus, flags tableFlags, host bool, columns []string, caller orchd.Optional[string], now float64) string {
-	if len(fleet.Rows) == 0 {
-		return ""
-	}
-	showOwner, showBranch := flags.ShowOwner, flags.ShowBranch
-	headers := []string{}
+// tableHeaders are the table's headers and each one's width cap, before any column is hidden.
+func tableHeaders(flags tableFlags, host bool) ([]string, []int) {
+	headers, caps := []string{}, []int{}
 	if host {
 		headers = append(headers, "HOST")
-	}
-	caps := []int{}
-	if host {
 		caps = append(caps, math.MaxInt)
 	}
 	if flags.Human {
 		headers = append(headers, "NAME", "HARNESS", "FORM", "CWD", "WORKTREE", "BRANCH", "OWNER", "STATE")
 		caps = append(caps, 32, 10, formCap(), 30, 24, 20, 32, 12)
-	} else {
-		headers = append(headers, "ID", "ENV", "NAME")
-		caps = append(caps, 12, 10, 32)
-		if showOwner {
-			headers = append(headers, "OWNER")
-			caps = append(caps, 32)
-		}
-		if showBranch {
-			headers = append(headers, "BRANCH")
-			caps = append(caps, 24)
-		}
-		headers = append(headers, "TAB", "AGENT", "FORM", "MODEL", "STATE", "COST", "CTX", "TASK", "LAST")
-		caps = append(caps, 8, 6, formCap(), 20, 10, 6, 4, 24, 34)
+		return headers, caps
 	}
+	headers = append(headers, "ID", "ENV", "NAME")
+	caps = append(caps, 12, 10, 32)
+	if flags.ShowOwner {
+		headers = append(headers, "OWNER")
+		caps = append(caps, 32)
+	}
+	if flags.ShowBranch {
+		headers = append(headers, "BRANCH")
+		caps = append(caps, 24)
+	}
+	headers = append(headers, "TAB", "AGENT", "FORM", "MODEL", "STATE", "COST", "CTX", "TASK", "LAST")
+	caps = append(caps, 8, 6, formCap(), 20, 10, 6, 4, 24, 34)
+	return headers, caps
+}
+
+// pickCells are the cells at indexes, skipping any index past the row's end.
+func pickCells(all []string, indexes []int) []string {
+	visible := make([]string, 0, len(indexes))
+	for _, i := range indexes {
+		if i < len(all) {
+			visible = append(visible, all[i])
+		}
+	}
+	return visible
+}
+
+// RenderStatusTable renders the fleet rows using the supplied columns and flags; now is the instant every age counts from.
+func RenderStatusTable(fleet FleetStatus, flags tableFlags, host bool, columns []string, caller orchd.Optional[string], now float64) string {
+	if len(fleet.Rows) == 0 {
+		return ""
+	}
+	headers, caps := tableHeaders(flags, host)
 	visibleHeaders, visibleCaps := []string{}, []int{}
 	indexes := []int{}
 	for i, header := range headers {
@@ -280,14 +293,7 @@ func RenderStatusTable(fleet FleetStatus, flags tableFlags, host bool, columns [
 	ownsOthers := OwnsLiveWorker(fleet.Rows, caller)
 	rows := make([][]string, 0, len(fleet.Rows))
 	for _, row := range fleet.Rows {
-		all := cells(row, fleet.Names, flags, host, caller, ownsOthers, now)
-		visible := make([]string, 0, len(indexes))
-		for _, i := range indexes {
-			if i < len(all) {
-				visible = append(visible, all[i])
-			}
-		}
-		rows = append(rows, visible)
+		rows = append(rows, pickCells(cells(row, fleet.Names, flags, host, caller, ownsOthers, now), indexes))
 	}
 	rendered := strings.Split(text.RenderTable(visibleHeaders, rows, visibleCaps), "\n")
 	output := []string{"", ""}

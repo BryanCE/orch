@@ -362,7 +362,9 @@ func finishSetup(ctx context.Context, services types.Services, options compositi
 	}
 	doneMessage := "Done. Try: orch spawn <name>... --tab <tab>"
 	if options.Interactive {
-		setup.SetupOutro(doneMessage)
+		if err := setup.SetupOutro(commands.Stdout, doneMessage); err != nil {
+			return err
+		}
 	} else {
 		commands.Print(doneMessage + "\n")
 	}

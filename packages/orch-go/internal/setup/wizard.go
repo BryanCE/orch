@@ -2,6 +2,7 @@ package setup
 
 import (
 	"fmt"
+	"io"
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -26,8 +27,11 @@ func SelectRuntime(p Prompter) (*string, error) {
 // SetupIntro marks the beginning of the interactive setup.
 func SetupIntro() {}
 
-// SetupOutro ends the interactive setup with its message.
-func SetupOutro(message string) { _ = message }
+// SetupOutro ends the interactive setup with its message, closing the prompts' bar on out.
+func SetupOutro(out io.Writer, message string) error {
+	_, err := io.WriteString(out, gray(markBarEnd)+"  "+message+"\n\n")
+	return err
+}
 
 // SelectAdapters multi-selects every harness to set up; nil when the user cancels.
 func SelectAdapters(p Prompter, adapters []string) ([]string, error) {

@@ -15,9 +15,6 @@ type Key = tui.Key
 // Terminal is the screen and the keyboard the settings prompts run on.
 type Terminal = tui.Terminal
 
-// errNoTerminal is what a prompt returns when no terminal has been set.
-var errNoTerminal = tui.ErrNoTerminal
-
 const showCursor = tui.ShowCursor
 
 // promptAction is what one key did to a prompt.

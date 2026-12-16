@@ -33,18 +33,24 @@ type closeAttempt struct {
 }
 
 // RecordedHere describes whether a recorded process runs here, elsewhere, or is absent.
-type RecordedHere interface{ RecordedHereKind() string }
+type RecordedHere interface {
+	RecordedHereKind() string
+	isRecordedHere()
+}
 type noRecordedProcess struct{}
 
 func (noRecordedProcess) RecordedHereKind() string { return "none" }
+func (noRecordedProcess) isRecordedHere()          {}
 
 type processRecordedHere struct{ Process types.LocalProcess }
 
 func (processRecordedHere) RecordedHereKind() string { return "here" }
+func (processRecordedHere) isRecordedHere()          {}
 
 type processRecordedElsewhere struct{ HostName string }
 
 func (processRecordedElsewhere) RecordedHereKind() string { return "elsewhere" }
+func (processRecordedElsewhere) isRecordedHere()          {}
 
 type closeRoute struct {
 	kind     string

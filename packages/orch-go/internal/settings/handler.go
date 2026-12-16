@@ -31,13 +31,23 @@ type Handler struct {
 
 // CreateSettingsHandler is the settings handler over global: see types.SettingsHandler. onWarn hears a
 // settings file that failed to load (the last good value stays) and a subscriber that failed.
-func CreateSettingsHandler(reg *Registry, global types.SettingsManager, onWarn func(string)) *Handler {
-	return &Handler{
+func CreateSettingsHandler(reg *Registry, global types.SettingsManager, onWarn func(string)) *types.SettingsHandler {
+	h := &Handler{
 		registry:  reg,
 		global:    global,
 		onWarn:    onWarn,
 		listeners: map[int]func(types.SettingsChange){},
 		projects:  map[string]*heldProject{},
+	}
+	return &types.SettingsHandler{
+		ForProject:   h.ForProject,
+		EditGlobal:   h.EditGlobal,
+		EditProject:  h.EditProject,
+		Subscribe:    h.Subscribe,
+		FollowGlobal: h.FollowGlobal,
+		Following:    h.Following,
+		Reload:       h.Reload,
+		Stop:         h.Stop,
 	}
 }
 

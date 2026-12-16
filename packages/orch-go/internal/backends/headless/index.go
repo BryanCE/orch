@@ -119,7 +119,7 @@ func headlessPidOfRecorded(recorded string) orchd.Optional[int64] {
 // headlessBackend is the detached process backend. Dead entries stay observable in the agent store,
 // while close can only signal a registered process with matching presence ownership.
 type headlessBackend struct {
-	records      types.AgentRecords
+	records      *types.AgentRecords
 	now          func() time.Time
 	onExit       func()
 	process      types.ProcessRole[types.HeadlessHandle]
@@ -131,7 +131,7 @@ var _ types.Backend[types.HeadlessHandle] = (*headlessBackend)(nil)
 
 // NewHeadlessBackend composes the headless backend on this operating system: records holds its
 // agents, and onExit is told of every child exit.
-func NewHeadlessBackend(records types.AgentRecords, onExit func()) *headlessBackend {
+func NewHeadlessBackend(records *types.AgentRecords, onExit func()) *headlessBackend {
 	b := &headlessBackend{records: records, now: time.Now, onExit: onExit}
 	b.process = backends.NewLocalProcessRole[types.HeadlessHandle](headlessPid, backends.SystemOS{})
 	b.handleLookup = headlessHandleLookup{backend: b}

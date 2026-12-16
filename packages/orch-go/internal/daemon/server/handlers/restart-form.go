@@ -28,7 +28,7 @@ const (
 type formRole struct {
 	Stdio  formStdio
 	Driver types.HeldSessionDriver
-	Attach types.TerminalAttachRole
+	Attach *types.TerminalAttachRole
 	Role   types.ResumeRole
 }
 

@@ -91,7 +91,7 @@ func NewHerdrHud(now func() time.Time, random func() float64, observe func(types
 }
 
 // CreatePaneStatusReporter builds a reporter that sends changed status metadata to the current Herdr pane.
-func (h *HerdrHud) CreatePaneStatusReporter(ctx context.Context, records types.AgentRecords, id *string, paneID orchd.Optional[string]) func(types.PaneStatusSnapshot) {
+func (h *HerdrHud) CreatePaneStatusReporter(ctx context.Context, records *types.AgentRecords, id *string, paneID orchd.Optional[string]) func(types.PaneStatusSnapshot) {
 	var last string
 	return func(snapshot types.PaneStatusSnapshot) {
 		socket := h.socketPath()
@@ -108,7 +108,7 @@ func (h *HerdrHud) CreatePaneStatusReporter(ctx context.Context, records types.A
 }
 
 // ReadPaneLabels reads this pane's and its tab's labels. The result channel carries false when this process is not in a Herdr pane.
-func (h *HerdrHud) ReadPaneLabels(ctx context.Context, records types.AgentRecords, id *string, apply func(orchd.PaneLabels)) <-chan bool {
+func (h *HerdrHud) ReadPaneLabels(ctx context.Context, records *types.AgentRecords, id *string, apply func(orchd.PaneLabels)) <-chan bool {
 	result := make(chan bool, 1)
 	go func() {
 		defer close(result)

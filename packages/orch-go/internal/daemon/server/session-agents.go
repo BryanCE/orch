@@ -52,7 +52,7 @@ func RequireSessionDriver(adapter types.AgentAdapter, form types.FormId) (types.
 
 // TerminalAttach is the role that attaches a harness's terminal program to a session orchd holds, or nil
 // when the harness's terminal program keeps its own session.
-func TerminalAttach(adapter types.AgentAdapter) types.TerminalAttachRole {
+func TerminalAttach(adapter types.AgentAdapter) *types.TerminalAttachRole {
 	if adapter.Server == nil {
 		return nil
 	}
@@ -543,7 +543,7 @@ func (terminal terminalControl) Relaunch(ctx context.Context, argv []string) err
 
 // adoptTerminal drives a terminal agent's session once the agent is recorded: a reset relaunches its
 // terminal program on a fresh session, through the text its harness quits on.
-func adoptTerminal(ctx context.Context, state *DaemonState, adapter types.AgentAdapter, key string, session types.TerminalSession, opts types.BackendSpawnOpts) error {
+func adoptTerminal(ctx context.Context, state *DaemonState, adapter types.AgentAdapter, key string, session *types.TerminalSession, opts types.BackendSpawnOpts) error {
 	if state.Sessions.Holds(key) {
 		return fmt.Errorf("a session is already held for %s", key)
 	}
@@ -592,7 +592,7 @@ func adoptTerminal(ctx context.Context, state *DaemonState, adapter types.AgentA
 
 // PrepareTerminal opens a terminal agent's session on its harness's server: a fresh one, or the one
 // sessionID names. What the terminal runs and needs comes back with it.
-func PrepareTerminal(ctx context.Context, state *DaemonState, adapter types.AgentAdapter, role types.TerminalAttachRole, opts types.BackendSpawnOpts, sessionID orchd.Optional[string]) (*types.PreparedTerminal, error) {
+func PrepareTerminal(ctx context.Context, state *DaemonState, adapter types.AgentAdapter, role *types.TerminalAttachRole, opts types.BackendSpawnOpts, sessionID orchd.Optional[string]) (*types.PreparedTerminal, error) {
 	key, err := held.HeldKeyOf(adapter, opts)
 	if err != nil {
 		return nil, err
@@ -618,10 +618,10 @@ func PrepareTerminal(ctx context.Context, state *DaemonState, adapter types.Agen
 		return nil, err
 	}
 	launched := opts
-	launched.Env = mergeEnv(opts.Env, session.Env())
+	launched.Env = mergeEnv(opts.Env, session.Env)
 	return &types.PreparedTerminal{
-		Program: session.Argv(),
-		Env:     session.Env(),
+		Program: session.Argv,
+		Env:     session.Env,
 		Opts:    launched,
 		Adopt: func(ctx context.Context) error {
 			return adoptTerminal(ctx, state, adapter, key, session, launched)
@@ -632,7 +632,7 @@ func PrepareTerminal(ctx context.Context, state *DaemonState, adapter types.Agen
 
 // StartAttachedTerminal starts a terminal agent in a PTY orchd holds, its terminal program attached to its
 // session on the harness's server: the one sessionID names, or a fresh one.
-func StartAttachedTerminal(ctx context.Context, state *DaemonState, adapter types.AgentAdapter, role types.TerminalAttachRole, opts types.BackendSpawnOpts, sessionID orchd.Optional[string], recording held.HeldRecording) (backends.LaunchedAgent, error) {
+func StartAttachedTerminal(ctx context.Context, state *DaemonState, adapter types.AgentAdapter, role *types.TerminalAttachRole, opts types.BackendSpawnOpts, sessionID orchd.Optional[string], recording held.HeldRecording) (backends.LaunchedAgent, error) {
 	prepared, err := PrepareTerminal(ctx, state, adapter, role, opts, sessionID)
 	if err != nil {
 		return backends.LaunchedAgent{}, err

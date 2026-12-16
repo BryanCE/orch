@@ -61,7 +61,7 @@ func frameFor(snapshot types.PaneStatusSnapshot) orchd.Optional[string] {
 	return orchd.Some(frame)
 }
 
-func createPaneStatusReporterInternal(ctx context.Context, records types.AgentRecords, shellPIDOf func(context.Context, string) (orchd.Optional[int64], error), ttyOf func(int) orchd.Optional[string], writeTTY func(string, string) error, id *string, paneID orchd.Optional[string]) func(types.PaneStatusSnapshot) {
+func createPaneStatusReporterInternal(ctx context.Context, records *types.AgentRecords, shellPIDOf func(context.Context, string) (orchd.Optional[int64], error), ttyOf func(int) orchd.Optional[string], writeTTY func(string, string) error, id *string, paneID orchd.Optional[string]) func(types.PaneStatusSnapshot) {
 	var mu sync.Mutex
 	var lastFrame orchd.Optional[string]
 	var tty orchd.Optional[string]
@@ -100,7 +100,7 @@ func createOrcaHud(shellPIDOf func(context.Context, string) (orchd.Optional[int6
 	return &OrcaHud{HudPaneRoleSet: backends.HudPaneRoles(types.BackendIdOrca), shellPIDOf: shellPIDOf, ttyOf: ttyOf, writeTTY: writeTTY}
 }
 
-func (h *OrcaHud) CreatePaneStatusReporter(ctx context.Context, records types.AgentRecords, id *string, paneID orchd.Optional[string]) func(types.PaneStatusSnapshot) {
+func (h *OrcaHud) CreatePaneStatusReporter(ctx context.Context, records *types.AgentRecords, id *string, paneID orchd.Optional[string]) func(types.PaneStatusSnapshot) {
 	return createPaneStatusReporterInternal(ctx, records, h.shellPIDOf, h.ttyOf, h.writeTTY, id, paneID)
 }
 

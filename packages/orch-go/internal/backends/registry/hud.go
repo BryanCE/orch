@@ -61,8 +61,8 @@ func (h providerHud) ReadLabels(apply func(orchd.PaneLabels)) <-chan bool {
 // paneHudProvider is the HUD of one plexer.
 type paneHudProvider struct {
 	// isActive is true when this process is inside a live session of this provider's plexer.
-	isActive func(ctx context.Context, records types.AgentRecords, id *string) bool
-	hud      func(ctx context.Context, records types.AgentRecords, id *string) types.PaneHud
+	isActive func(ctx context.Context, records *types.AgentRecords, id *string) bool
+	hud      func(ctx context.Context, records *types.AgentRecords, id *string) types.PaneHud
 }
 
 // paneHudProviders are the providers, asked in order.
@@ -70,7 +70,7 @@ func paneHudProviders(herdrHud *herdr.HerdrHud, orcaHud *orca.OrcaHud) []paneHud
 	return []paneHudProvider{
 		{
 			isActive: herdrHud.HudActive,
-			hud: func(ctx context.Context, records types.AgentRecords, id *string) types.PaneHud {
+			hud: func(ctx context.Context, records *types.AgentRecords, id *string) types.PaneHud {
 				return providerHud{
 					statusReporter: func(paneID orchd.Optional[string]) func(types.PaneStatusSnapshot) {
 						return herdrHud.CreatePaneStatusReporter(ctx, records, id, paneID)
@@ -86,7 +86,7 @@ func paneHudProviders(herdrHud *herdr.HerdrHud, orcaHud *orca.OrcaHud) []paneHud
 		},
 		{
 			isActive: orcaHud.HudActive,
-			hud: func(ctx context.Context, records types.AgentRecords, id *string) types.PaneHud {
+			hud: func(ctx context.Context, records *types.AgentRecords, id *string) types.PaneHud {
 				return providerHud{
 					statusReporter: func(paneID orchd.Optional[string]) func(types.PaneStatusSnapshot) {
 						return orcaHud.CreatePaneStatusReporter(ctx, records, id, paneID)
@@ -104,7 +104,7 @@ func paneHudProviders(herdrHud *herdr.HerdrHud, orcaHud *orca.OrcaHud) []paneHud
 }
 
 // ActivePaneHud returns the HUD for the plexer this process is running under, or an inert one.
-func (r *Registry) ActivePaneHud(ctx context.Context, records types.AgentRecords, id *string) types.PaneHud {
+func (r *Registry) ActivePaneHud(ctx context.Context, records *types.AgentRecords, id *string) types.PaneHud {
 	for _, provider := range r.huds {
 		if provider.isActive(ctx, records, id) {
 			return provider.hud(ctx, records, id)

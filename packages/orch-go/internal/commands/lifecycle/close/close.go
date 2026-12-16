@@ -72,20 +72,20 @@ func closeEachTarget(ctx context.Context, services closeServices, targets []clos
 			continue
 		}
 		seen[target.Key] = struct{}{}
-		handle := target.Handle
+		handle := target.Handle.Pointer()
 		name := target.Name
 		result := closeOne(ctx, services, target)
 		if result.Failure != nil {
 			failure := result.Failure.Error()
 			logger.Error("close.failed", orchlog.Text("target", target.Key), orchlog.TextOrNull("handle", orchd.OfPointer(handle)), orchlog.Text("error", failure))
-			sweep.results = append(sweep.results, closeOutcome{Target: target.Key, Handle: handle, Outcome: "error", Error: &failure})
+			sweep.results = append(sweep.results, closeOutcome{Target: target.Key, Handle: orchd.OfPointer(handle), Outcome: "error", Error: orchd.Some(failure)})
 			if !asJSON {
 				commands.Print(fmt.Sprintf("Could not close %s: %s\n", name, failure))
 			}
 			continue
 		}
 		sweep.closed = append(sweep.closed, target.Key)
-		sweep.results = append(sweep.results, closeOutcome{Target: target.Key, Handle: handle, Outcome: "done"})
+		sweep.results = append(sweep.results, closeOutcome{Target: target.Key, Handle: orchd.OfPointer(handle), Outcome: "done"})
 		if !asJSON {
 			ending := " (already stopped)."
 			if result.Stopped {
@@ -145,15 +145,15 @@ func CloseAgentQuietly(ctx context.Context, services types.Services, target stri
 	if err != nil {
 		return err
 	}
-	if answer.Refusal != nil {
-		return refusal.Die(*answer.Refusal)
+	if answer.Refusal.Set {
+		return refusal.Die(answer.Refusal.Value)
 	}
 	sweep := closeEachTarget(ctx, client, answer.Targets, true)
 	if sweep.ok != len(sweep.results) {
 		reasons := make([]string, len(sweep.results))
 		for index, result := range sweep.results {
-			if result.Error != nil {
-				reasons[index] = *result.Error
+			if result.Error.Set {
+				reasons[index] = result.Error.Value
 			}
 		}
 		return refusal.Die(fmt.Sprintf("could not close %s: %s", target, strings.Join(reasons, "; ")))
@@ -177,8 +177,8 @@ func CmdClose(ctx context.Context, services types.Services, args []string) error
 	if err != nil {
 		return err
 	}
-	if answer.Refusal != nil {
-		return refusal.Die(*answer.Refusal)
+	if answer.Refusal.Set {
+		return refusal.Die(answer.Refusal.Value)
 	}
 	return reportClose(ctx, client, closeEachTarget(ctx, client, answer.Targets, shape.json), shape)
 }

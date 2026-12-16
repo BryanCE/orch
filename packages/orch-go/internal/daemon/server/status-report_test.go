@@ -23,13 +23,9 @@ func statusReportStore(t *testing.T) (context.Context, types.OrchDir, *store.Sto
 	return ctx, types.OrchDir(dir), db
 }
 
-func statusReportText(value string) *string { return &value }
-
-func statusReportNumber(value float64) *float64 { return &value }
-
 func TestChangedFieldsHoldsOnlyWhatMoved(t *testing.T) {
-	before := orchd.AgentStatusRow{AgentId: "a1", State: "working", UpdatedAt: 1, Task: statusReportText("same")}
-	after := orchd.AgentStatusRow{AgentId: "a1", State: "done", UpdatedAt: 2, Task: statusReportText("same"), LastText: statusReportText("fin")}
+	before := orchd.AgentStatusRow{AgentId: "a1", State: "working", UpdatedAt: 1, Task: orchd.Some("same")}
+	after := orchd.AgentStatusRow{AgentId: "a1", State: "done", UpdatedAt: 2, Task: orchd.Some("same"), LastText: orchd.Some("fin")}
 	changed, err := changedFields(&before, after)
 	if err != nil {
 		t.Fatal(err)
@@ -57,7 +53,7 @@ func TestChangedFieldsHoldsOnlyWhatMoved(t *testing.T) {
 
 func TestRunFromRowOpensARunOnlyForADispatch(t *testing.T) {
 	ctx, _, db := statusReportStore(t)
-	idle := orchd.AgentStatusRow{AgentId: "a1", State: "idle", DispatchId: statusReportText("d1")}
+	idle := orchd.AgentStatusRow{AgentId: "a1", State: "idle", DispatchId: orchd.Some("d1")}
 	if run, err := runFromRow(ctx, db, idle, 5); err != nil || run != nil {
 		t.Fatalf("an idle row opened a run: %v %v", run, err)
 	}
@@ -65,10 +61,10 @@ func TestRunFromRowOpensARunOnlyForADispatch(t *testing.T) {
 		t.Fatalf("a row with no dispatch opened a run: %v %v", run, err)
 	}
 	row := orchd.AgentStatusRow{
-		AgentId: "a1", State: "done", DispatchId: statusReportText("d1"), ModelId: statusReportText("m"), Task: statusReportText("t"),
-		FinishedAt: statusReportNumber(9), TokensIn: statusReportNumber(1), TokensOut: statusReportNumber(2),
-		CacheRead: statusReportNumber(3), CacheWrite: statusReportNumber(4), Cost: statusReportNumber(0.5),
-		Turns: statusReportNumber(6), LastError: statusReportText("boom"),
+		AgentId: "a1", State: "done", DispatchId: orchd.Some("d1"), ModelId: orchd.Some("m"), Task: orchd.Some("t"),
+		FinishedAt: orchd.Some[float64](9), TokensIn: orchd.Some[float64](1), TokensOut: orchd.Some[float64](2),
+		CacheRead: orchd.Some[float64](3), CacheWrite: orchd.Some[float64](4), Cost: orchd.Some(0.5),
+		Turns: orchd.Some[float64](6), LastError: orchd.Some("boom"),
 	}
 	run, err := runFromRow(ctx, db, row, 5)
 	if err != nil || run == nil {
@@ -77,12 +73,12 @@ func TestRunFromRowOpensARunOnlyForADispatch(t *testing.T) {
 	if run.DispatchId != "d1" || run.AgentKey != "a1" || run.State != "done" || run.StartedAt != 5 {
 		t.Fatalf("run = %+v", run)
 	}
-	if run.FinishedAt == nil || *run.FinishedAt != 9 || run.Model != "m" || run.Turns == nil || *run.Turns != 6 || run.LastError == "" {
+	if !run.FinishedAt.Set || run.FinishedAt.Value != 9 || run.Model != "m" || !run.Turns.Set || run.Turns.Value != 6 || run.LastError == "" {
 		t.Fatalf("run fields lost: %+v", run)
 	}
-	working := orchd.AgentStatusRow{AgentId: "a1", State: "working", DispatchId: statusReportText("d1"), FinishedAt: statusReportNumber(9), StartedAt: statusReportNumber(3)}
+	working := orchd.AgentStatusRow{AgentId: "a1", State: "working", DispatchId: orchd.Some("d1"), FinishedAt: orchd.Some[float64](9), StartedAt: orchd.Some[float64](3)}
 	run, err = runFromRow(ctx, db, working, 5)
-	if err != nil || run == nil || run.StartedAt != 3 || run.FinishedAt != nil {
+	if err != nil || run == nil || run.StartedAt != 3 || run.FinishedAt.Set {
 		t.Fatalf("a working run ended or lost its start: %+v %v", run, err)
 	}
 }
@@ -109,15 +105,15 @@ func TestWaitingRunAndRunIsOpen(t *testing.T) {
 	if waitingRun(nil) != nil {
 		t.Fatal("no row has no waiting run")
 	}
-	waiting := &orchd.AgentStatusRow{DispatchId: statusReportText("d1")}
+	waiting := &orchd.AgentStatusRow{DispatchId: orchd.Some("d1")}
 	if got := waitingRun(waiting); got == nil || *got != "d1" {
 		t.Fatalf("waiting run = %v", got)
 	}
-	started := &orchd.AgentStatusRow{DispatchId: statusReportText("d1"), StartedAt: statusReportNumber(1)}
+	started := &orchd.AgentStatusRow{DispatchId: orchd.Some("d1"), StartedAt: orchd.Some[float64](1)}
 	if waitingRun(started) != nil {
 		t.Fatal("a started run is not waiting")
 	}
-	for name, row := range map[string]*orchd.AgentStatusRow{"nil": nil, "no dispatch": {StartedAt: statusReportNumber(1)}, "not started": waiting} {
+	for name, row := range map[string]*orchd.AgentStatusRow{"nil": nil, "no dispatch": {StartedAt: orchd.Some[float64](1)}, "not started": waiting} {
 		if open, err := runIsOpen(ctx, db, row); err != nil || open {
 			t.Fatalf("%s: open = %v, %v", name, open, err)
 		}
@@ -201,10 +197,10 @@ func TestResultRecordAndRunFromResult(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if run.State != "done" || run.StartedAt != 50 || run.FinishedAt == nil || *run.FinishedAt != 20 || run.Model != "m" {
+	if run.State != "done" || run.StartedAt != 50 || !run.FinishedAt.Set || run.FinishedAt.Value != 20 || run.Model != "m" {
 		t.Fatalf("run = %+v", run)
 	}
-	if run.TokensIn == nil || *run.TokensIn != 1 || run.CacheWrite == nil || *run.CacheWrite != 4 || run.Cost == nil || run.Turns == nil || run.Result.Ptr() == nil {
+	if !run.TokensIn.Set || run.TokensIn.Value != 1 || !run.CacheWrite.Set || run.CacheWrite.Value != 4 || !run.Cost.Set || !run.Turns.Set || run.Result.Ptr() == nil {
 		t.Fatalf("run fields lost: %+v", run)
 	}
 	if err := db.UpsertRun(ctx, orchd.RunRecord{DispatchId: "d2", AgentKey: "a1", State: "working", StartedAt: 7, Task: "kept"}); err != nil {

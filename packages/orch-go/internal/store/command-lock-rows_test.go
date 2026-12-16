@@ -74,7 +74,7 @@ func TestReleaseCommandLocksReturnsItsPatterns(t *testing.T) {
 	}, nil); err != nil {
 		t.Fatal(err)
 	}
-	released, err := db.ReleaseCommandLocks(ctx, orchd.HostedProcess{Host: orchd.HostId("host-a"), Pid: 101, StartToken: &token})
+	released, err := db.ReleaseCommandLocks(ctx, orchd.HostedProcess{Host: orchd.HostId("host-a"), Pid: 101, StartToken: orchd.Some(token)})
 	if err != nil {
 		t.Fatal(err)
 	}

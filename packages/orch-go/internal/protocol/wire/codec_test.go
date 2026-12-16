@@ -72,16 +72,16 @@ func checkParseRequest(t *testing.T, call parity.Call) {
 func TestDecodeReplyIdShapes(t *testing.T) {
 	switch line := DecodeLine(`{"kind":"reply","id":null,"result":{"ok":true}}`).(type) {
 	case ReplyLine:
-		if line.Id != nil {
-			t.Fatalf("a null reply id decoded as %d, want nil", *line.Id)
+		if line.Id.Set {
+			t.Fatalf("a null reply id decoded as %d, want nil", line.Id.Value)
 		}
 	default:
 		t.Fatalf("a reply with a null id did not decode")
 	}
 	switch line := DecodeLine(`{"kind":"reply","id":7,"result":{"ok":true}}`).(type) {
 	case ReplyLine:
-		if line.Id == nil || *line.Id != 7 {
-			t.Fatalf("a numeric reply id decoded as %v, want 7", line.Id)
+		if !line.Id.Set || line.Id.Value != 7 {
+			t.Fatalf("a numeric reply id decoded as %v, want 7", line.Id.Pointer())
 		}
 	default:
 		t.Fatalf("a reply with a numeric id did not decode")
@@ -130,7 +130,7 @@ func TestParseRequestIdRange(t *testing.T) {
 		}
 		got := *refusal
 		want := ErrorResponse(orchd.Optional[int64]{}, orchd.ErrorCode("INVALID_REQUEST"), "Request id must be a number or null")
-		if got.Id != nil || got.Error != want.Error {
+		if got.Id.Set || got.Error != want.Error {
 			t.Fatalf("ParseRequest(%s) = %+v, want %+v", line, got, want)
 		}
 	}

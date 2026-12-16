@@ -28,8 +28,8 @@ type ReadOnlyGateData struct {
 // ReadOnlyEnvVars returns the env that tells an agent's process it is read-only, and where it may write.
 func ReadOnlyEnv(readOnly ReadOnly) map[string]string {
 	result := map[string]string{ReadOnlyEnvName: "1"}
-	if readOnly.Out != nil {
-		result[OutDirEnv] = *readOnly.Out
+	if readOnly.Out.Set {
+		result[OutDirEnv] = readOnly.Out.Value
 	}
 	return result
 }
@@ -57,7 +57,7 @@ func ReadOnlyGate(env map[string]string, cwd string, tools types.ToolVocabulary)
 // ReadOnlyTools returns the tools a read-only agent launches with, in its harness's names.
 func ReadOnlyTools(vocabulary types.ToolVocabulary, readOnly ReadOnly) []string {
 	tools := append([]string{}, vocabulary.Reads...)
-	if readOnly.Out != nil {
+	if readOnly.Out.Set {
 		tools = append(tools, vocabulary.Writes...)
 	}
 	return tools

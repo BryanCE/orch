@@ -19,7 +19,7 @@ func activeBackend(reports []types.DoctorBackendReport, configured orchd.Optiona
 			if report.Id != configured.Value {
 				continue
 			}
-			if report.Enabled == nil || *report.Enabled {
+			if !report.Enabled.Set || report.Enabled.Value {
 				return report
 			}
 			return nil
@@ -28,13 +28,13 @@ func activeBackend(reports []types.DoctorBackendReport, configured orchd.Optiona
 	}
 	for index := range reports {
 		report := &reports[index]
-		if containsRole(report.Roles, "placementInventory") && report.Detected != nil && *report.Detected && report.InsideSession && (report.Enabled == nil || *report.Enabled) {
+		if containsRole(report.Roles, "placementInventory") && report.Detected.Set && report.Detected.Value && report.InsideSession && (!report.Enabled.Set || report.Enabled.Value) {
 			return report
 		}
 	}
 	for index := range reports {
 		report := &reports[index]
-		if !containsRole(report.Roles, "placementInventory") && (report.Enabled == nil || *report.Enabled) {
+		if !containsRole(report.Roles, "placementInventory") && (!report.Enabled.Set || report.Enabled.Value) {
 			return report
 		}
 	}
@@ -72,7 +72,7 @@ func BackendCapabilitiesVerdict(backends []types.DoctorBackendReport, configured
 	active := activeBackend(backends, configured)
 	unavailable := make([]string, 0)
 	for _, backend := range backends {
-		if (backend.Enabled == nil || *backend.Enabled) && (backend.Detected == nil || !*backend.Detected) {
+		if (!backend.Enabled.Set || backend.Enabled.Value) && (!backend.Detected.Set || !backend.Detected.Value) {
 			unavailable = append(unavailable, backend.Id)
 		}
 	}
@@ -81,15 +81,15 @@ func BackendCapabilitiesVerdict(backends []types.DoctorBackendReport, configured
 	if len(unavailable) != 0 {
 		failReasons = append(failReasons, "unavailable: "+strings.Join(unavailable, ", "))
 	}
-	if active != nil && active.Detected != nil && *active.Detected && !active.InsideSession {
+	if active != nil && active.Detected.Set && active.Detected.Value && !active.InsideSession {
 		warnReasons = append(warnReasons, fmt.Sprintf("active backend %s is not inside a live session - open a %s workspace and re-run", active.Id, active.Id))
 	}
 	rows := make([]string, 0, len(backends))
 	for index := range backends {
 		backend := backends[index]
-		detected := backend.Detected != nil && *backend.Detected
-		enabled := backend.Enabled == nil || *backend.Enabled
-		isActive := &backends[index] == active || (backend.Active != nil && *backend.Active)
+		detected := backend.Detected.Set && backend.Detected.Value
+		enabled := !backend.Enabled.Set || backend.Enabled.Value
+		isActive := &backends[index] == active || (backend.Active.Set && backend.Active.Value)
 		rows = append(rows, fmt.Sprintf("%s%s: detected=%t, enabled=%t, active=%t, insideSession=%t, roles=%s", backend.Id, activeMarker(isActive), detected, enabled, isActive, backend.InsideSession, rolesText(backend.Roles)))
 	}
 	return backendVerdict("backend-environments", "Backend environments", rows, failReasons, warnReasons, "no supported backends", backends)
@@ -232,8 +232,8 @@ func describeBackendEnvironments(ctx context.Context, backends *registry.Registr
 			}
 		}
 		report := types.DoctorBackendReport{
-			Id: string(backend.ID()), Detected: boolPointer(detected), Enabled: boolPointer(isEnabled),
-			Active: boolPointer(false), InsideSession: insideSession, Space: space.Pointer(),
+			Id: string(backend.ID()), Detected: orchd.Some(detected), Enabled: orchd.Some(isEnabled),
+			Active: orchd.Some(false), InsideSession: insideSession, Space: space,
 			Roles: backendRoles(backend),
 		}
 		reports = append(reports, report)
@@ -241,13 +241,11 @@ func describeBackendEnvironments(ctx context.Context, backends *registry.Registr
 	active := activeBackend(reports, configured)
 	if active != nil {
 		for index := range reports {
-			reports[index].Active = boolPointer(&reports[index] == active)
+			reports[index].Active = orchd.Some(&reports[index] == active)
 		}
 	}
 	return BackendCapabilitiesVerdict(reports, configured)
 }
-
-func boolPointer(value bool) *bool { return &value }
 
 // offered reports whether a role accessor answered a role the backend offers.
 func offered[Role comparable](role *Role) bool {

@@ -91,13 +91,13 @@ type targetResolution struct {
 func directEntity(entities []orchd.Entity, target string) (*orchd.Entity, error) {
 	return oneTarget(entities, target,
 		func(entity orchd.Entity) bool {
-			return entity.Key == target || entity.PaneId != nil && *entity.PaneId == target || entity.Name != nil && *entity.Name == target
+			return entity.Key == target || entity.PaneId.Set && entity.PaneId.Value == target || entity.Name.Set && entity.Name.Value == target
 		},
 		func(entity orchd.Entity) bool {
 			return entity.Presence == nil || entity.Presence.Liveness != "dead"
 		},
 		func(entity orchd.Entity) types.AmbiguousCandidate {
-			return types.AmbiguousCandidate{Key: entity.Key, Name: orchd.OfPointer(entity.Name), Detail: orchd.OfPointer(entity.TabLabel)}
+			return types.AmbiguousCandidate{Key: entity.Key, Name: entity.Name, Detail: entity.TabLabel}
 		},
 	)
 }
@@ -105,12 +105,12 @@ func directEntity(entities []orchd.Entity, target string) (*orchd.Entity, error)
 // CanonicalForStalePane prefers the bridge's canonical presence identity for a pane whose
 // registry handle is stale.
 func canonicalForStalePane(entities []orchd.Entity, entity orchd.Entity) *orchd.Entity {
-	paneID := entity.PaneId
+	paneID := entity.PaneId.Pointer()
 	if shared.IsAgentId(entity.Key) || paneID == nil {
 		return nil
 	}
 	for _, candidate := range entities {
-		if shared.IsAgentId(candidate.Key) && candidate.PaneId != nil && *candidate.PaneId == *paneID {
+		if shared.IsAgentId(candidate.Key) && candidate.PaneId.Set && candidate.PaneId.Value == *paneID {
 			return &candidate
 		}
 	}
@@ -130,7 +130,7 @@ func resolveFromInventory(entities []orchd.Entity, views map[string]orchd.AgentV
 	if view == nil {
 		for _, row := range views {
 			pane, hasPane := panes[row.Id]
-			if hasPane && pane.Handle.Set && entity.PaneId != nil && pane.Handle.Value == *entity.PaneId || row.Name == target {
+			if hasPane && pane.Handle.Set && entity.PaneId.Set && pane.Handle.Value == entity.PaneId.Value || row.Name == target {
 				copy := row
 				view = &copy
 				break
@@ -158,7 +158,7 @@ func resolveFromViews(entities []orchd.Entity, views map[string]orchd.AgentView,
 	var linked *orchd.Entity
 	count := 0
 	for _, candidate := range entities {
-		matches := candidate.Key == address || handle != nil && candidate.PaneId != nil && *candidate.PaneId == *handle || candidate.Name != nil && *candidate.Name == found.Name
+		matches := candidate.Key == address || handle != nil && candidate.PaneId.Set && candidate.PaneId.Value == *handle || candidate.Name.Set && candidate.Name.Value == found.Name
 		if matches {
 			copy := candidate
 			linked = &copy
@@ -182,9 +182,9 @@ func entityFromView(view orchd.AgentView, pane *store.AgentPane, presence map[st
 		pres = &entry
 	}
 	return orchd.Entity{
-		Key: shared.AddressOf(view, presence), PaneId: paneID, Managed: true, Name: &view.Name,
-		Ended: view.EndedAt != nil, TabLabel: nil, Agent: &view.HarnessId, Focused: false,
-		BackendStatus: nil, Backend: backend, Presence: pres, SessionPath: nil, PresenceOnly: true,
+		Key: shared.AddressOf(view, presence), PaneId: orchd.OfPointer(paneID), Managed: true, Name: orchd.Some(view.Name),
+		Ended: view.EndedAt.Set, Agent: orchd.Some(view.HarnessId), Focused: false,
+		Backend: orchd.OfPointer(backend), Presence: pres, PresenceOnly: true,
 		Space: view.Environment.Space, Host: view.Environment.Host,
 	}
 }
@@ -196,8 +196,8 @@ func lifecycleHandle(entity orchd.Entity, pane *store.AgentPane) string {
 	if pane != nil && pane.Handle.Set {
 		return pane.Handle.Value
 	}
-	if entity.PaneId != nil {
-		return *entity.PaneId
+	if entity.PaneId.Set {
+		return entity.PaneId.Value
 	}
 	return entity.Key
 }
@@ -293,7 +293,7 @@ func LifecycleResolutionFor(ctx context.Context, backends *registry.Registry, db
 			pane = &found
 		}
 	}
-	backendID := paneBackend(pane, entity.Backend)
+	backendID := paneBackend(pane, entity.Backend.Pointer())
 	return LifecycleResolution{Entity: *entity, Key: entity.Key, View: view, BackendID: orchd.OfPointer(backendID), Handle: lifecycleHandle(*entity, pane)}, nil
 }
 

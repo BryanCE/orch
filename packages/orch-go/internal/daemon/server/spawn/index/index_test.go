@@ -96,7 +96,7 @@ func TestFirstWork(t *testing.T) {
 
 func TestCallerEnvironmentRefusesNoRow(t *testing.T) {
 	id := "ghost"
-	_, err := callerEnvironment(orchd.SelfResult{Id: &id})
+	_, err := callerEnvironment(orchd.SelfResult{Id: orchd.Some(id)})
 	if err == nil || err.Error() != "spawner ghost has no agent row" {
 		t.Fatalf("err = %v", err)
 	}
@@ -106,10 +106,10 @@ func TestHarnessTraitsStartupFromHooks(t *testing.T) {
 	adapter := types.AgentAdapter{Id: orchd.AdapterIdValues[0]}
 	extension := types.ExtensionRole{Id: "hooks", Hooks: &types.HookReportRole{Reports: []types.HookReport{types.HookReportStart}}}
 	traits := harnessTraits(adapter, orchd.Optional[types.FormId]{}, extension)
-	if traits.Startup == nil || *traits.Startup != orchd.StartupSignal("start") || traits.Id != orchd.AdapterId(adapter.Id) {
+	if !traits.Startup.Set || traits.Startup.Value != orchd.StartupSignal("start") || traits.Id != orchd.AdapterId(adapter.Id) {
 		t.Fatalf("traits = %+v", traits)
 	}
-	if none := harnessTraits(adapter, orchd.Optional[types.FormId]{}, types.ExtensionRole{Id: "none"}); none.Startup != nil {
+	if none := harnessTraits(adapter, orchd.Optional[types.FormId]{}, types.ExtensionRole{Id: "none"}); none.Startup.Set {
 		t.Fatalf("no extension has no startup: %+v", none)
 	}
 }

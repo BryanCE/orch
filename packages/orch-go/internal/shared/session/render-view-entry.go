@@ -53,7 +53,7 @@ func RenderViewEntry(entry orchd.SessionViewEntry) *string {
 			tool = "tool"
 		}
 		mark := ""
-		if entry.IsError != nil && *entry.IsError {
+		if entry.IsError.Set && entry.IsError.Value {
 			mark = " [err]"
 		}
 		content := util.Collapse(entry.Text)

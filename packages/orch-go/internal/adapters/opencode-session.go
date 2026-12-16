@@ -535,7 +535,7 @@ func (s *sessionLink) onEvent(raw serverEvent) {
 			said = failure.Value
 		}
 		failed := event.failed
-		s.emit(orchd.SessionViewEntry{Role: orchd.SessionViewEntryRole("tool"), Tool: tool, Text: said, IsError: &failed})
+		s.emit(orchd.SessionViewEntry{Role: orchd.SessionViewEntryRole("tool"), Tool: tool, Text: said, IsError: orchd.Some(failed)})
 	case permissionRequest:
 		s.ask(event)
 	case permissionReplied:
@@ -767,12 +767,12 @@ func (s *sessionLink) answer(d orchd.BridgeDelivery, message orchd.BridgeMessage
 	request := s.asks[message.QuestionId]
 	delete(s.asks, message.QuestionId)
 	s.mu.Unlock()
-	if request == "" || message.OptionId == nil {
+	if request == "" || !message.OptionId.Set {
 		s.events.OnError(fmt.Errorf("No open opencode permission for %s", message.QuestionId))
 		return
 	}
 	go func() {
-		_, err := s.server.Call(s.ctx, "POST", sessionPath(s.sessionID, "/permission/"+url.PathEscape(request)+"/reply"), decisionBody{Decision: *message.OptionId})
+		_, err := s.server.Call(s.ctx, "POST", sessionPath(s.sessionID, "/permission/"+url.PathEscape(request)+"/reply"), decisionBody{Decision: message.OptionId.Value})
 		if err != nil {
 			s.events.OnError(err)
 			return

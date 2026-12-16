@@ -130,7 +130,7 @@ func seedIntervalRows(t *testing.T, s *Store, local orchd.HostIdentity) {
 
 	worker := types.HereAgent{ID: "worker-a", Host: local.Id}
 	lead := types.HereAgent{ID: "lead", Host: local.Id}
-	must(s.RecordProcess(ctx, worker, 5, types.ProcessInstance{Pid: 4242, StartToken: stringPtr("tok-a")}))
+	must(s.RecordProcess(ctx, worker, 5, types.ProcessInstance{Pid: 4242, StartToken: orchd.Some("tok-a")}))
 	must(s.SetHandle(ctx, worker, 6, "pane-7"))
 	must(s.SetAgentPlexer(ctx, worker, "tmux"))
 	must(s.SetSpace(ctx, "worker-a", 7, "space-1"))
@@ -144,7 +144,7 @@ func seedIntervalRows(t *testing.T, s *Store, local orchd.HostIdentity) {
 	must(s.SetHandle(ctx, lead, 14, "pane-1"))
 	must(s.SetAgentPlexer(ctx, lead, "tmux"))
 	must(s.RecordProcess(ctx, lead, 15, types.ProcessInstance{Pid: 111}))
-	must(s.RecordProcess(ctx, lead, 17, types.ProcessInstance{Pid: 777, StartToken: stringPtr("tok-lead")}))
+	must(s.RecordProcess(ctx, lead, 17, types.ProcessInstance{Pid: 777, StartToken: orchd.Some("tok-lead")}))
 	must(s.EndProcess(ctx, lead, 18))
 	must(s.RecordProcess(ctx, lead, 19, types.ProcessInstance{Pid: 778}))
 	must(s.Atomically(ctx, func(ctx context.Context) error {

@@ -45,7 +45,7 @@ func TestCallerParity(t *testing.T) {
 		t.Fatal(err)
 	}
 	ownProcess := func(credential orchd.Caller) orchd.Caller {
-		if credential.Launch == nil && credential.Session == nil {
+		if !credential.Launch.Set && credential.Session == nil {
 			credential.Pid = int64(os.Getpid())
 		}
 		return credential

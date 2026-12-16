@@ -90,27 +90,27 @@ type OrchSettingsEnabled struct {
 // OrchSettingsDefaults is the defaults settings with every default filled.
 // Default harness, backend, model, form, extension, and worktree choices for spawns.
 type OrchSettingsDefaults struct {
-	Adapter           *AdapterId                  `json:"adapter,omitempty"`
-	Backend           *BackendId                  `json:"backend,omitempty"`
-	Models            map[AdapterId]string        `json:"models"`
-	Thinking          ThinkingLevel               `json:"thinking"`
-	ThinkingByHarness map[AdapterId]ThinkingLevel `json:"thinking_by_harness"`
-	Forms             map[AdapterId]FormId        `json:"forms"`
-	Extensions        map[AdapterId]string        `json:"extensions"`
-	Worktree          bool                        `json:"worktree"`
+	Adapter           orchd.Optional[orchd.AdapterId] `json:"adapter,omitzero"`
+	Backend           orchd.Optional[orchd.BackendId] `json:"backend,omitzero"`
+	Models            map[AdapterId]string            `json:"models"`
+	Thinking          ThinkingLevel                   `json:"thinking"`
+	ThinkingByHarness map[AdapterId]ThinkingLevel     `json:"thinking_by_harness"`
+	Forms             map[AdapterId]FormId            `json:"forms"`
+	Extensions        map[AdapterId]string            `json:"extensions"`
+	Worktree          bool                            `json:"worktree"`
 }
 
 // OrchSettingsFleet is the fleet settings with every default filled.
 // Fleet-wide limits on agent counts, placement, memory, and cross-space work.
 type OrchSettingsFleet struct {
-	MaxAgentsPerPack  int64            `json:"max_agents_per_pack"`
-	MaxAgentsPerTab   int64            `json:"max_agents_per_tab"`
-	MaxDepth          int64            `json:"max_depth"`
-	MaxAgentsTotal    *int64           `json:"max_agents_total,omitempty"`
-	MaxAgentsPerSpace map[string]int64 `json:"max_agents_per_space"`
-	MinFreeMemoryMB   int64            `json:"min_free_memory_mb"`
-	WorkerPeerTools   bool             `json:"worker_peer_tools"`
-	CrossSpace        bool             `json:"cross_space"`
+	MaxAgentsPerPack  int64                 `json:"max_agents_per_pack"`
+	MaxAgentsPerTab   int64                 `json:"max_agents_per_tab"`
+	MaxDepth          int64                 `json:"max_depth"`
+	MaxAgentsTotal    orchd.Optional[int64] `json:"max_agents_total,omitzero"`
+	MaxAgentsPerSpace map[string]int64      `json:"max_agents_per_space"`
+	MinFreeMemoryMB   int64                 `json:"min_free_memory_mb"`
+	WorkerPeerTools   bool                  `json:"worker_peer_tools"`
+	CrossSpace        bool                  `json:"cross_space"`
 }
 
 // OrchSettingsMail is the mail settings with every default filled.
@@ -169,15 +169,15 @@ type OrchSettingsLogging struct {
 // OrchSettingsRetention is the retention settings with every default filled.
 // Retention periods for ended agents, queue tasks, events, runs, messages, and logs.
 type OrchSettingsRetention struct {
-	EndedAgentsDays     *float64 `json:"ended_agents_days"`
-	EndedAgentRowsMS    int64    `json:"ended_agent_rows_ms"`
-	QueueDays           int64    `json:"queue_days"`
-	EventsDays          int64    `json:"events_days"`
-	RunsDays            int64    `json:"runs_days"`
-	OutboxDays          int64    `json:"outbox_days"`
-	ControlOutcomesDays int64    `json:"control_outcomes_days"`
-	LogsDays            int64    `json:"logs_days"`
-	SweepIntervalMS     *int64   `json:"sweep_interval_ms,omitempty"`
+	EndedAgentsDays     orchd.Optional[float64] `json:"ended_agents_days"`
+	EndedAgentRowsMS    int64                   `json:"ended_agent_rows_ms"`
+	QueueDays           int64                   `json:"queue_days"`
+	EventsDays          int64                   `json:"events_days"`
+	RunsDays            int64                   `json:"runs_days"`
+	OutboxDays          int64                   `json:"outbox_days"`
+	ControlOutcomesDays int64                   `json:"control_outcomes_days"`
+	LogsDays            int64                   `json:"logs_days"`
+	SweepIntervalMS     orchd.Optional[int64]   `json:"sweep_interval_ms,omitzero"`
 }
 
 // OrchSettingsLock is the lock settings with every default filled.
@@ -429,8 +429,8 @@ type GlobalSettings struct {
 // GlobalSettingsFleet is the fleet settings with every default filled.
 // Fleet-wide limits on agent counts, placement, memory, and cross-space work.
 type GlobalSettingsFleet struct {
-	MaxAgentsTotal    *int64           `json:"max_agents_total,omitempty"`
-	MaxAgentsPerSpace map[string]int64 `json:"max_agents_per_space"`
-	MinFreeMemoryMB   int64            `json:"min_free_memory_mb"`
-	CrossSpace        bool             `json:"cross_space"`
+	MaxAgentsTotal    orchd.Optional[int64] `json:"max_agents_total,omitzero"`
+	MaxAgentsPerSpace map[string]int64      `json:"max_agents_per_space"`
+	MinFreeMemoryMB   int64                 `json:"min_free_memory_mb"`
+	CrossSpace        bool                  `json:"cross_space"`
 }

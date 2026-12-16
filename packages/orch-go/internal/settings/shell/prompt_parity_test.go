@@ -43,7 +43,6 @@ func TestSettingsShellPromptParity(t *testing.T) {
 
 func promptEntriesResult() wire.PromptEntriesResult {
 	return wire.PromptEntriesResult{
-		Host: nil,
 		File: struct {
 			Kind orchd.PromptEntriesResultFileKind `json:"kind"`
 			Path string                            `json:"path"`

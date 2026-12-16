@@ -15,15 +15,15 @@ func TestMergeWorkerHeaderContextUsesSourceSpreadOrder(t *testing.T) {
 	entries := []types.PromptEntry{"project rule"}
 	got := mergeWorkerHeaderContext(
 		orchd.WorkerCallerContext{Cwd: callerCwd, MaySpawn: true},
-		types.WorkerHeaderContext{ReadOnly: &types.ReadOnly{Out: &storedOut}},
-		types.WorkerHeaderContext{ReadOnly: &types.ReadOnly{Out: &extraOut}},
+		types.WorkerHeaderContext{ReadOnly: &types.ReadOnly{Out: orchd.Some(storedOut)}},
+		types.WorkerHeaderContext{ReadOnly: &types.ReadOnly{Out: orchd.Some(extraOut)}},
 		types.WorkerRules{GatedCommands: gated},
 		entries,
 	)
 	if got.Cwd != callerCwd || !got.MaySpawn {
 		t.Fatalf("caller context not retained: %#v", got.WorkerCallerContext)
 	}
-	if got.ReadOnly == nil || got.ReadOnly.Out == nil || *got.ReadOnly.Out != extraOut {
+	if got.ReadOnly == nil || !got.ReadOnly.Out.Set || got.ReadOnly.Out.Value != extraOut {
 		t.Fatalf("extra context did not override stored context: %#v", got.ReadOnly)
 	}
 	if len(got.GatedCommands) != 1 || got.GatedCommands[0] != gated[0] {

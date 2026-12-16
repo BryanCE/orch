@@ -30,7 +30,7 @@ func AdoptPaneAgent(ctx context.Context, state *server.DaemonState, params wire.
 	if err != nil {
 		return wire.AdoptAgentResult{}, err
 	}
-	process, err := processidentity.HostedHere(running.Pid, running.StartToken)
+	process, err := processidentity.HostedHere(running.Pid, running.StartToken.Pointer())
 	if err != nil {
 		return wire.AdoptAgentResult{}, err
 	}
@@ -45,7 +45,7 @@ func AdoptPaneAgent(ctx context.Context, state *server.DaemonState, params wire.
 		Cwd:       params.Cwd,
 		Name:      params.Name,
 		Model:     params.Model,
-		Spawner:   orchd.OfPointer(params.Spawner),
+		Spawner:   params.Spawner,
 		// orch did not launch it, so it reports its own project.
 		Space: params.Space,
 		Owner: params.Owner,

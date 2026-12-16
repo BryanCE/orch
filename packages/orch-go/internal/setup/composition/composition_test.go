@@ -111,7 +111,7 @@ func TestCompositionUnrecorded(t *testing.T) {
 	}
 	adapter := types.AdapterId("pi")
 	current := types.OrchSettings{}
-	current.Defaults.Adapter = &adapter
+	current.Defaults.Adapter = orchd.Some(adapter)
 	if CompositionUnrecorded(&current) {
 		t.Fatal("settings with a default adapter are recorded")
 	}

@@ -12,8 +12,8 @@ import (
 
 // EntitySpace returns the space of an entity, using its explicit space before looking up its key.
 func EntitySpace(ctx context.Context, db *store.Store, entity orchd.Entity) (*string, error) {
-	if entity.Space != nil {
-		return entity.Space, nil
+	if entity.Space.Set {
+		return entity.Space.Pointer(), nil
 	}
 	return authority.SpaceOf(ctx, db, entity.Key)
 }

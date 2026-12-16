@@ -256,7 +256,7 @@ func registerSpawnedTabAgent(ctx context.Context, db *store.Store, now time.Time
 	if spec.Worktree != nil {
 		branch = &spec.Worktree.Branch
 	}
-	return orchd.SpawnCreatedAgent{Key: key, Handle: fmt.Sprint(handle), Name: spec.Name, Cwd: spec.Cwd, Branch: branch}, nil
+	return orchd.SpawnCreatedAgent{Key: key, Handle: fmt.Sprint(handle), Name: spec.Name, Cwd: spec.Cwd, Branch: orchd.OfPointer(branch)}, nil
 }
 
 // SpawnOneIntoTab launches one agent into a tab and registers it.
@@ -396,7 +396,7 @@ func placeAgent(ctx context.Context, proc Process, packageRoot string, db *store
 	if err != nil {
 		return orchd.SpawnCreatedAgent{}, err
 	}
-	projectDir, err := project.ProjectDirectory(ctx, db, orchd.OfPointer(self.Id), settings.Cwd)
+	projectDir, err := project.ProjectDirectory(ctx, db, self.Id, settings.Cwd)
 	if err != nil {
 		DiscardUnusedWorkspace(proc, services.Logger, settings.Worktree, workspace.Worktree)
 		return orchd.SpawnCreatedAgent{}, err
@@ -421,8 +421,8 @@ func placeAgent(ctx context.Context, proc Process, packageRoot string, db *store
 		Launch:          launch,
 		Worktree:        workspace.Worktree,
 		Lane:            settings.Lane,
-		Spawner:         orchd.OfPointer(self.Id),
-		Owner:           orchd.OfPointer(self.Id),
+		Spawner:         self.Id,
+		Owner:           self.Id,
 	}, settings.Tiling.FirstSplit, role)
 	if err != nil {
 		DiscardUnusedWorkspace(proc, services.Logger, settings.Worktree, workspace.Worktree)
@@ -481,7 +481,7 @@ func FindGroupInSpace(ctx context.Context, backend types.Backend[types.BackendHa
 	}
 	for _, group := range groups {
 		named := group.Id == target || (group.Label.Set && group.Label.Value == target)
-		inSpace := group.Workspace == nil || !workspace.Set || *group.Workspace == workspace.Value
+		inSpace := !group.Workspace.Set || !workspace.Set || group.Workspace.Value == workspace.Value
 		if named && inSpace {
 			found := group
 			return &found, nil

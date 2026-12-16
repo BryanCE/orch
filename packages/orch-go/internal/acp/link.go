@@ -279,7 +279,7 @@ func (l *acpLink) answer(delivery orchd.BridgeDelivery, message orchd.BridgeMess
 			break
 		}
 	}
-	if index < 0 || message.OptionId == nil {
+	if index < 0 || !message.OptionId.Set {
 		l.mu.Unlock()
 		l.reportError(fmt.Errorf("No selectable ACP ask for %s", message.QuestionId))
 		return
@@ -288,7 +288,7 @@ func (l *acpLink) answer(delivery orchd.BridgeDelivery, message orchd.BridgeMess
 	l.asks = append(l.asks[:index], l.asks[index+1:]...)
 	remaining := len(l.asks)
 	l.mu.Unlock()
-	ask.answer <- orchd.OfPointer(message.OptionId)
+	ask.answer <- message.OptionId
 	l.events.OnApplied(delivery.Id)
 	if remaining == 0 {
 		l.events.OnAsksSettled()

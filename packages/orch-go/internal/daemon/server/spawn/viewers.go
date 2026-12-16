@@ -74,10 +74,10 @@ type viewerRoles struct {
 // callerViewerRoles returns the caller's plexer when it can open a place running a command and
 // fill a tab. A caller in no plexer, or in one without those roles, gets no pane.
 func callerViewerRoles(ctx context.Context, backends *registry.Registry, environment orchd.AgentEnvironment) (*viewerRoles, error) {
-	if environment.Plexer == nil {
+	if !environment.Plexer.Set {
 		return nil, nil
 	}
-	registered, ok := backends.GetBackend(types.BackendId(*environment.Plexer))
+	registered, ok := backends.GetBackend(types.BackendId(environment.Plexer.Value))
 	if !ok {
 		return nil, nil
 	}
@@ -151,7 +151,7 @@ func PlanViewers(ctx context.Context, request ViewerPlanRequest) (*viewerPlan, e
 	daemonContext := types.DaemonContext{OrchDir: services.OrchDir, Settings: services.Settings, Logger: services.Logger, Now: services.Now}
 	callerPlexer := string(backend.ID())
 	placement, err := ResolveSpawnPlacement(ctx, request.Store, types.SpawnPlacementRequest{
-		Services: daemonContext, Backend: backend, Space: settings.Space, CallerPlexer: orchd.Some(callerPlexer), CallerHandle: orchd.OfPointer(environment.Handle),
+		Services: daemonContext, Backend: backend, Space: settings.Space, CallerPlexer: orchd.Some(callerPlexer), CallerHandle: environment.Handle,
 		GrantNewHome: func() (types.GrantAction, error) {
 			current, err := services.Settings.Current()
 			if err != nil {
@@ -319,11 +319,11 @@ func LiveTabLabelsOf(ctx context.Context, backend types.Backend[types.BackendHan
 	views := make([]project.AgentView, 0, len(fleet.Views))
 	for _, view := range fleet.Views {
 		var plexer, handle string
-		if view.Environment.Plexer != nil {
-			plexer = *view.Environment.Plexer
+		if view.Environment.Plexer.Set {
+			plexer = view.Environment.Plexer.Value
 		}
-		if view.Environment.Handle != nil {
-			handle = *view.Environment.Handle
+		if view.Environment.Handle.Set {
+			handle = view.Environment.Handle.Value
 		}
 		views = append(views, project.AgentView{ID: view.Id, Handle: handle, Plexer: plexer})
 	}

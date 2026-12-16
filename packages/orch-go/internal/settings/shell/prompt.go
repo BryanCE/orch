@@ -116,7 +116,7 @@ func promptRemoveChange(position int64) (orchd.PromptChange, error) {
 }
 
 func promptSetChange(value, base string) (orchd.PromptChange, error) {
-	return orchd.NewPromptChangeSet(orchd.PromptChangeSet{Kind: orchd.PromptChangeSetKind("set"), Value: value, Base: &base})
+	return orchd.NewPromptChangeSet(orchd.PromptChangeSet{Kind: orchd.PromptChangeSetKind("set"), Value: value, Base: orchd.Some(base)})
 }
 
 // editPrompt adds and removes prompt entries, or names another file, until Escape leaves the menu.

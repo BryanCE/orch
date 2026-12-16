@@ -76,7 +76,7 @@ func agentPlaceWire(place types.AgentPlace) any {
 func processPlaceWire(place types.ProcessPlace) any {
 	switch p := place.(type) {
 	case types.LocalProcessPlace:
-		return localProcessWire{Kind: "local", Process: pidWire{Pid: p.Process.Pid, StartToken: p.Process.StartToken}}
+		return localProcessWire{Kind: "local", Process: pidWire{Pid: p.Process.Pid, StartToken: p.Process.StartToken.Pointer()}}
 	case types.LinkedProcessPlace:
 		return linkedProcessWire{Kind: "linked", Host: p.Host, Process: p.Process}
 	case types.UnreachableProcessPlace:
@@ -257,7 +257,7 @@ func TestProcessPlaceParity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := goStore.RecordProcess(ctx, hereAgent, 5, types.ProcessInstance{Pid: deadPid, StartToken: nil}); err != nil {
+	if err := goStore.RecordProcess(ctx, hereAgent, 5, types.ProcessInstance{Pid: deadPid}); err != nil {
 		t.Fatal(err)
 	}
 	if err := goStore.Close(); err != nil {

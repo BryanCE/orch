@@ -71,8 +71,8 @@ func RemoteOrchCommand(host orchd.Host, args []string) (string, error) {
 func sshOptions(orchDir types.OrchDir, host orchd.Host, links LinkSshSettings) []string {
 	files := OrchSshFiles(orchDir)
 	options := []string{"-F", "none", "-i", files.Key, "-o", "IdentitiesOnly=yes", "-o", `UserKnownHostsFile="` + files.KnownHosts + `"`, "-o", "StrictHostKeyChecking=yes", "-o", "BatchMode=yes", "-o", "LogLevel=ERROR", "-o", fmt.Sprintf("ConnectTimeout=%d", links.ConnectTimeoutS), "-o", fmt.Sprintf("ServerAliveInterval=%d", links.KeepaliveIntervalS), "-o", fmt.Sprintf("ServerAliveCountMax=%d", links.KeepaliveCount)}
-	if host.Port != nil {
-		options = append(options, "-p", fmt.Sprint(*host.Port))
+	if host.Port.Set {
+		options = append(options, "-p", fmt.Sprint(host.Port.Value))
 	}
 	return options
 }

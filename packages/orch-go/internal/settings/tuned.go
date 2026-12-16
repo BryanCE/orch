@@ -1,6 +1,9 @@
 package settings
 
-import "github.com/BryanCE/orch/packages/orch-go/internal/types"
+import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+)
 
 // tunedOf is the tuned settings a settings file holds, field by field.
 func tunedOf(settings *types.OrchSettings) types.TunedSettings {
@@ -16,9 +19,9 @@ func tunedOf(settings *types.OrchSettings) types.TunedSettings {
 	tuned.Mail.ToOrch = settings.Mail.ToOrch
 	tuned.Queue.MaxRetries = settings.Queue.MaxRetries
 	tuned.Queue.DispatchConcurrency = settings.Queue.DispatchConcurrency
-	if days := settings.Retention.EndedAgentsDays; days != nil {
+	if days := settings.Retention.EndedAgentsDays.Pointer(); days != nil {
 		whole := int64(*days)
-		tuned.Retention.EndedAgentsDays = &whole
+		tuned.Retention.EndedAgentsDays = orchd.Some(whole)
 	}
 	tuned.Retention.EndedAgentRowsMs = settings.Retention.EndedAgentRowsMS
 	tuned.Retention.QueueDays = settings.Retention.QueueDays
@@ -27,7 +30,7 @@ func tunedOf(settings *types.OrchSettings) types.TunedSettings {
 	tuned.Retention.OutboxDays = settings.Retention.OutboxDays
 	tuned.Retention.ControlOutcomesDays = settings.Retention.ControlOutcomesDays
 	tuned.Retention.LogsDays = settings.Retention.LogsDays
-	if interval := settings.Retention.SweepIntervalMS; interval != nil {
+	if interval := settings.Retention.SweepIntervalMS.Pointer(); interval != nil {
 		tuned.Retention.SweepIntervalMs = *interval
 	}
 	tuned.Lock.Retries = settings.Lock.Retries

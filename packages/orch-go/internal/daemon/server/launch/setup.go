@@ -562,7 +562,7 @@ func smokeBlocker(facts HostFacts, ctx context.Context, backends *registry.Regis
 	if err != nil || !available {
 		return stringPtr("headless backend is unavailable here")
 	}
-	adapter := settings.Defaults.Adapter
+	adapter := settings.Defaults.Adapter.Pointer()
 	if adapter == nil {
 		return stringPtr("no default harness is recorded")
 	}
@@ -598,5 +598,5 @@ func SetupIntegrate(facts HostFacts, ctx context.Context, backends *registry.Reg
 	if err := diagnoseAdapters(services.OrchDir, settings, services.Logger, pkgRoot, book, params.Adapters, c.say); err != nil {
 		return wire.SetupIntegrateResult{}, err
 	}
-	return wire.SetupIntegrateResult{Lines: c.lines, Gaps: gaps, SmokeBlocker: smokeBlocker(facts, ctx, backends, getenv, settings)}, nil
+	return wire.SetupIntegrateResult{Lines: c.lines, Gaps: gaps, SmokeBlocker: orchd.OfPointer(smokeBlocker(facts, ctx, backends, getenv, settings))}, nil
 }

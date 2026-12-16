@@ -42,32 +42,32 @@ func NewStatusLog() *StatusLog {
 func loggedFields(row orchd.AgentStatusRow) (map[string]json.RawMessage, error) {
 	texts := map[string]*string{
 		"state":          &row.State,
-		"lastError":      row.LastError,
-		"modelProvider":  row.ModelProvider,
-		"modelId":        row.ModelId,
-		"thinking":       row.Thinking,
-		"task":           row.Task,
-		"dispatchId":     row.DispatchId,
-		"lastText":       row.LastText,
-		"currentFile":    row.CurrentFile,
-		"filesTouched":   row.FilesTouched,
-		"sessionPath":    row.SessionPath,
-		"sessionId":      row.SessionId,
-		"project":        row.Project,
-		"extensionHash":  row.ExtensionHash,
-		"blockedMessage": row.BlockedMessage,
+		"lastError":      row.LastError.Pointer(),
+		"modelProvider":  row.ModelProvider.Pointer(),
+		"modelId":        row.ModelId.Pointer(),
+		"thinking":       row.Thinking.Pointer(),
+		"task":           row.Task.Pointer(),
+		"dispatchId":     row.DispatchId.Pointer(),
+		"lastText":       row.LastText.Pointer(),
+		"currentFile":    row.CurrentFile.Pointer(),
+		"filesTouched":   row.FilesTouched.Pointer(),
+		"sessionPath":    row.SessionPath.Pointer(),
+		"sessionId":      row.SessionId.Pointer(),
+		"project":        row.Project.Pointer(),
+		"extensionHash":  row.ExtensionHash.Pointer(),
+		"blockedMessage": row.BlockedMessage.Pointer(),
 	}
 	numbers := map[string]*float64{
-		"tokensIn":       row.TokensIn,
-		"tokensOut":      row.TokensOut,
-		"cacheRead":      row.CacheRead,
-		"cacheWrite":     row.CacheWrite,
-		"cost":           row.Cost,
-		"contextTokens":  row.ContextTokens,
-		"contextPercent": row.ContextPercent,
-		"turns":          row.Turns,
-		"startedAt":      row.StartedAt,
-		"finishedAt":     row.FinishedAt,
+		"tokensIn":       row.TokensIn.Pointer(),
+		"tokensOut":      row.TokensOut.Pointer(),
+		"cacheRead":      row.CacheRead.Pointer(),
+		"cacheWrite":     row.CacheWrite.Pointer(),
+		"cost":           row.Cost.Pointer(),
+		"contextTokens":  row.ContextTokens.Pointer(),
+		"contextPercent": row.ContextPercent.Pointer(),
+		"turns":          row.Turns.Pointer(),
+		"startedAt":      row.StartedAt.Pointer(),
+		"finishedAt":     row.FinishedAt.Pointer(),
 	}
 	fields := make(map[string]json.RawMessage, len(texts)+len(numbers))
 	if err := encodeFields(fields, texts); err != nil {
@@ -181,46 +181,46 @@ func recordAdapter(ctx context.Context, db *store.Store, run *orchd.RunRecord) e
 }
 
 func runFromRow(ctx context.Context, db *store.Store, row orchd.AgentStatusRow, now int64) (*orchd.RunRecord, error) {
-	if row.DispatchId == nil || row.State == "idle" {
+	if !row.DispatchId.Set || row.State == "idle" {
 		return nil, nil
 	}
 	startedAt := float64(now)
-	if row.StartedAt != nil {
-		startedAt = *row.StartedAt
+	if row.StartedAt.Set {
+		startedAt = row.StartedAt.Value
 	}
-	run := orchd.RunRecord{DispatchId: *row.DispatchId, AgentKey: row.AgentId, State: row.State, StartedAt: startedAt}
+	run := orchd.RunRecord{DispatchId: row.DispatchId.Value, AgentKey: row.AgentId, State: row.State, StartedAt: startedAt}
 	if err := recordAdapter(ctx, db, &run); err != nil {
 		return nil, err
 	}
-	if row.ModelId != nil {
-		run.Model = *row.ModelId
+	if row.ModelId.Set {
+		run.Model = row.ModelId.Value
 	}
-	if row.Task != nil {
-		run.Task = *row.Task
+	if row.Task.Set {
+		run.Task = row.Task.Value
 	}
-	if agentstate.IsRunEndState(orchd.AgentState(row.State)) && row.FinishedAt != nil {
+	if agentstate.IsRunEndState(orchd.AgentState(row.State)) && row.FinishedAt.Set {
 		run.FinishedAt = row.FinishedAt
 	}
-	if row.TokensIn != nil {
+	if row.TokensIn.Set {
 		run.TokensIn = row.TokensIn
 	}
-	if row.TokensOut != nil {
+	if row.TokensOut.Set {
 		run.TokensOut = row.TokensOut
 	}
-	if row.CacheRead != nil {
+	if row.CacheRead.Set {
 		run.CacheRead = row.CacheRead
 	}
-	if row.CacheWrite != nil {
+	if row.CacheWrite.Set {
 		run.CacheWrite = row.CacheWrite
 	}
-	if row.Cost != nil {
+	if row.Cost.Set {
 		run.Cost = row.Cost
 	}
-	if row.Turns != nil {
+	if row.Turns.Set {
 		run.Turns = row.Turns
 	}
-	if row.LastError != nil {
-		run.LastError = *row.LastError
+	if row.LastError.Set {
+		run.LastError = row.LastError.Value
 	}
 	return &run, nil
 }
@@ -366,22 +366,22 @@ type PromptDelivery = *PromptDeliveryValue
 
 // waitingRun is the run an agent's launch opened and no prompt has started yet.
 func waitingRun(row *orchd.AgentStatusRow) *string {
-	if row != nil && row.StartedAt == nil {
-		return row.DispatchId
+	if row != nil && !row.StartedAt.Set {
+		return row.DispatchId.Pointer()
 	}
 	return nil
 }
 
 // runIsOpen reports whether the agent's run started and has not ended. A prompt into it is part of it.
 func runIsOpen(ctx context.Context, db *store.Store, row *orchd.AgentStatusRow) (bool, error) {
-	if row == nil || row.DispatchId == nil || row.StartedAt == nil {
+	if row == nil || !row.DispatchId.Set || !row.StartedAt.Set {
 		return false, nil
 	}
-	run, err := db.SelectRun(ctx, *row.DispatchId)
+	run, err := db.SelectRun(ctx, row.DispatchId.Value)
 	if err != nil {
 		return false, err
 	}
-	return run != nil && run.FinishedAt == nil && !agentstate.IsRunEndState(orchd.AgentState(run.State)), nil
+	return run != nil && !run.FinishedAt.Set && !agentstate.IsRunEndState(orchd.AgentState(run.State)), nil
 }
 
 // promptStatus is the status a prompt the agent took opens. A dispatch binds its own id. A message, an
@@ -513,7 +513,7 @@ func AcceptResultReport(state *DaemonState, ctx context.Context, orchDir types.O
 			return ReportAccepted{}, err
 		}
 		if held != nil {
-			dispatchID = orchd.PatchSetOrKeep(held.DispatchId)
+			dispatchID = held.DispatchId.PatchOrKeep()
 		}
 	}
 	if dispatchID.Ptr() == nil {
@@ -592,7 +592,7 @@ func runFromResult(ctx context.Context, db *store.Store, dispatchID string, key 
 		return orchd.RunRecord{}, err
 	}
 	finishedAt := result.FinishedAt
-	run.FinishedAt = &finishedAt
+	run.FinishedAt = orchd.Some(finishedAt)
 	// A field the report leaves out or states as null leaves the run's own value.
 	if task, set := result.Task.Value(); set {
 		run.Task = task
@@ -601,13 +601,13 @@ func runFromResult(ctx context.Context, db *store.Store, dispatchID string, key 
 		run.Model = model.Id
 	}
 	if tokens, set := result.Tokens.Value(); set {
-		run.TokensIn, run.TokensOut, run.CacheRead, run.CacheWrite = &tokens.Input, &tokens.Output, &tokens.CacheRead, &tokens.CacheWrite
+		run.TokensIn, run.TokensOut, run.CacheRead, run.CacheWrite = orchd.Some(tokens.Input), orchd.Some(tokens.Output), orchd.Some(tokens.CacheRead), orchd.Some(tokens.CacheWrite)
 	}
 	if cost, set := result.Cost.Value(); set {
-		run.Cost = &cost
+		run.Cost = orchd.Some(cost)
 	}
 	if turns, set := result.Turns.Value(); set {
-		run.Turns = &turns
+		run.Turns = orchd.Some(turns)
 	}
 	return run, nil
 }

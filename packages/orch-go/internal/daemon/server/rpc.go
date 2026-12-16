@@ -384,7 +384,7 @@ func answerResult[R any](w *socketWriter, state *connectionState, id orchd.Optio
 	if err != nil {
 		return err
 	}
-	answerWritten(w, state, wire.ReplyLine(orchd.ReplyLine{Kind: orchd.Reply, Id: id.Pointer(), Result: encoded}), written)
+	answerWritten(w, state, wire.ReplyLine(orchd.ReplyLine{Kind: orchd.Reply, Id: id, Result: encoded}), written)
 	return nil
 }
 
@@ -597,7 +597,7 @@ func (s *rpcServer) monitorEntry(caller orchd.Caller, buffered types.BufferedEve
 		s.logger.Warn("rpc.monitor-failed", orchlog.Text("error", err.Error()))
 		return orchd.MonitorEntry{}, false
 	}
-	if callerSelf.Id == nil || callerSelf.View == nil {
+	if !callerSelf.Id.Set || callerSelf.View == nil {
 		return orchd.MonitorEntry{}, false
 	}
 	event, err := notify.ViewOf(buffered.Event)
@@ -608,9 +608,9 @@ func (s *rpcServer) monitorEntry(caller orchd.Caller, buffered types.BufferedEve
 	monitorSettings := s.shared.monitor()
 	resolved := policy.ResolveCallerScopeOf(policy.CallerScopeMine, struct {
 		ID orchd.Optional[string] `json:"id"`
-	}{ID: orchd.OfPointer(callerSelf.Id)})
+	}{ID: callerSelf.Id})
 	scope := types.ResolvedCallerScope{Mine: resolved.Mine, Address: resolved.Address}
-	if !notify.InWatcherScope(event, scope, orchd.OfPointer(callerSelf.Space)) || !notify.OnMonitor(monitorSettings.On)(event) {
+	if !notify.InWatcherScope(event, scope, callerSelf.Space) || !notify.OnMonitor(monitorSettings.On)(event) {
 		return orchd.MonitorEntry{}, false
 	}
 	return orchd.MonitorEntry{Seq: buffered.Seq, Line: notify.RenderEventLine(event, event.Space.Value, int(monitorSettings.SummaryChars))}, true
@@ -926,7 +926,7 @@ func (s *rpcServer) replaySubscription(w *socketWriter, state *connectionState, 
 	}
 	for _, buffered := range missed {
 		seq := buffered.Seq
-		w.Line(wire.EventLine(orchd.EventLine{Kind: orchd.Event, Seq: &seq, Event: buffered.Event}))
+		w.Line(wire.EventLine(orchd.EventLine{Kind: orchd.Event, Seq: orchd.Some(seq), Event: buffered.Event}))
 	}
 }
 
@@ -970,8 +970,8 @@ func (s *rpcServer) subscribeRequest(w *socketWriter, state *connectionState, re
 	s.replaySubscription(w, state, params)
 	s.shared.mu.Lock()
 	s.shared.subscriptions[w] = struct{}{}
-	if params.Stream != nil {
-		s.shared.streams[w] = cliStream{pid: *params.Stream, verb: params.Verb, watcher: watcher}
+	if params.Stream.Set {
+		s.shared.streams[w] = cliStream{pid: params.Stream.Value, verb: params.Verb, watcher: watcher}
 	}
 	s.shared.mu.Unlock()
 	return true
@@ -1160,7 +1160,7 @@ func (s *rpcServer) publish(raw json.RawMessage, subscriberQueueBytes func() int
 		watch.push(buffered)
 	}
 	seq := buffered.Seq
-	encoded := wire.EncodeLine(wire.EventLine(orchd.EventLine{Kind: orchd.Event, Seq: &seq, Event: buffered.Event}))
+	encoded := wire.EncodeLine(wire.EventLine(orchd.EventLine{Kind: orchd.Event, Seq: orchd.Some(seq), Event: buffered.Event}))
 	var limitBytes *int64
 	if subscriberQueueBytes != nil {
 		limit := subscriberQueueBytes()
@@ -1364,7 +1364,7 @@ func (s *rpcServer) Watching(agentID string) bool {
 		callerSelf, err := selfhandler.CallerSelf(s.ctx, s.database(), s.state.Presence, struct {
 			Caller orchd.Caller `json:"caller"`
 		}{Caller: watch.caller})
-		if err == nil && callerSelf.Id != nil && *callerSelf.Id == agentID {
+		if err == nil && callerSelf.Id.Set && callerSelf.Id.Value == agentID {
 			return true
 		}
 	}

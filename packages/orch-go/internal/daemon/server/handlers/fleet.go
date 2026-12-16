@@ -35,7 +35,7 @@ func FleetSnapshot(ctx context.Context, state *server.DaemonState, params wire.F
 	}
 	// The response's presence order follows the store's agent order.
 	clock.Lap("presence")
-	built, err := entities.BuildEntities(ctx, db, state.Presence, settings, state.Census, entities.BuildEntitiesOptions{SkipBackends: params.SkipBackends != nil && *params.SkipBackends})
+	built, err := entities.BuildEntities(ctx, db, state.Presence, settings, state.Census, entities.BuildEntitiesOptions{SkipBackends: params.SkipBackends.Set && params.SkipBackends.Value})
 	if err != nil {
 		return wire.FleetResult{}, err
 	}
@@ -105,8 +105,8 @@ func RunsOf(ctx context.Context, state *server.DaemonState, params wire.RunsPara
 		}
 	}
 	var limit *int
-	if params.Limit != nil {
-		value := int(*params.Limit)
+	if params.Limit.Set {
+		value := int(params.Limit.Value)
 		limit = &value
 	}
 	runs, err := db.SelectRuns(ctx, agentKey, limit)

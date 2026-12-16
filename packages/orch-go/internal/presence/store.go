@@ -181,7 +181,7 @@ func (book *Book) EndDeadAgents(ctx context.Context, now int64) ([]string, error
 		if err != nil {
 			return nil, err
 		}
-		if view == nil || view.EndedAt != nil {
+		if view == nil || view.EndedAt.Set {
 			continue
 		}
 		owned := false
@@ -213,10 +213,10 @@ func keptAfterEnding(ctx context.Context, db *store.Store, agentID string, keepM
 	if err != nil {
 		return false, err
 	}
-	if view == nil || view.EndedAt == nil {
+	if view == nil || !view.EndedAt.Set {
 		return false, nil
 	}
-	return float64(now)-*view.EndedAt < float64(keepMs), nil
+	return float64(now)-view.EndedAt.Value < float64(keepMs), nil
 }
 
 // ReapDeadAgentRecords deletes the rows of every agent whose process is gone and that ended at least keepMs before
@@ -616,7 +616,7 @@ func (book *Book) entryFor(ctx context.Context, db *store.Store, view orchd.Agen
 	current.mu.Lock()
 	_, placed := current.liveness[view.Id]
 	current.mu.Unlock()
-	if view.EndedAt == nil && !placed {
+	if !view.EndedAt.Set && !placed {
 		if err := book.refreshProcess(ctx, db, view.Id); err != nil {
 			return types.PresenceEntry{}, err
 		}
@@ -626,7 +626,7 @@ func (book *Book) entryFor(ctx context.Context, db *store.Store, view orchd.Agen
 	statusRow, hasStatus := current.statuses[view.Id]
 	result, hasResult := current.results[view.Id]
 	current.mu.Unlock()
-	if view.EndedAt == nil && !placed {
+	if !view.EndedAt.Set && !placed {
 		return types.PresenceEntry{}, fmt.Errorf("orch: agent %s was never placed", view.Id)
 	}
 	entry := types.PresenceEntry{Key: view.Id, Liveness: orchd.LivenessDead}
@@ -634,9 +634,9 @@ func (book *Book) entryFor(ctx context.Context, db *store.Store, view orchd.Agen
 		entry.Status = &statusRow
 	}
 	if hasResult {
-		entry.Result = &result
+		entry.Result = orchd.Some(result)
 	}
-	if view.EndedAt == nil {
+	if !view.EndedAt.Set {
 		entry.Liveness = liveness
 	}
 	return entry, nil

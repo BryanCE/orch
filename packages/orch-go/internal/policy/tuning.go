@@ -15,7 +15,7 @@ type AgentTuning struct {
 
 // PinnedTuning is the tuning an agent's view records.
 func PinnedTuning(view orchd.AgentView) AgentTuning {
-	return AgentTuning{Model: orchd.OfPointer(view.Tuning.Model), Thinking: orchd.OfPointer(view.Tuning.Thinking)}
+	return AgentTuning{Model: view.Tuning.Model, Thinking: view.Tuning.Thinking}
 }
 
 // TuningRequest is what a caller may say about the tuning it wants.

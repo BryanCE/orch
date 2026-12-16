@@ -117,8 +117,8 @@ func checkLiveFleetPairs(ctx context.Context, backends *registry.Registry, orchD
 			continue
 		}
 		backend := ""
-		if view.Environment.Plexer != nil {
-			backend = *view.Environment.Plexer
+		if view.Environment.Plexer.Set {
+			backend = view.Environment.Plexer.Value
 		}
 		pair := pairKey{adapter: adapter, backend: backend}
 		if _, known := seen[pair]; adapter != "" && backend != "" && !known {
@@ -239,8 +239,8 @@ func readDoctorSettings(services DoctorContext) (doctorSettings, error) {
 		backends = append(backends, string(backend))
 	}
 	var configured orchd.Optional[string]
-	if current.Defaults.Backend != nil {
-		backend := string(*current.Defaults.Backend)
+	if current.Defaults.Backend.Set {
+		backend := string(current.Defaults.Backend.Value)
 		configured = orchd.Some(backend)
 	}
 	return doctorSettings{settings: current, projectFile: &projectFile, enabledAdapters: current.Enabled.Adapters, enabledBackends: backends, configuredBackend: configured}, nil

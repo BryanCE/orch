@@ -17,13 +17,13 @@ import (
 // the least it can be, never the human by default.
 func CallerKindOf(ctx context.Context, db *store.Store, credential orchd.Caller) (types.CallerKind, error) {
 	session := credential.Session
-	id := credential.Launch
+	id := credential.Launch.Pointer()
 	if id != nil {
 		row, err := db.AgentByID(ctx, *id)
 		if err != nil {
 			return "", err
 		}
-		if row != nil && row.ClaimedAt.Set && row.SessionToken.Set && session != nil && session.SessionId != nil && row.SessionToken.Value == *session.SessionId {
+		if row != nil && row.ClaimedAt.Set && row.SessionToken.Set && session != nil && session.SessionId.Set && row.SessionToken.Value == session.SessionId.Value {
 			return orchd.CallerKindAgent, nil
 		}
 	}

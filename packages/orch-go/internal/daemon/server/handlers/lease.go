@@ -238,7 +238,7 @@ func renameTarget(ctx context.Context, liveness *processplace.Liveness, db *stor
 	}
 	open := map[string]orchd.AgentView{}
 	for _, view := range views {
-		if view.EndedAt == nil {
+		if !view.EndedAt.Set {
 			open[view.Id] = view
 		}
 	}
@@ -257,7 +257,7 @@ func renameTarget(ctx context.Context, liveness *processplace.Liveness, db *stor
 	}
 	var space *string
 	if view != nil {
-		space = view.Environment.Space
+		space = view.Environment.Space.Pointer()
 	}
 	if err := policy.AssertNameFree(open, held, name, space); err != nil {
 		return orchd.LeaseResult{}, err
@@ -412,7 +412,7 @@ func Detach(ctx context.Context, state *server.DaemonState, params wire.DetachPa
 	if err != nil {
 		return wire.DetachResult{}, err
 	}
-	return detachAgent(ctx, state.Liveness, state.Store.Get(), params.Target, actor, types.LeaseOptions{Now: state.Clock().UnixMilli(), Steal: orchd.OfPointer(params.Steal)})
+	return detachAgent(ctx, state.Liveness, state.Store.Get(), params.Target, actor, types.LeaseOptions{Now: state.Clock().UnixMilli(), Steal: params.Steal})
 }
 
 // Adopt adopts the named targets. `--all` adopts every orphan. A live holder's agent and a root (a
@@ -424,13 +424,13 @@ func Adopt(ctx context.Context, state *server.DaemonState, params wire.AdoptPara
 		return wire.AdoptResult{}, err
 	}
 	results := []adoptedAgent{}
-	if params.All == nil || !*params.All {
+	if !params.All.Set || !params.All.Value {
 		targets := params.Targets
 		if len(targets) == 0 {
 			return wire.AdoptResult{}, errors.New("adopt names its targets or asks for --all")
 		}
 		for _, target := range targets {
-			adopted, err := AdoptAgent(ctx, state.Liveness, db, target, orchID, types.LeaseOptions{Now: state.Clock().UnixMilli(), Steal: orchd.OfPointer(params.Steal)})
+			adopted, err := AdoptAgent(ctx, state.Liveness, db, target, orchID, types.LeaseOptions{Now: state.Clock().UnixMilli(), Steal: params.Steal})
 			if err != nil {
 				return wire.AdoptResult{}, err
 			}
@@ -489,13 +489,13 @@ func Rename(ctx context.Context, state *server.DaemonState, params wire.RenamePa
 		There: driveThere(state, func() (orchd.PeerDrive, error) {
 			return orchd.NewPeerDriveRename(orchd.PeerDriveRename{Action: orchd.PeerDriveRenameActionRename, Key: renamed.Id, Name: renamed.Name, Actor: orchd.NonEmpty(params.Actor)})
 		}, orchd.PeerDriveResult.AsRename, func(shown orchd.PeerDriveResultRename) chromeOutcome {
-			return chromeOutcome{Chrome: shown.Chrome, ChromeError: orchd.OfPointer(shown.ChromeError)}
+			return chromeOutcome{Chrome: shown.Chrome, ChromeError: shown.ChromeError}
 		}),
 	})
 	if err != nil {
 		return wire.RenameResult{}, err
 	}
-	return wire.RenameResult{Id: renamed.Id, Name: renamed.Name, Chrome: chrome.Chrome, ChromeError: chrome.ChromeError.Pointer()}, nil
+	return wire.RenameResult{Id: renamed.Id, Name: renamed.Name, Chrome: chrome.Chrome, ChromeError: chrome.ChromeError}, nil
 }
 
 // renameHere renames an agent this orchd runs, for a rename a linked host's orchd ruled on, and shows it.
@@ -602,7 +602,7 @@ func reapForPeer(ctx context.Context, liveness *processplace.Liveness, db *store
 
 // Reap reaps one agent, or every dead candidate.
 func Reap(ctx context.Context, state *server.DaemonState, params wire.ReapParams) (wire.ReapResult, error) {
-	if params.Dead != nil && *params.Dead {
+	if params.Dead.Set && params.Dead.Value {
 		actor, err := actorOrDie(params.Actor)
 		if err != nil {
 			return wire.ReapResult{}, err

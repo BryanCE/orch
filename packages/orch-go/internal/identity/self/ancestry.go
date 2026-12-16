@@ -33,7 +33,7 @@ func EnclosingAgent(ctx context.Context, s *store.Store, process orchd.HostedPro
 		if !ok {
 			continue
 		}
-		id, err := s.AgentIDByProcess(ctx, orchd.HostedProcess{Host: orchd.HostId(process.Host), Pid: int64(ancestor), StartToken: &token})
+		id, err := s.AgentIDByProcess(ctx, orchd.HostedProcess{Host: orchd.HostId(process.Host), Pid: int64(ancestor), StartToken: orchd.Some(token)})
 		if err != nil {
 			return orchd.Optional[string]{}, err
 		}

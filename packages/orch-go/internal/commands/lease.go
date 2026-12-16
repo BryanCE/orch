@@ -107,7 +107,7 @@ func CmdAdopt(ctx context.Context, services types.Services, args []string) error
 	}
 	params := wire.AdoptParams{Actor: actor}
 	if all {
-		params.All = &all
+		params.All = orchd.Some(all)
 	} else {
 		targets := append([]string{}, positional...)
 		params.Targets = targets
@@ -229,7 +229,7 @@ func CmdReap(ctx context.Context, services types.Services, args []string, prompt
 			return err
 		}
 		dead := true
-		done, err := WriteRpc(ctx, client, wire.ReapCall(wire.ReapParams{Dead: &dead, Actor: actor}), types.WriteGovernance{}, nil)
+		done, err := WriteRpc(ctx, client, wire.ReapCall(wire.ReapParams{Dead: orchd.Some(dead), Actor: actor}), types.WriteGovernance{}, nil)
 		if err != nil {
 			return err
 		}

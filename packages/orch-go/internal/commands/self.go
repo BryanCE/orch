@@ -49,7 +49,7 @@ func RegisterCaller(ctx context.Context, services types.DaemonClient) error {
 	if err != nil {
 		return err
 	}
-	if self.Id != nil {
+	if self.Id.Set {
 		return nil
 	}
 	settings, err := services.Settings.Current()
@@ -66,10 +66,10 @@ func RegisterCaller(ctx context.Context, services types.DaemonClient) error {
 
 // RegisteredId is the caller's orch id, which RegisterCaller recorded before the command ran.
 func RegisteredId(self CallerSelf) (string, error) {
-	if self.Id == nil {
+	if !self.Id.Set {
 		return "", refusal.Die("orch has no row for this caller; run orch whoami to register it.")
 	}
-	return *self.Id, nil
+	return self.Id.Value, nil
 }
 
 // callerId asks orchd for the caller's orch id.

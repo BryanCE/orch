@@ -91,7 +91,7 @@ func answerOutcome(reason, text string) (orchd.PaneOutcome, error) {
 
 // doneOutcome is a pane verb done: the pane's handle, and the group it is in after the verb.
 func doneOutcome(handle string, group orchd.Optional[string]) (orchd.PaneOutcome, error) {
-	return orchd.NewPaneOutcomeDone(orchd.PaneOutcomeDone{Kind: "done", Handle: handle, Group: group.Pointer()})
+	return orchd.NewPaneOutcomeDone(orchd.PaneOutcomeDone{Kind: "done", Handle: handle, Group: group})
 }
 
 // onPane does `act` with the role a pane verb drives, or answers why the verb does not apply. An
@@ -214,11 +214,11 @@ func movePane(ctx context.Context, state *server.DaemonState, agent types.HereAg
 	}
 	// Default: land on the destination group's biggest pane so it stays balanced; an explicit split wins.
 	split := orchd.PaneActionMoveSplitRight
-	if action.Split != nil {
-		split = *action.Split
+	if action.Split.Set {
+		split = action.Split.Value
 	}
 	var against *types.PlacedHandle
-	if action.Split == nil && group.Set {
+	if !action.Split.Set && group.Set {
 		placement, err := placementBesides(ctx, state, backend, group.Value, handle)
 		if err != nil {
 			return orchd.Optional[string]{}, err

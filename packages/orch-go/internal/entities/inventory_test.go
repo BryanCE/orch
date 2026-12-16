@@ -14,8 +14,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-func inventoryText(value string) *string { return &value }
-
 // fakeRegistered is a registered backend that holds nothing.
 type fakeRegistered struct {
 	// The roles the inventory never reads fail the test that calls them, through the embedded base.
@@ -66,10 +64,10 @@ func TestNaturalPaneOrder(t *testing.T) {
 func TestSortEntitiesOrdersPanesNaturallyThenPresenceOnly(t *testing.T) {
 	entities := []orchd.Entity{
 		{Key: "zeta", PresenceOnly: true},
-		{Key: "k10", PaneId: inventoryText("w1:p10")},
-		{Key: "k2", PaneId: inventoryText("w1:p2")},
+		{Key: "k10", PaneId: orchd.Some("w1:p10")},
+		{Key: "k2", PaneId: orchd.Some("w1:p2")},
 		{Key: "alpha", PresenceOnly: true},
-		{Key: "b1", PaneId: inventoryText("b:p1")},
+		{Key: "b1", PaneId: orchd.Some("b:p1")},
 		{Key: "nopane"},
 	}
 	var keys []string
@@ -132,8 +130,8 @@ func TestHandleString(t *testing.T) {
 
 func inventoryView(id, name string, plexer, handle *string) orchd.AgentView {
 	view := orchd.AgentView{Id: id, Name: name, HarnessId: "claude"}
-	view.Environment.Plexer = plexer
-	view.Environment.Handle = handle
+	view.Environment.Plexer = orchd.OfPointer(plexer)
+	view.Environment.Handle = orchd.OfPointer(handle)
 	view.Environment.Host = orchd.HostIdentity{Id: "h1", Name: "box"}
 	return view
 }
@@ -152,10 +150,10 @@ func TestEntitiesFromStoreListsAgentsNobodyElseSurfaced(t *testing.T) {
 	if len(found) != 1 || found[0].Key != "a1" || !found[0].Managed || !found[0].PresenceOnly {
 		t.Fatalf("found = %+v", found)
 	}
-	if found[0].PaneId != nil {
+	if found[0].PaneId.Set {
 		t.Fatal("a handle the plexer did not list stayed")
 	}
-	if found[0].Host.Id != "h1" || found[0].Name == nil || *found[0].Name != "first" {
+	if found[0].Host.Id != "h1" || !found[0].Name.Set || found[0].Name.Value != "first" {
 		t.Fatalf("host or name wrong: %+v", found[0])
 	}
 }
@@ -163,8 +161,8 @@ func TestEntitiesFromStoreListsAgentsNobodyElseSurfaced(t *testing.T) {
 func TestPresenceOnlyEntityOfAKnownAgent(t *testing.T) {
 	plexer, handle := "tmux", "%5"
 	view := inventoryView("a1", "first", &plexer, &handle)
-	view.Environment.Space = inventoryText("alpha")
-	entry := orchd.PresenceEntry{Key: "a1", Liveness: "alive", Status: &orchd.AgentStatusRow{AgentId: "a1", State: "working", SessionPath: inventoryText("/s")}}
+	view.Environment.Space = orchd.Some("alpha")
+	entry := orchd.PresenceEntry{Key: "a1", Liveness: "alive", Status: &orchd.AgentStatusRow{AgentId: "a1", State: "working", SessionPath: orchd.Some("/s")}}
 	f := fleet{views: map[string]orchd.AgentView{"a1": view}, census: CensusSnapshot{"tmux": {"%5": {}}}}
 	entity, err := presenceOnlyEntity(entry, f)
 	if err != nil {
@@ -173,10 +171,10 @@ func TestPresenceOnlyEntityOfAKnownAgent(t *testing.T) {
 	if !entity.PresenceOnly || !entity.Managed || entity.Ended || entity.Key != "a1" {
 		t.Fatalf("entity = %+v", entity)
 	}
-	if entity.Agent == nil || *entity.Agent != "claude" || entity.SessionPath == nil || *entity.SessionPath != "/s" {
+	if !entity.Agent.Set || entity.Agent.Value != "claude" || !entity.SessionPath.Set || entity.SessionPath.Value != "/s" {
 		t.Fatalf("agent or session path wrong: %+v", entity)
 	}
-	if entity.PaneId == nil || *entity.PaneId != "%5" || entity.Space == nil || *entity.Space != "alpha" {
+	if !entity.PaneId.Set || entity.PaneId.Value != "%5" || !entity.Space.Set || entity.Space.Value != "alpha" {
 		t.Fatalf("pane or space wrong: %+v", entity)
 	}
 }
@@ -201,10 +199,10 @@ func TestEntityFromBackendTargetJoinsThePaneToItsAgent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if entity.Key != "a1" || entity.PaneId == nil || *entity.PaneId != "%5" || !entity.Managed || !entity.Focused {
+	if entity.Key != "a1" || !entity.PaneId.Set || entity.PaneId.Value != "%5" || !entity.Managed || !entity.Focused {
 		t.Fatalf("entity = %+v", entity)
 	}
-	if entity.Backend == nil || *entity.Backend != "tmux" || entity.BackendStatus == nil || *entity.BackendStatus != "idle" {
+	if !entity.Backend.Set || entity.Backend.Value != "tmux" || !entity.BackendStatus.Set || entity.BackendStatus.Value != "idle" {
 		t.Fatalf("backend fields wrong: %+v", entity)
 	}
 	if _, marked := used["a1"]; !marked {

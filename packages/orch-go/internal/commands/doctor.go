@@ -51,7 +51,7 @@ func runInteractiveDoctor(ctx context.Context, initial []orchd.CheckFinding, ser
 	fixable := []setup.FixableFinding{}
 	for _, r := range results {
 		if r.Fix != nil {
-			fixable = append(fixable, setup.FixableFinding{ID: r.Id, Label: r.Label, Description: r.Fix.Description, Destructive: r.Fix.Destructive != nil && *r.Fix.Destructive})
+			fixable = append(fixable, setup.FixableFinding{ID: r.Id, Label: r.Label, Description: r.Fix.Description, Destructive: r.Fix.Destructive.Set && r.Fix.Destructive.Value})
 		}
 	}
 	selected, err := setup.PickFixes(setup.DefaultPrompter, fixable)
@@ -69,7 +69,7 @@ func runInteractiveDoctor(ctx context.Context, initial []orchd.CheckFinding, ser
 		}
 		toApply := []string{}
 		for _, r := range results {
-			if r.Fix != nil && (r.Fix.Destructive == nil || !*r.Fix.Destructive) && chosen[r.Id] {
+			if r.Fix != nil && (!r.Fix.Destructive.Set || !r.Fix.Destructive.Value) && chosen[r.Id] {
 				toApply = append(toApply, r.Id)
 			}
 		}

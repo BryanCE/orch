@@ -11,8 +11,8 @@ func TestTokensOf(t *testing.T) {
 		t.Fatalf("tokensOf(empty) = %#v, want nil", got)
 	}
 	input, output := 3.0, 5.0
-	got := tokensOf(orchd.AgentStatusRow{TokensIn: &input, TokensOut: &output})
-	if got == nil || got.Input == nil || *got.Input != input || got.Output == nil || *got.Output != output || got.CacheRead != nil || got.CacheWrite != nil {
+	got := tokensOf(orchd.AgentStatusRow{TokensIn: orchd.Some(input), TokensOut: orchd.Some(output)})
+	if got == nil || !got.Input.Set || got.Input.Value != input || !got.Output.Set || got.Output.Value != output || got.CacheRead.Set || got.CacheWrite.Set {
 		t.Fatalf("tokensOf(partial) = %#v", got)
 	}
 }

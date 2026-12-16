@@ -66,7 +66,7 @@ func (cache *capacityCache) HeldCapacity(ctx context.Context, settings *types.Or
 		}{
 			MaxAgentsPerPack:  float64(settings.Fleet.MaxAgentsPerPack),
 			MaxAgentsPerSpace: int64MapToFloat(settings.Fleet.MaxAgentsPerSpace),
-			MaxAgentsTotal:    floatOf(orchd.OfPointer(settings.Fleet.MaxAgentsTotal)),
+			MaxAgentsTotal:    floatOf(settings.Fleet.MaxAgentsTotal),
 		},
 		Spaces: settings.Spaces,
 	}, host)

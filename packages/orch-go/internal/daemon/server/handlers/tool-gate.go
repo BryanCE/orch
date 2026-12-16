@@ -152,10 +152,10 @@ func GateToolCall(ctx context.Context, state *server.DaemonState, settings types
 	if reason != nil {
 		return refusalRuling(*reason)
 	}
-	if request.Command == nil || len(policy.MatchedPatterns(*request.Command, policy.GatedPatterns(settings))) == 0 {
+	if !request.Command.Set || len(policy.MatchedPatterns(request.Command.Value, policy.GatedPatterns(settings))) == 0 {
 		return runRuling(orchd.ToolGateResultRunRulingRun)
 	}
-	call := shellCall{command: *request.Command, request: request}
+	call := shellCall{command: request.Command.Value, request: request}
 	denied, err := deniedRuling(ctx, db, settings, call)
 	if err != nil {
 		return wire.ToolGateResult{}, err

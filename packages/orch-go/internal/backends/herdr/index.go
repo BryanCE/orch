@@ -153,11 +153,11 @@ func groupFromTab(tab herdrTab) orchd.BackendGroup {
 	return orchd.BackendGroup{
 		Id:             tab.TabID,
 		Label:          tab.Label,
-		Workspace:      tab.WorkspaceID.Pointer(),
+		Workspace:      tab.WorkspaceID,
 		Focused:        tab.Focused.Set && tab.Focused.Value,
-		Number:         tab.Number.Pointer(),
-		PlacementCount: tab.PaneCount.Pointer(),
-		Status:         tab.AgentStatus.Pointer(),
+		Number:         tab.Number,
+		PlacementCount: tab.PaneCount,
+		Status:         tab.AgentStatus,
 	}
 }
 

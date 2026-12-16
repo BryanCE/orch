@@ -190,7 +190,7 @@ func ResolveHarnessModels(ctx context.Context, p setup.Prompter, current *types.
 			value, kept := current.Defaults.Models[id]
 			recorded = orchd.Maybe(value, kept)
 		}
-		chosen, ok, err := resolveDefaultModel(p, defaultModelRequest{flag: targeted, harnessID: id, suggested: orchd.OfPointer(offer.Suggested), offered: offer.Models, interactive: interactive, recorded: recorded})
+		chosen, ok, err := resolveDefaultModel(p, defaultModelRequest{flag: targeted, harnessID: id, suggested: offer.Suggested, offered: offer.Models, interactive: interactive, recorded: recorded})
 		if err != nil {
 			return nil, err
 		}
@@ -352,7 +352,7 @@ func Announced(offers HarnessOffers, p setup.Prompter) HarnessOffers {
 			if len(offer.Models) > 0 {
 				p.LogStep(fmt.Sprintf("%s lists %d models", offer.Id, len(offer.Models)))
 			} else {
-				p.LogWarning(emptyCatalogueHint(string(offer.Id), orchd.OfPointer(offer.SignIn)))
+				p.LogWarning(emptyCatalogueHint(string(offer.Id), offer.SignIn))
 			}
 		}
 		return listed, nil
@@ -622,5 +622,5 @@ func ResolveSetupComposition(ctx context.Context, p setup.Prompter, current *typ
 // CompositionUnrecorded is true while setup has never recorded a harness selection. The caller passes the
 // current settings, nil for an absent file, because an absent file means "run the wizard", not an error.
 func CompositionUnrecorded(current *types.OrchSettings) bool {
-	return current == nil || current.Defaults.Adapter == nil || *current.Defaults.Adapter == ""
+	return current == nil || !current.Defaults.Adapter.Set || current.Defaults.Adapter.Value == ""
 }

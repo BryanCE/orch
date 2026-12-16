@@ -152,7 +152,7 @@ func SpawnHeadless(ctx context.Context, state *server.DaemonState, params wire.S
 		Workers:         &prepared.Workers,
 		Extension:       orchd.Some(prepared.Extension),
 		Worker:          orchd.Some(prepared.Worker),
-		Lane:            spawnLane(orchd.OfPointer(params.Lane)),
+		Lane:            spawnLane(params.Lane),
 	}
 	if peer.Set {
 		if err := admission.AssertHostAdmits(ctx, state.Store.Get(), state.Presence, settings, 1); err != nil {
@@ -162,16 +162,16 @@ func SpawnHeadless(ctx context.Context, state *server.DaemonState, params wire.S
 	// A form that needs a process orchd holds runs in a held launch; a headless form runs detached.
 	if types.FormStdio(form) != types.StdioKindNone {
 		if !peer.Set {
-			opts.Spawner = orchd.OfPointer(params.Spawner)
+			opts.Spawner = params.Spawner
 		} else {
-			opts.Origin = &types.AgentOrigin{AskedBy: peer.Value, Spawner: orchd.OfPointer(params.Spawner)}
+			opts.Origin = &types.AgentOrigin{AskedBy: peer.Value, Spawner: params.Spawner}
 		}
 		return spawnHeldLaunch(ctx, state, adapter, opts, prompt)
 	}
 	if !prompt.Set {
 		return wire.SpawnHeadlessResult{}, fmt.Errorf("cannot spawn %s: a headless agent needs its prompt at launch", key)
 	}
-	opts.Spawner = orchd.OfPointer(params.Spawner)
+	opts.Spawner = params.Spawner
 	return spawnDetached(ctx, state, adapter, key, opts, prompt.Value)
 }
 
@@ -189,8 +189,8 @@ func spawnForm(backends *registry.Registry, params wire.SpawnHeadlessParams, set
 			return "", err
 		}
 		requested := orchd.Optional[types.FormId]{}
-		if params.Form != nil {
-			requested = orchd.Some(types.FormId(*params.Form))
+		if params.Form.Set {
+			requested = orchd.Some(types.FormId(params.Form.Value))
 		}
 		selected, err := spawn.SelectSpawnForm(requested, settings.Defaults.Forms, adapter, held, held)
 		if err != nil {
@@ -198,24 +198,24 @@ func spawnForm(backends *registry.Registry, params wire.SpawnHeadlessParams, set
 		}
 		return selected.Form, nil
 	}
-	if params.Form == nil {
+	if !params.Form.Set {
 		return "", fmt.Errorf("cannot spawn %s: no form resolved by the local plan", params.Key)
 	}
-	return types.FormId(*params.Form), nil
+	return types.FormId(params.Form.Value), nil
 }
 
 // firstPrompt is the first prompt, its header composed here, where the agent runs, with its
 // project's rules.
 func firstPrompt(ctx context.Context, state *server.DaemonState, params wire.SpawnHeadlessParams, extension types.ExtensionRole) (orchd.Optional[string], error) {
-	if params.Prompt == nil || params.Worker == nil {
-		return orchd.OfPointer(params.Prompt), nil
+	if !params.Prompt.Set || params.Worker == nil {
+		return params.Prompt, nil
 	}
 	project, err := state.Services.SettingsFor(orchd.Some(params.Project))
 	if err != nil {
 		return orchd.Optional[string]{}, err
 	}
 	header := types.WorkerHeaderContext{ReadOnly: params.ReadOnly}
-	text, err := server.WorkerText(os.Getenv, ctx, state, params.Key, project, *params.Prompt, *params.Worker, header, &extension)
+	text, err := server.WorkerText(os.Getenv, ctx, state, params.Key, project, params.Prompt.Value, *params.Worker, header, &extension)
 	if err != nil {
 		return orchd.Optional[string]{}, err
 	}
@@ -244,7 +244,7 @@ func spawnDetached(ctx context.Context, state *server.DaemonState, adapter types
 	if err != nil {
 		return wire.SpawnHeadlessResult{}, err
 	}
-	process, err := processidentity.HostedHere(running.Pid, running.StartToken)
+	process, err := processidentity.HostedHere(running.Pid, running.StartToken.Pointer())
 	if err != nil {
 		return wire.SpawnHeadlessResult{}, err
 	}
@@ -323,7 +323,7 @@ func spawnOnHost(ctx context.Context, state *server.DaemonState, hostName string
 	thinking := types.ThinkingLevel(params.Thinking)
 	_, err = registration.RegisterHostedAgent(ctx, state.Store.Get(), types.HostedSpawnRegistration{
 		Form: types.FormId(launched.Form), Key: params.Key, HarnessID: params.Adapter, Cwd: params.Cwd, Project: params.Cwd,
-		Name: params.Name, Model: params.Model, Thinking: orchd.Some(thinking), Spawner: orchd.OfPointer(params.Spawner), Host: greeting.Host,
+		Name: params.Name, Model: params.Model, Thinking: orchd.Some(thinking), Spawner: params.Spawner, Host: greeting.Host,
 		Now: orchd.Some(types.Millis(state.Clock())),
 	})
 	if err != nil {
@@ -333,7 +333,7 @@ func spawnOnHost(ctx context.Context, state *server.DaemonState, hostName string
 	return launched, nil
 }
 
-func governLifecycle(ctx context.Context, state *server.DaemonState, target string, caller *orchd.Caller, actor, actorSpace string, operator, steal, crossSpace *bool) error {
+func governLifecycle(ctx context.Context, state *server.DaemonState, target string, caller *orchd.Caller, actor, actorSpace string, operator, steal, crossSpace orchd.Optional[bool]) error {
 	return GovernWrite(ctx, state, target, writeGovernance(caller, actor, actorSpace, operator, steal, crossSpace), state.Services.Logger)
 }
 
@@ -408,7 +408,7 @@ func closeAgent(ctx context.Context, state *server.DaemonState, params wire.Agen
 		name = view.Name
 	}
 	state.Hosts.EndScreen(key, fmt.Sprintf("%s was closed", name))
-	if view == nil || view.EndedAt != nil {
+	if view == nil || view.EndedAt.Set {
 		return nil
 	}
 	// The status row is the boundary: a state it does not carry, or one orch
@@ -439,11 +439,9 @@ func closeAgent(ctx context.Context, state *server.DaemonState, params wire.Agen
 	notification, err := orchd.NewNotifyEventClosed(orchd.NotifyEventClosed{
 		Key:      key,
 		Host:     view.Environment.Host,
-		Space:    orchd.OfPointer(view.Environment.Space).Value,
-		Agent:    &agent,
+		Space:    view.Environment.Space.Value,
+		Agent:    orchd.Some(agent),
 		Name:     orchd.PatchSet(view.Name),
-		Tab:      nil,
-		Model:    nil,
 		OldState: oldState,
 		NewState: orchd.NotifyEventClosedNewStateClosed,
 		Ts:       state.Clock().UTC().Format("2006-01-02T15:04:05.000Z"),
@@ -685,7 +683,7 @@ func AwaitAnswer(ctx context.Context, db *store.Store, params wire.AwaitAnswerPa
 				break
 			}
 		}
-		last, err = orchd.NewAwaitAnswerResultAnswered(orchd.AwaitAnswerResultAnswered{State: orchd.Answered, Answer: row.Answer.Value, OptionId: optionID})
+		last, err = orchd.NewAwaitAnswerResultAnswered(orchd.AwaitAnswerResultAnswered{State: orchd.Answered, Answer: row.Answer.Value, OptionId: orchd.OfPointer(optionID)})
 		return true, err
 	})
 	if err != nil {
@@ -740,7 +738,7 @@ func questionView(ctx context.Context, db *store.Store, row store.PendingQuestio
 		QuestionId: row.ID,
 		AgentId:    row.AgentID,
 		Key:        row.AgentID,
-		Name:       name,
+		Name:       orchd.OfPointer(name),
 		Host:       host,
 		Space:      orchd.OfPointer(space),
 		Question:   row.Question,

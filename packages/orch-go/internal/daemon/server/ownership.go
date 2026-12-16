@@ -88,7 +88,7 @@ func recordedLive(deps ownershipDeps, pid int64, token *string) bool {
 	if pid <= 0 {
 		return false
 	}
-	observed := types.LocalProcess{ProcessInstance: orchd.ProcessInstance{Pid: pid, StartToken: token}}
+	observed := types.LocalProcess{ProcessInstance: orchd.ProcessInstance{Pid: pid, StartToken: orchd.OfPointer(token)}}
 	if deps.ProcessLive != nil {
 		return deps.ProcessLive(observed)
 	}

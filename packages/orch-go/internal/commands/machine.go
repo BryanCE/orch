@@ -36,7 +36,7 @@ func SetupProbes(services types.DaemonClient, host orchd.Optional[string]) compo
 	return composition.SetupProbes{
 		Offers: func(ctx context.Context, harnesses []types.AdapterId) ([]composition.HarnessOffer, error) {
 			timeout := adapterCommandMs(services)
-			answer, err := AskDaemon(ctx, services, wire.HarnessCataloguesCall(wire.HarnessCataloguesParams{Harnesses: append([]types.AdapterId{}, harnesses...), Host: host.Pointer()}), &timeout)
+			answer, err := AskDaemon(ctx, services, wire.HarnessCataloguesCall(wire.HarnessCataloguesParams{Harnesses: append([]types.AdapterId{}, harnesses...), Host: host}), &timeout)
 			if err != nil {
 				return nil, err
 			}

@@ -42,7 +42,7 @@ func listSpaces(ctx context.Context, services types.DaemonClient, asJSON bool) e
 	}
 	spaces := make([]orchd.SpaceListRow, len(listed.Spaces))
 	for i, space := range listed.Spaces {
-		spaces[i] = orchd.SpaceListRow{Id: space.Id, Name: space.Name, Home: space.Home != nil}
+		spaces[i] = orchd.SpaceListRow{Id: space.Id, Name: space.Name, Home: space.Home.Set}
 	}
 	if asJSON {
 		output := orchd.SpaceListOutput{Spaces: spaces}

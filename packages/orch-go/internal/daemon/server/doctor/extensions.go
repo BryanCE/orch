@@ -57,11 +57,11 @@ func CheckExtensionStaleness(ctx context.Context, orchDir types.OrchDir, book *p
 	stale := make([]string, 0)
 	liveWithHash := 0
 	for _, entry := range entries {
-		if entry.Liveness != orchd.LivenessAlive || entry.Status == nil || entry.Status.ExtensionHash == nil {
+		if entry.Liveness != orchd.LivenessAlive || entry.Status == nil || !entry.Status.ExtensionHash.Set {
 			continue
 		}
 		liveWithHash++
-		if _, ok := diskHashes[*entry.Status.ExtensionHash]; !ok {
+		if _, ok := diskHashes[entry.Status.ExtensionHash.Value]; !ok {
 			stale = append(stale, entry.Key)
 		}
 	}

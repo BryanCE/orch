@@ -56,7 +56,7 @@ func runnerOf(ctx context.Context, db *store.Store, entry orchd.PresenceEntry) (
 	if err != nil {
 		return nil, err
 	}
-	if view == nil || view.EndedAt != nil {
+	if view == nil || view.EndedAt.Set {
 		return nil, nil
 	}
 	return &idleRunner{entry: entry, agentID: entry.Key}, nil
@@ -106,7 +106,7 @@ func stampOf(entry orchd.PresenceEntry) *StatusStamp {
 		return nil
 	}
 	updatedAt := entry.Status.UpdatedAt
-	return &StatusStamp{DispatchId: orchd.OfPointer(entry.Status.DispatchId), UpdatedAt: orchd.Some(updatedAt)}
+	return &StatusStamp{DispatchId: entry.Status.DispatchId, UpdatedAt: orchd.Some(updatedAt)}
 }
 
 // StatusSpeaksForTask is true when the agent's reported status speaks for THIS task's dispatch:
@@ -134,8 +134,8 @@ func buildTaskHeader(ctx context.Context, state *DaemonState, view *orchd.AgentV
 	// still writing live presence can receive the reply the clause instructs, and
 	// a presence key is that spawner's minted id.
 	spawnerRepliable := false
-	if view != nil && view.SpawnedBy != nil {
-		live, err := state.Liveness.AgentIsLive(ctx, types.AgentId(*view.SpawnedBy), nil)
+	if view != nil && view.SpawnedBy.Set {
+		live, err := state.Liveness.AgentIsLive(ctx, types.AgentId(view.SpawnedBy.Value), nil)
 		if err != nil {
 			return "", err
 		}
@@ -169,14 +169,14 @@ func buildTaskHeader(ctx context.Context, state *DaemonState, view *orchd.AgentV
 		}
 	}
 	headerContext := types.WorkerHeaderContext{
-		WorkerCallerContext: orchd.WorkerCallerContext{SpawnerRepliable: &spawnerRepliable},
+		WorkerCallerContext: orchd.WorkerCallerContext{SpawnerRepliable: orchd.Some(spawnerRepliable)},
 		WorkerRules:         rules,
 	}
 	if view != nil {
 		cwd := view.Environment.Cwd
 		headerContext.Cwd = cwd
-		if view.Environment.Branch != nil {
-			headerContext.WorktreeBranch = *view.Environment.Branch
+		if view.Environment.Branch.Set {
+			headerContext.WorktreeBranch = view.Environment.Branch.Value
 		}
 	}
 	if runnerID != nil {
@@ -298,8 +298,8 @@ func taskEvent(ctx context.Context, db *store.Store, entry orchd.PresenceEntry, 
 	}
 	var space string
 	spaceLabel := "space"
-	if task.ScopeSpaceId != nil {
-		space = *task.ScopeSpaceId
+	if task.ScopeSpaceId.Set {
+		space = task.ScopeSpaceId.Value
 		spaceLabel = space
 	}
 	var name *string
@@ -329,8 +329,8 @@ func taskEvent(ctx context.Context, db *store.Store, entry orchd.PresenceEntry, 
 	}
 	// Cq4: the lifecycle/result event belongs to the enqueuer, not the runner.
 	return orchd.NewNotifyEventTask(orchd.NotifyEventTask{
-		Key: task.EnqueuedBy, Host: *host, Space: space, Agent: &agent, Name: orchd.PatchSetOrReset(name),
-		Tab: nil, Model: nil, OldState: oldState, NewState: newState, Task: task.Text,
+		Key: task.EnqueuedBy, Host: *host, Space: space, Agent: orchd.Some(agent), Name: orchd.PatchSetOrReset(name),
+		OldState: oldState, NewState: newState, Task: task.Text,
 		Ts: taskTimestamp(task.UpdatedAt), LastError: lastErrorText,
 	})
 }
@@ -366,7 +366,7 @@ func settleClaimedTasks(ctx context.Context, state *DaemonState, install types.G
 				return err
 			}
 			if held {
-				if err := emitTaskEvent(ctx, db, runner.entry, settled, task.State, attempt.Error, emit); err != nil {
+				if err := emitTaskEvent(ctx, db, runner.entry, settled, task.State, attempt.Error.Pointer(), emit); err != nil {
 					return err
 				}
 			}
@@ -379,8 +379,8 @@ func settleClaimedTasks(ctx context.Context, state *DaemonState, install types.G
 		}
 		if status != nil && orchd.AgentState(status.State) == orchd.AgentStateDone {
 			var result json.RawMessage
-			if agent.Result != nil {
-				encoded, err := json.Marshal(*agent.Result)
+			if agent.Result.Set {
+				encoded, err := json.Marshal(agent.Result.Value)
 				if err != nil {
 					return err
 				}
@@ -398,8 +398,8 @@ func settleClaimedTasks(ctx context.Context, state *DaemonState, install types.G
 		}
 		if status != nil && orchd.AgentState(status.State) == orchd.AgentStateError {
 			failure := "agent reported error"
-			if status.LastError != nil {
-				failure = *status.LastError
+			if status.LastError.Set {
+				failure = status.LastError.Value
 			}
 			if err := settleError(ctx, state, install, task, failure, agent, emit, logger); err != nil {
 				return err
@@ -573,7 +573,7 @@ func RunWorkLoop(ctx context.Context, state *DaemonState, options types.WorkOpti
 			return err
 		}
 		nowMs := state.Clock().UnixMilli()
-		if interval := install.Retention.SweepIntervalMS; interval != nil && (!swept || nowMs-lastSweepAt >= *interval) {
+		if interval := install.Retention.SweepIntervalMS.Pointer(); interval != nil && (!swept || nowMs-lastSweepAt >= *interval) {
 			lastSweepAt = nowMs
 			swept = true
 			counts := SweepExpiredRows(ctx, orchDir, db, state.Presence, state.Backends, SweepSettings{Retention: install.Retention}, time.UnixMilli(nowMs), options.Logger)

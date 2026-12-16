@@ -141,27 +141,27 @@ func AdmitModelFor(ctx context.Context, state *server.DaemonState, packageRoot s
 	db := state.Store.Get()
 	var current types.OrchSettings
 	var err error
-	if params.Agent == nil {
+	if !params.Agent.Set {
 		current, err = state.Services.GlobalSettings()
 	} else {
-		current, err = server.AgentSettings(ctx, state, *params.Agent)
+		current, err = server.AgentSettings(ctx, state, params.Agent.Value)
 	}
 	if err != nil {
 		return wire.AdmitModelResult{}, err
 	}
 	var model string
-	if params.Agent == nil {
+	if !params.Agent.Set {
 		model, err = AdmitLaunchModel(current, params.Harness, models, params.Model, packageRoot, state.Presence)
 	} else {
-		model, err = admitAgentModel(current, params.Harness, models, params.Model, *params.Agent, packageRoot, state.Presence)
+		model, err = admitAgentModel(current, params.Harness, models, params.Model, params.Agent.Value, packageRoot, state.Presence)
 	}
 	if err != nil {
 		return wire.AdmitModelResult{}, err
 	}
 	// A running agent driven through a link orchd holds takes a new model when its link does.
 	linked := false
-	if params.Agent != nil {
-		linked, err = links.LinkTakes(ctx, db, state.Presence, *params.Agent, "model")
+	if params.Agent.Set {
+		linked, err = links.LinkTakes(ctx, db, state.Presence, params.Agent.Value, "model")
 		if err != nil {
 			return wire.AdmitModelResult{}, err
 		}
@@ -170,7 +170,7 @@ func AdmitModelFor(ctx context.Context, state *server.DaemonState, packageRoot s
 	if err != nil {
 		return wire.AdmitModelResult{}, err
 	}
-	extension, err := pinnedExtension(ctx, state, current, adapter, params.Agent)
+	extension, err := pinnedExtension(ctx, state, current, adapter, params.Agent.Pointer())
 	if err != nil {
 		return wire.AdmitModelResult{}, err
 	}

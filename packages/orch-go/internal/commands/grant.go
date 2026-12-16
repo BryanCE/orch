@@ -73,10 +73,10 @@ func GrantTerminalOn(stdin *os.File) grantTerminal {
 // shownRequest returns a request as the human reads it, with the linked host it waits on when it is not this one.
 func shownRequest(request listedRequest) string {
 	text := policy.RenderGrantRequest(orchd.GrantRequest{Id: request.Id, Kind: request.Kind, Params: request.Params, RequestedAt: request.RequestedAt, RequestedBy: request.RequestedBy})
-	if request.Host == nil {
+	if !request.Host.Set {
 		return text
 	}
-	return fmt.Sprintf("%s\n    %-10s %s", text, "on host", *request.Host)
+	return fmt.Sprintf("%s\n    %-10s %s", text, "on host", request.Host.Value)
 }
 
 func listRequests(requests []listedRequest) {
@@ -93,7 +93,7 @@ func approve(ctx context.Context, client types.DaemonClient, request listedReque
 		if err != nil {
 			return nil, err
 		}
-		return answer.ExpiresAt, nil
+		return answer.ExpiresAt.Pointer(), nil
 	}
 	expiresAt, err := signGrant(ctx, client, request.Id, run.Exec)
 	if err != nil {
@@ -127,7 +127,7 @@ func reviewRequest(ctx context.Context, client types.DaemonClient, terminal gran
 }
 
 func askGrantTest(ctx context.Context, client types.DaemonClient, test *string) (wire.GrantTestResult, error) {
-	return WriteRpc(ctx, client, wire.GrantTestCall(wire.GrantTestParams{Test: test}), types.WriteGovernance{}, nil)
+	return WriteRpc(ctx, client, wire.GrantTestCall(wire.GrantTestParams{Test: orchd.OfPointer(test)}), types.WriteGovernance{}, nil)
 }
 
 // testSignature signs a request that approves nothing, then has orchd use it once as it uses a real grant.

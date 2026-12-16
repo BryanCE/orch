@@ -32,8 +32,8 @@ type LocalSpawnAgentPlan struct {
 // SelectBackend returns the plexer a launch names, else the configured one, else the first that can take an agent.
 func SelectBackend(backends *registry.Registry, explicit string, settings types.OrchSettings) (types.Backend[types.BackendHandle], error) {
 	var configured orchd.Optional[string]
-	if settings.Defaults.Backend != nil {
-		configured = orchd.Some(string(*settings.Defaults.Backend))
+	if settings.Defaults.Backend.Set {
+		configured = orchd.Some(string(settings.Defaults.Backend.Value))
 	}
 	backend, err := backends.ResolveBackend(context.Background(), registry.ResolveBackendOptions{Explicit: explicit, Configured: configured})
 	if err != nil {
@@ -112,7 +112,7 @@ func PlexerRequest(backends *registry.Registry, params wire.SpawnParams, setting
 			return plexerRequested{}, err
 		}
 	}
-	return plexerRequested{Backend: backend, BackendChosen: params.Plexer.Set || settings.Defaults.Backend != nil}, nil
+	return plexerRequested{Backend: backend, BackendChosen: params.Plexer.Set || settings.Defaults.Backend.Set}, nil
 }
 
 // LocalAgentPlan returns the local plan of one agent. Its form was resolved here, so a far agent's

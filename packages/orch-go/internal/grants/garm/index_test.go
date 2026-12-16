@@ -134,7 +134,7 @@ func TestRequestBuildsItsCall(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Id != "r1" || got.Kind != orchd.CommandRun || got.Params["cmd"] != "ls" || got.RequestedBy == nil || *got.RequestedBy != "agent-1" || got.RequestedAt != 5 {
+	if got.Id != "r1" || got.Kind != orchd.CommandRun || got.Params["cmd"] != "ls" || !got.RequestedBy.Set || got.RequestedBy.Value != "agent-1" || got.RequestedAt != 5 {
 		t.Fatalf("request = %#v", got)
 	}
 	assertCalls(t, recorder, garmCall(`{"action":{"kind":"command.run","params":{"cmd":"ls"}},"by":"agent-1","op":"request","reuse":true}`))

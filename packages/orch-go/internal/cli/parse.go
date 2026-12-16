@@ -108,7 +108,7 @@ func readFlags(spec orchd.CommandSpec, path []string, declared []orchd.FlagSpec,
 				return ParsedFlags{}, nil, nil, err
 			}
 			index += consumed
-		} else if spec.OpenFlags != nil && bool(*spec.OpenFlags) {
+		} else if spec.OpenFlags.Set && bool(spec.OpenFlags.Value) {
 			index += addUndeclared(undeclared, word, argv, index)
 		} else {
 			return ParsedFlags{}, nil, nil, UsageErrorFor(spec, path, "unknown flag "+word.name)

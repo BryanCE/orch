@@ -23,7 +23,7 @@ func listingOf(ctx context.Context, db *store.Store, space orchd.SpaceRow, plexe
 	if err != nil {
 		return orchd.SpaceListing{}, err
 	}
-	return orchd.SpaceListing{Id: space.Id, Name: space.Name, Home: home}, nil
+	return orchd.SpaceListing{Id: space.Id, Name: space.Name, Home: orchd.OfPointer(home)}, nil
 }
 
 // SpaceListing is one space, with the home the given plexer holds for it.
@@ -59,10 +59,10 @@ type spaceHomeRole = types.SpaceHomeRole[types.BackendHandle]
 // drivableHome is the home a recorded coordinate names, when this plexer composes the role that
 // opened it.
 func drivableHome(home spaceHomeRole, space orchd.SpaceListing) (spaceHomeRole, string, bool) {
-	if home == nil || space.Home == nil {
+	if home == nil || !space.Home.Set {
 		return nil, "", false
 	}
-	return home, *space.Home, true
+	return home, space.Home.Value, true
 }
 
 // SpaceListings lists every space with the home the caller's plexer holds for it.

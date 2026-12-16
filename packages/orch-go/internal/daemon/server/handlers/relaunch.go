@@ -67,7 +67,7 @@ func outcomeOf(ctx context.Context, state *server.DaemonState, agent types.HereA
 	if err != nil {
 		return nil, err
 	}
-	fields.Form = nil
+	fields.Form = orchd.Optional[orchd.FormId]{}
 	if view != nil {
 		fields.Form = view.Form
 	}
@@ -113,7 +113,7 @@ func verbAndAwaitBridge(ctx context.Context, state *server.DaemonState, agent ty
 	}()
 	if applied != nil {
 		reason := applied.Error()
-		return outcomeOf(ctx, state, agent, orchd.LifecycleOutcome{Ok: false, Reason: &reason, Command: command})
+		return outcomeOf(ctx, state, agent, orchd.LifecycleOutcome{Ok: false, Reason: orchd.Some(reason), Command: orchd.OfPointer(command)})
 	}
 	return awaitBridgeOutcome(ctx, state, agent, wasUpdatedAt, command, nil, func(seconds int64) string {
 		return fmt.Sprintf("bridge status did not refresh within %ds after %s", seconds, verb)
@@ -133,10 +133,10 @@ func awaitBridgeOutcome(ctx context.Context, state *server.DaemonState, agent ty
 		return nil, err
 	}
 	if ready {
-		return outcomeOf(ctx, state, agent, orchd.LifecycleOutcome{Ok: true, Command: command, Relaunched: relaunch, Bridge: true})
+		return outcomeOf(ctx, state, agent, orchd.LifecycleOutcome{Ok: true, Command: orchd.OfPointer(command), Relaunched: relaunch, Bridge: true})
 	}
 	reason := timedOut(seconds)
-	return outcomeOf(ctx, state, agent, orchd.LifecycleOutcome{Ok: false, Reason: &reason, Command: command, Relaunched: relaunch})
+	return outcomeOf(ctx, state, agent, orchd.LifecycleOutcome{Ok: false, Reason: orchd.Some(reason), Command: orchd.OfPointer(command), Relaunched: relaunch})
 }
 
 // recordedAdapter is the recorded harness of an agent this orchd runs.
@@ -323,13 +323,13 @@ func planPlacedRelaunch(ctx context.Context, state *server.DaemonState, agent ty
 }
 
 func restartOptsForPlan(ctx context.Context, state *server.DaemonState, agent types.HereAgent, planned plannedRelaunch) (types.BackendSpawnOpts, error) {
-	if planned.view.Form == nil {
+	if !planned.view.Form.Set {
 		return types.BackendSpawnOpts{}, fmt.Errorf("%s records no form to relaunch in", planned.view.Name)
 	}
 	if err := preTrust(ctx, state, agent, planned.adapter); err != nil {
 		return types.BackendSpawnOpts{}, err
 	}
-	return launch.RestartOpts(ctx, state, agent, planned.view, planned.launch, relaunchTuning(planned.relaunch), *planned.view.Form)
+	return launch.RestartOpts(ctx, state, agent, planned.view, planned.launch, relaunchTuning(planned.relaunch), planned.view.Form.Value)
 }
 
 // relaunchInPlace restarts an agent whose place is its harness's own program: the environment
@@ -352,7 +352,7 @@ func relaunchInPlace(ctx context.Context, state *server.DaemonState, agent types
 	}
 	if err := server.RelaunchPlace(ctx, state, agent, server.RelaunchTarget{Role: role, Handle: handle}, planned.argv, opts); err != nil {
 		reason := fmt.Sprintf("relaunch failed: %s", err)
-		return outcomeOf(ctx, state, agent, orchd.LifecycleOutcome{Ok: false, Reason: &reason, Command: &planned.command, Relaunched: &planned.relaunch})
+		return outcomeOf(ctx, state, agent, orchd.LifecycleOutcome{Ok: false, Reason: orchd.Some(reason), Command: orchd.Some(planned.command), Relaunched: &planned.relaunch})
 	}
 	return awaitRelaunchedBridge(ctx, state, agent, wasUpdatedAt, &planned.command, &planned.relaunch)
 }
@@ -371,7 +371,7 @@ func restartAttached(ctx context.Context, state *server.DaemonState, agent types
 	}
 	var form *orchd.FormId
 	if view != nil {
-		form = view.Form
+		form = view.Form.Pointer()
 	}
 	if role == nil || view == nil || form == nil || types.FormStdio(types.FormId(*form)) != types.StdioKindTerminal || (request.Harness.Set && types.AdapterId(request.Harness.Value) != recorded.Id) {
 		return nil, nil
@@ -393,7 +393,7 @@ func restartAttached(ctx context.Context, state *server.DaemonState, agent types
 	if status, err := db.SelectAgentStatus(ctx, key); err != nil {
 		return nil, err
 	} else if status != nil {
-		sessionID = status.SessionId
+		sessionID = status.SessionId.Pointer()
 	}
 	if err := server.EndSessionAgent(ctx, key); err != nil {
 		return nil, err
@@ -409,12 +409,12 @@ func restartAttached(ctx context.Context, state *server.DaemonState, agent types
 	if err := server.RelaunchTerminal(ctx, state, agent, quitText, prepared.Program(), prepared.Opts()); err != nil {
 		prepared.Abandon()
 		reason := fmt.Sprintf("relaunch failed: %s", err)
-		return outcomeOf(ctx, state, agent, orchd.LifecycleOutcome{Ok: false, Reason: &reason, Command: &command, Relaunched: &plan.relaunch})
+		return outcomeOf(ctx, state, agent, orchd.LifecycleOutcome{Ok: false, Reason: orchd.Some(reason), Command: orchd.Some(command), Relaunched: &plan.relaunch})
 	}
 	if err := prepared.Adopt(ctx); err != nil {
 		return nil, err
 	}
-	return outcomeOf(ctx, state, agent, orchd.LifecycleOutcome{Ok: true, Command: &command, Relaunched: &plan.relaunch, Bridge: true})
+	return outcomeOf(ctx, state, agent, orchd.LifecycleOutcome{Ok: true, Command: orchd.Some(command), Relaunched: &plan.relaunch, Bridge: true})
 }
 
 // restartInForm restarts an agent whose process orchd holds in a form: in `request.form` when
@@ -428,7 +428,7 @@ func restartInForm(ctx context.Context, state *server.DaemonState, agent types.H
 	}
 	var current *orchd.FormId
 	if view != nil {
-		current = view.Form
+		current = view.Form.Pointer()
 	}
 	switching := request.Form.Set && (current == nil || request.Form.Value != *current)
 	if !switching && (current == nil || types.FormStdio(types.FormId(*current)) != types.StdioKindPipes) {
@@ -515,7 +515,7 @@ func restartHere(ctx context.Context, state *server.DaemonState, agent types.Her
 	if !exited {
 		state.Services.Logger.ForAgent(key).Warn("lifecycle.restart-exit-timeout", orchlog.Text("command", quitText))
 		reason := fmt.Sprintf("agent did not exit after %s - skipping relaunch", quitText)
-		return outcomeOf(ctx, state, agent, orchd.LifecycleOutcome{Ok: false, Reason: &reason, Command: &planned.command})
+		return outcomeOf(ctx, state, agent, orchd.LifecycleOutcome{Ok: false, Reason: orchd.Some(reason), Command: orchd.Some(planned.command)})
 	}
 	if err := reclaimAgent(ctx, state, key, &planned.relaunch); err != nil {
 		return nil, err

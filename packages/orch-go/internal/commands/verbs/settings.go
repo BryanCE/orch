@@ -284,7 +284,7 @@ func setSingleSetting(ctx context.Context, services types.DaemonClient, session 
 			}
 			base = &cwd
 		}
-		change, err := orchd.NewPromptChangeSet(orchd.PromptChangeSet{Value: input, Base: base})
+		change, err := orchd.NewPromptChangeSet(orchd.PromptChangeSet{Value: input, Base: orchd.OfPointer(base)})
 		if err != nil {
 			return err
 		}
@@ -391,7 +391,7 @@ func settingsModels(ctx context.Context, services types.Services, prompter setup
 	// needs a way to say "ask again now" rather than picking from yesterday's list.
 	if flags.Has("--refresh") {
 		commandMs := current.Timeouts.AdapterCommandMS
-		if _, err := commands.AskDaemon(ctx, client, wire.CatalogueRefreshCall(wire.CatalogueRefreshParams{Host: session.Host.Pointer()}), &commandMs); err != nil {
+		if _, err := commands.AskDaemon(ctx, client, wire.CatalogueRefreshCall(wire.CatalogueRefreshParams{Host: session.Host}), &commandMs); err != nil {
 			return err
 		}
 	}
@@ -422,7 +422,7 @@ func printHarnessModels(targets []types.AdapterId, chosen composition.ModelChoic
 		if recorded == "" {
 			var signIn orchd.Optional[string]
 			if offer, ok := chosen.Offers[string(id)]; ok {
-				signIn = orchd.OfPointer(offer.SignIn)
+				signIn = offer.SignIn
 			}
 			commands.Print(fmt.Sprintf("  %s: unchanged - %s listed no models; %s\n", id, id, shared.SignedOutFix(string(id), signIn)))
 			continue
@@ -539,7 +539,7 @@ func settingsSkills(ctx context.Context, services types.DaemonClient, session *c
 	}
 	placed := []string{}
 	if wanted {
-		installed, err := commands.WriteRpc(ctx, services, wire.SkillsInstallCall(wire.SkillsInstallParams{Host: session.Host.Pointer(), Store: roots.store, Link: append([]string{}, roots.link...)}), types.WriteGovernance{}, nil)
+		installed, err := commands.WriteRpc(ctx, services, wire.SkillsInstallCall(wire.SkillsInstallParams{Host: session.Host, Store: roots.store, Link: append([]string{}, roots.link...)}), types.WriteGovernance{}, nil)
 		if err != nil {
 			return err
 		}
@@ -678,7 +678,7 @@ func addNotifyEntry(ctx context.Context, services types.Services, session *comma
 	id := positional[0]
 	client := settingsDaemon(services)
 	machineMs := commands.MachineMs(client)
-	probe, err := commands.AskDaemon(ctx, client, wire.NotifierProbeCall(wire.NotifierProbeParams{Host: session.Host.Pointer()}), &machineMs)
+	probe, err := commands.AskDaemon(ctx, client, wire.NotifierProbeCall(wire.NotifierProbeParams{Host: session.Host}), &machineMs)
 	if err != nil {
 		return err
 	}
@@ -855,13 +855,13 @@ func promptChange(ctx context.Context, services types.DaemonClient, session *com
 			project = &directory
 		}
 	}
-	return commands.WriteRpc(ctx, services, wire.PromptEntriesCall(wire.PromptEntriesParams{Host: session.Host.Pointer(), Project: project, Change: change}), types.WriteGovernance{}, nil)
+	return commands.WriteRpc(ctx, services, wire.PromptEntriesCall(wire.PromptEntriesParams{Host: session.Host, Project: orchd.OfPointer(project), Change: change}), types.WriteGovernance{}, nil)
 }
 
 func printPromptEntries(listed wire.PromptEntriesResult, layer string) {
 	where := ""
-	if listed.Host != nil {
-		where = " on " + *listed.Host
+	if listed.Host.Set {
+		where = " on " + listed.Host.Value
 	}
 	commands.Print(fmt.Sprintf("prompt entries  %s%s (%s)\n\n", listed.File.Path, where, layer))
 	if len(listed.Entries) == 0 {
@@ -1010,14 +1010,14 @@ func launchSettingsEditor(ctx context.Context, services types.Services, session 
 					if err != nil {
 						return wire.PromptEntriesResult{}, err
 					}
-					set.Base = nil
+					set.Base = orchd.Optional[string]{}
 					change, err = orchd.NewPromptChangeSet(set)
 					if err != nil {
 						return wire.PromptEntriesResult{}, err
 					}
 				}
 			}
-			return commands.CallDaemon(ctx, client, wire.PromptEntriesCall(wire.PromptEntriesParams{Host: session.Host.Pointer(), Project: project, Change: change}), types.WriteGovernance{}, nil)
+			return commands.CallDaemon(ctx, client, wire.PromptEntriesCall(wire.PromptEntriesParams{Host: session.Host, Project: orchd.OfPointer(project), Change: change}), types.WriteGovernance{}, nil)
 		},
 	}
 	if !session.Host.Set {

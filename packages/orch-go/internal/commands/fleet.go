@@ -5,6 +5,7 @@ package commands
 import (
 	"context"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -31,7 +32,7 @@ func ReadCallerFleet(ctx context.Context, services types.DaemonClient, all bool)
 func ReadFleet(ctx context.Context, services types.DaemonClient, skipBackends bool) (FleetSnapshot, error) {
 	if skipBackends {
 		skip := true
-		return ReadRpc(ctx, services, wire.FleetCall(wire.FleetParams{SkipBackends: &skip}), nil)
+		return ReadRpc(ctx, services, wire.FleetCall(wire.FleetParams{SkipBackends: orchd.Some(skip)}), nil)
 	}
 	return ReadRpc(ctx, services, wire.FleetCall(wire.FleetParams{}), nil)
 }

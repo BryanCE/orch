@@ -14,7 +14,7 @@ import (
 func testSettings() types.OrchSettings {
 	var settings types.OrchSettings
 	adapter := orchd.Claude
-	settings.Defaults.Adapter = &adapter
+	settings.Defaults.Adapter = orchd.Some(adapter)
 	settings.Defaults.Models = map[types.AdapterId]string{orchd.Claude: "opus", orchd.Codex: "", orchd.Omp: "", orchd.Opencode: "", orchd.Pi: ""}
 	return settings
 }
@@ -104,7 +104,7 @@ func TestResolveSpawnSettings(t *testing.T) {
 		t.Fatalf("agents = %+v", request.Params.Agents)
 	}
 	agent := request.Params.Agents[0]
-	if !agent.Prompt.Set || !strings.Contains(agent.Prompt.Value, "do it") || agent.ReadOnly == nil || agent.ReadOnly.Out == nil || *agent.ReadOnly.Out != filepath.Join(dir, "out") {
+	if !agent.Prompt.Set || !strings.Contains(agent.Prompt.Value, "do it") || agent.ReadOnly == nil || !agent.ReadOnly.Out.Set || agent.ReadOnly.Out.Value != filepath.Join(dir, "out") {
 		t.Fatalf("agent = %+v", agent)
 	}
 	if request.Params.Cwd != dir || !request.Params.Lane.Set || request.Params.Lane.Value != "fast" || request.Params.Worktree != nil {

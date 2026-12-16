@@ -40,7 +40,7 @@ func TestResolveTabForParity(t *testing.T) {
 	}}
 	backend := parityTabBackend{}
 	launch := "lead"
-	caller := &orchd.Caller{Launch: &launch, Pid: 1}
+	caller := &orchd.Caller{Launch: orchd.Some(launch), Pid: 1}
 	for _, call := range calls {
 		t.Run(call.Fn+"/"+parity.Arg[string](t, call, 0), func(t *testing.T) {
 			switch call.Fn {

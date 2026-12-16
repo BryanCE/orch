@@ -9,8 +9,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
-func monitorString(value string) *string { return &value }
-
 func mintedAgentID(t *testing.T) string {
 	t.Helper()
 	id, err := shared.MintAgentId()
@@ -86,7 +84,7 @@ func TestOnMonitor(t *testing.T) {
 }
 
 func TestRenderEventLineMail(t *testing.T) {
-	mail := &orchd.NotifyMail{Id: "abc-123-def", From: monitorString("bob"), Text: "hello \n  world"}
+	mail := &orchd.NotifyMail{Id: "abc-123-def", From: orchd.Some("bob"), Text: "hello \n  world"}
 	got := RenderEventLine(View{Type: "message", Key: "k", Mail: mail}, "", 80)
 	if got != "MESSAGE abc from bob: hello world" {
 		t.Fatalf("mail line = %q", got)

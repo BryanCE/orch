@@ -313,7 +313,7 @@ func PeerDrive(ctx context.Context, state *server.DaemonState, params wire.PeerD
 		if err != nil {
 			return wire.PeerDriveResult{}, err
 		}
-		return orchd.NewPeerDriveResultRename(orchd.PeerDriveResultRename{Action: orchd.PeerDriveResultRenameActionRename, Chrome: renamed.Chrome, ChromeError: renamed.ChromeError.Pointer()})
+		return orchd.NewPeerDriveResultRename(orchd.PeerDriveResultRename{Action: orchd.PeerDriveResultRenameActionRename, Chrome: renamed.Chrome, ChromeError: renamed.ChromeError})
 	case orchd.PeerDriveKindAbort:
 		aborted, err := abortHere(ctx, state, agent)
 		if err != nil {

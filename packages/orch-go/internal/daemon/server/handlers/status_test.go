@@ -12,13 +12,13 @@ import (
 func TestWithHostFactsKeepsWhoAskedAndWhoHolds(t *testing.T) {
 	asked := "peer-a"
 	backend := "tmux"
-	row := orchd.StatusRow{Key: "agent-a", AskedBy: &asked, State: "idle", Model: "old"}
-	there := orchd.StatusRow{Key: "agent-a", Backend: &backend, State: "working", Model: "new", Alive: true, Cost: 2}
+	row := orchd.StatusRow{Key: "agent-a", AskedBy: orchd.Some(asked), State: "idle", Model: "old"}
+	there := orchd.StatusRow{Key: "agent-a", Backend: orchd.Some(backend), State: "working", Model: "new", Alive: true, Cost: 2}
 	got := withHostFacts(row, there)
-	if got.State != "working" || got.Model != "new" || !got.Alive || got.Cost != 2 || got.Backend == nil || *got.Backend != "tmux" {
+	if got.State != "working" || got.Model != "new" || !got.Alive || got.Cost != 2 || !got.Backend.Set || got.Backend.Value != "tmux" {
 		t.Fatalf("withHostFacts = %+v", got)
 	}
-	if got.AskedBy == nil || *got.AskedBy != "peer-a" || got.Key != "agent-a" {
+	if !got.AskedBy.Set || got.AskedBy.Value != "peer-a" || got.Key != "agent-a" {
 		t.Fatalf("withHostFacts lost the reference row: %+v", got)
 	}
 }

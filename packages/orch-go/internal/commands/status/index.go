@@ -71,7 +71,7 @@ func resolveCaller(ctx context.Context, services types.Services) (CallerScope, c
 	if err != nil {
 		return CallerScope{}, commands.CallerSelf{}, orchd.Optional[string]{}, err
 	}
-	return callerScopeOf(self), self, orchd.OfPointer(self.Id), nil
+	return callerScopeOf(self), self, self.Id, nil
 }
 
 func writeCapacityStatus(ctx context.Context, services types.Services, options statusOptions, orchID orchd.Optional[string]) error {

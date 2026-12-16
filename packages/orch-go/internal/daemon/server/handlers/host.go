@@ -197,7 +197,7 @@ func ReadAgentAnywhere(ctx context.Context, state *server.DaemonState, params wi
 			if err != nil {
 				return wire.AgentReadResult{}, err
 			}
-			return wire.AgentReadResult{Host: nil, Reading: reading}, nil
+			return wire.AgentReadResult{Reading: reading}, nil
 		},
 		There: func(ctx context.Context, hostLink *link.HostLink, host types.LinkedHost) (wire.AgentReadResult, error) {
 			reading, err := link.Call(ctx, hostLink, wire.PeerReadCall(orchd.PeerReadRequest{Key: params.Key, Read: params.Read}), 0)
@@ -205,7 +205,7 @@ func ReadAgentAnywhere(ctx context.Context, state *server.DaemonState, params wi
 				return wire.AgentReadResult{}, err
 			}
 			name := host.Name
-			return wire.AgentReadResult{Host: &name, Reading: reading}, nil
+			return wire.AgentReadResult{Host: orchd.Some(name), Reading: reading}, nil
 		},
 	})
 }

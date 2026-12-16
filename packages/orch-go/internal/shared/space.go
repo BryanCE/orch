@@ -13,10 +13,10 @@ func SpaceOfIn(views map[string]orchd.AgentView) spaceLookup {
 			return nil
 		}
 		view, ok := views[*id]
-		if !ok || view.Environment.Space == nil {
+		if !ok || !view.Environment.Space.Set {
 			return nil
 		}
-		return view.Environment.Space
+		return view.Environment.Space.Pointer()
 	}
 }
 

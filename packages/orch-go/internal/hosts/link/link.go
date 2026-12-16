@@ -338,7 +338,7 @@ func (l *HostLink) View(ctx context.Context) (orchd.HostLinkView, error) {
 		Name:     l.name,
 		Dest:     dest,
 		State:    state.Kind,
-		HostId:   hostID,
+		HostId:   orchd.OfPointer(hostID),
 		Greeting: state.Greeting,
 	}
 	if state.Kind != orchd.HostLinkStateUp {
@@ -346,19 +346,19 @@ func (l *HostLink) View(ctx context.Context) (orchd.HostLinkView, error) {
 	}
 	if seen != nil {
 		value := float64(*seen)
-		view.LastSeen = &value
+		view.LastSeen = orchd.Some(value)
 	}
 	if state.Kind == orchd.HostLinkStateBackoff || state.Kind == orchd.HostLinkStateDown || state.Kind == orchd.HostLinkStateBlocked {
 		reason := state.Reason
-		view.Reason = &reason
+		view.Reason = orchd.Some(reason)
 	}
 	if state.Kind == orchd.HostLinkStateBackoff {
 		retryAt := float64(state.RetryAt)
-		view.RetryAt = &retryAt
+		view.RetryAt = orchd.Some(retryAt)
 	}
 	if state.Kind == orchd.HostLinkStateConnecting || state.Kind == orchd.HostLinkStateSynchronizing || state.Kind == orchd.HostLinkStateBackoff {
 		attempt := state.Attempt
-		view.Attempt = &attempt
+		view.Attempt = orchd.Some(attempt)
 	}
 	return view, nil
 }
@@ -741,12 +741,12 @@ type greetingAnswer struct {
 func greetingOf(line wire.Line) *greetingAnswer {
 	switch typed := line.(type) {
 	case wire.ErrorLine:
-		if typed.Id != nil && *typed.Id == helloID {
+		if typed.Id.Set && typed.Id.Value == helloID {
 			return &greetingAnswer{reason: typed.Error.Message}
 		}
 		return nil
 	case wire.ReplyLine:
-		if typed.Id == nil || *typed.Id != helloID {
+		if !typed.Id.Set || typed.Id.Value != helloID {
 			return nil
 		}
 		greeting, err := wire.Parsed[orchd.HostGreeting]("HostGreeting", typed.Result)
@@ -1189,17 +1189,17 @@ func (l *HostLink) take(event types.NotifyEvent, seq orchd.Optional[int64]) {
 func (l *HostLink) receive(line wire.Line) {
 	switch typed := line.(type) {
 	case wire.ReplyLine:
-		if typed.Id == nil {
+		if !typed.Id.Set {
 			return
 		}
-		l.settlePending(*typed.Id, pendingOutcome{value: typed.Result})
+		l.settlePending(typed.Id.Value, pendingOutcome{value: typed.Result})
 	case wire.ErrorLine:
-		if typed.Id == nil {
+		if !typed.Id.Set {
 			return
 		}
-		l.settlePending(*typed.Id, pendingOutcome{err: client.ResponseError(orchd.ServerLineError(typed))})
+		l.settlePending(typed.Id.Value, pendingOutcome{err: client.ResponseError(orchd.ServerLineError(typed))})
 	case wire.EventLine:
-		l.take(typed.Event, orchd.OfPointer(typed.Seq))
+		l.take(typed.Event, typed.Seq)
 	case wire.SnapshotRequiredLine:
 		l.dropPlace()
 	case wire.MonitorLine, wire.DeliveryLine:

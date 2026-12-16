@@ -181,10 +181,10 @@ func TestGroupHomeListGroupsPanesByWindow(t *testing.T) {
 		t.Fatalf("groups = %#v", groups)
 	}
 	group := groups[0]
-	if group.Id != "@1" || !group.Focused || !group.Label.Set || group.Label.Value != "build" || group.Workspace == nil || *group.Workspace != "main" {
+	if group.Id != "@1" || !group.Focused || !group.Label.Set || group.Label.Value != "build" || !group.Workspace.Set || group.Workspace.Value != "main" {
 		t.Fatalf("group = %#v", group)
 	}
-	if group.Number == nil || *group.Number != 2 || group.PlacementCount == nil || *group.PlacementCount != 2 {
+	if !group.Number.Set || group.Number.Value != 2 || !group.PlacementCount.Set || group.PlacementCount.Value != 2 {
 		t.Fatalf("group numbers = %#v", group)
 	}
 }

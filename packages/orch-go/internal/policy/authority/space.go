@@ -20,7 +20,7 @@ func SpaceOf(ctx context.Context, db *store.Store, id string) (*string, error) {
 	if err != nil || view == nil {
 		return nil, err
 	}
-	return view.Environment.Space, nil
+	return view.Environment.Space.Pointer(), nil
 }
 
 // OperatorControls reports whether the human operator of a space controls an agent keyed into it.

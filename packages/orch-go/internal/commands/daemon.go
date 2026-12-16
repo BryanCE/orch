@@ -309,7 +309,7 @@ func stopDaemon(ctx context.Context, orchDir types.OrchDir, jsonOut bool, confir
 		if held != nil {
 			heldOutput = orchd.PatchSet(int64(*held))
 		}
-		Print(orchjson.Text(orchd.DaemonStopOutput{Running: false, Stopped: true, Pid: &stopped, Held: heldOutput}, false) + "\n")
+		Print(orchjson.Text(orchd.DaemonStopOutput{Running: false, Stopped: true, Pid: orchd.Some(stopped), Held: heldOutput}, false) + "\n")
 	} else {
 		Print(fmt.Sprintf("stopped (pid %d%s)\n", *pid, endedText(held)))
 	}

@@ -28,7 +28,7 @@ func EndHeldAgents(ctx context.Context, state *DaemonState, why string, now func
 		if err != nil {
 			return err
 		}
-		if view == nil || view.EndedAt != nil {
+		if view == nil || view.EndedAt.Set {
 			continue
 		}
 		at := now()

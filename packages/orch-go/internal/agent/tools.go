@@ -287,10 +287,10 @@ func registerAgentTools(harness types.HarnessApi, presence *agentPresence, optio
 		if message.Usage != nil {
 			usage := *message.Usage
 			withPresenceLock(presence, func() {
-				presence.State.Tokens.Input += orZero(usage.Input)
-				presence.State.Tokens.Output += orZero(usage.Output)
-				presence.State.Tokens.CacheRead += orZero(usage.CacheRead)
-				presence.State.Tokens.CacheWrite += orZero(usage.CacheWrite)
+				presence.State.Tokens.Input += orZero(usage.Input.Pointer())
+				presence.State.Tokens.Output += orZero(usage.Output.Pointer())
+				presence.State.Tokens.CacheRead += orZero(usage.CacheRead.Pointer())
+				presence.State.Tokens.CacheWrite += orZero(usage.CacheWrite.Pointer())
 				presence.State.Cost += session.SessionUsageCost(usage)
 			})
 		}
@@ -476,9 +476,9 @@ func notificationAgent(state agentPresenceState) orchd.Optional[string] {
 func notificationFor(state agentPresenceState, oldState, newState orchd.AgentState, task string, ts string) orchd.NotifyRequest {
 	return orchd.NotifyRequest{
 		Key:      state.Key,
-		Agent:    notificationAgent(state).Pointer(),
-		Tab:      state.TabLabel.Pointer(),
-		Model:    notificationModel(state.Model, state.Thinking).Pointer(),
+		Agent:    notificationAgent(state),
+		Tab:      state.TabLabel,
+		Model:    notificationModel(state.Model, state.Thinking),
 		OldState: oldState,
 		NewState: newState,
 		Task:     task,
@@ -634,7 +634,7 @@ func toolCallGate(presence *agentPresence, options types.AgentToolsOptions, even
 		return nil
 	}
 	if options.ReadOnly != nil {
-		gate := policy.ReadOnlyGateData{Out: orchd.OfPointer(options.ReadOnly.Out), Cwd: options.ReadOnly.Cwd, Tools: options.ReadOnly.Tools}
+		gate := policy.ReadOnlyGateData{Out: options.ReadOnly.Out, Cwd: options.ReadOnly.Cwd, Tools: options.ReadOnly.Tools}
 		if refusal := policy.ReadOnlyRefusal(gate, toolName, rawInput); refusal != nil {
 			return blockedCall(*refusal)
 		}
@@ -662,7 +662,7 @@ func toolCallGate(presence *agentPresence, options types.AgentToolsOptions, even
 	if err != nil {
 		return blockedCall(policy.NoRuling)
 	}
-	params, err := json.Marshal(wire.ToolGateParams{Key: key, Cwd: cwd, Tool: toolName, Input: &input, Command: &command, Env: map[string]string{}})
+	params, err := json.Marshal(wire.ToolGateParams{Key: key, Cwd: cwd, Tool: toolName, Input: &input, Command: orchd.Some(command), Env: map[string]string{}})
 	if err != nil {
 		return blockedCall(policy.NoRuling)
 	}

@@ -309,7 +309,7 @@ func requestOf(request wireRequest) orchd.GrantRequest {
 		Id:          request.ID,
 		Kind:        orchd.GrantKind(request.Action.Kind),
 		Params:      request.Action.Params,
-		RequestedBy: stringPointer(request.By),
+		RequestedBy: orchd.OfPointer(stringPointer(request.By)),
 		RequestedAt: request.At,
 	}
 }
@@ -349,7 +349,7 @@ func (g garmGuard) Request(ctx context.Context, action types.GrantAction, by orc
 		Id:          asked.Request.ID,
 		Kind:        orchd.GrantKind(action.Kind),
 		Params:      asked.Request.Action.Params,
-		RequestedBy: stringPointer(asked.Request.By),
+		RequestedBy: orchd.OfPointer(stringPointer(asked.Request.By)),
 		RequestedAt: asked.Request.At,
 	}, nil
 }

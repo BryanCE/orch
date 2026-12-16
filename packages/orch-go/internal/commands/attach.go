@@ -306,7 +306,7 @@ func ViewScreen(ctx context.Context, services types.DaemonClient, conn net.Conn,
 	onLine := func(line wire.Line) {
 		switch held := line.(type) {
 		case wire.ReplyLine:
-			if held.Id != nil && *held.Id == attachID {
+			if held.Id.Set && held.Id.Value == attachID {
 				result, err := wire.DecodeResult[orchd.AttachScreenResult]("attach-screen", held.Result)
 				if err != nil {
 					finish(screenEnd{Kind: "refused", Message: err.Error()})
@@ -317,7 +317,7 @@ func ViewScreen(ctx context.Context, services types.DaemonClient, conn net.Conn,
 				}
 			}
 		case wire.ErrorLine:
-			if held.Id != nil && *held.Id == attachID {
+			if held.Id.Set && held.Id.Value == attachID {
 				finish(screenEnd{Kind: "refused", Message: held.Error.Message})
 			} else {
 				services.Logger.Debug("attach.request-refused", orchlog.Text("key", key), orchlog.Text("error", held.Error.Message))

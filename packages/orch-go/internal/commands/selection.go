@@ -39,8 +39,8 @@ func PickAdapter(flags types.AgentFlags, settings types.OrchSettings) (types.Ada
 	selected := ""
 	if flags.AdapterFlag.Set {
 		selected = flags.AdapterFlag.Value
-	} else if settings.Defaults.Adapter != nil {
-		selected = string(*settings.Defaults.Adapter)
+	} else if settings.Defaults.Adapter.Set {
+		selected = string(settings.Defaults.Adapter.Value)
 	}
 	if selected == "" {
 		return "", refusal.Die("no harness selected - pass --harness <harness> or run `orch setup` to pick one")

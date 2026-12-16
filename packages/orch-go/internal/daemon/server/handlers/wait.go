@@ -54,7 +54,7 @@ func resultStored(ctx context.Context, state *server.DaemonState, key string) (b
 	if err != nil {
 		return false, err
 	}
-	return entry != nil && entry.Result != nil, nil
+	return entry != nil && entry.Result.Set, nil
 }
 
 // holdsNow reports whether until holds for the agent now.
@@ -114,7 +114,7 @@ func waitHere(ctx context.Context, state *server.DaemonState, key string, until 
 	if err != nil {
 		return wire.AgentWaitResult{}, err
 	}
-	return wire.AgentWaitResult{Reached: reached, State: last}, nil
+	return wire.AgentWaitResult{Reached: reached, State: orchd.OfPointer(last)}, nil
 }
 
 // WaitAnywhere holds on an agent wherever it runs.
@@ -141,7 +141,7 @@ func WaitAnywhere(ctx context.Context, state *server.DaemonState, params wire.Ag
 			return waitHere(ctx, state, key, until, timeoutMs)
 		},
 		There: func(ctx context.Context, hostLink *link.HostLink, _ types.LinkedHost) (wire.AgentWaitResult, error) {
-			request, err := orchd.NewPeerDriveWait(orchd.PeerDriveWait{Action: orchd.PeerDriveWaitActionWait, Key: key, Until: until, TimeoutMs: timeoutMs, Actor: nil})
+			request, err := orchd.NewPeerDriveWait(orchd.PeerDriveWait{Action: orchd.PeerDriveWaitActionWait, Key: key, Until: until, TimeoutMs: timeoutMs})
 			if err != nil {
 				return wire.AgentWaitResult{}, err
 			}

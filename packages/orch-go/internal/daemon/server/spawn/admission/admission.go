@@ -36,7 +36,7 @@ func LiveFleetOf(ctx context.Context, db *store.Store, book *presence.Book) (Liv
 	}
 	views := make(map[string]orchd.AgentView, len(all))
 	for _, view := range all {
-		if view.EndedAt == nil {
+		if !view.EndedAt.Set {
 			views[view.Id] = view
 		}
 	}
@@ -66,8 +66,8 @@ func capacitySettings(settings types.OrchSettings) policy.CapacitySettings {
 	for space, cap := range settings.Fleet.MaxAgentsPerSpace {
 		result.Fleet.MaxAgentsPerSpace[space] = float64(cap)
 	}
-	if settings.Fleet.MaxAgentsTotal != nil {
-		total := float64(*settings.Fleet.MaxAgentsTotal)
+	if settings.Fleet.MaxAgentsTotal.Set {
+		total := float64(settings.Fleet.MaxAgentsTotal.Value)
 		result.Fleet.MaxAgentsTotal = orchd.Some(total)
 	}
 	result.Spaces = settings.Spaces
@@ -187,8 +187,8 @@ func assertHostCapacity(settings types.OrchSettings, requested int64, views map[
 		return err
 	}
 	total := policy.ComputeFleetCapacity(views, presenceByID, capacitySettings(settings), host, policy.CapacityScope{}).Total
-	if total.Cap != nil && total.Used+float64(requested) > *total.Cap {
-		return refusal.NewSpawnRefusalError(fmt.Sprintf("spawn refused: would put host %s at %g/%g agents (%g live + %d requested; fleet.max_agents_total)", total.Host, total.Used+float64(requested), *total.Cap, total.Used, requested))
+	if total.Cap.Set && total.Used+float64(requested) > total.Cap.Value {
+		return refusal.NewSpawnRefusalError(fmt.Sprintf("spawn refused: would put host %s at %g/%g agents (%g live + %d requested; fleet.max_agents_total)", total.Host, total.Used+float64(requested), total.Cap.Value, total.Used, requested))
 	}
 	return nil
 }

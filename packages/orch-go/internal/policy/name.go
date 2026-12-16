@@ -25,7 +25,7 @@ func AssertNameFree(views map[string]orchd.AgentView, presence map[string]*orchd
 		return err
 	}
 	for _, view := range views {
-		if view.Name != name || !shared.SameSpace(view.Environment.Space, space) || !types.NotDead(presence[view.Id]) {
+		if view.Name != name || !shared.SameSpace(view.Environment.Space.Pointer(), space) || !types.NotDead(presence[view.Id]) {
 			continue
 		}
 		return fmt.Errorf(`name %q is already live as %s; close it or pick another name`, name, view.Id)

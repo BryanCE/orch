@@ -108,7 +108,7 @@ func (s eventStamp) apply(event types.NotifyEvent) (types.NotifyEvent, error) {
 		if err != nil {
 			return event, err
 		}
-		v.Seq = seq
+		v.Seq = orchd.OfPointer(seq)
 		s.fill(&v.Agent, &v.Space)
 		return orchd.NewNotifyEventTransition(v)
 	case orchd.NotifyEventKindAsking:
@@ -116,7 +116,7 @@ func (s eventStamp) apply(event types.NotifyEvent) (types.NotifyEvent, error) {
 		if err != nil {
 			return event, err
 		}
-		v.Seq = seq
+		v.Seq = orchd.OfPointer(seq)
 		s.fill(&v.Agent, &v.Space)
 		return orchd.NewNotifyEventAsking(v)
 	case orchd.NotifyEventKindMessage:
@@ -124,7 +124,7 @@ func (s eventStamp) apply(event types.NotifyEvent) (types.NotifyEvent, error) {
 		if err != nil {
 			return event, err
 		}
-		v.Seq = seq
+		v.Seq = orchd.OfPointer(seq)
 		s.fill(&v.Agent, &v.Space)
 		return orchd.NewNotifyEventMessage(v)
 	case orchd.NotifyEventKindClosed:
@@ -132,7 +132,7 @@ func (s eventStamp) apply(event types.NotifyEvent) (types.NotifyEvent, error) {
 		if err != nil {
 			return event, err
 		}
-		v.Seq = seq
+		v.Seq = orchd.OfPointer(seq)
 		s.fill(&v.Agent, &v.Space)
 		return orchd.NewNotifyEventClosed(v)
 	case orchd.NotifyEventKindHarness:
@@ -140,7 +140,7 @@ func (s eventStamp) apply(event types.NotifyEvent) (types.NotifyEvent, error) {
 		if err != nil {
 			return event, err
 		}
-		v.Seq = seq
+		v.Seq = orchd.OfPointer(seq)
 		s.fill(&v.Agent, &v.Space)
 		return orchd.NewNotifyEventHarness(v)
 	case orchd.NotifyEventKindTask:
@@ -148,7 +148,7 @@ func (s eventStamp) apply(event types.NotifyEvent) (types.NotifyEvent, error) {
 		if err != nil {
 			return event, err
 		}
-		v.Seq = seq
+		v.Seq = orchd.OfPointer(seq)
 		s.fill(&v.Agent, &v.Space)
 		return orchd.NewNotifyEventTask(v)
 	default:
@@ -157,11 +157,11 @@ func (s eventStamp) apply(event types.NotifyEvent) (types.NotifyEvent, error) {
 }
 
 // fill gives an unnamed agent the stamped label and space; a named agent keeps both as they are.
-func (s eventStamp) fill(agent **string, space *string) {
-	if *agent != nil && strings.TrimSpace(**agent) != "" {
+func (s eventStamp) fill(agent *orchd.Optional[string], space *string) {
+	if strings.TrimSpace(agent.Value) != "" {
 		return
 	}
-	*agent, *space = s.Agent.Pointer(), s.Space
+	*agent, *space = s.Agent, s.Space
 }
 
 func deliverEvent(state *DaemonState, emit func(types.NotifyEvent), entries []types.NotifyEntry, event types.NotifyEvent, orchDir *types.OrchDir, settings types.GlobalSettingsManager, logger types.Logger) {

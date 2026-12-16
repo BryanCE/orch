@@ -46,8 +46,8 @@ func mapTask(ctx context.Context, s *store.Store, now time.Time, row types.TaskR
 	protocolAttempts := make([]orchd.TaskAttempt, len(attempts))
 	for index, attempt := range attempts {
 		updatedAt = int64(attempt.Since)
-		if attempt.Until != nil {
-			updatedAt = int64(*attempt.Until)
+		if attempt.Until.Set {
+			updatedAt = int64(attempt.Until.Value)
 		}
 		protocolAttempts[index] = attempt.TaskAttempt
 	}
@@ -66,7 +66,7 @@ func mapTask(ctx context.Context, s *store.Store, now time.Time, row types.TaskR
 	}
 	return orchd.Task{
 		Id: row.Id, Text: row.Text, Opts: opts, EnqueuedBy: row.EnqueuedBy,
-		ScopeAgentId: row.ScopeAgentId.Pointer(), ScopePackId: row.ScopePackId.Pointer(), ScopeSpaceId: row.ScopeSpaceId.Pointer(),
+		ScopeAgentId: row.ScopeAgentId, ScopePackId: row.ScopePackId, ScopeSpaceId: row.ScopeSpaceId,
 		CreatedAt: time.UnixMilli(row.CreatedAt).UTC().Format("2006-01-02T15:04:05.000Z"),
 		UpdatedAt: time.UnixMilli(updatedAt).UTC().Format("2006-01-02T15:04:05.000Z"),
 		State:     orchd.TaskState(state), Stale: state == types.TaskStateQueued && now.UnixMilli()-row.CreatedAt >= stale_task_age_ms,
@@ -200,7 +200,7 @@ func ClosePackIntake(ctx context.Context, s *store.Store, now time.Time, packID,
 	}
 	var since *int64
 	for _, intake := range intakes {
-		if intake.SpaceId == spaceID && intake.Until == nil {
+		if intake.SpaceId == spaceID && !intake.Until.Set {
 			value := int64(intake.Since)
 			since = &value
 			break

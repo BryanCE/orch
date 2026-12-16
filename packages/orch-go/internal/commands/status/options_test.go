@@ -45,11 +45,11 @@ func TestDisplaySpace(t *testing.T) {
 func TestCallerScopeOf(t *testing.T) {
 	space := "s1"
 	id := "a1"
-	agent := callerScopeOf(commands.CallerSelf{Id: &id, Kind: orchd.CallerKindAgent, Space: &space})
+	agent := callerScopeOf(commands.CallerSelf{Id: orchd.Some(id), Kind: orchd.CallerKindAgent, Space: orchd.Some(space)})
 	if !agent.Ceiling.Set || agent.Ceiling.Value != "s1" {
 		t.Fatalf("an agent has no ceiling: %+v", agent)
 	}
-	operator := callerScopeOf(commands.CallerSelf{Id: &id, Kind: orchd.CallerKindOperator, Space: &space})
+	operator := callerScopeOf(commands.CallerSelf{Id: orchd.Some(id), Kind: orchd.CallerKindOperator, Space: orchd.Some(space)})
 	if operator.Ceiling.Set {
 		t.Fatalf("an operator has a ceiling: %+v", operator)
 	}

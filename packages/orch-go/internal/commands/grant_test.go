@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -16,7 +17,7 @@ func terminalOf(isTerminal bool) grantTerminal {
 func TestShownRequestNamesAForeignHost(t *testing.T) {
 	local := listedRequest{Id: "g1"}
 	far := "far"
-	remote := listedRequest{Id: "g1", Host: &far}
+	remote := listedRequest{Id: "g1", Host: orchd.Some(far)}
 	if strings.Contains(shownRequest(local), "on host") {
 		t.Fatal("a local request names no host")
 	}

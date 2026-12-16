@@ -80,12 +80,12 @@ func listPanes(ctx context.Context, backend registry.Backend) (map[string]types.
 // plexersInUse are the enabled plexers orch has a reason to ask: the default, and each one a live agent sits in.
 func (c *Census) plexersInUse(settings types.OrchSettings, views map[string]orchd.AgentView) []registry.Backend {
 	used := map[string]bool{}
-	if settings.Defaults.Backend != nil {
-		used[string(*settings.Defaults.Backend)] = true
+	if settings.Defaults.Backend.Set {
+		used[string(settings.Defaults.Backend.Value)] = true
 	}
 	for _, view := range views {
-		if view.EndedAt == nil && view.Environment.Plexer != nil {
-			used[*view.Environment.Plexer] = true
+		if !view.EndedAt.Set && view.Environment.Plexer.Set {
+			used[view.Environment.Plexer.Value] = true
 		}
 	}
 	var inUse []registry.Backend

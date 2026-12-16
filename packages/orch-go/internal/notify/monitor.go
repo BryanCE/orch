@@ -84,8 +84,8 @@ func mailLine(mail *orchd.NotifyMail, summaryChars int) string {
 		mail = &orchd.NotifyMail{}
 	}
 	sender := ""
-	if mail.From != nil {
-		sender = " from " + *mail.From
+	if mail.From.Set {
+		sender = " from " + mail.From.Value
 	}
 	return "MESSAGE " + mailCode(mail.Id) + sender + ": " + text.Truncate(OneLine(mail.Text), summaryChars)
 }

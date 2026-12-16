@@ -13,7 +13,7 @@ import (
 
 func TestRequireOperatorForHost(t *testing.T) {
 	yes := true
-	if err := requireOperatorForHost(orchd.Governance{ActorIsOperator: &yes}, "far"); err != nil {
+	if err := requireOperatorForHost(orchd.Governance{ActorIsOperator: orchd.Some(yes)}, "far"); err != nil {
 		t.Errorf("operator refused: %v", err)
 	}
 	err := requireOperatorForHost(orchd.Governance{}, "far")
@@ -36,7 +36,7 @@ func TestRuleOnWriteRefusesGrantsFromPeer(t *testing.T) {
 
 func TestRuleOnWriteAllowsOperator(t *testing.T) {
 	yes := true
-	if err := ruleOnWrite(context.Background(), &server.DaemonState{}, orchd.Governance{ActorIsOperator: &yes}, nil, types.RpcRequestContext{}, []string{"notify"}); err != nil {
+	if err := ruleOnWrite(context.Background(), &server.DaemonState{}, orchd.Governance{ActorIsOperator: orchd.Some(yes)}, nil, types.RpcRequestContext{}, []string{"notify"}); err != nil {
 		t.Errorf("operator refused: %v", err)
 	}
 }
@@ -50,13 +50,13 @@ func TestSettingsMethodsRefuseChainedHost(t *testing.T) {
 	if _, err := ReadSettings(ctx, state, wire.SettingsReadParams{Host: host}, request); err == nil {
 		t.Error("ReadSettings accepted a chained host")
 	}
-	if _, err := InstallSkillsOn(ctx, state, wire.SkillsInstallParams{Host: &host}, request); err == nil {
+	if _, err := InstallSkillsOn(ctx, state, wire.SkillsInstallParams{Host: orchd.Some(host)}, request); err == nil {
 		t.Error("InstallSkillsOn accepted a chained host")
 	}
-	if _, err := ChangePromptEntriesOn(ctx, state, wire.PromptEntriesParams{Host: &host}, request); err == nil {
+	if _, err := ChangePromptEntriesOn(ctx, state, wire.PromptEntriesParams{Host: orchd.Some(host)}, request); err == nil {
 		t.Error("ChangePromptEntriesOn accepted a chained host")
 	}
-	if _, err := WriteSettings(ctx, state, wire.SettingsWriteParams{Host: &host}, request); err == nil {
+	if _, err := WriteSettings(ctx, state, wire.SettingsWriteParams{Host: orchd.Some(host)}, request); err == nil {
 		t.Error("WriteSettings accepted a chained host")
 	}
 }

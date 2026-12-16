@@ -81,7 +81,7 @@ func reloadOne(ctx context.Context, services types.Services, self commands.Calle
 	if done.outcome.Ok {
 		return reloadResult{Handle: done.label, OK: true}
 	}
-	reason := orchd.OfPointer(done.outcome.Reason).Else("reload failed").Value
+	reason := done.outcome.Reason.Else("reload failed").Value
 	return reloadResult{Handle: done.label, OK: false, Reason: orchd.Some(reason)}
 }
 
@@ -148,10 +148,10 @@ func restartLine(name string, outcome wire.LifecycleResult) string {
 	if outcome.Bridge {
 		return name + ": bridge live.\n"
 	}
-	if outcome.Form == nil {
+	if !outcome.Form.Set {
 		return "restarted " + name + ".\n"
 	}
-	return fmt.Sprintf("restarted %s in the %v form.\n", name, *outcome.Form)
+	return fmt.Sprintf("restarted %s in the %v form.\n", name, outcome.Form.Value)
 }
 
 // CmdRestart is `orch restart`: relaunch the harness process.
@@ -180,8 +180,8 @@ func CmdRestart(ctx context.Context, services types.Services, args []string) err
 			}
 			continue
 		}
-		if !required.JSON && done.outcome.Command != nil {
-			commands.Print(fmt.Sprintf("Restarting %s (%s)...\n", done.name, *done.outcome.Command))
+		if !required.JSON && done.outcome.Command.Set {
+			commands.Print(fmt.Sprintf("Restarting %s (%s)...\n", done.name, done.outcome.Command.Value))
 		}
 		if done.outcome.Ok {
 			ok++
@@ -191,7 +191,7 @@ func CmdRestart(ctx context.Context, services types.Services, args []string) err
 			}
 			continue
 		}
-		reason := orchd.OfPointer(done.outcome.Reason).Else("restart failed").Value
+		reason := done.outcome.Reason.Else("restart failed").Value
 		services.Logger.Error("lifecycle.restart-failed", orchlog.Text("target", target), orchlog.Text("error", reason))
 		failed := "restart failed"
 		results = append(results, reloadResult{Handle: target, OK: false, Reason: orchd.Some(failed)})

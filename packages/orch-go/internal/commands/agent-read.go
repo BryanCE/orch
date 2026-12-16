@@ -50,7 +50,7 @@ func ReadAgentThroughOrchd(ctx context.Context, services types.DaemonClient, key
 		return hostedReading{}, err
 	}
 	lookup := shape.Lookup
-	return hostedReading{Host: orchd.OfPointer(answer.Host), Reading: answer.Reading, Lookup: lookup}, nil
+	return hostedReading{Host: answer.Host, Reading: answer.Reading, Lookup: lookup}, nil
 }
 
 // HostLine is the line that opens output read from an agent on another host.

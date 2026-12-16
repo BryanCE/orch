@@ -209,8 +209,8 @@ func messageTarget(ctx context.Context, services types.DaemonClient, self comman
 	if err != nil {
 		return pairedOrchIn(ctx, services, target, err)
 	}
-	if self.View == nil || self.View.SpawnedBy == nil || resolved.Entity.Key != *self.View.SpawnedBy {
-		if err := commands.RefuseForeignHolder(self, target, resolved.Holder, resolved.CallerOwns, gov.Steal); err != nil {
+	if self.View == nil || !self.View.SpawnedBy.Set || resolved.Entity.Key != self.View.SpawnedBy.Value {
+		if err := commands.RefuseForeignHolder(self, target, resolved.Holder.Pointer(), resolved.CallerOwns, gov.Steal); err != nil {
 			return namedTarget{}, err
 		}
 	}
@@ -362,8 +362,8 @@ func CmdModel(ctx context.Context, services types.DaemonClient, args []string) e
 	}
 	ent := resolved.Entity
 	handle := ent.Key
-	if ent.PaneId != nil {
-		handle = *ent.PaneId
+	if ent.PaneId.Set {
+		handle = ent.PaneId.Value
 	}
 	if resolved.View == nil || resolved.View.HarnessId == "" {
 		return refusal.Die(fmt.Sprintf("Target \"%s\" has no recorded harness - cannot determine its model mechanism.", target))
@@ -394,7 +394,7 @@ func CmdModel(ctx context.Context, services types.DaemonClient, args []string) e
 		return err
 	}
 	if json {
-		return commands.PrintJSON(orchd.ModelOutput{Target: handle, Name: label, Requested: modelArg, Old: result.Old.Pointer(), Now: result.Now, Unchanged: result.Unchanged}, false)
+		return commands.PrintJSON(orchd.ModelOutput{Target: handle, Name: label, Requested: modelArg, Old: result.Old, Now: result.Now, Unchanged: result.Unchanged}, false)
 	}
 	if result.Unchanged {
 		commands.Print(fmt.Sprintf("Kept %s on %s; no change.\n", label, result.Now))
@@ -426,16 +426,16 @@ func setAgentModel(ctx context.Context, services types.DaemonClient, agentKey, m
 	// A presence record stores the model structurally; render it in the same provider/id:thinking form
 	// the caller passes, so the reported previous value and the no-op comparison both work.
 	var previous orchd.Optional[string]
-	if old := answer.Status; old != nil && old.ModelId != nil && *old.ModelId != "" {
+	if old := answer.Status; old != nil && old.ModelId.Set && old.ModelId.Value != "" {
 		provider := ""
-		if old.ModelProvider != nil {
-			provider = *old.ModelProvider
+		if old.ModelProvider.Set {
+			provider = old.ModelProvider.Value
 		}
 		var thinking orchd.Optional[string]
-		if old.Thinking != nil {
-			thinking = orchd.Some(string(*old.Thinking))
+		if old.Thinking.Set {
+			thinking = orchd.Some(string(old.Thinking.Value))
 		}
-		spec := policy.ModelSpec(provider+"/"+*old.ModelId, thinking)
+		spec := policy.ModelSpec(provider+"/"+old.ModelId.Value, thinking)
 		previous = orchd.Some(spec)
 	}
 	if _, err := commands.WriteRpc(ctx, services, wire.SetModelCall(wire.SetModelParams{Target: agentKey, Model: modelArg}), gov, nil); err != nil {
@@ -465,7 +465,7 @@ func DispatchToAgent(ctx context.Context, services types.DaemonClient, logger ty
 		worker := orchd.WorkerRequest{}
 		if options.Harness != "" {
 			harness := options.Harness
-			worker.Harness = &harness
+			worker.Harness = orchd.Some(harness)
 		}
 		if options.Context != nil {
 			worker.Context = *options.Context
@@ -490,23 +490,23 @@ func recordAdoptedAgent(ctx context.Context, services types.DaemonClient, self c
 	ent := settings.Ent
 	// An agent whose environment can address nothing has no process orch can watch, and adopting it
 	// would register a row that reads as dead at once.
-	if ent.Backend == nil || ent.PaneId == nil {
-		return refusal.Die(fmt.Sprintf("cannot adopt %s: it sits in no pane orch can read, so orch cannot watch it. Spawn it with orch instead.", shared.DisplayName(ent.Name, ent.Key)))
+	if !ent.Backend.Set || !ent.PaneId.Set {
+		return refusal.Die(fmt.Sprintf("cannot adopt %s: it sits in no pane orch can read, so orch cannot watch it. Spawn it with orch instead.", shared.DisplayName(ent.Name.Pointer(), ent.Key)))
 	}
 	cwd, err := os.Getwd()
 	if err != nil {
 		return err
 	}
 	name := key
-	if ent.Name != nil {
-		name = *ent.Name
+	if ent.Name.Set {
+		name = ent.Name.Value
 	}
-	params := wire.AdoptAgentParams{Form: orchd.Tui, Key: key, HarnessId: string(settings.Adapter), BackendId: *ent.Backend, Handle: *ent.PaneId, Cwd: cwd, Name: name, Model: tuning.Model, Thinking: tuning.Thinking, Spawner: self.Id}
-	if ent.Space != nil {
-		params.Space = *ent.Space
+	params := wire.AdoptAgentParams{Form: orchd.Tui, Key: key, HarnessId: string(settings.Adapter), BackendId: ent.Backend.Value, Handle: ent.PaneId.Value, Cwd: cwd, Name: name, Model: tuning.Model, Thinking: tuning.Thinking, Spawner: self.Id}
+	if ent.Space.Set {
+		params.Space = ent.Space.Value
 	}
-	if self.Id != nil {
-		params.Owner = *self.Id
+	if self.Id.Set {
+		params.Owner = self.Id.Value
 	}
 	_, err = commands.CallDaemon(ctx, services, wire.AdoptAgentCall(params), types.WriteGovernance{}, nil)
 	return err
@@ -628,7 +628,7 @@ func CmdDispatch(ctx context.Context, services types.DaemonClient, args []string
 	if resolved.View != nil {
 		workerPlace = &placement.WorkerPlace{}
 		workerPlace.Environment.Cwd = resolved.View.Environment.Cwd
-		workerPlace.Environment.Branch = orchd.OfPointer(resolved.View.Environment.Branch)
+		workerPlace.Environment.Branch = resolved.View.Environment.Branch
 	}
 	headerContext := placement.WorkerHeaderContextOf(self, current, workerPlace)
 	result, err := DispatchToAgent(ctx, services, services.Logger, key, resolved.Prompt, types.DispatchToAgentOptions{Raw: resolved.Raw, Harness: resolved.Adapter, Context: &headerContext, Gov: &gov})
@@ -697,10 +697,10 @@ func resolveDispatchSettings(ctx context.Context, services types.DaemonClient, s
 	}
 	ent := resolved.Entity
 	handle := ent.Key
-	if ent.PaneId != nil {
-		handle = *ent.PaneId
+	if ent.PaneId.Set {
+		handle = ent.PaneId.Value
 	}
-	recorded := orchd.OfPointer(ent.Agent)
+	recorded := ent.Agent
 	if resolved.View != nil && resolved.View.HarnessId != "" {
 		recorded = orchd.Some(resolved.View.HarnessId)
 	}

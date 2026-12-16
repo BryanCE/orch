@@ -126,11 +126,11 @@ func RecordedInstanceIsLive(process types.LocalProcess, probe InstanceProbe) boo
 		knownTokens.Unlock()
 		return false
 	}
-	if process.StartToken == nil {
+	if !process.StartToken.Set {
 		return true
 	}
 	token, ok := knownStartToken(pid, probe)
-	return ok && token == *process.StartToken
+	return ok && token == process.StartToken.Value
 }
 
 // OSProbe observes processes on the operating system here. A caller outside this package passes OSProbe{}.

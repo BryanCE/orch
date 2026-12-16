@@ -39,7 +39,7 @@ func (s *Store) selectCommandLockRows(ctx context.Context, query statement) ([]C
 	}
 	result := []CommandLockRow{}
 	for _, row := range rows {
-		result = append(result, CommandLockRow{Pattern: row.Pattern, HostID: row.HostID, Pid: row.Pid, StartToken: orchd.OfPointer(row.StartToken), AgentID: orchd.OfPointer(row.AgentID), Command: row.Command, AcquiredAt: row.AcquiredAt})
+		result = append(result, CommandLockRow{Pattern: row.Pattern, HostID: row.HostID, Pid: row.Pid, StartToken: row.StartToken, AgentID: row.AgentID, Command: row.Command, AcquiredAt: row.AcquiredAt})
 	}
 	return result, nil
 }
@@ -66,8 +66,8 @@ func (s *Store) TakeCommandLocks(ctx context.Context, held []CommandLockRow, sta
 // dropped. It reads and deletes them in one transaction.
 func (s *Store) ReleaseCommandLocks(ctx context.Context, process orchd.HostedProcess) ([]string, error) {
 	holder := stmt("host_id = ? AND pid = ? AND start_token IS NULL", process.Host, process.Pid)
-	if process.StartToken != nil {
-		holder = stmt("host_id = ? AND pid = ? AND start_token = ?", process.Host, process.Pid, *process.StartToken)
+	if process.StartToken.Set {
+		holder = stmt("host_id = ? AND pid = ? AND start_token = ?", process.Host, process.Pid, process.StartToken.Value)
 	}
 	var patterns []string
 	err := s.Atomically(ctx, func(ctx context.Context) error {
@@ -87,5 +87,5 @@ func (s *Store) ReleaseCommandLocks(ctx context.Context, process orchd.HostedPro
 
 // LockHolder returns the process instance holding a command-lock row.
 func LockHolder(row CommandLockRow) orchd.HostedProcess {
-	return orchd.HostedProcess{Host: orchd.HostId(row.HostID), Pid: row.Pid, StartToken: row.StartToken.Pointer()}
+	return orchd.HostedProcess{Host: orchd.HostId(row.HostID), Pid: row.Pid, StartToken: row.StartToken}
 }

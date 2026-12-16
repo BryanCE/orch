@@ -15,7 +15,7 @@ func TestHolderIsDeadTellsALiveHolderFromAGoneOne(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	live, err := HolderIsDead(processplace.NewLiveness(processidentity.OSProbe{}, nil), nil, store.CommandLockRow{HostID: string(own.Host), Pid: int64(os.Getpid()), StartToken: orchd.OfPointer(own.StartToken)})
+	live, err := HolderIsDead(processplace.NewLiveness(processidentity.OSProbe{}, nil), nil, store.CommandLockRow{HostID: string(own.Host), Pid: int64(os.Getpid()), StartToken: own.StartToken})
 	if err != nil {
 		t.Fatal(err)
 	}

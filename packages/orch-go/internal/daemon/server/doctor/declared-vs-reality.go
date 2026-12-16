@@ -177,8 +177,8 @@ func tuningFindings(ctx context.Context, orchDir types.OrchDir, db *store.Store,
 			continue
 		}
 		declared := policy.ModelSpec(tuning.Model, tuning.Thinking)
-		runningModel := nullableText(status.ModelProvider) + "/" + nullableText(status.ModelId)
-		running := policy.ModelSpec(runningModel, orchd.OfPointer(status.Thinking))
+		runningModel := nullableText(status.ModelProvider.Pointer()) + "/" + nullableText(status.ModelId.Pointer())
+		running := policy.ModelSpec(runningModel, status.Thinking)
 		if declared != running {
 			findings = append(findings, "agent "+agent.Name+": declared "+declared+", running "+running)
 		}

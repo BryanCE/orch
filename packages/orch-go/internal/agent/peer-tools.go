@@ -158,10 +158,10 @@ func registerPeerTools(harness types.HarnessApi, presence peerToolsPresence, dae
 			return failure, nil
 		}
 		value := ""
-		if peer.Result != nil {
-			value = *peer.Result
-		} else if peer.Status != nil && peer.Status.LastText != nil {
-			value = *peer.Status.LastText
+		if peer.Result.Set {
+			value = peer.Result.Value
+		} else if peer.Status != nil && peer.Status.LastText.Set {
+			value = peer.Status.LastText.Value
 		}
 		state := "unknown"
 		if peer.Status != nil {

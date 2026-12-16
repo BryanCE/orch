@@ -451,10 +451,10 @@ func (p *agentPresence) UpdateContextUsage(ctx types.HarnessContext) {
 			continue
 		}
 		hasUsage = true
-		input += usageCount(message.Usage.Input)
-		output += usageCount(message.Usage.Output)
-		cacheRead += usageCount(message.Usage.CacheRead)
-		cacheWrite += usageCount(message.Usage.CacheWrite)
+		input += usageCount(message.Usage.Input.Pointer())
+		output += usageCount(message.Usage.Output.Pointer())
+		cacheRead += usageCount(message.Usage.CacheRead.Pointer())
+		cacheWrite += usageCount(message.Usage.CacheWrite.Pointer())
 	}
 	if hasUsage {
 		p.State.Tokens.Input = max(p.State.Tokens.Input, input)

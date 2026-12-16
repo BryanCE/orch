@@ -78,8 +78,8 @@ func CmdWait(ctx context.Context, services types.Services, args []string) error 
 	}
 	if !waited.Reached {
 		last := "unknown"
-		if waited.State != nil {
-			last = string(*waited.State)
+		if waited.State.Set {
+			last = string(waited.State.Value)
 		}
 		return refusal.Die(fmt.Sprintf("wait for %s %s \"%s\" timed out; its last state is %s.", name, util.ARROW, status, last))
 	}

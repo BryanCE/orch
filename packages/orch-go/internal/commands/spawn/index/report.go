@@ -85,8 +85,8 @@ func failLaunch(logger types.Logger, event string, fields []types.LogField, line
 // harness with no start-up presence signal leaves a launch unverifiable, and reporting an unverified
 // launch as a success is how a fleet of ghosts reads as a healthy one.
 func confirmAgentsCameUp(ctx context.Context, services types.DaemonClient, traits orchd.HarnessTraits, created []spawnedAgent, json bool) ([]spawnedAgent, bool, error) {
-	if traits.Startup != nil {
-		up, err := awaitAgentsUp(ctx, services, created, *traits.Startup, json)
+	if traits.Startup.Set {
+		up, err := awaitAgentsUp(ctx, services, created, traits.Startup.Value, json)
 		return up, true, err
 	}
 	services.Logger.Warn("spawn.unverified", orchlog.Text("adapter", string(traits.Id)), orchlog.Int("count", int64(len(created))))
@@ -208,8 +208,8 @@ func dispatchSpawnPrompts(ctx context.Context, services types.DaemonClient, self
 			continue
 		}
 		cwd := agent.Cwd
-		repliable := self.Id != nil
-		workerContext := orchd.WorkerCallerContext{MaySpawn: maySpawn, Cwd: cwd, WorktreeBranch: agent.Branch.Value, SpawnerRepliable: &repliable}
+		repliable := self.Id.Set
+		workerContext := orchd.WorkerCallerContext{MaySpawn: maySpawn, Cwd: cwd, WorktreeBranch: agent.Branch.Value, SpawnerRepliable: orchd.Some(repliable)}
 		dispatched, err := control.DispatchToAgent(ctx, services, logger, agent.Key, prompt.Value, types.DispatchToAgentOptions{Harness: agent.Harness, Context: &workerContext})
 		if err != nil {
 			message := err.Error()
@@ -228,7 +228,7 @@ func dispatchSpawnPrompts(ctx context.Context, services types.DaemonClient, self
 }
 
 func createdAgent(agent spawnedAgent) orchd.SpawnCreatedAgent {
-	return orchd.SpawnCreatedAgent{Key: agent.Key, Handle: agent.Handle, Name: agent.Name, Cwd: agent.Cwd, Branch: agent.Branch.Pointer()}
+	return orchd.SpawnCreatedAgent{Key: agent.Key, Handle: agent.Handle, Name: agent.Name, Cwd: agent.Cwd, Branch: agent.Branch}
 }
 
 func createdAgents(agents []spawnedAgent) []orchd.SpawnCreatedAgent {
@@ -269,7 +269,7 @@ func reportSpawnResults(ctx context.Context, services types.DaemonClient, self c
 	pins := []spawn.ModelPin{}
 	for _, group := range pinnable {
 		warnUnregisteredAgents(logger, group.Agents, group.Up)
-		pins = append(pins, pinTargets(group.Up, orchd.OfPointer(group.Traits.Startup))...)
+		pins = append(pins, pinTargets(group.Up, group.Traits.Startup)...)
 	}
 	warnings := spawn.PinModels(ctx, services, logger, pins)
 	dispatches, err := dispatchSpawnPrompts(ctx, services, self, request, created)
@@ -298,7 +298,7 @@ func reportSpawnResults(ctx context.Context, services types.DaemonClient, self c
 		value := float64(*registered)
 		registeredOutput = &value
 	}
-	return commands.PrintJSON(orchd.SpawnPlaced{Backend: string(spawned.Backend), Tab: spawned.Tab, Agents: createdAgents(created), Requested: float64(spawned.Requested), Created: float64(len(created)), Registered: registeredOutput, Warnings: warnings, Dispatches: dispatches, Daemon: daemon}, false)
+	return commands.PrintJSON(orchd.SpawnPlaced{Backend: string(spawned.Backend), Tab: spawned.Tab, Agents: createdAgents(created), Requested: float64(spawned.Requested), Created: float64(len(created)), Registered: orchd.OfPointer(registeredOutput), Warnings: warnings, Dispatches: dispatches, Daemon: daemon}, false)
 }
 
 // reportHeadlessSpawn reports a headless fleet: the same gate the placed path uses, since returning
@@ -307,13 +307,13 @@ func reportSpawnResults(ctx context.Context, services types.DaemonClient, self c
 func reportHeadlessSpawn(ctx context.Context, services types.DaemonClient, request spawn.SpawnRequest, spawned Spawned) error {
 	created := spawned.Agents
 	reportShortfall(services.Logger, spawned.Requested, int64(len(created)))
-	if spawned.Host != nil {
+	if spawned.Host.Set {
 		if request.JSON {
 			panes := make([]orchd.SpawnPaneOutput, len(spawned.Panes))
 			for i, pane := range spawned.Panes {
 				panes[i] = orchd.SpawnPaneOutput{Key: pane.Key, Handle: pane.Handle}
 			}
-			return commands.PrintJSON(orchd.SpawnRemote{Backend: string(spawned.Backend), Host: *spawned.Host, Agents: createdAgents(created), Panes: panes, Requested: float64(spawned.Requested), Created: float64(len(created)), Registered: nil}, false)
+			return commands.PrintJSON(orchd.SpawnRemote{Backend: string(spawned.Backend), Host: spawned.Host.Value, Agents: createdAgents(created), Panes: panes, Requested: float64(spawned.Requested), Created: float64(len(created)), Registered: nil}, false)
 		}
 		for _, agent := range created {
 			shown := ""
@@ -323,7 +323,7 @@ func reportHeadlessSpawn(ctx context.Context, services types.DaemonClient, reque
 					break
 				}
 			}
-			commands.Print(fmt.Sprintf("%s  %s - started on %s.%s orch monitor follows it.\n", agent.Key, agent.Name, *spawned.Host, shown))
+			commands.Print(fmt.Sprintf("%s  %s - started on %s.%s orch monitor follows it.\n", agent.Key, agent.Name, spawned.Host.Value, shown))
 		}
 		return nil
 	}
@@ -340,5 +340,5 @@ func reportHeadlessSpawn(ctx context.Context, services types.DaemonClient, reque
 		value := float64(*registered)
 		registeredOutput = &value
 	}
-	return commands.PrintJSON(orchd.SpawnHeadless{Backend: string(spawned.Backend), Agents: createdAgents(created), Requested: float64(spawned.Requested), Created: float64(len(created)), Registered: registeredOutput}, false)
+	return commands.PrintJSON(orchd.SpawnHeadless{Backend: string(spawned.Backend), Agents: createdAgents(created), Requested: float64(spawned.Requested), Created: float64(len(created)), Registered: orchd.OfPointer(registeredOutput)}, false)
 }

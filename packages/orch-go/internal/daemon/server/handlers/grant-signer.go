@@ -46,7 +46,7 @@ func ReadSigner(ctx context.Context, state *server.DaemonState, settings types.G
 // SetSigner is one step of making `to` how grants are approved: the request a set signer must sign
 // first, the key name a new signer enrolls under, or the choice made.
 func SetSigner(ctx context.Context, state *server.DaemonState, settings types.GrantSettings, params wire.GrantSignerSetParams) (wire.GrantSignerSetResult, error) {
-	if params.ActorIsOperator == nil || !*params.ActorIsOperator {
+	if !params.ActorIsOperator.Set || !params.ActorIsOperator.Value {
 		return wire.GrantSignerSetResult{}, errors.New("only the human sets the signer: run orch settings in your own terminal, never from an agent.")
 	}
 	guard, err := server.GuardOf(ctx, state, settings)
@@ -108,7 +108,7 @@ func signerTestAction(test string) types.GrantAction {
 // action that approves nothing, for the human to sign as `orch grant` signs a real one. Then use
 // its approval once, as a real grant is used, and say whether it was accepted.
 func TestSigner(ctx context.Context, state *server.DaemonState, settings types.GrantSettings, params wire.GrantTestParams) (wire.GrantTestResult, error) {
-	if params.ActorIsOperator == nil || !*params.ActorIsOperator {
+	if !params.ActorIsOperator.Set || !params.ActorIsOperator.Value {
 		return wire.GrantTestResult{}, errors.New("only the human tests the signer: run orch grant test in your own terminal.")
 	}
 	guard, err := server.GuardOf(ctx, state, settings)
@@ -125,7 +125,7 @@ func TestSigner(ctx context.Context, state *server.DaemonState, settings types.G
 	if signing.Kind == "orch" {
 		return wire.GrantTestResult{}, errors.New("orch's own grants take no signature, so there is nothing to test: set a garm signer in orch settings, on the grants.signer row.")
 	}
-	if params.Test == nil {
+	if !params.Test.Set {
 		var raw [16]byte
 		if _, err := rand.Read(raw[:]); err != nil {
 			return wire.GrantTestResult{}, err
@@ -137,11 +137,9 @@ func TestSigner(ctx context.Context, state *server.DaemonState, settings types.G
 		}
 		return orchd.NewGrantTestResultAsked(orchd.GrantTestResultAsked{State: "asked", RequestId: request.Id, Test: test, Signer: signing.Kind})
 	}
-	accepted, err := guard.Spend(ctx, signerTestAction(*params.Test), orchd.Optional[string]{})
+	accepted, err := guard.Spend(ctx, signerTestAction(params.Test.Value), orchd.Optional[string]{})
 	if err != nil {
 		return wire.GrantTestResult{}, err
 	}
 	return orchd.NewGrantTestResultUsed(orchd.GrantTestResultUsed{State: "used", Accepted: accepted})
 }
-
-func ptrOf[T any](value T) *T { return &value }

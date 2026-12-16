@@ -345,16 +345,16 @@ func (d *daemonLink) readLines(closeCh <-chan struct{}) {
 func (d *daemonLink) handleLine(value wire.Line) {
 	switch line := value.(type) {
 	case wire.ReplyLine:
-		if line.Id == nil {
+		if !line.Id.Set {
 			return
 		}
-		d.resolve(*line.Id, bridgeAnswer{result: line.Result})
+		d.resolve(line.Id.Value, bridgeAnswer{result: line.Result})
 	case wire.ErrorLine:
-		if line.Id == nil {
+		if !line.Id.Set {
 			return
 		}
 		code := line.Error.Code
-		d.resolve(*line.Id, bridgeAnswer{refused: orchd.Some(code)})
+		d.resolve(line.Id.Value, bridgeAnswer{refused: orchd.Some(code)})
 	case wire.DeliveryLine:
 		d.mu.Lock()
 		delivery := d.onDelivery

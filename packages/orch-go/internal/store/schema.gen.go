@@ -2,11 +2,17 @@
 
 package store
 
+import (
+	"database/sql"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+)
+
 // AgentEndingsRow is one row of the agent_endings table.
 type AgentEndingsRow struct {
 	AgentID  string
 	EndedAt  int64
-	ClosedBy *string
+	ClosedBy orchd.Optional[string]
 }
 
 const (
@@ -19,7 +25,7 @@ const (
 // ScanAgentEndings reads one row selected as AgentEndingsColumns. scan is the Scan method of a *sql.Row or *sql.Rows.
 func ScanAgentEndings(scan func(dest ...any) error) (AgentEndingsRow, error) {
 	var row AgentEndingsRow
-	err := scan(&row.AgentID, &row.EndedAt, &row.ClosedBy)
+	err := scan(&row.AgentID, &row.EndedAt, column(&row.ClosedBy))
 	return row, err
 }
 
@@ -48,7 +54,7 @@ func ScanAgentExtensions(scan func(dest ...any) error) (AgentExtensionsRow, erro
 type AgentFormsRow struct {
 	AgentID string
 	Since   int64
-	Until   *int64
+	Until   orchd.Optional[int64]
 	Form    string
 }
 
@@ -62,7 +68,7 @@ const (
 // ScanAgentForms reads one row selected as AgentFormsColumns. scan is the Scan method of a *sql.Row or *sql.Rows.
 func ScanAgentForms(scan func(dest ...any) error) (AgentFormsRow, error) {
 	var row AgentFormsRow
-	err := scan(&row.AgentID, &row.Since, &row.Until, &row.Form)
+	err := scan(&row.AgentID, &row.Since, column(&row.Until), &row.Form)
 	return row, err
 }
 
@@ -70,7 +76,7 @@ func ScanAgentForms(scan func(dest ...any) error) (AgentFormsRow, error) {
 type AgentHandlesRow struct {
 	AgentID string
 	Since   int64
-	Until   *int64
+	Until   orchd.Optional[int64]
 	Handle  string
 }
 
@@ -84,7 +90,7 @@ const (
 // ScanAgentHandles reads one row selected as AgentHandlesColumns. scan is the Scan method of a *sql.Row or *sql.Rows.
 func ScanAgentHandles(scan func(dest ...any) error) (AgentHandlesRow, error) {
 	var row AgentHandlesRow
-	err := scan(&row.AgentID, &row.Since, &row.Until, &row.Handle)
+	err := scan(&row.AgentID, &row.Since, column(&row.Until), &row.Handle)
 	return row, err
 }
 
@@ -92,7 +98,7 @@ func ScanAgentHandles(scan func(dest ...any) error) (AgentHandlesRow, error) {
 type AgentHostsRow struct {
 	AgentID string
 	Since   int64
-	Until   *int64
+	Until   orchd.Optional[int64]
 	HostID  string
 	Cwd     string
 }
@@ -107,7 +113,7 @@ const (
 // ScanAgentHosts reads one row selected as AgentHostsColumns. scan is the Scan method of a *sql.Row or *sql.Rows.
 func ScanAgentHosts(scan func(dest ...any) error) (AgentHostsRow, error) {
 	var row AgentHostsRow
-	err := scan(&row.AgentID, &row.Since, &row.Until, &row.HostID, &row.Cwd)
+	err := scan(&row.AgentID, &row.Since, column(&row.Until), &row.HostID, &row.Cwd)
 	return row, err
 }
 
@@ -138,8 +144,8 @@ type AgentLeasesRow struct {
 	AgentID       string
 	OrchID        string
 	Since         int64
-	Until         *int64
-	ReleaseReason *string
+	Until         orchd.Optional[int64]
+	ReleaseReason orchd.Optional[string]
 }
 
 const (
@@ -152,7 +158,7 @@ const (
 // ScanAgentLeases reads one row selected as AgentLeasesColumns. scan is the Scan method of a *sql.Row or *sql.Rows.
 func ScanAgentLeases(scan func(dest ...any) error) (AgentLeasesRow, error) {
 	var row AgentLeasesRow
-	err := scan(&row.ID, &row.AgentID, &row.OrchID, &row.Since, &row.Until, &row.ReleaseReason)
+	err := scan(&row.ID, &row.AgentID, &row.OrchID, &row.Since, column(&row.Until), column(&row.ReleaseReason))
 	return row, err
 }
 
@@ -160,7 +166,7 @@ func ScanAgentLeases(scan func(dest ...any) error) (AgentLeasesRow, error) {
 type AgentOriginsRow struct {
 	AgentID       string
 	AskedByHostID string
-	SpawnerID     *string
+	SpawnerID     orchd.Optional[string]
 }
 
 const (
@@ -173,7 +179,7 @@ const (
 // ScanAgentOrigins reads one row selected as AgentOriginsColumns. scan is the Scan method of a *sql.Row or *sql.Rows.
 func ScanAgentOrigins(scan func(dest ...any) error) (AgentOriginsRow, error) {
 	var row AgentOriginsRow
-	err := scan(&row.AgentID, &row.AskedByHostID, &row.SpawnerID)
+	err := scan(&row.AgentID, &row.AskedByHostID, column(&row.SpawnerID))
 	return row, err
 }
 
@@ -201,9 +207,9 @@ func ScanAgentPlexers(scan func(dest ...any) error) (AgentPlexersRow, error) {
 type AgentProcessesRow struct {
 	AgentID    string
 	Since      int64
-	Until      *int64
+	Until      orchd.Optional[int64]
 	Pid        int64
-	StartToken *string
+	StartToken orchd.Optional[string]
 }
 
 const (
@@ -216,7 +222,7 @@ const (
 // ScanAgentProcesses reads one row selected as AgentProcessesColumns. scan is the Scan method of a *sql.Row or *sql.Rows.
 func ScanAgentProcesses(scan func(dest ...any) error) (AgentProcessesRow, error) {
 	var row AgentProcessesRow
-	err := scan(&row.AgentID, &row.Since, &row.Until, &row.Pid, &row.StartToken)
+	err := scan(&row.AgentID, &row.Since, column(&row.Until), &row.Pid, column(&row.StartToken))
 	return row, err
 }
 
@@ -243,7 +249,7 @@ func ScanAgentProjects(scan func(dest ...any) error) (AgentProjectsRow, error) {
 // AgentReadOnlyRow is one row of the agent_read_only table.
 type AgentReadOnlyRow struct {
 	AgentID string
-	OutDir  *string
+	OutDir  orchd.Optional[string]
 	SetAt   int64
 }
 
@@ -257,7 +263,7 @@ const (
 // ScanAgentReadOnly reads one row selected as AgentReadOnlyColumns. scan is the Scan method of a *sql.Row or *sql.Rows.
 func ScanAgentReadOnly(scan func(dest ...any) error) (AgentReadOnlyRow, error) {
 	var row AgentReadOnlyRow
-	err := scan(&row.AgentID, &row.OutDir, &row.SetAt)
+	err := scan(&row.AgentID, column(&row.OutDir), &row.SetAt)
 	return row, err
 }
 
@@ -265,7 +271,7 @@ func ScanAgentReadOnly(scan func(dest ...any) error) (AgentReadOnlyRow, error) {
 type AgentSpacesRow struct {
 	AgentID string
 	Since   int64
-	Until   *int64
+	Until   orchd.Optional[int64]
 	SpaceID string
 }
 
@@ -279,7 +285,7 @@ const (
 // ScanAgentSpaces reads one row selected as AgentSpacesColumns. scan is the Scan method of a *sql.Row or *sql.Rows.
 func ScanAgentSpaces(scan func(dest ...any) error) (AgentSpacesRow, error) {
 	var row AgentSpacesRow
-	err := scan(&row.AgentID, &row.Since, &row.Until, &row.SpaceID)
+	err := scan(&row.AgentID, &row.Since, column(&row.Until), &row.SpaceID)
 	return row, err
 }
 
@@ -287,31 +293,31 @@ func ScanAgentSpaces(scan func(dest ...any) error) (AgentSpacesRow, error) {
 type AgentStatusRow struct {
 	AgentID        string
 	State          string
-	LastError      *string
-	ModelProvider  *string
-	ModelID        *string
-	Thinking       *string
-	Task           *string
-	DispatchID     *string
-	LastText       *string
-	CurrentFile    *string
-	FilesTouched   *string
-	TokensIn       *int64
-	TokensOut      *int64
-	CacheRead      *int64
-	CacheWrite     *int64
-	Cost           *float64
-	ContextTokens  *int64
-	ContextPercent *float64
-	Turns          *int64
-	SessionPath    *string
-	SessionID      *string
-	Project        *string
-	ExtensionHash  *string
-	StartedAt      *int64
-	FinishedAt     *int64
+	LastError      orchd.Optional[string]
+	ModelProvider  orchd.Optional[string]
+	ModelID        orchd.Optional[string]
+	Thinking       orchd.Optional[string]
+	Task           orchd.Optional[string]
+	DispatchID     orchd.Optional[string]
+	LastText       orchd.Optional[string]
+	CurrentFile    orchd.Optional[string]
+	FilesTouched   orchd.Optional[string]
+	TokensIn       orchd.Optional[int64]
+	TokensOut      orchd.Optional[int64]
+	CacheRead      orchd.Optional[int64]
+	CacheWrite     orchd.Optional[int64]
+	Cost           orchd.Optional[float64]
+	ContextTokens  orchd.Optional[int64]
+	ContextPercent orchd.Optional[float64]
+	Turns          orchd.Optional[int64]
+	SessionPath    orchd.Optional[string]
+	SessionID      orchd.Optional[string]
+	Project        orchd.Optional[string]
+	ExtensionHash  orchd.Optional[string]
+	StartedAt      orchd.Optional[int64]
+	FinishedAt     orchd.Optional[int64]
 	UpdatedAt      int64
-	BlockedMessage *string
+	BlockedMessage orchd.Optional[string]
 }
 
 const (
@@ -324,7 +330,7 @@ const (
 // ScanAgentStatus reads one row selected as AgentStatusColumns. scan is the Scan method of a *sql.Row or *sql.Rows.
 func ScanAgentStatus(scan func(dest ...any) error) (AgentStatusRow, error) {
 	var row AgentStatusRow
-	err := scan(&row.AgentID, &row.State, &row.LastError, &row.ModelProvider, &row.ModelID, &row.Thinking, &row.Task, &row.DispatchID, &row.LastText, &row.CurrentFile, &row.FilesTouched, &row.TokensIn, &row.TokensOut, &row.CacheRead, &row.CacheWrite, &row.Cost, &row.ContextTokens, &row.ContextPercent, &row.Turns, &row.SessionPath, &row.SessionID, &row.Project, &row.ExtensionHash, &row.StartedAt, &row.FinishedAt, &row.UpdatedAt, &row.BlockedMessage)
+	err := scan(&row.AgentID, &row.State, column(&row.LastError), column(&row.ModelProvider), column(&row.ModelID), column(&row.Thinking), column(&row.Task), column(&row.DispatchID), column(&row.LastText), column(&row.CurrentFile), column(&row.FilesTouched), column(&row.TokensIn), column(&row.TokensOut), column(&row.CacheRead), column(&row.CacheWrite), column(&row.Cost), column(&row.ContextTokens), column(&row.ContextPercent), column(&row.Turns), column(&row.SessionPath), column(&row.SessionID), column(&row.Project), column(&row.ExtensionHash), column(&row.StartedAt), column(&row.FinishedAt), &row.UpdatedAt, column(&row.BlockedMessage))
 	return row, err
 }
 
@@ -332,9 +338,9 @@ func ScanAgentStatus(scan func(dest ...any) error) (AgentStatusRow, error) {
 type AgentTuningsRow struct {
 	AgentID  string
 	Since    int64
-	Until    *int64
+	Until    orchd.Optional[int64]
 	Model    string
-	Thinking *string
+	Thinking orchd.Optional[string]
 }
 
 const (
@@ -347,7 +353,7 @@ const (
 // ScanAgentTunings reads one row selected as AgentTuningsColumns. scan is the Scan method of a *sql.Row or *sql.Rows.
 func ScanAgentTunings(scan func(dest ...any) error) (AgentTuningsRow, error) {
 	var row AgentTuningsRow
-	err := scan(&row.AgentID, &row.Since, &row.Until, &row.Model, &row.Thinking)
+	err := scan(&row.AgentID, &row.Since, column(&row.Until), &row.Model, column(&row.Thinking))
 	return row, err
 }
 
@@ -397,14 +403,14 @@ func ScanAgentWorktrees(scan func(dest ...any) error) (AgentWorktreesRow, error)
 // AgentsRow is one row of the agents table.
 type AgentsRow struct {
 	ID           string
-	SpawnedBy    *string
+	SpawnedBy    orchd.Optional[string]
 	RootAgentID  string
 	HarnessID    string
 	Name         string
-	Label        *string
+	Label        orchd.Optional[string]
 	Kind         string
-	SessionToken *string
-	ClaimedAt    *int64
+	SessionToken orchd.Optional[string]
+	ClaimedAt    orchd.Optional[int64]
 	CreatedAt    int64
 }
 
@@ -418,14 +424,14 @@ const (
 // ScanAgents reads one row selected as AgentsColumns. scan is the Scan method of a *sql.Row or *sql.Rows.
 func ScanAgents(scan func(dest ...any) error) (AgentsRow, error) {
 	var row AgentsRow
-	err := scan(&row.ID, &row.SpawnedBy, &row.RootAgentID, &row.HarnessID, &row.Name, &row.Label, &row.Kind, &row.SessionToken, &row.ClaimedAt, &row.CreatedAt)
+	err := scan(&row.ID, column(&row.SpawnedBy), &row.RootAgentID, &row.HarnessID, &row.Name, column(&row.Label), &row.Kind, column(&row.SessionToken), column(&row.ClaimedAt), &row.CreatedAt)
 	return row, err
 }
 
 // CataloguesRow is one row of the catalogues table.
 type CataloguesRow struct {
 	Command string
-	Binary  *string
+	Binary  orchd.Optional[string]
 	At      int64
 	Stdout  string
 }
@@ -440,7 +446,7 @@ const (
 // ScanCatalogues reads one row selected as CataloguesColumns. scan is the Scan method of a *sql.Row or *sql.Rows.
 func ScanCatalogues(scan func(dest ...any) error) (CataloguesRow, error) {
 	var row CataloguesRow
-	err := scan(&row.Command, &row.Binary, &row.At, &row.Stdout)
+	err := scan(&row.Command, column(&row.Binary), &row.At, &row.Stdout)
 	return row, err
 }
 
@@ -449,8 +455,8 @@ type CommandLocksRow struct {
 	Pattern    string
 	HostID     string
 	Pid        int64
-	StartToken *string
-	AgentID    *string
+	StartToken orchd.Optional[string]
+	AgentID    orchd.Optional[string]
 	Command    string
 	AcquiredAt int64
 }
@@ -465,7 +471,7 @@ const (
 // ScanCommandLocks reads one row selected as CommandLocksColumns. scan is the Scan method of a *sql.Row or *sql.Rows.
 func ScanCommandLocks(scan func(dest ...any) error) (CommandLocksRow, error) {
 	var row CommandLocksRow
-	err := scan(&row.Pattern, &row.HostID, &row.Pid, &row.StartToken, &row.AgentID, &row.Command, &row.AcquiredAt)
+	err := scan(&row.Pattern, &row.HostID, &row.Pid, column(&row.StartToken), column(&row.AgentID), &row.Command, &row.AcquiredAt)
 	return row, err
 }
 
@@ -476,7 +482,7 @@ type ControlOutcomesRow struct {
 	Command   string
 	Requested string
 	SettledAt int64
-	Error     *string
+	Error     orchd.Optional[string]
 }
 
 const (
@@ -489,7 +495,7 @@ const (
 // ScanControlOutcomes reads one row selected as ControlOutcomesColumns. scan is the Scan method of a *sql.Row or *sql.Rows.
 func ScanControlOutcomes(scan func(dest ...any) error) (ControlOutcomesRow, error) {
 	var row ControlOutcomesRow
-	err := scan(&row.ID, &row.AgentID, &row.Command, &row.Requested, &row.SettledAt, &row.Error)
+	err := scan(&row.ID, &row.AgentID, &row.Command, &row.Requested, &row.SettledAt, column(&row.Error))
 	return row, err
 }
 
@@ -521,9 +527,9 @@ type CouncilReviewsRow struct {
 	Round      int64
 	Member     string
 	AskedAt    int64
-	Score      *int64
-	Problem    *string
-	ScoredAt   *int64
+	Score      orchd.Optional[int64]
+	Problem    orchd.Optional[string]
+	ScoredAt   orchd.Optional[int64]
 }
 
 const (
@@ -536,7 +542,7 @@ const (
 // ScanCouncilReviews reads one row selected as CouncilReviewsColumns. scan is the Scan method of a *sql.Row or *sql.Rows.
 func ScanCouncilReviews(scan func(dest ...any) error) (CouncilReviewsRow, error) {
 	var row CouncilReviewsRow
-	err := scan(&row.DispatchID, &row.CouncilID, &row.Round, &row.Member, &row.AskedAt, &row.Score, &row.Problem, &row.ScoredAt)
+	err := scan(&row.DispatchID, &row.CouncilID, &row.Round, &row.Member, &row.AskedAt, column(&row.Score), column(&row.Problem), column(&row.ScoredAt))
 	return row, err
 }
 
@@ -548,7 +554,7 @@ type CouncilsRow struct {
 	ConvenedBy string
 	Scale      int64
 	ConvenedAt int64
-	ClosedAt   *int64
+	ClosedAt   orchd.Optional[int64]
 }
 
 const (
@@ -561,7 +567,7 @@ const (
 // ScanCouncils reads one row selected as CouncilsColumns. scan is the Scan method of a *sql.Row or *sql.Rows.
 func ScanCouncils(scan func(dest ...any) error) (CouncilsRow, error) {
 	var row CouncilsRow
-	err := scan(&row.ID, &row.Name, &row.Directory, &row.ConvenedBy, &row.Scale, &row.ConvenedAt, &row.ClosedAt)
+	err := scan(&row.ID, &row.Name, &row.Directory, &row.ConvenedBy, &row.Scale, &row.ConvenedAt, column(&row.ClosedAt))
 	return row, err
 }
 
@@ -612,7 +618,7 @@ type GrantDecisionsRow struct {
 	RequestID string
 	Decision  string
 	DecidedAt int64
-	ExpiresAt *int64
+	ExpiresAt orchd.Optional[int64]
 }
 
 const (
@@ -625,7 +631,7 @@ const (
 // ScanGrantDecisions reads one row selected as GrantDecisionsColumns. scan is the Scan method of a *sql.Row or *sql.Rows.
 func ScanGrantDecisions(scan func(dest ...any) error) (GrantDecisionsRow, error) {
 	var row GrantDecisionsRow
-	err := scan(&row.RequestID, &row.Decision, &row.DecidedAt, &row.ExpiresAt)
+	err := scan(&row.RequestID, &row.Decision, &row.DecidedAt, column(&row.ExpiresAt))
 	return row, err
 }
 
@@ -655,7 +661,7 @@ type GrantRequestsRow struct {
 	ID          string
 	Digest      string
 	Kind        string
-	RequestedBy *string
+	RequestedBy orchd.Optional[string]
 	RequestedAt int64
 }
 
@@ -669,14 +675,14 @@ const (
 // ScanGrantRequests reads one row selected as GrantRequestsColumns. scan is the Scan method of a *sql.Row or *sql.Rows.
 func ScanGrantRequests(scan func(dest ...any) error) (GrantRequestsRow, error) {
 	var row GrantRequestsRow
-	err := scan(&row.ID, &row.Digest, &row.Kind, &row.RequestedBy, &row.RequestedAt)
+	err := scan(&row.ID, &row.Digest, &row.Kind, column(&row.RequestedBy), &row.RequestedAt)
 	return row, err
 }
 
 // GrantSpendsRow is one row of the grant_spends table.
 type GrantSpendsRow struct {
 	RequestID string
-	SpentBy   *string
+	SpentBy   orchd.Optional[string]
 	SpentAt   int64
 }
 
@@ -690,7 +696,7 @@ const (
 // ScanGrantSpends reads one row selected as GrantSpendsColumns. scan is the Scan method of a *sql.Row or *sql.Rows.
 func ScanGrantSpends(scan func(dest ...any) error) (GrantSpendsRow, error) {
 	var row GrantSpendsRow
-	err := scan(&row.RequestID, &row.SpentBy, &row.SpentAt)
+	err := scan(&row.RequestID, column(&row.SpentBy), &row.SpentAt)
 	return row, err
 }
 
@@ -698,7 +704,7 @@ func ScanGrantSpends(scan func(dest ...any) error) (GrantSpendsRow, error) {
 type HarnessesRow struct {
 	ID        string
 	Name      string
-	EnabledAt *int64
+	EnabledAt orchd.Optional[int64]
 }
 
 const (
@@ -711,7 +717,7 @@ const (
 // ScanHarnesses reads one row selected as HarnessesColumns. scan is the Scan method of a *sql.Row or *sql.Rows.
 func ScanHarnesses(scan func(dest ...any) error) (HarnessesRow, error) {
 	var row HarnessesRow
-	err := scan(&row.ID, &row.Name, &row.EnabledAt)
+	err := scan(&row.ID, &row.Name, column(&row.EnabledAt))
 	return row, err
 }
 
@@ -740,7 +746,7 @@ func ScanHostEventCursors(scan func(dest ...any) error) (HostEventCursorsRow, er
 type HostLinksRow struct {
 	HostID   string
 	Since    int64
-	Until    *int64
+	Until    orchd.Optional[int64]
 	LastSeen int64
 }
 
@@ -754,7 +760,7 @@ const (
 // ScanHostLinks reads one row selected as HostLinksColumns. scan is the Scan method of a *sql.Row or *sql.Rows.
 func ScanHostLinks(scan func(dest ...any) error) (HostLinksRow, error) {
 	var row HostLinksRow
-	err := scan(&row.HostID, &row.Since, &row.Until, &row.LastSeen)
+	err := scan(&row.HostID, &row.Since, column(&row.Until), &row.LastSeen)
 	return row, err
 }
 
@@ -784,7 +790,7 @@ type HostPlexersRow struct {
 	HostID   string
 	PlexerID string
 	Since    int64
-	Until    *int64
+	Until    orchd.Optional[int64]
 	Version  string
 }
 
@@ -798,7 +804,7 @@ const (
 // ScanHostPlexers reads one row selected as HostPlexersColumns. scan is the Scan method of a *sql.Row or *sql.Rows.
 func ScanHostPlexers(scan func(dest ...any) error) (HostPlexersRow, error) {
 	var row HostPlexersRow
-	err := scan(&row.HostID, &row.PlexerID, &row.Since, &row.Until, &row.Version)
+	err := scan(&row.HostID, &row.PlexerID, &row.Since, column(&row.Until), &row.Version)
 	return row, err
 }
 
@@ -875,7 +881,7 @@ type PackIntakesRow struct {
 	PackID  string
 	SpaceID string
 	Since   int64
-	Until   *int64
+	Until   orchd.Optional[int64]
 }
 
 const (
@@ -888,7 +894,7 @@ const (
 // ScanPackIntakes reads one row selected as PackIntakesColumns. scan is the Scan method of a *sql.Row or *sql.Rows.
 func ScanPackIntakes(scan func(dest ...any) error) (PackIntakesRow, error) {
 	var row PackIntakesRow
-	err := scan(&row.PackID, &row.SpaceID, &row.Since, &row.Until)
+	err := scan(&row.PackID, &row.SpaceID, &row.Since, column(&row.Until))
 	return row, err
 }
 
@@ -896,7 +902,7 @@ func ScanPackIntakes(scan func(dest ...any) error) (PackIntakesRow, error) {
 type PackPlexersRow struct {
 	PackID   string
 	Since    int64
-	Until    *int64
+	Until    orchd.Optional[int64]
 	PlexerID string
 	Handle   string
 }
@@ -911,7 +917,7 @@ const (
 // ScanPackPlexers reads one row selected as PackPlexersColumns. scan is the Scan method of a *sql.Row or *sql.Rows.
 func ScanPackPlexers(scan func(dest ...any) error) (PackPlexersRow, error) {
 	var row PackPlexersRow
-	err := scan(&row.PackID, &row.Since, &row.Until, &row.PlexerID, &row.Handle)
+	err := scan(&row.PackID, &row.Since, column(&row.Until), &row.PlexerID, &row.Handle)
 	return row, err
 }
 
@@ -919,7 +925,7 @@ func ScanPackPlexers(scan func(dest ...any) error) (PackPlexersRow, error) {
 type PlexersRow struct {
 	ID        string
 	Name      string
-	EnabledAt *int64
+	EnabledAt orchd.Optional[int64]
 }
 
 const (
@@ -932,7 +938,7 @@ const (
 // ScanPlexers reads one row selected as PlexersColumns. scan is the Scan method of a *sql.Row or *sql.Rows.
 func ScanPlexers(scan func(dest ...any) error) (PlexersRow, error) {
 	var row PlexersRow
-	err := scan(&row.ID, &row.Name, &row.EnabledAt)
+	err := scan(&row.ID, &row.Name, column(&row.EnabledAt))
 	return row, err
 }
 
@@ -965,8 +971,8 @@ type QuestionsRow struct {
 	AgentID    string
 	Question   string
 	AskedAt    int64
-	AnsweredAt *int64
-	Answer     *string
+	AnsweredAt orchd.Optional[int64]
+	Answer     orchd.Optional[string]
 }
 
 const (
@@ -979,7 +985,7 @@ const (
 // ScanQuestions reads one row selected as QuestionsColumns. scan is the Scan method of a *sql.Row or *sql.Rows.
 func ScanQuestions(scan func(dest ...any) error) (QuestionsRow, error) {
 	var row QuestionsRow
-	err := scan(&row.ID, &row.AgentID, &row.Question, &row.AskedAt, &row.AnsweredAt, &row.Answer)
+	err := scan(&row.ID, &row.AgentID, &row.Question, &row.AskedAt, column(&row.AnsweredAt), column(&row.Answer))
 	return row, err
 }
 
@@ -987,21 +993,21 @@ func ScanQuestions(scan func(dest ...any) error) (QuestionsRow, error) {
 type RunsRow struct {
 	DispatchID string
 	AgentKey   string
-	Adapter    *string
-	Model      *string
-	Space      *string
-	Task       *string
+	Adapter    orchd.Optional[string]
+	Model      orchd.Optional[string]
+	Space      orchd.Optional[string]
+	Task       orchd.Optional[string]
 	State      string
 	StartedAt  int64
-	FinishedAt *int64
-	TokensIn   *int64
-	TokensOut  *int64
-	CacheRead  *int64
-	CacheWrite *int64
-	Cost       *float64
-	Turns      *int64
-	Result     *string
-	LastError  *string
+	FinishedAt orchd.Optional[int64]
+	TokensIn   orchd.Optional[int64]
+	TokensOut  orchd.Optional[int64]
+	CacheRead  orchd.Optional[int64]
+	CacheWrite orchd.Optional[int64]
+	Cost       orchd.Optional[float64]
+	Turns      orchd.Optional[int64]
+	Result     orchd.Optional[string]
+	LastError  orchd.Optional[string]
 }
 
 const (
@@ -1014,7 +1020,7 @@ const (
 // ScanRuns reads one row selected as RunsColumns. scan is the Scan method of a *sql.Row or *sql.Rows.
 func ScanRuns(scan func(dest ...any) error) (RunsRow, error) {
 	var row RunsRow
-	err := scan(&row.DispatchID, &row.AgentKey, &row.Adapter, &row.Model, &row.Space, &row.Task, &row.State, &row.StartedAt, &row.FinishedAt, &row.TokensIn, &row.TokensOut, &row.CacheRead, &row.CacheWrite, &row.Cost, &row.Turns, &row.Result, &row.LastError)
+	err := scan(&row.DispatchID, &row.AgentKey, column(&row.Adapter), column(&row.Model), column(&row.Space), column(&row.Task), &row.State, &row.StartedAt, column(&row.FinishedAt), column(&row.TokensIn), column(&row.TokensOut), column(&row.CacheRead), column(&row.CacheWrite), column(&row.Cost), column(&row.Turns), column(&row.Result), column(&row.LastError))
 	return row, err
 }
 
@@ -1022,7 +1028,7 @@ func ScanRuns(scan func(dest ...any) error) (RunsRow, error) {
 type SpacePlexersRow struct {
 	SpaceID  string
 	Since    int64
-	Until    *int64
+	Until    orchd.Optional[int64]
 	PlexerID string
 	Handle   string
 }
@@ -1037,7 +1043,7 @@ const (
 // ScanSpacePlexers reads one row selected as SpacePlexersColumns. scan is the Scan method of a *sql.Row or *sql.Rows.
 func ScanSpacePlexers(scan func(dest ...any) error) (SpacePlexersRow, error) {
 	var row SpacePlexersRow
-	err := scan(&row.SpaceID, &row.Since, &row.Until, &row.PlexerID, &row.Handle)
+	err := scan(&row.SpaceID, &row.Since, column(&row.Until), &row.PlexerID, &row.Handle)
 	return row, err
 }
 
@@ -1045,7 +1051,7 @@ func ScanSpacePlexers(scan func(dest ...any) error) (SpacePlexersRow, error) {
 type SpacesRow struct {
 	ID        string
 	Name      string
-	CreatedBy *string
+	CreatedBy orchd.Optional[string]
 	CreatedAt int64
 }
 
@@ -1059,7 +1065,7 @@ const (
 // ScanSpaces reads one row selected as SpacesColumns. scan is the Scan method of a *sql.Row or *sql.Rows.
 func ScanSpaces(scan func(dest ...any) error) (SpacesRow, error) {
 	var row SpacesRow
-	err := scan(&row.ID, &row.Name, &row.CreatedBy, &row.CreatedAt)
+	err := scan(&row.ID, &row.Name, column(&row.CreatedBy), &row.CreatedAt)
 	return row, err
 }
 
@@ -1087,12 +1093,12 @@ func ScanStoreIdentity(scan func(dest ...any) error) (StoreIdentityRow, error) {
 type TaskAttemptsRow struct {
 	TaskID     string
 	Since      int64
-	Until      *int64
+	Until      orchd.Optional[int64]
 	AgentID    string
 	DispatchID string
-	Outcome    *string
-	Result     *string
-	Error      *string
+	Outcome    orchd.Optional[string]
+	Result     orchd.Optional[string]
+	Error      orchd.Optional[string]
 }
 
 const (
@@ -1105,7 +1111,7 @@ const (
 // ScanTaskAttempts reads one row selected as TaskAttemptsColumns. scan is the Scan method of a *sql.Row or *sql.Rows.
 func ScanTaskAttempts(scan func(dest ...any) error) (TaskAttemptsRow, error) {
 	var row TaskAttemptsRow
-	err := scan(&row.TaskID, &row.Since, &row.Until, &row.AgentID, &row.DispatchID, &row.Outcome, &row.Result, &row.Error)
+	err := scan(&row.TaskID, &row.Since, column(&row.Until), &row.AgentID, &row.DispatchID, column(&row.Outcome), column(&row.Result), column(&row.Error))
 	return row, err
 }
 
@@ -1136,9 +1142,9 @@ type TasksRow struct {
 	Text         string
 	Opts         string
 	EnqueuedBy   string
-	ScopeAgentID *string
-	ScopePackID  *string
-	ScopeSpaceID *string
+	ScopeAgentID orchd.Optional[string]
+	ScopePackID  orchd.Optional[string]
+	ScopeSpaceID orchd.Optional[string]
 	CreatedAt    int64
 }
 
@@ -1152,6 +1158,24 @@ const (
 // ScanTasks reads one row selected as TasksColumns. scan is the Scan method of a *sql.Row or *sql.Rows.
 func ScanTasks(scan func(dest ...any) error) (TasksRow, error) {
 	var row TasksRow
-	err := scan(&row.ID, &row.Text, &row.Opts, &row.EnqueuedBy, &row.ScopeAgentID, &row.ScopePackID, &row.ScopeSpaceID, &row.CreatedAt)
+	err := scan(&row.ID, &row.Text, &row.Opts, &row.EnqueuedBy, column(&row.ScopeAgentID), column(&row.ScopePackID), column(&row.ScopeSpaceID), &row.CreatedAt)
 	return row, err
+}
+
+// nullColumn reads a nullable column into an optional row field: NULL is absent.
+type nullColumn[T orchd.Scalar] struct{ field *orchd.Optional[T] }
+
+// Scan makes nullColumn a sql.Scanner.
+func (c nullColumn[T]) Scan(value any) error {
+	var read sql.Null[T]
+	if err := read.Scan(value); err != nil {
+		return err
+	}
+	*c.field = orchd.Maybe(read.V, read.Valid)
+	return nil
+}
+
+// column is the reader of the optional row field.
+func column[T orchd.Scalar](field *orchd.Optional[T]) nullColumn[T] {
+	return nullColumn[T]{field: field}
 }

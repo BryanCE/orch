@@ -28,7 +28,7 @@ func (s *Store) UpsertRun(ctx context.Context, run orchd.RunRecord) error {
 		result = &resultText
 	}
 	if err := s.QueueWrite(ctx, func(ctx context.Context, q queryer) error {
-		_, err := q.Exec(ctx, stmt("INSERT INTO runs (dispatch_id, agent_key, adapter, model, space, task, state, started_at, finished_at, tokens_in, tokens_out, cache_read, cache_write, cost, turns, result, last_error) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(dispatch_id) DO UPDATE SET agent_key=excluded.agent_key, adapter=excluded.adapter, model=excluded.model, space=excluded.space, task=excluded.task, state=excluded.state, finished_at=excluded.finished_at, tokens_in=excluded.tokens_in, tokens_out=excluded.tokens_out, cache_read=excluded.cache_read, cache_write=excluded.cache_write, cost=excluded.cost, turns=excluded.turns, result=excluded.result, last_error=excluded.last_error", run.DispatchId, run.AgentKey, textColumn(run.Adapter), textColumn(run.Model), textColumn(run.Space), textColumn(run.Task), run.State, int64(run.StartedAt), nullableInt(run.FinishedAt), nullableInt(run.TokensIn), nullableInt(run.TokensOut), nullableInt(run.CacheRead), nullableInt(run.CacheWrite), run.Cost, nullableInt(run.Turns), result, textColumn(run.LastError)))
+		_, err := q.Exec(ctx, stmt("INSERT INTO runs (dispatch_id, agent_key, adapter, model, space, task, state, started_at, finished_at, tokens_in, tokens_out, cache_read, cache_write, cost, turns, result, last_error) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(dispatch_id) DO UPDATE SET agent_key=excluded.agent_key, adapter=excluded.adapter, model=excluded.model, space=excluded.space, task=excluded.task, state=excluded.state, finished_at=excluded.finished_at, tokens_in=excluded.tokens_in, tokens_out=excluded.tokens_out, cache_read=excluded.cache_read, cache_write=excluded.cache_write, cost=excluded.cost, turns=excluded.turns, result=excluded.result, last_error=excluded.last_error", run.DispatchId, run.AgentKey, textColumn(run.Adapter), textColumn(run.Model), textColumn(run.Space), textColumn(run.Task), run.State, int64(run.StartedAt), nullableInt(run.FinishedAt.Pointer()), nullableInt(run.TokensIn.Pointer()), nullableInt(run.TokensOut.Pointer()), nullableInt(run.CacheRead.Pointer()), nullableInt(run.CacheWrite.Pointer()), run.Cost.Pointer(), nullableInt(run.Turns.Pointer()), result, textColumn(run.LastError)))
 		return err
 	}); err != nil {
 		return err
@@ -51,22 +51,15 @@ func nullableInt(value *float64) *int64 {
 	return &converted
 }
 func runFromRow(row RunsRow) (orchd.RunRecord, error) {
-	run := orchd.RunRecord{DispatchId: row.DispatchID, AgentKey: row.AgentKey, State: row.State, StartedAt: float64(row.StartedAt), Adapter: nullText(row.Adapter), Model: nullText(row.Model), Space: nullText(row.Space), Task: nullText(row.Task), FinishedAt: floatPtr(row.FinishedAt), TokensIn: floatPtr(row.TokensIn), TokensOut: floatPtr(row.TokensOut), CacheRead: floatPtr(row.CacheRead), CacheWrite: floatPtr(row.CacheWrite), Cost: row.Cost, Turns: floatPtr(row.Turns), LastError: nullText(row.LastError)}
-	if row.Result != nil {
+	run := orchd.RunRecord{DispatchId: row.DispatchID, AgentKey: row.AgentKey, State: row.State, StartedAt: float64(row.StartedAt), Adapter: row.Adapter.Value, Model: row.Model.Value, Space: row.Space.Value, Task: row.Task.Value, FinishedAt: floatColumn(row.FinishedAt), TokensIn: floatColumn(row.TokensIn), TokensOut: floatColumn(row.TokensOut), CacheRead: floatColumn(row.CacheRead), CacheWrite: floatColumn(row.CacheWrite), Cost: row.Cost, Turns: floatColumn(row.Turns), LastError: row.LastError.Value}
+	if row.Result.Set {
 		var value orchd.JsonValue
-		if err := json.Unmarshal([]byte(*row.Result), &value); err != nil {
+		if err := json.Unmarshal([]byte(row.Result.Value), &value); err != nil {
 			return run, fmt.Errorf("invalid run result for %s: %w", row.DispatchID, err)
 		}
 		run.Result = orchd.PatchSet(value)
 	}
 	return run, nil
-}
-func floatPtr(value *int64) *float64 {
-	if value == nil {
-		return nil
-	}
-	converted := float64(*value)
-	return &converted
 }
 
 // SelectRuns returns runs newest first, for one agent ("" = every agent).
@@ -134,14 +127,6 @@ func (s *Store) DeleteRunsBefore(ctx context.Context, cutoff float64) (int64, er
 		return 0, err
 	}
 	return result.RowsAffected()
-}
-
-// nullText is a nullable text column as a string: NULL reads as "".
-func nullText(column *string) string {
-	if column == nil {
-		return ""
-	}
-	return *column
 }
 
 // textColumn is a string as a nullable text column: "" writes NULL.

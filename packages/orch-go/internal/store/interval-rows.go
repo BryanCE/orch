@@ -150,7 +150,7 @@ func recordCallerProcess(ctx context.Context, q queryer, agentID string, now int
 		}
 		return fmt.Errorf("process %d runs on host %s, but %s runs on %s", process.Pid, process.Host, agentID, where)
 	}
-	return openNext(ctx, q, AgentProcessesTable, AgentProcessesColumns, agentID, now, tuple(process.Pid, process.StartToken))
+	return openNext(ctx, q, AgentProcessesTable, AgentProcessesColumns, agentID, now, tuple(process.Pid, process.StartToken.Pointer()))
 }
 
 // AgentLocation returns where an agent runs: its open agent_hosts row. It is nil only when the store holds
@@ -273,7 +273,7 @@ func (s *Store) openProcesses(ctx context.Context, agentID *string) (map[string]
 	}
 	return queryMap(ctx, s.db, query, scanProcessRow, func(row processRow) (string, StoredProcess) {
 		return row.agentID, StoredProcess{
-			HostedProcess: orchd.HostedProcess{Host: row.host, Pid: row.pid, StartToken: row.startToken.Pointer()},
+			HostedProcess: orchd.HostedProcess{Host: row.host, Pid: row.pid, StartToken: row.startToken},
 			Since:         row.since,
 		}
 	})
@@ -290,7 +290,7 @@ func openProcessIn(ctx context.Context, q queryer, agentID string) (*StoredProce
 		return nil, err
 	}
 	return &StoredProcess{
-		HostedProcess: orchd.HostedProcess{Host: row.host, Pid: row.pid, StartToken: row.startToken.Pointer()},
+		HostedProcess: orchd.HostedProcess{Host: row.host, Pid: row.pid, StartToken: row.startToken},
 		Since:         row.since,
 	}, nil
 }
@@ -324,17 +324,17 @@ func openInterval[T, R any](ctx context.Context, s *Store, columns, table, agent
 
 // handleRowOf is an agent_handles row as the store gives it out.
 func handleRowOf(row AgentHandlesRow) handleRow {
-	return handleRow{AgentID: row.AgentID, Since: row.Since, Until: orchd.OfPointer(row.Until), Handle: row.Handle}
+	return handleRow{AgentID: row.AgentID, Since: row.Since, Until: row.Until, Handle: row.Handle}
 }
 
 // spaceRowOf is an agent_spaces row as the store gives it out.
 func spaceRowOf(row AgentSpacesRow) agentSpaceRow {
-	return agentSpaceRow{AgentID: row.AgentID, Since: row.Since, Until: orchd.OfPointer(row.Until), SpaceID: row.SpaceID}
+	return agentSpaceRow{AgentID: row.AgentID, Since: row.Since, Until: row.Until, SpaceID: row.SpaceID}
 }
 
 // tuningRowOf is an agent_tunings row as the store gives it out.
 func tuningRowOf(row AgentTuningsRow) tuningRow {
-	return tuningRow{AgentID: row.AgentID, Since: row.Since, Until: orchd.OfPointer(row.Until), Model: row.Model, Thinking: orchd.OfPointer(row.Thinking)}
+	return tuningRow{AgentID: row.AgentID, Since: row.Since, Until: row.Until, Model: row.Model, Thinking: row.Thinking}
 }
 
 // CurrentHandle returns agentID's open handle, or nil when it has none.

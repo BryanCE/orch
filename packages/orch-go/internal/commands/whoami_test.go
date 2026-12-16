@@ -10,7 +10,7 @@ import (
 func testCaller() orchd.Caller {
 	pid := int64(77)
 	sessionID := "sid"
-	return orchd.Caller{Pid: 5, Session: &orchd.CallerSession{HarnessId: "claude", Pid: &pid, SessionId: &sessionID}}
+	return orchd.Caller{Pid: 5, Session: &orchd.CallerSession{HarnessId: "claude", Pid: orchd.Some(pid), SessionId: orchd.Some(sessionID)}}
 }
 
 func TestWhoamiTextWithoutRow(t *testing.T) {

@@ -21,7 +21,7 @@ func TestMatchInPool(t *testing.T) {
 	name := "worker"
 	agent := "harness-agent"
 	entities := []orchd.Entity{
-		{Key: "agent:alpha", PaneId: &pane, Name: &name, Agent: &agent},
+		{Key: "agent:alpha", PaneId: orchd.Some(pane), Name: orchd.Some(name), Agent: orchd.Some(agent)},
 		{Key: "agent:beta"},
 	}
 	for _, target := range []string{"agent:alpha", "pane-1", "alpha", "harness-agent", "worker"} {
@@ -41,8 +41,8 @@ func TestMatchInPool(t *testing.T) {
 func TestNameHoldersPrefersRunning(t *testing.T) {
 	name := "reused"
 	entities := []orchd.Entity{
-		{Key: "old", Name: &name, Ended: true},
-		{Key: "current", Name: &name},
+		{Key: "old", Name: orchd.Some(name), Ended: true},
+		{Key: "current", Name: orchd.Some(name)},
 	}
 	got := nameHolders(entities, name)
 	if len(got) != 1 || got[0].Key != "current" {

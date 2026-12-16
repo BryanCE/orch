@@ -20,12 +20,12 @@ func (s *Store) writeAgent(ctx context.Context, agentID string, body func(ctx co
 // nil for an open lease.
 func leaseOf(row AgentLeasesRow) (types.Lease, error) {
 	lease := types.Lease{ID: row.ID, AgentID: row.AgentID, OrchID: row.OrchID, Since: float64(row.Since)}
-	if row.Until != nil {
-		until := float64(*row.Until)
+	if row.Until.Set {
+		until := float64(row.Until.Value)
 		lease.Until = orchd.Some(until)
 	}
-	if row.ReleaseReason != nil {
-		reason := types.LeaseReleaseReason(*row.ReleaseReason)
+	if row.ReleaseReason.Set {
+		reason := types.LeaseReleaseReason(row.ReleaseReason.Value)
 		if !validLeaseReleaseReason(reason) {
 			return types.Lease{}, errors.New("invalid lease release reason")
 		}

@@ -65,7 +65,7 @@ func resolveResultTarget(ctx context.Context, services types.DaemonClient, targe
 		return nil, nil, err
 	}
 	limit := int64(1)
-	runs, runsErr := commands.ReadRpc(ctx, services, wire.RunsCall(wire.RunsParams{Caller: identity.CallerCredential(os.Getenv), Target: target, Limit: &limit}), nil)
+	runs, runsErr := commands.ReadRpc(ctx, services, wire.RunsCall(wire.RunsParams{Caller: identity.CallerCredential(os.Getenv), Target: target, Limit: orchd.Some(limit)}), nil)
 	if runsErr == nil && len(runs.Runs) > 0 && runs.Runs[0].Result.Ptr() != nil {
 		services.Logger.Info("result.history-fallback", orchlog.Text("target", target))
 		return nil, &HostedResult{Lookup: types.FoundResultLookup{Source: types.ResultSourceHistory, Payload: *runs.Runs[0].Result.Ptr()}}, nil
@@ -266,7 +266,7 @@ func isoTime(millis float64) string {
 
 func writeQuestions(ctx context.Context, services types.DaemonClient, options questionOptions, now float64) error {
 	// Pending questions come from orchd; the daemon owns their answerable state.
-	answer, err := commands.ReadRpc(ctx, services, wire.QuestionsCall(wire.QuestionsParams{Caller: identity.CallerCredential(os.Getenv), All: &options.all}), nil)
+	answer, err := commands.ReadRpc(ctx, services, wire.QuestionsCall(wire.QuestionsParams{Caller: identity.CallerCredential(os.Getenv), All: orchd.Some(options.all)}), nil)
 	if err != nil {
 		return err
 	}
@@ -297,7 +297,7 @@ func writeQuestions(ctx context.Context, services types.DaemonClient, options qu
 	showSpace := options.all && len(spaces) > 1
 	blocks := make([]string, len(pending))
 	for i, view := range pending {
-		label := orDash(view.Name)
+		label := orDash(view.Name.Pointer())
 		name := label
 		if showSpace {
 			name = view.Space.Else("-").Value + " / " + label
@@ -339,7 +339,7 @@ func formatViewTokens(tokens *orchd.TokenTotals) string {
 		}
 		return js.Number(*value)
 	}
-	return fmt.Sprintf("in %s / out %s / cacheR %s / cacheW %s", count(tokens.Input), count(tokens.Output), count(tokens.CacheRead), count(tokens.CacheWrite))
+	return fmt.Sprintf("in %s / out %s / cacheR %s / cacheW %s", count(tokens.Input.Pointer()), count(tokens.Output.Pointer()), count(tokens.CacheRead.Pointer()), count(tokens.CacheWrite.Pointer()))
 }
 
 // lastItems is `items.slice(-count)`.
@@ -425,8 +425,8 @@ func writeTailJSON(target string, host, sessionPath orchd.Optional[string], view
 	}{
 		target, host, sessionPath,
 		orchd.NonEmpty(view.Model), orchd.NonEmpty(view.Provider),
-		orchd.NonEmpty(view.Thinking), orchd.OfPointer(view.Cost),
-		view.Tokens, orchd.OfPointer(view.Turns),
+		orchd.NonEmpty(view.Thinking), view.Cost,
+		view.Tokens, view.Turns,
 		orchd.NonEmpty(view.Task), orchd.NonEmpty(view.LastText), view.Entries,
 	}, true) + "\n")
 }
@@ -441,10 +441,10 @@ func costOf(cost *float64) float64 {
 func writeTailText(host, sessionPath orchd.Optional[string], view orchd.SessionView, lines int64) {
 	path := sessionPath.Else("null").Value
 	turns := "0"
-	if view.Turns != nil {
-		turns = js.Number(float64(*view.Turns))
+	if view.Turns.Set {
+		turns = js.Number(float64(view.Turns.Value))
 	}
-	commands.Print(fmt.Sprintf("%ssession: %s\nmodel: %s   cost: $%.4f   turns: %s\n\n", commands.HostLine(host), path, formatViewModel(view, "-"), costOf(view.Cost), turns))
+	commands.Print(fmt.Sprintf("%ssession: %s\nmodel: %s   cost: $%.4f   turns: %s\n\n", commands.HostLine(host), path, formatViewModel(view, "-"), costOf(view.Cost.Pointer()), turns))
 	if len(view.Entries) > 0 {
 		commands.Print(tailEntries(view.Entries, lines) + "\n")
 	} else {
@@ -505,11 +505,11 @@ func writeSessionJSON(host orchd.Optional[string], sessionPath string, view *orc
 	if view != nil {
 		shown = *view
 	}
-	if shown.Turns != nil {
-		turns = *shown.Turns
+	if shown.Turns.Set {
+		turns = shown.Turns.Value
 	}
-	if shown.Cost != nil {
-		cost = *shown.Cost
+	if shown.Cost.Set {
+		cost = shown.Cost.Value
 	}
 	commands.Print(orchjson.Text(struct {
 		Host     orchd.Optional[string] `json:"host"`
@@ -533,10 +533,10 @@ func writeSessionText(host orchd.Optional[string], sessionPath string, view *orc
 	var tokens *orchd.TokenTotals
 	model := "(none)"
 	if view != nil {
-		if view.Turns != nil {
-			turns = js.Number(float64(*view.Turns))
+		if view.Turns.Set {
+			turns = js.Number(float64(view.Turns.Value))
 		}
-		cost = costOf(view.Cost)
+		cost = costOf(view.Cost.Pointer())
 		tokens = view.Tokens
 		model = formatViewModel(*view, "(none)")
 	}

@@ -29,7 +29,7 @@ func peerProjectRoot(getenv func(string) string) string {
 
 func peerViewFor(ctx context.Context, daemon types.DaemonLink, ownKey string, keys []string, allSpaces bool) (*orchd.PeerView, error) {
 	projectRoot := peerProjectRoot(os.Getenv)
-	params, err := json.Marshal(orchd.PeerViewRequest{OwnKey: ownKey, Keys: keys, AllSpaces: &allSpaces, ProjectRoot: projectRoot})
+	params, err := json.Marshal(orchd.PeerViewRequest{OwnKey: ownKey, Keys: keys, AllSpaces: orchd.Some(allSpaces), ProjectRoot: projectRoot})
 	if err != nil {
 		return nil, err
 	}
@@ -212,12 +212,12 @@ func summarizePeer(peer types.Peer, view *orchd.PeerView, spawnerKey orchd.Optio
 	isSpawner := orchd.Maybe(true, spawnerKey == orchd.Some(peer.Key))
 	state, task, last := "unknown", orchd.Optional[string]{}, ""
 	if peer.Status != nil {
-		state, task = peer.Status.State, orchd.OfPointer(peer.Status.Task)
-		if peer.Status.LastText != nil {
-			last = text.Truncate(*peer.Status.LastText, 120)
+		state, task = peer.Status.State, peer.Status.Task
+		if peer.Status.LastText.Set {
+			last = text.Truncate(peer.Status.LastText.Value, 120)
 		}
 	}
-	return types.PeerSummary{Key: peer.Key, Name: orchd.Some(peer.Name), Harness: orchd.Some(peer.Harness), Space: orchd.OfPointer(space), State: state, Drive: drive, IsSpawner: isSpawner, SpawnedBy: orchd.OfPointer(peer.SpawnedBy), SpawnedByLabel: orchd.OfPointer(peer.SpawnedByName), Worktree: orchd.OfPointer(peer.Worktree), Branch: orchd.OfPointer(peer.Branch), Task: task, LastText: last}
+	return types.PeerSummary{Key: peer.Key, Name: orchd.Some(peer.Name), Harness: orchd.Some(peer.Harness), Space: orchd.OfPointer(space), State: state, Drive: drive, IsSpawner: isSpawner, SpawnedBy: peer.SpawnedBy, SpawnedByLabel: peer.SpawnedByName, Worktree: peer.Worktree, Branch: peer.Branch, Task: task, LastText: last}
 }
 
 // resolveLivePeer returns the resolved peer, or the resolution failure text.

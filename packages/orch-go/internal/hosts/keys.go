@@ -70,8 +70,8 @@ func OrchPublicKey(ctx context.Context, orchDir types.OrchDir, links Links, name
 // ScanHostKeys returns the keys a host presents right now and their fingerprints.
 func ScanHostKeys(ctx context.Context, host orchd.Host, links Links, runner run.Runner) (hostScan, error) {
 	args := []string{"-T", strconv.FormatInt(links.ConnectTimeoutS, 10)}
-	if host.Port != nil {
-		args = append(args, "-p", strconv.FormatInt(*host.Port, 10))
+	if host.Port.Set {
+		args = append(args, "-p", strconv.FormatInt(host.Port.Value, 10))
 	}
 	args = append(args, DestinationHost(host.Dest))
 	scanned, err := runner(ctx, run.Command{Name: links.SshKeyscanCommand, Args: args})
@@ -143,8 +143,8 @@ func ensureSshDir(files sshFiles) error {
 
 func knownHostsName(host orchd.Host) string {
 	name := DestinationHost(host.Dest)
-	if host.Port == nil || *host.Port == 22 {
+	if !host.Port.Set || host.Port.Value == 22 {
 		return name
 	}
-	return fmt.Sprintf("[%s]:%d", name, *host.Port)
+	return fmt.Sprintf("[%s]:%d", name, host.Port.Value)
 }

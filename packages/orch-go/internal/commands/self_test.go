@@ -3,6 +3,7 @@ package commands
 import (
 	"bytes"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"math"
 	"testing"
@@ -57,7 +58,7 @@ func TestRegisteredId(t *testing.T) {
 	}
 	id := "abc"
 	self := CallerSelf{}
-	self.Id = &id
+	self.Id = orchd.Some(id)
 	if got, err := RegisteredId(self); err != nil || got != "abc" {
 		t.Fatalf("got %q, %v", got, err)
 	}

@@ -215,8 +215,8 @@ func requireEnabledComposition(file string, root types.SettingsFile) error {
 		chosen  orchd.Optional[string]
 		enabled []string
 	}{
-		{"adapter", orchd.OfPointer(root.Defaults.Adapter), enabledIds(root, true)},
-		{"backend", orchd.OfPointer(root.Defaults.Backend), enabledIds(root, false)},
+		{"adapter", root.Defaults.Adapter, enabledIds(root, true)},
+		{"backend", root.Defaults.Backend, enabledIds(root, false)},
 	} {
 		if !check.chosen.Set || slices.Contains(check.enabled, check.chosen.Value) {
 			continue
@@ -312,8 +312,8 @@ func SettingsFromFile(file string, root types.SettingsFile) (types.OrchSettings,
 		return types.OrchSettings{}, err
 	}
 	runtime := ""
-	if root.Runtime != nil {
-		runtime = *root.Runtime
+	if root.Runtime.Set {
+		runtime = root.Runtime.Value
 	}
 	values.Set("runtime", textValue(runtime))
 	enabled := newObject()

@@ -54,7 +54,7 @@ func verifiedSessionProcess(ctx context.Context, db *store.Store, claim orchd.Se
 		if !ok {
 			return verifiedProcess{}, client.NewRpcError("IDENTITY_UNAVAILABLE", "session registration could not verify the caller's session process")
 		}
-		return verifiedProcess{Process: orchd.HostedProcess{Host: here.Id, Pid: local.Process.Pid, StartToken: &startToken}}, nil
+		return verifiedProcess{Process: orchd.HostedProcess{Host: here.Id, Pid: local.Process.Pid, StartToken: orchd.Some(startToken)}}, nil
 	case types.ProcessPlaceLinked:
 		linked, ok := place.(types.LinkedProcessPlace)
 		if !ok {
@@ -202,7 +202,7 @@ func RegisterSession(ctx context.Context, state *DaemonState, params orchd.Sessi
 		label = fmt.Sprintf("%s session %d", facts.harness, process.Pid)
 	}
 	input := types.SessionAgentInput{
-		Pid: process.Pid, StartToken: *process.StartToken, SessionToken: facts.environment.sessionToken,
+		Pid: process.Pid, StartToken: process.StartToken.Value, SessionToken: facts.environment.sessionToken,
 		HarnessID: facts.harness, Cwd: facts.cwd, Label: label,
 		Host: facts.environment.host, PlexerID: facts.environment.plexerID,
 		PlexerVersion: facts.environment.plexerVersion, Handle: facts.environment.handle,

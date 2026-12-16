@@ -146,7 +146,7 @@ func (SystemOS) StartToken(pid int64) orchd.Optional[string] {
 	return orchd.Maybe(processidentity.FreshStartToken(int(pid)))
 }
 func processInstance(pid int64, token orchd.Optional[string]) types.ProcessInstance {
-	return types.ProcessInstance{Pid: pid, StartToken: token.Pointer()}
+	return types.ProcessInstance{Pid: pid, StartToken: token}
 }
 
 // Start starts one local process.

@@ -15,7 +15,7 @@ func defaultAdapterSettings(adapter *string) types.OrchSettings {
 	var settings types.OrchSettings
 	if adapter != nil {
 		id := types.AdapterId(*adapter)
-		settings.Defaults.Adapter = &id
+		settings.Defaults.Adapter = orchd.Some(id)
 	}
 	return settings
 }

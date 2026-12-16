@@ -22,12 +22,12 @@ import (
 func CheckSpawnLimits(_ context.Context, configured *types.OrchSettings) types.CheckResult {
 	c := check{"spawn-limits", "Spawn limits"}
 	violations := make([]string, 0)
-	if configured != nil && configured.Fleet.MaxAgentsTotal != nil {
+	if configured != nil && configured.Fleet.MaxAgentsTotal.Set {
 		spaces := slices.Sorted(maps.Keys(configured.Fleet.MaxAgentsPerSpace))
 		for _, space := range spaces {
 			cap := configured.Fleet.MaxAgentsPerSpace[space]
-			if cap > *configured.Fleet.MaxAgentsTotal {
-				violations = append(violations, fmt.Sprintf("fleet.max_agents_per_space.%s (%d) exceeds fleet.max_agents_total (%d)", space, cap, *configured.Fleet.MaxAgentsTotal))
+			if cap > configured.Fleet.MaxAgentsTotal.Value {
+				violations = append(violations, fmt.Sprintf("fleet.max_agents_per_space.%s (%d) exceeds fleet.max_agents_total (%d)", space, cap, configured.Fleet.MaxAgentsTotal.Value))
 			}
 		}
 	}

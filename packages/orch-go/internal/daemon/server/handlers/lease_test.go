@@ -166,7 +166,7 @@ func TestLeaseVerbsNeedAnActor(t *testing.T) {
 	_, err = ReapCandidateList(ctx, state, wire.ReapCandidatesParams{})
 	expectError(t, err, noRow)
 	dead := true
-	_, err = Reap(ctx, state, wire.ReapParams{Dead: &dead})
+	_, err = Reap(ctx, state, wire.ReapParams{Dead: orchd.Some(dead)})
 	expectError(t, err, noRow)
 }
 
@@ -176,7 +176,7 @@ func TestAdoptNamesTargetsOrAll(t *testing.T) {
 	_, err := Adopt(ctx, state, wire.AdoptParams{Actor: actor})
 	expectError(t, err, "adopt names its targets or asks for --all")
 	all := true
-	got, err := Adopt(ctx, state, wire.AdoptParams{Actor: actor, All: &all})
+	got, err := Adopt(ctx, state, wire.AdoptParams{Actor: actor, All: orchd.Some(all)})
 	if err != nil || len(got.Results) != 0 {
 		t.Fatalf("Adopt --all = %+v, %v", got, err)
 	}
@@ -196,7 +196,7 @@ func TestReapNamesATarget(t *testing.T) {
 	expectError(t, err, "reap names a target or asks for --dead")
 	actor := "orch-1"
 	dead := true
-	got, err := Reap(ctx, state, wire.ReapParams{Actor: actor, Dead: &dead})
+	got, err := Reap(ctx, state, wire.ReapParams{Actor: actor, Dead: orchd.Some(dead)})
 	if err != nil || len(got.Reaped) != 0 {
 		t.Fatalf("Reap --dead = %+v, %v", got, err)
 	}

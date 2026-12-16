@@ -154,7 +154,7 @@ func (b *entryBuilder) toolUpdate(entries []orchd.SessionViewEntry, update acpgo
 	}
 	name := tool.name
 	failed := status == acpgo.ToolCallStatusFailed
-	entries = append(entries, orchd.SessionViewEntry{Role: orchd.Tool, Tool: name, Text: text, IsError: &failed})
+	entries = append(entries, orchd.SessionViewEntry{Role: orchd.Tool, Tool: name, Text: text, IsError: orchd.Some(failed)})
 	delete(b.tools, key)
 	return entries
 }

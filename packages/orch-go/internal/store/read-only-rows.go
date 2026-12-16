@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 )
 
@@ -13,7 +14,7 @@ func (s *Store) SetReadOnly(ctx context.Context, agentID string, now int64, read
 
 // setReadOnly records,, that an agent is read-only, with its output directory.
 func setReadOnly(ctx context.Context, q queryer, agentID string, now int64, readOnly policy.ReadOnly) error {
-	_, err := q.Exec(ctx, stmt("INSERT INTO agent_read_only (agent_id, out_dir, set_at) VALUES (?, ?, ?)", agentID, readOnly.Out, now))
+	_, err := q.Exec(ctx, stmt("INSERT INTO agent_read_only (agent_id, out_dir, set_at) VALUES (?, ?, ?)", agentID, readOnly.Out.Pointer(), now))
 	return err
 }
 
@@ -26,5 +27,5 @@ func (s *Store) ReadOnlyOf(ctx context.Context, agentID string) (*policy.ReadOnl
 	if err != nil {
 		return nil, err
 	}
-	return &policy.ReadOnly{Out: outDir}, nil
+	return &policy.ReadOnly{Out: orchd.OfPointer(outDir)}, nil
 }

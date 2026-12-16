@@ -23,7 +23,7 @@ func TestNotifierProbeRefusesChainedHost(t *testing.T) {
 	set := MachineHandlers(&server.DaemonState{}, launch.HostFacts{Os: orchd.HostOsLinux})
 	peer := orchd.HostId("near")
 	host := "far"
-	_, err := set.NotifierProbe(context.Background(), wire.NotifierProbeParams{Host: &host}, nil, types.RpcRequestContext{Peer: orchd.Some(peer)})
+	_, err := set.NotifierProbe(context.Background(), wire.NotifierProbeParams{Host: orchd.Some(host)}, nil, types.RpcRequestContext{Peer: orchd.Some(peer)})
 	if err == nil {
 		t.Error("notifier-probe accepted a chained host")
 	}

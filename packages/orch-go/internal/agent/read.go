@@ -88,13 +88,13 @@ func subjectOf(ctx context.Context, orchDir types.OrchDir, packageRoot string, d
 		if found, ok := adapters.GetAdapter(types.AdapterId(view.HarnessId), packageRoot, book); ok {
 			adapter = found
 		}
-		if view.Form != nil {
-			transcript = types.FormSessionOwner(types.FormId(*view.Form))
+		if view.Form.Set {
+			transcript = types.FormSessionOwner(types.FormId(view.Form.Value))
 		}
 	}
 	var sessionPath orchd.Optional[string]
 	if presenceEntry != nil && presenceEntry.Status != nil {
-		sessionPath = orchd.OfPointer(presenceEntry.Status.SessionPath)
+		sessionPath = presenceEntry.Status.SessionPath
 	}
 	return readSubject{ctx: ctx, orchDir: orchDir, key: key, label: label, presence: presenceEntry, adapter: adapter, sessionPath: sessionPath, transcript: transcript, logger: agentLogger(logger, key), db: db}, nil
 }
@@ -176,7 +176,7 @@ func sessionResult(subject readSubject) (types.FoundResultLookup, bool, error) {
 		Thinking    orchd.Optional[string]  `json:"thinking"`
 		Tokens      *orchd.TokenTotals      `json:"tokens"`
 		Turns       orchd.Optional[float64] `json:"turns"`
-	}{orchd.OfPointer(held.Cost), orchd.NonEmpty(held.Model), subject.sessionPath, orchd.NonEmpty(held.Task), resultText.Value, orchd.NonEmpty(held.Thinking), held.Tokens, orchd.OfPointer(held.Turns)})
+	}{held.Cost, orchd.NonEmpty(held.Model), subject.sessionPath, orchd.NonEmpty(held.Task), resultText.Value, orchd.NonEmpty(held.Thinking), held.Tokens, held.Turns})
 	if err != nil {
 		return types.FoundResultLookup{}, false, err
 	}
@@ -195,13 +195,13 @@ func endedRunResult(subject readSubject, dispatchID, state string) (types.Result
 	if subject.presence != nil {
 		status = subject.presence.Status
 	}
-	if status != nil && status.LastText != nil && *status.LastText != "" {
+	if status != nil && status.LastText.Set && status.LastText.Value != "" {
 		subject.logger.Info("result.status-fallback", log.Text("dispatchId", dispatchID))
 		payload, err := jsonValue(struct {
 			DispatchID string                 `json:"dispatchId"`
 			Task       orchd.Optional[string] `json:"task"`
 			Text       string                 `json:"text"`
-		}{dispatchID, orchd.OfPointer(status.Task), *status.LastText})
+		}{dispatchID, status.Task, status.LastText.Value})
 		if err != nil {
 			return nil, err
 		}
@@ -237,13 +237,13 @@ func ReadAgentResult(ctx context.Context, orchDir types.OrchDir, packageRoot str
 	}
 	var dispatchID *string
 	if subject.presence != nil && subject.presence.Status != nil {
-		dispatchID = subject.presence.Status.DispatchId
+		dispatchID = subject.presence.Status.DispatchId.Pointer()
 	}
 	if dispatchID != nil && *dispatchID != "" {
 		return dispatchResult(subject, *dispatchID)
 	}
-	if subject.presence != nil && subject.presence.Result != nil {
-		payload, err := decodeJsonValue([]byte(*subject.presence.Result))
+	if subject.presence != nil && subject.presence.Result.Set {
+		payload, err := decodeJsonValue([]byte(subject.presence.Result.Value))
 		if err != nil {
 			return nil, err
 		}
@@ -410,7 +410,7 @@ func ReadAgent(ctx context.Context, reader AgentReader, agent types.HereAgent, r
 			return orchd.AgentReading{}, err
 		}
 		agentID := string(agent.ID)
-		records := log.ReadLogRecords(reader.OrchDir, log.RecordFilter{Since: orchd.OfPointer(filter.Since), Level: filter.Level, Agent: agentID, Dispatch: filter.Dispatch})
+		records := log.ReadLogRecords(reader.OrchDir, log.RecordFilter{Since: filter.Since, Level: filter.Level, Agent: agentID, Dispatch: filter.Dispatch})
 		return orchd.NewAgentReadingLog(orchd.AgentReadingLog{Kind: orchd.AgentReadingLogKindLog, Records: records})
 	default:
 		return orchd.AgentReading{}, fmt.Errorf("unknown agent read %s", kind)
@@ -467,7 +467,7 @@ func resultLookupValue(lookup types.ResultLookup) (orchd.AgentResultLookup, erro
 func tailLookupValue(lookup types.TailLookup) (orchd.AgentTailLookup, error) {
 	switch found := lookup.(type) {
 	case types.FoundTailLookup:
-		return orchd.NewAgentTailLookupFound(orchd.AgentTailLookupFound{Kind: orchd.AgentTailLookupFoundKindFound, SessionPath: found.SessionPath.Pointer(), View: found.View})
+		return orchd.NewAgentTailLookupFound(orchd.AgentTailLookupFound{Kind: orchd.AgentTailLookupFoundKindFound, SessionPath: found.SessionPath, View: found.View})
 	case types.MissingTailLookup:
 		return orchd.NewAgentTailLookupMissing(orchd.ReadMissing{Kind: orchd.Missing, Reason: found.Reason})
 	default:

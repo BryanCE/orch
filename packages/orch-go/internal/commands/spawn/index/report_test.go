@@ -76,7 +76,7 @@ func TestCreatedAgents(t *testing.T) {
 	branch := "orch/x"
 	agents := []spawnedAgent{{Key: "k", Handle: "h", Name: "n", Cwd: "/c", Branch: orchd.Some(branch)}}
 	views := createdAgents(agents)
-	if len(views) != 1 || views[0].Key != "k" || views[0].Handle != "h" || views[0].Name != "n" || views[0].Cwd != "/c" || views[0].Branch == nil || *views[0].Branch != branch {
+	if len(views) != 1 || views[0].Key != "k" || views[0].Handle != "h" || views[0].Name != "n" || views[0].Cwd != "/c" || !views[0].Branch.Set || views[0].Branch.Value != branch {
 		t.Errorf("createdAgents = %+v", views)
 	}
 	if len(createdAgents(nil)) != 0 {
@@ -267,8 +267,8 @@ func TestTwoAgentsOneReachedAndOneNotCountsTheOne(t *testing.T) {
 	if err := json.Unmarshal([]byte(lines[len(lines)-1]), &report); err != nil {
 		t.Fatalf("the report is not JSON: %v, in %q", err, out)
 	}
-	if report.Registered == nil || *report.Registered != 1 {
-		t.Errorf("registered = %v, want 1", report.Registered)
+	if !report.Registered.Set || report.Registered.Value != 1 {
+		t.Errorf("registered = %v, want 1", report.Registered.Pointer())
 	}
 	if report.Created != 2 {
 		t.Errorf("created = %v, want 2", report.Created)

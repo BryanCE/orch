@@ -9,7 +9,7 @@ import (
 func TestMatchOrchs(t *testing.T) {
 	label := "lead"
 	orchs := []orchd.PeerOrch{
-		{Id: "a1", Name: "alpha", Label: &label, Project: "/work/one", Cwd: "/work/one/src"},
+		{Id: "a1", Name: "alpha", Label: orchd.Some(label), Project: "/work/one", Cwd: "/work/one/src"},
 		{Id: "b2", Name: "beta", Project: "/work/two", Cwd: "/work/two"},
 	}
 	if got := MatchOrchs(orchs, "alpha"); len(got) != 1 || got[0].Id != "a1" {
@@ -38,7 +38,7 @@ func TestOnlyOrch(t *testing.T) {
 
 func TestOrchRow(t *testing.T) {
 	label := "lead"
-	row := orchRow(orchd.PeerOrch{Name: "alpha", Label: &label, Project: "p"})
+	row := orchRow(orchd.PeerOrch{Name: "alpha", Label: orchd.Some(label), Project: "p"})
 	if row[0] != "alpha (lead)" || row[2] != "-" {
 		t.Fatalf("got %v", row)
 	}

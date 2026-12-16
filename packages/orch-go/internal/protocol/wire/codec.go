@@ -108,7 +108,7 @@ func EncodeRawLine(raw json.RawMessage) string {
 
 // ErrorResponse builds an RPC error line.
 func ErrorResponse(id orchd.Optional[int64], code orchd.ErrorCode, message string) orchd.ServerLineError {
-	return orchd.ServerLineError{Kind: orchd.ErrorLineKind("error"), Id: id.Pointer(), Error: orchd.RPCError{Code: code, Message: message}}
+	return orchd.ServerLineError{Kind: orchd.ErrorLineKind("error"), Id: id, Error: orchd.RPCError{Code: code, Message: message}}
 }
 
 // EncodeRequest encodes a request line and appends a newline.

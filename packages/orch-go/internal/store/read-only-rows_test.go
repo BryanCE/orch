@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -42,7 +43,7 @@ func TestReadOnlyRowsParity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := written.SetReadOnly(ctx, "agent-a", 10, policy.ReadOnly{Out: stringPtr("/tmp/output")}); err != nil {
+	if err := written.SetReadOnly(ctx, "agent-a", 10, policy.ReadOnly{Out: orchd.Some("/tmp/output")}); err != nil {
 		t.Fatal(err)
 	}
 	if err := written.Close(); err != nil {

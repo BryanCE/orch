@@ -13,9 +13,9 @@ func TestWorktreeLine(t *testing.T) {
 		worktree orchd.WorktreeCleaned
 		want     string
 	}{
-		{orchd.WorktreeCleaned{Path: "/w", Branch: &branch, Outcome: "removed"}, "Removed orphan worktree /w (orch/a; empty or merged).\n"},
-		{orchd.WorktreeCleaned{Path: "/w", Outcome: "kept", Reason: &reason}, "Kept orphan worktree /w (no branch; 3 commits). Re-run with --all to discard it.\n"},
-		{orchd.WorktreeCleaned{Path: "/w", Branch: &branch, Outcome: "discarded", Reason: &reason}, "Removed orphan worktree /w (orch/a); discarded 3 commits.\n"},
+		{orchd.WorktreeCleaned{Path: "/w", Branch: orchd.Some(branch), Outcome: "removed"}, "Removed orphan worktree /w (orch/a; empty or merged).\n"},
+		{orchd.WorktreeCleaned{Path: "/w", Outcome: "kept", Reason: orchd.Some(reason)}, "Kept orphan worktree /w (no branch; 3 commits). Re-run with --all to discard it.\n"},
+		{orchd.WorktreeCleaned{Path: "/w", Branch: orchd.Some(branch), Outcome: "discarded", Reason: orchd.Some(reason)}, "Removed orphan worktree /w (orch/a); discarded 3 commits.\n"},
 		{orchd.WorktreeCleaned{Path: "/w", Outcome: "failed"}, "failed to clean worktree /w: \n"},
 	}
 	for _, c := range cases {

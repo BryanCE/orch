@@ -76,7 +76,7 @@ func TestHeldCensusListsOncePerPlexerInUse(t *testing.T) {
 
 	settings := censusSettings("census-used", "census-idle")
 	defaultBackend := types.BackendId("census-used")
-	settings.Defaults.Backend = &defaultBackend
+	settings.Defaults.Backend = orchd.Some(defaultBackend)
 
 	census, err := owner.HeldCensus(context.Background(), nil, settings, map[string]orchd.AgentView{})
 	if err != nil {
@@ -130,7 +130,7 @@ func TestHeldCensusNamesAPlexerThatCannotList(t *testing.T) {
 	owner := NewCensus(registry.NewRegistryOf(broken))
 	settings := censusSettings("census-broken")
 	defaultBackend := types.BackendId("census-broken")
-	settings.Defaults.Backend = &defaultBackend
+	settings.Defaults.Backend = orchd.Some(defaultBackend)
 	_, err := owner.HeldCensus(context.Background(), nil, settings, nil)
 	if err == nil || err.Error() != "census-broken did not list its panes: boom. Run: orch doctor" {
 		t.Fatalf("error = %v", err)

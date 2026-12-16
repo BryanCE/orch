@@ -205,14 +205,14 @@ func CloseTargetOf(backends *registry.Registry, wire orchd.CloseTarget) (closeTa
 		return closeTarget{}, err
 	}
 	var backend types.Backend[types.BackendHandle]
-	if wire.BackendId != nil {
-		if found, known := backends.GetBackend(types.BackendId(*wire.BackendId)); known {
+	if wire.BackendId.Set {
+		if found, known := backends.GetBackend(types.BackendId(wire.BackendId.Value)); known {
 			backend = found
 		}
 	}
 	var handle types.BackendHandle
-	if wire.Handle != nil {
-		handle = types.PlacedHandle(*wire.Handle)
+	if wire.Handle.Set {
+		handle = types.PlacedHandle(wire.Handle.Value)
 	}
 	return closeTarget{Key: wire.Key, Name: wire.Name, PlaceKnown: wire.PlaceKnown, Backend: backend, Handle: handle, Recorded: recorded}, nil
 }

@@ -46,10 +46,10 @@ type CallerScope struct {
 // callerScopeOf is the scope a caller's self gives it.
 func callerScopeOf(self commands.CallerSelf) CallerScope {
 	var ceiling orchd.Optional[string]
-	if string(self.Kind) != "operator" && self.Id != nil {
-		ceiling = orchd.OfPointer(self.Space)
+	if string(self.Kind) != "operator" && self.Id.Set {
+		ceiling = self.Space
 	}
-	return CallerScope{ID: orchd.OfPointer(self.Id), Ceiling: ceiling, Kind: self.Kind}
+	return CallerScope{ID: self.Id, Ceiling: ceiling, Kind: self.Kind}
 }
 
 // fleetScope is which rows of the fleet a caller asked for.

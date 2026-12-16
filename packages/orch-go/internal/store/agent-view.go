@@ -413,7 +413,7 @@ func (s *Store) LiveAgentViews(ctx context.Context) ([]orchd.AgentView, error) {
 	}
 	live := []orchd.AgentView{}
 	for _, view := range views {
-		if view.EndedAt == nil {
+		if !view.EndedAt.Set {
 			live = append(live, view)
 		}
 	}
@@ -424,7 +424,7 @@ func (s *Store) LiveAgentViews(ctx context.Context) ([]orchd.AgentView, error) {
 func LiveViews(index map[string]orchd.AgentView) map[string]orchd.AgentView {
 	live := map[string]orchd.AgentView{}
 	for id, view := range index {
-		if view.EndedAt == nil {
+		if !view.EndedAt.Set {
 			live[id] = view
 		}
 	}
@@ -449,7 +449,7 @@ func (s *Store) PaneOf(ctx context.Context, agent types.HereAgent) (AgentPane, e
 	if err != nil {
 		return AgentPane{}, err
 	}
-	return AgentPane{Plexer: orchd.OfPointer(environment.Plexer), Handle: orchd.OfPointer(environment.Handle)}, nil
+	return AgentPane{Plexer: environment.Plexer, Handle: environment.Handle}, nil
 }
 
 // HolderOf returns the orch that holds an agent, or nil when no orch holds it.
@@ -534,18 +534,18 @@ func (s *Store) spawnerNames(ctx context.Context, hubs []AgentsRow) (map[string]
 		names[hub.ID] = hub.Name
 	}
 	for _, hub := range hubs {
-		if hub.SpawnedBy == nil {
+		if !hub.SpawnedBy.Set {
 			continue
 		}
-		if _, known := names[*hub.SpawnedBy]; known {
+		if _, known := names[hub.SpawnedBy.Value]; known {
 			continue
 		}
-		spawner, found, err := s.agentRow(ctx, *hub.SpawnedBy)
+		spawner, found, err := s.agentRow(ctx, hub.SpawnedBy.Value)
 		if err != nil {
 			return nil, err
 		}
 		if found {
-			names[*hub.SpawnedBy] = spawner.Name
+			names[hub.SpawnedBy.Value] = spawner.Name
 		}
 	}
 	return names, nil
@@ -613,7 +613,7 @@ func (s *Store) readLocations(ctx context.Context, agentID *string) (map[string]
 
 func tuningOf(row AgentTuningsRow) policy.AgentTuning {
 	model := row.Model
-	return policy.AgentTuning{Model: orchd.Some(model), Thinking: orchd.OfPointer(row.Thinking)}
+	return policy.AgentTuning{Model: orchd.Some(model), Thinking: row.Thinking}
 }
 
 // currentTunings returns the open tuning of each tuned agent.
@@ -659,13 +659,13 @@ func (f *fleetFacts) environmentOf(agentID string) (orchd.AgentEnvironment, erro
 		return orchd.AgentEnvironment{}, fmt.Errorf("orch: agent %s has no open host row: the store is corrupt. Reap the agent or rebuild the store.", agentID)
 	}
 	return orchd.AgentEnvironment{
-		Plexer:           value("plexer"),
-		Handle:           value("handle"),
-		Space:            value("space"),
-		Worktree:         value("worktree"),
-		Branch:           value("branch"),
-		WorktreeBase:     value("worktreeBase"),
-		WorktreeProvider: value("worktreeProvider"),
+		Plexer:           orchd.OfPointer(value("plexer")),
+		Handle:           orchd.OfPointer(value("handle")),
+		Space:            orchd.OfPointer(value("space")),
+		Worktree:         orchd.OfPointer(value("worktree")),
+		Branch:           orchd.OfPointer(value("branch")),
+		WorktreeBase:     orchd.OfPointer(value("worktreeBase")),
+		WorktreeProvider: orchd.OfPointer(value("worktreeProvider")),
 		Host:             location.Host,
 		Cwd:              location.Cwd,
 	}, nil
@@ -687,9 +687,9 @@ func (f *fleetFacts) composeView(hub AgentsRow) (orchd.AgentView, error) {
 		SpawnedBy:   hub.SpawnedBy,
 		RootAgentId: hub.RootAgentID,
 	}
-	if hub.SpawnedBy != nil {
-		if name, ok := f.names[*hub.SpawnedBy]; ok {
-			view.SpawnedByName = &name
+	if hub.SpawnedBy.Set {
+		if name, ok := f.names[hub.SpawnedBy.Value]; ok {
+			view.SpawnedByName = orchd.Some(name)
 		}
 	}
 	if holder, ok := f.holders[hub.ID]; ok {
@@ -708,14 +708,14 @@ func (f *fleetFacts) composeView(hub AgentsRow) (orchd.AgentView, error) {
 	if !ok {
 		tuning = policy.NoTuning
 	}
-	view.Tuning.Model = tuning.Model.Pointer()
-	view.Tuning.Thinking = tuning.Thinking.Pointer()
+	view.Tuning.Model = tuning.Model
+	view.Tuning.Thinking = tuning.Thinking
 	if form, ok := f.forms[hub.ID]; ok {
-		view.Form = &form
+		view.Form = orchd.Some(form)
 	}
 	if endedAt, ok := f.endings[hub.ID]; ok {
 		ended := float64(endedAt)
-		view.EndedAt = &ended
+		view.EndedAt = orchd.Some(ended)
 	}
 	return view, nil
 }
@@ -723,7 +723,7 @@ func (f *fleetFacts) composeView(hub AgentsRow) (orchd.AgentView, error) {
 // recomposeChildren recomposes the view of every agent spawned by agentID.
 func (f *fleetFacts) recomposeChildren(agentID string) error {
 	for _, child := range f.hubs {
-		if child.SpawnedBy == nil || *child.SpawnedBy != agentID {
+		if !child.SpawnedBy.Set || child.SpawnedBy.Value != agentID {
 			continue
 		}
 		view, err := f.composeView(child)
@@ -762,14 +762,14 @@ func (s *Store) refreshHub(ctx context.Context, facts *fleetFacts, agentID strin
 	}
 	facts.hubs[agentID] = hub
 	facts.names[agentID] = hub.Name
-	if hub.SpawnedBy != nil {
-		if _, known := facts.names[*hub.SpawnedBy]; !known {
-			spawner, found, err := s.agentRow(ctx, *hub.SpawnedBy)
+	if hub.SpawnedBy.Set {
+		if _, known := facts.names[hub.SpawnedBy.Value]; !known {
+			spawner, found, err := s.agentRow(ctx, hub.SpawnedBy.Value)
 			if err != nil {
 				return false, err
 			}
 			if found {
-				facts.names[*hub.SpawnedBy] = spawner.Name
+				facts.names[hub.SpawnedBy.Value] = spawner.Name
 			}
 		}
 	}

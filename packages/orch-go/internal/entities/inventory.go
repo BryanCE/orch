@@ -47,7 +47,7 @@ func handleString(handle types.BackendHandle) string {
 func handlesByKey(f fleet, backend registry.Backend) map[string]string {
 	keyByHandle := map[string]string{}
 	for _, view := range f.order {
-		plexer, handle := view.Environment.Plexer, view.Environment.Handle
+		plexer, handle := view.Environment.Plexer.Pointer(), view.Environment.Handle.Pointer()
 		if plexer != nil && *plexer == string(backend.ID()) && handle != nil {
 			keyByHandle[*handle] = shared.AddressOf(view, f.presenceByID)
 		}
@@ -75,7 +75,7 @@ func registryFieldsOf(view *orchd.AgentView, target types.BackendTarget[types.Ba
 	}
 	fields := registryFields{
 		managed: view != nil,
-		ended:   view != nil && view.EndedAt != nil,
+		ended:   view != nil && view.EndedAt.Set,
 		// Orch's registry owns the name; the backend's own pane label is only a
 		// fallback for panes orch never spawned.
 		name: target.Name,
@@ -87,7 +87,7 @@ func registryFieldsOf(view *orchd.AgentView, target types.BackendTarget[types.Ba
 	}
 	if view != nil {
 		fields.name = orchd.Some(view.Name)
-		fields.space = orchd.OfPointer(view.Environment.Space)
+		fields.space = view.Environment.Space
 	}
 	return fields, nil
 }
@@ -108,7 +108,7 @@ func presenceFieldsOf(pres *orchd.PresenceEntry) presenceFields {
 		// Bridge-first: the adapter's own presence status tracks the LIVE session
 		// and follows a `/new` reset; the backend's agent_session is launch-time
 		// and goes stale, which is what makes mid-run `tail` read an empty session.
-		fields.sessionPath = orchd.OfPointer(pres.Status.SessionPath)
+		fields.sessionPath = pres.Status.SessionPath
 	}
 	return fields
 }
@@ -135,19 +135,19 @@ func entityFromBackendTarget(backend registry.Backend, target types.BackendTarge
 	backendID := string(backend.ID())
 	return orchd.Entity{
 		Key:           key,
-		PaneId:        &paneID,
+		PaneId:        orchd.Some(paneID),
 		Managed:       owned.managed,
 		Ended:         owned.ended,
-		Name:          owned.name.Pointer(),
-		Space:         owned.space.Pointer(),
+		Name:          owned.name,
+		Space:         owned.space,
 		Host:          owned.host,
-		TabLabel:      target.GroupLabel.Pointer(),
-		Agent:         target.Agent.Pointer(),
+		TabLabel:      target.GroupLabel,
+		Agent:         target.Agent,
 		Focused:       target.Focused,
-		BackendStatus: fromPresence.backendStatus.Pointer(),
+		BackendStatus: fromPresence.backendStatus,
 		Presence:      fromPresence.presence,
-		SessionPath:   fromPresence.sessionPath.Pointer(),
-		Backend:       &backendID,
+		SessionPath:   fromPresence.sessionPath,
+		Backend:       orchd.Some(backendID),
 		PresenceOnly:  false,
 	}, nil
 }
@@ -208,16 +208,16 @@ func presenceOnlyEntity(entry orchd.PresenceEntry, f fleet) (orchd.Entity, error
 		agent = &view.HarnessId
 	}
 	if entry.Status != nil {
-		sessionPath = entry.Status.SessionPath
+		sessionPath = entry.Status.SessionPath.Pointer()
 	}
 	// U1: a pane is environment, so orch's own record answers for it. The agent's
 	// self-report reached `peek` as a handle no plexer had.
 	var plexer, handle, name, space *string
 	subject := entitySubject{kind: entitySubjectReport}
 	if view != nil {
-		plexer, handle = view.Environment.Plexer, view.Environment.Handle
+		plexer, handle = view.Environment.Plexer.Pointer(), view.Environment.Handle.Pointer()
 		name = &view.Name
-		space = view.Environment.Space
+		space = view.Environment.Space.Pointer()
 		subject = entitySubject{kind: entitySubjectAgent, view: view}
 	}
 	host, err := entityHost(subject)
@@ -225,21 +225,19 @@ func presenceOnlyEntity(entry orchd.PresenceEntry, f fleet) (orchd.Entity, error
 		return orchd.Entity{}, err
 	}
 	return orchd.Entity{
-		Key:           entry.Key,
-		Agent:         agent,
-		SessionPath:   sessionPath,
-		PaneId:        confirmedHandle(f.census, plexer, handle),
-		Managed:       view != nil,
-		Ended:         view != nil && view.EndedAt != nil,
-		Name:          name,
-		TabLabel:      nil,
-		Focused:       false,
-		BackendStatus: nil,
-		Backend:       plexer,
-		Presence:      &entry,
-		PresenceOnly:  true,
-		Space:         space,
-		Host:          host,
+		Key:          entry.Key,
+		Agent:        orchd.OfPointer(agent),
+		SessionPath:  orchd.OfPointer(sessionPath),
+		PaneId:       orchd.OfPointer(confirmedHandle(f.census, plexer, handle)),
+		Managed:      view != nil,
+		Ended:        view != nil && view.EndedAt.Set,
+		Name:         orchd.OfPointer(name),
+		Focused:      false,
+		Backend:      orchd.OfPointer(plexer),
+		Presence:     &entry,
+		PresenceOnly: true,
+		Space:        orchd.OfPointer(space),
+		Host:         host,
 	}, nil
 }
 
@@ -295,21 +293,17 @@ func entitiesFromStore(f fleet, entities []orchd.Entity) []orchd.Entity {
 		}
 		name := view.Name
 		found = append(found, orchd.Entity{
-			Key:           key,
-			PaneId:        confirmedHandle(f.census, view.Environment.Plexer, view.Environment.Handle),
-			Managed:       true,
-			Ended:         view.EndedAt != nil,
-			Name:          &name,
-			TabLabel:      nil,
-			Agent:         nil,
-			Focused:       false,
-			BackendStatus: nil,
-			Backend:       view.Environment.Plexer,
-			Presence:      nil,
-			SessionPath:   nil,
-			PresenceOnly:  true,
-			Space:         view.Environment.Space,
-			Host:          view.Environment.Host,
+			Key:          key,
+			PaneId:       orchd.OfPointer(confirmedHandle(f.census, view.Environment.Plexer.Pointer(), view.Environment.Handle.Pointer())),
+			Managed:      true,
+			Ended:        view.EndedAt.Set,
+			Name:         orchd.Some(name),
+			Focused:      false,
+			Backend:      view.Environment.Plexer,
+			Presence:     nil,
+			PresenceOnly: true,
+			Space:        view.Environment.Space,
+			Host:         view.Environment.Host,
 		})
 	}
 	return found
@@ -400,8 +394,8 @@ func SortEntities(entities []orchd.Entity) []orchd.Entity {
 		}
 	}
 	addressOf := func(entity orchd.Entity) string {
-		if entity.PaneId != nil {
-			return *entity.PaneId
+		if entity.PaneId.Set {
+			return entity.PaneId.Value
 		}
 		return entity.Key
 	}

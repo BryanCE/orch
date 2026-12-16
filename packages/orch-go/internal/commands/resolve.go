@@ -23,7 +23,7 @@ type ResolvedLifecycle = wire.ResolveLifecycleResult
 
 // TargetName is a resolved target's name: its agent row's, else the entity's, else its key.
 func TargetName(resolved ResolvedTarget) string {
-	name := resolved.Entity.Name
+	name := resolved.Entity.Name.Pointer()
 	if resolved.View != nil {
 		name = &resolved.View.Name
 	}
@@ -32,7 +32,7 @@ func TargetName(resolved ResolvedTarget) string {
 
 // LifecycleTargetName is a resolved lifecycle target's name: its agent row's, else the entity's, else its key.
 func LifecycleTargetName(resolved ResolvedLifecycle) string {
-	name := resolved.Entity.Name
+	name := resolved.Entity.Name.Pointer()
 	if resolved.View != nil {
 		name = &resolved.View.Name
 	}
@@ -59,7 +59,7 @@ func ResolveOwnedLifecycle(ctx context.Context, services types.DaemonClient, sel
 	if err != nil {
 		return ResolvedLifecycle{}, err
 	}
-	if err := RefuseForeignHolder(self, target, resolved.Holder, resolved.CallerOwns, steal); err != nil {
+	if err := RefuseForeignHolder(self, target, resolved.Holder.Pointer(), resolved.CallerOwns, steal); err != nil {
 		return ResolvedLifecycle{}, err
 	}
 	return resolved, nil
@@ -108,10 +108,10 @@ func RefuseForeignHolder(self CallerSelf, target string, holder *string, callerO
 func ResolveEntity(ctx context.Context, services types.DaemonClient, target string, options ResolveOptions) (ResolvedTarget, error) {
 	params := wire.ResolveTargetParams{Caller: identity.CallerCredential(os.Getenv), Target: target}
 	if options.All {
-		params.All = &options.All
+		params.All = orchd.Some(options.All)
 	}
 	if options.CrossSpace {
-		params.CrossSpace = &options.CrossSpace
+		params.CrossSpace = orchd.Some(options.CrossSpace)
 	}
 	return ReadRpc(ctx, services, wire.ResolveTargetCall(params), nil)
 }
@@ -140,7 +140,7 @@ func ResolveOwnedTarget(ctx context.Context, services types.DaemonClient, self C
 		return ResolvedTarget{}, err
 	}
 	if !options.Override {
-		if err := RefuseForeignHolder(self, target, resolved.Holder, resolved.CallerOwns, false); err != nil {
+		if err := RefuseForeignHolder(self, target, resolved.Holder.Pointer(), resolved.CallerOwns, false); err != nil {
 			return ResolvedTarget{}, err
 		}
 	}

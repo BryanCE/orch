@@ -67,7 +67,7 @@ func decideGrant(ctx context.Context, state *server.DaemonState, settings types.
 	if err != nil {
 		return wire.GrantResult{}, err
 	}
-	operator := params.ActorIsOperator != nil && *params.ActorIsOperator
+	operator := params.ActorIsOperator.Set && params.ActorIsOperator.Value
 	if string(params.Decision) == "deny" {
 		if !operator {
 			return wire.GrantResult{}, NotTheHuman(request.Id)
@@ -75,7 +75,7 @@ func decideGrant(ctx context.Context, state *server.DaemonState, settings types.
 		if err := guard.Deny(ctx, request.Id); err != nil {
 			return wire.GrantResult{}, err
 		}
-		return wire.GrantResult{Id: request.Id, Decision: params.Decision, ExpiresAt: nil}, nil
+		return wire.GrantResult{Id: request.Id, Decision: params.Decision}, nil
 	}
 	if !operator {
 		return wire.GrantResult{}, NotTheHuman(request.Id)
@@ -84,7 +84,7 @@ func decideGrant(ctx context.Context, state *server.DaemonState, settings types.
 	if err != nil {
 		return wire.GrantResult{}, err
 	}
-	return wire.GrantResult{Id: request.Id, Decision: params.Decision, ExpiresAt: &expiresAt}, nil
+	return wire.GrantResult{Id: request.Id, Decision: params.Decision, ExpiresAt: orchd.Some(expiresAt)}, nil
 }
 
 // signingRefused is what a challenge or signed approval refused by garm means for grant `id`.
@@ -142,7 +142,7 @@ func challengeGrant(ctx context.Context, state *server.DaemonState, settings typ
 	if err != nil {
 		return wire.GrantChallengeResult{}, err
 	}
-	request, err := operatorsRequest(ctx, guard, params.Target, params.ActorIsOperator)
+	request, err := operatorsRequest(ctx, guard, params.Target, params.ActorIsOperator.Pointer())
 	if err != nil {
 		return wire.GrantChallengeResult{}, err
 	}
@@ -156,7 +156,7 @@ func approveSignedGrantRpc(ctx context.Context, state *server.DaemonState, setti
 	if err != nil {
 		return wire.GrantSignedResult{}, err
 	}
-	request, err := operatorsRequest(ctx, guard, params.Target, params.ActorIsOperator)
+	request, err := operatorsRequest(ctx, guard, params.Target, params.ActorIsOperator.Pointer())
 	if err != nil {
 		return wire.GrantSignedResult{}, err
 	}

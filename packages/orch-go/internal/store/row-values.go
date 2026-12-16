@@ -22,6 +22,11 @@ func nullableJSONText[T any](value *T) (*string, error) {
 	return &encoded, nil
 }
 
+// floatColumn is a nullable integer column as the number the protocol carries.
+func floatColumn(column orchd.Optional[int64]) orchd.Optional[float64] {
+	return orchd.Maybe(float64(column.Value), column.Set)
+}
+
 // nullable is an optional as a nullable column value: NULL when it is absent.
 func nullable[T orchd.Scalar](o orchd.Optional[T]) sql.Null[T] {
 	return sql.Null[T]{V: o.Value, Valid: o.Set}

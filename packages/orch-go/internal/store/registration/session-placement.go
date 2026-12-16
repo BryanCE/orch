@@ -3,7 +3,6 @@ package registration
 import (
 	"context"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -40,7 +39,7 @@ func PlaceSession(ctx context.Context, s *store.Store, agentID string, input typ
 		if err != nil {
 			return err
 		}
-		if orchd.OfPointer(environment.Space) != input.Space {
+		if environment.Space != input.Space {
 			return s.SetSpace(ctx, agentID, int64(input.Now), input.Space.Value)
 		}
 	}

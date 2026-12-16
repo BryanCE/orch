@@ -53,10 +53,10 @@ func HostCallTimeoutMs(services types.DaemonClient) (int64, error) {
 }
 
 func lastSeenCell(view orchd.HostLinkView, now float64) string {
-	if view.LastSeen == nil {
+	if !view.LastSeen.Set {
 		return "never"
 	}
-	return format.FormatAgeAt(*view.LastSeen, now) + " ago"
+	return format.FormatAgeAt(view.LastSeen.Value, now) + " ago"
 }
 
 func commitCell(commit orchd.Optional[string]) string {
@@ -100,16 +100,16 @@ func reasonCell(view orchd.HostLinkView, local LocalBuild, now float64) string {
 		return ""
 	}
 	reason := ""
-	if view.Reason != nil {
-		reason = *view.Reason
+	if view.Reason.Set {
+		reason = view.Reason.Value
 	}
-	if view.RetryAt == nil {
+	if !view.RetryAt.Set {
 		return reason
 	}
-	seconds := math.Max(0, math.Ceil((*view.RetryAt-now)/units.MSPerSecond))
+	seconds := math.Max(0, math.Ceil((view.RetryAt.Value-now)/units.MSPerSecond))
 	var attempt int64
-	if view.Attempt != nil {
-		attempt = *view.Attempt
+	if view.Attempt.Set {
+		attempt = view.Attempt.Value
 	}
 	return fmt.Sprintf("%s. Dial %d in %.0fs", reason, attempt+1, seconds)
 }
@@ -226,7 +226,7 @@ func hostFromFlags(invocation cli.Invocation, saved *types.HostSettings) (types.
 			return types.HostSettings{}, err
 		}
 		value := int64(number)
-		host.Port = &value
+		host.Port = orchd.Some(value)
 	}
 	if shellGiven {
 		host.Shell = orchd.HostShell(shell)

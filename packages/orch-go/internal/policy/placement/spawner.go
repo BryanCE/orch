@@ -17,8 +17,8 @@ type WorkerPlace struct {
 }
 
 func WorkerHeaderContextOf(self orchd.SelfResult, settings types.OrchSettings, place *WorkerPlace) orchd.WorkerCallerContext {
-	repliable := self.Id != nil
-	context := orchd.WorkerCallerContext{MaySpawn: MaySpawnBelow(self.Depth, settings.Fleet.MaxDepth), SpawnerRepliable: &repliable}
+	repliable := self.Id.Set
+	context := orchd.WorkerCallerContext{MaySpawn: MaySpawnBelow(self.Depth, settings.Fleet.MaxDepth), SpawnerRepliable: orchd.Some(repliable)}
 	if place != nil {
 		context.Cwd = place.Environment.Cwd
 		if place.Environment.Branch.Set {

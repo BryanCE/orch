@@ -118,7 +118,7 @@ func closeTargetAt(ctx context.Context, backends *registry.Registry, address, na
 		}
 	}
 	return orchd.CloseTarget{
-		BackendId: place.BackendID.Pointer(), Handle: place.Handle.Pointer(), Recorded: place.Recorded, Host: place.Host,
+		BackendId: place.BackendID, Handle: place.Handle, Recorded: place.Recorded, Host: place.Host,
 		Key: address, Name: name, PlaceKnown: place.Handle.Set && (paneState == nil || *paneState),
 	}, nil
 }
@@ -164,7 +164,7 @@ func sweptCloseTargets(ctx context.Context, backends *registry.Registry, db *sto
 // CloseTargetOfAgent returns an agent this host runs as a close target; nil when it has no row or has already ended.
 func CloseTargetOfAgent(ctx context.Context, backends *registry.Registry, db *store.Store, book *presence.Book, agent types.HereAgent, warn closeWarn) (*orchd.CloseTarget, error) {
 	view, err := db.AgentView(ctx, string(agent.ID))
-	if err != nil || view == nil || view.EndedAt != nil {
+	if err != nil || view == nil || view.EndedAt.Set {
 		return nil, err
 	}
 	place, err := hereTarget(ctx, db, agent)
@@ -198,7 +198,7 @@ func namedCloseTargets(ctx context.Context, backends *registry.Registry, db *sto
 		if err != nil {
 			return nil, err
 		}
-		name := resolved.Entity.Name
+		name := resolved.Entity.Name.Pointer()
 		if name == nil || *name == "" {
 			name = &resolved.Key
 		}
@@ -215,7 +215,7 @@ func namedCloseTargets(ctx context.Context, backends *registry.Registry, db *sto
 		placeKnown := false
 		if backend != nil && place.Handle.Set {
 			_, hasInventory, _ := backend.Inventory(ctx)
-			placeKnown = !hasInventory || resolved.Entity.PaneId != nil
+			placeKnown = !hasInventory || resolved.Entity.PaneId.Set
 		}
 		target.PlaceKnown = placeKnown
 		result = append(result, target)
@@ -236,7 +236,7 @@ func CloseTargetsFor(ctx context.Context, backends *registry.Registry, db *store
 	callerAuthority := authority.CallerAuthority(kind, self)
 	if callerAuthority == nil {
 		refusal := "cannot close: this caller is not the human and has no orch row. Run orch whoami to register it, then retry."
-		return orchd.CloseTargetsResult{Targets: []orchd.CloseTarget{}, Refusal: &refusal}, nil
+		return orchd.CloseTargetsResult{Targets: []orchd.CloseTarget{}, Refusal: orchd.Some(refusal)}, nil
 	}
 	linked, err := db.LinkedHosts(ctx)
 	if err != nil {
@@ -252,7 +252,7 @@ func CloseTargetsFor(ctx context.Context, backends *registry.Registry, db *store
 			return orchd.CloseTargetsResult{}, err
 		}
 		if refusal != nil {
-			return orchd.CloseTargetsResult{Targets: []orchd.CloseTarget{}, Refusal: refusal}, nil
+			return orchd.CloseTargetsResult{Targets: []orchd.CloseTarget{}, Refusal: orchd.OfPointer(refusal)}, nil
 		}
 	}
 	swept := []orchd.CloseTarget{}
@@ -271,5 +271,5 @@ func CloseTargetsFor(ctx context.Context, backends *registry.Registry, db *store
 			}
 		}
 	}
-	return orchd.CloseTargetsResult{Targets: append(swept, named...), Refusal: nil}, nil
+	return orchd.CloseTargetsResult{Targets: append(swept, named...)}, nil
 }

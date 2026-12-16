@@ -409,11 +409,9 @@ func groupFromRows(rows []orcaTerminal) (orchd.BackendGroup, error) {
 	return orchd.BackendGroup{
 		Id:             first.TabID,
 		Label:          first.Title,
-		Workspace:      orchd.Some(workspace).Pointer(),
+		Workspace:      orchd.Some(workspace),
 		Focused:        false,
-		Number:         nil,
-		PlacementCount: orchd.Some(count).Pointer(),
-		Status:         nil,
+		PlacementCount: orchd.Some(count),
 	}, nil
 }
 

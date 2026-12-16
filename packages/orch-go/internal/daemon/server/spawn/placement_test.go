@@ -61,7 +61,7 @@ func TestFindGroupInSpace(t *testing.T) {
 	other := "ws2"
 	home := types.GroupHomeRole[types.BackendHandle](fakeGroupHome{groups: []orchd.BackendGroup{
 		{Id: "g1", Label: orchd.Some(label)},
-		{Id: "g2", Label: orchd.Some(label), Workspace: &other},
+		{Id: "g2", Label: orchd.Some(label), Workspace: orchd.Some(other)},
 	}})
 	backend := fakeBackend{home: &home}
 	ctx := context.Background()

@@ -50,8 +50,8 @@ func RenameAgent(ctx context.Context, services types.DaemonClient, resolved comm
 	}
 	if outcome.Chrome == "failed" {
 		reason := "unknown error"
-		if outcome.ChromeError != nil {
-			reason = *outcome.ChromeError
+		if outcome.ChromeError.Set {
+			reason = outcome.ChromeError.Value
 		}
 		commands.Print(fmt.Sprintf("orch rename: named \"%s\", but the pane border was not updated: %s\n", name, reason))
 	}
@@ -126,7 +126,7 @@ func CmdRename(ctx context.Context, services types.Services, args []string) erro
 	if resolved.View != nil {
 		targetName = shared.DisplayName(&resolved.View.Name, resolved.Key)
 	}
-	if err := commands.RefuseForeignHolder(self, target, resolved.Holder, resolved.CallerOwns, steal); err != nil {
+	if err := commands.RefuseForeignHolder(self, target, resolved.Holder.Pointer(), resolved.CallerOwns, steal); err != nil {
 		return err
 	}
 	key := resolved.Key

@@ -53,17 +53,17 @@ func formatModel(provider string, model string, thinking string) string {
 
 // presenceModelString is the model the agent reports it runs, or nil when it reports none.
 func presenceModelString(pres *orchd.PresenceEntry) *string {
-	if pres == nil || pres.Status == nil || pres.Status.ModelId == nil || *pres.Status.ModelId == "" {
+	if pres == nil || pres.Status == nil || !pres.Status.ModelId.Set || pres.Status.ModelId.Value == "" {
 		return nil
 	}
 	provider, thinking := "", ""
-	if pres.Status.ModelProvider != nil {
-		provider = *pres.Status.ModelProvider
+	if pres.Status.ModelProvider.Set {
+		provider = pres.Status.ModelProvider.Value
 	}
-	if pres.Status.Thinking != nil {
-		thinking = *pres.Status.Thinking
+	if pres.Status.Thinking.Set {
+		thinking = pres.Status.Thinking.Value
 	}
-	model := formatModel(provider, *pres.Status.ModelId, thinking)
+	model := formatModel(provider, pres.Status.ModelId.Value, thinking)
 	return &model
 }
 
@@ -107,8 +107,8 @@ type derivedState struct {
 func deriveState(pres *orchd.PresenceEntry, ent orchd.Entity, sview *orchd.SessionView, hostOffline bool) derivedState {
 	if pres == nil || pres.Status == nil {
 		switch {
-		case ent.BackendStatus != nil:
-			return derivedState{state: *ent.BackendStatus, stateFallback: true}
+		case ent.BackendStatus.Set:
+			return derivedState{state: ent.BackendStatus.Value, stateFallback: true}
 		case sview != nil && sview.State != "":
 			return derivedState{state: string(sview.State), stateFallback: true}
 		case sview != nil:
@@ -133,11 +133,11 @@ func deriveState(pres *orchd.PresenceEntry, ent orchd.Entity, sview *orchd.Sessi
 
 // deriveCost is what the run has spent: what the agent reports, else what its session shows, else nothing.
 func deriveCost(pres *orchd.PresenceEntry, sview *orchd.SessionView) float64 {
-	if pres != nil && pres.Status != nil && pres.Status.Cost != nil {
-		return *pres.Status.Cost
+	if pres != nil && pres.Status != nil && pres.Status.Cost.Set {
+		return pres.Status.Cost.Value
 	}
-	if sview != nil && sview.Cost != nil {
-		return *sview.Cost
+	if sview != nil && sview.Cost.Set {
+		return sview.Cost.Value
 	}
 	return 0
 }
@@ -147,7 +147,7 @@ func deriveContextPercent(pres *orchd.PresenceEntry) *float64 {
 	if pres == nil || pres.Status == nil {
 		return nil
 	}
-	return pres.Status.ContextPercent
+	return pres.Status.ContextPercent.Pointer()
 }
 
 // presenceTokens is the token counts the agent reports, or nil when it reports none.
@@ -156,7 +156,7 @@ func presenceTokens(pres *orchd.PresenceEntry) *orchd.TokenTotals {
 		return nil
 	}
 	status := pres.Status
-	if status.TokensIn == nil && status.TokensOut == nil && status.CacheRead == nil && status.CacheWrite == nil {
+	if !status.TokensIn.Set && !status.TokensOut.Set && !status.CacheRead.Set && !status.CacheWrite.Set {
 		return nil
 	}
 	return &orchd.TokenTotals{Input: status.TokensIn, Output: status.TokensOut, CacheRead: status.CacheRead, CacheWrite: status.CacheWrite}
@@ -164,10 +164,10 @@ func presenceTokens(pres *orchd.PresenceEntry) *orchd.TokenTotals {
 
 // sessionViewFor is the harness's own session file, read only for an agent whose bridge never reported.
 func sessionViewFor(ent orchd.Entity, adapter *types.AgentAdapter) *orchd.SessionView {
-	if adapter == nil || adapter.SessionView == nil || ent.SessionPath == nil || *ent.SessionPath == "" {
+	if adapter == nil || adapter.SessionView == nil || !ent.SessionPath.Set || ent.SessionPath.Value == "" {
 		return nil
 	}
-	return adapter.SessionView.ReadSessionView(types.SessionViewInput{SessionPath: orchd.OfPointer(ent.SessionPath)})
+	return adapter.SessionView.ReadSessionView(types.SessionViewInput{SessionPath: ent.SessionPath})
 }
 
 // deriveViewTask is the task a row shows: the question a waiting agent asks, else the task it reports, else its session's.
@@ -185,7 +185,7 @@ func deriveViewTask(pres *orchd.PresenceEntry, sview *orchd.SessionView, questio
 		if asked != nil {
 			question = asked
 		} else {
-			question = status.BlockedMessage
+			question = status.BlockedMessage.Pointer()
 		}
 	}
 	var asking, task, sessionTask orchd.Optional[string]
@@ -193,7 +193,7 @@ func deriveViewTask(pres *orchd.PresenceEntry, sview *orchd.SessionView, questio
 		asking = orchd.Some("Q: " + *question)
 	}
 	if status != nil {
-		task = orchd.OfPointer(status.Task)
+		task = status.Task
 	}
 	if sview != nil {
 		sessionTask = orchd.NonEmpty(sview.Task)
@@ -205,9 +205,9 @@ func deriveViewTask(pres *orchd.PresenceEntry, sview *orchd.SessionView, questio
 func deriveViewLast(pres *orchd.PresenceEntry, sview *orchd.SessionView) string {
 	var lastText, result, sessionText orchd.Optional[string]
 	if pres != nil {
-		result = orchd.OfPointer(pres.Result)
+		result = pres.Result
 		if pres.Status != nil {
-			lastText = orchd.OfPointer(pres.Status.LastText)
+			lastText = pres.Status.LastText
 		}
 	}
 	if sview != nil {
@@ -222,7 +222,7 @@ func viewProvenance(view *orchd.AgentView) provenance {
 		return provenance{}
 	}
 	cwd := view.Environment.Cwd
-	return provenance{spawnedBy: orchd.OfPointer(view.SpawnedBy), worktree: orchd.OfPointer(view.Environment.Worktree), branch: orchd.OfPointer(view.Environment.Branch), cwd: orchd.Some(cwd)}
+	return provenance{spawnedBy: view.SpawnedBy, worktree: view.Environment.Worktree, branch: view.Environment.Branch, cwd: orchd.Some(cwd)}
 }
 
 // FleetNames resolves every id a row points at to its display name once.
@@ -241,7 +241,7 @@ func FleetNames(rows []orchd.StatusRow, views map[string]orchd.AgentView, spaces
 		}
 	}
 	for _, row := range rows {
-		nameAgent(row.SpawnedBy)
+		nameAgent(row.SpawnedBy.Pointer())
 		nameAgent(row.RootAgentId.Ptr())
 		if row.Lease != nil {
 			holder := row.Lease.HolderId
@@ -275,24 +275,24 @@ func storedFacts(row *orchd.StatusRow, agent *orchd.AgentView, process *rowProce
 	if agent != nil {
 		kind := agent.Kind
 		createdAt := agent.CreatedAt
-		row.Kind = &kind
-		row.CreatedAt = &createdAt
+		row.Kind = orchd.Some(kind)
+		row.CreatedAt = orchd.Some(createdAt)
 	}
 	if process == nil {
 		return
 	}
 	if process.Pid.Set {
 		pid := float64(process.Pid.Value)
-		row.Pid = &pid
+		row.Pid = orchd.Some(pid)
 	}
 	if process.Offline != nil {
 		offline := &struct {
 			// LastSeen When the host was last seen, as a Unix time in milliseconds, or null when never.
-			LastSeen *float64 `json:"lastSeen"`
+			LastSeen orchd.Optional[float64] `json:"lastSeen"`
 		}{}
 		if process.Offline.LastSeen.Set {
 			lastSeen := float64(process.Offline.LastSeen.Value)
-			offline.LastSeen = &lastSeen
+			offline.LastSeen = orchd.Some(lastSeen)
 		}
 		row.HostOffline = offline
 	}
@@ -345,8 +345,8 @@ func statusRowFromEntity(
 		Focused:       entity.Focused,
 		Backend:       entity.Backend,
 		BackendStatus: entity.BackendStatus,
-		SpaceId:       orchd.PatchSetOrKeep(entity.Space),
-		AskedBy:       askedByOf(key),
+		SpaceId:       entity.Space.PatchOrKeep(),
+		AskedBy:       orchd.OfPointer(askedByOf(key)),
 	}
 	if lease.Lease != nil {
 		row.Lease = &orchd.StatusRowLease{HolderAlive: lease.Lease.HolderAlive, HolderId: lease.Lease.HolderId}
@@ -355,20 +355,20 @@ func statusRowFromEntity(
 		rootAgentID := agentView.RootAgentId
 		row.RootAgentId = orchd.PatchSet(rootAgentID)
 		name := agentView.Name
-		row.Name = &name
+		row.Name = orchd.Some(name)
 		row.Form = agentView.Form
-		if agentView.Environment.Space != nil {
-			row.SpaceId = orchd.PatchSetOrKeep(agentView.Environment.Space)
+		if agentView.Environment.Space.Set {
+			row.SpaceId = agentView.Environment.Space.PatchOrKeep()
 		}
 	} else if entity.Managed {
 		row.Name = entity.Name
 	}
 	storedFacts(&row, agentView, process)
 	origin := viewProvenance(agentView)
-	row.SpawnedBy = origin.spawnedBy.Pointer()
-	row.Worktree = origin.worktree.Pointer()
-	row.Branch = origin.branch.Pointer()
-	row.Cwd = origin.cwd.Pointer()
+	row.SpawnedBy = origin.spawnedBy
+	row.Worktree = origin.worktree
+	row.Branch = origin.branch
+	row.Cwd = origin.cwd
 	hostOffline := process != nil && process.Offline != nil
 	if err := liveFacts(&row, packageRoot, book, entity, agentView, questionOf, hostOffline); err != nil {
 		return orchd.StatusRow{}, err
@@ -382,8 +382,8 @@ func liveFacts(row *orchd.StatusRow, packageRoot string, book *presence.Book, en
 	harness := ""
 	if agentView != nil {
 		harness = agentView.HarnessId
-	} else if entity.Agent != nil {
-		harness = *entity.Agent
+	} else if entity.Agent.Set {
+		harness = entity.Agent.Value
 	}
 	adapter, _ := adapters.GetAdapter(types.AdapterId(harness), packageRoot, book)
 	var sview *orchd.SessionView
@@ -408,8 +408,8 @@ func liveFacts(row *orchd.StatusRow, packageRoot string, book *presence.Book, en
 	row.StateFallback = derived.stateFallback
 	row.Exited = derived.exited
 	row.Alive = alive
-	row.Task = &collapsedTask
-	row.LastText = &collapsedLast
+	row.Task = orchd.Some(collapsedTask)
+	row.LastText = orchd.Some(collapsedLast)
 	// An ended agent's last reported error is why it ended.
 	if derived.exited || !alive {
 		if pres != nil && pres.Status != nil {
@@ -418,7 +418,7 @@ func liveFacts(row *orchd.StatusRow, packageRoot string, book *presence.Book, en
 	}
 	// What the run has spent, and which dispatch it is.
 	row.Cost = deriveCost(pres, sview)
-	row.CtxPercent = deriveContextPercent(pres)
+	row.CtxPercent = orchd.OfPointer(deriveContextPercent(pres))
 	if pres != nil && pres.Status != nil {
 		row.DispatchId = pres.Status.DispatchId
 	}

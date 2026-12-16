@@ -60,7 +60,7 @@ func activityPatch(event orchd.NotifyEvent) (types.PlaceFreeStatusPatch, error) 
 type reportedRun struct {
 	state                                 orchd.AgentState
 	dispatchID, task, lastText, lastError string
-	cost                                  *float64
+	cost                                  orchd.Optional[float64]
 	tokens                                *orchd.TokenTotals
 }
 
@@ -69,13 +69,13 @@ func (run reportedRun) patch() types.PlaceFreeStatusPatch {
 	var tokens *orchd.ReportedTokens
 	if run.tokens != nil {
 		tokens = &orchd.ReportedTokens{
-			Input: floatOrZero(run.tokens.Input), Output: floatOrZero(run.tokens.Output),
-			CacheRead: floatOrZero(run.tokens.CacheRead), CacheWrite: floatOrZero(run.tokens.CacheWrite),
+			Input: floatOrZero(run.tokens.Input.Pointer()), Output: floatOrZero(run.tokens.Output.Pointer()),
+			CacheRead: floatOrZero(run.tokens.CacheRead.Pointer()), CacheWrite: floatOrZero(run.tokens.CacheWrite.Pointer()),
 		}
 	}
 	return types.PlaceFreeStatusPatch{
 		State: run.state, DispatchId: orchd.NonEmpty(run.dispatchID).PatchOrKeep(), Task: orchd.NonEmpty(run.task).PatchOrKeep(),
-		Cost: orchd.PatchSetOrKeep(run.cost), LastText: orchd.NonEmpty(run.lastText).PatchOrKeep(),
+		Cost: run.cost.PatchOrKeep(), LastText: orchd.NonEmpty(run.lastText).PatchOrKeep(),
 		LastError: orchd.NonEmpty(run.lastError).PatchOrKeep(), Tokens: orchd.PatchSetOrKeep(tokens),
 	}
 }
@@ -121,7 +121,7 @@ func ApplyHostEvent(ctx context.Context, state *DaemonState, host types.LinkedHo
 			if err != nil {
 				return err
 			}
-			if view != nil && view.EndedAt == nil {
+			if view != nil && !view.EndedAt.Set {
 				if err := db.EndAgent(ctx, eventKey(event), at, ""); err != nil {
 					return err
 				}
@@ -158,11 +158,11 @@ func RelayedEvent(ctx context.Context, db *store.Store, event orchd.NotifyEvent)
 	}
 	var spawnedBy, spawnedByLabel, holder string
 	if view != nil {
-		if view.SpawnedBy != nil {
-			spawnedBy = *view.SpawnedBy
+		if view.SpawnedBy.Set {
+			spawnedBy = view.SpawnedBy.Value
 		}
-		if view.SpawnedByName != nil {
-			spawnedByLabel = *view.SpawnedByName
+		if view.SpawnedByName.Set {
+			spawnedByLabel = view.SpawnedByName.Value
 		}
 		if view.HeldBy != nil {
 			holder = view.HeldBy.OrchId
@@ -251,7 +251,7 @@ func ReconcileHostAgents(ctx context.Context, state *DaemonState, host types.Lin
 		return err
 	}
 	for _, view := range views {
-		if view.EndedAt != nil || string(view.Environment.Host.Id) != string(host.ID) || view.CreatedAt >= float64(askedAt) {
+		if view.EndedAt.Set || string(view.Environment.Host.Id) != string(host.ID) || view.CreatedAt >= float64(askedAt) {
 			continue
 		}
 		row, exists := there[view.Id]
@@ -304,22 +304,22 @@ func eventFromRow(view orchd.AgentView, host types.LinkedHost, row *orchd.Status
 	lastError := fmt.Sprintf("%s no longer holds this agent", host.Name)
 	if row != nil {
 		model, cost = row.Model, &row.Cost
-		dispatchID, task, lastText = orchd.OfPointer(row.DispatchId).Value, orchd.OfPointer(row.Task).Value, orchd.OfPointer(row.LastText).Value
-		lastError = orchd.OfPointer(row.EndReason).Value
+		dispatchID, task, lastText = row.DispatchId.Value, row.Task.Value, row.LastText.Value
+		lastError = row.EndReason.Value
 	}
-	space := orchd.OfPointer(view.Environment.Space).Value
+	space := view.Environment.Space.Value
 	base := orchd.NotifyEventTransition{
-		Agent: stringPointer(view.Name), Cost: cost, DispatchId: dispatchID,
+		Agent: orchd.Some(view.Name), Cost: orchd.OfPointer(cost), DispatchId: dispatchID,
 		Host: view.Environment.Host, Key: view.Id, LastError: lastError, LastText: lastText,
 		Model: orchd.NonEmpty(model), Name: orchd.PatchSet(view.Name), OldState: oldState, Space: space,
-		Tab: nil, Task: task, Ts: now.UTC().Truncate(time.Millisecond).Format("2006-01-02T15:04:05.000Z"),
+		Task: task, Ts: now.UTC().Truncate(time.Millisecond).Format("2006-01-02T15:04:05.000Z"),
 		Type: orchd.Transition,
 	}
-	if view.SpawnedBy != nil {
-		base.SpawnedBy = *view.SpawnedBy
+	if view.SpawnedBy.Set {
+		base.SpawnedBy = view.SpawnedBy.Value
 	}
-	if view.SpawnedByName != nil {
-		base.SpawnedByLabel = *view.SpawnedByName
+	if view.SpawnedByName.Set {
+		base.SpawnedByLabel = view.SpawnedByName.Value
 	}
 	if view.HeldBy != nil {
 		base.Holder = view.HeldBy.OrchId
@@ -395,22 +395,22 @@ func eventAgent(event orchd.NotifyEvent) (*string, error) {
 	switch kind {
 	case orchd.NotifyEventKindTransition:
 		value, err := event.AsTransition()
-		return value.Agent, err
+		return value.Agent.Pointer(), err
 	case orchd.NotifyEventKindAsking:
 		value, err := event.AsAsking()
-		return value.Agent, err
+		return value.Agent.Pointer(), err
 	case orchd.NotifyEventKindMessage:
 		value, err := event.AsMessage()
-		return value.Agent, err
+		return value.Agent.Pointer(), err
 	case orchd.NotifyEventKindClosed:
 		value, err := event.AsClosed()
-		return value.Agent, err
+		return value.Agent.Pointer(), err
 	case orchd.NotifyEventKindHarness:
 		value, err := event.AsHarness()
-		return value.Agent, err
+		return value.Agent.Pointer(), err
 	case orchd.NotifyEventKindTask:
 		value, err := event.AsTask()
-		return value.Agent, err
+		return value.Agent.Pointer(), err
 	default:
 		return nil, fmt.Errorf("event kind %s names no agent", kind)
 	}

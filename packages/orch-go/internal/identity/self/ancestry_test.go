@@ -17,7 +17,7 @@ func TestAncestryParity(t *testing.T) {
 		case "enclosingAgent":
 			// The script's call takes no arguments: it closes over this process on a host that is not here.
 			startToken := "token"
-			process := orchd.HostedProcess{Host: "far-host", Pid: 1, StartToken: &startToken}
+			process := orchd.HostedProcess{Host: "far-host", Pid: 1, StartToken: orchd.Some(startToken)}
 			got, err := self.EnclosingAgent(context.Background(), s, process)
 			if err != nil {
 				t.Fatal(err)

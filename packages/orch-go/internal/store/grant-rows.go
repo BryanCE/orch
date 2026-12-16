@@ -165,7 +165,7 @@ func (s *Store) RecordGrantRequest(ctx context.Context, action types.GrantAction
 	if err != nil {
 		return nil, err
 	}
-	return &orchd.GrantRequest{Id: id, Kind: orchd.GrantKind(action.Kind), Params: action.Params, RequestedBy: requestedBy.Pointer(), RequestedAt: float64(now)}, nil
+	return &orchd.GrantRequest{Id: id, Kind: orchd.GrantKind(action.Kind), Params: action.Params, RequestedBy: requestedBy, RequestedAt: float64(now)}, nil
 }
 
 // GrantRequestState reports whether a request is unknown, pending, or decided.

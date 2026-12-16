@@ -27,7 +27,7 @@ func DeliverTaskResult(ctx context.Context, wake *WakeSignal, db *store.Store, i
 	var settled *orchd.TaskAttempt
 	for index := len(attempts) - 1; index >= 0; index-- {
 		attempt := attempts[index]
-		if attempt.Outcome != nil {
+		if attempt.Outcome.Set {
 			settled = &attempt.TaskAttempt
 			break
 		}
@@ -60,10 +60,10 @@ func DeliverTaskResult(ctx context.Context, wake *WakeSignal, db *store.Store, i
 }
 
 func taskResultBody(runnerName, taskText string, settled orchd.TaskAttempt) (string, error) {
-	if settled.Outcome == nil {
+	if !settled.Outcome.Set {
 		return "", nil
 	}
-	if *settled.Outcome == types.TaskAttemptOutcomeDone {
+	if settled.Outcome.Value == types.TaskAttemptOutcomeDone {
 		result := "undefined"
 		if settled.Result != nil {
 			raw, err := settled.Result.MarshalJSON()
@@ -79,8 +79,8 @@ func taskResultBody(runnerName, taskText string, settled orchd.TaskAttempt) (str
 		return fmt.Sprintf("[result from %s] %s\n%s", runnerName, taskText, result), nil
 	}
 	failure := "no error recorded"
-	if settled.Error != nil {
-		failure = *settled.Error
+	if settled.Error.Set {
+		failure = settled.Error.Value
 	}
 	return fmt.Sprintf("[failed on %s] %s\n%s", runnerName, taskText, failure), nil
 }

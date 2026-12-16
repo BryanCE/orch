@@ -103,8 +103,8 @@ func spawner(ctx context.Context, state *server.DaemonState, caller *orchd.Calle
 func callerEnvironment(caller admission.CallerSelf) (agentEnvironment, error) {
 	if caller.View == nil {
 		id := ""
-		if caller.Id != nil {
-			id = *caller.Id
+		if caller.Id.Set {
+			id = caller.Id.Value
 		}
 		return agentEnvironment{}, refusal.NewSpawnRefusalError("spawner " + id + " has no agent row")
 	}
@@ -132,7 +132,7 @@ func harnessTraits(adapter types.AgentAdapter, form orchd.Optional[types.FormId]
 			}
 		}
 	}
-	return orchd.HarnessTraits{Id: orchd.AdapterId(adapter.Id), Startup: startup, TakesModel: shared.TakesModel(adapter, extension)}
+	return orchd.HarnessTraits{Id: orchd.AdapterId(adapter.Id), Startup: orchd.OfPointer(startup), TakesModel: shared.TakesModel(adapter, extension)}
 }
 
 // planFor returns the plan an agent launched from. A claimed name is the planned name.
@@ -152,7 +152,7 @@ func spawned(settings spawn.SpawnSettings, agent orchd.SpawnCreatedAgent) (spawn
 		return spawnedAgent{}, err
 	}
 	return spawnedAgent{
-		Key: agent.Key, Handle: agent.Handle, Name: agent.Name, Cwd: agent.Cwd, Branch: orchd.OfPointer(agent.Branch),
+		Key: agent.Key, Handle: agent.Handle, Name: agent.Name, Cwd: agent.Cwd, Branch: agent.Branch,
 		Harness: plan.Adapter, Model: plan.Model, Thinking: orchd.ThinkingLevel(plan.Thinking),
 	}, nil
 }
@@ -231,7 +231,7 @@ func spawnedResult(ctx context.Context, state *server.DaemonState, settings spaw
 	}
 	spawned := SpawnedFleet{
 		Outcome: "spawned", Backend: settings.Backend, Headless: fields.headless,
-		Host: host, Tab: fields.tab.Pointer(), Requested: int64(len(settings.Agents)),
+		Host: orchd.OfPointer(host), Tab: fields.tab, Requested: int64(len(settings.Agents)),
 		Agents: agents, Panes: panes, Harnesses: harnesses, Notes: []string(fields.notes),
 	}
 	var result spawnResult
@@ -263,7 +263,7 @@ func firstWork(plan spawn.SpawnAgentPlan, context orchd.WorkerCallerContext) (or
 		return orchd.Optional[string]{}, nil
 	}
 	harness := plan.Adapter
-	return plan.Prompt, &orchd.WorkerRequest{Harness: &harness, Context: context}
+	return plan.Prompt, &orchd.WorkerRequest{Harness: orchd.Some(harness), Context: context}
 }
 
 // assertHeadlessCapacity rules on capacity. A host's total is its own: agents bound for a linked
@@ -307,7 +307,7 @@ func claimNames(fleet admission.LiveFleet, agents []spawn.SpawnAgentPlan, space 
 func executeHeadlessSpawn(ctx context.Context, state *server.DaemonState, deps Deps, params wire.SpawnParams, caller admission.CallerSelf, settings spawn.SpawnSettings, environment agentEnvironment, notes *spawn.SpawnNotes) (spawnResult, error) {
 	db := state.Store.Get()
 	services := state.Services
-	directory, project0, err := callerProject(ctx, state, orchd.OfPointer(caller.Id), settings.Cwd)
+	directory, project0, err := callerProject(ctx, state, caller.Id, settings.Cwd)
 	if err != nil {
 		return spawnResult{}, err
 	}
@@ -318,7 +318,7 @@ func executeHeadlessSpawn(ctx context.Context, state *server.DaemonState, deps D
 	// Headless agents have no placement environment; without an explicit space, use NULL rather
 	// than inventing a space that the caller's environment does not belong to.
 	space := settings.Space
-	fleet, err := admit(ctx, db, state.Presence, settingsFile, space, int64(len(settings.Agents)), orchd.OfPointer(caller.Id))
+	fleet, err := admit(ctx, db, state.Presence, settingsFile, space, int64(len(settings.Agents)), caller.Id)
 	if err != nil {
 		return spawnResult{}, err
 	}
@@ -326,7 +326,7 @@ func executeHeadlessSpawn(ctx context.Context, state *server.DaemonState, deps D
 		return spawnResult{}, err
 	}
 	maySpawn := placement.MaySpawnBelow(caller.Depth, settingsFile.Fleet.MaxDepth)
-	viewers, err := spawn.PlanViewers(ctx, spawn.ViewerPlanRequest{Services: services, Backends: state.Backends, Store: db, Settings: settings, Environment: environment, Actor: orchd.OfPointer(caller.Id), Guard: guardOf(state, deps)})
+	viewers, err := spawn.PlanViewers(ctx, spawn.ViewerPlanRequest{Services: services, Backends: state.Backends, Store: db, Settings: settings, Environment: environment, Actor: caller.Id, Guard: guardOf(state, deps)})
 	if err != nil {
 		return spawnResult{}, err
 	}
@@ -412,8 +412,8 @@ func launchHeadless(ctx context.Context, state *server.DaemonState, params wire.
 		wireWorktree = &value
 		branch = &worktree.Branch
 	}
-	repliable := caller.Id != nil
-	workerContext := orchd.WorkerCallerContext{MaySpawn: maySpawn, Cwd: cwd, SpawnerRepliable: &repliable}
+	repliable := caller.Id.Set
+	workerContext := orchd.WorkerCallerContext{MaySpawn: maySpawn, Cwd: cwd, SpawnerRepliable: orchd.Some(repliable)}
 	if branch != nil {
 		workerContext.WorktreeBranch = *branch
 	}
@@ -428,7 +428,7 @@ func launchHeadless(ctx context.Context, state *server.DaemonState, params wire.
 		lane = &value
 	}
 	request := wire.SpawnHeadlessParams{
-		Form: wireForm,
+		Form: orchd.OfPointer(wireForm),
 		Key:  key,
 		Name: name,
 		// orchd launches the process, but the spawner is the caller.
@@ -437,13 +437,13 @@ func launchHeadless(ctx context.Context, state *server.DaemonState, params wire.
 		Adapter:  string(plan.Adapter),
 		Model:    plan.Model,
 		Thinking: orchd.ThinkingLevel(plan.Thinking),
-		Prompt:   prompt.Pointer(),
+		Prompt:   prompt,
 		Worker:   worker,
 		Cwd:      cwd,
 		Project:  projectDir,
 		ReadOnly: plan.ReadOnly,
 		Role:     role,
-		Lane:     lane,
+		Lane:     orchd.OfPointer(lane),
 		Actor:    params.Actor,
 	}
 	if settings.Host != nil {
@@ -453,7 +453,7 @@ func launchHeadless(ctx context.Context, state *server.DaemonState, params wire.
 		return orchd.SpawnCreatedAgent{}, err
 	}
 	// A headless agent is placed nowhere, so its key is the handle every display uses.
-	return orchd.SpawnCreatedAgent{Key: key, Handle: key, Name: name, Cwd: cwd, Branch: branch}, nil
+	return orchd.SpawnCreatedAgent{Key: key, Handle: key, Name: name, Cwd: cwd, Branch: orchd.OfPointer(branch)}, nil
 }
 
 // prepareAgents prepares each agent's launch, identity, worktree and environment before any place opens.
@@ -623,7 +623,7 @@ func launchOne(ctx context.Context, state *server.DaemonState, item types.Prepar
 	if err != nil {
 		return orchd.SpawnCreatedAgent{}, err
 	}
-	projectDir, err := project.ProjectDirectory(ctx, state.Store.Get(), orchd.OfPointer(where.self.Id), where.settings.Cwd)
+	projectDir, err := project.ProjectDirectory(ctx, state.Store.Get(), where.self.Id, where.settings.Cwd)
 	if err != nil {
 		return orchd.SpawnCreatedAgent{}, err
 	}
@@ -636,7 +636,7 @@ func launchOne(ctx context.Context, state *server.DaemonState, item types.Prepar
 		Project: projectDir,
 		Form:    plan.Form, Model: plan.Model, Thinking: orchd.Some(thinking), Launch: item.Launch,
 		Worktree: item.Worktree, Lane: where.settings.Lane,
-		Spawner: orchd.OfPointer(where.self.Id), Owner: orchd.OfPointer(where.self.Id),
+		Spawner: where.self.Id, Owner: where.self.Id,
 		IntoHandle: item.Handle, Key: orchd.Some(key), Env: item.Env,
 	})
 }
@@ -646,14 +646,14 @@ func launchOne(ctx context.Context, state *server.DaemonState, item types.Prepar
 // group and placement requests take the coordinate.
 func placeSpawn(ctx context.Context, state *server.DaemonState, settings spawn.SpawnSettings, backend types.Backend[types.BackendHandle], caller admission.CallerSelf, environment agentEnvironment, deps Deps) (types.SpawnPlacement, error) {
 	db := state.Store.Get()
-	_, projectSettings, err := callerProject(ctx, state, orchd.OfPointer(caller.Id), settings.Cwd)
+	_, projectSettings, err := callerProject(ctx, state, caller.Id, settings.Cwd)
 	if err != nil {
 		return types.SpawnPlacement{}, err
 	}
 	settingsFile := projectSettings.Settings
 	space := settings.Space
 	if !space.Set {
-		space = orchd.OfPointer(caller.Space)
+		space = caller.Space
 	}
 	var packRoot orchd.Optional[string]
 	if caller.View != nil {
@@ -662,8 +662,8 @@ func placeSpawn(ctx context.Context, state *server.DaemonState, settings spawn.S
 	placement, err := spawn.ResolveSpawnPlacement(ctx, db, types.SpawnPlacementRequest{
 		Services: daemonContext(state), Backend: backend, Space: space,
 		PackRootId:   packRoot,
-		CallerPlexer: orchd.OfPointer(environment.Plexer),
-		CallerHandle: orchd.OfPointer(environment.Handle),
+		CallerPlexer: environment.Plexer,
+		CallerHandle: environment.Handle,
 		GrantNewHome: func() (types.GrantAction, error) {
 			installed, err := state.Services.GlobalSettings()
 			if err != nil {
@@ -673,7 +673,7 @@ func placeSpawn(ctx context.Context, state *server.DaemonState, settings spawn.S
 			if err != nil {
 				return types.GrantAction{}, err
 			}
-			return admission.AssertNewSpaceGranted(ctx, orchd.OfPointer(caller.Id), settings, backend, guard)
+			return admission.AssertNewSpaceGranted(ctx, caller.Id, settings, backend, guard)
 		},
 	})
 	if err != nil {
@@ -726,7 +726,7 @@ func seatFleet(ctx context.Context, state *server.DaemonState, seat fleetSeat, s
 		return group, seat.placement.Workspace, err
 	}
 	home, err := spawn.OpenFleetHome(ctx, state, types.OpenFleetHomeRequest{
-		Services: daemonContext(state), Backend: seat.backend, Home: *seat.placement.HomeToOpen, Cwd: prepared[0].Cwd, LabelDirectory: settings.Cwd, Env: prepared[0].Env, Actor: orchd.OfPointer(seat.self.Id),
+		Services: daemonContext(state), Backend: seat.backend, Home: *seat.placement.HomeToOpen, Cwd: prepared[0].Cwd, LabelDirectory: settings.Cwd, Env: prepared[0].Env, Actor: seat.self.Id,
 	})
 	if err != nil {
 		return orchd.BackendGroup{}, orchd.Optional[string]{}, err
@@ -741,7 +741,7 @@ func spawnIntoNewTab(ctx context.Context, state *server.DaemonState, deps Deps, 
 	if err := admission.AssertTabCapacity(fleetSettings(settings), label, 0, int64(len(names))); err != nil {
 		return spawnResult{}, err
 	}
-	projectDir, err := project.ProjectDirectory(ctx, state.Store.Get(), orchd.OfPointer(seat.self.Id), settings.Cwd)
+	projectDir, err := project.ProjectDirectory(ctx, state.Store.Get(), seat.self.Id, settings.Cwd)
 	if err != nil {
 		return spawnResult{}, err
 	}
@@ -786,7 +786,7 @@ func SpawnAgents(ctx context.Context, state *server.DaemonState, deps Deps, para
 	if err != nil {
 		return spawnResult{}, err
 	}
-	_, projectSettings, err := callerProject(ctx, state, orchd.OfPointer(caller.Id), params.Cwd)
+	_, projectSettings, err := callerProject(ctx, state, caller.Id, params.Cwd)
 	if err != nil {
 		return spawnResult{}, err
 	}
@@ -804,9 +804,9 @@ func SpawnAgents(ctx context.Context, state *server.DaemonState, deps Deps, para
 	// or any space is allocated.
 	space := params.Space
 	if !space.Set {
-		space = orchd.OfPointer(caller.Space)
+		space = caller.Space
 	}
-	if _, err := admit(ctx, db, state.Presence, settingsFile, space, int64(len(params.Agents)), orchd.OfPointer(caller.Id)); err != nil {
+	if _, err := admit(ctx, db, state.Presence, settingsFile, space, int64(len(params.Agents)), caller.Id); err != nil {
 		return spawnResult{}, err
 	}
 	environment, err := callerEnvironment(caller)
@@ -820,7 +820,7 @@ func SpawnAgents(ctx context.Context, state *server.DaemonState, deps Deps, para
 	}
 	chosen := requested.Backend
 	if !params.Host.Set {
-		chosen, err = spawn.SpawnBackend(state.Backends, services.Logger, spawn.SpawnBackendSettings{Backend: string(requested.Backend.ID()), Space: params.Space.Value, BackendChosen: requested.BackendChosen}, orchd.OfPointer(environment.Plexer), notes)
+		chosen, err = spawn.SpawnBackend(state.Backends, services.Logger, spawn.SpawnBackendSettings{Backend: string(requested.Backend.ID()), Space: params.Space.Value, BackendChosen: requested.BackendChosen}, environment.Plexer, notes)
 		if err != nil {
 			return spawnResult{}, err
 		}
@@ -959,7 +959,7 @@ func spawnPartition(ctx context.Context, state *server.DaemonState, deps Deps, p
 
 // growExistingTab fills an open tab with the fleet, balancing as it fills.
 func growExistingTab(ctx context.Context, state *server.DaemonState, deps Deps, caller admission.CallerSelf, settings spawn.SpawnSettings, backend types.Backend[types.BackendHandle], groupLayout types.GroupLayoutRole[types.BackendHandle], placement types.SpawnPlacement, existing orchd.BackendGroup, names []string, notes *spawn.SpawnNotes) (spawnResult, error) {
-	projectDir, err := project.ProjectDirectory(ctx, state.Store.Get(), orchd.OfPointer(caller.Id), settings.Cwd)
+	projectDir, err := project.ProjectDirectory(ctx, state.Store.Get(), caller.Id, settings.Cwd)
 	if err != nil {
 		return spawnResult{}, err
 	}
@@ -1035,7 +1035,7 @@ func TileAgent(ctx context.Context, state *server.DaemonState, deps Deps, params
 	if err != nil {
 		return wire.TileResult{}, err
 	}
-	directory, projectSettings, err := callerProject(ctx, state, orchd.OfPointer(caller.Id), params.Cwd)
+	directory, projectSettings, err := callerProject(ctx, state, caller.Id, params.Cwd)
 	if err != nil {
 		return wire.TileResult{}, err
 	}
@@ -1080,7 +1080,7 @@ func TileAgent(ctx context.Context, state *server.DaemonState, deps Deps, params
 	}
 	// `tab.workspace` is the plexer's coordinate; orch's space is the caller's own, and the two are
 	// never interchanged.
-	space := orchd.OfPointer(caller.Space)
+	space := caller.Space
 	if err := admission.AssertSpawnCapacity(settingsFile, space, 1, fleet.Views, fleet.Presence); err != nil {
 		return wire.TileResult{}, err
 	}
@@ -1121,14 +1121,14 @@ func TileAgent(ctx context.Context, state *server.DaemonState, deps Deps, params
 		Backend:         backend, Adapter: adapter, AdapterId: types.AdapterId(agent.Harness), Name: agent.Name, Cwd: workspace.Cwd, Worktree: workspace.Worktree, Space: space,
 		Project:   directory,
 		Form:      selected.Form,
-		Workspace: orchd.OfPointer(tab.Workspace),
+		Workspace: tab.Workspace,
 		Group:     tab.Id,
 		Placement: &placement,
 		Model:     model,
 		Thinking:  orchd.Some(thinking),
 		Launch:    launched,
-		Spawner:   orchd.OfPointer(caller.Id),
-		Owner:     orchd.OfPointer(caller.Id),
+		Spawner:   caller.Id,
+		Owner:     caller.Id,
 	}
 	created, err := spawn.SpawnOneIntoTab(ctx, db, state.Presence, daemonContext(state), spec)
 	if err != nil {
@@ -1147,7 +1147,7 @@ func TileAgent(ctx context.Context, state *server.DaemonState, deps Deps, params
 	result := orchd.TileResultTiled{
 		Outcome: "tiled", Tab: layout.Group,
 		Agent: spawnedAgent{
-			Key: created.Key, Handle: created.Handle, Name: created.Name, Cwd: created.Cwd, Branch: orchd.OfPointer(created.Branch),
+			Key: created.Key, Handle: created.Handle, Name: created.Name, Cwd: created.Cwd, Branch: created.Branch,
 			Harness: orchd.AdapterId(agent.Harness), Model: model, Thinking: orchd.ThinkingLevel(agent.Thinking),
 		},
 		Harness: harnessTraits(adapter, orchd.Some(form), extension),

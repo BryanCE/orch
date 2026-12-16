@@ -19,7 +19,7 @@ import (
 type fakeDaemonConnection struct{ link *daemonLink }
 
 func (f fakeDaemonConnection) Request(_ context.Context, id int64, _ string, _ json.RawMessage) bool {
-	f.link.lines <- wire.ReplyLine{Kind: orchd.ReplyLineKind("reply"), Id: &id, Result: json.RawMessage(fmt.Sprintf(`{"id":%d}`, id))}
+	f.link.lines <- wire.ReplyLine{Kind: orchd.ReplyLineKind("reply"), Id: orchd.Some(id), Result: json.RawMessage(fmt.Sprintf(`{"id":%d}`, id))}
 	return true
 }
 func (fakeDaemonConnection) Close() {}
@@ -122,14 +122,14 @@ func (l *droppingLink) Request(_ context.Context, id int64, method string, _ jso
 	}
 	if method == "attach" && l.refuseFirstAttach && count == 1 {
 		code := orchd.ErrorCode("NOT_READY")
-		l.handlers.OnLine(wire.ErrorLine{Kind: orchd.ErrorLineKind("error"), Id: &id, Error: orchd.RPCError{Code: code}})
+		l.handlers.OnLine(wire.ErrorLine{Kind: orchd.ErrorLineKind("error"), Id: orchd.Some(id), Error: orchd.RPCError{Code: code}})
 		return true
 	}
 	result := json.RawMessage(`{"id":"claim-id"}`)
 	if method == "attach" {
 		result = json.RawMessage(`{"attached":true}`)
 	}
-	l.handlers.OnLine(wire.ReplyLine{Kind: orchd.ReplyLineKind("reply"), Id: &id, Result: result})
+	l.handlers.OnLine(wire.ReplyLine{Kind: orchd.ReplyLineKind("reply"), Id: orchd.Some(id), Result: result})
 	return true
 }
 

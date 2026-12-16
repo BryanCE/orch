@@ -40,7 +40,7 @@ func governanceOfPromptEntries(params wire.PromptEntriesParams) orchd.Governance
 // requireOperatorForHost refuses anyone but the human: a linked host's settings are the human's to
 // read and write, from their own terminal.
 func requireOperatorForHost(governance orchd.Governance, host string) error {
-	if governance.ActorIsOperator == nil || !*governance.ActorIsOperator {
+	if !governance.ActorIsOperator.Set || !governance.ActorIsOperator.Value {
 		return fmt.Errorf("only the human reads or writes %s's settings: run orch settings --host %s in your own terminal.", host, host)
 	}
 	return nil
@@ -82,7 +82,7 @@ func ReadSettings(ctx context.Context, state *server.DaemonState, params wire.Se
 		if err != nil {
 			return wire.SettingsReadResult{}, err
 		}
-		answer.Host = &params.Host
+		answer.Host = orchd.Some(params.Host)
 		return answer, nil
 	}
 	handler := state.Services.SettingsHandler
@@ -97,23 +97,23 @@ func ReadSettings(ctx context.Context, state *server.DaemonState, params wire.Se
 		}
 		project = manager
 	}
-	result := wire.SettingsReadResult{Host: nil}
+	result := wire.SettingsReadResult{}
 	result.Global.File = string(global.File())
 	globalText, err := global.Text()
 	if err != nil {
 		return wire.SettingsReadResult{}, err
 	}
-	result.Global.Text = globalText.Pointer()
+	result.Global.Text = globalText
 	if project != nil && params.Project != "" {
 		projectText, err := project.Text()
 		if err != nil {
 			return wire.SettingsReadResult{}, err
 		}
 		result.Project = &struct {
-			Directory string  `json:"directory"`
-			File      string  `json:"file"`
-			Text      *string `json:"text"`
-		}{Directory: params.Project, File: string(project.File()), Text: projectText.Pointer()}
+			Directory string                 `json:"directory"`
+			File      string                 `json:"file"`
+			Text      orchd.Optional[string] `json:"text"`
+		}{Directory: params.Project, File: string(project.File()), Text: projectText}
 	}
 	return result, nil
 }
@@ -168,7 +168,7 @@ func ruleOnWrite(ctx context.Context, state *server.DaemonState, governance orch
 		}
 		return nil
 	}
-	if governance.ActorIsOperator != nil && *governance.ActorIsOperator {
+	if governance.ActorIsOperator.Set && governance.ActorIsOperator.Value {
 		return nil
 	}
 	return ruleOnAgent(ctx, state, governance, project, keys)
@@ -176,11 +176,11 @@ func ruleOnWrite(ctx context.Context, state *server.DaemonState, governance orch
 
 // InstallSkillsOn installs the packaged skills on this host or on a linked one.
 func InstallSkillsOn(ctx context.Context, state *server.DaemonState, params wire.SkillsInstallParams, request types.RpcRequestContext) (wire.SkillsInstallResult, error) {
-	if params.Host != nil {
-		if err := requireOperatorForHost(governanceOfSkillsInstall(params), *params.Host); err != nil {
+	if params.Host.Set {
+		if err := requireOperatorForHost(governanceOfSkillsInstall(params), params.Host.Value); err != nil {
 			return wire.SkillsInstallResult{}, err
 		}
-		answer, err := forwardTo(ctx, state, request, *params.Host, wire.SkillsInstallCall(wire.SkillsInstallParams{Host: nil, Store: params.Store, Link: params.Link}))
+		answer, err := forwardTo(ctx, state, request, params.Host.Value, wire.SkillsInstallCall(wire.SkillsInstallParams{Store: params.Store, Link: params.Link}))
 		if err != nil {
 			return wire.SkillsInstallResult{}, err
 		}
@@ -195,23 +195,23 @@ func InstallSkillsOn(ctx context.Context, state *server.DaemonState, params wire
 	for _, placement := range placements {
 		placed = append(placed, setup.DescribeSkillPlacement(placement))
 	}
-	return wire.SkillsInstallResult{Host: nil, Placed: placed}, nil
+	return wire.SkillsInstallResult{Placed: placed}, nil
 }
 
 // ChangePromptEntriesOn lists or changes the appended system prompt entries, here or on a linked host.
 func ChangePromptEntriesOn(ctx context.Context, state *server.DaemonState, params wire.PromptEntriesParams, request types.RpcRequestContext) (wire.PromptEntriesResult, error) {
-	if params.Host != nil {
-		if err := requireOperatorForHost(governanceOfPromptEntries(params), *params.Host); err != nil {
+	if params.Host.Set {
+		if err := requireOperatorForHost(governanceOfPromptEntries(params), params.Host.Value); err != nil {
 			return wire.PromptEntriesResult{}, err
 		}
-		answer, err := forwardTo(ctx, state, request, *params.Host, wire.PromptEntriesCall(wire.PromptEntriesParams{Host: nil, Project: params.Project, Change: params.Change}))
+		answer, err := forwardTo(ctx, state, request, params.Host.Value, wire.PromptEntriesCall(wire.PromptEntriesParams{Project: params.Project, Change: params.Change}))
 		if err != nil {
 			return wire.PromptEntriesResult{}, err
 		}
 		answer.Host = params.Host
 		return answer, nil
 	}
-	target, err := editTarget(state, params.Project)
+	target, err := editTarget(state, params.Project.Pointer())
 	if err != nil {
 		return wire.PromptEntriesResult{}, err
 	}
@@ -221,7 +221,7 @@ func ChangePromptEntriesOn(ctx context.Context, state *server.DaemonState, param
 		return wire.PromptEntriesResult{}, err
 	}
 	if kind != orchd.PromptChangeKindList {
-		if err := ruleOnWrite(ctx, state, governanceOfPromptEntries(params), params.Project, request, []string{settings.APPEND_SYSTEM_KEY}); err != nil {
+		if err := ruleOnWrite(ctx, state, governanceOfPromptEntries(params), params.Project.Pointer(), request, []string{settings.APPEND_SYSTEM_KEY}); err != nil {
 			return wire.PromptEntriesResult{}, err
 		}
 	}
@@ -254,8 +254,8 @@ func ChangePromptEntriesOn(ctx context.Context, state *server.DaemonState, param
 			return wire.PromptEntriesResult{}, err
 		}
 		base := filepath.Dir(string(target.File()))
-		if variant.Base != nil {
-			base = *variant.Base
+		if variant.Base.Set {
+			base = variant.Base.Value
 		}
 		changeErr = settings.WriteAppendSystemPromptFrom(state.Registry, ctx, target, variant.Value, base, os.Getenv)
 		if changeErr == nil {
@@ -270,7 +270,7 @@ func ChangePromptEntriesOn(ctx context.Context, state *server.DaemonState, param
 			return wire.PromptEntriesResult{}, err
 		}
 	}
-	result := wire.PromptEntriesResult{Host: nil}
+	result := wire.PromptEntriesResult{}
 	result.File.Kind = orchd.PromptEntriesResultFileKind(listed.File.PromptFileKind())
 	result.File.Path = string(listed.File.PromptFilePath())
 	result.Entries = make([]string, 0, len(listed.Entries))
@@ -282,26 +282,26 @@ func ChangePromptEntriesOn(ctx context.Context, state *server.DaemonState, param
 
 // WriteSettings rules on a client's edit and applies the keys that changed to the file as it is now.
 func WriteSettings(ctx context.Context, state *server.DaemonState, params wire.SettingsWriteParams, request types.RpcRequestContext) (wire.SettingsWriteResult, error) {
-	if params.Host != nil {
-		if err := requireOperatorForHost(governanceOfSettingsWrite(params), *params.Host); err != nil {
+	if params.Host.Set {
+		if err := requireOperatorForHost(governanceOfSettingsWrite(params), params.Host.Value); err != nil {
 			return wire.SettingsWriteResult{}, err
 		}
-		answer, err := forwardTo(ctx, state, request, *params.Host, wire.SettingsWriteCall(wire.SettingsWriteParams{Host: nil, Project: params.Project, Base: params.Base, Next: params.Next}))
+		answer, err := forwardTo(ctx, state, request, params.Host.Value, wire.SettingsWriteCall(wire.SettingsWriteParams{Project: params.Project, Base: params.Base, Next: params.Next}))
 		if err != nil {
 			return wire.SettingsWriteResult{}, err
 		}
 		answer.Host = params.Host
 		return answer, nil
 	}
-	target, err := editTarget(state, params.Project)
+	target, err := editTarget(state, params.Project.Pointer())
 	if err != nil {
 		return wire.SettingsWriteResult{}, err
 	}
-	edits, err := settings.SettingsEdits(string(target.File()), orchd.OfPointer(params.Base), params.Next)
+	edits, err := settings.SettingsEdits(string(target.File()), params.Base, params.Next)
 	if err != nil {
 		return wire.SettingsWriteResult{}, err
 	}
-	if err := ruleOnWrite(ctx, state, governanceOfSettingsWrite(params), params.Project, request, settings.EditedKeys(state.Registry, edits)); err != nil {
+	if err := ruleOnWrite(ctx, state, governanceOfSettingsWrite(params), params.Project.Pointer(), request, settings.EditedKeys(state.Registry, edits)); err != nil {
 		return wire.SettingsWriteResult{}, err
 	}
 	if err := settings.ApplySettingsRepairs(state.Registry, ctx, target, edits); err != nil {
@@ -319,5 +319,5 @@ func WriteSettings(ctx context.Context, state *server.DaemonState, params wire.S
 	if current.Set {
 		text = current.Value
 	}
-	return wire.SettingsWriteResult{Host: nil, File: string(target.File()), Text: text, Rewrote: written.Written}, nil
+	return wire.SettingsWriteResult{File: string(target.File()), Text: text, Rewrote: written.Written}, nil
 }

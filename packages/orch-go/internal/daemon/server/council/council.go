@@ -40,7 +40,7 @@ func closingBy(by orchd.Governance, key string) wire.AgentClosedParams {
 // own directory under the council's to write in.
 func memberAgent(member orchd.TileAgent, directory string) orchd.SpawnAgent {
 	out := filepath.Join(directory, member.Name)
-	return orchd.SpawnAgent{Name: member.Name, Harness: member.Harness, Model: member.Model, Thinking: member.Thinking, ReadOnly: &orchd.ReadOnlySpawn{Out: &out}}
+	return orchd.SpawnAgent{Name: member.Name, Harness: member.Harness, Model: member.Model, Thinking: member.Thinking, ReadOnly: &orchd.ReadOnlySpawn{Out: orchd.Some(out)}}
 }
 
 // councilRef is what every council request names: the council, and the directory it was convened from.
@@ -130,7 +130,7 @@ func sittingMembers(ctx context.Context, db *store.Store, council types.CouncilR
 		if err != nil {
 			return nil, err
 		}
-		if view != nil && view.EndedAt == nil {
+		if view != nil && !view.EndedAt.Set {
 			sitting = append(sitting, sittingMember{Member: member, View: *view})
 		}
 	}
@@ -393,11 +393,11 @@ func CouncilRound(ctx context.Context, state *server.DaemonState, params wire.Co
 		})
 		place := placement.WorkerPlace{}
 		place.Environment.Cwd = view.Environment.Cwd
-		place.Environment.Branch = orchd.OfPointer(view.Environment.Branch)
+		place.Environment.Branch = view.Environment.Branch
 		worker := orchd.WorkerRequest{Context: placement.WorkerHeaderContextOf(self, settings, &place)}
 		if shared.IsAdapterId(view.HarnessId) {
 			harness := orchd.AdapterId(view.HarnessId)
-			worker.Harness = &harness
+			worker.Harness = orchd.Some(harness)
 		}
 		dispatching := wire.DispatchParams{Caller: params.Caller, Actor: params.Actor, ActorSpace: params.ActorSpace, ActorIsOperator: params.ActorIsOperator, Steal: params.Steal, CrossSpace: params.CrossSpace, Target: member.AgentId, Text: text, Worker: &worker}
 		taken, err := handlers.Dispatch(ctx, state, dispatching)
@@ -478,7 +478,7 @@ func mapCouncilReview(review types.ReviewRecord, run *orchd.RunRecord) orchd.Cou
 	mapped := orchd.CouncilReview{Round: review.Round, Member: review.Member, Score: score, Problem: review.Problem, ScoredAt: scoredAt}
 	if run != nil {
 		mapped.Model = orchd.NonEmpty(run.Model)
-		mapped.Cost = orchd.OfPointer(run.Cost)
+		mapped.Cost = run.Cost
 	}
 	return mapped
 }
@@ -530,7 +530,7 @@ func CouncilScores(ctx context.Context, state *server.DaemonState, params wire.C
 		converted := float64(council.ClosedAt.Value)
 		closedAt = &converted
 	}
-	return orchd.CouncilScoresResult{Name: council.Name, Directory: council.Directory, Scale: int64(council.Scale), Stop: wireStop, Stopped: stopped, ClosedAt: closedAt, Members: names, Reviews: reviews}, nil
+	return orchd.CouncilScoresResult{Name: council.Name, Directory: council.Directory, Scale: int64(council.Scale), Stop: wireStop, Stopped: orchd.OfPointer(stopped), ClosedAt: orchd.OfPointer(closedAt), Members: names, Reviews: reviews}, nil
 }
 
 // CloseCouncilNamed answers `council-close`: close every member still running, then the council.
@@ -589,7 +589,7 @@ func reviewOutcome(ctx context.Context, db *store.Store, agentID string, review 
 // ScoreFinishedRun scores the review a finished run was asked for. A run that is no council round,
 // or one still going, is left alone. The score goes to the store and to the member's history.
 func ScoreFinishedRun(ctx context.Context, db *store.Store, book *presence.Book, run orchd.RunRecord, now time.Time) error {
-	if run.State != "done" && run.FinishedAt == nil {
+	if run.State != "done" && !run.FinishedAt.Set {
 		return nil
 	}
 	waiting, err := db.WaitingReview(ctx, run.DispatchId)

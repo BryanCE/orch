@@ -22,7 +22,7 @@ func TestGovernWriteParity(t *testing.T) {
 	ctx, state := servertest.IdleState(t, dir)
 	version := float64(settings.SETTINGS_SCHEMA)
 	runtime := string(orchd.Node)
-	textBytes, err := json.Marshal(types.SettingsFile{SchemaVersion: &version, Runtime: &runtime})
+	textBytes, err := json.Marshal(types.SettingsFile{SchemaVersion: orchd.Some(version), Runtime: orchd.Some(runtime)})
 	if err != nil {
 		t.Fatal(err)
 	}

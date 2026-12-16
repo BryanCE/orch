@@ -189,7 +189,7 @@ func ReviewsOf(ctx context.Context, state *server.DaemonState, runner run.Runner
 		}
 		entry, hasEntry := byID[view.Id]
 		// Closing a finished agent is the normal end of its turn; its branch still waits for review.
-		ended := view.EndedAt != nil
+		ended := view.EndedAt.Set
 		adapter := view.HarnessId
 		done := hasEntry && entry.Status != nil && entry.Status.State == "done"
 		if worktree == nil || adapter == "" || (!ended && !done) {
@@ -217,12 +217,12 @@ func ReviewsOf(ctx context.Context, state *server.DaemonState, runner run.Runner
 		}
 		key := shared.AddressOf(view, byID)
 		resultSummary := ""
-		if hasEntry && entry.Result != nil && *entry.Result != "" {
-			resultSummary = util.Collapse(*entry.Result)
+		if hasEntry && entry.Result.Set && entry.Result.Value != "" {
+			resultSummary = util.Collapse(entry.Result.Value)
 		}
 		task := ""
-		if hasEntry && entry.Status != nil && entry.Status.Task != nil {
-			task = *entry.Status.Task
+		if hasEntry && entry.Status != nil && entry.Status.Task.Set {
+			task = entry.Status.Task.Value
 		}
 		summary := review.Summary
 		if resultSummary != "" {
@@ -242,7 +242,7 @@ func ReviewsOf(ctx context.Context, state *server.DaemonState, runner run.Runner
 			Adapter:      adapter,
 			Provider:     worktree.Provider,
 			Ended:        ended,
-			Host:         read.Host.Pointer(),
+			Host:         read.Host,
 		})
 	}
 	return wire.ReviewsResult{Reviews: reviews}, nil

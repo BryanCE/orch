@@ -71,9 +71,9 @@ func TestRenderScoresTable(t *testing.T) {
 		{Member: "elk", Round: 2},
 	}
 	closedAt := 5.0
-	scores.ClosedAt = &closedAt
+	scores.ClosedAt = orchd.Some(closedAt)
 	stopped := "stopped after round 2"
-	scores.Stopped = &stopped
+	scores.Stopped = orchd.Some(stopped)
 	got, err := RenderScores(scores)
 	if err != nil {
 		t.Fatalf("RenderScores: %v", err)

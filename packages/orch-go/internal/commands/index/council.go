@@ -336,7 +336,7 @@ func RenderScores(scores orchd.CouncilScoresResult) (string, error) {
 	}
 	sort.Slice(rounds, func(i, j int) bool { return rounds[i] < rounds[j] })
 	state := "closed"
-	if scores.ClosedAt == nil {
+	if !scores.ClosedAt.Set {
 		state = "open"
 	}
 	stop, err := stopOf(scores.Stop)
@@ -348,8 +348,8 @@ func RenderScores(scores orchd.CouncilScoresResult) (string, error) {
 		return title, nil
 	}
 	stopped := []string{}
-	if scores.Stopped != nil {
-		stopped = append(stopped, fmt.Sprintf("Council %s %s.", scores.Name, *scores.Stopped))
+	if scores.Stopped.Set {
+		stopped = append(stopped, fmt.Sprintf("Council %s %s.", scores.Name, scores.Stopped.Value))
 	}
 	rows := make([][]string, 0, len(scores.Members)+1)
 	for _, member := range scores.Members {

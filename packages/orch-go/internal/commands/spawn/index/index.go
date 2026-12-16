@@ -234,7 +234,7 @@ func CmdTile(ctx context.Context, services types.Services, args []string) error 
 	ReportTiled(asJSON, tiled)
 	// A harness that cannot change a running session's model launched on it already.
 	if tiled.Harness.TakesModel {
-		spawn.PinModels(ctx, daemonClientOf(services), services.Logger, pinTargets([]spawnedAgent{tiled.Agent}, orchd.OfPointer(tiled.Harness.Startup)))
+		spawn.PinModels(ctx, daemonClientOf(services), services.Logger, pinTargets([]spawnedAgent{tiled.Agent}, tiled.Harness.Startup))
 	}
 	return nil
 }

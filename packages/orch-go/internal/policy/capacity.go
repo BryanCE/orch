@@ -79,7 +79,7 @@ func PacksUsed(capacity orchd.FleetCapacity) float64 {
 func presenceAliveViews(views map[string]orchd.AgentView, presence map[string]*orchd.PresenceEntry) []orchd.AgentView {
 	live := make([]orchd.AgentView, 0, len(views))
 	for _, view := range views {
-		if view.EndedAt == nil && types.NotDead(presence[view.Id]) {
+		if !view.EndedAt.Set && types.NotDead(presence[view.Id]) {
 			live = append(live, view)
 		}
 	}
@@ -90,8 +90,8 @@ func presenceAliveViews(views map[string]orchd.AgentView, presence map[string]*o
 func LiveSpawnCounts(views map[string]orchd.AgentView, presence map[string]*orchd.PresenceEntry) map[string]float64 {
 	counts := make(map[string]float64)
 	for _, view := range presenceAliveViews(views, presence) {
-		if view.Environment.Space != nil {
-			counts[*view.Environment.Space]++
+		if view.Environment.Space.Set {
+			counts[view.Environment.Space.Value]++
 		}
 	}
 	return counts
@@ -103,9 +103,9 @@ func rootAgent(view orchd.AgentView, views map[string]orchd.AgentView) CapacityR
 	}
 	seen := map[string]bool{view.Id: true}
 	current := view
-	for current.SpawnedBy != nil && !seen[*current.SpawnedBy] {
-		seen[*current.SpawnedBy] = true
-		parent, ok := views[*current.SpawnedBy]
+	for current.SpawnedBy.Set && !seen[current.SpawnedBy.Value] {
+		seen[current.SpawnedBy.Value] = true
+		parent, ok := views[current.SpawnedBy.Value]
 		if !ok {
 			break
 		}
@@ -134,8 +134,8 @@ func FleetCapacityOf(views map[string]orchd.AgentView, presence map[string]*orch
 			members[root.Id] = bySpace
 		}
 		key := "null"
-		if view.Environment.Space != nil {
-			key = *view.Environment.Space
+		if view.Environment.Space.Set {
+			key = view.Environment.Space.Value
 		}
 		bySpace[key]++
 	}
@@ -154,7 +154,7 @@ func FleetCapacityOf(views map[string]orchd.AgentView, presence map[string]*orch
 		if _, ok := settings.Fleet.MaxAgentsPerSpace[id]; !ok {
 			capPtr = nil
 		}
-		spaces = append(spaces, CapacitySpace{Name: name.Value, Used: counts[id], Cap: capPtr})
+		spaces = append(spaces, CapacitySpace{Name: name.Value, Used: counts[id], Cap: orchd.OfPointer(capPtr)})
 	}
 	var onHost float64
 	for _, view := range live {
@@ -162,7 +162,7 @@ func FleetCapacityOf(views map[string]orchd.AgentView, presence map[string]*orch
 			onHost++
 		}
 	}
-	return HeldCapacity{Packs: packs, Spaces: spaces, Total: CapacityTotal{Host: host.Name, Used: onHost, Cap: settings.Fleet.MaxAgentsTotal.Pointer()}, MembersBySpace: members}
+	return HeldCapacity{Packs: packs, Spaces: spaces, Total: CapacityTotal{Host: host.Name, Used: onHost, Cap: settings.Fleet.MaxAgentsTotal}, MembersBySpace: members}
 }
 
 // ScopeCapacity applies a root or space filter to packs, retaining fleet-wide spaces and total.
@@ -221,9 +221,9 @@ func FormatCapacityLine(capacity FleetCapacity, selfID orchd.Optional[string]) s
 		lines = append(lines, formatCapacityNumber("pack "+name, pack.Used, &pack.Cap))
 	}
 	for _, entry := range capacity.Spaces {
-		lines = append(lines, formatCapacityNumber("space "+entry.Name, entry.Used, entry.Cap))
+		lines = append(lines, formatCapacityNumber("space "+entry.Name, entry.Used, entry.Cap.Pointer()))
 	}
-	lines = append(lines, formatCapacityNumber("host "+capacity.Total.Host, capacity.Total.Used, capacity.Total.Cap))
+	lines = append(lines, formatCapacityNumber("host "+capacity.Total.Host, capacity.Total.Used, capacity.Total.Cap.Pointer()))
 	return joinCapacity(lines)
 }
 

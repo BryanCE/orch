@@ -18,7 +18,7 @@ func RecordedProject(ctx context.Context, db *store.Store, agentID string) (orch
 	if err != nil || status == nil {
 		return orchd.Optional[string]{}, err
 	}
-	return orchd.OfPointer(status.Project), nil
+	return status.Project, nil
 }
 
 // ProjectDirectory is the project directory agent has recorded, else fallback.

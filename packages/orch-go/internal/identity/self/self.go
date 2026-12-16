@@ -22,11 +22,11 @@ func processOfCaller(credential orchd.Caller) (orchd.HostedProcess, error) {
 
 // SelfIdentityOf returns the agent a credential names, resolved against the store. This is orchd's half of identity.
 func SelfIdentityOf(ctx context.Context, s *store.Store, credential orchd.Caller) (*types.SelfIdentity, error) {
-	if credential.Launch != nil {
-		return &types.SelfIdentity{ID: *credential.Launch}, nil
+	if credential.Launch.Set {
+		return &types.SelfIdentity{ID: credential.Launch.Value}, nil
 	}
-	if credential.Session != nil && credential.Session.SessionId != nil && *credential.Session.SessionId != "" {
-		id, err := s.AgentIDBySessionToken(ctx, *credential.Session.SessionId)
+	if credential.Session != nil && credential.Session.SessionId.Set && credential.Session.SessionId.Value != "" {
+		id, err := s.AgentIDBySessionToken(ctx, credential.Session.SessionId.Value)
 		if err != nil || id == nil {
 			return nil, err
 		}
@@ -60,7 +60,7 @@ func SpaceOfAgent(ctx context.Context, s *store.Store, id string) (*string, erro
 	if err != nil {
 		return nil, nil
 	}
-	return environment.Space, nil
+	return environment.Space.Pointer(), nil
 }
 
 // CallerSpaceOf returns the space the credential's agent is composed into; nil for an unregistered caller.

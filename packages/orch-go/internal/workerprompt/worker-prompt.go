@@ -44,10 +44,10 @@ func WorkerRules(settings types.OrchSettings) types.WorkerRules {
 
 func readOnlyClause(readOnly types.ReadOnly) string {
 	clause := " You are read-only: you have the tools that read files, and no shell."
-	if readOnly.Out == nil {
+	if !readOnly.Out.Set {
 		return clause + " You change no file. Your final reply is your result."
 	}
-	return clause + " You write files only inside " + *readOnly.Out + "."
+	return clause + " You write files only inside " + readOnly.Out.Value + "."
 }
 
 func verifyCommandsClause(getenv func(string) string, commands []string, cwd string) string {
@@ -132,12 +132,12 @@ func workerRulesHeader(getenv func(string) string, extension *types.ExtensionRol
 	lead := workerHeaderLead
 	ask := askClause(extension)
 	spawner := ""
-	if extension != nil && extension.Bridge != nil && c.SpawnerRepliable != nil && *c.SpawnerRepliable {
+	if extension != nil && extension.Bridge != nil && c.SpawnerRepliable.Set && c.SpawnerRepliable.Value {
 		spawner = " End your turn with your final report as your last reply; orch delivers it to the orch."
 		if extension.Bridge.Asks == types.BridgeAskModeTool && (c.MaySpawn || c.WorkerPeerTools.Set && c.WorkerPeerTools.Value) {
 			spawner += " Use orch_send target \"spawner\" (or its name) only for a question, blocker, or finding the orch needs before the task ends. Never relay through siblings."
 		}
-	} else if c.SpawnerRepliable == nil || !*c.SpawnerRepliable {
+	} else if !c.SpawnerRepliable.Set || !c.SpawnerRepliable.Value {
 		spawner = " finish, write your result, END the turn - orch collects your final reply as your result; NEVER route a report through another agent."
 	}
 	if c.ReadOnly != nil {

@@ -203,7 +203,7 @@ func sendRequest(ctx context.Context, orchDir types.OrchDir, method string, para
 		case wire.DeliveryLine, wire.EventLine, wire.MonitorLine, wire.ScreenLine, wire.SnapshotRequiredLine:
 			return nil, fmt.Errorf("unexpected daemon line type %T", line)
 		}
-		if reply.Id == nil || *reply.Id != id {
+		if !reply.Id.Set || reply.Id.Value != id {
 			return requestRefused{}, nil
 		}
 		result, err := wire.DaemonResult(method, reply.Result, wire.Protocol())

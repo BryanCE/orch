@@ -233,8 +233,8 @@ type settingsKeyCheck struct {
 
 // typoMaxEdits is how many edits away a declared key may be and still be named as the one an unknown key meant.
 func typoMaxEdits(reg *Registry, file *types.SettingsFile) int {
-	if file != nil && file.SettingsFile != nil && file.SettingsFile.TypoMaxEdits != nil {
-		return int(*file.SettingsFile.TypoMaxEdits)
+	if file != nil && file.SettingsFile != nil && file.SettingsFile.TypoMaxEdits.Set {
+		return int(file.SettingsFile.TypoMaxEdits.Value)
 	}
 	return int(reg.Defaults().SettingsFile.TypoMaxEdits)
 }

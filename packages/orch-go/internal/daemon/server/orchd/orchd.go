@@ -234,13 +234,13 @@ func presenceEventOf(event proto.NotifyEvent) (presenceEvent, error) {
 		if err != nil {
 			return presenceEvent{}, err
 		}
-		return presenceEvent{Key: variant.Key, Type: string(variant.Type), NewState: string(variant.NewState), Cost: proto.OfPointer(variant.Cost), Task: variant.Task}, nil
+		return presenceEvent{Key: variant.Key, Type: string(variant.Type), NewState: string(variant.NewState), Cost: variant.Cost, Task: variant.Task}, nil
 	case proto.NotifyEventKindAsking:
 		variant, err := event.AsAsking()
 		if err != nil {
 			return presenceEvent{}, err
 		}
-		return presenceEvent{Key: variant.Key, Type: string(variant.Type), NewState: string(variant.NewState), Cost: proto.OfPointer(variant.Cost), Task: variant.Task}, nil
+		return presenceEvent{Key: variant.Key, Type: string(variant.Type), NewState: string(variant.NewState), Cost: variant.Cost, Task: variant.Task}, nil
 	case proto.NotifyEventKindMessage:
 		variant, err := event.AsMessage()
 		if err != nil {

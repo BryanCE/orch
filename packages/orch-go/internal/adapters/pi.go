@@ -250,8 +250,8 @@ func (p PiBridgeAdapter) ExtractResult(ctx context.Context, input types.ResultEx
 	if err != nil {
 		return orchd.Optional[string]{}, err
 	}
-	if entry != nil && entry.Result != nil {
-		if text := js.Trim(*entry.Result); text != "" {
+	if entry != nil && entry.Result.Set {
+		if text := js.Trim(entry.Result.Value); text != "" {
 			return orchd.Some(text), nil
 		}
 	}
@@ -275,8 +275,8 @@ func (PiBridgeAdapter) ReadSessionView(input types.SessionViewInput) *orchd.Sess
 	tokensIn, tokensOut, cacheRead, cacheWrite := data.Tokens.Input, data.Tokens.Output, data.Tokens.CacheRead, data.Tokens.CacheWrite
 	turns := float64(data.Turns)
 	view := orchd.SessionView{
-		Cost: &cost, Tokens: &orchd.TokenTotals{Input: &tokensIn, Output: &tokensOut, CacheRead: &cacheRead, CacheWrite: &cacheWrite},
-		Turns: &turns, Entries: piViewEntries(data.Entries),
+		Cost: orchd.Some(cost), Tokens: &orchd.TokenTotals{Input: orchd.Some(tokensIn), Output: orchd.Some(tokensOut), CacheRead: orchd.Some(cacheRead), CacheWrite: orchd.Some(cacheWrite)},
+		Turns: orchd.Some(turns), Entries: piViewEntries(data.Entries),
 	}
 	if data.Model.Set {
 		view.Model = data.Model.Value
@@ -336,7 +336,7 @@ func piViewEntries(entries []*schema.Value) []orchd.SessionViewEntry {
 				flag := value.Bool
 				isError = &flag
 			}
-			items = append(items, orchd.SessionViewEntry{Role: orchd.Tool, Tool: tool, Text: text, IsError: isError, Timestamp: timestamp})
+			items = append(items, orchd.SessionViewEntry{Role: orchd.Tool, Tool: tool, Text: text, IsError: orchd.OfPointer(isError), Timestamp: timestamp})
 		}
 	}
 	return items

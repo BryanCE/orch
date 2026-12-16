@@ -32,11 +32,11 @@ func toFixed(value float64, digits int) string {
 // formatRunDuration is a running row's "running": it has no duration yet, and never turns that into a
 // misleading zero.
 func formatRunDuration(run orchd.RunRecord) string {
-	if run.FinishedAt == nil {
+	if !run.FinishedAt.Set {
 		return "running"
 	}
 	started := run.StartedAt
-	finished := *run.FinishedAt
+	finished := run.FinishedAt.Value
 	if math.IsNaN(started) || math.IsInf(started, 0) || math.IsNaN(finished) || math.IsInf(finished, 0) {
 		return "?"
 	}
@@ -68,10 +68,10 @@ func formatCount(value *float64) string {
 }
 
 func formatTokens(run orchd.RunRecord) string {
-	if run.TokensIn == nil && run.TokensOut == nil {
+	if !run.TokensIn.Set && !run.TokensOut.Set {
 		return "-"
 	}
-	return formatCount(run.TokensIn) + "/" + formatCount(run.TokensOut)
+	return formatCount(run.TokensIn.Pointer()) + "/" + formatCount(run.TokensOut.Pointer())
 }
 
 // RenderRuns converts stored rows into the glanceable table used by `orch runs`.
@@ -95,7 +95,7 @@ func RenderRuns(runs []orchd.RunRecord) string {
 			run.AgentKey,
 			model,
 			string(run.State),
-			FormatCost(run.Cost),
+			FormatCost(run.Cost.Pointer()),
 			formatTokens(run),
 			text.Truncate(util.Collapse(task), 60),
 		}
@@ -124,7 +124,7 @@ func CmdRuns(ctx context.Context, services types.DaemonClient, args []string) er
 	}
 	if limit != nil {
 		count := int64(*limit)
-		params.Limit = &count
+		params.Limit = orchd.Some(count)
 	}
 	answer, err := ReadRpc(ctx, services, wire.RunsCall(params), nil)
 	if err != nil {

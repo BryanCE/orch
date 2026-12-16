@@ -5,6 +5,7 @@ package types
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 )
 
 // Null is a value settings.json may write as null. Set is false for null.
@@ -33,8 +34,8 @@ func (n Null[T]) MarshalJSON() ([]byte, error) {
 
 // SettingsFile is part of settings.json as it is written. A nil field is a key the file leaves out.
 type SettingsFile struct {
-	SchemaVersion *float64 `json:"schemaVersion,omitempty"`
-	Runtime       *string  `json:"runtime,omitempty"`
+	SchemaVersion orchd.Optional[float64] `json:"schemaVersion,omitzero"`
+	Runtime       orchd.Optional[string]  `json:"runtime,omitzero"`
 	// Harnesses and backends enabled for spawning.
 	Enabled *SettingsFileEnabled `json:"enabled,omitempty"`
 	// Default harness, backend, model, form, extension, and worktree choices for spawns.
@@ -117,35 +118,35 @@ type SettingsFileEnabled struct {
 // SettingsFileDefaults is part of settings.json as it is written. A nil field is a key the file leaves out.
 // Default harness, backend, model, form, extension, and worktree choices for spawns.
 type SettingsFileDefaults struct {
-	Adapter           *string           `json:"adapter,omitempty"`
-	Backend           *string           `json:"backend,omitempty"`
-	Models            map[string]string `json:"models,omitempty"`
-	Thinking          *string           `json:"thinking,omitempty"`
-	ThinkingByHarness map[string]string `json:"thinking_by_harness,omitempty"`
-	Forms             map[string]string `json:"forms,omitempty"`
-	Extensions        map[string]string `json:"extensions,omitempty"`
-	Worktree          *bool             `json:"worktree,omitempty"`
+	Adapter           orchd.Optional[string] `json:"adapter,omitzero"`
+	Backend           orchd.Optional[string] `json:"backend,omitzero"`
+	Models            map[string]string      `json:"models,omitempty"`
+	Thinking          orchd.Optional[string] `json:"thinking,omitzero"`
+	ThinkingByHarness map[string]string      `json:"thinking_by_harness,omitempty"`
+	Forms             map[string]string      `json:"forms,omitempty"`
+	Extensions        map[string]string      `json:"extensions,omitempty"`
+	Worktree          orchd.Optional[bool]   `json:"worktree,omitzero"`
 }
 
 // SettingsFileFleet is part of settings.json as it is written. A nil field is a key the file leaves out.
 // Fleet-wide limits on agent counts, placement, memory, and cross-space work.
 type SettingsFileFleet struct {
-	MaxAgentsPerPack  *int64           `json:"max_agents_per_pack,omitempty"`
-	MaxAgentsPerTab   *int64           `json:"max_agents_per_tab,omitempty"`
-	MaxDepth          *int64           `json:"max_depth,omitempty"`
-	MaxAgentsTotal    *int64           `json:"max_agents_total,omitempty"`
-	MaxAgentsPerSpace map[string]int64 `json:"max_agents_per_space,omitempty"`
-	MinFreeMemoryMb   *int64           `json:"min_free_memory_mb,omitempty"`
-	WorkerPeerTools   *bool            `json:"worker_peer_tools,omitempty"`
-	CrossSpace        *bool            `json:"cross_space,omitempty"`
+	MaxAgentsPerPack  orchd.Optional[int64] `json:"max_agents_per_pack,omitzero"`
+	MaxAgentsPerTab   orchd.Optional[int64] `json:"max_agents_per_tab,omitzero"`
+	MaxDepth          orchd.Optional[int64] `json:"max_depth,omitzero"`
+	MaxAgentsTotal    orchd.Optional[int64] `json:"max_agents_total,omitzero"`
+	MaxAgentsPerSpace map[string]int64      `json:"max_agents_per_space,omitempty"`
+	MinFreeMemoryMb   orchd.Optional[int64] `json:"min_free_memory_mb,omitzero"`
+	WorkerPeerTools   orchd.Optional[bool]  `json:"worker_peer_tools,omitzero"`
+	CrossSpace        orchd.Optional[bool]  `json:"cross_space,omitzero"`
 }
 
 // SettingsFileMail is part of settings.json as it is written. A nil field is a key the file leaves out.
 // Delivery behavior for messages between agents in each relationship.
 type SettingsFileMail struct {
-	ToSpawner *string `json:"to_spawner,omitempty"`
-	ToWorker  *string `json:"to_worker,omitempty"`
-	ToOrch    *string `json:"to_orch,omitempty"`
+	ToSpawner orchd.Optional[string] `json:"to_spawner,omitzero"`
+	ToWorker  orchd.Optional[string] `json:"to_worker,omitzero"`
+	ToOrch    orchd.Optional[string] `json:"to_orch,omitzero"`
 }
 
 // SettingsFileModels is part of settings.json as it is written. A nil field is a key the file leaves out.
@@ -158,9 +159,9 @@ type SettingsFileModels struct {
 // SettingsFileWorkers is part of settings.json as it is written. A nil field is a key the file leaves out.
 // Tools, inherited resources, verification commands, and compaction thresholds for workers.
 type SettingsFileWorkers struct {
-	InheritMcp      *bool                       `json:"inherit_mcp,omitempty"`
-	InheritSkills   *bool                       `json:"inherit_skills,omitempty"`
-	BuiltinTools    *bool                       `json:"builtin_tools,omitempty"`
+	InheritMcp      orchd.Optional[bool]        `json:"inherit_mcp,omitzero"`
+	InheritSkills   orchd.Optional[bool]        `json:"inherit_skills,omitzero"`
+	BuiltinTools    orchd.Optional[bool]        `json:"builtin_tools,omitzero"`
 	AllowTools      []string                    `json:"allow_tools,omitempty"`
 	VerifyCommands  []string                    `json:"verify_commands,omitempty"`
 	CompactAtTokens map[string]map[string]int64 `json:"compact_at_tokens,omitempty"`
@@ -169,7 +170,7 @@ type SettingsFileWorkers struct {
 // SettingsFileOrchs is part of settings.json as it is written. A nil field is a key the file leaves out.
 // System prompt text added to each task given by an orch.
 type SettingsFileOrchs struct {
-	AppendSystemPrompt *string `json:"append_system_prompt,omitempty"`
+	AppendSystemPrompt orchd.Optional[string] `json:"append_system_prompt,omitzero"`
 }
 
 // SettingsFileAgents is part of settings.json as it is written. A nil field is a key the file leaves out.
@@ -182,104 +183,104 @@ type SettingsFileAgents struct {
 // SettingsFileQueue is part of settings.json as it is written. A nil field is a key the file leaves out.
 // Retry limits and concurrent dispatch capacity for queued tasks.
 type SettingsFileQueue struct {
-	MaxRetries          *int64 `json:"max_retries,omitempty"`
-	DispatchConcurrency *int64 `json:"dispatch_concurrency,omitempty"`
+	MaxRetries          orchd.Optional[int64] `json:"max_retries,omitzero"`
+	DispatchConcurrency orchd.Optional[int64] `json:"dispatch_concurrency,omitzero"`
 }
 
 // SettingsFileLogging is part of settings.json as it is written. A nil field is a key the file leaves out.
 // Log verbosity and thresholds for slow tools.
 type SettingsFileLogging struct {
-	Level      *string `json:"level,omitempty"`
-	SlowToolMs *int64  `json:"slow_tool_ms,omitempty"`
+	Level      orchd.Optional[string] `json:"level,omitzero"`
+	SlowToolMs orchd.Optional[int64]  `json:"slow_tool_ms,omitzero"`
 }
 
 // SettingsFileRetention is part of settings.json as it is written. A nil field is a key the file leaves out.
 // Retention periods for ended agents, queue tasks, events, runs, messages, and logs.
 type SettingsFileRetention struct {
-	EndedAgentsDays     *Null[int64] `json:"ended_agents_days,omitempty"`
-	EndedAgentRowsMs    *int64       `json:"ended_agent_rows_ms,omitempty"`
-	QueueDays           *int64       `json:"queue_days,omitempty"`
-	EventsDays          *int64       `json:"events_days,omitempty"`
-	RunsDays            *int64       `json:"runs_days,omitempty"`
-	OutboxDays          *int64       `json:"outbox_days,omitempty"`
-	ControlOutcomesDays *int64       `json:"control_outcomes_days,omitempty"`
-	LogsDays            *int64       `json:"logs_days,omitempty"`
-	SweepIntervalMs     *int64       `json:"sweep_interval_ms,omitempty"`
+	EndedAgentsDays     *Null[int64]          `json:"ended_agents_days,omitempty"`
+	EndedAgentRowsMs    orchd.Optional[int64] `json:"ended_agent_rows_ms,omitzero"`
+	QueueDays           orchd.Optional[int64] `json:"queue_days,omitzero"`
+	EventsDays          orchd.Optional[int64] `json:"events_days,omitzero"`
+	RunsDays            orchd.Optional[int64] `json:"runs_days,omitzero"`
+	OutboxDays          orchd.Optional[int64] `json:"outbox_days,omitzero"`
+	ControlOutcomesDays orchd.Optional[int64] `json:"control_outcomes_days,omitzero"`
+	LogsDays            orchd.Optional[int64] `json:"logs_days,omitzero"`
+	SweepIntervalMs     orchd.Optional[int64] `json:"sweep_interval_ms,omitzero"`
 }
 
 // SettingsFileLock is part of settings.json as it is written. A nil field is a key the file leaves out.
 // Retry and timing limits for lock acquisition and stale locks.
 type SettingsFileLock struct {
-	Retries    *int64 `json:"retries,omitempty"`
-	IntervalMs *int64 `json:"interval_ms,omitempty"`
-	StaleMs    *int64 `json:"stale_ms,omitempty"`
+	Retries    orchd.Optional[int64] `json:"retries,omitzero"`
+	IntervalMs orchd.Optional[int64] `json:"interval_ms,omitzero"`
+	StaleMs    orchd.Optional[int64] `json:"stale_ms,omitzero"`
 }
 
 // SettingsFileQuestions is part of settings.json as it is written. A nil field is a key the file leaves out.
 // Reminder timing and retry limits for unanswered questions.
 type SettingsFileQuestions struct {
-	RenagMs    *int64 `json:"renag_ms,omitempty"`
-	RenagLimit *int64 `json:"renag_limit,omitempty"`
+	RenagMs    orchd.Optional[int64] `json:"renag_ms,omitzero"`
+	RenagLimit orchd.Optional[int64] `json:"renag_limit,omitzero"`
 }
 
 // SettingsFileMonitor is part of settings.json as it is written. A nil field is a key the file leaves out.
 // Agent states and report length shown by the monitor.
 type SettingsFileMonitor struct {
-	On           []string `json:"on,omitempty"`
-	SummaryChars *int64   `json:"summary_chars,omitempty"`
+	On           []string              `json:"on,omitempty"`
+	SummaryChars orchd.Optional[int64] `json:"summary_chars,omitzero"`
 }
 
 // SettingsFileMonitorTool is part of settings.json as it is written. A nil field is a key the file leaves out.
 // Batching, event-rate, and output-tail limits for the monitor tool.
 type SettingsFileMonitorTool struct {
-	BatchMs            *int64 `json:"batch_ms,omitempty"`
-	MaxEventsPerMinute *int64 `json:"max_events_per_minute,omitempty"`
-	TailLines          *int64 `json:"tail_lines,omitempty"`
+	BatchMs            orchd.Optional[int64] `json:"batch_ms,omitzero"`
+	MaxEventsPerMinute orchd.Optional[int64] `json:"max_events_per_minute,omitzero"`
+	TailLines          orchd.Optional[int64] `json:"tail_lines,omitzero"`
 }
 
 // SettingsFileTimeouts is part of settings.json as it is written. A nil field is a key the file leaves out.
 // Timeouts for dispatch, waits, adapters, notifications, and daemon operations.
 type SettingsFileTimeouts struct {
-	WaitMs               *int64 `json:"wait_ms,omitempty"`
-	AdapterCommandMs     *int64 `json:"adapter_command_ms,omitempty"`
-	NotifyMs             *int64 `json:"notify_ms,omitempty"`
-	SpawnAttachMs        *int64 `json:"spawn_attach_ms,omitempty"`
-	SetupSmokeMs         *int64 `json:"setup_smoke_ms,omitempty"`
-	SpawnAttachPollMs    *int64 `json:"spawn_attach_poll_ms,omitempty"`
-	LockWaitMs           *int64 `json:"lock_wait_ms,omitempty"`
-	ResetReadyMs         *int64 `json:"reset_ready_ms,omitempty"`
-	ResetPollMs          *int64 `json:"reset_poll_ms,omitempty"`
-	DaemonProbeMs        *int64 `json:"daemon_probe_ms,omitempty"`
-	AcpProbeMs           *int64 `json:"acp_probe_ms,omitempty"`
-	ServerReadyMs        *int64 `json:"server_ready_ms,omitempty"`
-	SessionCloseMs       *int64 `json:"session_close_ms,omitempty"`
-	ExitPollMs           *int64 `json:"exit_poll_ms,omitempty"`
-	CloseExitMs          *int64 `json:"close_exit_ms,omitempty"`
-	AbortGapMs           *int64 `json:"abort_gap_ms,omitempty"`
-	MachineMs            *int64 `json:"machine_ms,omitempty"`
-	DaemonConnectPollMs  *int64 `json:"daemon_connect_poll_ms,omitempty"`
-	DaemonStartAttemptMs *int64 `json:"daemon_start_attempt_ms,omitempty"`
-	DaemonProbeFloorMs   *int64 `json:"daemon_probe_floor_ms,omitempty"`
-	DaemonBindGraceMs    *int64 `json:"daemon_bind_grace_ms,omitempty"`
-	DaemonStartGraceMs   *int64 `json:"daemon_start_grace_ms,omitempty"`
-	DaemonWedgedExitMs   *int64 `json:"daemon_wedged_exit_ms,omitempty"`
-	DaemonStopExitMs     *int64 `json:"daemon_stop_exit_ms,omitempty"`
+	WaitMs               orchd.Optional[int64] `json:"wait_ms,omitzero"`
+	AdapterCommandMs     orchd.Optional[int64] `json:"adapter_command_ms,omitzero"`
+	NotifyMs             orchd.Optional[int64] `json:"notify_ms,omitzero"`
+	SpawnAttachMs        orchd.Optional[int64] `json:"spawn_attach_ms,omitzero"`
+	SetupSmokeMs         orchd.Optional[int64] `json:"setup_smoke_ms,omitzero"`
+	SpawnAttachPollMs    orchd.Optional[int64] `json:"spawn_attach_poll_ms,omitzero"`
+	LockWaitMs           orchd.Optional[int64] `json:"lock_wait_ms,omitzero"`
+	ResetReadyMs         orchd.Optional[int64] `json:"reset_ready_ms,omitzero"`
+	ResetPollMs          orchd.Optional[int64] `json:"reset_poll_ms,omitzero"`
+	DaemonProbeMs        orchd.Optional[int64] `json:"daemon_probe_ms,omitzero"`
+	AcpProbeMs           orchd.Optional[int64] `json:"acp_probe_ms,omitzero"`
+	ServerReadyMs        orchd.Optional[int64] `json:"server_ready_ms,omitzero"`
+	SessionCloseMs       orchd.Optional[int64] `json:"session_close_ms,omitzero"`
+	ExitPollMs           orchd.Optional[int64] `json:"exit_poll_ms,omitzero"`
+	CloseExitMs          orchd.Optional[int64] `json:"close_exit_ms,omitzero"`
+	AbortGapMs           orchd.Optional[int64] `json:"abort_gap_ms,omitzero"`
+	MachineMs            orchd.Optional[int64] `json:"machine_ms,omitzero"`
+	DaemonConnectPollMs  orchd.Optional[int64] `json:"daemon_connect_poll_ms,omitzero"`
+	DaemonStartAttemptMs orchd.Optional[int64] `json:"daemon_start_attempt_ms,omitzero"`
+	DaemonProbeFloorMs   orchd.Optional[int64] `json:"daemon_probe_floor_ms,omitzero"`
+	DaemonBindGraceMs    orchd.Optional[int64] `json:"daemon_bind_grace_ms,omitzero"`
+	DaemonStartGraceMs   orchd.Optional[int64] `json:"daemon_start_grace_ms,omitzero"`
+	DaemonWedgedExitMs   orchd.Optional[int64] `json:"daemon_wedged_exit_ms,omitzero"`
+	DaemonStopExitMs     orchd.Optional[int64] `json:"daemon_stop_exit_ms,omitzero"`
 }
 
 // SettingsFileServers is part of settings.json as it is written. A nil field is a key the file leaves out.
 // Idle, silence, reconnect, and backfill limits for harness servers.
 type SettingsFileServers struct {
-	IdleMs           *int64 `json:"idle_ms,omitempty"`
-	SilenceMs        *int64 `json:"silence_ms,omitempty"`
-	ReconnectMs      *int64 `json:"reconnect_ms,omitempty"`
-	BackfillMessages *int64 `json:"backfill_messages,omitempty"`
+	IdleMs           orchd.Optional[int64] `json:"idle_ms,omitzero"`
+	SilenceMs        orchd.Optional[int64] `json:"silence_ms,omitzero"`
+	ReconnectMs      orchd.Optional[int64] `json:"reconnect_ms,omitzero"`
+	BackfillMessages orchd.Optional[int64] `json:"backfill_messages,omitzero"`
 }
 
 // SettingsFileNotification is part of settings.json as it is written. A nil field is a key the file leaves out.
 // Position and title length for desktop notifications.
 type SettingsFileNotification struct {
-	Position   *string `json:"position,omitempty"`
-	TitleChars *int64  `json:"title_chars,omitempty"`
+	Position   orchd.Optional[string] `json:"position,omitzero"`
+	TitleChars orchd.Optional[int64]  `json:"title_chars,omitzero"`
 }
 
 // SettingsFileCommandRule is part of settings.json as it is written. A nil field is a key the file leaves out.
@@ -292,149 +293,149 @@ type SettingsFileCommandRule struct {
 // SettingsFileSettingsFile is part of settings.json as it is written. A nil field is a key the file leaves out.
 // How many edits away an unknown setting may be from a known key.
 type SettingsFileSettingsFile struct {
-	TypoMaxEdits *int64 `json:"typo_max_edits,omitempty"`
+	TypoMaxEdits orchd.Optional[int64] `json:"typo_max_edits,omitzero"`
 }
 
 // SettingsFileProject is part of settings.json as it is written. A nil field is a key the file leaves out.
 // The project settings file location relative to the project directory.
 type SettingsFileProject struct {
-	File *string `json:"file,omitempty"`
+	File orchd.Optional[string] `json:"file,omitzero"`
 }
 
 // SettingsFileHost is part of settings.json as it is written. A nil field is a key the file leaves out.
 // Connection settings for one configured host.
 type SettingsFileHost struct {
 	// The SSH destination as user@host, an IP address, a tailnet name, or a DNS name.
-	Dest *string `json:"dest,omitempty"`
+	Dest orchd.Optional[string] `json:"dest,omitzero"`
 	// The SSH port on the host.
-	Port  *int64  `json:"port,omitempty"`
-	Shell *string `json:"shell,omitempty"`
+	Port  orchd.Optional[int64]  `json:"port,omitzero"`
+	Shell orchd.Optional[string] `json:"shell,omitzero"`
 	// The ORCH_DIR path on the host when it differs from that host's default.
-	OrchDir *string `json:"orch_dir,omitempty"`
+	OrchDir orchd.Optional[string] `json:"orch_dir,omitzero"`
 }
 
 // SettingsFileLinks is part of settings.json as it is written. A nil field is a key the file leaves out.
 // SSH commands and connection, delivery, retry, and resume settings for linked hosts.
 type SettingsFileLinks struct {
-	SSHCommand         *string `json:"ssh_command,omitempty"`
-	SSHKeygenCommand   *string `json:"ssh_keygen_command,omitempty"`
-	SSHKeyscanCommand  *string `json:"ssh_keyscan_command,omitempty"`
-	ConnectTimeoutS    *int64  `json:"connect_timeout_s,omitempty"`
-	KeepaliveIntervalS *int64  `json:"keepalive_interval_s,omitempty"`
-	KeepaliveCount     *int64  `json:"keepalive_count,omitempty"`
-	RequestTimeoutMs   *int64  `json:"request_timeout_ms,omitempty"`
-	DeliverTimeoutMs   *int64  `json:"deliver_timeout_ms,omitempty"`
-	ReceiptTTLMs       *int64  `json:"receipt_ttl_ms,omitempty"`
-	PingIntervalMs     *int64  `json:"ping_interval_ms,omitempty"`
-	SilenceTimeoutMs   *int64  `json:"silence_timeout_ms,omitempty"`
-	RetryAfterLossMs   *int64  `json:"retry_after_loss_ms,omitempty"`
-	RetryResetAfterMs  *int64  `json:"retry_reset_after_ms,omitempty"`
-	RetryFloorMs       *int64  `json:"retry_floor_ms,omitempty"`
-	RetryCapMs         *int64  `json:"retry_cap_ms,omitempty"`
-	ResumeMaxAgeMs     *int64  `json:"resume_max_age_ms,omitempty"`
+	SSHCommand         orchd.Optional[string] `json:"ssh_command,omitzero"`
+	SSHKeygenCommand   orchd.Optional[string] `json:"ssh_keygen_command,omitzero"`
+	SSHKeyscanCommand  orchd.Optional[string] `json:"ssh_keyscan_command,omitzero"`
+	ConnectTimeoutS    orchd.Optional[int64]  `json:"connect_timeout_s,omitzero"`
+	KeepaliveIntervalS orchd.Optional[int64]  `json:"keepalive_interval_s,omitzero"`
+	KeepaliveCount     orchd.Optional[int64]  `json:"keepalive_count,omitzero"`
+	RequestTimeoutMs   orchd.Optional[int64]  `json:"request_timeout_ms,omitzero"`
+	DeliverTimeoutMs   orchd.Optional[int64]  `json:"deliver_timeout_ms,omitzero"`
+	ReceiptTTLMs       orchd.Optional[int64]  `json:"receipt_ttl_ms,omitzero"`
+	PingIntervalMs     orchd.Optional[int64]  `json:"ping_interval_ms,omitzero"`
+	SilenceTimeoutMs   orchd.Optional[int64]  `json:"silence_timeout_ms,omitzero"`
+	RetryAfterLossMs   orchd.Optional[int64]  `json:"retry_after_loss_ms,omitzero"`
+	RetryResetAfterMs  orchd.Optional[int64]  `json:"retry_reset_after_ms,omitzero"`
+	RetryFloorMs       orchd.Optional[int64]  `json:"retry_floor_ms,omitzero"`
+	RetryCapMs         orchd.Optional[int64]  `json:"retry_cap_ms,omitzero"`
+	ResumeMaxAgeMs     orchd.Optional[int64]  `json:"resume_max_age_ms,omitzero"`
 }
 
 // SettingsFileDaemon is part of settings.json as it is written. A nil field is a key the file leaves out.
 // Daemon ports, work scheduling, reconnection, request limits, and harness event handling.
 type SettingsFileDaemon struct {
-	TCPPort              *int64 `json:"tcp_port,omitempty"`
-	WorkTickMs           *int64 `json:"work_tick_ms,omitempty"`
-	LivenessPollMs       *int64 `json:"liveness_poll_ms,omitempty"`
-	BridgeReconnectMs    *int64 `json:"bridge_reconnect_ms,omitempty"`
-	OutboxMaxAttempts    *int64 `json:"outbox_max_attempts,omitempty"`
-	ReportTimeoutMs      *int64 `json:"report_timeout_ms,omitempty"`
-	RequestTimeoutMs     *int64 `json:"request_timeout_ms,omitempty"`
-	ReconnectBaseMs      *int64 `json:"reconnect_base_ms,omitempty"`
-	ReconnectCapMs       *int64 `json:"reconnect_cap_ms,omitempty"`
-	SubscriberQueueBytes *int64 `json:"subscriber_queue_bytes,omitempty"`
-	HarnessEventBatchMs  *int64 `json:"harness_event_batch_ms,omitempty"`
-	HarnessEventChars    *int64 `json:"harness_event_chars,omitempty"`
-	ReportTextChars      *int64 `json:"report_text_chars,omitempty"`
+	TCPPort              orchd.Optional[int64] `json:"tcp_port,omitzero"`
+	WorkTickMs           orchd.Optional[int64] `json:"work_tick_ms,omitzero"`
+	LivenessPollMs       orchd.Optional[int64] `json:"liveness_poll_ms,omitzero"`
+	BridgeReconnectMs    orchd.Optional[int64] `json:"bridge_reconnect_ms,omitzero"`
+	OutboxMaxAttempts    orchd.Optional[int64] `json:"outbox_max_attempts,omitzero"`
+	ReportTimeoutMs      orchd.Optional[int64] `json:"report_timeout_ms,omitzero"`
+	RequestTimeoutMs     orchd.Optional[int64] `json:"request_timeout_ms,omitzero"`
+	ReconnectBaseMs      orchd.Optional[int64] `json:"reconnect_base_ms,omitzero"`
+	ReconnectCapMs       orchd.Optional[int64] `json:"reconnect_cap_ms,omitzero"`
+	SubscriberQueueBytes orchd.Optional[int64] `json:"subscriber_queue_bytes,omitzero"`
+	HarnessEventBatchMs  orchd.Optional[int64] `json:"harness_event_batch_ms,omitzero"`
+	HarnessEventChars    orchd.Optional[int64] `json:"harness_event_chars,omitzero"`
+	ReportTextChars      orchd.Optional[int64] `json:"report_text_chars,omitzero"`
 }
 
 // SettingsFilePty is part of settings.json as it is written. A nil field is a key the file leaves out.
 // Terminal dimensions, type, and scrollback for interactive agent sessions.
 type SettingsFilePty struct {
-	ScrollbackLines *int64  `json:"scrollback_lines,omitempty"`
-	Cols            *int64  `json:"cols,omitempty"`
-	Rows            *int64  `json:"rows,omitempty"`
-	Term            *string `json:"term,omitempty"`
+	ScrollbackLines orchd.Optional[int64]  `json:"scrollback_lines,omitzero"`
+	Cols            orchd.Optional[int64]  `json:"cols,omitzero"`
+	Rows            orchd.Optional[int64]  `json:"rows,omitzero"`
+	Term            orchd.Optional[string] `json:"term,omitzero"`
 }
 
 // SettingsFileAttach is part of settings.json as it is written. A nil field is a key the file leaves out.
 // Output buffering and detach key for attached terminal viewers.
 type SettingsFileAttach struct {
-	QueueBytes *int64  `json:"queue_bytes,omitempty"`
-	DetachKey  *string `json:"detach_key,omitempty"`
+	QueueBytes orchd.Optional[int64]  `json:"queue_bytes,omitzero"`
+	DetachKey  orchd.Optional[string] `json:"detach_key,omitzero"`
 }
 
 // SettingsFileDoctor is part of settings.json as it is written. A nil field is a key the file leaves out.
 // How long an agent may remain unclaimed before doctor reports it.
 type SettingsFileDoctor struct {
-	UnclaimedAfterMs *int64 `json:"unclaimed_after_ms,omitempty"`
+	UnclaimedAfterMs orchd.Optional[int64] `json:"unclaimed_after_ms,omitzero"`
 }
 
 // SettingsFileGrants is part of settings.json as it is written. A nil field is a key the file leaves out.
 // Signing key and time limits for grant challenges, calls, and approvals.
 type SettingsFileGrants struct {
-	KeyName        *string `json:"key_name,omitempty"`
-	ChallengeTTLMs *int64  `json:"challenge_ttl_ms,omitempty"`
-	CallTimeoutMs  *int64  `json:"call_timeout_ms,omitempty"`
-	ApprovalTTLMs  *int64  `json:"approval_ttl_ms,omitempty"`
+	KeyName        orchd.Optional[string] `json:"key_name,omitzero"`
+	ChallengeTTLMs orchd.Optional[int64]  `json:"challenge_ttl_ms,omitzero"`
+	CallTimeoutMs  orchd.Optional[int64]  `json:"call_timeout_ms,omitzero"`
+	ApprovalTTLMs  orchd.Optional[int64]  `json:"approval_ttl_ms,omitzero"`
 }
 
 // SettingsFileUpdate is part of settings.json as it is written. A nil field is a key the file leaves out.
 // Update checks, release source, channel, and installation commands and timeouts.
 type SettingsFileUpdate struct {
-	Check            *bool    `json:"check,omitempty"`
-	Channel          *string  `json:"channel,omitempty"`
-	RegistryURL      *string  `json:"registry_url,omitempty"`
-	FetchTimeoutMs   *int64   `json:"fetch_timeout_ms,omitempty"`
-	InstallCommand   []string `json:"install_command,omitempty"`
-	InstallTimeoutMs *int64   `json:"install_timeout_ms,omitempty"`
+	Check            orchd.Optional[bool]   `json:"check,omitzero"`
+	Channel          orchd.Optional[string] `json:"channel,omitzero"`
+	RegistryURL      orchd.Optional[string] `json:"registry_url,omitzero"`
+	FetchTimeoutMs   orchd.Optional[int64]  `json:"fetch_timeout_ms,omitzero"`
+	InstallCommand   []string               `json:"install_command,omitempty"`
+	InstallTimeoutMs orchd.Optional[int64]  `json:"install_timeout_ms,omitzero"`
 }
 
 // SettingsFileTiling is part of settings.json as it is written. A nil field is a key the file leaves out.
 // The initial split direction used to lay out agents in a tab.
 type SettingsFileTiling struct {
-	FirstSplit *string `json:"first_split,omitempty"`
+	FirstSplit orchd.Optional[string] `json:"first_split,omitzero"`
 }
 
 // SettingsFileWorktrees is part of settings.json as it is written. A nil field is a key the file leaves out.
 // Worktree provider, naming, directory, copied files, and creation timeout.
 type SettingsFileWorktrees struct {
-	Provider          *string  `json:"provider,omitempty"`
-	BranchPrefix      *string  `json:"branch_prefix,omitempty"`
-	Directory         *string  `json:"directory,omitempty"`
-	WorktrunkCommands []string `json:"worktrunk_commands,omitempty"`
-	CopyIgnored       *bool    `json:"copy_ignored,omitempty"`
-	TimeoutMs         *int64   `json:"timeout_ms,omitempty"`
+	Provider          orchd.Optional[string] `json:"provider,omitzero"`
+	BranchPrefix      orchd.Optional[string] `json:"branch_prefix,omitzero"`
+	Directory         orchd.Optional[string] `json:"directory,omitzero"`
+	WorktrunkCommands []string               `json:"worktrunk_commands,omitempty"`
+	CopyIgnored       orchd.Optional[bool]   `json:"copy_ignored,omitzero"`
+	TimeoutMs         orchd.Optional[int64]  `json:"timeout_ms,omitzero"`
 }
 
 // SettingsFileCounts is part of settings.json as it is written. A nil field is a key the file leaves out.
 // Default item counts shown by tail and peek commands.
 type SettingsFileCounts struct {
-	Tail *int64 `json:"tail,omitempty"`
-	Peek *int64 `json:"peek,omitempty"`
+	Tail orchd.Optional[int64] `json:"tail,omitzero"`
+	Peek orchd.Optional[int64] `json:"peek,omitzero"`
 }
 
 // SettingsFileCouncil is part of settings.json as it is written. A nil field is a key the file leaves out.
 // Council storage, scoring, stopping rules, context, and per-harness lineup.
 type SettingsFileCouncil struct {
-	Directory   *string             `json:"directory,omitempty"`
-	Scale       *int64              `json:"scale,omitempty"`
-	Stop        *string             `json:"stop,omitempty"`
-	Rounds      *int64              `json:"rounds,omitempty"`
-	TargetScore *float64            `json:"target_score,omitempty"`
-	Patience    *int64              `json:"patience,omitempty"`
-	Context     *string             `json:"context,omitempty"`
-	Models      map[string][]string `json:"models,omitempty"`
+	Directory   orchd.Optional[string]  `json:"directory,omitzero"`
+	Scale       orchd.Optional[int64]   `json:"scale,omitzero"`
+	Stop        orchd.Optional[string]  `json:"stop,omitzero"`
+	Rounds      orchd.Optional[int64]   `json:"rounds,omitzero"`
+	TargetScore orchd.Optional[float64] `json:"target_score,omitzero"`
+	Patience    orchd.Optional[int64]   `json:"patience,omitzero"`
+	Context     orchd.Optional[string]  `json:"context,omitzero"`
+	Models      map[string][]string     `json:"models,omitempty"`
 }
 
 // SettingsFileSkills is part of settings.json as it is written. A nil field is a key the file leaves out.
 // Whether orch installs shared skills and which harness directories link to them.
 type SettingsFileSkills struct {
-	Install *bool    `json:"install,omitempty"`
-	Store   *string  `json:"store,omitempty"`
-	Link    []string `json:"link,omitempty"`
+	Install orchd.Optional[bool]   `json:"install,omitzero"`
+	Store   orchd.Optional[string] `json:"store,omitzero"`
+	Link    []string               `json:"link,omitempty"`
 }

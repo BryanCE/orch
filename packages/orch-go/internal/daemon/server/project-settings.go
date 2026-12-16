@@ -22,8 +22,8 @@ func AgentProjectDirectory(ctx context.Context, state *DaemonState, agentID stri
 		return orchd.Optional[string]{}, err
 	}
 	var spawner orchd.Optional[string]
-	if view.SpawnedBy != nil && *view.SpawnedBy != "" {
-		spawner = orchd.Some(*view.SpawnedBy)
+	if view.SpawnedBy.Set && view.SpawnedBy.Value != "" {
+		spawner = orchd.Some(view.SpawnedBy.Value)
 	}
 	directory, err := project.ProjectDirectory(ctx, db, spawner, view.Environment.Cwd)
 	return orchd.Maybe(directory, err == nil), err

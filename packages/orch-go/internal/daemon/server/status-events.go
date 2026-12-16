@@ -45,20 +45,20 @@ func HeldAgentHost(ctx context.Context, db *store.Store, key string) (orchd.Host
 }
 
 func tokensOf(row orchd.AgentStatusRow) *orchd.TokenTotals {
-	if row.TokensIn == nil && row.TokensOut == nil && row.CacheRead == nil && row.CacheWrite == nil {
+	if !row.TokensIn.Set && !row.TokensOut.Set && !row.CacheRead.Set && !row.CacheWrite.Set {
 		return nil
 	}
 	result := &orchd.TokenTotals{}
-	if row.TokensIn != nil {
+	if row.TokensIn.Set {
 		result.Input = row.TokensIn
 	}
-	if row.TokensOut != nil {
+	if row.TokensOut.Set {
 		result.Output = row.TokensOut
 	}
-	if row.CacheRead != nil {
+	if row.CacheRead.Set {
 		result.CacheRead = row.CacheRead
 	}
-	if row.CacheWrite != nil {
+	if row.CacheWrite.Set {
 		result.CacheWrite = row.CacheWrite
 	}
 	return result
@@ -79,9 +79,9 @@ func composeBase(ctx context.Context, db *store.Store, row orchd.AgentStatusRow,
 		if view.HeldBy != nil {
 			holder = &view.HeldBy.OrchId
 		}
-		space = view.Environment.Space
-		spawnedBy = view.SpawnedBy
-		spawnedByLabel = view.SpawnedByName
+		space = view.Environment.Space.Pointer()
+		spawnedBy = view.SpawnedBy.Pointer()
+		spawnedByLabel = view.SpawnedByName.Pointer()
 		name = &view.Name
 		agent = view.Name
 	} else {
@@ -103,19 +103,19 @@ func composeBase(ctx context.Context, db *store.Store, row orchd.AgentStatusRow,
 		}
 	}
 	if question == nil {
-		question = row.BlockedMessage
+		question = row.BlockedMessage.Pointer()
 	}
 	var task *string
 	if state == orchd.AgentState("asking") && question != nil && *question != "" {
 		value := "Q: " + text.Truncate(util.Collapse(*question), 80)
 		task = &value
-	} else if row.Task != nil {
-		value := text.Truncate(util.Collapse(workerprompt.StripWorkerHeader(*row.Task)), 80)
+	} else if row.Task.Set {
+		value := text.Truncate(util.Collapse(workerprompt.StripWorkerHeader(row.Task.Value)), 80)
 		if value != "" {
 			task = &value
 		}
 	}
-	lastError, lastText := collapsed(row.LastError), collapsed(row.LastText)
+	lastError, lastText := collapsed(row.LastError.Pointer()), collapsed(row.LastText.Pointer())
 	var reason *string
 	switch state {
 	case orchd.AgentStateError, orchd.AgentStateAborted:
@@ -128,8 +128,8 @@ func composeBase(ctx context.Context, db *store.Store, row orchd.AgentStatusRow,
 	case orchd.AgentStateDone, orchd.AgentStateExited, orchd.AgentStateIdle, orchd.AgentStateUnknown, orchd.AgentStateWaiting, orchd.AgentStateWorking:
 	}
 	var model orchd.Optional[string]
-	if row.ModelId != nil && *row.ModelId != "" {
-		model = orchd.Some(policy.ModelSpec(*row.ModelId, orchd.OfPointer(row.Thinking)))
+	if row.ModelId.Set && row.ModelId.Value != "" {
+		model = orchd.Some(policy.ModelSpec(row.ModelId.Value, row.Thinking))
 	}
 	files := store.FilesTouchedOf(row)
 	var touched *[]string
@@ -137,10 +137,10 @@ func composeBase(ctx context.Context, db *store.Store, row orchd.AgentStatusRow,
 		touched = &files
 	}
 	var dispatch *string
-	if row.DispatchId != nil && *row.DispatchId != "" {
-		dispatch = row.DispatchId
+	if row.DispatchId.Set && row.DispatchId.Value != "" {
+		dispatch = row.DispatchId.Pointer()
 	}
-	event := orchd.NotifyEventTransition{Key: key, Host: host, Agent: stringPointer(agent), Name: orchd.PatchSetOrReset(name), Model: model, Ts: now.UTC().Format("2006-01-02T15:04:05.000Z"), Cost: row.Cost, Tab: nil, CtxPercent: row.ContextPercent, Tokens: tokensOf(row)}
+	event := orchd.NotifyEventTransition{Key: key, Host: host, Agent: orchd.Some(agent), Name: orchd.PatchSetOrReset(name), Model: model, Ts: now.UTC().Format("2006-01-02T15:04:05.000Z"), Cost: row.Cost, CtxPercent: row.ContextPercent, Tokens: tokensOf(row)}
 	if space != nil {
 		event.Space = *space
 	}
@@ -222,20 +222,19 @@ func HarnessEventFromReport(ctx context.Context, db *store.Store, key string, re
 	if view.HeldBy != nil {
 		holder = view.HeldBy.OrchId
 	}
-	if view.Environment.Space != nil {
-		space = *view.Environment.Space
+	if view.Environment.Space.Set {
+		space = view.Environment.Space.Value
 	}
-	if view.SpawnedBy != nil {
-		spawnedBy = *view.SpawnedBy
+	if view.SpawnedBy.Set {
+		spawnedBy = view.SpawnedBy.Value
 	}
-	if view.SpawnedByName != nil {
-		spawnedByLabel = *view.SpawnedByName
+	if view.SpawnedByName.Set {
+		spawnedByLabel = view.SpawnedByName.Value
 	}
 	return orchd.NewNotifyEventHarness(orchd.NotifyEventHarness{
-		Agent: stringPointer(view.Name), Event: reported.Event, Holder: holder, Host: view.Environment.Host, Key: key,
-		Model: nil, Name: orchd.PatchSetOrReset(stringPointer(view.Name)), NewState: orchd.NotifyEventHarnessNewStateHarness,
+		Agent: orchd.Some(view.Name), Event: reported.Event, Holder: holder, Host: view.Environment.Host, Key: key,
+		Name: orchd.PatchSetOrReset(stringPointer(view.Name)), NewState: orchd.NotifyEventHarnessNewStateHarness,
 		Space: space, SpawnedBy: spawnedBy, SpawnedByLabel: spawnedByLabel,
-		Summary: text.Truncate(util.Collapse(reported.Summary), summaryChars), Tab: nil,
-		Ts: time.UnixMilli(int64(reported.At)).UTC().Format("2006-01-02T15:04:05.000Z"),
+		Summary: text.Truncate(util.Collapse(reported.Summary), summaryChars), Ts: time.UnixMilli(int64(reported.At)).UTC().Format("2006-01-02T15:04:05.000Z"),
 	})
 }

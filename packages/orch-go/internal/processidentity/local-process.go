@@ -13,7 +13,7 @@ func ObservedHere(pid int64, startToken *string) (types.LocalProcess, error) {
 	if pid <= 0 {
 		return types.LocalProcess{}, fmt.Errorf("not a process id: %v", pid)
 	}
-	return types.LocalProcess{ProcessInstance: orchd.ProcessInstance{Pid: pid, StartToken: startToken}}, nil
+	return types.LocalProcess{ProcessInstance: orchd.ProcessInstance{Pid: pid, StartToken: orchd.OfPointer(startToken)}}, nil
 }
 
 // LocalProcessOf returns a recorded process as the operating system here sees it, or nil when it runs on another host.
@@ -24,7 +24,7 @@ func LocalProcessOf(process orchd.HostedProcess) (*types.LocalProcess, error) {
 	}
 	for _, id := range ids {
 		if id == process.Host {
-			local, err := ObservedHere(process.Pid, process.StartToken)
+			local, err := ObservedHere(process.Pid, process.StartToken.Pointer())
 			if err != nil {
 				return nil, err
 			}
@@ -40,7 +40,7 @@ func HostedHere(pid int64, startToken *string) (orchd.HostedProcess, error) {
 	if err != nil {
 		return orchd.HostedProcess{}, err
 	}
-	return orchd.HostedProcess{Host: host.Id, Pid: pid, StartToken: startToken}, nil
+	return orchd.HostedProcess{Host: host.Id, Pid: pid, StartToken: orchd.OfPointer(startToken)}, nil
 }
 
 // HostedPid records a process on this host by its pid: a caller on this machine names its own pid, and

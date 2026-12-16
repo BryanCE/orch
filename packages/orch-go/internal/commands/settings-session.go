@@ -71,7 +71,7 @@ func writeChanged(ctx context.Context, services types.DaemonClient, host orchd.O
 		if err != nil {
 			return err
 		}
-		answer, err := CallDaemon(ctx, services, wire.SettingsWriteCall(wire.SettingsWriteParams{Host: host.Pointer(), Project: held.project.Pointer(), Base: change.Base.Pointer(), Next: change.Next}), types.WriteGovernance{}, timeout)
+		answer, err := CallDaemon(ctx, services, wire.SettingsWriteCall(wire.SettingsWriteParams{Host: host, Project: held.project, Base: change.Base, Next: change.Next}), types.WriteGovernance{}, timeout)
 		if err != nil {
 			held.storage.Settle(change.Base)
 			return err
@@ -109,12 +109,12 @@ func OpenSettingsSession(ctx context.Context, reg *settings.Registry, services t
 	if err != nil {
 		return SettingsSession{}, err
 	}
-	globalStorage := settings.InMemorySettingsStorage(orchd.OfPointer(read.Global.Text), types.SettingsFilePath(read.Global.File))
+	globalStorage := settings.InMemorySettingsStorage(read.Global.Text, types.SettingsFilePath(read.Global.File))
 	global := settings.SettingsManagerOver(reg, globalStorage)
 	files := []heldFile{{storage: globalStorage}}
 	var local types.SettingsManager
 	if read.Project != nil {
-		projectStorage := settings.InMemorySettingsStorage(orchd.OfPointer(read.Project.Text), types.SettingsFilePath(read.Project.File))
+		projectStorage := settings.InMemorySettingsStorage(read.Project.Text, types.SettingsFilePath(read.Project.File))
 		directory := read.Project.Directory
 		local, err = settings.ProjectSettingsManager(reg, directory, global, func(types.SettingsFilePath) settings.SettingsStorage { return projectStorage })
 		if err != nil {
@@ -128,7 +128,7 @@ func OpenSettingsSession(ctx context.Context, reg *settings.Registry, services t
 	}
 	return SettingsSession{
 		Registry: reg,
-		Host:     orchd.OfPointer(read.Host),
+		Host:     read.Host,
 		Global:   global,
 		Local:    local,
 		Shown:    shown,
@@ -141,7 +141,7 @@ func OpenSettingsSession(ctx context.Context, reg *settings.Registry, services t
 				}
 				return err
 			}
-			return writeChanged(ctx, services, orchd.OfPointer(read.Host), files)
+			return writeChanged(ctx, services, read.Host, files)
 		},
 	}, nil
 }

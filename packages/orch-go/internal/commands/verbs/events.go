@@ -242,8 +242,8 @@ func streamEvents(ctx context.Context, services types.Services, verb orchd.Strea
 	}
 	scope := policy.ResolveCallerScopeOf(options.Scope, struct {
 		ID orchd.Optional[string] `json:"id"`
-	}{orchd.OfPointer(self.Id)})
-	accepts := EventAcceptor(options, items, scope, orchd.OfPointer(self.Space))
+	}{self.Id})
+	accepts := EventAcceptor(options, items, scope, self.Space)
 	settings, err := services.Settings.Current()
 	if err != nil {
 		return err
@@ -376,8 +376,8 @@ func ownedAgentCount(scope policy.ResolvedCallerScope, views []orchd.AgentView) 
 		if record.HeldBy != nil {
 			leaseOwner = record.HeldBy.OrchId
 		}
-		if record.SpawnedBy != nil {
-			spawnedBy = *record.SpawnedBy
+		if record.SpawnedBy.Set {
+			spawnedBy = record.SpawnedBy.Value
 		}
 		if policy.AgentInMineScope(policy.AgentScopeInput{MineAddress: scope.Address, LeaseOwner: leaseOwner, RecordSpawnedBy: spawnedBy}) {
 			owned++
@@ -501,7 +501,7 @@ func eventsItems(ctx context.Context, services types.DaemonClient, options Event
 				live = append(live, presence)
 			}
 		}
-		scoped := shared.ScopeToSpace(shared.SpaceOfIn(views), live, func(presence orchd.PresenceEntry) *string { return &presence.Key }, self.Space, false)
+		scoped := shared.ScopeToSpace(shared.SpaceOfIn(views), live, func(presence orchd.PresenceEntry) *string { return &presence.Key }, self.Space.Pointer(), false)
 		for _, presence := range scoped {
 			items[presence.Key] = struct{}{}
 		}
@@ -621,9 +621,8 @@ func pendingQuestionEvent(question orchd.PendingQuestion) orchd.NotifyEvent {
 		Key:      question.AgentId,
 		Host:     question.Host,
 		Agent:    question.Name,
-		Name:     orchd.PatchSetOrKeep(question.Name),
+		Name:     question.Name.PatchOrKeep(),
 		Space:    question.Space.Value,
-		Tab:      nil,
 		Type:     orchd.NotifyEventAskingTypeAsking,
 		OldState: orchd.AgentStateAsking,
 		NewState: orchd.NotifyEventAskingNewStateAsking,

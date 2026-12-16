@@ -134,12 +134,12 @@ func awaitCallOutcome(conn net.Conn, id int64, timeoutMs int64) (callOutcome, er
 func matchCallReply(reply wire.Line, id int64) (callOutcome, bool) {
 	switch held := reply.(type) {
 	case wire.ErrorLine:
-		if held.Id != nil && *held.Id != id {
+		if held.Id.Set && held.Id.Value != id {
 			return callOutcome{}, false
 		}
 		return callOutcome{failure: ResponseError(orchd.ServerLineError(held))}, true
 	case wire.ReplyLine:
-		if held.Id == nil || *held.Id != id {
+		if !held.Id.Set || held.Id.Value != id {
 			return callOutcome{}, false
 		}
 		return callOutcome{result: held.Result}, true
@@ -253,10 +253,10 @@ func (s *subscription) scheduleRetry(connect func()) {
 func (s *subscription) recordEvent(held wire.EventLine) int64 {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if held.Seq != nil {
-		s.lastSeq = *held.Seq
+	if held.Seq.Set {
+		s.lastSeq = held.Seq.Value
 		if s.log != "" {
-			s.place = &orchd.EventLogPlace{Log: s.log, Seq: *held.Seq}
+			s.place = &orchd.EventLogPlace{Log: s.log, Seq: held.Seq.Value}
 		}
 	}
 	return s.lastSeq
@@ -271,7 +271,7 @@ func (s *subscription) forgetPlace() {
 
 // adoptReply takes the log the daemon confirmed for this subscription and resets the wait.
 func (s *subscription) adoptReply(held wire.ReplyLine, id int64) {
-	if held.Id == nil || *held.Id != id {
+	if !held.Id.Set || held.Id.Value != id {
 		return
 	}
 	subscribed, err := wire.DecodeResult[orchd.SubscribeEventsResult]("subscribe-events", held.Result)
@@ -341,7 +341,7 @@ func (f *follower) connect() {
 
 // sendSubscribe writes the subscribe-events request that resumes from place.
 func (f *follower) sendSubscribe(conn net.Conn, id int64, place *orchd.EventLogPlace) error {
-	params, err := json.Marshal(wire.SubscribeEventsParams{Place: place, Stream: f.options.Stream.Pointer(), Verb: f.options.Verb, Caller: f.options.Caller})
+	params, err := json.Marshal(wire.SubscribeEventsParams{Place: place, Stream: f.options.Stream, Verb: f.options.Verb, Caller: f.options.Caller})
 	if err != nil {
 		return err
 	}
@@ -371,7 +371,7 @@ func (f *follower) handle(reply wire.Line, id int64) bool {
 
 // refuse ends the subscription with the reason the daemon refused it, when the refusal is for request id.
 func (f *follower) refuse(held wire.ErrorLine, id int64) bool {
-	if held.Id != nil && *held.Id != id {
+	if held.Id.Set && held.Id.Value != id {
 		return false
 	}
 	f.sub.Close()

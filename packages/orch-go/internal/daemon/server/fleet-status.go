@@ -97,7 +97,7 @@ func (fleet *Fleet) Status(ctx context.Context, caller *string) (orchd.FleetStat
 	rows := make([]orchd.StatusRow, 0, len(built.Rows))
 	for _, row := range built.Rows {
 		attached := links.LinkAttached(row.Key)
-		row.BridgeAttached = &attached
+		row.BridgeAttached = orchd.Some(attached)
 		rows = append(rows, row)
 	}
 	return orchd.FleetStatus{Names: built.Names, Rows: rows}, nil

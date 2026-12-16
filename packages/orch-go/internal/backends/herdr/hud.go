@@ -128,10 +128,10 @@ func (h *HerdrHud) ReadPaneLabels(ctx context.Context, records types.AgentRecord
 		if paneErr == nil && tabErr == nil {
 			pane := findHerdrPane(panes, types.PlacedHandle(handle.Value))
 			if pane != nil {
-				labels.Label = pane.Label.Pointer()
+				labels.Label = pane.Label
 				if pane.TabID.Set {
 					if tab, ok := tabs[pane.TabID.Value]; ok {
-						labels.TabLabel = tab.Label.Pointer()
+						labels.TabLabel = tab.Label
 					}
 				}
 			}

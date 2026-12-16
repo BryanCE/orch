@@ -35,8 +35,8 @@ func RenderGrantRequest(request orchd.GrantRequest) string {
 		action = "undefined"
 	}
 	requestedBy := "an unregistered caller"
-	if request.RequestedBy != nil {
-		requestedBy = *request.RequestedBy
+	if request.RequestedBy.Set {
+		requestedBy = request.RequestedBy.Value
 	}
 	parts := []string{fmt.Sprintf("  %s  %s", request.Id, request.Kind), "    action     " + action}
 	parts = append(parts, fields...)

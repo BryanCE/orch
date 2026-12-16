@@ -43,7 +43,7 @@ func RequireOriginPeer(ctx context.Context, db *store.Store, request types.RpcRe
 // greets peers as, or on another side of this same box.
 func processHere(process orchd.HostedProcess, here orchd.HostIdentity) (types.LocalProcess, error) {
 	if process.Host == here.Id {
-		observed, err := processidentity.ObservedHere(process.Pid, process.StartToken)
+		observed, err := processidentity.ObservedHere(process.Pid, process.StartToken.Pointer())
 		if err != nil {
 			return types.LocalProcess{}, err
 		}

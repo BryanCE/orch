@@ -231,7 +231,7 @@ func (b *headlessBackend) Spawn(ctx context.Context, adapter types.AgentAdapter,
 	if err != nil {
 		return types.HeadlessHandle{}, err
 	}
-	hosted, err := processidentity.HostedHere(launched.process.Pid, launched.process.StartToken)
+	hosted, err := processidentity.HostedHere(launched.process.Pid, launched.process.StartToken.Pointer())
 	if err != nil {
 		return types.HeadlessHandle{}, err
 	}

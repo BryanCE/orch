@@ -104,10 +104,10 @@ func SweepExpiredRows(ctx context.Context, orchDir types.OrchDir, db *store.Stor
 		// A gone agent's rows leave on the daemon's liveness tick, not here. Only its
 		// JSONL history ages, and a null window keeps that history forever.
 		{"ended_agents", func(c *types.SweepCounts, n int64) { c.EndedAgents = n }, func() (int64, error) {
-			if retention.EndedAgentsDays == nil {
+			if !retention.EndedAgentsDays.Set {
 				return 0, nil
 			}
-			reaped, err := book.ReapExpiredPresenceDirs(ctx, cutoff(*retention.EndedAgentsDays))
+			reaped, err := book.ReapExpiredPresenceDirs(ctx, cutoff(retention.EndedAgentsDays.Value))
 			return int64(len(reaped)), err
 		}},
 		{"logs", func(c *types.SweepCounts, n int64) { c.Logs = n }, func() (int64, error) {

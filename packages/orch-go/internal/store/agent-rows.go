@@ -35,14 +35,14 @@ func scanJoinedAgent(scan scanRow) (joinedAgent, error) {
 	var endingAgent sql.NullString
 	var endedAt sql.NullInt64
 	var closedBy *string
-	err := scan(&agent.ID, &agent.SpawnedBy, &agent.RootAgentID, &agent.HarnessID, &agent.Name, &agent.Label, &agent.Kind,
-		&agent.SessionToken, &agent.ClaimedAt, &agent.CreatedAt, &endingAgent, &endedAt, &closedBy)
+	err := scan(&agent.ID, column(&agent.SpawnedBy), &agent.RootAgentID, &agent.HarnessID, &agent.Name, column(&agent.Label), &agent.Kind,
+		column(&agent.SessionToken), column(&agent.ClaimedAt), &agent.CreatedAt, &endingAgent, &endedAt, &closedBy)
 	if err != nil {
 		return joinedAgent{}, err
 	}
 	joined := joinedAgent{agent: agent}
 	if endingAgent.Valid {
-		joined.ending = &AgentEndingsRow{AgentID: endingAgent.String, EndedAt: endedAt.Int64, ClosedBy: closedBy}
+		joined.ending = &AgentEndingsRow{AgentID: endingAgent.String, EndedAt: endedAt.Int64, ClosedBy: orchd.OfPointer(closedBy)}
 	}
 	return joined, nil
 }
@@ -50,13 +50,13 @@ func scanJoinedAgent(scan scanRow) (joinedAgent, error) {
 // agentRowOf is a joined agent as the store reads it back: its ending is set only for a closed agent.
 func agentRowOf(joined joinedAgent) types.AgentRow {
 	row := types.AgentRow{
-		ID: joined.agent.ID, SpawnedBy: orchd.OfPointer(joined.agent.SpawnedBy), RootAgentID: joined.agent.RootAgentID,
-		HarnessID: joined.agent.HarnessID, Name: joined.agent.Name, Label: orchd.OfPointer(joined.agent.Label),
-		Kind: orchd.CallerKind(joined.agent.Kind), ClaimedAt: orchd.OfPointer(floatPtr(joined.agent.ClaimedAt)),
-		SessionToken: orchd.OfPointer(joined.agent.SessionToken), CreatedAt: float64(joined.agent.CreatedAt),
+		ID: joined.agent.ID, SpawnedBy: joined.agent.SpawnedBy, RootAgentID: joined.agent.RootAgentID,
+		HarnessID: joined.agent.HarnessID, Name: joined.agent.Name, Label: joined.agent.Label,
+		Kind: orchd.CallerKind(joined.agent.Kind), ClaimedAt: floatColumn(joined.agent.ClaimedAt),
+		SessionToken: joined.agent.SessionToken, CreatedAt: float64(joined.agent.CreatedAt),
 	}
 	if joined.ending != nil {
-		row.Ending = &types.AgentEnding{EndedAt: float64(joined.ending.EndedAt), ClosedBy: orchd.OfPointer(joined.ending.ClosedBy)}
+		row.Ending = &types.AgentEnding{EndedAt: float64(joined.ending.EndedAt), ClosedBy: joined.ending.ClosedBy}
 	}
 	return row
 }
@@ -103,7 +103,7 @@ func liveAgentID(ctx context.Context, q queryer, where statement) (*string, erro
 // an agent only on its own host, and only with a start token: the same pid on two hosts is two processes, and a
 // bare pid proves nothing. extra, when set, is one more condition on the agent, with its arguments.
 func liveProcessAgentID(ctx context.Context, q queryer, process orchd.HostedProcess, extra statement) (*string, error) {
-	if process.StartToken == nil {
+	if !process.StartToken.Set {
 		return nil, nil
 	}
 	query := stmt("SELECT "+AgentsTable+".id FROM "+AgentsTable+
@@ -111,7 +111,7 @@ func liveProcessAgentID(ctx context.Context, q queryer, process orchd.HostedProc
 		" INNER JOIN "+AgentHostsTable+" ON "+AgentHostsTable+".agent_id = "+AgentsTable+".id AND "+AgentHostsTable+".until IS NULL"+
 		" LEFT JOIN "+AgentEndingsTable+" ON "+AgentEndingsTable+".agent_id = "+AgentsTable+".id"+
 		" WHERE "+AgentHostsTable+".host_id = ? AND "+AgentProcessesTable+".pid = ? AND "+AgentProcessesTable+".start_token = ?"+
-		" AND "+AgentEndingsTable+".agent_id IS NULL", process.Host, process.Pid, *process.StartToken)
+		" AND "+AgentEndingsTable+".agent_id IS NULL", process.Host, process.Pid, process.StartToken.Value)
 	if extra.text != "" {
 		query = query.and(" AND "+extra.text, extra.args...)
 	}
@@ -159,7 +159,7 @@ func registeredKind(harnessID string, spawnedBy *string) (types.CallerKind, erro
 
 // insertAgentRow writes one agent row, with every column the row holds.
 func insertAgentRow(ctx context.Context, q queryer, row AgentsRow) error {
-	_, err := q.Exec(ctx, stmt("INSERT INTO "+AgentsTable+" ("+AgentsColumns+") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", row.ID, row.SpawnedBy, row.RootAgentID, row.HarnessID, row.Name, row.Label, row.Kind, row.SessionToken, row.ClaimedAt, row.CreatedAt))
+	_, err := q.Exec(ctx, stmt("INSERT INTO "+AgentsTable+" ("+AgentsColumns+") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", row.ID, row.SpawnedBy.Pointer(), row.RootAgentID, row.HarnessID, row.Name, row.Label.Pointer(), row.Kind, row.SessionToken.Pointer(), row.ClaimedAt.Pointer(), row.CreatedAt))
 	return err
 }
 
@@ -234,8 +234,8 @@ func insertAgent(ctx context.Context, q queryer, input types.AgentInput) (types.
 		return types.AgentRow{}, err
 	}
 	row := AgentsRow{
-		ID: input.ID, SpawnedBy: input.SpawnedBy.Pointer(), RootAgentID: root, HarnessID: input.HarnessID,
-		Name: input.Name, Label: input.Label.Pointer(), Kind: string(orchd.CallerKindAgent), CreatedAt: createdAt,
+		ID: input.ID, SpawnedBy: input.SpawnedBy, RootAgentID: root, HarnessID: input.HarnessID,
+		Name: input.Name, Label: input.Label, Kind: string(orchd.CallerKindAgent), CreatedAt: createdAt,
 	}
 	if err := insertAgentRow(ctx, q, row); err != nil {
 		return types.AgentRow{}, err
@@ -406,7 +406,7 @@ func (s *Store) OriginOf(ctx context.Context, agentID string) (*types.AgentOrigi
 // originOf reads the origin row of agentID, or nil when it has none.
 func originOf(ctx context.Context, q queryer, agentID string) (*types.AgentOrigin, error) {
 	return queryRecord(ctx, q, stmt("SELECT "+AgentOriginsColumns+" FROM "+AgentOriginsTable+" WHERE agent_id = ?", agentID), ScanAgentOrigins, func(row AgentOriginsRow) (types.AgentOrigin, error) {
-		return types.AgentOrigin{AskedBy: orchd.HostId(row.AskedByHostID), Spawner: orchd.OfPointer(row.SpawnerID)}, nil
+		return types.AgentOrigin{AskedBy: orchd.HostId(row.AskedByHostID), Spawner: row.SpawnerID}, nil
 	})
 }
 
@@ -590,7 +590,7 @@ func (s *Store) GetOrCreateSessionAgent(ctx context.Context, input types.Session
 	if err := s.recordPlexer(ctx, input, now); err != nil {
 		return sessionRegistration{}, err
 	}
-	process := orchd.HostedProcess{Host: input.Host.Id, Pid: input.Pid, StartToken: &input.StartToken}
+	process := orchd.HostedProcess{Host: input.Host.Id, Pid: input.Pid, StartToken: orchd.Some(input.StartToken)}
 	var repointed bool
 	var identity types.SessionAgentIdentity
 	err := s.Atomically(ctx, func(ctx context.Context) error {
@@ -641,7 +641,7 @@ func (s *Store) GetOrCreateSessionAgent(ctx context.Context, input types.Session
 			if err != nil {
 				return err
 			}
-			if open == nil || open.Host != process.Host || open.Pid != process.Pid || !js.SameOptional(open.StartToken, process.StartToken) {
+			if open == nil || open.Host != process.Host || open.Pid != process.Pid || !js.SameOptional(open.StartToken.Pointer(), process.StartToken.Pointer()) {
 				if err := recordCallerProcess(ctx, s.db, id, now, process); err != nil {
 					return err
 				}
@@ -679,8 +679,8 @@ func (s *Store) GetOrCreateSessionAgent(ctx context.Context, input types.Session
 			return err
 		}
 		row := AgentsRow{
-			ID: id, SpawnedBy: parentID, RootAgentID: root, HarnessID: input.HarnessID,
-			Name: input.HarnessID + "-" + id[:8], Label: &input.Label, Kind: string(kind), SessionToken: token.Pointer(), CreatedAt: now,
+			ID: id, SpawnedBy: orchd.OfPointer(parentID), RootAgentID: root, HarnessID: input.HarnessID,
+			Name: input.HarnessID + "-" + id[:8], Label: orchd.Some(input.Label), Kind: string(kind), SessionToken: token, CreatedAt: now,
 		}
 		if err := insertAgentRow(ctx, s.db, row); err != nil {
 			return err

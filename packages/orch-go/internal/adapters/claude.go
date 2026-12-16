@@ -944,10 +944,10 @@ func (a *claudeAdapter) ExtractResult(ctx context.Context, input types.ResultExt
 	}
 	var result, statusTranscript, statusText orchd.Optional[string]
 	if entry != nil {
-		result = orchd.OfPointer(entry.Result)
+		result = entry.Result
 		if entry.Status != nil {
-			statusTranscript = orchd.OfPointer(entry.Status.SessionPath)
-			statusText = orchd.OfPointer(entry.Status.LastText)
+			statusTranscript = entry.Status.SessionPath
+			statusText = entry.Status.LastText
 		}
 	}
 	if resultText := textOf(result); resultText.Set {

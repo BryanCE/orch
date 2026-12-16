@@ -55,14 +55,14 @@ func callerCoordinate(ctx context.Context, state *server.DaemonState, backend ty
 		return orchd.Optional[string]{}, err
 	}
 	view, err := state.Store.Get().AgentView(ctx, id)
-	if err != nil || view == nil || view.Environment.Plexer == nil || string(backend.ID()) != *view.Environment.Plexer || view.Environment.Handle == nil {
+	if err != nil || view == nil || !view.Environment.Plexer.Set || string(backend.ID()) != view.Environment.Plexer.Value || !view.Environment.Handle.Set {
 		return orchd.Optional[string]{}, err
 	}
 	inventory := backend.PlacementInventory()
 	if inventory == nil {
 		return orchd.Optional[string]{}, nil
 	}
-	return (*inventory).CoordinateOf(ctx, types.PlacedHandle(*view.Environment.Handle))
+	return (*inventory).CoordinateOf(ctx, types.PlacedHandle(view.Environment.Handle.Value))
 }
 
 // ResolveTabFor returns a tab by id or label, else the tab holding the pane of the agent so named.
@@ -90,9 +90,9 @@ func ResolveTabFor(ctx context.Context, state *server.DaemonState, backend types
 	if err != nil {
 		return orchd.BackendGroup{}, err
 	}
-	plexer := resolved.Entity.Backend
-	if resolved.View != nil && resolved.View.Environment.Plexer != nil {
-		plexer = resolved.View.Environment.Plexer
+	plexer := resolved.Entity.Backend.Pointer()
+	if resolved.View != nil && resolved.View.Environment.Plexer.Set {
+		plexer = resolved.View.Environment.Plexer.Pointer()
 	}
 	if plexer != nil && *plexer != string(backend.ID()) {
 		return orchd.BackendGroup{}, fmt.Errorf("Target %q belongs to backend %s.", target, *plexer)
@@ -123,8 +123,8 @@ func ResolveTabFor(ctx context.Context, state *server.DaemonState, backend types
 			return orchd.BackendGroup{}, fmt.Errorf("invalid pane result")
 		}
 		var groupID string
-		if done.Group != nil {
-			groupID = *done.Group
+		if done.Group.Set {
+			groupID = done.Group.Value
 		}
 		for _, group := range groupsInHome {
 			if group.Id == groupID {
@@ -162,14 +162,14 @@ func assertGroupAgentsOwned(ctx context.Context, state *server.DaemonState, back
 		return err
 	}
 	for _, view := range views {
-		if view.EndedAt != nil || view.HeldBy == nil || view.Environment.Handle == nil {
+		if view.EndedAt.Set || view.HeldBy == nil || !view.Environment.Handle.Set {
 			continue
 		}
-		if _, exists := handles[*view.Environment.Handle]; !exists {
+		if _, exists := handles[view.Environment.Handle.Value]; !exists {
 			continue
 		}
 		holder := view.HeldBy.OrchId
-		owns := holder == selfID || (selfKind == orchd.CallerKindOperator && shared.SameSpace(view.Environment.Space, selfSpace))
+		owns := holder == selfID || (selfKind == orchd.CallerKindOperator && shared.SameSpace(view.Environment.Space.Pointer(), selfSpace))
 		if !owns {
 			return fmt.Errorf("Group %s holds agent %s owned by %s. Use --steal to override.", group, view.Id, holder)
 		}
@@ -192,7 +192,7 @@ func listTabs(ctx context.Context, state *server.DaemonState, backend types.Back
 	if coordinate.Set {
 		filtered := make([]orchd.BackendGroup, 0, len(groupsInHome))
 		for _, group := range groupsInHome {
-			if group.Workspace != nil && *group.Workspace == coordinate.Value {
+			if group.Workspace.Set && group.Workspace.Value == coordinate.Value {
 				filtered = append(filtered, group)
 			}
 		}
@@ -217,10 +217,10 @@ func newTab(ctx context.Context, state *server.DaemonState, backend types.Backen
 		if err != nil {
 			return tabResult{}, err
 		}
-		if listed.Home == nil {
+		if !listed.Home.Set {
 			return orchd.NewTabResultAnswer(orchd.TabResultAnswer{Kind: orchd.TabResultAnswerKindAnswer, Reason: orchd.TabResultAnswerReasonNoEnvironmentRole, Text: listed.Name + " has no home in this environment; tab new does not apply."})
 		}
-		coordinate = orchd.OfPointer(listed.Home)
+		coordinate = listed.Home
 	}
 	created, err := home.Create(ctx, types.CreateGroupRequest{Workspace: coordinate, Cwd: action.Cwd, Label: action.Label})
 	if err != nil {
@@ -314,7 +314,7 @@ func changeTab(ctx context.Context, state *server.DaemonState, backend types.Bac
 	if err != nil {
 		return tabResult{}, err
 	}
-	if err := assertGroupAgentsOwned(ctx, state, backend, credential, group.Id, params.Steal != nil && *params.Steal); err != nil {
+	if err := assertGroupAgentsOwned(ctx, state, backend, credential, group.Id, params.Steal.Set && params.Steal.Value); err != nil {
 		return tabResult{}, err
 	}
 	if err := change(group); err != nil {
@@ -322,7 +322,7 @@ func changeTab(ctx context.Context, state *server.DaemonState, backend types.Bac
 	}
 	done := orchd.TabResultDone{Kind: orchd.TabResultDoneKindDone}
 	done.Tab.Id = group.Id
-	done.Tab.Label = group.Label.Pointer()
+	done.Tab.Label = group.Label
 	return orchd.NewTabResultDone(done)
 }
 

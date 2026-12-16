@@ -31,14 +31,14 @@ func ambiguous(target string, entities []orchd.Entity) error {
 	candidates := make([]types.AmbiguousCandidate, 0, len(entities))
 	for _, entity := range entities {
 		parts := make([]string, 0, 2)
-		if entity.TabLabel != nil && *entity.TabLabel != "" {
-			parts = append(parts, *entity.TabLabel)
+		if entity.TabLabel.Set && entity.TabLabel.Value != "" {
+			parts = append(parts, entity.TabLabel.Value)
 		}
-		if entity.Agent != nil && *entity.Agent != "" {
-			parts = append(parts, *entity.Agent)
+		if entity.Agent.Set && entity.Agent.Value != "" {
+			parts = append(parts, entity.Agent.Value)
 		}
 		detail := strings.Join(parts, " ")
-		candidates = append(candidates, types.AmbiguousCandidate{Key: entity.Key, Name: orchd.OfPointer(entity.Name), Detail: orchd.NonEmpty(detail)})
+		candidates = append(candidates, types.AmbiguousCandidate{Key: entity.Key, Name: entity.Name, Detail: orchd.NonEmpty(detail)})
 	}
 	return refusal.AmbiguousTargetRefusal(target, candidates)
 }
@@ -83,7 +83,7 @@ func nameHolders(entities []orchd.Entity, localTarget string) []orchd.Entity {
 	named := make([]orchd.Entity, 0)
 	running := make([]orchd.Entity, 0)
 	for _, entity := range entities {
-		if entity.Name == nil || *entity.Name != localTarget {
+		if !entity.Name.Set || entity.Name.Value != localTarget {
 			continue
 		}
 		named = append(named, entity)
@@ -100,7 +100,7 @@ func nameHolders(entities []orchd.Entity, localTarget string) []orchd.Entity {
 func matchInPool(entities []orchd.Entity, target string) (*orchd.Entity, error) {
 	addressed := make([]orchd.Entity, 0)
 	for _, entity := range entities {
-		if entity.Key == target || (entity.PaneId != nil && *entity.PaneId == target) {
+		if entity.Key == target || (entity.PaneId.Set && entity.PaneId.Value == target) {
 			addressed = append(addressed, entity)
 		}
 	}
@@ -115,7 +115,7 @@ func matchInPool(entities []orchd.Entity, target string) (*orchd.Entity, error) 
 	suffix := make([]orchd.Entity, 0)
 	for _, entity := range entities {
 		matched := false
-		for _, id := range []string{entity.Key, pointerString(entity.PaneId)} {
+		for _, id := range []string{entity.Key, pointerString(entity.PaneId.Pointer())} {
 			if id == "" {
 				continue
 			}
@@ -142,7 +142,7 @@ func matchInPool(entities []orchd.Entity, target string) (*orchd.Entity, error) 
 
 	byAgent := make([]orchd.Entity, 0)
 	for _, entity := range entities {
-		if entity.Agent != nil && *entity.Agent == target {
+		if entity.Agent.Set && entity.Agent.Value == target {
 			byAgent = append(byAgent, entity)
 		}
 	}

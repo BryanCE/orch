@@ -150,11 +150,11 @@ func recordedSessionID(ctx context.Context, state *server.DaemonState, agentID t
 	if status == nil {
 		return nil, nil
 	}
-	return status.SessionId, nil
+	return status.SessionId.Pointer(), nil
 }
 
 func prepareFormRestart(ctx context.Context, state *server.DaemonState, agent types.HereAgent, view orchd.AgentView, adapter types.AgentAdapter, form types.FormId) (types.BackendSpawnOpts, error) {
-	relaunch, err := launch.PrepareRelaunch(ctx, state, view, adapter, orchd.OfPointer(view.Tuning.Model))
+	relaunch, err := launch.PrepareRelaunch(ctx, state, view, adapter, view.Tuning.Model)
 	if err != nil {
 		return types.BackendSpawnOpts{}, err
 	}
@@ -168,10 +168,10 @@ func RestartPipes(ctx context.Context, state *server.DaemonState, agent types.He
 	if err != nil {
 		return formRestart{}, err
 	}
-	if view.Form == nil {
+	if !view.Form.Set {
 		return formRestart{}, fmt.Errorf("%s records no form to restart in", view.Name)
 	}
-	opts, err := prepareFormRestart(ctx, state, agent, view, adapter, types.FormId(*view.Form))
+	opts, err := prepareFormRestart(ctx, state, agent, view, adapter, types.FormId(view.Form.Value))
 	if err != nil {
 		return formRestart{}, err
 	}
@@ -180,7 +180,7 @@ func RestartPipes(ctx context.Context, state *server.DaemonState, agent types.He
 		return formRestart{}, err
 	}
 	if sessionID != nil {
-		viewForm := types.FormId(*view.Form)
+		viewForm := types.FormId(view.Form.Value)
 		role, err := formRoleOf(adapter, viewForm)
 		if err != nil {
 			return formRestart{}, err
@@ -218,8 +218,8 @@ func planSwitch(ctx context.Context, state *server.DaemonState, view orchd.Agent
 		return switchPlan{}, fmt.Errorf("harness %s has no %s form", adapter.Id, form)
 	}
 	var backendID *string
-	if view.Environment.Plexer != nil {
-		backendID = view.Environment.Plexer
+	if view.Environment.Plexer.Set {
+		backendID = view.Environment.Plexer.Pointer()
 	}
 	var offers []types.StdioKind
 	if backendID != nil {
@@ -248,8 +248,8 @@ func planSwitch(ctx context.Context, state *server.DaemonState, view orchd.Agent
 	var held types.HeldSessionDriver
 	if target.Stdio == formStdioPipes {
 		held = target.Driver
-	} else if view.Form != nil {
-		held = server.SessionDriver(adapter, types.FormId(*view.Form))
+	} else if view.Form.Set {
+		held = server.SessionDriver(adapter, types.FormId(view.Form.Value))
 	}
 	if held == nil || !held.SharesSessions() {
 		return switchPlan{}, fmt.Errorf("cannot switch %s to %s: the %s binding does not share sessions with its TUI", view.Name, form, adapter.Id)

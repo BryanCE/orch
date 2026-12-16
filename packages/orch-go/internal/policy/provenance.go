@@ -11,7 +11,7 @@ type ProvenanceNode struct {
 func ProvenanceOf(views map[string]orchd.AgentView) map[string]ProvenanceNode {
 	lookup := make(map[string]ProvenanceNode, len(views))
 	for id, view := range views {
-		lookup[id] = ProvenanceNode{SpawnedBy: orchd.OfPointer(view.SpawnedBy)}
+		lookup[id] = ProvenanceNode{SpawnedBy: view.SpawnedBy}
 	}
 	return lookup
 }

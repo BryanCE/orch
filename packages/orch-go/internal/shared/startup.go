@@ -11,7 +11,7 @@ func StartupSignal(startup *orchd.StartupSignal) func(row orchd.StatusRow) bool 
 	}
 	switch *startup {
 	case orchd.Bridge:
-		return func(row orchd.StatusRow) bool { return row.BridgeAttached != nil && *row.BridgeAttached }
+		return func(row orchd.StatusRow) bool { return row.BridgeAttached.Set && row.BridgeAttached.Value }
 	case orchd.Start:
 		return func(row orchd.StatusRow) bool { return !row.StateFallback }
 	}

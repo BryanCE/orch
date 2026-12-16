@@ -53,11 +53,11 @@ func TestLoggedFieldsNameEveryRowFieldButTheTwoTheLineSays(t *testing.T) {
 	rows := []orchd.AgentStatusRow{
 		{AgentId: "a1", State: "working", UpdatedAt: 7},
 		{
-			AgentId: "a1", State: "done", UpdatedAt: 7, LastError: &text, ModelProvider: &text, ModelId: &text, Thinking: &text, Task: &text,
-			DispatchId: &text, LastText: &text, CurrentFile: &text, FilesTouched: &text, TokensIn: &number, TokensOut: &number,
-			CacheRead: &number, CacheWrite: &number, Cost: &number, ContextTokens: &number, ContextPercent: &number, Turns: &number,
-			SessionPath: &text, SessionId: &text, Project: &text, ExtensionHash: &text, StartedAt: &number, FinishedAt: &number,
-			BlockedMessage: &text,
+			AgentId: "a1", State: "done", UpdatedAt: 7, LastError: orchd.Some(text), ModelProvider: orchd.Some(text), ModelId: orchd.Some(text), Thinking: orchd.Some(text), Task: orchd.Some(text),
+			DispatchId: orchd.Some(text), LastText: orchd.Some(text), CurrentFile: orchd.Some(text), FilesTouched: orchd.Some(text), TokensIn: orchd.Some(number), TokensOut: orchd.Some(number),
+			CacheRead: orchd.Some(number), CacheWrite: orchd.Some(number), Cost: orchd.Some(number), ContextTokens: orchd.Some(number), ContextPercent: orchd.Some(number), Turns: orchd.Some(number),
+			SessionPath: orchd.Some(text), SessionId: orchd.Some(text), Project: orchd.Some(text), ExtensionHash: orchd.Some(text), StartedAt: orchd.Some(number), FinishedAt: orchd.Some(number),
+			BlockedMessage: orchd.Some(text),
 		},
 	}
 	for _, row := range rows {

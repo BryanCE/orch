@@ -59,7 +59,7 @@ func checkFixOf(fix *types.FixDescriptor) *orchd.CheckFix {
 	if fix == nil {
 		return nil
 	}
-	return &orchd.CheckFix{Description: fix.Description, Destructive: fix.Destructive.Pointer()}
+	return &orchd.CheckFix{Description: fix.Description, Destructive: fix.Destructive}
 }
 
 // checkIgnoredOf is the malformed records one check skipped, nil when it skipped none.
@@ -164,8 +164,8 @@ func notifyTest(ctx context.Context, state *server.DaemonState, params wire.Noti
 		Key:  "test:notify",
 		// A test event about no agent, sent from this machine.
 		Host:     identity,
-		Agent:    ptrOf("notify-test"),
-		Tab:      &tab,
+		Agent:    orchd.Some("notify-test"),
+		Tab:      orchd.Some(tab),
 		Model:    orchd.Some(model),
 		OldState: orchd.AgentStateWorking,
 		NewState: params.State,
@@ -222,8 +222,8 @@ func MachineHandlers(state *server.DaemonState, facts launch.HostFacts) machineH
 			return launch.SetupIntegrate(facts, ctx, state.Backends, os.Getenv, state.Services, state.Presence, params, state.PackageRoot())
 		},
 		NotifierProbe: func(ctx context.Context, params wire.NotifierProbeParams, _ types.RpcEventEmitter, request types.RpcRequestContext) (wire.NotifierProbeResult, error) {
-			if params.Host != nil {
-				answer, err := forwardTo(ctx, state, request, *params.Host, wire.NotifierProbeCall(wire.NotifierProbeParams{Host: nil}))
+			if params.Host.Set {
+				answer, err := forwardTo(ctx, state, request, params.Host.Value, wire.NotifierProbeCall(wire.NotifierProbeParams{}))
 				if err != nil {
 					return wire.NotifierProbeResult{}, err
 				}

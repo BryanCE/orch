@@ -10,8 +10,8 @@ import (
 
 // SessionProcessPid returns the process a driving session is.
 func SessionProcessPid(session *orchd.CallerSession) int {
-	if session != nil && session.Pid != nil {
-		return int(*session.Pid)
+	if session != nil && session.Pid.Set {
+		return int(session.Pid.Value)
 	}
 	return os.Getppid()
 }
@@ -20,5 +20,5 @@ func SessionProcessPid(session *orchd.CallerSession) int {
 func CallerCredential(getenv func(string) string) orchd.Caller {
 	session := session.CallerSession(getenv)
 	launchCredential, _ := launch.LaunchCredentialValue(getenv)
-	return orchd.Caller{Launch: launchCredential.Pointer(), Session: session, Pid: int64(SessionProcessPid(session))}
+	return orchd.Caller{Launch: launchCredential, Session: session, Pid: int64(SessionProcessPid(session))}
 }

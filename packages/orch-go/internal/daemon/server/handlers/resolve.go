@@ -39,10 +39,10 @@ func ResolveTargetEntity(ctx context.Context, state *server.DaemonState, params 
 		return wire.ResolveTargetResult{}, err
 	}
 	opts := entities.ResolveOptions{}
-	if params.All != nil && *params.All {
+	if params.All.Set && params.All.Value {
 		opts.All = true
 	}
-	if params.CrossSpace != nil && *params.CrossSpace {
+	if params.CrossSpace.Set && params.CrossSpace.Value {
 		opts.CrossSpace = true
 	}
 	entity, err := entities.ResolveTargetFor(ctx, db, state.Presence, settings, state.Census, params.Caller, params.Target, &opts)
@@ -57,7 +57,7 @@ func ResolveTargetEntity(ctx context.Context, state *server.DaemonState, params 
 	if err != nil {
 		return wire.ResolveTargetResult{}, err
 	}
-	return wire.ResolveTargetResult{Entity: entity, View: view, Holder: holder, CallerOwns: owns}, nil
+	return wire.ResolveTargetResult{Entity: entity, View: view, Holder: orchd.OfPointer(holder), CallerOwns: owns}, nil
 }
 
 // lifecyclePlace is where a resolved agent runs, as the caller is told it: the pane coordinates of
@@ -101,7 +101,7 @@ func lifecyclePlace(ctx context.Context, db *store.Store, resolution entities.Li
 
 // hereLifecyclePlace is the pane coordinates of an agent on this machine.
 func hereLifecyclePlace(resolution entities.LifecycleResolution) (orchd.LifecyclePlace, error) {
-	return orchd.NewLifecyclePlaceHere(orchd.LifecyclePlaceHere{Kind: "here", Plexer: resolution.BackendID.Pointer(), Handle: resolution.Handle})
+	return orchd.NewLifecyclePlaceHere(orchd.LifecyclePlaceHere{Kind: "here", Plexer: resolution.BackendID, Handle: resolution.Handle})
 }
 
 // hostLifecyclePlace is the name of the linked host that runs an agent.
@@ -128,5 +128,5 @@ func ResolveLifecycleEntity(ctx context.Context, state *server.DaemonState, para
 	if err != nil {
 		return wire.ResolveLifecycleResult{}, err
 	}
-	return wire.ResolveLifecycleResult{Entity: resolution.Entity, Key: resolution.Key, View: resolution.View, Place: place, Holder: holder, CallerOwns: owns}, nil
+	return wire.ResolveLifecycleResult{Entity: resolution.Entity, Key: resolution.Key, View: resolution.View, Place: place, Holder: orchd.OfPointer(holder), CallerOwns: owns}, nil
 }

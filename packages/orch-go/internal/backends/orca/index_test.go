@@ -251,7 +251,7 @@ func TestGroupHome(t *testing.T) {
 	backend := newBackend(f, nil)
 	ctx := context.Background()
 	groups, err := (*backend.GroupHome()).List(ctx)
-	if err != nil || len(groups) != 1 || groups[0].Id != "t1" || *groups[0].PlacementCount != 2 || groups[0].Focused {
+	if err != nil || len(groups) != 1 || groups[0].Id != "t1" || groups[0].PlacementCount.Value != 2 || groups[0].Focused {
 		t.Fatalf("groups = %#v, err = %v", groups, err)
 	}
 	label := "lead"

@@ -134,10 +134,10 @@ func listPanes(ctx context.Context, services types.Services, flags cli.ParsedFla
 		return err
 	}
 	entities := fleet.Entities
-	if !all && self.Space != nil {
+	if !all && self.Space.Set {
 		kept := entities[:0:0]
 		for _, entity := range entities {
-			if shared.SameSpace(entity.Space, self.Space) {
+			if shared.SameSpace(entity.Space.Pointer(), self.Space.Pointer()) {
 				kept = append(kept, entity)
 			}
 		}
@@ -151,32 +151,32 @@ func listPanes(ctx context.Context, services types.Services, flags cli.ParsedFla
 	if jsonOut {
 		rows := make(orchd.PaneListOutput, len(entities))
 		for i, e := range entities {
-			state := e.BackendStatus
+			state := e.BackendStatus.Pointer()
 			if state == nil {
 				state = presenceState(e)
 			}
-			rows[i] = orchd.PaneListRow{Key: e.Key, PaneId: e.PaneId, Name: e.Name, Tab: e.TabLabel, Agent: e.Agent, Focused: e.Focused, State: state, BackendStatus: e.BackendStatus, SessionPath: e.SessionPath, PresenceOnly: e.PresenceOnly, Space: e.Space, SpaceName: shared.SpaceName(orchd.OfPointer(e.Space), spaces).Pointer()}
+			rows[i] = orchd.PaneListRow{Key: e.Key, PaneId: e.PaneId, Name: e.Name, Tab: e.TabLabel, Agent: e.Agent, Focused: e.Focused, State: orchd.OfPointer(state), BackendStatus: e.BackendStatus, SessionPath: e.SessionPath, PresenceOnly: e.PresenceOnly, Space: e.Space, SpaceName: shared.SpaceName(e.Space, spaces)}
 		}
 		commands.Print(orchjson.Text(rows, true) + "\n")
 		return nil
 	}
 	homes := map[string]bool{}
 	for _, e := range entities {
-		homes[paneText(e.Space, "-")] = true
+		homes[paneText(e.Space.Pointer(), "-")] = true
 	}
 	showSpace := all && len(homes) > 1
 	for _, e := range entities {
-		name := paneText(e.Name, "-")
+		name := paneText(e.Name.Pointer(), "-")
 		if showSpace {
-			name = status.DisplaySpace(orchd.OfPointer(e.Space), spaces) + " / " + name
+			name = status.DisplaySpace(e.Space, spaces) + " / " + name
 		}
 		parts := []string{
-			paneText(e.PaneId, e.Key),
+			paneText(e.PaneId.Pointer(), e.Key),
 			name,
-			paneText(e.TabLabel, "-"),
-			paneText(e.Agent, "-"),
-			paneText(e.BackendStatus, paneText(presenceState(e), "-")),
-			paneText(e.SessionPath, "-"),
+			paneText(e.TabLabel.Pointer(), "-"),
+			paneText(e.Agent.Pointer(), "-"),
+			paneText(e.BackendStatus.Pointer(), paneText(presenceState(e), "-")),
+			paneText(e.SessionPath.Pointer(), "-"),
 		}
 		commands.Print(strings.Join(parts, "\t") + "\n")
 	}
@@ -205,7 +205,7 @@ func actOnPane(ctx context.Context, services types.Services, self commands.Calle
 	if err != nil {
 		return nil, err
 	}
-	if err := commands.RefuseForeignHolder(self, options.target, resolved.Holder, resolved.CallerOwns, options.steal); err != nil {
+	if err := commands.RefuseForeignHolder(self, options.target, resolved.Holder.Pointer(), resolved.CallerOwns, options.steal); err != nil {
 		return nil, err
 	}
 	reply, err := commands.WriteRpc(ctx, client, wire.AgentPaneCall(wire.AgentPaneParams{Target: resolved.Key, Action: action}), types.WriteGovernance{Steal: options.steal}, nil)
@@ -328,7 +328,7 @@ func CmdPeek(ctx context.Context, services types.Services, args []string) error 
 	}
 	screen := lookup.Text
 	if options.json {
-		commands.Print(orchjson.Text(orchd.PeekOutput{Target: options.target, Host: read.Host.Pointer(), Pane: lookup.Handle, Screen: screen, Lines: n}, false) + "\n")
+		commands.Print(orchjson.Text(orchd.PeekOutput{Target: options.target, Host: read.Host, Pane: lookup.Handle, Screen: screen, Lines: n}, false) + "\n")
 		return nil
 	}
 	commands.Print(commands.HostLine(read.Host))
@@ -373,7 +373,7 @@ func tabViewOf(result wire.TabResult) (tabView, error) {
 		}
 		view := tabView{Kind: string(kind)}
 		view.Tab.Id = done.Tab.Id
-		view.Tab.Label = orchd.OfPointer(done.Tab.Label)
+		view.Tab.Label = done.Tab.Label
 		return view, nil
 	default:
 		return tabView{}, fmt.Errorf("tab result kind %q is not answer, list, created or done", kind)
@@ -429,7 +429,7 @@ func listTabs(ctx context.Context, services types.Services, flags cli.ParsedFlag
 		// The plexer coordinate each tab sits in: a space's home, in orch's words.
 		homes := map[string]bool{}
 		for _, t := range tabs {
-			homes[paneText(t.Workspace, "-")] = true
+			homes[paneText(t.Workspace.Pointer(), "-")] = true
 		}
 		showHome := all && len(homes) > 1
 		headers := []string{"TAB", "LABEL", "NUM", "PANES", "STATUS"}
@@ -444,9 +444,9 @@ func listTabs(ctx context.Context, services types.Services, flags cli.ParsedFlag
 			if t.Focused {
 				id += "*"
 			}
-			row := []string{id, t.Label.Else("-").Value, numberText(t.Number), numberText(t.PlacementCount), paneText(t.Status, "-")}
+			row := []string{id, t.Label.Else("-").Value, numberText(t.Number.Pointer()), numberText(t.PlacementCount.Pointer()), paneText(t.Status.Pointer(), "-")}
 			if showHome {
-				row = append(row, paneText(t.Workspace, "-"))
+				row = append(row, paneText(t.Workspace.Pointer(), "-"))
 			}
 			rows[i] = row
 		}
@@ -662,7 +662,7 @@ func CmdMove(ctx context.Context, services types.Services, args []string) error 
 	if tab == "" && !newTab {
 		return usageError(invocation)
 	}
-	action, err := orchd.NewPaneActionMove(orchd.PaneActionMove{Kind: orchd.Move, Tab: orchd.Maybe(tab, !newTab), Split: split, Label: label})
+	action, err := orchd.NewPaneActionMove(orchd.PaneActionMove{Kind: orchd.Move, Tab: orchd.Maybe(tab, !newTab), Split: orchd.OfPointer(split), Label: label})
 	if err != nil {
 		return err
 	}
@@ -684,8 +684,8 @@ func CmdMove(ctx context.Context, services types.Services, args []string) error 
 		commands.Print(fmt.Sprintf("Moved %sto a new group.\n", acted.name))
 	} else {
 		groupID := "<nil>"
-		if acted.done.Group != nil {
-			groupID = *acted.done.Group
+		if acted.done.Group.Set {
+			groupID = acted.done.Group.Value
 		}
 		commands.Print(fmt.Sprintf("Moved %sto group %s.\n", acted.name, groupID))
 	}

@@ -21,15 +21,15 @@ func TestCataloguesRefuseAChainedHost(t *testing.T) {
 	peer := orchd.HostId("peer-a")
 	host := "far"
 	request := types.RpcRequestContext{Peer: orchd.Some(peer)}
-	_, err := HarnessCatalogues(ctx, state, wire.HarnessCataloguesParams{Host: &host}, request)
+	_, err := HarnessCatalogues(ctx, state, wire.HarnessCataloguesParams{Host: orchd.Some(host)}, request)
 	expectError(t, err, "a linked host's orchd cannot ask this one to reach far")
-	_, err = RefreshCatalogues(ctx, state, wire.CatalogueRefreshParams{Host: &host}, request)
+	_, err = RefreshCatalogues(ctx, state, wire.CatalogueRefreshParams{Host: orchd.Some(host)}, request)
 	expectError(t, err, "a linked host's orchd cannot ask this one to reach far")
 }
 
 func TestCataloguesAskAnUnconfiguredHost(t *testing.T) {
 	ctx, state := hostTestState(t)
 	host := "ghost"
-	_, err := HarnessCatalogues(ctx, state, wire.HarnessCataloguesParams{Host: &host}, types.RpcRequestContext{})
+	_, err := HarnessCatalogues(ctx, state, wire.HarnessCataloguesParams{Host: orchd.Some(host)}, types.RpcRequestContext{})
 	expectError(t, err, "no host named ghost in settings.hosts")
 }

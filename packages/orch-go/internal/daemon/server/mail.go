@@ -34,7 +34,7 @@ func LeadOf(ctx context.Context, db *store.Store, id string) (*string, error) {
 		return nil, err
 	}
 	if view != nil {
-		return view.SpawnedBy, nil
+		return view.SpawnedBy.Pointer(), nil
 	}
 	return nil, nil
 }

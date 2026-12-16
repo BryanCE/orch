@@ -22,8 +22,8 @@ import (
 func TestClosingByCarriesWhoGovernsAndTheAgent(t *testing.T) {
 	actor, steal := "agent-1", true
 	caller := orchd.Caller{}
-	got := closingBy(orchd.Governance{Caller: &caller, Actor: actor, Steal: &steal}, "k")
-	want := wire.AgentClosedParams{Caller: &caller, Actor: actor, Steal: &steal, Key: "k"}
+	got := closingBy(orchd.Governance{Caller: &caller, Actor: actor, Steal: orchd.Some(steal)}, "k")
+	want := wire.AgentClosedParams{Caller: &caller, Actor: actor, Steal: orchd.Some(steal), Key: "k"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("closingBy = %+v, want %+v", got, want)
 	}
@@ -69,7 +69,7 @@ func TestMemberAgentIsTheMemberReadOnlyInItsOwnDirectory(t *testing.T) {
 	member := orchd.TileAgent{Name: "opus", Harness: "claude", Model: "anthropic/opus", Thinking: "high"}
 	got := memberAgent(member, "/councils/review")
 	out := filepath.Join("/councils/review", "opus")
-	want := orchd.SpawnAgent{Name: "opus", Harness: "claude", Model: "anthropic/opus", Thinking: "high", ReadOnly: &orchd.ReadOnlySpawn{Out: &out}}
+	want := orchd.SpawnAgent{Name: "opus", Harness: "claude", Model: "anthropic/opus", Thinking: "high", ReadOnly: &orchd.ReadOnlySpawn{Out: orchd.Some(out)}}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("memberAgent = %+v, want %+v", got, want)
 	}

@@ -42,7 +42,7 @@ func rootCount(rows []statusRow, kind string, callerId orchd.Optional[string]) R
 	live := 0
 	yours := false
 	for _, row := range rows {
-		if row.Kind == nil || string(*row.Kind) != kind || !row.Alive {
+		if !row.Kind.Set || string(row.Kind.Value) != kind || !row.Alive {
 			continue
 		}
 		live++
@@ -76,10 +76,10 @@ func RowCounts(rows []statusRow, callerId orchd.Optional[string]) rowCountsResul
 		}
 		// Another orch's agents: spawned agents someone else holds. A terminal or a harness session
 		// is a root, nobody's agent, so it is never counted as another orch's.
-		if row.Kind != nil && string(*row.Kind) == "agent" && row.Managed && row.Alive && !row.Owned {
+		if row.Kind.Set && string(row.Kind.Value) == "agent" && row.Managed && row.Alive && !row.Owned {
 			counts.OtherLive++
 		}
-		if row.Backend != nil {
+		if row.Backend.Set {
 			counts.BackendAnswered = true
 		}
 	}
@@ -106,7 +106,7 @@ func readFleet(ctx context.Context, settings *types.OrchSettings, services types
 	if settings == nil {
 		return snapshot(FleetStatus{Names: emptyFleetNames, Rows: []statusRow{}}, caller), nil
 	}
-	fleet, err := commands.ReadRpc(ctx, services, wire.StatusCall(wire.StatusParams{Caller: caller.Pointer()}), nil)
+	fleet, err := commands.ReadRpc(ctx, services, wire.StatusCall(wire.StatusParams{Caller: caller}), nil)
 	if err != nil {
 		return fleetSnapshot{}, err
 	}

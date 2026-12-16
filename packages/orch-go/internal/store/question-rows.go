@@ -115,7 +115,7 @@ func (s *Store) PendingQuestions(ctx context.Context) ([]PendingQuestionRow, err
 	}
 	rows, err := queryRows(ctx, s.db, stmt("SELECT "+questionsColumnsQualified+", o.question_id, o.position, o.option_id, o.label, o.kind FROM questions q LEFT JOIN question_options o ON o.question_id = q.id WHERE q.answered_at IS NULL ORDER BY q.asked_at ASC, q.id ASC, o.position ASC"), func(scan scanRow) (pendingRow, error) {
 		var row pendingRow
-		err := scan(&row.Question.ID, &row.Question.AgentID, &row.Question.Question, &row.Question.AskedAt, &row.Question.AnsweredAt, &row.Question.Answer, &row.QuestionID, &row.Position, &row.OptionID, &row.Label, &row.Kind)
+		err := scan(&row.Question.ID, &row.Question.AgentID, &row.Question.Question, &row.Question.AskedAt, column(&row.Question.AnsweredAt), column(&row.Question.Answer), &row.QuestionID, &row.Position, &row.OptionID, &row.Label, &row.Kind)
 		return row, err
 	})
 	if err != nil {
@@ -159,5 +159,5 @@ func (s *Store) QuestionOptionsOf(ctx context.Context, questionID string) ([]orc
 }
 
 func questionRow(row QuestionsRow) *QuestionRow {
-	return &QuestionRow{ID: row.ID, AgentID: row.AgentID, Question: row.Question, AskedAt: row.AskedAt, AnsweredAt: orchd.OfPointer(row.AnsweredAt), Answer: orchd.OfPointer(row.Answer)}
+	return &QuestionRow{ID: row.ID, AgentID: row.AgentID, Question: row.Question, AskedAt: row.AskedAt, AnsweredAt: row.AnsweredAt, Answer: row.Answer}
 }

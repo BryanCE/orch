@@ -52,14 +52,14 @@ func readCatalogues(ctx context.Context, services types.DaemonClient, targets []
 		return nil, err
 	}
 	commandMs := settings.Timeouts.AdapterCommandMS
-	answer, err := commands.ReadRpc(ctx, services, wire.HarnessCataloguesCall(wire.HarnessCataloguesParams{Harnesses: targets, Host: nil}), &commandMs)
+	answer, err := commands.ReadRpc(ctx, services, wire.HarnessCataloguesCall(wire.HarnessCataloguesParams{Harnesses: targets}), &commandMs)
 	if err != nil {
 		return nil, err
 	}
 	byID := make(map[types.AdapterId][]types.HarnessModel)
 	for _, catalogue := range answer.Catalogues {
-		if catalogue.Error != nil {
-			commands.Print(fmt.Sprintf("  %v: could not list models - %s\n", catalogue.Id, *catalogue.Error))
+		if catalogue.Error.Set {
+			commands.Print(fmt.Sprintf("  %v: could not list models - %s\n", catalogue.Id, catalogue.Error.Value))
 		}
 		byID[types.AdapterId(catalogue.Id)] = catalogue.Models
 	}

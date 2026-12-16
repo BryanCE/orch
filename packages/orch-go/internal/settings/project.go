@@ -115,7 +115,7 @@ func MergeProjectSettings(file string, global types.OrchSettings, project projec
 	for _, backend := range global.Enabled.Backends {
 		enabled.Backends = append(enabled.Backends, string(backend))
 	}
-	composition := types.SettingsFile{Runtime: &runtime, Enabled: enabled, Defaults: project.Defaults}
+	composition := types.SettingsFile{Runtime: orchd.Some(runtime), Enabled: enabled, Defaults: project.Defaults}
 	base, err := writeJSONValue(global)
 	if err != nil {
 		return types.OrchSettings{}, err

@@ -86,12 +86,12 @@ func newReplyRouter() *replyRouter {
 // deliver hands a reply to the call waiting for its id.
 func (r *replyRouter) deliver(line wire.Line) {
 	replyLine, ok := line.(wire.ReplyLine)
-	if !ok || replyLine.Id == nil {
+	if !ok || !replyLine.Id.Set {
 		return
 	}
 	r.mu.Lock()
-	ch, found := r.waiting[*replyLine.Id]
-	delete(r.waiting, *replyLine.Id)
+	ch, found := r.waiting[replyLine.Id.Value]
+	delete(r.waiting, replyLine.Id.Value)
 	r.mu.Unlock()
 	if found {
 		ch <- orchd.ServerLineReply(replyLine)
@@ -241,7 +241,7 @@ func TestLinkFiftyConcurrentCalls(t *testing.T) {
 				failures <- fmt.Errorf("call %d: %w", id, err)
 				return
 			}
-			if reply.Id == nil || *reply.Id != id {
+			if !reply.Id.Set || reply.Id.Value != id {
 				failures <- fmt.Errorf("call %d got the reply to another call", id)
 			}
 		}(int64(i))

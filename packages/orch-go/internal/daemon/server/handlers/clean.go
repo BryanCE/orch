@@ -59,8 +59,8 @@ func CleanStore(ctx context.Context, directory types.OrchDir, db *store.Store, p
 		return orchd.CleanResult{}, err
 	}
 	var cleaned *orchd.WorktreesCleaned
-	if params.WorktreesIn != nil {
-		value, err := cleanWorktrees(ctx, db, book, config, *params.WorktreesIn, params.All, logger, runner)
+	if params.WorktreesIn.Set {
+		value, err := cleanWorktrees(ctx, db, book, config, params.WorktreesIn.Value, params.All, logger, runner)
 		if err != nil {
 			return orchd.CleanResult{}, err
 		}
@@ -151,7 +151,7 @@ func cleanOneWorktree(path, root, baseBranch string, all bool, provider types.Wo
 			reason = &held
 			if !all {
 				outcome = orchd.WorktreeCleanedOutcomeKept
-				return orchd.WorktreeCleaned{Path: path, Branch: branch, Outcome: outcome, Reason: reason}
+				return orchd.WorktreeCleaned{Path: path, Branch: orchd.OfPointer(branch), Outcome: outcome, Reason: orchd.OfPointer(reason)}
 			}
 			outcome = orchd.WorktreeCleanedOutcomeDiscarded
 		}
@@ -162,7 +162,7 @@ func cleanOneWorktree(path, root, baseBranch string, all bool, provider types.Wo
 	if err != nil {
 		message := err.Error()
 		logger.Error("clean.worktree-failed", orchlog.Text("path", path), orchlog.Text("error", message))
-		return orchd.WorktreeCleaned{Path: path, Branch: branch, Outcome: orchd.WorktreeCleanedOutcomeFailed, Reason: &message}
+		return orchd.WorktreeCleaned{Path: path, Branch: orchd.OfPointer(branch), Outcome: orchd.WorktreeCleanedOutcomeFailed, Reason: orchd.Some(message)}
 	}
-	return orchd.WorktreeCleaned{Path: path, Branch: branch, Outcome: outcome, Reason: reason}
+	return orchd.WorktreeCleaned{Path: path, Branch: orchd.OfPointer(branch), Outcome: outcome, Reason: orchd.OfPointer(reason)}
 }

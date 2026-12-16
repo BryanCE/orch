@@ -85,7 +85,7 @@ func ReapTask(ctx context.Context, s *store.Store, id string, _ ...string) (bool
 }
 
 func agentMayClaim(task orchd.Task, agentID types.AgentId) bool {
-	return (task.ScopeAgentId != nil && *task.ScopeAgentId == string(agentID)) || task.ScopePackId != nil || task.ScopeSpaceId != nil
+	return (task.ScopeAgentId.Set && task.ScopeAgentId.Value == string(agentID)) || task.ScopePackId.Set || task.ScopeSpaceId.Set
 }
 
 func fitsAgent(ctx context.Context, s *store.Store, task orchd.Task, agentID types.AgentId) (bool, error) {
@@ -169,13 +169,13 @@ func scopeIncludesAgent(ctx context.Context, s *store.Store, task orchd.Task, ag
 	if agent == nil || agent.Ending != nil {
 		return false, nil
 	}
-	if task.ScopeAgentId != nil {
-		return *task.ScopeAgentId == string(agentID), nil
+	if task.ScopeAgentId.Set {
+		return task.ScopeAgentId.Value == string(agentID), nil
 	}
-	if task.ScopePackId != nil {
-		return *task.ScopePackId == agent.RootAgentID, nil
+	if task.ScopePackId.Set {
+		return task.ScopePackId.Value == agent.RootAgentID, nil
 	}
-	if task.ScopeSpaceId != nil {
+	if task.ScopeSpaceId.Set {
 		return inOpenScope(ctx, s, agentID, task.Id)
 	}
 	return false, nil
@@ -242,7 +242,7 @@ func NextQueuedTask(ctx context.Context, s *store.Store, now time.Time, agentID 
 }
 
 func openAttempt(task orchd.Task) (orchd.TaskAttempt, error) {
-	if len(task.Attempts) == 0 || task.Attempts[len(task.Attempts)-1].Until != nil {
+	if len(task.Attempts) == 0 || task.Attempts[len(task.Attempts)-1].Until.Set {
 		return orchd.TaskAttempt{}, fmt.Errorf("Task %s has no open attempt", task.Id)
 	}
 	return task.Attempts[len(task.Attempts)-1], nil

@@ -95,13 +95,13 @@ func checkUnscopedTasks(ctx context.Context, db *store.Store, now time.Time) typ
 	unscoped := make([]orchd.Task, 0)
 	for _, task := range tasks {
 		scopeCount := 0
-		if task.ScopeAgentId != nil {
+		if task.ScopeAgentId.Set {
 			scopeCount++
 		}
-		if task.ScopePackId != nil {
+		if task.ScopePackId.Set {
 			scopeCount++
 		}
-		if task.ScopeSpaceId != nil {
+		if task.ScopeSpaceId.Set {
 			scopeCount++
 		}
 		if scopeCount != 1 {
@@ -155,8 +155,8 @@ func checkDeadAgents(ctx context.Context, db *store.Store, book *presence.Book, 
 			name = view.Name
 			project = filepath.Base(view.Environment.Cwd)
 		}
-		if entry.Status != nil && entry.Status.Project != nil {
-			project = *entry.Status.Project
+		if entry.Status != nil && entry.Status.Project.Set {
+			project = entry.Status.Project.Value
 		}
 		seen := "unknown"
 		if entry.Status != nil {

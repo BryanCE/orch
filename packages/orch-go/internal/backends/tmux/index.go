@@ -525,7 +525,7 @@ func (r tmuxGroupHome) Create(ctx context.Context, request types.CreateGroupRequ
 	if len(parts) > 1 {
 		number = numberOf(parts[1])
 	}
-	group := orchd.BackendGroup{Id: windowID, Label: request.Label, Workspace: request.Workspace.Pointer(), Focused: false, Number: number.Pointer(), PlacementCount: orchd.Some(1.0).Pointer()}
+	group := orchd.BackendGroup{Id: windowID, Label: request.Label, Workspace: request.Workspace, Focused: false, Number: number, PlacementCount: orchd.Some(1.0)}
 	return types.CreatedGroup[tmuxHandle]{Group: group, RootHandle: tmuxHandle(paneID)}, nil
 }
 
@@ -648,10 +648,10 @@ func groupFromWindowPanes(windowID string, panes []tmuxPane) orchd.BackendGroup 
 	return orchd.BackendGroup{
 		Id:             windowID,
 		Label:          orchd.NonEmpty(first.WindowName),
-		Workspace:      orchd.NonEmpty(first.Session).Pointer(),
+		Workspace:      orchd.NonEmpty(first.Session),
 		Focused:        focused,
-		Number:         numberOf(first.WindowIndex).Pointer(),
-		PlacementCount: orchd.Some(float64(len(panes))).Pointer(),
+		Number:         numberOf(first.WindowIndex),
+		PlacementCount: orchd.Some(float64(len(panes))),
 	}
 }
 

@@ -33,7 +33,7 @@ func TestActivityPatch(t *testing.T) {
 	input, output := 12.0, 8.0
 	event := transitionEvent(t, orchd.NotifyEventTransition{
 		Type: orchd.Transition, NewState: orchd.TransitionStateWorking,
-		Task: "task", Tokens: &orchd.TokenTotals{Input: &input, Output: &output},
+		Task: "task", Tokens: &orchd.TokenTotals{Input: orchd.Some(input), Output: orchd.Some(output)},
 	})
 	patch, err := activityPatch(event)
 	if err != nil {
@@ -78,16 +78,16 @@ func TestEventFromRow(t *testing.T) {
 	spawnedBy := "agent-parent"
 	spawnedByName := "parent"
 	view := orchd.AgentView{
-		Id: "agent-child", Name: "child", SpawnedBy: &spawnedBy, SpawnedByName: &spawnedByName,
+		Id: "agent-child", Name: "child", SpawnedBy: orchd.Some(spawnedBy), SpawnedByName: orchd.Some(spawnedByName),
 		HeldBy: &struct {
 			OrchId string  `json:"orchId"`
 			Since  float64 `json:"since"`
 		}{OrchId: "orch-holder"},
 	}
 	view.Environment.Host = orchd.HostIdentity{Id: "host-1", Name: "remote", Os: orchd.HostOsLinux}
-	view.Environment.Space = &space
+	view.Environment.Space = orchd.Some(space)
 	model, task, text := "model-a", "do work", "last output"
-	row := &orchd.StatusRow{Model: model, Task: &task, LastText: &text, Cost: 1.25}
+	row := &orchd.StatusRow{Model: model, Task: orchd.Some(task), LastText: orchd.Some(text), Cost: 1.25}
 	event, err := eventFromRow(view, types.LinkedHost{ID: "host-1", Name: "remote"}, row, orchd.AgentStateIdle, orchd.AgentStateWorking, now)
 	if err != nil {
 		t.Fatal(err)
@@ -99,7 +99,7 @@ func TestEventFromRow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if transition.Key != view.Id || transition.Agent == nil || *transition.Agent != view.Name || transition.NewState != orchd.TransitionStateWorking || transition.OldState != orchd.AgentStateIdle {
+	if transition.Key != view.Id || !transition.Agent.Set || transition.Agent.Value != view.Name || transition.NewState != orchd.TransitionStateWorking || transition.OldState != orchd.AgentStateIdle {
 		t.Fatalf("transition identity/state = %#v", transition)
 	}
 	if transition.Ts != now.Format("2006-01-02T15:04:05.000Z") || !transition.Model.Set || transition.Model.Value != model || transition.Task != task || transition.LastText != text {

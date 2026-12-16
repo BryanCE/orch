@@ -42,8 +42,8 @@ func RenderQueueTasks(tasks []types.TaskRec) {
 			if attempt.AgentId != "" {
 				agent = attempt.AgentId
 			}
-			if attempt.Error != nil {
-				failure = *attempt.Error
+			if attempt.Error.Set {
+				failure = attempt.Error.Value
 			}
 		}
 		rows[i] = []string{task.Id, state, lane, strconv.Itoa(len(task.Attempts)), agent, task.Text, failure}
@@ -355,7 +355,7 @@ func queueIntake(ctx context.Context, services types.DaemonClient, invocation cl
 		} else {
 			for _, intake := range answer.Intakes {
 				state := "open"
-				if intake.Until != nil {
+				if intake.Until.Set {
 					state = "closed"
 				}
 				Print(intake.SpaceId + " " + state + "\n")

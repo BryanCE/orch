@@ -376,7 +376,7 @@ func readOnlyFor(flags SpawnFlags, out orchd.Optional[string]) (*orchd.ReadOnlyS
 		return nil, nil
 	}
 	if !out.Set {
-		return &orchd.ReadOnlySpawn{Out: nil}, nil
+		return &orchd.ReadOnlySpawn{}, nil
 	}
 	resolved := filepath.Clean(out.Value)
 	if !filepath.IsAbs(resolved) {
@@ -386,7 +386,7 @@ func readOnlyFor(flags SpawnFlags, out orchd.Optional[string]) (*orchd.ReadOnlyS
 		}
 		resolved = absolute
 	}
-	return &orchd.ReadOnlySpawn{Out: &resolved}, nil
+	return &orchd.ReadOnlySpawn{Out: orchd.Some(resolved)}, nil
 }
 
 type agentPlanInput struct {

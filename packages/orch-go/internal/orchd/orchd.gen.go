@@ -4228,7 +4228,7 @@ type AdmitModelRequest struct {
 	Model string `json:"model"`
 
 	// Agent The running agent the model is for, or null for a launch.
-	Agent *string `json:"agent"`
+	Agent Optional[string] `json:"agent"`
 }
 
 // AdmitModelResult The result of admit-model. Admit a model on a harness by orch policy and the catalogue, and give the spec it runs as.
@@ -4276,7 +4276,7 @@ type AdoptAgentBody struct {
 	Thinking ThinkingLevel `json:"thinking,omitempty"`
 
 	// Spawner Name of the agent that spawned this one, or null when none did.
-	Spawner *string `json:"spawner"`
+	Spawner Optional[string] `json:"spawner"`
 
 	// Owner Name of the agent that owns this one, when one is recorded.
 	Owner string `json:"owner,omitempty"`
@@ -4288,7 +4288,7 @@ type AdoptAgentBody struct {
 	ReadOnly *ReadOnlySpawn `json:"readOnly,omitempty"`
 
 	// Worker True when the agent is an orch worker reporting to a lead orch.
-	Worker *bool `json:"worker,omitempty"`
+	Worker Optional[bool] `json:"worker,omitzero"`
 
 	// Lane The lane the agent works in, when one is set.
 	Lane string `json:"lane,omitempty"`
@@ -4299,17 +4299,17 @@ type AdoptAgentBody struct {
 		AskedBy HostId `json:"askedBy"`
 
 		// Spawner Name of the agent on the asking host that requested the spawn, or null for none.
-		Spawner *string `json:"spawner"`
+		Spawner Optional[string] `json:"spawner"`
 	} `json:"origin,omitempty"`
 
 	// Now Epoch milliseconds the registration is stamped with, when the caller supplies one.
-	Now *float64 `json:"now,omitempty"`
+	Now Optional[float64] `json:"now,omitzero"`
 
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 }
 
 // AdoptAgentRequest defines model for AdoptAgentRequest.
@@ -4348,7 +4348,7 @@ type AdoptAgentRequest struct {
 	Thinking ThinkingLevel `json:"thinking,omitempty"`
 
 	// Spawner Name of the agent that spawned this one, or null when none did.
-	Spawner *string `json:"spawner"`
+	Spawner Optional[string] `json:"spawner"`
 
 	// Owner Name of the agent that owns this one, when one is recorded.
 	Owner string `json:"owner,omitempty"`
@@ -4360,7 +4360,7 @@ type AdoptAgentRequest struct {
 	ReadOnly *ReadOnlySpawn `json:"readOnly,omitempty"`
 
 	// Worker True when the agent is an orch worker reporting to a lead orch.
-	Worker *bool `json:"worker,omitempty"`
+	Worker Optional[bool] `json:"worker,omitzero"`
 
 	// Lane The lane the agent works in, when one is set.
 	Lane string `json:"lane,omitempty"`
@@ -4371,11 +4371,11 @@ type AdoptAgentRequest struct {
 		AskedBy HostId `json:"askedBy"`
 
 		// Spawner Name of the agent on the asking host that requested the spawn, or null for none.
-		Spawner *string `json:"spawner"`
+		Spawner Optional[string] `json:"spawner"`
 	} `json:"origin,omitempty"`
 
 	// Now Epoch milliseconds the registration is stamped with, when the caller supplies one.
-	Now *float64 `json:"now,omitempty"`
+	Now Optional[float64] `json:"now,omitzero"`
 
 	// Caller What a calling process says about itself: the id it was launched with, the harness session it sits in, and its process id.
 	Caller *Caller `json:"caller,omitempty"`
@@ -4387,28 +4387,28 @@ type AdoptAgentRequest struct {
 	ActorSpace string `json:"actorSpace,omitempty"`
 
 	// ActorIsOperator Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+	ActorIsOperator Optional[bool] `json:"actorIsOperator,omitzero"`
 
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 }
 
 // AdoptBody The request body of adopt. Record agents found in panes, named or all, as the caller's leases.
 type AdoptBody struct {
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// Targets The agents to adopt, by target, when some are named.
 	Targets []string `json:"targets,omitempty"`
 
 	// All Whether to adopt every agent found on this machine, rather than the named targets.
-	All *bool `json:"all,omitempty"`
+	All Optional[bool] `json:"all,omitzero"`
 }
 
 // AdoptListOutput The orphan agents available to adopt.
@@ -4435,19 +4435,19 @@ type AdoptRequest struct {
 	ActorSpace string `json:"actorSpace,omitempty"`
 
 	// ActorIsOperator Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+	ActorIsOperator Optional[bool] `json:"actorIsOperator,omitzero"`
 
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// Targets The agents to adopt, by target, when some are named.
 	Targets []string `json:"targets,omitempty"`
 
 	// All Whether to adopt every agent found on this machine, rather than the named targets.
-	All *bool `json:"all,omitempty"`
+	All Optional[bool] `json:"all,omitzero"`
 }
 
 // AdoptResult The result of adopt. Record agents found in panes, named or all, as the caller's leases.
@@ -4480,13 +4480,13 @@ type AgentClosedRequest struct {
 	ActorSpace string `json:"actorSpace,omitempty"`
 
 	// ActorIsOperator Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+	ActorIsOperator Optional[bool] `json:"actorIsOperator,omitzero"`
 
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// Key The key of the agent that closed.
 	Key string `json:"key"`
@@ -4501,25 +4501,25 @@ type AgentClosedResult struct {
 // AgentEnvironment Where an agent runs: its plexer, place, space, worktree, branch, host and working directory.
 type AgentEnvironment struct {
 	// Plexer The plexer that hosts the agent's place, or null when the agent has no place.
-	Plexer *string `json:"plexer"`
+	Plexer Optional[string] `json:"plexer"`
 
 	// Handle The plexer's handle for the agent's place, or null when none.
-	Handle *string `json:"handle"`
+	Handle Optional[string] `json:"handle"`
 
 	// Space The space the agent runs in, or null when none.
-	Space *string `json:"space"`
+	Space Optional[string] `json:"space"`
 
 	// Worktree The worktree directory the agent runs in, or null when none.
-	Worktree *string `json:"worktree"`
+	Worktree Optional[string] `json:"worktree"`
 
 	// Branch The git branch checked out in the agent's worktree, or null when none.
-	Branch *string `json:"branch"`
+	Branch Optional[string] `json:"branch"`
 
 	// WorktreeBase The base the agent's worktree was created from, or null when none.
-	WorktreeBase *string `json:"worktreeBase"`
+	WorktreeBase Optional[string] `json:"worktreeBase"`
 
 	// WorktreeProvider The tool that provides the agent's worktree, or null when none.
-	WorktreeProvider *string `json:"worktreeProvider"`
+	WorktreeProvider Optional[string] `json:"worktreeProvider"`
 
 	// Host A host as the store records it: its id, the name people read, its OS.
 	Host HostIdentity `json:"host"`
@@ -4555,10 +4555,10 @@ type AgentNoticeNotice string
 // AgentPaneBody The request body of agent-pane. Work an agent's pane: a group read or a pane action.
 type AgentPaneBody struct {
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// Action What a pane verb does to the pane an agent sits in, where the agent runs. `move` to a null tab opens a new one; a null split lets the tiling planner pick. `group` only reads which group the pane is in.
 	Action PaneAction `json:"action"`
@@ -4576,13 +4576,13 @@ type AgentPaneRequest struct {
 	ActorSpace string `json:"actorSpace,omitempty"`
 
 	// ActorIsOperator Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+	ActorIsOperator Optional[bool] `json:"actorIsOperator,omitzero"`
 
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// Target The agent whose pane is worked, as the caller names it.
 	Target string `json:"target"`
@@ -4602,7 +4602,7 @@ type AgentReadLog struct {
 	Kind AgentReadLogKind `json:"kind"`
 
 	// Since Only the records written at or after this time, in milliseconds since the epoch.
-	Since *float64 `json:"since,omitempty"`
+	Since Optional[float64] `json:"since,omitzero"`
 
 	// Level A log severity: error, warn, info, debug, or trace.
 	Level LogLevel `json:"level,omitempty"`
@@ -4629,7 +4629,7 @@ type AgentReadRequest struct {
 // AgentReadResult The result of agent-read. Read an agent's result, tail or session, here or over its host's link.
 type AgentReadResult struct {
 	// Host The host name.
-	Host *string `json:"host"`
+	Host Optional[string] `json:"host"`
 
 	// Reading The answer to an agent read, from the orchd whose store holds the agent.
 	Reading AgentReading `json:"reading"`
@@ -4826,79 +4826,79 @@ type AgentStatusRow struct {
 	State string `json:"state"`
 
 	// LastError The last error the agent reported, or null when none.
-	LastError *string `json:"lastError"`
+	LastError Optional[string] `json:"lastError"`
 
 	// ModelProvider The provider of the model the agent runs, or null when unknown.
-	ModelProvider *string `json:"modelProvider"`
+	ModelProvider Optional[string] `json:"modelProvider"`
 
 	// ModelId The id of the model the agent runs, or null when unknown.
-	ModelId *string `json:"modelId"`
+	ModelId Optional[string] `json:"modelId"`
 
 	// Thinking The thinking level the agent is running with, or null when unknown.
-	Thinking *string `json:"thinking"`
+	Thinking Optional[string] `json:"thinking"`
 
 	// Task The task the agent was last given, or null when none.
-	Task *string `json:"task"`
+	Task Optional[string] `json:"task"`
 
 	// DispatchId The id of the dispatch the agent is working on, or null when none.
-	DispatchId *string `json:"dispatchId"`
+	DispatchId Optional[string] `json:"dispatchId"`
 
 	// LastText The last text the agent produced, or null when none.
-	LastText *string `json:"lastText"`
+	LastText Optional[string] `json:"lastText"`
 
 	// CurrentFile The file the agent is working on now, or null when none.
-	CurrentFile *string `json:"currentFile"`
+	CurrentFile Optional[string] `json:"currentFile"`
 
 	// FilesTouched The files the agent has touched, as the harness reports them, or null when none.
-	FilesTouched *string `json:"filesTouched"`
+	FilesTouched Optional[string] `json:"filesTouched"`
 
 	// TokensIn The input tokens the agent has used, or null when unknown.
-	TokensIn *float64 `json:"tokensIn"`
+	TokensIn Optional[float64] `json:"tokensIn"`
 
 	// TokensOut The output tokens the agent has produced, or null when unknown.
-	TokensOut *float64 `json:"tokensOut"`
+	TokensOut Optional[float64] `json:"tokensOut"`
 
 	// CacheRead The tokens the agent has read from the prompt cache, or null when unknown.
-	CacheRead *float64 `json:"cacheRead"`
+	CacheRead Optional[float64] `json:"cacheRead"`
 
 	// CacheWrite The tokens the agent has written to the prompt cache, or null when unknown.
-	CacheWrite *float64 `json:"cacheWrite"`
+	CacheWrite Optional[float64] `json:"cacheWrite"`
 
 	// Cost The cost the agent has run up, or null when unknown.
-	Cost *float64 `json:"cost"`
+	Cost Optional[float64] `json:"cost"`
 
 	// ContextTokens The number of tokens in the agent's context window now, or null when unknown.
-	ContextTokens *float64 `json:"contextTokens"`
+	ContextTokens Optional[float64] `json:"contextTokens"`
 
 	// ContextPercent How full the agent's context window is, as a percent, or null when unknown.
-	ContextPercent *float64 `json:"contextPercent"`
+	ContextPercent Optional[float64] `json:"contextPercent"`
 
 	// Turns The number of turns the agent has taken, or null when unknown.
-	Turns *float64 `json:"turns"`
+	Turns Optional[float64] `json:"turns"`
 
 	// SessionPath The path to the agent's session file, or null when none.
-	SessionPath *string `json:"sessionPath"`
+	SessionPath Optional[string] `json:"sessionPath"`
 
 	// SessionId The id of the agent's harness session, or null when none.
-	SessionId *string `json:"sessionId"`
+	SessionId Optional[string] `json:"sessionId"`
 
 	// Project The project the agent is working in, or null when none.
-	Project *string `json:"project"`
+	Project Optional[string] `json:"project"`
 
 	// ExtensionHash The hash of the orch extension the agent loaded, or null when none.
-	ExtensionHash *string `json:"extensionHash"`
+	ExtensionHash Optional[string] `json:"extensionHash"`
 
 	// StartedAt When the agent's run started, as a Unix time in milliseconds, or null when unknown.
-	StartedAt *float64 `json:"startedAt"`
+	StartedAt Optional[float64] `json:"startedAt"`
 
 	// FinishedAt When the agent's run finished, as a Unix time in milliseconds, or null while it runs.
-	FinishedAt *float64 `json:"finishedAt"`
+	FinishedAt Optional[float64] `json:"finishedAt"`
 
 	// UpdatedAt When this status was last updated, as a Unix time in milliseconds.
 	UpdatedAt float64 `json:"updatedAt"`
 
 	// BlockedMessage Why the agent is blocked, or null when it is not blocked.
-	BlockedMessage *string `json:"blockedMessage"`
+	BlockedMessage Optional[string] `json:"blockedMessage"`
 }
 
 // AgentTailLookup Whether the agent's session was found for the tail.
@@ -4912,7 +4912,7 @@ type AgentTailLookupFound struct {
 	Kind AgentTailLookupFoundKind `json:"kind"`
 
 	// SessionPath The path of the agent's session file, or null when it has none.
-	SessionPath *string `json:"sessionPath"`
+	SessionPath Optional[string] `json:"sessionPath"`
 
 	// View Supplementary display data an adapter recovers from an agent's native session output.
 	View SessionView `json:"view"`
@@ -4930,7 +4930,7 @@ type AgentView struct {
 	Name string `json:"name"`
 
 	// Label The label the agent was given, or null when none.
-	Label *string `json:"label"`
+	Label Optional[string] `json:"label"`
 
 	// HarnessId The id of the harness the agent runs under.
 	HarnessId string `json:"harnessId"`
@@ -4942,10 +4942,10 @@ type AgentView struct {
 	Kind CallerKind `json:"kind"`
 
 	// SpawnedBy The id of the agent that spawned this one, or null when no agent spawned it.
-	SpawnedBy *string `json:"spawnedBy"`
+	SpawnedBy Optional[string] `json:"spawnedBy"`
 
 	// SpawnedByName The name of the agent that spawned this one, or null when none.
-	SpawnedByName *string `json:"spawnedByName"`
+	SpawnedByName Optional[string] `json:"spawnedByName"`
 
 	// RootAgentId The id of the root agent this agent descends from.
 	RootAgentId string `json:"rootAgentId"`
@@ -4965,15 +4965,15 @@ type AgentView struct {
 	// Tuning How the agent is configured, such as its model and thinking level.
 	Tuning struct {
 		// Model The model the agent is configured to run, or null when none is set.
-		Model *string `json:"model"`
+		Model Optional[string] `json:"model"`
 
 		// Thinking The thinking level the agent is configured with, or null when none is set.
-		Thinking *string `json:"thinking"`
+		Thinking Optional[string] `json:"thinking"`
 	} `json:"tuning"`
-	Form *FormId `json:"form"`
+	Form Optional[FormId] `json:"form"`
 
 	// EndedAt When the agent ended, as a Unix time in milliseconds, or null while it runs.
-	EndedAt *float64 `json:"endedAt"`
+	EndedAt Optional[float64] `json:"endedAt"`
 }
 
 // AgentWaitBody The request body of agent-wait. Hold until an agent reports a state, comes up, stores a result or is registered, or the timeout passes.
@@ -5018,10 +5018,10 @@ type AgentWorktree struct {
 // AgentWorktreeBody The request body of agent-worktree. Land an agent's branch on its base, or remove its worktree.
 type AgentWorktreeBody struct {
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// Action What to do with the worktree: land its branch on its base, or remove it.
 	Action AgentWorktreeBodyAction `json:"action"`
@@ -5042,13 +5042,13 @@ type AgentWorktreeRequest struct {
 	ActorSpace string `json:"actorSpace,omitempty"`
 
 	// ActorIsOperator Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+	ActorIsOperator Optional[bool] `json:"actorIsOperator,omitzero"`
 
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// Key The key of the agent whose worktree is acted on.
 	Key string `json:"key"`
@@ -5128,7 +5128,7 @@ type AwaitAnswerResultAnswered struct {
 	Answer string `json:"answer"`
 
 	// OptionId The option id value.
-	OptionId *string `json:"optionId"`
+	OptionId Optional[string] `json:"optionId"`
 }
 
 // AwaitAnswerResultAnsweredState Discriminator: the question was answered.
@@ -5187,19 +5187,19 @@ type BackendGroup struct {
 	Label Optional[string] `json:"label"`
 
 	// Workspace Workspace the group belongs to, or null when the plexer reports none.
-	Workspace *string `json:"workspace"`
+	Workspace Optional[string] `json:"workspace"`
 
 	// Focused True when the group is the plexer's focused one.
 	Focused bool `json:"focused"`
 
 	// Number The group's position number in the plexer, or null when it has none.
-	Number *float64 `json:"number"`
+	Number Optional[float64] `json:"number"`
 
 	// PlacementCount How many agent placements the group holds, or null when the plexer does not report it.
-	PlacementCount *float64 `json:"placementCount"`
+	PlacementCount Optional[float64] `json:"placementCount"`
 
 	// Status Status the plexer reports for the group, or null when it reports none.
-	Status *string `json:"status"`
+	Status Optional[string] `json:"status"`
 }
 
 // BackendId A backend that hosts agents: a plexer, or orch's own headless or held backend.
@@ -5240,7 +5240,7 @@ type BridgeMessageAnswer struct {
 	QuestionId string `json:"questionId"`
 
 	// OptionId The id of the chosen option, or null when none was chosen.
-	OptionId *string `json:"optionId"`
+	OptionId Optional[string] `json:"optionId"`
 }
 
 // BridgeMessageAnswerAction Discriminator: answers a question the agent asked.
@@ -5285,8 +5285,8 @@ type BridgeMessageModelAction string
 // Caller What a calling process says about itself: the id it was launched with, the harness session it sits in, and its process id.
 type Caller struct {
 	// Launch The id of the agent that launched this process, or null when orch did not launch it.
-	Launch  *string        `json:"launch"`
-	Session *CallerSession `json:"session"`
+	Launch  Optional[string] `json:"launch"`
+	Session *CallerSession   `json:"session"`
 
 	// Pid The process id of the calling process.
 	Pid int64 `json:"pid"`
@@ -5301,10 +5301,10 @@ type CallerSession struct {
 	HarnessId string `json:"harnessId"`
 
 	// SessionId The session token the harness reports for this process, or null when the harness reports none.
-	SessionId *string `json:"sessionId"`
+	SessionId Optional[string] `json:"sessionId"`
 
 	// Pid The process id of the harness session, or null when it is not known.
-	Pid *int64 `json:"pid"`
+	Pid Optional[int64] `json:"pid"`
 }
 
 // CapacityPack One pack, with the agents it holds and its cap.
@@ -5346,7 +5346,7 @@ type CapacitySpace struct {
 	Used float64 `json:"used"`
 
 	// Cap The most agents the space may hold, or null when it has no cap.
-	Cap *float64 `json:"cap"`
+	Cap Optional[float64] `json:"cap"`
 }
 
 // CapacityTotal The agents the host holds in all, against its cap.
@@ -5358,13 +5358,13 @@ type CapacityTotal struct {
 	Used float64 `json:"used"`
 
 	// Cap The most agents the host may hold, or null when it has no cap.
-	Cap *float64 `json:"cap"`
+	Cap Optional[float64] `json:"cap"`
 }
 
 // CatalogueRefreshRequest defines model for CatalogueRefreshRequest.
 type CatalogueRefreshRequest struct {
 	// Host The linked host whose catalogues are refreshed, or null for this machine.
-	Host *string `json:"host"`
+	Host Optional[string] `json:"host"`
 }
 
 // CheckBackend What a check found about one backend on this host.
@@ -5373,13 +5373,13 @@ type CheckBackend struct {
 	Id string `json:"id"`
 
 	// Detected Whether the backend is available on this host.
-	Detected *bool `json:"detected,omitempty"`
+	Detected Optional[bool] `json:"detected,omitzero"`
 
 	// Enabled Whether the human enabled this backend in settings.
-	Enabled *bool `json:"enabled,omitempty"`
+	Enabled Optional[bool] `json:"enabled,omitzero"`
 
 	// Active Whether this is the backend orch is using now.
-	Active *bool `json:"active,omitempty"`
+	Active Optional[bool] `json:"active,omitzero"`
 
 	// InsideSession Whether the calling process runs inside this backend's session.
 	InsideSession bool `json:"insideSession"`
@@ -5388,7 +5388,7 @@ type CheckBackend struct {
 	Roles []string `json:"roles"`
 
 	// Space The backend's grouping for the calling process, or null when it has none.
-	Space *string `json:"space"`
+	Space Optional[string] `json:"space"`
 }
 
 // CheckFinding A check result as orchd reports it over the socket: the fix is described, never carried. orchd applies it when asked.
@@ -5421,7 +5421,7 @@ type CheckFix struct {
 	Description string `json:"description"`
 
 	// Destructive Whether the fix deletes data, so a caller asks first.
-	Destructive *bool `json:"destructive,omitempty"`
+	Destructive Optional[bool] `json:"destructive,omitzero"`
 }
 
 // CheckStatus The outcome of one doctor check: ok, warn, fail, or skip.
@@ -5496,16 +5496,16 @@ type ClaimIdentityResult struct {
 // CleanBody The request body of clean. Sweep the store of stale rows and orphan worktrees.
 type CleanBody struct {
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// All Whether the clean discards the work an orphan still holds.
 	All bool `json:"all"`
 
 	// WorktreesIn The directory whose repository's orphan worktrees orchd cleans as well, or null to leave worktrees alone.
-	WorktreesIn *string `json:"worktreesIn"`
+	WorktreesIn Optional[string] `json:"worktreesIn"`
 }
 
 // CleanOutput The malformed records, writes, agent directories and worktrees cleaned.
@@ -5535,19 +5535,19 @@ type CleanRequest struct {
 	ActorSpace string `json:"actorSpace,omitempty"`
 
 	// ActorIsOperator Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+	ActorIsOperator Optional[bool] `json:"actorIsOperator,omitzero"`
 
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// All Whether the clean discards the work an orphan still holds.
 	All bool `json:"all"`
 
 	// WorktreesIn The directory whose repository's orphan worktrees orchd cleans as well, or null to leave worktrees alone.
-	WorktreesIn *string `json:"worktreesIn"`
+	WorktreesIn Optional[string] `json:"worktreesIn"`
 }
 
 // CleanResult The result of clean. Sweep the store of stale rows and orphan worktrees.
@@ -5572,10 +5572,10 @@ type CleanResult struct {
 // ClearSessionBody The request body of clear-session. Give an agent a clean session and answer once it is back.
 type ClearSessionBody struct {
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 }
 
 // CloseOutcome The outcome of closing one target.
@@ -5584,13 +5584,13 @@ type CloseOutcome struct {
 	Target string `json:"target"`
 
 	// Handle The target's environment handle, or null when no pane interval is open.
-	Handle *string `json:"handle"`
+	Handle Optional[string] `json:"handle"`
 
 	// Outcome Whether closing the target succeeded.
 	Outcome CloseOutcomeOutcome `json:"outcome"`
 
 	// Error The close error, or null when closing succeeded.
-	Error *string `json:"error"`
+	Error Optional[string] `json:"error"`
 }
 
 // CloseOutcomeOutcome Whether closing the target succeeded.
@@ -5623,10 +5623,10 @@ type CloseTarget struct {
 	Name string `json:"name"`
 
 	// BackendId The id of the backend that runs the agent, or null when unknown.
-	BackendId *string `json:"backendId"`
+	BackendId Optional[string] `json:"backendId"`
 
 	// Handle The plexer handle of the agent's place, or null when none.
-	Handle *string `json:"handle"`
+	Handle Optional[string] `json:"handle"`
 
 	// Host A host as the store records it: its id, the name people read, its OS.
 	Host     HostIdentity     `json:"host"`
@@ -5654,7 +5654,7 @@ type CloseTargetsResult struct {
 	Targets []CloseTarget `json:"targets"`
 
 	// Refusal The reason the operation was refused.
-	Refusal *string `json:"refusal"`
+	Refusal Optional[string] `json:"refusal"`
 }
 
 // CommandLockRequest defines model for CommandLockRequest.
@@ -5669,7 +5669,7 @@ type CommandLockRequest struct {
 	Pid int64 `json:"pid"`
 
 	// Agent The agent the caller runs as, or null when it runs as none.
-	Agent *string `json:"agent"`
+	Agent Optional[string] `json:"agent"`
 
 	// Held The command patterns the caller is waiting for, held by other live processes.
 	Held []string `json:"held"`
@@ -5758,7 +5758,7 @@ type CommandSpec struct {
 	Subcommands []CommandSpec `json:"subcommands,omitempty"`
 
 	// OpenFlags Whether undeclared flags are accepted for this command.
-	OpenFlags *CommandSpecOpenFlags `json:"openFlags,omitempty"`
+	OpenFlags Optional[CommandSpecOpenFlags] `json:"openFlags,omitzero"`
 }
 
 // CommandSpecOpenFlags Whether undeclared flags are accepted for this command.
@@ -5857,13 +5857,13 @@ type CouncilCloseRequest struct {
 	ActorSpace string `json:"actorSpace,omitempty"`
 
 	// ActorIsOperator Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+	ActorIsOperator Optional[bool] `json:"actorIsOperator,omitzero"`
 
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// Name The name the council was convened under.
 	Name string `json:"name"`
@@ -5884,10 +5884,10 @@ type CouncilContext string
 // CouncilConveneBody The request body of council-convene. Convene a council: launch each member read-only and record the council.
 type CouncilConveneBody struct {
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// Name The name the council was convened under.
 	Name string `json:"name"`
@@ -5899,16 +5899,16 @@ type CouncilConveneBody struct {
 	Members []TileAgent `json:"members"`
 
 	// Form The form the members take, or null when they have none.
-	Form *FormId `json:"form"`
+	Form Optional[FormId] `json:"form"`
 
 	// Plexer The plexer the members launch in, or null when none is named.
-	Plexer *string `json:"plexer"`
+	Plexer Optional[string] `json:"plexer"`
 
 	// Tab The tab the members launch in, or null to use the council's name.
-	Tab *string `json:"tab"`
+	Tab Optional[string] `json:"tab"`
 
 	// Space The space the members are grouped under, or null for none.
-	Space *string `json:"space"`
+	Space Optional[string] `json:"space"`
 }
 
 // CouncilConveneRequest defines model for CouncilConveneRequest.
@@ -5923,13 +5923,13 @@ type CouncilConveneRequest struct {
 	ActorSpace string `json:"actorSpace,omitempty"`
 
 	// ActorIsOperator Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+	ActorIsOperator Optional[bool] `json:"actorIsOperator,omitzero"`
 
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// Name The name the council was convened under.
 	Name string `json:"name"`
@@ -5994,10 +5994,10 @@ type CouncilDelivery struct {
 // CouncilMessageBody The request body of council-message. Send one message to every member still writing the current round.
 type CouncilMessageBody struct {
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// Cwd The directory the council was convened from.
 	Cwd string `json:"cwd"`
@@ -6018,13 +6018,13 @@ type CouncilMessageRequest struct {
 	ActorSpace string `json:"actorSpace,omitempty"`
 
 	// ActorIsOperator Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+	ActorIsOperator Optional[bool] `json:"actorIsOperator,omitzero"`
 
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// Name The name the council was convened under.
 	Name string `json:"name"`
@@ -6087,10 +6087,10 @@ type CouncilReview struct {
 // CouncilRoundBody The request body of council-round. Send a council's next round to each sitting member.
 type CouncilRoundBody struct {
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// Cwd The directory the council was convened from.
 	Cwd string `json:"cwd"`
@@ -6111,13 +6111,13 @@ type CouncilRoundRequest struct {
 	ActorSpace string `json:"actorSpace,omitempty"`
 
 	// ActorIsOperator Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+	ActorIsOperator Optional[bool] `json:"actorIsOperator,omitzero"`
 
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// Name The name the council was convened under.
 	Name string `json:"name"`
@@ -6168,10 +6168,10 @@ type CouncilScoresResult struct {
 	Stop CouncilStop `json:"stop"`
 
 	// Stopped The stopped value.
-	Stopped *string `json:"stopped"`
+	Stopped Optional[string] `json:"stopped"`
 
 	// ClosedAt The closed at value.
-	ClosedAt *float64 `json:"closedAt"`
+	ClosedAt Optional[float64] `json:"closedAt"`
 
 	// Members The council members.
 	Members []string `json:"members"`
@@ -6335,7 +6335,7 @@ type DaemonStopOutput struct {
 	Stopped bool `json:"stopped"`
 
 	// Pid The process identifier of the daemon that was stopped.
-	Pid *int64 `json:"pid,omitempty"`
+	Pid Optional[int64] `json:"pid,omitzero"`
 
 	// Held How many held agents ended when the daemon stopped, or null when unknown.
 	Held Patch[int64] `json:"held,omitzero"`
@@ -6374,10 +6374,10 @@ type DetachResult struct {
 // DispatchBody The request body of dispatch. Queue a prompt to an agent, delivered on its link.
 type DispatchBody struct {
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// Text The text dispatched to the agent.
 	Text string `json:"text"`
@@ -6419,13 +6419,13 @@ type DispatchRequest struct {
 	ActorSpace string `json:"actorSpace,omitempty"`
 
 	// ActorIsOperator Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+	ActorIsOperator Optional[bool] `json:"actorIsOperator,omitzero"`
 
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// Target The agent the text is dispatched to, as the caller names it.
 	Target string `json:"target"`
@@ -6542,32 +6542,32 @@ type Entity struct {
 	Key string `json:"key"`
 
 	// PaneId The id of the pane this entity sits in, or null when none.
-	PaneId *string `json:"paneId"`
+	PaneId Optional[string] `json:"paneId"`
 
 	// Managed Whether orch manages this entity.
 	Managed bool `json:"managed"`
 
 	// Name The name of the entity, or null when it has none.
-	Name *string `json:"name"`
+	Name Optional[string] `json:"name"`
 
 	// TabLabel The label of the tab the entity sits in, or null when none.
-	TabLabel *string `json:"tabLabel"`
+	TabLabel Optional[string] `json:"tabLabel"`
 
 	// Agent The name of the agent behind this entity, or null when none.
-	Agent *string `json:"agent"`
+	Agent Optional[string] `json:"agent"`
 
 	// Focused Whether the entity's pane has focus.
 	Focused bool `json:"focused"`
 
 	// BackendStatus The status the backend reports for this entity, or null when unknown.
-	BackendStatus *string `json:"backendStatus"`
+	BackendStatus Optional[string] `json:"backendStatus"`
 
 	// Backend The id of the backend that runs this entity, or null when unknown.
-	Backend  *string        `json:"backend"`
-	Presence *PresenceEntry `json:"presence"`
+	Backend  Optional[string] `json:"backend"`
+	Presence *PresenceEntry   `json:"presence"`
 
 	// SessionPath The path to the entity's session file, or null when none.
-	SessionPath *string `json:"sessionPath"`
+	SessionPath Optional[string] `json:"sessionPath"`
 
 	// PresenceOnly Whether the entity is known only from presence, with no pane.
 	PresenceOnly bool `json:"presenceOnly"`
@@ -6576,7 +6576,7 @@ type Entity struct {
 	Ended bool `json:"ended"`
 
 	// Space The space the entity belongs to, or null when none.
-	Space *string `json:"space"`
+	Space Optional[string] `json:"space"`
 
 	// Host A host as the store records it: its id, the name people read, its OS.
 	Host HostIdentity `json:"host"`
@@ -6621,7 +6621,7 @@ type ErrorLine struct {
 	Kind ErrorLineKind `json:"kind"`
 
 	// Id The id of the request this error answers, or null when the request id could not be read.
-	Id *int64 `json:"id"`
+	Id Optional[int64] `json:"id"`
 
 	// Error The error a failed RPC call returns.
 	Error RPCError `json:"error"`
@@ -6639,7 +6639,7 @@ type EventLine struct {
 	Event NotifyEvent `json:"event"`
 
 	// Seq The sequence number of the event, when the line has one.
-	Seq *int64 `json:"seq,omitempty"`
+	Seq Optional[int64] `json:"seq,omitzero"`
 }
 
 // EventLineKind Discriminator: an event from the daemon's stream.
@@ -6699,7 +6699,7 @@ type FleetNames struct {
 // FleetRequest defines model for FleetRequest.
 type FleetRequest struct {
 	// SkipBackends Whether the plexer backends are skipped when the fleet is read.
-	SkipBackends *bool `json:"skipBackends,omitempty"`
+	SkipBackends Optional[bool] `json:"skipBackends,omitzero"`
 }
 
 // FleetResult The result of fleet. List every agent view, presence entry and entity in the fleet.
@@ -6750,22 +6750,22 @@ type Governance struct {
 	ActorSpace string `json:"actorSpace,omitempty"`
 
 	// ActorIsOperator Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+	ActorIsOperator Optional[bool] `json:"actorIsOperator,omitzero"`
 
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 }
 
 // GrantBody The request body of grant. Approve or deny a grant request.
 type GrantBody struct {
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// Decision A human's ruling on a grant request: approve or deny.
 	Decision GrantDecision `json:"decision"`
@@ -6813,13 +6813,13 @@ type GrantMethodRequest struct {
 	ActorSpace string `json:"actorSpace,omitempty"`
 
 	// ActorIsOperator Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+	ActorIsOperator Optional[bool] `json:"actorIsOperator,omitzero"`
 
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// Target The grant request the decision applies to.
 	Target string `json:"target"`
@@ -6840,7 +6840,7 @@ type GrantRequest struct {
 	Params map[string]string `json:"params"`
 
 	// RequestedBy The id of the agent that asked, or null when no agent asked.
-	RequestedBy *string `json:"requestedBy"`
+	RequestedBy Optional[string] `json:"requestedBy"`
 
 	// RequestedAt When the request was made, as a timestamp.
 	RequestedAt float64 `json:"requestedAt"`
@@ -6855,16 +6855,16 @@ type GrantResult struct {
 	Decision GrantDecision `json:"decision"`
 
 	// ExpiresAt The expires at value.
-	ExpiresAt *float64 `json:"expiresAt"`
+	ExpiresAt Optional[float64] `json:"expiresAt"`
 }
 
 // GrantSignedBody The request body of grant-signed. Take the human's signature over a challenge and approve the request.
 type GrantSignedBody struct {
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// Nonce The challenge nonce the human signed, as 64 hex digits.
 	Nonce string `json:"nonce"`
@@ -6885,13 +6885,13 @@ type GrantSignedRequest struct {
 	ActorSpace string `json:"actorSpace,omitempty"`
 
 	// ActorIsOperator Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+	ActorIsOperator Optional[bool] `json:"actorIsOperator,omitzero"`
 
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// Target The grant request the signature approves.
 	Target string `json:"target"`
@@ -6923,10 +6923,10 @@ type GrantSignerResult struct {
 // GrantSignerSetBody The request body of grant-signer-set. Set, change or turn off the signer.
 type GrantSignerSetBody struct {
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// To The signer to set: orch itself, or one of the signer kinds.
 	To  GrantSignerSetBodyTo `json:"to"`
@@ -6948,13 +6948,13 @@ type GrantSignerSetRequest struct {
 	ActorSpace string `json:"actorSpace,omitempty"`
 
 	// ActorIsOperator Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+	ActorIsOperator Optional[bool] `json:"actorIsOperator,omitzero"`
 
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// To The signer to set: orch itself, or one of the signer kinds.
 	To  GrantSignerSetRequestTo `json:"to"`
@@ -7008,13 +7008,13 @@ type GrantSignerSetResultSetState string
 // GrantTestBody The request body of grant-test. Record a test grant request, or use a test's signed approval once.
 type GrantTestBody struct {
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// Test The id of the test whose signed approval is used once, or null to record a request that approves nothing.
-	Test *string `json:"test"`
+	Test Optional[string] `json:"test"`
 }
 
 // GrantTestRequest defines model for GrantTestRequest.
@@ -7029,16 +7029,16 @@ type GrantTestRequest struct {
 	ActorSpace string `json:"actorSpace,omitempty"`
 
 	// ActorIsOperator Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+	ActorIsOperator Optional[bool] `json:"actorIsOperator,omitzero"`
 
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// Test The id of the test whose signed approval is used once, or null to record a request that approves nothing.
-	Test *string `json:"test"`
+	Test Optional[string] `json:"test"`
 }
 
 // GrantTestResult The result of a grant test operation.
@@ -7100,16 +7100,16 @@ type HarnessCatalogue struct {
 	Models []HarnessModel `json:"models"`
 
 	// Suggested The suggested value.
-	Suggested *string `json:"suggested"`
+	Suggested Optional[string] `json:"suggested"`
 
 	// Compaction The compaction value.
 	Compaction bool `json:"compaction"`
 
 	// SignIn The sign in value.
-	SignIn *string `json:"signIn"`
+	SignIn Optional[string] `json:"signIn"`
 
 	// Error The error message.
-	Error *string `json:"error"`
+	Error Optional[string] `json:"error"`
 }
 
 // HarnessCataloguesRequest defines model for HarnessCataloguesRequest.
@@ -7118,7 +7118,7 @@ type HarnessCataloguesRequest struct {
 	Harnesses []AdapterId `json:"harnesses"`
 
 	// Host The linked host the catalogues are read from, or null for this machine.
-	Host *string `json:"host"`
+	Host Optional[string] `json:"host"`
 }
 
 // HarnessCataloguesResult The result of harness-catalogues. Ask each named harness what models it can run, here or on a linked host.
@@ -7154,7 +7154,7 @@ type HarnessTraits struct {
 	Id AdapterId `json:"id"`
 
 	// Startup What says an agent of the harness came up: bridge for its link attaching, start for the status its hooks report on start, or null when it gives no signal.
-	Startup *StartupSignal `json:"startup"`
+	Startup Optional[StartupSignal] `json:"startup"`
 
 	// TakesModel True when the harness's running sessions take a model pin.
 	TakesModel bool `json:"takesModel"`
@@ -7169,7 +7169,7 @@ type Host struct {
 	Dest string `json:"dest"`
 
 	// Port The SSH port on the host.
-	Port *int64 `json:"port,omitempty"`
+	Port Optional[int64] `json:"port,omitzero"`
 
 	// Shell Where orch is installed on a host, which decides how ssh starts it there: posix, wsl, or windows.
 	Shell HostShell `json:"shell,omitempty"`
@@ -7295,21 +7295,21 @@ type HostLinkView struct {
 	Dest string `json:"dest"`
 
 	// State The state of the link to a linked host: idle, connecting, synchronizing, up, backoff, down, or blocked.
-	State    HostLinkState `json:"state"`
-	HostId   *HostId       `json:"hostId"`
-	Greeting *HostGreeting `json:"greeting"`
+	State    HostLinkState    `json:"state"`
+	HostId   Optional[HostId] `json:"hostId"`
+	Greeting *HostGreeting    `json:"greeting"`
 
 	// Reason Why the link is down or backing off, or null when it is up.
-	Reason *string `json:"reason"`
+	Reason Optional[string] `json:"reason"`
 
 	// LastSeen When the host was last seen, as a Unix time in milliseconds, or null when it never was.
-	LastSeen *float64 `json:"lastSeen"`
+	LastSeen Optional[float64] `json:"lastSeen"`
 
 	// RetryAt When the link retries next, as a Unix time in milliseconds, or null when no retry is waiting.
-	RetryAt *float64 `json:"retryAt"`
+	RetryAt Optional[float64] `json:"retryAt"`
 
 	// Attempt The number of the link's current connection attempt, or null when none is running.
-	Attempt *int64 `json:"attempt"`
+	Attempt Optional[int64] `json:"attempt"`
 }
 
 // HostListOutput The linked hosts and their link status.
@@ -7372,7 +7372,7 @@ type HostedProcess struct {
 	Pid int64 `json:"pid"`
 
 	// StartToken A token that tells this process apart from a later one that reuses its pid, or null when none was read.
-	StartToken *string `json:"startToken"`
+	StartToken Optional[string] `json:"startToken"`
 
 	// Host A host id off the wire: checked here, a `HostId` from here on.
 	Host HostId `json:"host"`
@@ -7458,10 +7458,10 @@ type LeaseResult struct {
 // LifecycleBody The request body of lifecycle. Reload or restart an agent's harness and answer once its bridge is back.
 type LifecycleBody struct {
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// Request A harness relaunch in place: `reload` has the harness reload itself; `restart` quits it and launches it again, on another harness or model when one is named. The orchd where the agent runs plans the launch with its own settings.
 	Request LifecycleRequest `json:"request"`
@@ -7479,13 +7479,13 @@ type LifecycleMethodRequest struct {
 	ActorSpace string `json:"actorSpace,omitempty"`
 
 	// ActorIsOperator Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+	ActorIsOperator Optional[bool] `json:"actorIsOperator,omitzero"`
 
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// Target The agent whose harness is reloaded or restarted, as the caller names it.
 	Target string `json:"target"`
@@ -7500,15 +7500,15 @@ type LifecycleOutcome struct {
 	Ok bool `json:"ok"`
 
 	// Reason Why the reload or restart failed, or null when it did not fail.
-	Reason *string `json:"reason"`
+	Reason Optional[string] `json:"reason"`
 
 	// Command The command a restart launched, or null when none was launched.
-	Command    *string   `json:"command"`
-	Relaunched *Relaunch `json:"relaunched"`
+	Command    Optional[string] `json:"command"`
+	Relaunched *Relaunch        `json:"relaunched"`
 
 	// Bridge Whether a bridge came back and reported after the relaunch.
-	Bridge bool    `json:"bridge"`
-	Form   *FormId `json:"form"`
+	Bridge bool             `json:"bridge"`
+	Form   Optional[FormId] `json:"form"`
 }
 
 // LifecyclePlace Where a resolved agent runs. `here`: this machine, with the plexer and handle its pane is addressed by. `host`: a linked host, named; only that host's orchd acts on it.
@@ -7522,7 +7522,7 @@ type LifecyclePlaceHere struct {
 	Kind LifecyclePlaceHereKind `json:"kind"`
 
 	// Plexer The plexer the agent's pane is addressed by, or null when it has none.
-	Plexer *string `json:"plexer"`
+	Plexer Optional[string] `json:"plexer"`
 
 	// Handle The handle the agent's pane is addressed by on that plexer.
 	Handle string `json:"handle"`
@@ -7588,13 +7588,13 @@ type ListedGrantRequest struct {
 	Params map[string]string `json:"params"`
 
 	// RequestedBy The id of the agent that asked, or null when no agent asked.
-	RequestedBy *string `json:"requestedBy"`
+	RequestedBy Optional[string] `json:"requestedBy"`
 
 	// RequestedAt When the request was made, as a timestamp.
 	RequestedAt float64 `json:"requestedAt"`
 
 	// Host The host name.
-	Host *string `json:"host"`
+	Host Optional[string] `json:"host"`
 }
 
 // Liveness Whether an agent's process is alive, dead, or unknown.
@@ -7675,10 +7675,10 @@ type MailTextResult struct {
 // MessageBody The request body of message. Put text in front of an agent: your worker, your lead, or a paired orch. To an asking worker it is the answer.
 type MessageBody struct {
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// Text The text of the message.
 	Text string `json:"text"`
@@ -7711,13 +7711,13 @@ type MessageRequest struct {
 	ActorSpace string `json:"actorSpace,omitempty"`
 
 	// ActorIsOperator Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+	ActorIsOperator Optional[bool] `json:"actorIsOperator,omitzero"`
 
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// Target The agent the message is sent to, as the caller names it.
 	Target string `json:"target"`
@@ -7780,7 +7780,7 @@ type ModelOutput struct {
 	Requested string `json:"requested"`
 
 	// Old The model previously set on the agent, or null when unknown.
-	Old *string `json:"old"`
+	Old Optional[string] `json:"old"`
 
 	// Now The model now set on the agent.
 	Now string `json:"now"`
@@ -7873,7 +7873,7 @@ type MoveOutput struct {
 	NewTab bool `json:"newTab"`
 
 	// Tab The destination tab, or null when none.
-	Tab *string `json:"tab"`
+	Tab Optional[string] `json:"tab"`
 }
 
 // MoveOutputMoved Whether the pane was moved.
@@ -7912,13 +7912,13 @@ type NotifierField struct {
 	Description string `json:"description,omitempty"`
 
 	// Secret Whether setup and doctor redact this value.
-	Secret *bool `json:"secret,omitempty"`
+	Secret Optional[bool] `json:"secret,omitzero"`
 }
 
 // NotifierProbeRequest defines model for NotifierProbeRequest.
 type NotifierProbeRequest struct {
 	// Host The linked host to probe, or null for this machine.
-	Host *string `json:"host"`
+	Host Optional[string] `json:"host"`
 }
 
 // NotifierProbeResult The result of notifier-probe. Report which notifiers a host can deliver through.
@@ -7930,13 +7930,13 @@ type NotifierProbeResult struct {
 // NotifyBody The request body of notify. Show an agent's state change or question on its pane.
 type NotifyBody struct {
 	// Agent The agent's id, or null when the session has none.
-	Agent *string `json:"agent"`
+	Agent Optional[string] `json:"agent"`
 
 	// Tab The tab the agent runs in, or null when it has none.
-	Tab *string `json:"tab"`
+	Tab Optional[string] `json:"tab"`
 
 	// Model The model the agent runs, or null when none is known.
-	Model *string `json:"model"`
+	Model Optional[string] `json:"model"`
 
 	// OldState The state an agent is in: idle, working, waiting, blocked, asking, done, error, aborted, exited, or unknown.
 	OldState AgentState `json:"oldState"`
@@ -7957,7 +7957,7 @@ type NotifyBody struct {
 	LastError string `json:"lastError,omitempty"`
 
 	// Cost The run's cost, when the agent reported one.
-	Cost *float64 `json:"cost,omitempty"`
+	Cost Optional[float64] `json:"cost,omitzero"`
 }
 
 // NotifyEvent One event the daemon publishes about an agent or a task: a state change, a question, a mail, a close, a harness event, or a task change.
@@ -7974,13 +7974,13 @@ type NotifyEventAsking struct {
 	Ts string `json:"ts"`
 
 	// Seq The sequence number the daemon stamps once as it publishes the event; the key and the sequence number together identify the event.
-	Seq *float64 `json:"seq,omitempty"`
+	Seq Optional[float64] `json:"seq,omitzero"`
 
 	// StreamSeq The event's place in the stream one `orch events --json` or `orch monitor --json` run writes; the verb sets it as it prints, and orchd never sends it.
-	StreamSeq *float64 `json:"streamSeq,omitempty"`
+	StreamSeq Optional[float64] `json:"streamSeq,omitzero"`
 
 	// Agent The agent's id, or null when the session has none.
-	Agent *string `json:"agent"`
+	Agent Optional[string] `json:"agent"`
 
 	// Name The agent's name, or null when it has none.
 	Name Patch[string] `json:"name,omitzero"`
@@ -7989,7 +7989,7 @@ type NotifyEventAsking struct {
 	Space string `json:"space,omitempty"`
 
 	// Tab The tab the agent runs in, or null when it has none.
-	Tab *string `json:"tab"`
+	Tab Optional[string] `json:"tab"`
 
 	// Model The model the agent runs, or null when none is known.
 	Model Optional[string] `json:"model"`
@@ -8013,7 +8013,7 @@ type NotifyEventAsking struct {
 	Task string `json:"task,omitempty"`
 
 	// Cost The run's cost.
-	Cost *float64 `json:"cost,omitempty"`
+	Cost Optional[float64] `json:"cost,omitzero"`
 
 	// LastError The agent's last error.
 	LastError string `json:"lastError,omitempty"`
@@ -8025,7 +8025,7 @@ type NotifyEventAsking struct {
 	Reason string `json:"reason,omitempty"`
 
 	// CtxPercent How full the agent's context window is, as a percent.
-	CtxPercent *float64 `json:"ctxPercent,omitempty"`
+	CtxPercent Optional[float64] `json:"ctxPercent,omitzero"`
 
 	// Tokens Token counts reported by a harness, when available.
 	Tokens *TokenTotals `json:"tokens,omitempty"`
@@ -8064,13 +8064,13 @@ type NotifyEventClosed struct {
 	Ts string `json:"ts"`
 
 	// Seq The sequence number the daemon stamps once as it publishes the event; the key and the sequence number together identify the event.
-	Seq *float64 `json:"seq,omitempty"`
+	Seq Optional[float64] `json:"seq,omitzero"`
 
 	// StreamSeq The event's place in the stream one `orch events --json` or `orch monitor --json` run writes; the verb sets it as it prints, and orchd never sends it.
-	StreamSeq *float64 `json:"streamSeq,omitempty"`
+	StreamSeq Optional[float64] `json:"streamSeq,omitzero"`
 
 	// Agent The agent's id, or null when the session has none.
-	Agent *string `json:"agent"`
+	Agent Optional[string] `json:"agent"`
 
 	// Name The agent's name, or null when it has none.
 	Name Patch[string] `json:"name,omitzero"`
@@ -8079,10 +8079,10 @@ type NotifyEventClosed struct {
 	Space string `json:"space,omitempty"`
 
 	// Tab The tab the agent runs in, or null when it has none.
-	Tab *string `json:"tab"`
+	Tab Optional[string] `json:"tab"`
 
 	// Model The model the agent runs, or null when none is known.
-	Model *string `json:"model"`
+	Model Optional[string] `json:"model"`
 
 	// Host A host as the store records it: its id, the name people read, its OS.
 	Host HostIdentity `json:"host"`
@@ -8121,13 +8121,13 @@ type NotifyEventHarness struct {
 	Ts string `json:"ts"`
 
 	// Seq The sequence number the daemon stamps once as it publishes the event; the key and the sequence number together identify the event.
-	Seq *float64 `json:"seq,omitempty"`
+	Seq Optional[float64] `json:"seq,omitzero"`
 
 	// StreamSeq The event's place in the stream one `orch events --json` or `orch monitor --json` run writes; the verb sets it as it prints, and orchd never sends it.
-	StreamSeq *float64 `json:"streamSeq,omitempty"`
+	StreamSeq Optional[float64] `json:"streamSeq,omitzero"`
 
 	// Agent The agent's id, or null when the session has none.
-	Agent *string `json:"agent"`
+	Agent Optional[string] `json:"agent"`
 
 	// Name The agent's name, or null when it has none.
 	Name Patch[string] `json:"name,omitzero"`
@@ -8136,10 +8136,10 @@ type NotifyEventHarness struct {
 	Space string `json:"space,omitempty"`
 
 	// Tab The tab the agent runs in, or null when it has none.
-	Tab *string `json:"tab"`
+	Tab Optional[string] `json:"tab"`
 
 	// Model The model the agent runs, or null when none is known.
-	Model *string `json:"model"`
+	Model Optional[string] `json:"model"`
 
 	// Host A host as the store records it: its id, the name people read, its OS.
 	Host HostIdentity `json:"host"`
@@ -8181,13 +8181,13 @@ type NotifyEventMessage struct {
 	Ts string `json:"ts"`
 
 	// Seq The sequence number the daemon stamps once as it publishes the event; the key and the sequence number together identify the event.
-	Seq *float64 `json:"seq,omitempty"`
+	Seq Optional[float64] `json:"seq,omitzero"`
 
 	// StreamSeq The event's place in the stream one `orch events --json` or `orch monitor --json` run writes; the verb sets it as it prints, and orchd never sends it.
-	StreamSeq *float64 `json:"streamSeq,omitempty"`
+	StreamSeq Optional[float64] `json:"streamSeq,omitzero"`
 
 	// Agent The agent's id, or null when the session has none.
-	Agent *string `json:"agent"`
+	Agent Optional[string] `json:"agent"`
 
 	// Name The agent's name, or null when it has none.
 	Name Patch[string] `json:"name,omitzero"`
@@ -8196,10 +8196,10 @@ type NotifyEventMessage struct {
 	Space string `json:"space,omitempty"`
 
 	// Tab The tab the agent runs in, or null when it has none.
-	Tab *string `json:"tab"`
+	Tab Optional[string] `json:"tab"`
 
 	// Model The model the agent runs, or null when none is known.
-	Model *string `json:"model"`
+	Model Optional[string] `json:"model"`
 
 	// Host A host as the store records it: its id, the name people read, its OS.
 	Host HostIdentity `json:"host"`
@@ -8241,13 +8241,13 @@ type NotifyEventTask struct {
 	Ts string `json:"ts"`
 
 	// Seq The sequence number the daemon stamps once as it publishes the event; the key and the sequence number together identify the event.
-	Seq *float64 `json:"seq,omitempty"`
+	Seq Optional[float64] `json:"seq,omitzero"`
 
 	// StreamSeq The event's place in the stream one `orch events --json` or `orch monitor --json` run writes; the verb sets it as it prints, and orchd never sends it.
-	StreamSeq *float64 `json:"streamSeq,omitempty"`
+	StreamSeq Optional[float64] `json:"streamSeq,omitzero"`
 
 	// Agent The agent's id, or null when the session has none.
-	Agent *string `json:"agent"`
+	Agent Optional[string] `json:"agent"`
 
 	// Name The agent's name, or null when it has none.
 	Name Patch[string] `json:"name,omitzero"`
@@ -8256,10 +8256,10 @@ type NotifyEventTask struct {
 	Space string `json:"space,omitempty"`
 
 	// Tab The tab the agent runs in, or null when it has none.
-	Tab *string `json:"tab"`
+	Tab Optional[string] `json:"tab"`
 
 	// Model The model the agent runs, or null when none is known.
-	Model *string `json:"model"`
+	Model Optional[string] `json:"model"`
 
 	// Host A host as the store records it: its id, the name people read, its OS.
 	Host HostIdentity `json:"host"`
@@ -8301,13 +8301,13 @@ type NotifyEventTransition struct {
 	Ts string `json:"ts"`
 
 	// Seq The sequence number the daemon stamps once as it publishes the event; the key and the sequence number together identify the event.
-	Seq *float64 `json:"seq,omitempty"`
+	Seq Optional[float64] `json:"seq,omitzero"`
 
 	// StreamSeq The event's place in the stream one `orch events --json` or `orch monitor --json` run writes; the verb sets it as it prints, and orchd never sends it.
-	StreamSeq *float64 `json:"streamSeq,omitempty"`
+	StreamSeq Optional[float64] `json:"streamSeq,omitzero"`
 
 	// Agent The agent's id, or null when the session has none.
-	Agent *string `json:"agent"`
+	Agent Optional[string] `json:"agent"`
 
 	// Name The agent's name, or null when it has none.
 	Name Patch[string] `json:"name,omitzero"`
@@ -8316,7 +8316,7 @@ type NotifyEventTransition struct {
 	Space string `json:"space,omitempty"`
 
 	// Tab The tab the agent runs in, or null when it has none.
-	Tab *string `json:"tab"`
+	Tab Optional[string] `json:"tab"`
 
 	// Model The model the agent runs, or null when none is known.
 	Model Optional[string] `json:"model"`
@@ -8340,7 +8340,7 @@ type NotifyEventTransition struct {
 	Task string `json:"task,omitempty"`
 
 	// Cost The run's cost.
-	Cost *float64 `json:"cost,omitempty"`
+	Cost Optional[float64] `json:"cost,omitzero"`
 
 	// LastError The agent's last error.
 	LastError string `json:"lastError,omitempty"`
@@ -8352,7 +8352,7 @@ type NotifyEventTransition struct {
 	Reason string `json:"reason,omitempty"`
 
 	// CtxPercent How full the agent's context window is, as a percent.
-	CtxPercent *float64 `json:"ctxPercent,omitempty"`
+	CtxPercent Optional[float64] `json:"ctxPercent,omitzero"`
 
 	// Tokens Token counts reported by a harness, when available.
 	Tokens *TokenTotals `json:"tokens,omitempty"`
@@ -8379,7 +8379,7 @@ type NotifyMail struct {
 	Id string `json:"id"`
 
 	// From The sender's name, or null when a message or dispatch was typed at a raw session, which has none.
-	From *string `json:"from"`
+	From Optional[string] `json:"from"`
 
 	// Text The mail text.
 	Text string `json:"text"`
@@ -8391,13 +8391,13 @@ type NotifyRequest struct {
 	Key string `json:"key"`
 
 	// Agent The agent's id, or null when the session has none.
-	Agent *string `json:"agent"`
+	Agent Optional[string] `json:"agent"`
 
 	// Tab The tab the agent runs in, or null when it has none.
-	Tab *string `json:"tab"`
+	Tab Optional[string] `json:"tab"`
 
 	// Model The model the agent runs, or null when none is known.
-	Model *string `json:"model"`
+	Model Optional[string] `json:"model"`
 
 	// OldState The state an agent is in: idle, working, waiting, blocked, asking, done, error, aborted, exited, or unknown.
 	OldState AgentState `json:"oldState"`
@@ -8418,7 +8418,7 @@ type NotifyRequest struct {
 	LastError string `json:"lastError,omitempty"`
 
 	// Cost The run's cost, when the agent reported one.
-	Cost *float64 `json:"cost,omitempty"`
+	Cost Optional[float64] `json:"cost,omitzero"`
 }
 
 // NotifySinkOutcome What one notification sink answered to a test event.
@@ -8561,7 +8561,7 @@ type PackIntake struct {
 	Since float64 `json:"since"`
 
 	// Until When the pack stopped accepting the task, in milliseconds since the epoch, or null while it remains active.
-	Until *float64 `json:"until"`
+	Until Optional[float64] `json:"until"`
 }
 
 // PaneAction What a pane verb does to the pane an agent sits in, where the agent runs. `move` to a null tab opens a new one; a null split lets the tiling planner pick. `group` only reads which group the pane is in.
@@ -8620,7 +8620,7 @@ type PaneActionMove struct {
 	Tab Optional[string] `json:"tab"`
 
 	// Split The direction of the split the pane is placed by, or null to let the tiling planner pick.
-	Split *PaneActionMoveSplit `json:"split"`
+	Split Optional[PaneActionMoveSplit] `json:"split"`
 
 	// Label The label for the pane after the move, or null when none is named.
 	Label Optional[string] `json:"label"`
@@ -8680,10 +8680,10 @@ type PaneAnswerReason string
 // PaneLabels The label and tab label a pane shows, as the plexer reports them.
 type PaneLabels struct {
 	// Label The pane's label, or null when it has none.
-	Label *string `json:"label"`
+	Label Optional[string] `json:"label"`
 
 	// TabLabel The pane's tab label, or null when it has none.
-	TabLabel *string `json:"tabLabel"`
+	TabLabel Optional[string] `json:"tabLabel"`
 }
 
 // PaneListOutput The panes visible to the caller.
@@ -8695,37 +8695,37 @@ type PaneListRow struct {
 	Key string `json:"key"`
 
 	// PaneId The pane id, or null when none.
-	PaneId *string `json:"paneId"`
+	PaneId Optional[string] `json:"paneId"`
 
 	// Name The entity name, or null when none.
-	Name *string `json:"name"`
+	Name Optional[string] `json:"name"`
 
 	// Tab The tab label, or null when none.
-	Tab *string `json:"tab"`
+	Tab Optional[string] `json:"tab"`
 
 	// Agent The agent name, or null when none.
-	Agent *string `json:"agent"`
+	Agent Optional[string] `json:"agent"`
 
 	// Focused Whether the pane is focused.
 	Focused bool `json:"focused"`
 
 	// State The backend or presence state, or null when unknown.
-	State *string `json:"state"`
+	State Optional[string] `json:"state"`
 
 	// BackendStatus The backend-reported status, or null when unknown.
-	BackendStatus *string `json:"backendStatus"`
+	BackendStatus Optional[string] `json:"backendStatus"`
 
 	// SessionPath The session path, or null when none.
-	SessionPath *string `json:"sessionPath"`
+	SessionPath Optional[string] `json:"sessionPath"`
 
 	// PresenceOnly Whether the entity is known only from presence.
 	PresenceOnly bool `json:"presenceOnly"`
 
 	// Space The space id, or null when none.
-	Space *string `json:"space"`
+	Space Optional[string] `json:"space"`
 
 	// SpaceName The space name, or null when none.
-	SpaceName *string `json:"spaceName"`
+	SpaceName Optional[string] `json:"spaceName"`
 }
 
 // PaneOutcome A pane verb done: the pane's handle and the group it is in after it, or why it did not apply.
@@ -8742,7 +8742,7 @@ type PaneOutcomeDone struct {
 	Handle string `json:"handle"`
 
 	// Group The group the pane is in after the verb, or null when it is in none.
-	Group *string `json:"group"`
+	Group Optional[string] `json:"group"`
 }
 
 // PaneOutcomeDoneKind Selects the done outcome.
@@ -8754,7 +8754,7 @@ type PeekOutput struct {
 	Target string `json:"target"`
 
 	// Host The host the screen came from, or null for this host.
-	Host *string `json:"host"`
+	Host Optional[string] `json:"host"`
 
 	// Pane The pane handle read.
 	Pane string `json:"pane"`
@@ -9037,15 +9037,15 @@ type PeerDriveResultLifecycle struct {
 	Ok bool `json:"ok"`
 
 	// Reason Why the reload or restart failed, or null when it did not fail.
-	Reason *string `json:"reason"`
+	Reason Optional[string] `json:"reason"`
 
 	// Command The command a restart launched, or null when none was launched.
-	Command    *string   `json:"command"`
-	Relaunched *Relaunch `json:"relaunched"`
+	Command    Optional[string] `json:"command"`
+	Relaunched *Relaunch        `json:"relaunched"`
 
 	// Bridge Whether a bridge came back and reported after the relaunch.
-	Bridge bool    `json:"bridge"`
-	Form   *FormId `json:"form"`
+	Bridge bool             `json:"bridge"`
+	Form   Optional[FormId] `json:"form"`
 
 	// Action Selects the lifecycle answer.
 	Action PeerDriveResultLifecycleAction `json:"action"`
@@ -9126,7 +9126,7 @@ type PeerDriveResultRename struct {
 	Chrome ChromeState `json:"chrome"`
 
 	// ChromeError The reason the border relabel failed, or null when no relabel failed.
-	ChromeError *string `json:"chromeError"`
+	ChromeError Optional[string] `json:"chromeError"`
 
 	// Action Selects the rename answer.
 	Action PeerDriveResultRenameAction `json:"action"`
@@ -9138,8 +9138,8 @@ type PeerDriveResultRenameAction string
 // PeerDriveResultWait Whether the agent reached what the wait named.
 type PeerDriveResultWait struct {
 	// Reached Whether the agent reached the state the wait asked for in time.
-	Reached bool        `json:"reached"`
-	State   *AgentState `json:"state"`
+	Reached bool                 `json:"reached"`
+	State   Optional[AgentState] `json:"state"`
 
 	// Action Selects the wait answer.
 	Action PeerDriveResultWaitAction `json:"action"`
@@ -9154,7 +9154,7 @@ type PeerDriveWait struct {
 	Key string `json:"key"`
 
 	// Actor The agent the asking orchd resolved the caller to, or null when the caller has no row.
-	Actor *string `json:"actor"`
+	Actor Optional[string] `json:"actor"`
 
 	// Action Selects the wait action.
 	Action PeerDriveWaitAction `json:"action"`
@@ -9202,7 +9202,7 @@ type PeerGrantResult struct {
 	Id string `json:"id"`
 
 	// ExpiresAt The expires at value.
-	ExpiresAt *float64 `json:"expiresAt"`
+	ExpiresAt Optional[float64] `json:"expiresAt"`
 }
 
 // PeerGrantsRequest defines model for PeerGrantsRequest.
@@ -9232,13 +9232,13 @@ type PeerOrch struct {
 	Name string `json:"name"`
 
 	// Label The label the human gave the other orch, or null when it has none.
-	Label *string `json:"label"`
+	Label Optional[string] `json:"label"`
 
 	// Harness The harness the other orch runs under.
 	Harness string `json:"harness"`
 
 	// Space The space the other orch sits in, or null when it has none.
-	Space *string `json:"space"`
+	Space Optional[string] `json:"space"`
 
 	// Host The host the other orch runs on.
 	Host string `json:"host"`
@@ -9274,25 +9274,25 @@ type PeerStatus struct {
 	State string `json:"state"`
 
 	// Task The task the agent was last given, or null when none.
-	Task *string `json:"task"`
+	Task Optional[string] `json:"task"`
 
 	// LastText The last text the agent produced, or null when none.
-	LastText *string `json:"lastText"`
+	LastText Optional[string] `json:"lastText"`
 
 	// ModelId The id of the model the agent runs, or null when unknown.
-	ModelId *string `json:"modelId"`
+	ModelId Optional[string] `json:"modelId"`
 
 	// Thinking The thinking level the agent is running with, or null when unknown.
-	Thinking *string `json:"thinking"`
+	Thinking Optional[string] `json:"thinking"`
 
 	// ContextPercent How full the agent's context window is, as a percent, or null when unknown.
-	ContextPercent *float64 `json:"contextPercent"`
+	ContextPercent Optional[float64] `json:"contextPercent"`
 
 	// SessionPath The path to the agent's session file, or null when none.
-	SessionPath *string `json:"sessionPath"`
+	SessionPath Optional[string] `json:"sessionPath"`
 
 	// Project The project the agent is working in, or null when none.
-	Project *string `json:"project"`
+	Project Optional[string] `json:"project"`
 }
 
 // PeerStatusRequest defines model for PeerStatusRequest.
@@ -9325,20 +9325,20 @@ type PeerViewPeer struct {
 	Harness string `json:"harness"`
 
 	// SpawnedBy The id of the agent that spawned the peer, or null when none.
-	SpawnedBy *string `json:"spawnedBy"`
+	SpawnedBy Optional[string] `json:"spawnedBy"`
 
 	// SpawnedByName The name of the agent that spawned the peer, or null when none.
-	SpawnedByName *string `json:"spawnedByName"`
+	SpawnedByName Optional[string] `json:"spawnedByName"`
 
 	// Worktree The worktree the peer runs in, or null when none.
-	Worktree *string `json:"worktree"`
+	Worktree Optional[string] `json:"worktree"`
 
 	// Branch The git branch the peer's worktree is on, or null when none.
-	Branch *string     `json:"branch"`
-	Status *PeerStatus `json:"status"`
+	Branch Optional[string] `json:"branch"`
+	Status *PeerStatus      `json:"status"`
 
 	// Result The result the peer last reported, or null when it has none.
-	Result *string `json:"result"`
+	Result Optional[string] `json:"result"`
 }
 
 // PeerViewRequest defines model for PeerViewRequest.
@@ -9350,7 +9350,7 @@ type PeerViewRequest struct {
 	Keys []string `json:"keys,omitempty"`
 
 	// AllSpaces Whether the view covers every space, not only the caller's.
-	AllSpaces *bool `json:"allSpaces,omitempty"`
+	AllSpaces Optional[bool] `json:"allSpaces,omitzero"`
 
 	// ProjectRoot The project root the view is limited to, when one is given.
 	ProjectRoot string `json:"projectRoot,omitempty"`
@@ -9389,7 +9389,7 @@ type PendingQuestion struct {
 	Key string `json:"key"`
 
 	// Name The name of the agent that asked the question, or null when it has none.
-	Name *string `json:"name"`
+	Name Optional[string] `json:"name"`
 
 	// Host A host as the store records it: its id, the name people read, its OS.
 	Host HostIdentity `json:"host"`
@@ -9447,7 +9447,7 @@ type PresenceEntry struct {
 	Status *AgentStatusRow `json:"status"`
 
 	// Result The result the agent last reported, or null when it has none.
-	Result *string `json:"result"`
+	Result Optional[string] `json:"result"`
 
 	// Liveness Whether an agent's process is alive, dead, or unknown.
 	Liveness Liveness `json:"liveness"`
@@ -9468,7 +9468,7 @@ type ProcessInstance struct {
 	Pid int64 `json:"pid"`
 
 	// StartToken A token that tells this process apart from a later one that reuses its pid, or null when none was read.
-	StartToken *string `json:"startToken"`
+	StartToken Optional[string] `json:"startToken"`
 }
 
 // ProcessLiveRequest defines model for ProcessLiveRequest.
@@ -9539,7 +9539,7 @@ type PromptChangeSet struct {
 	Value string `json:"value"`
 
 	// Base The directory the value is resolved against, or null when the host resolves it.
-	Base *string `json:"base"`
+	Base Optional[string] `json:"base"`
 }
 
 // PromptChangeSetKind Discriminator: the prompt value is replaced.
@@ -9548,16 +9548,16 @@ type PromptChangeSetKind string
 // PromptEntriesBody The request body of prompt-entries. List or change a harness's prompt entries in a settings file.
 type PromptEntriesBody struct {
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// Host The linked host the prompt entries are changed on, or null for this machine.
-	Host *string `json:"host"`
+	Host Optional[string] `json:"host"`
 
 	// Project The project whose prompt entries are changed, or null for the global file.
-	Project *string `json:"project"`
+	Project Optional[string] `json:"project"`
 
 	// Change A change to the prompt entries: list, add, remove, clear, or set.
 	Change PromptChange `json:"change"`
@@ -9575,19 +9575,19 @@ type PromptEntriesRequest struct {
 	ActorSpace string `json:"actorSpace,omitempty"`
 
 	// ActorIsOperator Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+	ActorIsOperator Optional[bool] `json:"actorIsOperator,omitzero"`
 
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// Host The linked host the prompt entries are changed on, or null for this machine.
-	Host *string `json:"host"`
+	Host Optional[string] `json:"host"`
 
 	// Project The project whose prompt entries are changed, or null for the global file.
-	Project *string `json:"project"`
+	Project Optional[string] `json:"project"`
 
 	// Change A change to the prompt entries: list, add, remove, clear, or set.
 	Change PromptChange `json:"change"`
@@ -9596,7 +9596,7 @@ type PromptEntriesRequest struct {
 // PromptEntriesResult The result of prompt-entries. List or change a harness's prompt entries in a settings file.
 type PromptEntriesResult struct {
 	// Host The host name.
-	Host *string `json:"host"`
+	Host Optional[string] `json:"host"`
 
 	// File The file path.
 	File struct {
@@ -9659,7 +9659,7 @@ type QuestionsRequest struct {
 	Caller Caller `json:"caller"`
 
 	// All Whether the questions of every agent are listed, not only the caller's.
-	All *bool `json:"all,omitempty"`
+	All Optional[bool] `json:"all,omitzero"`
 }
 
 // QuestionsResult Pending questions for the caller or the asking host.
@@ -9674,7 +9674,7 @@ type QuestionsRowOutput struct {
 	Key string `json:"key"`
 
 	// Name The name of the agent, or null when it has none.
-	Name *string `json:"name"`
+	Name Optional[string] `json:"name"`
 
 	// Age How long ago the question was asked.
 	Age string `json:"age"`
@@ -9698,10 +9698,10 @@ type QuestionsRowOutput struct {
 // QueueCancelBody The request body of queue-cancel. Cancel a queued task.
 type QueueCancelBody struct {
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// By The ID of the agent making the queued task request.
 	By string `json:"by"`
@@ -9710,10 +9710,10 @@ type QueueCancelBody struct {
 // QueueEditBody The request body of queue-edit. Replace a queued task's text.
 type QueueEditBody struct {
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// By Who edits the task.
 	By string `json:"by"`
@@ -9734,13 +9734,13 @@ type QueueEditRequest struct {
 	ActorSpace string `json:"actorSpace,omitempty"`
 
 	// ActorIsOperator Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+	ActorIsOperator Optional[bool] `json:"actorIsOperator,omitzero"`
 
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// Target The queued task to edit, as the caller names it.
 	Target string `json:"target"`
@@ -9758,10 +9758,10 @@ type QueueHistoryOutput = []Task
 // QueueIntakeBody The request body of queue-intake. List a pack's intakes, or open or close one space's intake for it.
 type QueueIntakeBody struct {
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// By Who sets the intake.
 	By string `json:"by"`
@@ -9788,13 +9788,13 @@ type QueueIntakeRequest struct {
 	ActorSpace string `json:"actorSpace,omitempty"`
 
 	// ActorIsOperator Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+	ActorIsOperator Optional[bool] `json:"actorIsOperator,omitzero"`
 
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// By Who sets the intake.
 	By string `json:"by"`
@@ -9848,10 +9848,10 @@ type QueueReapOutputState string
 // QueueTakeOnBody The request body of queue-take-on. Hand a queued task to a taker.
 type QueueTakeOnBody struct {
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// Taker The agent that takes the task on.
 	Taker string `json:"taker"`
@@ -9869,13 +9869,13 @@ type QueueTakeOnRequest struct {
 	ActorSpace string `json:"actorSpace,omitempty"`
 
 	// ActorIsOperator Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+	ActorIsOperator Optional[bool] `json:"actorIsOperator,omitzero"`
 
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// Target The queued task to take on, as the caller names it.
 	Target string `json:"target"`
@@ -9896,13 +9896,13 @@ type QueueTaskRequest struct {
 	ActorSpace string `json:"actorSpace,omitempty"`
 
 	// ActorIsOperator Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+	ActorIsOperator Optional[bool] `json:"actorIsOperator,omitzero"`
 
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// Target The target the request is about.
 	Target string `json:"target"`
@@ -9935,22 +9935,22 @@ type ReadMissingKind string
 // ReadOnlySpawn A read-only agent's scope: the one directory it may write in, absolute, or null for none.
 type ReadOnlySpawn struct {
 	// Out The one directory the read-only agent may write in, absolute, or null for none.
-	Out *string `json:"out"`
+	Out Optional[string] `json:"out"`
 }
 
 // ReapBody The request body of reap. Reap one agent, or every dead candidate.
 type ReapBody struct {
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// Target The agent to reap, when one is named.
 	Target string `json:"target,omitempty"`
 
 	// Dead Whether to reap the agents known to be dead.
-	Dead *bool `json:"dead,omitempty"`
+	Dead Optional[bool] `json:"dead,omitzero"`
 }
 
 // ReapCandidate One agent that a reap could remove, with what it is and why it could go.
@@ -10057,19 +10057,19 @@ type ReapRequest struct {
 	ActorSpace string `json:"actorSpace,omitempty"`
 
 	// ActorIsOperator Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+	ActorIsOperator Optional[bool] `json:"actorIsOperator,omitzero"`
 
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// Target The agent to reap, when one is named.
 	Target string `json:"target,omitempty"`
 
 	// Dead Whether to reap the agents known to be dead.
-	Dead *bool `json:"dead,omitempty"`
+	Dead Optional[bool] `json:"dead,omitzero"`
 }
 
 // ReapResult The result of reap. Reap one agent, or every dead candidate.
@@ -10081,10 +10081,10 @@ type ReapResult struct {
 // ReclaimBody The request body of reclaim. Reclaim an agent's record, and with relaunch set its harness, extension and model.
 type ReclaimBody struct {
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// Relaunch The harness and tuning a restart relaunches an agent on.
 	Relaunch *Relaunch `json:"relaunch,omitempty"`
@@ -10102,13 +10102,13 @@ type ReclaimRequest struct {
 	ActorSpace string `json:"actorSpace,omitempty"`
 
 	// ActorIsOperator Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+	ActorIsOperator Optional[bool] `json:"actorIsOperator,omitzero"`
 
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// Target The agent to reclaim, as the caller names it.
 	Target string `json:"target"`
@@ -10159,10 +10159,10 @@ type ReloadRequest = any
 // RenameBody The request body of rename. Rename an agent and its chrome in its plexer.
 type RenameBody struct {
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// Name The new name the target is given.
 	Name string `json:"name"`
@@ -10189,7 +10189,7 @@ type RenameOutput struct {
 	Chrome ChromeState `json:"chrome"`
 
 	// ChromeError The pane border error, or null when there was none.
-	ChromeError *string `json:"chromeError"`
+	ChromeError Optional[string] `json:"chromeError"`
 }
 
 // RenameOutputRenamed Whether the rename completed.
@@ -10207,13 +10207,13 @@ type RenameRequest struct {
 	ActorSpace string `json:"actorSpace,omitempty"`
 
 	// ActorIsOperator Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+	ActorIsOperator Optional[bool] `json:"actorIsOperator,omitzero"`
 
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// Target The target the request is about.
 	Target string `json:"target"`
@@ -10234,7 +10234,7 @@ type RenameResult struct {
 	Chrome ChromeState `json:"chrome"`
 
 	// ChromeError The reason the border relabel failed, or null when no relabel failed.
-	ChromeError *string `json:"chromeError"`
+	ChromeError Optional[string] `json:"chromeError"`
 }
 
 // ReplyLine A line the daemon sends back with the result of a request.
@@ -10243,7 +10243,7 @@ type ReplyLine struct {
 	Kind ReplyLineKind `json:"kind"`
 
 	// Id The id of the request this reply answers.
-	Id *int64 `json:"id"`
+	Id Optional[int64] `json:"id"`
 
 	// Result The result the method returned.
 	Result json.RawMessage `json:"result"`
@@ -10432,7 +10432,7 @@ type ResolveLifecycleResult struct {
 	Place LifecyclePlace `json:"place"`
 
 	// Holder The lock holder.
-	Holder *string `json:"holder"`
+	Holder Optional[string] `json:"holder"`
 
 	// CallerOwns Whether the caller owns the agent.
 	CallerOwns bool `json:"callerOwns"`
@@ -10447,10 +10447,10 @@ type ResolveTargetRequest struct {
 	Target string `json:"target"`
 
 	// All Whether the target resolves to every agent it matches.
-	All *bool `json:"all,omitempty"`
+	All Optional[bool] `json:"all,omitzero"`
 
 	// CrossSpace Whether the target may resolve to an agent in another space.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 }
 
 // ResolveTargetResult The result of resolve-target. Resolve one target for the caller, with its holder and whether the caller owns it.
@@ -10460,7 +10460,7 @@ type ResolveTargetResult struct {
 	View   *AgentView `json:"view"`
 
 	// Holder The lock holder.
-	Holder *string `json:"holder"`
+	Holder Optional[string] `json:"holder"`
 
 	// CallerOwns Whether the caller owns the agent.
 	CallerOwns bool `json:"callerOwns"`
@@ -10472,7 +10472,7 @@ type ResultFoundOutput struct {
 	Target string `json:"target"`
 
 	// Host The host the result came from, or null when it came from this host.
-	Host *string `json:"host"`
+	Host Optional[string] `json:"host"`
 
 	// Source Where the result came from.
 	Source ResultSource `json:"source"`
@@ -10487,7 +10487,7 @@ type ResultMissingOutput struct {
 	Target string `json:"target"`
 
 	// Host The host the lookup used, or null when it used this host.
-	Host *string `json:"host"`
+	Host Optional[string] `json:"host"`
 
 	// Error Why the result could not be found.
 	Error string `json:"error"`
@@ -10591,7 +10591,7 @@ type ReviewItem struct {
 	Ended bool `json:"ended"`
 
 	// Host The linked host the worktree is on, or null when it is on this host.
-	Host *string `json:"host"`
+	Host Optional[string] `json:"host"`
 }
 
 // ReviewItemState The agent finished its work.
@@ -10651,25 +10651,25 @@ type RunRecord struct {
 	StartedAt float64 `json:"startedAt"`
 
 	// FinishedAt When the run finished, as a Unix time in milliseconds, once it has finished.
-	FinishedAt *float64 `json:"finishedAt,omitempty"`
+	FinishedAt Optional[float64] `json:"finishedAt,omitzero"`
 
 	// TokensIn The input tokens the run used, when recorded.
-	TokensIn *float64 `json:"tokensIn,omitempty"`
+	TokensIn Optional[float64] `json:"tokensIn,omitzero"`
 
 	// TokensOut The output tokens the run produced, when recorded.
-	TokensOut *float64 `json:"tokensOut,omitempty"`
+	TokensOut Optional[float64] `json:"tokensOut,omitzero"`
 
 	// CacheRead The tokens the run read from the prompt cache, when recorded.
-	CacheRead *float64 `json:"cacheRead,omitempty"`
+	CacheRead Optional[float64] `json:"cacheRead,omitzero"`
 
 	// CacheWrite The tokens the run wrote to the prompt cache, when recorded.
-	CacheWrite *float64 `json:"cacheWrite,omitempty"`
+	CacheWrite Optional[float64] `json:"cacheWrite,omitzero"`
 
 	// Cost The cost of the run, when recorded.
-	Cost *float64 `json:"cost,omitempty"`
+	Cost Optional[float64] `json:"cost,omitzero"`
 
 	// Turns The number of turns the run took, when recorded.
-	Turns *float64 `json:"turns,omitempty"`
+	Turns Optional[float64] `json:"turns,omitzero"`
 
 	// Result The result the run returned, in whatever shape its dispatch set.
 	Result Patch[JsonValue] `json:"result,omitzero"`
@@ -10701,7 +10701,7 @@ type RunsRequest struct {
 	Target string `json:"target,omitempty"`
 
 	// Limit The most runs to list.
-	Limit *int64 `json:"limit,omitempty"`
+	Limit Optional[int64] `json:"limit,omitzero"`
 }
 
 // RunsResult The result of runs. List dispatch run records, all or for one agent.
@@ -10817,14 +10817,14 @@ type SelfRequest struct {
 // SelfResult Who orchd resolved the caller to: its id, kind, space, view, depth and stored identity.
 type SelfResult struct {
 	// Id The identifier.
-	Id *string `json:"id"`
+	Id Optional[string] `json:"id"`
 
 	// Kind How an agent row came to be: operator (a raw terminal), session (a harness typed into one), or agent (an `orch spawn`).
 	Kind CallerKind `json:"kind"`
 
 	// Space The space value.
-	Space *string    `json:"space"`
-	View  *AgentView `json:"view"`
+	Space Optional[string] `json:"space"`
+	View  *AgentView       `json:"view"`
 
 	// Depth The identity depth.
 	Depth  int64           `json:"depth"`
@@ -10866,7 +10866,7 @@ type SessionClaim struct {
 // SessionOutput The session file and summary fields reported by the session command.
 type SessionOutput struct {
 	// Host The host the session came from, or null when it came from this host.
-	Host *string `json:"host"`
+	Host Optional[string] `json:"host"`
 
 	// Path The session file path.
 	Path string `json:"path"`
@@ -10926,13 +10926,13 @@ type SessionView struct {
 	LastText string `json:"lastText,omitempty"`
 
 	// Cost The cost the session has accrued.
-	Cost *float64 `json:"cost,omitempty"`
+	Cost Optional[float64] `json:"cost,omitzero"`
 
 	// Tokens Token counts reported by a harness, when available.
 	Tokens *TokenTotals `json:"tokens,omitempty"`
 
 	// Turns How many turns the session has taken.
-	Turns *float64 `json:"turns,omitempty"`
+	Turns Optional[float64] `json:"turns,omitzero"`
 
 	// Entries The renderable turns of the session, in order.
 	Entries []SessionViewEntry `json:"entries,omitempty"`
@@ -10953,7 +10953,7 @@ type SessionViewEntry struct {
 	Tool string `json:"tool,omitempty"`
 
 	// IsError Whether the tool turn failed.
-	IsError *bool `json:"isError,omitempty"`
+	IsError Optional[bool] `json:"isError,omitzero"`
 
 	// Timestamp When the turn happened, as the harness recorded it.
 	Timestamp string `json:"timestamp,omitempty"`
@@ -10965,10 +10965,10 @@ type SessionViewEntryRole string
 // SetHandleBody The request body of set-handle. Move an agent's pane handle to a new handle on this machine.
 type SetHandleBody struct {
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// Handle The new plexer handle of the agent's pane.
 	Handle string `json:"handle"`
@@ -10986,13 +10986,13 @@ type SetHandleRequest struct {
 	ActorSpace string `json:"actorSpace,omitempty"`
 
 	// ActorIsOperator Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+	ActorIsOperator Optional[bool] `json:"actorIsOperator,omitzero"`
 
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// Target The agent whose plexer handle is set, as the caller names it.
 	Target string `json:"target"`
@@ -11004,10 +11004,10 @@ type SetHandleRequest struct {
 // SetModelBody The request body of set-model. Switch a running agent's model, wherever it runs.
 type SetModelBody struct {
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// Model The model to set on the agent.
 	Model string `json:"model"`
@@ -11025,13 +11025,13 @@ type SetModelRequest struct {
 	ActorSpace string `json:"actorSpace,omitempty"`
 
 	// ActorIsOperator Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+	ActorIsOperator Optional[bool] `json:"actorIsOperator,omitzero"`
 
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// Target The agent whose model is set, as the caller names it.
 	Target string `json:"target"`
@@ -11194,13 +11194,13 @@ type SettingsReadRequest struct {
 	ActorSpace string `json:"actorSpace,omitempty"`
 
 	// ActorIsOperator Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+	ActorIsOperator Optional[bool] `json:"actorIsOperator,omitzero"`
 
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// Host The linked host whose settings file is read, or absent for this machine.
 	Host string `json:"host,omitempty"`
@@ -11212,7 +11212,7 @@ type SettingsReadRequest struct {
 // SettingsReadResult The result of settings-read. Read the global settings file and one project file, here or on a linked host.
 type SettingsReadResult struct {
 	// Host The host name.
-	Host *string `json:"host"`
+	Host Optional[string] `json:"host"`
 
 	// Global The global value.
 	Global struct {
@@ -11220,7 +11220,7 @@ type SettingsReadResult struct {
 		File string `json:"file"`
 
 		// Text The text.
-		Text *string `json:"text"`
+		Text Optional[string] `json:"text"`
 	} `json:"global"`
 
 	// Project The project value.
@@ -11232,7 +11232,7 @@ type SettingsReadResult struct {
 		File string `json:"file"`
 
 		// Text The text.
-		Text *string `json:"text"`
+		Text Optional[string] `json:"text"`
 	} `json:"project"`
 }
 
@@ -11242,19 +11242,19 @@ type SettingsReloadRequest = any
 // SettingsWriteBody The request body of settings-write. Apply the changed keys of one settings file and rewrite the harness files they change.
 type SettingsWriteBody struct {
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// Host The linked host whose settings file is written, or null for this machine.
-	Host *string `json:"host"`
+	Host Optional[string] `json:"host"`
 
 	// Project The project whose settings file is written, or null for the global file.
-	Project *string `json:"project"`
+	Project Optional[string] `json:"project"`
 
 	// Base The settings file text the client read, or null when there was none.
-	Base *string `json:"base"`
+	Base Optional[string] `json:"base"`
 
 	// Next The settings file text the client wants written.
 	Next string `json:"next"`
@@ -11272,22 +11272,22 @@ type SettingsWriteRequest struct {
 	ActorSpace string `json:"actorSpace,omitempty"`
 
 	// ActorIsOperator Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+	ActorIsOperator Optional[bool] `json:"actorIsOperator,omitzero"`
 
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// Host The linked host whose settings file is written, or null for this machine.
-	Host *string `json:"host"`
+	Host Optional[string] `json:"host"`
 
 	// Project The project whose settings file is written, or null for the global file.
-	Project *string `json:"project"`
+	Project Optional[string] `json:"project"`
 
 	// Base The settings file text the client read, or null when there was none.
-	Base *string `json:"base"`
+	Base Optional[string] `json:"base"`
 
 	// Next The settings file text the client wants written.
 	Next string `json:"next"`
@@ -11296,7 +11296,7 @@ type SettingsWriteRequest struct {
 // SettingsWriteResult The result of settings-write. Apply the changed keys of one settings file and rewrite the harness files they change.
 type SettingsWriteResult struct {
 	// Host The host name.
-	Host *string `json:"host"`
+	Host Optional[string] `json:"host"`
 
 	// File The file path.
 	File string `json:"file"`
@@ -11347,7 +11347,7 @@ type SetupIntegrateResult struct {
 	Gaps []string `json:"gaps"`
 
 	// SmokeBlocker The reason the smoke test cannot run.
-	SmokeBlocker *string `json:"smokeBlocker"`
+	SmokeBlocker Optional[string] `json:"smokeBlocker"`
 }
 
 // SetupPrerequisitesRequest defines model for SetupPrerequisitesRequest.
@@ -11409,13 +11409,13 @@ type SigningViewOrchKind string
 // SkillsInstallBody The request body of skills-install. Place the skills store into its link locations on a host.
 type SkillsInstallBody struct {
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// Host The linked host the skills are installed on, or null for this machine.
-	Host *string `json:"host"`
+	Host Optional[string] `json:"host"`
 
 	// Store The directory the skills are stored in.
 	Store string `json:"store"`
@@ -11436,16 +11436,16 @@ type SkillsInstallRequest struct {
 	ActorSpace string `json:"actorSpace,omitempty"`
 
 	// ActorIsOperator Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+	ActorIsOperator Optional[bool] `json:"actorIsOperator,omitzero"`
 
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// Host The linked host the skills are installed on, or null for this machine.
-	Host *string `json:"host"`
+	Host Optional[string] `json:"host"`
 
 	// Store The directory the skills are stored in.
 	Store string `json:"store"`
@@ -11457,7 +11457,7 @@ type SkillsInstallRequest struct {
 // SkillsInstallResult The result of skills-install. Place the skills store into its link locations on a host.
 type SkillsInstallResult struct {
 	// Host The host name.
-	Host *string `json:"host"`
+	Host Optional[string] `json:"host"`
 
 	// Placed The skill paths that were installed.
 	Placed []string `json:"placed"`
@@ -11475,10 +11475,10 @@ type SnapshotRequiredLineKind string
 // SpaceCreateBody The request body of space-create. Create a space, and its home in the plexer when the plexer holds homes.
 type SpaceCreateBody struct {
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// Name The name of the space to create.
 	Name string `json:"name"`
@@ -11508,13 +11508,13 @@ type SpaceCreateRequest struct {
 	ActorSpace string `json:"actorSpace,omitempty"`
 
 	// ActorIsOperator Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+	ActorIsOperator Optional[bool] `json:"actorIsOperator,omitzero"`
 
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// Name The name of the space to create.
 	Name string `json:"name"`
@@ -11633,7 +11633,7 @@ type SpaceListing struct {
 	Name string `json:"name"`
 
 	// Home The home this plexer holds for the space, or null when it holds none.
-	Home *string `json:"home"`
+	Home Optional[string] `json:"home"`
 }
 
 // SpaceRenameOutput The renamed space and the result for its plexer home.
@@ -11706,35 +11706,35 @@ type SpawnAgent struct {
 // SpawnBody The request body of spawn. Launch named agents in the caller's plexer, headless, or on a linked host.
 type SpawnBody struct {
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// Form The form the launched agents take, or null when they have none.
-	Form *FormId `json:"form"`
+	Form Optional[FormId] `json:"form"`
 
 	// Agents The agents to launch, at least one.
 	Agents []SpawnAgent `json:"agents"`
 
 	// Plexer The plexer the agents launch in, or null when none is named.
-	Plexer *string `json:"plexer"`
+	Plexer Optional[string] `json:"plexer"`
 
 	// Cwd The directory the agents start in.
 	Cwd string `json:"cwd"`
 
 	// Tab The plexer tab the agents launch in, or null when none is named.
-	Tab *string `json:"tab"`
+	Tab Optional[string] `json:"tab"`
 
 	// Space The space the agents are grouped under, or null for none.
-	Space *string `json:"space"`
+	Space Optional[string] `json:"space"`
 
 	// Host The linked host the agents launch on, or null to launch here.
-	Host     *string        `json:"host"`
-	Worktree *SpawnWorktree `json:"worktree"`
+	Host     Optional[string] `json:"host"`
+	Worktree *SpawnWorktree   `json:"worktree"`
 
 	// Lane The queue lane every agent drains, or null for no lane.
-	Lane *string `json:"lane"`
+	Lane Optional[string] `json:"lane"`
 }
 
 // SpawnCreatedAgent One agent named in the spawn output.
@@ -11752,7 +11752,7 @@ type SpawnCreatedAgent struct {
 	Cwd string `json:"cwd"`
 
 	// Branch The agent's branch, or null when it has none.
-	Branch *string `json:"branch"`
+	Branch Optional[string] `json:"branch"`
 }
 
 // SpawnDispatchOutput One prompt dispatch made during spawn.
@@ -11785,19 +11785,19 @@ type SpawnHeadless struct {
 	Created float64 `json:"created"`
 
 	// Registered The number of agents confirmed registered, or null when unknown.
-	Registered *float64 `json:"registered"`
+	Registered Optional[float64] `json:"registered"`
 }
 
 // SpawnHeadlessBody The request body of spawn-headless. Launch one agent detached or on a held terminal, here or on a linked host.
 type SpawnHeadlessBody struct {
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// Form The form the launched agent takes, or null when it has none.
-	Form *FormId `json:"form"`
+	Form Optional[FormId] `json:"form"`
 
 	// Key The key the launched agent is registered under.
 	Key string `json:"key"`
@@ -11806,7 +11806,7 @@ type SpawnHeadlessBody struct {
 	Name string `json:"name"`
 
 	// Spawner The spawning agent, or null when none spawns it.
-	Spawner *string `json:"spawner"`
+	Spawner Optional[string] `json:"spawner"`
 
 	// Worktree The git worktree an agent runs in: its path, its branch, the base it was cut from, and the provider that made it.
 	Worktree *AgentWorktree `json:"worktree,omitempty"`
@@ -11821,7 +11821,7 @@ type SpawnHeadlessBody struct {
 	Thinking ThinkingLevel `json:"thinking"`
 
 	// Prompt The first prompt. Null only for a spawn on a linked host, whose agent idles there for a dispatch.
-	Prompt *string `json:"prompt"`
+	Prompt Optional[string] `json:"prompt"`
 
 	// Worker Work wrapped in the worker header for that harness and context. orchd adds the rules of the agent's project where the agent runs.
 	Worker *WorkerRequest `json:"worker,omitempty"`
@@ -11839,7 +11839,7 @@ type SpawnHeadlessBody struct {
 	Role AgentRole `json:"role"`
 
 	// Lane The queue lane the agent drains; null for no lane.
-	Lane *string `json:"lane"`
+	Lane Optional[string] `json:"lane"`
 
 	// Host A host from settings.hosts to run the agent on, over its link; absent runs it here.
 	Host string `json:"host,omitempty"`
@@ -11857,16 +11857,16 @@ type SpawnHeadlessRequest struct {
 	ActorSpace string `json:"actorSpace,omitempty"`
 
 	// ActorIsOperator Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+	ActorIsOperator Optional[bool] `json:"actorIsOperator,omitzero"`
 
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// Form The form the launched agent takes, or null when it has none.
-	Form *FormId `json:"form"`
+	Form Optional[FormId] `json:"form"`
 
 	// Key The key the launched agent is registered under.
 	Key string `json:"key"`
@@ -11875,7 +11875,7 @@ type SpawnHeadlessRequest struct {
 	Name string `json:"name"`
 
 	// Spawner The spawning agent, or null when none spawns it.
-	Spawner *string `json:"spawner"`
+	Spawner Optional[string] `json:"spawner"`
 
 	// Worktree The git worktree an agent runs in: its path, its branch, the base it was cut from, and the provider that made it.
 	Worktree *AgentWorktree `json:"worktree,omitempty"`
@@ -11890,7 +11890,7 @@ type SpawnHeadlessRequest struct {
 	Thinking ThinkingLevel `json:"thinking"`
 
 	// Prompt The first prompt. Null only for a spawn on a linked host, whose agent idles there for a dispatch.
-	Prompt *string `json:"prompt"`
+	Prompt Optional[string] `json:"prompt"`
 
 	// Worker Work wrapped in the worker header for that harness and context. orchd adds the rules of the agent's project where the agent runs.
 	Worker *WorkerRequest `json:"worker,omitempty"`
@@ -11908,7 +11908,7 @@ type SpawnHeadlessRequest struct {
 	Role AgentRole `json:"role"`
 
 	// Lane The queue lane the agent drains; null for no lane.
-	Lane *string `json:"lane"`
+	Lane Optional[string] `json:"lane"`
 
 	// Host A host from settings.hosts to run the agent on, over its link; absent runs it here.
 	Host string `json:"host,omitempty"`
@@ -11952,7 +11952,7 @@ type SpawnPlaced struct {
 	Backend string `json:"backend"`
 
 	// Tab The tab the fleet launched in, or null when none.
-	Tab *string `json:"tab"`
+	Tab Optional[string] `json:"tab"`
 
 	// Agents The agents launched.
 	Agents []SpawnCreatedAgent `json:"agents"`
@@ -11964,7 +11964,7 @@ type SpawnPlaced struct {
 	Created float64 `json:"created"`
 
 	// Registered The number of agents confirmed registered, or null when unknown.
-	Registered *float64 `json:"registered"`
+	Registered Optional[float64] `json:"registered"`
 
 	// Warnings The warnings from pinning models.
 	Warnings []string `json:"warnings"`
@@ -12012,13 +12012,13 @@ type SpawnRequest struct {
 	ActorSpace string `json:"actorSpace,omitempty"`
 
 	// ActorIsOperator Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+	ActorIsOperator Optional[bool] `json:"actorIsOperator,omitzero"`
 
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// Form The form the launched agents take, or null when they have none.
 	Form Optional[FormId] `json:"form"`
@@ -12069,10 +12069,10 @@ type Spawned struct {
 	Headless bool `json:"headless"`
 
 	// Host Id of the host the agents run on, or null when none is named.
-	Host *string `json:"host"`
+	Host Optional[string] `json:"host"`
 
 	// Tab Id of the plexer tab the fleet landed in, or null when it has none.
-	Tab *string `json:"tab"`
+	Tab Optional[string] `json:"tab"`
 
 	// Requested How many agents the spawn asked to launch.
 	Requested int64 `json:"requested"`
@@ -12168,7 +12168,7 @@ type StatusOutputRow struct {
 	PaneId Patch[string] `json:"paneId,omitzero"`
 
 	// Managed Whether orch manages this entity.
-	Managed *bool `json:"managed,omitempty"`
+	Managed Optional[bool] `json:"managed,omitzero"`
 
 	// Name The name of the entity, or null when it has none.
 	Name Patch[string] `json:"name,omitzero"`
@@ -12177,7 +12177,7 @@ type StatusOutputRow struct {
 	Agent Patch[string] `json:"agent,omitzero"`
 
 	// Focused Whether the entity's pane has focus.
-	Focused *bool `json:"focused,omitempty"`
+	Focused Optional[bool] `json:"focused,omitzero"`
 
 	// BackendStatus The status the backend reports for this entity, or null when unknown.
 	BackendStatus Patch[string] `json:"backendStatus,omitzero"`
@@ -12204,7 +12204,7 @@ type StatusOutputRow struct {
 	AgentId Patch[string] `json:"agentId,omitzero"`
 
 	// Owned Whether the requesting caller owns the agent.
-	Owned *bool             `json:"owned,omitempty"`
+	Owned Optional[bool]    `json:"owned,omitzero"`
 	Kind  Patch[CallerKind] `json:"kind,omitzero"`
 
 	// CreatedAt When the agent was created, as a Unix time in milliseconds, or null when unknown.
@@ -12235,16 +12235,16 @@ type StatusOutputRow struct {
 	Model Optional[string] `json:"model,omitzero"`
 
 	// StateFallback Whether the state shown is a fallback because the agent reports none.
-	StateFallback *bool `json:"stateFallback,omitempty"`
+	StateFallback Optional[bool] `json:"stateFallback,omitzero"`
 
 	// Exited Whether the agent's process has exited.
-	Exited *bool `json:"exited,omitempty"`
+	Exited Optional[bool] `json:"exited,omitzero"`
 
 	// Alive Whether the agent is alive.
-	Alive *bool `json:"alive,omitempty"`
+	Alive Optional[bool] `json:"alive,omitzero"`
 
 	// Cost The cost the agent has run up.
-	Cost *float64 `json:"cost,omitempty"`
+	Cost Optional[float64] `json:"cost,omitzero"`
 
 	// CtxPercent How full the agent's context window is, as a percent, or null when unknown.
 	CtxPercent Patch[float64] `json:"ctxPercent,omitzero"`
@@ -12262,7 +12262,7 @@ type StatusOutputRow struct {
 	// HostOffline Set when the agent's host is offline, with when it was last seen.
 	HostOffline *struct {
 		// LastSeen When the host was last seen, as a Unix time in milliseconds, or null when never.
-		LastSeen *float64 `json:"lastSeen"`
+		LastSeen Optional[float64] `json:"lastSeen"`
 	} `json:"hostOffline,omitempty"`
 
 	// AskedBy The host that asked for the agent to run, or null when none.
@@ -12278,7 +12278,7 @@ type StatusOutputRow struct {
 	Lease Patch[StatusRowLease] `json:"lease,omitzero"`
 
 	// LeaseKnown Whether the lease on the agent is known.
-	LeaseKnown *bool `json:"leaseKnown,omitempty"`
+	LeaseKnown Optional[bool] `json:"leaseKnown,omitzero"`
 }
 
 // StatusPatch What a harness reports about its own current state.
@@ -12344,7 +12344,7 @@ type StatusPatch struct {
 // StatusRequest defines model for StatusRequest.
 type StatusRequest struct {
 	// Caller The caller whose status is read, or null for none.
-	Caller *string `json:"caller"`
+	Caller Optional[string] `json:"caller"`
 }
 
 // StatusRow One row of the fleet status, with ids for every agent and space it names.
@@ -12353,25 +12353,25 @@ type StatusRow struct {
 	Key string `json:"key"`
 
 	// PaneId The id of the pane this entity sits in, or null when none.
-	PaneId *string `json:"paneId"`
+	PaneId Optional[string] `json:"paneId"`
 
 	// Managed Whether orch manages this entity.
 	Managed bool `json:"managed"`
 
 	// Name The name of the entity, or null when it has none.
-	Name *string `json:"name"`
+	Name Optional[string] `json:"name"`
 
 	// Agent The name of the agent behind this entity, or null when none.
-	Agent *string `json:"agent"`
+	Agent Optional[string] `json:"agent"`
 
 	// Focused Whether the entity's pane has focus.
 	Focused bool `json:"focused"`
 
 	// BackendStatus The status the backend reports for this entity, or null when unknown.
-	BackendStatus *string `json:"backendStatus"`
+	BackendStatus Optional[string] `json:"backendStatus"`
 
 	// Backend The id of the backend that runs this entity, or null when unknown.
-	Backend *string `json:"backend"`
+	Backend Optional[string] `json:"backend"`
 
 	// Host A host as the store records it: its id, the name people read, its OS.
 	Host HostIdentity `json:"host"`
@@ -12380,44 +12380,44 @@ type StatusRow struct {
 	State string `json:"state"`
 
 	// Task The task the agent was last given, or null when none.
-	Task *string `json:"task"`
+	Task Optional[string] `json:"task"`
 
 	// DispatchId The id of the dispatch the agent is working on, or null when none.
-	DispatchId *string `json:"dispatchId"`
+	DispatchId Optional[string] `json:"dispatchId"`
 
 	// LastText The last text the agent produced, or null when none.
-	LastText *string `json:"lastText"`
+	LastText Optional[string] `json:"lastText"`
 
 	// AgentId The id of the agent, or null when the row has none.
 	AgentId Patch[string] `json:"agentId,omitzero"`
 
 	// Owned Whether the requesting caller owns the agent.
-	Owned bool        `json:"owned"`
-	Kind  *CallerKind `json:"kind"`
+	Owned bool                 `json:"owned"`
+	Kind  Optional[CallerKind] `json:"kind"`
 
 	// CreatedAt When the agent was created, as a Unix time in milliseconds, or null when unknown.
-	CreatedAt *float64 `json:"createdAt"`
+	CreatedAt Optional[float64] `json:"createdAt"`
 
 	// Pid The process id of the agent, or null when unknown.
-	Pid *float64 `json:"pid"`
+	Pid Optional[float64] `json:"pid"`
 
 	// Tab The label of the tab the agent sits in, or null when none.
-	Tab *string `json:"tab"`
+	Tab Optional[string] `json:"tab"`
 
 	// Form The form the agent takes, or null when it has none.
-	Form *FormId `json:"form"`
+	Form Optional[FormId] `json:"form"`
 
 	// SpawnedBy The id of the agent that spawned this one, or null when none.
-	SpawnedBy *string `json:"spawnedBy"`
+	SpawnedBy Optional[string] `json:"spawnedBy"`
 
 	// Worktree The worktree the agent runs in, or null when none.
-	Worktree *string `json:"worktree"`
+	Worktree Optional[string] `json:"worktree"`
 
 	// Branch The git branch the agent's worktree is on, or null when none.
-	Branch *string `json:"branch"`
+	Branch Optional[string] `json:"branch"`
 
 	// Cwd The working directory of the agent, or null when unknown.
-	Cwd *string `json:"cwd"`
+	Cwd Optional[string] `json:"cwd"`
 
 	// Model The model the agent runs, by name.
 	Model string `json:"model"`
@@ -12435,11 +12435,11 @@ type StatusRow struct {
 	Cost float64 `json:"cost"`
 
 	// CtxPercent How full the agent's context window is, as a percent, or null when unknown.
-	CtxPercent *float64 `json:"ctxPercent"`
+	CtxPercent Optional[float64] `json:"ctxPercent"`
 
 	// BridgeAttached Whether a bridge is attached to the agent, or null when unknown.
-	BridgeAttached *bool        `json:"bridgeAttached"`
-	Tokens         *TokenTotals `json:"tokens"`
+	BridgeAttached Optional[bool] `json:"bridgeAttached"`
+	Tokens         *TokenTotals   `json:"tokens"`
 
 	// SpaceId The id of the space the agent is in, or null when none.
 	SpaceId Patch[string] `json:"spaceId,omitzero"`
@@ -12450,14 +12450,14 @@ type StatusRow struct {
 	// HostOffline Set when the agent's host is offline, with when it was last seen.
 	HostOffline *struct {
 		// LastSeen When the host was last seen, as a Unix time in milliseconds, or null when never.
-		LastSeen *float64 `json:"lastSeen"`
+		LastSeen Optional[float64] `json:"lastSeen"`
 	} `json:"hostOffline,omitempty"`
 
 	// AskedBy The host that asked for the agent to run, or null when none.
-	AskedBy *string `json:"askedBy"`
+	AskedBy Optional[string] `json:"askedBy"`
 
 	// EndReason Why the agent ended, or null when it has not ended.
-	EndReason *string `json:"endReason"`
+	EndReason Optional[string] `json:"endReason"`
 
 	// Warning A warning about the agent, when there is one.
 	Warning string `json:"warning,omitempty"`
@@ -12484,10 +12484,10 @@ type StoredIdentity struct {
 	Process *StoredProcess `json:"process"`
 
 	// SessionToken The session token orchd matches the caller's session against, or null when none is stored.
-	SessionToken *string `json:"sessionToken"`
+	SessionToken Optional[string] `json:"sessionToken"`
 
 	// ClaimedAt When the caller's session was claimed, as a Unix time in milliseconds, or null when it was not.
-	ClaimedAt *float64 `json:"claimedAt"`
+	ClaimedAt Optional[float64] `json:"claimedAt"`
 }
 
 // StoredProcess The process orchd has on record for a caller: its pid, start token, host and liveness.
@@ -12496,7 +12496,7 @@ type StoredProcess struct {
 	Pid int64 `json:"pid"`
 
 	// StartToken A token that tells this process apart from a later one that reuses its pid, or null when none was read.
-	StartToken *string `json:"startToken"`
+	StartToken Optional[string] `json:"startToken"`
 
 	// Since When orchd first saw this process, as a Unix time in milliseconds.
 	Since float64       `json:"since"`
@@ -12515,7 +12515,7 @@ type SubscribeEventsBody struct {
 	Place *EventLogPlace `json:"place,omitempty"`
 
 	// Stream The pid, on this machine, of a CLI stream (`orch events`, `orch monitor`) that `orch close --stream` ends; a subscriber that is not one leaves it out.
-	Stream *int64 `json:"stream,omitempty"`
+	Stream Optional[int64] `json:"stream,omitzero"`
 
 	// Verb The verb that opened a subscription: events or monitor.
 	Verb StreamVerb `json:"verb,omitempty"`
@@ -12532,7 +12532,7 @@ type SubscribeEventsRequest struct {
 	Place *EventLogPlace `json:"place,omitempty"`
 
 	// Stream The pid, on this machine, of a CLI stream (`orch events`, `orch monitor`) that `orch close --stream` ends; a subscriber that is not one leaves it out.
-	Stream *int64 `json:"stream,omitempty"`
+	Stream Optional[int64] `json:"stream,omitzero"`
 
 	// Verb The verb that opened a subscription: events or monitor.
 	Verb StreamVerb `json:"verb,omitempty"`
@@ -12633,10 +12633,10 @@ type TabActionRenameKind string
 // TabBody The request body of tab. List, create, rename, close or focus a tab in the caller's plexer.
 type TabBody struct {
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// Action What `orch tab` does to a tab of the caller's plexer. `new` opens one in the named space's home, else beside the caller.
 	Action TabAction `json:"action"`
@@ -12717,13 +12717,13 @@ type TabRequest struct {
 	ActorSpace string `json:"actorSpace,omitempty"`
 
 	// ActorIsOperator Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+	ActorIsOperator Optional[bool] `json:"actorIsOperator,omitzero"`
 
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// Action What `orch tab` does to a tab of the caller's plexer. `new` opens one in the named space's home, else beside the caller.
 	Action TabAction `json:"action"`
@@ -12778,7 +12778,7 @@ type TabResultDone struct {
 		Id string `json:"id"`
 
 		// Label The label value.
-		Label *string `json:"label"`
+		Label Optional[string] `json:"label"`
 	} `json:"tab"`
 }
 
@@ -12803,10 +12803,10 @@ type TailOutput struct {
 	Target string `json:"target"`
 
 	// Host The host the session came from, or null when it came from this host.
-	Host *string `json:"host"`
+	Host Optional[string] `json:"host"`
 
 	// SessionPath The path of the session file, or null when none was recorded.
-	SessionPath *string `json:"sessionPath"`
+	SessionPath Optional[string] `json:"sessionPath"`
 
 	// Model The model in the session view, or null when absent.
 	Model any `json:"model"`
@@ -12848,13 +12848,13 @@ type TargetRequest struct {
 	ActorSpace string `json:"actorSpace,omitempty"`
 
 	// ActorIsOperator Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+	ActorIsOperator Optional[bool] `json:"actorIsOperator,omitzero"`
 
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// Target The target the request is about.
 	Target string `json:"target"`
@@ -12875,13 +12875,13 @@ type Task struct {
 	EnqueuedBy string `json:"enqueuedBy"`
 
 	// ScopeAgentId The ID of the agent this task is scoped to, or null when it has no agent scope.
-	ScopeAgentId *string `json:"scopeAgentId"`
+	ScopeAgentId Optional[string] `json:"scopeAgentId"`
 
 	// ScopePackId The ID of the pack this task is scoped to, or null when it has no pack scope.
-	ScopePackId *string `json:"scopePackId"`
+	ScopePackId Optional[string] `json:"scopePackId"`
 
 	// ScopeSpaceId The ID of the space this task is scoped to, or null when it has no space scope.
-	ScopeSpaceId *string `json:"scopeSpaceId"`
+	ScopeSpaceId Optional[string] `json:"scopeSpaceId"`
 
 	// CreatedAt When the task was created, as an ISO timestamp.
 	CreatedAt string `json:"createdAt"`
@@ -12908,7 +12908,7 @@ type TaskAttempt struct {
 	Since float64 `json:"since"`
 
 	// Until When the attempt ended, in milliseconds since the epoch, or null while it is running.
-	Until *float64 `json:"until"`
+	Until Optional[float64] `json:"until"`
 
 	// AgentId The ID of the agent assigned to the attempt.
 	AgentId string `json:"agentId"`
@@ -12917,13 +12917,13 @@ type TaskAttempt struct {
 	DispatchId string `json:"dispatchId"`
 
 	// Outcome The attempt outcome, or null while it is running.
-	Outcome *TaskAttemptOutcome `json:"outcome"`
+	Outcome Optional[TaskAttemptOutcome] `json:"outcome"`
 
 	// Result Any JSON value: null, a boolean, a number, a string, a list of JSON values, or an object of them.
 	Result *JsonValue `json:"result"`
 
 	// Error The attempt error message, or null when it succeeded.
-	Error *string `json:"error"`
+	Error Optional[string] `json:"error"`
 }
 
 // TaskAttemptOutcome defines model for TaskAttempt.Outcome.
@@ -12978,16 +12978,16 @@ type TileAgent struct {
 // TileBody The request body of tile. Place one more agent in an open tab of the caller's plexer.
 type TileBody struct {
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// Agent An agent's launch settings when it is placed in an existing tab.
 	Agent TileAgent `json:"agent"`
 
 	// Plexer The plexer the tab is in, or null when none is named.
-	Plexer *string `json:"plexer"`
+	Plexer Optional[string] `json:"plexer"`
 
 	// Cwd The directory the agent starts in.
 	Cwd      string         `json:"cwd"`
@@ -13009,13 +13009,13 @@ type TileRequest struct {
 	ActorSpace string `json:"actorSpace,omitempty"`
 
 	// ActorIsOperator Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+	ActorIsOperator Optional[bool] `json:"actorIsOperator,omitzero"`
 
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// Tab The open tab of the caller's plexer the agent is added to.
 	Tab string `json:"tab"`
@@ -13060,16 +13060,16 @@ type TileResultTiledOutcome string
 // TokenTotals Token counts reported by a harness, when available.
 type TokenTotals struct {
 	// Input The number of input tokens used.
-	Input *float64 `json:"input,omitempty"`
+	Input Optional[float64] `json:"input,omitzero"`
 
 	// Output The number of output tokens generated.
-	Output *float64 `json:"output,omitempty"`
+	Output Optional[float64] `json:"output,omitzero"`
 
 	// CacheRead The number of cached input tokens read.
-	CacheRead *float64 `json:"cacheRead,omitempty"`
+	CacheRead Optional[float64] `json:"cacheRead,omitzero"`
 
 	// CacheWrite The number of input tokens written to the cache.
-	CacheWrite *float64 `json:"cacheWrite,omitempty"`
+	CacheWrite Optional[float64] `json:"cacheWrite,omitzero"`
 }
 
 // ToolGateBody The request body of tool-gate. Rule on a tool call an agent is about to make: run, refuse or lock.
@@ -13084,7 +13084,7 @@ type ToolGateBody struct {
 	Input *JsonValue `json:"input"`
 
 	// Command The shell command line of the tool call, or null for a tool that runs none.
-	Command *string `json:"command"`
+	Command Optional[string] `json:"command"`
 
 	// Env The read-only env of the agent's launch, raw; orchd reads it.
 	Env map[string]string `json:"env"`
@@ -13105,7 +13105,7 @@ type ToolGateRequest struct {
 	Input *JsonValue `json:"input"`
 
 	// Command The shell command line of the tool call, or null for a tool that runs none.
-	Command *string `json:"command"`
+	Command Optional[string] `json:"command"`
 
 	// Env The read-only env of the agent's launch, raw; orchd reads it.
 	Env map[string]string `json:"env"`
@@ -13211,7 +13211,7 @@ type TunedSettings struct {
 	// Retention Retention periods for ended agents, queue tasks, events, runs, messages, and logs.
 	Retention struct {
 		// EndedAgentsDays Days to keep a gone agent's JSONL history under $ORCH_DIR/agents; none keeps it forever.
-		EndedAgentsDays *int64 `json:"ended_agents_days"`
+		EndedAgentsDays Optional[int64] `json:"ended_agents_days"`
 
 		// EndedAgentRowsMs How long a gone agent stays in the store after it ends, in milliseconds, so orch status and orch result still name it. orch clean --all removes it at once.
 		EndedAgentRowsMs int64 `json:"ended_agent_rows_ms"`
@@ -13704,10 +13704,10 @@ type UnreachableGrantHost struct {
 // UpdateBody The request body of update. Install the confirmed release of orch and restart orchd on it.
 type UpdateBody struct {
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// Version The release version to install.
 	Version string `json:"version"`
@@ -13749,13 +13749,13 @@ type UpdateRequest struct {
 	ActorSpace string `json:"actorSpace,omitempty"`
 
 	// ActorIsOperator Whether the acting caller is the operator.
-	ActorIsOperator *bool `json:"actorIsOperator,omitempty"`
+	ActorIsOperator Optional[bool] `json:"actorIsOperator,omitzero"`
 
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
-	Steal *bool `json:"steal,omitempty"`
+	Steal Optional[bool] `json:"steal,omitzero"`
 
 	// CrossSpace Whether the write reaches across spaces. Only the operator may.
-	CrossSpace *bool `json:"crossSpace,omitempty"`
+	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// Version The release version to install.
 	Version string `json:"version"`
@@ -13820,8 +13820,8 @@ type WaitUntilUpKind string
 // Waited Whether an agent reached the state a wait asked for in time, and the state it was last in.
 type Waited struct {
 	// Reached Whether the agent reached the state the wait asked for in time.
-	Reached bool        `json:"reached"`
-	State   *AgentState `json:"state"`
+	Reached bool                 `json:"reached"`
+	State   Optional[AgentState] `json:"state"`
 }
 
 // WatchBody The request body of watch. Watch the caller's monitor lines on this connection, replaying from a place when given.
@@ -13877,12 +13877,12 @@ type WorkerCallerContext struct {
 	WorktreeBranch string `json:"worktreeBranch,omitempty"`
 
 	// SpawnerRepliable Whether the spawner's link is live and will accept a peer write.
-	SpawnerRepliable *bool `json:"spawnerRepliable,omitempty"`
+	SpawnerRepliable Optional[bool] `json:"spawnerRepliable,omitzero"`
 }
 
 // WorkerRequest Work wrapped in the worker header for that harness and context. orchd adds the rules of the agent's project where the agent runs.
 type WorkerRequest struct {
-	Harness *AdapterId `json:"harness"`
+	Harness Optional[AdapterId] `json:"harness"`
 
 	// Context The header context a caller sends with work: where the agent sits and what its spawner can do. The rules are its project's, and orchd adds them on the agent's host.
 	Context WorkerCallerContext `json:"context"`
@@ -13932,13 +13932,13 @@ type WorktreeCleaned struct {
 	Path string `json:"path"`
 
 	// Branch The branch the orphan worktree had checked out, or null when it had none.
-	Branch *string `json:"branch"`
+	Branch Optional[string] `json:"branch"`
 
 	// Outcome What orch did with the orphan worktree.
 	Outcome WorktreeCleanedOutcome `json:"outcome"`
 
 	// Reason What work a kept or discarded worktree held, or why it failed; null when it was removed clean.
-	Reason *string `json:"reason"`
+	Reason Optional[string] `json:"reason"`
 }
 
 // WorktreeCleanedOutcome What orch did with the orphan worktree.
@@ -14070,9 +14070,9 @@ type ReapParams struct {
 
 // ReapCandidatesParams defines parameters for ReapCandidates.
 type ReapCandidatesParams struct {
-	Steal      *bool   `form:"steal,omitempty" json:"steal,omitempty"`
-	CrossSpace *bool   `form:"crossSpace,omitempty" json:"crossSpace,omitempty"`
-	OrchCaller *Caller `json:"Orch-Caller,omitempty"`
+	Steal      Optional[bool] `form:"steal,omitempty" json:"steal,omitzero"`
+	CrossSpace Optional[bool] `form:"crossSpace,omitempty" json:"crossSpace,omitzero"`
+	OrchCaller *Caller        `json:"Orch-Caller,omitempty"`
 }
 
 // AwaitAnswerParams defines parameters for AwaitAnswer.
@@ -14082,9 +14082,9 @@ type AwaitAnswerParams struct {
 
 // AgentClosedParams defines parameters for AgentClosed.
 type AgentClosedParams struct {
-	Steal      *bool   `form:"steal,omitempty" json:"steal,omitempty"`
-	CrossSpace *bool   `form:"crossSpace,omitempty" json:"crossSpace,omitempty"`
-	OrchCaller *Caller `json:"Orch-Caller,omitempty"`
+	Steal      Optional[bool] `form:"steal,omitempty" json:"steal,omitzero"`
+	CrossSpace Optional[bool] `form:"crossSpace,omitempty" json:"crossSpace,omitzero"`
+	OrchCaller *Caller        `json:"Orch-Caller,omitempty"`
 }
 
 // AgentReadParams defines parameters for AgentRead.
@@ -14106,9 +14106,9 @@ type AgentWorktreeParams struct {
 
 // PeerViewParams defines parameters for PeerView.
 type PeerViewParams struct {
-	Keys        []string `form:"keys,omitempty" json:"keys,omitempty"`
-	AllSpaces   *bool    `form:"allSpaces,omitempty" json:"allSpaces,omitempty"`
-	ProjectRoot *string  `form:"projectRoot,omitempty" json:"projectRoot,omitempty"`
+	Keys        []string         `form:"keys,omitempty" json:"keys,omitempty"`
+	AllSpaces   Optional[bool]   `form:"allSpaces,omitempty" json:"allSpaces,omitzero"`
+	ProjectRoot Optional[string] `form:"projectRoot,omitempty" json:"projectRoot,omitzero"`
 }
 
 // AbortParams defines parameters for Abort.
@@ -14133,9 +14133,9 @@ type SetHandleParams struct {
 
 // DetachParams defines parameters for Detach.
 type DetachParams struct {
-	Steal      *bool   `form:"steal,omitempty" json:"steal,omitempty"`
-	CrossSpace *bool   `form:"crossSpace,omitempty" json:"crossSpace,omitempty"`
-	OrchCaller *Caller `json:"Orch-Caller,omitempty"`
+	Steal      Optional[bool] `form:"steal,omitempty" json:"steal,omitzero"`
+	CrossSpace Optional[bool] `form:"crossSpace,omitempty" json:"crossSpace,omitzero"`
+	OrchCaller *Caller        `json:"Orch-Caller,omitempty"`
 }
 
 // LifecycleParams defines parameters for Lifecycle.
@@ -14185,10 +14185,10 @@ type CouncilConveneParams struct {
 
 // CouncilCloseParams defines parameters for CouncilClose.
 type CouncilCloseParams struct {
-	Steal      *bool   `form:"steal,omitempty" json:"steal,omitempty"`
-	CrossSpace *bool   `form:"crossSpace,omitempty" json:"crossSpace,omitempty"`
-	Cwd        string  `form:"cwd" json:"cwd"`
-	OrchCaller *Caller `json:"Orch-Caller,omitempty"`
+	Steal      Optional[bool] `form:"steal,omitempty" json:"steal,omitzero"`
+	CrossSpace Optional[bool] `form:"crossSpace,omitempty" json:"crossSpace,omitzero"`
+	Cwd        string         `form:"cwd" json:"cwd"`
+	OrchCaller *Caller        `json:"Orch-Caller,omitempty"`
 }
 
 // CouncilMessageParams defines parameters for CouncilMessage.
@@ -14223,13 +14223,13 @@ type SubscribeEventsParams struct {
 
 // FleetParams defines parameters for Fleet.
 type FleetParams struct {
-	SkipBackends *bool `form:"skipBackends,omitempty" json:"skipBackends,omitempty"`
+	SkipBackends Optional[bool] `form:"skipBackends,omitempty" json:"skipBackends,omitzero"`
 }
 
 // CapacityParams defines parameters for Capacity.
 type CapacityParams struct {
-	PackRootId *string `form:"packRootId,omitempty" json:"packRootId,omitempty"`
-	PackSpace  *string `form:"packSpace,omitempty" json:"packSpace,omitempty"`
+	PackRootId Optional[string] `form:"packRootId,omitempty" json:"packRootId,omitzero"`
+	PackSpace  Optional[string] `form:"packSpace,omitempty" json:"packSpace,omitzero"`
 }
 
 // GrantSignerSetParams defines parameters for GrantSignerSet.
@@ -14315,15 +14315,15 @@ type PeerAttachScreenParams struct {
 
 // QuestionsParams defines parameters for Questions.
 type QuestionsParams struct {
-	All        *bool  `form:"all,omitempty" json:"all,omitempty"`
-	OrchCaller Caller `json:"Orch-Caller"`
+	All        Optional[bool] `form:"all,omitempty" json:"all,omitzero"`
+	OrchCaller Caller         `json:"Orch-Caller"`
 }
 
 // RunsParams defines parameters for Runs.
 type RunsParams struct {
-	Target     *string `form:"target,omitempty" json:"target,omitempty"`
-	Limit      *int64  `form:"limit,omitempty" json:"limit,omitempty"`
-	OrchCaller Caller  `json:"Orch-Caller"`
+	Target     Optional[string] `form:"target,omitempty" json:"target,omitzero"`
+	Limit      Optional[int64]  `form:"limit,omitempty" json:"limit,omitzero"`
+	OrchCaller Caller           `json:"Orch-Caller"`
 }
 
 // SelfParams defines parameters for Self.
@@ -14333,11 +14333,11 @@ type SelfParams struct {
 
 // SettingsReadParams defines parameters for SettingsRead.
 type SettingsReadParams struct {
-	Steal      *bool   `form:"steal,omitempty" json:"steal,omitempty"`
-	CrossSpace *bool   `form:"crossSpace,omitempty" json:"crossSpace,omitempty"`
-	Host       *string `form:"host,omitempty" json:"host,omitempty"`
-	Project    *string `form:"project,omitempty" json:"project,omitempty"`
-	OrchCaller *Caller `json:"Orch-Caller,omitempty"`
+	Steal      Optional[bool]   `form:"steal,omitempty" json:"steal,omitzero"`
+	CrossSpace Optional[bool]   `form:"crossSpace,omitempty" json:"crossSpace,omitzero"`
+	Host       Optional[string] `form:"host,omitempty" json:"host,omitzero"`
+	Project    Optional[string] `form:"project,omitempty" json:"project,omitzero"`
+	OrchCaller *Caller          `json:"Orch-Caller,omitempty"`
 }
 
 // SettingsWriteParams defines parameters for SettingsWrite.
@@ -14368,9 +14368,9 @@ type SpaceCreateParams struct {
 
 // SpaceDeleteParams defines parameters for SpaceDelete.
 type SpaceDeleteParams struct {
-	Steal      *bool   `form:"steal,omitempty" json:"steal,omitempty"`
-	CrossSpace *bool   `form:"crossSpace,omitempty" json:"crossSpace,omitempty"`
-	OrchCaller *Caller `json:"Orch-Caller,omitempty"`
+	Steal      Optional[bool] `form:"steal,omitempty" json:"steal,omitzero"`
+	CrossSpace Optional[bool] `form:"crossSpace,omitempty" json:"crossSpace,omitzero"`
+	OrchCaller *Caller        `json:"Orch-Caller,omitempty"`
 }
 
 // SpaceRenameParams defines parameters for SpaceRename.
@@ -14390,9 +14390,9 @@ type TileParams struct {
 
 // ResolveTargetParams defines parameters for ResolveTarget.
 type ResolveTargetParams struct {
-	All        *bool  `form:"all,omitempty" json:"all,omitempty"`
-	CrossSpace *bool  `form:"crossSpace,omitempty" json:"crossSpace,omitempty"`
-	OrchCaller Caller `json:"Orch-Caller"`
+	All        Optional[bool] `form:"all,omitempty" json:"all,omitzero"`
+	CrossSpace Optional[bool] `form:"crossSpace,omitempty" json:"crossSpace,omitzero"`
+	OrchCaller Caller         `json:"Orch-Caller"`
 }
 
 // ResolveLifecycleParams defines parameters for ResolveLifecycle.
@@ -14407,10 +14407,10 @@ type QueueListParams struct {
 
 // QueueReapParams defines parameters for QueueReap.
 type QueueReapParams struct {
-	Steal      *bool   `form:"steal,omitempty" json:"steal,omitempty"`
-	CrossSpace *bool   `form:"crossSpace,omitempty" json:"crossSpace,omitempty"`
-	By         string  `form:"by" json:"by"`
-	OrchCaller *Caller `json:"Orch-Caller,omitempty"`
+	Steal      Optional[bool] `form:"steal,omitempty" json:"steal,omitzero"`
+	CrossSpace Optional[bool] `form:"crossSpace,omitempty" json:"crossSpace,omitzero"`
+	By         string         `form:"by" json:"by"`
+	OrchCaller *Caller        `json:"Orch-Caller,omitempty"`
 }
 
 // QueueEditParams defines parameters for QueueEdit.

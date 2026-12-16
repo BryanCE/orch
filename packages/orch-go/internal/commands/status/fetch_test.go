@@ -14,13 +14,13 @@ func kindOf(kind string) *orchd.CallerKind {
 func TestRowCounts(t *testing.T) {
 	backend := "tmux"
 	rows := []statusRow{
-		{Key: "t1", Kind: kindOf("operator"), Alive: true},
-		{Key: "t2", Kind: kindOf("operator"), Alive: true},
-		{Key: "s1", Kind: kindOf("session"), Alive: true},
-		{Key: "s2", Kind: kindOf("session"), Alive: false},
-		{Key: "a1", Kind: kindOf("agent"), Alive: true, Managed: true, Owned: true},
-		{Key: "a2", Kind: kindOf("agent"), Alive: true, Managed: true, Owned: false, Backend: &backend},
-		{Key: "a3", Kind: kindOf("agent"), Alive: false, Managed: true},
+		{Key: "t1", Kind: orchd.OfPointer(kindOf("operator")), Alive: true},
+		{Key: "t2", Kind: orchd.OfPointer(kindOf("operator")), Alive: true},
+		{Key: "s1", Kind: orchd.OfPointer(kindOf("session")), Alive: true},
+		{Key: "s2", Kind: orchd.OfPointer(kindOf("session")), Alive: false},
+		{Key: "a1", Kind: orchd.OfPointer(kindOf("agent")), Alive: true, Managed: true, Owned: true},
+		{Key: "a2", Kind: orchd.OfPointer(kindOf("agent")), Alive: true, Managed: true, Owned: false, Backend: orchd.Some(backend)},
+		{Key: "a3", Kind: orchd.OfPointer(kindOf("agent")), Alive: false, Managed: true},
 	}
 	caller := "t2"
 	got := RowCounts(rows, orchd.Some(caller))
@@ -37,7 +37,7 @@ func TestRowCounts(t *testing.T) {
 }
 
 func TestSnapshotCountsNormalizedRows(t *testing.T) {
-	fleet := FleetStatus{Names: emptyFleetNames, Rows: []statusRow{{Key: "a", Kind: kindOf("agent"), Alive: true, Managed: true}}}
+	fleet := FleetStatus{Names: emptyFleetNames, Rows: []statusRow{{Key: "a", Kind: orchd.OfPointer(kindOf("agent")), Alive: true, Managed: true}}}
 	got := snapshot(fleet, orchd.Optional[string]{})
 	if got.AgentsSeen != 1 || got.Alive != 1 || got.OtherLive != 1 || len(got.Names.Agents) != 0 {
 		t.Fatalf("got = %+v", got)

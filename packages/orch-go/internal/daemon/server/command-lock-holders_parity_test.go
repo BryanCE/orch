@@ -90,7 +90,7 @@ func releaseLeftLocked(t *testing.T, live orchd.HostedProcess) []string {
 	handle := storetest.Handle(t, t.TempDir())
 	seeded := handle.Get()
 	if err := seeded.TakeCommandLocks(ctx, []store.CommandLockRow{
-		{Pattern: liveHolderPattern, HostID: string(live.Host), Pid: live.Pid, StartToken: orchd.OfPointer(live.StartToken), Command: "test", AcquiredAt: 1},
+		{Pattern: liveHolderPattern, HostID: string(live.Host), Pid: live.Pid, StartToken: live.StartToken, Command: "test", AcquiredAt: 1},
 		{Pattern: deadHolderPattern, HostID: string(live.Host), Pid: goneHolderPid, Command: "test", AcquiredAt: 2},
 	}, nil); err != nil {
 		t.Fatal(err)

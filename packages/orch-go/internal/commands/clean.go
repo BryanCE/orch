@@ -29,12 +29,12 @@ func parseNoPositionals(name string, args []string) (cli.Invocation, error) {
 // worktreeLine is what orchd did with one orphan worktree, as a line.
 func worktreeLine(worktree orchd.WorktreeCleaned) (string, error) {
 	branch := "no branch"
-	if worktree.Branch != nil {
-		branch = *worktree.Branch
+	if worktree.Branch.Set {
+		branch = worktree.Branch.Value
 	}
 	reason := ""
-	if worktree.Reason != nil {
-		reason = *worktree.Reason
+	if worktree.Reason.Set {
+		reason = worktree.Reason.Value
 	}
 	switch string(worktree.Outcome) {
 	case "removed":
@@ -176,7 +176,7 @@ func CmdClean(ctx context.Context, services types.DaemonClient, args []string) e
 		}
 		worktreesIn = &cwd
 	}
-	swept, err := WriteRpc(ctx, services, wire.CleanCall(wire.CleanParams{All: all, WorktreesIn: worktreesIn}), types.WriteGovernance{}, nil)
+	swept, err := WriteRpc(ctx, services, wire.CleanCall(wire.CleanParams{All: all, WorktreesIn: orchd.OfPointer(worktreesIn)}), types.WriteGovernance{}, nil)
 	if err != nil {
 		return err
 	}

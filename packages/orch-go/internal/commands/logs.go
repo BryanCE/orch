@@ -84,7 +84,7 @@ func selectedRecords(ctx context.Context, services types.Services, options types
 	if err != nil {
 		return orchd.Optional[string]{}, nil, err
 	}
-	logRead, err := orchd.NewAgentReadLog(orchd.AgentReadLog{Kind: orchd.AgentReadLogKindLog, Since: since.Pointer(), Level: orchd.LogLevel(options.Level), Dispatch: options.Dispatch.Value})
+	logRead, err := orchd.NewAgentReadLog(orchd.AgentReadLog{Kind: orchd.AgentReadLogKindLog, Since: since, Level: orchd.LogLevel(options.Level), Dispatch: options.Dispatch.Value})
 	if err != nil {
 		return orchd.Optional[string]{}, nil, err
 	}

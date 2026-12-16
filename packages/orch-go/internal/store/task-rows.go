@@ -30,7 +30,7 @@ func taskRecord(row TasksRow) (types.TaskRow, error) {
 	if err != nil {
 		return types.TaskRow{}, err
 	}
-	return types.TaskRow{Id: row.ID, Text: row.Text, Opts: opts, EnqueuedBy: row.EnqueuedBy, ScopeAgentId: orchd.OfPointer(row.ScopeAgentID), ScopePackId: orchd.OfPointer(row.ScopePackID), ScopeSpaceId: orchd.OfPointer(row.ScopeSpaceID), CreatedAt: row.CreatedAt}, nil
+	return types.TaskRow{Id: row.ID, Text: row.Text, Opts: opts, EnqueuedBy: row.EnqueuedBy, ScopeAgentId: row.ScopeAgentID, ScopePackId: row.ScopePackID, ScopeSpaceId: row.ScopeSpaceID, CreatedAt: row.CreatedAt}, nil
 }
 
 type TaskAttemptRow struct {
@@ -40,16 +40,16 @@ type TaskAttemptRow struct {
 
 func attemptRecord(row TaskAttemptsRow) (TaskAttemptRow, error) {
 	var outcome *orchd.TaskAttemptOutcome
-	if row.Outcome != nil {
-		if *row.Outcome != "done" && *row.Outcome != "failed" {
-			return TaskAttemptRow{}, fmt.Errorf("Malformed task attempt row: outcome %q", *row.Outcome)
+	if row.Outcome.Set {
+		if row.Outcome.Value != "done" && row.Outcome.Value != "failed" {
+			return TaskAttemptRow{}, fmt.Errorf("Malformed task attempt row: outcome %q", row.Outcome.Value)
 		}
-		value := orchd.TaskAttemptOutcome(*row.Outcome)
+		value := orchd.TaskAttemptOutcome(row.Outcome.Value)
 		outcome = &value
 	}
 	var result *orchd.JsonValue
-	if row.Result != nil {
-		parsed, err := parseTaskJSON(*row.Result, "task attempt")
+	if row.Result.Set {
+		parsed, err := parseTaskJSON(row.Result.Value, "task attempt")
 		if err != nil {
 			return TaskAttemptRow{}, err
 		}
@@ -59,10 +59,10 @@ func attemptRecord(row TaskAttemptsRow) (TaskAttemptRow, error) {
 		}
 		result = &decoded
 	}
-	attempt := orchd.TaskAttempt{Since: float64(row.Since), AgentId: row.AgentID, DispatchId: row.DispatchID, Outcome: outcome, Result: result, Error: row.Error}
-	if row.Until != nil {
-		until := float64(*row.Until)
-		attempt.Until = &until
+	attempt := orchd.TaskAttempt{Since: float64(row.Since), AgentId: row.AgentID, DispatchId: row.DispatchID, Outcome: orchd.OfPointer(outcome), Result: result, Error: row.Error}
+	if row.Until.Set {
+		until := float64(row.Until.Value)
+		attempt.Until = orchd.Some(until)
 	}
 	return TaskAttemptRow{TaskAttempt: attempt, TaskID: types.TaskId(row.TaskID)}, nil
 }
@@ -374,10 +374,10 @@ func (s *Store) IntakesOf(ctx context.Context, packID string) ([]orchd.PackIntak
 			return orchd.PackIntake{}, err
 		}
 		var until *float64
-		if row.Until != nil {
-			value := float64(*row.Until)
+		if row.Until.Set {
+			value := float64(row.Until.Value)
 			until = &value
 		}
-		return orchd.PackIntake{PackId: row.PackID, SpaceId: row.SpaceID, Since: float64(row.Since), Until: until}, nil
+		return orchd.PackIntake{PackId: row.PackID, SpaceId: row.SpaceID, Since: float64(row.Since), Until: orchd.OfPointer(until)}, nil
 	})
 }

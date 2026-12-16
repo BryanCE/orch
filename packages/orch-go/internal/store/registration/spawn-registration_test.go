@@ -12,10 +12,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-func ptrTo[T any](value T) *T {
-	return &value
-}
-
 func TestSpawnRegistrationParity(t *testing.T) {
 	ctx := t.Context()
 	tsDir := t.TempDir()
@@ -110,21 +106,21 @@ func TestSpawnRegistrationParity(t *testing.T) {
 		Form: types.FormIdTui, Key: "agent-one", HarnessID: "claude", BackendID: orchd.Some("tmux"), Placed: true, Handle: orchd.Some("%1"),
 		Cwd: "/work/one", Project: orchd.Some("/work/one-proj"), Name: "one", Space: "space-a", Model: "opus", Thinking: orchd.Some(types.ThinkingLevel("high")),
 		Extension: orchd.Some("pi-ext"), Worktree: &types.AgentWorktree{Path: "/work/one-wt", Branch: "one-branch", Base: "main", Provider: orchd.Git},
-		ReadOnly: &types.ReadOnly{Out: ptrTo("/work/out-one")}, Worker: true, Lane: orchd.Some(types.Lane("build")),
-		Origin: &types.AgentOrigin{AskedBy: orchd.HostId(hostB.Id)}, Process: orchd.HostedProcess{Host: here.Id, Pid: 4242, StartToken: ptrTo("tok-1")}, Now: orchd.Some(10.0),
+		ReadOnly: &types.ReadOnly{Out: orchd.Some("/work/out-one")}, Worker: true, Lane: orchd.Some(types.Lane("build")),
+		Origin: &types.AgentOrigin{AskedBy: orchd.HostId(hostB.Id)}, Process: orchd.HostedProcess{Host: here.Id, Pid: 4242, StartToken: orchd.Some("tok-1")}, Now: orchd.Some(10.0),
 	}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := RegisterSpawnedAgent(ctx, goStore, types.SpawnRegistration{
 		Form: types.FormIdOneshot, Key: "agent-two", HarnessID: "claude", Placed: false, Cwd: "/work/two", Name: "two", Model: "sonnet",
-		Spawner: orchd.Some("agent-one"), Process: orchd.HostedProcess{Host: here.Id, Pid: 4243, StartToken: nil}, Now: orchd.Some(11.0),
+		Spawner: orchd.Some("agent-one"), Process: orchd.HostedProcess{Host: here.Id, Pid: 4243}, Now: orchd.Some(11.0),
 	}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := RegisterSpawnedAgent(ctx, goStore, types.SpawnRegistration{
 		Form: types.FormIdServer, Key: "agent-three", HarnessID: "claude", Placed: false, Cwd: "/work/three", Name: "three", Model: "opus",
-		Owner: "agent-one", ReadOnly: &types.ReadOnly{Out: nil},
-		Process: orchd.HostedProcess{Host: here.Id, Pid: 4244, StartToken: nil}, Now: orchd.Some(12.0),
+		Owner: "agent-one", ReadOnly: &types.ReadOnly{},
+		Process: orchd.HostedProcess{Host: here.Id, Pid: 4244}, Now: orchd.Some(12.0),
 	}); err != nil {
 		t.Fatal(err)
 	}

@@ -22,8 +22,8 @@ type harnessCatalogue = orchd.HarnessCatalogue
 // is warmed first. One that cannot enumerate lists nothing rather than borrowing another harness's
 // catalogue; one that fails says why.
 func HarnessCatalogues(ctx context.Context, state *server.DaemonState, params wire.HarnessCataloguesParams, request types.RpcRequestContext) (wire.HarnessCataloguesResult, error) {
-	if params.Host != nil {
-		answer, err := forwardTo(ctx, state, request, *params.Host, wire.HarnessCataloguesCall(wire.HarnessCataloguesParams{Harnesses: params.Harnesses, Host: nil}))
+	if params.Host.Set {
+		answer, err := forwardTo(ctx, state, request, params.Host.Value, wire.HarnessCataloguesCall(wire.HarnessCataloguesParams{Harnesses: params.Harnesses}))
 		if err != nil {
 			return wire.HarnessCataloguesResult{}, err
 		}
@@ -56,14 +56,14 @@ func HarnessCatalogues(ctx context.Context, state *server.DaemonState, params wi
 			if warmed != nil {
 				message := warmed.Error()
 				logger.Error("models.catalogue-failed", orchlog.Text("adapter", string(id)), orchlog.Text("error", message))
-				catalogues[index] = harnessCatalogue{Id: id, Models: []orchd.HarnessModel{}, Suggested: suggested, Compaction: compaction, SignIn: signIn.Pointer(), Error: &message}
+				catalogues[index] = harnessCatalogue{Id: id, Models: []orchd.HarnessModel{}, Suggested: orchd.OfPointer(suggested), Compaction: compaction, SignIn: signIn, Error: orchd.Some(message)}
 				return
 			}
 			listed := []orchd.HarnessModel{}
 			if adapter.Models != nil {
 				listed = append(listed, adapter.Models.ListModels(models)...)
 			}
-			catalogues[index] = harnessCatalogue{Id: id, Models: listed, Suggested: suggested, Compaction: compaction, SignIn: signIn.Pointer(), Error: nil}
+			catalogues[index] = harnessCatalogue{Id: id, Models: listed, Suggested: orchd.OfPointer(suggested), Compaction: compaction, SignIn: signIn}
 		}()
 	}
 	group.Wait()
@@ -77,8 +77,8 @@ func HarnessCatalogues(ctx context.Context, state *server.DaemonState, params wi
 
 // RefreshCatalogues asks every harness again, for a model installed minutes ago.
 func RefreshCatalogues(ctx context.Context, state *server.DaemonState, params wire.CatalogueRefreshParams, request types.RpcRequestContext) (wire.CatalogueRefreshResult, error) {
-	if params.Host != nil {
-		answer, err := forwardTo(ctx, state, request, *params.Host, wire.CatalogueRefreshCall(wire.CatalogueRefreshParams{Host: nil}))
+	if params.Host.Set {
+		answer, err := forwardTo(ctx, state, request, params.Host.Value, wire.CatalogueRefreshCall(wire.CatalogueRefreshParams{}))
 		if err != nil {
 			return wire.CatalogueRefreshResult{}, err
 		}

@@ -65,7 +65,7 @@ func TestLocalProcessRoleUsesInjectedDependencies(t *testing.T) {
 	if err != nil || started.StartToken != token {
 		t.Fatalf("start=%#v err=%v", started, err)
 	}
-	process := types.LocalProcess{ProcessInstance: types.ProcessInstance{Pid: 2, StartToken: &token}}
+	process := types.LocalProcess{ProcessInstance: types.ProcessInstance{Pid: 2, StartToken: orchd.Some(token)}}
 	if state, err := role.State(ctx, process); err != nil || state != types.ProcessStateAlive {
 		t.Fatalf("state=%s err=%v", state, err)
 	}

@@ -142,7 +142,7 @@ func mailSummary(mail *orchd.NotifyMail) string {
 	if mail == nil {
 		return ""
 	}
-	if from := orchd.OfPointer(mail.From).Value; from != "" {
+	if from := mail.From.Value; from != "" {
 		return from + ": " + mail.Text
 	}
 	return mail.Text

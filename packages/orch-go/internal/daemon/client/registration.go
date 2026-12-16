@@ -35,7 +35,7 @@ func SessionClaim(getenv func(string) string, orchDir types.OrchDir, label strin
 	var callerSession *orchd.CallerSession
 	if harnessSession == nil {
 		callerSession = session.CallerSession(getenv)
-		if callerSession != nil && callerSession.SessionId == nil && callerSession.Pid == nil {
+		if callerSession != nil && !callerSession.SessionId.Set && !callerSession.Pid.Set {
 			return orchd.SessionClaim{}, fmt.Errorf("%s session exported no session id and no session pid; orch cannot tell which process it is", callerSession.HarnessId)
 		}
 	}
@@ -55,7 +55,7 @@ func SessionClaim(getenv func(string) string, orchDir types.OrchDir, label strin
 			harness = launch.OperatorHarnessId
 		}
 		if callerSession != nil {
-			sessionToken = orchd.OfPointer(callerSession.SessionId)
+			sessionToken = callerSession.SessionId
 			pid = identity.SessionProcessPid(callerSession)
 		} else {
 			pid = os.Getppid()

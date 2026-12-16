@@ -62,20 +62,20 @@ func rowLines(self CallerSelf, view orchd.AgentView) []string {
 		heldBy = view.HeldBy.OrchId + " since " + timestamp(view.HeldBy.Since)
 	}
 	spawnedBy := "nobody"
-	if view.SpawnedByName != nil {
-		spawnedBy = *view.SpawnedByName
+	if view.SpawnedByName.Set {
+		spawnedBy = view.SpawnedByName.Value
 	}
 	depth := fmt.Sprint(self.Depth)
 	lines := []string{
-		fmt.Sprintf("harness %s, label %s, created %s", view.HarnessId, orNone(view.Label), timestamp(view.CreatedAt)),
-		fmt.Sprintf("role %s, space %s, depth %s, spawned by %s", policy.Term(roleOfView(view)), orNone(self.Space), depth, spawnedBy),
+		fmt.Sprintf("harness %s, label %s, created %s", view.HarnessId, orNone(view.Label.Pointer()), timestamp(view.CreatedAt)),
+		fmt.Sprintf("role %s, space %s, depth %s, spawned by %s", policy.Term(roleOfView(view)), orNone(self.Space.Pointer()), depth, spawnedBy),
 		"held by " + heldBy,
 		"cwd " + environment.Cwd,
-		fmt.Sprintf("plexer %s, handle %s, worktree %s, branch %s", orNone(environment.Plexer), orNone(environment.Handle), orNone(environment.Worktree), orNone(environment.Branch)),
-		fmt.Sprintf("model %s, thinking %s", orDefault(view.Tuning.Model), orDefault(view.Tuning.Thinking)),
+		fmt.Sprintf("plexer %s, handle %s, worktree %s, branch %s", orNone(environment.Plexer.Pointer()), orNone(environment.Handle.Pointer()), orNone(environment.Worktree.Pointer()), orNone(environment.Branch.Pointer())),
+		fmt.Sprintf("model %s, thinking %s", orDefault(view.Tuning.Model.Pointer()), orDefault(view.Tuning.Thinking.Pointer())),
 	}
-	if view.EndedAt != nil {
-		lines = append(lines, "ended "+timestamp(*view.EndedAt))
+	if view.EndedAt.Set {
+		lines = append(lines, "ended "+timestamp(view.EndedAt.Value))
 	}
 	return lines
 }
@@ -92,10 +92,10 @@ func storedLines(stored orchd.StoredIdentity) []string {
 		processLine = fmt.Sprintf("stored process %d on %s, since %s, %s", process.Pid, host, timestamp(process.Since), process.Liveness)
 	}
 	claimed := "never"
-	if stored.ClaimedAt != nil {
-		claimed = timestamp(*stored.ClaimedAt)
+	if stored.ClaimedAt.Set {
+		claimed = timestamp(stored.ClaimedAt.Value)
 	}
-	return []string{processLine, fmt.Sprintf("stored session token %s, claimed %s", orNone(stored.SessionToken), claimed)}
+	return []string{processLine, fmt.Sprintf("stored session token %s, claimed %s", orNone(stored.SessionToken.Pointer()), claimed)}
 }
 
 // sentLines are the credential this command sent: process, harness marker, launch id.
@@ -106,13 +106,13 @@ func sentLines(caller orchd.Caller) []string {
 		lines = append(lines, "sent no harness marker")
 	} else {
 		sessionPid := "none"
-		if session.Pid != nil {
-			sessionPid = fmt.Sprint(*session.Pid)
+		if session.Pid.Set {
+			sessionPid = fmt.Sprint(session.Pid.Value)
 		}
-		lines = append(lines, fmt.Sprintf("sent harness marker %s, session id %s, session pid %s", session.HarnessId, orNone(session.SessionId), sessionPid))
+		lines = append(lines, fmt.Sprintf("sent harness marker %s, session id %s, session pid %s", session.HarnessId, orNone(session.SessionId.Pointer()), sessionPid))
 	}
-	if caller.Launch != nil {
-		lines = append(lines, "sent launch credential "+*caller.Launch)
+	if caller.Launch.Set {
+		lines = append(lines, "sent launch credential "+caller.Launch.Value)
 	}
 	return lines
 }

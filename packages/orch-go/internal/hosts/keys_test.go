@@ -59,7 +59,7 @@ func TestScanHostKeysBuildsCommandsAndParsesOutput(t *testing.T) {
 		}
 		return []byte("256 SHA256:digest host (ED25519)\n"), nil
 	}}
-	got, err := ScanHostKeys(context.Background(), orchd.Host{Dest: "user@example", Port: &port}, Links{SshKeyscanCommand: "ssh-keyscan", SshKeygenCommand: "ssh-keygen", ConnectTimeoutS: 9}, recorder.Run)
+	got, err := ScanHostKeys(context.Background(), orchd.Host{Dest: "user@example", Port: orchd.Some(port)}, Links{SshKeyscanCommand: "ssh-keyscan", SshKeygenCommand: "ssh-keygen", ConnectTimeoutS: 9}, recorder.Run)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,7 +86,7 @@ func TestTrustHostKeysReplacesAndWritesKnownHosts(t *testing.T) {
 	}
 	port := int64(2200)
 	recorder := &run.Recorder{}
-	err := TrustHostKeys(context.Background(), orchDir, orchd.Host{Dest: "user@example", Port: &port}, Links{SshKeygenCommand: "ssh-keygen"}, []orchd.HostKey{{Line: "example ssh-ed25519 NEW"}}, recorder.Run)
+	err := TrustHostKeys(context.Background(), orchDir, orchd.Host{Dest: "user@example", Port: orchd.Some(port)}, Links{SshKeygenCommand: "ssh-keygen"}, []orchd.HostKey{{Line: "example ssh-ed25519 NEW"}}, recorder.Run)
 	if err != nil {
 		t.Fatal(err)
 	}

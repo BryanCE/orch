@@ -35,7 +35,7 @@ func CallerSession(getenv func(string) string) *orchd.CallerSession {
 				}
 			}
 		}
-		return &orchd.CallerSession{HarnessId: env.Harness, SessionId: sessionID, Pid: pid}
+		return &orchd.CallerSession{HarnessId: env.Harness, SessionId: orchd.OfPointer(sessionID), Pid: orchd.OfPointer(pid)}
 	}
 	return nil
 }

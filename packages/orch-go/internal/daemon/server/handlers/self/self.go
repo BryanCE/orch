@@ -30,11 +30,12 @@ func CallerSelf(ctx context.Context, db *store.Store, book *presence.Book, param
 	if self == nil {
 		return result, nil
 	}
-	result.Id = &self.ID
-	result.Space, err = selfid.SpaceOfAgent(ctx, db, self.ID)
+	result.Id = orchd.Some(self.ID)
+	space, err := selfid.SpaceOfAgent(ctx, db, self.ID)
 	if err != nil {
 		return orchd.SelfResult{}, err
 	}
+	result.Space = orchd.OfPointer(space)
 	result.View, err = db.AgentView(ctx, self.ID)
 	if err != nil {
 		return orchd.SelfResult{}, err
@@ -46,7 +47,7 @@ func CallerSelf(ctx context.Context, db *store.Store, book *presence.Book, param
 		}
 		lookup := make(map[string]policy.ProvenanceNode, len(views))
 		for _, view := range views {
-			lookup[view.Id] = policy.ProvenanceNode{SpawnedBy: orchd.OfPointer(view.SpawnedBy)}
+			lookup[view.Id] = policy.ProvenanceNode{SpawnedBy: view.SpawnedBy}
 		}
 		result.Depth = int64(policy.DepthOf(lookup, self.ID))
 	}
@@ -61,10 +62,10 @@ func CallerSelf(ctx context.Context, db *store.Store, book *presence.Book, param
 	if err != nil {
 		return orchd.SelfResult{}, err
 	}
-	stored := &orchd.StoredIdentity{SessionToken: row.SessionToken.Pointer()}
+	stored := &orchd.StoredIdentity{SessionToken: row.SessionToken}
 	if row.ClaimedAt.Set {
 		claimedAt := row.ClaimedAt.Value
-		stored.ClaimedAt = &claimedAt
+		stored.ClaimedAt = orchd.Some(claimedAt)
 	}
 	if storedProcess != nil {
 		host, hostErr := db.HostByID(ctx, orchd.HostId(storedProcess.Host))

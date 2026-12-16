@@ -87,11 +87,11 @@ func sessionMessageEvent(ctx context.Context, state *server.DaemonState, agent t
 		NewState:   orchd.NotifyEventMessageNewStateMessage,
 		DispatchId: id,
 		Ts:         state.Clock().UTC().Format("2006-01-02T15:04:05.000Z"),
-		Mail:       orchd.NotifyMail{Id: id, From: mail.From.Pointer(), Text: mail.Text},
+		Mail:       orchd.NotifyMail{Id: id, From: mail.From, Text: mail.Text},
 	}
 	if view != nil {
-		message.Space = orchd.OfPointer(view.Environment.Space).Value
-		message.Agent = &view.Name
+		message.Space = view.Environment.Space.Value
+		message.Agent = orchd.Some(view.Name)
 		message.Name = orchd.PatchSet(view.Name)
 	}
 	if lease != nil {
@@ -360,7 +360,7 @@ func GovernWrite(ctx context.Context, state *server.DaemonState, target string, 
 // crossesSpaces reports whether this write may cross a space wall: the caller asked, or the
 // settings say so.
 func crossesSpaces(state *server.DaemonState, params orchd.Governance) bool {
-	if params.CrossSpace != nil && *params.CrossSpace {
+	if params.CrossSpace.Set && params.CrossSpace.Value {
 		return true
 	}
 	return state.Services.Settings.Effective().Fleet.CrossSpace
@@ -372,14 +372,14 @@ func refuseLiveHolder(ctx context.Context, state *server.DaemonState, target str
 	// The space's human operator keeps control of every fleet keyed into their space, whichever
 	// orch holds it; a spawned agent's actor token is its own id, never `operator`, so this lane
 	// gives an agent no control.
-	controls, err := authority.OperatorControls(ctx, dbOf(state), actor, target, params.ActorSpace, params.ActorIsOperator != nil && *params.ActorIsOperator)
+	controls, err := authority.OperatorControls(ctx, dbOf(state), actor, target, params.ActorSpace, params.ActorIsOperator.Set && params.ActorIsOperator.Value)
 	if err != nil {
 		return err
 	}
 	if controls {
 		return nil
 	}
-	steal := params.Steal != nil && *params.Steal
+	steal := params.Steal.Set && params.Steal.Value
 	logger.Debug("lease.refused", orchlog.Text("target", target), orchlog.Text("holderId", holderID), orchlog.Bool("holderAlive", true), orchlog.Bool("steal", steal))
 	// C4: taking an agent from a LIVE orch is deliberate and has its own verb. A driving verb must
 	// never transfer a holding as a side effect, so the refusal names the verb that does it instead
@@ -489,7 +489,7 @@ func placedKey(ctx context.Context, state *server.DaemonState, target string) st
 }
 
 // writeGovernance is the governance a write request carries.
-func writeGovernance(caller *orchd.Caller, actor, actorSpace string, actorIsOperator, steal, crossSpace *bool) orchd.Governance {
+func writeGovernance(caller *orchd.Caller, actor, actorSpace string, actorIsOperator, steal, crossSpace orchd.Optional[bool]) orchd.Governance {
 	return orchd.Governance{Caller: caller, Actor: actor, ActorSpace: actorSpace, ActorIsOperator: actorIsOperator, Steal: steal, CrossSpace: crossSpace}
 }
 

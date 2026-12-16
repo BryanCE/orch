@@ -33,7 +33,7 @@ func NormalizeControlTarget(ctx context.Context, db *store.Store, book *presence
 	}
 	matches := make([]orchd.AgentView, 0)
 	for _, candidate := range views {
-		handleMatches := candidate.Environment.Handle != nil && *candidate.Environment.Handle == target
+		handleMatches := candidate.Environment.Handle.Set && candidate.Environment.Handle.Value == target
 		if candidate.Name != target && !handleMatches {
 			continue
 		}

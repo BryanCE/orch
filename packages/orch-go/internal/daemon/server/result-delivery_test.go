@@ -13,7 +13,7 @@ func TestTaskResultBody(t *testing.T) {
 	if err := json.Unmarshal([]byte(`{"answer":42}`), &answer); err != nil {
 		t.Fatal(err)
 	}
-	got, err := taskResultBody("worker", "task text", orchd.TaskAttempt{Outcome: &done, Result: &answer})
+	got, err := taskResultBody("worker", "task text", orchd.TaskAttempt{Outcome: orchd.Some(done), Result: &answer})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -21,7 +21,7 @@ func TestTaskResultBody(t *testing.T) {
 		t.Fatalf("done result = %q, want %q", got, want)
 	}
 	failed := orchd.TaskAttemptOutcomeFailed
-	got, err = taskResultBody("worker", "task text", orchd.TaskAttempt{Outcome: &failed})
+	got, err = taskResultBody("worker", "task text", orchd.TaskAttempt{Outcome: orchd.Some(failed)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -29,7 +29,7 @@ func TestTaskResultBody(t *testing.T) {
 		t.Fatalf("failure result = %q, want %q", got, want)
 	}
 	errorText := "failed for a reason"
-	got, err = taskResultBody("worker", "task text", orchd.TaskAttempt{Outcome: &failed, Error: &errorText})
+	got, err = taskResultBody("worker", "task text", orchd.TaskAttempt{Outcome: orchd.Some(failed), Error: orchd.Some(errorText)})
 	if err != nil {
 		t.Fatal(err)
 	}

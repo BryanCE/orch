@@ -32,13 +32,13 @@ func OwnsAgent(ctx context.Context, db *store.Store, ownerId, agentId string) (b
 		if err != nil {
 			return false, err
 		}
-		if view == nil || view.SpawnedBy == nil {
+		if view == nil || !view.SpawnedBy.Set {
 			break
 		}
-		if *view.SpawnedBy == ownerId {
+		if view.SpawnedBy.Value == ownerId {
 			return true, nil
 		}
-		current = *view.SpawnedBy
+		current = view.SpawnedBy.Value
 	}
 	return db.HoldsLease(ctx, agentId, ownerId)
 }
@@ -73,9 +73,9 @@ func RefuseClose(ctx context.Context, db *store.Store, authority types.CloseAuth
 		if view.Name != "" {
 			name = view.Name
 		}
-		owner = view.SpawnedByName
+		owner = view.SpawnedByName.Pointer()
 		if owner == nil {
-			owner = view.SpawnedBy
+			owner = view.SpawnedBy.Pointer()
 		}
 	}
 	var refusal string

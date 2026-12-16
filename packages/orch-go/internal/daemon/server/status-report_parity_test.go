@@ -118,8 +118,8 @@ func statusReportEffects(t *testing.T, ctx context.Context, db *store.Store, key
 	}
 	var status any = row
 	var run any
-	if row != nil && row.DispatchId != nil {
-		run, err = db.SelectRun(ctx, *row.DispatchId)
+	if row != nil && row.DispatchId.Set {
+		run, err = db.SelectRun(ctx, row.DispatchId.Value)
 		if err != nil {
 			t.Fatal(err)
 		}

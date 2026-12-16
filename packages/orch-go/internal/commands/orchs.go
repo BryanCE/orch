@@ -42,12 +42,12 @@ func ReadOrchs(ctx context.Context, services types.Services) ([]orchd.PeerOrch, 
 
 func orchRow(orch orchd.PeerOrch) []string {
 	name := orch.Name
-	if orch.Label != nil {
-		name = orch.Name + " (" + *orch.Label + ")"
+	if orch.Label.Set {
+		name = orch.Name + " (" + orch.Label.Value + ")"
 	}
 	space := "-"
-	if orch.Space != nil {
-		space = *orch.Space
+	if orch.Space.Set {
+		space = orch.Space.Value
 	}
 	return []string{name, string(orch.Harness), space, string(orch.Host), orch.Project}
 }
@@ -124,7 +124,7 @@ func CmdOrchs(ctx context.Context, services types.Services, args []string) error
 }
 
 func namesOrch(orch orchd.PeerOrch, target string) bool {
-	return orch.Id == target || orch.Name == target || (orch.Label != nil && *orch.Label == target)
+	return orch.Id == target || orch.Name == target || (orch.Label.Set && orch.Label.Value == target)
 }
 
 func baseName(place string) string {

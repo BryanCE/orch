@@ -49,7 +49,7 @@ func TestSpawnPolicyErrorDepth(t *testing.T) {
 	parent := "root"
 	views := map[string]orchd.AgentView{
 		"root":  {Id: "root"},
-		"child": {Id: "child", SpawnedBy: &parent},
+		"child": {Id: "child", SpawnedBy: orchd.Some(parent)},
 	}
 	spawner := "child"
 	refused, err := spawnPolicyError(settings, orchd.Optional[string]{}, 1, views, nil, orchd.Some(spawner))

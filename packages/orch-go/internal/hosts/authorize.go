@@ -127,8 +127,8 @@ func AuthorizeArgv(orchDir types.OrchDir, host orchd.Host, links LinkSshSettings
 	}
 	files := OrchSshFiles(orchDir)
 	argv := []string{"-o", `UserKnownHostsFile="` + files.KnownHosts + `"`, "-o", "StrictHostKeyChecking=yes", "-o", "ConnectTimeout=" + itoa(links.ConnectTimeoutS)}
-	if host.Port != nil {
-		argv = append(argv, "-p", itoa(*host.Port))
+	if host.Port.Set {
+		argv = append(argv, "-p", itoa(host.Port.Value))
 	}
 	return append(argv, "--", host.Dest, command), nil
 }

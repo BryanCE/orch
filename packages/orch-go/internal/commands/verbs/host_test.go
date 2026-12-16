@@ -80,14 +80,14 @@ func TestReasonCell(t *testing.T) {
 	local := LocalBuild{Version: "1.0.0"}
 	retry := 10500.0
 	attempt := int64(2)
-	view := orchd.HostLinkView{Name: "box", Reason: textOf("connection refused"), RetryAt: &retry, Attempt: &attempt}
+	view := orchd.HostLinkView{Name: "box", Reason: orchd.Some("connection refused"), RetryAt: orchd.Some(retry), Attempt: orchd.Some(attempt)}
 	if got := reasonCell(view, local, 1000); got != "connection refused. Dial 3 in 10s" {
 		t.Errorf("reasonCell = %q", got)
 	}
 	if got := reasonCell(view, local, 20000); got != "connection refused. Dial 3 in 0s" {
 		t.Errorf("a past retry waits 0s, got %q", got)
 	}
-	if got := reasonCell(orchd.HostLinkView{Reason: textOf("down")}, local, 0); got != "down" {
+	if got := reasonCell(orchd.HostLinkView{Reason: orchd.Some("down")}, local, 0); got != "down" {
 		t.Errorf("no retry = %q", got)
 	}
 	up := orchd.HostLinkView{Name: "box", Greeting: &orchd.HostGreeting{Version: "1.0.0"}}
@@ -97,7 +97,7 @@ func TestReasonCell(t *testing.T) {
 }
 
 func TestFormatHostsTable(t *testing.T) {
-	hosts := []orchd.HostLinkView{{Name: "box", Dest: "me@box", State: "down", Reason: textOf("refused")}}
+	hosts := []orchd.HostLinkView{{Name: "box", Dest: "me@box", State: "down", Reason: orchd.Some("refused")}}
 	lines := strings.Split(FormatHostsTable(hosts, LocalBuild{Version: "1.0.0"}, 0), "\n")
 	if len(lines) != 3 || !strings.HasPrefix(lines[0], "NAME") || !strings.HasPrefix(lines[2], "box") {
 		t.Fatalf("table = %q", lines)
@@ -151,13 +151,13 @@ func invocationWith(singles map[string]string) cli.Invocation {
 
 func TestHostFromFlags(t *testing.T) {
 	host, err := hostFromFlags(invocationWith(map[string]string{"--dest": "me@box", "--port": "2222", "--shell": "wsl"}), nil)
-	if err != nil || host.Dest != "me@box" || host.Port == nil || *host.Port != 2222 || types.HostShell(host.Shell) != types.HostShellWsl {
+	if err != nil || host.Dest != "me@box" || !host.Port.Set || host.Port.Value != 2222 || types.HostShell(host.Shell) != types.HostShellWsl {
 		t.Errorf("fresh host = %+v, %v", host, err)
 	}
 	port := int64(22)
-	saved := types.HostSettings{Dest: "old@box", Port: &port}
+	saved := types.HostSettings{Dest: "old@box", Port: orchd.Some(port)}
 	kept, err := hostFromFlags(invocationWith(map[string]string{}), &saved)
-	if err != nil || kept.Dest != "old@box" || kept.Port == nil || *kept.Port != 22 {
+	if err != nil || kept.Dest != "old@box" || !kept.Port.Set || kept.Port.Value != 22 {
 		t.Errorf("kept host = %+v, %v", kept, err)
 	}
 	if _, err := hostFromFlags(invocationWith(map[string]string{}), nil); err == nil {

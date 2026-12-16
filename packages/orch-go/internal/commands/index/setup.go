@@ -308,7 +308,7 @@ func installSetupComposition(ctx context.Context, reg *settings.Registry, servic
 			return nil, err
 		}
 	}
-	return &Integration{Gaps: integrated.Gaps, SmokeBlocker: orchd.OfPointer(integrated.SmokeBlocker)}, nil
+	return &Integration{Gaps: integrated.Gaps, SmokeBlocker: integrated.SmokeBlocker}, nil
 }
 
 func runDoctorPass(ctx context.Context, services types.Services, interactive bool, prompter setup.Prompter) error {

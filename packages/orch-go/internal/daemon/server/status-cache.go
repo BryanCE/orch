@@ -22,7 +22,7 @@ func (c *StatusCache) Remember(rows []orchd.StatusRow) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	for _, row := range rows {
-		c.lastBackend[row.Key] = row.Backend
+		c.lastBackend[row.Key] = row.Backend.Pointer()
 	}
 }
 

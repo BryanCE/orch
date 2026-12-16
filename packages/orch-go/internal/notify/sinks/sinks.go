@@ -3,6 +3,7 @@ package sinks
 
 import (
 	"context"
+	"errors"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"os"
 	"path/filepath"
@@ -51,7 +52,7 @@ func runCommand(ctx context.Context, runner run.Runner, command []string, stdin 
 	return err == nil
 }
 
-func toastScript() (path string, remove func(), err error) {
+func toastScript() (path string, remove func() error, err error) {
 	script, err := assets.Files.ReadFile("scripts/wsl-toast.ps1")
 	if err != nil {
 		return "", nil, err
@@ -61,25 +62,29 @@ func toastScript() (path string, remove func(), err error) {
 		return "", nil, err
 	}
 	path = file.Name()
-	remove = func() { _ = os.Remove(path) }
+	remove = func() error { return os.Remove(path) }
 	if _, err := file.Write(script); err != nil {
-		_ = file.Close()
-		remove()
-		return "", nil, err
+		return "", nil, errors.Join(err, file.Close(), remove())
 	}
 	if err := file.Close(); err != nil {
-		remove()
-		return "", nil, err
+		return "", nil, errors.Join(err, remove())
 	}
 	return path, remove, nil
 }
 
+// windowsToast shows the toast through powershell. It is delivered only when the script ran and its
+// temp file was removed after.
 func windowsToast(ctx context.Context, title, body string, runner run.Runner) bool {
 	script, remove, err := toastScript()
 	if err != nil {
 		return false
 	}
-	defer remove()
+	delivered := toastWithScript(ctx, script, title, body, runner)
+	return remove() == nil && delivered
+}
+
+// toastWithScript runs the toast script at script, a WSL path, through powershell.
+func toastWithScript(ctx context.Context, script, title, body string, runner run.Runner) bool {
 	output, err := runner(ctx, run.Command{Name: "wslpath", Args: []string{"-w", script}})
 	if err != nil {
 		return false
@@ -123,8 +128,8 @@ func desktopTiers(getenv func(string) string, exists func(string) bool, runner r
 			if err != nil {
 				return false
 			}
-			defer remove()
-			return exists(script)
+			present := exists(script)
+			return remove() == nil && present
 		}, Deliver: func(ctx context.Context, title, body string) bool {
 			return windowsToast(ctx, title, body, runner)
 		}},

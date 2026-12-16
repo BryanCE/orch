@@ -149,12 +149,10 @@ func (askTool) timedOut() json.RawMessage {
 }
 
 // registerAgentTools registers this agent's own tools and lifecycle handlers, and delegates the
-// peer-facing surface to registerPeerTools. It returns the blocked-signal handler the composition root
-// relays the plexer's out-of-band blocked events into; the event channel itself is backend vocabulary
-// and is never named here.
-func registerAgentTools(harness types.HarnessApi, presence *agentPresence, options types.AgentToolsOptions, settings types.SettingsManager) (func(active bool, label orchd.Optional[string]), error) {
+// peer-facing surface to registerPeerTools.
+func registerAgentTools(harness types.HarnessApi, presence *agentPresence, options types.AgentToolsOptions, settings types.SettingsManager) error {
 	if presence == nil {
-		return nil, fmt.Errorf("agent presence is required")
+		return fmt.Errorf("agent presence is required")
 	}
 	notify := options.Notify
 	if notify == nil {
@@ -171,13 +169,13 @@ func registerAgentTools(harness types.HarnessApi, presence *agentPresence, optio
 	if options.Worker {
 		current, err := settings.Current()
 		if err != nil {
-			return nil, err
+			return err
 		}
 		registerPeers = current.Fleet.WorkerPeerTools
 	}
 	if registerPeers {
 		if err := registerPeerTools(harness, presence, options.Daemon); err != nil {
-			return nil, err
+			return err
 		}
 	}
 	harness.RegisterTool(askTool{presence: presence, daemon: options.Daemon, notify: notify})
@@ -357,33 +355,6 @@ func registerAgentTools(harness types.HarnessApi, presence *agentPresence, optio
 		return nil
 	})
 
-	blockedNotified := false
-	onBlockedChange := func(active bool, label orchd.Optional[string]) {
-		var notice *orchd.NotifyRequest
-		withPresenceLock(presence, func() {
-			if active {
-				if presence.BlockedCount == 0 && !blockedNotified {
-					summary := label.Value
-					built := notificationFor(presence.State, presence.State.State, orchd.AgentStateBlocked, summary, presence.options.Now().UTC().Format(isoMilliLayout))
-					notice = &built
-					blockedNotified = true
-				}
-				presence.BlockedCount++
-				presence.BlockedMessage = label
-				return
-			}
-			presence.BlockedCount = max(0, presence.BlockedCount-1)
-			if presence.BlockedCount == 0 {
-				presence.BlockedMessage = orchd.Optional[string]{}
-				blockedNotified = false
-			}
-		})
-		if notice != nil {
-			notify(*notice)
-		}
-		publishStatus(presence)
-	}
-
 	// Not `exited`: a session shutdown is also what `/new` fires, and the
 	// process is still here. Exit is the daemon's finding from the recorded
 	// process, never a claim the agent writes about itself.
@@ -393,7 +364,7 @@ func registerAgentTools(harness types.HarnessApi, presence *agentPresence, optio
 		return nil
 	})
 
-	return onBlockedChange, nil
+	return nil
 }
 
 // publishStatus writes the presence's current status to orchd. The write is best-effort, as the status is

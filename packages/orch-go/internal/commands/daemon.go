@@ -157,43 +157,16 @@ func ReadRpc[R any](ctx context.Context, services types.DaemonClient, call wire.
 
 func startDaemon(ctx context.Context, source client.TimeoutsSource, orchDir types.OrchDir, logger types.Logger, foreground bool, timeouts types.OrchSettingsTimeouts, statusTimeoutMs int64, jsonOut bool) error {
 	directory := orchDir
-	hostOS := string(host.HostOsCurrent())
-	global := client.LiveDaemonRegistration(os.Getenv, hostOS, os.TempDir(), "", nil)
-	if global != nil {
-		left, _ := filepath.Abs(global.OrchDir)
-		right, _ := filepath.Abs(string(directory))
-		if left != right {
-			return refusal.Die(client.DaemonStartRefusal(*global))
-		}
+	if err := refuseOtherGlobalDaemon(directory); err != nil {
+		return err
 	}
 	livePid := client.LiveDaemonPid(os.Getenv, directory)
-	// A live lock pid might be a daemon still binding its socket; grace-poll it
-	// before judging. No live lock = nothing to wait on.
-	var probe string
-	if livePid != nil {
-		verdict, err := client.AwaitDaemonProbe(ctx, source, os.Getenv, directory, time.Now().UnixMilli()+timeouts.DaemonBindGraceMS)
-		if err != nil {
-			return err
-		}
-		probe = string(verdict)
-	} else {
-		verdict, err := client.ProbeDaemon(ctx, source, os.Getenv, directory, nil)
-		if err != nil {
-			return err
-		}
-		probe = string(verdict)
+	probe, err := probeStartingDaemon(ctx, source, directory, livePid, timeouts)
+	if err != nil {
+		return err
 	}
 	if probe == "answered" {
-		status, err := FetchDaemonStatus(ctx, directory, statusTimeoutMs)
-		if err != nil {
-			return err
-		}
-		if jsonOut {
-			Print(orchjson.Text(orchd.DaemonStartOutput{Running: true, Pid: status.Pid, Started: false}, false) + "\n")
-		} else {
-			Print(fmt.Sprintf("already running (pid %v)\n", status.Pid))
-		}
-		return nil
+		return reportDaemon(ctx, directory, statusTimeoutMs, jsonOut, false)
 	}
 	if probe == "unreachable" && livePid != nil {
 		silence, err := client.ProbeSilence(source)
@@ -202,17 +175,8 @@ func startDaemon(ctx context.Context, source client.TimeoutsSource, orchDir type
 		}
 		return refusal.Die(client.StarvedDaemonRefusal(directory, livePid, silence))
 	}
-	// Nothing is listening: a still-alive lock pid is wedged — terminate it so a fresh
-	// instance can take the lock instead of being refused it forever. With no live pid,
-	// a dial that timed out hit a departed daemon's endpoint files; reap them.
-	if livePid != nil {
-		if err := client.TerminateWedgedDaemon(ctx, os.Getenv, directory, logger, *livePid, timeouts.DaemonWedgedExitMS, timeouts.ExitPollMS, Stdout); err != nil {
-			return err
-		}
-	} else if probe == "unreachable" {
-		if _, err := client.ClearDaemonRuntime(directory); err != nil {
-			return err
-		}
+	if err := clearDeadDaemon(ctx, directory, logger, livePid, probe, timeouts); err != nil {
+		return err
 	}
 	entrypoint, err := client.DaemonEntrypoint(os.Getenv)
 	if err != nil {
@@ -231,10 +195,68 @@ func startDaemon(ctx context.Context, source client.TimeoutsSource, orchDir type
 	if err != nil {
 		return refusal.Die("orchd did not answer after start; see " + logpkg.LogFile(directory))
 	}
-	if jsonOut {
-		Print(orchjson.Text(orchd.DaemonStartOutput{Running: true, Pid: status.Pid, Started: true}, false) + "\n")
-	} else {
-		Print(fmt.Sprintf("started (pid %v)\n", status.Pid))
+	printDaemonStart(status.Pid, jsonOut, true)
+	return nil
+}
+
+// refuseOtherGlobalDaemon refuses a start while a live global daemon serves another orch directory.
+func refuseOtherGlobalDaemon(directory types.OrchDir) error {
+	global := client.LiveDaemonRegistration(os.Getenv, string(host.HostOsCurrent()), os.TempDir(), "", nil)
+	if global == nil {
+		return nil
+	}
+	left, _ := filepath.Abs(global.OrchDir)
+	right, _ := filepath.Abs(string(directory))
+	if left != right {
+		return refusal.Die(client.DaemonStartRefusal(*global))
+	}
+	return nil
+}
+
+// probeStartingDaemon asks whether a daemon answers. A live lock pid might be a daemon still binding
+// its socket, so it is given the bind grace before it is judged; with no live lock there is nothing
+// to wait on.
+func probeStartingDaemon(ctx context.Context, source client.TimeoutsSource, directory types.OrchDir, livePid *int64, timeouts types.OrchSettingsTimeouts) (string, error) {
+	if livePid != nil {
+		verdict, err := client.AwaitDaemonProbe(ctx, source, os.Getenv, directory, time.Now().UnixMilli()+timeouts.DaemonBindGraceMS)
+		return string(verdict), err
+	}
+	verdict, err := client.ProbeDaemon(ctx, source, os.Getenv, directory, nil)
+	return string(verdict), err
+}
+
+// reportDaemon prints the running daemon's pid.
+func reportDaemon(ctx context.Context, directory types.OrchDir, statusTimeoutMs int64, jsonOut, started bool) error {
+	status, err := FetchDaemonStatus(ctx, directory, statusTimeoutMs)
+	if err != nil {
+		return err
+	}
+	printDaemonStart(status.Pid, jsonOut, started)
+	return nil
+}
+
+// printDaemonStart says the daemon runs with pid, and whether this command started it.
+func printDaemonStart(pid int64, jsonOut, started bool) {
+	switch {
+	case jsonOut:
+		Print(orchjson.Text(orchd.DaemonStartOutput{Running: true, Pid: pid, Started: started}, false) + "\n")
+	case started:
+		Print(fmt.Sprintf("started (pid %v)\n", pid))
+	default:
+		Print(fmt.Sprintf("already running (pid %v)\n", pid))
+	}
+}
+
+// clearDeadDaemon clears what a daemon that does not answer left. A still-alive lock pid is wedged,
+// so it is terminated and a fresh instance can take the lock instead of being refused it forever.
+// With no live pid, a dial that timed out hit a departed daemon's endpoint files; they are reaped.
+func clearDeadDaemon(ctx context.Context, directory types.OrchDir, logger types.Logger, livePid *int64, probe string, timeouts types.OrchSettingsTimeouts) error {
+	if livePid != nil {
+		return client.TerminateWedgedDaemon(ctx, os.Getenv, directory, logger, *livePid, timeouts.DaemonWedgedExitMS, timeouts.ExitPollMS, Stdout)
+	}
+	if probe == "unreachable" {
+		_, err := client.ClearDaemonRuntime(directory)
+		return err
 	}
 	return nil
 }

@@ -22,6 +22,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/testenv"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
+	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
 )
 
 // freePort is a TCP port nothing listens on, so a test orchd never meets the one on this machine.
@@ -225,7 +226,7 @@ func fakePiRun(reg *settings.Registry, prompt string) error {
 	if err != nil {
 		return err
 	}
-	link := agent.CreateDaemonLink(composed.OrchDir, composed.Settings)
+	link := agent.CreateDaemonLink(composed.OrchDir, composed.Settings, logtest.Discard{})
 	session := fmt.Sprintf("fake-session-%d", os.Getpid())
 	key, err := link.Identify(ctx, "pi", proto.Some(session))
 	if err != nil {

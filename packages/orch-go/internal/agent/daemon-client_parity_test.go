@@ -8,6 +8,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client/clienttest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
 )
 
 func TestDaemonClientParity(t *testing.T) {
@@ -21,7 +22,7 @@ func TestDaemonClientParity(t *testing.T) {
 			}
 			fake := clienttest.Serve(t, dir, clienttest.ModeAccept, "unix")
 			manager := clienttest.DefaultSettings(t, dir)
-			daemon := CreateDaemonLink(types.OrchDir(dir), manager)
+			daemon := CreateDaemonLink(types.OrchDir(dir), manager, logtest.Discard{})
 			value, err := daemon.PostAck(t.Context(), "message-one")
 			sent := fake.Sent()
 			if err != nil {

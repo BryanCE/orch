@@ -4,13 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"log"
+	"fmt"
 	"os"
 	"sync"
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity/launch"
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -49,13 +50,15 @@ type daemonLink struct {
 	endpoints    func() []client.Endpoint
 	openLink     func(context.Context, client.Endpoint, client.LineHandlers) (client.JsonLineLink, error)
 	waitRetry    func(context.Context, int64) error
+	logger       types.Logger
 }
 
 // CreateDaemonLink creates the agent's link to orchd.
-func CreateDaemonLink(orchDir types.OrchDir, settings types.SettingsManager) *daemonLink {
+func CreateDaemonLink(orchDir types.OrchDir, settings types.SettingsManager, logger types.Logger) *daemonLink {
 	return &daemonLink{
 		orchDir:  orchDir,
 		settings: settings,
+		logger:   logger,
 		acked:    make(map[string]struct{}),
 		pending:  make(map[int64]pendingBridgeRequest),
 		nextID:   1,
@@ -189,7 +192,10 @@ func (d *daemonLink) dial(ctx context.Context, closeCh <-chan struct{}) {
 				case <-closeCh:
 				}
 			},
-			OnClose: func() {
+			OnClose: func(closeErr error) {
+				if closeErr != nil {
+					d.logger.Debug("daemon-link.close-failed", orchlog.Err(closeErr))
+				}
 				d.mu.Lock()
 				current := d.link == link
 				d.mu.Unlock()
@@ -210,16 +216,22 @@ func (d *daemonLink) dial(ctx context.Context, closeCh <-chan struct{}) {
 		d.mu.Lock()
 		if !d.attachWanted || d.closed {
 			d.mu.Unlock()
-			link.Close()
+			if err := link.Close(); err != nil {
+				d.logger.Debug("daemon-link.close-failed", orchlog.Err(err))
+			}
 			return
 		}
 		d.link = link
 		key := d.attachedKey
 		d.mu.Unlock()
 		if key.Set {
-			params, _ := json.Marshal(struct {
+			params, err := json.Marshal(struct {
 				Key string `json:"key"`
 			}{Key: key.Value})
+			if err != nil {
+				d.logger.Warn("daemon-link.attach-encode-failed", orchlog.Err(err))
+				return
+			}
 			go d.sendAttach(ctx, link, params)
 		}
 		return
@@ -367,7 +379,7 @@ func (d *daemonLink) handleLine(value wire.Line) {
 			delivery(line.Delivery)
 		}
 	case wire.EventLine, wire.MonitorLine, wire.ScreenLine, wire.SnapshotRequiredLine:
-		log.Printf("unexpected daemon line type %T", line)
+		d.logger.Warn("daemon-link.unexpected-line", orchlog.Text("type", fmt.Sprintf("%T", line)))
 	}
 }
 
@@ -391,11 +403,14 @@ func (d *daemonLink) requestOnLink(ctx context.Context, method string, params js
 		d.pending[id] = request
 	}
 	d.mu.Unlock()
-	if link == nil || !link.Request(ctx, id, method, params) {
+	if link == nil {
+		return bridgeAnswer{}, client.ErrNoAnswer
+	}
+	if err := link.Request(ctx, id, method, params); err != nil {
 		d.mu.Lock()
 		delete(d.pending, id)
 		d.mu.Unlock()
-		return bridgeAnswer{}, client.ErrNoAnswer
+		return bridgeAnswer{}, errors.Join(client.ErrNoAnswer, err)
 	}
 	select {
 	case answer := <-request.result:
@@ -459,7 +474,9 @@ func (d *daemonLink) Detach() {
 		request.result <- bridgeAnswer{}
 	}
 	if link != nil {
-		link.Close()
+		if err := link.Close(); err != nil {
+			d.logger.Debug("daemon-link.close-failed", orchlog.Err(err))
+		}
 	}
 }
 

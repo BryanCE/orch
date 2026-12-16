@@ -306,16 +306,17 @@ func RelayOnce(ctx context.Context, orchDir types.OrchDir, method types.RpcMetho
 
 // JsonLineLink is a newline-framed connection that stays open until either side closes it.
 type JsonLineLink interface {
-	// Request writes one typed daemon request. False when the socket is gone.
-	Request(ctx context.Context, id int64, method string, params json.RawMessage) bool
-	// Close closes the connection, and calls the close handler once.
-	Close()
+	// Request writes one typed daemon request. The error says why it was not sent.
+	Request(ctx context.Context, id int64, method string, params json.RawMessage) error
+	// Close closes the connection, calls the close handler once, and returns the error the close met.
+	Close() error
 }
 
 // LineHandlers receives what a link carries: each server line, and the close of the connection.
 type LineHandlers struct {
 	OnLine  func(line wire.Line)
-	OnClose func()
+	// OnClose is told the connection ended, with the error closing it met, or nil.
+	OnClose func(err error)
 }
 
 // OpenJsonLineLink opens a newline-framed connection that remains open until either side closes it. The reader of its
@@ -347,9 +348,16 @@ func requestEncodedLine(ctx context.Context, endpoint Endpoint, encoded string, 
 	if err != nil {
 		return "", ErrNoAnswer
 	}
-	defer func() { err = closeConn(conn, err) }()
-	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
-	defer stop()
+	// When ctx ends first, its hook closes the connection to unblock the read and hands over the error.
+	hookClosed := make(chan error, 1)
+	stop := context.AfterFunc(ctx, func() { hookClosed <- closeConn(conn, nil) })
+	defer func() {
+		if stop() {
+			err = closeConn(conn, err)
+			return
+		}
+		err = errors.Join(err, <-hookClosed)
+	}()
 	if _, err := io.WriteString(conn, encoded); err != nil {
 		return "", ErrNoAnswer
 	}
@@ -377,27 +385,41 @@ type jsonLineLink struct {
 	handlers LineHandlers
 	mu       sync.Mutex
 	closed   bool
+	// closeErr is what closing the connection met.
+	closeErr error
 }
 
-// Request writes one typed daemon request. It returns false when the link is closed, ctx has ended, or the write fails.
-func (l *jsonLineLink) Request(ctx context.Context, id int64, method string, params json.RawMessage) bool {
-	if ctx.Err() != nil || l.isClosed() {
-		return false
+// Request writes one typed daemon request. It fails when ctx has ended, the link is closed, the
+// params do not encode, or the write fails; a failed write closes the link.
+func (l *jsonLineLink) Request(ctx context.Context, id int64, method string, params json.RawMessage) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if l.isClosed() {
+		return ErrNoAnswer
 	}
 	encoded, err := encodeRequestLine(id, method, params)
 	if err != nil {
-		return false
+		return fmt.Errorf("encode %s request: %w", method, err)
 	}
 	if _, err := io.WriteString(l.conn, encoded); err != nil {
 		l.closeOnce()
-		return false
+		return errors.Join(fmt.Errorf("write %s request: %w", method, err), l.closedWith())
 	}
-	return true
+	return nil
 }
 
-// Close closes the connection.
-func (l *jsonLineLink) Close() {
+// Close closes the connection and returns the error the close met.
+func (l *jsonLineLink) Close() error {
 	l.closeOnce()
+	return l.closedWith()
+}
+
+// closedWith is the error closing the connection met.
+func (l *jsonLineLink) closedWith() error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.closeErr
 }
 
 func (l *jsonLineLink) isClosed() bool {
@@ -415,8 +437,11 @@ func (l *jsonLineLink) closeOnce() {
 	}
 	l.closed = true
 	l.mu.Unlock()
-	_ = l.conn.Close()
+	err := closeConn(l.conn, nil)
+	l.mu.Lock()
+	l.closeErr = err
+	l.mu.Unlock()
 	if l.handlers.OnClose != nil {
-		l.handlers.OnClose()
+		l.handlers.OnClose(err)
 	}
 }

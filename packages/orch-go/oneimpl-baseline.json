@@ -1,5 +1,1 @@
-[
-  "internal/types.AgentRecords <- internal/presence.storeRecords",
-  "internal/types.TerminalAttachRole <- internal/adapters.opencodeTerminal",
-  "internal/types.TerminalSession <- internal/adapters.opencodeTerminalSession"
-]
+[]

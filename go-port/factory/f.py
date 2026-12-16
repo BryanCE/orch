@@ -180,10 +180,8 @@ def place_of(name):
 
 
 def place(cause):
-    tree = place_of(cause["id"])
-    if tree is None:
-        sys.exit(f"factory: '{cause['id']}' has no place of work: it is not the subject, and it has no worktree. Make one: {TOOL} cell {cause['id']}")
-    return tree
+    """Where a command of the cause runs: its worktree when it has one, else the checkout, where every agent works."""
+    return place_of(cause["id"]) or REPO
 
 
 def places():

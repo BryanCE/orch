@@ -194,7 +194,7 @@ type agentPresence struct {
 	options        presenceOptions
 	State          agentPresenceState
 	blockedCount   int
-	BlockedMessage orchd.Optional[string]
+	blockedMessage orchd.Optional[string]
 	lastFull       orchd.Optional[string]
 	runFull        orchd.Optional[string]
 	deliveredID    orchd.Optional[string]
@@ -202,7 +202,7 @@ type agentPresence struct {
 	lastCtx        types.HarnessContext
 	identifying    bool
 	pendingAnswer  *presenceAnswer
-	ModelControl   modelControl
+	modelControl   modelControl
 }
 
 // createAgentPresence creates the extension host's binding to the live presence record.
@@ -215,7 +215,7 @@ func createAgentPresence(options presenceOptions) *agentPresence {
 	}
 	state := agentPresenceState{Agent: options.Identity.AgentID, Cwd: options.cwd, Project: options.project, State: orchd.AgentStateIdle, FilesTouched: []string{}, UpdatedAt: float64(options.now().UnixMilli()), Tokens: orchd.ReportedTokens{}}
 	presence := &agentPresence{options: options, State: state}
-	presence.ModelControl = createModelControl(options.findModel, func(model resolvedModel) error {
+	presence.modelControl = createModelControl(options.findModel, func(model resolvedModel) error {
 		if options.setModel == nil {
 			return nil
 		}
@@ -357,7 +357,7 @@ func (p *agentPresence) writeStatusLocked(ctx context.Context) error {
 	// always stated, so nil resets it; a field it sends as is may be left out, so nil keeps it.
 	var blockedMessage orchd.Optional[string]
 	if p.blockedCount > 0 {
-		blockedMessage = p.BlockedMessage
+		blockedMessage = p.blockedMessage
 	}
 	usage := orchd.PatchReset[orchd.ContextUse]()
 	if p.State.Context != nil {
@@ -574,7 +574,7 @@ func (p *agentPresence) routeDelivery(ctx context.Context, delivery types.Bridge
 	case "dispatch", "message":
 		p.deliverUserMessage(types.DeliveryId(delivery.Id), message.Text)
 	case "model":
-		if err := p.ModelControl.ApplyControlCommand(message.Model, delivery.Id); err != nil {
+		if err := p.modelControl.ApplyControlCommand(message.Model, delivery.Id); err != nil {
 			return err
 		}
 	case "answer":

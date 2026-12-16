@@ -22,12 +22,12 @@ type NodePtyProvider struct {
 	Logger types.Logger `json:"-"`
 }
 
-func (provider NodePtyProvider) Spawn(ctx context.Context, request types.PtySpawnRequest) (types.PtyProcess, error) {
+func (provider NodePtyProvider) Spawn(ctx context.Context, request types.PtySpawnRequest) (*types.PtyProcess, error) {
 	child, err := spawn(ctx, request, provider.Logger)
 	if err != nil {
 		return nil, err
 	}
-	return child, nil
+	return child.handle(), nil
 }
 
 // process is one running pseudo-terminal: its controlling end and the program on the other end.
@@ -129,3 +129,8 @@ func (p *process) Kill() error {
 func (p *process) OnData(listener func(data string)) { p.onData(listener) }
 
 func (p *process) OnExit(listener func(exit types.PtyExit)) { p.onExit(listener) }
+
+// handle lends the process's operations as a types.PtyProcess.
+func (p *process) handle() *types.PtyProcess {
+	return &types.PtyProcess{Pid: p.Pid, Write: p.Write, Resize: p.Resize, Kill: p.Kill, OnData: p.OnData, OnExit: p.OnExit}
+}

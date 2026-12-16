@@ -71,9 +71,10 @@ func (d opencodeDriver) Probe(ctx context.Context, openContext types.SessionOpen
 func (d opencodeDriver) Connect(ctx context.Context, opts types.BackendSpawnOpts, env map[string]string, openContext types.SessionOpenContext) (types.SessionConnection, error) {
 	server, release, err := d.owner.Borrow(ctx, openContext)
 	if err != nil {
-		return nil, err
+		return types.SessionConnection{}, err
 	}
-	return opencodeConnection{server: server, release: release, launch: launchOf(opts, env), openContext: openContext}, nil
+	connection := opencodeConnection{server: server, release: release, launch: launchOf(opts, env), openContext: openContext}
+	return types.SessionConnection{Process: connection.Process, Open: connection.Open}, nil
 }
 
 // Terminal attaches opencode's terminal program to a session on the shared server.

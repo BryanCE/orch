@@ -48,7 +48,7 @@ func message(t *testing.T, loaded *schema.Document, component, value string) str
 	if err != nil {
 		t.Fatal(err)
 	}
-	issues := loaded.validate(loaded.Schema(component), decoded)
+	issues := loaded.Validate(loaded.Schema(component), decoded)
 	if len(issues) == 0 {
 		return ""
 	}

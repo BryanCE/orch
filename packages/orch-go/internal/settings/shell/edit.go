@@ -103,7 +103,7 @@ func browseKey(session *session, char *string, info keyInfo) {
 		return
 	case "d":
 		if info.Ctrl {
-			session.Queued = orchd.Some(queuedWriteReset)
+			session.queued = orchd.Some(queuedWriteReset)
 		}
 		return
 	}
@@ -111,7 +111,7 @@ func browseKey(session *session, char *string, info keyInfo) {
 		return
 	}
 	if *char == agentRune {
-		session.Queued = orchd.Some(queuedWriteAgent)
+		session.queued = orchd.Some(queuedWriteAgent)
 		return
 	}
 	if *char == searchRune {
@@ -139,8 +139,8 @@ func browsingKey(session *session, key Key) {
 // runQueuedWrite takes the queued write off the session and makes it: a reset of the focused
 // setting, or a toggle of whether agents may write it.
 func runQueuedWrite(ctx context.Context, session *session) error {
-	queued := session.Queued.Value
-	session.Queued = orchd.Optional[queuedWrite]{}
+	queued := session.queued.Value
+	session.queued = orchd.Optional[queuedWrite]{}
 	if queued == queuedWriteReset {
 		return resetFocused(ctx, session)
 	}
@@ -158,7 +158,7 @@ func browseOnce(ctx context.Context, session *session) (string, error) {
 		}
 		return drawer.frame(nil)
 	}, func(key Key) { browsingKey(session, key) }, func(key Key) promptAction {
-		if key.Name == "return" || session.Queued.Set {
+		if key.Name == "return" || session.queued.Set {
 			return promptSubmit
 		}
 		return promptContinue
@@ -172,7 +172,7 @@ func browseOnce(ctx context.Context, session *session) (string, error) {
 	if session.Quit {
 		return string(browseQuit), nil
 	}
-	if session.Queued.Set {
+	if session.queued.Set {
 		if err := runQueuedWrite(ctx, session); err != nil {
 			return "", err
 		}

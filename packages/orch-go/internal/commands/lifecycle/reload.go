@@ -124,7 +124,7 @@ func CmdReload(ctx context.Context, services types.Services, args []string) erro
 	if err != nil {
 		return err
 	}
-	asJSON, steal, self, targets := required.json, required.steal, required.Self, required.Targets
+	asJSON, steal, self, targets := required.json, required.steal, required.self, required.Targets
 	client := commands.DaemonClientOf(services)
 	results := []reloadResult{}
 	// orchd reloads each agent where it runs, redeploying that harness's stale shims there first.
@@ -156,7 +156,7 @@ func restartLine(name string, outcome wire.LifecycleResult) string {
 
 // restartOneTarget relaunches one target, prints its line for a text run, and reports whether it restarted.
 func restartOneTarget(ctx context.Context, services types.Services, required requiredTargets, target string, request orchd.LifecycleRequest) (reloadResult, bool) {
-	done, err := relaunch(ctx, services, required.Self, target, required.steal, request)
+	done, err := relaunch(ctx, services, required.self, target, required.steal, request)
 	if err != nil {
 		reason := err.Error()
 		if !required.json {

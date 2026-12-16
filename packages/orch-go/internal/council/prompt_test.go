@@ -13,7 +13,7 @@ func TestPromptParity(t *testing.T) {
 		case "checks":
 			var checks []map[string]string
 			for check := council.CheckOwner; check <= council.LastCheck; check++ {
-				id, test := check.text()
+				id, test := check.Text()
 				checks = append(checks, map[string]string{"id": id, "test": test})
 			}
 			parity.Same(t, call, checks)

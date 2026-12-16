@@ -220,51 +220,51 @@ func relayOwners(spawnedBy, spawnedByLabel, holder *string, owners agentOwners) 
 	*spawnedBy, *spawnedByLabel, *holder = owners.spawnedBy, owners.spawnedByLabel, owners.holder
 }
 
-func relayEvent[T any](event orchd.NotifyEvent, owners agentOwners, decode func(orchd.NotifyEvent) (T, error), setOwners func(*T, agentOwners), encode func(*orchd.NotifyEvent, T) error) (orchd.NotifyEvent, error) {
-	value, err := decode(event)
+func relayEvent[T any](event orchd.NotifyEvent, owners agentOwners, setOwners func(*T, agentOwners), encode func(*orchd.NotifyEvent, T) error) (orchd.NotifyEvent, error) {
+	arm, err := orchd.ExpectVariant[T](event)
 	if err != nil {
 		return orchd.NotifyEvent{}, err
 	}
-	setOwners(&value, owners)
+	setOwners(&arm, owners)
 	var relayed orchd.NotifyEvent
-	if err := encode(&relayed, value); err != nil {
+	if err := encode(&relayed, arm); err != nil {
 		return orchd.NotifyEvent{}, err
 	}
 	return relayed, nil
 }
 
 func relayTransitionEvent(event orchd.NotifyEvent, owners agentOwners) (orchd.NotifyEvent, error) {
-	return relayEvent(event, owners, orchd.NotifyEvent.AsTransition, func(v *orchd.NotifyEventTransition, o agentOwners) {
+	return relayEvent(event, owners, func(v *orchd.NotifyEventTransition, o agentOwners) {
 		relayOwners(&v.SpawnedBy, &v.SpawnedByLabel, &v.Holder, o)
 	}, (*orchd.NotifyEvent).FromNotifyEventTransition)
 }
 
 func relayAskingEvent(event orchd.NotifyEvent, owners agentOwners) (orchd.NotifyEvent, error) {
-	return relayEvent(event, owners, orchd.NotifyEvent.AsAsking, func(v *orchd.NotifyEventAsking, o agentOwners) {
+	return relayEvent(event, owners, func(v *orchd.NotifyEventAsking, o agentOwners) {
 		relayOwners(&v.SpawnedBy, &v.SpawnedByLabel, &v.Holder, o)
 	}, (*orchd.NotifyEvent).FromNotifyEventAsking)
 }
 
 func relayMessageEvent(event orchd.NotifyEvent, owners agentOwners) (orchd.NotifyEvent, error) {
-	return relayEvent(event, owners, orchd.NotifyEvent.AsMessage, func(v *orchd.NotifyEventMessage, o agentOwners) {
+	return relayEvent(event, owners, func(v *orchd.NotifyEventMessage, o agentOwners) {
 		relayOwners(&v.SpawnedBy, &v.SpawnedByLabel, &v.Holder, o)
 	}, (*orchd.NotifyEvent).FromNotifyEventMessage)
 }
 
 func relayClosedEvent(event orchd.NotifyEvent, owners agentOwners) (orchd.NotifyEvent, error) {
-	return relayEvent(event, owners, orchd.NotifyEvent.AsClosed, func(v *orchd.NotifyEventClosed, o agentOwners) {
+	return relayEvent(event, owners, func(v *orchd.NotifyEventClosed, o agentOwners) {
 		relayOwners(&v.SpawnedBy, &v.SpawnedByLabel, &v.Holder, o)
 	}, (*orchd.NotifyEvent).FromNotifyEventClosed)
 }
 
 func relayHarnessEvent(event orchd.NotifyEvent, owners agentOwners) (orchd.NotifyEvent, error) {
-	return relayEvent(event, owners, orchd.NotifyEvent.AsHarness, func(v *orchd.NotifyEventHarness, o agentOwners) {
+	return relayEvent(event, owners, func(v *orchd.NotifyEventHarness, o agentOwners) {
 		relayOwners(&v.SpawnedBy, &v.SpawnedByLabel, &v.Holder, o)
 	}, (*orchd.NotifyEvent).FromNotifyEventHarness)
 }
 
 func relayTaskEvent(event orchd.NotifyEvent, owners agentOwners) (orchd.NotifyEvent, error) {
-	return relayEvent(event, owners, orchd.NotifyEvent.AsTask, func(v *orchd.NotifyEventTask, o agentOwners) {
+	return relayEvent(event, owners, func(v *orchd.NotifyEventTask, o agentOwners) {
 		relayOwners(&v.SpawnedBy, &v.SpawnedByLabel, &v.Holder, o)
 	}, (*orchd.NotifyEvent).FromNotifyEventTask)
 }

@@ -54,7 +54,7 @@ func pointerTo(text string) *string {
 
 func TestStringifyKeyOrder(t *testing.T) {
 	record := recordOf(t, `{"b":1,"2":"x","a":true,"1":null,"c":[1.5,"q"]}`)
-	got := string(record.json())
+	got := string(record.JSON())
 	if want := `{"1":null,"2":"x","b":1,"a":true,"c":[1.5,"q"]}`; got != want {
 		t.Fatalf("Stringify = %s, want %s", got, want)
 	}
@@ -75,7 +75,7 @@ func TestNumbers(t *testing.T) {
 	}
 	for _, tt := range tests {
 		var b strings.Builder
-		claude.NumberValue(tt.value).writeJSON(&b)
+		claude.NumberValue(tt.value).WriteJSON(&b)
 		if got := b.String(); got != tt.json {
 			t.Errorf("Stringify(%v) = %s, want %s", tt.value, got, tt.json)
 		}
@@ -87,9 +87,9 @@ func TestRecordSetDeleteKeepsPlaces(t *testing.T) {
 	record.Set("a", claude.NumberValue(1))
 	record.Set("b", claude.NumberValue(2))
 	record.Set("a", claude.NumberValue(3))
-	record.delete("b")
+	record.Delete("b")
 	record.Set("c", claude.NullValue{})
-	got := string(record.json())
+	got := string(record.JSON())
 	if want := `{"a":3,"c":null}`; got != want {
 		t.Fatalf("Stringify = %s, want %s", got, want)
 	}

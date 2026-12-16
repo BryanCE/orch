@@ -45,10 +45,15 @@ type fakeHeldProvider struct {
 	ptys []*fakeHeldPty
 }
 
-func (f *fakeHeldProvider) Spawn(_ context.Context, _ types.PtySpawnRequest) (types.PtyProcess, error) {
+func (f *fakeHeldProvider) Spawn(_ context.Context, _ types.PtySpawnRequest) (*types.PtyProcess, error) {
 	p := &fakeHeldPty{pid: int64(1000 + len(f.ptys))}
 	f.ptys = append(f.ptys, p)
-	return p, nil
+	return p.handle(), nil
+}
+
+// handle lends the fake's operations as a types.PtyProcess.
+func (p *fakeHeldPty) handle() *types.PtyProcess {
+	return &types.PtyProcess{Pid: p.Pid, Write: p.Write, Resize: p.Resize, Kill: p.Kill, OnData: p.OnData, OnExit: p.OnExit}
 }
 
 func (f *fakeHeldProvider) last() *fakeHeldPty { return f.ptys[len(f.ptys)-1] }

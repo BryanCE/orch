@@ -67,6 +67,11 @@ type unexporting struct {
 // unexported form, with each reference to it. A name the package's external test uses gets a line in the
 // folder's export_test.go. It writes one line per name it leaves and why, and returns the exit code.
 func Unexport(module loader.Module, out io.Writer) int {
+	return unexportUsable(module, map[string]bool{}, out)
+}
+
+// unexportUsable is Unexport, with each name in mentioned kept as it is.
+func unexportUsable(module loader.Module, mentioned map[string]bool, out io.Writer) int {
 	declarations, err := classified(module)
 	if err != nil {
 		gate.Say(out, "check:exported FAIL %v\n", err)
@@ -91,7 +96,7 @@ func Unexport(module loader.Module, out io.Writer) int {
 		skipped: map[string]int{},
 	}
 	for _, declaration := range declarations {
-		if declaration.name.class != unusedOutside {
+		if declaration.name.class != unusedOutside || mentioned[declaration.object.Name()] {
 			continue
 		}
 		if reason := run.rename(declaration); reason != "" {
@@ -178,6 +183,9 @@ func requiredExports(module loader.Module) func(declared) bool {
 // taken reports whether the name to already means something where declaration is declared or used: in a
 // scope around one of its identifiers, or among the fields and methods of its receiver.
 func (u *unexporting) taken(declaration declared, to string) bool {
+	if field, isField := declaration.object.(*types.Var); isField && field.IsField() {
+		return fieldTaken(field, declaration.name.label, to)
+	}
 	if receiver := receiverOf(declaration.object); receiver != nil {
 		member, _, _ := types.LookupFieldOrMethod(receiver, true, declaration.object.Pkg(), to)
 		return member != nil
@@ -191,6 +199,18 @@ func (u *unexporting) taken(declaration declared, to string) bool {
 		}
 	}
 	return false
+}
+
+// fieldTaken reports whether the struct that declares field, named first in label ("<type>.<field>"), already
+// has a field or method called to. A field is read after a dot, so no local name can clash with it.
+func fieldTaken(field *types.Var, label string, to string) bool {
+	owner, _, _ := strings.Cut(label, ".")
+	typeName, isType := field.Pkg().Scope().Lookup(owner).(*types.TypeName)
+	if !isType {
+		return true
+	}
+	member, _, _ := types.LookupFieldOrMethod(types.NewPointer(typeName.Type()), true, field.Pkg(), to)
+	return member != nil
 }
 
 // receiverOf is the receiver type of a method, or nil for any other object.
@@ -409,12 +429,33 @@ func rewrite(path string, edits []edit) error {
 	return os.WriteFile(path, []byte(strings.Join(lines, "\n")), 0o644)
 }
 
-// UnexportRoot loads the module at root and unexports its unused names.
+// UnexportRoot loads the module at root and unexports its unused names. A package that does not type-check
+// is left out, and so is each name its files mention: their references cannot be read yet.
 func UnexportRoot(root string, out io.Writer) int {
-	module, err := loader.LoadModule(root)
+	module, broken, err := loader.LoadUsable(root)
 	if err != nil {
 		gate.Say(out, "check:exported FAIL %v\n", err)
 		return 1
 	}
-	return Unexport(module, out)
+	mentioned, err := wordsOf(broken)
+	if err != nil {
+		gate.Say(out, "check:exported FAIL %v\n", err)
+		return 1
+	}
+	return unexportUsable(module, mentioned, out)
+}
+
+// wordsOf is each identifier-like word in files.
+func wordsOf(files []string) (map[string]bool, error) {
+	words := map[string]bool{}
+	for _, file := range files {
+		text, err := os.ReadFile(file)
+		if err != nil {
+			return nil, err
+		}
+		for _, word := range regexp.MustCompile(`[A-Za-z_][A-Za-z0-9_]*`).FindAllString(string(text), -1) {
+			words[word] = true
+		}
+	}
+	return words, nil
 }

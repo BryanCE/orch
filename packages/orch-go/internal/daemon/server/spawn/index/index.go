@@ -911,18 +911,17 @@ func spawnAcrossBackends(ctx context.Context, state *server.DaemonState, process
 
 // placedFleetOf returns the fleet a launch placed, and false when the launch answered with something else.
 func placedFleetOf(result spawnResult) (SpawnedFleet, bool, error) {
-	kind, err := result.Kind()
+	variant, err := result.Variant()
 	if err != nil {
 		return SpawnedFleet{}, false, err
 	}
-	if kind != orchd.SpawnResultKindSpawned {
+	switch placed := variant.(type) {
+	case orchd.Spawned:
+		return placed, true, nil
+	case orchd.EnvironmentAnswer:
 		return SpawnedFleet{}, false, nil
 	}
-	spawned, err := result.AsSpawned()
-	if err != nil {
-		return SpawnedFleet{}, false, err
-	}
-	return spawned, true, nil
+	return SpawnedFleet{}, false, fmt.Errorf("spawn: unhandled spawn result %T", variant)
 }
 
 // SpawnAgents is `spawn`: admit, place and launch the caller's agents.

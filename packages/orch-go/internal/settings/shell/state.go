@@ -214,8 +214,8 @@ type session struct {
 	// filterKeySpent is set when Enter or Escape was spent on the filter, so the submit or cancel it
 	// triggered opens nothing and quits nothing.
 	filterKeySpent bool
-	// Queued is a write a key asked for while browsing: the browse prompt closes, and the loop runs it.
-	Queued orchd.Optional[queuedWrite]
+	// queued is a write a key asked for while browsing: the browse prompt closes, and the loop runs it.
+	queued orchd.Optional[queuedWrite]
 	Layers SettingsLayers
 	Save   SaveMode
 	// terminal is the keyboard and the screen the prompts run on.

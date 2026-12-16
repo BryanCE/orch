@@ -143,21 +143,21 @@ func TestLaunchRefusals(t *testing.T) {
 	dir := types.OrchDir(t.TempDir())
 	adapter := types.AgentAdapter{Id: "pi", Harness: fakeHarness{headless: []string{"sleep", "30"}}}
 
-	_, err := b.launch(ctx, adapter, types.BackendSpawnOpts{OrchDir: dir, Prompt: orchd.Some("go")})
+	_, err := b.Launch(ctx, adapter, types.BackendSpawnOpts{OrchDir: dir, Prompt: orchd.Some("go")})
 	if err == nil || !strings.HasSuffix(err.Error(), "); got undefined") || !strings.Contains(err.Error(), orchd.LaunchEnv) {
 		t.Fatalf("no key error = %v", err)
 	}
-	_, err = b.launch(ctx, adapter, types.BackendSpawnOpts{OrchDir: dir, Key: orchd.Some("a/b"), Prompt: orchd.Some("go")})
+	_, err = b.Launch(ctx, adapter, types.BackendSpawnOpts{OrchDir: dir, Key: orchd.Some("a/b"), Prompt: orchd.Some("go")})
 	if err == nil || !strings.HasSuffix(err.Error(), `); got "a/b"`) {
 		t.Fatalf("unsafe key error = %v", err)
 	}
-	_, err = b.launch(ctx, adapter, types.BackendSpawnOpts{OrchDir: dir, Key: orchd.Some("k"), Prompt: orchd.Some("  \n")})
+	_, err = b.Launch(ctx, adapter, types.BackendSpawnOpts{OrchDir: dir, Key: orchd.Some("k"), Prompt: orchd.Some("  \n")})
 	want := "cannot spawn a headless pi agent with no prompt: a headless agent runs its prompt and exits, so it has nothing to do"
 	if err == nil || err.Error() != want {
 		t.Fatalf("no prompt error = %v", err)
 	}
 	empty := types.AgentAdapter{Id: "pi", Harness: fakeHarness{}}
-	_, err = b.launch(ctx, empty, types.BackendSpawnOpts{OrchDir: dir, Key: orchd.Some("k"), Prompt: orchd.Some("go")})
+	_, err = b.Launch(ctx, empty, types.BackendSpawnOpts{OrchDir: dir, Key: orchd.Some("k"), Prompt: orchd.Some("go")})
 	if err == nil || err.Error() != "adapter pi returned an invalid headless command" {
 		t.Fatalf("invalid command error = %v", err)
 	}
@@ -168,20 +168,20 @@ func TestLaunchStartsADetachedProcess(t *testing.T) {
 	ctx := context.Background()
 	dir := t.TempDir()
 	adapter := types.AgentAdapter{Id: "pi", Harness: fakeHarness{headless: []string{os.Args[0], "-test.run=^TestHeadlessProcessHelper$"}}}
-	launched, err := b.launch(ctx, adapter, types.BackendSpawnOpts{OrchDir: types.OrchDir(dir), Key: orchd.Some("agent-1"), Prompt: orchd.Some("go"), Project: dir, Env: map[string]string{"ORCH_HEADLESS_PROCESS_HELPER": "1"}})
+	launched, err := b.Launch(ctx, adapter, types.BackendSpawnOpts{OrchDir: types.OrchDir(dir), Key: orchd.Some("agent-1"), Prompt: orchd.Some("go"), Project: dir, Env: map[string]string{"ORCH_HEADLESS_PROCESS_HELPER": "1"}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		if process, findErr := os.FindProcess(int(launched.handle.PID)); findErr == nil {
+		if process, findErr := os.FindProcess(int(launched.Handle().PID)); findErr == nil {
 			_ = process.Kill()
 		}
 	})
-	if launched.handle.PID <= 0 || launched.handle.Key != "agent-1" {
-		t.Fatalf("handle = %+v", launched.handle)
+	if launched.Handle().PID <= 0 || launched.Handle().Key != "agent-1" {
+		t.Fatalf("handle = %+v", launched.Handle())
 	}
-	if launched.process.Pid != launched.handle.PID {
-		t.Fatalf("process pid %d is not the handle's %d", launched.process.Pid, launched.handle.PID)
+	if launched.Process().Pid != launched.Handle().PID {
+		t.Fatalf("process pid %d is not the handle's %d", launched.Process().Pid, launched.Handle().PID)
 	}
 	if _, err := os.Stat(headless.LogPathOf(dir, "agent-1")); err != nil {
 		t.Fatalf("the agent's log was not made: %v", err)

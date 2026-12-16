@@ -23,7 +23,7 @@ import (
 // linkedRequest is a request a linked host holds for this host's work, and that host's name.
 type linkedRequest struct {
 	host    string
-	Request orchd.GrantRequest
+	request orchd.GrantRequest
 }
 
 // grantEntry is one request of the grants listing.
@@ -47,13 +47,13 @@ func linkedRequests(ctx context.Context, state *server.DaemonState) ([]linkedReq
 		return nil, nil, err
 	}
 	linked := []linkedRequest{}
-	for _, answered := range asked.Answers {
+	for _, answered := range asked.answers {
 		for _, request := range answered.Answer {
-			linked = append(linked, linkedRequest{host: answered.Host, Request: request})
+			linked = append(linked, linkedRequest{host: answered.Host, request: request})
 		}
 	}
 	unreachable := []unreachableGrantHost{}
-	for _, refused := range asked.Unreachable {
+	for _, refused := range asked.unreachable {
 		unreachable = append(unreachable, unreachableGrantHost{Host: refused.Host, Reason: refused.reason})
 	}
 	return linked, unreachable, nil
@@ -90,7 +90,7 @@ func waitingOn(ctx context.Context, state *server.DaemonState, settings types.Gr
 		return waiting{}, err
 	}
 	for _, linked := range requests {
-		if linked.Request.Id == target {
+		if linked.request.Id == target {
 			return waiting{here: false, guard: guard, linked: linked}, nil
 		}
 	}
@@ -100,7 +100,7 @@ func waitingOn(ctx context.Context, state *server.DaemonState, settings types.Gr
 // askedHere is the request here the human answers for `linked`: its action, naming its host. Asked
 // once; asking again is the same request.
 func askedHere(ctx context.Context, guard types.Guard, linked linkedRequest) (orchd.GrantRequest, error) {
-	return guard.Request(ctx, grants.ForHostAction(linked.Request, linked.host), orchd.Optional[string]{}, true)
+	return guard.Request(ctx, grants.ForHostAction(linked.request, linked.host), orchd.Optional[string]{}, true)
 }
 
 func decideOnHost(ctx context.Context, state *server.DaemonState, linked linkedRequest, decided orchd.OriginDecision) error {
@@ -108,12 +108,12 @@ func decideOnHost(ctx context.Context, state *server.DaemonState, linked linkedR
 	if err != nil {
 		return err
 	}
-	_, err = link.Call(ctx, hostLink, wire.PeerGrantCall(orchd.PeerGrantRequest{Id: linked.Request.Id, Decided: decided}), 0)
+	_, err = link.Call(ctx, hostLink, wire.PeerGrantCall(orchd.PeerGrantRequest{Id: linked.request.Id, Decided: decided}), 0)
 	return err
 }
 
 // approveLinked approves here the request that answers `linked` with `approve`, spends that approval at
-// once, and has the linked host record it for the same time to live. Answers when it expires.
+// once, and has the linked host record it for the same time to live. answers when it expires.
 func approveLinked(ctx context.Context, state *server.DaemonState, guard types.Guard, linked linkedRequest, approve func(id string) (float64, error)) (float64, error) {
 	asked, err := askedHere(ctx, guard, linked)
 	if err != nil {
@@ -123,16 +123,16 @@ func approveLinked(ctx context.Context, state *server.DaemonState, guard types.G
 	if err != nil {
 		return 0, err
 	}
-	spent, err := guard.Spend(ctx, grants.ForHostAction(linked.Request, linked.host), orchd.Optional[string]{})
+	spent, err := guard.Spend(ctx, grants.ForHostAction(linked.request, linked.host), orchd.Optional[string]{})
 	if err != nil {
 		return 0, err
 	}
 	if !spent {
-		return 0, fmt.Errorf("grant %s was approved here but the approval did not pass: report this, it is a bug in orch.", linked.Request.Id)
+		return 0, fmt.Errorf("grant %s was approved here but the approval did not pass: report this, it is a bug in orch.", linked.request.Id)
 	}
 	ttlMs := expiresAt - types.Millis(state.Clock())
 	if ttlMs <= 0 {
-		return 0, fmt.Errorf("grant %s expired before it reached %s: approve it again.", linked.Request.Id, linked.host)
+		return 0, fmt.Errorf("grant %s expired before it reached %s: approve it again.", linked.request.Id, linked.host)
 	}
 	approval, err := orchd.NewOriginDecisionApprove(orchd.OriginDecisionApprove{TtlMs: int64(ttlMs)})
 	if err != nil {
@@ -160,7 +160,7 @@ func ListGrantsEverywhere(ctx context.Context, state *server.DaemonState, settin
 	}
 	for _, found := range linked {
 		host := found.host
-		request := found.Request
+		request := found.request
 		requests = append(requests, grantEntry{Host: orchd.Some(host), Id: request.Id, Kind: request.Kind, Params: request.Params, RequestedAt: request.RequestedAt, RequestedBy: request.RequestedBy})
 	}
 	sort.SliceStable(requests, func(left, right int) bool { return requests[left].RequestedAt > requests[right].RequestedAt })

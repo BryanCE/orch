@@ -12,7 +12,7 @@ import (
 // TestCodexAdapterParity checks the Codex adapter's launch commands, resume command and state against codex.ts.
 func TestCodexAdapterParity(t *testing.T) {
 	adapter := &adapters.XcodexAdapter{}
-	acp := adapters.XcodexACP{adapter}
+	acp := adapters.NewCodexACP(adapter)
 	for _, call := range parity.Calls(t, "scripts/parity/adapters/codex.ts") {
 		switch call.Fn {
 		case "interactiveArgv":

@@ -89,7 +89,7 @@ func TestServerDriverIsOneDriver(t *testing.T) {
 func TestConnectionProcessIsTheSharedServer(t *testing.T) {
 	released := false
 	exited := make(chan struct{})
-	connection := adapters.XopencodeConnection{server: driverServer{exited: exited}, release: func() { released = true }}
+	connection := adapters.NewOpencodeConnection(driverServer{exited: exited}, func() { released = true })
 	process := connection.Process()
 	if process.Pid != 4242 || !process.Shared || process.Exited != (<-chan struct{})(exited) {
 		t.Fatalf("process = %#v", process)
@@ -103,12 +103,12 @@ func TestConnectionProcessIsTheSharedServer(t *testing.T) {
 
 func TestTerminalSessionAttachesProgramAndReleases(t *testing.T) {
 	released := false
-	session := adapters.XopencodeTerminalSession{server: driverServer{}, release: func() { released = true }, sessionID: "ses_1", cwd: "/work"}
+	session := adapters.NewOpencodeTerminalSession(driverServer{}, func() { released = true }, "ses_1", "/work")
 	if !slices.Equal(session.Argv(), []string{"opencode", "--server", "http://127.0.0.1:4096", "--session", "ses_1", "/work"}) {
 		t.Fatalf("argv = %#v", session.Argv())
 	}
-	if session.Env()["A"] != "1" || session.sessionId() != "ses_1" {
-		t.Fatalf("env = %#v, id = %q", session.Env(), session.sessionId())
+	if session.Env()["A"] != "1" || session.SessionID() != "ses_1" {
+		t.Fatalf("env = %#v, id = %q", session.Env(), session.SessionID())
 	}
 	session.Release()
 	if !released {

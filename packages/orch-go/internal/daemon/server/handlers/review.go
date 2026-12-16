@@ -132,7 +132,7 @@ func removeEmptyWorktreeHere(ctx context.Context, db *store.Store, config types.
 // host; nil is this one.
 type worktreeActedOn struct {
 	Host  orchd.Optional[string]
-	Acted orchd.WorktreeActed
+	acted orchd.WorktreeActed
 }
 
 func actOnWorktree(ctx context.Context, state *server.DaemonState, key, action string, runner run.Runner) (worktreeActedOn, error) {
@@ -144,12 +144,12 @@ func actOnWorktree(ctx context.Context, state *server.DaemonState, key, action s
 	return atAgentHost(ctx, state, key, agentHostActs[worktreeActedOn]{
 		Here: func(ctx context.Context, agent types.HereAgent) (worktreeActedOn, error) {
 			acted, err := actOnWorktreeHere(ctx, state.Store.Get(), config, agent, action, runner)
-			return worktreeActedOn{Acted: acted}, err
+			return worktreeActedOn{acted: acted}, err
 		},
 		There: func(ctx context.Context, hostLink *link.HostLink, host types.LinkedHost) (worktreeActedOn, error) {
 			acted, err := link.Deliver(ctx, hostLink, wire.PeerWorktreeCall(orchd.PeerWorktreeRequest{Key: key, Action: orchd.PeerWorktreeRequestAction(action)}), config.TimeoutMs)
 			name := host.Name
-			return worktreeActedOn{Host: orchd.Some(name), Acted: acted}, err
+			return worktreeActedOn{Host: orchd.Some(name), acted: acted}, err
 		},
 	})
 }
@@ -246,7 +246,7 @@ func readBranchReview(ctx context.Context, state *server.DaemonState, id string,
 		state.Services.Logger.Debug("review.unreadable", orchlog.Text("key", id), orchlog.Text("error", err.Error()))
 		return read, orchd.WorktreeReview{}, false, nil
 	}
-	variant, err := read.Acted.Variant()
+	variant, err := read.acted.Variant()
 	if err != nil {
 		return read, orchd.WorktreeReview{}, false, err
 	}
@@ -278,7 +278,7 @@ func reviewTaskAndSummary(entry orchd.PresenceEntry, hasEntry bool, subject stri
 // AgentWorktree lands an agent's branch, or removes its worktree, where the worktree is.
 func AgentWorktree(ctx context.Context, state *server.DaemonState, params wire.AgentWorktreeParams, runner run.Runner) (wire.AgentWorktreeResult, error) {
 	acted, err := actOnWorktree(ctx, state, params.Key, string(params.Action), runner)
-	return acted.Acted, err
+	return acted.acted, err
 }
 
 // PeerWorktreeHandler is the far side of actOnWorktree: only for an agent the asking host asked this

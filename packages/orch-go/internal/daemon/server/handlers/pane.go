@@ -77,7 +77,7 @@ const (
 
 // paneTarget is the role a pane verb drives, with the route it drives it through.
 type paneTarget[Role any] struct {
-	Role    Role
+	role    Role
 	handle  types.PlacedHandle
 	backend types.Backend[types.PlacedHandle]
 }
@@ -109,7 +109,7 @@ func onPane[T any](ctx context.Context, state *server.DaemonState, agent types.H
 	}
 	var pane *paneTarget[T]
 	if route != nil && hasRole {
-		pane = &paneTarget[T]{Role: role, handle: route.Handle, backend: route.Backend}
+		pane = &paneTarget[T]{role: role, handle: route.Handle, backend: route.Backend}
 	}
 	placed := route != nil && (need == paneNeedInput || route.Backend.Roles().PlacementInventory != nil)
 	view, err := db.AgentView(ctx, agent.ID)
@@ -128,7 +128,7 @@ func onPane[T any](ctx context.Context, state *server.DaemonState, agent types.H
 	if target == nil {
 		return orchd.PaneOutcome{}, fmt.Errorf("pane boundary gave no role for %s", command)
 	}
-	group, err := act(target.Role, target.handle, target.backend)
+	group, err := act(target.role, target.handle, target.backend)
 	if err != nil {
 		return orchd.PaneOutcome{}, err
 	}

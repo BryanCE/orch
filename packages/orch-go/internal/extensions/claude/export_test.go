@@ -1,5 +1,10 @@
 package claude
 
+import (
+	"strings"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+)
 type HookPayload = hookPayload
 type ToolCall = toolCall
 type CallRefused = callRefused
@@ -36,3 +41,12 @@ type NullValue = nullValue
 type NumberValue = numberValue
 var PayloadOf = payloadOf
 type TextValue = textValue
+
+// Model is the model the payload names, or nil when it names none.
+func (p hookPayload) Model() *orchd.ModelRef { return p.model }
+
+// WriteJSON writes the number as JSON.stringify does.
+func (v numberValue) WriteJSON(b *strings.Builder) { v.writeJSON(b) }
+
+// Delete removes key from the record.
+func (r *record) Delete(key string) { r.delete(key) }

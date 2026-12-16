@@ -51,7 +51,7 @@ func ClearSession(ctx context.Context, services types.DaemonClient, target strin
 // clearedTuning is a cleared agent with the tuning it runs on.
 type clearedTuning struct {
 	clearedAgent
-	Tuning policy.Tuning
+	tuning policy.Tuning
 }
 
 // resetPlan is what one reset does once its model is admitted.
@@ -83,18 +83,18 @@ func resetResults(cleared []clearedTuning) (orchd.ResetOutput, error) {
 }
 
 func pinnedLine(agent clearedTuning) string {
-	thinking := string(agent.Tuning.Thinking)
-	return fmt.Sprintf("Pinned %s to %s.\n", agent.Name, policy.ModelSpec(agent.Tuning.Model, orchd.Some(thinking)))
+	thinking := string(agent.tuning.Thinking)
+	return fmt.Sprintf("Pinned %s to %s.\n", agent.Name, policy.ModelSpec(agent.tuning.Model, orchd.Some(thinking)))
 }
 
 func pinTarget(agent clearedTuning) spawn.ModelPin {
-	return spawn.ModelPin{Key: agent.Key, Handle: agent.Handle, Name: agent.Name, Model: agent.Tuning.Model, Thinking: types.ThinkingLevel(agent.Tuning.Thinking)}
+	return spawn.ModelPin{Key: agent.Key, Handle: agent.Handle, Name: agent.Name, Model: agent.tuning.Model, Thinking: types.ThinkingLevel(agent.tuning.Thinking)}
 }
 
 // resolveOwnedResetTargets checks that each reset target is owned by this caller before any model is resolved.
 func resolveOwnedResetTargets(ctx context.Context, services types.DaemonClient, required requiredTargets) ([]ownedTarget, error) {
 	return util.MapWithLimit(ctx.Done(), required.Targets, max(1, len(required.Targets)), func(target string) (ownedTarget, error) {
-		resolved, err := commands.ResolveOwnedLifecycle(ctx, services, required.Self, target, required.steal)
+		resolved, err := commands.ResolveOwnedLifecycle(ctx, services, required.self, target, required.steal)
 		if err != nil {
 			return ownedTarget{}, err
 		}
@@ -145,7 +145,7 @@ func clearResetSessions(ctx context.Context, services types.DaemonClient, plans 
 		if err != nil {
 			return nil, nil, err
 		}
-		item := clearedTuning{clearedAgent: agent, Tuning: plan.Tuning}
+		item := clearedTuning{clearedAgent: agent, tuning: plan.Tuning}
 		cleared = append(cleared, item)
 		if plan.pinnable {
 			pins = append(pins, pinTarget(item))

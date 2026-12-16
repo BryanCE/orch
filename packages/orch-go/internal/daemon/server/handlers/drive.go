@@ -85,7 +85,7 @@ func AbortAnywhere(ctx context.Context, state *server.DaemonState, params wire.A
 			if err != nil {
 				return wire.AbortResult{}, err
 			}
-			abort, err := expectVariant[orchd.PeerDriveResultAbort](answer)
+			abort, err := orchd.ExpectVariant[orchd.PeerDriveResultAbort](answer)
 			if err != nil {
 				return wire.AbortResult{}, err
 			}
@@ -203,7 +203,7 @@ func CloseAnywhere(ctx context.Context, state *server.DaemonState, params wire.A
 			if err != nil {
 				return wire.AgentClosedResult{}, err
 			}
-			closed, err := expectVariant[orchd.PeerDriveResultClose](answer)
+			closed, err := orchd.ExpectVariant[orchd.PeerDriveResultClose](answer)
 			if err != nil {
 				return wire.AgentClosedResult{}, err
 			}
@@ -316,7 +316,7 @@ func driveDispatchHere(ctx context.Context, state *server.DaemonState, variant o
 
 // driveMessageHere sends a peer's message to an agent placed here.
 func driveMessageHere(ctx context.Context, state *server.DaemonState, variant orchd.PeerDriveMessage, agent types.HereAgent, _ string) (wire.PeerDriveResult, error) {
-	sent, err := messageHere(ctx, state, agent, messageBody{From: variant.From, Sender: variant.Sender, Text: variant.Text}, variant.Down, types.QuestionId(variant.QuestionId.Value))
+	sent, err := messageHere(ctx, state, agent, messageBody{from: variant.From, sender: variant.Sender, Text: variant.Text}, variant.Down, types.QuestionId(variant.QuestionId.Value))
 	if err != nil {
 		return wire.PeerDriveResult{}, err
 	}

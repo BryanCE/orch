@@ -41,15 +41,20 @@ type serverListener interface {
 	Lost(err error)
 }
 
-// opencodeServer is a running opencode server.
-type opencodeServer interface {
-	URL() string
-	Pid() int
-	ClientEnv() map[string]string
-	Exited() <-chan struct{}
-	OnStderr(listener func(text string))
-	Call(ctx context.Context, method string, path string, body requestBody) (json.RawMessage, error)
-	Listen(listener serverListener) func()
+// opencodeServer is a running opencode server: each field is one of its operations.
+type opencodeServer struct {
+	URL       func() string
+	Pid       func() int
+	ClientEnv func() map[string]string
+	Exited    func() <-chan struct{}
+	OnStderr  func(listener func(text string))
+	Call      func(ctx context.Context, method string, path string, body requestBody) (json.RawMessage, error)
+	Listen    func(listener serverListener) func()
+}
+
+// handle lends the server's operations as an opencodeServer.
+func (s *runningOpencodeServer) handle() opencodeServer {
+	return opencodeServer{URL: s.URL, Pid: s.Pid, ClientEnv: s.ClientEnv, Exited: s.Exited, OnStderr: s.OnStderr, Call: s.Call, Listen: s.Listen}
 }
 
 // serverBorrower lends the owner's running server and its release call.
@@ -294,7 +299,7 @@ func (o *opencodeServerOwner) Borrow(ctx context.Context, open types.SessionOpen
 		server, err := o.start(ctx, open)
 		if err != nil {
 			o.mu.Unlock()
-			return nil, nil, err
+			return opencodeServer{}, nil, err
 		}
 		o.current = server
 	}
@@ -327,13 +332,13 @@ func (o *opencodeServerOwner) Borrow(ctx context.Context, open types.SessionOpen
 	select {
 	case <-ctx.Done():
 		release()
-		return nil, nil, ctx.Err()
+		return opencodeServer{}, nil, ctx.Err()
 	case <-s.exited:
 		release()
-		return nil, nil, errors.New("the opencode server exited")
+		return opencodeServer{}, nil, errors.New("the opencode server exited")
 	default:
 	}
-	return s, release, nil
+	return s.handle(), release, nil
 }
 
 // serverEnv is this process's environment for the server, with the server password in place of the

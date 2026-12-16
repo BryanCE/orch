@@ -23,19 +23,19 @@ type PtyExit struct {
 	Signal   orchd.Optional[int64] `json:"signal"`
 }
 
-// PtyProcess is one running pseudo-terminal and the program inside it.
-type PtyProcess interface {
-	Pid() int64
-	Write(data string) error
-	Resize(cols, rows int64) error
-	Kill() error
-	OnData(listener func(data string))
-	OnExit(listener func(exit PtyExit))
+// PtyProcess is one running pseudo-terminal and the program inside it: each field is one of its operations.
+type PtyProcess struct {
+	Pid    func() int64
+	Write  func(data string) error
+	Resize func(cols, rows int64) error
+	Kill   func() error
+	OnData func(listener func(data string))
+	OnExit func(listener func(exit PtyExit))
 }
 
-// PtyProvider is the PTY port.
+// PtyProvider is the PTY port. A nil process comes with an error.
 type PtyProvider interface {
-	Spawn(ctx context.Context, request PtySpawnRequest) (PtyProcess, error)
+	Spawn(ctx context.Context, request PtySpawnRequest) (*PtyProcess, error)
 }
 
 // HeldStartRequest is what the holder needs to start one agent's PTY.

@@ -10,6 +10,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 func TestCatalogueExecuteBuildsCommand(t *testing.T) {
@@ -17,10 +18,8 @@ func TestCatalogueExecuteBuildsCommand(t *testing.T) {
 		return []byte("models\n"), nil
 	}}
 	stdin := "request"
-	catalogue := &adapters.XmodelCatalogue{deps: adapters.CatalogueDependencies{Runner: recorder.Run}}
-	got, err := catalogue.execute(context.Background(), adapters.XcatalogueQuery{
-		bin: "harness", argv: []string{"models", "--json"}, stdin: orchd.Some(stdin),
-	})
+	catalogue := adapters.CreateModelCatalogue(context.Background(), types.OrchDir(""), adapters.CatalogueDependencies{Runner: recorder.Run})
+	got, err := catalogue.Execute(context.Background(), catalogue.Query("harness", []string{"models", "--json"}, orchd.Some(stdin)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,11 +41,9 @@ func TestCatalogueRetryReattempts(t *testing.T) {
 		}
 		return []byte("available"), nil
 	}}
-	catalogue := &adapters.XmodelCatalogue{deps: adapters.CatalogueDependencies{
-		Runner: recorder.Run,
-		sleep:  func(context.Context, time.Duration) error { return nil },
-	}}
-	got, err := catalogue.retry(context.Background(), adapters.XcatalogueQuery{bin: "harness"})
+	deps := adapters.WithCatalogueSleep(adapters.CatalogueDependencies{Runner: recorder.Run}, func(context.Context, time.Duration) error { return nil })
+	catalogue := adapters.CreateModelCatalogue(context.Background(), types.OrchDir(""), deps)
+	got, err := catalogue.Retry(context.Background(), catalogue.Query("harness", nil, orchd.Optional[string]{}))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -78,7 +78,7 @@ type modelControl struct {
 	onSessionStart        func() error
 	onModelSelect         func(resolvedModel) error
 	onThinkingLevelSelect func(thinkingLevel) error
-	Reassert              func() error
+	reassert              func() error
 }
 
 // createModelControl creates the extension host's model-delivery applier.
@@ -136,7 +136,7 @@ func createModelControl(find findRegistryModel, setModel func(resolvedModel) err
 			return nil
 		}
 		return reassert()
-	}, Reassert: reassert}
+	}, reassert: reassert}
 }
 
 // applyResolvedModel sets the model, then the thinking level when one is given.

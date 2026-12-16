@@ -26,6 +26,24 @@ func Load(root string, tests bool, patterns ...string) ([]*packages.Package, err
 	return loaded, nil
 }
 
+// LoadUsable loads every package of the module at root with its tests, and keeps the ones that type-check.
+// broken holds the Go files of each package that does not: an edit in progress elsewhere leaves the rest usable.
+func LoadUsable(root string) (module Module, broken []string, err error) {
+	loaded, err := packages.Load(&packages.Config{Mode: mode, Dir: root, Tests: true}, "./...")
+	if err != nil {
+		return Module{}, nil, err
+	}
+	usable := make([]*packages.Package, 0, len(loaded))
+	for _, pkg := range loaded {
+		if len(pkg.Errors) > 0 {
+			broken = append(broken, pkg.GoFiles...)
+			continue
+		}
+		usable = append(usable, pkg)
+	}
+	return Module{Root: root, All: usable}, broken, nil
+}
+
 // IsTest reports whether name is a Go test file.
 func IsTest(name string) bool { return strings.HasSuffix(name, "_test.go") }
 

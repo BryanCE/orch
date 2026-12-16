@@ -109,7 +109,7 @@ type parsedSettings struct {
 	settings types.SettingsFile
 	// output is the declared settings with their keys in the schema's order, empty lists and all.
 	output  *schema.Value
-	Ignored []unknownKey
+	ignored []unknownKey
 }
 
 // parseSettingsValue validates a raw settings root. Fails on a bad value or a misspelled key.
@@ -128,7 +128,7 @@ func parseSettingsValue(reg *Registry, raw *schema.Value, file string) (parsedSe
 		}
 		return parsedSettings{}, fmt.Errorf("%s: not a settings key: %s\nFix the key by hand, or run: orch settings", file, strings.Join(named, ", "))
 	}
-	return parsedSettings{settings: check.Result.Data, output: check.Result.Output, Ignored: check.Ignored}, nil
+	return parsedSettings{settings: check.Result.Data, output: check.Result.Output, ignored: check.Ignored}, nil
 }
 
 func validateSettingsJSON(text, file string) error {

@@ -92,10 +92,10 @@ type SessionProcess struct {
 	Release  func()                           `json:"-"`
 }
 
-// SessionConnection is a process ready for one agent's session.
-type SessionConnection interface {
-	Process() SessionProcess
-	Open(ctx context.Context, open SessionOpen, events SessionLinkEvents) (HeldSession, error)
+// SessionConnection is a process ready for one agent's session: Process describes it, and Open drives one session on it.
+type SessionConnection struct {
+	Process func() SessionProcess
+	Open    func(ctx context.Context, open SessionOpen, events SessionLinkEvents) (HeldSession, error)
 }
 
 // TerminalRelaunch starts the agent's terminal program argv on a fresh session.

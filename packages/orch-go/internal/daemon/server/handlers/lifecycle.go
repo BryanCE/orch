@@ -506,7 +506,7 @@ func abortHint(name string) string {
 }
 
 // clearHere clears the session of an agent this orchd runs, ruled on already: the harness that
-// comes back claims the row afresh, so the old claim goes first. Answers once the agent reports
+// comes back claims the row afresh, so the old claim goes first. answers once the agent reports
 // idle from a status newer than the clear; a stale idle is the old session answering for the new one.
 func clearHere(ctx context.Context, state *server.DaemonState, agent types.HereAgent) (wire.ClearSessionResult, error) {
 	db := state.Store.Get()
@@ -819,8 +819,8 @@ type hostUnreachable struct {
 
 // linkedAnswers is what each linked host answered, and why each other host gave no answer.
 type linkedAnswers[T any] struct {
-	Answers     []hostAnswer[T]
-	Unreachable []hostUnreachable
+	answers     []hostAnswer[T]
+	unreachable []hostUnreachable
 }
 
 // askLinkedHosts asks each linked host running this host's agents with `ask`, all at once. A host
@@ -833,12 +833,12 @@ func askLinkedHosts[T any](ctx context.Context, state *server.DaemonState, ask f
 	answers, errs := util.Concurrently(asked, func(_ int, host store.LinkedHost) (T, error) {
 		return ask(ctx, host)
 	})
-	result := linkedAnswers[T]{Answers: []hostAnswer[T]{}, Unreachable: []hostUnreachable{}}
+	result := linkedAnswers[T]{answers: []hostAnswer[T]{}, unreachable: []hostUnreachable{}}
 	for index, host := range asked {
 		if errs[index] == nil {
-			result.Answers = append(result.Answers, hostAnswer[T]{Host: host.Name, Answer: answers[index]})
+			result.answers = append(result.answers, hostAnswer[T]{Host: host.Name, Answer: answers[index]})
 		} else {
-			result.Unreachable = append(result.Unreachable, hostUnreachable{Host: host.Name, reason: errs[index].Error()})
+			result.unreachable = append(result.unreachable, hostUnreachable{Host: host.Name, reason: errs[index].Error()})
 		}
 	}
 	return result, nil
@@ -862,11 +862,11 @@ func linkedQuestions(ctx context.Context, state *server.DaemonState) ([]orchd.Pe
 	if err != nil {
 		return nil, err
 	}
-	for _, missed := range linked.Unreachable {
+	for _, missed := range linked.unreachable {
 		state.Services.Logger.Warn("questions.host-unanswered", orchlog.Text("host", missed.Host), orchlog.Text("error", missed.reason))
 	}
 	questions := []orchd.PendingQuestion{}
-	for _, answer := range linked.Answers {
+	for _, answer := range linked.answers {
 		questions = append(questions, answer.Answer...)
 	}
 	return questions, nil

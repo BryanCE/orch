@@ -34,7 +34,7 @@ type exchangeSocket interface {
 type restCall struct {
 	match  wire.RouteMatch
 	Verb   string
-	Query  url.Values
+	query  url.Values
 	Caller orchd.Optional[string]
 }
 
@@ -189,7 +189,7 @@ func (r *envelopeReader) readStartLine(line string) envelopePhase {
 	switch found := r.options.Routing.match(verb, path).(type) {
 	case wire.RouteMatch:
 		query, _ := url.ParseQuery(search)
-		r.head = envelopeHead{call: restCall{match: found, Verb: verb, Query: query}}
+		r.head = envelopeHead{call: restCall{match: found, Verb: verb, query: query}}
 		return phaseHead
 	case wire.NoVerb:
 		return r.refuse("405 Method Not Allowed")
@@ -293,7 +293,7 @@ func (r *envelopeReader) readBody() envelopePhase {
 	}
 	callerPresent := call.Caller.Set
 	method := call.match.Method
-	params := wire.RouteParams(r.options.Routing.fields[method], call.Query, bodyParams, call.match.PathParams, caller, callerPresent)
+	params := wire.RouteParams(r.options.Routing.fields[method], call.query, bodyParams, call.match.PathParams, caller, callerPresent)
 	exchange.unread = 0
 	if wire.IsStreamMethod(method) {
 		r.socket.Write(envelopeAccepted)

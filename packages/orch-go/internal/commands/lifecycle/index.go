@@ -144,7 +144,7 @@ func lifecycleTargets(ctx context.Context, services types.DaemonClient, self com
 // requiredTargets is a drive verb's caller, its targets, and the flags every drive verb reads.
 type requiredTargets struct {
 	Invocation cli.Invocation
-	Self       commands.CallerSelf
+	self       commands.CallerSelf
 	Targets    []string
 	All        bool
 	json       bool
@@ -171,7 +171,7 @@ func lifecycleCall(ctx context.Context, services types.DaemonClient, verb string
 	}
 	flags := invocation.Flags
 	return requiredTargets{
-		Invocation: invocation, Self: self, Targets: targets, All: all,
+		Invocation: invocation, self: self, Targets: targets, All: all,
 		json: flags.Has("--json"), steal: flags.Has("--steal"), selection: commands.AgentFlags(flags),
 	}, nil
 }

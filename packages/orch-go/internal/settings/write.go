@@ -168,7 +168,7 @@ func serializeSettingsRoot(reg *Registry, file string, candidate *schema.Value) 
 	if err := requireEnabledComposition(file, parsed.settings); err != nil {
 		return "", err
 	}
-	return writeEncodeValue(withKeys(updated, parsed.Ignored)), nil
+	return writeEncodeValue(withKeys(updated, parsed.ignored)), nil
 }
 
 // writeProjectScopeOf returns the project scope a settings scope is, when it is one.
@@ -250,7 +250,7 @@ func updateSettingsFile(reg *Registry, ctx context.Context, settings settingsUpd
 				return "", err
 			}
 			root = parsed.output
-			ignored = parsed.Ignored
+			ignored = parsed.ignored
 		}
 		mutated, err := mutate(cloneValue(root))
 		if err != nil {

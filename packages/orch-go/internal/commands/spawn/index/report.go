@@ -90,7 +90,7 @@ func confirmAgentsCameUp(ctx context.Context, services types.DaemonClient, trait
 // harnessConfirmation is one harness's agents and the ones that came up; Known is false when the
 // harness cannot say.
 type harnessConfirmation struct {
-	Traits orchd.HarnessTraits
+	traits orchd.HarnessTraits
 	Agents []spawnedAgent
 	Up     []spawnedAgent
 	Known  bool
@@ -122,7 +122,7 @@ func confirmFleetCameUp(ctx context.Context, services types.DaemonClient, spawne
 		if err != nil {
 			return harnessConfirmation{}, err
 		}
-		return harnessConfirmation{Traits: *traits, Agents: agents, Up: up, Known: known}, nil
+		return harnessConfirmation{traits: *traits, Agents: agents, Up: up, Known: known}, nil
 	})
 }
 
@@ -245,7 +245,7 @@ func pinTargets(agents []spawnedAgent, startup orchd.Optional[orchd.StartupSigna
 func takesModelGroups(confirmed []harnessConfirmation) []harnessConfirmation {
 	pinnable := []harnessConfirmation{}
 	for _, group := range confirmed {
-		if group.Traits.TakesModel && group.Known {
+		if group.traits.TakesModel && group.Known {
 			pinnable = append(pinnable, group)
 		}
 	}
@@ -257,7 +257,7 @@ func pinTargetsOf(logger types.Logger, groups []harnessConfirmation) []spawn.Mod
 	pins := []spawn.ModelPin{}
 	for _, group := range groups {
 		warnUnregisteredAgents(logger, group.Agents, group.Up)
-		pins = append(pins, pinTargets(group.Up, group.Traits.Startup)...)
+		pins = append(pins, pinTargets(group.Up, group.traits.Startup)...)
 	}
 	return pins
 }

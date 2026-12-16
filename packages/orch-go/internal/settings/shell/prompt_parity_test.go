@@ -3,6 +3,7 @@ package shell_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings/shell"
@@ -51,20 +52,19 @@ func promptEntriesResult() wire.PromptEntriesResult {
 }
 
 func recordedPromptChange(change orchd.PromptChange) (json.RawMessage, error) {
-	kind, err := change.Kind()
+	variant, err := change.Variant()
 	if err != nil {
 		return nil, err
 	}
-	if kind == orchd.PromptChangeKindSet {
-		set, err := change.AsSet()
-		if err != nil {
-			return nil, err
-		}
+	switch set := variant.(type) {
+	case orchd.PromptChangeSet:
 		return json.Marshal(struct {
 			Kind  orchd.PromptChangeSetKind `json:"kind"`
 			Value string                    `json:"value"`
 			Base  string                    `json:"base"`
 		}{Kind: set.Kind, Value: set.Value, Base: "<cwd>"})
+	case orchd.PromptChangeAdd, orchd.PromptChangeClear, orchd.PromptChangeList, orchd.PromptChangeRemove:
+		return json.Marshal(change)
 	}
-	return json.Marshal(change)
+	return nil, fmt.Errorf("prompt change: unhandled variant %T", variant)
 }

@@ -17,7 +17,7 @@ type ClearedTuning = clearedTuning
 type ClearedAgent = clearedAgent
 
 func NewClearedTuning(agent ClearedAgent, tuning policy.Tuning) ClearedTuning {
-	return clearedTuning{clearedAgent: agent, Tuning: tuning}
+	return clearedTuning{clearedAgent: agent, tuning: tuning}
 }
 
 var LifecycleTargets = lifecycleTargets

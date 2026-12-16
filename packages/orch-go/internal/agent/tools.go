@@ -189,7 +189,7 @@ func registerAgentTools(harness types.HarnessApi, presence *agentPresence, optio
 		presence.updateSessionRef(harnessCtx)
 		presence.updateModel(harnessCtx)
 		publishStatus(presence)
-		presence.report("presence.session-start-control-failed", presence.ModelControl.onSessionStart())
+		presence.report("presence.session-start-control-failed", presence.modelControl.onSessionStart())
 		refreshLabels()
 		return nil
 	})
@@ -274,7 +274,7 @@ func buildModelSelectHook(presence *agentPresence) func(json.RawMessage, types.H
 					withPresenceLock(presence, func() {
 						presence.State.Model = &orchd.ModelRef{Provider: provider, Id: id}
 					})
-					presence.report("presence.model-select-control-failed", presence.ModelControl.onModelSelect(resolvedModel{Provider: provider, ID: types.ModelId(id)}))
+					presence.report("presence.model-select-control-failed", presence.modelControl.onModelSelect(resolvedModel{Provider: provider, ID: types.ModelId(id)}))
 				}
 			}
 		}
@@ -291,7 +291,7 @@ func buildThinkingSelectHook(presence *agentPresence) func(json.RawMessage, type
 				withPresenceLock(presence, func() {
 					presence.State.Thinking = orchd.Some(level)
 				})
-				presence.report("presence.thinking-select-control-failed", presence.ModelControl.onThinkingLevelSelect(types.ThinkingLevel(level)))
+				presence.report("presence.thinking-select-control-failed", presence.modelControl.onThinkingLevelSelect(types.ThinkingLevel(level)))
 			}
 		}
 		publishStatus(presence)

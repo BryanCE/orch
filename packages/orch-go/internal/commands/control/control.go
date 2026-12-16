@@ -44,12 +44,12 @@ type dispatchFlagSet struct {
 
 // dispatchSettings is what one dispatch resolved before it sends.
 type dispatchSettings struct {
-	Adapter types.AdapterId
+	adapter types.AdapterId
 	// model is set only when this dispatch named a model; "" leaves the agent on the one it spawned with.
 	model string
 	raw   bool
 	json  bool
-	Ent   orchd.Entity
+	ent   orchd.Entity
 	view  *orchd.AgentView
 	// Handle is what the caller called the agent back to itself: its handle, else its key.
 	Handle      string
@@ -509,7 +509,7 @@ func DispatchToAgent(ctx context.Context, services types.DaemonClient, logger ty
 // has one; an adopted agent needs it under the SAME key we dispatched to, carrying the dispatcher's
 // owner token or it stays open to every other orchestrator. orchd reads the process its pane runs.
 func recordAdoptedAgent(ctx context.Context, services types.DaemonClient, self commands.CallerSelf, key string, settings dispatchSettings, tuning policy.Tuning) error {
-	ent := settings.Ent
+	ent := settings.ent
 	// An agent whose environment can address nothing has no process orch can watch, and adopting it
 	// would register a row that reads as dead at once.
 	if !ent.Backend.Set || !ent.PaneId.Set {
@@ -523,7 +523,7 @@ func recordAdoptedAgent(ctx context.Context, services types.DaemonClient, self c
 	if ent.Name.Set {
 		name = ent.Name.Value
 	}
-	params := wire.AdoptAgentParams{Form: orchd.Tui, Key: key, HarnessId: string(settings.Adapter), BackendId: ent.Backend.Value, Handle: ent.PaneId.Value, Cwd: cwd, Name: name, Model: tuning.Model, Thinking: tuning.Thinking, Spawner: self.Id}
+	params := wire.AdoptAgentParams{Form: orchd.Tui, Key: key, HarnessId: string(settings.adapter), BackendId: ent.Backend.Value, Handle: ent.PaneId.Value, Cwd: cwd, Name: name, Model: tuning.Model, Thinking: tuning.Thinking, Spawner: self.Id}
 	if ent.Space.Set {
 		params.Space = ent.Space.Value
 	}
@@ -536,7 +536,7 @@ func recordAdoptedAgent(ctx context.Context, services types.DaemonClient, self c
 
 // renameBeforeDispatch is `dispatch --rename`: the same rename `orch rename` does, before the task is sent.
 func renameBeforeDispatch(ctx context.Context, services types.DaemonClient, settings dispatchSettings, currentName, newName string, gov types.WriteGovernance) error {
-	resolved, err := commands.ResolveLifecycle(ctx, services, settings.Ent.Key)
+	resolved, err := commands.ResolveLifecycle(ctx, services, settings.ent.Key)
 	if err != nil {
 		return refusal.Die("orch dispatch: " + err.Error())
 	}
@@ -555,7 +555,7 @@ func renameBeforeDispatch(ctx context.Context, services types.DaemonClient, sett
 
 // admittedTuning is the tuning a dispatch runs on, and whether its harness takes a pin.
 type admittedTuning struct {
-	Tuning     policy.Tuning
+	tuning     policy.Tuning
 	takesModel bool
 }
 
@@ -567,7 +567,7 @@ func admitDispatchTuning(ctx context.Context, services types.DaemonClient, setti
 	if err != nil {
 		return admittedTuning{}, err
 	}
-	adapter := settings.Adapter
+	adapter := settings.adapter
 	pinned := policy.AgentTuning{}
 	var pinnedModel orchd.Optional[string]
 	if settings.view != nil {
@@ -585,13 +585,13 @@ func admitDispatchTuning(ctx context.Context, services types.DaemonClient, setti
 	if err := spawn.RefuseModelChange(adapter, admitted, pinnedModel, admitted.Model); err != nil {
 		return admittedTuning{}, err
 	}
-	return admittedTuning{Tuning: policy.Tuning{Model: admitted.Model, Thinking: tuning.Thinking}, takesModel: admitted.TakesModel}, nil
+	return admittedTuning{tuning: policy.Tuning{Model: admitted.Model, Thinking: tuning.Thinking}, takesModel: admitted.TakesModel}, nil
 }
 
 // prepareSession gives new work a clean session unless the caller asked to keep the old one. The model
 // is pinned AFTER the clear, because a clear drops it.
 func prepareSession(ctx context.Context, services types.DaemonClient, settings dispatchSettings, admitted admittedTuning, key, name string, steal bool) (policy.Tuning, error) {
-	tuning := admitted.Tuning
+	tuning := admitted.tuning
 	if !settings.keepContext {
 		if _, err := lifecycle.ClearSession(ctx, services, key, steal); err != nil {
 			return policy.Tuning{}, err
@@ -620,7 +620,7 @@ func CmdDispatch(ctx context.Context, services types.DaemonClient, args []string
 	if err != nil {
 		return err
 	}
-	currentName := commands.TargetName(commands.ResolvedTarget{View: resolved.view, Entity: resolved.Ent})
+	currentName := commands.TargetName(commands.ResolvedTarget{View: resolved.view, Entity: resolved.ent})
 	effectiveName := currentName
 	if flags.Rename.Set {
 		effectiveName = flags.Rename.Value
@@ -635,7 +635,7 @@ func CmdDispatch(ctx context.Context, services types.DaemonClient, args []string
 	// Address the daemon by the one canonical identity, never the handle: a second registry row keyed by
 	// handle forks the agent and makes every later control target ambiguous (dispatch/message/reset all
 	// fail post-first-run).
-	key := resolved.Ent.Key
+	key := resolved.ent.Key
 	tuning, err := prepareSession(ctx, services, resolved, admitted, key, effectiveName, gov.Steal)
 	if err != nil {
 		return err
@@ -645,7 +645,7 @@ func CmdDispatch(ctx context.Context, services types.DaemonClient, args []string
 		return err
 	}
 	headerContext := placement.WorkerHeaderContextOf(self, current, dispatchWorkerPlace(resolved))
-	result, err := DispatchToAgent(ctx, services, services.Logger, key, resolved.Prompt, types.DispatchToAgentOptions{Raw: resolved.raw, Harness: resolved.Adapter, Context: &headerContext, Gov: &gov})
+	result, err := DispatchToAgent(ctx, services, services.Logger, key, resolved.Prompt, types.DispatchToAgentOptions{Raw: resolved.raw, Harness: resolved.adapter, Context: &headerContext, Gov: &gov})
 	if err != nil {
 		return err
 	}
@@ -734,7 +734,7 @@ func resolveDispatchSettings(ctx context.Context, services types.DaemonClient, s
 	if err != nil {
 		return dispatchSettings{}, err
 	}
-	return dispatchSettings{Adapter: adapter, model: session.RequestedModel(flags.AgentFlags).Value, raw: flags.Raw, json: flags.JSON, Ent: ent, view: resolved.View, Handle: handle, Prompt: workerprompt.TaskWithReferences(prompt, references), keepContext: flags.KeepContext}, nil
+	return dispatchSettings{adapter: adapter, model: session.RequestedModel(flags.AgentFlags).Value, raw: flags.Raw, json: flags.JSON, ent: ent, view: resolved.View, Handle: handle, Prompt: workerprompt.TaskWithReferences(prompt, references), keepContext: flags.KeepContext}, nil
 }
 
 // dispatchTargetAndPrompt reads the dispatch target (the first positional) and the prompt body; both are required.

@@ -19,11 +19,11 @@ import (
 // name and spawner.
 type spawnRow struct {
 	Key       types.AgentId
-	HarnessID types.AdapterId
+	harnessID types.AdapterId
 	Cwd       string
 	Project   string
 	Name      string
-	Spawner   orchd.Optional[string]
+	spawner   orchd.Optional[string]
 }
 
 // RegisterSpawnedAgent writes the normalized agent model for one successfully spawned process. Identity is the minted
@@ -176,7 +176,7 @@ func writeSpawnOrigin(ctx context.Context, s *store.Store, agentID types.AgentId
 
 // insertSpawnedAgentRow builds the common spawn row from the registration fields and writes it.
 func insertSpawnedAgentRow(ctx context.Context, s *store.Store, key types.AgentId, harnessID types.AdapterId, cwd, project, name string, spawner orchd.Optional[string], host orchd.HostIdentity, now int64) (string, error) {
-	row := spawnRow{Key: key, HarnessID: harnessID, Cwd: cwd, Project: project, Name: name, Spawner: spawner}
+	row := spawnRow{Key: key, harnessID: harnessID, Cwd: cwd, Project: project, Name: name, spawner: spawner}
 	return insertSpawnedRow(ctx, s, row, host, now)
 }
 
@@ -185,21 +185,21 @@ func insertSpawnedAgentRow(ctx context.Context, s *store.Store, key types.AgentI
 func insertSpawnedRow(ctx context.Context, s *store.Store, row spawnRow, host orchd.HostIdentity, now int64) (string, error) {
 	var spawnedBy orchd.Optional[string]
 	spawnerID := ""
-	if row.Spawner.Set {
-		spawner, err := s.AgentByID(ctx, types.AgentId(row.Spawner.Value))
+	if row.spawner.Set {
+		spawner, err := s.AgentByID(ctx, types.AgentId(row.spawner.Value))
 		if err != nil {
 			return "", err
 		}
 		if spawner != nil {
-			spawnedBy = row.Spawner
-			spawnerID = row.Spawner.Value
+			spawnedBy = row.spawner
+			spawnerID = row.spawner.Value
 		}
 	}
-	if err := s.EnsureHarness(ctx, string(row.HarnessID), string(row.HarnessID), &now); err != nil {
+	if err := s.EnsureHarness(ctx, string(row.harnessID), string(row.harnessID), &now); err != nil {
 		return "", err
 	}
 	if _, err := s.InsertAgent(ctx, types.AgentInput{
-		ID: row.Key, SpawnedBy: spawnedBy, HarnessID: row.HarnessID, Host: host, Cwd: row.Cwd, Name: row.Name, CreatedAt: float64(now),
+		ID: row.Key, SpawnedBy: spawnedBy, HarnessID: row.harnessID, Host: host, Cwd: row.Cwd, Name: row.Name, CreatedAt: float64(now),
 	}); err != nil {
 		return "", err
 	}

@@ -36,7 +36,7 @@ func (d acpDriver) Connect(_ context.Context, opts types.BackendSpawnOpts, env m
 	if cwd == "" {
 		dir, err := d.hooks.getwd()
 		if err != nil {
-			return nil, err
+			return types.SessionConnection{}, err
 		}
 		cwd = dir
 	}
@@ -58,7 +58,7 @@ func (d acpDriver) Connect(_ context.Context, opts types.BackendSpawnOpts, env m
 		}
 	}()
 	var release sync.Once
-	return &acpConnection{
+	connection := &acpConnection{
 		child:    child,
 		exited:   exited,
 		opts:     opts,
@@ -71,7 +71,8 @@ func (d acpDriver) Connect(_ context.Context, opts types.BackendSpawnOpts, env m
 				}
 			})
 		},
-	}, nil
+	}
+	return types.SessionConnection{Process: connection.Process, Open: connection.Open}, nil
 }
 
 // acpConnection is an agent process ready for one session.

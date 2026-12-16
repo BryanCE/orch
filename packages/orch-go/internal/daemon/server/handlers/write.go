@@ -56,8 +56,8 @@ type textPayload struct {
 
 // messageBody is a message row without its action.
 type messageBody struct {
-	From   string
-	Sender string
+	from   string
+	sender string
 	Text   string
 }
 
@@ -673,7 +673,7 @@ func Message(ctx context.Context, state *server.DaemonState, params wire.Message
 	text := params.Text
 	return atAgentHost(ctx, state, key, agentHostActs[messageSent]{
 		Here: func(_ context.Context, agent types.HereAgent) (messageSent, error) {
-			return messageHere(ctx, state, agent, messageBody{From: from, Sender: sender, Text: text}, down, types.QuestionId(params.QuestionId))
+			return messageHere(ctx, state, agent, messageBody{from: from, sender: sender, Text: text}, down, types.QuestionId(params.QuestionId))
 		},
 		There: driveThere(state, func() (orchd.PeerDrive, error) {
 			return orchd.NewPeerDriveMessage(orchd.PeerDriveMessage{Action: orchd.PeerDriveMessageActionMessage, Actor: orchd.Some(from), Down: down, From: from, Key: key, QuestionId: orchd.NonEmpty(params.QuestionId), Sender: sender, Text: text})
@@ -702,7 +702,7 @@ func messageHere(ctx context.Context, state *server.DaemonState, agent types.Her
 	if questionID != "" {
 		return messageSent{}, fmt.Errorf("%s is not asking question %s", agent.ID, questionID)
 	}
-	accepted, err := confirmTextWrite(ctx, state, agent, types.MessagePayload{From: row.From, Sender: row.Sender, Text: row.Text}, func(context.Context, types.CorrelationId) error { return nil })
+	accepted, err := confirmTextWrite(ctx, state, agent, types.MessagePayload{From: row.from, Sender: row.sender, Text: row.Text}, func(context.Context, types.CorrelationId) error { return nil })
 	if err != nil {
 		return messageSent{}, err
 	}

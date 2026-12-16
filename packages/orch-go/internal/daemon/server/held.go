@@ -22,7 +22,7 @@ type heldSubscriber struct {
 
 // heldEntry is one held screen and what feeds it: a PTY, or a writer in orchd when pty is nil.
 type heldEntry struct {
-	pty         types.PtyProcess
+	pty         *types.PtyProcess
 	request     types.HeldStartRequest
 	close       func()
 	screen      *heldpty.HeldScreen

@@ -17,19 +17,19 @@ type route struct {
 	Verb     string
 	Path     string
 	tag      string
-	Summary  string
-	Internal bool
+	summary  string
+	internal bool
 	stream   bool
 	Fields   []field
 }
 
 // field is one top-level field of a method's params: its name, and how a query value for it is
-// converted. Kind is "number", "boolean" or "text"; Array marks a field that takes every value of a
+// converted. Kind is "number", "boolean" or "text"; array marks a field that takes every value of a
 // repeated query key.
 type field struct {
 	Name  string
 	Kind  string
-	Array bool
+	array bool
 }
 
 // componentSchemas is the components section of a document, with its named schemas of type T.
@@ -123,8 +123,8 @@ func routeOf(path, verb string, op, schemas *schema.Value) (route, error) {
 		Verb:     verb,
 		Path:     path,
 		tag:      tags.Items[0].Str,
-		Summary:  summary,
-		Internal: internal != nil && internal.Kind == schema.Bool && internal.Bool,
+		summary:  summary,
+		internal: internal != nil && internal.Kind == schema.Bool && internal.Bool,
 		stream:   op.Get("responses").Get("200").Get("content").Get("application/x-ndjson") != nil,
 		Fields:   fields,
 	}, nil
@@ -143,7 +143,7 @@ func fieldsOf(op, schemas *schema.Value) ([]field, error) {
 				if err != nil {
 					return nil, err
 				}
-				byName[name] = field{Name: name, Kind: kind, Array: array}
+				byName[name] = field{Name: name, Kind: kind, array: array}
 			}
 		}
 	}
@@ -155,7 +155,7 @@ func fieldsOf(op, schemas *schema.Value) ([]field, error) {
 			if err != nil {
 				return nil, err
 			}
-			byName[name] = field{Name: name, Kind: kind, Array: array}
+			byName[name] = field{Name: name, Kind: kind, array: array}
 		}
 	}
 	fields := make([]field, 0, len(byName))
@@ -287,12 +287,12 @@ func routesSource(data []byte) ([]byte, error) {
 	}
 	out.WriteString("var Routes = []Route{\n")
 	for _, r := range routes {
-		fmt.Fprintf(&out, "\t{Method: %q, Verb: %q, Path: %q, Tag: %q, Summary: %q, Internal: %t, Stream: %t, Fields: []RouteField{", r.Method, r.Verb, r.Path, r.tag, r.Summary, r.Internal, r.stream)
+		fmt.Fprintf(&out, "\t{Method: %q, Verb: %q, Path: %q, Tag: %q, Summary: %q, Internal: %t, Stream: %t, Fields: []RouteField{", r.Method, r.Verb, r.Path, r.tag, r.summary, r.internal, r.stream)
 		for i, f := range r.Fields {
 			if i > 0 {
 				out.WriteString(", ")
 			}
-			fmt.Fprintf(&out, "{Name: %q, Kind: %q, Array: %t}", f.Name, f.Kind, f.Array)
+			fmt.Fprintf(&out, "{Name: %q, Kind: %q, Array: %t}", f.Name, f.Kind, f.array)
 		}
 		out.WriteString("}},\n")
 	}

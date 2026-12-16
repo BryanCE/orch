@@ -80,9 +80,9 @@ func TestForegroundReadsProcessInfo(t *testing.T) {
 
 func TestPlacementOpenSplitsTargetPane(t *testing.T) {
 	backend, recorder := newTestBackend(replyWith(`{"pane":{"pane_id":"p9"}}`))
-	target := herdr.HerdrHandle("p1")
+	target := types.PlacedHandle("p1")
 	right := types.BackendSplitRight
-	got, err := (*backend.Roles().Placement).Open(context.Background(), types.PlacementRequest[herdr.HerdrHandle]{
+	got, err := (*backend.Roles().Placement).Open(context.Background(), types.PlacementRequest[types.PlacedHandle]{
 		Cwd:          "/w",
 		Workspace:    orchd.Some("ws"),
 		Split:        orchd.Some(right),
@@ -102,7 +102,7 @@ func TestPlacementOpenSplitsTargetPane(t *testing.T) {
 
 func TestPlacementOpenNeedsWorkspaceForNewTab(t *testing.T) {
 	backend, _ := newTestBackend(nil)
-	_, err := (*backend.Roles().Placement).Open(context.Background(), types.PlacementRequest[herdr.HerdrHandle]{Cwd: "/w"})
+	_, err := (*backend.Roles().Placement).Open(context.Background(), types.PlacementRequest[types.PlacedHandle]{Cwd: "/w"})
 	if err == nil || err.Error() != "no herdr workspace was resolved for this placement" {
 		t.Fatalf("err = %v", err)
 	}

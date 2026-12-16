@@ -518,20 +518,20 @@ func installExtensionLink(packageRoot, harness, extensionDir string, extension t
 	if err := os.RemoveAll(destination); err != nil {
 		return err
 	}
-	copied := opts != nil && opts.Copy.Set && opts.Copy.Value
-	if copied {
-		if err := util.CopyFile(bundle, destination, info.Mode().Perm()); err != nil {
-			return err
-		}
-	} else if err := os.Symlink(bundle, destination); err != nil {
+	detail, err := placeBundle(bundle, destination, info.Mode().Perm(), opts != nil && opts.Copy.Set && opts.Copy.Value)
+	if err != nil {
 		return err
-	}
-	detail := util.ARROW + " " + bundle
-	if copied {
-		detail = "(copy)"
 	}
 	_, err = fmt.Fprintf(os.Stdout, "  %s %s\n", destination, detail)
 	return err
+}
+
+// placeBundle copies the bundle to destination, or links it there, and says which it did.
+func placeBundle(bundle, destination string, mode os.FileMode, copied bool) (string, error) {
+	if copied {
+		return "(copy)", util.CopyFile(bundle, destination, mode)
+	}
+	return util.ARROW + " " + bundle, os.Symlink(bundle, destination)
 }
 
 // writeTrustEntry pre-approves a workspace in a harness's trust store so its first launch does not block.

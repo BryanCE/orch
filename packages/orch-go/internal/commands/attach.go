@@ -259,17 +259,22 @@ func ViewScreen(ctx context.Context, services types.DaemonClient, conn net.Conn,
 	)
 	done := make(chan screenEnd, 1)
 	stop := make(chan struct{})
+	var finish func(end screenEnd)
 	send := func(request screenRequest) {
 		mutex.Lock()
-		defer mutex.Unlock()
 		if closed {
+			mutex.Unlock()
 			return
 		}
 		id := nextID
 		nextID++
-		_, _ = io.WriteString(conn, wire.EncodeRequest(id, request.method, request.params, orchd.Optional[string]{}))
+		_, err := io.WriteString(conn, wire.EncodeRequest(id, request.method, request.params, orchd.Optional[string]{}))
+		mutex.Unlock()
+		if err != nil {
+			finish(screenEnd{Kind: "ended", Reason: "the connection to orchd failed: " + err.Error()})
+		}
 	}
-	finish := func(end screenEnd) {
+	finish = func(end screenEnd) {
 		mutex.Lock()
 		if finished {
 			mutex.Unlock()

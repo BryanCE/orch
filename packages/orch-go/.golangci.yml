@@ -36,6 +36,10 @@ linters:
         - types\.ProcessPlace$
         - types\.ReviewOutcome$
         - types\.BackendHandle$
+        - types\.SettingsScope$
+        - types\.ResultLookup$
+        - types\.TailLookup$
+        - types\.SessionLookup$
         - client\.PresenceSession$
         - client\.requestAnswer$
         - wire\.Line$

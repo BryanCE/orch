@@ -85,7 +85,10 @@ const (
 )
 
 // ResultLookup is an agent result or the reason it is missing.
-type ResultLookup interface{ Kind() ResultLookupKind }
+type ResultLookup interface {
+	Kind() ResultLookupKind
+	isResultLookup()
+}
 
 // ResultLookupKind identifies a result lookup shape.
 type ResultLookupKind = orchd.AgentResultLookupKind
@@ -98,6 +101,7 @@ type FoundResultLookup struct {
 
 // Kind identifies a found result.
 func (FoundResultLookup) Kind() ResultLookupKind { return orchd.AgentResultLookupKindFound }
+func (FoundResultLookup) isResultLookup()        {}
 
 // MissingResultLookup is a missing result.
 type MissingResultLookup struct {
@@ -106,9 +110,13 @@ type MissingResultLookup struct {
 
 // Kind identifies a missing result.
 func (MissingResultLookup) Kind() ResultLookupKind { return orchd.AgentResultLookupKindMissing }
+func (MissingResultLookup) isResultLookup()        {}
 
 // TailLookup is the agent session tail or the reason it is missing.
-type TailLookup interface{ Kind() TailLookupKind }
+type TailLookup interface {
+	Kind() TailLookupKind
+	isTailLookup()
+}
 
 // TailLookupKind identifies a tail lookup shape.
 type TailLookupKind = orchd.AgentTailLookupKind
@@ -121,6 +129,7 @@ type FoundTailLookup struct {
 
 // Kind identifies a found session tail.
 func (FoundTailLookup) Kind() TailLookupKind { return orchd.AgentTailLookupKindFound }
+func (FoundTailLookup) isTailLookup()        {}
 
 // MissingTailLookup explains why a session tail is missing.
 type MissingTailLookup struct {
@@ -129,10 +138,12 @@ type MissingTailLookup struct {
 
 // Kind identifies a missing session tail.
 func (MissingTailLookup) Kind() TailLookupKind { return orchd.AgentTailLookupKindMissing }
+func (MissingTailLookup) isTailLookup()        {}
 
 // SessionLookup is the agent session or the reason it is missing.
 type SessionLookup interface {
 	Kind() orchd.AgentSessionLookupKind
+	isSessionLookup()
 }
 
 // FoundSessionLookup is the agent's session.
@@ -145,6 +156,7 @@ type FoundSessionLookup struct {
 func (FoundSessionLookup) Kind() orchd.AgentSessionLookupKind {
 	return orchd.AgentSessionLookupKindFound
 }
+func (FoundSessionLookup) isSessionLookup() {}
 
 // MissingSessionLookup explains why a session is missing.
 type MissingSessionLookup struct {
@@ -155,6 +167,7 @@ type MissingSessionLookup struct {
 func (MissingSessionLookup) Kind() orchd.AgentSessionLookupKind {
 	return orchd.AgentSessionLookupKindMissing
 }
+func (MissingSessionLookup) isSessionLookup() {}
 
 // ScreenLookup is the last lines of an agent's screen or why it has none.
 type ScreenLookup interface{ Kind() screenLookupKind }

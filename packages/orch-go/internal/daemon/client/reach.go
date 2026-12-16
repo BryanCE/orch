@@ -189,21 +189,30 @@ func orchdRecord(line string) *orchd.LogRecord {
 	return &record
 }
 
-// lastDaemonEvent is what orchd logged last, read from the tail so a long log stays cheap. It is absent when there is none.
-func lastDaemonEvent(directory types.OrchDir) orchd.Optional[string] {
-	file, err := os.Open(orchlog.LogFile(directory))
+// readLogTail is the last logTailBytes of the log at path.
+func readLogTail(path string) (tail []byte, err error) {
+	file, err := os.Open(path)
 	if err != nil {
-		return orchd.Optional[string]{}
+		return nil, err
 	}
-	defer func() { _ = file.Close() }()
+	defer func() { err = errors.Join(err, file.Close()) }()
 	info, err := file.Stat()
 	if err != nil {
-		return orchd.Optional[string]{}
+		return nil, err
 	}
 	size := info.Size()
 	from := max(0, size-logTailBytes)
-	tail := make([]byte, size-from)
+	tail = make([]byte, size-from)
 	if _, err := file.ReadAt(tail, from); err != nil && !errors.Is(err, io.EOF) {
+		return nil, err
+	}
+	return tail, nil
+}
+
+// lastDaemonEvent is what orchd logged last, read from the tail so a long log stays cheap. It is absent when there is none.
+func lastDaemonEvent(directory types.OrchDir) orchd.Optional[string] {
+	tail, err := readLogTail(orchlog.LogFile(directory))
+	if err != nil {
 		return orchd.Optional[string]{}
 	}
 	// filter first: an all-blank tail must read as "orchd logged nothing", not as an empty line.
@@ -292,9 +301,12 @@ func TerminateWedgedDaemon(ctx context.Context, getenv func(string) string, dire
 		return errors.New(UnprovenLockRefusal(directory, lockPid))
 	}
 	logger.Warn("daemon.wedged-stopping", orchlog.Int("pid", *wedged))
-	_, _ = fmt.Fprintf(stdout, "orchd pid %d holds the lock but did not answer; stopping it\n", *wedged)
-	TerminateDaemon(int(*wedged), graceMs, exitPollMs)
-	return nil
+	_, announceErr := fmt.Fprintf(stdout, "orchd pid %d holds the lock but did not answer; stopping it\n", *wedged)
+	terminateErr := TerminateDaemon(int(*wedged), graceMs, exitPollMs)
+	if announceErr != nil {
+		announceErr = fmt.Errorf("announce wedged daemon: %w", announceErr)
+	}
+	return errors.Join(announceErr, terminateErr)
 }
 
 // daemonConnectPollMs is the gap between attempts to reach an orchd that is not answering yet.
@@ -422,15 +434,18 @@ func unreachableError(source TimeoutsSource, getenv func(string) string, directo
 }
 
 // EnsureDaemonOrWarn reaches orchd, or warns and carries on. For the commands specified to work with the
-// daemon absent, where its silence costs its rows and never the whole command.
-func EnsureDaemonOrWarn(ctx context.Context, source TimeoutsSource, getenv func(string) string, directory types.OrchDir, logger types.Logger, stdout io.Writer) {
+// daemon absent, where its silence costs its rows and never the whole command. The error is the warning's write.
+func EnsureDaemonOrWarn(ctx context.Context, source TimeoutsSource, getenv func(string) string, directory types.OrchDir, logger types.Logger, stdout io.Writer) error {
 	err := EnsureDaemon(ctx, source, getenv, directory, logger, stdout)
 	if err == nil {
-		return
+		return nil
 	}
 	message := err.Error()
 	logger.Warn("daemon.unavailable", orchlog.Text("error", message))
-	_, _ = fmt.Fprintf(stdout, "warning: %s\n", message)
+	if _, err := fmt.Fprintf(stdout, "warning: %s\n", message); err != nil {
+		return fmt.Errorf("warn daemon unavailable: %w", err)
+	}
+	return nil
 }
 
 // TranslateDaemonError translates daemon liveness failures once at the command boundary.
@@ -465,7 +480,9 @@ func RpcRegisterSession(ctx context.Context, source TimeoutsSource, getenv func(
 	}
 	if identity.RegistrationWarning != "" {
 		logger.Warn("daemon.registration-warning", orchlog.Text("warning", identity.RegistrationWarning))
-		_, _ = fmt.Fprintf(stdout, "warning: %s\n", identity.RegistrationWarning)
+		if _, err := fmt.Fprintf(stdout, "warning: %s\n", identity.RegistrationWarning); err != nil {
+			return identity, fmt.Errorf("warn registration: %w", err)
+		}
 	}
 	return identity, nil
 }

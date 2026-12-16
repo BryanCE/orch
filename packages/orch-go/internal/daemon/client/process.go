@@ -207,22 +207,26 @@ func ClearDaemonRuntime(orchDir types.OrchDir) ([]string, error) {
 }
 
 // TerminateDaemon sends SIGTERM and waits up to graceMs for the process to exit, looking again every exitPollMs.
-func TerminateDaemon(pid int, graceMs int64, exitPollMs int64) {
+func TerminateDaemon(pid int, graceMs int64, exitPollMs int64) error {
 	process, err := os.FindProcess(pid)
 	if err != nil {
-		return
+		return fmt.Errorf("find daemon %d: %w", pid, err)
 	}
-	if process.Signal(syscall.SIGTERM) != nil {
-		return
+	if err := process.Signal(syscall.SIGTERM); err != nil {
+		if errors.Is(err, os.ErrProcessDone) {
+			return nil
+		}
+		return fmt.Errorf("signal daemon %d: %w", pid, err)
 	}
 	attempts := max(int64(1), (graceMs+exitPollMs-1)/exitPollMs)
 	policy := types.RetryPolicy{Attempts: attempts, DelayMs: exitPollMs, Backoff: 1, Retryable: retry.EachError}
-	_, _ = retry.RetryingSync(fmt.Sprintf("wait for daemon %d to exit", pid), func() (struct{}, error) {
+	_, err = retry.RetryingSync(fmt.Sprintf("wait for daemon %d to exit", pid), func() (struct{}, error) {
 		if !util.PIDAlive(pid) {
 			return struct{}{}, nil
 		}
 		return struct{}{}, errors.New("daemon is still alive")
 	}, policy, retry.Options[struct{}]{})
+	return err
 }
 
 // UnprovenLockRefusal explains why orch will not signal an unverified lock pid.
@@ -287,8 +291,11 @@ func Daemonize(orchDir types.OrchDir, entrypoint string, args []string, env []st
 	if cmd.Process == nil {
 		return 0, fmt.Errorf("daemon process did not provide a pid")
 	}
-	_ = cmd.Process.Release()
-	return cmd.Process.Pid, nil
+	pid = cmd.Process.Pid
+	if err := cmd.Process.Release(); err != nil {
+		return 0, fmt.Errorf("release daemon process: %w", err)
+	}
+	return pid, nil
 }
 
 // RunForeground starts orchd attached to the current terminal and returns its exit code.

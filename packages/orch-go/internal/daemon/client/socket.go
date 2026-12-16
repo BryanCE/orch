@@ -325,14 +325,14 @@ func RequestJsonLine(ctx context.Context, endpoint Endpoint, payload json.RawMes
 
 // requestEncodedLine connects once, writes the encoded line, and returns the first response line. The connection is
 // closed when the budget runs out or ctx ends.
-func requestEncodedLine(ctx context.Context, endpoint Endpoint, encoded string, timeoutMs int64) (string, error) {
+func requestEncodedLine(ctx context.Context, endpoint Endpoint, encoded string, timeoutMs int64) (answer string, err error) {
 	ctx, cancel := context.WithTimeout(ctx, time.Duration(timeoutMs)*time.Millisecond)
 	defer cancel()
 	conn, err := openConnection(ctx, endpoint)
 	if err != nil {
 		return "", ErrNoAnswer
 	}
-	defer func() { _ = conn.Close() }()
+	defer func() { err = closeConn(conn, err) }()
 	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
 	defer stop()
 	if _, err := io.WriteString(conn, encoded); err != nil {
